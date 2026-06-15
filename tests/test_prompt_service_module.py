@@ -66,6 +66,26 @@ DIRECT_PROMPT_KWARGS = dict(
 )
 
 
+def test_direct_prompt_includes_external_metric_evidence_gate():
+    prompt = prompt_service.build_chat_prompt(**DIRECT_PROMPT_KWARGS)
+
+    assert "外部事实" in prompt
+    assert "高风险指标或估算" in prompt
+    assert "先核实目标实体" in prompt
+    assert "平台/地区/时间/范围" in prompt
+    assert "指标依据是否属于同一目标" in prompt
+    assert "同名实体" in prompt
+    assert "搬运/转载/聚合页/二手转述/无来源截图" in prompt
+    assert "关键词共现" in prompt
+    assert "相邻平台/场景数据" in prompt
+    assert "基础前提无可靠证据" in prompt
+    assert "不输出具体数字或确定结论" in prompt
+    assert "只有明确假设时才给假设粗估" in prompt
+    assert "主播" not in prompt
+    assert "B站" not in prompt
+    assert "<SILENT>" not in prompt
+
+
 def test_build_direct_prompt_request_sections_and_metadata():
     request = prompt_service.build_direct_prompt_request(**DIRECT_PROMPT_KWARGS)
 
@@ -154,6 +174,26 @@ def test_build_proactive_prompt_request_sections_and_metadata():
     assert metadata["proactive_examples"] == ("runtime_policy", "low")
     assert metadata["persona"] == ("persona", "medium")
     assert request.output_contract == "只输出要发到群里的内容；如果不发言，只输出 <SILENT> 这个标记。"
+
+
+def test_proactive_prompt_includes_external_metric_evidence_gate_and_silence_preference():
+    prompt = prompt_service.build_proactive_prompt(**PROACTIVE_PROMPT_KWARGS)
+
+    assert "外部事实" in prompt
+    assert "高风险指标或估算" in prompt
+    assert "先核实目标实体" in prompt
+    assert "平台/地区/时间/范围" in prompt
+    assert "指标依据是否属于同一目标" in prompt
+    assert "同名实体" in prompt
+    assert "搬运/转载/聚合页/二手转述/无来源截图" in prompt
+    assert "关键词共现" in prompt
+    assert "相邻平台/场景数据" in prompt
+    assert "不输出具体数字或确定结论" in prompt
+    assert "优先保持沉默" in prompt
+    assert "不能可靠估" in prompt
+    assert "主播" not in prompt
+    assert "B站" not in prompt
+    assert prompt.count("<SILENT>") == 1
 
 
 def test_build_proactive_prompt_renders_silent_contract_once():

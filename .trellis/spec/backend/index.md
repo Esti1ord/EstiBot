@@ -22,7 +22,9 @@ Before changing backend runtime, configuration, logging, or metrics:
    content analysis logs, `/metrics`, or observability env vars.
 3. Read [Quality Guidelines](./quality-guidelines.md) for testing expectations
    once populated.
-4. Always read shared guides in `.trellis/spec/guides/index.md`.
+4. Read [Prompt Guidelines](./prompt-guidelines.md) if touching direct/proactive
+   prompt construction, search-use rules, factuality, or metric-estimation behavior.
+5. Always read shared guides in `.trellis/spec/guides/index.md`.
 
 ---
 
@@ -35,6 +37,7 @@ Before changing backend runtime, configuration, logging, or metrics:
 | [Error Handling](./error-handling.md) | Error types, handling strategies, model provider fallback contracts | Active |
 | [Quality Guidelines](./quality-guidelines.md) | Code standards, forbidden patterns | To fill |
 | [Logging Guidelines](./logging-guidelines.md) | JSONL runtime stats and Prometheus `/metrics` contracts | Active |
+| [Prompt Guidelines](./prompt-guidelines.md) | Direct/proactive prompt construction, search factuality, and external metric evidence gates | Active |
 
 ---
 
