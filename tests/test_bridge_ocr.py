@@ -54,6 +54,12 @@ def configure_bridge(bridge):
         bridge._proactive_inflight_groups.clear()
     bridge._reply_queue_by_group.clear()
     bridge._reply_workers_by_group.clear()
+    if hasattr(bridge, "_send_locks_by_group"):
+        bridge._send_locks_by_group.clear()
+    if hasattr(bridge, "_last_reply_at_by_group"):
+        bridge._last_reply_at_by_group.clear()
+    if hasattr(bridge, "_last_reply_at"):
+        bridge._last_reply_at = 0.0
     bridge._outbound_inflight_by_group.clear()
 
 

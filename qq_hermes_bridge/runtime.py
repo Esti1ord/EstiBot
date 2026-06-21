@@ -305,6 +305,8 @@ _direct_reply_inflight_groups: set[int] = set()
 _proactive_reply_times_by_group: dict[int, deque[float]] = {}
 _reply_queue_by_group: dict[Any, deque[dict[str, Any]]] = {}
 _reply_locks_by_group: dict[int, asyncio.Lock] = {}
+_send_locks_by_group: dict[int, asyncio.Lock] = {}
+_last_reply_at_by_group: dict[int, float] = {}
 _reply_workers_by_group: dict[int, asyncio.Task] = {}
 _recent_outbound_by_group: dict[int, deque[dict[str, Any]]] = {}
 _outbound_inflight_by_group: dict[int, set[str]] = {}
@@ -725,6 +727,12 @@ def reply_lock_for_group(group_id: int) -> asyncio.Lock:
     if group_id not in _reply_locks_by_group:
         _reply_locks_by_group[group_id] = asyncio.Lock()
     return _reply_locks_by_group[group_id]
+
+
+def send_lock_for_group(group_id: int) -> asyncio.Lock:
+    if group_id not in _send_locks_by_group:
+        _send_locks_by_group[group_id] = asyncio.Lock()
+    return _send_locks_by_group[group_id]
 
 
 def enqueue_reply_intent(group_id: int, intent: dict[str, Any]) -> dict[str, Any]:
@@ -3264,8 +3272,9 @@ async def send_group_msg_rate_limited(group_id: int, message: str, *, once: bool
     waited_ms = 0
     data: dict[str, Any] = {"ok": False, "error": "send_not_attempted"}
     suppressed = False
-    async with _lock:
-        wait = MIN_SECONDS_BETWEEN_REPLIES - (time.time() - _last_reply_at)
+    async with send_lock_for_group(group_id):
+        last_reply_at = _last_reply_at_by_group.get(group_id, 0.0)
+        wait = MIN_SECONDS_BETWEEN_REPLIES - (time.time() - last_reply_at)
         if wait > 0:
             wait_start = runtime_now()
             await asyncio.sleep(wait)
@@ -3276,7 +3285,9 @@ async def send_group_msg_rate_limited(group_id: int, message: str, *, once: bool
             data = await send_group_msg(group_id, message)
             suppressed = False
         if send_group_msg_succeeded(data):
-            _last_reply_at = time.time()
+            sent_at = time.time()
+            _last_reply_at_by_group[group_id] = sent_at
+            _last_reply_at = sent_at
     emit_perf_stat(
         "send_group_msg_rate_limited",
         group_id=group_id,

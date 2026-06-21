@@ -61,6 +61,12 @@ def configure_bridge(bridge):
         bridge._reply_queue_by_group.clear()
     if hasattr(bridge, "_reply_workers_by_group"):
         bridge._reply_workers_by_group.clear()
+    if hasattr(bridge, "_send_locks_by_group"):
+        bridge._send_locks_by_group.clear()
+    if hasattr(bridge, "_last_reply_at_by_group"):
+        bridge._last_reply_at_by_group.clear()
+    if hasattr(bridge, "_last_reply_at"):
+        bridge._last_reply_at = 0.0
     if hasattr(bridge, "_outbound_inflight_by_group"):
         bridge._outbound_inflight_by_group.clear()
 
@@ -550,11 +556,11 @@ def test_proactive_generation_skips_stale_queue_item(monkeypatch):
     assert calls == []
 
 
-def test_send_group_msg_rate_limited_serializes_concurrent_sends(monkeypatch):
+def test_send_group_msg_rate_limited_serializes_same_group_concurrent_sends(monkeypatch):
     bridge = load_bridge_module()
     configure_bridge(bridge)
     bridge.MIN_SECONDS_BETWEEN_REPLIES = 2.0
-    bridge._last_reply_at = 100.0
+    bridge._last_reply_at_by_group[1] = 100.0
     now = {"value": 101.0}
     sleeps = []
     sent = []
@@ -575,14 +581,78 @@ def test_send_group_msg_rate_limited_serializes_concurrent_sends(monkeypatch):
     async def run_two():
         return await asyncio.gather(
             bridge.send_group_msg_rate_limited(1, "one"),
-            bridge.send_group_msg_rate_limited(2, "two"),
+            bridge.send_group_msg_rate_limited(1, "two"),
         )
 
     results = asyncio.run(run_two())
 
     assert results == [({"status": "ok", "retcode": 0}, False), ({"status": "ok", "retcode": 0}, False)]
     assert sleeps == [1.0, 2.0]
-    assert sent == [(1, "one", 102.0), (2, "two", 104.0)]
+    assert sent == [(1, "one", 102.0), (1, "two", 104.0)]
+
+
+def test_send_group_msg_rate_limited_does_not_share_cooldown_between_groups(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.MIN_SECONDS_BETWEEN_REPLIES = 2.0
+    now = {"value": 100.0}
+    sleeps = []
+    sent = []
+
+    monkeypatch.setattr(bridge.time, "time", lambda: now["value"])
+
+    async def fake_sleep(delay):
+        sleeps.append(delay)
+        now["value"] += delay
+
+    async def fake_send(group_id, message):
+        sent.append((group_id, message, now["value"]))
+        return {"status": "ok", "retcode": 0}
+
+    monkeypatch.setattr(bridge.asyncio, "sleep", fake_sleep)
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+
+    async def run_two():
+        first = await bridge.send_group_msg_rate_limited(1, "one")
+        second = await bridge.send_group_msg_rate_limited(2, "two")
+        return first, second
+
+    results = asyncio.run(run_two())
+
+    assert results == (({"status": "ok", "retcode": 0}, False), ({"status": "ok", "retcode": 0}, False))
+    assert sleeps == []
+    assert sent == [(1, "one", 100.0), (2, "two", 100.0)]
+
+
+def test_send_group_msg_rate_limited_blocked_group_does_not_block_other_group(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
+    release_group_a = asyncio.Event()
+    sent = []
+
+    async def fake_send(group_id, message):
+        sent.append((group_id, message))
+        if group_id == 1:
+            await release_group_a.wait()
+        return {"status": "ok", "retcode": 0}
+
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+
+    async def run_two_groups():
+        group_a_task = asyncio.create_task(bridge.send_group_msg_rate_limited(1, "one"))
+        await asyncio.sleep(0)
+        group_b = await asyncio.wait_for(bridge.send_group_msg_rate_limited(2, "two"), timeout=0.2)
+        assert not group_a_task.done()
+        release_group_a.set()
+        group_a = await asyncio.wait_for(group_a_task, timeout=0.2)
+        return group_a, group_b
+
+    group_a, group_b = asyncio.run(run_two_groups())
+
+    assert group_a == ({"status": "ok", "retcode": 0}, False)
+    assert group_b == ({"status": "ok", "retcode": 0}, False)
+    assert sent == [(1, "one"), (2, "two")]
 
 
 def test_send_group_msg_exception_log_does_not_include_url_token_or_message(monkeypatch):
