@@ -319,6 +319,8 @@ _ocr_result_cache: dict[str, tuple[float, media.MediaRecognition]] = {}
 _ocr_inflight: dict[str, asyncio.Task] = {}
 _ocr_context_tasks: set[asyncio.Task] = set()
 _ocr_direct_tasks: set[asyncio.Task] = set()
+_ocr_context_tasks_by_group: dict[int, set[asyncio.Task]] = {}
+_ocr_direct_tasks_by_group: dict[int, set[asyncio.Task]] = {}
 _ocr_semaphore: asyncio.Semaphore | None = None
 _context_compaction_pending_by_group: dict[int, deque[list[dict[str, Any]]]] = {}
 _context_compaction_tasks_by_group: dict[int, asyncio.Task] = {}
@@ -2178,8 +2180,31 @@ def update_recent_message_media_context(group_id: int | None, identity: dict[str
     return False
 
 
-def _consume_ocr_direct_task(task: asyncio.Task) -> None:
-    _ocr_direct_tasks.discard(task)
+def _register_ocr_task(task: asyncio.Task, group_id: int | None, global_tasks: set[asyncio.Task], grouped_tasks: dict[int, set[asyncio.Task]]) -> None:
+    global_tasks.add(task)
+    if group_id is not None:
+        grouped_tasks.setdefault(group_id, set()).add(task)
+
+
+def _discard_ocr_task(task: asyncio.Task, group_id: int | None, global_tasks: set[asyncio.Task], grouped_tasks: dict[int, set[asyncio.Task]]) -> None:
+    global_tasks.discard(task)
+    if group_id is None:
+        for tasks in list(grouped_tasks.values()):
+            tasks.discard(task)
+        for task_group_id, tasks in list(grouped_tasks.items()):
+            if not tasks:
+                grouped_tasks.pop(task_group_id, None)
+        return
+    tasks = grouped_tasks.get(group_id)
+    if tasks is None:
+        return
+    tasks.discard(task)
+    if not tasks:
+        grouped_tasks.pop(group_id, None)
+
+
+def _consume_ocr_direct_task(task: asyncio.Task, group_id: int | None = None) -> None:
+    _discard_ocr_task(task, group_id, _ocr_direct_tasks, _ocr_direct_tasks_by_group)
     if task.cancelled():
         return
     try:
@@ -2222,8 +2247,8 @@ def schedule_direct_ocr_for_event(event: dict[str, Any], *, base_text: str, iden
         return None
     scheduled_at = runtime_now()
     task = asyncio.create_task(recognize_and_update_direct_context_for_event(dict(event), base_text=base_text, identity=dict(identity), scheduled_at=scheduled_at))
-    _ocr_direct_tasks.add(task)
-    task.add_done_callback(_consume_ocr_direct_task)
+    _register_ocr_task(task, group_id, _ocr_direct_tasks, _ocr_direct_tasks_by_group)
+    task.add_done_callback(lambda done_task, gid=group_id: _consume_ocr_direct_task(done_task, gid))
     emit_perf_stat("ocr_direct_task_scheduled", group_id=group_id, media_count=len(refs))
     return task
 
@@ -2254,8 +2279,8 @@ async def recognize_and_update_context_for_event(event: dict[str, Any], *, base_
     )
 
 
-def _consume_ocr_context_task(task: asyncio.Task) -> None:
-    _ocr_context_tasks.discard(task)
+def _consume_ocr_context_task(task: asyncio.Task, group_id: int | None = None) -> None:
+    _discard_ocr_task(task, group_id, _ocr_context_tasks, _ocr_context_tasks_by_group)
     try:
         task.result()
     except asyncio.CancelledError:
@@ -2274,8 +2299,8 @@ def schedule_context_ocr_for_event(event: dict[str, Any], *, base_text: str, ide
         return
     scheduled_at = runtime_now()
     task = asyncio.create_task(recognize_and_update_context_for_event(dict(event), base_text=base_text, identity=dict(identity), scheduled_at=scheduled_at))
-    _ocr_context_tasks.add(task)
-    task.add_done_callback(_consume_ocr_context_task)
+    _register_ocr_task(task, group_id, _ocr_context_tasks, _ocr_context_tasks_by_group)
+    task.add_done_callback(lambda done_task, gid=group_id: _consume_ocr_context_task(done_task, gid))
     emit_perf_stat("ocr_context_task_scheduled", group_id=group_id, media_count=len(media.extract_media_refs(event.get("message"), max_refs=OCR_MAX_IMAGES_PER_MESSAGE)))
 
 
@@ -3965,14 +3990,20 @@ async def wait_context_compaction_tasks(group_id: int | None = None) -> None:
 
 
 async def wait_ocr_direct_tasks(group_id: int | None = None) -> None:
-    tasks = list(_ocr_direct_tasks)
+    if group_id is None:
+        tasks = list(_ocr_direct_tasks)
+    else:
+        tasks = list(_ocr_direct_tasks_by_group.get(group_id) or ())
     if not tasks:
         return
     await asyncio.gather(*tasks, return_exceptions=True)
 
 
 async def wait_ocr_context_tasks(group_id: int | None = None) -> None:
-    tasks = list(_ocr_context_tasks)
+    if group_id is None:
+        tasks = list(_ocr_context_tasks)
+    else:
+        tasks = list(_ocr_context_tasks_by_group.get(group_id) or ())
     if not tasks:
         return
     await asyncio.gather(*tasks, return_exceptions=True)

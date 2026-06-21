@@ -36,6 +36,10 @@ def configure_bridge(bridge):
     bridge._ocr_inflight.clear()
     bridge._ocr_context_tasks.clear()
     bridge._ocr_direct_tasks.clear()
+    if hasattr(bridge, "_ocr_context_tasks_by_group"):
+        bridge._ocr_context_tasks_by_group.clear()
+    if hasattr(bridge, "_ocr_direct_tasks_by_group"):
+        bridge._ocr_direct_tasks_by_group.clear()
     bridge._ocr_semaphore = None
     bridge.CONTEXT_PERSIST_ENABLED = False
     bridge._recent_messages_by_group.clear()
@@ -484,6 +488,111 @@ def test_slow_direct_ocr_does_not_block_prompt_or_later_context_update(monkeypat
     assert "慢速OCR结果" not in prompts[0]
     assert "慢速OCR结果" not in recent_before_text
     assert "慢速OCR结果" in recent_after[0]["text"]
+
+
+def test_wait_ocr_direct_tasks_filters_by_group(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    group_a = 975805598
+    group_b = 781423661
+    bridge.TARGET_GROUP_ID = group_a
+    bridge.ALLOWED_GROUP_IDS = {group_a, group_b}
+    slow_started = asyncio.Event()
+    release_slow = asyncio.Event()
+
+    async def fake_fetch(ref, **kwargs):
+        if "slow" in ref.url:
+            slow_started.set()
+            await release_slow.wait()
+        return media_fetch.MediaFetchResult(ref=ref, status="ok", content=b"image", content_type="image/png")
+
+    monkeypatch.setattr(bridge.media_fetch, "fetch_onebot_image", fake_fetch)
+    monkeypatch.setattr(bridge, "build_ocr_provider", lambda: vision.MockVisionProvider(text="跨群直接OCR"))
+
+    event_a = make_image_at_event(message_id=1301)
+    event_a["group_id"] = group_a
+    event_a["message"][-1]["data"]["url"] = "https://cdn.example.test/slow.png"
+    event_b = make_image_at_event(message_id=1302)
+    event_b["group_id"] = group_b
+    event_b["message"][-1]["data"]["url"] = "https://cdn.example.test/fast.png"
+
+    async def run():
+        task_a = bridge.schedule_direct_ocr_for_event(
+            event_a,
+            base_text="A群发图[图片]",
+            identity=bridge.message_identity_from_event(event_a),
+        )
+        assert task_a is not None
+        await asyncio.wait_for(slow_started.wait(), timeout=1)
+        task_b = bridge.schedule_direct_ocr_for_event(
+            event_b,
+            base_text="B群发图[图片]",
+            identity=bridge.message_identity_from_event(event_b),
+        )
+        assert task_b is not None
+
+        await asyncio.wait_for(bridge.wait_ocr_direct_tasks(group_b), timeout=0.5)
+        await asyncio.sleep(0)
+
+        assert task_b.done()
+        assert not task_a.done()
+        assert task_a in bridge._ocr_direct_tasks
+        assert task_a in bridge._ocr_direct_tasks_by_group[group_a]
+        assert task_b not in bridge._ocr_direct_tasks
+        assert task_b not in bridge._ocr_direct_tasks_by_group.get(group_b, set())
+
+        release_slow.set()
+        await asyncio.wait_for(bridge.wait_ocr_direct_tasks(), timeout=1)
+        await asyncio.sleep(0)
+
+    asyncio.run(run())
+
+    assert bridge._ocr_direct_tasks == set()
+    assert bridge._ocr_direct_tasks_by_group == {}
+
+
+def test_wait_ocr_context_tasks_filters_by_group(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    group_a = 975805598
+    group_b = 781423661
+    bridge.TARGET_GROUP_ID = group_a
+    bridge.ALLOWED_GROUP_IDS = {group_a, group_b}
+    bridge.OCR_TRIGGER_MODE = "direct_and_context"
+    slow_started = asyncio.Event()
+    release_slow = asyncio.Event()
+
+    async def fake_fetch(ref, **kwargs):
+        if "slow" in ref.url:
+            slow_started.set()
+            await release_slow.wait()
+        return media_fetch.MediaFetchResult(ref=ref, status="ok", content=b"image", content_type="image/png")
+
+    monkeypatch.setattr(bridge.media_fetch, "fetch_onebot_image", fake_fetch)
+    monkeypatch.setattr(bridge, "build_ocr_provider", lambda: vision.MockVisionProvider(text="跨群上下文OCR"))
+
+    async def run():
+        result_a = await bridge.onebot_event(FakeRequest(make_image_context_event(message_id=1401, group_id=group_a, url="https://cdn.example.test/slow.png", text="A群发图")))
+        assert result_a["ignored"] == "not_at_me"
+        await asyncio.wait_for(slow_started.wait(), timeout=1)
+
+        result_b = await bridge.onebot_event(FakeRequest(make_image_context_event(message_id=1402, group_id=group_b, url="https://cdn.example.test/fast.png", text="B群发图")))
+        assert result_b["ignored"] == "not_at_me"
+        await asyncio.wait_for(bridge.wait_ocr_context_tasks(group_b), timeout=0.5)
+        await asyncio.sleep(0)
+
+        assert "跨群上下文OCR" in list(bridge.recent_messages_for_group(group_b))[0]["text"]
+        assert "跨群上下文OCR" not in list(bridge.recent_messages_for_group(group_a))[0]["text"]
+        assert any(not task.done() for task in bridge._ocr_context_tasks_by_group[group_a])
+
+        release_slow.set()
+        await asyncio.wait_for(bridge.wait_ocr_context_tasks(), timeout=1)
+        await asyncio.sleep(0)
+
+    asyncio.run(run())
+
+    assert bridge._ocr_context_tasks == set()
+    assert bridge._ocr_context_tasks_by_group == {}
 
 
 def test_direct_ocr_processes_multiple_images_concurrently(monkeypatch):
