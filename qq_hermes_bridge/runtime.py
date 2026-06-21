@@ -569,6 +569,10 @@ def group_id_from_event(event: dict[str, Any], default: int | None = TARGET_GROU
     return onebot.group_id_from_event(event, default=default)
 
 
+def required_group_id_from_event(event: dict[str, Any]) -> int | None:
+    return onebot.group_id_from_event(event, default=None)
+
+
 def is_allowed_group(event: dict[str, Any]) -> bool:
     return onebot.is_allowed_group(event, allowed_group_ids=ALLOWED_GROUP_IDS)
 
@@ -4496,11 +4500,12 @@ async def prometheus_metrics() -> PlainTextResponse:
     return PlainTextResponse(metrics.generate_latest(), media_type=metrics.CONTENT_TYPE)
 
 
-def select_command_action(event: dict[str, Any], user_text: str) -> dict[str, Any] | None:
+def select_command_action(event: dict[str, Any], user_text: str, group_id: int | None = None) -> dict[str, Any] | None:
+    route_group_id = group_id if group_id is not None else group_id_from_event(event)
     return handlers.command_action_for_text(
         user_text,
         event=event,
-        group_id=group_id_from_event(event),
+        group_id=route_group_id,
         is_context_command_fn=is_context_command,
         is_jrrp_command_fn=is_jrrp_command,
         sender_name_fn=_sender_name,
@@ -4544,11 +4549,12 @@ async def execute_command_action(group_id: int | None, event: dict[str, Any], co
     return result
 
 
-def select_proactive_route_action(event: dict[str, Any]) -> dict[str, Any]:
+def select_proactive_route_action(event: dict[str, Any], group_id: int | None = None) -> dict[str, Any]:
+    route_group_id = group_id if group_id is not None else group_id_from_event(event)
     return handlers.proactive_action_for_non_direct_reply(
         event,
-        proactive=update_proactive_score(event),
-        group_id=group_id_from_event(event),
+        proactive=update_proactive_score(event, group_id=route_group_id),
+        group_id=route_group_id,
         enqueue_reply_intent_fn=enqueue_reply_intent,
         log_fn=log,
     )
@@ -4559,17 +4565,19 @@ def select_direct_route_action(
     user_text: str,
     media_context: str = "",
     *,
+    group_id: int | None = None,
     ocr_task: asyncio.Task | None = None,
     base_context_text: str = "",
     message_identity: dict[str, str] | None = None,
 ) -> dict[str, Any]:
+    route_group_id = group_id if group_id is not None else group_id_from_event(event)
     return handlers.direct_action_for_event(
         event,
         user_text=user_text,
         skip_unclear_mentions=SKIP_UNCLEAR_MENTIONS,
         should_skip_unclear_mention_fn=should_skip_unclear_mention,
         should_rate_limit_fn=should_rate_limit_direct_enqueue,
-        group_id_fn=group_id_from_event,
+        group_id_fn=lambda _event: route_group_id,
         is_reply_to_me_fn=is_reply_to_me,
         is_at_me_fn=is_at_me,
         is_name_mention_fn=is_name_mention,
@@ -4612,12 +4620,23 @@ async def onebot_event(req: Request) -> dict[str, Any]:
         return {"ok": True, "ignored": "duplicate_event"}
     precheck = handlers.precheck_group_message(event, is_allowed_group_fn=is_allowed_group)
     if precheck is not None:
+        missing_group_id = event.get("post_type") == "message" and event.get("message_type") == "group" and required_group_id_from_event(event) is None
+        if missing_group_id:
+            increment_runtime_counter("ignored_total")
+            runtime_route_decision("ignored", interaction_id=interaction_id, group_id=None, user_hash=runtime_user_hash(event.get("user_id")), reason="missing_group_id", duration_ms=runtime_elapsed_ms(request_start))
+            maybe_log_runtime_summary()
+            return {"ok": True, "ignored": "missing_group_id"}
         increment_runtime_counter("ignored_total")
         runtime_route_decision("ignored", interaction_id=interaction_id, group_id=event.get("group_id"), user_hash=runtime_user_hash(event.get("user_id")), reason=precheck.get("ignored", "precheck"), duration_ms=runtime_elapsed_ms(request_start))
         maybe_log_runtime_summary()
         return precheck
 
-    group_id = group_id_from_event(event)
+    group_id = required_group_id_from_event(event)
+    if group_id is None:
+        increment_runtime_counter("ignored_total")
+        runtime_route_decision("ignored", interaction_id=interaction_id, group_id=None, user_hash=runtime_user_hash(event.get("user_id")), reason="missing_group_id", duration_ms=runtime_elapsed_ms(request_start))
+        maybe_log_runtime_summary()
+        return {"ok": True, "ignored": "missing_group_id"}
     content_analysis_log(
         "inbound_message",
         group_id,
@@ -4627,10 +4646,9 @@ async def onebot_event(req: Request) -> dict[str, Any]:
     )
 
     user_text = message_to_text(event.get("message"))
-    command_action = select_command_action(event, user_text)
+    command_action = select_command_action(event, user_text, group_id)
     if command_action is not None:
         remember_message_and_schedule_context_ocr(event)
-        group_id = group_id_from_event(event)
         command_action["interaction_id"] = interaction_id
         runtime_route_decision("command", interaction_id=interaction_id, group_id=group_id, user_hash=runtime_user_hash(event.get("user_id")), command=command_action.get("command") or command_action.get("trigger"), trigger=command_action.get("trigger"), duration_ms=runtime_elapsed_ms(request_start))
         result = await execute_command_action(group_id, event, command_action)
@@ -4639,17 +4657,17 @@ async def onebot_event(req: Request) -> dict[str, Any]:
 
     if not should_trigger_direct_reply(event):
         remember_message_and_schedule_context_ocr(event)
-        action = select_proactive_route_action(event)
+        action = select_proactive_route_action(event, group_id)
         proactive_score = action.get("proactive_score") or (action.get("intent") or {}).get("proactive", {}).get("score")
         proactive_payload = (action.get("intent") or {}).get("proactive") or {}
         if action.get("kind") == "process_reply_intent":
             increment_runtime_counter("proactive_triggers")
-            runtime_route_decision("proactive", interaction_id=interaction_id, group_id=event.get("group_id"), user_hash=runtime_user_hash(event.get("user_id")), score=proactive_payload.get("score"), reasons=proactive_payload.get("reasons", []), blocked=proactive_payload.get("blocked", ""), queued=True, duration_ms=runtime_elapsed_ms(request_start))
+            runtime_route_decision("proactive", interaction_id=interaction_id, group_id=group_id, user_hash=runtime_user_hash(event.get("user_id")), score=proactive_payload.get("score"), reasons=proactive_payload.get("reasons", []), blocked=proactive_payload.get("blocked", ""), queued=True, duration_ms=runtime_elapsed_ms(request_start))
             result = await execute_route_action(action)
             maybe_log_runtime_summary()
             return result
         increment_runtime_counter("ignored_total")
-        runtime_route_decision("ignored", interaction_id=interaction_id, group_id=event.get("group_id"), user_hash=runtime_user_hash(event.get("user_id")), reason=action.get("ignored", "not_at_me"), blocked=action.get("blocked", ""), score=proactive_score, duration_ms=runtime_elapsed_ms(request_start))
+        runtime_route_decision("ignored", interaction_id=interaction_id, group_id=group_id, user_hash=runtime_user_hash(event.get("user_id")), reason=action.get("ignored", "not_at_me"), blocked=action.get("blocked", ""), score=proactive_score, duration_ms=runtime_elapsed_ms(request_start))
         maybe_log_runtime_summary()
         return action
 
@@ -4662,6 +4680,7 @@ async def onebot_event(req: Request) -> dict[str, Any]:
         event,
         user_text,
         "（当前消息没有图片识别结果）",
+        group_id=group_id,
         ocr_task=ocr_task,
         base_context_text=base_context_text,
         message_identity=message_identity,
@@ -4670,12 +4689,12 @@ async def onebot_event(req: Request) -> dict[str, Any]:
         ocr_task.cancel()
     if action.get("kind") == "process_reply_intent":
         increment_runtime_counter("direct_requests")
-        runtime_route_decision("direct", interaction_id=interaction_id, group_id=event.get("group_id"), user_hash=runtime_user_hash(event.get("user_id")), trigger=(action.get("intent") or {}).get("trigger", "at"), queued=True, duration_ms=runtime_elapsed_ms(request_start))
+        runtime_route_decision("direct", interaction_id=interaction_id, group_id=group_id, user_hash=runtime_user_hash(event.get("user_id")), trigger=(action.get("intent") or {}).get("trigger", "at"), queued=True, duration_ms=runtime_elapsed_ms(request_start))
         result = await execute_route_action(action)
         maybe_log_runtime_summary()
         return result
     increment_runtime_counter("ignored_total")
-    runtime_route_decision("ignored", interaction_id=interaction_id, group_id=event.get("group_id"), user_hash=runtime_user_hash(event.get("user_id")), reason=action.get("ignored", "direct_not_queued"), duration_ms=runtime_elapsed_ms(request_start))
+    runtime_route_decision("ignored", interaction_id=interaction_id, group_id=group_id, user_hash=runtime_user_hash(event.get("user_id")), reason=action.get("ignored", "direct_not_queued"), duration_ms=runtime_elapsed_ms(request_start))
     maybe_log_runtime_summary()
     return action
 

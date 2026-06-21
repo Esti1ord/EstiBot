@@ -1,3 +1,4 @@
+import asyncio
 import importlib.util
 from pathlib import Path
 
@@ -33,6 +34,17 @@ def test_missing_group_id_is_not_allowed():
     del event["group_id"]
 
     assert bridge.is_allowed_group(event) is False
+    assert bridge.required_group_id_from_event(event) is None
+    assert bridge.group_id_from_event(event) == bridge.TARGET_GROUP_ID
+
+
+def test_invalid_group_id_required_helper_does_not_use_default_fallback():
+    bridge = load_bridge_module()
+    event = make_event("not-a-group")
+
+    assert bridge.is_allowed_group(event) is False
+    assert bridge.required_group_id_from_event(event) is None
+    assert bridge.group_id_from_event(event) == bridge.TARGET_GROUP_ID
 
 
 def test_second_group_does_not_receive_global_people_profiles(tmp_path):
@@ -62,6 +74,158 @@ def test_default_group_still_receives_global_people_profiles(tmp_path):
     prompt = bridge.build_prompt(make_event(975805598, "武汉怎么样"), "武汉怎么样")
 
     assert "旧群的武汉资料" in prompt
+
+
+
+def configure_route_bridge(bridge):
+    bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
+    bridge.USER_COOLDOWN_SECONDS = 0.0
+    bridge.MAX_PENDING_DIRECT_REPLIES = 20
+    bridge.DIRECT_COALESCE_WINDOW_MS = 0
+    bridge.PROACTIVE_TRIGGER_THRESHOLD = 70.0
+    bridge.PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP = {}
+    bridge.BOT_QQ = "3975680980"
+    bridge.ALLOWED_GROUP_IDS = {975805598, 781423661}
+    bridge._recent_messages_by_group.clear()
+    bridge._context_summaries_by_group.clear()
+    bridge._proactive_state_by_group.clear()
+    bridge._recent_activity_by_group.clear()
+    bridge._last_user_reply_at.clear()
+    bridge._processed_event_keys.clear()
+    bridge._processed_event_key_set.clear()
+    bridge._proactive_inflight_groups.clear()
+    bridge._direct_reply_inflight_groups.clear()
+    bridge._reply_queue_by_group.clear()
+    bridge._reply_workers_by_group.clear()
+    if hasattr(bridge, "_send_locks_by_group"):
+        bridge._send_locks_by_group.clear()
+    if hasattr(bridge, "_last_reply_at_by_group"):
+        bridge._last_reply_at_by_group.clear()
+    bridge._recent_outbound_by_group.clear()
+    bridge._outbound_inflight_by_group.clear()
+    bridge._recent_messages.clear()
+
+
+class FakeRequest:
+    def __init__(self, event):
+        self.event = event
+        self.headers = {}
+
+    async def json(self):
+        return self.event
+
+
+def test_onebot_missing_group_id_is_ignored_without_reply_side_effects(monkeypatch):
+    bridge = load_bridge_module()
+    configure_route_bridge(bridge)
+    event = make_event(975805598, text="会触发直接回复", user_id=222)
+    del event["group_id"]
+    calls = {"remember": 0, "direct_ocr": 0, "context_ocr": 0, "proactive": 0, "direct_action": 0, "worker": 0, "send": 0}
+
+    monkeypatch.setattr(bridge, "remember_message", lambda *args, **kwargs: calls.__setitem__("remember", calls["remember"] + 1))
+    monkeypatch.setattr(bridge, "schedule_direct_ocr_for_event", lambda *args, **kwargs: calls.__setitem__("direct_ocr", calls["direct_ocr"] + 1))
+    monkeypatch.setattr(bridge, "schedule_context_ocr_for_event", lambda *args, **kwargs: calls.__setitem__("context_ocr", calls["context_ocr"] + 1))
+    monkeypatch.setattr(bridge, "select_proactive_route_action", lambda *args, **kwargs: calls.__setitem__("proactive", calls["proactive"] + 1) or {"ok": True})
+    monkeypatch.setattr(bridge, "select_direct_route_action", lambda *args, **kwargs: calls.__setitem__("direct_action", calls["direct_action"] + 1) or {"kind": "process_reply_intent", "group_id": 975805598})
+    monkeypatch.setattr(bridge, "ensure_reply_worker", lambda *args, **kwargs: calls.__setitem__("worker", calls["worker"] + 1) or {"ok": True})
+
+    async def fake_send(*args, **kwargs):
+        calls["send"] += 1
+        return {"ok": True}
+
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+
+    result = asyncio.run(bridge.onebot_event(FakeRequest(event)))
+
+    assert result == {"ok": True, "ignored": "missing_group_id"}
+    assert calls == {"remember": 0, "direct_ocr": 0, "context_ocr": 0, "proactive": 0, "direct_action": 0, "worker": 0, "send": 0}
+    assert bridge._reply_queue_by_group == {}
+    assert bridge._recent_messages_by_group == {}
+
+
+def test_onebot_invalid_group_id_does_not_fallback_to_default_group(monkeypatch):
+    bridge = load_bridge_module()
+    configure_route_bridge(bridge)
+    event = make_event("not-a-group", text="会触发直接回复", user_id=333)
+    remembered = []
+    enqueued = []
+    sent = []
+
+    monkeypatch.setattr(bridge, "remember_message", lambda *args, **kwargs: remembered.append(args))
+    monkeypatch.setattr(bridge, "enqueue_reply_intent", lambda group_id, intent: enqueued.append((group_id, intent)) or {"queued": True, "kind": intent.get("kind"), "queue_size": 1})
+
+    async def fake_send(group_id, message):
+        sent.append((group_id, message))
+        return {"ok": True}
+
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+
+    result = asyncio.run(bridge.onebot_event(FakeRequest(event)))
+
+    assert result == {"ok": True, "ignored": "missing_group_id"}
+    assert remembered == []
+    assert enqueued == []
+    assert sent == []
+    assert bridge._reply_queue_by_group == {}
+    assert bridge._recent_messages_by_group == {}
+
+
+def test_proactive_route_uses_required_group_id_for_state(monkeypatch):
+    bridge = load_bridge_module()
+    configure_route_bridge(bridge)
+    bridge.PROACTIVE_TRIGGER_THRESHOLD = 1.0
+    event = make_event("not-a-group", text="精神状态不太行", user_id=444)
+    event["message"] = [{"type": "text", "data": {"text": "精神状态不太行"}}]
+    enqueued = []
+
+    monkeypatch.setattr(
+        bridge,
+        "enqueue_reply_intent",
+        lambda group_id, intent: enqueued.append((group_id, intent))
+        or {"queued": True, "kind": intent.get("kind"), "queue_size": 1},
+    )
+
+    action = bridge.select_proactive_route_action(event, group_id=781423661)
+
+    assert action["kind"] == "process_reply_intent"
+    assert action["group_id"] == 781423661
+    assert enqueued and enqueued[0][0] == 781423661
+    assert 781423661 in bridge._proactive_state_by_group
+    assert bridge.TARGET_GROUP_ID not in bridge._proactive_state_by_group
+
+
+def test_non_allowlisted_group_ignored_then_allowlisted_direct_reply_still_enqueues(monkeypatch):
+    bridge = load_bridge_module()
+    configure_route_bridge(bridge)
+    bridge.ALLOWED_GROUP_IDS = {975805598}
+    sent = []
+    prompts = []
+
+    def fake_run_hermes_raw(prompt, group_id=None, use_group_session=True, purpose="unknown"):
+        prompts.append((group_id, prompt))
+        return "允许群回答"
+
+    async def fake_send(group_id, message):
+        sent.append((group_id, message))
+        return {"ok": True}
+
+    monkeypatch.setattr(bridge, "run_hermes_raw", fake_run_hermes_raw)
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+
+    async def run_events():
+        ignored = await bridge.onebot_event(FakeRequest(make_event(781423661, text="不允许群", user_id=444)))
+        allowed = await bridge.onebot_event(FakeRequest(make_event(975805598, text="允许群", user_id=555)))
+        await bridge.wait_reply_worker(975805598)
+        return ignored, allowed
+
+    ignored, allowed = asyncio.run(run_events())
+
+    assert ignored == {"ok": True, "ignored": "other_group"}
+    assert allowed["queued"] is True
+    assert [group_id for group_id, _prompt in prompts] == [975805598]
+    assert sent == [(975805598, "允许群回答")]
+    assert 781423661 not in bridge._recent_messages_by_group
+    assert bridge.reply_queue_size(781423661) == 0
 
 
 def test_test_request_can_choose_group_id():
