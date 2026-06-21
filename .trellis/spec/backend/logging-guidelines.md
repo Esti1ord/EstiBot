@@ -670,6 +670,182 @@ emit_perf_stat(
 
 ---
 
+## Scenario: Group-scoped reply isolation runtime state
+
+### 1. Scope / Trigger
+
+- Trigger: Adding/changing reply queues, reply workers, outbound send rate limiting,
+  `/onebot` group routing, proactive/direct route helpers, OCR task scheduling/wait
+  helpers, or tests that mutate runtime globals.
+- Why: The bridge serves multiple allowlisted QQ groups from one runtime process. A
+  slow send, full queue, missing/invalid `group_id`, blocked worker, proactive
+  backlog, or OCR task in one group must not block or pollute another group.
+
+### 2. Signatures
+
+Runtime globals and helpers that participate in the group-shard contract:
+
+```python
+_reply_queue_by_group: dict[Any, deque[dict[str, Any]]]
+_reply_locks_by_group: dict[int, asyncio.Lock]
+_reply_workers_by_group: dict[int, asyncio.Task]
+_send_locks_by_group: dict[int, asyncio.Lock]
+_last_reply_at_by_group: dict[int, float]
+_ocr_direct_tasks: set[asyncio.Task]
+_ocr_context_tasks: set[asyncio.Task]
+_ocr_direct_tasks_by_group: dict[int, set[asyncio.Task]]
+_ocr_context_tasks_by_group: dict[int, set[asyncio.Task]]
+
+def required_group_id_from_event(event: dict[str, Any]) -> int | None: ...
+def group_id_from_event(event: dict[str, Any], default: int | None = TARGET_GROUP_ID) -> int | None: ...
+def send_lock_for_group(group_id: int) -> asyncio.Lock: ...
+async def send_group_msg_rate_limited(group_id: int, message: str, *, once: bool = False, duplicate_window: float = 30.0) -> tuple[dict[str, Any], bool]: ...
+def select_command_action(event: dict[str, Any], user_text: str, group_id: int | None = None) -> dict[str, Any] | None: ...
+def select_proactive_route_action(event: dict[str, Any], group_id: int | None = None) -> dict[str, Any]: ...
+def select_direct_route_action(event: dict[str, Any], user_text: str, media_context: str = "", *, group_id: int | None = None, ...) -> dict[str, Any]: ...
+def schedule_direct_ocr_for_event(event: dict[str, Any], *, base_text: str, identity: dict[str, str]) -> asyncio.Task | None: ...
+def schedule_context_ocr_for_event(event: dict[str, Any], *, base_text: str, identity: dict[str, str]) -> None: ...
+async def wait_ocr_direct_tasks(group_id: int | None = None) -> None: ...
+async def wait_ocr_context_tasks(group_id: int | None = None) -> None: ...
+```
+
+Compatibility globals such as `_lock`, `_last_reply_at`, global OCR task sets, and
+`group_id_from_event(..., default=TARGET_GROUP_ID)` may remain for legacy tests,
+admin/default paths, and broad waits; new reply-side routing must use the
+required/group-scoped helpers above.
+
+### 3. Contracts
+
+- A group is the unit of reply isolation. Direct/proactive queues, workers, reply
+  locks, send locks, send cooldown timestamps, proactive state, and OCR wait sets
+  must be keyed by `group_id` where they can block or mutate reply behavior.
+- Same-group outbound sends remain serialized and rate-limited by
+  `MIN_SECONDS_BETWEEN_REPLIES`; different groups must not share the send lock or
+  last-reply timestamp.
+- `/onebot` group-message reply routing must resolve `required_group_id_from_event()`
+  before any reply side effects. Missing/invalid `group_id` returns
+  `{"ok": True, "ignored": "missing_group_id"}` and must not remember messages,
+  schedule OCR, score proactive, enqueue replies, start workers, or send.
+- `group_id_from_event(..., default=TARGET_GROUP_ID)` remains acceptable only for
+  admin/test/default/persona compatibility paths, not as the source of truth for
+  reply routing side effects.
+- Route selection helpers that accept `group_id` must pass that explicit group id
+  into downstream scoring/enqueue code; do not let internal helpers recompute and
+  fallback from the event.
+- OCR scheduled tasks are tracked in both global sets and per-group sets. Done
+  callbacks remove tasks from both registries and remove empty group entries.
+- `wait_ocr_direct_tasks(group_id)` and `wait_ocr_context_tasks(group_id)` wait only
+  that group's tasks. `group_id=None` preserves the existing global wait behavior.
+- Runtime stats and metrics for this path may include low-cardinality statuses,
+  counts, durations, and optional safe numeric `group_id`; they must not include raw
+  chat text, prompts, OCR text, media URLs, provider URLs, tokens, or full provider
+  responses.
+
+### 4. Validation & Error Matrix
+
+| Condition | Expected behavior |
+|---|---|
+| Group A is inside send cooldown | Group A waits; group B can send immediately if its own cooldown permits |
+| Group A `send_group_msg()` is slow or blocked | Group B direct/proactive/command send is not blocked by group A's send lock |
+| Group A direct queue is full | Group B direct enqueue still succeeds when B's direct queue has capacity |
+| Group A direct worker/generation is slow | Group B direct worker can generate/send independently |
+| Group A worker generation or send fails | Group B worker drains and sends normally |
+| Group A has direct backlog | Group B proactive processing is not skipped as `direct_pending` |
+| Group event has missing or invalid `group_id` | Return `ignored="missing_group_id"` before reply/OCR/proactive side effects |
+| Group event is not allowlisted | Return the precheck ignore result and do not mutate allowlisted groups |
+| Direct/context OCR task in group A is slow | `wait_ocr_*_tasks(group_b)` returns after B's tasks only; A remains pending |
+| `wait_ocr_*_tasks(None)` is called | Wait all outstanding OCR tasks for backward-compatible global drain |
+
+### 5. Good/Base/Bad Cases
+
+- Good: `send_group_msg_rate_limited(781423661, msg)` uses
+  `send_lock_for_group(781423661)` and `_last_reply_at_by_group[781423661]`.
+- Good: `/onebot` computes `group_id = required_group_id_from_event(event)` once and
+  passes it into command/proactive/direct route helper calls.
+- Good: `select_proactive_route_action(event, group_id=781423661)` also calls
+  `update_proactive_score(event, group_id=781423661)` so proactive state is keyed to
+  the explicit route group.
+- Good: `schedule_direct_ocr_for_event()` registers a task in `_ocr_direct_tasks` and
+  `_ocr_direct_tasks_by_group[group_id]`, and the done callback cleans both.
+- Base: Admin/test/default file lookup may still call `group_id_from_event(event)`
+  with `TARGET_GROUP_ID` fallback when no reply side effects occur.
+- Bad: A helper calls `group_id_from_event(event)` internally during reply routing
+  and silently treats an invalid event as `TARGET_GROUP_ID`.
+- Bad: `wait_ocr_direct_tasks(group_b)` gathers every global OCR task and waits on a
+  slow image from group A.
+
+### 6. Tests Required
+
+- `tests/test_direct_reply_inflight.py` must assert same-group send serialization,
+  cross-group send independence, slow group A direct worker not blocking group B,
+  and group A worker generation/send failure not stopping group B drain.
+- `tests/test_group_isolation_review.py` must assert missing/invalid `group_id` is
+  ignored without reply/OCR/proactive side effects, non-allowlisted group events do
+  not affect allowlisted direct replies, and explicit proactive route group id keys
+  proactive state/enqueue correctly.
+- `tests/test_reply_queue_module.py` must assert group A direct queue capacity/full
+  condition does not affect group B enqueue/dequeue.
+- `tests/test_proactive_speaking.py` must assert another group's direct backlog does
+  not cause `direct_pending` for the current group's proactive intent.
+- `tests/test_bridge_ocr.py` must assert direct and context OCR waits are
+  group-filtered and global waits still drain all outstanding OCR tasks.
+- Runtime validation:
+  ```bash
+  ./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py
+  ./venv/bin/python -m pytest tests/test_direct_reply_inflight.py tests/test_group_isolation_review.py tests/test_reply_queue_module.py tests/test_proactive_speaking.py tests/test_bridge_ocr.py tests/test_admin_routes.py -q
+  ./venv/bin/python -m pytest tests -q
+  ```
+
+### 7. Wrong vs Correct
+
+#### Wrong
+
+```python
+async def send_group_msg_rate_limited(group_id: int, message: str) -> tuple[dict[str, Any], bool]:
+    async with _lock:
+        wait = MIN_SECONDS_BETWEEN_REPLIES - (time.time() - _last_reply_at)
+        if wait > 0:
+            await asyncio.sleep(wait)
+        data = await send_group_msg(group_id, message)
+```
+
+This serializes every group behind one process-wide lock/timestamp.
+
+#### Correct
+
+```python
+async def send_group_msg_rate_limited(group_id: int, message: str) -> tuple[dict[str, Any], bool]:
+    async with send_lock_for_group(group_id):
+        last_reply_at = _last_reply_at_by_group.get(group_id, 0.0)
+        wait = MIN_SECONDS_BETWEEN_REPLIES - (time.time() - last_reply_at)
+        if wait > 0:
+            await asyncio.sleep(wait)
+        data = await send_group_msg(group_id, message)
+        if send_group_msg_succeeded(data):
+            _last_reply_at_by_group[group_id] = time.time()
+```
+
+#### Wrong
+
+```python
+async def wait_ocr_direct_tasks(group_id: int | None = None) -> None:
+    await asyncio.gather(*list(_ocr_direct_tasks), return_exceptions=True)
+```
+
+This ignores `group_id` and can block one group's test/admin wait on another group's
+slow OCR task.
+
+#### Correct
+
+```python
+async def wait_ocr_direct_tasks(group_id: int | None = None) -> None:
+    tasks = list(_ocr_direct_tasks if group_id is None else _ocr_direct_tasks_by_group.get(group_id) or ())
+    if tasks:
+        await asyncio.gather(*tasks, return_exceptions=True)
+```
+
+---
+
 ## Safe Fields to Log/Export
 
 - Counts, durations, statuses, route decisions, queue sizes, and component names.
