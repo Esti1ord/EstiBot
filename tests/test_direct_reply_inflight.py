@@ -321,6 +321,106 @@ def test_direct_send_failure_log_does_not_include_response_or_reply_text(monkeyp
     assert "response" not in failure_log
 
 
+def test_slow_group_direct_worker_does_not_block_other_group_direct_send(monkeypatch):
+    import threading
+
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.ALLOWED_GROUP_IDS = {975805598, 781423661}
+    release_group_a = threading.Event()
+    group_a_started = threading.Event()
+    sent = []
+
+    def fake_run_direct(prompt, group_id=None, use_group_session=True, purpose="unknown", strong=False):
+        if group_id == 975805598:
+            group_a_started.set()
+            release_group_a.wait(1.0)
+            return "A回答"
+        return "B回答"
+
+    async def fake_send(group_id, message):
+        sent.append((group_id, message))
+        return {"ok": True}
+
+    monkeypatch.setattr(bridge, "run_direct_hermes_raw", fake_run_direct)
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+
+    async def run_two_groups():
+        group_a_task = asyncio.create_task(
+            bridge.onebot_event(FakeRequest(make_at_event(group_id=975805598, text="Esti A慢问题", user_id=1, message_id=9101)))
+        )
+        try:
+            await asyncio.to_thread(group_a_started.wait, 0.5)
+            assert group_a_started.is_set()
+            group_b = await bridge.onebot_event(FakeRequest(make_at_event(group_id=781423661, text="Esti B问题", user_id=2, message_id=9201)))
+
+            group_b_timeout = False
+            try:
+                group_b_worker = bridge._reply_workers_by_group.get(781423661)
+                assert group_b_worker is not None
+                await asyncio.wait_for(asyncio.shield(group_b_worker), timeout=0.5)
+            except asyncio.TimeoutError:
+                group_b_timeout = True
+            sent_before_release = list(sent)
+            if group_b_timeout:
+                raise AssertionError("group B direct worker did not drain while group A generation was blocked")
+            return group_b, sent_before_release
+        finally:
+            release_group_a.set()
+            await group_a_task
+            await asyncio.wait_for(bridge.wait_reply_worker(975805598), timeout=1.0)
+            if 781423661 in bridge._reply_workers_by_group:
+                await asyncio.wait_for(bridge.wait_reply_worker(781423661), timeout=1.0)
+
+    group_b, sent_before_release = asyncio.run(run_two_groups())
+
+    assert group_b["queued"] is True
+    assert sent_before_release == [(781423661, "[CQ:reply,id=9201]B回答")]
+    assert sent == [(781423661, "[CQ:reply,id=9201]B回答"), (975805598, "[CQ:reply,id=9101]A回答")]
+
+
+def test_group_worker_generation_and_send_failure_does_not_stop_other_group_drain(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.ALLOWED_GROUP_IDS = {975805598, 781423661}
+    calls = []
+    sent = []
+
+    def fake_run_direct(prompt, group_id=None, use_group_session=True, purpose="unknown", strong=False):
+        calls.append((group_id, purpose))
+        if group_id == 975805598 and purpose == "direct_reply":
+            raise RuntimeError("group A generation failed")
+        return "B回答"
+
+    async def fake_send(group_id, message):
+        sent.append((group_id, message))
+        if group_id == 975805598:
+            return {"status_code": 500, "error": "send_failed"}
+        return {"ok": True}
+
+    monkeypatch.setattr(bridge, "run_direct_hermes_raw", fake_run_direct)
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+
+    async def run_two_groups():
+        results = await asyncio.gather(
+            bridge.onebot_event(FakeRequest(make_at_event(group_id=975805598, text="Esti A失败", user_id=1, message_id=9301))),
+            bridge.onebot_event(FakeRequest(make_at_event(group_id=781423661, text="Esti B正常", user_id=2, message_id=9401))),
+        )
+        await asyncio.gather(
+            bridge.wait_reply_worker(975805598),
+            bridge.wait_reply_worker(781423661),
+        )
+        return results
+
+    results = asyncio.run(run_two_groups())
+
+    assert all(result["queued"] is True for result in results)
+    assert (781423661, "[CQ:reply,id=9401]B回答") in sent
+    assert any(group_id == 975805598 and "没有油烧了谁给我加加油" in message for group_id, message in sent)
+    assert bridge.reply_queue_size(781423661) == 0
+    assert bridge.reply_worker_idle(781423661) is True
+
+
 def test_direct_reply_empty_hermes_output_sends_visible_failure_notice(monkeypatch):
     bridge = load_bridge_module()
     configure_bridge(bridge)

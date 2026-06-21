@@ -26,6 +26,29 @@ def test_enqueue_dequeue_prioritizes_direct_fifo_over_proactive():
     assert reply_queue.dequeue(1, queues=queues, max_pending_replies=2, proactive_rate_limit_max_replies=2) is None
 
 
+def test_direct_queue_capacity_is_group_scoped():
+    queues = {}
+
+    def enqueue_direct(group_id, item_id):
+        return reply_queue.enqueue(
+            group_id,
+            {"kind": "direct", "id": item_id, "event": {"group_id": group_id, "user_id": item_id}},
+            queues=queues,
+            max_pending_replies=2,
+            proactive_rate_limit_max_replies=2,
+            max_pending_direct_replies=2,
+        )
+
+    assert enqueue_direct(1, "a1") == {"queued": True, "kind": "direct", "queue_size": 1, "queue_limit": 2}
+    assert enqueue_direct(1, "a2") == {"queued": True, "kind": "direct", "queue_size": 2, "queue_limit": 2}
+    assert enqueue_direct(1, "a3") == {"queued": False, "reason": "reply_queue_full", "kind": "direct", "queue_size": 2, "queue_limit": 2}
+
+    assert enqueue_direct(2, "b1") == {"queued": True, "kind": "direct", "queue_size": 1, "queue_limit": 2}
+    assert reply_queue.size_by_kind(1, "direct", queues=queues, max_pending_replies=2, proactive_rate_limit_max_replies=2, max_pending_direct_replies=2) == 2
+    assert reply_queue.size_by_kind(2, "direct", queues=queues, max_pending_replies=2, proactive_rate_limit_max_replies=2, max_pending_direct_replies=2) == 1
+    assert reply_queue.dequeue(2, queues=queues, max_pending_replies=2, proactive_rate_limit_max_replies=2, max_pending_direct_replies=2)["id"] == "b1"
+
+
 def test_enqueue_replaces_oldest_proactive_when_proactive_queue_is_full():
     queues = {}
 

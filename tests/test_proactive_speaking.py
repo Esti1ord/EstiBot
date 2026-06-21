@@ -681,6 +681,54 @@ def test_distinct_proactive_reply_after_bot_history_still_sends(monkeypatch):
     assert sent == [(975805598, "那还是先看晚上吃什么")]
 
 
+def test_other_group_direct_backlog_does_not_skip_proactive_as_direct_pending(monkeypatch):
+    bridge = load_bridge_module()
+    configure_proactive(bridge)
+    bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
+    sent = []
+    calls = []
+
+    bridge.enqueue_reply_intent(
+        975805598,
+        {
+            "kind": "direct",
+            "event": make_event(group_id=975805598, user_id=1, text="Esti A积压"),
+            "user_text": "Esti A积压",
+            "trigger": "at",
+        },
+    )
+
+    monkeypatch.setattr(
+        bridge,
+        "revalidate_proactive_score",
+        lambda group_id, proactive_data, now=None: {"should_trigger": True, "score": 99, "reasons": ["hot"], "blocked": ""},
+    )
+    monkeypatch.setattr(bridge, "run_proactive_reply", lambda event, reasons: calls.append((event.get("group_id"), reasons)) or "B主动回答")
+
+    async def fake_send(group_id, message):
+        sent.append((group_id, message))
+        return {"ok": True}
+
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+
+    result = asyncio.run(
+        bridge.process_proactive_reply_intent(
+            781423661,
+            {
+                "kind": "proactive",
+                "event": make_event(group_id=781423661, user_id=2, text="B热闹话题"),
+                "proactive": {"should_trigger": True, "score": 99, "reasons": ["hot"]},
+            },
+        )
+    )
+
+    assert result["proactive_replied"] is True
+    assert result.get("ignored") != "direct_pending"
+    assert calls == [(781423661, ["hot"])]
+    assert sent == [(781423661, "B主动回答")]
+    assert bridge.reply_queue_size_by_kind(975805598, "direct") == 1
+
+
 def test_queued_proactive_revalidates_cooldown_before_generation(monkeypatch):
     bridge = load_bridge_module()
     configure_proactive(bridge)
