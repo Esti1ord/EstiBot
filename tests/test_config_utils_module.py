@@ -43,8 +43,21 @@ def test_parse_group_str_map_accepts_colon_and_equals_and_ignores_bad_items():
     assert config_utils.parse_group_str_map("1=deepseek-v4-flash，2:openai-gpt,bad,qq=x,3=") == {1: "deepseek-v4-flash", 2: "openai-gpt"}
 
 
+def test_load_config_defaults_to_current_target_group(tmp_path, monkeypatch):
+    monkeypatch.delenv("TARGET_GROUP_ID", raising=False)
+    monkeypatch.delenv("GROUP_IDS", raising=False)
+    monkeypatch.delenv("ALLOWED_GROUP_IDS", raising=False)
+    monkeypatch.setenv("GROUP_LIST_FILE", str(tmp_path / "missing-groups.txt"))
+
+    loaded = bridge_config.load_config(tmp_path)
+
+    assert loaded.target_group_id == config_utils.DEFAULT_TARGET_GROUP_ID
+    assert config_utils.DEFAULT_TARGET_GROUP_ID in loaded.allowed_group_ids
+    assert loaded.default_persona_file == loaded.group_config_dir / str(config_utils.DEFAULT_TARGET_GROUP_ID) / "persona.md"
+
+
 def test_load_config_includes_prometheus_flags(tmp_path, monkeypatch):
-    monkeypatch.setenv("GROUP_IDS", "975805598")
+    monkeypatch.setenv("GROUP_IDS", "975688631")
     monkeypatch.delenv("PROMETHEUS_ENABLED", raising=False)
     monkeypatch.delenv("PROMETHEUS_INCLUDE_GROUP_ID_LABEL", raising=False)
 
@@ -63,7 +76,7 @@ def test_load_config_includes_prometheus_flags(tmp_path, monkeypatch):
 
 
 def test_load_config_includes_reply_speed_knob_defaults_and_overrides(tmp_path, monkeypatch):
-    monkeypatch.setenv("GROUP_IDS", "975805598")
+    monkeypatch.setenv("GROUP_IDS", "975688631")
     for name in (
         "DIRECT_PROMPT_PROFILE",
         "DIRECT_PROMPT_TOTAL_BUDGET_CHARS",
@@ -133,7 +146,7 @@ def test_load_config_includes_reply_speed_knob_defaults_and_overrides(tmp_path, 
 
 
 def test_load_config_disables_punctuation_style_by_default(tmp_path, monkeypatch):
-    monkeypatch.setenv("GROUP_IDS", "975805598")
+    monkeypatch.setenv("GROUP_IDS", "975688631")
     monkeypatch.delenv("PUNCTUATION_STYLE_ENABLED", raising=False)
 
     loaded = bridge_config.load_config(tmp_path)
@@ -148,7 +161,7 @@ def test_load_config_disables_punctuation_style_by_default(tmp_path, monkeypatch
 
 
 def test_load_config_prefers_primary_and_vice_aliases_over_legacy_envs(tmp_path, monkeypatch):
-    monkeypatch.setenv("GROUP_IDS", "975805598")
+    monkeypatch.setenv("GROUP_IDS", "975688631")
     monkeypatch.setenv("PRIMARY_CHAT_MODEL", "alias-primary-text")
     monkeypatch.setenv("PRIMARY_CHAT_MODEL_PROVIDER", "custom")
     monkeypatch.setenv("PRIMARY_CHAT_MODEL_BASE_URL", "https://chat.example.test/v1")
@@ -203,7 +216,7 @@ def test_load_config_prefers_primary_and_vice_aliases_over_legacy_envs(tmp_path,
 
 
 def test_load_config_supports_custom_chat_aliases_for_primary_text(tmp_path, monkeypatch):
-    monkeypatch.setenv("GROUP_IDS", "975805598")
+    monkeypatch.setenv("GROUP_IDS", "975688631")
     for name in (
         "PRIMARY_CHAT_MODEL_URL",
         "PRIMARY_CHAT_MODEL_BASE_URL",
@@ -240,7 +253,7 @@ def test_load_config_supports_custom_chat_aliases_for_primary_text(tmp_path, mon
 
 
 def test_load_config_prefers_primary_chat_aliases_over_custom_aliases(tmp_path, monkeypatch):
-    monkeypatch.setenv("GROUP_IDS", "975805598")
+    monkeypatch.setenv("GROUP_IDS", "975688631")
     monkeypatch.setenv("PRIMARY_CHAT_MODEL_PROVIDER", "custom")
     monkeypatch.setenv("PRIMARY_CHAT_MODEL", "primary-chat-model")
     monkeypatch.setenv("PRIMARY_CHAT_MODEL_URL", "")
@@ -260,7 +273,7 @@ def test_load_config_prefers_primary_chat_aliases_over_custom_aliases(tmp_path, 
 
 
 def test_load_config_supports_local_image_model_aliases_for_primary_ocr(tmp_path, monkeypatch):
-    monkeypatch.setenv("GROUP_IDS", "975805598")
+    monkeypatch.setenv("GROUP_IDS", "975688631")
     monkeypatch.delenv("PRIMARY_OCR_MODEL_PROVIDER", raising=False)
     monkeypatch.delenv("PRIMARY_OCR_MODEL", raising=False)
     monkeypatch.delenv("PRIMARY_OCR_MODEL_URL", raising=False)
@@ -303,7 +316,7 @@ def test_load_dotenv_sets_missing_values_without_overwriting_existing(tmp_path, 
 
 
 def test_load_config_includes_text_and_ocr_fallback_defaults(tmp_path, monkeypatch):
-    monkeypatch.setenv("GROUP_IDS", "975805598")
+    monkeypatch.setenv("GROUP_IDS", "975688631")
     for name in (
         "PRIMARY_CHAT_MODEL",
         "PRIMARY_CHAT_MODEL_PROVIDER",

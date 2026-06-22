@@ -5,6 +5,7 @@ import os
 import re
 from pathlib import Path
 
+DEFAULT_TARGET_GROUP_ID = 975688631
 DEFAULT_PRIMARY_CHAT_MODEL = "deepseekv4flash"
 DEFAULT_PRIMARY_CHAT_PROVIDER = "custom"
 DEFAULT_FALLBACK_CHAT_MODEL = "deepseekv4flash"

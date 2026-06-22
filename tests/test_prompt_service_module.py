@@ -4,7 +4,7 @@ from qq_hermes_bridge import prompt_service
 def test_render_prompt_preserves_section_order_and_metadata():
     request = prompt_service.PromptRequest(
         kind="direct",
-        group_id=975805598,
+        group_id=975688631,
         date_context="当前日期：2026-06-08",
         sections=[
             prompt_service.PromptSection(
@@ -33,7 +33,7 @@ def test_render_prompt_preserves_section_order_and_metadata():
     assert rendered.char_count == len(rendered.text)
     assert rendered.text.index("## 当前消息") < rendered.text.index("## 基础人设")
     assert "类型：direct" in rendered.text
-    assert "群号：975805598" in rendered.text
+    assert "群号：975688631" in rendered.text
     assert "来源：current_message" in rendered.text
     assert "优先级：critical" in rendered.text
     assert "使用说明：本次回复的核心任务。" in rendered.text
@@ -45,7 +45,7 @@ def test_render_prompt_preserves_section_order_and_metadata():
 
 
 DIRECT_PROMPT_KWARGS = dict(
-    group_id=975805598,
+    group_id=975688631,
     date_context="当前日期：2026-06-08（周一，CST+0800）",
     context_summaries="- 昨天大家聊了火锅",
     recent_context="[1] 发言人：甲（QQ: 1）\n[1] 内容：晚上吃啥",
@@ -90,7 +90,7 @@ def test_build_direct_prompt_request_sections_and_metadata():
     request = prompt_service.build_direct_prompt_request(**DIRECT_PROMPT_KWARGS)
 
     assert request.kind == "direct"
-    assert request.group_id == 975805598
+    assert request.group_id == 975688631
     assert [section.key for section in request.sections] == [
         "runtime_date",
         "summary_context",
@@ -144,7 +144,7 @@ def test_build_direct_prompt_renders_existing_direct_guidance():
 
 
 PROACTIVE_PROMPT_KWARGS = dict(
-    group_id=975805598,
+    group_id=975688631,
     date_context="当前日期：2026-06-08（周一，CST+0800）",
     context_summaries="- 大家刚才在聊晚饭",
     recent_context="高权重：最近群友消息\n[高权重 1] 内容：有人吃火锅吗",

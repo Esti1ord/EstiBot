@@ -215,7 +215,7 @@ def parse_group_float_map(raw: str) -> dict[int, float]:
 
 
 def load_group_ids(target_group_id: int | None = None, group_list_file: Path | None = None) -> set[int]:
-    resolved_target_group_id = int(os.getenv("TARGET_GROUP_ID", "975805598")) if target_group_id is None else int(target_group_id)
+    resolved_target_group_id = int(os.getenv("TARGET_GROUP_ID", str(config_utils.DEFAULT_TARGET_GROUP_ID))) if target_group_id is None else int(target_group_id)
     if group_list_file is None:
         default_base_dir = Path(__file__).resolve().parent.parent
         group_config_dir = Path(os.getenv("GROUP_CONFIG_DIR", str(default_base_dir / "groups")))
@@ -265,7 +265,7 @@ def load_config(base_dir: Path | None = None) -> Config:
 
     load_dotenv(resolved_base_dir / ".env")
 
-    target_group_id = int(os.getenv("TARGET_GROUP_ID", "975805598"))
+    target_group_id = int(os.getenv("TARGET_GROUP_ID", str(config_utils.DEFAULT_TARGET_GROUP_ID)))
     group_config_dir = Path(os.getenv("GROUP_CONFIG_DIR", str(resolved_base_dir / "groups")))
     group_list_file = Path(os.getenv("GROUP_LIST_FILE", str(group_config_dir / "groups.txt")))
     allowed_group_ids = load_group_ids(target_group_id, group_list_file)

@@ -13,7 +13,7 @@ def load_bridge_module():
     return module
 
 
-def make_event(group_id=975805598, user_id=111, nickname="群友", text="消息", self_id=3975680980):
+def make_event(group_id=975688631, user_id=111, nickname="群友", text="消息", self_id=3975680980):
     return {
         "post_type": "message",
         "message_type": "group",
@@ -55,7 +55,7 @@ def configure_proactive(bridge):
         bridge._reply_workers_by_group.clear()
 
 
-async def run_event_and_drain(bridge, request, group_id=975805598):
+async def run_event_and_drain(bridge, request, group_id=975688631):
     result = await bridge.onebot_event(request)
     await bridge.wait_reply_worker(group_id)
     return result
@@ -92,10 +92,10 @@ def test_proactive_score_uses_sliding_window_and_is_group_scoped():
     bridge = load_bridge_module()
     configure_proactive(bridge)
 
-    bridge.update_proactive_score(make_event(group_id=975805598, text="精神状态"), now=1000)
-    first = bridge.proactive_state_for_group(975805598)["score"]
-    bridge.update_proactive_score(make_event(group_id=975805598, text="普通消息"), now=1300)
-    later = bridge.proactive_state_for_group(975805598)["score"]
+    bridge.update_proactive_score(make_event(group_id=975688631, text="精神状态"), now=1000)
+    first = bridge.proactive_state_for_group(975688631)["score"]
+    bridge.update_proactive_score(make_event(group_id=975688631, text="普通消息"), now=1300)
+    later = bridge.proactive_state_for_group(975688631)["score"]
 
     assert later < first + 1.0
     assert bridge.proactive_state_for_group(781423661)["score"] == 0.0
@@ -110,7 +110,7 @@ def test_proactive_trigger_blocked_by_cooldown_only():
         make_event(user_id=2, text="00港大男，可以找到六段实习吗"),
         make_event(user_id=3, text="00江西男，可以找到0彩礼小仙女吗"),
     ]
-    state = bridge.proactive_state_for_group(975805598)
+    state = bridge.proactive_state_for_group(975688631)
     state["last_proactive_at"] = 1000.0
 
     result = None
@@ -129,7 +129,7 @@ def test_proactive_group_cooldown_does_not_block_direct_or_commands(monkeypatch)
     configure_proactive(bridge)
     bridge.PROACTIVE_GROUP_COOLDOWN_SECONDS = 10.0
     bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
-    bridge.proactive_state_for_group(975805598)["last_proactive_at"] = 1000.0
+    bridge.proactive_state_for_group(975688631)["last_proactive_at"] = 1000.0
     sent = []
 
     async def fake_send(group_id, message):
@@ -152,7 +152,7 @@ def test_proactive_group_cooldown_does_not_block_direct_or_commands(monkeypatch)
     result = asyncio.run(run_event_and_drain(bridge, DirectRequest()))
 
     assert result["queued"] is True
-    assert sent == [(975805598, "[CQ:reply,id=2026060301]直回不进主动冷却")]
+    assert sent == [(975688631, "[CQ:reply,id=2026060301]直回不进主动冷却")]
 
 
 def test_proactive_prompt_is_separate_and_context_first():
@@ -160,8 +160,8 @@ def test_proactive_prompt_is_separate_and_context_first():
     configure_proactive(bridge)
     bridge._recent_messages_by_group.clear()
     bridge._context_summaries_by_group.clear()
-    bridge.recent_messages_for_group(975805598).append({"user_id": 1, "name": "甲", "text": "今天群里全员低电量"})
-    bridge.context_summaries_for_group(975805598).append("大家刚才在聊精神状态和吃什么。")
+    bridge.recent_messages_for_group(975688631).append({"user_id": 1, "name": "甲", "text": "今天群里全员低电量"})
+    bridge.context_summaries_for_group(975688631).append("大家刚才在聊精神状态和吃什么。")
     event = make_event(text="有没有人救一下")
 
     prompt = bridge.build_proactive_prompt(event, ["topic:精神状态", "open_question"])
@@ -190,7 +190,7 @@ def test_proactive_prompt_logs_section_diagnostics(monkeypatch):
 
     record = next(item for item in logs if item["type"] == "prompt_rendered")
     assert record["kind"] == "proactive"
-    assert record["group_id"] == 975805598
+    assert record["group_id"] == 975688631
     assert record["char_count"] == len(prompt)
     assert record["truncated_sections"] == ["summary_context"]
     summary = next(section for section in record["sections"] if section["key"] == "summary_context")
@@ -206,7 +206,7 @@ def test_proactive_context_decay_prioritizes_recent_human_messages():
     bridge = load_bridge_module()
     configure_proactive(bridge)
     bridge._recent_messages_by_group.clear()
-    group_id = 975805598
+    group_id = 975688631
     bridge.remember_message(make_event(group_id=group_id, user_id=1, nickname="甲", text="旧话题：精神状态不太行"))
     bridge.remember_bot_reply(group_id, "精神状态这个梗我刚才接过了", 3975680980)
     bridge.remember_message(make_event(group_id=group_id, user_id=2, nickname="乙", text="刚刚开始聊火锅了"))
@@ -235,10 +235,10 @@ def test_proactive_context_decay_prioritizes_recent_human_messages():
 def test_mark_proactive_replied_resets_score_and_counts_day():
     bridge = load_bridge_module()
     configure_proactive(bridge)
-    state = bridge.proactive_state_for_group(975805598)
+    state = bridge.proactive_state_for_group(975688631)
     state["score"] = 20.0
 
-    bridge.mark_proactive_replied(975805598, now=1000.0)
+    bridge.mark_proactive_replied(975688631, now=1000.0)
 
     assert state["score"] == 0.0
     assert state["last_proactive_at"] == 1000.0
@@ -268,8 +268,8 @@ def test_non_at_group_message_can_trigger_proactive_reply(monkeypatch):
     result = asyncio.run(run_event_and_drain(bridge, FakeRequest()))
 
     assert result["queued"] is True
-    assert sent == [(975805598, "这群今天像集体低电量。")]
-    context = bridge.format_recent_context(975805598)
+    assert sent == [(975688631, "这群今天像集体低电量。")]
+    context = bridge.format_recent_context(975688631)
     assert "发言人：Esti（QQ: 3975680980，机器人）" in context
     assert "内容：这群今天像集体低电量。" in context
 
@@ -311,8 +311,8 @@ def test_proactive_uses_generic_hermes_when_direct_only_knobs_are_set(monkeypatc
     result = asyncio.run(run_event_and_drain(bridge, FakeRequest()))
 
     assert result["queued"] is True
-    assert sent == [(975805598, "这群今天像集体低电量。")]
-    assert hermes_calls == [{"group_id": 975805598, "use_group_session": False, "purpose": "proactive_reply"}]
+    assert sent == [(975688631, "这群今天像集体低电量。")]
+    assert hermes_calls == [{"group_id": 975688631, "use_group_session": False, "purpose": "proactive_reply"}]
 
 
 def test_duplicate_onebot_events_do_not_send_duplicate_proactive_replies(monkeypatch):
@@ -340,7 +340,7 @@ def test_duplicate_onebot_events_do_not_send_duplicate_proactive_replies(monkeyp
 
     assert first["queued"] is True
     assert second["ignored"] == "duplicate_event"
-    assert sent == [(975805598, "这群今天像集体低电量。")]
+    assert sent == [(975688631, "这群今天像集体低电量。")]
 
 
 def test_parallel_proactive_triggers_are_queued_not_dropped(monkeypatch):
@@ -375,7 +375,7 @@ def test_parallel_proactive_triggers_are_queued_not_dropped(monkeypatch):
             bridge.onebot_event(FakeRequest(make_event(user_id=1, text="精神状态不太行"))),
             bridge.onebot_event(FakeRequest(make_event(user_id=2, text="有没有人救一下"))),
         )
-        await bridge.wait_reply_worker(975805598)
+        await bridge.wait_reply_worker(975688631)
         return results
 
     results = asyncio.run(run_two())
@@ -411,13 +411,13 @@ def test_parallel_identical_proactive_replies_suppress_duplicate_send(monkeypatc
             bridge.onebot_event(FakeRequest(make_event(user_id=1, text="气溶质上"))),
             bridge.onebot_event(FakeRequest(make_event(user_id=2, text="气溶质上"))),
         )
-        await bridge.wait_reply_worker(975805598)
+        await bridge.wait_reply_worker(975688631)
         return results
 
     results = asyncio.run(run_two())
 
     assert all(r.get("queued") for r in results)
-    assert sent == [(975805598, "气溶质上听着像把姓氏学做成了化学题")]
+    assert sent == [(975688631, "气溶质上听着像把姓氏学做成了化学题")]
 
 
 def test_proactive_reply_handles_realtime_topic_without_search_notice(monkeypatch):
@@ -444,7 +444,7 @@ def test_proactive_reply_handles_realtime_topic_without_search_notice(monkeypatc
 
     assert result["queued"] is True
     assert result["worker"] in {"scheduled", "already_running"}
-    assert sent == [(975805598, "还没官宣 先别急")]
+    assert sent == [(975688631, "还没官宣 先别急")]
 
 
 def test_proactive_rate_limit_allows_at_most_six_replies_per_minute():
@@ -452,8 +452,8 @@ def test_proactive_rate_limit_allows_at_most_six_replies_per_minute():
     configure_proactive(bridge)
     bridge.PROACTIVE_GROUP_COOLDOWN_SECONDS = 0.0
     for i in range(6):
-        assert bridge.can_send_proactive_now(975805598, now=1000.0 + i * 5) == ""
-        bridge.mark_proactive_replied(975805598, now=1000.0 + i * 5)
+        assert bridge.can_send_proactive_now(975688631, now=1000.0 + i * 5) == ""
+        bridge.mark_proactive_replied(975688631, now=1000.0 + i * 5)
 
     result = bridge.update_proactive_score(make_event(user_id=1, text="00年成都男，可以找到有深圳房子的本地人吗"), now=1030.0)
     assert result["should_trigger"] is False
@@ -510,7 +510,7 @@ def test_non_at_estilord_message_sends_direct_qq_reply(monkeypatch):
     result = asyncio.run(run_event_and_drain(bridge, FakeRequest()))
 
     assert result["queued"] is True
-    assert sent == [(975805598, "[CQ:reply,id=987654]我在，怎么了")]
+    assert sent == [(975688631, "[CQ:reply,id=987654]我在，怎么了")]
 
 
 def test_name_trigger_records_metadata_but_keeps_rate_limit():
@@ -524,7 +524,7 @@ def test_name_trigger_records_metadata_but_keeps_rate_limit():
     assert any(r.startswith("name:") for r in result["reasons"])
 
     for i in range(bridge.PROACTIVE_RATE_LIMIT_MAX_REPLIES):
-        bridge.mark_proactive_replied(975805598, now=1000.0 + i)
+        bridge.mark_proactive_replied(975688631, now=1000.0 + i)
     result = bridge.update_proactive_score(make_event(text="bot 出来一下"), now=1030.0)
     assert result["should_trigger"] is False
     assert result["blocked"] == "rate_limit"
@@ -535,7 +535,7 @@ def test_proactive_daily_limit_blocks_even_after_high_score_or_name_trigger():
     configure_proactive(bridge)
     bridge.PROACTIVE_TRIGGER_THRESHOLD = 1.0
     bridge.PROACTIVE_DAILY_LIMIT_PER_GROUP = 1
-    state = bridge.proactive_state_for_group(975805598)
+    state = bridge.proactive_state_for_group(975688631)
     state["daily_count"] = 1
     state["score"] = 100.0
 
@@ -551,7 +551,7 @@ def test_proactive_daily_limit_zero_disables_cap():
     configure_proactive(bridge)
     bridge.PROACTIVE_TRIGGER_THRESHOLD = 1.0
     bridge.PROACTIVE_DAILY_LIMIT_PER_GROUP = 0
-    state = bridge.proactive_state_for_group(975805598)
+    state = bridge.proactive_state_for_group(975688631)
     state["daily_count"] = 999
     state["score"] = 100.0
 
@@ -575,7 +575,7 @@ def test_proactive_reply_treats_silent_marker_as_silent_and_uses_no_session(monk
     reply = bridge.run_proactive_reply(make_event(text="普通热闹消息"), ["burst"])
 
     assert reply == ""
-    assert calls[0]["group_id"] == 975805598
+    assert calls[0]["group_id"] == 975688631
     assert calls[0]["use_group_session"] is False
     assert calls[0]["purpose"] == "proactive_reply"
 
@@ -615,7 +615,7 @@ def test_proactive_reply_repeated_recent_bot_wording_is_silent(monkeypatch):
     bridge = load_bridge_module()
     configure_proactive(bridge)
     bridge._recent_messages_by_group.clear()
-    bridge.remember_bot_reply(975805598, "这群今天像集体低电量", 3975680980)
+    bridge.remember_bot_reply(975688631, "这群今天像集体低电量", 3975680980)
     monkeypatch.setattr(bridge, "run_hermes_raw", lambda *args, **kwargs: "这群今天像集体低电量。")
 
     reply = bridge.run_proactive_reply(make_event(text="又开始热闹了"), ["burst"])
@@ -630,7 +630,7 @@ def test_proactive_trigger_with_repeated_bot_wording_does_not_send(monkeypatch):
     bridge.PROACTIVE_GROUP_COOLDOWN_SECONDS = 0.0
     bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
     bridge._recent_messages_by_group.clear()
-    bridge.remember_bot_reply(975805598, "这群今天像集体低电量", 3975680980)
+    bridge.remember_bot_reply(975688631, "这群今天像集体低电量", 3975680980)
     sent = []
     monkeypatch.setattr(bridge, "run_hermes_raw", lambda *args, **kwargs: "这群今天像集体低电量。")
 
@@ -659,7 +659,7 @@ def test_distinct_proactive_reply_after_bot_history_still_sends(monkeypatch):
     bridge.PROACTIVE_GROUP_COOLDOWN_SECONDS = 0.0
     bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
     bridge._recent_messages_by_group.clear()
-    bridge.remember_bot_reply(975805598, "这群今天像集体低电量", 3975680980)
+    bridge.remember_bot_reply(975688631, "这群今天像集体低电量", 3975680980)
     sent = []
     monkeypatch.setattr(bridge, "run_hermes_raw", lambda *args, **kwargs: "那还是先看晚上吃什么")
 
@@ -678,7 +678,7 @@ def test_distinct_proactive_reply_after_bot_history_still_sends(monkeypatch):
     result = asyncio.run(run_event_and_drain(bridge, FakeRequest()))
 
     assert result["queued"] is True
-    assert sent == [(975805598, "那还是先看晚上吃什么")]
+    assert sent == [(975688631, "那还是先看晚上吃什么")]
 
 
 def test_other_group_direct_backlog_does_not_skip_proactive_as_direct_pending(monkeypatch):
@@ -729,17 +729,18 @@ def test_other_group_direct_backlog_does_not_skip_proactive_as_direct_pending(mo
     assert bridge.reply_queue_size_by_kind(975805598, "direct") == 1
 
 
+
 def test_queued_proactive_revalidates_cooldown_before_generation(monkeypatch):
     bridge = load_bridge_module()
     configure_proactive(bridge)
     bridge.PROACTIVE_GROUP_COOLDOWN_SECONDS = 20.0
     bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
-    bridge.proactive_state_for_group(975805598)["last_proactive_at"] = 1000.0
+    bridge.proactive_state_for_group(975688631)["last_proactive_at"] = 1000.0
     monkeypatch.setattr(bridge.time, "time", lambda: 1005.0)
     monkeypatch.setattr(bridge, "run_proactive_reply", lambda event, reasons: (_ for _ in ()).throw(AssertionError("blocked proactive intent must not generate")))
 
     result = asyncio.run(bridge.process_proactive_reply_intent(
-        975805598,
+        975688631,
         {"kind": "proactive", "event": make_event(text="普通热闹消息"), "proactive": {"score": 20.0, "reasons": ["burst"]}},
     ))
 
@@ -768,7 +769,7 @@ def test_queued_proactive_revalidates_sliding_window_before_generation(monkeypat
     monkeypatch.setattr(bridge, "run_proactive_reply", lambda event, reasons: (_ for _ in ()).throw(AssertionError("stale proactive intent must not generate")))
 
     result = asyncio.run(bridge.process_proactive_reply_intent(
-        975805598,
+        975688631,
         {"kind": "proactive", "event": events[-1], "proactive": queued_proactive},
     ))
 
@@ -822,7 +823,7 @@ def test_group_specific_proactive_threshold_overrides_global_threshold():
     bridge = load_bridge_module()
     configure_proactive(bridge)
     bridge.PROACTIVE_TRIGGER_THRESHOLD = 70.0
-    bridge.PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP = {781423661: 999.0, 975805598: 70.0}
+    bridge.PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP = {781423661: 999.0, 975688631: 70.0}
     bridge.PROACTIVE_GROUP_COOLDOWN_SECONDS = 0.0
 
     hang_events = [
@@ -837,9 +838,9 @@ def test_group_specific_proactive_threshold_overrides_global_threshold():
     assert hang["should_trigger"] is False
 
     ning_events = [
-        make_event(group_id=975805598, user_id=1, text="00年成都男，可以找到有深圳房子的本地人吗"),
-        make_event(group_id=975805598, user_id=2, text="00港大男，可以找到六段实习吗"),
-        make_event(group_id=975805598, user_id=3, text="00江西男，可以找到0彩礼小仙女吗"),
+        make_event(group_id=975688631, user_id=1, text="00年成都男，可以找到有深圳房子的本地人吗"),
+        make_event(group_id=975688631, user_id=2, text="00港大男，可以找到六段实习吗"),
+        make_event(group_id=975688631, user_id=3, text="00江西男，可以找到0彩礼小仙女吗"),
     ]
     ning = None
     for i, event in enumerate(ning_events):
@@ -851,7 +852,7 @@ def test_group_specific_proactive_threshold_overrides_global_threshold():
 def test_parse_group_thresholds_env_format():
     bridge = load_bridge_module()
 
-    parsed = bridge.parse_group_float_map("781423661=999,975805598:16, bad, 123=oops")
+    parsed = bridge.parse_group_float_map("781423661=999,975688631:16, bad, 123=oops")
 
-    assert parsed == {781423661: 999.0, 975805598: 16.0}
+    assert parsed == {781423661: 999.0, 975688631: 16.0}
 

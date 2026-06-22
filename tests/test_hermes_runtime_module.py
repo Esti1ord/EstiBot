@@ -13,7 +13,7 @@ def test_build_hermes_cmd_adds_group_session_model_provider_and_source():
         hermes_bin="hermes",
         group_sessions_enabled=True,
         group_session_prefix="qq-group",
-        target_group_id=975805598,
+        target_group_id=975688631,
         hermes_model="chat-model",
         hermes_provider="chat-provider",
     )
@@ -32,7 +32,7 @@ def test_build_hermes_cmd_removes_null_bytes_from_prompt():
         hermes_bin="hermes",
         group_sessions_enabled=False,
         group_session_prefix="qq-group",
-        target_group_id=975805598,
+        target_group_id=975688631,
     )
 
     assert cmd[:4] == ["hermes", "chat", "-q", "前后"]
@@ -146,7 +146,7 @@ def test_build_hermes_cmd_maps_official_chinese_provider_alias_to_deepseek():
         hermes_bin="hermes",
         group_sessions_enabled=False,
         group_session_prefix="qq-group",
-        target_group_id=975805598,
+        target_group_id=975688631,
         hermes_model="deepseek-v4-flash",
         hermes_provider="官方",
     )

@@ -30,11 +30,11 @@ def make_event(group_id, text="你好", user_id=111, nickname="提问者"):
 def test_context_cache_persists_groups_separately(tmp_path):
     bridge = load_bridge_module()
     bridge.CONTEXT_CACHE_FILE = tmp_path / "recent_context.jsonl"
-    bridge.ALLOWED_GROUP_IDS = {975805598, 781423661}
+    bridge.ALLOWED_GROUP_IDS = {975688631, 781423661}
     bridge._recent_messages.clear()
     bridge._recent_messages_by_group.clear()
 
-    bridge.remember_message(make_event(975805598, "旧群缓存", nickname="旧群人"))
+    bridge.remember_message(make_event(975688631, "旧群缓存", nickname="旧群人"))
     bridge.remember_message(make_event(781423661, "新群缓存", nickname="新群人"))
     bridge.save_context_cache()
 
@@ -42,7 +42,7 @@ def test_context_cache_persists_groups_separately(tmp_path):
     bridge._recent_messages_by_group.clear()
     bridge.load_context_cache()
 
-    old_context = bridge.format_recent_context(975805598)
+    old_context = bridge.format_recent_context(975688631)
     new_context = bridge.format_recent_context(781423661)
     assert "旧群缓存" in old_context
     assert "新群缓存" not in old_context
@@ -54,9 +54,9 @@ def test_cooldown_is_separated_by_group():
     bridge = load_bridge_module()
     bridge.USER_COOLDOWN_SECONDS = 30
     bridge._last_user_reply_at.clear()
-    bridge.mark_user_replied(975805598, 123, now=1000.0)
+    bridge.mark_user_replied(975688631, 123, now=1000.0)
 
-    limited_same_group, _ = bridge.should_rate_limit(975805598, 123, now=1005.0)
+    limited_same_group, _ = bridge.should_rate_limit(975688631, 123, now=1005.0)
     limited_other_group, _ = bridge.should_rate_limit(781423661, 123, now=1005.0)
 
     assert limited_same_group is True

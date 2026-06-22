@@ -30,7 +30,7 @@ def make_event(group_id, text="你好", user_id=111, nickname="提问者"):
 
 def test_missing_group_id_is_not_allowed():
     bridge = load_bridge_module()
-    event = make_event(975805598)
+    event = make_event(975688631)
     del event["group_id"]
 
     assert bridge.is_allowed_group(event) is False
@@ -71,7 +71,7 @@ def test_default_group_still_receives_global_people_profiles(tmp_path):
     bridge.PERSONA_FILE.write_text("默认人格", encoding="utf-8")
     bridge.PEOPLE_FILE.write_text("""# people\n\n## 1\n- 昵称：武汉人\n- 标签：武汉\n- 经历/背景：旧群的武汉资料。\n""", encoding="utf-8")
 
-    prompt = bridge.build_prompt(make_event(975805598, "武汉怎么样"), "武汉怎么样")
+    prompt = bridge.build_prompt(make_event(975688631, "武汉怎么样"), "武汉怎么样")
 
     assert "旧群的武汉资料" in prompt
 

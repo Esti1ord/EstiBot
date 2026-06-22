@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import inspect
 import ipaddress
 import json
 import os
@@ -58,7 +59,7 @@ def _api_key_env_name(*, explicit_names: tuple[str, ...], raw_names: tuple[str, 
 
 load_dotenv(BASE_DIR / ".env")
 
-TARGET_GROUP_ID = int(os.getenv("TARGET_GROUP_ID", "975805598"))
+TARGET_GROUP_ID = int(os.getenv("TARGET_GROUP_ID", str(config_utils.DEFAULT_TARGET_GROUP_ID)))
 GROUP_CONFIG_DIR = Path(os.getenv("GROUP_CONFIG_DIR", str(BASE_DIR / "groups")))
 GROUP_LIST_FILE = Path(os.getenv("GROUP_LIST_FILE", str(GROUP_CONFIG_DIR / "groups.txt")))
 
@@ -3119,6 +3120,42 @@ def run_hermes(prompt: str, group_id: int | None = None, use_group_session: bool
     return finalize_reply(raw)
 
 
+def _call_run_hermes_raw_for_direct(
+    prompt: str,
+    group_id: int | None = None,
+    *,
+    use_group_session: bool = True,
+    purpose: str = "direct_reply",
+) -> str:
+    run_callable = run_hermes_raw
+    try:
+        signature = inspect.signature(run_callable)
+    except (TypeError, ValueError):
+        try:
+            return run_callable(prompt, group_id, use_group_session=use_group_session, purpose=purpose)
+        except TypeError as exc:
+            message = str(exc)
+            if "unexpected keyword argument" not in message or "purpose" not in message:
+                raise
+            return run_callable(prompt, group_id, use_group_session=use_group_session)
+
+    accepts_purpose = False
+    for parameter in signature.parameters.values():
+        if parameter.kind is inspect.Parameter.VAR_KEYWORD:
+            accepts_purpose = True
+            break
+        if parameter.name == "purpose" and parameter.kind in {
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+            inspect.Parameter.KEYWORD_ONLY,
+        }:
+            accepts_purpose = True
+            break
+
+    if accepts_purpose:
+        return run_callable(prompt, group_id, use_group_session=use_group_session, purpose=purpose)
+    return run_callable(prompt, group_id, use_group_session=use_group_session)
+
+
 def run_direct_hermes_raw(
     prompt: str,
     group_id: int | None = None,
@@ -3138,12 +3175,12 @@ def run_direct_hermes_raw(
             ).get("text")
             or ""
         )
-    try:
-        return run_hermes_raw(prompt, group_id, use_group_session=use_group_session, purpose=purpose)
-    except TypeError as exc:
-        if "purpose" not in str(exc):
-            raise
-        return run_hermes_raw(prompt, group_id, use_group_session=use_group_session)
+    return _call_run_hermes_raw_for_direct(
+        prompt,
+        group_id,
+        use_group_session=use_group_session,
+        purpose=purpose,
+    )
 
 
 def direct_retry_prompt(prompt: str) -> str:

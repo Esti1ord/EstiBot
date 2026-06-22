@@ -24,7 +24,7 @@ def test_at_segment_with_name_matches_people_profile(tmp_path):
     event = {
         "post_type": "message",
         "message_type": "group",
-        "group_id": 975805598,
+        "group_id": 975688631,
         "user_id": 111,
         "self_id": 3975680980,
         "sender": {"nickname": "提问者"},
@@ -54,7 +54,7 @@ def test_cq_at_with_qq_keeps_at_name_from_people_profile(tmp_path):
     event = {
         "post_type": "message",
         "message_type": "group",
-        "group_id": 975805598,
+        "group_id": 975688631,
         "user_id": 111,
         "self_id": 3975680980,
         "sender": {"nickname": "提问者"},

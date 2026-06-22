@@ -13,7 +13,7 @@ def load_bridge_module():
     return module
 
 
-def make_event(text="今天新闻是真的吗", group_id=975805598, user_id=111, self_id=3975680980):
+def make_event(text="今天新闻是真的吗", group_id=975688631, user_id=111, self_id=3975680980):
     return {
         "post_type": "message",
         "message_type": "group",
@@ -29,12 +29,12 @@ def test_persona_is_split_into_base_and_group_prompt(tmp_path):
     bridge = load_bridge_module()
     bridge.BASE_PERSONA_FILE = tmp_path / "base_persona.md"
     bridge.GROUP_CONFIG_DIR = tmp_path / "groups"
-    group_dir = bridge.GROUP_CONFIG_DIR / "975805598"
+    group_dir = bridge.GROUP_CONFIG_DIR / "975688631"
     group_dir.mkdir(parents=True)
     bridge.BASE_PERSONA_FILE.write_text("基础人设：像朋友。", encoding="utf-8")
     (group_dir / "persona.md").write_text("本群提示：足球群。", encoding="utf-8")
 
-    combined = bridge.persona_bundle_for_prompt(975805598)
+    combined = bridge.persona_bundle_for_prompt(975688631)
 
     assert "基础人设：像朋友。" in combined
     assert "本群提示：足球群。" in combined
@@ -45,7 +45,7 @@ def test_build_prompt_labels_base_and_group_persona(tmp_path):
     bridge = load_bridge_module()
     bridge.BASE_PERSONA_FILE = tmp_path / "base_persona.md"
     bridge.GROUP_CONFIG_DIR = tmp_path / "groups"
-    group_dir = bridge.GROUP_CONFIG_DIR / "975805598"
+    group_dir = bridge.GROUP_CONFIG_DIR / "975688631"
     group_dir.mkdir(parents=True)
     bridge.BASE_PERSONA_FILE.write_text("基础人设：Esti。", encoding="utf-8")
     (group_dir / "persona.md").write_text("本群提示：技术群。", encoding="utf-8")
@@ -150,6 +150,31 @@ def test_proactive_prompt_does_not_inject_search_context():
     assert "转会还未官宣" not in prompt
 
 
+def test_reply_prompts_allow_any_search_skill_without_injected_search_results():
+    bridge = load_bridge_module()
+
+    direct_prompt = bridge.build_prompt(make_event(text="这条最新比赛延期消息是真的吗"), "这条最新比赛延期消息是真的吗")
+    proactive_prompt = bridge.build_proactive_prompt(make_event(text="这个最新转会瓜好像很真"), ["topic:足球"])
+
+    assert "any-search-skill" in direct_prompt
+    assert "主动调用 any-search-skill" in direct_prompt
+    assert "不需要用户明确说“搜/查”" in direct_prompt
+    assert "普通聊天不要声称自己正在联网搜索" not in direct_prompt
+    assert "不要声称已搜索或编造" not in direct_prompt
+
+    assert "any-search-skill" in proactive_prompt
+    assert "触发信号只代表候选热度，不代表必须发言" in proactive_prompt
+    assert "没有自然插入点、没有值得补的一句" in proactive_prompt
+    assert "必须先调用 any-search-skill" in proactive_prompt
+    assert "不要因为可以搜索而提高插话积极性" in proactive_prompt
+    assert "不要声称已联网、已实时查询或已查官方结果" not in proactive_prompt
+
+    for prompt in [direct_prompt, proactive_prompt]:
+        assert "联网搜索结果" not in prompt
+        assert "官方确认比赛延期" not in prompt
+        assert "转会还未官宣" not in prompt
+
+
 def test_jrrp_keyword_sends_deterministic_once_per_day_without_llm(monkeypatch, tmp_path):
     bridge = load_bridge_module()
     bridge.JRRP_STATE_FILE = tmp_path / "jrrp_state.json"
@@ -157,8 +182,14 @@ def test_jrrp_keyword_sends_deterministic_once_per_day_without_llm(monkeypatch, 
     bridge.JRRP_RESULTS_FILE.write_text("""
 {
   "levels": [
-    {"name": "天选之人", "min": 100, "max": 100, "faces": ["✧*｡٩(ˊᗜˋ*)و✧*｡"], "comments": ["今日运势突破上限，随机数都在偏爱你。"]},
-    {"name": "小吉", "min": 60, "max": 74, "faces": ["(・ω・)ノ"], "comments": ["小有好运，适合做点轻松的事。"]}
+    {
+      "name": "测试吉",
+      "min": 0,
+      "max": 100,
+      "faces": ["(・ω・)ノ"],
+      "comments": ["测试评语：稳定覆盖全部分数。"],
+      "fortunes": ["测试签：稳中求进。"]
+    }
   ]
 }
 """.strip(), encoding="utf-8")
@@ -202,6 +233,8 @@ def test_jrrp_keyword_sends_deterministic_once_per_day_without_llm(monkeypatch, 
     assert sent[0][1].startswith("@曲 今日人品：")
     assert "/100" in sent[0][1]
     assert "判定：" in sent[0][1]
+    assert "签文：" in sent[0][1]
+    assert "测试签" in sent[0][1]
     assert "种子" not in sent[0][1]
     assert "2026060221052544866989" not in sent[0][1]
     assert sent[1][1] == "你今日已经抽过了"
@@ -256,11 +289,14 @@ def test_direct_only_knobs_do_not_affect_jrrp_command(monkeypatch, tmp_path):
     assert sent[0][1].startswith("@曲 今日人品：")
     assert hermes_calls == []
 
+
 def test_jrrp_command_requires_exact_message():
     bridge = load_bridge_module()
 
     assert bridge.is_jrrp_command("jrrp") is True
     assert bridge.is_jrrp_command("JRRP") is True
+    assert bridge.is_jrrp_command("jrro") is True
+    assert bridge.is_jrrp_command("JRRO") is True
     assert bridge.is_jrrp_command(" jrrp ") is True
     assert bridge.is_jrrp_command("今天jrrp") is False
     assert bridge.is_jrrp_command("jrrp一下") is False

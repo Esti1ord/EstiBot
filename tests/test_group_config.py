@@ -17,11 +17,11 @@ def load_bridge_module(monkeypatch, group_file: Path):
 
 def test_group_ids_can_be_loaded_from_config_file(tmp_path, monkeypatch):
     group_file = tmp_path / "groups.txt"
-    group_file.write_text("# comments ok\n975805598\n781423661 # 宁群\n123456789\n\n", encoding="utf-8")
+    group_file.write_text("# comments ok\n975688631\n781423661 # 宁群\n123456789\n\n", encoding="utf-8")
 
     bridge = load_bridge_module(monkeypatch, group_file)
 
-    assert {975805598, 781423661, 123456789}.issubset(bridge.ALLOWED_GROUP_IDS)
+    assert {975688631, 781423661, 123456789}.issubset(bridge.ALLOWED_GROUP_IDS)
     assert bridge.is_allowed_group({"group_id": 123456789}) is True
     assert bridge.is_allowed_group({"group_id": 111111111}) is False
 

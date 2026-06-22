@@ -21,7 +21,7 @@ class FakeRequest:
         return self.event
 
 
-def make_event(text="普通消息", *, at=False, group_id=975805598, user_id=111, message_id=1):
+def make_event(text="普通消息", *, at=False, group_id=975688631, user_id=111, message_id=1):
     message = []
     if at:
         message.append({"type": "at", "data": {"qq": "3975680980"}})
@@ -87,10 +87,10 @@ def test_direct_reply_analysis_records_user_context_and_final_reply(monkeypatch)
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
     event = make_event("Esti 你怎么看 Cookie: p_skey=secret", at=True, message_id=702)
 
-    result = asyncio.run(bridge.process_direct_reply_intent(975805598, {"kind": "direct", "event": event, "user_text": "Esti 你怎么看 Cookie: p_skey=secret", "trigger": "at"}))
+    result = asyncio.run(bridge.process_direct_reply_intent(975688631, {"kind": "direct", "event": event, "user_text": "Esti 你怎么看 Cookie: p_skey=secret", "trigger": "at"}))
 
     assert result["replied"] is True
-    assert sent == [(975805598, "[CQ:reply,id=702]可以，先看最近一句。")]
+    assert sent == [(975688631, "[CQ:reply,id=702]可以，先看最近一句。")]
     kinds = [r["kind"] for r in records]
     assert "direct_generation_start" in kinds
     assert "direct_reply_sent" in kinds

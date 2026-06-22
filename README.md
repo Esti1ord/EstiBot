@@ -143,6 +143,25 @@ cp .env.example .env
 已导出的 shell/systemd 环境变量 > 根目录 .env > 代码或脚本默认值
 ```
 
+`.env.example` 和本机 `.env` 按同一套功能分区维护，方便只改相关 section：
+
+| Section | 主要变量 | 说明 |
+|---|---|---|
+| Core project and bridge server | `QQ_HERMES_*`, `BRIDGE_URL` | 项目路径、Python 路径和 bridge HTTP 入口 |
+| Bot identity and group files | `BOT_QQ`, `TARGET_GROUP_ID`, `GROUP_IDS`, `GROUP_CONFIG_DIR` | 机器人 QQ、允许群、群资料目录；`ALLOWED_GROUP_IDS` 仍作为旧别名兼容 |
+| OneBot / NapCat integration | `ONEBOT_HTTP_URL`, `ONEBOT_ACCESS_TOKEN`, `BRIDGE_INBOUND_TOKEN` | Bridge 与 NapCat/OneBot 的双向 token，不要混用 |
+| Hermes CLI and text model routing | `HERMES_*`, `PRIMARY_CHAT_*`, `VICE_CHAT_*`, `CUSTOM_*` | 文本模型主/备路由、Hermes CLI、group session 和兼容别名 |
+| Prompt and reply behavior | `MAX_PROMPT_CHARS`, `DIRECT_PROMPT_PROFILE`, `DIRECT_PROMPT_TOTAL_BUDGET_CHARS`, `MAX_REPLY_CHARS`, `MAX_PENDING_*`, cooldowns | 回复长度、direct prompt 速度档位、队列、冷却、资料匹配 |
+| Context management | `CONTEXT_*` | 最近上下文、摘要和本地持久化 |
+| OCR / image recognition | `OCR_*`, `PRIMARY_OCR_*`, `VICE_OCR_*`, `IMAGE_MODEL_*` | 图片理解开关、provider、限制、缓存和隐私行为 |
+| Self-learning system | `SELF_LEARNING_*` | 群内风格学习，默认关闭，数据保存在私有群目录 |
+| Proactive speaking | `PROACTIVE_*` | 主动发言热度、限速、关键词、夜间模式和敏感词冷却 |
+| Logging, metrics, and analytics | `RUNTIME_STATS_*`, `PROMETHEUS_*`, `PERF_OBS_*`, `CONTENT_ANALYSIS_*` | 内容安全统计、Prometheus 和敏感内容分析日志 |
+| JRRP command | `JRRP_*` | 今日人品本地状态和结果文件 |
+| NapCat Docker | `NAPCAT_*`, `DOCKER` | `start-napcat-docker.sh` 使用的容器配置 |
+| QQ Docs sync | `QQ_DOCS_*` | 腾讯文档同步 `people.md` 的本地 cookie、目标和状态路径 |
+| Optional local integrations | `WEB_SEARCH_*`, provider API keys | 本地辅助集成变量；真实 key 只放 `.env` 或 systemd EnvironmentFile |
+
 最少需要确认这些项：
 
 ```dotenv
@@ -388,6 +407,7 @@ Direct 回复（被 @ 或回复机器人消息）的 prompt 按优先级组织�
 - **当前消息和最近上下文优先**：旧摘要、自学习、人设都是辅助，不能让模型被旧话题带偏
 - **时间权重**：最新 6 条消息权重高于较早消息
 - **低权重信息预算控制**：每个 section 有字符预算，防止过长内容挤占任务
+- **Direct 快速档位**：默认 `DIRECT_PROMPT_PROFILE=fast` 会保留当前消息、引用/回复目标、最近上下文、回复策略、图片识别结果和基础人设，但裁掉部分低优先级资料/样例 section，并配合 `DIRECT_PROMPT_TOTAL_BUDGET_CHARS` 控制总字符数；需要完整上下文时可设为 `rich`，或用 `auto` 让短消息走 fast、长消息走 rich。
 - **截断保护**：重要 section（如最近上下文）截断时保留头部指导语和尾部最新消息
 
 ### Proactive 主动发言 Prompt 结构
@@ -665,13 +685,13 @@ Bridge 不会对每条消息都调用模型。消息会先经过路由判断，�
 - 用户使用 QQ “回复”功能回复机器人上一条消息；
 - 文本命中配置的机器人名字/昵称，如 `Esti`、`机器人` 等。
 
-direct 消息会进入每群 direct 队列，由 worker 顺序处理，并尽量用 QQ reply 形式回到原消息：
+direct 消息会进入每群 direct 队列，由 worker 顺序处理，并尽量用 QQ reply 形式回到原消息。direct 队列上限由 `MAX_PENDING_DIRECT_REPLIES` 控制，默认 20；它独立于 proactive 队列，worker 出队时始终优先处理 direct：
 
 ```text
 [CQ:reply,id=<message_id>]
 ```
 
-当前原则是：明确 direct 提问不因普通用户冷却而丢弃。同一用户连续问，只要不是重复事件、队列没满、发送没失败，就尽量做到“一问一答”。
+当前原则是：明确 direct 提问不因普通用户冷却而丢弃。同一用户连续问，只要不是重复事件、队列没满、发送没失败，就尽量做到“一问一答”。高风险的 `DIRECT_INFLIGHT_PER_GROUP > 1` 并发 direct 处理没有默认启用；如果未来实现，只应作为灰度开关在确认 OneBot reply 顺序、上下文 pending 标记和重复发送抑制都安全后再开启。
 
 同时保留这些保护：
 
@@ -690,26 +710,28 @@ direct 消息会进入每群 direct 队列，由 worker 顺序处理，并尽量
 
 ### 主动发言 proactive
 
-普通群消息默认只写入上下文，不一定回复。主动发言由热度分数、关键词、问题形态、多用户活跃、夜间倍率、敏感词冷却和群级限速共同决定。
+普通群消息默认只写入上下文，不一定回复。主动发言先用最近短窗口（默认 20s）的消息密度、发言人数和发言分布计算 0–100 的有界热度，再叠加文字类自然开口信号（梗队形、开放问题、求助、投票/观点征询、多人共鸣等）。达到统一阈值后也只是进入主动发言生成；模型仍可输出 `<SILENT>`，避免没话硬接。敏感词冷却、群级冷却、每日上限、限速和夜间倍率仍会继续生效。排队的 proactive 会在 direct 队列有待处理内容时跳过，并在超过 `PROACTIVE_QUEUE_MAX_AGE_SECONDS` 后丢弃，避免旧的主动发言压过新的 direct 回复。
 
 常用配置：
 
 ```dotenv
 PROACTIVE_ENABLED=true
-PROACTIVE_TRIGGER_THRESHOLD=16
-PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP=<group_id_a>=999,<group_id_b>=16
+PROACTIVE_TRIGGER_THRESHOLD=70
+PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP=<group_id_a>=999,<group_id_b>=70
+PROACTIVE_BURST_WINDOW_SECONDS=20
 PROACTIVE_GROUP_COOLDOWN_SECONDS=20
 PROACTIVE_DAILY_LIMIT_PER_GROUP=80
 PROACTIVE_RATE_LIMIT_WINDOW_SECONDS=60
 PROACTIVE_RATE_LIMIT_MAX_REPLIES=10
+PROACTIVE_QUEUE_MAX_AGE_SECONDS=45
 PROACTIVE_NAME_TRIGGERS=Esti,Estilord,Esti1ord,机器人,bot,小E
 ```
 
 示例：
 
 - `<group_id_a>=999` 基本禁用普通热度主动发言；direct 和命令仍可用；
-- `<group_id_b>=16` 热度达到 16 才考虑主动接话；
-- 名字触发按 direct/名称提及处理，不等于绕过所有安全和队列限制。
+- `<group_id_b>=70` 最近 20s 的热聊热度 + 可插话信号达到 70/100 才考虑主动接话；
+- 名字触发会记录诊断元数据，但普通主动发言不因名字本身绕过热度阈值、安全、队列和限速限制。
 
 ## 群内命令
 
@@ -724,7 +746,7 @@ PROACTIVE_NAME_TRIGGERS=Esti,Estilord,Esti1ord,机器人,bot,小E
 
 ### `jrrp`
 
-今日人品，纯确定性命令，不调用 LLM。
+今日人品，纯确定性命令，不调用 LLM。同一 QQ 每天只会首抽一次；当天再次触发只返回 `你今日已经抽过了`。
 
 触发规则很严格：整条消息去掉首尾空白后必须等于 `jrrp`（兼容误拼 `jrro`），大小写不敏感。
 
@@ -733,6 +755,7 @@ PROACTIVE_NAME_TRIGGERS=Esti,Estilord,Esti1ord,机器人,bot,小E
 ```text
 jrrp
 JRRP
+jrro
  jrrp
 ```
 
@@ -744,6 +767,43 @@ jrrp一下
 我的 jrrp 怎么样
 @Esti jrrp
 ```
+
+首次回复包含分数、判定、评语、签文和宜忌，例如：
+
+```text
+@曲 今日人品：72/100
+判定：小吉 (・ω・)ノ
+评语：小吉护体，今天适合轻装上阵。
+签文：小签：先做确定的事，再碰一点小运气。
+宜：见好就收｜忌：贪多求快
+```
+
+`JRRP_RESULTS_FILE` 可以用本地 JSON 覆盖等级和模板。推荐使用 `entries`，每条 entry 中的 `face`、`comment`、`fortune`、`yi`、`ji` 会成组选择，避免颜文字、评语、签文和宜忌错配。
+
+```json
+{
+  "levels": [
+    {
+      "name": "小吉",
+      "min": 60,
+      "max": 74,
+      "entries": [
+        {
+          "face": "(・ω・)ノ",
+          "comment": "小吉护体，今天适合轻装上阵。",
+          "fortune": "小签：先做确定的事，再碰一点小运气。",
+          "yi": "见好就收",
+          "ji": "贪多求快"
+        }
+      ]
+    }
+  ]
+}
+```
+
+旧格式仍兼容：如果自定义等级没有 `entries`，仍可使用 `faces`、`comments`、`fortunes`，只是不会输出宜忌。
+
+不要提交本地 `jrrp_results.json`；它属于运行时私有配置。
 
 ## 图片理解 / OCR
 
@@ -833,6 +893,7 @@ OCR_DOWNLOAD_TIMEOUT=8
 OCR_PROVIDER_TIMEOUT=30
 OCR_MAX_RESULT_CHARS=800
 OCR_INCLUDE_IN_PROMPT=true
+OCR_DIRECT_PROMPT_WAIT_MS=1200
 OCR_INCLUDE_IN_CONTEXT=true
 OCR_PERSIST_TEXT_IN_CONTEXT=false
 OCR_LOG_TEXT=false
@@ -846,7 +907,7 @@ OCR_LOG_IMAGE_URLS=false
 - `context_only`：只做普通上下文图片识别；
 - `all` / `all_allowed_messages`：允许更多路由使用 OCR。
 
-当 direct 消息本身是 QQ 回复/引用时，Bridge 会优先识别当前消息里的图片，也会尝试识别被回复/引用消息里的图片。被引用图片可能来自 OneBot reply segment 内嵌的原消息，也可能来自本轮运行期最近上下文中缓存的图片引用；这些图片引用只保留在内存里，不写入持久化上下文文件。
+当 direct 消息本身是 QQ 回复/引用时，Bridge 会优先识别当前消息里的图片，也会尝试识别被回复/引用消息里的图片。被引用图片可能来自 OneBot reply segment 内嵌的原消息，也可能来自本轮运行期最近上下文中缓存的图片引用；这些图片引用只保留在内存里，不写入持久化上下文文件。direct prompt 等待 OCR 的时间由 `OCR_DIRECT_PROMPT_WAIT_MS` 限制；超时后会先按无图片文字继续回复，OCR 任务可继续用于后续上下文/缓存，运行统计只记录状态和耗时，不记录 OCR 文本或图片 URL。
 
 隐私原则：默认不识图、不持久化 OCR 文本、不记录 OCR 文本、不记录图片 URL。使用 `model`、`openai_compatible`、`hermes` 或其他外部 provider 前，必须显式设置：
 
@@ -969,7 +1030,11 @@ PROMETHEUS_INCLUDE_GROUP_ID_LABEL=false
 - `qq_hermes_messages_total{route,result}`：消息路由决策计数；`route` 常见为 `direct`、`proactive`、`ignored`，`result` 表示 queued、not_at_me、error 等归一化结果；
 - `qq_hermes_replies_total{type,status}`：回复结果计数；`type` 常见为 `direct`、`proactive`、命令名，`status` 可用于看 sent、generation_failed、send_failed、skipped；
 - `qq_hermes_errors_total{component,error_type}`：组件错误计数；`component` 常见为 `hermes`、`ocr`、`onebot`、`queue`；
-- `qq_hermes_reply_duration_seconds`、`qq_hermes_hermes_call_duration_seconds`、`qq_hermes_ocr_duration_seconds`：耗时直方图；看 `_bucket`、`_count`、`_sum` 可判断是否整体变慢；
+- `qq_hermes_reply_duration_seconds`、`qq_hermes_queue_wait_seconds`、`qq_hermes_reply_stage_duration_seconds`、`qq_hermes_hermes_call_duration_seconds`、`qq_hermes_ocr_duration_seconds`：回复总耗时、排队、prompt/generation 阶段、模型调用和 OCR 耗时直方图；
+- `qq_hermes_prompt_chars`、`qq_hermes_prompt_truncated_sections`：prompt 大小和截断 section 数量，按 direct/proactive 类型聚合；
+- `qq_hermes_send_duration_seconds`、`qq_hermes_send_rate_limit_wait_seconds`、`qq_hermes_sends_total`：OneBot 发送耗时、全局发送限速等待和重复发送抑制；
+- `qq_hermes_ocr_direct_prompt_wait_seconds`、`qq_hermes_ocr_direct_prompt_waits_total`：direct prompt 等待 OCR 的耗时和 timeout/completed 状态；
+- `qq_hermes_proactive_skips_total`、`qq_hermes_direct_coalesced_total`：proactive 因 direct pending/stale/revalidate 等原因跳过，以及 direct 重复 outbound 抑制计数；
 - `qq_hermes_queue_size{type}`：当前 direct/proactive 队列深度；持续升高通常说明下游处理变慢；
 - `qq_hermes_context_messages`：最近上下文规模，用于确认上下文缓存是否在更新。
 
@@ -979,7 +1044,7 @@ PROMETHEUS_INCLUDE_GROUP_ID_LABEL=false
 - `qq_hermes_messages_total` 增长但 `qq_hermes_replies_total` 不增长：消息可能未命中回复条件，或被冷却/队列/阈值挡住；
 - `qq_hermes_replies_total{status="generation_failed"}` 增加：优先排查 Hermes CLI、主/备用模型 provider 和 timeout；
 - `qq_hermes_replies_total{status="send_failed"}` 或 OneBot errors 增加：优先排查 NapCat/OneBot；
-- `qq_hermes_ocr_duration_seconds` 变慢或 OCR errors 增加：优先排查图片下载限制、OCR provider 配置和网络。
+- `qq_hermes_ocr_duration_seconds` 或 `qq_hermes_ocr_direct_prompt_wait_seconds{status="timeout"}` 增加：优先排查图片下载限制、OCR provider 配置、网络和 `OCR_DIRECT_PROMPT_WAIT_MS` 是否过低。
 
 Prometheus scrape 示例：
 
@@ -1017,7 +1082,7 @@ CONTENT_ANALYSIS_INCLUDE_SUMMARIES=true
 机器人太吵：
 
 ```dotenv
-PROACTIVE_TRIGGER_THRESHOLD=20
+PROACTIVE_TRIGGER_THRESHOLD=85
 PROACTIVE_RATE_LIMIT_MAX_REPLIES=6
 PROACTIVE_GROUP_COOLDOWN_SECONDS=60
 PROACTIVE_DAILY_LIMIT_PER_GROUP=8
@@ -1026,9 +1091,9 @@ PROACTIVE_DAILY_LIMIT_PER_GROUP=8
 机器人太安静：
 
 ```dotenv
-PROACTIVE_TRIGGER_THRESHOLD=12
-PROACTIVE_SCORE_TOPIC_KEYWORD=5
-PROACTIVE_SCORE_LIGHT_KEYWORD=3
+PROACTIVE_TRIGGER_THRESHOLD=55
+PROACTIVE_BURST_WINDOW_SECONDS=25
+PROACTIVE_GROUP_COOLDOWN_SECONDS=10
 ```
 
 某个群基本禁用普通主动发言：
@@ -1041,6 +1106,21 @@ PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP=<group_id>=999
 
 ```dotenv
 MAX_REPLY_CHARS=300
+```
+
+direct 回复太慢或 prompt 太大：
+
+```dotenv
+DIRECT_PROMPT_PROFILE=fast
+DIRECT_PROMPT_TOTAL_BUDGET_CHARS=6500
+OCR_DIRECT_PROMPT_WAIT_MS=1200
+MAX_PENDING_DIRECT_REPLIES=20
+```
+
+需要完整 direct 上下文排障：
+
+```dotenv
+DIRECT_PROMPT_PROFILE=rich
 ```
 
 上下文太少：

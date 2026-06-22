@@ -30,7 +30,7 @@ from qq_hermes_bridge import config_utils  # noqa: E402
 config_utils.load_dotenv(BASE_DIR / ".env")
 
 DEFAULT_DOC_URL = "https://docs.qq.com/markdown/DV3ZkWmV3bFRidnhj?"
-DEFAULT_TARGET = BASE_DIR / "groups" / "975805598" / "people.md"
+DEFAULT_TARGET = BASE_DIR / "groups" / str(config_utils.DEFAULT_TARGET_GROUP_ID) / "people.md"
 API_URL = "https://docs.qq.com/api/markdown/read/data"
 
 

@@ -16,7 +16,7 @@ def make_event(user_id=123456789, nickname="小明", text="测试"):
     return {
         "post_type": "message",
         "message_type": "group",
-        "group_id": 975805598,
+        "group_id": 975688631,
         "user_id": user_id,
         "self_id": 3975680980,
         "sender": {"nickname": nickname},

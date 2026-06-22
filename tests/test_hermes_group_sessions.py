@@ -15,7 +15,7 @@ def load_bridge_module():
 def test_group_session_name_is_stable_and_group_scoped():
     bridge = load_bridge_module()
 
-    assert bridge.hermes_session_name_for_group(975805598) == "qq-group-975805598"
+    assert bridge.hermes_session_name_for_group(975688631) == "qq-group-975688631"
     assert bridge.hermes_session_name_for_group(781423661) == "qq-group-781423661"
 
 
@@ -106,7 +106,7 @@ def test_build_hermes_cmd_uses_group_model_provider_overrides():
     bridge.HERMES_GROUP_SESSIONS_ENABLED = True
 
     routed = bridge.build_hermes_cmd("prompt", group_id=781423661)
-    default = bridge.build_hermes_cmd("prompt", group_id=975805598)
+    default = bridge.build_hermes_cmd("prompt", group_id=975688631)
 
     assert routed[routed.index("--model") + 1] == "deepseek-v4-flash"
     assert routed[routed.index("--provider") + 1] == "deepseek"
