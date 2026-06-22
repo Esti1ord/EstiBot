@@ -40,7 +40,7 @@ astrbot_plugin_self_learning/
 # Local backups / archives / agent scratch
 backups/
 *.migrated.bak
-archive/
+/archive/
 .hermes/
 .claude/worktrees/
 
