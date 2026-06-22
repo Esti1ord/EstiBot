@@ -1564,10 +1564,14 @@ def proactive_block_reason(state: dict[str, Any], now: float, group_id: int | No
     )
 
 
-def update_proactive_score(event: dict[str, Any], now: float | None = None) -> dict[str, Any]:
+def update_proactive_score(event: dict[str, Any], now: float | None = None, group_id: int | None = None) -> dict[str, Any]:
     now = time.time() if now is None else now
-    group_id = group_id_from_event(event)
-    if not PROACTIVE_ENABLED or group_id is None or not is_allowed_group(event) or is_at_me(event):
+    if group_id is None:
+        group_id = group_id_from_event(event)
+        group_allowed = is_allowed_group(event)
+    else:
+        group_allowed = group_id in ALLOWED_GROUP_IDS
+    if not PROACTIVE_ENABLED or group_id is None or not group_allowed or is_at_me(event):
         return {"score": 0.0, "should_trigger": False, "reasons": [], "blocked": "disabled_or_ineligible"}
     text = message_to_text(event.get("message"))
     state = proactive_state_for_group(group_id)
