@@ -149,3 +149,41 @@ Completed direct burst coalescing, direct fast/strong model knobs, strong direct
 ### Next Steps
 
 - None - task complete
+
+
+## Session 5: Complete group reply isolation plan
+
+**Date**: 2026-06-22
+**Task**: Complete group reply isolation plan
+**Branch**: `complete-reply-speed-improvement-plan`
+
+### Summary
+
+Implemented the cosmic-tickling-neumann group chat reply isolation plan: per-group send cooldown state, required group id reply routing, cross-group queue/worker/proactive regressions, per-group OCR task waits, durable backend spec contract, and the final proactive scoring group-id fix. Verified py_compile, focused group isolation suites, and the full pytest suite.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `0ad5c72` | (see git log) |
+| `9cc60e4` | (see git log) |
+| `9f8044e` | (see git log) |
+| `a88f1bf` | (see git log) |
+| `e3e2198` | (see git log) |
+| `929cb78` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
