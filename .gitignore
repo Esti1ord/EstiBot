@@ -43,3 +43,7 @@ backups/
 archive/
 .hermes/
 .claude/worktrees/
+
+# Local test/artifact fixtures
+ocr_input.jpg
+jrrp_gmm_density.svg
