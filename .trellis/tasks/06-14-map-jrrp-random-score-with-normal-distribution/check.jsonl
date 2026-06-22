@@ -1,0 +1,2 @@
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Check score generation tests, deterministic behavior, and regression coverage against backend quality standards."}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Review should confirm the change is minimal, reusable, and avoids unnecessary complexity."}

@@ -1,0 +1,7 @@
+{"file":".trellis/tasks/06-13-admin-memory-management/prd.md","reason":"Verify implementation against admin memory management requirements and acceptance criteria."}
+{"file":".trellis/spec/backend/index.md","reason":"Backend verification should follow available project guidelines."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Verify local admin access guard, dependency-free UI, and content-safe serialization."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Verify safe error responses and no leakage of sensitive details."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Verify test coverage and project quality conventions."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Check API/storage/UI contracts and edge cases across layers."}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Review for unnecessary duplicate storage/admin logic."}

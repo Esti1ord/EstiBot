@@ -1,0 +1,2 @@
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Implementation should preserve backend quality standards while changing jrrp score generation and tests."}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Use existing helpers/patterns and keep the random-score change surgical."}
