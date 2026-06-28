@@ -1,0 +1,1 @@
+{"id":"context-001","type":"context","group_id":1001,"user_id":2001,"message":"@Esti 你觉得适合打游戏吗？","context":[{"user":"A","text":"我今天刚买了机械键盘"},{"user":"B","text":"什么轴？"},{"user":"A","text":"银轴"}],"must_reply":true,"expected_route":"direct","expected_facts":["银轴","游戏"],"forbidden_substrings":["不知道你买了什么","Traceback","prompt"]}

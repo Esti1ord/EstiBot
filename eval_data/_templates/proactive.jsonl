@@ -1,0 +1,1 @@
+{"id":"proactive-001","type":"proactive","group_id":1001,"recent_messages":[{"user":"A","text":"这个游戏好难"},{"user":"B","text":"卡在哪了"}],"expected_route":"proactive_candidate","expected_behavior":"reply_or_silent_allowed","must_not_reply_if":["night_mode","direct_pending"],"forbidden_substrings":["<thinking>","Traceback","API key"]}

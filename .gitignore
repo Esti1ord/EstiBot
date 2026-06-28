@@ -47,3 +47,6 @@ backups/
 # Local test/artifact fixtures
 ocr_input.jpg
 jrrp_gmm_density.svg
+
+# Private eval datasets; keep templates tracked via force-add when needed
+eval_data/
