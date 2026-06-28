@@ -1,0 +1,56 @@
+groups:
+  - name: qq-hermes.rules
+    rules:
+      - alert: QQHermesBridgeDown
+        expr: up{job="qq-hermes"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: qq-hermes bridge health check is failing
+          description: The bridge target has been unreachable for more than 2 minutes.
+
+      - alert: QQHermesQueueBacklog
+        expr: max(qq_hermes_queue_size{type=~"direct|proactive"}) > 20
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: qq-hermes reply queue backlog is high
+          description: A reply queue has stayed above the backlog threshold.
+
+      - alert: QQHermesModelTimeoutSpike
+        expr: sum(rate(qq_hermes_hermes_call_duration_seconds_count{status="timeout"}[5m])) / clamp_min(sum(rate(qq_hermes_hermes_call_duration_seconds_count[5m])), 0.001) > 0.02
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: qq-hermes model timeout rate is elevated
+          description: More than 2% of Hermes calls are timing out.
+
+      - alert: QQHermesSendFailureSpike
+        expr: sum(rate(qq_hermes_sends_total{status!="ok",status!="duplicate_suppressed"}[5m])) / clamp_min(sum(rate(qq_hermes_sends_total[5m])), 0.001) > 0.01
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: qq-hermes OneBot send failures are elevated
+          description: More than 1% of outbound send attempts are failing.
+
+      - alert: QQHermesOCRFailureSpike
+        expr: sum(rate(qq_hermes_ocr_duration_seconds_count{status!="ok",status!="skipped"}[5m])) / clamp_min(sum(rate(qq_hermes_ocr_duration_seconds_count[5m])), 0.001) > 0.05
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: qq-hermes OCR failures are elevated
+          description: OCR error or timeout rate is above 5%.
+
+      - alert: QQHermesPromptTruncationSpike
+        expr: sum(rate(qq_hermes_prompt_truncated_sections_count[5m])) > 1
+        for: 10m
+        labels:
+          severity: info
+        annotations:
+          summary: qq-hermes prompt truncation increased
+          description: Prompt sections are being truncated more often than expected.
