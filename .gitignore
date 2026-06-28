@@ -22,6 +22,8 @@ __pycache__/
 logs/
 data
 jrrp_results.json
+test_results/
+reports/
 napcat-login/
 napcat-qrcode.png
 .codegraph/

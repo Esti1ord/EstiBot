@@ -109,7 +109,116 @@ def level_for_score(results: dict[str, Any], score: int) -> dict[str, Any]:
 
 ---
 
-## Forbidden Patterns
+## Scenario: Safe local test report runner
+
+### 1. Scope / Trigger
+
+- Trigger: Adding or changing scripts that collect benchmark, eval, smoke, or
+  privacy-gate outputs into local report artifacts.
+- Why: Test reports may contain non-boolean metrics, local paths, deployment
+  details, or accidentally captured prompts/URLs/tokens. The default contract must
+  be useful for comparison while safe to run from CI or a developer checkout.
+
+### 2. Signatures
+
+```python
+DEFAULT_REPORT_DIR: str = "test_results"
+
+@dataclass
+class CommandSpec:
+    name: str
+    kind: str
+    command: list[str]
+    output_type: str = "text"
+    required_script: str | None = None
+
+def safe_env() -> dict[str, str]: ...
+def sanitize_json(value: Any) -> Any: ...
+def parse_json_from_output(stdout: str) -> Any | None: ...
+def run_spec(spec: CommandSpec, repo_root: Path, artifact_dir: Path, timeout_s: int) -> dict[str, Any]: ...
+def main(argv: list[str] | None = None) -> int: ...
+```
+
+### 3. Contracts
+
+- Default artifact root is `test_results/`, which must remain gitignored.
+- One run writes to `test_results/<run-id>/` unless `--output-dir` overrides it.
+- Non-boolean collectors write separate sanitized JSON files and record their paths
+  in `summary.json`.
+- Boolean checks are brief: status, duration, return code, and redacted stdout/stderr
+  tails only; they must not create full JSON log artifacts.
+- Safe environment must set:
+  - `QQ_HERMES_TEST_SAFE_MODE=1`
+  - `QQ_HERMES_NO_NETWORK=1`
+  - `PROMETHEUS_INCLUDE_GROUP_ID_LABEL=false`
+  - `OCR_EXTERNAL_PROVIDER_ALLOWED=false`
+- Child-process environment variables whose names look like tokens, API keys,
+  secrets, passwords, cookies, or authorization headers must be removed.
+- JSON artifact sanitization must redact key names that imply prompts, raw content,
+  URLs, OCR text, message text, provider URLs, tokens, cookies, passwords, or API
+  keys.
+- `parse_json_from_output()` must support tools that print diagnostic JSON lines
+  before the final result by selecting the last valid JSON line before falling back
+  to whole-output parsing.
+
+### 4. Validation & Error Matrix
+
+| Condition | Expected behavior |
+|---|---|
+| Optional collector script is missing | Mark run `skipped` with `reason: script_missing` |
+| Collector exits non-zero | Mark run `failed`; still write sanitized artifact if available |
+| Collector times out | Mark run `timeout` with redacted stdout/stderr tails |
+| Collector prints multiple JSON lines | Use the last valid JSON line as the non-boolean payload |
+| Collector output is not parseable JSON | Store sanitized `stdout`/`stderr` wrapper |
+| Boolean check prints secrets or URLs | Store only redacted tails in `summary.json` |
+| User needs private deployment/eval choices | Write human adaptation JSON and Markdown files, not auto-filled secrets |
+
+### 5. Good/Base/Bad Cases
+
+- Good: benchmark output with a runtime diagnostic line followed by metrics yields
+  keys such as `duration_ms`, `p90_ms`, `throughput_per_s`, and `queue_wait_p90_ms`.
+- Base: `--skip-boolean-checks` still runs non-boolean collectors and writes the
+  human adaptation files.
+- Bad: requiring `--safe-mode` or `--json` flags on scripts that do not support
+  them; wrappers must invoke each existing script's real safe options.
+- Bad: storing full pytest logs or raw model/prompt/OCR/chat text in report files.
+
+### 6. Tests Required
+
+- Unit tests that a run writes `summary.json`, `report.md`, per-collector JSON, and
+  human adaptation JSON/Markdown.
+- Tests that URL, API-key, prompt/raw-content, and token-like data are redacted from
+  all generated artifacts.
+- Tests that missing optional collectors are recorded as skipped rather than failing
+  the whole runner.
+- Tests that boolean checks only keep redacted brief tails and do not create separate
+  JSON artifacts.
+- Regression test or smoke run proving multi-line JSON stdout parses the final
+  metrics payload, not a raw stdout/stderr wrapper.
+
+### 7. Wrong vs Correct
+
+#### Wrong
+
+```python
+payload = json.loads(stdout)  # Fails when a runtime JSON log precedes metrics.
+command = [python, "scripts/ops/smoke_check.py", "--safe-mode", "--json"]
+```
+
+#### Correct
+
+```python
+payload = parse_json_from_output(stdout)
+command = [
+    python,
+    "scripts/ops/smoke_check.py",
+    "--skip-system",
+    "--skip-http",
+    "--privacy-artifact",
+    "docs/ops/metrics-dashboard.md",
+]
+```
+
 
 - Do not make a user-facing command's core behavior depend solely on a
   gitignored local data file.
