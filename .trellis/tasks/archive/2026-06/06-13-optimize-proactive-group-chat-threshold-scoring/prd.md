@@ -54,11 +54,11 @@ Improve the QQ group bot's proactive-speaking trigger score so it better matches
 
 ## Acceptance Criteria (evolving)
 
-* [ ] The score calculation accounts for actual recent group activity beyond a simple message count threshold.
-* [ ] Low-signal single-user chatter is less likely to trigger proactive replies than multi-user/high-engagement conversation.
-* [ ] Existing proactive speaking tests continue to pass.
-* [ ] New tests cover the chosen real-chat patterns and edge cases.
-* [ ] Environment/config documentation is updated if new knobs are introduced.
+* [x] The score calculation accounts for actual recent group activity beyond a simple message count threshold.
+* [x] Low-signal single-user chatter is less likely to trigger proactive replies than multi-user/high-engagement conversation.
+* [x] Existing proactive speaking tests continue to pass.
+* [x] New tests cover the chosen real-chat patterns and edge cases.
+* [x] Environment/config documentation is updated if new knobs are introduced.
 
 ## Definition of Done (team quality bar)
 
