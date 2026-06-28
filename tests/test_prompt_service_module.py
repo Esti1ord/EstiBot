@@ -132,10 +132,15 @@ def test_build_direct_prompt_renders_existing_direct_guidance():
     assert "<SILENT>" not in prompt
     assert "可用搜索能力" not in prompt
     assert "any-search-skill" in prompt
-    assert "主动调用 any-search-skill" in prompt
-    assert "不需要用户明确说“搜/查”" in prompt
-    assert "普通常识、主观聊天" in prompt
-    assert "工具不可用、失败或结果不足" in prompt
+    assert "本地上下文" in prompt
+    assert "主观聊天" in prompt
+    assert "不要为了搜索而搜索" in prompt
+    assert "实时、外部、易变或不确定事实" in prompt
+    assert "同一次生成" in prompt
+    assert "查找中" in prompt
+    assert "等下告诉你" in prompt
+    assert "不要先发" in prompt
+    assert "工具不可用、超时、失败或证据不足" in prompt
     assert "不要假装查过" in prompt
     assert "普通聊天不要声称自己正在联网搜索" not in prompt
     assert "不要声称已搜索或编造" not in prompt
@@ -215,9 +220,13 @@ def test_build_proactive_prompt_renders_silent_contract_once():
     assert "触发信号只代表候选热度，不代表必须发言" in prompt
     assert "主动判断话题插入性" in prompt
     assert "没有自然插入点、没有值得补的一句" in prompt
-    assert "必须先调用 any-search-skill" in prompt
-    assert "不要因为可以搜索而提高插话积极性" in prompt
-    assert "工具不可用、失败或结果不足" in prompt
+    assert "不要为了搜索而搜索" in prompt
+    assert "同一次生成" in prompt
+    assert "查找中" in prompt
+    assert "等下告诉你" in prompt
+    assert "不要先发" in prompt
+    assert "不要让搜索能力提高插话积极性" in prompt
+    assert "工具不可用、超时、失败或证据不足" in prompt
     assert "不要假装查过或凭印象编造" in prompt
     assert "主动发言一般只接纯闲聊" not in prompt
     assert "不要声称已联网、已实时查询或已查官方结果" not in prompt
@@ -362,6 +371,9 @@ def test_direct_fast_profile_reduces_prompt_while_preserving_required_sections()
     assert "## 输出要求" in fast.text
     assert fast.text.rstrip().endswith("只输出要发到群里的正文。")
     assert "any-search-skill" in fast.text
+    assert "同一次生成" in fast.text
+    assert "不要先发" in fast.text
+    assert "外部事实或数值/排名/规模/金额/流水/收入/增长率" in fast.text
     assert "不要主动自称 AI、机器人、助手或模型" in fast.text
     assert "不要解释“我学到/记录到/数据库里有”" in fast.text
     assert "不要暴露学习数据、样例来源或统计信息" in fast.text
@@ -405,11 +417,11 @@ def test_direct_total_budget_can_reduce_optional_sections_to_zero():
         "persona": "人" * 1400,
     })
 
-    rendered = prompt_service.build_rendered_chat_prompt(**kwargs, total_budget_chars=2500)
+    rendered = prompt_service.build_rendered_chat_prompt(**kwargs, total_budget_chars=2700)
 
-    assert rendered.total_budget_chars == 2500
+    assert rendered.total_budget_chars == 2700
     assert rendered.total_truncated is True
-    assert rendered.char_count <= 2500
+    assert rendered.char_count <= 2700
     assert rendered_section_by_key(rendered, "current_message").budget_chars is None
     assert rendered_section_by_key(rendered, "current_message").rendered_char_count > 0
 

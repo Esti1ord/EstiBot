@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/backend/index.md", "reason": "Backend spec index for prompt-service and content-safety contracts"}
+{"file": ".trellis/spec/backend/prompt-guidelines.md", "reason": "Direct/proactive prompt construction, search factuality, and evidence-gate contracts"}
+{"file": ".trellis/spec/backend/logging-guidelines.md", "reason": "Content-safe diagnostics and observability constraints for prompt/search changes"}
+{"file": ".trellis/spec/guides/index.md", "reason": "Shared thinking guide index and pre-modification/reuse triggers"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "Shared constant/reuse guidance for avoiding duplicated direct/proactive policy text"}

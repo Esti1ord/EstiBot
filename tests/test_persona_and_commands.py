@@ -165,8 +165,8 @@ def test_reply_prompts_allow_any_search_skill_without_injected_search_results():
     assert "any-search-skill" in proactive_prompt
     assert "触发信号只代表候选热度，不代表必须发言" in proactive_prompt
     assert "没有自然插入点、没有值得补的一句" in proactive_prompt
-    assert "必须先调用 any-search-skill" in proactive_prompt
-    assert "不要因为可以搜索而提高插话积极性" in proactive_prompt
+    assert "主动调用 any-search-skill" in proactive_prompt
+    assert "不要让搜索能力提高插话积极性" in proactive_prompt
     assert "不要声称已联网、已实时查询或已查官方结果" not in proactive_prompt
 
     for prompt in [direct_prompt, proactive_prompt]:

@@ -228,7 +228,7 @@ def test_proactive_context_decay_prioritizes_recent_human_messages():
     assert "主体不确定就用“当事人/楼上/这波”泛称" in prompt
     assert "低权重旧消息和近况摘要只作背景" in prompt
     assert "只能重复旧关键词、旧梗或 Esti 之前的说法" in prompt
-    assert "必须先调用 any-search-skill" in prompt
+    assert "主动调用 any-search-skill" in prompt
     assert "<SILENT>" in prompt
 
 
