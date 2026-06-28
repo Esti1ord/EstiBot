@@ -1,59 +1,48 @@
 # Component Guidelines
 
-> How components are built in this project.
+> Component patterns for this project.
 
 ---
 
 ## Overview
 
-<!--
-Document your project's component conventions here.
-
-Questions to answer:
-- What component patterns do you use?
-- How are props defined?
-- How do you handle composition?
-- What accessibility standards apply?
--->
-
-(To be filled by the team)
+Not applicable at this time. This project has no frontend component framework
+and no component source files.
 
 ---
 
 ## Component Structure
 
-<!-- Standard structure of a component file -->
-
-(To be filled by the team)
+No component file structure is defined because no React/Vue/Svelte/etc.
+components exist in the repository.
 
 ---
 
 ## Props Conventions
 
-<!-- How props should be defined and typed -->
-
-(To be filled by the team)
+Not applicable. Do not add generic props rules until a real frontend framework
+and examples exist.
 
 ---
 
 ## Styling Patterns
 
-<!-- How styles are applied (CSS modules, styled-components, Tailwind, etc.) -->
-
-(To be filled by the team)
+Not applicable. The repository has no frontend styling system such as CSS
+modules, Tailwind, styled-components, or a design-system package.
 
 ---
 
 ## Accessibility
 
-<!-- A11y requirements and patterns -->
-
-(To be filled by the team)
+Not applicable until user-facing frontend UI exists. If frontend UI is added,
+record the actual accessibility test/check process in this file and in
+`quality-guidelines.md`.
 
 ---
 
 ## Common Mistakes
 
-<!-- Component-related mistakes your team has made -->
-
-(To be filled by the team)
+- Do not assume this repository has a web UI because Trellis created frontend
+  spec scaffolding.
+- Do not generate placeholder component code or framework conventions without a
+  task that intentionally adds a frontend.

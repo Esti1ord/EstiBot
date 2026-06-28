@@ -6,46 +6,42 @@
 
 ## Overview
 
-<!--
-Document your project's database conventions here.
+Not applicable at this time. The QQ Hermes bridge does not use an ORM,
+relational database migrations, or a database-backed persistence layer.
 
-Questions to answer:
-- What ORM/query library do you use?
-- How are migrations managed?
-- What are the naming conventions for tables/columns?
-- How do you handle transactions?
--->
-
-(To be filled by the team)
+Project state is currently stored in Python runtime memory and local files such
+as JSON/JSONL logs, group configuration, context caches, and gitignored runtime
+data. File-backed runtime behavior belongs in backend runtime, logging, error
+handling, or quality specs depending on the feature.
 
 ---
 
 ## Query Patterns
 
-<!-- How should queries be written? Batch operations? -->
-
-(To be filled by the team)
+No database query patterns exist. Do not add SQL/ORM abstractions for current
+backend tasks unless a future PRD explicitly introduces a database.
 
 ---
 
 ## Migrations
 
-<!-- How to create and run migrations -->
-
-(To be filled by the team)
+No migration framework is configured. Changes to local JSON/JSONL file formats
+must include backward-compatible readers or safe fallback behavior and should be
+documented in the relevant backend spec.
 
 ---
 
 ## Naming Conventions
 
-<!-- Table names, column names, index names -->
-
-(To be filled by the team)
+No table, column, or index naming conventions exist because there are no database
+schemas.
 
 ---
 
 ## Common Mistakes
 
-<!-- Database-related mistakes your team has made -->
-
-(To be filled by the team)
+- Do not assume local JSON/JSONL runtime files are database tables.
+- Do not make core command behavior depend solely on gitignored local data files;
+  see `quality-guidelines.md` for the clean-checkout command contract.
+- Do not commit private runtime data from `groups/`, `logs/`, `.hermes/`, or local
+  secret/config paths while documenting persistence behavior.

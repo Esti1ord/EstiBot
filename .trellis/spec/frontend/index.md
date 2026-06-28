@@ -1,12 +1,19 @@
 # Frontend Development Guidelines
 
-> Best practices for frontend development in this project.
+> Frontend-specific development guidance for this project.
 
 ---
 
 ## Overview
 
-This directory contains guidelines for frontend development. Fill in each file with your project's specific conventions.
+This repository currently has no frontend application. It is a Python QQ / OneBot
+bridge service with runtime modules under `qq_hermes_bridge/`, operational docs,
+Trellis metadata, group configuration, logs, and tests.
+
+A repository scan found no frontend package manifests or source files such as
+`package.json`, `vite.config.*`, `tsconfig.json`, `*.tsx`, `*.jsx`, `*.vue`, or
+`*.svelte` in the project source tree. Frontend guidelines are therefore marked
+not applicable until a real frontend is added.
 
 ---
 
@@ -14,25 +21,26 @@ This directory contains guidelines for frontend development. Fill in each file w
 
 | Guide | Description | Status |
 |-------|-------------|--------|
-| [Directory Structure](./directory-structure.md) | Module organization and file layout | To fill |
-| [Component Guidelines](./component-guidelines.md) | Component patterns, props, composition | To fill |
-| [Hook Guidelines](./hook-guidelines.md) | Custom hooks, data fetching patterns | To fill |
-| [State Management](./state-management.md) | Local state, global state, server state | To fill |
-| [Quality Guidelines](./quality-guidelines.md) | Code standards, forbidden patterns | To fill |
-| [Type Safety](./type-safety.md) | Type patterns, validation | To fill |
+| [Directory Structure](./directory-structure.md) | Frontend source layout | Not applicable |
+| [Component Guidelines](./component-guidelines.md) | Component patterns, props, composition | Not applicable |
+| [Hook Guidelines](./hook-guidelines.md) | Custom hooks, data fetching patterns | Not applicable |
+| [State Management](./state-management.md) | Local state, global state, server state | Not applicable |
+| [Quality Guidelines](./quality-guidelines.md) | Frontend linting, tests, accessibility | Not applicable |
+| [Type Safety](./type-safety.md) | TypeScript and runtime validation patterns | Not applicable |
 
 ---
 
-## How to Fill These Guidelines
+## If a Frontend Is Added Later
 
-For each guideline file:
+Before adding frontend code, create or update a Trellis task that:
 
-1. Document your project's **actual conventions** (not ideals)
-2. Include **code examples** from your codebase
-3. List **forbidden patterns** and why
-4. Add **common mistakes** your team has made
+1. Documents the chosen framework and package layout here.
+2. Adds real examples from the first frontend modules.
+3. Updates every file in this directory from "Not applicable" to active guidance.
+4. Adds the relevant lint, test, and type-check commands to the quality guide.
 
-The goal is to help AI assistants and new team members understand how YOUR project works.
+Do not write aspirational React/Vue/Svelte rules before matching code exists; the
+spec should describe reality, not a hypothetical frontend.
 
 ---
 

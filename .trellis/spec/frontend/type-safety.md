@@ -1,51 +1,42 @@
 # Type Safety
 
-> Type safety patterns in this project.
+> Frontend type-safety patterns for this project.
 
 ---
 
 ## Overview
 
-<!--
-Document your project's type safety conventions here.
+Not applicable at this time. The project has no frontend TypeScript package,
+frontend source files, or frontend runtime validation layer.
 
-Questions to answer:
-- What type system do you use?
-- How are types organized?
-- What validation library do you use?
-- How do you handle type inference?
--->
-
-(To be filled by the team)
+Python backend type and validation conventions should be documented in backend
+specs when needed.
 
 ---
 
 ## Type Organization
 
-<!-- Where types are defined, shared types vs local types -->
-
-(To be filled by the team)
+No frontend type organization exists yet. Do not add `types/`, generated API
+client types, or TypeScript utility patterns without a frontend task.
 
 ---
 
 ## Validation
 
-<!-- Runtime validation patterns (Zod, Yup, io-ts, etc.) -->
-
-(To be filled by the team)
+No frontend validation library is configured. Backend request/config parsing and
+provider response handling belong in backend specs.
 
 ---
 
 ## Common Patterns
 
-<!-- Type utilities, generics, type guards -->
-
-(To be filled by the team)
+Not applicable until real frontend TypeScript code exists.
 
 ---
 
 ## Forbidden Patterns
 
-<!-- any, type assertions, etc. -->
-
-(To be filled by the team)
+- Do not use this file to justify generic `any`/assertion rules for backend
+  Python code.
+- Do not invent frontend type conventions before there is source code to anchor
+  them.

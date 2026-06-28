@@ -1,51 +1,42 @@
 # State Management
 
-> How state is managed in this project.
+> Frontend state management for this project.
 
 ---
 
 ## Overview
 
-<!--
-Document your project's state management conventions here.
+Not applicable at this time. This repository has no frontend application and no
+frontend state-management library.
 
-Questions to answer:
-- What state management solution do you use?
-- How is local vs global state decided?
-- How do you handle server state?
-- What are the patterns for derived state?
--->
-
-(To be filled by the team)
+Backend/runtime state is handled by Python modules, JSON/JSONL files, group
+configuration, and process memory. Those patterns are documented in backend
+specs, not here.
 
 ---
 
 ## State Categories
 
-<!-- Local state, global state, server state, URL state -->
-
-(To be filled by the team)
+No frontend local/global/server/URL state categories exist yet.
 
 ---
 
 ## When to Use Global State
 
-<!-- Criteria for promoting state to global -->
-
-(To be filled by the team)
+Not applicable. Do not introduce a global frontend state library unless a future
+frontend task establishes a real need and documents it here.
 
 ---
 
 ## Server State
 
-<!-- How server data is cached and synchronized -->
-
-(To be filled by the team)
+Not applicable for frontend code. Provider responses, context caches, runtime
+metrics, and command state are backend concerns.
 
 ---
 
 ## Common Mistakes
 
-<!-- State management mistakes your team has made -->
-
-(To be filled by the team)
+- Do not treat backend runtime globals as frontend state-management patterns.
+- Do not add speculative state libraries or cache layers before a frontend
+  package exists.

@@ -1,51 +1,39 @@
 # Hook Guidelines
 
-> How hooks are used in this project.
+> Frontend hook usage for this project.
 
 ---
 
 ## Overview
 
-<!--
-Document your project's hook conventions here.
-
-Questions to answer:
-- What custom hooks do you have?
-- How do you handle data fetching?
-- What are the naming conventions?
-- How do you share stateful logic?
--->
-
-(To be filled by the team)
+Not applicable at this time. The repository has no React or frontend framework
+code, so there are no custom frontend hooks or hook-based data-fetching patterns.
 
 ---
 
 ## Custom Hook Patterns
 
-<!-- How to create and structure custom hooks -->
-
-(To be filled by the team)
+Not applicable. Do not create or reference `use*` frontend hooks unless a future
+task adds a frontend package.
 
 ---
 
 ## Data Fetching
 
-<!-- How data fetching is handled (React Query, SWR, etc.) -->
-
-(To be filled by the team)
+Not applicable for frontend code. Runtime I/O and provider calls are backend
+concerns covered by `.trellis/spec/backend/`.
 
 ---
 
 ## Naming Conventions
 
-<!-- Hook naming rules (use*, etc.) -->
-
-(To be filled by the team)
+Not applicable. If frontend hooks are introduced later, document real examples
+from that codebase rather than generic framework advice.
 
 ---
 
 ## Common Mistakes
 
-<!-- Hook-related mistakes your team has made -->
-
-(To be filled by the team)
+- Do not apply React hook rules to backend Python modules.
+- Do not add frontend state/data-fetching dependencies while working on backend
+  bridge tasks.

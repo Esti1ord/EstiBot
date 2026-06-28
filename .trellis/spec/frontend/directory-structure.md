@@ -1,54 +1,49 @@
 # Directory Structure
 
-> How frontend code is organized in this project.
+> Frontend source organization for this project.
 
 ---
 
 ## Overview
 
-<!--
-Document your project's frontend directory structure here.
+Not applicable at this time. The repository does not currently contain a
+frontend application or frontend source tree.
 
-Questions to answer:
-- Where do components live?
-- How are features/modules organized?
-- Where are shared utilities?
-- How are assets organized?
--->
+Current source layout is backend/service oriented:
 
-(To be filled by the team)
+```text
+qq_hermes_bridge/   # Python bridge runtime modules
+bridge.py           # Compatibility shim for legacy bridge:app imports
+tests/              # Python pytest suite
+scripts/            # Local helper scripts
+groups/             # Local group configuration and runtime data
+.trellis/           # Trellis tasks, specs, and workflow metadata
+```
 
 ---
 
 ## Directory Layout
 
-```
-<!-- Replace with your actual structure -->
-src/
-├── ...
-└── ...
-```
+There is no `src/`, `app/`, `web/`, `frontend/`, or package-managed frontend
+directory. Do not invent one in Trellis specs unless a task explicitly adds a
+real frontend.
 
 ---
 
 ## Module Organization
 
-<!-- How should new features be organized? -->
-
-(To be filled by the team)
+Not applicable. New application behavior should follow the backend specs unless
+a future task introduces a separate frontend package.
 
 ---
 
 ## Naming Conventions
 
-<!-- File and folder naming rules -->
-
-(To be filled by the team)
+Not applicable for frontend files. If frontend code is added later, document its
+actual naming conventions after the first real modules exist.
 
 ---
 
 ## Examples
 
-<!-- Link to well-organized modules as examples -->
-
-(To be filled by the team)
+No frontend examples exist in this repository yet.
