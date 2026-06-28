@@ -172,17 +172,16 @@ ONEBOT_ACCESS_TOKEN=<NapCat OneBot HTTP API token，如未设置可留空>
 BRIDGE_INBOUND_TOKEN=<NapCat 上报 bridge 时使用的 token，如未启用可留空>
 HERMES_BIN=/home/roxy/.local/bin/hermes
 HERMES_HOME=/home/roxy/.hermes
-PRIMARY_CHAT_MODEL_PROVIDER=custom
-PRIMARY_CHAT_MODEL=deepseekv4flash
-PRIMARY_CHAT_MODEL_BASE_URL=<custom supplier base url or chat/completions endpoint>
-PRIMARY_CHAT_MODEL_API_KEY_ENV=PRIMARY_CHAT_MODEL_API
-PRIMARY_CHAT_MODEL_API=<api key, keep in local .env/systemd only>
+PRIMARY_MODEL_PROVIDER=custom
+PRIMARY_MODEL=deepseekv4
+PRIMARY_MODEL_URL=<custom supplier base url or chat/completions endpoint>
+PRIMARY_MODEL_APIKEY=<api key, keep in local .env/systemd only>
 HERMES_FALLBACK_ENABLED=true
-VICE_CHAT_MODEL_PROVIDER=deepseek
-VICE_CHAT_MODEL=deepseekv4flash
+VICE_MODEL_PROVIDER=custom
+VICE_MODEL=deepseekv4flash
 ```
 
-推荐优先使用 `PRIMARY_CHAT_MODEL` / `PRIMARY_CHAT_MODEL_PROVIDER` 和 `VICE_CHAT_MODEL` / `VICE_CHAT_MODEL_PROVIDER`。旧键 `HERMES_MODEL` / `HERMES_PROVIDER` / `HERMES_FALLBACK_MODEL` / `HERMES_FALLBACK_PROVIDER` 仍兼容。主文本 provider 为 `custom`、`model`、`openai`、`openai_compatible`、`openai-gpt`、`axonhub`、`siliconflow` 等 OpenAI-compatible 别名，并且配置了 `PRIMARY_CHAT_MODEL_BASE_URL` 或 `PRIMARY_CHAT_MODEL_URL` 以及 API-key env 名时，Bridge 会直接请求 `/chat/completions`；如果已有自定义通道配置使用 `CUSTOM_CHAT_MODEL_BASE_URL` / `CUSTOM_CHAT_MODEL_URL` / `CUSTOM_PROVIDER_BASE_URL` / `CUSTOM_PROVIDER_URL` 与 `CUSTOM_CHAT_MODEL_API_KEY` / `CUSTOM_CHAT_MODEL_API` / `CUSTOM_API_KEY` 等别名，也会在 canonical `PRIMARY_CHAT_*` 未设置时生效。否则继续走 Hermes CLI。fallback 默认使用 Hermes provider `deepseek`，旧显示名 `官方` 会安全归一化为 `deepseek`。URL、API key env 名和值、prompt 和模型输出都不应写进日志、issue、聊天或提交记录。
+推荐优先使用四个本地模型槽：`PRIMARY_MODEL` / `PRIMARY_MODEL_PROVIDER`、`VICE_MODEL` / `VICE_MODEL_PROVIDER`、`PRIMARY_IMAGE_MODEL` / `PRIMARY_IMAGE_MODEL_PROVIDER`、`VICE_IMAGE_MODEL` / `VICE_IMAGE_MODEL_PROVIDER`；provider 默认都使用与本地 `.hermes` 同步的自定义供应商名 `custom`。旧键 `PRIMARY_CHAT_MODEL` / `PRIMARY_CHAT_MODEL_PROVIDER` / `HERMES_MODEL` / `HERMES_PROVIDER` / `VICE_CHAT_MODEL` / `HERMES_FALLBACK_MODEL` / `HERMES_FALLBACK_PROVIDER` 仍兼容。主文本 provider 为 `custom`、`model`、`openai`、`openai_compatible`、`openai-gpt`、`axonhub`、`siliconflow` 等 OpenAI-compatible 别名，并且配置了 `PRIMARY_MODEL_URL` / `PRIMARY_MODEL_BASE_URL`（或兼容的 `PRIMARY_CHAT_MODEL_BASE_URL` / `PRIMARY_CHAT_MODEL_URL`）以及 API-key env 名时，Bridge 会直接请求 `/chat/completions`；`PRIMARY_MODEL_APIKEY` 是 raw API-key alias，Bridge 传递变量名本身而不是 secret 值。如果已有自定义通道配置使用 `CUSTOM_CHAT_MODEL_BASE_URL` / `CUSTOM_CHAT_MODEL_URL` / `CUSTOM_PROVIDER_BASE_URL` / `CUSTOM_PROVIDER_URL` 与 `CUSTOM_CHAT_MODEL_API_KEY` / `CUSTOM_CHAT_MODEL_API` / `CUSTOM_API_KEY` 等别名，也会在 canonical primary aliases 未设置时生效。否则继续走 Hermes CLI。URL、API key env 名和值、prompt 和模型输出都不应写进日志、issue、聊天或提交记录。
 
 Direct 回复还可以单独配置 fast/strong lane 覆盖：`DIRECT_FAST_MODEL_ALIAS` 会作为普通 direct 回复的模型覆盖；`DIRECT_STRONG_MODEL_ALIAS` 只在更需要稳态推理的 direct 场景作为模型覆盖使用，包括用户回复机器人消息、当前或被引用消息包含图片/OCR 上下文。strong lane 是 **model-only** 覆盖：provider、provider base URL、API-key env 名、Hermes group session、fallback 身份、timeout 和输出上限都沿用当前 direct 生效配置。`DIRECT_MODEL_TIMEOUT_SECONDS` 和 `DIRECT_MAX_OUTPUT_CHARS` 只覆盖 direct 模型超时和回复输出上限；需要 direct 走独立 OpenAI-compatible 通道时再配置 `DIRECT_CHAT_MODEL_PROVIDER`、`DIRECT_CHAT_MODEL_BASE_URL` 或 `DIRECT_CHAT_MODEL_URL`，以及 `DIRECT_CHAT_MODEL_API_KEY_ENV`（或本地 `.env` 里的 raw key 别名）。这些值为空或 `0` 时完全继承普通主文本路由，不影响 proactive、摘要、命令、OCR 或其它 Hermes 调用；日志/metrics/admin state 只记录是否配置、profile、timeout 和输出上限等安全元数据，不记录模型名、provider URL、API-key env 名、prompt 或输出。
 
@@ -326,22 +325,21 @@ HERMES_BIN chat -q <prompt> --quiet \
 ```dotenv
 HERMES_BIN=/home/roxy/.local/bin/hermes
 HERMES_HOME=/home/roxy/.hermes
-PRIMARY_CHAT_MODEL_PROVIDER=custom
-PRIMARY_CHAT_MODEL=deepseekv4flash
-PRIMARY_CHAT_MODEL_BASE_URL=<custom supplier base url or chat/completions endpoint>
-PRIMARY_CHAT_MODEL_API_KEY_ENV=PRIMARY_CHAT_MODEL_API
-PRIMARY_CHAT_MODEL_API=<api key, keep in local .env/systemd only>
+PRIMARY_MODEL_PROVIDER=custom
+PRIMARY_MODEL=deepseekv4
+PRIMARY_MODEL_URL=<custom supplier base url or chat/completions endpoint>
+PRIMARY_MODEL_APIKEY=<api key, keep in local .env/systemd only>
 HERMES_FALLBACK_ENABLED=true
-VICE_CHAT_MODEL_PROVIDER=deepseek
-VICE_CHAT_MODEL=deepseekv4flash
+VICE_MODEL_PROVIDER=custom
+VICE_MODEL=deepseekv4flash
 HERMES_TIMEOUT=180
 HERMES_GROUP_SESSIONS_ENABLED=true
 HERMES_GROUP_SESSION_PREFIX=qq-group
 ```
 
-`PRIMARY_CHAT_MODEL_API_KEY_ENV` 配的是“环境变量名”，不是 key 本身。也可以直接设置 raw alias `PRIMARY_CHAT_MODEL_API` 或 `PRIMARY_CHAT_MODEL_API_KEY`，Bridge 会把这个变量名传给运行时并在发起请求时读取其中的值；自定义通道还兼容 `CUSTOM_CHAT_MODEL_API_KEY_ENV` / `CUSTOM_CHAT_MODEL_API_KEY` / `CUSTOM_CHAT_MODEL_API` / `CUSTOM_PROVIDER_API_KEY_ENV` / `CUSTOM_API_KEY_ENV` / `CUSTOM_API_KEY` 等别名。不要把真实 key 写入文档、日志或提交记录。
+`PRIMARY_MODEL_APIKEY` 是 raw API-key alias：Bridge 会把变量名 `PRIMARY_MODEL_APIKEY` 传给运行时，在请求时读取该环境变量中的值；兼容写法 `PRIMARY_MODEL_API_KEY_ENV` / `PRIMARY_CHAT_MODEL_API_KEY_ENV` 配的是“环境变量名”，不是 key 本身。也可以直接设置 raw aliases `PRIMARY_MODEL_API` / `PRIMARY_MODEL_API_KEY` / `PRIMARY_CHAT_MODEL_API` / `PRIMARY_CHAT_MODEL_API_KEY`，Bridge 同样只保存变量名；自定义通道还兼容 `CUSTOM_CHAT_MODEL_API_KEY_ENV` / `CUSTOM_CHAT_MODEL_API_KEY` / `CUSTOM_CHAT_MODEL_API` / `CUSTOM_PROVIDER_API_KEY_ENV` / `CUSTOM_API_KEY_ENV` / `CUSTOM_API_KEY` 等别名。不要把真实 key 写入文档、日志或提交记录。
 
-如果你只想走 Hermes CLI，可以不设置 `PRIMARY_CHAT_MODEL_BASE_URL` / `PRIMARY_CHAT_MODEL_URL` 和 API-key env 名；此时仍会按 `--model` / `--provider` 调用 Hermes。
+如果你只想走 Hermes CLI，可以不设置 `PRIMARY_MODEL_URL` / `PRIMARY_MODEL_BASE_URL`（或兼容的 `PRIMARY_CHAT_MODEL_BASE_URL` / `PRIMARY_CHAT_MODEL_URL`）和 API-key env 名；此时仍会按 `--model` / `--provider` 调用 Hermes。
 
 普通群聊 session 名称：
 
@@ -356,7 +354,7 @@ HERMES_PROVIDER_BY_GROUP=<group_id_a>=deepseek,<group_id_b>=openai-gpt
 HERMES_MODEL_BY_GROUP=<group_id_a>=deepseek-v4-flash,<group_id_b>=gpt-5.5
 ```
 
-当主文本模型 provider 停服、模型不可用、Hermes/HTTP 调用失败或返回空输出时，Bridge 默认会尝试一次 fallback 文本模型。默认 fallback 是 `VICE_CHAT_MODEL_PROVIDER=deepseek`、`VICE_CHAT_MODEL=deepseekv4flash`，也可以给 fallback 配置 `VICE_CHAT_MODEL_BASE_URL` / `VICE_CHAT_MODEL_URL` 与 `VICE_CHAT_MODEL_API_KEY_ENV` / `VICE_CHAT_MODEL_API` 来走 OpenAI-compatible direct HTTP。旧的 `HERMES_FALLBACK_PROVIDER` / `HERMES_FALLBACK_MODEL` 仍兼容但不再作为推荐示例。fallback 调用不使用群聊持久 session，并且如果 fallback 与当前生效的主模型/provider/base-url/API-env 在归一化后完全相同会自动跳过，避免重复请求同一个下游。旧 provider 标签 `官方` 会归一化为 Hermes provider `deepseek`。
+当主文本模型 provider 停服、模型不可用、Hermes/HTTP 调用失败或返回空输出时，Bridge 默认会尝试一次 fallback 文本模型。默认 fallback 是 `VICE_MODEL_PROVIDER=custom`、`VICE_MODEL=deepseekv4flash`，也可以给 fallback 配置 `VICE_MODEL_URL` / `VICE_MODEL_BASE_URL` 与 `VICE_MODEL_API_KEY_ENV` / `VICE_MODEL_API` 来走 OpenAI-compatible direct HTTP。兼容的 `VICE_CHAT_MODEL_*`、`HERMES_FALLBACK_PROVIDER` / `HERMES_FALLBACK_MODEL` 仍可用但不再作为推荐示例。fallback 调用不使用群聊持久 session，并且如果 fallback 与当前生效的主模型/provider/base-url/API-env 在归一化后完全相同会自动跳过，避免重复请求同一个下游。旧 provider 标签 `官方` 会归一化为 Hermes provider `deepseek`。
 
 ## Prompt 构建与上下文管理
 
@@ -821,23 +819,23 @@ Bridge 支持图片理解，但默认关闭。不开 OCR 时，图片会降级�
 ```dotenv
 OCR_ENABLED=true
 OCR_TRIGGER_MODE=direct_only
-PRIMARY_OCR_MODEL_PROVIDER=custom
-PRIMARY_OCR_MODEL=mimo
-PRIMARY_OCR_MODEL_BASE_URL=<provider base url or chat/completions endpoint>
-PRIMARY_OCR_MODEL_API_KEY_ENV=PRIMARY_OCR_MODEL_API
-PRIMARY_OCR_MODEL_API=<api key, keep in local .env/systemd only>
+PRIMARY_IMAGE_MODEL_PROVIDER=custom
+PRIMARY_IMAGE_MODEL=mimo
+PRIMARY_IMAGE_MODEL_URL=<provider base url or chat/completions endpoint>
+PRIMARY_IMAGE_MODEL_API_KEY_ENV=PRIMARY_IMAGE_MODEL_API
+PRIMARY_IMAGE_MODEL_API=<api key, keep in local .env/systemd only>
 OCR_FALLBACK_ENABLED=true
-VICE_OCR_MODEL_PROVIDER=custom
-VICE_OCR_MODEL=gpt-5.4
-VICE_OCR_MODEL_BASE_URL=<fallback provider base url or chat/completions endpoint>
-VICE_OCR_MODEL_API_KEY_ENV=VICE_OCR_MODEL_API
-VICE_OCR_MODEL_API=<fallback api key, keep in local .env/systemd only>
+VICE_IMAGE_MODEL_PROVIDER=custom
+VICE_IMAGE_MODEL=gpt-5.4
+VICE_IMAGE_MODEL_URL=<fallback provider base url or chat/completions endpoint>
+VICE_IMAGE_MODEL_API_KEY_ENV=VICE_IMAGE_MODEL_API
+VICE_IMAGE_MODEL_API=<fallback api key, keep in local .env/systemd only>
 OCR_EXTERNAL_PROVIDER_ALLOWED=true
 ```
 
-`PRIMARY_OCR_MODEL_API_KEY_ENV` / `VICE_OCR_MODEL_API_KEY_ENV` 配的是“环境变量名”，不是 key 本身。例如可以把它设为 `VISION_API_KEY`，再由 shell 或 systemd EnvironmentFile 提供 `VISION_API_KEY=<api key>`。raw alias `PRIMARY_OCR_MODEL_API_KEY` / `PRIMARY_OCR_MODEL_API` / `VICE_OCR_MODEL_API_KEY` / `VICE_OCR_MODEL_API` 也按“env var name”处理。主 OCR 还支持本机别名 `IMAGE_MODEL_PROVIDER` / `IMAGE_MODEL` / `IMAGE_MODEL_BASE_URL` / `IMAGE_MODEL_URL` / `IMAGE_MODEL_API_KEY_ENV` / `IMAGE_MODEL_API_KEY` / `IMAGE_MODEL_API`。旧键 `OCR_API_KEY_ENV` / `OCR_FALLBACK_API_KEY_ENV` 仍兼容。不要把真实 key、provider base URL 中的私密部分写进 README、issue、聊天或提交记录。
+`PRIMARY_IMAGE_MODEL_API_KEY_ENV` / `VICE_IMAGE_MODEL_API_KEY_ENV` 配的是“环境变量名”，不是 key 本身。例如可以把它设为 `VISION_API_KEY`，再由 shell 或 systemd EnvironmentFile 提供 `VISION_API_KEY=<api key>`。raw alias `PRIMARY_IMAGE_MODEL_API_KEY` / `PRIMARY_IMAGE_MODEL_API` / `VICE_IMAGE_MODEL_API_KEY` / `VICE_IMAGE_MODEL_API` 也按“env var name”处理。兼容别名 `PRIMARY_OCR_MODEL_*` / `VICE_OCR_MODEL_*`、本机别名 `IMAGE_MODEL_PROVIDER` / `IMAGE_MODEL` / `IMAGE_MODEL_BASE_URL` / `IMAGE_MODEL_URL` / `IMAGE_MODEL_API_KEY_ENV` / `IMAGE_MODEL_API_KEY` / `IMAGE_MODEL_API`，以及旧键 `OCR_API_KEY_ENV` / `OCR_FALLBACK_API_KEY_ENV` 仍可用。不要把真实 key、provider base URL 中的私密部分写进 README、issue、聊天或提交记录。
 
-`PRIMARY_OCR_MODEL_BASE_URL`、`PRIMARY_OCR_MODEL_URL`、`IMAGE_MODEL_BASE_URL`、`IMAGE_MODEL_URL`、`VICE_OCR_MODEL_BASE_URL`、`VICE_OCR_MODEL_URL` 或旧 `OCR_PROVIDER_BASE_URL` 可以是 provider 根路径，也可以已经是 `/chat/completions` endpoint；Bridge 会规范化为 OpenAI-compatible `/chat/completions` 请求。请求会把下载后的图片 bytes 编成 base64 data URL 放进 `messages[0].content`，同时发送 `OCR_IMAGE_PROMPT` 文本。当前支持这些 provider 名称别名：
+`PRIMARY_IMAGE_MODEL_URL`、`PRIMARY_IMAGE_MODEL_BASE_URL`、`PRIMARY_OCR_MODEL_URL`、`PRIMARY_OCR_MODEL_BASE_URL`、`IMAGE_MODEL_BASE_URL`、`IMAGE_MODEL_URL`、`VICE_IMAGE_MODEL_URL`、`VICE_IMAGE_MODEL_BASE_URL`、`VICE_OCR_MODEL_URL`、`VICE_OCR_MODEL_BASE_URL` 或旧 `OCR_PROVIDER_BASE_URL` 可以是 provider 根路径，也可以已经是 `/chat/completions` endpoint；Bridge 会规范化为 OpenAI-compatible `/chat/completions` 请求。请求会把下载后的图片 bytes 编成 base64 data URL 放进 `messages[0].content`，同时发送 `OCR_IMAGE_PROMPT` 文本。当前支持这些 provider 名称别名：
 
 - `model`
 - `model_vision`
@@ -861,15 +859,22 @@ OCR_EXTERNAL_PROVIDER_ALLOWED=true
 ```dotenv
 OCR_ENABLED=false
 OCR_TRIGGER_MODE=direct_only
-PRIMARY_OCR_MODEL_PROVIDER=custom
+PRIMARY_IMAGE_MODEL_PROVIDER=custom
 # Fill these only when enabling an OpenAI-compatible OCR provider. API env fields are env var names, not key values.
+PRIMARY_IMAGE_MODEL=mimo
+PRIMARY_IMAGE_MODEL_BASE_URL=
+PRIMARY_IMAGE_MODEL_URL=
+PRIMARY_IMAGE_MODEL_API_KEY_ENV=
+PRIMARY_IMAGE_MODEL_API_KEY=
+PRIMARY_IMAGE_MODEL_API=
+# Compatibility aliases for the primary image/OCR block.
+PRIMARY_OCR_MODEL_PROVIDER=custom
 PRIMARY_OCR_MODEL=mimo
 PRIMARY_OCR_MODEL_BASE_URL=
 PRIMARY_OCR_MODEL_URL=
 PRIMARY_OCR_MODEL_API_KEY_ENV=
 PRIMARY_OCR_MODEL_API_KEY=
 PRIMARY_OCR_MODEL_API=
-# Optional local aliases for the primary OCR block.
 IMAGE_MODEL_PROVIDER=
 IMAGE_MODEL=
 IMAGE_MODEL_BASE_URL=
@@ -878,6 +883,14 @@ IMAGE_MODEL_API_KEY_ENV=
 IMAGE_MODEL_API_KEY=
 IMAGE_MODEL_API=
 OCR_FALLBACK_ENABLED=true
+VICE_IMAGE_MODEL_PROVIDER=custom
+VICE_IMAGE_MODEL=gpt-5.4
+VICE_IMAGE_MODEL_BASE_URL=
+VICE_IMAGE_MODEL_URL=
+VICE_IMAGE_MODEL_API_KEY_ENV=
+VICE_IMAGE_MODEL_API_KEY=
+VICE_IMAGE_MODEL_API=
+# Compatibility aliases for the vice image/OCR block.
 VICE_OCR_MODEL_PROVIDER=custom
 VICE_OCR_MODEL=gpt-5.4
 VICE_OCR_MODEL_BASE_URL=

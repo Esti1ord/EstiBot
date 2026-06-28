@@ -182,6 +182,11 @@ def test_run_openai_compatible_chat_completion_posts_safe_request(monkeypatch):
     assert body["max_tokens"] >= 64
 
 
+def test_normalize_chat_completions_url_treats_host_root_as_openai_v1_base():
+    assert hermes_runtime.normalize_chat_completions_url("https://chat.example.test") == "https://chat.example.test/v1/chat/completions"
+    assert hermes_runtime.normalize_chat_completions_url("https://chat.example.test/") == "https://chat.example.test/v1/chat/completions"
+
+
 def test_run_openai_compatible_chat_completion_errors_do_not_expose_secrets(monkeypatch):
     monkeypatch.setenv("TEXT_API_KEY", "secret-api-key")
 

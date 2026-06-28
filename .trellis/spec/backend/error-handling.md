@@ -167,14 +167,14 @@ Text generation env precedence:
 
 | Setting | Resolution order | Contract |
 |---|---|---|
-| Primary text model | `PRIMARY_CHAT_MODEL` → `HERMES_MODEL` → `deepseekv4flash` | Default groups use this resolved value unless `HERMES_MODEL_BY_GROUP[group_id]` overrides it |
-| Primary text provider | `PRIMARY_CHAT_MODEL_PROVIDER` → `HERMES_PROVIDER` → `custom` | OpenAI-compatible direct HTTP is allowed for supported aliases when URL/API env are configured; otherwise this is passed to Hermes CLI after safe alias normalization |
-| Primary text URL | `PRIMARY_CHAT_MODEL_URL` → `PRIMARY_CHAT_MODEL_BASE_URL` → `CUSTOM_CHAT_MODEL_URL` → `CUSTOM_CHAT_MODEL_BASE_URL` → `CUSTOM_PROVIDER_URL` → `CUSTOM_PROVIDER_BASE_URL` → `HERMES_PROVIDER_BASE_URL` | Enables OpenAI-compatible direct HTTP for supported providers; custom-channel aliases are compatibility fallback only after canonical `PRIMARY_CHAT_*`; never log it |
-| Primary text API key env name | explicit/raw primary group first (`PRIMARY_CHAT_MODEL_API_KEY_ENV`, then raw-name detection on `PRIMARY_CHAT_MODEL_API_KEY` / `PRIMARY_CHAT_MODEL_API`) → explicit/raw custom-channel group (`CUSTOM_CHAT_MODEL_API_KEY_ENV` / `CUSTOM_PROVIDER_API_KEY_ENV` / `CUSTOM_API_KEY_ENV`, then raw-name detection on `CUSTOM_CHAT_MODEL_API_KEY` / `CUSTOM_CHAT_MODEL_API` / `CUSTOM_PROVIDER_API_KEY` / `CUSTOM_PROVIDER_API` / `CUSTOM_API_KEY` / `CUSTOM_API`) → explicit/raw legacy group (`HERMES_API_KEY_ENV`, then `HERMES_API_KEY`) | Pass the env var name into the HTTP helper; do not copy or log the secret value |
-| Fallback text model | `VICE_CHAT_MODEL` → `HERMES_FALLBACK_MODEL` → `deepseekv4flash` | Used only for retry after primary failure/empty output |
-| Fallback text provider | `VICE_CHAT_MODEL_PROVIDER` → `HERMES_FALLBACK_PROVIDER` → `deepseek` | Default fallback is official DeepSeek; legacy display label `官方` is normalized to Hermes provider `deepseek` |
-| Fallback text URL | `VICE_CHAT_MODEL_URL` → `VICE_CHAT_MODEL_BASE_URL` → `HERMES_FALLBACK_PROVIDER_BASE_URL` | Enables OpenAI-compatible fallback HTTP for supported providers; never log it |
-| Fallback text API key env name | explicit `VICE_CHAT_MODEL_API_KEY_ENV` → `HERMES_FALLBACK_API_KEY_ENV`, else raw-name detection on `VICE_CHAT_MODEL_API_KEY` / `VICE_CHAT_MODEL_API` / `HERMES_FALLBACK_API_KEY` | Pass the env var name into the HTTP helper; do not copy or log the secret value |
+| Primary text model | `PRIMARY_MODEL` → `PRIMARY_CHAT_MODEL` → `HERMES_MODEL` → `deepseekv4` | Default groups use this resolved value unless `HERMES_MODEL_BY_GROUP[group_id]` overrides it |
+| Primary text provider | `PRIMARY_MODEL_PROVIDER` → `PRIMARY_CHAT_MODEL_PROVIDER` → `HERMES_PROVIDER` → `custom` | OpenAI-compatible direct HTTP is allowed for supported aliases when URL/API env are configured; otherwise this is passed to Hermes CLI after safe alias normalization |
+| Primary text URL | `PRIMARY_MODEL_URL` → `PRIMARY_MODEL_BASE_URL` → `PRIMARY_CHAT_MODEL_URL` → `PRIMARY_CHAT_MODEL_BASE_URL` → `CUSTOM_CHAT_MODEL_URL` → `CUSTOM_CHAT_MODEL_BASE_URL` → `CUSTOM_PROVIDER_URL` → `CUSTOM_PROVIDER_BASE_URL` → `HERMES_PROVIDER_BASE_URL` | Enables OpenAI-compatible direct HTTP for supported providers; custom-channel aliases are compatibility fallback only after canonical `PRIMARY_MODEL_*` / `PRIMARY_CHAT_*`; never log it |
+| Primary text API key env name | raw primary model alias first (`PRIMARY_MODEL_APIKEY`, returning the env var name `PRIMARY_MODEL_APIKEY`), then explicit/raw primary model group (`PRIMARY_MODEL_API_KEY_ENV`, then raw-name detection on `PRIMARY_MODEL_API_KEY` / `PRIMARY_MODEL_API`), then explicit/raw primary chat group (`PRIMARY_CHAT_MODEL_API_KEY_ENV`, then raw-name detection on `PRIMARY_CHAT_MODEL_API_KEY` / `PRIMARY_CHAT_MODEL_API`) → explicit/raw custom-channel group (`CUSTOM_CHAT_MODEL_API_KEY_ENV` / `CUSTOM_PROVIDER_API_KEY_ENV` / `CUSTOM_API_KEY_ENV`, then raw-name detection on `CUSTOM_CHAT_MODEL_API_KEY` / `CUSTOM_CHAT_MODEL_API` / `CUSTOM_PROVIDER_API_KEY` / `CUSTOM_PROVIDER_API` / `CUSTOM_API_KEY` / `CUSTOM_API`) → explicit/raw legacy group (`HERMES_API_KEY_ENV`, then `HERMES_API_KEY`) | Pass the env var name into the HTTP helper; do not copy or log the secret value |
+| Fallback text model | `VICE_MODEL` → `VICE_CHAT_MODEL` → `HERMES_FALLBACK_MODEL` → `deepseekv4flash` | Used only for retry after primary failure/empty output |
+| Fallback text provider | `VICE_MODEL_PROVIDER` → `VICE_CHAT_MODEL_PROVIDER` → `HERMES_FALLBACK_PROVIDER` → `custom` | Default fallback uses the same local custom provider identifier; legacy display label `官方` is normalized to Hermes provider `deepseek` when explicitly configured |
+| Fallback text URL | `VICE_MODEL_URL` → `VICE_MODEL_BASE_URL` → `VICE_CHAT_MODEL_URL` → `VICE_CHAT_MODEL_BASE_URL` → `HERMES_FALLBACK_PROVIDER_BASE_URL` | Enables OpenAI-compatible fallback HTTP for supported providers; never log it |
+| Fallback text API key env name | explicit/raw vice model group (`VICE_MODEL_API_KEY_ENV`, then raw-name detection on `VICE_MODEL_API_KEY` / `VICE_MODEL_API`), then explicit/raw vice chat group (`VICE_CHAT_MODEL_API_KEY_ENV`, then raw-name detection on `VICE_CHAT_MODEL_API_KEY` / `VICE_CHAT_MODEL_API`) → legacy group (`HERMES_FALLBACK_API_KEY_ENV`, then raw-name detection on `HERMES_FALLBACK_API_KEY`) | Pass the env var name into the HTTP helper; do not copy or log the secret value |
 | Per-group model override | `HERMES_MODEL_BY_GROUP[group_id]` | Overrides the primary text model for that group only |
 | Direct fast model alias | `DIRECT_FAST_MODEL_ALIAS` → empty | Optional model override for direct replies only; empty keeps normal primary/group model routing |
 | Direct strong model alias | `DIRECT_STRONG_MODEL_ALIAS` → empty | Optional model-only override for strong direct replies: reply-to-bot and media/OCR-dependent direct intents; empty keeps normal direct routing unchanged |
@@ -187,14 +187,14 @@ OCR env precedence:
 
 | Setting | Resolution order | Contract |
 |---|---|---|
-| Primary OCR provider | `PRIMARY_OCR_MODEL_PROVIDER` → `IMAGE_MODEL_PROVIDER` → `OCR_PROVIDER` → `custom` | Legacy `OCR_*` names remain compatible as the fallback chain |
-| Primary OCR model | `PRIMARY_OCR_MODEL` → `IMAGE_MODEL` → `OCR_MODEL` → `mimo` | Used for model-backed OCR providers; builders may fall back to `HERMES_MODEL` when required |
-| Primary OCR URL | `PRIMARY_OCR_MODEL_URL` → `PRIMARY_OCR_MODEL_BASE_URL` → `IMAGE_MODEL_URL` → `IMAGE_MODEL_BASE_URL` → `OCR_PROVIDER_BASE_URL` | Provider root or `/chat/completions` endpoint; never log it |
-| Primary OCR API key env name | explicit `PRIMARY_OCR_MODEL_API_KEY_ENV` → `IMAGE_MODEL_API_KEY_ENV` → `OCR_API_KEY_ENV`, else raw-name detection on `PRIMARY_OCR_MODEL_API_KEY` / `PRIMARY_OCR_MODEL_API` / `IMAGE_MODEL_API_KEY` / `IMAGE_MODEL_API` / `OCR_API_KEY` | Pass the env var name into the provider; do not copy or log the secret value |
-| Fallback OCR provider | `VICE_OCR_MODEL_PROVIDER` → `OCR_FALLBACK_PROVIDER` → `custom` | Used only after non-`ok` primary OCR result and only when external providers are allowed |
-| Fallback OCR model | `VICE_OCR_MODEL` → `OCR_FALLBACK_MODEL` → `gpt-5.4` | Used only for OCR fallback |
-| Fallback OCR URL | `VICE_OCR_MODEL_URL` → `VICE_OCR_MODEL_BASE_URL` → `OCR_FALLBACK_PROVIDER_BASE_URL` | Provider root or `/chat/completions` endpoint; never log it |
-| Fallback OCR API key env name | explicit `VICE_OCR_MODEL_API_KEY_ENV` → `OCR_FALLBACK_API_KEY_ENV`, else raw-name detection on `VICE_OCR_MODEL_API_KEY` / `VICE_OCR_MODEL_API` / `OCR_FALLBACK_API_KEY` | Pass the env var name into the provider; do not copy or log the secret value |
+| Primary OCR provider | `PRIMARY_IMAGE_MODEL_PROVIDER` → `PRIMARY_OCR_MODEL_PROVIDER` → `IMAGE_MODEL_PROVIDER` → `OCR_PROVIDER` → `custom` | The primary image slot is canonical; OCR/image legacy names remain compatible as fallback aliases |
+| Primary OCR model | `PRIMARY_IMAGE_MODEL` → `PRIMARY_OCR_MODEL` → `IMAGE_MODEL` → `OCR_MODEL` → `mimo` | Used for model-backed OCR providers; builders may fall back to `HERMES_MODEL` when required |
+| Primary OCR URL | `PRIMARY_IMAGE_MODEL_URL` → `PRIMARY_IMAGE_MODEL_BASE_URL` → `PRIMARY_OCR_MODEL_URL` → `PRIMARY_OCR_MODEL_BASE_URL` → `IMAGE_MODEL_URL` → `IMAGE_MODEL_BASE_URL` → `OCR_PROVIDER_BASE_URL` | Provider root or `/chat/completions` endpoint; never log it |
+| Primary OCR API key env name | explicit/raw primary image group (`PRIMARY_IMAGE_MODEL_API_KEY_ENV`, then raw-name detection on `PRIMARY_IMAGE_MODEL_API_KEY` / `PRIMARY_IMAGE_MODEL_API`), then explicit/raw primary OCR group (`PRIMARY_OCR_MODEL_API_KEY_ENV`, then raw-name detection on `PRIMARY_OCR_MODEL_API_KEY` / `PRIMARY_OCR_MODEL_API`), then image/legacy group (`IMAGE_MODEL_API_KEY_ENV` / `OCR_API_KEY_ENV`, then raw-name detection on `IMAGE_MODEL_API_KEY` / `IMAGE_MODEL_API` / `OCR_API_KEY`) | Pass the env var name into the provider; do not copy or log the secret value |
+| Fallback OCR provider | `VICE_IMAGE_MODEL_PROVIDER` → `VICE_OCR_MODEL_PROVIDER` → `OCR_FALLBACK_PROVIDER` → `custom` | Used only after non-`ok` primary OCR result and only when external providers are allowed |
+| Fallback OCR model | `VICE_IMAGE_MODEL` → `VICE_OCR_MODEL` → `OCR_FALLBACK_MODEL` → `gpt-5.4` | Used only for OCR fallback |
+| Fallback OCR URL | `VICE_IMAGE_MODEL_URL` → `VICE_IMAGE_MODEL_BASE_URL` → `VICE_OCR_MODEL_URL` → `VICE_OCR_MODEL_BASE_URL` → `OCR_FALLBACK_PROVIDER_BASE_URL` | Provider root or `/chat/completions` endpoint; never log it |
+| Fallback OCR API key env name | explicit/raw vice image group (`VICE_IMAGE_MODEL_API_KEY_ENV`, then raw-name detection on `VICE_IMAGE_MODEL_API_KEY` / `VICE_IMAGE_MODEL_API`), then explicit/raw vice OCR group (`VICE_OCR_MODEL_API_KEY_ENV`, then raw-name detection on `VICE_OCR_MODEL_API_KEY` / `VICE_OCR_MODEL_API`), then legacy group (`OCR_FALLBACK_API_KEY_ENV`, then raw-name detection on `OCR_FALLBACK_API_KEY`) | Pass the env var name into the provider; do not copy or log the secret value |
 
 Behavior contracts:
 
@@ -265,12 +265,12 @@ instead of exposing provider details or rotating raw provider errors.
 
 | Condition | Expected behavior |
 |---|---|
-| `PRIMARY_CHAT_MODEL` and `HERMES_MODEL` are both set | Use `PRIMARY_CHAT_MODEL` |
-| `PRIMARY_CHAT_MODEL_PROVIDER` and `HERMES_PROVIDER` are both set | Use `PRIMARY_CHAT_MODEL_PROVIDER` |
+| `PRIMARY_MODEL` / `PRIMARY_CHAT_MODEL` and `HERMES_MODEL` are all set | Use `PRIMARY_MODEL` |
+| `PRIMARY_MODEL_PROVIDER` / `PRIMARY_CHAT_MODEL_PROVIDER` and `HERMES_PROVIDER` are all set | Use `PRIMARY_MODEL_PROVIDER` |
 | `CUSTOM_CHAT_MODEL_*` / `CUSTOM_PROVIDER_*` and `HERMES_*` text URL/API aliases are both set | Use the custom-channel aliases for primary direct HTTP config, because they are more specific than legacy Hermes aliases |
-| `PRIMARY_CHAT_MODEL_*` and custom-channel text URL/API aliases are both set | Use the canonical `PRIMARY_CHAT_MODEL_*` aliases |
+| `PRIMARY_MODEL_*` / `PRIMARY_CHAT_MODEL_*` and custom-channel text URL/API aliases are both set | Use the canonical `PRIMARY_MODEL_*` / `PRIMARY_CHAT_MODEL_*` aliases |
 | `VICE_CHAT_MODEL` and `HERMES_FALLBACK_MODEL` are both set | Use `VICE_CHAT_MODEL` |
-| Neither vice alias nor legacy text fallback is set | Use hard-coded text fallback defaults `deepseekv4flash` / `deepseek` |
+| Neither vice alias nor legacy text fallback is set | Use hard-coded text fallback defaults `deepseekv4flash` / `custom` |
 | Primary text provider is direct-compatible but URL or API env is missing | Use Hermes CLI path rather than direct HTTP |
 | Primary direct HTTP helper returns HTTP status / invalid JSON / malformed response / empty text | Return a safe reason, omit prompt/URL/API env/response body/output, then try fallback when enabled |
 | `官方` is configured as fallback text provider | Normalize to Hermes provider `deepseek` before CLI invocation and fallback identity comparison |
@@ -280,8 +280,8 @@ instead of exposing provider details or rotating raw provider errors.
 | Primary Hermes subprocess returns nonzero / launch error / timeout / empty output | Try fallback no-session command when available |
 | Fallback text identity equals active per-group primary identity after provider/base-url/API-env normalization | Skip fallback to avoid retrying the same outage |
 | Raw OCR key env like `PRIMARY_OCR_MODEL_API` is set | Store/pass the env var name `PRIMARY_OCR_MODEL_API`, not the secret value |
-| `PRIMARY_OCR_MODEL_*` and legacy `OCR_*` values are both set | Use the primary OCR alias chain |
-| `VICE_OCR_MODEL_*` and legacy `OCR_FALLBACK_*` values are both set | Use the vice OCR alias chain |
+| `PRIMARY_IMAGE_MODEL_*` / `PRIMARY_OCR_MODEL_*` and legacy `OCR_*` values are both set | Use the primary image/OCR alias chain |
+| `VICE_IMAGE_MODEL_*` / `VICE_OCR_MODEL_*` and legacy `OCR_FALLBACK_*` values are both set | Use the vice image/OCR alias chain |
 | `OCR_EXTERNAL_PROVIDER_ALLOWED=false` | Build no external primary/fallback OCR provider |
 | Primary OCR provider returns `ok` | Do not run OCR fallback |
 | Primary OCR provider returns `error` or `skipped` | Try OCR fallback if available |
@@ -293,7 +293,7 @@ instead of exposing provider details or rotating raw provider errors.
 
 #### 5. Good/Base/Bad Cases
 
-- Good: `PRIMARY_CHAT_MODEL` / `PRIMARY_CHAT_MODEL_PROVIDER` and legacy
+- Good: `PRIMARY_MODEL` / `PRIMARY_MODEL_PROVIDER` and legacy
   `HERMES_*` are both present; runtime uses the primary aliases, while
   `HERMES_MODEL_BY_GROUP` changes only the targeted group.
 - Good: primary text provider is `custom`, URL/API env are configured, and the
@@ -308,8 +308,8 @@ instead of exposing provider details or rotating raw provider errors.
   name `PRIMARY_OCR_MODEL_API` into the vision provider and does not copy the
   secret value into config/log output.
 - Good: `IMAGE_MODEL` / `IMAGE_MODEL_BASE_URL` / `IMAGE_MODEL_API` are present;
-  runtime treats them as primary OCR aliases when canonical `PRIMARY_OCR_MODEL_*`
-  values are unset.
+  runtime treats them as primary OCR aliases when canonical `PRIMARY_IMAGE_MODEL_*`
+  and `PRIMARY_OCR_MODEL_*` values are unset.
 - Base: only legacy `HERMES_*`, `OCR_*`, and `OCR_FALLBACK_*` names are set;
   runtime stays compatible and fallback still works.
 - Bad: setting `VICE_CHAT_MODEL` / `VICE_CHAT_MODEL_PROVIDER` and expecting all
@@ -325,13 +325,18 @@ instead of exposing provider details or rotating raw provider errors.
 #### 6. Tests Required
 
 - `tests/test_config_utils_module.py` must assert:
-  - primary/vice text aliases win over legacy `HERMES_*` names;
+  - primary/vice text aliases win over legacy `HERMES_*` names, including
+    `PRIMARY_MODEL` / `VICE_MODEL` precedence before `PRIMARY_CHAT_MODEL` /
+    `VICE_CHAT_MODEL`;
   - primary/vice text URL and API env aliases resolve to direct HTTP config fields;
-  - custom-channel text URL/API aliases resolve only after canonical `PRIMARY_CHAT_*` and before legacy `HERMES_*` aliases;
-  - primary/vice OCR aliases win over legacy `OCR_*` / `OCR_FALLBACK_*` names;
-  - `IMAGE_MODEL_*` aliases feed the primary OCR block when canonical OCR aliases are unset;
-  - raw text/OCR key envs resolve to env var names such as `PRIMARY_CHAT_MODEL_API`,
-    `VICE_CHAT_MODEL_API`, `PRIMARY_OCR_MODEL_API`, and `VICE_OCR_MODEL_API`, not secret values;
+  - custom-channel text URL/API aliases resolve only after canonical `PRIMARY_MODEL_*` / `PRIMARY_CHAT_*` and before legacy `HERMES_*` aliases;
+  - primary/vice image/OCR aliases win over legacy `OCR_*` / `OCR_FALLBACK_*` names;
+  - `PRIMARY_IMAGE_MODEL_*` / `VICE_IMAGE_MODEL_*` take precedence over
+    `PRIMARY_OCR_MODEL_*` / `VICE_OCR_MODEL_*`, while `IMAGE_MODEL_*` aliases feed
+    the primary OCR block when canonical image/OCR aliases are unset;
+  - raw text/OCR key envs resolve to env var names such as `PRIMARY_MODEL_APIKEY`, `PRIMARY_CHAT_MODEL_API`,
+    `VICE_MODEL_API`, `VICE_CHAT_MODEL_API`, `PRIMARY_IMAGE_MODEL_API`, `PRIMARY_OCR_MODEL_API`,
+    `VICE_IMAGE_MODEL_API`, and `VICE_OCR_MODEL_API`, not secret values;
   - hard-coded text/OCR fallback defaults apply only when alias and legacy keys
     are both unset.
 - `tests/test_hermes_group_sessions.py` must assert:
@@ -376,31 +381,26 @@ ocr_api_key_env = os.getenv("PRIMARY_OCR_MODEL_API", os.getenv("OCR_API_KEY_ENV"
 
 ```python
 # Resolve aliases first, keep vice config fallback-only, and pass env names only.
-hermes_model = _env_first("PRIMARY_CHAT_MODEL", "HERMES_MODEL", default="deepseekv4flash")
-hermes_provider = _env_first("PRIMARY_CHAT_MODEL_PROVIDER", "HERMES_PROVIDER", default="custom")
+hermes_model = _env_first("PRIMARY_MODEL", "PRIMARY_CHAT_MODEL", "HERMES_MODEL", default="deepseekv4")
+hermes_provider = _env_first("PRIMARY_MODEL_PROVIDER", "PRIMARY_CHAT_MODEL_PROVIDER", "HERMES_PROVIDER", default="custom")
 hermes_provider_base_url = _env_first(*config_utils.PRIMARY_CHAT_PROVIDER_URL_ENV_NAMES)
 hermes_api_key_env = config_utils.api_key_env_name_from_groups(
     config_utils.PRIMARY_CHAT_API_KEY_ENV_GROUPS
 )
 hermes_fallback_model = _env_first(
+    "VICE_MODEL",
     "VICE_CHAT_MODEL",
     "HERMES_FALLBACK_MODEL",
     default="deepseekv4flash",
 )
 hermes_fallback_provider = _env_first(
+    "VICE_MODEL_PROVIDER",
     "VICE_CHAT_MODEL_PROVIDER",
     "HERMES_FALLBACK_PROVIDER",
-    default="deepseek",
+    default="custom",
 )
-ocr_api_key_env = _api_key_env_name(
-    explicit_names=("PRIMARY_OCR_MODEL_API_KEY_ENV", "IMAGE_MODEL_API_KEY_ENV", "OCR_API_KEY_ENV"),
-    raw_names=(
-        "PRIMARY_OCR_MODEL_API_KEY",
-        "PRIMARY_OCR_MODEL_API",
-        "IMAGE_MODEL_API_KEY",
-        "IMAGE_MODEL_API",
-        "OCR_API_KEY",
-    ),
+ocr_api_key_env = config_utils.api_key_env_name_from_groups(
+    config_utils.PRIMARY_OCR_API_KEY_ENV_GROUPS
 )
 ```
 
