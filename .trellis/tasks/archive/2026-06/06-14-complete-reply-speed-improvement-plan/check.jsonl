@@ -1,0 +1,8 @@
+{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `python3 .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
+{"file": ".trellis/spec/backend/index.md", "reason": "Backend spec index and checklist"}
+{"file": ".trellis/spec/backend/logging-guidelines.md", "reason": "Content-safe observability review contract"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Provider/OCR fallback safety review contract"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Backend test and quality review expectations"}
+{"file": ".trellis/spec/guides/index.md", "reason": "Shared guide index"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Cross-layer review guidance"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "Reuse review guidance"}

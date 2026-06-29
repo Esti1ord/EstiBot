@@ -1,0 +1,6 @@
+{"file": ".trellis/spec/backend/index.md", "reason": "Backend prompt/runtime changes must follow the backend pre-development checklist and relevant contracts."}
+{"file": ".trellis/spec/backend/logging-guidelines.md", "reason": "Prompt changes must preserve content-safe diagnostics and avoid logging raw prompts/search content."}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Search/tool failure behavior must remain short, safe, and avoid leaking provider/tool internals."}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Implementation must update focused tests and keep clean-checkout behavior intact."}
+{"file": ".trellis/spec/guides/index.md", "reason": "Shared thinking guide index applies before backend modifications."}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "Prompt constants/tests should reuse existing prompt-service patterns instead of duplicating mechanisms."}

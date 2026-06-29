@@ -14,7 +14,7 @@ def load_bridge_module():
     return module
 
 
-def make_event(group_id=975805598, user_id=111, nickname="甲", text="你好", self_id=3975680980, message_id=None):
+def make_event(group_id=975688631, user_id=111, nickname="甲", text="你好", self_id=3975680980, message_id=None):
     event = {
         "post_type": "message",
         "message_type": "group",
@@ -34,11 +34,11 @@ def test_recent_context_keeps_latest_group_messages_only():
     bridge.CONTEXT_MAX_MESSAGES = 3
     bridge._recent_messages.clear()
 
-    bridge.remember_message(make_event(group_id=975805598, user_id=1, nickname="甲", text="第一条"))
+    bridge.remember_message(make_event(group_id=975688631, user_id=1, nickname="甲", text="第一条"))
     bridge.remember_message(make_event(group_id=425744312, user_id=2, nickname="乙", text="其他群"))
-    bridge.remember_message(make_event(group_id=975805598, user_id=3, nickname="丙", text="第二条"))
-    bridge.remember_message(make_event(group_id=975805598, user_id=4, nickname="丁", text="第三条"))
-    bridge.remember_message(make_event(group_id=975805598, user_id=5, nickname="戊", text="第四条"))
+    bridge.remember_message(make_event(group_id=975688631, user_id=3, nickname="丙", text="第二条"))
+    bridge.remember_message(make_event(group_id=975688631, user_id=4, nickname="丁", text="第三条"))
+    bridge.remember_message(make_event(group_id=975688631, user_id=5, nickname="戊", text="第四条"))
 
     context = bridge.format_recent_context()
 
@@ -112,10 +112,10 @@ def test_recent_context_labels_bot_history_and_pending_markers():
     bridge._recent_messages_by_group.clear()
 
     bridge.remember_message(make_event(user_id=1001, nickname="A", text="Esti 这咋办"))
-    bridge.remember_bot_reply(975805598, "这句旧梗不要反复学", 3975680980)
-    bridge.remember_bot_pending_reply(975805598, "Esti 后一个问题", 3975680980)
+    bridge.remember_bot_reply(975688631, "这句旧梗不要反复学", 3975680980)
+    bridge.remember_bot_pending_reply(975688631, "Esti 后一个问题", 3975680980)
 
-    context = bridge.format_recent_context(975805598)
+    context = bridge.format_recent_context(975688631)
 
     assert "编号越大越新" in context
     assert "当前消息/引用消息优先于旧上下文" in context
@@ -144,10 +144,10 @@ def test_recent_context_marks_human_repeats_of_recent_bot_reply():
     bridge._recent_messages.clear()
     bridge._recent_messages_by_group.clear()
 
-    bridge.remember_bot_reply(975805598, "这属于实验室密室逃脱开局 你现在不是玩手机 是被樱花妹强制留样观察了", 3975680980)
+    bridge.remember_bot_reply(975688631, "这属于实验室密室逃脱开局 你现在不是玩手机 是被樱花妹强制留样观察了", 3975680980)
     bridge.remember_message(make_event(user_id=1001, nickname="A", text="这属于实验室密室逃脱开局 你现在不是玩手机 是被樱花妹强制留样观察了"))
 
-    context = bridge.format_recent_context(975805598)
+    context = bridge.format_recent_context(975688631)
 
     assert "疑似复读/引用 Esti 旧回复，不一定是新事实或新主体" in context
 
@@ -166,17 +166,17 @@ def test_build_context_command_reply_includes_group_summaries_and_recent_message
     bridge._recent_messages.clear()
     bridge._recent_messages_by_group.clear()
     bridge._context_summaries_by_group.clear()
-    bridge.context_summaries_for_group(975805598).append("群友刚才在讨论轮流坐和刁哥不想下来")
-    bridge.remember_message(make_event(group_id=975805598, user_id=2563576347, nickname="狂扁小日本", text="我们都轮流坐的，刁哥不想下来了咋办"))
-    bridge.remember_message(make_event(group_id=975805598, user_id=2544866989, nickname="曲", text="@Esti1ord 怎么办"))
+    bridge.context_summaries_for_group(975688631).append("群友刚才在讨论轮流坐和刁哥不想下来")
+    bridge.remember_message(make_event(group_id=975688631, user_id=2563576347, nickname="狂扁小日本", text="我们都轮流坐的，刁哥不想下来了咋办"))
+    bridge.remember_message(make_event(group_id=975688631, user_id=2544866989, nickname="曲", text="@Esti1ord 怎么办"))
 
-    reply = bridge.build_context_command_reply(975805598)
+    reply = bridge.build_context_command_reply(975688631)
 
     assert "我现在记住的前情" in reply
     assert "群友刚才在讨论轮流坐" in reply
     assert "狂扁小日本：我们都轮流坐的" in reply
     assert "曲：@Esti1ord 怎么办" in reply
-    assert "975805598" not in reply
+    assert "975688631" not in reply
 
 
 def test_context_command_reply_is_group_scoped():
@@ -184,12 +184,12 @@ def test_context_command_reply_is_group_scoped():
     bridge._recent_messages.clear()
     bridge._recent_messages_by_group.clear()
     bridge._context_summaries_by_group.clear()
-    bridge.context_summaries_for_group(975805598).append("本群摘要")
+    bridge.context_summaries_for_group(975688631).append("本群摘要")
     bridge.context_summaries_for_group(781423661).append("别群摘要")
-    bridge.remember_message(make_event(group_id=975805598, nickname="本群", text="本群消息"))
+    bridge.remember_message(make_event(group_id=975688631, nickname="本群", text="本群消息"))
     bridge.remember_message(make_event(group_id=781423661, nickname="别群", text="别群消息"))
 
-    reply = bridge.build_context_command_reply(975805598)
+    reply = bridge.build_context_command_reply(975688631)
 
     assert "本群摘要" in reply
     assert "本群：本群消息" in reply
@@ -199,13 +199,13 @@ def test_context_command_reply_is_group_scoped():
 def test_onebot_context_command_without_at_replies_directly(monkeypatch):
     bridge = load_bridge_module()
     bridge.BOT_QQ = "3975680980"
-    bridge.ALLOWED_GROUP_IDS = {975805598}
+    bridge.ALLOWED_GROUP_IDS = {975688631}
     bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
     bridge.PROACTIVE_ENABLED = False
     bridge._recent_messages_by_group.clear()
     bridge._context_summaries_by_group.clear()
-    bridge.context_summaries_for_group(975805598).append("测试摘要")
-    bridge.remember_message(make_event(group_id=975805598, nickname="甲", text="前情消息"))
+    bridge.context_summaries_for_group(975688631).append("测试摘要")
+    bridge.remember_message(make_event(group_id=975688631, nickname="甲", text="前情消息"))
     sent = []
 
     async def fake_send(group_id, message):
@@ -217,14 +217,14 @@ def test_onebot_context_command_without_at_replies_directly(monkeypatch):
 
     class FakeRequest:
         async def json(self):
-            return make_event(group_id=975805598, user_id=222, nickname="乙", text="/context 看我现在记住了哪些前情", message_id=7301)
+            return make_event(group_id=975688631, user_id=222, nickname="乙", text="/context 看我现在记住了哪些前情", message_id=7301)
 
     result = asyncio.run(bridge.onebot_event(FakeRequest()))
 
     assert result["replied"] is True
     assert result["trigger"] == "context_command"
     assert sent
-    assert sent[0][0] == 975805598
+    assert sent[0][0] == 975688631
     assert "我现在记住的前情" in sent[0][1]
     assert "测试摘要" in sent[0][1]
     assert "前情消息" in sent[0][1]
@@ -234,14 +234,14 @@ def test_context_command_reply_dedupes_and_filters_low_value_summaries():
     bridge.MAX_REPLY_CHARS = 2000
     bridge._recent_messages_by_group.clear()
     bridge._context_summaries_by_group.clear()
-    summaries = bridge.context_summaries_for_group(975805598)
+    summaries = bridge.context_summaries_for_group(975688631)
     summaries.append("多名群友反复说精神状态不太行 Esti三次回复说今天集体低电量 随后群友问Esti在吗Esti回应 群友回哈哈那充不动了")
     summaries.append("多名群友反复说精神状态不太行 Esti三次说集体低电量 群友问Esti在吗Esti回应 对方回哈哈那充不动了")
     summaries.append("摘要模型跑偏产生的元评论，并不是群聊中真实出现过的聊天语句")
     summaries.append("我这边暂时处理失败了，稍后再试一下。")
     summaries.append("群友讨论某人一直毕设答辩，天生自豪东问毕设答辩能否挂人")
 
-    reply = bridge.build_context_command_reply(975805598)
+    reply = bridge.build_context_command_reply(975688631)
 
     assert reply.count("精神状态") <= 1
     assert "处理失败" not in reply
@@ -262,10 +262,10 @@ def test_context_command_reply_excludes_previous_context_command_bot_output():
     bridge.REPLY_PREFIX = "[bot] "
     bridge._recent_messages_by_group.clear()
     bridge._context_summaries_by_group.clear()
-    bridge.remember_message(make_event(group_id=975805598, nickname="甲", text="真实前情"))
-    bridge.remember_bot_reply(975805598, "[bot] 我现在记住的前情：\n近况摘要：\n- 旧输出", 3975680980)
+    bridge.remember_message(make_event(group_id=975688631, nickname="甲", text="真实前情"))
+    bridge.remember_bot_reply(975688631, "[bot] 我现在记住的前情：\n近况摘要：\n- 旧输出", 3975680980)
 
-    reply = bridge.build_context_command_reply(975805598)
+    reply = bridge.build_context_command_reply(975688631)
 
     assert "真实前情" in reply
     assert "旧输出" not in reply
@@ -276,13 +276,13 @@ def test_context_command_reply_is_short_and_not_cut_mid_section():
     bridge.MAX_REPLY_CHARS = 450
     bridge._recent_messages_by_group.clear()
     bridge._context_summaries_by_group.clear()
-    summaries = bridge.context_summaries_for_group(975805598)
+    summaries = bridge.context_summaries_for_group(975688631)
     for idx in range(8):
         summaries.append(f"第{idx}条很长的上下文摘要，群友围绕一个话题连续讨论了很多细节，机器人也做了很多回应，这里模拟超长摘要内容")
     for idx in range(8):
-        bridge.remember_message(make_event(group_id=975805598, nickname=f"群友{idx}", text=f"第{idx}条最近消息，也是一段很长很长的内容，用来模拟输出超限后被硬截断的情况"))
+        bridge.remember_message(make_event(group_id=975688631, nickname=f"群友{idx}", text=f"第{idx}条最近消息，也是一段很长很长的内容，用来模拟输出超限后被硬截断的情况"))
 
-    reply = bridge.build_context_command_reply(975805598)
+    reply = bridge.build_context_command_reply(975688631)
 
     assert len(reply) <= 450
     assert reply.count("- ") <= 5
@@ -298,7 +298,7 @@ def test_default_real_context_cache_is_not_overwritten_during_pytest(monkeypatch
     bridge.CONTEXT_PERSIST_ENABLED = True
     bridge._recent_messages_by_group.clear()
     bridge._context_summaries_by_group.clear()
-    bridge.context_summaries_for_group(975805598).append("测试摘要不应落盘")
+    bridge.context_summaries_for_group(975688631).append("测试摘要不应落盘")
 
     before = bridge.CONTEXT_CACHE_FILE.read_text(encoding="utf-8") if bridge.CONTEXT_CACHE_FILE.exists() else ""
     bridge.save_context_cache()

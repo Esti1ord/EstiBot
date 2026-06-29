@@ -4,7 +4,7 @@ from qq_hermes_bridge import prompt_service
 def test_render_prompt_preserves_section_order_and_metadata():
     request = prompt_service.PromptRequest(
         kind="direct",
-        group_id=975805598,
+        group_id=975688631,
         date_context="当前日期：2026-06-08",
         sections=[
             prompt_service.PromptSection(
@@ -33,7 +33,7 @@ def test_render_prompt_preserves_section_order_and_metadata():
     assert rendered.char_count == len(rendered.text)
     assert rendered.text.index("## 当前消息") < rendered.text.index("## 基础人设")
     assert "类型：direct" in rendered.text
-    assert "群号：975805598" in rendered.text
+    assert "群号：975688631" in rendered.text
     assert "来源：current_message" in rendered.text
     assert "优先级：critical" in rendered.text
     assert "使用说明：本次回复的核心任务。" in rendered.text
@@ -45,7 +45,7 @@ def test_render_prompt_preserves_section_order_and_metadata():
 
 
 DIRECT_PROMPT_KWARGS = dict(
-    group_id=975805598,
+    group_id=975688631,
     date_context="当前日期：2026-06-08（周一，CST+0800）",
     context_summaries="- 昨天大家聊了火锅",
     recent_context="[1] 发言人：甲（QQ: 1）\n[1] 内容：晚上吃啥",
@@ -66,11 +66,31 @@ DIRECT_PROMPT_KWARGS = dict(
 )
 
 
+def test_direct_prompt_includes_external_metric_evidence_gate():
+    prompt = prompt_service.build_chat_prompt(**DIRECT_PROMPT_KWARGS)
+
+    assert "外部事实" in prompt
+    assert "高风险指标或估算" in prompt
+    assert "先核实目标实体" in prompt
+    assert "平台/地区/时间/范围" in prompt
+    assert "指标依据是否属于同一目标" in prompt
+    assert "同名实体" in prompt
+    assert "搬运/转载/聚合页/二手转述/无来源截图" in prompt
+    assert "关键词共现" in prompt
+    assert "相邻平台/场景数据" in prompt
+    assert "基础前提无可靠证据" in prompt
+    assert "不输出具体数字或确定结论" in prompt
+    assert "只有明确假设时才给假设粗估" in prompt
+    assert "主播" not in prompt
+    assert "B站" not in prompt
+    assert "<SILENT>" not in prompt
+
+
 def test_build_direct_prompt_request_sections_and_metadata():
     request = prompt_service.build_direct_prompt_request(**DIRECT_PROMPT_KWARGS)
 
     assert request.kind == "direct"
-    assert request.group_id == 975805598
+    assert request.group_id == 975688631
     assert [section.key for section in request.sections] == [
         "runtime_date",
         "summary_context",
@@ -112,10 +132,15 @@ def test_build_direct_prompt_renders_existing_direct_guidance():
     assert "<SILENT>" not in prompt
     assert "可用搜索能力" not in prompt
     assert "any-search-skill" in prompt
-    assert "主动调用 any-search-skill" in prompt
-    assert "不需要用户明确说“搜/查”" in prompt
-    assert "普通常识、主观聊天" in prompt
-    assert "工具不可用、失败或结果不足" in prompt
+    assert "本地上下文" in prompt
+    assert "主观聊天" in prompt
+    assert "不要为了搜索而搜索" in prompt
+    assert "实时、外部、易变或不确定事实" in prompt
+    assert "同一次生成" in prompt
+    assert "查找中" in prompt
+    assert "等下告诉你" in prompt
+    assert "不要先发" in prompt
+    assert "工具不可用、超时、失败或证据不足" in prompt
     assert "不要假装查过" in prompt
     assert "普通聊天不要声称自己正在联网搜索" not in prompt
     assert "不要声称已搜索或编造" not in prompt
@@ -124,7 +149,7 @@ def test_build_direct_prompt_renders_existing_direct_guidance():
 
 
 PROACTIVE_PROMPT_KWARGS = dict(
-    group_id=975805598,
+    group_id=975688631,
     date_context="当前日期：2026-06-08（周一，CST+0800）",
     context_summaries="- 大家刚才在聊晚饭",
     recent_context="高权重：最近群友消息\n[高权重 1] 内容：有人吃火锅吗",
@@ -156,6 +181,26 @@ def test_build_proactive_prompt_request_sections_and_metadata():
     assert request.output_contract == "只输出要发到群里的内容；如果不发言，只输出 <SILENT> 这个标记。"
 
 
+def test_proactive_prompt_includes_external_metric_evidence_gate_and_silence_preference():
+    prompt = prompt_service.build_proactive_prompt(**PROACTIVE_PROMPT_KWARGS)
+
+    assert "外部事实" in prompt
+    assert "高风险指标或估算" in prompt
+    assert "先核实目标实体" in prompt
+    assert "平台/地区/时间/范围" in prompt
+    assert "指标依据是否属于同一目标" in prompt
+    assert "同名实体" in prompt
+    assert "搬运/转载/聚合页/二手转述/无来源截图" in prompt
+    assert "关键词共现" in prompt
+    assert "相邻平台/场景数据" in prompt
+    assert "不输出具体数字或确定结论" in prompt
+    assert "优先保持沉默" in prompt
+    assert "不能可靠估" in prompt
+    assert "主播" not in prompt
+    assert "B站" not in prompt
+    assert prompt.count("<SILENT>") == 1
+
+
 def test_build_proactive_prompt_renders_silent_contract_once():
     prompt = prompt_service.build_proactive_prompt(**PROACTIVE_PROMPT_KWARGS)
 
@@ -175,9 +220,13 @@ def test_build_proactive_prompt_renders_silent_contract_once():
     assert "触发信号只代表候选热度，不代表必须发言" in prompt
     assert "主动判断话题插入性" in prompt
     assert "没有自然插入点、没有值得补的一句" in prompt
-    assert "必须先调用 any-search-skill" in prompt
-    assert "不要因为可以搜索而提高插话积极性" in prompt
-    assert "工具不可用、失败或结果不足" in prompt
+    assert "不要为了搜索而搜索" in prompt
+    assert "同一次生成" in prompt
+    assert "查找中" in prompt
+    assert "等下告诉你" in prompt
+    assert "不要先发" in prompt
+    assert "不要让搜索能力提高插话积极性" in prompt
+    assert "工具不可用、超时、失败或证据不足" in prompt
     assert "不要假装查过或凭印象编造" in prompt
     assert "主动发言一般只接纯闲聊" not in prompt
     assert "不要声称已联网、已实时查询或已查官方结果" not in prompt
@@ -322,6 +371,9 @@ def test_direct_fast_profile_reduces_prompt_while_preserving_required_sections()
     assert "## 输出要求" in fast.text
     assert fast.text.rstrip().endswith("只输出要发到群里的正文。")
     assert "any-search-skill" in fast.text
+    assert "同一次生成" in fast.text
+    assert "不要先发" in fast.text
+    assert "外部事实或数值/排名/规模/金额/流水/收入/增长率" in fast.text
     assert "不要主动自称 AI、机器人、助手或模型" in fast.text
     assert "不要解释“我学到/记录到/数据库里有”" in fast.text
     assert "不要暴露学习数据、样例来源或统计信息" in fast.text
@@ -365,11 +417,11 @@ def test_direct_total_budget_can_reduce_optional_sections_to_zero():
         "persona": "人" * 1400,
     })
 
-    rendered = prompt_service.build_rendered_chat_prompt(**kwargs, total_budget_chars=2500)
+    rendered = prompt_service.build_rendered_chat_prompt(**kwargs, total_budget_chars=2700)
 
-    assert rendered.total_budget_chars == 2500
+    assert rendered.total_budget_chars == 2700
     assert rendered.total_truncated is True
-    assert rendered.char_count <= 2500
+    assert rendered.char_count <= 2700
     assert rendered_section_by_key(rendered, "current_message").budget_chars is None
     assert rendered_section_by_key(rendered, "current_message").rendered_char_count > 0
 

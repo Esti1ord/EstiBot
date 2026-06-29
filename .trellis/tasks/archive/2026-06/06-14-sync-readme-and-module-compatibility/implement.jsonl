@@ -1,0 +1,8 @@
+{"file":".trellis/tasks/06-14-sync-readme-and-module-compatibility/prd.md","reason":"Task scope, requirements, acceptance criteria, and documented compatibility findings for README/env sync."}
+{"file":".trellis/spec/backend/index.md","reason":"Backend checklist routing for documentation, config, runtime, tests, and observability-adjacent changes."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Backend testing expectations and clean-checkout command quality bar for compatibility audit."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Content-safe logging, metrics, and admin-observability constraints that README examples must preserve."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Provider/OCR/fallback safety constraints: no provider URLs, API key names/values, prompts, OCR text, or responses in diagnostics."}
+{"file":".trellis/spec/guides/index.md","reason":"Shared guide routing for cross-layer and code-reuse checks across docs, config, runtime, queue, metrics, admin, OCR, and tests."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Compatibility audit spans README/env, config loading, runtime routing, queue behavior, admin/metrics, OCR, and tests."}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Direct fast/strong/coalescing constants and behavior should stay centralized and documented consistently."}

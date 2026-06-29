@@ -1,0 +1,4 @@
+{"file":".trellis/tasks/06-17-fix-direct-reply-purpose-compatibility/prd.md","reason":"Acceptance criteria for the direct reply purpose compatibility maintenance fix."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Check direct reply error/failure contracts and no broad masking of real TypeErrors."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Check logs remain content-safe and no raw content is emitted."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Check focused regression coverage and validation commands."}

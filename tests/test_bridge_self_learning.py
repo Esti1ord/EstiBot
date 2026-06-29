@@ -20,7 +20,7 @@ def make_config(**overrides):
         "enabled": True,
         "collect_enabled": True,
         "inject_enabled": True,
-        "allowed_group_ids": {975805598},
+        "allowed_group_ids": {975688631},
         "min_message_chars": 2,
         "max_message_chars": 120,
         "max_samples_per_group": 20,
@@ -34,8 +34,8 @@ def make_config(**overrides):
 
 
 def configure_bridge(bridge, tmp_path, **config_overrides):
-    bridge.TARGET_GROUP_ID = 975805598
-    bridge.ALLOWED_GROUP_IDS = {975805598}
+    bridge.TARGET_GROUP_ID = 975688631
+    bridge.ALLOWED_GROUP_IDS = {975688631}
     bridge.GROUP_CONFIG_DIR = tmp_path
     bridge.CONTEXT_PERSIST_ENABLED = False
     bridge.OCR_MAX_IMAGES_PER_MESSAGE = 2
@@ -50,7 +50,7 @@ def configure_bridge(bridge, tmp_path, **config_overrides):
     bridge._outbound_inflight_by_group.clear()
 
 
-def make_group_event(text="笑死 这也太离谱了", *, group_id=975805598, user_id=111, message_id=2001):
+def make_group_event(text="笑死 这也太离谱了", *, group_id=975688631, user_id=111, message_id=2001):
     return {
         "post_type": "message",
         "message_type": "group",
@@ -63,7 +63,7 @@ def make_group_event(text="笑死 这也太离谱了", *, group_id=975805598, us
     }
 
 
-def learning_file(tmp_path, group_id=975805598):
+def learning_file(tmp_path, group_id=975688631):
     return tmp_path / str(group_id) / "self_learning.json"
 
 
@@ -88,10 +88,10 @@ def test_remember_bot_reply_does_not_collect_self_learning_sample(tmp_path):
     bridge = load_bridge_module()
     configure_bridge(bridge, tmp_path)
 
-    bridge.remember_bot_reply(975805598, "笑死 我是机器人回复")
+    bridge.remember_bot_reply(975688631, "笑死 我是机器人回复")
 
     assert not learning_file(tmp_path).exists()
-    recent = list(bridge.recent_messages_for_group(975805598))
+    recent = list(bridge.recent_messages_for_group(975688631))
     assert recent
     assert "机器人" in recent[0]["role"]
 
@@ -144,7 +144,7 @@ def test_build_prompt_logs_section_diagnostics_without_prompt_text(monkeypatch, 
 
     record = next(item for item in logs if item["type"] == "prompt_rendered")
     assert record["kind"] == "direct"
-    assert record["group_id"] == 975805598
+    assert record["group_id"] == 975688631
     assert record["char_count"] == len(prompt)
     assert record["truncated_sections"] == ["summary_context"]
     summary = next(section for section in record["sections"] if section["key"] == "summary_context")
@@ -173,7 +173,7 @@ def test_remember_message_uses_text_without_ocr_for_learning(tmp_path):
     texts = sample_texts(learning_file(tmp_path))
     assert texts == ["群里发图[图片]"]
     assert "私密OCR内容" not in json.dumps(texts, ensure_ascii=False)
-    human = list(bridge.recent_messages_for_group(975805598))[0]
+    human = list(bridge.recent_messages_for_group(975688631))[0]
     assert "私密OCR内容" in human["text"]
     assert human["text_without_ocr"] == "群里发图[图片]"
 
@@ -188,4 +188,4 @@ def test_self_learning_collect_error_does_not_break_remember_message(tmp_path):
 
     assert item is not None
     assert item["text"] == "笑死 报错也不影响聊天"
-    assert list(bridge.recent_messages_for_group(975805598))
+    assert list(bridge.recent_messages_for_group(975688631))

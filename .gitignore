@@ -22,6 +22,7 @@ __pycache__/
 logs/
 data
 jrrp_results.json
+reports/
 napcat-login/
 napcat-qrcode.png
 .codegraph/
@@ -40,6 +41,10 @@ astrbot_plugin_self_learning/
 # Local backups / archives / agent scratch
 backups/
 *.migrated.bak
-archive/
+/archive/
 .hermes/
 .claude/worktrees/
+
+# Local test/artifact fixtures
+ocr_input.jpg
+jrrp_gmm_density.svg

@@ -43,6 +43,19 @@ def test_parse_group_str_map_accepts_colon_and_equals_and_ignores_bad_items():
     assert config_utils.parse_group_str_map("1=deepseek-v4-flash，2:openai-gpt,bad,qq=x,3=") == {1: "deepseek-v4-flash", 2: "openai-gpt"}
 
 
+def test_load_config_defaults_to_current_target_group(tmp_path, monkeypatch):
+    monkeypatch.delenv("TARGET_GROUP_ID", raising=False)
+    monkeypatch.delenv("GROUP_IDS", raising=False)
+    monkeypatch.delenv("ALLOWED_GROUP_IDS", raising=False)
+    monkeypatch.setenv("GROUP_LIST_FILE", str(tmp_path / "missing-groups.txt"))
+
+    loaded = bridge_config.load_config(tmp_path)
+
+    assert loaded.target_group_id == config_utils.DEFAULT_TARGET_GROUP_ID
+    assert config_utils.DEFAULT_TARGET_GROUP_ID in loaded.allowed_group_ids
+    assert loaded.default_persona_file == loaded.group_config_dir / str(config_utils.DEFAULT_TARGET_GROUP_ID) / "persona.md"
+
+
 def test_load_config_includes_prometheus_flags(tmp_path, monkeypatch):
     monkeypatch.setenv("GROUP_IDS", "975805598")
     monkeypatch.delenv("PROMETHEUS_ENABLED", raising=False)
@@ -149,6 +162,17 @@ def test_load_config_disables_punctuation_style_by_default(tmp_path, monkeypatch
 
 def test_load_config_prefers_primary_and_vice_aliases_over_legacy_envs(tmp_path, monkeypatch):
     monkeypatch.setenv("GROUP_IDS", "975805598")
+    for name in (
+        "PRIMARY_MODEL_URL",
+        "PRIMARY_MODEL_BASE_URL",
+        "PRIMARY_MODEL_PROVIDER_URL",
+        "PRIMARY_MODEL_PROVIDER_BASE_URL",
+        "PRIMARY_MODEL_APIKEY",
+        "PRIMARY_MODEL_API_KEY_ENV",
+        "PRIMARY_MODEL_API_KEY",
+        "PRIMARY_MODEL_API",
+    ):
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("PRIMARY_CHAT_MODEL", "alias-primary-text")
     monkeypatch.setenv("PRIMARY_CHAT_MODEL_PROVIDER", "custom")
     monkeypatch.setenv("PRIMARY_CHAT_MODEL_BASE_URL", "https://chat.example.test/v1")
@@ -205,8 +229,18 @@ def test_load_config_prefers_primary_and_vice_aliases_over_legacy_envs(tmp_path,
 def test_load_config_supports_custom_chat_aliases_for_primary_text(tmp_path, monkeypatch):
     monkeypatch.setenv("GROUP_IDS", "975805598")
     for name in (
+        "PRIMARY_MODEL_URL",
+        "PRIMARY_MODEL_BASE_URL",
+        "PRIMARY_MODEL_PROVIDER_URL",
+        "PRIMARY_MODEL_PROVIDER_BASE_URL",
+        "PRIMARY_MODEL_APIKEY",
+        "PRIMARY_MODEL_API_KEY_ENV",
+        "PRIMARY_MODEL_API_KEY",
+        "PRIMARY_MODEL_API",
         "PRIMARY_CHAT_MODEL_URL",
         "PRIMARY_CHAT_MODEL_BASE_URL",
+        "PRIMARY_CHAT_MODEL_PROVIDER_URL",
+        "PRIMARY_CHAT_MODEL_PROVIDER_BASE_URL",
         "PRIMARY_CHAT_MODEL_API_KEY_ENV",
         "PRIMARY_CHAT_MODEL_API_KEY",
         "PRIMARY_CHAT_MODEL_API",
@@ -241,6 +275,17 @@ def test_load_config_supports_custom_chat_aliases_for_primary_text(tmp_path, mon
 
 def test_load_config_prefers_primary_chat_aliases_over_custom_aliases(tmp_path, monkeypatch):
     monkeypatch.setenv("GROUP_IDS", "975805598")
+    for name in (
+        "PRIMARY_MODEL_URL",
+        "PRIMARY_MODEL_BASE_URL",
+        "PRIMARY_MODEL_PROVIDER_URL",
+        "PRIMARY_MODEL_PROVIDER_BASE_URL",
+        "PRIMARY_MODEL_APIKEY",
+        "PRIMARY_MODEL_API_KEY_ENV",
+        "PRIMARY_MODEL_API_KEY",
+        "PRIMARY_MODEL_API",
+    ):
+        monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("PRIMARY_CHAT_MODEL_PROVIDER", "custom")
     monkeypatch.setenv("PRIMARY_CHAT_MODEL", "primary-chat-model")
     monkeypatch.setenv("PRIMARY_CHAT_MODEL_URL", "")
@@ -257,6 +302,24 @@ def test_load_config_prefers_primary_chat_aliases_over_custom_aliases(tmp_path, 
 
     assert loaded.hermes_provider_base_url == "https://primary-chat.example.test/v1"
     assert loaded.hermes_api_key_env == "PRIMARY_CHAT_MODEL_API"
+
+
+def test_load_config_prefers_primary_model_url_and_apikey_aliases(tmp_path, monkeypatch):
+    monkeypatch.setenv("GROUP_IDS", "975805598")
+    monkeypatch.setenv("PRIMARY_CHAT_MODEL_PROVIDER", "custom")
+    monkeypatch.setenv("PRIMARY_MODEL_PROVIDER_URL", "https://primary-model-provider.example.test/v1")
+    monkeypatch.setenv("PRIMARY_MODEL_APIKEY", "dummy-primary-model-secret")
+    monkeypatch.setenv("PRIMARY_CHAT_MODEL_URL", "https://primary-chat.example.test/v1")
+    monkeypatch.setenv("PRIMARY_CHAT_MODEL_API", "dummy-primary-chat-secret")
+    monkeypatch.setenv("CUSTOM_CHAT_MODEL_URL", "https://custom-chat.example.test/v1")
+    monkeypatch.setenv("CUSTOM_CHAT_MODEL_API", "dummy-custom-chat-secret")
+    monkeypatch.setenv("HERMES_PROVIDER_BASE_URL", "https://legacy-chat.example.test/v1")
+    monkeypatch.setenv("HERMES_API_KEY_ENV", "LEGACY_CHAT_KEY")
+
+    loaded = bridge_config.load_config(tmp_path)
+
+    assert loaded.hermes_provider_base_url == "https://primary-model-provider.example.test/v1"
+    assert loaded.hermes_api_key_env == "PRIMARY_MODEL_APIKEY"
 
 
 def test_load_config_supports_local_image_model_aliases_for_primary_ocr(tmp_path, monkeypatch):
@@ -305,10 +368,17 @@ def test_load_dotenv_sets_missing_values_without_overwriting_existing(tmp_path, 
 def test_load_config_includes_text_and_ocr_fallback_defaults(tmp_path, monkeypatch):
     monkeypatch.setenv("GROUP_IDS", "975805598")
     for name in (
+        "PRIMARY_MODEL_URL",
+        "PRIMARY_MODEL_BASE_URL",
+        "PRIMARY_MODEL_PROVIDER_URL",
+        "PRIMARY_MODEL_PROVIDER_BASE_URL",
+        "PRIMARY_MODEL_APIKEY",
         "PRIMARY_CHAT_MODEL",
         "PRIMARY_CHAT_MODEL_PROVIDER",
         "PRIMARY_CHAT_MODEL_BASE_URL",
         "PRIMARY_CHAT_MODEL_URL",
+        "PRIMARY_CHAT_MODEL_PROVIDER_URL",
+        "PRIMARY_CHAT_MODEL_PROVIDER_BASE_URL",
         "PRIMARY_CHAT_MODEL_API_KEY_ENV",
         "PRIMARY_CHAT_MODEL_API_KEY",
         "PRIMARY_CHAT_MODEL_API",
@@ -376,11 +446,11 @@ def test_load_config_includes_text_and_ocr_fallback_defaults(tmp_path, monkeypat
 
     loaded = bridge_config.load_config(tmp_path)
 
-    assert loaded.hermes_model == "deepseekv4flash"
+    assert loaded.hermes_model == "deepseekv4"
     assert loaded.hermes_provider == "custom"
     assert loaded.hermes_fallback_enabled is True
     assert loaded.hermes_fallback_model == "deepseekv4flash"
-    assert loaded.hermes_fallback_provider == "deepseek"
+    assert loaded.hermes_fallback_provider == "custom"
     assert loaded.ocr_provider == "custom"
     assert loaded.ocr_model == "mimo"
     assert loaded.ocr_fallback_enabled is True

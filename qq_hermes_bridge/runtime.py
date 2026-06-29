@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import inspect
 import ipaddress
 import json
 import os
@@ -58,7 +59,7 @@ def _api_key_env_name(*, explicit_names: tuple[str, ...], raw_names: tuple[str, 
 
 load_dotenv(BASE_DIR / ".env")
 
-TARGET_GROUP_ID = int(os.getenv("TARGET_GROUP_ID", "975805598"))
+TARGET_GROUP_ID = int(os.getenv("TARGET_GROUP_ID", str(config_utils.DEFAULT_TARGET_GROUP_ID)))
 GROUP_CONFIG_DIR = Path(os.getenv("GROUP_CONFIG_DIR", str(BASE_DIR / "groups")))
 GROUP_LIST_FILE = Path(os.getenv("GROUP_LIST_FILE", str(GROUP_CONFIG_DIR / "groups.txt")))
 
@@ -89,13 +90,13 @@ ONEBOT_HTTP_URL = os.getenv("ONEBOT_HTTP_URL", "http://127.0.0.1:3000").rstrip("
 ONEBOT_ACCESS_TOKEN = os.getenv("ONEBOT_ACCESS_TOKEN", "").strip()
 BRIDGE_INBOUND_TOKEN = os.getenv("BRIDGE_INBOUND_TOKEN", "").strip()
 HERMES_BIN = os.getenv("HERMES_BIN", "/home/roxy/.local/bin/hermes")
-HERMES_MODEL = _env_first("PRIMARY_CHAT_MODEL", "HERMES_MODEL", default=config_utils.DEFAULT_PRIMARY_CHAT_MODEL)
-HERMES_PROVIDER = _env_first("PRIMARY_CHAT_MODEL_PROVIDER", "HERMES_PROVIDER", default=config_utils.DEFAULT_PRIMARY_CHAT_PROVIDER)
+HERMES_MODEL = _env_first(*config_utils.PRIMARY_CHAT_MODEL_ENV_NAMES, default=config_utils.DEFAULT_PRIMARY_CHAT_MODEL)
+HERMES_PROVIDER = _env_first(*config_utils.PRIMARY_CHAT_PROVIDER_ENV_NAMES, default=config_utils.DEFAULT_PRIMARY_CHAT_PROVIDER)
 HERMES_PROVIDER_BASE_URL = _env_first(*config_utils.PRIMARY_CHAT_PROVIDER_URL_ENV_NAMES)
 HERMES_API_KEY_ENV = config_utils.api_key_env_name_from_groups(config_utils.PRIMARY_CHAT_API_KEY_ENV_GROUPS)
 HERMES_FALLBACK_ENABLED = config_utils.parse_bool(os.getenv("HERMES_FALLBACK_ENABLED", "true"))
-HERMES_FALLBACK_MODEL = _env_first("VICE_CHAT_MODEL", "HERMES_FALLBACK_MODEL", default=config_utils.DEFAULT_FALLBACK_CHAT_MODEL)
-HERMES_FALLBACK_PROVIDER = _env_first("VICE_CHAT_MODEL_PROVIDER", "HERMES_FALLBACK_PROVIDER", default=config_utils.DEFAULT_FALLBACK_CHAT_PROVIDER)
+HERMES_FALLBACK_MODEL = _env_first(*config_utils.FALLBACK_CHAT_MODEL_ENV_NAMES, default=config_utils.DEFAULT_FALLBACK_CHAT_MODEL)
+HERMES_FALLBACK_PROVIDER = _env_first(*config_utils.FALLBACK_CHAT_PROVIDER_ENV_NAMES, default=config_utils.DEFAULT_FALLBACK_CHAT_PROVIDER)
 HERMES_FALLBACK_PROVIDER_BASE_URL = _env_first(*config_utils.FALLBACK_CHAT_PROVIDER_URL_ENV_NAMES)
 HERMES_FALLBACK_API_KEY_ENV = config_utils.api_key_env_name_from_groups(config_utils.FALLBACK_CHAT_API_KEY_ENV_GROUPS)
 DIRECT_FAST_MODEL_ALIAS = _env_first("DIRECT_FAST_MODEL_ALIAS", default="")
@@ -144,7 +145,7 @@ CONTEXT_PERSIST_ENABLED = os.getenv("CONTEXT_PERSIST_ENABLED", "false").lower() 
 CONTEXT_CACHE_FILE = Path(os.getenv("CONTEXT_CACHE_FILE", str(BASE_DIR / "logs" / "recent_context.jsonl")))
 OCR_ENABLED = config_utils.parse_bool(os.getenv("OCR_ENABLED", "false"))
 OCR_TRIGGER_MODE = os.getenv("OCR_TRIGGER_MODE", "direct_only").strip() or "direct_only"
-OCR_PROVIDER = _env_first("PRIMARY_OCR_MODEL_PROVIDER", "IMAGE_MODEL_PROVIDER", "OCR_PROVIDER", default=config_utils.DEFAULT_PRIMARY_OCR_PROVIDER)
+OCR_PROVIDER = _env_first(*config_utils.PRIMARY_OCR_PROVIDER_ENV_NAMES, default=config_utils.DEFAULT_PRIMARY_OCR_PROVIDER)
 OCR_EXTERNAL_PROVIDER_ALLOWED = config_utils.parse_bool(os.getenv("OCR_EXTERNAL_PROVIDER_ALLOWED", "false"))
 OCR_MAX_IMAGES_PER_MESSAGE = int(os.getenv("OCR_MAX_IMAGES_PER_MESSAGE", "2"))
 OCR_MAX_BYTES_PER_IMAGE = int(os.getenv("OCR_MAX_BYTES_PER_IMAGE", "6291456"))
@@ -158,20 +159,14 @@ OCR_INCLUDE_IN_CONTEXT = config_utils.parse_bool(os.getenv("OCR_INCLUDE_IN_CONTE
 OCR_PERSIST_TEXT_IN_CONTEXT = config_utils.parse_bool(os.getenv("OCR_PERSIST_TEXT_IN_CONTEXT", "false"))
 OCR_LOG_TEXT = config_utils.parse_bool(os.getenv("OCR_LOG_TEXT", "false"))
 OCR_LOG_IMAGE_URLS = config_utils.parse_bool(os.getenv("OCR_LOG_IMAGE_URLS", "false"))
-OCR_MODEL = _env_first("PRIMARY_OCR_MODEL", "IMAGE_MODEL", "OCR_MODEL", default=config_utils.DEFAULT_PRIMARY_OCR_MODEL)
-OCR_PROVIDER_BASE_URL = _env_first("PRIMARY_OCR_MODEL_URL", "PRIMARY_OCR_MODEL_BASE_URL", "IMAGE_MODEL_URL", "IMAGE_MODEL_BASE_URL", "OCR_PROVIDER_BASE_URL")
-OCR_API_KEY_ENV = _api_key_env_name(
-    explicit_names=("PRIMARY_OCR_MODEL_API_KEY_ENV", "IMAGE_MODEL_API_KEY_ENV", "OCR_API_KEY_ENV"),
-    raw_names=("PRIMARY_OCR_MODEL_API_KEY", "PRIMARY_OCR_MODEL_API", "IMAGE_MODEL_API_KEY", "IMAGE_MODEL_API", "OCR_API_KEY"),
-)
+OCR_MODEL = _env_first(*config_utils.PRIMARY_OCR_MODEL_ENV_NAMES, default=config_utils.DEFAULT_PRIMARY_OCR_MODEL)
+OCR_PROVIDER_BASE_URL = _env_first(*config_utils.PRIMARY_OCR_PROVIDER_URL_ENV_NAMES)
+OCR_API_KEY_ENV = config_utils.api_key_env_name_from_groups(config_utils.PRIMARY_OCR_API_KEY_ENV_GROUPS)
 OCR_FALLBACK_ENABLED = config_utils.parse_bool(os.getenv("OCR_FALLBACK_ENABLED", "true"))
-OCR_FALLBACK_PROVIDER = _env_first("VICE_OCR_MODEL_PROVIDER", "OCR_FALLBACK_PROVIDER", default=config_utils.DEFAULT_FALLBACK_OCR_PROVIDER)
-OCR_FALLBACK_MODEL = _env_first("VICE_OCR_MODEL", "OCR_FALLBACK_MODEL", default=config_utils.DEFAULT_FALLBACK_OCR_MODEL)
-OCR_FALLBACK_PROVIDER_BASE_URL = _env_first("VICE_OCR_MODEL_URL", "VICE_OCR_MODEL_BASE_URL", "OCR_FALLBACK_PROVIDER_BASE_URL")
-OCR_FALLBACK_API_KEY_ENV = _api_key_env_name(
-    explicit_names=("VICE_OCR_MODEL_API_KEY_ENV", "OCR_FALLBACK_API_KEY_ENV"),
-    raw_names=("VICE_OCR_MODEL_API_KEY", "VICE_OCR_MODEL_API", "OCR_FALLBACK_API_KEY"),
-)
+OCR_FALLBACK_PROVIDER = _env_first(*config_utils.FALLBACK_OCR_PROVIDER_ENV_NAMES, default=config_utils.DEFAULT_FALLBACK_OCR_PROVIDER)
+OCR_FALLBACK_MODEL = _env_first(*config_utils.FALLBACK_OCR_MODEL_ENV_NAMES, default=config_utils.DEFAULT_FALLBACK_OCR_MODEL)
+OCR_FALLBACK_PROVIDER_BASE_URL = _env_first(*config_utils.FALLBACK_OCR_PROVIDER_URL_ENV_NAMES)
+OCR_FALLBACK_API_KEY_ENV = config_utils.api_key_env_name_from_groups(config_utils.FALLBACK_OCR_API_KEY_ENV_GROUPS)
 OCR_IMAGE_PROMPT = os.getenv("OCR_IMAGE_PROMPT", vision.DEFAULT_IMAGE_PROMPT).strip() or vision.DEFAULT_IMAGE_PROMPT
 OCR_CONTEXT_GROUP_IDS = analysis_log_utils.parse_group_ids(os.getenv("OCR_CONTEXT_GROUP_IDS", ""))
 OCR_MAX_CONCURRENT_TASKS = max(1, int(os.getenv("OCR_MAX_CONCURRENT_TASKS", "2")))
@@ -305,6 +300,8 @@ _direct_reply_inflight_groups: set[int] = set()
 _proactive_reply_times_by_group: dict[int, deque[float]] = {}
 _reply_queue_by_group: dict[Any, deque[dict[str, Any]]] = {}
 _reply_locks_by_group: dict[int, asyncio.Lock] = {}
+_send_locks_by_group: dict[int, asyncio.Lock] = {}
+_last_reply_at_by_group: dict[int, float] = {}
 _reply_workers_by_group: dict[int, asyncio.Task] = {}
 _recent_outbound_by_group: dict[int, deque[dict[str, Any]]] = {}
 _outbound_inflight_by_group: dict[int, set[str]] = {}
@@ -317,6 +314,8 @@ _ocr_result_cache: dict[str, tuple[float, media.MediaRecognition]] = {}
 _ocr_inflight: dict[str, asyncio.Task] = {}
 _ocr_context_tasks: set[asyncio.Task] = set()
 _ocr_direct_tasks: set[asyncio.Task] = set()
+_ocr_context_tasks_by_group: dict[int, set[asyncio.Task]] = {}
+_ocr_direct_tasks_by_group: dict[int, set[asyncio.Task]] = {}
 _ocr_semaphore: asyncio.Semaphore | None = None
 _context_compaction_pending_by_group: dict[int, deque[list[dict[str, Any]]]] = {}
 _context_compaction_tasks_by_group: dict[int, asyncio.Task] = {}
@@ -567,6 +566,10 @@ def group_id_from_event(event: dict[str, Any], default: int | None = TARGET_GROU
     return onebot.group_id_from_event(event, default=default)
 
 
+def required_group_id_from_event(event: dict[str, Any]) -> int | None:
+    return onebot.group_id_from_event(event, default=None)
+
+
 def is_allowed_group(event: dict[str, Any]) -> bool:
     return onebot.is_allowed_group(event, allowed_group_ids=ALLOWED_GROUP_IDS)
 
@@ -725,6 +728,12 @@ def reply_lock_for_group(group_id: int) -> asyncio.Lock:
     if group_id not in _reply_locks_by_group:
         _reply_locks_by_group[group_id] = asyncio.Lock()
     return _reply_locks_by_group[group_id]
+
+
+def send_lock_for_group(group_id: int) -> asyncio.Lock:
+    if group_id not in _send_locks_by_group:
+        _send_locks_by_group[group_id] = asyncio.Lock()
+    return _send_locks_by_group[group_id]
 
 
 def enqueue_reply_intent(group_id: int, intent: dict[str, Any]) -> dict[str, Any]:
@@ -1550,10 +1559,14 @@ def proactive_block_reason(state: dict[str, Any], now: float, group_id: int | No
     )
 
 
-def update_proactive_score(event: dict[str, Any], now: float | None = None) -> dict[str, Any]:
+def update_proactive_score(event: dict[str, Any], now: float | None = None, group_id: int | None = None) -> dict[str, Any]:
     now = time.time() if now is None else now
-    group_id = group_id_from_event(event)
-    if not PROACTIVE_ENABLED or group_id is None or not is_allowed_group(event) or is_at_me(event):
+    if group_id is None:
+        group_id = group_id_from_event(event)
+        group_allowed = is_allowed_group(event)
+    else:
+        group_allowed = group_id in ALLOWED_GROUP_IDS
+    if not PROACTIVE_ENABLED or group_id is None or not group_allowed or is_at_me(event):
         return {"score": 0.0, "should_trigger": False, "reasons": [], "blocked": "disabled_or_ineligible"}
     text = message_to_text(event.get("message"))
     state = proactive_state_for_group(group_id)
@@ -2166,8 +2179,31 @@ def update_recent_message_media_context(group_id: int | None, identity: dict[str
     return False
 
 
-def _consume_ocr_direct_task(task: asyncio.Task) -> None:
-    _ocr_direct_tasks.discard(task)
+def _register_ocr_task(task: asyncio.Task, group_id: int | None, global_tasks: set[asyncio.Task], grouped_tasks: dict[int, set[asyncio.Task]]) -> None:
+    global_tasks.add(task)
+    if group_id is not None:
+        grouped_tasks.setdefault(group_id, set()).add(task)
+
+
+def _discard_ocr_task(task: asyncio.Task, group_id: int | None, global_tasks: set[asyncio.Task], grouped_tasks: dict[int, set[asyncio.Task]]) -> None:
+    global_tasks.discard(task)
+    if group_id is None:
+        for tasks in list(grouped_tasks.values()):
+            tasks.discard(task)
+        for task_group_id, tasks in list(grouped_tasks.items()):
+            if not tasks:
+                grouped_tasks.pop(task_group_id, None)
+        return
+    tasks = grouped_tasks.get(group_id)
+    if tasks is None:
+        return
+    tasks.discard(task)
+    if not tasks:
+        grouped_tasks.pop(group_id, None)
+
+
+def _consume_ocr_direct_task(task: asyncio.Task, group_id: int | None = None) -> None:
+    _discard_ocr_task(task, group_id, _ocr_direct_tasks, _ocr_direct_tasks_by_group)
     if task.cancelled():
         return
     try:
@@ -2210,8 +2246,8 @@ def schedule_direct_ocr_for_event(event: dict[str, Any], *, base_text: str, iden
         return None
     scheduled_at = runtime_now()
     task = asyncio.create_task(recognize_and_update_direct_context_for_event(dict(event), base_text=base_text, identity=dict(identity), scheduled_at=scheduled_at))
-    _ocr_direct_tasks.add(task)
-    task.add_done_callback(_consume_ocr_direct_task)
+    _register_ocr_task(task, group_id, _ocr_direct_tasks, _ocr_direct_tasks_by_group)
+    task.add_done_callback(lambda done_task, gid=group_id: _consume_ocr_direct_task(done_task, gid))
     emit_perf_stat("ocr_direct_task_scheduled", group_id=group_id, media_count=len(refs))
     return task
 
@@ -2242,8 +2278,8 @@ async def recognize_and_update_context_for_event(event: dict[str, Any], *, base_
     )
 
 
-def _consume_ocr_context_task(task: asyncio.Task) -> None:
-    _ocr_context_tasks.discard(task)
+def _consume_ocr_context_task(task: asyncio.Task, group_id: int | None = None) -> None:
+    _discard_ocr_task(task, group_id, _ocr_context_tasks, _ocr_context_tasks_by_group)
     try:
         task.result()
     except asyncio.CancelledError:
@@ -2262,8 +2298,8 @@ def schedule_context_ocr_for_event(event: dict[str, Any], *, base_text: str, ide
         return
     scheduled_at = runtime_now()
     task = asyncio.create_task(recognize_and_update_context_for_event(dict(event), base_text=base_text, identity=dict(identity), scheduled_at=scheduled_at))
-    _ocr_context_tasks.add(task)
-    task.add_done_callback(_consume_ocr_context_task)
+    _register_ocr_task(task, group_id, _ocr_context_tasks, _ocr_context_tasks_by_group)
+    task.add_done_callback(lambda done_task, gid=group_id: _consume_ocr_context_task(done_task, gid))
     emit_perf_stat("ocr_context_task_scheduled", group_id=group_id, media_count=len(media.extract_media_refs(event.get("message"), max_refs=OCR_MAX_IMAGES_PER_MESSAGE)))
 
 
@@ -3078,6 +3114,42 @@ def run_hermes(prompt: str, group_id: int | None = None, use_group_session: bool
     return finalize_reply(raw)
 
 
+def _call_run_hermes_raw_for_direct(
+    prompt: str,
+    group_id: int | None = None,
+    *,
+    use_group_session: bool = True,
+    purpose: str = "direct_reply",
+) -> str:
+    run_callable = run_hermes_raw
+    try:
+        signature = inspect.signature(run_callable)
+    except (TypeError, ValueError):
+        try:
+            return run_callable(prompt, group_id, use_group_session=use_group_session, purpose=purpose)
+        except TypeError as exc:
+            message = str(exc)
+            if "unexpected keyword argument" not in message or "purpose" not in message:
+                raise
+            return run_callable(prompt, group_id, use_group_session=use_group_session)
+
+    accepts_purpose = False
+    for parameter in signature.parameters.values():
+        if parameter.kind is inspect.Parameter.VAR_KEYWORD:
+            accepts_purpose = True
+            break
+        if parameter.name == "purpose" and parameter.kind in {
+            inspect.Parameter.POSITIONAL_OR_KEYWORD,
+            inspect.Parameter.KEYWORD_ONLY,
+        }:
+            accepts_purpose = True
+            break
+
+    if accepts_purpose:
+        return run_callable(prompt, group_id, use_group_session=use_group_session, purpose=purpose)
+    return run_callable(prompt, group_id, use_group_session=use_group_session)
+
+
 def run_direct_hermes_raw(
     prompt: str,
     group_id: int | None = None,
@@ -3097,12 +3169,12 @@ def run_direct_hermes_raw(
             ).get("text")
             or ""
         )
-    try:
-        return run_hermes_raw(prompt, group_id, use_group_session=use_group_session, purpose=purpose)
-    except TypeError as exc:
-        if "purpose" not in str(exc):
-            raise
-        return run_hermes_raw(prompt, group_id, use_group_session=use_group_session)
+    return _call_run_hermes_raw_for_direct(
+        prompt,
+        group_id,
+        use_group_session=use_group_session,
+        purpose=purpose,
+    )
 
 
 def direct_retry_prompt(prompt: str) -> str:
@@ -3264,8 +3336,9 @@ async def send_group_msg_rate_limited(group_id: int, message: str, *, once: bool
     waited_ms = 0
     data: dict[str, Any] = {"ok": False, "error": "send_not_attempted"}
     suppressed = False
-    async with _lock:
-        wait = MIN_SECONDS_BETWEEN_REPLIES - (time.time() - _last_reply_at)
+    async with send_lock_for_group(group_id):
+        last_reply_at = _last_reply_at_by_group.get(group_id, 0.0)
+        wait = MIN_SECONDS_BETWEEN_REPLIES - (time.time() - last_reply_at)
         if wait > 0:
             wait_start = runtime_now()
             await asyncio.sleep(wait)
@@ -3276,7 +3349,9 @@ async def send_group_msg_rate_limited(group_id: int, message: str, *, once: bool
             data = await send_group_msg(group_id, message)
             suppressed = False
         if send_group_msg_succeeded(data):
-            _last_reply_at = time.time()
+            sent_at = time.time()
+            _last_reply_at_by_group[group_id] = sent_at
+            _last_reply_at = sent_at
     emit_perf_stat(
         "send_group_msg_rate_limited",
         group_id=group_id,
@@ -3950,14 +4025,20 @@ async def wait_context_compaction_tasks(group_id: int | None = None) -> None:
 
 
 async def wait_ocr_direct_tasks(group_id: int | None = None) -> None:
-    tasks = list(_ocr_direct_tasks)
+    if group_id is None:
+        tasks = list(_ocr_direct_tasks)
+    else:
+        tasks = list(_ocr_direct_tasks_by_group.get(group_id) or ())
     if not tasks:
         return
     await asyncio.gather(*tasks, return_exceptions=True)
 
 
 async def wait_ocr_context_tasks(group_id: int | None = None) -> None:
-    tasks = list(_ocr_context_tasks)
+    if group_id is None:
+        tasks = list(_ocr_context_tasks)
+    else:
+        tasks = list(_ocr_context_tasks_by_group.get(group_id) or ())
     if not tasks:
         return
     await asyncio.gather(*tasks, return_exceptions=True)
@@ -4485,11 +4566,12 @@ async def prometheus_metrics() -> PlainTextResponse:
     return PlainTextResponse(metrics.generate_latest(), media_type=metrics.CONTENT_TYPE)
 
 
-def select_command_action(event: dict[str, Any], user_text: str) -> dict[str, Any] | None:
+def select_command_action(event: dict[str, Any], user_text: str, group_id: int | None = None) -> dict[str, Any] | None:
+    route_group_id = group_id if group_id is not None else group_id_from_event(event)
     return handlers.command_action_for_text(
         user_text,
         event=event,
-        group_id=group_id_from_event(event),
+        group_id=route_group_id,
         is_context_command_fn=is_context_command,
         is_jrrp_command_fn=is_jrrp_command,
         sender_name_fn=_sender_name,
@@ -4533,11 +4615,12 @@ async def execute_command_action(group_id: int | None, event: dict[str, Any], co
     return result
 
 
-def select_proactive_route_action(event: dict[str, Any]) -> dict[str, Any]:
+def select_proactive_route_action(event: dict[str, Any], group_id: int | None = None) -> dict[str, Any]:
+    route_group_id = group_id if group_id is not None else group_id_from_event(event)
     return handlers.proactive_action_for_non_direct_reply(
         event,
-        proactive=update_proactive_score(event),
-        group_id=group_id_from_event(event),
+        proactive=update_proactive_score(event, group_id=route_group_id),
+        group_id=route_group_id,
         enqueue_reply_intent_fn=enqueue_reply_intent,
         log_fn=log,
     )
@@ -4548,17 +4631,19 @@ def select_direct_route_action(
     user_text: str,
     media_context: str = "",
     *,
+    group_id: int | None = None,
     ocr_task: asyncio.Task | None = None,
     base_context_text: str = "",
     message_identity: dict[str, str] | None = None,
 ) -> dict[str, Any]:
+    route_group_id = group_id if group_id is not None else group_id_from_event(event)
     return handlers.direct_action_for_event(
         event,
         user_text=user_text,
         skip_unclear_mentions=SKIP_UNCLEAR_MENTIONS,
         should_skip_unclear_mention_fn=should_skip_unclear_mention,
         should_rate_limit_fn=should_rate_limit_direct_enqueue,
-        group_id_fn=group_id_from_event,
+        group_id_fn=lambda _event: route_group_id,
         is_reply_to_me_fn=is_reply_to_me,
         is_at_me_fn=is_at_me,
         is_name_mention_fn=is_name_mention,
@@ -4601,12 +4686,23 @@ async def onebot_event(req: Request) -> dict[str, Any]:
         return {"ok": True, "ignored": "duplicate_event"}
     precheck = handlers.precheck_group_message(event, is_allowed_group_fn=is_allowed_group)
     if precheck is not None:
+        missing_group_id = event.get("post_type") == "message" and event.get("message_type") == "group" and required_group_id_from_event(event) is None
+        if missing_group_id:
+            increment_runtime_counter("ignored_total")
+            runtime_route_decision("ignored", interaction_id=interaction_id, group_id=None, user_hash=runtime_user_hash(event.get("user_id")), reason="missing_group_id", duration_ms=runtime_elapsed_ms(request_start))
+            maybe_log_runtime_summary()
+            return {"ok": True, "ignored": "missing_group_id"}
         increment_runtime_counter("ignored_total")
         runtime_route_decision("ignored", interaction_id=interaction_id, group_id=event.get("group_id"), user_hash=runtime_user_hash(event.get("user_id")), reason=precheck.get("ignored", "precheck"), duration_ms=runtime_elapsed_ms(request_start))
         maybe_log_runtime_summary()
         return precheck
 
-    group_id = group_id_from_event(event)
+    group_id = required_group_id_from_event(event)
+    if group_id is None:
+        increment_runtime_counter("ignored_total")
+        runtime_route_decision("ignored", interaction_id=interaction_id, group_id=None, user_hash=runtime_user_hash(event.get("user_id")), reason="missing_group_id", duration_ms=runtime_elapsed_ms(request_start))
+        maybe_log_runtime_summary()
+        return {"ok": True, "ignored": "missing_group_id"}
     content_analysis_log(
         "inbound_message",
         group_id,
@@ -4616,10 +4712,9 @@ async def onebot_event(req: Request) -> dict[str, Any]:
     )
 
     user_text = message_to_text(event.get("message"))
-    command_action = select_command_action(event, user_text)
+    command_action = select_command_action(event, user_text, group_id)
     if command_action is not None:
         remember_message_and_schedule_context_ocr(event)
-        group_id = group_id_from_event(event)
         command_action["interaction_id"] = interaction_id
         runtime_route_decision("command", interaction_id=interaction_id, group_id=group_id, user_hash=runtime_user_hash(event.get("user_id")), command=command_action.get("command") or command_action.get("trigger"), trigger=command_action.get("trigger"), duration_ms=runtime_elapsed_ms(request_start))
         result = await execute_command_action(group_id, event, command_action)
@@ -4628,17 +4723,17 @@ async def onebot_event(req: Request) -> dict[str, Any]:
 
     if not should_trigger_direct_reply(event):
         remember_message_and_schedule_context_ocr(event)
-        action = select_proactive_route_action(event)
+        action = select_proactive_route_action(event, group_id)
         proactive_score = action.get("proactive_score") or (action.get("intent") or {}).get("proactive", {}).get("score")
         proactive_payload = (action.get("intent") or {}).get("proactive") or {}
         if action.get("kind") == "process_reply_intent":
             increment_runtime_counter("proactive_triggers")
-            runtime_route_decision("proactive", interaction_id=interaction_id, group_id=event.get("group_id"), user_hash=runtime_user_hash(event.get("user_id")), score=proactive_payload.get("score"), reasons=proactive_payload.get("reasons", []), blocked=proactive_payload.get("blocked", ""), queued=True, duration_ms=runtime_elapsed_ms(request_start))
+            runtime_route_decision("proactive", interaction_id=interaction_id, group_id=group_id, user_hash=runtime_user_hash(event.get("user_id")), score=proactive_payload.get("score"), reasons=proactive_payload.get("reasons", []), blocked=proactive_payload.get("blocked", ""), queued=True, duration_ms=runtime_elapsed_ms(request_start))
             result = await execute_route_action(action)
             maybe_log_runtime_summary()
             return result
         increment_runtime_counter("ignored_total")
-        runtime_route_decision("ignored", interaction_id=interaction_id, group_id=event.get("group_id"), user_hash=runtime_user_hash(event.get("user_id")), reason=action.get("ignored", "not_at_me"), blocked=action.get("blocked", ""), score=proactive_score, duration_ms=runtime_elapsed_ms(request_start))
+        runtime_route_decision("ignored", interaction_id=interaction_id, group_id=group_id, user_hash=runtime_user_hash(event.get("user_id")), reason=action.get("ignored", "not_at_me"), blocked=action.get("blocked", ""), score=proactive_score, duration_ms=runtime_elapsed_ms(request_start))
         maybe_log_runtime_summary()
         return action
 
@@ -4651,6 +4746,7 @@ async def onebot_event(req: Request) -> dict[str, Any]:
         event,
         user_text,
         "（当前消息没有图片识别结果）",
+        group_id=group_id,
         ocr_task=ocr_task,
         base_context_text=base_context_text,
         message_identity=message_identity,
@@ -4659,12 +4755,12 @@ async def onebot_event(req: Request) -> dict[str, Any]:
         ocr_task.cancel()
     if action.get("kind") == "process_reply_intent":
         increment_runtime_counter("direct_requests")
-        runtime_route_decision("direct", interaction_id=interaction_id, group_id=event.get("group_id"), user_hash=runtime_user_hash(event.get("user_id")), trigger=(action.get("intent") or {}).get("trigger", "at"), queued=True, duration_ms=runtime_elapsed_ms(request_start))
+        runtime_route_decision("direct", interaction_id=interaction_id, group_id=group_id, user_hash=runtime_user_hash(event.get("user_id")), trigger=(action.get("intent") or {}).get("trigger", "at"), queued=True, duration_ms=runtime_elapsed_ms(request_start))
         result = await execute_route_action(action)
         maybe_log_runtime_summary()
         return result
     increment_runtime_counter("ignored_total")
-    runtime_route_decision("ignored", interaction_id=interaction_id, group_id=event.get("group_id"), user_hash=runtime_user_hash(event.get("user_id")), reason=action.get("ignored", "direct_not_queued"), duration_ms=runtime_elapsed_ms(request_start))
+    runtime_route_decision("ignored", interaction_id=interaction_id, group_id=group_id, user_hash=runtime_user_hash(event.get("user_id")), reason=action.get("ignored", "direct_not_queued"), duration_ms=runtime_elapsed_ms(request_start))
     maybe_log_runtime_summary()
     return action
 

@@ -13,7 +13,7 @@ def load_bridge_module():
     return module
 
 
-def make_event(group_id=975805598, user_id=111, nickname="群友", text="消息", self_id=3975680980):
+def make_event(group_id=975688631, user_id=111, nickname="群友", text="消息", self_id=3975680980):
     return {
         "post_type": "message",
         "message_type": "group",
@@ -50,7 +50,7 @@ def configure_bridge(bridge):
     bridge._recent_activity_by_group.clear()
 
 
-async def run_event_and_drain(bridge, request, group_id=975805598):
+async def run_event_and_drain(bridge, request, group_id=975688631):
     result = await bridge.onebot_event(request)
     await bridge.wait_reply_worker(group_id)
     return result
@@ -77,8 +77,8 @@ def test_proactive_reply_is_recorded_as_bot_context(monkeypatch):
     result = asyncio.run(run_event_and_drain(bridge, FakeRequest()))
 
     assert result["queued"] is True
-    assert sent == [(975805598, "这群今天像集体低电量。")]
-    context = bridge.format_recent_context(975805598)
+    assert sent == [(975688631, "这群今天像集体低电量。")]
+    context = bridge.format_recent_context(975688631)
     assert "发言人：Esti（QQ: 3975680980，机器人）" in context
     assert "内容：这群今天像集体低电量。" in context
 
@@ -108,8 +108,8 @@ def test_direct_reply_is_recorded_as_bot_context(monkeypatch):
     result = asyncio.run(run_event_and_drain(bridge, FakeRequest()))
 
     assert result["queued"] is True
-    assert sent == [(975805598, "[CQ:reply,id=5002]能 已经正常说话了")]
-    context = bridge.format_recent_context(975805598)
+    assert sent == [(975688631, "[CQ:reply,id=5002]能 已经正常说话了")]
+    context = bridge.format_recent_context(975688631)
     assert "发言人：A（QQ: 1001）" in context
     assert "内容：Esti 能不能正常说话了" in context
     assert "发言人：Esti（QQ: 3975680980，机器人）" in context

@@ -20,88 +20,224 @@ DEFAULT_RESULTS: dict[str, Any] = {
             "name": "天选之人",
             "min": 100,
             "max": 100,
-            "faces": ["✧*｡٩(ˊᗜˋ*)و✧*｡", "ヾ(≧▽≦*)o", "ᕕ( ᐛ )ᕗ"],
-            "comments": [
-                "今日运势突破上限，随机数都在偏爱你。",
-                "人品值直接拉满，建议截图留念。",
-                "天选之人已上线，普通好运已经配不上你了。",
+            "entries": [
+                {
+                    "face": "✧*｡٩(ˊᗜˋ*)و✧*｡",
+                    "comment": "今日欧气爆棚，群友请排队沾光。",
+                    "fortune": "上上签：万事开门红，想做的事今天大胆试。",
+                    "yi": "许愿开局",
+                    "ji": "浪费好运",
+                },
+                {
+                    "face": "ヾ(≧▽≦*)o",
+                    "comment": "随机数都站你这边，属于天命加身。",
+                    "fortune": "上上签：机会主动靠近，顺手一接就是惊喜。",
+                    "yi": "主动出击",
+                    "ji": "犹豫不决",
+                },
+                {
+                    "face": "ᕕ( ᐛ )ᕗ",
+                    "comment": "今日人品拉满，建议截图镇群。",
+                    "fortune": "上上签：顺风局已开，记得分点好运给大家。",
+                    "yi": "冲刺目标",
+                    "ji": "低估自己",
+                },
             ],
         },
         {
             "name": "大吉",
             "min": 90,
             "max": 99,
-            "faces": ["٩(ˊᗜˋ*)و", "ヽ(✿ﾟ▽ﾟ)ノ", "╰(*°▽°*)╯"],
-            "comments": [
-                "好运在线，建议大胆出击。",
-                "今天状态很好，适合推进重要事项。",
-                "今日人品优秀，群友看了都要沾一沾。",
+            "entries": [
+                {
+                    "face": "٩(ˊᗜˋ*)و",
+                    "comment": "好运在线，今天适合把进度往前推。",
+                    "fortune": "上签：顺势行动，越拖越浪费今日顺风。",
+                    "yi": "推进正事",
+                    "ji": "拖延摸鱼",
+                },
+                {
+                    "face": "ヽ(✿ﾟ▽ﾟ)ノ",
+                    "comment": "状态很亮眼，认真出手容易有好结果。",
+                    "fortune": "上签：好消息多半藏在第一次尝试后。",
+                    "yi": "表达想法",
+                    "ji": "临阵退缩",
+                },
+                {
+                    "face": "╰(*°▽°*)╯",
+                    "comment": "今日人品优秀，群友看了都想蹭蹭。",
+                    "fortune": "上签：贵人运微亮，适合开口争取机会。",
+                    "yi": "大胆争取",
+                    "ji": "过度保守",
+                },
             ],
         },
         {
             "name": "中吉",
             "min": 75,
             "max": 89,
-            "faces": ["(｡･ω･｡)ﾉ", "(￣▽￣)~*", "(｡•̀ᴗ-)✧"],
-            "comments": [
-                "状态不错，稳中有喜。",
-                "整体运势偏上，适合正常发挥。",
-                "好运不算夸张，但足够支撑你赢一小局。",
+            "entries": [
+                {
+                    "face": "(｡･ω･｡)ﾉ",
+                    "comment": "稳中带喜，正常发挥就能赢一小局。",
+                    "fortune": "中上签：稳扎稳打，别被小波动带偏。",
+                    "yi": "按计划走",
+                    "ji": "频繁改主意",
+                },
+                {
+                    "face": "(￣▽￣)~*",
+                    "comment": "运势偏上，适合把手头事做顺。",
+                    "fortune": "中上签：整理节奏后，容易捡到小惊喜。",
+                    "yi": "整理计划",
+                    "ji": "三心二意",
+                },
+                {
+                    "face": "(｡•̀ᴗ-)✧",
+                    "comment": "好运不夸张，但足够支撑稳定发挥。",
+                    "fortune": "中上签：事情会往可控方向走，保持节奏。",
+                    "yi": "稳步推进",
+                    "ji": "被情绪带跑",
+                },
             ],
         },
         {
             "name": "小吉",
             "min": 60,
             "max": 74,
-            "faces": ["(・ω・)ノ", "(๑´ㅂ`๑)", "(ง ˘ω˘ )ว"],
-            "comments": [
-                "小有好运，适合做点轻松的事。",
-                "运势温和上扬，适合慢慢来。",
-                "小吉护体，问题不大。",
+            "entries": [
+                {
+                    "face": "(・ω・)ノ",
+                    "comment": "小吉护体，今天适合轻装上阵。",
+                    "fortune": "小签：先做确定的事，再碰一点小运气。",
+                    "yi": "见好就收",
+                    "ji": "贪多求快",
+                },
+                {
+                    "face": "(๑´ㅂ`๑)",
+                    "comment": "运势温和上扬，慢慢来会更顺。",
+                    "fortune": "小签：别急着求爆发，细水长流也有收获。",
+                    "yi": "慢慢推进",
+                    "ji": "急着翻盘",
+                },
+                {
+                    "face": "(ง ˘ω˘ )ว",
+                    "comment": "今天问题不大，适合做点轻松小突破。",
+                    "fortune": "小签：小事有利，大事先观察风向。",
+                    "yi": "处理小事",
+                    "ji": "硬开大坑",
+                },
             ],
         },
         {
             "name": "平",
             "min": 40,
             "max": 59,
-            "faces": ["(￣ω￣)", "(・_・)", "(。・・)ノ"],
-            "comments": [
-                "风平浪静，正常发挥即可。",
-                "今日运势平稳，没有明显增益或减益。",
-                "平平淡淡才是真，稳住就行。",
+            "entries": [
+                {
+                    "face": "(￣ω￣)",
+                    "comment": "风平浪静，今天正常发挥即可。",
+                    "fortune": "平签：把该做的做完，就是今日胜利。",
+                    "yi": "收尾整理",
+                    "ji": "盲目下注",
+                },
+                {
+                    "face": "(・_・)",
+                    "comment": "运势平稳，没有增益，也没有大坑。",
+                    "fortune": "平签：不必强求爆发，按自己的节奏来。",
+                    "yi": "稳住节奏",
+                    "ji": "强行加速",
+                },
+                {
+                    "face": "(。・・)ノ",
+                    "comment": "平平淡淡才是真，今天主打一个稳。",
+                    "fortune": "平签：适合修补旧事，不适合赌新奇迹。",
+                    "yi": "查漏补缺",
+                    "ji": "冲动决定",
+                },
             ],
         },
         {
             "name": "小凶",
             "min": 20,
             "max": 39,
-            "faces": ["_(:з」∠)_", "(；′⌒`)", "(つ﹏⊂)"],
-            "comments": [
-                "略有波折，谨慎一点问题不大。",
-                "今天可能有点卡手，建议别硬冲。",
-                "今天建议稳一点，别和概率较劲。",
+            "entries": [
+                {
+                    "face": "_(:з」∠)_",
+                    "comment": "略有波折，谨慎一点问题不大。",
+                    "fortune": "下签：多检查少冒险，能避的坑别踩。",
+                    "yi": "反复确认",
+                    "ji": "硬着头冲",
+                },
+                {
+                    "face": "(；′⌒`)",
+                    "comment": "今天可能有点卡手，建议先稳住。",
+                    "fortune": "下签：退半步不丢人，省下力气更划算。",
+                    "yi": "保守处理",
+                    "ji": "和概率较劲",
+                },
+                {
+                    "face": "(つ﹏⊂)",
+                    "comment": "小凶提醒：别急，慢一点反而少出错。",
+                    "fortune": "下签：重要决定多等等，明天再看也不迟。",
+                    "yi": "延后决策",
+                    "ji": "上头加码",
+                },
             ],
         },
         {
             "name": "凶",
             "min": 5,
             "max": 19,
-            "faces": ["(╯°□°）╯︵ ┻━┻", "(；д；)", "_(:3」∠)_"],
-            "comments": [
-                "今日运势偏低，建议先别上头。",
-                "今天适合保守行事，能不赌就不赌。",
-                "建议低调一点，等明天再战。",
+            "entries": [
+                {
+                    "face": "(╯°□°）╯︵ ┻━┻",
+                    "comment": "今日运势偏低，建议先别上头。",
+                    "fortune": "凶签：低调避战，不和概率讲道理。",
+                    "yi": "减少操作",
+                    "ji": "激情开团",
+                },
+                {
+                    "face": "(；д；)",
+                    "comment": "今天适合保守行事，能不赌就不赌。",
+                    "fortune": "凶签：少开新坑，多保已有成果。",
+                    "yi": "守住成果",
+                    "ji": "冒险尝试",
+                },
+                {
+                    "face": "_(:3」∠)_",
+                    "comment": "建议低调一点，把损失控制住就是赢。",
+                    "fortune": "凶签：今日不宜硬刚，明天再战更稳。",
+                    "yi": "及时止损",
+                    "ji": "死磕到底",
+                },
             ],
         },
         {
             "name": "大凶",
             "min": 0,
             "max": 4,
-            "faces": ["Σ(っ °Д °;)っ", "(╥﹏╥)", "_(:з」∠)_"],
-            "comments": [
-                "今日运势触底，建议立刻进入防御姿态。",
-                "随机数下手有点重，今天先苟住。",
-                "今日适合低调潜行，别和概率硬碰硬。",
+            "entries": [
+                {
+                    "face": "Σ(っ °Д °;)っ",
+                    "comment": "今日运势触底，建议立刻进入防御姿态。",
+                    "fortune": "大凶签：诸事先缓，主打平安落地。",
+                    "yi": "原地苟住",
+                    "ji": "高风险操作",
+                },
+                {
+                    "face": "(╥﹏╥)",
+                    "comment": "随机数下手有点重，今天先别硬碰硬。",
+                    "fortune": "大凶签：别加码，先把自己藏进安全区。",
+                    "yi": "低调潜行",
+                    "ji": "逆风硬冲",
+                },
+                {
+                    "face": "_(:з」∠)_",
+                    "comment": "今日适合静音模式，等运气回暖再说。",
+                    "fortune": "大凶签：暂停高风险事项，安全第一。",
+                    "yi": "等待回暖",
+                    "ji": "赌命翻盘",
+                },
             ],
         },
     ]
@@ -146,6 +282,16 @@ def pick_option(options: Any, seed: str, salt: str) -> str:
         return ""
     idx = int(hashlib.sha256(f"{seed}:{salt}".encode("utf-8")).hexdigest()[:8], 16) % len(options)
     return str(options[idx])
+
+
+def pick_entry(options: Any, seed: str, salt: str) -> dict[str, Any]:
+    if not isinstance(options, list) or not options:
+        return {}
+    entries = [entry for entry in options if isinstance(entry, dict)]
+    if not entries:
+        return {}
+    idx = int(hashlib.sha256(f"{seed}:{salt}".encode("utf-8")).hexdigest()[:8], 16) % len(entries)
+    return entries[idx]
 
 
 def _score_component(rng: random.Random) -> tuple[float, float]:
@@ -211,13 +357,21 @@ def build_jrrp_reply(
     results = load_results_fn()
     level = level_for_score(results, score)
     level_name = str(level.get("name") or "平")
-    face = pick_option(level.get("faces"), seed, "face")
-    comment = pick_option(level.get("comments"), seed, "comment")
+    entry = pick_entry(level.get("entries"), seed, "entry")
+    face = str(entry.get("face") or "") if entry else pick_option(level.get("faces"), seed, "face")
+    comment = str(entry.get("comment") or "") if entry else pick_option(level.get("comments"), seed, "comment")
+    fortune = str(entry.get("fortune") or "") if entry else pick_option(level.get("fortunes"), seed, "fortune")
+    yi = str(entry.get("yi") or "") if entry else pick_option(level.get("yis"), seed, "yi")
+    ji = str(entry.get("ji") or "") if entry else pick_option(level.get("jis"), seed, "ji")
     mention = f"@{nickname} " if nickname else ""
     line2 = f"判定：{level_name}{(' ' + face) if face else ''}"
     lines = [f"{mention}今日人品：{score}/100", line2]
     if comment:
-        lines.append(comment)
+        lines.append(f"评语：{comment}")
+    if fortune:
+        lines.append(f"签文：{fortune}")
+    if yi or ji:
+        lines.append(f"宜：{yi or '—'}｜忌：{ji or '—'}")
     reply = "\n".join(lines)
     state[state_key] = {"seed": seed, "score": score, "level": level_name, "ts": now.isoformat()}
     save_state_fn(state)

@@ -24,9 +24,9 @@ def setup_function():
 
 
 def test_metrics_export_prometheus_text_and_omit_group_id_by_default():
-    metrics.observe_runtime_stat("route_decision", {"route": "direct", "group_id": 975805598, "queued": True})
-    metrics.observe_runtime_stat("direct_reply_result", {"ok": True, "replied": True, "e2e_ms": 2500, "group_id": 975805598})
-    metrics.record_queue_size(975805598, "direct", 2)
+    metrics.observe_runtime_stat("route_decision", {"route": "direct", "group_id": 975688631, "queued": True})
+    metrics.observe_runtime_stat("direct_reply_result", {"ok": True, "replied": True, "e2e_ms": 2500, "group_id": 975688631})
+    metrics.record_queue_size(975688631, "direct", 2)
 
     rendered = metrics.generate_latest()
 
@@ -52,7 +52,7 @@ def test_metrics_include_group_id_only_when_enabled():
 def test_metrics_expose_latency_breakdowns_with_safe_labels():
     metrics.observe_runtime_stat(
         "direct_reply_result",
-        {"ok": True, "replied": True, "e2e_ms": 2500, "queue_wait_ms": 125, "group_id": 975805598},
+        {"ok": True, "replied": True, "e2e_ms": 2500, "queue_wait_ms": 125, "group_id": 975688631},
     )
     metrics.observe_runtime_stat(
         "hermes_call",
@@ -78,13 +78,13 @@ def test_metrics_expose_latency_breakdowns_with_safe_labels():
     assert 'qq_hermes_prompt_chars_count{type="direct"} 1' in rendered
     assert 'qq_hermes_prompt_truncated_sections_count{type="direct"} 1' in rendered
     assert 'qq_hermes_ocr_duration_seconds_count{status="ok",type="route_direct"} 1' in rendered
-    assert "975805598" not in rendered
+    assert "975688631" not in rendered
 
 
 def test_metrics_expose_send_ocr_deadline_and_skip_breakdowns_safely():
     metrics.observe_runtime_stat(
         "send_group_msg_rate_limited",
-        {"ok": True, "duration_ms": 240, "rate_limit_wait_ms": 120, "group_id": 975805598, "output_len": 20},
+        {"ok": True, "duration_ms": 240, "rate_limit_wait_ms": 120, "group_id": 975688631, "output_len": 20},
     )
     metrics.observe_runtime_stat(
         "send_group_msg_rate_limited",
@@ -116,7 +116,7 @@ def test_metrics_expose_send_ocr_deadline_and_skip_breakdowns_safely():
     assert 'qq_hermes_proactive_skips_total{status="direct_pending"} 1' in rendered
     assert 'qq_hermes_direct_coalesced_total{status="duplicate_suppressed"} 1' in rendered
     assert 'qq_hermes_reply_stage_duration_seconds_count{component="prompt_build",status="duplicate_suppressed",type="direct"} 1' in rendered
-    assert "975805598" not in rendered
+    assert "975688631" not in rendered
     assert "output_len" not in rendered
     assert "message" not in rendered
 
@@ -133,7 +133,7 @@ def test_metrics_expose_queue_coalescing_events_safely():
             "coalesce_window_ms": 500,
             "direct_queue_size": 1,
             "proactive_queue_size": 0,
-            "group_id": 975805598,
+            "group_id": 975688631,
             "message": "SECRET_CHAT_TEXT",
         },
     )
@@ -179,7 +179,7 @@ def test_bridge_metrics_endpoint_returns_plaintext():
     bridge.metrics.reset()
     bridge.metrics.configure(enabled=True, include_group_id_label=False)
     bridge.PROMETHEUS_ENABLED = True
-    bridge.runtime_route_decision("direct", group_id=975805598, queued=True)
+    bridge.runtime_route_decision("direct", group_id=975688631, queued=True)
 
     response = asyncio.run(bridge.prometheus_metrics())
     body = response.body.decode("utf-8")

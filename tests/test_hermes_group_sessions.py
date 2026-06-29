@@ -214,6 +214,8 @@ def test_group_session_error_logs_do_not_include_stdout_or_stderr(monkeypatch):
 def test_run_hermes_can_disable_group_sessions(monkeypatch):
     bridge = load_bridge_module()
     bridge.HERMES_BIN = "hermes"
+    bridge.HERMES_PROVIDER_BASE_URL = ""
+    bridge.HERMES_API_KEY_ENV = ""
     bridge.HERMES_GROUP_SESSIONS_ENABLED = False
     seen = {}
 
@@ -391,11 +393,37 @@ def test_build_hermes_cmd_maps_official_chinese_provider_alias_to_deepseek():
     assert cmd[cmd.index("--provider") + 1] == "deepseek"
 
 
+def test_bridge_import_primary_model_aliases_precede_primary_chat_and_custom(monkeypatch):
+    monkeypatch.setenv("PRIMARY_CHAT_MODEL_PROVIDER", "custom")
+    monkeypatch.setenv("PRIMARY_MODEL_URL", "https://primary-model.example.test/v1")
+    monkeypatch.setenv("PRIMARY_MODEL_APIKEY", "dummy-primary-model-secret")
+    monkeypatch.setenv("PRIMARY_CHAT_MODEL_URL", "https://primary-chat.example.test/v1")
+    monkeypatch.setenv("PRIMARY_CHAT_MODEL_API", "dummy-primary-chat-secret")
+    monkeypatch.setenv("CUSTOM_CHAT_MODEL_URL", "https://custom-chat.example.test/v1")
+    monkeypatch.setenv("CUSTOM_CHAT_MODEL_API", "dummy-custom-chat-secret")
+
+    bridge = load_bridge_module()
+
+    assert bridge.HERMES_PROVIDER_BASE_URL == "https://primary-model.example.test/v1"
+    assert bridge.HERMES_API_KEY_ENV == "PRIMARY_MODEL_APIKEY"
+
+
+
 def test_bridge_import_custom_chat_aliases_activate_direct_http(monkeypatch):
+    monkeypatch.setenv("PRIMARY_MODEL_APIKEY", "")
+    monkeypatch.setenv("PRIMARY_MODEL_API_KEY_ENV", "")
+    monkeypatch.setenv("PRIMARY_MODEL_API_KEY", "")
+    monkeypatch.setenv("PRIMARY_MODEL_API", "")
+    monkeypatch.setenv("PRIMARY_MODEL_URL", "")
+    monkeypatch.setenv("PRIMARY_MODEL_BASE_URL", "")
+    monkeypatch.setenv("PRIMARY_MODEL_PROVIDER_URL", "")
+    monkeypatch.setenv("PRIMARY_MODEL_PROVIDER_BASE_URL", "")
     monkeypatch.setenv("PRIMARY_CHAT_MODEL_PROVIDER", "custom")
     monkeypatch.setenv("PRIMARY_CHAT_MODEL", "custom-chat-model")
     monkeypatch.setenv("PRIMARY_CHAT_MODEL_URL", "")
     monkeypatch.setenv("PRIMARY_CHAT_MODEL_BASE_URL", "")
+    monkeypatch.setenv("PRIMARY_CHAT_MODEL_PROVIDER_URL", "")
+    monkeypatch.setenv("PRIMARY_CHAT_MODEL_PROVIDER_BASE_URL", "")
     monkeypatch.setenv("PRIMARY_CHAT_MODEL_API_KEY_ENV", "")
     monkeypatch.setenv("PRIMARY_CHAT_MODEL_API_KEY", "")
     monkeypatch.setenv("PRIMARY_CHAT_MODEL_API", "")
@@ -416,10 +444,20 @@ def test_bridge_import_custom_chat_aliases_activate_direct_http(monkeypatch):
 
 
 def test_run_hermes_imported_custom_aliases_use_direct_http_safely(monkeypatch):
+    monkeypatch.setenv("PRIMARY_MODEL_APIKEY", "")
+    monkeypatch.setenv("PRIMARY_MODEL_API_KEY_ENV", "")
+    monkeypatch.setenv("PRIMARY_MODEL_API_KEY", "")
+    monkeypatch.setenv("PRIMARY_MODEL_API", "")
+    monkeypatch.setenv("PRIMARY_MODEL_URL", "")
+    monkeypatch.setenv("PRIMARY_MODEL_BASE_URL", "")
+    monkeypatch.setenv("PRIMARY_MODEL_PROVIDER_URL", "")
+    monkeypatch.setenv("PRIMARY_MODEL_PROVIDER_BASE_URL", "")
     monkeypatch.setenv("PRIMARY_CHAT_MODEL_PROVIDER", "custom")
     monkeypatch.setenv("PRIMARY_CHAT_MODEL", "custom-chat-model")
     monkeypatch.setenv("PRIMARY_CHAT_MODEL_URL", "")
     monkeypatch.setenv("PRIMARY_CHAT_MODEL_BASE_URL", "")
+    monkeypatch.setenv("PRIMARY_CHAT_MODEL_PROVIDER_URL", "")
+    monkeypatch.setenv("PRIMARY_CHAT_MODEL_PROVIDER_BASE_URL", "")
     monkeypatch.setenv("PRIMARY_CHAT_MODEL_API_KEY_ENV", "")
     monkeypatch.setenv("PRIMARY_CHAT_MODEL_API_KEY", "")
     monkeypatch.setenv("PRIMARY_CHAT_MODEL_API", "")

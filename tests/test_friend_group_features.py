@@ -22,7 +22,7 @@ def make_event(text="问题？", user_id=111, nickname="提问者", extra=None):
     return {
         "post_type": "message",
         "message_type": "group",
-        "group_id": 975805598,
+        "group_id": 975688631,
         "user_id": user_id,
         "self_id": 3975680980,
         "sender": {"nickname": nickname},
@@ -36,16 +36,16 @@ def test_per_user_cooldown_blocks_repeated_mentions():
     bridge._last_user_reply_at.clear()
     now = 1000.0
 
-    allowed, reason = bridge.should_rate_limit(975805598, 123, now)
+    allowed, reason = bridge.should_rate_limit(975688631, 123, now)
     assert allowed is False
     assert reason == ""
-    bridge.mark_user_replied(975805598, 123, now)
+    bridge.mark_user_replied(975688631, 123, now)
 
-    limited, reason = bridge.should_rate_limit(975805598, 123, now + 5)
+    limited, reason = bridge.should_rate_limit(975688631, 123, now + 5)
     assert limited is True
     assert "太频繁" in reason
 
-    other_user_limited, _ = bridge.should_rate_limit(975805598, 456, now + 5)
+    other_user_limited, _ = bridge.should_rate_limit(975688631, 456, now + 5)
     assert other_user_limited is False
 
 

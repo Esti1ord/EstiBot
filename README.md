@@ -143,6 +143,25 @@ cp .env.example .env
 已导出的 shell/systemd 环境变量 > 根目录 .env > 代码或脚本默认值
 ```
 
+`.env.example` 和本机 `.env` 按同一套功能分区维护，方便只改相关 section：
+
+| Section | 主要变量 | 说明 |
+|---|---|---|
+| Core project and bridge server | `QQ_HERMES_*`, `BRIDGE_URL` | 项目路径、Python 路径和 bridge HTTP 入口 |
+| Bot identity and group files | `BOT_QQ`, `TARGET_GROUP_ID`, `GROUP_IDS`, `GROUP_CONFIG_DIR` | 机器人 QQ、允许群、群资料目录；`ALLOWED_GROUP_IDS` 仍作为旧别名兼容 |
+| OneBot / NapCat integration | `ONEBOT_HTTP_URL`, `ONEBOT_ACCESS_TOKEN`, `BRIDGE_INBOUND_TOKEN` | Bridge 与 NapCat/OneBot 的双向 token，不要混用 |
+| Hermes CLI and text model routing | `HERMES_*`, `PRIMARY_CHAT_*`, `VICE_CHAT_*`, `CUSTOM_*` | 文本模型主/备路由、Hermes CLI、group session 和兼容别名 |
+| Prompt and reply behavior | `MAX_PROMPT_CHARS`, `DIRECT_PROMPT_PROFILE`, `DIRECT_PROMPT_TOTAL_BUDGET_CHARS`, `MAX_REPLY_CHARS`, `MAX_PENDING_*`, cooldowns | 回复长度、direct prompt 速度档位、队列、冷却、资料匹配 |
+| Context management | `CONTEXT_*` | 最近上下文、摘要和本地持久化 |
+| OCR / image recognition | `OCR_*`, `PRIMARY_OCR_*`, `VICE_OCR_*`, `IMAGE_MODEL_*` | 图片理解开关、provider、限制、缓存和隐私行为 |
+| Self-learning system | `SELF_LEARNING_*` | 群内风格学习，默认关闭，数据保存在私有群目录 |
+| Proactive speaking | `PROACTIVE_*` | 主动发言热度、限速、关键词、夜间模式和敏感词冷却 |
+| Logging, metrics, and analytics | `RUNTIME_STATS_*`, `PROMETHEUS_*`, `PERF_OBS_*`, `CONTENT_ANALYSIS_*` | 内容安全统计、Prometheus 和敏感内容分析日志 |
+| JRRP command | `JRRP_*` | 今日人品本地状态和结果文件 |
+| NapCat Docker | `NAPCAT_*`, `DOCKER` | `start-napcat-docker.sh` 使用的容器配置 |
+| QQ Docs sync | `QQ_DOCS_*` | 腾讯文档同步 `people.md` 的本地 cookie、目标和状态路径 |
+| Optional local integrations | `WEB_SEARCH_*`, provider API keys | 本地辅助集成变量；真实 key 只放 `.env` 或 systemd EnvironmentFile |
+
 最少需要确认这些项：
 
 ```dotenv
@@ -153,17 +172,16 @@ ONEBOT_ACCESS_TOKEN=<NapCat OneBot HTTP API token，如未设置可留空>
 BRIDGE_INBOUND_TOKEN=<NapCat 上报 bridge 时使用的 token，如未启用可留空>
 HERMES_BIN=/home/roxy/.local/bin/hermes
 HERMES_HOME=/home/roxy/.hermes
-PRIMARY_CHAT_MODEL_PROVIDER=custom
-PRIMARY_CHAT_MODEL=deepseekv4flash
-PRIMARY_CHAT_MODEL_BASE_URL=<custom supplier base url or chat/completions endpoint>
-PRIMARY_CHAT_MODEL_API_KEY_ENV=PRIMARY_CHAT_MODEL_API
-PRIMARY_CHAT_MODEL_API=<api key, keep in local .env/systemd only>
+PRIMARY_MODEL_PROVIDER=custom
+PRIMARY_MODEL=deepseekv4
+PRIMARY_MODEL_URL=<custom supplier base url or chat/completions endpoint>
+PRIMARY_MODEL_APIKEY=<api key, keep in local .env/systemd only>
 HERMES_FALLBACK_ENABLED=true
-VICE_CHAT_MODEL_PROVIDER=deepseek
-VICE_CHAT_MODEL=deepseekv4flash
+VICE_MODEL_PROVIDER=custom
+VICE_MODEL=deepseekv4flash
 ```
 
-推荐优先使用 `PRIMARY_CHAT_MODEL` / `PRIMARY_CHAT_MODEL_PROVIDER` 和 `VICE_CHAT_MODEL` / `VICE_CHAT_MODEL_PROVIDER`。旧键 `HERMES_MODEL` / `HERMES_PROVIDER` / `HERMES_FALLBACK_MODEL` / `HERMES_FALLBACK_PROVIDER` 仍兼容。主文本 provider 为 `custom`、`model`、`openai`、`openai_compatible`、`openai-gpt`、`axonhub`、`siliconflow` 等 OpenAI-compatible 别名，并且配置了 `PRIMARY_CHAT_MODEL_BASE_URL` 或 `PRIMARY_CHAT_MODEL_URL` 以及 API-key env 名时，Bridge 会直接请求 `/chat/completions`；如果已有自定义通道配置使用 `CUSTOM_CHAT_MODEL_BASE_URL` / `CUSTOM_CHAT_MODEL_URL` / `CUSTOM_PROVIDER_BASE_URL` / `CUSTOM_PROVIDER_URL` 与 `CUSTOM_CHAT_MODEL_API_KEY` / `CUSTOM_CHAT_MODEL_API` / `CUSTOM_API_KEY` 等别名，也会在 canonical `PRIMARY_CHAT_*` 未设置时生效。否则继续走 Hermes CLI。fallback 默认使用 Hermes provider `deepseek`，旧显示名 `官方` 会安全归一化为 `deepseek`。URL、API key env 名和值、prompt 和模型输出都不应写进日志、issue、聊天或提交记录。
+推荐优先使用四个本地模型槽：`PRIMARY_MODEL` / `PRIMARY_MODEL_PROVIDER`、`VICE_MODEL` / `VICE_MODEL_PROVIDER`、`PRIMARY_IMAGE_MODEL` / `PRIMARY_IMAGE_MODEL_PROVIDER`、`VICE_IMAGE_MODEL` / `VICE_IMAGE_MODEL_PROVIDER`；provider 默认都使用与本地 `.hermes` 同步的自定义供应商名 `custom`。旧键 `PRIMARY_CHAT_MODEL` / `PRIMARY_CHAT_MODEL_PROVIDER` / `HERMES_MODEL` / `HERMES_PROVIDER` / `VICE_CHAT_MODEL` / `HERMES_FALLBACK_MODEL` / `HERMES_FALLBACK_PROVIDER` 仍兼容。主文本 provider 为 `custom`、`model`、`openai`、`openai_compatible`、`openai-gpt`、`axonhub`、`siliconflow` 等 OpenAI-compatible 别名，并且配置了 `PRIMARY_MODEL_URL` / `PRIMARY_MODEL_BASE_URL`（或兼容的 `PRIMARY_CHAT_MODEL_BASE_URL` / `PRIMARY_CHAT_MODEL_URL`）以及 API-key env 名时，Bridge 会直接请求 `/chat/completions`；`PRIMARY_MODEL_APIKEY` 是 raw API-key alias，Bridge 传递变量名本身而不是 secret 值。如果已有自定义通道配置使用 `CUSTOM_CHAT_MODEL_BASE_URL` / `CUSTOM_CHAT_MODEL_URL` / `CUSTOM_PROVIDER_BASE_URL` / `CUSTOM_PROVIDER_URL` 与 `CUSTOM_CHAT_MODEL_API_KEY` / `CUSTOM_CHAT_MODEL_API` / `CUSTOM_API_KEY` 等别名，也会在 canonical primary aliases 未设置时生效。否则继续走 Hermes CLI。URL、API key env 名和值、prompt 和模型输出都不应写进日志、issue、聊天或提交记录。
 
 Direct 回复还可以单独配置 fast/strong lane 覆盖：`DIRECT_FAST_MODEL_ALIAS` 会作为普通 direct 回复的模型覆盖；`DIRECT_STRONG_MODEL_ALIAS` 只在更需要稳态推理的 direct 场景作为模型覆盖使用，包括用户回复机器人消息、当前或被引用消息包含图片/OCR 上下文。strong lane 是 **model-only** 覆盖：provider、provider base URL、API-key env 名、Hermes group session、fallback 身份、timeout 和输出上限都沿用当前 direct 生效配置。`DIRECT_MODEL_TIMEOUT_SECONDS` 和 `DIRECT_MAX_OUTPUT_CHARS` 只覆盖 direct 模型超时和回复输出上限；需要 direct 走独立 OpenAI-compatible 通道时再配置 `DIRECT_CHAT_MODEL_PROVIDER`、`DIRECT_CHAT_MODEL_BASE_URL` 或 `DIRECT_CHAT_MODEL_URL`，以及 `DIRECT_CHAT_MODEL_API_KEY_ENV`（或本地 `.env` 里的 raw key 别名）。这些值为空或 `0` 时完全继承普通主文本路由，不影响 proactive、摘要、命令、OCR 或其它 Hermes 调用；日志/metrics/admin state 只记录是否配置、profile、timeout 和输出上限等安全元数据，不记录模型名、provider URL、API-key env 名、prompt 或输出。
 
@@ -186,6 +204,35 @@ systemctl --user restart qq-hermes-bridge.service
 systemctl --user stop qq-hermes-bridge.service
 journalctl --user -u qq-hermes-bridge.service -f
 ```
+
+仓库没有要求把真实本机 unit 文件提交进去；生产环境可以按本机路径创建 user service，例如 `~/.config/systemd/user/qq-hermes-bridge.service`：
+
+```ini
+[Unit]
+Description=QQ Hermes Bridge
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/roxy/qq-hermes
+EnvironmentFile=/home/roxy/qq-hermes/.env
+ExecStart=/home/roxy/qq-hermes/start-bridge.sh
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+```
+
+启用或更新 unit 后：
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now qq-hermes-bridge.service
+systemctl --user restart qq-hermes-bridge.service
+```
+
+`.env`、systemd EnvironmentFile 和 journal 里都不应出现要公开分享的真实 token、provider URL、API key、群资料或 prompt；排障时优先贴状态码、错误类型和耗时。
 
 健康检查接口：
 
@@ -307,22 +354,21 @@ HERMES_BIN chat -q <prompt> --quiet \
 ```dotenv
 HERMES_BIN=/home/roxy/.local/bin/hermes
 HERMES_HOME=/home/roxy/.hermes
-PRIMARY_CHAT_MODEL_PROVIDER=custom
-PRIMARY_CHAT_MODEL=deepseekv4flash
-PRIMARY_CHAT_MODEL_BASE_URL=<custom supplier base url or chat/completions endpoint>
-PRIMARY_CHAT_MODEL_API_KEY_ENV=PRIMARY_CHAT_MODEL_API
-PRIMARY_CHAT_MODEL_API=<api key, keep in local .env/systemd only>
+PRIMARY_MODEL_PROVIDER=custom
+PRIMARY_MODEL=deepseekv4
+PRIMARY_MODEL_URL=<custom supplier base url or chat/completions endpoint>
+PRIMARY_MODEL_APIKEY=<api key, keep in local .env/systemd only>
 HERMES_FALLBACK_ENABLED=true
-VICE_CHAT_MODEL_PROVIDER=deepseek
-VICE_CHAT_MODEL=deepseekv4flash
+VICE_MODEL_PROVIDER=custom
+VICE_MODEL=deepseekv4flash
 HERMES_TIMEOUT=180
 HERMES_GROUP_SESSIONS_ENABLED=true
 HERMES_GROUP_SESSION_PREFIX=qq-group
 ```
 
-`PRIMARY_CHAT_MODEL_API_KEY_ENV` 配的是“环境变量名”，不是 key 本身。也可以直接设置 raw alias `PRIMARY_CHAT_MODEL_API` 或 `PRIMARY_CHAT_MODEL_API_KEY`，Bridge 会把这个变量名传给运行时并在发起请求时读取其中的值；自定义通道还兼容 `CUSTOM_CHAT_MODEL_API_KEY_ENV` / `CUSTOM_CHAT_MODEL_API_KEY` / `CUSTOM_CHAT_MODEL_API` / `CUSTOM_PROVIDER_API_KEY_ENV` / `CUSTOM_API_KEY_ENV` / `CUSTOM_API_KEY` 等别名。不要把真实 key 写入文档、日志或提交记录。
+`PRIMARY_MODEL_APIKEY` 是 raw API-key alias：Bridge 会把变量名 `PRIMARY_MODEL_APIKEY` 传给运行时，在请求时读取该环境变量中的值；兼容写法 `PRIMARY_MODEL_API_KEY_ENV` / `PRIMARY_CHAT_MODEL_API_KEY_ENV` 配的是“环境变量名”，不是 key 本身。也可以直接设置 raw aliases `PRIMARY_MODEL_API` / `PRIMARY_MODEL_API_KEY` / `PRIMARY_CHAT_MODEL_API` / `PRIMARY_CHAT_MODEL_API_KEY`，Bridge 同样只保存变量名；自定义通道还兼容 `CUSTOM_CHAT_MODEL_API_KEY_ENV` / `CUSTOM_CHAT_MODEL_API_KEY` / `CUSTOM_CHAT_MODEL_API` / `CUSTOM_PROVIDER_API_KEY_ENV` / `CUSTOM_API_KEY_ENV` / `CUSTOM_API_KEY` 等别名。不要把真实 key 写入文档、日志或提交记录。
 
-如果你只想走 Hermes CLI，可以不设置 `PRIMARY_CHAT_MODEL_BASE_URL` / `PRIMARY_CHAT_MODEL_URL` 和 API-key env 名；此时仍会按 `--model` / `--provider` 调用 Hermes。
+如果你只想走 Hermes CLI，可以不设置 `PRIMARY_MODEL_URL` / `PRIMARY_MODEL_BASE_URL`（或兼容的 `PRIMARY_CHAT_MODEL_BASE_URL` / `PRIMARY_CHAT_MODEL_URL`）和 API-key env 名；此时仍会按 `--model` / `--provider` 调用 Hermes。
 
 普通群聊 session 名称：
 
@@ -337,7 +383,7 @@ HERMES_PROVIDER_BY_GROUP=<group_id_a>=deepseek,<group_id_b>=openai-gpt
 HERMES_MODEL_BY_GROUP=<group_id_a>=deepseek-v4-flash,<group_id_b>=gpt-5.5
 ```
 
-当主文本模型 provider 停服、模型不可用、Hermes/HTTP 调用失败或返回空输出时，Bridge 默认会尝试一次 fallback 文本模型。默认 fallback 是 `VICE_CHAT_MODEL_PROVIDER=deepseek`、`VICE_CHAT_MODEL=deepseekv4flash`，也可以给 fallback 配置 `VICE_CHAT_MODEL_BASE_URL` / `VICE_CHAT_MODEL_URL` 与 `VICE_CHAT_MODEL_API_KEY_ENV` / `VICE_CHAT_MODEL_API` 来走 OpenAI-compatible direct HTTP。旧的 `HERMES_FALLBACK_PROVIDER` / `HERMES_FALLBACK_MODEL` 仍兼容但不再作为推荐示例。fallback 调用不使用群聊持久 session，并且如果 fallback 与当前生效的主模型/provider/base-url/API-env 在归一化后完全相同会自动跳过，避免重复请求同一个下游。旧 provider 标签 `官方` 会归一化为 Hermes provider `deepseek`。
+当主文本模型 provider 停服、模型不可用、Hermes/HTTP 调用失败或返回空输出时，Bridge 默认会尝试一次 fallback 文本模型。默认 fallback 是 `VICE_MODEL_PROVIDER=custom`、`VICE_MODEL=deepseekv4flash`，也可以给 fallback 配置 `VICE_MODEL_URL` / `VICE_MODEL_BASE_URL` 与 `VICE_MODEL_API_KEY_ENV` / `VICE_MODEL_API` 来走 OpenAI-compatible direct HTTP。兼容的 `VICE_CHAT_MODEL_*`、`HERMES_FALLBACK_PROVIDER` / `HERMES_FALLBACK_MODEL` 仍可用但不再作为推荐示例。fallback 调用不使用群聊持久 session，并且如果 fallback 与当前生效的主模型/provider/base-url/API-env 在归一化后完全相同会自动跳过，避免重复请求同一个下游。旧 provider 标签 `官方` 会归一化为 Hermes provider `deepseek`。
 
 ## Prompt 构建与上下文管理
 
@@ -388,6 +434,7 @@ Direct 回复（被 @ 或回复机器人消息）的 prompt 按优先级组织�
 - **当前消息和最近上下文优先**：旧摘要、自学习、人设都是辅助，不能让模型被旧话题带偏
 - **时间权重**：最新 6 条消息权重高于较早消息
 - **低权重信息预算控制**：每个 section 有字符预算，防止过长内容挤占任务
+- **Direct 快速档位**：默认 `DIRECT_PROMPT_PROFILE=fast` 会保留当前消息、引用/回复目标、最近上下文、回复策略、图片识别结果和基础人设，但裁掉部分低优先级资料/样例 section，并配合 `DIRECT_PROMPT_TOTAL_BUDGET_CHARS` 控制总字符数；需要完整上下文时可设为 `rich`，或用 `auto` 让短消息走 fast、长消息走 rich。
 - **截断保护**：重要 section（如最近上下文）截断时保留头部指导语和尾部最新消息
 
 ### Proactive 主动发言 Prompt 结构
@@ -665,13 +712,13 @@ Bridge 不会对每条消息都调用模型。消息会先经过路由判断，�
 - 用户使用 QQ “回复”功能回复机器人上一条消息；
 - 文本命中配置的机器人名字/昵称，如 `Esti`、`机器人` 等。
 
-direct 消息会进入每群 direct 队列，由 worker 顺序处理，并尽量用 QQ reply 形式回到原消息：
+direct 消息会进入每群 direct 队列，由 worker 顺序处理，并尽量用 QQ reply 形式回到原消息。direct 队列上限由 `MAX_PENDING_DIRECT_REPLIES` 控制，默认 20；它独立于 proactive 队列，worker 出队时始终优先处理 direct：
 
 ```text
 [CQ:reply,id=<message_id>]
 ```
 
-当前原则是：明确 direct 提问不因普通用户冷却而丢弃。同一用户连续问，只要不是重复事件、队列没满、发送没失败，就尽量做到“一问一答”。
+当前原则是：明确 direct 提问不因普通用户冷却而丢弃。同一用户连续问，只要不是重复事件、队列没满、发送没失败，就尽量做到“一问一答”。高风险的 `DIRECT_INFLIGHT_PER_GROUP > 1` 并发 direct 处理没有默认启用；如果未来实现，只应作为灰度开关在确认 OneBot reply 顺序、上下文 pending 标记和重复发送抑制都安全后再开启。
 
 同时保留这些保护：
 
@@ -690,26 +737,28 @@ direct 消息会进入每群 direct 队列，由 worker 顺序处理，并尽量
 
 ### 主动发言 proactive
 
-普通群消息默认只写入上下文，不一定回复。主动发言由热度分数、关键词、问题形态、多用户活跃、夜间倍率、敏感词冷却和群级限速共同决定。
+普通群消息默认只写入上下文，不一定回复。主动发言先用最近短窗口（默认 20s）的消息密度、发言人数和发言分布计算 0–100 的有界热度，再叠加文字类自然开口信号（梗队形、开放问题、求助、投票/观点征询、多人共鸣等）。达到统一阈值后也只是进入主动发言生成；模型仍可输出 `<SILENT>`，避免没话硬接。敏感词冷却、群级冷却、每日上限、限速和夜间倍率仍会继续生效。排队的 proactive 会在 direct 队列有待处理内容时跳过，并在超过 `PROACTIVE_QUEUE_MAX_AGE_SECONDS` 后丢弃，避免旧的主动发言压过新的 direct 回复。
 
 常用配置：
 
 ```dotenv
 PROACTIVE_ENABLED=true
-PROACTIVE_TRIGGER_THRESHOLD=16
-PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP=<group_id_a>=999,<group_id_b>=16
+PROACTIVE_TRIGGER_THRESHOLD=70
+PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP=<group_id_a>=999,<group_id_b>=70
+PROACTIVE_BURST_WINDOW_SECONDS=20
 PROACTIVE_GROUP_COOLDOWN_SECONDS=20
 PROACTIVE_DAILY_LIMIT_PER_GROUP=80
 PROACTIVE_RATE_LIMIT_WINDOW_SECONDS=60
 PROACTIVE_RATE_LIMIT_MAX_REPLIES=10
+PROACTIVE_QUEUE_MAX_AGE_SECONDS=45
 PROACTIVE_NAME_TRIGGERS=Esti,Estilord,Esti1ord,机器人,bot,小E
 ```
 
 示例：
 
 - `<group_id_a>=999` 基本禁用普通热度主动发言；direct 和命令仍可用；
-- `<group_id_b>=16` 热度达到 16 才考虑主动接话；
-- 名字触发按 direct/名称提及处理，不等于绕过所有安全和队列限制。
+- `<group_id_b>=70` 最近 20s 的热聊热度 + 可插话信号达到 70/100 才考虑主动接话；
+- 名字触发会记录诊断元数据，但普通主动发言不因名字本身绕过热度阈值、安全、队列和限速限制。
 
 ## 群内命令
 
@@ -724,7 +773,7 @@ PROACTIVE_NAME_TRIGGERS=Esti,Estilord,Esti1ord,机器人,bot,小E
 
 ### `jrrp`
 
-今日人品，纯确定性命令，不调用 LLM。
+今日人品，纯确定性命令，不调用 LLM。同一 QQ 每天只会首抽一次；当天再次触发只返回 `你今日已经抽过了`。
 
 触发规则很严格：整条消息去掉首尾空白后必须等于 `jrrp`（兼容误拼 `jrro`），大小写不敏感。
 
@@ -733,6 +782,7 @@ PROACTIVE_NAME_TRIGGERS=Esti,Estilord,Esti1ord,机器人,bot,小E
 ```text
 jrrp
 JRRP
+jrro
  jrrp
 ```
 
@@ -744,6 +794,43 @@ jrrp一下
 我的 jrrp 怎么样
 @Esti jrrp
 ```
+
+首次回复包含分数、判定、评语、签文和宜忌，例如：
+
+```text
+@曲 今日人品：72/100
+判定：小吉 (・ω・)ノ
+评语：小吉护体，今天适合轻装上阵。
+签文：小签：先做确定的事，再碰一点小运气。
+宜：见好就收｜忌：贪多求快
+```
+
+`JRRP_RESULTS_FILE` 可以用本地 JSON 覆盖等级和模板。推荐使用 `entries`，每条 entry 中的 `face`、`comment`、`fortune`、`yi`、`ji` 会成组选择，避免颜文字、评语、签文和宜忌错配。
+
+```json
+{
+  "levels": [
+    {
+      "name": "小吉",
+      "min": 60,
+      "max": 74,
+      "entries": [
+        {
+          "face": "(・ω・)ノ",
+          "comment": "小吉护体，今天适合轻装上阵。",
+          "fortune": "小签：先做确定的事，再碰一点小运气。",
+          "yi": "见好就收",
+          "ji": "贪多求快"
+        }
+      ]
+    }
+  ]
+}
+```
+
+旧格式仍兼容：如果自定义等级没有 `entries`，仍可使用 `faces`、`comments`、`fortunes`，只是不会输出宜忌。
+
+不要提交本地 `jrrp_results.json`；它属于运行时私有配置。
 
 ## 图片理解 / OCR
 
@@ -761,23 +848,23 @@ Bridge 支持图片理解，但默认关闭。不开 OCR 时，图片会降级�
 ```dotenv
 OCR_ENABLED=true
 OCR_TRIGGER_MODE=direct_only
-PRIMARY_OCR_MODEL_PROVIDER=custom
-PRIMARY_OCR_MODEL=mimo
-PRIMARY_OCR_MODEL_BASE_URL=<provider base url or chat/completions endpoint>
-PRIMARY_OCR_MODEL_API_KEY_ENV=PRIMARY_OCR_MODEL_API
-PRIMARY_OCR_MODEL_API=<api key, keep in local .env/systemd only>
+PRIMARY_IMAGE_MODEL_PROVIDER=custom
+PRIMARY_IMAGE_MODEL=mimo
+PRIMARY_IMAGE_MODEL_URL=<provider base url or chat/completions endpoint>
+PRIMARY_IMAGE_MODEL_API_KEY_ENV=PRIMARY_IMAGE_MODEL_API
+PRIMARY_IMAGE_MODEL_API=<api key, keep in local .env/systemd only>
 OCR_FALLBACK_ENABLED=true
-VICE_OCR_MODEL_PROVIDER=custom
-VICE_OCR_MODEL=gpt-5.4
-VICE_OCR_MODEL_BASE_URL=<fallback provider base url or chat/completions endpoint>
-VICE_OCR_MODEL_API_KEY_ENV=VICE_OCR_MODEL_API
-VICE_OCR_MODEL_API=<fallback api key, keep in local .env/systemd only>
+VICE_IMAGE_MODEL_PROVIDER=custom
+VICE_IMAGE_MODEL=gpt-5.4
+VICE_IMAGE_MODEL_URL=<fallback provider base url or chat/completions endpoint>
+VICE_IMAGE_MODEL_API_KEY_ENV=VICE_IMAGE_MODEL_API
+VICE_IMAGE_MODEL_API=<fallback api key, keep in local .env/systemd only>
 OCR_EXTERNAL_PROVIDER_ALLOWED=true
 ```
 
-`PRIMARY_OCR_MODEL_API_KEY_ENV` / `VICE_OCR_MODEL_API_KEY_ENV` 配的是“环境变量名”，不是 key 本身。例如可以把它设为 `VISION_API_KEY`，再由 shell 或 systemd EnvironmentFile 提供 `VISION_API_KEY=<api key>`。raw alias `PRIMARY_OCR_MODEL_API_KEY` / `PRIMARY_OCR_MODEL_API` / `VICE_OCR_MODEL_API_KEY` / `VICE_OCR_MODEL_API` 也按“env var name”处理。主 OCR 还支持本机别名 `IMAGE_MODEL_PROVIDER` / `IMAGE_MODEL` / `IMAGE_MODEL_BASE_URL` / `IMAGE_MODEL_URL` / `IMAGE_MODEL_API_KEY_ENV` / `IMAGE_MODEL_API_KEY` / `IMAGE_MODEL_API`。旧键 `OCR_API_KEY_ENV` / `OCR_FALLBACK_API_KEY_ENV` 仍兼容。不要把真实 key、provider base URL 中的私密部分写进 README、issue、聊天或提交记录。
+`PRIMARY_IMAGE_MODEL_API_KEY_ENV` / `VICE_IMAGE_MODEL_API_KEY_ENV` 配的是“环境变量名”，不是 key 本身。例如可以把它设为 `VISION_API_KEY`，再由 shell 或 systemd EnvironmentFile 提供 `VISION_API_KEY=<api key>`。raw alias `PRIMARY_IMAGE_MODEL_API_KEY` / `PRIMARY_IMAGE_MODEL_API` / `VICE_IMAGE_MODEL_API_KEY` / `VICE_IMAGE_MODEL_API` 也按“env var name”处理。兼容别名 `PRIMARY_OCR_MODEL_*` / `VICE_OCR_MODEL_*`、本机别名 `IMAGE_MODEL_PROVIDER` / `IMAGE_MODEL` / `IMAGE_MODEL_BASE_URL` / `IMAGE_MODEL_URL` / `IMAGE_MODEL_API_KEY_ENV` / `IMAGE_MODEL_API_KEY` / `IMAGE_MODEL_API`，以及旧键 `OCR_API_KEY_ENV` / `OCR_FALLBACK_API_KEY_ENV` 仍可用。不要把真实 key、provider base URL 中的私密部分写进 README、issue、聊天或提交记录。
 
-`PRIMARY_OCR_MODEL_BASE_URL`、`PRIMARY_OCR_MODEL_URL`、`IMAGE_MODEL_BASE_URL`、`IMAGE_MODEL_URL`、`VICE_OCR_MODEL_BASE_URL`、`VICE_OCR_MODEL_URL` 或旧 `OCR_PROVIDER_BASE_URL` 可以是 provider 根路径，也可以已经是 `/chat/completions` endpoint；Bridge 会规范化为 OpenAI-compatible `/chat/completions` 请求。请求会把下载后的图片 bytes 编成 base64 data URL 放进 `messages[0].content`，同时发送 `OCR_IMAGE_PROMPT` 文本。当前支持这些 provider 名称别名：
+`PRIMARY_IMAGE_MODEL_URL`、`PRIMARY_IMAGE_MODEL_BASE_URL`、`PRIMARY_OCR_MODEL_URL`、`PRIMARY_OCR_MODEL_BASE_URL`、`IMAGE_MODEL_BASE_URL`、`IMAGE_MODEL_URL`、`VICE_IMAGE_MODEL_URL`、`VICE_IMAGE_MODEL_BASE_URL`、`VICE_OCR_MODEL_URL`、`VICE_OCR_MODEL_BASE_URL` 或旧 `OCR_PROVIDER_BASE_URL` 可以是 provider 根路径，也可以已经是 `/chat/completions` endpoint；Bridge 会规范化为 OpenAI-compatible `/chat/completions` 请求。请求会把下载后的图片 bytes 编成 base64 data URL 放进 `messages[0].content`，同时发送 `OCR_IMAGE_PROMPT` 文本。当前支持这些 provider 名称别名：
 
 - `model`
 - `model_vision`
@@ -801,15 +888,22 @@ OCR_EXTERNAL_PROVIDER_ALLOWED=true
 ```dotenv
 OCR_ENABLED=false
 OCR_TRIGGER_MODE=direct_only
-PRIMARY_OCR_MODEL_PROVIDER=custom
+PRIMARY_IMAGE_MODEL_PROVIDER=custom
 # Fill these only when enabling an OpenAI-compatible OCR provider. API env fields are env var names, not key values.
+PRIMARY_IMAGE_MODEL=mimo
+PRIMARY_IMAGE_MODEL_BASE_URL=
+PRIMARY_IMAGE_MODEL_URL=
+PRIMARY_IMAGE_MODEL_API_KEY_ENV=
+PRIMARY_IMAGE_MODEL_API_KEY=
+PRIMARY_IMAGE_MODEL_API=
+# Compatibility aliases for the primary image/OCR block.
+PRIMARY_OCR_MODEL_PROVIDER=custom
 PRIMARY_OCR_MODEL=mimo
 PRIMARY_OCR_MODEL_BASE_URL=
 PRIMARY_OCR_MODEL_URL=
 PRIMARY_OCR_MODEL_API_KEY_ENV=
 PRIMARY_OCR_MODEL_API_KEY=
 PRIMARY_OCR_MODEL_API=
-# Optional local aliases for the primary OCR block.
 IMAGE_MODEL_PROVIDER=
 IMAGE_MODEL=
 IMAGE_MODEL_BASE_URL=
@@ -818,6 +912,14 @@ IMAGE_MODEL_API_KEY_ENV=
 IMAGE_MODEL_API_KEY=
 IMAGE_MODEL_API=
 OCR_FALLBACK_ENABLED=true
+VICE_IMAGE_MODEL_PROVIDER=custom
+VICE_IMAGE_MODEL=gpt-5.4
+VICE_IMAGE_MODEL_BASE_URL=
+VICE_IMAGE_MODEL_URL=
+VICE_IMAGE_MODEL_API_KEY_ENV=
+VICE_IMAGE_MODEL_API_KEY=
+VICE_IMAGE_MODEL_API=
+# Compatibility aliases for the vice image/OCR block.
 VICE_OCR_MODEL_PROVIDER=custom
 VICE_OCR_MODEL=gpt-5.4
 VICE_OCR_MODEL_BASE_URL=
@@ -833,6 +935,7 @@ OCR_DOWNLOAD_TIMEOUT=8
 OCR_PROVIDER_TIMEOUT=30
 OCR_MAX_RESULT_CHARS=800
 OCR_INCLUDE_IN_PROMPT=true
+OCR_DIRECT_PROMPT_WAIT_MS=1200
 OCR_INCLUDE_IN_CONTEXT=true
 OCR_PERSIST_TEXT_IN_CONTEXT=false
 OCR_LOG_TEXT=false
@@ -846,7 +949,7 @@ OCR_LOG_IMAGE_URLS=false
 - `context_only`：只做普通上下文图片识别；
 - `all` / `all_allowed_messages`：允许更多路由使用 OCR。
 
-当 direct 消息本身是 QQ 回复/引用时，Bridge 会优先识别当前消息里的图片，也会尝试识别被回复/引用消息里的图片。被引用图片可能来自 OneBot reply segment 内嵌的原消息，也可能来自本轮运行期最近上下文中缓存的图片引用；这些图片引用只保留在内存里，不写入持久化上下文文件。
+当 direct 消息本身是 QQ 回复/引用时，Bridge 会优先识别当前消息里的图片，也会尝试识别被回复/引用消息里的图片。被引用图片可能来自 OneBot reply segment 内嵌的原消息，也可能来自本轮运行期最近上下文中缓存的图片引用；这些图片引用只保留在内存里，不写入持久化上下文文件。direct prompt 等待 OCR 的时间由 `OCR_DIRECT_PROMPT_WAIT_MS` 限制；超时后会先按无图片文字继续回复，OCR 任务可继续用于后续上下文/缓存，运行统计只记录状态和耗时，不记录 OCR 文本或图片 URL。
 
 隐私原则：默认不识图、不持久化 OCR 文本、不记录 OCR 文本、不记录图片 URL。使用 `model`、`openai_compatible`、`hermes` 或其他外部 provider 前，必须显式设置：
 
@@ -943,6 +1046,31 @@ PERF_OBS_SAMPLE_RATE=1.0
 - `metrics_observe_error` / `metrics_counter_error`：Prometheus 记录失败但主流程继续；
 - `ocr_context_task_error`：异步 OCR 任务异常，日志只保留异常类型。
 
+### Admin 页面和 memory 管理
+
+本机运维可以打开：
+
+```text
+http://127.0.0.1:18765/admin
+```
+
+`/admin` 是轻量本地管理页，不是公开后台。访问控制和 `/admin/state`、`/admin/memory*` 一致：loopback（如 `127.0.0.1` / `localhost`）可以直接访问；非本机访问必须带有效 `BRIDGE_INBOUND_TOKEN`（`Authorization: Bearer ...` 或 `X-Bridge-Token`），否则返回 403。
+
+常用接口：
+
+| 接口 | 用途 | 内容边界 |
+|---|---|---|
+| `GET /admin` | 本机 HTML 运维页 | 只从安全 JSON 接口读取数据，不内联 secret |
+| `GET /admin/state` | 结构化运行状态 | 队列、worker、计数、prompt section 元数据、配置是否启用等 |
+| `GET /admin/memory` | 查看某群 memory / self-learning 条目 | 返回短 preview、长度、状态、权重和操作，不返回完整聊天缓冲 |
+| `POST /admin/memory/add` | 手动添加低权重提示或记忆 | 输入会做敏感内容和长度校验 |
+| `POST /admin/memory/delete` | disable 或 delete 单条条目 | 默认建议软禁用，便于回滚和避免重复采集 |
+| `POST /admin/memory/strengthen` | 强化一条允许强化的条目 | 不允许强化已禁用或疑似敏感内容 |
+
+Admin memory 使用每群私有 `groups/<group_id>/self_learning.json` 存储；它会影响后续 prompt 中的低权重提示，因此只适合本机维护者在明确授权的群里使用。`/admin/state` 只展示 memory 计数摘要；`/admin/memory` 也只展示短 preview 和安全元数据。不要把 admin JSON、截图或 memory preview 直接贴到公开 issue、聊天或提交记录；需要分享时先人工脱敏并复核。
+
+设计边界：admin 页面可以帮助判断 bridge 是否在线、队列是否积压、prompt 由哪些 section 组成、memory 是否启用；它不应该成为查看群聊原文、prompt 正文、模型输出、OCR 文本、provider URL、API-key env 名、token、cookie 或本机私有路径的入口。
+
 ### Prometheus `/metrics`
 
 Bridge 也提供 Prometheus 兼容文本指标端点：
@@ -969,7 +1097,11 @@ PROMETHEUS_INCLUDE_GROUP_ID_LABEL=false
 - `qq_hermes_messages_total{route,result}`：消息路由决策计数；`route` 常见为 `direct`、`proactive`、`ignored`，`result` 表示 queued、not_at_me、error 等归一化结果；
 - `qq_hermes_replies_total{type,status}`：回复结果计数；`type` 常见为 `direct`、`proactive`、命令名，`status` 可用于看 sent、generation_failed、send_failed、skipped；
 - `qq_hermes_errors_total{component,error_type}`：组件错误计数；`component` 常见为 `hermes`、`ocr`、`onebot`、`queue`；
-- `qq_hermes_reply_duration_seconds`、`qq_hermes_hermes_call_duration_seconds`、`qq_hermes_ocr_duration_seconds`：耗时直方图；看 `_bucket`、`_count`、`_sum` 可判断是否整体变慢；
+- `qq_hermes_reply_duration_seconds`、`qq_hermes_queue_wait_seconds`、`qq_hermes_reply_stage_duration_seconds`、`qq_hermes_hermes_call_duration_seconds`、`qq_hermes_ocr_duration_seconds`：回复总耗时、排队、prompt/generation 阶段、模型调用和 OCR 耗时直方图；
+- `qq_hermes_prompt_chars`、`qq_hermes_prompt_truncated_sections`：prompt 大小和截断 section 数量，按 direct/proactive 类型聚合；
+- `qq_hermes_send_duration_seconds`、`qq_hermes_send_rate_limit_wait_seconds`、`qq_hermes_sends_total`：OneBot 发送耗时、全局发送限速等待和重复发送抑制；
+- `qq_hermes_ocr_direct_prompt_wait_seconds`、`qq_hermes_ocr_direct_prompt_waits_total`：direct prompt 等待 OCR 的耗时和 timeout/completed 状态；
+- `qq_hermes_proactive_skips_total`、`qq_hermes_direct_coalesced_total`：proactive 因 direct pending/stale/revalidate 等原因跳过，以及 direct 重复 outbound 抑制计数；
 - `qq_hermes_queue_size{type}`：当前 direct/proactive 队列深度；持续升高通常说明下游处理变慢；
 - `qq_hermes_context_messages`：最近上下文规模，用于确认上下文缓存是否在更新。
 
@@ -979,7 +1111,7 @@ PROMETHEUS_INCLUDE_GROUP_ID_LABEL=false
 - `qq_hermes_messages_total` 增长但 `qq_hermes_replies_total` 不增长：消息可能未命中回复条件，或被冷却/队列/阈值挡住；
 - `qq_hermes_replies_total{status="generation_failed"}` 增加：优先排查 Hermes CLI、主/备用模型 provider 和 timeout；
 - `qq_hermes_replies_total{status="send_failed"}` 或 OneBot errors 增加：优先排查 NapCat/OneBot；
-- `qq_hermes_ocr_duration_seconds` 变慢或 OCR errors 增加：优先排查图片下载限制、OCR provider 配置和网络。
+- `qq_hermes_ocr_duration_seconds` 或 `qq_hermes_ocr_direct_prompt_wait_seconds{status="timeout"}` 增加：优先排查图片下载限制、OCR provider 配置、网络和 `OCR_DIRECT_PROMPT_WAIT_MS` 是否过低。
 
 Prometheus scrape 示例：
 
@@ -1017,7 +1149,7 @@ CONTENT_ANALYSIS_INCLUDE_SUMMARIES=true
 机器人太吵：
 
 ```dotenv
-PROACTIVE_TRIGGER_THRESHOLD=20
+PROACTIVE_TRIGGER_THRESHOLD=85
 PROACTIVE_RATE_LIMIT_MAX_REPLIES=6
 PROACTIVE_GROUP_COOLDOWN_SECONDS=60
 PROACTIVE_DAILY_LIMIT_PER_GROUP=8
@@ -1026,9 +1158,9 @@ PROACTIVE_DAILY_LIMIT_PER_GROUP=8
 机器人太安静：
 
 ```dotenv
-PROACTIVE_TRIGGER_THRESHOLD=12
-PROACTIVE_SCORE_TOPIC_KEYWORD=5
-PROACTIVE_SCORE_LIGHT_KEYWORD=3
+PROACTIVE_TRIGGER_THRESHOLD=55
+PROACTIVE_BURST_WINDOW_SECONDS=25
+PROACTIVE_GROUP_COOLDOWN_SECONDS=10
 ```
 
 某个群基本禁用普通主动发言：
@@ -1041,6 +1173,21 @@ PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP=<group_id>=999
 
 ```dotenv
 MAX_REPLY_CHARS=300
+```
+
+direct 回复太慢或 prompt 太大：
+
+```dotenv
+DIRECT_PROMPT_PROFILE=fast
+DIRECT_PROMPT_TOTAL_BUDGET_CHARS=6500
+OCR_DIRECT_PROMPT_WAIT_MS=1200
+MAX_PENDING_DIRECT_REPLIES=20
+```
+
+需要完整 direct 上下文排障：
+
+```dotenv
+DIRECT_PROMPT_PROFILE=rich
 ```
 
 上下文太少：
@@ -1069,6 +1216,8 @@ cd /home/roxy/qq-hermes
 ./venv/bin/python -m pytest tests -q
 ```
 
+从零环境仍建议使用本机虚拟环境运行这些命令。当前仓库的推荐路径是假定 `/home/roxy/qq-hermes/venv` 已存在；如果换机器部署，需要先按本机 Python 版本创建 venv 并安装 FastAPI、uvicorn、httpx、pydantic、pytest 等运行和测试依赖。不要把 `venv/` 或 pip 缓存提交进仓库。
+
 局部测试：
 
 ```bash
@@ -1096,7 +1245,7 @@ git diff --check
 git add -n .
 ```
 
-只提交源代码、测试、文档、模板和脚本。
+只提交源代码、测试、文档、模板和脚本。确认 staged/dry-run 清单里没有 `.env`、`groups/`、`logs/`、`napcat-data/`、`napcat-login/`、真实群号资料、二维码、cookie、provider URL、API key、prompt、模型输出或 OCR 文本。
 
 ## 常见排障
 

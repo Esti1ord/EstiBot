@@ -1,0 +1,4 @@
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Check committed cleanup against quality and validation expectations."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Check that committed runtime/docs changes remain content-safe."}
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Check that committed files belong in source control and local artifacts remain out."}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Check cleanup did not introduce unnecessary rewrites or unrelated changes."}

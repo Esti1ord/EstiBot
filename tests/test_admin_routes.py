@@ -220,7 +220,7 @@ def test_admin_state_json_shape_includes_runtime_model_and_context_overview():
 
 def test_admin_state_excludes_sensitive_values_and_raw_content():
     bridge = load_bridge_module()
-    group_id = 975805598
+    group_id = 975688631
     raw_chat = "RAW_CHAT_SECRET_DO_NOT_EXPOSE"
     raw_summary = "RAW_SUMMARY_SECRET_DO_NOT_EXPOSE"
     raw_ocr = "RAW_OCR_SECRET_DO_NOT_EXPOSE"
@@ -303,26 +303,26 @@ def test_admin_memory_mutation_endpoints_require_admin_access():
     with pytest.raises(HTTPException) as exc:
         asyncio.run(bridge.admin_memory_add(
             remote,
-            bridge.AdminMemoryAddRequest(group_id=975805598, entry_type="memory", text="本地测试记忆"),
+            bridge.AdminMemoryAddRequest(group_id=975688631, entry_type="memory", text="本地测试记忆"),
         ))
     assert exc.value.status_code == 403
 
     with pytest.raises(HTTPException) as exc:
         asyncio.run(bridge.admin_memory_delete(
             remote,
-            bridge.AdminMemoryDeleteRequest(group_id=975805598, entry_id="manual:not-present", mode="disable"),
+            bridge.AdminMemoryDeleteRequest(group_id=975688631, entry_id="manual:not-present", mode="disable"),
         ))
     assert exc.value.status_code == 403
 
     with pytest.raises(HTTPException) as exc:
         asyncio.run(bridge.admin_memory_strengthen(
             remote,
-            bridge.AdminMemoryStrengthenRequest(group_id=975805598, entry_id="manual:not-present", amount=1),
+            bridge.AdminMemoryStrengthenRequest(group_id=975688631, entry_id="manual:not-present", amount=1),
         ))
     assert exc.value.status_code == 403
 
 
-def configure_memory_admin_bridge(bridge, tmp_path, group_id=975805598):
+def configure_memory_admin_bridge(bridge, tmp_path, group_id=975688631):
     bridge.TARGET_GROUP_ID = group_id
     bridge.ALLOWED_GROUP_IDS = {group_id}
     bridge.GROUP_CONFIG_DIR = tmp_path
@@ -343,7 +343,7 @@ def configure_memory_admin_bridge(bridge, tmp_path, group_id=975805598):
 
 def test_admin_memory_list_uses_safe_serialization(tmp_path):
     bridge = load_bridge_module()
-    group_id = 975805598
+    group_id = 975688631
     configure_memory_admin_bridge(bridge, tmp_path, group_id)
     bridge.self_learning.collect_learning_sample(
         group_id,
@@ -374,7 +374,7 @@ def test_admin_memory_list_uses_safe_serialization(tmp_path):
 
 def test_admin_memory_list_redacts_raw_identifier_previews(tmp_path):
     bridge = load_bridge_module()
-    group_id = 975805598
+    group_id = 975688631
     configure_memory_admin_bridge(bridge, tmp_path, group_id)
     bridge.self_learning.save_learning_data_for_group(
         group_id,
@@ -408,7 +408,7 @@ def test_admin_memory_list_redacts_raw_identifier_previews(tmp_path):
 
 def test_admin_memory_disable_preserves_generated_id_for_legacy_sample(tmp_path):
     bridge = load_bridge_module()
-    group_id = 975805598
+    group_id = 975688631
     configure_memory_admin_bridge(bridge, tmp_path, group_id)
     store = tmp_path / str(group_id) / "self_learning.json"
     store.parent.mkdir(parents=True)
@@ -431,7 +431,7 @@ def test_admin_memory_disable_preserves_generated_id_for_legacy_sample(tmp_path)
 
 def test_admin_memory_add_disable_delete_and_strengthen(tmp_path):
     bridge = load_bridge_module()
-    group_id = 975805598
+    group_id = 975688631
     configure_memory_admin_bridge(bridge, tmp_path, group_id)
 
     add = asyncio.run(bridge.admin_memory_add(
@@ -477,7 +477,7 @@ def test_admin_memory_add_disable_delete_and_strengthen(tmp_path):
 
 def test_admin_memory_rejects_sensitive_manual_input(tmp_path):
     bridge = load_bridge_module()
-    group_id = 975805598
+    group_id = 975688631
     configure_memory_admin_bridge(bridge, tmp_path, group_id)
 
     with pytest.raises(HTTPException) as exc:
@@ -523,7 +523,7 @@ def test_admin_memory_rejects_sensitive_manual_input(tmp_path):
 
 def test_admin_strengthened_sample_is_injected_but_disabled_sample_is_not(tmp_path):
     bridge = load_bridge_module()
-    group_id = 975805598
+    group_id = 975688631
     configure_memory_admin_bridge(bridge, tmp_path, group_id)
     bridge.self_learning.collect_learning_sample(
         group_id,

@@ -13,7 +13,7 @@ def load_bridge_module():
     return module
 
 
-def make_at_event(text="Esti 问题", group_id=975805598, user_id=111, nickname="群友", self_id=3975680980, message_id=1):
+def make_at_event(text="Esti 问题", group_id=975688631, user_id=111, nickname="群友", self_id=3975680980, message_id=1):
     return {
         "post_type": "message",
         "message_type": "group",
@@ -61,6 +61,12 @@ def configure_bridge(bridge):
         bridge._reply_queue_by_group.clear()
     if hasattr(bridge, "_reply_workers_by_group"):
         bridge._reply_workers_by_group.clear()
+    if hasattr(bridge, "_send_locks_by_group"):
+        bridge._send_locks_by_group.clear()
+    if hasattr(bridge, "_last_reply_at_by_group"):
+        bridge._last_reply_at_by_group.clear()
+    if hasattr(bridge, "_last_reply_at"):
+        bridge._last_reply_at = 0.0
     if hasattr(bridge, "_outbound_inflight_by_group"):
         bridge._outbound_inflight_by_group.clear()
 
@@ -97,14 +103,14 @@ def test_same_group_direct_replies_are_queued_and_drained_sequentially(monkeypat
             bridge.onebot_event(FakeRequest(make_at_event(text="Esti 第二个问题", user_id=2, message_id=102))),
             bridge.onebot_event(FakeRequest(make_at_event(text="Esti 第三个问题", user_id=3, message_id=103))),
         )
-        await bridge.wait_reply_worker(975805598)
+        await bridge.wait_reply_worker(975688631)
         return results
 
     results = asyncio.run(run_three())
 
     assert all(r["queued"] is True for r in results)
     assert len(calls) == 3
-    assert sent == [(975805598, "[CQ:reply,id=101]第一个回答"), (975805598, "[CQ:reply,id=102]第二个回答"), (975805598, "[CQ:reply,id=103]第三个回答")]
+    assert sent == [(975688631, "[CQ:reply,id=101]第一个回答"), (975688631, "[CQ:reply,id=102]第二个回答"), (975688631, "[CQ:reply,id=103]第三个回答")]
 
 
 def test_same_user_burst_is_queued_while_direct_worker_active(monkeypatch):
@@ -138,7 +144,7 @@ def test_same_user_burst_is_queued_while_direct_worker_active(monkeypatch):
         second = await bridge.onebot_event(FakeRequest(make_at_event(text="Esti 第二个问题", user_id=1, message_id=802)))
         release_first.set()
         first = await first_task
-        await bridge.wait_reply_worker(975805598)
+        await bridge.wait_reply_worker(975688631)
         return first, second
 
     first, second = asyncio.run(run_two())
@@ -146,7 +152,7 @@ def test_same_user_burst_is_queued_while_direct_worker_active(monkeypatch):
     assert first["queued"] is True
     assert second["queued"] is True
     assert len(calls) == 2
-    assert sent == [(975805598, "[CQ:reply,id=801]第一个回答"), (975805598, "[CQ:reply,id=802]第二个回答")]
+    assert sent == [(975688631, "[CQ:reply,id=801]第一个回答"), (975688631, "[CQ:reply,id=802]第二个回答")]
 
 
 
@@ -171,9 +177,9 @@ def test_same_user_sequential_direct_questions_are_not_cooldown_suppressed(monke
 
     async def run_two():
         first = await bridge.onebot_event(FakeRequest(make_at_event(text="Esti 第一次", user_id=1, message_id=9011)))
-        await bridge.wait_reply_worker(975805598)
+        await bridge.wait_reply_worker(975688631)
         second = await bridge.onebot_event(FakeRequest(make_at_event(text="Esti 第二次", user_id=1, message_id=9012)))
-        await bridge.wait_reply_worker(975805598)
+        await bridge.wait_reply_worker(975688631)
         return first, second
 
     first, second = asyncio.run(run_two())
@@ -181,7 +187,7 @@ def test_same_user_sequential_direct_questions_are_not_cooldown_suppressed(monke
     assert first["queued"] is True
     assert second["queued"] is True
     assert len(calls) == 2
-    assert sent == [(975805598, "[CQ:reply,id=9011]第一次回答"), (975805598, "[CQ:reply,id=9012]第二次回答")]
+    assert sent == [(975688631, "[CQ:reply,id=9011]第一次回答"), (975688631, "[CQ:reply,id=9012]第二次回答")]
 
 
 def test_same_user_direct_burst_can_coalesce_into_one_prompt_and_reply_latest_message(monkeypatch):
@@ -209,7 +215,7 @@ def test_same_user_direct_burst_can_coalesce_into_one_prompt_and_reply_latest_me
     async def run_two():
         first = await bridge.onebot_event(FakeRequest(make_at_event(text="Esti 第一条 SECRET_A", user_id=1, message_id=7101)))
         second = await bridge.onebot_event(FakeRequest(make_at_event(text="Esti 第二条 SECRET_B", user_id=1, message_id=7102)))
-        await bridge.wait_reply_worker(975805598)
+        await bridge.wait_reply_worker(975688631)
         return first, second
 
     first, second = asyncio.run(run_two())
@@ -219,7 +225,7 @@ def test_same_user_direct_burst_can_coalesce_into_one_prompt_and_reply_latest_me
     assert len(prompts) == 1
     assert "同一位群友在短时间内连续发了几条消息" in prompts[0]
     assert prompts[0].index("SECRET_A") < prompts[0].index("SECRET_B")
-    assert sent == [(975805598, "[CQ:reply,id=7102]合并回答")]
+    assert sent == [(975688631, "[CQ:reply,id=7102]合并回答")]
     queue_events = [item for item in stats if item["stat"] == "queue_event"]
     assert any(item.get("coalesced") is True and item.get("coalesced_count") == 2 for item in queue_events)
     direct_results = [item for item in stats if item["stat"] == "direct_reply_result"]
@@ -257,7 +263,7 @@ def test_same_user_direct_burst_does_not_coalesce_reply_or_media_messages(monkey
     async def run_two():
         first = await bridge.onebot_event(FakeRequest(make_at_event(text="Esti 第一条", user_id=1, message_id=7201)))
         second = await bridge.onebot_event(FakeRequest(reply_event))
-        await bridge.wait_reply_worker(975805598)
+        await bridge.wait_reply_worker(975688631)
         return first, second
 
     first, second = asyncio.run(run_two())
@@ -265,7 +271,7 @@ def test_same_user_direct_burst_does_not_coalesce_reply_or_media_messages(monkey
     assert first["queued"] is True
     assert second["queued"] is True
     assert len(prompts) == 2
-    assert sent == [(975805598, "[CQ:reply,id=7201]第一答"), (975805598, "[CQ:reply,id=7202]第二答")]
+    assert sent == [(975688631, "[CQ:reply,id=7201]第一答"), (975688631, "[CQ:reply,id=7202]第二答")]
 
 
 def test_process_direct_reply_intent_can_run_without_queue_wrapper(monkeypatch):
@@ -282,11 +288,11 @@ def test_process_direct_reply_intent_can_run_without_queue_wrapper(monkeypatch):
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
     event = make_at_event(text="Esti 单独处理", user_id=3, message_id=501)
 
-    result = asyncio.run(bridge.process_direct_reply_intent(975805598, {"kind": "direct", "event": event, "user_text": "Esti 单独处理", "trigger": "at"}))
+    result = asyncio.run(bridge.process_direct_reply_intent(975688631, {"kind": "direct", "event": event, "user_text": "Esti 单独处理", "trigger": "at"}))
 
     assert result["replied"] is True
     assert result["trigger"] == "at"
-    assert sent == [(975805598, "[CQ:reply,id=501]直接回答")]
+    assert sent == [(975688631, "[CQ:reply,id=501]直接回答")]
 
 
 def test_direct_send_failure_log_does_not_include_response_or_reply_text(monkeypatch):
@@ -303,7 +309,7 @@ def test_direct_send_failure_log_does_not_include_response_or_reply_text(monkeyp
     monkeypatch.setattr(bridge, "send_group_msg_rate_limited", fake_send_rate_limited)
     event = make_at_event(text="Esti send fail", user_id=3, message_id=502)
 
-    result = asyncio.run(bridge.process_direct_reply_intent(975805598, {"kind": "direct", "event": event, "user_text": "Esti send fail", "trigger": "at"}))
+    result = asyncio.run(bridge.process_direct_reply_intent(975688631, {"kind": "direct", "event": event, "user_text": "Esti send fail", "trigger": "at"}))
 
     assert result["error"] == "send_failed"
     rendered = repr(logs)
@@ -313,6 +319,228 @@ def test_direct_send_failure_log_does_not_include_response_or_reply_text(monkeyp
     assert failure_log["error"] == "send_failed"
     assert failure_log["status_code"] == 500
     assert "response" not in failure_log
+
+
+def test_legacy_run_hermes_raw_without_purpose_completes_direct_reply(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    calls = []
+    logs = []
+    sent = []
+
+    def fake_run_hermes_raw(prompt, group_id=None, use_group_session=True):
+        calls.append({"group_id": group_id, "use_group_session": use_group_session})
+        return "旧签名回答"
+
+    async def fake_send(group_id, message):
+        sent.append((group_id, message))
+        return {"ok": True}
+
+    monkeypatch.setattr(bridge, "run_hermes_raw", fake_run_hermes_raw)
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+    monkeypatch.setattr(bridge, "log", lambda event: logs.append(event))
+    event = make_at_event(text="Esti 旧签名", user_id=1, message_id=305)
+
+    result = asyncio.run(bridge.process_direct_reply_intent(975688631, {"kind": "direct", "event": event, "user_text": "Esti 旧签名", "trigger": "at"}))
+
+    assert result["replied"] is True
+    assert result.get("generation_failed") is not True
+    assert calls == [{"group_id": 975688631, "use_group_session": True}]
+    assert sent == [(975688631, "[CQ:reply,id=305]旧签名回答")]
+    assert not any(item.get("type") == "direct_reply_error" for item in logs)
+
+
+def test_legacy_run_hermes_raw_without_purpose_completes_when_signature_unavailable(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    calls = []
+    logs = []
+    sent = []
+
+    def fake_run_hermes_raw(prompt, group_id=None, use_group_session=True):
+        calls.append({"group_id": group_id, "use_group_session": use_group_session})
+        return "无法检查签名回答"
+
+    def unavailable_signature(_callable):
+        raise ValueError("signature unavailable")
+
+    async def fake_send(group_id, message):
+        sent.append((group_id, message))
+        return {"ok": True}
+
+    monkeypatch.setattr(bridge, "run_hermes_raw", fake_run_hermes_raw)
+    monkeypatch.setattr(bridge.inspect, "signature", unavailable_signature)
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+    monkeypatch.setattr(bridge, "log", lambda event: logs.append(event))
+    event = make_at_event(text="Esti 无签名", user_id=1, message_id=308)
+
+    result = asyncio.run(bridge.process_direct_reply_intent(975688631, {"kind": "direct", "event": event, "user_text": "Esti 无签名", "trigger": "at"}))
+
+    assert result["replied"] is True
+    assert result.get("generation_failed") is not True
+    assert calls == [{"group_id": 975688631, "use_group_session": True}]
+    assert sent == [(975688631, "[CQ:reply,id=308]无法检查签名回答")]
+    assert not any(item.get("type") == "direct_reply_error" for item in logs)
+
+
+def test_legacy_run_hermes_raw_without_purpose_retries_empty_direct_reply(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    calls = []
+    outputs = iter(["", "旧签名重试回答"])
+    logs = []
+    sent = []
+
+    def fake_run_hermes_raw(prompt, group_id=None, use_group_session=True):
+        calls.append({"prompt": prompt, "group_id": group_id, "use_group_session": use_group_session})
+        return next(outputs)
+
+    async def fake_send(group_id, message):
+        sent.append((group_id, message))
+        return {"ok": True}
+
+    monkeypatch.setattr(bridge, "run_hermes_raw", fake_run_hermes_raw)
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+    monkeypatch.setattr(bridge, "log", lambda event: logs.append(event))
+    event = make_at_event(text="Esti 旧签名空输出", user_id=1, message_id=306)
+
+    result = asyncio.run(bridge.process_direct_reply_intent(975688631, {"kind": "direct", "event": event, "user_text": "Esti 旧签名空输出", "trigger": "at"}))
+
+    assert result["replied"] is True
+    assert result.get("generation_failed") is not True
+    assert len(calls) == 2
+    assert calls[0]["use_group_session"] is True
+    assert calls[1]["use_group_session"] is False
+    assert "必须输出一条" in calls[1]["prompt"]
+    assert sent == [(975688631, "[CQ:reply,id=306]旧签名重试回答")]
+    assert not any(item.get("type") == "direct_reply_error" for item in logs)
+
+
+def test_compatible_run_hermes_raw_typeerror_is_not_masked(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    logs = []
+    sent = []
+
+    def fake_run_hermes_raw(prompt, group_id=None, use_group_session=True, purpose="unknown"):
+        raise TypeError("internal purpose processing failed")
+
+    async def fake_send(group_id, message):
+        sent.append((group_id, message))
+        return {"ok": True}
+
+    monkeypatch.setattr(bridge, "run_hermes_raw", fake_run_hermes_raw)
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+    monkeypatch.setattr(bridge, "log", lambda event: logs.append(event))
+    event = make_at_event(text="Esti 内部异常", user_id=1, message_id=307)
+
+    result = asyncio.run(bridge.process_direct_reply_intent(975688631, {"kind": "direct", "event": event, "user_text": "Esti 内部异常", "trigger": "at"}))
+
+    assert result["generation_failed"] is True
+    assert result["failure_notice_sent"] is True
+    assert any(item.get("type") == "direct_reply_error" and item.get("error") == "TypeError" for item in logs)
+    assert sent == [(975688631, "[CQ:reply,id=307][CQ:at,qq=1] 没有油烧了谁给我加加油")]
+
+
+def test_slow_group_direct_worker_does_not_block_other_group_direct_send(monkeypatch):
+    import threading
+
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.ALLOWED_GROUP_IDS = {975805598, 781423661}
+    release_group_a = threading.Event()
+    group_a_started = threading.Event()
+    sent = []
+
+    def fake_run_direct(prompt, group_id=None, use_group_session=True, purpose="unknown", strong=False):
+        if group_id == 975805598:
+            group_a_started.set()
+            release_group_a.wait(1.0)
+            return "A回答"
+        return "B回答"
+
+    async def fake_send(group_id, message):
+        sent.append((group_id, message))
+        return {"ok": True}
+
+    monkeypatch.setattr(bridge, "run_direct_hermes_raw", fake_run_direct)
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+
+    async def run_two_groups():
+        group_a_task = asyncio.create_task(
+            bridge.onebot_event(FakeRequest(make_at_event(group_id=975805598, text="Esti A慢问题", user_id=1, message_id=9101)))
+        )
+        try:
+            await asyncio.to_thread(group_a_started.wait, 0.5)
+            assert group_a_started.is_set()
+            group_b = await bridge.onebot_event(FakeRequest(make_at_event(group_id=781423661, text="Esti B问题", user_id=2, message_id=9201)))
+
+            group_b_timeout = False
+            try:
+                group_b_worker = bridge._reply_workers_by_group.get(781423661)
+                assert group_b_worker is not None
+                await asyncio.wait_for(asyncio.shield(group_b_worker), timeout=0.5)
+            except asyncio.TimeoutError:
+                group_b_timeout = True
+            sent_before_release = list(sent)
+            if group_b_timeout:
+                raise AssertionError("group B direct worker did not drain while group A generation was blocked")
+            return group_b, sent_before_release
+        finally:
+            release_group_a.set()
+            await group_a_task
+            await asyncio.wait_for(bridge.wait_reply_worker(975805598), timeout=1.0)
+            if 781423661 in bridge._reply_workers_by_group:
+                await asyncio.wait_for(bridge.wait_reply_worker(781423661), timeout=1.0)
+
+    group_b, sent_before_release = asyncio.run(run_two_groups())
+
+    assert group_b["queued"] is True
+    assert sent_before_release == [(781423661, "[CQ:reply,id=9201]B回答")]
+    assert sent == [(781423661, "[CQ:reply,id=9201]B回答"), (975805598, "[CQ:reply,id=9101]A回答")]
+
+
+def test_group_worker_generation_and_send_failure_does_not_stop_other_group_drain(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.ALLOWED_GROUP_IDS = {975805598, 781423661}
+    calls = []
+    sent = []
+
+    def fake_run_direct(prompt, group_id=None, use_group_session=True, purpose="unknown", strong=False):
+        calls.append((group_id, purpose))
+        if group_id == 975805598 and purpose == "direct_reply":
+            raise RuntimeError("group A generation failed")
+        return "B回答"
+
+    async def fake_send(group_id, message):
+        sent.append((group_id, message))
+        if group_id == 975805598:
+            return {"status_code": 500, "error": "send_failed"}
+        return {"ok": True}
+
+    monkeypatch.setattr(bridge, "run_direct_hermes_raw", fake_run_direct)
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+
+    async def run_two_groups():
+        results = await asyncio.gather(
+            bridge.onebot_event(FakeRequest(make_at_event(group_id=975805598, text="Esti A失败", user_id=1, message_id=9301))),
+            bridge.onebot_event(FakeRequest(make_at_event(group_id=781423661, text="Esti B正常", user_id=2, message_id=9401))),
+        )
+        await asyncio.gather(
+            bridge.wait_reply_worker(975805598),
+            bridge.wait_reply_worker(781423661),
+        )
+        return results
+
+    results = asyncio.run(run_two_groups())
+
+    assert all(result["queued"] is True for result in results)
+    assert (781423661, "[CQ:reply,id=9401]B回答") in sent
+    assert any(group_id == 975805598 and "没有油烧了谁给我加加油" in message for group_id, message in sent)
+    assert bridge.reply_queue_size(781423661) == 0
+    assert bridge.reply_worker_idle(781423661) is True
+
 
 
 def test_direct_reply_empty_hermes_output_sends_visible_failure_notice(monkeypatch):
@@ -329,14 +557,14 @@ def test_direct_reply_empty_hermes_output_sends_visible_failure_notice(monkeypat
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
     event = make_at_event(text="Esti 空输出问题", user_id=1, message_id=301)
 
-    result = asyncio.run(bridge.process_direct_reply_intent(975805598, {"kind": "direct", "event": event, "user_text": "Esti 空输出问题", "trigger": "at"}))
+    result = asyncio.run(bridge.process_direct_reply_intent(975688631, {"kind": "direct", "event": event, "user_text": "Esti 空输出问题", "trigger": "at"}))
 
     assert result["replied"] is False
     assert result["generation_failed"] is True
     assert result["failure_notice_sent"] is True
     assert result["error"] == "direct_hermes_empty"
-    assert sent == [(975805598, "[CQ:reply,id=301][CQ:at,qq=1] 没有油烧了谁给我加加油")]
-    assert "机器人，正在生成回复" not in bridge.format_recent_context(975805598)
+    assert sent == [(975688631, "[CQ:reply,id=301][CQ:at,qq=1] 没有油烧了谁给我加加油")]
+    assert "机器人，正在生成回复" not in bridge.format_recent_context(975688631)
 
 
 def test_direct_reply_empty_first_output_retries_without_group_session(monkeypatch):
@@ -358,7 +586,7 @@ def test_direct_reply_empty_first_output_retries_without_group_session(monkeypat
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
     event = make_at_event(text="Esti 空输出后重试", user_id=1, message_id=304)
 
-    result = asyncio.run(bridge.process_direct_reply_intent(975805598, {"kind": "direct", "event": event, "user_text": "Esti 空输出后重试", "trigger": "at"}))
+    result = asyncio.run(bridge.process_direct_reply_intent(975688631, {"kind": "direct", "event": event, "user_text": "Esti 空输出后重试", "trigger": "at"}))
 
     assert result["replied"] is True
     assert result.get("generation_failed") is not True
@@ -368,7 +596,7 @@ def test_direct_reply_empty_first_output_retries_without_group_session(monkeypat
     assert calls[1]["purpose"] == "direct_reply_retry"
     assert calls[1]["use_group_session"] is False
     assert "必须输出一条" in calls[1]["prompt"]
-    assert sent == [(975805598, "[CQ:reply,id=304]重试后回答")]
+    assert sent == [(975688631, "[CQ:reply,id=304]重试后回答")]
 
 
 def test_direct_reply_fallback_like_successful_output_is_not_suppressed(monkeypatch):
@@ -385,10 +613,10 @@ def test_direct_reply_fallback_like_successful_output_is_not_suppressed(monkeypa
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
     event = make_at_event(text="Esti fallback 问题", user_id=1, message_id=302)
 
-    result = asyncio.run(bridge.process_direct_reply_intent(975805598, {"kind": "direct", "event": event, "user_text": "Esti fallback 问题", "trigger": "at"}))
+    result = asyncio.run(bridge.process_direct_reply_intent(975688631, {"kind": "direct", "event": event, "user_text": "Esti fallback 问题", "trigger": "at"}))
 
     assert result["replied"] is True
-    assert sent == [(975805598, "[CQ:reply,id=302]这下没处理好 先缓一下")]
+    assert sent == [(975688631, "[CQ:reply,id=302]这下没处理好 先缓一下")]
 
 
 def test_direct_reply_same_as_recent_bot_wording_is_not_suppressed(monkeypatch):
@@ -396,7 +624,7 @@ def test_direct_reply_same_as_recent_bot_wording_is_not_suppressed(monkeypatch):
     configure_bridge(bridge)
     sent = []
 
-    bridge.remember_bot_reply(975805598, "这群今天像集体低电量", 3975680980)
+    bridge.remember_bot_reply(975688631, "这群今天像集体低电量", 3975680980)
     monkeypatch.setattr(bridge, "run_hermes_raw", lambda prompt, group_id=None, use_group_session=True: "这群今天像集体低电量")
 
     async def fake_send(group_id, message):
@@ -406,10 +634,10 @@ def test_direct_reply_same_as_recent_bot_wording_is_not_suppressed(monkeypatch):
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
     event = make_at_event(text="Esti 刚才那句再说一下", user_id=1, message_id=303)
 
-    result = asyncio.run(bridge.process_direct_reply_intent(975805598, {"kind": "direct", "event": event, "user_text": "Esti 刚才那句再说一下", "trigger": "at"}))
+    result = asyncio.run(bridge.process_direct_reply_intent(975688631, {"kind": "direct", "event": event, "user_text": "Esti 刚才那句再说一下", "trigger": "at"}))
 
     assert result["replied"] is True
-    assert sent == [(975805598, "[CQ:reply,id=303]这群今天像集体低电量")]
+    assert sent == [(975688631, "[CQ:reply,id=303]这群今天像集体低电量")]
 
 
 def test_failed_direct_reply_generation_drains_next_queued_reply(monkeypatch):
@@ -433,7 +661,7 @@ def test_failed_direct_reply_generation_drains_next_queued_reply(monkeypatch):
     async def run_two():
         first = await bridge.onebot_event(FakeRequest(make_at_event(text="Esti 会空的问题", user_id=1, message_id=811)))
         second = await bridge.onebot_event(FakeRequest(make_at_event(text="Esti 后续问题", user_id=2, message_id=812)))
-        await bridge.wait_reply_worker(975805598)
+        await bridge.wait_reply_worker(975688631)
         return first, second
 
     first, second = asyncio.run(run_two())
@@ -445,7 +673,7 @@ def test_failed_direct_reply_generation_drains_next_queued_reply(monkeypatch):
     assert calls[1]["purpose"] == "direct_reply_retry"
     assert calls[1]["use_group_session"] is False
     assert calls[2]["purpose"] == "direct_reply"
-    assert sent == [(975805598, "[CQ:reply,id=811][CQ:at,qq=1] 没有油烧了谁给我加加油"), (975805598, "[CQ:reply,id=812]恢复后的回答")]
+    assert sent == [(975688631, "[CQ:reply,id=811][CQ:at,qq=1] 没有油烧了谁给我加加油"), (975688631, "[CQ:reply,id=812]恢复后的回答")]
 
 
 def test_repeated_direct_generation_failures_are_not_duplicate_suppressed(monkeypatch):
@@ -466,13 +694,13 @@ def test_repeated_direct_generation_failures_are_not_duplicate_suppressed(monkey
             bridge.onebot_event(FakeRequest(make_at_event(text="Esti 第一个失败", user_id=1, message_id=901))),
             bridge.onebot_event(FakeRequest(make_at_event(text="Esti 第二个失败", user_id=2, message_id=902))),
         )
-        await bridge.wait_reply_worker(975805598)
+        await bridge.wait_reply_worker(975688631)
 
     asyncio.run(run_two())
 
     assert sent == [
-        (975805598, "[CQ:reply,id=901][CQ:at,qq=1] 没有油烧了谁给我加加油"),
-        (975805598, "[CQ:reply,id=902][CQ:at,qq=2] 没有油烧了谁给我加加油"),
+        (975688631, "[CQ:reply,id=901][CQ:at,qq=1] 没有油烧了谁给我加加油"),
+        (975688631, "[CQ:reply,id=902][CQ:at,qq=2] 没有油烧了谁给我加加油"),
     ]
 
 
@@ -490,13 +718,13 @@ def test_direct_priority_drains_before_proactive_backlog(monkeypatch):
         return {"ok": True}
 
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
-    bridge.enqueue_reply_intent(975805598, {"kind": "proactive", "event": make_at_event(user_id=10, message_id=10), "proactive": {"score": 20, "reasons": ["hot"]}})
-    bridge.enqueue_reply_intent(975805598, {"kind": "direct", "event": make_at_event(user_id=1, message_id=11), "user_text": "Esti 直接问题", "trigger": "at"})
+    bridge.enqueue_reply_intent(975688631, {"kind": "proactive", "event": make_at_event(user_id=10, message_id=10), "proactive": {"score": 20, "reasons": ["hot"]}})
+    bridge.enqueue_reply_intent(975688631, {"kind": "direct", "event": make_at_event(user_id=1, message_id=11), "user_text": "Esti 直接问题", "trigger": "at"})
 
-    asyncio.run(bridge.process_reply_intent(975805598, {"kind": "direct"}))
-    asyncio.run(bridge.process_reply_intent(975805598, {"kind": "proactive"}))
+    asyncio.run(bridge.process_reply_intent(975688631, {"kind": "direct"}))
+    asyncio.run(bridge.process_reply_intent(975688631, {"kind": "proactive"}))
 
-    assert sent == [(975805598, "[CQ:reply,id=11]直接回答"), (975805598, "主动回答 10")]
+    assert sent == [(975688631, "[CQ:reply,id=11]直接回答"), (975688631, "主动回答 10")]
 
 
 
@@ -508,14 +736,14 @@ def test_proactive_generation_skips_when_direct_is_pending(monkeypatch):
 
     monkeypatch.setattr(bridge, "run_proactive_reply", lambda event, reasons: calls.append((event, reasons)) or "不该生成")
     bridge.enqueue_reply_intent(
-        975805598,
+        975688631,
         {"kind": "direct", "event": make_at_event(user_id=1, message_id=7101), "user_text": "Esti 直接问题", "trigger": "at"},
     )
     proactive_event = make_at_event(text="普通热闹话题", user_id=2, message_id=7102)
 
     result = asyncio.run(
         bridge.process_proactive_reply_intent(
-            975805598,
+            975688631,
             {"kind": "proactive", "event": proactive_event, "proactive": {"should_trigger": True, "score": 99, "reasons": ["hot"]}},
         )
     )
@@ -536,7 +764,7 @@ def test_proactive_generation_skips_stale_queue_item(monkeypatch):
 
     result = asyncio.run(
         bridge.process_proactive_reply_intent(
-            975805598,
+            975688631,
             {
                 "kind": "proactive",
                 "event": event,
@@ -550,11 +778,11 @@ def test_proactive_generation_skips_stale_queue_item(monkeypatch):
     assert calls == []
 
 
-def test_send_group_msg_rate_limited_serializes_concurrent_sends(monkeypatch):
+def test_send_group_msg_rate_limited_serializes_same_group_concurrent_sends(monkeypatch):
     bridge = load_bridge_module()
     configure_bridge(bridge)
     bridge.MIN_SECONDS_BETWEEN_REPLIES = 2.0
-    bridge._last_reply_at = 100.0
+    bridge._last_reply_at_by_group[1] = 100.0
     now = {"value": 101.0}
     sleeps = []
     sent = []
@@ -575,14 +803,78 @@ def test_send_group_msg_rate_limited_serializes_concurrent_sends(monkeypatch):
     async def run_two():
         return await asyncio.gather(
             bridge.send_group_msg_rate_limited(1, "one"),
-            bridge.send_group_msg_rate_limited(2, "two"),
+            bridge.send_group_msg_rate_limited(1, "two"),
         )
 
     results = asyncio.run(run_two())
 
     assert results == [({"status": "ok", "retcode": 0}, False), ({"status": "ok", "retcode": 0}, False)]
     assert sleeps == [1.0, 2.0]
-    assert sent == [(1, "one", 102.0), (2, "two", 104.0)]
+    assert sent == [(1, "one", 102.0), (1, "two", 104.0)]
+
+
+def test_send_group_msg_rate_limited_does_not_share_cooldown_between_groups(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.MIN_SECONDS_BETWEEN_REPLIES = 2.0
+    now = {"value": 100.0}
+    sleeps = []
+    sent = []
+
+    monkeypatch.setattr(bridge.time, "time", lambda: now["value"])
+
+    async def fake_sleep(delay):
+        sleeps.append(delay)
+        now["value"] += delay
+
+    async def fake_send(group_id, message):
+        sent.append((group_id, message, now["value"]))
+        return {"status": "ok", "retcode": 0}
+
+    monkeypatch.setattr(bridge.asyncio, "sleep", fake_sleep)
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+
+    async def run_two():
+        first = await bridge.send_group_msg_rate_limited(1, "one")
+        second = await bridge.send_group_msg_rate_limited(2, "two")
+        return first, second
+
+    results = asyncio.run(run_two())
+
+    assert results == (({"status": "ok", "retcode": 0}, False), ({"status": "ok", "retcode": 0}, False))
+    assert sleeps == []
+    assert sent == [(1, "one", 100.0), (2, "two", 100.0)]
+
+
+def test_send_group_msg_rate_limited_blocked_group_does_not_block_other_group(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
+    release_group_a = asyncio.Event()
+    sent = []
+
+    async def fake_send(group_id, message):
+        sent.append((group_id, message))
+        if group_id == 1:
+            await release_group_a.wait()
+        return {"status": "ok", "retcode": 0}
+
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+
+    async def run_two_groups():
+        group_a_task = asyncio.create_task(bridge.send_group_msg_rate_limited(1, "one"))
+        await asyncio.sleep(0)
+        group_b = await asyncio.wait_for(bridge.send_group_msg_rate_limited(2, "two"), timeout=0.2)
+        assert not group_a_task.done()
+        release_group_a.set()
+        group_a = await asyncio.wait_for(group_a_task, timeout=0.2)
+        return group_a, group_b
+
+    group_a, group_b = asyncio.run(run_two_groups())
+
+    assert group_a == ({"status": "ok", "retcode": 0}, False)
+    assert group_b == ({"status": "ok", "retcode": 0}, False)
+    assert sent == [(1, "one"), (2, "two")]
 
 
 def test_send_group_msg_exception_log_does_not_include_url_token_or_message(monkeypatch):
@@ -598,7 +890,7 @@ def test_send_group_msg_exception_log_does_not_include_url_token_or_message(monk
     monkeypatch.setattr(bridge, "log", lambda event: logs.append(event))
     monkeypatch.setattr(bridge.outbound, "send_group_msg", failing_send_group_msg)
 
-    data = asyncio.run(bridge.send_group_msg(975805598, "PRIVATE OUTBOUND MESSAGE"))
+    data = asyncio.run(bridge.send_group_msg(975688631, "PRIVATE OUTBOUND MESSAGE"))
 
     assert data == {"error": "RuntimeError"}
     rendered = repr(logs)
@@ -643,10 +935,10 @@ def test_direct_strong_model_profile_applies_to_reply_to_bot_and_media_only(monk
     media_event["message"].append({"type": "image", "data": {"file": "opaque-file-id", "url": "https://image-secret.example/pic.png"}})
 
     async def run_three():
-        await bridge.process_direct_reply_intent(975805598, {"kind": "direct", "event": standard_event, "user_text": "Esti 普通直接问题", "trigger": "at"})
-        await bridge.process_direct_reply_intent(975805598, {"kind": "direct", "event": reply_event, "user_text": "回复机器人", "trigger": "at"})
+        await bridge.process_direct_reply_intent(975688631, {"kind": "direct", "event": standard_event, "user_text": "Esti 普通直接问题", "trigger": "at"})
+        await bridge.process_direct_reply_intent(975688631, {"kind": "direct", "event": reply_event, "user_text": "回复机器人", "trigger": "at"})
         await bridge.process_direct_reply_intent(
-            975805598,
+            975688631,
             {
                 "kind": "direct",
                 "event": media_event,
@@ -660,9 +952,9 @@ def test_direct_strong_model_profile_applies_to_reply_to_bot_and_media_only(monk
 
     assert [call["strong"] for call in calls] == [False, True, True]
     assert sent == [
-        (975805598, "[CQ:reply,id=610]回答1"),
-        (975805598, "[CQ:reply,id=611]回答2"),
-        (975805598, "[CQ:reply,id=612]回答3"),
+        (975688631, "[CQ:reply,id=610]回答1"),
+        (975688631, "[CQ:reply,id=611]回答2"),
+        (975688631, "[CQ:reply,id=612]回答3"),
     ]
     direct_results = [item for item in stats if item["stat"] == "direct_reply_result"]
     assert [item["direct_model_profile"] for item in direct_results] == ["standard", "strong", "strong"]
@@ -691,13 +983,13 @@ def test_direct_reply_emits_content_safe_performance_stats(monkeypatch):
 
     async def run_once():
         result = await bridge.onebot_event(FakeRequest(make_at_event(text="Esti SECRET_CHAT_TEXT_123", user_id=77, message_id=777)))
-        await bridge.wait_reply_worker(975805598)
+        await bridge.wait_reply_worker(975688631)
         return result
 
     result = asyncio.run(run_once())
 
     assert result["queued"] is True
-    assert sent == [(975805598, "[CQ:reply,id=777]性能观测回答")]
+    assert sent == [(975688631, "[CQ:reply,id=777]性能观测回答")]
     names = {item["stat"] for item in stats}
     assert "interaction_received" in names
     assert "route_decision" in names
@@ -765,14 +1057,14 @@ def test_pending_bot_reply_context_is_replaced_after_success():
     configure_bridge(bridge)
 
     bridge.remember_message(make_at_event(text="Esti 第一个问题", user_id=1, message_id=301))
-    bridge.remember_bot_pending_reply(975805598, "Esti 第一个问题", 3975680980)
-    pending_context = bridge.format_recent_context(975805598)
+    bridge.remember_bot_pending_reply(975688631, "Esti 第一个问题", 3975680980)
+    pending_context = bridge.format_recent_context(975688631)
 
     assert "机器人，正在生成回复" in pending_context
     assert "正在处理：Esti 第一个问题" in pending_context
 
-    bridge.replace_last_bot_pending_reply(975805598, "第一个回答", 3975680980)
-    final_context = bridge.format_recent_context(975805598)
+    bridge.replace_last_bot_pending_reply(975688631, "第一个回答", 3975680980)
+    final_context = bridge.format_recent_context(975688631)
 
     assert "机器人，正在生成回复" not in final_context
     assert "正在处理：Esti 第一个问题" not in final_context

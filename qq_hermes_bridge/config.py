@@ -215,7 +215,7 @@ def parse_group_float_map(raw: str) -> dict[int, float]:
 
 
 def load_group_ids(target_group_id: int | None = None, group_list_file: Path | None = None) -> set[int]:
-    resolved_target_group_id = int(os.getenv("TARGET_GROUP_ID", "975805598")) if target_group_id is None else int(target_group_id)
+    resolved_target_group_id = int(os.getenv("TARGET_GROUP_ID", str(config_utils.DEFAULT_TARGET_GROUP_ID))) if target_group_id is None else int(target_group_id)
     if group_list_file is None:
         default_base_dir = Path(__file__).resolve().parent.parent
         group_config_dir = Path(os.getenv("GROUP_CONFIG_DIR", str(default_base_dir / "groups")))
@@ -265,7 +265,7 @@ def load_config(base_dir: Path | None = None) -> Config:
 
     load_dotenv(resolved_base_dir / ".env")
 
-    target_group_id = int(os.getenv("TARGET_GROUP_ID", "975805598"))
+    target_group_id = int(os.getenv("TARGET_GROUP_ID", str(config_utils.DEFAULT_TARGET_GROUP_ID)))
     group_config_dir = Path(os.getenv("GROUP_CONFIG_DIR", str(resolved_base_dir / "groups")))
     group_list_file = Path(os.getenv("GROUP_LIST_FILE", str(group_config_dir / "groups.txt")))
     allowed_group_ids = load_group_ids(target_group_id, group_list_file)
@@ -278,13 +278,13 @@ def load_config(base_dir: Path | None = None) -> Config:
     onebot_access_token = os.getenv("ONEBOT_ACCESS_TOKEN", "").strip()
     bridge_inbound_token = os.getenv("BRIDGE_INBOUND_TOKEN", "").strip()
     hermes_bin = os.getenv("HERMES_BIN", "/home/roxy/.local/bin/hermes")
-    hermes_model = _env_first("PRIMARY_CHAT_MODEL", "HERMES_MODEL", default=config_utils.DEFAULT_PRIMARY_CHAT_MODEL)
-    hermes_provider = _env_first("PRIMARY_CHAT_MODEL_PROVIDER", "HERMES_PROVIDER", default=config_utils.DEFAULT_PRIMARY_CHAT_PROVIDER)
+    hermes_model = _env_first(*config_utils.PRIMARY_CHAT_MODEL_ENV_NAMES, default=config_utils.DEFAULT_PRIMARY_CHAT_MODEL)
+    hermes_provider = _env_first(*config_utils.PRIMARY_CHAT_PROVIDER_ENV_NAMES, default=config_utils.DEFAULT_PRIMARY_CHAT_PROVIDER)
     hermes_provider_base_url = _env_first(*config_utils.PRIMARY_CHAT_PROVIDER_URL_ENV_NAMES)
     hermes_api_key_env = config_utils.api_key_env_name_from_groups(config_utils.PRIMARY_CHAT_API_KEY_ENV_GROUPS)
     hermes_fallback_enabled = config_utils.parse_bool(os.getenv("HERMES_FALLBACK_ENABLED", "true"))
-    hermes_fallback_model = _env_first("VICE_CHAT_MODEL", "HERMES_FALLBACK_MODEL", default=config_utils.DEFAULT_FALLBACK_CHAT_MODEL)
-    hermes_fallback_provider = _env_first("VICE_CHAT_MODEL_PROVIDER", "HERMES_FALLBACK_PROVIDER", default=config_utils.DEFAULT_FALLBACK_CHAT_PROVIDER)
+    hermes_fallback_model = _env_first(*config_utils.FALLBACK_CHAT_MODEL_ENV_NAMES, default=config_utils.DEFAULT_FALLBACK_CHAT_MODEL)
+    hermes_fallback_provider = _env_first(*config_utils.FALLBACK_CHAT_PROVIDER_ENV_NAMES, default=config_utils.DEFAULT_FALLBACK_CHAT_PROVIDER)
     hermes_fallback_provider_base_url = _env_first(*config_utils.FALLBACK_CHAT_PROVIDER_URL_ENV_NAMES)
     hermes_fallback_api_key_env = config_utils.api_key_env_name_from_groups(config_utils.FALLBACK_CHAT_API_KEY_ENV_GROUPS)
     direct_fast_model_alias = _env_first("DIRECT_FAST_MODEL_ALIAS", default="")
@@ -335,7 +335,7 @@ def load_config(base_dir: Path | None = None) -> Config:
     context_cache_file = Path(os.getenv("CONTEXT_CACHE_FILE", str(resolved_base_dir / "logs" / "recent_context.jsonl")))
     ocr_enabled = config_utils.parse_bool(os.getenv("OCR_ENABLED", "false"))
     ocr_trigger_mode = os.getenv("OCR_TRIGGER_MODE", "direct_only").strip() or "direct_only"
-    ocr_provider = _env_first("PRIMARY_OCR_MODEL_PROVIDER", "IMAGE_MODEL_PROVIDER", "OCR_PROVIDER", default=config_utils.DEFAULT_PRIMARY_OCR_PROVIDER)
+    ocr_provider = _env_first(*config_utils.PRIMARY_OCR_PROVIDER_ENV_NAMES, default=config_utils.DEFAULT_PRIMARY_OCR_PROVIDER)
     ocr_external_provider_allowed = config_utils.parse_bool(os.getenv("OCR_EXTERNAL_PROVIDER_ALLOWED", "false"))
     ocr_max_images_per_message = int(os.getenv("OCR_MAX_IMAGES_PER_MESSAGE", "2"))
     ocr_max_bytes_per_image = int(os.getenv("OCR_MAX_BYTES_PER_IMAGE", "6291456"))
@@ -349,20 +349,14 @@ def load_config(base_dir: Path | None = None) -> Config:
     ocr_persist_text_in_context = config_utils.parse_bool(os.getenv("OCR_PERSIST_TEXT_IN_CONTEXT", "false"))
     ocr_log_text = config_utils.parse_bool(os.getenv("OCR_LOG_TEXT", "false"))
     ocr_log_image_urls = config_utils.parse_bool(os.getenv("OCR_LOG_IMAGE_URLS", "false"))
-    ocr_model = _env_first("PRIMARY_OCR_MODEL", "IMAGE_MODEL", "OCR_MODEL", default=config_utils.DEFAULT_PRIMARY_OCR_MODEL)
-    ocr_provider_base_url = _env_first("PRIMARY_OCR_MODEL_URL", "PRIMARY_OCR_MODEL_BASE_URL", "IMAGE_MODEL_URL", "IMAGE_MODEL_BASE_URL", "OCR_PROVIDER_BASE_URL")
-    ocr_api_key_env = _api_key_env_name(
-        explicit_names=("PRIMARY_OCR_MODEL_API_KEY_ENV", "IMAGE_MODEL_API_KEY_ENV", "OCR_API_KEY_ENV"),
-        raw_names=("PRIMARY_OCR_MODEL_API_KEY", "PRIMARY_OCR_MODEL_API", "IMAGE_MODEL_API_KEY", "IMAGE_MODEL_API", "OCR_API_KEY"),
-    )
+    ocr_model = _env_first(*config_utils.PRIMARY_OCR_MODEL_ENV_NAMES, default=config_utils.DEFAULT_PRIMARY_OCR_MODEL)
+    ocr_provider_base_url = _env_first(*config_utils.PRIMARY_OCR_PROVIDER_URL_ENV_NAMES)
+    ocr_api_key_env = config_utils.api_key_env_name_from_groups(config_utils.PRIMARY_OCR_API_KEY_ENV_GROUPS)
     ocr_fallback_enabled = config_utils.parse_bool(os.getenv("OCR_FALLBACK_ENABLED", "true"))
-    ocr_fallback_provider = _env_first("VICE_OCR_MODEL_PROVIDER", "OCR_FALLBACK_PROVIDER", default=config_utils.DEFAULT_FALLBACK_OCR_PROVIDER)
-    ocr_fallback_model = _env_first("VICE_OCR_MODEL", "OCR_FALLBACK_MODEL", default=config_utils.DEFAULT_FALLBACK_OCR_MODEL)
-    ocr_fallback_provider_base_url = _env_first("VICE_OCR_MODEL_URL", "VICE_OCR_MODEL_BASE_URL", "OCR_FALLBACK_PROVIDER_BASE_URL")
-    ocr_fallback_api_key_env = _api_key_env_name(
-        explicit_names=("VICE_OCR_MODEL_API_KEY_ENV", "OCR_FALLBACK_API_KEY_ENV"),
-        raw_names=("VICE_OCR_MODEL_API_KEY", "VICE_OCR_MODEL_API", "OCR_FALLBACK_API_KEY"),
-    )
+    ocr_fallback_provider = _env_first(*config_utils.FALLBACK_OCR_PROVIDER_ENV_NAMES, default=config_utils.DEFAULT_FALLBACK_OCR_PROVIDER)
+    ocr_fallback_model = _env_first(*config_utils.FALLBACK_OCR_MODEL_ENV_NAMES, default=config_utils.DEFAULT_FALLBACK_OCR_MODEL)
+    ocr_fallback_provider_base_url = _env_first(*config_utils.FALLBACK_OCR_PROVIDER_URL_ENV_NAMES)
+    ocr_fallback_api_key_env = config_utils.api_key_env_name_from_groups(config_utils.FALLBACK_OCR_API_KEY_ENV_GROUPS)
     ocr_image_prompt = os.getenv("OCR_IMAGE_PROMPT", vision.DEFAULT_IMAGE_PROMPT).strip() or vision.DEFAULT_IMAGE_PROMPT
     ocr_context_group_ids = content_analysis_log.parse_group_ids(os.getenv("OCR_CONTEXT_GROUP_IDS", ""))
     ocr_max_concurrent_tasks = max(1, int(os.getenv("OCR_MAX_CONCURRENT_TASKS", "2")))

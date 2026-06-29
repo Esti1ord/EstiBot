@@ -1,0 +1,6 @@
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Check runtime compatibility and bridge.py shim assumptions remain intact."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Verify no raw chat/prompt content is logged or exposed in metrics while reasons stay safe."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Check tests cover boundary-like scoring and runtime behavior expectations."}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Check implementation extends existing proactive helper patterns instead of duplicating logic."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Check helper/runtime/test/docs contracts remain consistent across layers."}
+{"file":".trellis/tasks/06-13-optimize-proactive-group-chat-threshold-scoring/research/content-safe-runtime-activity-calibration.md","reason":"Check chosen defaults match the calibrated 20s window activity distribution."}

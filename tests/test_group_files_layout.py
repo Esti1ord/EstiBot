@@ -17,10 +17,10 @@ def test_default_group_persona_prefers_group_folder(tmp_path):
     bridge.GROUP_CONFIG_DIR = tmp_path / "groups"
     bridge.PERSONA_FILE = tmp_path / "persona.md"
     bridge.PERSONA_FILE.write_text("根目录旧人格", encoding="utf-8")
-    (bridge.GROUP_CONFIG_DIR / "975805598").mkdir(parents=True)
-    (bridge.GROUP_CONFIG_DIR / "975805598" / "persona.md").write_text("旧群组内人格", encoding="utf-8")
+    (bridge.GROUP_CONFIG_DIR / "975688631").mkdir(parents=True)
+    (bridge.GROUP_CONFIG_DIR / "975688631" / "persona.md").write_text("旧群组内人格", encoding="utf-8")
 
-    assert bridge.persona_file_for_group(975805598) == bridge.GROUP_CONFIG_DIR / "975805598" / "persona.md"
+    assert bridge.persona_file_for_group(975688631) == bridge.GROUP_CONFIG_DIR / "975688631" / "persona.md"
 
 
 def test_default_group_people_prefers_group_folder(tmp_path):
@@ -28,10 +28,10 @@ def test_default_group_people_prefers_group_folder(tmp_path):
     bridge.GROUP_CONFIG_DIR = tmp_path / "groups"
     bridge.PEOPLE_FILE = tmp_path / "people.md"
     bridge.PEOPLE_FILE.write_text("根目录旧people", encoding="utf-8")
-    (bridge.GROUP_CONFIG_DIR / "975805598").mkdir(parents=True)
-    (bridge.GROUP_CONFIG_DIR / "975805598" / "people.md").write_text("旧群组内people", encoding="utf-8")
+    (bridge.GROUP_CONFIG_DIR / "975688631").mkdir(parents=True)
+    (bridge.GROUP_CONFIG_DIR / "975688631" / "people.md").write_text("旧群组内people", encoding="utf-8")
 
-    assert bridge.group_people_file_for_group(975805598) == bridge.GROUP_CONFIG_DIR / "975805598" / "people.md"
+    assert bridge.group_people_file_for_group(975688631) == bridge.GROUP_CONFIG_DIR / "975688631" / "people.md"
 
 
 def test_new_group_without_people_still_has_no_people_file(tmp_path):

@@ -1,0 +1,2 @@
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Confirms gitignored runtime data should stay out of commits and clean checkouts must not depend on private local data."}
+{"file": ".trellis/spec/guides/index.md", "reason": "Shared pre-modification guide; confirms this task only changes generated artifacts, not source/config values."}

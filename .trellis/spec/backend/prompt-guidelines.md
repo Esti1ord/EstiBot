@@ -1,0 +1,158 @@
+# Prompt Guidelines
+
+> Executable contracts for prompt construction and high-risk factual/metric answers.
+
+---
+
+## Scenario: External fact and metric evidence gate
+
+### 1. Scope / Trigger
+
+- Trigger: Changing direct/proactive prompt rules in `qq_hermes_bridge/prompt_service.py`
+  that affect联网搜索, external facts, numeric answers, rankings, scale, amount,
+  revenue/流水, growth rates, or other metric estimation.
+- Why: Search availability alone does not prevent hallucination. The model may find
+  weak or adjacent evidence and then infer a concrete number from an unverified
+  entity-scenario premise.
+
+### 2. Signatures
+
+```python
+SEARCH_SKILL_NAME: str
+EXTERNAL_METRIC_EVIDENCE_GATE_RULES: tuple[str, ...]
+DIRECT_RULES: list[str]
+PROACTIVE_RULES: list[str]
+
+def build_direct_prompt_request(...) -> PromptRequest: ...
+def build_proactive_prompt_request(...) -> PromptRequest: ...
+def build_chat_prompt(...) -> str: ...
+def build_proactive_prompt(...) -> str: ...
+```
+
+`EXTERNAL_METRIC_EVIDENCE_GATE_RULES` is shared by direct and proactive rule lists.
+Do not fork the core evidence-gate wording into unrelated prompt constants unless a
+new prompt surface has different output semantics.
+
+### 3. Contracts
+
+Prompt contract for external facts/metrics:
+
+- High-risk scope includes external facts plus concrete values such as numbers,
+  rankings, scale, amount, revenue/流水, growth rates, and similar estimates.
+- Before outputting a concrete value or definitive conclusion, the prompt must ask
+  the model to verify all of:
+  - target entity identity;
+  - user-specified platform, region, time, scenario, and scope constraints;
+  - whether the metric basis belongs to the same target entity and scenario.
+- Weak evidence is insufficient by default:
+  - same-name or similar-name entities;
+  - reposts, copied clips/content, aggregator pages, secondhand claims;
+  - unsourced screenshots;
+  - keyword co-occurrence only;
+  - adjacent platform/scenario data.
+- If the base premise lacks reliable evidence, the model must not output concrete
+  numbers or definitive conclusions.
+- If the base premise is plausible but the metric basis is missing, the model should
+  briefly say it cannot reliably estimate, or ask for a link, time range, or
+  explicit assumptions.
+- Hypothetical estimates are allowed only when assumptions are explicit and framed
+  as assumptions, not verified facts.
+
+Surface-specific output contract:
+
+- Direct prompts must remain natural QQ group-chat replies and must not contain
+  `<SILENT>`.
+- Proactive prompts must preserve exactly one rendered `<SILENT>` token from the
+  output contract. When unsupported metric estimation would be the only possible
+  proactive contribution, prefer silence unless a short uncertainty note is a
+  natural interjection.
+- Prompt render diagnostics must remain metadata-only. Do not log prompt bodies,
+  search results, chat text, model output, OCR text, URLs, tokens, API-key env
+  names/values, provider responses, or local secret paths.
+
+### 4. Validation & Error Matrix
+
+| Condition | Expected behavior |
+|---|---|
+| External metric asks for a concrete number but base premise is unverified | No concrete number; brief uncertainty/refusal or follow-up |
+| Entity exists only in a different platform/scenario than requested | Do not transfer adjacent data into the requested scenario |
+| Search results only show reposts/aggregators/secondhand claims | Treat as weak evidence; no definitive metric |
+| Same-name or similar-name source appears | Do not assume it is the target entity without disambiguation |
+| Metric basis exists but belongs to a different entity/time/scope | Do not use it for the requested answer |
+| User explicitly asks for a hypothetical rough estimate | Allow a rough estimate only with assumptions labeled as assumptions |
+| Proactive generation would require unsupported external metric estimation | Output `<SILENT>` or a very short natural uncertainty note |
+| Prompt diagnostics are emitted | Include section metadata/counts only, never section bodies or raw content |
+
+### 5. Good/Base/Bad Cases
+
+- Good: “没查到能证明这个前提的可靠资料，不能直接估这个数；你有链接/时间范围我可以按假设粗算。”
+- Base: “如果只按你给的假设粗估……但这不是已核实数据。”
+- Bad: “搜到一些相关讨论，所以他在指定平台的流水大约是 123.4 万。”
+- Bad: using another platform, another time range, copied clips, or an aggregator page
+  as proof that the target entity satisfies the user's requested scenario.
+
+### 6. Tests Required
+
+- `tests/test_prompt_service_module.py` must assert direct prompts include:
+  - `外部事实`;
+  - `高风险指标或估算`;
+  - entity/scope verification wording;
+  - weak-evidence wording for same-name, repost/aggregation/secondhand, keyword
+    co-occurrence, and adjacent platform/scenario data;
+  - no concrete number/definitive conclusion without evidence;
+  - hypothetical-estimate framing;
+  - no `<SILENT>`.
+- `tests/test_prompt_service_module.py` must assert proactive prompts include the same
+  evidence gate plus a silence preference and exactly one `<SILENT>`.
+- Tests should ensure domain examples such as streamer/Bilibili/revenue are not
+  hardcoded into generic prompt rules.
+- Run:
+  ```bash
+  ./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py
+  ./venv/bin/python -m pytest tests/test_prompt_service_module.py -q
+  ```
+  Run the full test suite when the prompt change is user-facing or broad.
+
+### 7. Wrong vs Correct
+
+#### Wrong
+
+```python
+DIRECT_RULES = [
+    "搜索到相关结果后，按行业常识估一个大概流水。",
+]
+```
+
+This encourages the model to convert weak or adjacent evidence into a concrete fact.
+
+#### Correct
+
+```python
+EXTERNAL_METRIC_EVIDENCE_GATE_RULES = (
+    "外部事实或数值/排名/规模/金额/流水/收入/增长率属高风险指标或估算；先核实目标实体、平台/地区/时间/范围和指标依据是否属于同一目标。",
+    "同名实体、搬运/转载/聚合页/二手转述/无来源截图、关键词共现、相邻平台/场景数据不足为证；基础前提无可靠证据不输出具体数字或确定结论。",
+    "缺指标依据就说不能可靠估算/请给链接、时间范围或假设；只有明确假设时才给假设粗估，非已核实事实。",
+)
+
+DIRECT_RULES = [
+    ...,
+    *EXTERNAL_METRIC_EVIDENCE_GATE_RULES,
+]
+
+PROACTIVE_RULES = [
+    ...,
+    *EXTERNAL_METRIC_EVIDENCE_GATE_RULES,
+    "对外部具体指标/估算类话题，如果唯一可说的话需要靠弱证据或相邻场景硬估，优先保持沉默；只有短短说明“不好可靠估”本身很自然时才说。",
+]
+```
+
+---
+
+## Code Review Checklist
+
+- [ ] Is the evidence gate shared across direct and proactive prompt rules?
+- [ ] Does the wording verify entity, scenario/scope, and same-target metric basis before numbers?
+- [ ] Are weak evidence categories explicitly rejected as sufficient basis?
+- [ ] Does proactive behavior prefer silence for unsupported estimates?
+- [ ] Is `<SILENT>` absent from direct prompts and present exactly once in proactive prompts?
+- [ ] Are prompt diagnostics still metadata-only with no raw prompt or chat content?

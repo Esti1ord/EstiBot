@@ -149,3 +149,109 @@ Completed direct burst coalescing, direct fast/strong model knobs, strong direct
 ### Next Steps
 
 - None - task complete
+
+
+## Session 5: Complete group reply isolation plan
+
+**Date**: 2026-06-22
+**Task**: Complete group reply isolation plan
+**Branch**: `complete-reply-speed-improvement-plan`
+
+### Summary
+
+Implemented the cosmic-tickling-neumann group chat reply isolation plan: per-group send cooldown state, required group id reply routing, cross-group queue/worker/proactive regressions, per-group OCR task waits, durable backend spec contract, and the final proactive scoring group-id fix. Verified py_compile, focused group isolation suites, and the full pytest suite.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `0ad5c72` | (see git log) |
+| `9cc60e4` | (see git log) |
+| `9f8044e` | (see git log) |
+| `a88f1bf` | (see git log) |
+| `e3e2198` | (see git log) |
+| `929cb78` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
+
+
+## Session 6: Review dirty changes and commit cleanup
+
+**Date**: 2026-06-22
+**Task**: Review dirty changes and commit cleanup
+**Branch**: `complete-reply-speed-improvement-plan`
+
+### Summary
+
+Reviewed tracked and untracked dirty work, ignored local artifacts, committed reviewed bridge/docs/tests updates, added Trellis workflow tooling and Claude/Cursor integrations, and recorded Trellis task backlog. Verified py_compile and full pytest suite.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `32310c6` | (see git log) |
+| `2ea8ea2` | (see git log) |
+| `c4f9a5c` | (see git log) |
+| `338b3fc` | (see git log) |
+| `b40f418` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
+
+
+## Session 7: Complete remaining Trellis tasks
+
+**Date**: 2026-06-28
+**Task**: Complete remaining Trellis tasks
+**Branch**: `complete-reply-speed-improvement-plan`
+
+### Summary
+
+Verified and archived the remaining Trellis tasks: revenue-estimation hallucination prompt guardrails and direct reply purpose compatibility. No active tasks remain and the working tree was clean before journal recording.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+(No commits - planning session)
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

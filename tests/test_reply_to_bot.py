@@ -13,7 +13,7 @@ def load_bridge_module():
     return module
 
 
-def make_reply_event(reply_data, text="确实，那怎么办", user_id=111, group_id=975805598, self_id=3975680980):
+def make_reply_event(reply_data, text="确实，那怎么办", user_id=111, group_id=975688631, self_id=3975680980):
     return {
         "post_type": "message",
         "message_type": "group",
@@ -93,19 +93,19 @@ def test_onebot_replies_when_user_replies_to_bot_without_at(monkeypatch):
 
     async def run_event():
         result = await bridge.onebot_event(FakeRequest())
-        await bridge.wait_reply_worker(975805598)
+        await bridge.wait_reply_worker(975688631)
         return result
 
     result = asyncio.run(run_event())
 
     assert result["queued"] is True
-    assert sent == [(975805598, "[CQ:reply,id=606]还能抢救一下")]
+    assert sent == [(975688631, "[CQ:reply,id=606]还能抢救一下")]
 
 def test_reply_context_falls_back_to_recent_message_id_when_reply_segment_has_no_text():
     bridge = load_bridge_module()
     bridge.BOT_QQ = "3975680980"
     bridge._recent_messages_by_group.clear()
-    bridge.remember_message_item(975805598, {
+    bridge.remember_message_item(975688631, {
         "user_id": 2563576347,
         "name": "狂扁小日本",
         "text": "我们都轮流坐的，刁哥不想下来了咋办",

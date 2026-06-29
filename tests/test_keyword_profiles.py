@@ -16,7 +16,7 @@ def make_event(text="武汉这地方咋样", user_id=111, nickname="提问者"):
     return {
         "post_type": "message",
         "message_type": "group",
-        "group_id": 975805598,
+        "group_id": 975688631,
         "user_id": user_id,
         "self_id": 3975680980,
         "sender": {"nickname": nickname},

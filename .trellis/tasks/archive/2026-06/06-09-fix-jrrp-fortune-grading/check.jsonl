@@ -1,0 +1,3 @@
+{"file":".trellis/tasks/06-09-fix-jrrp-fortune-grading/prd.md","reason":"Verify implementation against JRRP grading acceptance criteria."}
+{"file":".trellis/spec/backend/index.md","reason":"Backend verification should follow available project guidelines."}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Review for unnecessary duplicate data or parsing logic."}

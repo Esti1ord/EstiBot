@@ -13,7 +13,7 @@ def test_build_hermes_cmd_adds_group_session_model_provider_and_source():
         hermes_bin="hermes",
         group_sessions_enabled=True,
         group_session_prefix="qq-group",
-        target_group_id=975805598,
+        target_group_id=975688631,
         hermes_model="chat-model",
         hermes_provider="chat-provider",
     )
@@ -32,7 +32,7 @@ def test_build_hermes_cmd_removes_null_bytes_from_prompt():
         hermes_bin="hermes",
         group_sessions_enabled=False,
         group_session_prefix="qq-group",
-        target_group_id=975805598,
+        target_group_id=975688631,
     )
 
     assert cmd[:4] == ["hermes", "chat", "-q", "前后"]
@@ -146,7 +146,7 @@ def test_build_hermes_cmd_maps_official_chinese_provider_alias_to_deepseek():
         hermes_bin="hermes",
         group_sessions_enabled=False,
         group_session_prefix="qq-group",
-        target_group_id=975805598,
+        target_group_id=975688631,
         hermes_model="deepseek-v4-flash",
         hermes_provider="官方",
     )
@@ -180,6 +180,11 @@ def test_run_openai_compatible_chat_completion_posts_safe_request(monkeypatch):
     assert body["model"] == "deepseek-v4-flash"
     assert body["messages"] == [{"role": "user", "content": "用户问题"}]
     assert body["max_tokens"] >= 64
+
+
+def test_normalize_chat_completions_url_treats_host_root_as_openai_v1_base():
+    assert hermes_runtime.normalize_chat_completions_url("https://chat.example.test") == "https://chat.example.test/v1/chat/completions"
+    assert hermes_runtime.normalize_chat_completions_url("https://chat.example.test/") == "https://chat.example.test/v1/chat/completions"
 
 
 def test_run_openai_compatible_chat_completion_errors_do_not_expose_secrets(monkeypatch):

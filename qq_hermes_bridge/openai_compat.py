@@ -11,6 +11,8 @@ def normalize_chat_completions_url(base_url: str) -> str:
         return ""
     parts = urlsplit(raw)
     path = parts.path.rstrip("/")
+    if not path:
+        path = "/v1"
     if not path.lower().endswith("/chat/completions"):
         path = f"{path}/chat/completions" if path else "/chat/completions"
     return urlunsplit((parts.scheme, parts.netloc, path, parts.query, parts.fragment))
