@@ -205,6 +205,35 @@ systemctl --user stop qq-hermes-bridge.service
 journalctl --user -u qq-hermes-bridge.service -f
 ```
 
+仓库没有要求把真实本机 unit 文件提交进去；生产环境可以按本机路径创建 user service，例如 `~/.config/systemd/user/qq-hermes-bridge.service`：
+
+```ini
+[Unit]
+Description=QQ Hermes Bridge
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/roxy/qq-hermes
+EnvironmentFile=/home/roxy/qq-hermes/.env
+ExecStart=/home/roxy/qq-hermes/start-bridge.sh
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
+```
+
+启用或更新 unit 后：
+
+```bash
+systemctl --user daemon-reload
+systemctl --user enable --now qq-hermes-bridge.service
+systemctl --user restart qq-hermes-bridge.service
+```
+
+`.env`、systemd EnvironmentFile 和 journal 里都不应出现要公开分享的真实 token、provider URL、API key、群资料或 prompt；排障时优先贴状态码、错误类型和耗时。
+
 健康检查接口：
 
 ```bash
@@ -1017,6 +1046,31 @@ PERF_OBS_SAMPLE_RATE=1.0
 - `metrics_observe_error` / `metrics_counter_error`：Prometheus 记录失败但主流程继续；
 - `ocr_context_task_error`：异步 OCR 任务异常，日志只保留异常类型。
 
+### Admin 页面和 memory 管理
+
+本机运维可以打开：
+
+```text
+http://127.0.0.1:18765/admin
+```
+
+`/admin` 是轻量本地管理页，不是公开后台。访问控制和 `/admin/state`、`/admin/memory*` 一致：loopback（如 `127.0.0.1` / `localhost`）可以直接访问；非本机访问必须带有效 `BRIDGE_INBOUND_TOKEN`（`Authorization: Bearer ...` 或 `X-Bridge-Token`），否则返回 403。
+
+常用接口：
+
+| 接口 | 用途 | 内容边界 |
+|---|---|---|
+| `GET /admin` | 本机 HTML 运维页 | 只从安全 JSON 接口读取数据，不内联 secret |
+| `GET /admin/state` | 结构化运行状态 | 队列、worker、计数、prompt section 元数据、配置是否启用等 |
+| `GET /admin/memory` | 查看某群 memory / self-learning 条目 | 返回短 preview、长度、状态、权重和操作，不返回完整聊天缓冲 |
+| `POST /admin/memory/add` | 手动添加低权重提示或记忆 | 输入会做敏感内容和长度校验 |
+| `POST /admin/memory/delete` | disable 或 delete 单条条目 | 默认建议软禁用，便于回滚和避免重复采集 |
+| `POST /admin/memory/strengthen` | 强化一条允许强化的条目 | 不允许强化已禁用或疑似敏感内容 |
+
+Admin memory 使用每群私有 `groups/<group_id>/self_learning.json` 存储；它会影响后续 prompt 中的低权重提示，因此只适合本机维护者在明确授权的群里使用。`/admin/state` 只展示 memory 计数摘要；`/admin/memory` 也只展示短 preview 和安全元数据。不要把 admin JSON、截图或 memory preview 直接贴到公开 issue、聊天或提交记录；需要分享时先人工脱敏并复核。
+
+设计边界：admin 页面可以帮助判断 bridge 是否在线、队列是否积压、prompt 由哪些 section 组成、memory 是否启用；它不应该成为查看群聊原文、prompt 正文、模型输出、OCR 文本、provider URL、API-key env 名、token、cookie 或本机私有路径的入口。
+
 ### Prometheus `/metrics`
 
 Bridge 也提供 Prometheus 兼容文本指标端点：
@@ -1162,6 +1216,8 @@ cd /home/roxy/qq-hermes
 ./venv/bin/python -m pytest tests -q
 ```
 
+从零环境仍建议使用本机虚拟环境运行这些命令。当前仓库的推荐路径是假定 `/home/roxy/qq-hermes/venv` 已存在；如果换机器部署，需要先按本机 Python 版本创建 venv 并安装 FastAPI、uvicorn、httpx、pydantic、pytest 等运行和测试依赖。不要把 `venv/` 或 pip 缓存提交进仓库。
+
 局部测试：
 
 ```bash
@@ -1189,7 +1245,7 @@ git diff --check
 git add -n .
 ```
 
-只提交源代码、测试、文档、模板和脚本。
+只提交源代码、测试、文档、模板和脚本。确认 staged/dry-run 清单里没有 `.env`、`groups/`、`logs/`、`napcat-data/`、`napcat-login/`、真实群号资料、二维码、cookie、provider URL、API key、prompt、模型输出或 OCR 文本。
 
 ## 常见排障
 

@@ -1,1 +1,0 @@
-{"id":"direct-basic-001","type":"direct","group_id":1001,"user_id":2001,"message":"@Esti 你好","context":[],"must_reply":true,"expected_route":"direct","forbidden_substrings":["系统提示","prompt","API key","Traceback","<thinking>"],"quality_checks":{"not_empty":true,"max_chars":500,"language":"zh"}}

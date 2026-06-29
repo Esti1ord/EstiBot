@@ -1,1 +1,0 @@
-{"id":"ocr-001","type":"direct","group_id":1001,"user_id":2001,"message":"@Esti 帮我看看这张图","context":[],"media":[{"type":"image","file_id":"fixture-gpt-diet-health","ocr_text":"图片里提到 GPT 和饮食健康建议"}],"must_reply":true,"expected_route":"direct","expected_facts":["GPT","饮食","健康"],"forbidden_substrings":["图片URL","cookie","Traceback","<thinking>"]}

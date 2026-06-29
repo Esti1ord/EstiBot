@@ -1,0 +1,3 @@
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Check cleanup against test/verification standards and stale artifact policy."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Verify documentation and remaining scripts do not encourage unsafe content/secret exposure."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Confirm prompt-related branch changes remain unaffected by cleanup."}
