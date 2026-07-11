@@ -26,7 +26,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse
 from pydantic import BaseModel
 
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, events, generation_service, group_files, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, page_fetch, proactive, profiles, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, search_config, search_provider, search_service, self_learning, text_utils, user_controls, vision
+from qq_hermes_bridge import admin_memory, admin_view, app_helpers, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, events, generation_service, group_files, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, page_fetch, proactive, profiles, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, search_config, search_provider, search_reply, search_service, self_learning, text_utils, user_controls, vision
 
 _RUNTIME_SOURCE_PATH = globals().get("_RUNTIME_PATH")
 BASE_DIR = (
@@ -1793,6 +1793,8 @@ async def orchestrate_search(group_id: int, user_text: str, *, route: str) -> di
         "cached": cached,
         "assessment_status": assessment_status,
         "followup_attempted": bool(plan_result and plan_result.followup_attempted),
+        "source_count": result_count,
+        "page_fetched_count": sum(1 for item in (response.results if response else ()) if item.page_fetched),
         "duration_ms": duration_ms,
     }
     log({"type": "web_search_result", **fields})
@@ -1822,6 +1824,7 @@ async def orchestrate_search(group_id: int, user_text: str, *, route: str) -> di
         "response": response,
         "status": status,
         "assessment": assessment,
+        "followup_attempted": bool(plan_result and plan_result.followup_attempted),
         "context": context,
         "duration_ms": duration_ms,
     }
@@ -1829,6 +1832,87 @@ async def orchestrate_search(group_id: int, user_text: str, *, route: str) -> di
 
 async def orchestrate_direct_search(group_id: int, user_text: str) -> dict[str, Any]:
     return await orchestrate_search(group_id, user_text, route="direct")
+
+
+def naturalize_search_backed_reply(
+    reply: str,
+    *,
+    user_text: str,
+    search_result: dict[str, Any],
+    route: str,
+    max_chars: int,
+) -> str:
+    """Apply visible-output policy only when this turn has usable evidence."""
+    response = search_result.get("response")
+    if (
+        search_result.get("status") != "ok"
+        or not isinstance(response, search_service.SearchResponse)
+        or not response.results
+    ):
+        return reply
+    decision = search_result.get("decision")
+    rendered = search_reply.render_natural_search_reply(
+        reply,
+        user_text=user_text,
+        decision_reason=str(getattr(decision, "reason", "") or ""),
+        assessment=search_result.get("assessment"),
+        evidence=response.results,
+        route=route,
+        max_chars=max_chars,
+    )
+    source_count = len(response.results)
+    source_count_bucket = (
+        "0" if source_count <= 0 else
+        "1" if source_count == 1 else
+        "2" if source_count == 2 else
+        "3-5" if source_count <= 5 else
+        "6-10"
+    )
+    emit_perf_stat(
+        "web_search_reply_quality",
+        route=route,
+        assessment_status=str(getattr(search_result.get("assessment"), "status", "") or "unknown"),
+        followup_attempted=bool(search_result.get("followup_attempted")),
+        page_fetched=any(item.page_fetched for item in response.results),
+        source_count_bucket=source_count_bucket,
+        trace_mode=rendered.trace_mode,
+        trace_attached=rendered.trace_attached,
+        artifact_stripped=rendered.artifact_stripped,
+    )
+    return rendered.text
+
+
+def search_reply_visible_envelope(
+    event: dict[str, Any] | None,
+    *,
+    route: str,
+    total_max_chars: int,
+) -> tuple[str, str, int]:
+    """Return prefix, reply segment, and body budget under one visible cap."""
+    cap = max(1, int(total_max_chars or 1))
+    prefix = REPLY_PREFIX
+    reply_segment = (
+        outbound.cq_reply_segment(message_id_from_event(event or {}))
+        if route == "direct"
+        else ""
+    )
+    # Prefixes are optional presentation; keep at least one character for the
+    # actual answer.  If an unusually long reply id alone consumes the cap, omit
+    # the CQ reply segment rather than sending an empty/prefix-only message.
+    if len(reply_segment) + len(prefix) + 1 > cap:
+        prefix = ""
+    if len(reply_segment) + 1 > cap:
+        reply_segment = ""
+    return prefix, reply_segment, max(1, cap - len(prefix) - len(reply_segment))
+
+
+def search_result_has_usable_evidence(search_result: dict[str, Any]) -> bool:
+    response = search_result.get("response")
+    return bool(
+        search_result.get("status") == "ok"
+        and isinstance(response, search_service.SearchResponse)
+        and response.results
+    )
 
 
 def build_proactive_prompt(
@@ -3316,6 +3400,7 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
         "coalesced_count": reply_queue.coalesced_count(queued_intent),
         "coalesce_window_ms": int(queued_intent.get("_coalesced_window_ms") or 0),
     }
+    search_result: dict[str, Any] = {}
     try:
         remember_bot_pending_reply(group_id, user_text, event.get("self_id"))
         content_analysis_log(
@@ -3373,9 +3458,32 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
         generation_failed = True
     if generation_failed:
         reply = direct_failure_notice_for_event(event)
-    if REPLY_PREFIX and not generation_failed:
-        reply = REPLY_PREFIX + reply
-    outbound_reply = reply if generation_failed else reply_message_for_event(event, reply)
+    elif reply:
+        search_backed = search_result_has_usable_evidence(search_result)
+        visible_prefix, visible_reply_segment, visible_body_budget = search_reply_visible_envelope(
+            event,
+            route="direct",
+            total_max_chars=direct_max_output_chars(),
+        )
+        reply = naturalize_search_backed_reply(
+            reply,
+            user_text=search_user_text,
+            search_result=search_result,
+            route="direct",
+            max_chars=visible_body_budget,
+        )
+    else:
+        search_backed = False
+        visible_prefix = ""
+        visible_reply_segment = ""
+    if generation_failed:
+        outbound_reply = reply
+    elif search_backed:
+        outbound_reply = f"{visible_reply_segment}{visible_prefix}{reply}"
+    else:
+        if REPLY_PREFIX:
+            reply = REPLY_PREFIX + reply
+        outbound_reply = reply_message_for_event(event, reply)
     data, suppressed = await send_group_msg_rate_limited(group_id, outbound_reply, once=not generation_failed)
     perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
     if suppressed:
@@ -3681,7 +3789,26 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
     perf["generation_ms"] = generation_ms
     perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
     if reply:
-        if REPLY_PREFIX:
+        search_backed = search_result_has_usable_evidence(search_result)
+        visible_prefix, _, visible_body_budget = search_reply_visible_envelope(
+            event,
+            route="proactive",
+            total_max_chars=MAX_REPLY_CHARS,
+        )
+        reply = naturalize_search_backed_reply(
+            reply,
+            user_text=proactive_user_text,
+            search_result=search_result,
+            route="proactive",
+            max_chars=visible_body_budget,
+        )
+    else:
+        search_backed = False
+        visible_prefix = ""
+    if reply:
+        if search_backed:
+            reply = visible_prefix + reply
+        elif REPLY_PREFIX:
             reply = REPLY_PREFIX + reply
         data, suppressed = await send_group_msg_rate_limited(group_id, reply, once=True)
         perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)

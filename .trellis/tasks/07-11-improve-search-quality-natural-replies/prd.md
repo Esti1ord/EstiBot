@@ -69,7 +69,7 @@ answer rather than a report full of citations and source labels.
 - [x] Direct and proactive latency/failure contracts remain intact.
 - [x] Search-backed replies pass natural-language style tests and do not expose
       internal citation IDs or source dumps by default.
-- [ ] Explicit source requests and high-risk facts remain traceable.
+- [x] Explicit source requests and high-risk facts remain traceable.
 - [x] Logs, metrics, and admin state remain content-safe and low-cardinality.
 - [x] Full tests, Python compilation, and repository audits pass.
 

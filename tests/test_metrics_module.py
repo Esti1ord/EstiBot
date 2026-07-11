@@ -170,6 +170,66 @@ def test_metrics_expose_web_search_outcomes_without_query_or_url_labels():
     assert "group_id" not in rendered
 
 
+def test_metrics_expose_only_low_cardinality_search_reply_quality():
+    metrics.observe_runtime_stat(
+        "web_search_reply_quality",
+        {
+            "route": "direct",
+            "assessment_status": "sufficient",
+            "followup_attempted": True,
+            "page_fetched": True,
+            "source_count_bucket": "3-5",
+            "trace_mode": "requested",
+            "trace_attached": True,
+            "artifact_stripped": True,
+            "query": "PRIVATE QUERY",
+            "url": "https://private.example/item",
+            "provider": "private-topology",
+            "score": 0.987654,
+        },
+    )
+
+    rendered = metrics.generate_latest()
+
+    assert "qq_hermes_web_search_reply_quality_total" in rendered
+    assert 'route="direct"' in rendered
+    assert 'assessment="sufficient"' in rendered
+    assert 'trace_mode="requested"' in rendered
+    assert 'trace_attached="yes"' in rendered
+    assert 'artifact_stripped="yes"' in rendered
+    assert "PRIVATE QUERY" not in rendered
+    assert "private.example" not in rendered
+    assert "private-topology" not in rendered
+    assert "0.987654" not in rendered
+
+
+def test_search_reply_quality_metric_normalizes_unknown_enum_and_non_boolean_values():
+    metrics.observe_runtime_stat(
+        "web_search_reply_quality",
+        {
+            "assessment_status": "custom-topology-label",
+            "followup_attempted": "yes",
+            "page_fetched": 1,
+            "source_count_bucket": "734",
+            "trace_mode": "private-provider-route",
+            "trace_attached": "true",
+            "artifact_stripped": object(),
+        },
+    )
+
+    rendered = metrics.generate_latest()
+
+    assert 'assessment="unknown"' in rendered
+    assert 'route="unknown"' in rendered
+    assert 'source_count="unknown"' in rendered
+    assert 'trace_mode="none"' in rendered
+    assert 'followup="no"' in rendered
+    assert 'page_fetched="no"' in rendered
+    assert 'trace_attached="no"' in rendered
+    assert "custom-topology-label" not in rendered
+    assert "private-provider-route" not in rendered
+
+
 def test_metrics_preserve_proactive_search_skip_reasons():
     metrics.observe_runtime_stat(
         "proactive_reply_result",

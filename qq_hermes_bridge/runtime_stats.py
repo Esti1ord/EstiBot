@@ -59,6 +59,25 @@ SAFE_FIELD_NAMES = {
     "ocr_status",
 }
 SAFE_LABEL_REPLACEMENTS = str.maketrans({" ": "_", "/": "_", "\\": "_", ":": "_"})
+SEARCH_REPLY_QUALITY_SAFE_FIELDS = frozenset({
+    "route",
+    "assessment_status",
+    "followup_attempted",
+    "page_fetched",
+    "source_count_bucket",
+    "trace_mode",
+    "trace_attached",
+    "artifact_stripped",
+})
+SEARCH_REPLY_QUALITY_ENUMS = {
+    "route": frozenset({"direct", "proactive", "unknown"}),
+    "assessment_status": frozenset({"sufficient", "insufficient", "conflicting", "unknown"}),
+    "source_count_bucket": frozenset({"0", "1", "2", "3-5", "6-10", "unknown"}),
+    "trace_mode": frozenset({"none", "requested", "high_risk", "unknown"}),
+}
+SEARCH_REPLY_QUALITY_BOOLEANS = frozenset({
+    "followup_attempted", "page_fetched", "trace_attached", "artifact_stripped",
+})
 
 
 def enabled_from_env(value: str) -> bool:
@@ -194,8 +213,22 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
     safe: dict[str, Any] = {"type": "runtime_stat", "stat": str(stat or "unknown")[:80]}
     for key, value in fields.items():
         clean_key = str(key or "")[:80]
+        if stat == "web_search_reply_quality" and clean_key not in SEARCH_REPLY_QUALITY_SAFE_FIELDS:
+            continue
         if _field_is_unsafe(clean_key):
             continue
+        if stat == "web_search_reply_quality":
+            if clean_key in SEARCH_REPLY_QUALITY_ENUMS:
+                normalized = str(value or "unknown").strip().casefold()
+                safe[clean_key] = (
+                    normalized
+                    if normalized in SEARCH_REPLY_QUALITY_ENUMS[clean_key]
+                    else "unknown"
+                )
+                continue
+            if clean_key in SEARCH_REPLY_QUALITY_BOOLEANS:
+                safe[clean_key] = value if isinstance(value, bool) else False
+                continue
         safe[clean_key] = _safe_scalar(value, trusted_dict_keys=clean_key in SAFE_FIELD_NAMES)
     return safe
 

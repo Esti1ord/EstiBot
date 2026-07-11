@@ -47,6 +47,13 @@ _LOW_CARDINALITY_LABELS = {
     "component",
     "error_type",
     "group_id",
+    "assessment",
+    "followup",
+    "page_fetched",
+    "source_count",
+    "trace_mode",
+    "trace_attached",
+    "artifact_stripped",
 }
 
 _DEFAULT_BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0)
@@ -86,6 +93,11 @@ def _sanitize_label_value(value: Any, *, default: str = "unknown") -> str:
     if not all(ch.isascii() and (ch.isalnum() or ch in {"_", "-", "."}) for ch in text):
         return default
     return lowered
+
+
+def _enum_label(value: Any, allowed: frozenset[str], *, default: str = "unknown") -> str:
+    normalized = _sanitize_label_value(value, default=default)
+    return normalized if normalized in allowed else default
 
 
 def _label_name_is_safe(name: str) -> bool:
@@ -364,6 +376,35 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
                 component="search",
                 error_type=_sanitize_label_value(safe_fields.get("error_type") or "search_failed"),
             )
+        return
+
+    if stat_name == "web_search_reply_quality":
+        _registry.counter(
+            "web_search_reply_quality_total",
+            "Content-safe quality outcomes for visible search-backed replies.",
+            1,
+            route=_enum_label(
+                safe_fields.get("route"),
+                frozenset({"direct", "proactive", "unknown"}),
+            ),
+            assessment=_enum_label(
+                safe_fields.get("assessment_status"),
+                frozenset({"sufficient", "insufficient", "conflicting", "unknown"}),
+            ),
+            followup="yes" if safe_fields.get("followup_attempted") is True else "no",
+            page_fetched="yes" if safe_fields.get("page_fetched") is True else "no",
+            source_count=_enum_label(
+                safe_fields.get("source_count_bucket"),
+                frozenset({"0", "1", "2", "3-5", "6-10", "unknown"}),
+            ),
+            trace_mode=_enum_label(
+                safe_fields.get("trace_mode"),
+                frozenset({"none", "requested", "high_risk", "unknown"}),
+                default="none",
+            ),
+            trace_attached="yes" if safe_fields.get("trace_attached") is True else "no",
+            artifact_stripped="yes" if safe_fields.get("artifact_stripped") is True else "no",
+        )
         return
 
     if stat_name == "model_call":

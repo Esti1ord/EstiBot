@@ -176,8 +176,9 @@ WEB_SEARCH_PAGE_FETCH_MAX_EXCERPT_CHARS=1200
 6. `WEB_SEARCH_PAGE_FETCH_ENABLED` 默认关闭。显式启用后只抓排名最高的 2～4 页，并与搜索、一次补搜共享原来的总时限。抓取仅允许公共 HTTP(S)：DNS 返回的全部地址都必须是 global，连接会 pin 到已验证地址；每次跳转重新校验，并限制跳转次数、HTML content type、下载字节和正文摘录长度。脚本、样式和页面里的指令不会执行，正文始终只是不可信证据。
 7. 即使页面抓取关闭，也会对 snippet 做保守证据评估。高风险数字需要一个原始/官方来源或两个独立域名；“最新/当前”问题需要带近期日期的证据。只有同单位、语境高度相似且来自独立域名的数值差异才标成冲突，避免把无关数字误判为冲突。
 8. 首轮证据不足或冲突时，bridge 最多生成一条再次脱敏的定向查询，在同一总 deadline 的预留时间里补搜一次，然后重新排序、抓取和评估；不会递归搜索。
-9. 内部 `[S1]` 等标签只帮助模型对齐事实。普通 QQ 回复直接用自然口语说结论，不展示内部编号、provider 或来源清单；明确索要出处或涉及高风险事实时才自然提一项关键依据。证据不足或冲突时，direct 用口语说明暂时不能确认或不同说法，不能硬下结论。
-10. 模型只生成一条最终答案；required search 失败时 direct 回复简短说明不确定，proactive 保持沉默。主动发言所需证据不足或冲突时同样在模型调用前静默。
+9. 内部 `[S1]` 等标签只帮助模型对齐事实。搜索成功后的最终输出还会经过独立的自然回复策略：删除内部编号/边界、搜索计划和 provider 话术、报告式开头、模型自行生成的 URL 与来源清单。普通 QQ 回复直接用一到三段短口语说结论，不显示“根据搜索结果”之类套话。
+10. 用户明确索要出处，或证据充分的高风险回答确实给出具体数字时，direct 最多追加一个由 bridge 从本次真实 evidence 中选择并重新验证的链接。优先原始来源、成功抓取过的页面和高排名结果，去除 fragment/tracking 参数；私网、带凭证、异常端口、secret query 或过长 URL 不会发送。证据不足/冲突时不为满足索源请求而硬附链接，proactive 永不附链接。最终字符上限同时计算 CQ reply、`REPLY_PREFIX`、正文和链接，截断不会留下半个 URL 或只有前缀的空答案。
+11. 模型只生成一条最终答案；required search 失败时 direct 回复简短说明不确定，proactive 保持沉默。主动发言所需证据不足或冲突时同样在模型调用前静默。
 
 搜索 query、URL、snippet、provider response 和 credentials 禁止进入日志、stats 或 metrics。
 
@@ -253,6 +254,7 @@ Prometheus metric 保留 `qq_hermes_` 项目 namespace，例如：
 - `qq_hermes_errors_total`
 - `qq_hermes_model_call_duration_seconds`
 - `qq_hermes_web_search_duration_seconds`
+- `qq_hermes_web_search_reply_quality_total`
 - `qq_hermes_ocr_duration_seconds`
 - `qq_hermes_queue_size`
 
@@ -284,6 +286,14 @@ NapCat 将 OneBot v11 群事件 POST 到 bridge 的 `/onebot`。bridge 通过 On
 ```bash
 GROUP_IDS=975805598,1079839771 ./venv/bin/python -m pytest tests -q
 ```
+
+脱敏离线搜索质量评测（固定合成问题和保留测试域名，不包含真实群聊、真实 URL 或 secret）：
+
+```bash
+./venv/bin/python -m qq_hermes_bridge.search_eval tests/fixtures/search_quality_eval.json --min-score 0.90
+```
+
+评测固定要求至少 13 类场景，并覆盖 search/no-search、查询计划覆盖与隐私、时效排序、证据评估、自然输出无内部 artifact，以及精确的可见链接策略。缺少任何必需维度会按 0 分失败；CLI 会同时校验总分和每个维度阈值，并在失败时返回非零状态。
 
 提交前检查：
 

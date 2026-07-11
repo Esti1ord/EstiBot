@@ -438,6 +438,150 @@ def test_required_search_failure_produces_one_final_direct_reply(monkeypatch):
     assert sent == [(975688631, "[CQ:reply,id=550]这条我现在没法可靠核实，你有官方链接吗？")]
 
 
+def test_direct_search_output_is_naturalized_and_traces_one_real_source(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    sent = []
+    real_evidence = bridge.search_service.SearchEvidence(
+        "Project 年报",
+        "https://project.example/report/annual?utm_source=test#detail",
+        "Project 最新营收为 123 亿元。",
+        page_fetched=True,
+    )
+
+    async def fake_search(group_id, user_text):
+        return {
+            "status": "ok",
+            "duration_ms": 1,
+            "decision": bridge.search_service.SearchDecision("search", "high_risk_metric", user_text),
+            "response": bridge.search_service.SearchResponse(ok=True, results=(real_evidence,)),
+            "assessment": bridge.search_service.EvidenceAssessment("sufficient", "adequate_evidence"),
+            "followup_attempted": False,
+            "trace_candidate_indices": (0,),
+            "context": "bounded evidence",
+        }
+
+    async def fake_send(group_id, message):
+        sent.append((group_id, message))
+        return {"ok": True}
+
+    monkeypatch.setattr(bridge, "orchestrate_direct_search", fake_search)
+    monkeypatch.setattr(bridge, "build_prompt", lambda *_args, **_kwargs: "prompt")
+    monkeypatch.setattr(
+        bridge,
+        "generate_direct_reply",
+        lambda *_args, **_kwargs: {
+            "ok": True,
+            "generation_failed": False,
+            "reply": "根据搜索结果，[S1] 最新营收是 123 亿元。\n来源：https://invented.example/a",
+        },
+    )
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+    event = make_at_event(text="Esti Project 最新营收和原文链接", user_id=3, message_id=551)
+
+    result = asyncio.run(bridge.process_direct_reply_intent(
+        975688631,
+        {"kind": "direct", "event": event, "user_text": "Project 最新营收和原文链接", "trigger": "at"},
+    ))
+
+    assert result["replied"] is True
+    assert len(sent) == 1
+    outbound = sent[0][1]
+    assert outbound.startswith("[CQ:reply,id=551]最新营收是 123 亿元。")
+    assert outbound.count("https://") == 1
+    assert "https://project.example/report/annual" in outbound
+    assert "invented.example" not in outbound
+    assert "[S1]" not in outbound
+
+
+def test_direct_search_total_cap_includes_reply_prefix_and_complete_trace(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.DIRECT_MAX_OUTPUT_CHARS = 120
+    bridge.REPLY_PREFIX = "Esti: "
+    sent = []
+    real_evidence = bridge.search_service.SearchEvidence(
+        "Project 年报",
+        "https://project.example/report/annual?utm_source=test#detail",
+        "Project 最新营收为 123 亿元。",
+        page_fetched=True,
+        original_source=True,
+    )
+
+    async def fake_search(group_id, user_text):
+        return {
+            "status": "ok",
+            "duration_ms": 1,
+            "decision": bridge.search_service.SearchDecision("search", "high_risk_metric", user_text),
+            "response": bridge.search_service.SearchResponse(ok=True, results=(real_evidence,)),
+            "assessment": bridge.search_service.EvidenceAssessment("sufficient", "adequate_evidence"),
+            "context": "bounded evidence",
+        }
+
+    async def fake_send(group_id, message):
+        sent.append((group_id, message))
+        return {"ok": True}
+
+    monkeypatch.setattr(bridge, "orchestrate_direct_search", fake_search)
+    monkeypatch.setattr(bridge, "build_prompt", lambda *_args, **_kwargs: "prompt")
+    monkeypatch.setattr(
+        bridge,
+        "generate_direct_reply",
+        lambda *_args, **_kwargs: {
+            "ok": True,
+            "generation_failed": False,
+            "reply": "最新营收是 123 亿元。" + ("这部分是很长的补充说明。" * 20),
+        },
+    )
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+    event = make_at_event(text="Esti Project 最新营收", user_id=3, message_id=552)
+
+    result = asyncio.run(bridge.process_direct_reply_intent(
+        975688631,
+        {"kind": "direct", "event": event, "user_text": "Project 最新营收", "trigger": "at"},
+    ))
+
+    assert result["replied"] is True
+    outbound = sent[0][1]
+    assert len(outbound) <= 120
+    assert outbound.startswith("[CQ:reply,id=552]Esti: ")
+    assert outbound.count("https://") == 1
+    assert outbound.endswith("https://project.example/report/annual")
+
+
+def test_search_envelope_drops_oversized_decoration_instead_of_empty_answer(monkeypatch):
+    bridge = load_bridge_module()
+    monkeypatch.setattr(bridge, "REPLY_PREFIX", "very-long-prefix")
+
+    prefix, reply_segment, body_budget = bridge.search_reply_visible_envelope(
+        {"message_id": "an-even-longer-message-id"},
+        route="direct",
+        total_max_chars=8,
+    )
+
+    assert prefix == ""
+    assert reply_segment == ""
+    assert body_budget == 8
+
+
+def test_non_search_direct_output_is_not_rewritten_by_search_policy(monkeypatch):
+    bridge = load_bridge_module()
+    stats = []
+    monkeypatch.setattr(bridge, "emit_perf_stat", lambda *args, **kwargs: stats.append((args, kwargs)))
+    original = "根据搜索结果这个梗当反讽用还挺自然"
+
+    result = bridge.naturalize_search_backed_reply(
+        original,
+        user_text="你觉得这个梗呢",
+        search_result={"status": "not_required"},
+        route="direct",
+        max_chars=450,
+    )
+
+    assert result == original
+    assert stats == []
+
+
 def test_direct_send_failure_log_does_not_include_response_or_reply_text(monkeypatch):
     bridge = load_bridge_module()
     configure_bridge(bridge)

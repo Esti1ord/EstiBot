@@ -39,6 +39,11 @@ class SearchEvidence:
     provider_rank: int = field(default=0, repr=False, compare=False)
     page_excerpt: str = field(default="", repr=False, compare=False)
     page_fetched: bool = field(default=False, repr=False, compare=False)
+    # Computed by the bridge after ranking from URL/query structure. Providers
+    # cannot promote themselves by supplying a display ``source`` label (or by
+    # constructing an evidence object with this flag set): every ranking pass
+    # overwrites it.
+    original_source: bool = field(default=False, repr=False, compare=False)
 
 
 @dataclass(frozen=True)
@@ -346,12 +351,14 @@ def decide_search(text: object) -> SearchDecision:
         return SearchDecision(action="search" if query else "clarify", reason="explicit_search", query=query)
     if _contains_any(raw, _SUBJECTIVE):
         return SearchDecision(action="answer", reason="subjective")
+    # Exact changing metrics need the stricter corroboration gate even when
+    # the same question also says "latest" or "current".
+    if _contains_any(raw, _HIGH_RISK_METRIC):
+        return SearchDecision(action="search", reason="high_risk_metric", query=query)
     if _contains_any(raw, _CURRENT):
         return SearchDecision(action="search", reason="current", query=query)
     if _contains_any(raw, _VOLATILE):
         return SearchDecision(action="search", reason="volatile", query=query)
-    if _contains_any(raw, _HIGH_RISK_METRIC):
-        return SearchDecision(action="search", reason="high_risk_metric", query=query)
     if _contains_any(raw, _EXTERNAL_FACT):
         return SearchDecision(action="search", reason="external_fact", query=query)
     if _contains_any(raw, _STABLE):
@@ -765,7 +772,10 @@ def rank_search_evidence(
         _, _, _, item = remaining.pop(best_index)
         selected.append(item)
         selected_sites[_site_key(item.url)] += 1
-    return tuple(selected)
+    return tuple(
+        replace(item, original_source=_is_original_evidence(item, plan))
+        for item in selected
+    )
 
 
 _NUMBER_WITH_UNIT_RE = re.compile(

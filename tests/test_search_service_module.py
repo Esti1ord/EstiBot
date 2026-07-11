@@ -738,6 +738,24 @@ def test_high_risk_assessment_does_not_trust_provider_source_label_as_authority(
     assert assessment.original_source_count == 0
 
 
+def test_ranker_overwrites_provider_forged_original_source_flag():
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision("search", "high_risk_metric", "Project 营收"),
+        queries=("Project 营收",),
+    )
+    spoofed = search_service.SearchEvidence(
+        "Project 营收转述",
+        "https://random-news.example/post",
+        "没有原始报告的二手说法。",
+        source="Project 官方来源",
+        original_source=True,
+    )
+
+    ranked = search_service.rank_search_evidence((spoofed,), plan)
+
+    assert ranked[0].original_source is False
+
+
 def test_current_assessment_requires_dated_recent_evidence():
     plan = search_service.SearchPlan(
         decision=search_service.SearchDecision("search", "current", "Project 最新发布"),

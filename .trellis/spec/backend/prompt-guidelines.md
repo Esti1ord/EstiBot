@@ -170,6 +170,30 @@ Environment keys:
   phrases such as “根据搜索结果”“综合资料”“以下是详细分析”. Only an explicit
   source request, high-risk exact fact, or disputed claim may naturally mention
   one key basis or one genuinely useful link.
+- Search-backed model output passes through a provider-neutral visible-output
+  policy after generation. It removes evidence IDs/boundaries, retrieval-plan or
+  provider machinery, report-style lead-ins, model-authored URLs, and source
+  inventories. Non-search replies bypass this policy so normal Chinese that
+  happens to use similar words is not rewritten accidentally.
+- Trace mode is derived from current user-authored text, the fixed search
+  decision reason, the low-cardinality evidence assessment, and the actual final
+  reply. Direct output may append at most one link only when evidence is
+  `sufficient` and either the user explicitly asks for a source/original/link or
+  a `high_risk_metric` answer actually contains a concrete metric number.
+  Proactive output never appends a link.
+- Every visible trace URL is selected by the bridge from current
+  `SearchEvidence`; model-authored URLs are never trusted. Candidate order
+  prefers conservatively identified original sources, successfully page-fetched
+  evidence, then ranked order. Revalidation requires public HTTP(S), no
+  credentials/private IP/localhost/fragment/tracking parameters, and bounded
+  length. Invalid candidates are skipped; provider `source` display text is not
+  proof of authority.
+- `insufficient` or `conflicting` evidence never gains a link merely because the
+  user asks for one and never upgrades a cautious answer into a hard conclusion.
+  The visible output cap includes the optional natural trace suffix, configured
+  prefix, and direct CQ reply segment. The transformer receives only the remaining
+  body budget; oversized optional decoration is dropped before the answer, and
+  truncation never emits a partial URL or an empty/prefix-only reply.
 - Errors are fixed low-cardinality values and never include queries, response
   bodies, URLs, credentials, or exception class names.
 - `web_search_result` runtime stats and Prometheus metrics may include only
@@ -226,6 +250,15 @@ Environment keys:
 - Prompt tests must prove direct/proactive output rules hide internal evidence
   labels and source dumps by default while retaining natural traceability for an
   explicit source request or high-risk fact.
+- `tests/test_search_reply_module.py` and direct/proactive integration tests must
+  cover ordinary artifact-free output, one bridge-selected trace for explicit
+  source requests and sufficiently supported high-risk numbers, no trace for
+  insufficient/conflicting evidence, removal of forged model URLs/source lists,
+  proactive no-link behavior, non-search bypass, and total output caps.
+- The sanitized offline fixture and `python -m qq_hermes_bridge.search_eval`
+  must evaluate search/no-search, plan coverage, freshness/ranking, assessment,
+  natural artifact-free output, and a maximum of one visible trace without real
+  chat text, real URLs, provider credentials, or secrets.
 - A harmless live smoke test should be used when the AnySearch protocol changes;
   output must be summarized structurally and never expose credentials.
 

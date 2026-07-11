@@ -155,6 +155,68 @@ def test_runtime_perf_fields_survive_without_content():
     assert "profile" not in stat
 
 
+def test_search_reply_quality_stat_keeps_only_safe_low_cardinality_fields():
+    stat = runtime_stats.sanitize_stat_fields(
+        "web_search_reply_quality",
+        {
+            "assessment_status": "sufficient",
+            "followup_attempted": True,
+            "page_fetched": True,
+            "source_count_bucket": "3-5",
+            "trace_mode": "requested",
+            "trace_attached": True,
+            "artifact_stripped": True,
+            "query": "PRIVATE QUERY",
+            "url": "https://private.example/item",
+            "provider_topology": "private-provider",
+            "evidence_text": "PRIVATE EVIDENCE",
+            "score": 0.99,
+        },
+    )
+
+    assert stat["assessment_status"] == "sufficient"
+    assert stat["followup_attempted"] is True
+    assert stat["page_fetched"] is True
+    assert stat["source_count_bucket"] == "3-5"
+    assert stat["trace_mode"] == "requested"
+    assert stat["trace_attached"] is True
+    assert stat["artifact_stripped"] is True
+    rendered = repr(stat)
+    assert "PRIVATE" not in rendered
+    assert "private.example" not in rendered
+    assert "private-provider" not in rendered
+    assert "0.99" not in rendered
+
+
+def test_search_reply_quality_stat_normalizes_enum_values_and_requires_real_booleans():
+    stat = runtime_stats.sanitize_stat_fields(
+        "web_search_reply_quality",
+        {
+            "route": "PRIVATE ROUTE",
+            "assessment_status": "https://private.example/a",
+            "source_count_bucket": "9999",
+            "trace_mode": "provider-topology",
+            "followup_attempted": "yes",
+            "page_fetched": 1,
+            "trace_attached": True,
+            "artifact_stripped": False,
+        },
+    )
+
+    assert stat == {
+        "type": "runtime_stat",
+        "stat": "web_search_reply_quality",
+        "route": "unknown",
+        "assessment_status": "unknown",
+        "source_count_bucket": "unknown",
+        "trace_mode": "unknown",
+        "followup_attempted": False,
+        "page_fetched": False,
+        "trace_attached": True,
+        "artifact_stripped": False,
+    }
+
+
 def test_runtime_summary_contains_only_counters_and_uptime():
     summary = runtime_stats.runtime_summary({"events_total": 2, "send_errors": 1}, started_at=100.0, now=130.0)
 

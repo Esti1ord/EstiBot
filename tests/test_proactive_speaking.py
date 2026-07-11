@@ -503,6 +503,164 @@ def test_proactive_required_search_success_injects_sanitized_evidence_and_sends_
     assert sent == [(975688631, "官宣了 这瓜是真的")]
 
 
+def test_proactive_search_output_strips_report_artifacts_and_never_links(monkeypatch):
+    bridge = load_bridge_module()
+    configure_proactive(bridge)
+    bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
+    sent = []
+    evidence = bridge.search_service.SearchEvidence(
+        "官方公告",
+        "https://project.example/news/release",
+        "Project 已官宣。",
+        page_fetched=True,
+    )
+
+    async def fake_search(group_id, user_text, route):
+        return {
+            "status": "ok",
+            "duration_ms": 1,
+            "decision": bridge.search_service.SearchDecision("search", "external_fact", user_text),
+            "response": bridge.search_service.SearchResponse(ok=True, results=(evidence,)),
+            "assessment": bridge.search_service.EvidenceAssessment("sufficient", "adequate_evidence"),
+            "trace_candidate_indices": (0,),
+            "context": "bounded evidence",
+        }
+
+    monkeypatch.setattr(bridge, "orchestrate_search", fake_search)
+    monkeypatch.setattr(
+        bridge,
+        "revalidate_proactive_score",
+        lambda *_args, **_kwargs: {"should_trigger": True, "score": 99, "reasons": ["opening:open_question"], "blocked": ""},
+    )
+    monkeypatch.setattr(
+        bridge,
+        "run_proactive_reply",
+        lambda *_args: "以下是详细分析：官宣了。[S1]\n来源：https://invented.example/a",
+    )
+
+    async def fake_send(group_id, message):
+        sent.append((group_id, message))
+        return {"ok": True}
+
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+    result = asyncio.run(bridge.process_proactive_reply_intent(
+        975688631,
+        {
+            "kind": "proactive",
+            "event": make_event(text="这个官宣是真的吗，原文链接呢"),
+            "proactive": {"should_trigger": True, "score": 99, "reasons": ["opening:open_question"]},
+        },
+    ))
+
+    assert result["proactive_replied"] is True
+    assert sent == [(975688631, "官宣了。")]
+
+
+def test_proactive_search_total_cap_includes_prefix_and_never_breaks_a_url(monkeypatch):
+    bridge = load_bridge_module()
+    configure_proactive(bridge)
+    bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
+    bridge.MAX_REPLY_CHARS = 48
+    bridge.REPLY_PREFIX = "Esti: "
+    sent = []
+    evidence = bridge.search_service.SearchEvidence(
+        "官方公告",
+        "https://project.example/news/release",
+        "Project 已官宣。",
+        page_fetched=True,
+    )
+
+    async def fake_search(group_id, user_text, route):
+        return {
+            "status": "ok",
+            "duration_ms": 1,
+            "decision": bridge.search_service.SearchDecision("search", "external_fact", user_text),
+            "response": bridge.search_service.SearchResponse(ok=True, results=(evidence,)),
+            "assessment": bridge.search_service.EvidenceAssessment("sufficient", "adequate_evidence"),
+            "context": "bounded evidence",
+        }
+
+    monkeypatch.setattr(bridge, "orchestrate_search", fake_search)
+    monkeypatch.setattr(
+        bridge,
+        "revalidate_proactive_score",
+        lambda *_args, **_kwargs: {"should_trigger": True, "score": 99, "reasons": ["opening:open_question"], "blocked": ""},
+    )
+    monkeypatch.setattr(
+        bridge,
+        "run_proactive_reply",
+        lambda *_args: "官宣了。" + ("后面还有一些补充说明，" * 20) + " https://invented.example/a",
+    )
+
+    async def fake_send(group_id, message):
+        sent.append((group_id, message))
+        return {"ok": True}
+
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+    result = asyncio.run(bridge.process_proactive_reply_intent(
+        975688631,
+        {
+            "kind": "proactive",
+            "event": make_event(text="这个官宣是真的吗"),
+            "proactive": {"should_trigger": True, "score": 99, "reasons": ["opening:open_question"]},
+        },
+    ))
+
+    assert result["proactive_replied"] is True
+    assert len(sent[0][1]) <= 48
+    assert sent[0][1].startswith("Esti: 官宣了。")
+    assert "http" not in sent[0][1]
+
+
+def test_proactive_artifact_only_output_stays_silent_even_with_reply_prefix(monkeypatch):
+    bridge = load_bridge_module()
+    configure_proactive(bridge)
+    bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
+    bridge.REPLY_PREFIX = "Esti: "
+    sent = []
+    evidence = bridge.search_service.SearchEvidence(
+        "官方公告",
+        "https://project.example/news/release",
+        "Project 已官宣。",
+    )
+
+    async def fake_search(group_id, user_text, route):
+        return {
+            "status": "ok",
+            "duration_ms": 1,
+            "decision": bridge.search_service.SearchDecision("search", "external_fact", user_text),
+            "response": bridge.search_service.SearchResponse(ok=True, results=(evidence,)),
+            "assessment": bridge.search_service.EvidenceAssessment("sufficient", "adequate_evidence"),
+            "trace_candidate_indices": (0,),
+            "context": "bounded evidence",
+        }
+
+    monkeypatch.setattr(bridge, "orchestrate_search", fake_search)
+    monkeypatch.setattr(
+        bridge,
+        "revalidate_proactive_score",
+        lambda *_args, **_kwargs: {"should_trigger": True, "score": 99, "reasons": ["opening:open_question"], "blocked": ""},
+    )
+    monkeypatch.setattr(bridge, "run_proactive_reply", lambda *_args: "来源：https://invented.example/a")
+
+    async def fake_send(group_id, message):
+        sent.append((group_id, message))
+        return {"ok": True}
+
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+    result = asyncio.run(bridge.process_proactive_reply_intent(
+        975688631,
+        {
+            "kind": "proactive",
+            "event": make_event(text="这个官宣是真的吗"),
+            "proactive": {"should_trigger": True, "score": 99, "reasons": ["opening:open_question"]},
+        },
+    ))
+
+    assert result["ignored"] == "proactive_model_skipped"
+    assert sent == []
+
+
 def test_proactive_search_evidence_cannot_forge_boundary_or_silent_control(monkeypatch):
     bridge = load_bridge_module()
     response = bridge.search_service.SearchResponse(

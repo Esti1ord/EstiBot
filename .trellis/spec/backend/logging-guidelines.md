@@ -79,7 +79,12 @@ Metric contracts:
 - Metric names are prefixed with `qq_hermes_`.
 - Labels are allowlisted and low-cardinality only:
   `route`, `result`, `type`, `status`, `component`, `error_type`, optionally
-  `group_id`.
+  `group_id`; search reply quality may additionally use fixed assessment,
+  follow-up yes/no, page-fetched yes/no, bounded source-count bucket, trace mode,
+  trace-attached yes/no, and artifact-stripped yes/no labels.
+- Search quality observations never include a search query/plan, evidence text,
+  URL, numeric rank/score, provider name/topology, model output, or final body.
+  `web_search_reply_quality` records only the fixed low-cardinality fields above.
 - Unsafe label names/values are dropped or normalized to `unknown`.
 - Metrics observation must be additive to JSONL stats; a metrics bug must not
   prevent JSONL logging or message processing.

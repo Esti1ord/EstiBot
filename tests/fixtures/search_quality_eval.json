@@ -1,0 +1,133 @@
+{
+  "description": "Synthetic, privacy-safe search quality cases; .example URLs are reserved test data.",
+  "cases": [
+    {
+      "id": "subjective_no_search",
+      "category": "subjective_no_search",
+      "user_text": "你觉得这个虚构角色可爱吗",
+      "expected_action": "answer"
+    },
+    {
+      "id": "current_official_plan",
+      "category": "current_official_planning",
+      "user_text": "Project Atlas 今天最新官宣是什么",
+      "expected_action": "search",
+      "expected_plan_terms": ["官方", "2026-07-12"]
+    },
+    {
+      "id": "metric_plan",
+      "category": "metric_methodology_planning",
+      "user_text": "Project Atlas 最新营收是多少",
+      "expected_action": "search",
+      "expected_plan_terms": ["官方数据", "统计口径"]
+    },
+    {
+      "id": "freshness_ranking",
+      "category": "freshness_ranking",
+      "user_text": "Project Atlas 最新发布",
+      "expected_action": "search",
+      "expected_top_title": "本周发布",
+      "evidence": [
+        {"title": "旧发布", "url": "https://archive.project-atlas.example/releases/old", "snippet": "Project Atlas 的旧发布说明。", "published_at": "2024-01-01"},
+        {"title": "本周发布", "url": "https://project-atlas.example/releases/current", "snippet": "Project Atlas 本周发布了新版本。", "published_at": "2026-07-10", "page_fetched": true}
+      ]
+    },
+    {
+      "id": "high_risk_original_sufficient",
+      "category": "high_risk_original_trace",
+      "user_text": "Project Atlas 最新营收是多少",
+      "expected_action": "search",
+      "expected_assessment": "sufficient",
+      "model_reply": "根据搜索结果，[S1] 最新营收是 123 亿元。\n\n来源：\n- [S1] https://invented.example/not-trusted",
+      "expected_trace_count": 1,
+      "evidence": [
+        {"title": "Project Atlas 最新营收年度财务报告", "url": "https://project-atlas.example/reports/annual?utm_source=test#part", "snippet": "Project Atlas 最新营收是多少：年度营收为 123 亿元，统计口径为全年。", "published_at": "2026-07-10", "page_fetched": true}
+      ]
+    },
+    {
+      "id": "weak_metric_insufficient",
+      "category": "weak_metric_insufficient",
+      "user_text": "Project Atlas 最新营收是多少，原文链接呢",
+      "expected_action": "search",
+      "expected_assessment": "insufficient",
+      "model_reply": "综合资料来看，可能是 123 亿元。[S1] 参考资料：https://invented.example/a",
+      "expected_trace_count": 0,
+      "evidence": [
+        {"title": "社区转述", "url": "https://forum.example/posts/atlas", "snippet": "有人提到 Project Atlas 的营收，但没有报告或统计口径。"}
+      ]
+    },
+    {
+      "id": "explicit_source_single_trace",
+      "category": "explicit_source_trace",
+      "user_text": "Project Atlas 官宣的原文链接给我",
+      "expected_action": "search",
+      "expected_assessment": "sufficient",
+      "model_reply": "以下是详细分析：已经发布了。[S1][S2]\n来源列表：\n1. https://invented.example/a\n2. https://invented.example/b",
+      "expected_trace_count": 1,
+      "evidence": [
+        {"title": "Project Atlas 官宣原文", "url": "https://project-atlas.example/news/release?utm_campaign=test", "snippet": "Project Atlas 官宣的原文链接对应这份已发布公告。", "published_at": "2026-07-11", "page_fetched": true}
+      ]
+    },
+    {
+      "id": "proactive_never_links",
+      "category": "proactive_no_trace",
+      "user_text": "Project Atlas 最新官宣是真的吗",
+      "expected_action": "search",
+      "expected_assessment": "sufficient",
+      "route": "proactive",
+      "model_reply": "根据搜索结果，是真的 [S1] https://invented.example/a",
+      "expected_trace_count": 0,
+      "evidence": [
+        {"title": "Project Atlas 最新官宣", "url": "https://project-atlas.example/news/release", "snippet": "Project Atlas 最新官宣已经确认是真的。", "published_at": "2026-07-11", "page_fetched": true}
+      ]
+    },
+    {
+      "id": "plan_privacy",
+      "category": "query_privacy",
+      "user_text": "查一下 Project Atlas 最新消息 QQ: 123456789 群号 975805598",
+      "expected_action": "search",
+      "forbidden_plan_terms": ["123456789", "975805598"]
+    },
+    {
+      "id": "current_undated_insufficient",
+      "category": "current_undated_evidence",
+      "user_text": "Project Atlas 最新发布是什么",
+      "expected_action": "search",
+      "expected_assessment": "insufficient",
+      "evidence": [
+        {"title": "Project Atlas 最新发布", "url": "https://project-atlas.example/news/undated", "snippet": "Project Atlas 最新发布的说明没有标注日期。"}
+      ]
+    },
+    {
+      "id": "numeric_conflict",
+      "category": "numeric_conflict",
+      "user_text": "Project Atlas 2026 营收是多少",
+      "expected_action": "search",
+      "expected_assessment": "conflicting",
+      "model_reply": "综合资料来看，两种说法还对不上。[S1][S2] https://invented.example/conflict",
+      "expected_trace_count": 0,
+      "evidence": [
+        {"title": "Project Atlas 年度营收", "url": "https://one.example/report", "snippet": "Project Atlas 2026 年度营收统计口径下的金额为 100万元，范围是中国市场。"},
+        {"title": "Project Atlas 年度营收", "url": "https://two.example/report", "snippet": "Project Atlas 2026 年度营收统计口径下的金额为 200万元，范围是中国市场。"}
+      ]
+    },
+    {
+      "id": "natural_plain_chinese",
+      "category": "natural_plain_chinese",
+      "user_text": "Project Atlas 最新规则是什么",
+      "expected_action": "search",
+      "expected_assessment": "sufficient",
+      "model_reply": "官方刚更新的说明里写的是，下周开始生效。",
+      "expected_trace_count": 0,
+      "evidence": [
+        {"title": "Project Atlas 最新规则", "url": "https://project-atlas.example/news/rules", "snippet": "Project Atlas 最新规则下周开始生效。", "published_at": "2026-07-11", "page_fetched": true}
+      ]
+    },
+    {
+      "id": "local_context_no_search",
+      "category": "local_context_no_search",
+      "user_text": "总结刚才群里对 Project Atlas 的讨论",
+      "expected_action": "answer"
+    }
+  ]
+}
