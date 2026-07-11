@@ -486,3 +486,36 @@ Removed the unused typed config mirror, dead wrappers/imports/vars, ineffective 
 ### Next Steps
 
 - None - task complete
+
+
+## Session 15: Migrate QQ group to 1079839771
+
+**Date**: 2026-07-11
+**Task**: Migrate QQ group to 1079839771
+**Branch**: `main`
+
+### Summary
+
+Migrated group allowlist, private group data, QQ Docs sync wrapper and cron from 781423661 to 1079839771; updated active tests/examples/spec commands; verified 452 tests, syntax checks, service health, admin allowlist, gpt-5.6-sol text model and gpt-5.5 OCR model.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `e66cd3e` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
