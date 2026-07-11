@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 15
+- **Total Sessions**: 16
 - **Last Active**: 2026-07-11
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~521 | Active |
+| `journal-1.md` | ~554 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 16 | 2026-07-11 | Decouple runtime from Hermes | `b9b6837` | `main` |
 | 15 | 2026-07-11 | Migrate QQ group to 1079839771 | `e66cd3e` | `main` |
 | 14 | 2026-07-11 | Audit and remove unused project content | `4d1ffb4` | `main` |
 | 13 | 2026-07-11 | Switch primary text and OCR models | `0181077` | `main` |

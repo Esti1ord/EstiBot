@@ -519,3 +519,36 @@ Migrated group allowlist, private group data, QQ Docs sync wrapper and cron from
 ### Next Steps
 
 - None - task complete
+
+
+## Session 16: Decouple runtime from Hermes
+
+**Date**: 2026-07-11
+**Task**: Decouple runtime from Hermes
+**Branch**: `main`
+
+### Summary
+
+Extracted provider-neutral text generation, added bridge-owned web search, migrated OCR to direct HTTP, removed Hermes CLI/session runtime, neutralized config/admin/metrics, rewrote deployment docs, and verified 464 tests.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `b9b6837` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
