@@ -1,0 +1,2 @@
+{"file":".trellis/spec/backend/error-handling.md","reason":"Check resolved primary text/OCR model values without exposing secrets."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Check /admin/state remains content-safe and accurate after restart."}
