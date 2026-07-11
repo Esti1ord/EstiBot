@@ -453,3 +453,36 @@ Changed local .env primary text model to gpt-5.6-sol and OCR model to gpt-5.5, v
 ### Next Steps
 
 - None - task complete
+
+
+## Session 14: Audit and remove unused project content
+
+**Date**: 2026-07-11
+**Task**: Audit and remove unused project content
+**Branch**: `main`
+
+### Summary
+
+Removed the unused typed config mirror, dead wrappers/imports/vars, ineffective env knobs, 21 mirror-only tests, five completed PromptService plan/spec files, root backups/fixtures/caches, and three unused local env keys. Preserved runtime/ops data and scripts. 452 tests, Pyflakes, Vulture, compilation, shell syntax, service restart, admin state, and direct API smoke all passed.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `4d1ffb4` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

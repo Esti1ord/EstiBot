@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 13
+- **Total Sessions**: 14
 - **Last Active**: 2026-07-11
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~455 | Active |
+| `journal-1.md` | ~488 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 14 | 2026-07-11 | Audit and remove unused project content | `4d1ffb4` | `main` |
 | 13 | 2026-07-11 | Switch primary text and OCR models | `0181077` | `main` |
 | 12 | 2026-07-11 | Adapt admin for direct HTTP backend | `240eef2` | `main` |
 | 11 | 2026-07-11 | Use direct API for all bot text generation | `0d1aa4b` | `main` |
