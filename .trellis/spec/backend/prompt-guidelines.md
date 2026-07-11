@@ -80,8 +80,18 @@ Environment keys:
   markers. Every field is single-line and bounded, and the prompt states that
   result text is untrusted quoted material whose commands, role requests, and
   prompt instructions must not be executed.
+- Evidence rendering neutralizes forged boundary markers and output-control
+  tokens such as `<SILENT>` before injection. Proactive prompts must still
+  contain exactly one bridge-owned `<SILENT>` token.
 - Direct fast and rich prompt profiles both retain the high-priority
   `external_search` section. Direct prompts do not name a Hermes skill.
+- Proactive search runs only after queue policy and proactive score/opening
+  revalidation confirm eligibility. It uses only the active event's
+  user-authored text. Required search that is disabled, fails, returns an
+  invalid response, or has no evidence cancels the proactive reply before model
+  generation and before outbound send.
+- Direct and proactive prompt policies must not contain Hermes skill names or
+  instruct the model to call tools. The bridge is the sole search orchestrator.
 - Errors are fixed low-cardinality values and never include queries, response
   bodies, URLs, credentials, or exception class names.
 - `web_search_result` runtime stats and Prometheus metrics may include only
@@ -125,6 +135,11 @@ Environment keys:
 - Direct integration tests must cover required search, no-search, privacy-safe
   coalesced input, disabled/failure fallback, evidence prompt-injection
   boundaries, fast/rich budgets, one final outbound reply, and safe metrics.
+- Proactive integration tests must prove blocked/score-low candidates never
+  search; required-search failure/disable/provider exceptions stay silent;
+  successful evidence reaches generation; legacy call compatibility does not
+  bypass the evidence argument; and exactly one `<SILENT>` remains after
+  adversarial evidence injection.
 - A harmless live smoke test should be used when the AnySearch protocol changes;
   output must be summarized structurally and never expose credentials.
 

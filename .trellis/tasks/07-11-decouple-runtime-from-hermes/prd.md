@@ -33,13 +33,13 @@ Hermes CLI, Hermes sessions, Hermes skills, or files under `~/.hermes`.
 
 - [x] Active text generation calls provider-neutral APIs; new business logic
       contains no calls to `run_hermes*`.
-- [ ] Direct and proactive factual questions can invoke a real SearchProvider
+- [x] Direct and proactive factual questions can invoke a real SearchProvider
       without Hermes or a locally installed skill.
-- [ ] Search results are normalized into bounded evidence and used in the final
+- [x] Search results are normalized into bounded evidence and used in the final
       answer generation prompt.
-- [ ] Search timeout/failure never sends an interim promise such as “I will
+- [x] Search timeout/failure never sends an interim promise such as “I will
       search and tell you later”.
-- [ ] Search tests cover required-search, no-search, privacy sanitization,
+- [x] Search tests cover required-search, no-search, privacy sanitization,
       evidence mismatch, timeout, direct reply, and proactive silence paths.
 - [ ] Primary and fallback OCR work through direct HTTP model providers.
 - [ ] Running the service does not execute `hermes`, read `~/.hermes`, or access

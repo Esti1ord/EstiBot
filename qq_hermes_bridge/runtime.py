@@ -14,6 +14,7 @@ import inspect
 import ipaddress
 import json
 import os
+import re
 import subprocess
 import time
 from collections import deque
@@ -1688,7 +1689,13 @@ def build_prompt(
 
 
 def _single_line_search_field(value: object, max_chars: int) -> str:
-    return " ".join(str(value or "").split())[:max(1, int(max_chars))]
+    text = " ".join(str(value or "").split())
+    # Evidence is quoted, untrusted material. Keep provider text from forging
+    # the bridge-owned boundary or proactive output-control token.
+    text = re.sub(r"(?i)<\s*silent\s*>", "＜SILENT＞", text)
+    text = text.replace("<<<外部搜索证据开始>>>", "＜外部搜索证据开始＞")
+    text = text.replace("<<<外部搜索证据结束>>>", "＜外部搜索证据结束＞")
+    return text[:max(1, int(max_chars))]
 
 
 def format_search_evidence(response: search_service.SearchResponse, *, max_chars: int = 2200) -> str:
@@ -1728,7 +1735,7 @@ def format_search_evidence(response: search_service.SearchResponse, *, max_chars
     return "\n".join([prefix, *blocks, suffix])[:limit]
 
 
-async def orchestrate_direct_search(group_id: int, user_text: str) -> dict[str, Any]:
+async def orchestrate_search(group_id: int, user_text: str, *, route: str) -> dict[str, Any]:
     decision = search_service.decide_search(user_text)
     started = runtime_now()
     response: search_service.SearchResponse | None = None
@@ -1737,10 +1744,14 @@ async def orchestrate_direct_search(group_id: int, user_text: str) -> dict[str, 
         if not WEB_SEARCH_ENABLED:
             status = "disabled"
         else:
-            response = await asyncio.to_thread(
-                WEB_SEARCH_SERVICE.search,
-                search_service.SearchRequest(decision.query, max_results=WEB_SEARCH_MAX_RESULTS),
-            )
+            try:
+                candidate = await asyncio.to_thread(
+                    WEB_SEARCH_SERVICE.search,
+                    search_service.SearchRequest(decision.query, max_results=WEB_SEARCH_MAX_RESULTS),
+                )
+            except Exception:
+                candidate = search_service.SearchResponse(ok=False, error_type="internal_error")
+            response = candidate if isinstance(candidate, search_service.SearchResponse) else search_service.SearchResponse(ok=False, error_type="internal_error")
             status = "ok" if response.ok and response.results else "failed"
     duration_ms = runtime_elapsed_ms(started)
     error_type = str(response.error_type if response is not None else "")
@@ -1748,7 +1759,7 @@ async def orchestrate_direct_search(group_id: int, user_text: str) -> dict[str, 
     cached = bool(response.cached) if response is not None else False
     fields = {
         "group_id": group_id,
-        "route": "direct",
+        "route": route,
         "action": decision.action,
         "reason": decision.reason,
         "status": status,
@@ -1772,7 +1783,15 @@ async def orchestrate_direct_search(group_id: int, user_text: str) -> dict[str, 
     return {"decision": decision, "response": response, "status": status, "context": context, "duration_ms": duration_ms}
 
 
-def build_proactive_prompt(event: dict[str, Any], reasons: list[str]) -> str:
+async def orchestrate_direct_search(group_id: int, user_text: str) -> dict[str, Any]:
+    return await orchestrate_search(group_id, user_text, route="direct")
+
+
+def build_proactive_prompt(
+    event: dict[str, Any],
+    reasons: list[str],
+    external_search_context: str = "状态：本次主动候选无需联网搜索。不要声称搜索过。",
+) -> str:
     group_id = group_id_from_event(event)
     rendered = commands.build_rendered_proactive_prompt(
         group_id=group_id,
@@ -1781,6 +1800,7 @@ def build_proactive_prompt(event: dict[str, Any], reasons: list[str]) -> str:
         recent_context=format_proactive_recent_context(group_id),
         persona=normal_chat_persona_bundle_for_prompt(group_id),
         reasons=reasons,
+        external_search_context=external_search_context,
     )
     log_prompt_render("proactive", group_id, rendered)
     return rendered.text
@@ -2730,9 +2750,18 @@ def _proactive_output_repeats_recent_bot_wording(group_id: int | None, output: s
     )
 
 
-def run_proactive_reply(event: dict[str, Any], reasons: list[str]) -> str:
+def run_proactive_reply(
+    event: dict[str, Any],
+    reasons: list[str],
+    external_search_context: str = "状态：本次主动候选无需联网搜索。不要声称搜索过。",
+) -> str:
     group_id = group_id_from_event(event)
-    raw = generate_text_raw(build_proactive_prompt(event, reasons), group_id=group_id, use_context=False, purpose="proactive_reply")
+    raw = generate_text_raw(
+        build_proactive_prompt(event, reasons, external_search_context=external_search_context),
+        group_id=group_id,
+        use_context=False,
+        purpose="proactive_reply",
+    )
     # 先检测是否需要沉默，再 finalize_reply，避免 finalize_reply 把空输出变成默认回复
     if _proactive_output_should_suppress(raw):
         return ""
@@ -2741,6 +2770,24 @@ def run_proactive_reply(event: dict[str, Any], reasons: list[str]) -> str:
         log({"type": "proactive_repeated_bot_wording_suppressed", "group_id": group_id, "reply_len": len(reply or "")})
         return ""
     return reply
+
+
+def call_run_proactive_reply_compat(event: dict[str, Any], reasons: list[str], external_search_context: str) -> str:
+    """Call legacy two-argument monkeypatches while new runtime passes evidence."""
+    run_callable = run_proactive_reply
+    try:
+        signature = inspect.signature(run_callable)
+    except (TypeError, ValueError):
+        return run_callable(event, reasons, external_search_context)
+    parameters = tuple(signature.parameters.values())
+    context_parameter = next((parameter for parameter in parameters if parameter.name == "external_search_context"), None)
+    if any(parameter.kind is inspect.Parameter.VAR_KEYWORD for parameter in parameters) or (
+        context_parameter is not None and context_parameter.kind is not inspect.Parameter.POSITIONAL_ONLY
+    ):
+        return run_callable(event, reasons, external_search_context=external_search_context)
+    if context_parameter is not None or any(parameter.kind is inspect.Parameter.VAR_POSITIONAL for parameter in parameters):
+        return run_callable(event, reasons, external_search_context)
+    return run_callable(event, reasons)
 
 
 def _model_provider_key(model: str | None, provider: str | None, base_url: str | None = None, api_key_env: str | None = None) -> tuple[str, str, str, str]:
@@ -3898,7 +3945,7 @@ def record_proactive_runtime_result(group_id: int, event: dict[str, Any], proact
     interaction_id = str(perf.get("interaction_id") or "")
     if result.get("proactive_replied"):
         increment_runtime_counter("proactive_replies_sent")
-    elif result.get("ignored") in {"proactive_model_skipped", "proactive_revalidated_blocked", "proactive_revalidated_score_low", "direct_pending", "stale", "duplicate_outbound"}:
+    elif result.get("ignored") in {"proactive_model_skipped", "proactive_revalidated_blocked", "proactive_revalidated_score_low", "proactive_search_disabled", "proactive_search_failed", "direct_pending", "stale", "duplicate_outbound"}:
         increment_runtime_counter("proactive_skipped")
     if suppressed_duplicate:
         pass
@@ -3917,6 +3964,7 @@ def record_proactive_runtime_result(group_id: int, event: dict[str, Any], proact
         reasons=proactive_data.get("reasons", []),
         queue_remaining=result.get("queue_remaining", reply_queue_size(group_id)),
         queue_wait_ms=perf.get("queue_wait_ms", 0),
+        search_ms=perf.get("search_ms", 0),
         generation_ms=perf.get("generation_ms", 0),
         e2e_ms=perf.get("e2e_ms", 0),
         duration_ms=runtime_stats.duration_ms(duration_start),
@@ -4013,6 +4061,7 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
     queue_wait_ms = int(queued_intent.get("_perf_queue_wait_ms") or runtime_elapsed_ms(queued_intent.get("_perf_enqueued_at")))
     event_received_at = queued_intent.get("_perf_event_received_at")
     generation_ms = 0
+    search_ms = 0
     perf: dict[str, Any] = {"interaction_id": interaction_id, "queue_wait_ms": queue_wait_ms, "event_received_at": event_received_at}
     perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
     queue_skip_reason = proactive_queue_skip_reason(group_id, queued_intent)
@@ -4053,6 +4102,24 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
             perf=perf,
         )
     proactive = revalidated
+    proactive_user_text = message_to_text(event.get("message"), include_at=False)
+    search_result = await orchestrate_search(group_id, proactive_user_text, route="proactive")
+    search_ms = int(search_result.get("duration_ms") or 0)
+    perf["search_ms"] = search_ms
+    search_decision = search_result.get("decision")
+    if getattr(search_decision, "action", "answer") == "search" and search_result.get("status") != "ok":
+        search_status = str(search_result.get("status") or "failed")
+        return complete_proactive_skip(
+            group_id,
+            event,
+            proactive,
+            result_reason="proactive_search_disabled" if search_status == "disabled" else "proactive_search_failed",
+            analysis_reason="search_unavailable",
+            blocked=search_status,
+            phase="search",
+            duration_start=start,
+            perf=perf,
+        )
     content_analysis_log(
         "proactive_generation_start",
         group_id,
@@ -4065,7 +4132,12 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
         queue_size=reply_queue_size(group_id),
     )
     generation_start = runtime_now()
-    reply = await asyncio.to_thread(run_proactive_reply, event, proactive.get("reasons", []))
+    reply = await asyncio.to_thread(
+        call_run_proactive_reply_compat,
+        event,
+        proactive.get("reasons", []),
+        str(search_result.get("context") or ""),
+    )
     generation_ms = runtime_elapsed_ms(generation_start)
     perf["generation_ms"] = generation_ms
     perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)

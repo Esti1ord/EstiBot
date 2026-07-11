@@ -600,6 +600,8 @@ def _skip_status(fields: dict[str, Any]) -> str:
         "proactive_model_skipped",
         "proactive_revalidated_blocked",
         "proactive_revalidated_score_low",
+        "proactive_search_disabled",
+        "proactive_search_failed",
         "duplicate_suppressed",
         "skipped",
     }

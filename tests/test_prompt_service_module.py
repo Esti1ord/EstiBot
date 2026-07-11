@@ -134,7 +134,7 @@ def test_build_direct_prompt_renders_existing_direct_guidance():
     assert "<SILENT>" not in prompt
     assert "## 外部搜索状态与证据" in prompt
     assert "来源：external_search" in prompt
-    assert "any-search-skill" not in prompt
+    assert "内部 skill/工具" in prompt
     assert "内部 skill/工具" in prompt
     assert "本地上下文" in prompt
     assert "无需搜索" in prompt
@@ -204,6 +204,7 @@ def test_build_proactive_prompt_request_sections_and_metadata():
         "runtime_date",
         "summary_context",
         "recent_context",
+        "external_search",
         "decision_strategy",
         "trigger_reasons",
         "proactive_examples",
@@ -211,6 +212,7 @@ def test_build_proactive_prompt_request_sections_and_metadata():
     ]
     metadata = {section.key: (section.source, section.priority) for section in request.sections}
     assert metadata["recent_context"] == ("recent_context", "critical")
+    assert metadata["external_search"] == ("external_search", "high")
     assert metadata["decision_strategy"] == ("runtime_policy", "high")
     assert metadata["summary_context"] == ("generated_summary", "low")
     assert metadata["trigger_reasons"] == ("internal_diagnostic", "low")
@@ -254,18 +256,17 @@ def test_build_proactive_prompt_renders_silent_contract_once():
     assert prompt.count("<SILENT>") == 1
     assert "空输出是正确的" not in prompt
     assert "不要解释沉默原因或输出规则" in prompt
-    assert "any-search-skill" in prompt
+    assert "内部 skill/工具" in prompt
+    assert "## 外部搜索状态与证据" in prompt
+    assert "来源：external_search" in prompt
     assert "触发信号只代表候选热度，不代表必须发言" in prompt
     assert "主动判断话题插入性" in prompt
     assert "没有自然插入点、没有值得补的一句" in prompt
-    assert "不要为了搜索而搜索" in prompt
-    assert "同一次生成" in prompt
-    assert "查找中" in prompt
-    assert "等下告诉你" in prompt
-    assert "不要先发" in prompt
-    assert "不要让搜索能力提高插话积极性" in prompt
-    assert "工具不可用、超时、失败或证据不足" in prompt
-    assert "不要假装查过或凭印象编造" in prompt
+    assert "主动插话二次评分确认有自然接话点之后" in prompt
+    assert "搜索能力不能提高插话积极性" in prompt
+    assert "桥接服务会直接取消本次主动发言" in prompt
+    assert "搜索中间态承诺" in prompt
+    assert "不要声称查过" in prompt
     assert "主动发言一般只接纯闲聊" not in prompt
     assert "不要声称已联网、已实时查询或已查官方结果" not in prompt
 
@@ -388,7 +389,7 @@ def test_direct_fast_profile_reduces_prompt_while_preserving_required_sections()
     assert "style_examples" not in fast.section_keys
     assert "## 输出要求" in fast.text
     assert fast.text.rstrip().endswith("只输出要发到群里的正文。")
-    assert "any-search-skill" not in fast.text
+    assert "内部 skill/工具" in fast.text
     assert "桥接服务在本次生成前完成" in fast.text
     assert "中间态承诺" in fast.text
     assert "外部事实或数值/排名/规模/金额/流水/收入/增长率" in fast.text

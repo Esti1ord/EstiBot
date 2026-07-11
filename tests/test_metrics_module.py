@@ -169,6 +169,24 @@ def test_metrics_expose_web_search_outcomes_without_query_or_url_labels():
     assert "secret.example" not in rendered
     assert "group_id" not in rendered
 
+
+def test_metrics_preserve_proactive_search_skip_reasons():
+    metrics.observe_runtime_stat(
+        "proactive_reply_result",
+        {
+            "ok": True,
+            "skipped": True,
+            "ignored": "proactive_search_failed",
+            "search_ms": 120,
+        },
+    )
+
+    rendered = metrics.generate_latest()
+
+    assert 'qq_hermes_replies_total{status="proactive_search_failed",type="proactive"} 1' in rendered
+    assert 'qq_hermes_proactive_skips_total{status="proactive_search_failed"} 1' in rendered
+    assert 'component="search",status="proactive_search_failed",type="proactive"' in rendered
+
 def test_metrics_drop_unsafe_or_high_cardinality_labels_and_values():
     metrics._registry.counter(  # noqa: SLF001 - focused safety regression for the lightweight exporter
         "messages_total",

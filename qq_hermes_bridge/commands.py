@@ -89,6 +89,7 @@ def build_rendered_proactive_prompt(
     recent_context: str,
     persona: str,
     reasons: list[str],
+    external_search_context: str = "状态：本次主动候选无需联网搜索。不要声称搜索过。",
 ) -> prompt_service.RenderedPrompt:
     return prompt_service.build_rendered_proactive_prompt(
         group_id=group_id,
@@ -97,6 +98,7 @@ def build_rendered_proactive_prompt(
         recent_context=recent_context,
         persona=persona,
         reasons=reasons,
+        external_search_context=external_search_context,
     )
 
 
