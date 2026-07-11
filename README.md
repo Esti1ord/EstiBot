@@ -62,7 +62,7 @@ qq-hermes/
 ├── bridge.py                      # 兼容入口：exec qq_hermes_bridge/runtime.py，保留 bridge:app
 ├── qq_hermes_bridge/              # 主要业务模块
 │   ├── runtime.py                 # FastAPI app、路由和运行时编排
-│   ├── config.py                  # typed 配置加载器（flat Config）
+│   ├── model_routing.py           # 文本 / OCR 模型路由配置解析
 │   ├── metrics.py                 # dependency-free Prometheus 文本指标
 │   ├── onebot.py                  # OneBot 消息段、@、reply 解析
 │   ├── handlers.py                # 路由决策：命令、direct、proactive
@@ -85,10 +85,6 @@ qq-hermes/
 │   ├── sync_people_from_qqdocs.py # 腾讯文档同步
 │   └── ...
 ├── tests/                         # pytest 测试
-├── docs/                          # 设计文档和实施计划
-│   └── superpowers/
-│       ├── specs/                 # PromptService 设计规范
-│       └── plans/                 # 实施计划
 ├── groups/                        # 群配置目录（私有，不提交）
 │   ├── _templates/                # 配置模板
 │   │   └── base_persona.md.example
@@ -121,7 +117,7 @@ qq-hermes/
 
 - **入口兼容**：根目录 `bridge.py` 是很薄的兼容 shim，继续支持 `bridge:app` 和旧测试 monkeypatch globals
 - **运行时实现**：FastAPI app、路由、队列 worker 和运行时编排在 `qq_hermes_bridge/runtime.py`
-- **配置和指标**：`qq_hermes_bridge/config.py` 提供 typed config scaffold；`qq_hermes_bridge/metrics.py` 提供内容安全的 Prometheus 文本导出
+- **配置和指标**：`qq_hermes_bridge/model_routing.py` 统一解析文本与 OCR 模型路由；`qq_hermes_bridge/metrics.py` 提供内容安全的 Prometheus 文本导出
 - **测试覆盖**：pytest 覆盖主要功能模块，包括 runtime stats 和 `/metrics`
 - **配置隔离**：群资料、日志、登录态都在 `.gitignore` 中
 - **模板提供**：`.env.example` 和 `groups/_templates/` 提供配置起点
@@ -657,7 +653,6 @@ SELF_LEARNING_MAX_MESSAGE_CHARS=300
 SELF_LEARNING_MAX_SAMPLES_PER_GROUP=500
 SELF_LEARNING_RETENTION_DAYS=30
 SELF_LEARNING_MAX_PROMPT_CHARS=500
-SELF_LEARNING_MIN_COUNT_FOR_PROMPT=3
 SELF_LEARNING_DATA_FILENAME=self_learning.json
 ```
 
@@ -956,8 +951,6 @@ OCR_INCLUDE_IN_PROMPT=true
 OCR_DIRECT_PROMPT_WAIT_MS=1200
 OCR_INCLUDE_IN_CONTEXT=true
 OCR_PERSIST_TEXT_IN_CONTEXT=false
-OCR_LOG_TEXT=false
-OCR_LOG_IMAGE_URLS=false
 ```
 
 模式：
@@ -1047,7 +1040,6 @@ grep '"stat": "runtime_summary"' /home/roxy/qq-hermes/logs/runtime_stats.jsonl |
 RUNTIME_STATS_ENABLED=true
 RUNTIME_STATS_FILE=/home/roxy/qq-hermes/logs/runtime_stats.jsonl
 PERF_OBS_ENABLED=true
-PERF_OBS_DETAIL_LEVEL=standard
 PERF_OBS_SAMPLE_RATE=1.0
 ```
 
@@ -1055,7 +1047,7 @@ PERF_OBS_SAMPLE_RATE=1.0
 
 这是普通运行事件日志，会记录路由、下载、识图、发送、prompt section 元数据等事件摘要。它适合配合 systemd 日志看“某个时间点发生了什么”，但仍然不应该当成内容审计日志使用。
 
-为保持内容安全，Bridge 不会把原始 prompt、OCR 文本、完整图片 URL、API key、token 或完整 provider 响应写进普通运行日志；prompt 诊断只记录 section key、source、priority、字符数和截断情况。`OCR_LOG_TEXT`、`OCR_LOG_IMAGE_URLS` 作为旧配置项保留但不再开启 raw 内容日志。
+为保持内容安全，Bridge 不会把原始 prompt、OCR 文本、完整图片 URL、API key、token 或完整 provider 响应写进普通运行日志；prompt 诊断只记录 section key、source、priority、字符数和截断情况。该安全边界不可通过环境变量关闭。
 
 排障时可重点看这些安全事件名：
 
@@ -1326,8 +1318,7 @@ SELF_LEARNING_ALLOWED_GROUP_IDS=<group_id>
 2. 消息是否是普通用户消息，而不是 bot 自己的回复；
 3. 消息是否被过滤为命令、链接、CQ 图片码、过短、过长或疑似敏感内容；
 4. `groups/<group_id>/self_learning.json` 是否能由 bridge 进程写入；
-5. 是否已达到 `SELF_LEARNING_MIN_COUNT_FOR_PROMPT`，未达到时 prompt 会显示暂无学习提示；
-6. 本次是否是 direct 回复，主动发言 proactive 不注入 self-learning 提示。
+5. 本次是否是 direct 回复，主动发言 proactive 不注入 self-learning 提示。
 
 `self_learning.json` 属于群聊派生数据，排障时不要贴到公开 issue 或提交到仓库。
 

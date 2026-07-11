@@ -35,7 +35,6 @@ class SelfLearningConfig:
     max_samples_per_group: int
     retention_days: int
     max_prompt_chars: int
-    min_count_for_prompt: int
     data_filename: str = "self_learning.json"
 
 

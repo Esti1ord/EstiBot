@@ -23,11 +23,9 @@ def test_output_is_fallback_matches_common_bad_fallbacks():
     for output in fallback_outputs:
         assert model_output.output_is_fallback(output)
         assert model_output.proactive_output_should_suppress(output)
-        assert model_output.proactive_output_is_fallback(output)
 
     assert not model_output.output_is_fallback("笑死 这个说法太河南服务器了")
     assert not model_output.proactive_output_should_suppress("笑死 这个说法太河南服务器了")
-    assert not model_output.proactive_output_is_fallback("笑死 这个说法太河南服务器了")
 
 
 def test_proactive_silence_decision_suppresses_markers_and_meta_outputs():
@@ -97,5 +95,5 @@ def test_proactive_silence_rationale_is_suppressed():
     leaked = "空的输出是正确的——这个主动发言判断的结果就是当前话题已经是持续讨论 群友之间在不断回应，所以没有新的接话点不需要再输出什么了"
 
     assert model_output.proactive_output_should_suppress(leaked)
-    assert model_output.proactive_output_is_silence_rationale(leaked)
+    assert model_output.proactive_output_is_silence_decision(leaked)
     assert not model_output.output_is_fallback(leaked)

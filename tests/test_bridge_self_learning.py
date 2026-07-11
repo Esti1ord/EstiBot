@@ -26,7 +26,6 @@ def make_config(**overrides):
         "max_samples_per_group": 20,
         "retention_days": 30,
         "max_prompt_chars": 300,
-        "min_count_for_prompt": 1,
         "data_filename": "self_learning.json",
     }
     values.update(overrides)

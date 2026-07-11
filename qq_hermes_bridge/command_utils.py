@@ -20,14 +20,5 @@ def has_slash_command(text: str, command: str) -> bool:
     return bool(re.search(rf"(?:^|\s)/{re.escape(command)}(?:\s|$)", normalized, flags=re.IGNORECASE))
 
 
-def slash_command_query(text: str, command: str) -> str:
-    normalized = normalized_command_text(text)
-    normalized = re.sub(r"^@\S+\s+", "", normalized)
-    match = re.search(rf"(?:^|\s)/{re.escape(command)}(?:\s|$)", normalized, flags=re.IGNORECASE)
-    if not match:
-        return normalized.strip()
-    return normalized[match.end():].strip()
-
-
 def is_context_command(text: str) -> bool:
     return has_slash_command(text, "context")

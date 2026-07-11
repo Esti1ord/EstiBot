@@ -57,14 +57,6 @@ def is_night_time(
     return cur >= start or cur < end
 
 
-def decay_score(state: dict[str, Any], *, now: float, decay_per_minute: float) -> None:
-    last = float(state.get("last_decay_at") or now)
-    elapsed_minutes = max(0.0, (now - last) / 60.0)
-    if elapsed_minutes:
-        state["score"] = max(0.0, float(state.get("score", 0.0)) - elapsed_minutes * decay_per_minute)
-    state["last_decay_at"] = now
-
-
 def prune_recent_activity(
     activity: deque[dict[str, Any]],
     *,

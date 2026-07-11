@@ -252,11 +252,9 @@ def test_direct_ocr_context_can_select_strong_profile_without_leaking_stats(monk
     assert "SECRET_OCR_CONTEXT_123" not in rendered_stats
 
 
-def test_ocr_runtime_logs_do_not_leak_text_or_image_urls_when_debug_flags_set(monkeypatch):
+def test_ocr_runtime_logs_do_not_leak_text_or_image_urls(monkeypatch):
     bridge = load_bridge_module()
     configure_bridge(bridge)
-    bridge.OCR_LOG_TEXT = True
-    bridge.OCR_LOG_IMAGE_URLS = True
     logs = []
 
     monkeypatch.setattr(bridge, "log", lambda event: logs.append(event))

@@ -549,7 +549,6 @@ DIRECT_PROMPT_PROFILE: str  # "fast" | "rich" | "auto"
 DIRECT_PROMPT_TOTAL_BUDGET_CHARS: int
 DIRECT_COALESCE_WINDOW_MS: int
 PERF_OBS_SAMPLE_RATE: float
-PERF_OBS_DETAIL_LEVEL: str  # "basic" | "detailed"
 OCR_DIRECT_PROMPT_WAIT_MS: int
 
 prompt_service.normalize_direct_prompt_profile(profile: object) -> str
@@ -586,7 +585,6 @@ Environment keys:
 | `DIRECT_PROMPT_TOTAL_BUDGET_CHARS` | `6500` | Hard total rendered direct prompt budget; non-critical optional sections may shrink to zero, but critical current-message content is preserved |
 | `DIRECT_COALESCE_WINDOW_MS` | `0` | Optional same-sender direct burst coalescing window; `0` disables it and restores one-direct-intent-per-message behavior |
 | `PERF_OBS_SAMPLE_RATE` | implementation default | Probabilistic sampling for safe detailed perf stats; never changes content-safety filtering |
-| `PERF_OBS_DETAIL_LEVEL` | implementation default | `basic` logs timings/counts only; `detailed` may add section chars, truncation flags, queue depths, and config profile labels |
 | `OCR_DIRECT_PROMPT_WAIT_MS` | implementation default | Maximum wait before direct prompt construction proceeds without OCR or takes the controlled image-required slow/notice path |
 
 Runtime stats and metrics contracts:

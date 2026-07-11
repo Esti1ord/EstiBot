@@ -82,37 +82,6 @@ def test_delete_session_cmd_uses_hermes_sessions_delete_yes():
     ]
 
 
-def test_session_delete_log_event_summarizes_success_and_clips_output():
-    event = hermes_runtime.session_delete_log_event(
-        session_id="abc123",
-        reason="autocompact_threshold",
-        returncode=0,
-        stdout="x" * 600,
-        stderr="e" * 600,
-    )
-
-    assert event == {
-        "type": "hermes_session_deleted",
-        "session_id": "abc123",
-        "reason": "autocompact_threshold",
-        "returncode": 0,
-        "stdout": "x" * 500,
-        "stderr": "e" * 500,
-    }
-
-
-def test_session_delete_log_event_summarizes_failure():
-    event = hermes_runtime.session_delete_log_event(
-        session_id="abc123",
-        reason="autocompact_threshold",
-        returncode=1,
-        stdout="nope",
-        stderr="bad",
-    )
-
-    assert event["type"] == "hermes_session_delete_error"
-    assert event["stdout"] == "nope"
-    assert event["stderr"] == "bad"
 
 
 def test_session_needs_compaction_uses_message_and_body_thresholds():

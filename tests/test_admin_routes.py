@@ -393,7 +393,6 @@ def configure_memory_admin_bridge(bridge, tmp_path, group_id=975688631):
         max_samples_per_group=20,
         retention_days=30,
         max_prompt_chars=500,
-        min_count_for_prompt=1,
         data_filename="self_learning.json",
     )
 

@@ -289,21 +289,3 @@ def session_summary_prompt(group_id: int, *, summaries: str, recent: str, max_ch
 
 def delete_session_cmd(hermes_bin: str, session_id: str) -> list[str]:
     return [hermes_bin, "sessions", "delete", "--yes", session_id]
-
-
-def session_delete_log_event(
-    *,
-    session_id: str,
-    reason: str,
-    returncode: int,
-    stdout: str,
-    stderr: str,
-) -> dict[str, object]:
-    return {
-        "type": "hermes_session_deleted" if returncode == 0 else "hermes_session_delete_error",
-        "session_id": session_id,
-        "reason": reason,
-        "returncode": returncode,
-        "stdout": (stdout or "")[-500:],
-        "stderr": (stderr or "")[-500:],
-    }

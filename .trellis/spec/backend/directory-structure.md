@@ -19,8 +19,7 @@ qq-hermes/
 ├── bridge.py                 # thin compatibility shim; keeps bridge:app imports working
 ├── qq_hermes_bridge/
 │   ├── runtime.py            # FastAPI app, routes, queue workers, runtime globals
-│   ├── config.py             # typed flat Config loader scaffold
-│   ├── model_routing.py       # single-source typed text/direct/OCR routing loader
+│   ├── model_routing.py      # single-source typed text/direct/OCR routing loader
 │   ├── metrics.py            # dependency-free Prometheus text exporter
 │   ├── app_helpers.py        # request auth and health response helpers
 │   ├── handlers.py           # routing decisions
@@ -36,8 +35,14 @@ qq-hermes/
 ## Module Organization
 
 - Put new reusable business logic in focused `qq_hermes_bridge/*.py` modules.
-- Keep text/direct/OCR env alias parsing in `model_routing.py`; `runtime.py` and
-  `config.py` consume its resolved object and must not maintain duplicate chains.
+- Keep text/direct/OCR env alias parsing in `model_routing.py`; `runtime.py`
+  consumes its resolved object and must not maintain duplicate chains.
+- `ModelRoutingConfig` is the only typed whole-route configuration object. Do not
+  add a second flat configuration mirror unless production code consumes it;
+  tests must target the canonical loader and actual runtime globals.
+- Do not keep forwarding wrappers solely so tests can call historical names.
+  Preserve a compatibility wrapper only when production code, an operational
+  script, or an explicit external contract still depends on it.
 - Keep root `bridge.py` thin. Do not add runtime logic there.
 - Keep FastAPI routes and global runtime state in `qq_hermes_bridge/runtime.py`
   until an app-context refactor replaces the current globals.
@@ -142,8 +147,8 @@ source file lives under `qq_hermes_bridge/runtime.py`.
 
 - Module files use lowercase snake_case.
 - Runtime env globals in `runtime.py` remain uppercase for compatibility.
-- `Config` dataclass fields in `config.py` use lowercase snake_case matching the
-  old uppercase names one-to-one.
+- Model-routing dataclass fields use lowercase snake_case; runtime compatibility
+  globals remain uppercase.
 
 ---
 

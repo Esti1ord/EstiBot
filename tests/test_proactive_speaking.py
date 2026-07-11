@@ -33,7 +33,6 @@ def configure_proactive(bridge):
     bridge.PROACTIVE_DAILY_LIMIT_PER_GROUP = 8
     bridge.PROACTIVE_RATE_LIMIT_WINDOW_SECONDS = 60.0
     bridge.PROACTIVE_RATE_LIMIT_MAX_REPLIES = 6
-    bridge.PROACTIVE_DECAY_PER_MINUTE = 1.0
     bridge.PROACTIVE_BURST_WINDOW_SECONDS = 20.0
     bridge.PROACTIVE_BURST_MESSAGE_THRESHOLD = 6
     bridge.PROACTIVE_BURST_USER_THRESHOLD = 3
@@ -855,4 +854,3 @@ def test_parse_group_thresholds_env_format():
     parsed = bridge.parse_group_float_map("781423661=999,975688631:16, bad, 123=oops")
 
     assert parsed == {781423661: 999.0, 975688631: 16.0}
-

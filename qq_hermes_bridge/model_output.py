@@ -191,11 +191,6 @@ def proactive_output_is_silence_decision(output: str) -> bool:
     )
 
 
-def proactive_output_is_silence_rationale(output: str) -> bool:
-    """Backward-compatible name for proactive silence-decision suppression."""
-    return proactive_output_is_silence_decision(output)
-
-
 def output_is_fallback(output: str) -> bool:
     clean = matching.compact_text_key(output, remove_punctuation=False, lower=False)
     if not clean:
@@ -205,11 +200,6 @@ def output_is_fallback(output: str) -> bool:
 
 def proactive_output_should_suppress(output: str) -> bool:
     return output_is_fallback(output) or proactive_output_is_silence_decision(output)
-
-
-def proactive_output_is_fallback(output: str) -> bool:
-    """Backward-compatible wrapper for proactive output suppression."""
-    return proactive_output_should_suppress(output)
 
 
 def normalize_repetition_text(text: str) -> str:

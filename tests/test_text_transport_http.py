@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 import subprocess
 
-from qq_hermes_bridge import config as bridge_config, model_routing
+from qq_hermes_bridge import model_routing
 
 
 BRIDGE_PATH = Path(__file__).resolve().parents[1] / "bridge.py"
@@ -44,18 +44,19 @@ def configure_http_routes(bridge):
     bridge.DIRECT_CHAT_MODEL_API_KEY_ENV = ""
 
 
-def test_text_transport_normalization_and_typed_config(tmp_path, monkeypatch):
+def test_text_transport_normalization_and_runtime_session_state(monkeypatch):
     assert model_routing.normalize_text_model_transport(" HTTP ") == "http"
     assert model_routing.normalize_text_model_transport("auto") == "auto"
     assert model_routing.normalize_text_model_transport("unsupported") == "auto"
 
     monkeypatch.setenv("TEXT_MODEL_TRANSPORT", "http")
     monkeypatch.setenv("HERMES_GROUP_SESSIONS_ENABLED", "true")
-    loaded = bridge_config.load_config(tmp_path)
+    routing = model_routing.load_model_routing_config()
+    bridge = load_bridge_module()
 
-    assert loaded.model_routing.text_model_transport == "http"
-    assert loaded.text_model_transport == "http"
-    assert loaded.hermes_group_sessions_enabled is False
+    assert routing.text_model_transport == "http"
+    assert bridge.TEXT_MODEL_TRANSPORT == "http"
+    assert bridge.HERMES_GROUP_SESSIONS_ENABLED is False
 
 
 def test_strict_http_primary_and_fallback_never_use_cli(monkeypatch):

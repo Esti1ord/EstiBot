@@ -14,15 +14,13 @@ import inspect
 import ipaddress
 import json
 import os
-import re
 import subprocess
 import time
 from collections import deque
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote_plus
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
@@ -44,10 +42,6 @@ LOG_FILE = LOG_DIR / "bridge.log"
 
 def load_dotenv(path: Path) -> None:
     config_utils.load_dotenv(path)
-
-
-def _env_first(*names: str, default: str = "") -> str:
-    return config_utils.env_first(*names, default=default)
 
 
 load_dotenv(BASE_DIR / ".env")
@@ -150,8 +144,6 @@ OCR_INCLUDE_IN_PROMPT = config_utils.parse_bool(os.getenv("OCR_INCLUDE_IN_PROMPT
 OCR_DIRECT_PROMPT_WAIT_MS = max(0, int(os.getenv("OCR_DIRECT_PROMPT_WAIT_MS", "1200")))
 OCR_INCLUDE_IN_CONTEXT = config_utils.parse_bool(os.getenv("OCR_INCLUDE_IN_CONTEXT", "true"))
 OCR_PERSIST_TEXT_IN_CONTEXT = config_utils.parse_bool(os.getenv("OCR_PERSIST_TEXT_IN_CONTEXT", "false"))
-OCR_LOG_TEXT = config_utils.parse_bool(os.getenv("OCR_LOG_TEXT", "false"))
-OCR_LOG_IMAGE_URLS = config_utils.parse_bool(os.getenv("OCR_LOG_IMAGE_URLS", "false"))
 OCR_MODEL = MODEL_ROUTING_CONFIG.primary_image_model
 OCR_HERMES_PROVIDER = MODEL_ROUTING_CONFIG.primary_image_hermes_provider
 OCR_PROVIDER_BASE_URL = MODEL_ROUTING_CONFIG.primary_image_base_url
@@ -176,7 +168,6 @@ SELF_LEARNING_MAX_MESSAGE_CHARS = int(os.getenv("SELF_LEARNING_MAX_MESSAGE_CHARS
 SELF_LEARNING_MAX_SAMPLES_PER_GROUP = int(os.getenv("SELF_LEARNING_MAX_SAMPLES_PER_GROUP", "500"))
 SELF_LEARNING_RETENTION_DAYS = int(os.getenv("SELF_LEARNING_RETENTION_DAYS", "30"))
 SELF_LEARNING_MAX_PROMPT_CHARS = int(os.getenv("SELF_LEARNING_MAX_PROMPT_CHARS", "500"))
-SELF_LEARNING_MIN_COUNT_FOR_PROMPT = int(os.getenv("SELF_LEARNING_MIN_COUNT_FOR_PROMPT", "3"))
 SELF_LEARNING_DATA_FILENAME = os.getenv("SELF_LEARNING_DATA_FILENAME", "self_learning.json").strip() or "self_learning.json"
 SELF_LEARNING_CONFIG = self_learning.SelfLearningConfig(
     enabled=SELF_LEARNING_ENABLED,
@@ -188,7 +179,6 @@ SELF_LEARNING_CONFIG = self_learning.SelfLearningConfig(
     max_samples_per_group=SELF_LEARNING_MAX_SAMPLES_PER_GROUP,
     retention_days=SELF_LEARNING_RETENTION_DAYS,
     max_prompt_chars=SELF_LEARNING_MAX_PROMPT_CHARS,
-    min_count_for_prompt=SELF_LEARNING_MIN_COUNT_FOR_PROMPT,
     data_filename=SELF_LEARNING_DATA_FILENAME,
 )
 CONTENT_ANALYSIS_LOG_ENABLED = analysis_log_utils.enabled_from_env(os.getenv("CONTENT_ANALYSIS_LOG_ENABLED", "false"))
@@ -206,12 +196,7 @@ PROMETHEUS_ENABLED = config_utils.parse_bool(os.getenv("PROMETHEUS_ENABLED", "tr
 PROMETHEUS_INCLUDE_GROUP_ID_LABEL = config_utils.parse_bool(os.getenv("PROMETHEUS_INCLUDE_GROUP_ID_LABEL", "false"))
 metrics.configure(enabled=PROMETHEUS_ENABLED, include_group_id_label=PROMETHEUS_INCLUDE_GROUP_ID_LABEL)
 PERF_OBS_ENABLED = config_utils.parse_bool(os.getenv("PERF_OBS_ENABLED", "true"))
-PERF_OBS_DETAIL_LEVEL = runtime_stats.normalize_label(os.getenv("PERF_OBS_DETAIL_LEVEL", "standard"), default="standard")
 PERF_OBS_SAMPLE_RATE = max(0.0, min(1.0, float(os.getenv("PERF_OBS_SAMPLE_RATE", "1.0"))))
-PERF_OBS_SLOW_REPLY_MS = int(os.getenv("PERF_OBS_SLOW_REPLY_MS", "15000"))
-PERF_OBS_SLOW_HERMES_MS = int(os.getenv("PERF_OBS_SLOW_HERMES_MS", "10000"))
-PERF_OBS_SLOW_SEND_MS = int(os.getenv("PERF_OBS_SLOW_SEND_MS", "3000"))
-PERF_OBS_SLOW_OCR_MS = int(os.getenv("PERF_OBS_SLOW_OCR_MS", "8000"))
 PERF_OBS_INTERACTION_TTL_SECONDS = float(os.getenv("PERF_OBS_INTERACTION_TTL_SECONDS", "3600"))
 PERF_OBS_MAX_INTERACTIONS = int(os.getenv("PERF_OBS_MAX_INTERACTIONS", "2000"))
 JRRP_STATE_FILE = Path(os.getenv("JRRP_STATE_FILE", str(LOG_DIR / "jrrp_state.json")))
@@ -228,7 +213,6 @@ PROACTIVE_ENABLED = os.getenv("PROACTIVE_ENABLED", "true").lower() in {"1", "tru
 PROACTIVE_TRIGGER_THRESHOLD = float(os.getenv("PROACTIVE_TRIGGER_THRESHOLD", "70"))
 PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP = parse_group_float_map(os.getenv("PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP", ""))
 PROACTIVE_GROUP_COOLDOWN_SECONDS = float(os.getenv("PROACTIVE_GROUP_COOLDOWN_SECONDS", "900"))
-PROACTIVE_DECAY_PER_MINUTE = float(os.getenv("PROACTIVE_DECAY_PER_MINUTE", "1"))
 PROACTIVE_DAILY_LIMIT_PER_GROUP = int(os.getenv("PROACTIVE_DAILY_LIMIT_PER_GROUP", "8"))
 PROACTIVE_RATE_LIMIT_WINDOW_SECONDS = float(os.getenv("PROACTIVE_RATE_LIMIT_WINDOW_SECONDS", "60"))
 PROACTIVE_RATE_LIMIT_MAX_REPLIES = int(os.getenv("PROACTIVE_RATE_LIMIT_MAX_REPLIES", "6"))
@@ -442,14 +426,6 @@ def interaction_e2e_ms(interaction_id: str | None, fallback_start: float | None 
     if interaction_id and interaction_id in _interaction_started_at:
         return runtime_elapsed_ms(_interaction_started_at.get(interaction_id))
     return runtime_elapsed_ms(fallback_start)
-
-
-def interaction_safe_fields(event: dict[str, Any], interaction_id: str) -> dict[str, Any]:
-    return {
-        "interaction_id": interaction_id,
-        "group_id": group_id_from_event(event),
-        "user_hash": runtime_user_hash(event.get("user_id")),
-    }
 
 
 def runtime_route_decision(route: str, **fields: Any) -> None:
@@ -706,17 +682,6 @@ def proactive_reply_times_for_group(group_id: int) -> deque[float]:
     if group_id not in _proactive_reply_times_by_group:
         _proactive_reply_times_by_group[group_id] = deque(maxlen=max(1, PROACTIVE_RATE_LIMIT_MAX_REPLIES))
     return _proactive_reply_times_by_group[group_id]
-
-
-def reply_queue_for_group(group_id: int, kind: str = "direct") -> deque[dict[str, Any]]:
-    return reply_queue.queue_for_group(
-        group_id,
-        queues=_reply_queue_by_group,
-        max_pending_replies=MAX_PENDING_REPLIES,
-        proactive_rate_limit_max_replies=PROACTIVE_RATE_LIMIT_MAX_REPLIES,
-        kind=kind,
-        max_pending_direct_replies=MAX_PENDING_DIRECT_REPLIES,
-    )
 
 
 def reply_lock_for_group(group_id: int) -> asyncio.Lock:
@@ -1370,10 +1335,6 @@ def format_context_summaries(group_id: int | None = None) -> str:
     )
 
 
-def _format_context_item(idx: int, item: dict[str, Any], weight: str | None = None) -> list[str]:
-    return context_store.format_context_item(idx, item, weight)
-
-
 def format_recent_context(group_id: int | None = None) -> str:
     """格式化指定群最近群聊上下文；为空时给出明确说明。"""
     return context_store.format_recent_context(
@@ -1424,14 +1385,6 @@ def load_jrrp_results() -> dict[str, Any]:
     )
 
 
-def _jrrp_pick(options: Any, seed: str, salt: str) -> str:
-    return jrrp.pick_option(options, seed, salt)
-
-
-def jrrp_level_for_score(results: dict[str, Any], score: int) -> dict[str, Any]:
-    return jrrp.level_for_score(results, score)
-
-
 def build_jrrp_reply(user_id: Any, nickname: str = "", now: datetime | None = None) -> tuple[str, bool]:
     return jrrp.build_jrrp_reply(
         user_id,
@@ -1443,18 +1396,6 @@ def build_jrrp_reply(user_id: Any, nickname: str = "", now: datetime | None = No
     )
 
 
-def _normalized_command_text(text: str) -> str:
-    return command_utils.normalized_command_text(text)
-
-
-def _has_slash_command(text: str, command: str) -> bool:
-    return command_utils.has_slash_command(text, command)
-
-
-def _slash_command_query(text: str, command: str) -> str:
-    return command_utils.slash_command_query(text, command)
-
-
 def is_context_command(text: str) -> bool:
     """用户显式请求查看本群本地上下文缓存。"""
     return command_utils.is_context_command(text)
@@ -1462,14 +1403,6 @@ def is_context_command(text: str) -> bool:
 
 def is_context_command_bot_output(item: dict[str, Any]) -> bool:
     return commands.is_context_command_bot_output(item, reply_prefix=REPLY_PREFIX)
-
-
-def _clip_context_line(text: Any, limit: int = 80) -> str:
-    return commands.clip_context_line(text, limit)
-
-
-def _append_context_line_with_budget(lines: list[str], line: str, budget: int) -> bool:
-    return commands.append_context_line_with_budget(lines, line, budget)
 
 
 def build_context_command_reply(group_id: int | None) -> str:
@@ -1496,10 +1429,6 @@ def is_night_time(now: float | None = None) -> bool:
         night_start=PROACTIVE_NIGHT_START,
         night_end=PROACTIVE_NIGHT_END,
     )
-
-
-def decay_proactive_score(state: dict[str, Any], now: float) -> None:
-    proactive.decay_score(state, now=now, decay_per_minute=PROACTIVE_DECAY_PER_MINUTE)
 
 
 def proactive_current_activity(group_id: int, now: float | None = None) -> list[dict[str, Any]]:
@@ -3324,10 +3253,6 @@ def remember_successful_outbound(group_id: int, message: str, now: float | None 
     )
 
 
-def should_suppress_duplicate_outbound(group_id: int, message: str, now: float | None = None, window: float = 30.0) -> bool:
-    return is_recent_duplicate_outbound(group_id, message, now=now, window=window)
-
-
 async def reserve_outbound_attempt(group_id: int, message: str, duplicate_window: float = 30.0) -> tuple[str, bool]:
     key = _outbound_key(message)
     async with _outbound_lock:
@@ -3515,14 +3440,12 @@ async def wait_direct_ocr_task(queued_intent: dict[str, Any], *, wait_ms: int) -
     return {"media_context": media_context, "included": included, "status": status, "wait_ms": actual_wait_ms}
 
 async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, Any]) -> dict[str, Any]:
-    global _last_reply_at
     event = queued_intent.get("event") or {}
     user_text = str(queued_intent.get("user_text") or "")
     prompt_user_text = reply_queue.coalesced_user_text_for_prompt(queued_intent, default=user_text)
     media_context = str(queued_intent.get("media_context") or "（当前消息没有图片识别结果）")
     ocr_prompt_wait: dict[str, Any] = {"included": False, "status": "not_scheduled", "wait_ms": 0}
     trigger = queued_intent.get("trigger") or "at"
-    pending_remembered = False
     start = runtime_now()
     interaction_id = str(queued_intent.get("_perf_interaction_id") or runtime_interaction_id(event))
     queue_wait_ms = int(queued_intent.get("_perf_queue_wait_ms") or runtime_elapsed_ms(queued_intent.get("_perf_enqueued_at")))
@@ -3538,7 +3461,6 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
     }
     try:
         remember_bot_pending_reply(group_id, user_text, event.get("self_id"))
-        pending_remembered = True
         content_analysis_log(
             "direct_generation_start",
             group_id,
@@ -3797,7 +3719,6 @@ def proactive_queue_skip_reason(group_id: int, queued_intent: dict[str, Any], *,
 
 
 async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str, Any]) -> dict[str, Any]:
-    global _last_reply_at
     event = queued_intent.get("event") or {}
     proactive = queued_intent.get("proactive") or {}
     start = runtime_now()
@@ -4728,7 +4649,6 @@ async def execute_route_action(action: dict[str, Any]) -> dict[str, Any]:
 
 @app.post("/onebot")
 async def onebot_event(req: Request) -> dict[str, Any]:
-    global _last_reply_at
     request_start = runtime_now()
     require_inbound_auth(req)
     event = await req.json()

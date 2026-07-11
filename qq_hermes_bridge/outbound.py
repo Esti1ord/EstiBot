@@ -104,22 +104,3 @@ def remember_successful_outbound(
     bucket = recent_by_group.setdefault(group_id, deque(maxlen=maxlen))
     prune_recent_outbound(bucket, now=now, window=window)
     bucket.append({"key": outbound_key(message), "ts": now})
-
-
-def should_suppress_duplicate_outbound(
-    group_id: int,
-    message: str,
-    *,
-    recent_by_group: dict[int, deque[dict[str, Any]]],
-    now: float | None = None,
-    window: float = 30.0,
-    maxlen: int = 20,
-) -> bool:
-    return is_recent_duplicate_outbound(
-        group_id,
-        message,
-        recent_by_group=recent_by_group,
-        now=now,
-        window=window,
-        maxlen=maxlen,
-    )

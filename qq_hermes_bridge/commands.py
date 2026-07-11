@@ -12,11 +12,6 @@ from typing import Any, Callable
 from . import prompt_service
 
 
-def clean_query(query: str, *, limit: int | None = None) -> str:
-    clean = re.sub(r"\s+", " ", query or "").strip()
-    return clean[:limit] if limit is not None else clean
-
-
 def is_context_command_bot_output(item: dict[str, Any], *, reply_prefix: str = "") -> bool:
     text = str(item.get("text") or "").lstrip()
     if reply_prefix and text.startswith(reply_prefix):
@@ -84,53 +79,6 @@ def build_rendered_chat_prompt(
     )
 
 
-def build_chat_prompt(
-    *,
-    group_id: int | None,
-    date_context: str,
-    context_summaries: str,
-    recent_context: str,
-    reply_context: str,
-    reply_to_bot_note: str,
-    nick: str,
-    user_id: Any,
-    mentioned_labels: str,
-    user_text: str,
-    person_profile: str,
-    mentioned_profiles: str,
-    related_profiles: str,
-    persona: str,
-    max_prompt_chars: int,
-    style_hint: str,
-    media_context: str = "（当前消息没有图片识别结果）",
-    learning_context: str = "（暂无群内用语/风格学习提示）",
-    direct_prompt_profile: str = "rich",
-    total_budget_chars: int | None = None,
-) -> str:
-    return build_rendered_chat_prompt(
-        group_id=group_id,
-        date_context=date_context,
-        context_summaries=context_summaries,
-        recent_context=recent_context,
-        reply_context=reply_context,
-        reply_to_bot_note=reply_to_bot_note,
-        nick=nick,
-        user_id=user_id,
-        mentioned_labels=mentioned_labels,
-        user_text=user_text,
-        person_profile=person_profile,
-        mentioned_profiles=mentioned_profiles,
-        related_profiles=related_profiles,
-        persona=persona,
-        max_prompt_chars=max_prompt_chars,
-        style_hint=style_hint,
-        media_context=media_context,
-        learning_context=learning_context,
-        direct_prompt_profile=direct_prompt_profile,
-        total_budget_chars=total_budget_chars,
-    ).text
-
-
 def build_rendered_proactive_prompt(
     *,
     group_id: int | None,
@@ -148,25 +96,6 @@ def build_rendered_proactive_prompt(
         persona=persona,
         reasons=reasons,
     )
-
-
-def build_proactive_prompt(
-    *,
-    group_id: int | None,
-    date_context: str,
-    context_summaries: str,
-    recent_context: str,
-    persona: str,
-    reasons: list[str],
-) -> str:
-    return build_rendered_proactive_prompt(
-        group_id=group_id,
-        date_context=date_context,
-        context_summaries=context_summaries,
-        recent_context=recent_context,
-        persona=persona,
-        reasons=reasons,
-    ).text
 
 
 def build_context_command_reply(

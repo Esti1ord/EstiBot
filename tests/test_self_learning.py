@@ -15,7 +15,6 @@ def make_config(**overrides):
         "max_samples_per_group": 10,
         "retention_days": 30,
         "max_prompt_chars": 300,
-        "min_count_for_prompt": 2,
         "data_filename": "self_learning.json",
     }
     values.update(overrides)
@@ -59,7 +58,7 @@ def test_learning_sample_filter_rejects_unsafe_or_unwanted_messages():
 
 
 def test_collects_group_samples_and_formats_low_weight_context(tmp_path):
-    config = make_config(min_count_for_prompt=2)
+    config = make_config()
 
     assert self_learning.collect_learning_sample(123, "笑死 这也太离谱了", group_config_dir=tmp_path, config=config, now=1000)
     assert self_learning.collect_learning_sample(123, "笑死 真的很离谱", group_config_dir=tmp_path, config=config, now=1001)
@@ -88,7 +87,7 @@ def test_collects_group_samples_and_formats_low_weight_context(tmp_path):
 
 
 def test_retention_and_max_sample_count_are_enforced(tmp_path):
-    config = make_config(max_samples_per_group=2, retention_days=1, min_count_for_prompt=1)
+    config = make_config(max_samples_per_group=2, retention_days=1)
 
     self_learning.collect_learning_sample(123, "旧消息", group_config_dir=tmp_path, config=config, now=0)
     self_learning.collect_learning_sample(123, "新消息一", group_config_dir=tmp_path, config=config, now=100000)
@@ -103,7 +102,7 @@ def test_retention_and_max_sample_count_are_enforced(tmp_path):
 
 
 def test_prompt_context_uses_target_group_when_group_id_is_none(tmp_path):
-    config = make_config(allowed_group_ids={456}, min_count_for_prompt=1)
+    config = make_config(allowed_group_ids={456})
     self_learning.collect_learning_sample(456, "本群口头禅", group_config_dir=tmp_path, config=config, now=1000)
 
     context = self_learning.learning_context_for_prompt(
@@ -119,7 +118,7 @@ def test_prompt_context_uses_target_group_when_group_id_is_none(tmp_path):
 
 
 def test_disabled_sample_is_not_recollected_as_active(tmp_path):
-    config = make_config(min_count_for_prompt=1)
+    config = make_config()
     self_learning.save_learning_data_for_group(
         123,
         {
@@ -147,7 +146,7 @@ def test_disabled_sample_is_not_recollected_as_active(tmp_path):
 
 
 def test_different_text_can_still_collect_after_disabled_sample(tmp_path):
-    config = make_config(min_count_for_prompt=1)
+    config = make_config()
     self_learning.save_learning_data_for_group(
         123,
         {

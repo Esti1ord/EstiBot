@@ -1,0 +1,6 @@
+{"file":".trellis/spec/backend/index.md","reason":"Run backend quality checks for all affected files."}
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Verify remaining modules and entry points match documented structure."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Verify model/OCR routing behavior and environment precedence remain intact."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Verify logging remains content-safe after removing dead flags."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Run syntax, static analysis, targeted tests, and full regression."}
+{"file":".trellis/tasks/07-11-audit-remove-unused-content/research/audit-findings.md","reason":"Check every deletion against the audit evidence and preserve list."}

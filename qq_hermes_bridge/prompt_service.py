@@ -190,10 +190,6 @@ def _budget_for_section(
     return PRIORITY_FALLBACK_BUDGETS[section.priority]
 
 
-def _truncate_text(text: str, budget_chars: int | None) -> tuple[str, bool]:
-    return _truncate_text_start(text, budget_chars)
-
-
 def _truncate_text_start(text: str, budget_chars: int | None) -> tuple[str, bool]:
     if budget_chars is None or len(text) <= budget_chars:
         return text, False
@@ -612,53 +608,6 @@ def build_rendered_chat_prompt(
     return _replace_render_intro(render_prompt(request), DIRECT_RENDER_INTRO)
 
 
-def build_chat_prompt(
-    *,
-    group_id: int | None,
-    date_context: str,
-    context_summaries: str,
-    recent_context: str,
-    reply_context: str,
-    reply_to_bot_note: str,
-    nick: str,
-    user_id: object,
-    mentioned_labels: str,
-    user_text: str,
-    person_profile: str,
-    mentioned_profiles: str,
-    related_profiles: str,
-    persona: str,
-    max_prompt_chars: int,
-    style_hint: str,
-    media_context: str = "（当前消息没有图片识别结果）",
-    learning_context: str = "（暂无群内用语/风格学习提示）",
-    direct_prompt_profile: str = "rich",
-    total_budget_chars: int | None = None,
-) -> str:
-    return build_rendered_chat_prompt(
-        group_id=group_id,
-        date_context=date_context,
-        context_summaries=context_summaries,
-        recent_context=recent_context,
-        reply_context=reply_context,
-        reply_to_bot_note=reply_to_bot_note,
-        nick=nick,
-        user_id=user_id,
-        mentioned_labels=mentioned_labels,
-        user_text=user_text,
-        person_profile=person_profile,
-        mentioned_profiles=mentioned_profiles,
-        related_profiles=related_profiles,
-        persona=persona,
-        max_prompt_chars=max_prompt_chars,
-        style_hint=style_hint,
-        media_context=media_context,
-        learning_context=learning_context,
-        direct_prompt_profile=direct_prompt_profile,
-        total_budget_chars=total_budget_chars,
-    ).text
-
-
 PROACTIVE_RULES = [
     "触发原因只是内部诊断和候选信号，不是要求你必须提到的主题，也不是允许强行发言；即使已经进入主动发言生成，也要先判断话题插入性和自然接话点。",
     "主动发言优先围绕高权重最近群友消息，判断现在有没有自然接话点；低权重旧消息和近况摘要只作背景，不要把已经过去的话题强行拉回。",
@@ -783,22 +732,3 @@ def build_rendered_proactive_prompt(
         reasons=reasons,
     )
     return _replace_render_intro(render_prompt(request), PROACTIVE_RENDER_INTRO)
-
-
-def build_proactive_prompt(
-    *,
-    group_id: int | None,
-    date_context: str,
-    context_summaries: str,
-    recent_context: str,
-    persona: str,
-    reasons: list[str],
-) -> str:
-    return build_rendered_proactive_prompt(
-        group_id=group_id,
-        date_context=date_context,
-        context_summaries=context_summaries,
-        recent_context=recent_context,
-        persona=persona,
-        reasons=reasons,
-    ).text

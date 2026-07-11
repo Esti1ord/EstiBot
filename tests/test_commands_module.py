@@ -21,7 +21,7 @@ def build_chat_prompt_for_test(**overrides):
         "style_hint": "短句",
     }
     values.update(overrides)
-    return commands.build_chat_prompt(**values)
+    return commands.build_rendered_chat_prompt(**values).text
 
 
 def test_build_chat_prompt_renders_runtime_context_and_rules():
@@ -55,14 +55,14 @@ def test_build_chat_prompt_accepts_custom_learning_context():
 
 
 def test_build_proactive_prompt_renders_trigger_reasons_or_default():
-    prompt = commands.build_proactive_prompt(
+    prompt = commands.build_rendered_proactive_prompt(
         group_id=123,
         date_context="今天",
         context_summaries="摘要",
         recent_context="最近",
         persona="人设",
         reasons=["burst", "multi_user"],
-    )
+    ).text
 
     assert "你是 QQ 群友 Esti" in prompt
     assert "触发原因：burst、multi_user" in prompt
@@ -74,14 +74,14 @@ def test_build_proactive_prompt_renders_trigger_reasons_or_default():
     assert "群内用语与说话风格学习提示" not in prompt
     assert "只输出要发到群里的内容" in prompt
 
-    default_prompt = commands.build_proactive_prompt(
+    default_prompt = commands.build_rendered_proactive_prompt(
         group_id=123,
         date_context="今天",
         context_summaries="摘要",
         recent_context="最近",
         persona="人设",
         reasons=[],
-    )
+    ).text
     assert "触发原因：群聊气氛达到主动发言阈值" in default_prompt
     assert "群内用语与说话风格学习提示" not in default_prompt
 def test_context_command_reply_hides_context_command_echoes_and_fits_budget():

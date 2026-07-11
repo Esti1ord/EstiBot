@@ -31,18 +31,18 @@ def test_reply_to_message_keeps_plain_text_without_message_id():
 def test_duplicate_outbound_ignores_whitespace_and_expires_by_window():
     buckets = {}
 
-    assert not outbound.should_suppress_duplicate_outbound(1, "你好 世界", recent_by_group=buckets, now=100.0, window=30.0)
+    assert not outbound.is_recent_duplicate_outbound(1, "你好 世界", recent_by_group=buckets, now=100.0, window=30.0)
     outbound.remember_successful_outbound(1, "你好 世界", recent_by_group=buckets, now=100.0, window=30.0)
-    assert outbound.should_suppress_duplicate_outbound(1, "你好世界", recent_by_group=buckets, now=101.0, window=30.0)
-    assert not outbound.should_suppress_duplicate_outbound(1, "你好世界", recent_by_group=buckets, now=131.1, window=30.0)
+    assert outbound.is_recent_duplicate_outbound(1, "你好世界", recent_by_group=buckets, now=101.0, window=30.0)
+    assert not outbound.is_recent_duplicate_outbound(1, "你好世界", recent_by_group=buckets, now=131.1, window=30.0)
     assert isinstance(buckets[1], deque)
 
 
 def test_duplicate_check_does_not_record_failed_or_unattempted_send():
     buckets = {}
 
-    assert not outbound.should_suppress_duplicate_outbound(1, "没发出去", recent_by_group=buckets, now=100.0, window=30.0)
-    assert not outbound.should_suppress_duplicate_outbound(1, "没发 出去", recent_by_group=buckets, now=101.0, window=30.0)
+    assert not outbound.is_recent_duplicate_outbound(1, "没发出去", recent_by_group=buckets, now=100.0, window=30.0)
+    assert not outbound.is_recent_duplicate_outbound(1, "没发 出去", recent_by_group=buckets, now=101.0, window=30.0)
 
 
 @pytest.mark.anyio

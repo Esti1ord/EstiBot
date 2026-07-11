@@ -67,7 +67,7 @@ DIRECT_PROMPT_KWARGS = dict(
 
 
 def test_direct_prompt_includes_external_metric_evidence_gate():
-    prompt = prompt_service.build_chat_prompt(**DIRECT_PROMPT_KWARGS)
+    prompt = prompt_service.build_rendered_chat_prompt(**DIRECT_PROMPT_KWARGS).text
 
     assert "外部事实" in prompt
     assert "高风险指标或估算" in prompt
@@ -118,7 +118,7 @@ def test_build_direct_prompt_request_sections_and_metadata():
 
 
 def test_build_direct_prompt_renders_existing_direct_guidance():
-    prompt = prompt_service.build_chat_prompt(**DIRECT_PROMPT_KWARGS)
+    prompt = prompt_service.build_rendered_chat_prompt(**DIRECT_PROMPT_KWARGS).text
 
     assert "你在 QQ 群里以 Esti 的口吻回复被 @ 的消息" in prompt
     assert "## 当前被 @ 的消息" in prompt
@@ -182,7 +182,7 @@ def test_build_proactive_prompt_request_sections_and_metadata():
 
 
 def test_proactive_prompt_includes_external_metric_evidence_gate_and_silence_preference():
-    prompt = prompt_service.build_proactive_prompt(**PROACTIVE_PROMPT_KWARGS)
+    prompt = prompt_service.build_rendered_proactive_prompt(**PROACTIVE_PROMPT_KWARGS).text
 
     assert "外部事实" in prompt
     assert "高风险指标或估算" in prompt
@@ -202,7 +202,7 @@ def test_proactive_prompt_includes_external_metric_evidence_gate_and_silence_pre
 
 
 def test_build_proactive_prompt_renders_silent_contract_once():
-    prompt = prompt_service.build_proactive_prompt(**PROACTIVE_PROMPT_KWARGS)
+    prompt = prompt_service.build_rendered_proactive_prompt(**PROACTIVE_PROMPT_KWARGS).text
 
     assert "你是 QQ 群友 Esti，判断是否主动接一句话" in prompt
     assert "## 群聊上下文" in prompt
@@ -239,14 +239,10 @@ def rendered_section_by_key(rendered, key):
     return next(section for section in rendered.sections if section.key == key)
 
 
-def test_commands_build_chat_prompt_delegates_to_prompt_service():
-    assert commands.build_chat_prompt(**DIRECT_PROMPT_KWARGS) == prompt_service.build_chat_prompt(**DIRECT_PROMPT_KWARGS)
-
-
 def test_commands_build_rendered_chat_prompt_exposes_diagnostics():
     rendered = commands.build_rendered_chat_prompt(**DIRECT_PROMPT_KWARGS)
 
-    assert rendered.text == prompt_service.build_chat_prompt(**DIRECT_PROMPT_KWARGS)
+    assert rendered == prompt_service.build_rendered_chat_prompt(**DIRECT_PROMPT_KWARGS)
     assert rendered.char_count == len(rendered.text)
     assert rendered_section_by_key(rendered, "current_message").priority == "critical"
     style = rendered_section_by_key(rendered, "style_examples")
@@ -255,14 +251,10 @@ def test_commands_build_rendered_chat_prompt_exposes_diagnostics():
     assert "<SILENT>" not in rendered.text
 
 
-def test_commands_build_proactive_prompt_delegates_to_prompt_service():
-    assert commands.build_proactive_prompt(**PROACTIVE_PROMPT_KWARGS) == prompt_service.build_proactive_prompt(**PROACTIVE_PROMPT_KWARGS)
-
-
 def test_commands_build_rendered_proactive_prompt_exposes_diagnostics():
     rendered = commands.build_rendered_proactive_prompt(**PROACTIVE_PROMPT_KWARGS)
 
-    assert rendered.text == prompt_service.build_proactive_prompt(**PROACTIVE_PROMPT_KWARGS)
+    assert rendered == prompt_service.build_rendered_proactive_prompt(**PROACTIVE_PROMPT_KWARGS)
     assert rendered.char_count == len(rendered.text)
     assert rendered_section_by_key(rendered, "recent_context").priority == "critical"
     examples = rendered_section_by_key(rendered, "proactive_examples")
@@ -287,18 +279,6 @@ def test_render_prompt_exposes_section_diagnostics_without_truncation():
     assert current.rendered_char_count == current.original_char_count
     assert current.budget_chars is None
     assert current.truncated is False
-
-
-def test_truncate_text_respects_budget_and_marks_truncation():
-    rendered, truncated = prompt_service._truncate_text("abcdef", 5)
-
-    assert truncated is True
-    assert len(rendered) == 5
-
-    rendered, truncated = prompt_service._truncate_text("abcdef", 20)
-
-    assert rendered == "abcdef"
-    assert truncated is False
 
 
 def test_direct_recent_context_truncation_preserves_guidance_and_latest_tail():
@@ -465,7 +445,7 @@ def test_proactive_prompt_keeps_silent_contract_once_when_sections_truncate():
     kwargs["recent_context"] = "近" * 5000
     kwargs["persona"] = "人" * 2000
 
-    prompt = prompt_service.build_proactive_prompt(**kwargs)
+    prompt = prompt_service.build_rendered_proactive_prompt(**kwargs).text
 
     assert prompt.count("<SILENT>") == 1
     assert prompt_service.TRUNCATION_SUFFIX in prompt

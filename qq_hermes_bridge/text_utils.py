@@ -85,28 +85,3 @@ def finalize_reply(
     if not out:
         out = empty_reply
     return out[:max_chars]
-
-
-def whole_clause_fit(
-    text: str,
-    limit: int,
-    *,
-    punctuation_style_enabled: bool = True,
-    fallback: str = "这题信息量比较大，建议拆成一个更具体的问题，我再给完整路线。",
-) -> str:
-    """Fit text to a limit by keeping complete clauses instead of hard cutting."""
-    raw = (text or "").strip()
-    clean = prepare_reply_text(raw, punctuation_style_enabled=punctuation_style_enabled)
-    if len(clean) <= limit:
-        return clean
-    # 先按原始标点切分，再套 QQ 标点风格；否则 prepare_reply_text 会移除句号导致无法判断句界。
-    parts = [p for p in re.split(r"(?<=[。！？!?；;])|(?<=，)|(?<=,)|\s+(?=\d+[）).、])", raw) if p.strip()]
-    out = ""
-    for part in parts:
-        prepared_part = prepare_reply_text(part, punctuation_style_enabled=punctuation_style_enabled)
-        candidate = (out + prepared_part).strip()
-        if len(candidate) <= limit:
-            out = candidate
-        elif out:
-            break
-    return out or fallback

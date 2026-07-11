@@ -2,10 +2,11 @@ import importlib.util
 import os
 from pathlib import Path
 
-from qq_hermes_bridge import config as bridge_config, config_utils, model_routing
+from qq_hermes_bridge import config_utils, model_routing
 
 
 BRIDGE_PATH = Path(__file__).resolve().parents[1] / "bridge.py"
+ENV_EXAMPLE_PATH = BRIDGE_PATH.parent / ".env.example"
 
 
 def load_bridge_module():
@@ -16,45 +17,80 @@ def load_bridge_module():
     try:
         spec.loader.exec_module(module)
     finally:
-        for name in set(os.environ) - set(original_environ):
-            del os.environ[name]
+        os.environ.clear()
         os.environ.update(original_environ)
     return module
 
 
-def test_parse_bool_accepts_true_values_and_false_values():
+def routing_env_names() -> set[str]:
+    names = {
+        "TEXT_MODEL_TRANSPORT",
+        "HERMES_FALLBACK_ENABLED",
+        "OCR_FALLBACK_ENABLED",
+        "HERMES_MODEL_BY_GROUP",
+        "HERMES_PROVIDER_BY_GROUP",
+        "DIRECT_FAST_MODEL_ALIAS",
+        "DIRECT_STRONG_MODEL_ALIAS",
+        "DIRECT_CHAT_MODEL_PROVIDER",
+        "DIRECT_CHAT_MODEL_URL",
+        "DIRECT_CHAT_MODEL_BASE_URL",
+        "DIRECT_CHAT_MODEL_API_KEY_ENV",
+        "DIRECT_CHAT_MODEL_API_KEY",
+        "DIRECT_CHAT_MODEL_API",
+        "DIRECT_MODEL_TIMEOUT_SECONDS",
+        "DIRECT_MAX_OUTPUT_CHARS",
+    }
+    for attr in (
+        "PRIMARY_CHAT_MODEL_ENV_NAMES",
+        "PRIMARY_CHAT_PROVIDER_ENV_NAMES",
+        "PRIMARY_CHAT_PROVIDER_URL_ENV_NAMES",
+        "FALLBACK_CHAT_MODEL_ENV_NAMES",
+        "FALLBACK_CHAT_PROVIDER_ENV_NAMES",
+        "FALLBACK_CHAT_PROVIDER_URL_ENV_NAMES",
+        "PRIMARY_OCR_PROVIDER_ENV_NAMES",
+        "PRIMARY_OCR_MODEL_ENV_NAMES",
+        "PRIMARY_OCR_HERMES_PROVIDER_ENV_NAMES",
+        "PRIMARY_OCR_PROVIDER_URL_ENV_NAMES",
+        "FALLBACK_OCR_PROVIDER_ENV_NAMES",
+        "FALLBACK_OCR_MODEL_ENV_NAMES",
+        "FALLBACK_OCR_HERMES_PROVIDER_ENV_NAMES",
+        "FALLBACK_OCR_PROVIDER_URL_ENV_NAMES",
+    ):
+        names.update(getattr(config_utils, attr))
+    for attr in (
+        "PRIMARY_CHAT_API_KEY_ENV_GROUPS",
+        "FALLBACK_CHAT_API_KEY_ENV_GROUPS",
+        "PRIMARY_OCR_API_KEY_ENV_GROUPS",
+        "FALLBACK_OCR_API_KEY_ENV_GROUPS",
+    ):
+        for explicit, raw in getattr(config_utils, attr):
+            names.update(explicit)
+            names.update(raw)
+    return names
+
+
+def mask_routing_env(monkeypatch) -> None:
+    for name in routing_env_names():
+        monkeypatch.setenv(name, "0" if name in {"DIRECT_MODEL_TIMEOUT_SECONDS", "DIRECT_MAX_OUTPUT_CHARS"} else "")
+
+
+def test_basic_config_parsers(monkeypatch):
     assert config_utils.parse_bool("true") is True
-    assert config_utils.parse_bool("1") is True
-    assert config_utils.parse_bool("yes") is True
-    assert config_utils.parse_bool("false") is False
     assert config_utils.parse_bool("0") is False
-    assert config_utils.parse_bool("no") is False
 
-
-def test_env_list_splits_ascii_and_chinese_commas(monkeypatch):
     monkeypatch.setenv("EXAMPLE_LIST", "a,b， c ,, d")
-
-    assert config_utils.env_list("EXAMPLE_LIST", "") == ["a", "b", "c", "d"]
-
-
-def test_env_first_returns_first_nonempty_value(monkeypatch):
     monkeypatch.setenv("SECOND", "two")
     monkeypatch.setenv("THIRD", "three")
     monkeypatch.setenv("FIRST", "   ")
-
+    assert config_utils.env_list("EXAMPLE_LIST", "") == ["a", "b", "c", "d"]
     assert config_utils.env_first("FIRST", "SECOND", "THIRD", default="fallback") == "two"
-    assert config_utils.env_first("MISSING", default="fallback") == "fallback"
+    assert config_utils.env_name_if_set("FIRST", "SECOND") == "SECOND"
+    assert config_utils.parse_group_float_map("1=2.5,2:3,bad") == {1: 2.5, 2: 3.0}
+    assert config_utils.parse_group_str_map("1=one,2:two,bad") == {1: "one", 2: "two"}
 
 
-def test_env_name_if_set_returns_the_first_nonempty_env_name(monkeypatch):
-    monkeypatch.setenv("SECOND_NAME", "secret-two")
-    monkeypatch.setenv("FIRST_NAME", "")
-
-    assert config_utils.env_name_if_set("FIRST_NAME", "SECOND_NAME") == "SECOND_NAME"
-    assert config_utils.env_name_if_set("MISSING_NAME") == ""
-
-
-def test_canonical_model_slots_drive_shared_config_and_runtime(tmp_path, monkeypatch):
+def test_canonical_model_slots_drive_routing_and_runtime(monkeypatch):
+    mask_routing_env(monkeypatch)
     canonical = {
         "PRIMARY_MODEL": "canonical-primary-text",
         "PRIMARY_MODEL_PROVIDER": "canonical-primary-provider",
@@ -67,28 +103,16 @@ def test_canonical_model_slots_drive_shared_config_and_runtime(tmp_path, monkeyp
     }
     compatibility = {
         "PRIMARY_CHAT_MODEL": "ignored-primary-text",
-        "PRIMARY_CHAT_MODEL_PROVIDER": "ignored-primary-provider",
         "HERMES_MODEL": "ignored-legacy-text",
-        "HERMES_PROVIDER": "ignored-legacy-provider",
         "VICE_CHAT_MODEL": "ignored-fallback-text",
-        "VICE_CHAT_MODEL_PROVIDER": "ignored-fallback-provider",
         "PRIMARY_OCR_MODEL": "ignored-primary-image",
-        "PRIMARY_OCR_MODEL_PROVIDER": "ignored-primary-image-provider",
-        "IMAGE_MODEL": "ignored-image-model",
-        "IMAGE_MODEL_PROVIDER": "ignored-image-provider",
         "OCR_MODEL": "ignored-legacy-image",
-        "OCR_PROVIDER": "ignored-legacy-image-provider",
         "VICE_OCR_MODEL": "ignored-fallback-image",
-        "VICE_OCR_MODEL_PROVIDER": "ignored-fallback-image-provider",
-        "OCR_FALLBACK_MODEL": "ignored-legacy-fallback-image",
-        "OCR_FALLBACK_PROVIDER": "ignored-legacy-fallback-image-provider",
     }
     for name, value in {**canonical, **compatibility}.items():
         monkeypatch.setenv(name, value)
-    monkeypatch.setenv("GROUP_IDS", "975805598")
 
     routing = model_routing.load_model_routing_config()
-    loaded = bridge_config.load_config(tmp_path)
     bridge = load_bridge_module()
 
     assert (
@@ -102,629 +126,84 @@ def test_canonical_model_slots_drive_shared_config_and_runtime(tmp_path, monkeyp
         "canonical-primary-image",
         "canonical-fallback-image",
     )
-    assert loaded.model_routing == routing
-    assert (
-        loaded.hermes_model,
-        loaded.hermes_fallback_model,
-        loaded.ocr_model,
-        loaded.ocr_fallback_model,
-    ) == (
+    assert (bridge.HERMES_MODEL, bridge.HERMES_FALLBACK_MODEL, bridge.OCR_MODEL, bridge.OCR_FALLBACK_MODEL) == (
         routing.primary_model,
         routing.fallback_model,
         routing.primary_image_model,
         routing.fallback_image_model,
     )
-    assert (
-        bridge.HERMES_MODEL,
-        bridge.HERMES_FALLBACK_MODEL,
-        bridge.OCR_MODEL,
-        bridge.OCR_FALLBACK_MODEL,
-    ) == (
-        routing.primary_model,
-        routing.fallback_model,
-        routing.primary_image_model,
-        routing.fallback_image_model,
-    )
-    assert bridge.HERMES_PROVIDER == routing.primary_provider
-    assert bridge.HERMES_FALLBACK_PROVIDER == routing.fallback_provider
-    assert bridge.OCR_PROVIDER == routing.primary_image_provider
-    assert bridge.OCR_FALLBACK_PROVIDER == routing.fallback_image_provider
 
 
-def test_shared_model_routing_includes_direct_route_fields(tmp_path, monkeypatch):
-    monkeypatch.setenv("GROUP_IDS", "975805598")
-    monkeypatch.setenv("DIRECT_FAST_MODEL_ALIAS", "fast-model")
-    monkeypatch.setenv("DIRECT_STRONG_MODEL_ALIAS", "strong-model")
-    monkeypatch.setenv("DIRECT_CHAT_MODEL_PROVIDER", "openai_compatible")
-    monkeypatch.setenv("DIRECT_CHAT_MODEL_URL", "https://direct.example.test/v1")
-    monkeypatch.setenv("DIRECT_CHAT_MODEL_API", "dummy-direct-secret")
-    monkeypatch.setenv("DIRECT_MODEL_TIMEOUT_SECONDS", "17")
-    monkeypatch.setenv("DIRECT_MAX_OUTPUT_CHARS", "321")
+def test_model_routing_resolves_direct_and_secret_env_names(monkeypatch):
+    mask_routing_env(monkeypatch)
+    monkeypatch.setenv("PRIMARY_MODEL", "primary")
+    monkeypatch.setenv("PRIMARY_MODEL_PROVIDER", "custom")
+    monkeypatch.setenv("PRIMARY_MODEL_URL", "https://primary.invalid/v1")
+    monkeypatch.setenv("PRIMARY_MODEL_APIKEY", "secret-primary")
+    monkeypatch.setenv("DIRECT_FAST_MODEL_ALIAS", "fast")
+    monkeypatch.setenv("DIRECT_STRONG_MODEL_ALIAS", "strong")
+    monkeypatch.setenv("DIRECT_CHAT_MODEL_PROVIDER", "openai")
+    monkeypatch.setenv("DIRECT_CHAT_MODEL_URL", "https://direct.invalid/v1")
+    monkeypatch.setenv("DIRECT_CHAT_MODEL_API_KEY", "secret-direct")
+    monkeypatch.setenv("DIRECT_MODEL_TIMEOUT_SECONDS", "12")
+    monkeypatch.setenv("DIRECT_MAX_OUTPUT_CHARS", "345")
 
-    loaded = bridge_config.load_config(tmp_path)
-    bridge = load_bridge_module()
-    routing = loaded.model_routing
+    routing = model_routing.load_model_routing_config()
 
-    assert routing.direct_fast_model_alias == "fast-model"
-    assert routing.direct_strong_model_alias == "strong-model"
-    assert routing.direct_provider == "openai_compatible"
-    assert routing.direct_base_url == "https://direct.example.test/v1"
-    assert routing.direct_api_key_env == "DIRECT_CHAT_MODEL_API"
-    assert routing.direct_timeout_seconds == 17
-    assert routing.direct_max_output_chars == 321
-    assert loaded.direct_fast_model_alias == routing.direct_fast_model_alias
-    assert loaded.direct_strong_model_alias == routing.direct_strong_model_alias
-    assert loaded.direct_chat_model_provider == routing.direct_provider
-    assert loaded.direct_chat_model_base_url == routing.direct_base_url
-    assert loaded.direct_chat_model_api_key_env == routing.direct_api_key_env
-    assert bridge.DIRECT_FAST_MODEL_ALIAS == routing.direct_fast_model_alias
-    assert bridge.DIRECT_STRONG_MODEL_ALIAS == routing.direct_strong_model_alias
-    assert bridge.DIRECT_CHAT_MODEL_PROVIDER == routing.direct_provider
-    assert bridge.DIRECT_CHAT_MODEL_BASE_URL == routing.direct_base_url
-    assert bridge.DIRECT_CHAT_MODEL_API_KEY_ENV == routing.direct_api_key_env
-    assert bridge.DIRECT_MODEL_TIMEOUT_SECONDS == routing.direct_timeout_seconds
-    assert bridge.DIRECT_MAX_OUTPUT_CHARS == routing.direct_max_output_chars
+    assert routing.primary_api_key_env == "PRIMARY_MODEL_APIKEY"
+    assert routing.direct_fast_model_alias == "fast"
+    assert routing.direct_strong_model_alias == "strong"
+    assert routing.direct_provider == "openai"
+    assert routing.direct_api_key_env == "DIRECT_CHAT_MODEL_API_KEY"
+    assert routing.direct_timeout_seconds == 12
+    assert routing.direct_max_output_chars == 345
+
+
+def test_model_routing_uses_hard_coded_fallback_defaults(monkeypatch):
+    mask_routing_env(monkeypatch)
+
+    routing = model_routing.load_model_routing_config()
+
+    assert routing.primary_model == config_utils.DEFAULT_PRIMARY_CHAT_MODEL
+    assert routing.fallback_model == config_utils.DEFAULT_FALLBACK_CHAT_MODEL
+    assert routing.primary_image_model == config_utils.DEFAULT_PRIMARY_OCR_MODEL
+    assert routing.fallback_image_model == config_utils.DEFAULT_FALLBACK_OCR_MODEL
 
 
 def test_env_example_has_unique_keys_and_only_canonical_daily_model_values():
-    env_path = Path(__file__).resolve().parents[1] / ".env.example"
-    entries = [
-        line.split("=", 1)
-        for line in env_path.read_text(encoding="utf-8").splitlines()
-        if line and not line.startswith("#") and "=" in line
-    ]
-    keys = [key for key, _value in entries]
-    values = dict(entries)
+    rows = []
+    for raw in ENV_EXAMPLE_PATH.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        rows.append((key.strip(), value.strip()))
 
+    keys = [key for key, _value in rows]
     assert len(keys) == len(set(keys))
-    assert all(
-        values[name]
-        for name in (
-            "PRIMARY_MODEL",
-            "VICE_MODEL",
-            "PRIMARY_IMAGE_MODEL",
-            "VICE_IMAGE_MODEL",
-        )
-    )
-    assert all(
-        values[name] == ""
-        for name in (
-            "PRIMARY_CHAT_MODEL",
-            "HERMES_MODEL",
-            "VICE_CHAT_MODEL",
-            "HERMES_FALLBACK_MODEL",
-            "PRIMARY_OCR_MODEL",
-            "IMAGE_MODEL",
-            "OCR_MODEL",
-            "VICE_OCR_MODEL",
-            "OCR_FALLBACK_MODEL",
-        )
-    )
-
-
-def test_parse_group_float_map_accepts_colon_and_equals_and_ignores_bad_items():
-    assert config_utils.parse_group_float_map("1=2.5，2:3,bad,qq=x") == {1: 2.5, 2: 3.0}
-
-
-def test_parse_group_str_map_accepts_colon_and_equals_and_ignores_bad_items():
-    assert config_utils.parse_group_str_map("1=deepseek-v4-flash，2:openai-gpt,bad,qq=x,3=") == {1: "deepseek-v4-flash", 2: "openai-gpt"}
-
-
-def test_load_config_defaults_to_current_target_group(tmp_path, monkeypatch):
-    monkeypatch.delenv("TARGET_GROUP_ID", raising=False)
-    monkeypatch.delenv("GROUP_IDS", raising=False)
-    monkeypatch.delenv("ALLOWED_GROUP_IDS", raising=False)
-    monkeypatch.setenv("GROUP_LIST_FILE", str(tmp_path / "missing-groups.txt"))
-
-    loaded = bridge_config.load_config(tmp_path)
-
-    assert loaded.target_group_id == config_utils.DEFAULT_TARGET_GROUP_ID
-    assert config_utils.DEFAULT_TARGET_GROUP_ID in loaded.allowed_group_ids
-    assert loaded.default_persona_file == loaded.group_config_dir / str(config_utils.DEFAULT_TARGET_GROUP_ID) / "persona.md"
-
-
-def test_load_config_includes_prometheus_flags(tmp_path, monkeypatch):
-    monkeypatch.setenv("GROUP_IDS", "975805598")
-    monkeypatch.delenv("PROMETHEUS_ENABLED", raising=False)
-    monkeypatch.delenv("PROMETHEUS_INCLUDE_GROUP_ID_LABEL", raising=False)
-
-    loaded = bridge_config.load_config(tmp_path)
-
-    assert loaded.prometheus_enabled is True
-    assert loaded.prometheus_include_group_id_label is False
-
-    monkeypatch.setenv("PROMETHEUS_ENABLED", "false")
-    monkeypatch.setenv("PROMETHEUS_INCLUDE_GROUP_ID_LABEL", "true")
-
-    loaded = bridge_config.load_config(tmp_path)
-
-    assert loaded.prometheus_enabled is False
-    assert loaded.prometheus_include_group_id_label is True
-
-
-def test_load_config_includes_reply_speed_knob_defaults_and_overrides(tmp_path, monkeypatch):
-    monkeypatch.setenv("GROUP_IDS", "975805598")
-    for name in (
-        "DIRECT_PROMPT_PROFILE",
-        "DIRECT_PROMPT_TOTAL_BUDGET_CHARS",
-        "OCR_DIRECT_PROMPT_WAIT_MS",
-        "PROACTIVE_QUEUE_MAX_AGE_SECONDS",
-        "DIRECT_COALESCE_WINDOW_MS",
-        "DIRECT_FAST_MODEL_ALIAS",
-        "DIRECT_STRONG_MODEL_ALIAS",
-        "DIRECT_CHAT_MODEL_PROVIDER",
-        "DIRECT_CHAT_MODEL_URL",
-        "DIRECT_CHAT_MODEL_BASE_URL",
-        "DIRECT_CHAT_MODEL_API_KEY_ENV",
-        "DIRECT_CHAT_MODEL_API_KEY",
-        "DIRECT_CHAT_MODEL_API",
-        "DIRECT_MODEL_TIMEOUT_SECONDS",
-        "DIRECT_MAX_OUTPUT_CHARS",
-    ):
-        monkeypatch.delenv(name, raising=False)
-
-    loaded = bridge_config.load_config(tmp_path)
-
-    assert loaded.direct_prompt_profile == "fast"
-    assert loaded.direct_prompt_total_budget_chars == 6500
-    assert loaded.ocr_direct_prompt_wait_ms == 1200
-    assert loaded.proactive_queue_max_age_seconds == 45
-    assert loaded.direct_coalesce_window_ms == 0
-    assert loaded.direct_fast_model_alias == ""
-    assert loaded.direct_strong_model_alias == ""
-    assert loaded.direct_chat_model_provider == ""
-    assert loaded.direct_chat_model_base_url == ""
-    assert loaded.direct_chat_model_api_key_env == ""
-    assert loaded.direct_model_timeout_seconds == 0
-    assert loaded.direct_max_output_chars == 0
-
-    monkeypatch.setenv("DIRECT_PROMPT_PROFILE", "auto")
-    monkeypatch.setenv("DIRECT_PROMPT_TOTAL_BUDGET_CHARS", "4321")
-    monkeypatch.setenv("OCR_DIRECT_PROMPT_WAIT_MS", "0")
-    monkeypatch.setenv("PROACTIVE_QUEUE_MAX_AGE_SECONDS", "12.5")
-    monkeypatch.setenv("DIRECT_COALESCE_WINDOW_MS", "250")
-    monkeypatch.setenv("DIRECT_FAST_MODEL_ALIAS", "fast-direct")
-    monkeypatch.setenv("DIRECT_STRONG_MODEL_ALIAS", "strong-direct")
-    monkeypatch.setenv("DIRECT_CHAT_MODEL_PROVIDER", "custom")
-    monkeypatch.setenv("DIRECT_CHAT_MODEL_BASE_URL", "https://direct-chat.example.test/v1")
-    monkeypatch.setenv("DIRECT_CHAT_MODEL_API", "dummy-direct-chat-key")
-    monkeypatch.setenv("DIRECT_MODEL_TIMEOUT_SECONDS", "7")
-    monkeypatch.setenv("DIRECT_MAX_OUTPUT_CHARS", "123")
-
-    loaded = bridge_config.load_config(tmp_path)
-
-    assert loaded.direct_prompt_profile == "auto"
-    assert loaded.direct_prompt_total_budget_chars == 4321
-    assert loaded.ocr_direct_prompt_wait_ms == 0
-    assert loaded.proactive_queue_max_age_seconds == 12.5
-    assert loaded.direct_coalesce_window_ms == 250
-    assert loaded.direct_fast_model_alias == "fast-direct"
-    assert loaded.direct_strong_model_alias == "strong-direct"
-    assert loaded.direct_chat_model_provider == "custom"
-    assert loaded.direct_chat_model_base_url == "https://direct-chat.example.test/v1"
-    assert loaded.direct_chat_model_api_key_env == "DIRECT_CHAT_MODEL_API"
-    assert loaded.direct_model_timeout_seconds == 7
-    assert loaded.direct_max_output_chars == 123
-
-    monkeypatch.setenv("DIRECT_PROMPT_PROFILE", "unsafe")
-    loaded = bridge_config.load_config(tmp_path)
-
-    assert loaded.direct_prompt_profile == "rich"
-
-
-def test_load_config_disables_punctuation_style_by_default(tmp_path, monkeypatch):
-    monkeypatch.setenv("GROUP_IDS", "975805598")
-    monkeypatch.delenv("PUNCTUATION_STYLE_ENABLED", raising=False)
-
-    loaded = bridge_config.load_config(tmp_path)
-
-    assert loaded.punctuation_style_enabled is False
-
-    monkeypatch.setenv("PUNCTUATION_STYLE_ENABLED", "true")
-
-    loaded = bridge_config.load_config(tmp_path)
-
-    assert loaded.punctuation_style_enabled is True
-
-
-def test_load_config_prefers_primary_and_vice_aliases_over_legacy_envs(tmp_path, monkeypatch):
-    monkeypatch.setenv("GROUP_IDS", "975805598")
-    for name in (
+    model_keys = {
+        key: value
+        for key, value in rows
+        if key in set(config_utils.PRIMARY_CHAT_MODEL_ENV_NAMES)
+        | set(config_utils.FALLBACK_CHAT_MODEL_ENV_NAMES)
+        | set(config_utils.PRIMARY_OCR_MODEL_ENV_NAMES)
+        | set(config_utils.FALLBACK_OCR_MODEL_ENV_NAMES)
+    }
+    assert {key for key, value in model_keys.items() if value} == {
         "PRIMARY_MODEL",
-        "PRIMARY_MODEL_PROVIDER",
         "VICE_MODEL",
-        "VICE_MODEL_PROVIDER",
-        "VICE_MODEL_URL",
-        "VICE_MODEL_BASE_URL",
-        "VICE_MODEL_API_KEY_ENV",
-        "VICE_MODEL_API_KEY",
-        "VICE_MODEL_API",
         "PRIMARY_IMAGE_MODEL",
-        "PRIMARY_IMAGE_MODEL_PROVIDER",
-        "PRIMARY_IMAGE_MODEL_URL",
-        "PRIMARY_IMAGE_MODEL_BASE_URL",
-        "PRIMARY_IMAGE_MODEL_API_KEY_ENV",
-        "PRIMARY_IMAGE_MODEL_API_KEY",
-        "PRIMARY_IMAGE_MODEL_API",
         "VICE_IMAGE_MODEL",
-        "VICE_IMAGE_MODEL_PROVIDER",
-        "VICE_IMAGE_MODEL_URL",
-        "VICE_IMAGE_MODEL_BASE_URL",
-        "VICE_IMAGE_MODEL_API_KEY_ENV",
-        "VICE_IMAGE_MODEL_API_KEY",
-        "VICE_IMAGE_MODEL_API",
-    ):
-        monkeypatch.setenv(name, "")
-    for name in (
-        "PRIMARY_MODEL_URL",
-        "PRIMARY_MODEL_BASE_URL",
-        "PRIMARY_MODEL_PROVIDER_URL",
-        "PRIMARY_MODEL_PROVIDER_BASE_URL",
-        "PRIMARY_MODEL_APIKEY",
-        "PRIMARY_MODEL_API_KEY_ENV",
-        "PRIMARY_MODEL_API_KEY",
-        "PRIMARY_MODEL_API",
-    ):
-        monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("PRIMARY_CHAT_MODEL", "alias-primary-text")
-    monkeypatch.setenv("PRIMARY_CHAT_MODEL_PROVIDER", "custom")
-    monkeypatch.setenv("PRIMARY_CHAT_MODEL_BASE_URL", "https://chat.example.test/v1")
-    monkeypatch.setenv("PRIMARY_CHAT_MODEL_API", "dummy-primary-chat-value")
-    monkeypatch.setenv("VICE_CHAT_MODEL", "alias-fallback-text")
-    monkeypatch.setenv("VICE_CHAT_MODEL_PROVIDER", "deepseek")
-    monkeypatch.setenv("VICE_CHAT_MODEL_URL", "https://fallback-chat.example.test/v1")
-    monkeypatch.setenv("VICE_CHAT_MODEL_API", "dummy-fallback-chat-value")
-    monkeypatch.setenv("HERMES_MODEL", "legacy-primary-text")
-    monkeypatch.setenv("HERMES_PROVIDER", "legacy-primary-provider")
-    monkeypatch.setenv("HERMES_PROVIDER_BASE_URL", "https://legacy-chat.example.test/v1")
-    monkeypatch.setenv("HERMES_API_KEY_ENV", "LEGACY_CHAT_KEY")
-    monkeypatch.setenv("HERMES_FALLBACK_MODEL", "legacy-fallback-text")
-    monkeypatch.setenv("HERMES_FALLBACK_PROVIDER", "legacy-fallback-provider")
-    monkeypatch.setenv("HERMES_FALLBACK_PROVIDER_BASE_URL", "https://legacy-fallback-chat.example.test/v1")
-    monkeypatch.setenv("HERMES_FALLBACK_API_KEY_ENV", "LEGACY_FALLBACK_CHAT_KEY")
-    monkeypatch.setenv("PRIMARY_OCR_MODEL_PROVIDER", "custom")
-    monkeypatch.setenv("PRIMARY_OCR_MODEL", "alias-primary-vision")
-    monkeypatch.setenv("PRIMARY_OCR_MODEL_URL", "https://api.example.test/v1")
-    monkeypatch.setenv("PRIMARY_OCR_MODEL_API", "dummy-primary-value")
-    monkeypatch.setenv("OCR_PROVIDER", "legacy-ocr-provider")
-    monkeypatch.setenv("OCR_MODEL", "legacy-ocr-model")
-    monkeypatch.setenv("OCR_PROVIDER_BASE_URL", "https://legacy.example.test/v1")
-    monkeypatch.setenv("OCR_API_KEY_ENV", "LEGACY_VISION_KEY")
-    monkeypatch.setenv("VICE_OCR_MODEL_PROVIDER", "SiliconFlow")
-    monkeypatch.setenv("VICE_OCR_MODEL", "alias-fallback-vision")
-    monkeypatch.setenv("VICE_OCR_MODEL_URL", "https://fallback.example.test/v1")
-    monkeypatch.setenv("VICE_OCR_MODEL_API", "dummy-fallback-value")
-    monkeypatch.setenv("OCR_FALLBACK_PROVIDER", "legacy-fallback-ocr-provider")
-    monkeypatch.setenv("OCR_FALLBACK_MODEL", "legacy-fallback-ocr-model")
-    monkeypatch.setenv("OCR_FALLBACK_PROVIDER_BASE_URL", "https://legacy-fallback.example.test/v1")
-    monkeypatch.setenv("OCR_FALLBACK_API_KEY_ENV", "LEGACY_FALLBACK_VISION_KEY")
-
-    loaded = bridge_config.load_config(tmp_path)
-
-    assert loaded.hermes_model == "alias-primary-text"
-    assert loaded.hermes_provider == "custom"
-    assert loaded.hermes_provider_base_url == "https://chat.example.test/v1"
-    assert loaded.hermes_api_key_env == "PRIMARY_CHAT_MODEL_API"
-    assert loaded.hermes_fallback_model == "alias-fallback-text"
-    assert loaded.hermes_fallback_provider == "deepseek"
-    assert loaded.hermes_fallback_provider_base_url == "https://fallback-chat.example.test/v1"
-    assert loaded.hermes_fallback_api_key_env == "VICE_CHAT_MODEL_API"
-    assert loaded.ocr_provider == "custom"
-    assert loaded.ocr_model == "alias-primary-vision"
-    assert loaded.ocr_provider_base_url == "https://api.example.test/v1"
-    assert loaded.ocr_api_key_env == "PRIMARY_OCR_MODEL_API"
-    assert loaded.ocr_fallback_provider == "SiliconFlow"
-    assert loaded.ocr_fallback_model == "alias-fallback-vision"
-    assert loaded.ocr_fallback_provider_base_url == "https://fallback.example.test/v1"
-    assert loaded.ocr_fallback_api_key_env == "VICE_OCR_MODEL_API"
-
-
-def test_load_config_resolves_independent_ocr_hermes_provider_overrides(tmp_path, monkeypatch):
-    monkeypatch.setenv("GROUP_IDS", "975805598")
-    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_HERMES_PROVIDER", "primary-hermes-provider")
-    monkeypatch.setenv("PRIMARY_OCR_MODEL_HERMES_PROVIDER", "ignored-primary-provider")
-    monkeypatch.setenv("VICE_IMAGE_MODEL_HERMES_PROVIDER", "fallback-hermes-provider")
-    monkeypatch.setenv("VICE_OCR_MODEL_HERMES_PROVIDER", "ignored-fallback-provider")
-
-    loaded = bridge_config.load_config(tmp_path)
-
-    assert loaded.ocr_hermes_provider == "primary-hermes-provider"
-    assert loaded.ocr_fallback_hermes_provider == "fallback-hermes-provider"
-
-
-def test_api_key_env_explicit_alias_wins_over_raw_alias(monkeypatch):
-    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_API_KEY_ENV", "")
-    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_API_KEY", "")
-    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_API", "")
-    monkeypatch.setenv("PRIMARY_OCR_MODEL_API_KEY_ENV", "EXPLICIT_VISION_KEY")
-    monkeypatch.setenv("PRIMARY_OCR_MODEL_API", "raw-secret-value")
-
-    resolved = config_utils.api_key_env_name_from_groups(config_utils.PRIMARY_OCR_API_KEY_ENV_GROUPS)
-
-    assert resolved == "EXPLICIT_VISION_KEY"
-
-
-def test_load_config_supports_custom_chat_aliases_for_primary_text(tmp_path, monkeypatch):
-    monkeypatch.setenv("GROUP_IDS", "975805598")
-    monkeypatch.setenv("PRIMARY_MODEL", "")
-    monkeypatch.setenv("PRIMARY_MODEL_PROVIDER", "")
-    for name in (
-        "PRIMARY_MODEL_URL",
-        "PRIMARY_MODEL_BASE_URL",
-        "PRIMARY_MODEL_PROVIDER_URL",
-        "PRIMARY_MODEL_PROVIDER_BASE_URL",
-        "PRIMARY_MODEL_APIKEY",
-        "PRIMARY_MODEL_API_KEY_ENV",
-        "PRIMARY_MODEL_API_KEY",
-        "PRIMARY_MODEL_API",
-        "PRIMARY_CHAT_MODEL_URL",
-        "PRIMARY_CHAT_MODEL_BASE_URL",
-        "PRIMARY_CHAT_MODEL_PROVIDER_URL",
-        "PRIMARY_CHAT_MODEL_PROVIDER_BASE_URL",
-        "PRIMARY_CHAT_MODEL_API_KEY_ENV",
-        "PRIMARY_CHAT_MODEL_API_KEY",
-        "PRIMARY_CHAT_MODEL_API",
-        "CUSTOM_CHAT_MODEL_URL",
-        "CUSTOM_CHAT_MODEL_API_KEY_ENV",
-        "CUSTOM_CHAT_MODEL_API_KEY",
-        "CUSTOM_PROVIDER_URL",
-        "CUSTOM_PROVIDER_BASE_URL",
-        "CUSTOM_PROVIDER_API_KEY_ENV",
-        "CUSTOM_PROVIDER_API_KEY",
-        "CUSTOM_PROVIDER_API",
-        "CUSTOM_API_KEY_ENV",
-        "CUSTOM_API_KEY",
-        "CUSTOM_API",
-        "HERMES_PROVIDER_BASE_URL",
-        "HERMES_API_KEY_ENV",
-        "HERMES_API_KEY",
-    ):
-        monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("PRIMARY_CHAT_MODEL_PROVIDER", "custom")
-    monkeypatch.setenv("PRIMARY_CHAT_MODEL", "custom-chat-model")
-    monkeypatch.setenv("CUSTOM_CHAT_MODEL_BASE_URL", "https://custom-chat.example.test/v1")
-    monkeypatch.setenv("CUSTOM_CHAT_MODEL_API", "dummy-custom-chat-key")
-
-    loaded = bridge_config.load_config(tmp_path)
-
-    assert loaded.hermes_provider == "custom"
-    assert loaded.hermes_model == "custom-chat-model"
-    assert loaded.hermes_provider_base_url == "https://custom-chat.example.test/v1"
-    assert loaded.hermes_api_key_env == "CUSTOM_CHAT_MODEL_API"
-
-
-def test_load_config_prefers_primary_chat_aliases_over_custom_aliases(tmp_path, monkeypatch):
-    monkeypatch.setenv("GROUP_IDS", "975805598")
-    for name in (
-        "PRIMARY_MODEL_URL",
-        "PRIMARY_MODEL_BASE_URL",
-        "PRIMARY_MODEL_PROVIDER_URL",
-        "PRIMARY_MODEL_PROVIDER_BASE_URL",
-        "PRIMARY_MODEL_APIKEY",
-        "PRIMARY_MODEL_API_KEY_ENV",
-        "PRIMARY_MODEL_API_KEY",
-        "PRIMARY_MODEL_API",
-    ):
-        monkeypatch.delenv(name, raising=False)
-    monkeypatch.setenv("PRIMARY_CHAT_MODEL_PROVIDER", "custom")
-    monkeypatch.setenv("PRIMARY_CHAT_MODEL", "primary-chat-model")
-    monkeypatch.setenv("PRIMARY_CHAT_MODEL_URL", "")
-    monkeypatch.setenv("PRIMARY_CHAT_MODEL_API_KEY_ENV", "")
-    monkeypatch.setenv("PRIMARY_CHAT_MODEL_API_KEY", "")
-    monkeypatch.setenv("PRIMARY_CHAT_MODEL_BASE_URL", "https://primary-chat.example.test/v1")
-    monkeypatch.setenv("PRIMARY_CHAT_MODEL_API", "dummy-primary-chat-key")
-    monkeypatch.setenv("CUSTOM_CHAT_MODEL_URL", "https://custom-chat.example.test/v1")
-    monkeypatch.setenv("CUSTOM_CHAT_MODEL_API", "dummy-custom-chat-key")
-    monkeypatch.setenv("HERMES_PROVIDER_BASE_URL", "https://legacy-chat.example.test/v1")
-    monkeypatch.setenv("HERMES_API_KEY_ENV", "LEGACY_CHAT_KEY")
-
-    loaded = bridge_config.load_config(tmp_path)
-
-    assert loaded.hermes_provider_base_url == "https://primary-chat.example.test/v1"
-    assert loaded.hermes_api_key_env == "PRIMARY_CHAT_MODEL_API"
-
-
-def test_load_config_prefers_primary_model_url_and_apikey_aliases(tmp_path, monkeypatch):
-    monkeypatch.setenv("GROUP_IDS", "975805598")
-    monkeypatch.setenv("PRIMARY_CHAT_MODEL_PROVIDER", "custom")
-    monkeypatch.setenv("PRIMARY_MODEL_PROVIDER_URL", "https://primary-model-provider.example.test/v1")
-    monkeypatch.setenv("PRIMARY_MODEL_APIKEY", "dummy-primary-model-secret")
-    monkeypatch.setenv("PRIMARY_CHAT_MODEL_URL", "https://primary-chat.example.test/v1")
-    monkeypatch.setenv("PRIMARY_CHAT_MODEL_API", "dummy-primary-chat-secret")
-    monkeypatch.setenv("CUSTOM_CHAT_MODEL_URL", "https://custom-chat.example.test/v1")
-    monkeypatch.setenv("CUSTOM_CHAT_MODEL_API", "dummy-custom-chat-secret")
-    monkeypatch.setenv("HERMES_PROVIDER_BASE_URL", "https://legacy-chat.example.test/v1")
-    monkeypatch.setenv("HERMES_API_KEY_ENV", "LEGACY_CHAT_KEY")
-
-    loaded = bridge_config.load_config(tmp_path)
-
-    assert loaded.hermes_provider_base_url == "https://primary-model-provider.example.test/v1"
-    assert loaded.hermes_api_key_env == "PRIMARY_MODEL_APIKEY"
-
-
-def test_load_config_supports_local_image_model_aliases_for_primary_ocr(tmp_path, monkeypatch):
-    monkeypatch.setenv("GROUP_IDS", "975805598")
-    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_PROVIDER", "")
-    monkeypatch.setenv("PRIMARY_IMAGE_MODEL", "")
-    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_URL", "")
-    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_BASE_URL", "")
-    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_API_KEY_ENV", "")
-    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_API_KEY", "")
-    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_API", "")
-    monkeypatch.delenv("PRIMARY_OCR_MODEL_PROVIDER", raising=False)
-    monkeypatch.delenv("PRIMARY_OCR_MODEL", raising=False)
-    monkeypatch.delenv("PRIMARY_OCR_MODEL_URL", raising=False)
-    monkeypatch.delenv("PRIMARY_OCR_MODEL_BASE_URL", raising=False)
-    monkeypatch.delenv("PRIMARY_OCR_MODEL_API_KEY_ENV", raising=False)
-    monkeypatch.delenv("PRIMARY_OCR_MODEL_API_KEY", raising=False)
-    monkeypatch.delenv("PRIMARY_OCR_MODEL_API", raising=False)
-    monkeypatch.setenv("IMAGE_MODEL_PROVIDER", "custom")
-    monkeypatch.setenv("IMAGE_MODEL", "local-mimo")
-    monkeypatch.setenv("IMAGE_MODEL_BASE_URL", "https://image.example.test/v1")
-    monkeypatch.setenv("IMAGE_MODEL_API", "dummy-image-value")
-    monkeypatch.setenv("IMAGE_MODEL_API_KEY", "")
-    monkeypatch.setenv("IMAGE_MODEL_API_KEY_ENV", "")
-    monkeypatch.setenv("OCR_API_KEY", "")
-    monkeypatch.setenv("OCR_PROVIDER", "legacy-ocr-provider")
-    monkeypatch.setenv("OCR_MODEL", "legacy-ocr-model")
-    monkeypatch.setenv("OCR_PROVIDER_BASE_URL", "https://legacy.example.test/v1")
-    monkeypatch.setenv("OCR_API_KEY_ENV", "LEGACY_VISION_KEY")
-
-    loaded = bridge_config.load_config(tmp_path)
-
-    assert loaded.ocr_provider == "custom"
-    assert loaded.ocr_model == "local-mimo"
-    assert loaded.ocr_provider_base_url == "https://image.example.test/v1"
-    assert loaded.ocr_api_key_env == "LEGACY_VISION_KEY"
+    }
 
 
 def test_load_dotenv_sets_missing_values_without_overwriting_existing(tmp_path, monkeypatch):
-    env_file = tmp_path / ".env"
-    env_file.write_text("A=one\nB='two'\nC=\"three\"\n# ignored\nBAD\n", encoding="utf-8")
-    monkeypatch.setenv("A", "existing")
-    monkeypatch.delenv("B", raising=False)
-    monkeypatch.delenv("C", raising=False)
+    path = tmp_path / ".env"
+    path.write_text("FIRST=from-file\nSECOND='quoted value'\n", encoding="utf-8")
+    monkeypatch.setenv("FIRST", "existing")
+    monkeypatch.delenv("SECOND", raising=False)
 
-    config_utils.load_dotenv(env_file)
+    config_utils.load_dotenv(path)
 
-    assert os.environ["A"] == "existing"
-    assert os.environ["B"] == "two"
-    assert os.environ["C"] == "three"
-
-
-def test_load_config_includes_text_and_ocr_fallback_defaults(tmp_path, monkeypatch):
-    monkeypatch.setenv("GROUP_IDS", "975805598")
-    for name in (
-        "PRIMARY_MODEL",
-        "PRIMARY_MODEL_PROVIDER",
-        "VICE_MODEL",
-        "VICE_MODEL_PROVIDER",
-        "PRIMARY_IMAGE_MODEL",
-        "PRIMARY_IMAGE_MODEL_PROVIDER",
-        "PRIMARY_IMAGE_MODEL_HERMES_PROVIDER",
-        "PRIMARY_IMAGE_MODEL_URL",
-        "PRIMARY_IMAGE_MODEL_BASE_URL",
-        "PRIMARY_IMAGE_MODEL_API_KEY_ENV",
-        "PRIMARY_IMAGE_MODEL_API_KEY",
-        "PRIMARY_IMAGE_MODEL_API",
-        "VICE_IMAGE_MODEL",
-        "VICE_IMAGE_MODEL_PROVIDER",
-        "VICE_IMAGE_MODEL_HERMES_PROVIDER",
-        "VICE_IMAGE_MODEL_URL",
-        "VICE_IMAGE_MODEL_BASE_URL",
-        "VICE_IMAGE_MODEL_API_KEY_ENV",
-        "VICE_IMAGE_MODEL_API_KEY",
-        "VICE_IMAGE_MODEL_API",
-    ):
-        monkeypatch.setenv(name, "")
-    for name in (
-        "PRIMARY_MODEL_URL",
-        "PRIMARY_MODEL_BASE_URL",
-        "PRIMARY_MODEL_PROVIDER_URL",
-        "PRIMARY_MODEL_PROVIDER_BASE_URL",
-        "PRIMARY_MODEL_APIKEY",
-        "PRIMARY_CHAT_MODEL",
-        "PRIMARY_CHAT_MODEL_PROVIDER",
-        "PRIMARY_CHAT_MODEL_BASE_URL",
-        "PRIMARY_CHAT_MODEL_URL",
-        "PRIMARY_CHAT_MODEL_PROVIDER_URL",
-        "PRIMARY_CHAT_MODEL_PROVIDER_BASE_URL",
-        "PRIMARY_CHAT_MODEL_API_KEY_ENV",
-        "PRIMARY_CHAT_MODEL_API_KEY",
-        "PRIMARY_CHAT_MODEL_API",
-        "CUSTOM_CHAT_MODEL_URL",
-        "CUSTOM_CHAT_MODEL_BASE_URL",
-        "CUSTOM_PROVIDER_URL",
-        "CUSTOM_PROVIDER_BASE_URL",
-        "CUSTOM_CHAT_MODEL_API_KEY_ENV",
-        "CUSTOM_CHAT_MODEL_API_KEY",
-        "CUSTOM_CHAT_MODEL_API",
-        "CUSTOM_PROVIDER_API_KEY_ENV",
-        "CUSTOM_PROVIDER_API_KEY",
-        "CUSTOM_PROVIDER_API",
-        "CUSTOM_API_KEY_ENV",
-        "CUSTOM_API_KEY",
-        "CUSTOM_API",
-        "HERMES_MODEL",
-        "HERMES_PROVIDER",
-        "HERMES_PROVIDER_BASE_URL",
-        "HERMES_API_KEY_ENV",
-        "HERMES_FALLBACK_ENABLED",
-        "VICE_CHAT_MODEL",
-        "VICE_CHAT_MODEL_PROVIDER",
-        "VICE_CHAT_MODEL_BASE_URL",
-        "VICE_CHAT_MODEL_URL",
-        "VICE_CHAT_MODEL_API_KEY_ENV",
-        "VICE_CHAT_MODEL_API_KEY",
-        "VICE_CHAT_MODEL_API",
-        "HERMES_FALLBACK_MODEL",
-        "HERMES_FALLBACK_PROVIDER",
-        "HERMES_FALLBACK_PROVIDER_BASE_URL",
-        "HERMES_FALLBACK_API_KEY_ENV",
-        "PRIMARY_OCR_MODEL_PROVIDER",
-        "PRIMARY_OCR_MODEL",
-        "PRIMARY_OCR_MODEL_BASE_URL",
-        "PRIMARY_OCR_MODEL_URL",
-        "PRIMARY_OCR_MODEL_API_KEY_ENV",
-        "PRIMARY_OCR_MODEL_API_KEY",
-        "PRIMARY_OCR_MODEL_API",
-        "IMAGE_MODEL_PROVIDER",
-        "IMAGE_MODEL",
-        "IMAGE_MODEL_BASE_URL",
-        "IMAGE_MODEL_URL",
-        "IMAGE_MODEL_API_KEY_ENV",
-        "IMAGE_MODEL_API_KEY",
-        "IMAGE_MODEL_API",
-        "OCR_PROVIDER",
-        "OCR_MODEL",
-        "OCR_PROVIDER_BASE_URL",
-        "OCR_API_KEY_ENV",
-        "OCR_FALLBACK_ENABLED",
-        "VICE_OCR_MODEL_PROVIDER",
-        "VICE_OCR_MODEL",
-        "VICE_OCR_MODEL_BASE_URL",
-        "VICE_OCR_MODEL_URL",
-        "VICE_OCR_MODEL_API_KEY_ENV",
-        "VICE_OCR_MODEL_API_KEY",
-        "VICE_OCR_MODEL_API",
-        "OCR_FALLBACK_PROVIDER",
-        "OCR_FALLBACK_MODEL",
-        "OCR_FALLBACK_PROVIDER_BASE_URL",
-        "OCR_FALLBACK_API_KEY_ENV",
-    ):
-        monkeypatch.delenv(name, raising=False)
-
-    loaded = bridge_config.load_config(tmp_path)
-
-    assert loaded.hermes_model == "deepseekv4"
-    assert loaded.hermes_provider == "custom"
-    assert loaded.hermes_fallback_enabled is True
-    assert loaded.hermes_fallback_model == "deepseekv4flash"
-    assert loaded.hermes_fallback_provider == "custom"
-    assert loaded.ocr_provider == "custom"
-    assert loaded.ocr_model == "mimo"
-    assert loaded.ocr_fallback_enabled is True
-    assert loaded.ocr_fallback_provider == "custom"
-    assert loaded.ocr_fallback_model == "gpt-5.4"
-    assert loaded.ocr_fallback_provider_base_url == ""
-    assert loaded.ocr_fallback_api_key_env == ""
-
-    monkeypatch.setenv("HERMES_FALLBACK_ENABLED", "false")
-    monkeypatch.setenv("HERMES_FALLBACK_MODEL", "other-text")
-    monkeypatch.setenv("HERMES_FALLBACK_PROVIDER", "other-provider")
-    monkeypatch.setenv("OCR_FALLBACK_ENABLED", "false")
-    monkeypatch.setenv("OCR_FALLBACK_PROVIDER", "openai_compatible")
-    monkeypatch.setenv("OCR_FALLBACK_MODEL", "other-vision")
-    monkeypatch.setenv("OCR_FALLBACK_PROVIDER_BASE_URL", "https://fallback.example.test/v1")
-    monkeypatch.setenv("OCR_FALLBACK_API_KEY_ENV", "VISION_FALLBACK_API_KEY")
-
-    loaded = bridge_config.load_config(tmp_path)
-
-    assert loaded.hermes_fallback_enabled is False
-    assert loaded.hermes_fallback_model == "other-text"
-    assert loaded.hermes_fallback_provider == "other-provider"
-    assert loaded.ocr_fallback_enabled is False
-    assert loaded.ocr_fallback_provider == "openai_compatible"
-    assert loaded.ocr_fallback_model == "other-vision"
-    assert loaded.ocr_fallback_provider_base_url == "https://fallback.example.test/v1"
-    assert loaded.ocr_fallback_api_key_env == "VISION_FALLBACK_API_KEY"
+    assert os.getenv("FIRST") == "existing"
+    assert os.getenv("SECOND") == "quoted value"

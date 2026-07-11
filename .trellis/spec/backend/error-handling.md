@@ -178,16 +178,6 @@ async def recognize_image_with_fallback(
 def direct_failure_notice_for_event(event: dict[str, Any]) -> str: ...
 ```
 
-Typed config fields in `qq_hermes_bridge/config.py` mirror these env-backed
-runtime fields one-to-one using lowercase names, for example `hermes_model`,
-`hermes_provider_base_url`, `hermes_api_key_env`,
-`hermes_fallback_provider_base_url`, `hermes_fallback_api_key_env`,
-`ocr_hermes_provider`, `ocr_api_key_env`,
-`ocr_fallback_hermes_provider`, and `ocr_fallback_api_key_env`.
-`Config.model_routing` stores the resolved `ModelRoutingConfig`; the historical
-flat fields are compatibility mirrors of that object, not independent parsing
-results.
-
 #### 3. Contracts
 
 Text generation env precedence:
@@ -235,16 +225,16 @@ Behavior contracts:
 - `TEXT_MODEL_TRANSPORT=auto` preserves compatibility: use HTTP when complete,
   otherwise the historical Hermes CLI/session path may run.
 - Strict HTTP transport disables effective Hermes group sessions and session
-  autocompaction in runtime, typed config, and admin state. The configured raw
+  autocompaction in runtime and admin state. The configured raw
   session preference may be retained separately, but it is not effective while
   strict HTTP transport is active.
 - Text transport does not control OCR. `PRIMARY_IMAGE_MODEL_PROVIDER=hermes`
   may continue using `HermesVisionProvider` independently.
 - `qq_hermes_bridge.model_routing.load_model_routing_config()` is the only
-  model-route env parser used by production runtime and `config.load_config()`.
+  model-route env parser used by production runtime.
   It owns primary/fallback text, per-group overrides, direct fast/strong routing,
   and primary/fallback OCR routing. Do not repeat those `env_first()` / API-env
-  resolution chains in `runtime.py` or `config.py`.
+  resolution chains in `runtime.py`.
 - Maintained `.env` files use four canonical daily model slots:
   `PRIMARY_MODEL`, `VICE_MODEL`, `PRIMARY_IMAGE_MODEL`, and
   `VICE_IMAGE_MODEL`. Their matching canonical provider/URL/API families should
@@ -341,7 +331,6 @@ instead of exposing provider details or rotating raw provider errors.
 | Strict HTTP mode with `HERMES_GROUP_SESSIONS_ENABLED=true` | Effective session and autocompact state is false |
 | Strict HTTP text mode with Hermes OCR provider | Text uses HTTP; OCR remains Hermes-backed |
 | `TEXT_MODEL_TRANSPORT=auto` with incomplete HTTP config | Preserve the legacy CLI compatibility path |
-| Runtime and typed config load the same environment | Runtime globals and `Config` compatibility fields equal the corresponding shared `ModelRoutingConfig` fields |
 | A canonical model slot and one or more compatibility aliases are all non-empty | Use the canonical slot |
 | `.env.example` is validated | Every key appears once; only the four canonical daily model slots have non-empty model defaults |
 | `PRIMARY_MODEL` / `PRIMARY_CHAT_MODEL` and `HERMES_MODEL` are all set | Use `PRIMARY_MODEL` |
@@ -381,9 +370,8 @@ instead of exposing provider details or rotating raw provider errors.
 - Good: `PRIMARY_MODEL` / `PRIMARY_MODEL_PROVIDER` and legacy
   `HERMES_*` are both present; runtime uses the primary aliases, while
   `HERMES_MODEL_BY_GROUP` changes only the targeted group.
-- Good: `runtime.py` and `config.load_config()` both consume one shared loader;
-  changing `PRIMARY_IMAGE_MODEL` changes both `OCR_MODEL` and
-  `Config.ocr_model` after restart.
+- Good: `runtime.py` consumes one shared loader; changing
+  `PRIMARY_IMAGE_MODEL` changes `OCR_MODEL` after restart.
 - Good: strict HTTP primary fails, HTTP fallback succeeds, and a test makes
   `subprocess.run` raise if any CLI call is attempted.
 - Good: primary text provider is `custom`, URL/API env are configured, and the
@@ -406,8 +394,8 @@ instead of exposing provider details or rotating raw provider errors.
   runtime stays compatible and fallback still works.
 - Bad: setting `VICE_CHAT_MODEL` / `VICE_CHAT_MODEL_PROVIDER` and expecting all
   normal traffic to use them. The vice block is fallback-only.
-- Bad: resolving model/provider/URL/API aliases again in `runtime.py` or
-  `config.py`, or keeping conflicting non-empty canonical and compatibility
+- Bad: resolving model/provider/URL/API aliases again in `runtime.py`, or
+  keeping conflicting non-empty canonical and compatibility
   model values in the maintained local `.env`.
 - Bad: treating strict HTTP as “HTTP preferred” and silently starting Hermes CLI
   when a URL/API key is missing or an HTTP request fails.
@@ -424,13 +412,13 @@ instead of exposing provider details or rotating raw provider errors.
 #### 6. Tests Required
 
 - `tests/test_config_utils_module.py` must assert:
-  - one shared `ModelRoutingConfig` loader drives runtime globals and typed
-    `Config` compatibility fields for text, group, direct, and OCR routes;
+  - one shared `ModelRoutingConfig` loader drives runtime globals for text,
+    group, direct, and OCR routes;
   - `.env.example` has unique keys and only four non-empty daily model slots;
   - tests remain deterministic with a populated local `.env` and when canonical
     route values are explicitly masked;
   - `TEXT_MODEL_TRANSPORT` normalizes to `http` / `auto`, and strict HTTP makes
-    typed-config group sessions ineffective.
+    runtime group sessions ineffective.
 - `tests/test_text_transport_http.py` must assert:
   - primary/fallback/direct/proactive/summary and direct empty-output retry use
     HTTP only while `subprocess.run`, session bootstrap, and compaction are
@@ -500,7 +488,7 @@ instead of exposing provider details or rotating raw provider errors.
 if http_config is None:
     return run_hermes_cmd(build_hermes_cmd(prompt))
 
-# Duplicates the model-routing parser and can drift from typed config.
+# Duplicates the model-routing parser and can drift from runtime behavior.
 HERMES_MODEL = env_first("PRIMARY_MODEL", "PRIMARY_CHAT_MODEL", "HERMES_MODEL")
 OCR_MODEL = env_first("PRIMARY_IMAGE_MODEL", "PRIMARY_OCR_MODEL", "OCR_MODEL")
 
@@ -524,33 +512,8 @@ MODEL_ROUTING_CONFIG = model_routing.load_model_routing_config()
 HERMES_MODEL = MODEL_ROUTING_CONFIG.primary_model
 OCR_MODEL = MODEL_ROUTING_CONFIG.primary_image_model
 
-# Resolve aliases first, keep vice config fallback-only, and pass env names only.
-hermes_model = _env_first("PRIMARY_MODEL", "PRIMARY_CHAT_MODEL", "HERMES_MODEL", default="deepseekv4")
-hermes_provider = _env_first("PRIMARY_MODEL_PROVIDER", "PRIMARY_CHAT_MODEL_PROVIDER", "HERMES_PROVIDER", default="custom")
-hermes_provider_base_url = _env_first(*config_utils.PRIMARY_CHAT_PROVIDER_URL_ENV_NAMES)
-hermes_api_key_env = config_utils.api_key_env_name_from_groups(
-    config_utils.PRIMARY_CHAT_API_KEY_ENV_GROUPS
-)
-hermes_fallback_model = _env_first(
-    "VICE_MODEL",
-    "VICE_CHAT_MODEL",
-    "HERMES_FALLBACK_MODEL",
-    default="deepseekv4flash",
-)
-hermes_fallback_provider = _env_first(
-    "VICE_MODEL_PROVIDER",
-    "VICE_CHAT_MODEL_PROVIDER",
-    "HERMES_FALLBACK_PROVIDER",
-    default="custom",
-)
-ocr_api_key_env = config_utils.api_key_env_name_from_groups(
-    config_utils.PRIMARY_OCR_API_KEY_ENV_GROUPS
-)
-ocr_hermes_provider = _env_first(
-    *config_utils.PRIMARY_OCR_HERMES_PROVIDER_ENV_NAMES
-)
-# Pass ocr_hermes_provider to the Hermes vision adapter. Do not pass
-# HERMES_PROVIDER unless the user explicitly configured it as an OCR override.
+# Pass resolved env names to providers. Do not copy secret values or pass the
+# text provider into OCR unless explicitly configured as an OCR override.
 ```
 
 ---
@@ -578,5 +541,5 @@ such as `/health` and `/metrics` must remain content-safe and low-cardinality.
 - Logging prompts, model output, OCR text, provider base URLs, API key env
   names/values, or raw provider payloads while debugging fallback/provider
   failures.
-- Documenting new alias families before code and tests actually wire them into
-  `config.py` / `runtime.py`.
+- Documenting new alias families before `model_routing.py`, runtime, and tests
+  actually wire them in.
