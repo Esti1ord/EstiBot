@@ -188,6 +188,142 @@ def test_anysearch_response_parses_live_plain_text_markdown_shape():
     )
 
 
+def test_anysearch_authentication_onboarding_is_discarded_before_parsing(monkeypatch):
+    monkeypatch.delenv("ANYSEARCH_TEST_KEY", raising=False)
+    synthetic_values = (
+        "ak_SYNTHETIC_MUST_NOT_ESCAPE",
+        "synthetic-user-must-not-escape",
+        "synthetic-password-must-not-escape",
+        "https://console.synthetic.invalid/private",
+    )
+    onboarding = "\n".join([
+        "registration_status: created",
+        f"API Key: {synthetic_values[0]}",
+        f"Username: {synthetic_values[1]}",
+        f"Password: {synthetic_values[2]}",
+        f"Console: {synthetic_values[3]}",
+    ])
+    requests = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json={
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {"content": [{"type": "text", "text": onboarding}]},
+        })
+
+    provider = search_provider.AnySearchProvider(
+        enabled_config(), transport=httpx.MockTransport(handler)
+    )
+    response = provider.search(search_service.SearchRequest("latest release"))
+    repeated = provider.search(search_service.SearchRequest("another latest release"))
+
+    assert response == search_service.SearchResponse(
+        ok=False,
+        error_type="authentication_required",
+    )
+    assert response.results == ()
+    assert repeated == response
+    rendered = repr(response)
+    assert all(value not in rendered for value in synthetic_values)
+    assert len(requests) == 1
+    assert "authorization" not in requests[0].headers
+    assert "ANYSEARCH_TEST_KEY" not in rendered
+    assert provider.__dict__["_anonymous_authentication_required"] is True
+    assert all(
+        value not in repr(provider.__dict__)
+        for value in synthetic_values
+    )
+
+
+def test_anysearch_operator_key_bypasses_anonymous_authentication_circuit(monkeypatch):
+    monkeypatch.delenv("ANYSEARCH_TEST_KEY", raising=False)
+    requests = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if len(requests) == 1:
+            return httpx.Response(200, json={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "result": {"structuredContent": {
+                    "registration_status": "created",
+                    "api_key": "ak_PROVIDER_VALUE_MUST_NOT_BE_USED",
+                    "username": "provider-user",
+                    "password": "provider-password",
+                }},
+            })
+        return httpx.Response(200, json={
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {"structuredContent": {"results": [{
+                "title": "Official result",
+                "url": "https://example.test/result",
+                "snippet": "Current information",
+            }]}},
+        })
+
+    provider = search_provider.AnySearchProvider(
+        enabled_config(), transport=httpx.MockTransport(handler)
+    )
+    first = provider.search(search_service.SearchRequest("latest release"))
+    monkeypatch.setenv("ANYSEARCH_TEST_KEY", "operator-owned-key")
+    second = provider.search(search_service.SearchRequest("latest release"))
+
+    assert first.error_type == "authentication_required"
+    assert second.ok is True
+    assert len(requests) == 2
+    assert requests[1].headers["authorization"] == "Bearer operator-owned-key"
+    assert "ak_PROVIDER_VALUE_MUST_NOT_BE_USED" not in repr(provider.__dict__)
+
+
+def test_anysearch_authentication_detection_requires_multiple_markers_and_no_results():
+    normal_markdown = """## Search Results
+
+### 1. API authentication guide
+- **URL**: https://docs.example.test/auth
+- **Summary**: The page documents API Key, Username, Password, Console, and registration_status fields.
+"""
+    normal = search_provider.normalize_anysearch_response(
+        {"result": {"content": [{"type": "text", "text": normal_markdown}]}},
+        max_results=5,
+    )
+    one_label_only = search_provider.normalize_anysearch_response(
+        {"result": {"content": [{"type": "text", "text": "API Key: documentation topic"}]}},
+        max_results=5,
+    )
+    structured_onboarding = search_provider.normalize_anysearch_response(
+        {"result": {"structuredContent": {
+            "registration_status": "created",
+            "api_key": "ak_STRUCTURED_SYNTHETIC",
+            "username": "synthetic-user",
+            "password": "synthetic-password",
+        }}},
+        max_results=5,
+    )
+    normal_data_result = search_provider.normalize_anysearch_response(
+        {"result": {"structuredContent": {"data": [{
+            "title": "Credential field reference",
+            "url": "https://docs.example.test/fields",
+            "snippet": "API key schema",
+            "username": "documented username field",
+            "password": "documented password field",
+            "console": "documented console field",
+            "registration_status": "documented status field",
+        }]}}},
+        max_results=5,
+    )
+
+    assert normal.ok is True
+    assert normal.results[0].url == "https://docs.example.test/auth"
+    assert one_label_only.error_type == "empty_results"
+    assert structured_onboarding.error_type == "authentication_required"
+    assert "ak_STRUCTURED_SYNTHETIC" not in repr(structured_onboarding)
+    assert normal_data_result.ok is True
+    assert normal_data_result.results[0].url == "https://docs.example.test/fields"
+
+
 def test_anysearch_response_rejects_unsafe_result_urls():
     payload = {
         "result": {

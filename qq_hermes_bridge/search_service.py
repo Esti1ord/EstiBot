@@ -16,6 +16,31 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 SearchAction = Literal["answer", "search", "clarify"]
 
+SAFE_SEARCH_ERROR_TYPES = frozenset({
+    "authentication_required",
+    "disabled",
+    "empty_results",
+    "empty_sanitized_query",
+    "http_error",
+    "http_status",
+    "internal_error",
+    "invalid_api_key_env",
+    "invalid_endpoint",
+    "invalid_json",
+    "invalid_response",
+    "missing_endpoint",
+    "rpc_error",
+    "search_failed",
+    "timeout",
+    "tool_error",
+    "unsupported_provider",
+})
+
+
+def safe_search_error_type(value: object, *, default: str = "internal_error") -> str:
+    normalized = str(value or "").strip().lower()
+    return normalized if normalized in SAFE_SEARCH_ERROR_TYPES else default
+
 
 @dataclass(frozen=True)
 class SearchRequest:

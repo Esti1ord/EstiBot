@@ -57,6 +57,12 @@ _LOW_CARDINALITY_LABELS = {
 }
 
 _DEFAULT_BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0)
+_SEARCH_ERROR_TYPES = frozenset({
+    "authentication_required", "disabled", "empty_results", "empty_sanitized_query",
+    "http_error", "http_status", "internal_error", "invalid_api_key_env",
+    "invalid_endpoint", "invalid_json", "invalid_response", "missing_endpoint",
+    "rpc_error", "search_failed", "timeout", "tool_error", "unsupported_provider",
+})
 
 
 def parse_bool(value: Any, default: bool = False) -> bool:
@@ -374,7 +380,11 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
                 "Errors observed by bridge component.",
                 1,
                 component="search",
-                error_type=_sanitize_label_value(safe_fields.get("error_type") or "search_failed"),
+                error_type=_enum_label(
+                    safe_fields.get("error_type") or "search_failed",
+                    _SEARCH_ERROR_TYPES,
+                    default="search_failed",
+                ),
             )
         return
 

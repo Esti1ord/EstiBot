@@ -81,6 +81,12 @@ secret value is read only at call time. Canonical provider aliases are
 - Each query may fan out to an AnySearch primary and optional SearXNG secondary
   under the same remaining deadline. Partial provider success is usable; provider
   workers are reaped and do not multiply the overall SearchPlan budget.
+- An AnySearch account-onboarding/credential response is not evidence. Recognize
+  only its fixed multi-label structure when no normal results are present, discard
+  every returned value, and map it to `authentication_required`. Never log, retain,
+  auto-register, retry with, or expose provider-returned credentials. Retain only
+  a process-local boolean circuit state so later anonymous calls fail locally;
+  no returned credential or response text becomes circuit state.
 - Aggregated evidence from all queries/providers is deterministic, tracking-URL
   deduplicated, ranked for relevance/freshness/authority/independence/completeness,
   domain-diversified, and bounded before it crosses the prompt boundary.

@@ -170,6 +170,23 @@ def test_metrics_expose_web_search_outcomes_without_query_or_url_labels():
     assert "group_id" not in rendered
 
 
+def test_metrics_allow_only_fixed_search_error_types():
+    metrics.observe_runtime_stat(
+        "web_search_result",
+        {"status": "failed", "error_type": "authentication_required", "duration_ms": 5},
+    )
+    metrics.observe_runtime_stat(
+        "web_search_result",
+        {"status": "failed", "error_type": "synthetic-high-cardinality-value", "duration_ms": 5},
+    )
+
+    rendered = metrics.generate_latest()
+
+    assert 'error_type="authentication_required"' in rendered
+    assert 'error_type="search_failed"' in rendered
+    assert "synthetic-high-cardinality-value" not in rendered
+
+
 def test_metrics_expose_only_low_cardinality_search_reply_quality():
     metrics.observe_runtime_stat(
         "web_search_reply_quality",

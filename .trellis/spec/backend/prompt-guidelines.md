@@ -87,6 +87,15 @@ Environment keys:
 - AnySearch calls use JSON-RPC `tools/call` directly and SearXNG calls its JSON
   search endpoint directly; no external model CLI, external model skill,
   or `external model home state` file is accessed.
+- Anonymous AnySearch capability is not assumed stable. A text response with the
+  fixed multi-label account-onboarding/credential shape and no normal result
+  structure maps to `authentication_required` before JSON or Markdown evidence
+  parsing. Returned API keys, usernames, passwords, console links, and registration
+  values are discarded wholesale: never expose, log, persist, register, retry with,
+  or automatically adopt them. Normal result pages that merely mention API keys
+  are not classified as authentication failures. A process-local boolean circuit
+  suppresses later anonymous calls on that route; configuring the operator-owned
+  API-key environment value still permits an authenticated call.
 - Queries must be plain strings and must remove CQ codes, QQ/group identifiers,
   private long numeric IDs, and group-chat mentions before network transport.
 - A required-search decision produces one to four deterministic, complementary
@@ -212,6 +221,7 @@ Environment keys:
 | Sanitized query is empty | `empty_sanitized_query` |
 | Timeout / HTTP error / non-2xx | `timeout` / `http_error` / `http_status` |
 | Invalid JSON / JSON-RPC error / tool error | `invalid_json` / `rpc_error` / `tool_error` |
+| AnySearch account-onboarding response instead of results | `authentication_required` |
 | No usable evidence | `empty_results` |
 | Unexpected provider exception | `internal_error` |
 | Successful duplicate query within TTL | cached successful response |

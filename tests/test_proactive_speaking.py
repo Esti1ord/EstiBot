@@ -731,6 +731,62 @@ def test_proactive_search_service_exception_is_silent_before_generation_and_send
     assert sent == []
 
 
+def test_proactive_anysearch_authentication_failure_is_silent(monkeypatch):
+    bridge = load_bridge_module()
+    configure_proactive(bridge)
+    bridge.WEB_SEARCH_ENABLED = True
+    bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
+    sent = []
+
+    class SearchService:
+        def search(self, request):
+            return bridge.search_service.SearchResponse(
+                ok=False,
+                error_type="authentication_required",
+            )
+
+    bridge.WEB_SEARCH_SERVICE = SearchService()
+    monkeypatch.setattr(
+        bridge,
+        "revalidate_proactive_score",
+        lambda group_id, proactive_data, now=None: {
+            "should_trigger": True,
+            "score": 99,
+            "reasons": ["opening:open_question"],
+            "blocked": "",
+        },
+    )
+    monkeypatch.setattr(
+        bridge,
+        "run_proactive_reply",
+        lambda *_args: (_ for _ in ()).throw(
+            AssertionError("authentication failure must not generate")
+        ),
+    )
+
+    async def fake_send(group_id, message):
+        sent.append((group_id, message))
+        return {"ok": True}
+
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+    result = asyncio.run(bridge.process_proactive_reply_intent(
+        975688631,
+        {
+            "kind": "proactive",
+            "event": make_event(text="查一下今天最新官宣"),
+            "proactive": {
+                "should_trigger": True,
+                "score": 99,
+                "reasons": ["opening:open_question"],
+            },
+        },
+    ))
+
+    assert result["ignored"] == "proactive_search_failed"
+    assert result["blocked"] == "failed"
+    assert sent == []
+
+
 def test_proactive_required_search_with_insufficient_evidence_is_silent(monkeypatch):
     bridge = load_bridge_module()
     configure_proactive(bridge)

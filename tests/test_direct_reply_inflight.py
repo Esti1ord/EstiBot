@@ -438,6 +438,63 @@ def test_required_search_failure_produces_one_final_direct_reply(monkeypatch):
     assert sent == [(975688631, "[CQ:reply,id=550]这条我现在没法可靠核实，你有官方链接吗？")]
 
 
+def test_anysearch_authentication_failure_is_content_safe_and_keeps_natural_direct_fallback(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.WEB_SEARCH_ENABLED = True
+    logs = []
+    stats = []
+    prompt_inputs = []
+    sent = []
+
+    class ProviderService:
+        def search(self, request):
+            return bridge.search_service.SearchResponse(
+                ok=False,
+                error_type="authentication_required",
+            )
+
+    bridge.WEB_SEARCH_SERVICE = ProviderService()
+    monkeypatch.setattr(bridge, "log", lambda event: logs.append(event))
+    monkeypatch.setattr(
+        bridge,
+        "emit_perf_stat",
+        lambda stat, **fields: stats.append({"stat": stat, **fields}),
+    )
+
+    def fake_build_prompt(event, user_text, media_context, external_search_context):
+        prompt_inputs.append(external_search_context)
+        return f"最终提示：{external_search_context}"
+
+    def fake_generate(prompt, group_id=None, strong=False):
+        assert "搜索失败或没有可用结果" in prompt
+        return {"ok": True, "generation_failed": False, "reply": "这条目前还核实不了，有官方链接的话我可以帮你一起看。"}
+
+    async def fake_send(group_id, message):
+        sent.append((group_id, message))
+        return {"ok": True}
+
+    monkeypatch.setattr(bridge, "build_prompt", fake_build_prompt)
+    monkeypatch.setattr(bridge, "generate_direct_reply", fake_generate)
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+    event = make_at_event(text="Esti 查一下今天最新官宣", user_id=3, message_id=551)
+
+    result = asyncio.run(bridge.process_direct_reply_intent(
+        975688631,
+        {"kind": "direct", "event": event, "user_text": "Esti 查一下今天最新官宣", "trigger": "at"},
+    ))
+
+    assert result["replied"] is True
+    assert len(prompt_inputs) == 1
+    assert "API" not in prompt_inputs[0]
+    assert "注册" not in prompt_inputs[0]
+    assert sent == [(975688631, "[CQ:reply,id=551]这条目前还核实不了，有官方链接的话我可以帮你一起看。")]
+    search_log = next(event for event in logs if event.get("type") == "web_search_result")
+    search_stat = next(event for event in stats if event.get("stat") == "web_search_result")
+    assert search_log["error_type"] == "authentication_required"
+    assert search_stat["error_type"] == "authentication_required"
+
+
 def test_direct_search_output_is_naturalized_and_traces_one_real_source(monkeypatch):
     bridge = load_bridge_module()
     configure_bridge(bridge)

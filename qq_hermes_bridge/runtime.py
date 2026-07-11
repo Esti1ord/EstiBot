@@ -1775,7 +1775,10 @@ async def orchestrate_search(group_id: int, user_text: str, *, route: str) -> di
             response = plan_result.response
             status = "ok" if response.ok and response.results else "failed"
     duration_ms = runtime_elapsed_ms(started)
-    error_type = str(response.error_type if response is not None else "")
+    error_type = search_service.safe_search_error_type(
+        response.error_type if response is not None else "",
+        default="search_failed" if response is not None else "",
+    )
     result_count = len(response.results) if response is not None else 0
     cached = bool(response.cached) if response is not None else False
     assessment = plan_result.assessment if plan_result is not None else None

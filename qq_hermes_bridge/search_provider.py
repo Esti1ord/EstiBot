@@ -27,6 +27,31 @@ from .search_service import (
 _ENV_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _MARKDOWN_RESULT_RE = re.compile(r"(?m)^###\s+\d+[.)]\s+(.+?)\s*$")
 _MARKDOWN_URL_RE = re.compile(r"(?im)^\s*-\s*\*\*URL\*\*\s*:\s*(\S+)\s*$")
+_AUTH_LABEL_PATTERNS = {
+    "api_key": re.compile(
+        r"(?im)(?:^\s*(?:[-*]\s*)?(?:\*\*)?api[ _-]?key(?:\*\*)?\s*[:：]|"
+        r"[\"']api[_ -]?key[\"']\s*:)"
+    ),
+    "username": re.compile(
+        r"(?im)(?:^\s*(?:[-*]\s*)?(?:\*\*)?username(?:\*\*)?\s*[:：]|"
+        r"[\"']username[\"']\s*:)"
+    ),
+    "password": re.compile(
+        r"(?im)(?:^\s*(?:[-*]\s*)?(?:\*\*)?password(?:\*\*)?\s*[:：]|"
+        r"[\"']password[\"']\s*:)"
+    ),
+    "console": re.compile(
+        r"(?im)(?:^\s*(?:[-*]\s*)?(?:\*\*)?console(?:\*\*)?\s*[:：]|"
+        r"[\"']console[\"']\s*:)"
+    ),
+    "registration_status": re.compile(
+        r"(?im)(?:^\s*(?:[-*]\s*)?(?:\*\*)?registration[_ -]?status(?:\*\*)?\s*[:：]|"
+        r"[\"']registration[_ -]?status[\"']\s*:)"
+    ),
+}
+_NORMAL_RESULT_KEY_RE = re.compile(
+    r"(?i)[\"'](?:results|items|organic_results|web_results)[\"']\s*:"
+)
 _MAX_CONTENT_ITEMS = 8
 _MAX_CONTENT_TEXT_CHARS = 64_000
 
@@ -171,6 +196,99 @@ def _evidence_from_markdown(text: str) -> list[SearchEvidence]:
     return evidence
 
 
+def _contains_normal_markdown_result(text: str) -> bool:
+    bounded = text[:_MAX_CONTENT_TEXT_CHARS]
+    return bool(_MARKDOWN_RESULT_RE.search(bounded) and _MARKDOWN_URL_RE.search(bounded))
+
+
+def _contains_normal_structured_result(value: object, *, depth: int = 0) -> bool:
+    """Inspect only response shape; never copy or stringify provider values."""
+    if depth > 4:
+        return False
+    if isinstance(value, list):
+        return any(_contains_normal_structured_result(item, depth=depth + 1) for item in value[:50])
+    if not isinstance(value, dict):
+        return False
+    has_url_field = any(key in value for key in ("url", "link", "href"))
+    has_content_field = any(
+        key in value
+        for key in ("title", "name", "snippet", "description", "summary", "content")
+    )
+    if has_url_field and has_content_field:
+        return True
+    for key in ("results", "items", "organic_results", "web_results"):
+        nested = value.get(key)
+        if isinstance(nested, list) and nested:
+            return True
+    data = value.get("data")
+    if isinstance(data, (dict, list)) and _contains_normal_structured_result(data, depth=depth + 1):
+        return True
+    return any(
+        _contains_normal_structured_result(nested, depth=depth + 1)
+        for nested in tuple(value.values())[:50]
+        if isinstance(nested, (dict, list))
+    )
+
+
+def _authentication_markers_from_text(text: str) -> frozenset[str]:
+    bounded = text[:_MAX_CONTENT_TEXT_CHARS]
+    if _contains_normal_markdown_result(bounded) or _NORMAL_RESULT_KEY_RE.search(bounded):
+        return frozenset()
+    return frozenset(
+        label for label, pattern in _AUTH_LABEL_PATTERNS.items() if pattern.search(bounded)
+    )
+
+
+def _authentication_markers_from_structure(value: object, *, depth: int = 0) -> frozenset[str]:
+    if depth > 4:
+        return frozenset()
+    markers: set[str] = set()
+    if isinstance(value, list):
+        for item in value[:50]:
+            markers.update(_authentication_markers_from_structure(item, depth=depth + 1))
+        return frozenset(markers)
+    if not isinstance(value, dict):
+        return frozenset()
+    aliases = {
+        "api_key": "api_key",
+        "apikey": "api_key",
+        "username": "username",
+        "password": "password",
+        "console": "console",
+        "registration_status": "registration_status",
+        "registrationstatus": "registration_status",
+    }
+    for key, nested in tuple(value.items())[:50]:
+        normalized_key = re.sub(r"[^a-z0-9]+", "_", str(key).strip().lower()).strip("_")
+        marker = aliases.get(normalized_key) or aliases.get(normalized_key.replace("_", ""))
+        if marker:
+            markers.add(marker)
+        if isinstance(nested, (dict, list)):
+            markers.update(_authentication_markers_from_structure(nested, depth=depth + 1))
+    return frozenset(markers)
+
+
+def _is_anysearch_authentication_required(result: object) -> bool:
+    """Recognize the fixed AnySearch onboarding shape without retaining its values."""
+    if not isinstance(result, dict) or _contains_normal_structured_result(result):
+        return False
+    markers = set(_authentication_markers_from_structure(result))
+    content = result.get("content")
+    if isinstance(content, list):
+        for item in content[:_MAX_CONTENT_ITEMS]:
+            if not isinstance(item, dict) or item.get("type") != "text":
+                continue
+            text = item.get("text")
+            if isinstance(text, str):
+                if _contains_normal_markdown_result(text) or _NORMAL_RESULT_KEY_RE.search(text):
+                    return False
+                markers.update(_authentication_markers_from_text(text))
+    credential_markers = markers.intersection({"api_key", "username", "password", "console"})
+    return (
+        "registration_status" in markers and len(credential_markers) >= 2
+    ) or len(credential_markers) == 4
+
+
 def normalize_anysearch_response(payload: object, *, max_results: int) -> SearchResponse:
     if not isinstance(payload, dict):
         return SearchResponse(ok=False, error_type="invalid_response")
@@ -181,6 +299,12 @@ def normalize_anysearch_response(payload: object, *, max_results: int) -> Search
     if isinstance(result, dict):
         if result.get("isError") is True:
             return SearchResponse(ok=False, error_type="tool_error")
+        # Some anonymous AnySearch deployments now return account-onboarding
+        # material instead of search evidence. Detect only the fixed multi-label
+        # response shape, before JSON/Markdown parsing, and discard it wholesale.
+        # Never register, persist, retry with, or expose any returned value.
+        if _is_anysearch_authentication_required(result):
+            return SearchResponse(ok=False, error_type="authentication_required")
         content = result.get("content")
         if isinstance(content, list):
             for item in content[:_MAX_CONTENT_ITEMS]:
@@ -236,6 +360,10 @@ class AnySearchProvider:
         self._route = route or config.primary
         self._transport = transport
         self._client = client
+        # Low-cardinality, process-local circuit state only. No provider-returned
+        # credential or response text is retained. Suppress repeated anonymous
+        # attempts after this route has explicitly required authentication.
+        self._anonymous_authentication_required = False
 
     @property
     def identity(self) -> tuple[str, str]:
@@ -266,6 +394,8 @@ class AnySearchProvider:
         api_key = os.getenv(api_key_env, "").strip() if api_key_env else ""
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"
+        elif self._anonymous_authentication_required:
+            return SearchResponse(ok=False, error_type="authentication_required")
         timeout_seconds = self._config.timeout_seconds
         if clean_request.timeout_seconds is not None:
             try:
@@ -305,7 +435,10 @@ class AnySearchProvider:
             payload = response.json()
         except ValueError:
             return SearchResponse(ok=False, error_type="invalid_json")
-        return normalize_anysearch_response(payload, max_results=clean_request.max_results)
+        normalized = normalize_anysearch_response(payload, max_results=clean_request.max_results)
+        if not api_key and normalized.error_type == "authentication_required":
+            self._anonymous_authentication_required = True
+        return normalized
 
 
 def normalize_searxng_response(payload: object, *, max_results: int) -> SearchResponse:
