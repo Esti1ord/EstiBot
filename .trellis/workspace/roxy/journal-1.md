@@ -288,3 +288,36 @@ Fixed Hermes OCR provider routing, fallback/error/cache behavior, added regressi
 ### Next Steps
 
 - None - task complete
+
+
+## Session 9: Unify model and OCR configuration
+
+**Date**: 2026-07-11
+**Task**: Unify model and OCR configuration
+**Branch**: `main`
+
+### Summary
+
+Added a shared typed model-routing configuration, normalized local and example env model slots, preserved provider/URL/API behavior, documented deferred runtime/dependency improvements, and restarted the healthy bridge service.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `9518682` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

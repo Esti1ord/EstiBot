@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 8
+- **Total Sessions**: 9
 - **Last Active**: 2026-07-11
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~290 | Active |
+| `journal-1.md` | ~323 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 9 | 2026-07-11 | Unify model and OCR configuration | `9518682` | `main` |
 | 8 | 2026-07-11 | Fix OCR and review project design | `968297a` | `main` |
 | 7 | 2026-06-28 | Complete remaining Trellis tasks | - | `complete-reply-speed-improvement-plan` |
 | 6 | 2026-06-22 | Review dirty changes and commit cleanup | `32310c6`, `2ea8ea2`, `c4f9a5c`, `338b3fc`, `b40f418` | `complete-reply-speed-improvement-plan` |
