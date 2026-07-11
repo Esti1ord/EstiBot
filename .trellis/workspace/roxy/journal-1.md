@@ -255,3 +255,36 @@ Verified and archived the remaining Trellis tasks: revenue-estimation hallucinat
 ### Next Steps
 
 - None - task complete
+
+
+## Session 8: Fix OCR and review project design
+
+**Date**: 2026-07-11
+**Task**: Fix OCR and review project design
+**Branch**: `main`
+
+### Summary
+
+Fixed Hermes OCR provider routing, fallback/error/cache behavior, added regressions and executable spec updates, reviewed project design, and restarted the healthy bridge service.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `968297a` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
