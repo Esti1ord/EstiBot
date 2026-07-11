@@ -86,7 +86,7 @@ def test_same_group_direct_replies_are_queued_and_drained_sequentially(monkeypat
     outputs = iter(["第一个回答", "第二个回答", "第三个回答"])
     sent = []
 
-    def fake_run_hermes(prompt, group_id=None, use_group_session=True):
+    def fake_generate_text(prompt, group_id=None, use_context=True, **kwargs):
         calls.append(prompt)
         return next(outputs)
 
@@ -94,7 +94,7 @@ def test_same_group_direct_replies_are_queued_and_drained_sequentially(monkeypat
         sent.append((group_id, message))
         return {"ok": True}
 
-    monkeypatch.setattr(bridge, "run_hermes_raw", fake_run_hermes)
+    monkeypatch.setattr(bridge, "generate_text_raw", fake_generate_text)
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
 
     async def run_three():
@@ -121,7 +121,7 @@ def test_same_user_burst_is_queued_while_direct_worker_active(monkeypatch):
     release_first = asyncio.Event()
     sent = []
 
-    def fake_run_hermes_raw(prompt, group_id=None, use_group_session=True):
+    def fake_generate_text_raw(prompt, group_id=None, use_context=True, **kwargs):
         calls.append(prompt)
         if len(calls) == 1:
             import time
@@ -135,7 +135,7 @@ def test_same_user_burst_is_queued_while_direct_worker_active(monkeypatch):
         sent.append((group_id, message))
         return {"ok": True}
 
-    monkeypatch.setattr(bridge, "run_hermes_raw", fake_run_hermes_raw)
+    monkeypatch.setattr(bridge, "generate_text_raw", fake_generate_text_raw)
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
 
     async def run_two():
@@ -164,7 +164,7 @@ def test_same_user_sequential_direct_questions_are_not_cooldown_suppressed(monke
     outputs = iter(["第一次回答", "第二次回答"])
     sent = []
 
-    def fake_run_hermes_raw(prompt, group_id=None, use_group_session=True):
+    def fake_generate_text_raw(prompt, group_id=None, use_context=True, **kwargs):
         calls.append(prompt)
         return next(outputs)
 
@@ -172,7 +172,7 @@ def test_same_user_sequential_direct_questions_are_not_cooldown_suppressed(monke
         sent.append((group_id, message))
         return {"ok": True}
 
-    monkeypatch.setattr(bridge, "run_hermes_raw", fake_run_hermes_raw)
+    monkeypatch.setattr(bridge, "generate_text_raw", fake_generate_text_raw)
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
 
     async def run_two():
@@ -200,7 +200,7 @@ def test_same_user_direct_burst_can_coalesce_into_one_prompt_and_reply_latest_me
     sent = []
     stats = []
 
-    def fake_run_hermes_raw(prompt, group_id=None, use_group_session=True, purpose="unknown"):
+    def fake_generate_text_raw(prompt, group_id=None, use_context=True, purpose="unknown"):
         prompts.append(prompt)
         return "合并回答"
 
@@ -208,7 +208,7 @@ def test_same_user_direct_burst_can_coalesce_into_one_prompt_and_reply_latest_me
         sent.append((group_id, message))
         return {"ok": True}
 
-    monkeypatch.setattr(bridge, "run_hermes_raw", fake_run_hermes_raw)
+    monkeypatch.setattr(bridge, "generate_text_raw", fake_generate_text_raw)
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
     monkeypatch.setattr(bridge, "runtime_stat", lambda stat, **fields: stats.append({"stat": stat, **fields}))
 
@@ -243,7 +243,7 @@ def test_same_user_direct_burst_does_not_coalesce_reply_or_media_messages(monkey
     sent = []
     outputs = iter(["第一答", "第二答"])
 
-    def fake_run_hermes_raw(prompt, group_id=None, use_group_session=True, purpose="unknown"):
+    def fake_generate_text_raw(prompt, group_id=None, use_context=True, purpose="unknown"):
         prompts.append(prompt)
         return next(outputs)
 
@@ -251,7 +251,7 @@ def test_same_user_direct_burst_does_not_coalesce_reply_or_media_messages(monkey
         sent.append((group_id, message))
         return {"ok": True}
 
-    monkeypatch.setattr(bridge, "run_hermes_raw", fake_run_hermes_raw)
+    monkeypatch.setattr(bridge, "generate_text_raw", fake_generate_text_raw)
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
 
     reply_event = make_at_event(text="Esti 第二条", user_id=1, message_id=7202)
@@ -279,7 +279,7 @@ def test_process_direct_reply_intent_can_run_without_queue_wrapper(monkeypatch):
     configure_bridge(bridge)
     sent = []
 
-    monkeypatch.setattr(bridge, "run_hermes_raw", lambda prompt, group_id=None, use_group_session=True, purpose="unknown": "直接回答")
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda prompt, group_id=None, use_context=True, purpose="unknown": "直接回答")
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
@@ -410,7 +410,7 @@ def test_direct_send_failure_log_does_not_include_response_or_reply_text(monkeyp
     logs = []
 
     monkeypatch.setattr(bridge, "log", lambda event: logs.append(event))
-    monkeypatch.setattr(bridge, "run_hermes_raw", lambda prompt, group_id=None, use_group_session=True, purpose="unknown": "PRIVATE MODEL REPLY")
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda prompt, group_id=None, use_context=True, purpose="unknown": "PRIVATE MODEL REPLY")
 
     async def fake_send_rate_limited(group_id, message, once=False):
         return {"status_code": 500, "text": "SECRET PROVIDER RESPONSE BODY", "error": "send_failed"}, False
@@ -430,115 +430,20 @@ def test_direct_send_failure_log_does_not_include_response_or_reply_text(monkeyp
     assert "response" not in failure_log
 
 
-def test_legacy_run_hermes_raw_without_purpose_completes_direct_reply(monkeypatch):
-    bridge = load_bridge_module()
-    configure_bridge(bridge)
-    calls = []
-    logs = []
-    sent = []
-
-    def fake_run_hermes_raw(prompt, group_id=None, use_group_session=True):
-        calls.append({"group_id": group_id, "use_group_session": use_group_session})
-        return "旧签名回答"
-
-    async def fake_send(group_id, message):
-        sent.append((group_id, message))
-        return {"ok": True}
-
-    monkeypatch.setattr(bridge, "run_hermes_raw", fake_run_hermes_raw)
-    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
-    monkeypatch.setattr(bridge, "log", lambda event: logs.append(event))
-    event = make_at_event(text="Esti 旧签名", user_id=1, message_id=305)
-
-    result = asyncio.run(bridge.process_direct_reply_intent(975688631, {"kind": "direct", "event": event, "user_text": "Esti 旧签名", "trigger": "at"}))
-
-    assert result["replied"] is True
-    assert result.get("generation_failed") is not True
-    assert calls == [{"group_id": 975688631, "use_group_session": True}]
-    assert sent == [(975688631, "[CQ:reply,id=305]旧签名回答")]
-    assert not any(item.get("type") == "direct_reply_error" for item in logs)
-
-
-def test_legacy_run_hermes_raw_without_purpose_completes_when_signature_unavailable(monkeypatch):
-    bridge = load_bridge_module()
-    configure_bridge(bridge)
-    calls = []
-    logs = []
-    sent = []
-
-    def fake_run_hermes_raw(prompt, group_id=None, use_group_session=True):
-        calls.append({"group_id": group_id, "use_group_session": use_group_session})
-        return "无法检查签名回答"
-
-    def unavailable_signature(_callable):
-        raise ValueError("signature unavailable")
-
-    async def fake_send(group_id, message):
-        sent.append((group_id, message))
-        return {"ok": True}
-
-    monkeypatch.setattr(bridge, "run_hermes_raw", fake_run_hermes_raw)
-    monkeypatch.setattr(bridge.inspect, "signature", unavailable_signature)
-    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
-    monkeypatch.setattr(bridge, "log", lambda event: logs.append(event))
-    event = make_at_event(text="Esti 无签名", user_id=1, message_id=308)
-
-    result = asyncio.run(bridge.process_direct_reply_intent(975688631, {"kind": "direct", "event": event, "user_text": "Esti 无签名", "trigger": "at"}))
-
-    assert result["replied"] is True
-    assert result.get("generation_failed") is not True
-    assert calls == [{"group_id": 975688631, "use_group_session": True}]
-    assert sent == [(975688631, "[CQ:reply,id=308]无法检查签名回答")]
-    assert not any(item.get("type") == "direct_reply_error" for item in logs)
-
-
-def test_legacy_run_hermes_raw_without_purpose_retries_empty_direct_reply(monkeypatch):
-    bridge = load_bridge_module()
-    configure_bridge(bridge)
-    calls = []
-    outputs = iter(["", "旧签名重试回答"])
-    logs = []
-    sent = []
-
-    def fake_run_hermes_raw(prompt, group_id=None, use_group_session=True):
-        calls.append({"prompt": prompt, "group_id": group_id, "use_group_session": use_group_session})
-        return next(outputs)
-
-    async def fake_send(group_id, message):
-        sent.append((group_id, message))
-        return {"ok": True}
-
-    monkeypatch.setattr(bridge, "run_hermes_raw", fake_run_hermes_raw)
-    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
-    monkeypatch.setattr(bridge, "log", lambda event: logs.append(event))
-    event = make_at_event(text="Esti 旧签名空输出", user_id=1, message_id=306)
-
-    result = asyncio.run(bridge.process_direct_reply_intent(975688631, {"kind": "direct", "event": event, "user_text": "Esti 旧签名空输出", "trigger": "at"}))
-
-    assert result["replied"] is True
-    assert result.get("generation_failed") is not True
-    assert len(calls) == 2
-    assert calls[0]["use_group_session"] is True
-    assert calls[1]["use_group_session"] is False
-    assert "必须输出一条" in calls[1]["prompt"]
-    assert sent == [(975688631, "[CQ:reply,id=306]旧签名重试回答")]
-    assert not any(item.get("type") == "direct_reply_error" for item in logs)
-
-
-def test_compatible_run_hermes_raw_typeerror_is_not_masked(monkeypatch):
+def test_compatible_generate_text_raw_typeerror_is_not_masked(monkeypatch):
     bridge = load_bridge_module()
     configure_bridge(bridge)
     logs = []
     sent = []
 
-    def fake_run_hermes_raw(prompt, group_id=None, use_group_session=True, purpose="unknown"):
+    def fake_generate_text_raw(prompt, group_id=None, use_context=True, purpose="unknown"):
         raise TypeError("internal purpose processing failed")
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
         return {"ok": True}
 
-    monkeypatch.setattr(bridge, "run_hermes_raw", fake_run_hermes_raw)
+    monkeypatch.setattr(bridge, "generate_text_raw", fake_generate_text_raw)
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
     monkeypatch.setattr(bridge, "log", lambda event: logs.append(event))
     event = make_at_event(text="Esti 内部异常", user_id=1, message_id=307)
@@ -561,7 +466,7 @@ def test_slow_group_direct_worker_does_not_block_other_group_direct_send(monkeyp
     group_a_started = threading.Event()
     sent = []
 
-    def fake_run_direct(prompt, group_id=None, use_group_session=True, purpose="unknown", strong=False):
+    def fake_run_direct(prompt, group_id=None, use_context=True, purpose="unknown", strong=False):
         if group_id == 975805598:
             group_a_started.set()
             release_group_a.wait(1.0)
@@ -572,7 +477,7 @@ def test_slow_group_direct_worker_does_not_block_other_group_direct_send(monkeyp
         sent.append((group_id, message))
         return {"ok": True}
 
-    monkeypatch.setattr(bridge, "run_direct_hermes_raw", fake_run_direct)
+    monkeypatch.setattr(bridge, "generate_direct_text_raw", fake_run_direct)
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
 
     async def run_two_groups():
@@ -616,7 +521,7 @@ def test_group_worker_generation_and_send_failure_does_not_stop_other_group_drai
     calls = []
     sent = []
 
-    def fake_run_direct(prompt, group_id=None, use_group_session=True, purpose="unknown", strong=False):
+    def fake_run_direct(prompt, group_id=None, use_context=True, purpose="unknown", strong=False):
         calls.append((group_id, purpose))
         if group_id == 975805598 and purpose == "direct_reply":
             raise RuntimeError("group A generation failed")
@@ -628,7 +533,7 @@ def test_group_worker_generation_and_send_failure_does_not_stop_other_group_drai
             return {"status_code": 500, "error": "send_failed"}
         return {"ok": True}
 
-    monkeypatch.setattr(bridge, "run_direct_hermes_raw", fake_run_direct)
+    monkeypatch.setattr(bridge, "generate_direct_text_raw", fake_run_direct)
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
 
     async def run_two_groups():
@@ -652,12 +557,12 @@ def test_group_worker_generation_and_send_failure_does_not_stop_other_group_drai
 
 
 
-def test_direct_reply_empty_hermes_output_sends_visible_failure_notice(monkeypatch):
+def test_direct_reply_empty_model_output_sends_visible_failure_notice(monkeypatch):
     bridge = load_bridge_module()
     configure_bridge(bridge)
     sent = []
 
-    monkeypatch.setattr(bridge, "run_hermes_raw", lambda prompt, group_id=None, use_group_session=True: "")
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda prompt, group_id=None, use_context=True, **kwargs: "")
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
@@ -671,27 +576,27 @@ def test_direct_reply_empty_hermes_output_sends_visible_failure_notice(monkeypat
     assert result["replied"] is False
     assert result["generation_failed"] is True
     assert result["failure_notice_sent"] is True
-    assert result["error"] == "direct_hermes_empty"
+    assert result["error"] == "direct_model_empty"
     assert sent == [(975688631, "[CQ:reply,id=301][CQ:at,qq=1] 没有油烧了谁给我加加油")]
     assert "机器人，正在生成回复" not in bridge.format_recent_context(975688631)
 
 
-def test_direct_reply_empty_first_output_retries_without_group_session(monkeypatch):
+def test_direct_reply_empty_first_output_retries_without_context(monkeypatch):
     bridge = load_bridge_module()
     configure_bridge(bridge)
     calls = []
     outputs = iter(["", "重试后回答"])
     sent = []
 
-    def fake_run_hermes_raw(prompt, group_id=None, use_group_session=True, purpose="unknown"):
-        calls.append({"prompt": prompt, "group_id": group_id, "use_group_session": use_group_session, "purpose": purpose})
+    def fake_generate_text_raw(prompt, group_id=None, use_context=True, purpose="unknown"):
+        calls.append({"prompt": prompt, "group_id": group_id, "use_context": use_context, "purpose": purpose})
         return next(outputs)
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
         return {"ok": True}
 
-    monkeypatch.setattr(bridge, "run_hermes_raw", fake_run_hermes_raw)
+    monkeypatch.setattr(bridge, "generate_text_raw", fake_generate_text_raw)
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
     event = make_at_event(text="Esti 空输出后重试", user_id=1, message_id=304)
 
@@ -701,9 +606,9 @@ def test_direct_reply_empty_first_output_retries_without_group_session(monkeypat
     assert result.get("generation_failed") is not True
     assert len(calls) == 2
     assert calls[0]["purpose"] == "direct_reply"
-    assert calls[0]["use_group_session"] is True
+    assert calls[0]["use_context"] is True
     assert calls[1]["purpose"] == "direct_reply_retry"
-    assert calls[1]["use_group_session"] is False
+    assert calls[1]["use_context"] is False
     assert "必须输出一条" in calls[1]["prompt"]
     assert sent == [(975688631, "[CQ:reply,id=304]重试后回答")]
 
@@ -713,7 +618,7 @@ def test_direct_reply_fallback_like_successful_output_is_not_suppressed(monkeypa
     configure_bridge(bridge)
     sent = []
 
-    monkeypatch.setattr(bridge, "run_hermes_raw", lambda prompt, group_id=None, use_group_session=True: "这下没处理好 先缓一下")
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda prompt, group_id=None, use_context=True, **kwargs: "这下没处理好 先缓一下")
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
@@ -734,7 +639,7 @@ def test_direct_reply_same_as_recent_bot_wording_is_not_suppressed(monkeypatch):
     sent = []
 
     bridge.remember_bot_reply(975688631, "这群今天像集体低电量", 3975680980)
-    monkeypatch.setattr(bridge, "run_hermes_raw", lambda prompt, group_id=None, use_group_session=True: "这群今天像集体低电量")
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda prompt, group_id=None, use_context=True, **kwargs: "这群今天像集体低电量")
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
@@ -756,15 +661,15 @@ def test_failed_direct_reply_generation_drains_next_queued_reply(monkeypatch):
     calls = []
     sent = []
 
-    def fake_run_hermes_raw(prompt, group_id=None, use_group_session=True, purpose="unknown"):
-        calls.append({"prompt": prompt, "use_group_session": use_group_session, "purpose": purpose})
+    def fake_generate_text_raw(prompt, group_id=None, use_context=True, purpose="unknown"):
+        calls.append({"prompt": prompt, "use_context": use_context, "purpose": purpose})
         return next(outputs)
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
         return {"ok": True}
 
-    monkeypatch.setattr(bridge, "run_hermes_raw", fake_run_hermes_raw)
+    monkeypatch.setattr(bridge, "generate_text_raw", fake_generate_text_raw)
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
 
     async def run_two():
@@ -780,7 +685,7 @@ def test_failed_direct_reply_generation_drains_next_queued_reply(monkeypatch):
     assert len(calls) == 3
     assert calls[0]["purpose"] == "direct_reply"
     assert calls[1]["purpose"] == "direct_reply_retry"
-    assert calls[1]["use_group_session"] is False
+    assert calls[1]["use_context"] is False
     assert calls[2]["purpose"] == "direct_reply"
     assert sent == [(975688631, "[CQ:reply,id=811][CQ:at,qq=1] 没有油烧了谁给我加加油"), (975688631, "[CQ:reply,id=812]恢复后的回答")]
 
@@ -790,7 +695,7 @@ def test_repeated_direct_generation_failures_are_not_duplicate_suppressed(monkey
     configure_bridge(bridge)
     sent = []
 
-    monkeypatch.setattr(bridge, "run_hermes_raw", lambda *args, **kwargs: "")
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda *args, **kwargs: "")
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
@@ -819,8 +724,8 @@ def test_direct_priority_drains_before_proactive_backlog(monkeypatch):
     sent = []
 
     bridge.PROACTIVE_TRIGGER_THRESHOLD = 0.0
-    monkeypatch.setattr(bridge, "run_hermes_raw", lambda *args, **kwargs: "直接回答")
-    monkeypatch.setattr(bridge, "run_proactive_reply", lambda event, reasons: f"主动回答 {event.get('user_id')}")
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda *args, **kwargs: "直接回答")
+    monkeypatch.setattr(bridge, "run_proactive_reply", lambda event, reasons, external_search_context="": f"主动回答 {event.get('user_id')}")
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
@@ -843,7 +748,7 @@ def test_proactive_generation_skips_when_direct_is_pending(monkeypatch):
     configure_bridge(bridge)
     calls = []
 
-    monkeypatch.setattr(bridge, "run_proactive_reply", lambda event, reasons: calls.append((event, reasons)) or "不该生成")
+    monkeypatch.setattr(bridge, "run_proactive_reply", lambda event, reasons, external_search_context="": calls.append((event, reasons)) or "不该生成")
     bridge.enqueue_reply_intent(
         975688631,
         {"kind": "direct", "event": make_at_event(user_id=1, message_id=7101), "user_text": "Esti 直接问题", "trigger": "at"},
@@ -867,7 +772,7 @@ def test_proactive_generation_skips_stale_queue_item(monkeypatch):
     bridge.PROACTIVE_QUEUE_MAX_AGE_SECONDS = 10.0
     calls = []
 
-    monkeypatch.setattr(bridge, "run_proactive_reply", lambda event, reasons: calls.append((event, reasons)) or "不该生成")
+    monkeypatch.setattr(bridge, "run_proactive_reply", lambda event, reasons, external_search_context="": calls.append((event, reasons)) or "不该生成")
     now = bridge.runtime_now()
     event = make_at_event(text="旧主动话题", user_id=3, message_id=7103)
 
@@ -1021,8 +926,8 @@ def test_direct_strong_model_profile_applies_to_reply_to_bot_and_media_only(monk
     stats = []
     sent = []
 
-    def fake_run_direct(prompt, group_id=None, use_group_session=True, purpose="unknown", strong=False):
-        calls.append({"group_id": group_id, "purpose": purpose, "use_group_session": use_group_session, "strong": strong})
+    def fake_run_direct(prompt, group_id=None, use_context=True, purpose="unknown", strong=False):
+        calls.append({"group_id": group_id, "purpose": purpose, "use_context": use_context, "strong": strong})
         return f"回答{len(calls)}"
 
     async def fake_send(group_id, message):
@@ -1030,7 +935,7 @@ def test_direct_strong_model_profile_applies_to_reply_to_bot_and_media_only(monk
         return {"ok": True}
 
     monkeypatch.setattr(bridge, "runtime_stat", lambda stat, **fields: stats.append({"stat": stat, **fields}))
-    monkeypatch.setattr(bridge, "run_direct_hermes_raw", fake_run_direct)
+    monkeypatch.setattr(bridge, "generate_direct_text_raw", fake_run_direct)
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
 
     standard_event = make_at_event(text="Esti 普通直接问题", user_id=1, message_id=610)
@@ -1082,7 +987,7 @@ def test_direct_reply_emits_content_safe_performance_stats(monkeypatch):
     sent = []
 
     monkeypatch.setattr(bridge, "runtime_stat", lambda stat, **fields: stats.append({"stat": stat, **fields}))
-    monkeypatch.setattr(bridge, "run_hermes_raw", lambda *args, **kwargs: "性能观测回答")
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda *args, **kwargs: "性能观测回答")
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))

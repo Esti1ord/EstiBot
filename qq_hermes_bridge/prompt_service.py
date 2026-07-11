@@ -1,7 +1,7 @@
-"""Structured prompt builders for direct and proactive QQ/Hermes replies.
+"""Structured prompt builders for direct and proactive QQ bot replies.
 
 The service keeps prompt construction pure: callers collect runtime context,
-profiles, OCR text, and persona data, then pass those strings here. Hermes still
+profiles, OCR text, and persona data, then pass those strings here. The model still
 receives a normal string, but the prompt is assembled from explicit sections so
 source and priority stay testable.
 """
@@ -347,7 +347,7 @@ def _total_budget_overrides(
 
 
 def render_prompt(request: PromptRequest) -> RenderedPrompt:
-    """Render a PromptRequest into a Hermes-compatible prompt string."""
+    """Render a PromptRequest into a model-ready prompt string."""
     profile = normalize_direct_prompt_profile(request.profile) if request.kind == "direct" else "proactive"
     total_budget = request.total_budget_chars if request.total_budget_chars and request.total_budget_chars > 0 else None
     text, sections = _render_prompt_text_and_sections(request, profile=profile)

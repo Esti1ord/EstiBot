@@ -1,4 +1,4 @@
-"""Content-safe local admin view helpers for the QQ/Hermes bridge.
+"""Content-safe local admin view helpers for the QQ bot bridge.
 
 The admin surface is intentionally structural: it reports counts, routing labels,
 and prompt-section metadata, but never returns raw chat, prompt bodies, model
@@ -20,7 +20,7 @@ REPLY_ERROR_REASONS: tuple[dict[str, str], ...] = (
     {"key": "direct_send_errors", "label": "直接回复发送失败"},
     {"key": "send_errors", "label": "群消息发送失败"},
     {"key": "command_errors", "label": "命令处理错误"},
-    {"key": "hermes_errors", "label": "模型/API 调用错误"},
+    {"key": "model_errors", "label": "模型/API 调用错误"},
 )
 
 _SENSITIVE_MARKERS = (
@@ -724,7 +724,6 @@ function renderModel(state) {
     ['主 API 已配置 / 就绪', `${text(primaryHttp.configured)} / ${text(primaryHttp.ready)}`],
     ['Direct API 已配置 / 就绪', `${text(directHttp.configured)} / ${text(directHttp.ready)}`],
     ['Fallback API 已配置 / 就绪', `${text(fallbackHttp.configured)} / ${text(fallbackHttp.ready)}`],
-    ['CLI Fallback 允许', routing.cli_fallback_allowed],
     ['主模型', primary.model],
     ['主 Provider', primary.provider],
     ['当前群模型', selected.model],
@@ -736,10 +735,6 @@ function renderModel(state) {
     ['Fallback 模型', fallback.model],
     ['Fallback Provider', fallback.provider],
   ];
-  if (routing.sessions_applicable) {
-    rows.push(['模型会话启用', routing.group_sessions_enabled]);
-    rows.push(['会话自动压缩', routing.session_autocompact_enabled]);
-  }
   renderKV($('model'), rows);
 }
 function renderOcr(state) {

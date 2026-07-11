@@ -213,7 +213,7 @@ def test_onebot_context_command_without_at_replies_directly(monkeypatch):
         return {"ok": True}
 
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
-    monkeypatch.setattr(bridge, "run_hermes", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("/context must not call LLM")))
+    monkeypatch.setattr(bridge, "generate_text", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("/context must not call LLM")))
 
     class FakeRequest:
         async def json(self):
@@ -332,4 +332,3 @@ def test_send_group_msg_reports_failed_status_for_context_command(monkeypatch):
     assert result["replied"] is False
     assert result["error"] == "send_failed"
     assert result["trigger"] == "context_command"
-

@@ -24,11 +24,10 @@ def load_bridge_module():
 
 def routing_env_names() -> set[str]:
     names = {
-        "TEXT_MODEL_TRANSPORT",
-        "HERMES_FALLBACK_ENABLED",
+        "MODEL_FALLBACK_ENABLED",
         "OCR_FALLBACK_ENABLED",
-        "HERMES_MODEL_BY_GROUP",
-        "HERMES_PROVIDER_BY_GROUP",
+        "PRIMARY_MODEL_BY_GROUP",
+        "PRIMARY_MODEL_PROVIDER_BY_GROUP",
         "DIRECT_FAST_MODEL_ALIAS",
         "DIRECT_STRONG_MODEL_ALIAS",
         "DIRECT_CHAT_MODEL_PROVIDER",
@@ -49,11 +48,9 @@ def routing_env_names() -> set[str]:
         "FALLBACK_CHAT_PROVIDER_URL_ENV_NAMES",
         "PRIMARY_OCR_PROVIDER_ENV_NAMES",
         "PRIMARY_OCR_MODEL_ENV_NAMES",
-        "PRIMARY_OCR_HERMES_PROVIDER_ENV_NAMES",
         "PRIMARY_OCR_PROVIDER_URL_ENV_NAMES",
         "FALLBACK_OCR_PROVIDER_ENV_NAMES",
         "FALLBACK_OCR_MODEL_ENV_NAMES",
-        "FALLBACK_OCR_HERMES_PROVIDER_ENV_NAMES",
         "FALLBACK_OCR_PROVIDER_URL_ENV_NAMES",
     ):
         names.update(getattr(config_utils, attr))
@@ -103,7 +100,6 @@ def test_canonical_model_slots_drive_routing_and_runtime(monkeypatch):
     }
     compatibility = {
         "PRIMARY_CHAT_MODEL": "ignored-primary-text",
-        "HERMES_MODEL": "ignored-legacy-text",
         "VICE_CHAT_MODEL": "ignored-fallback-text",
         "PRIMARY_OCR_MODEL": "ignored-primary-image",
         "OCR_MODEL": "ignored-legacy-image",
@@ -126,7 +122,7 @@ def test_canonical_model_slots_drive_routing_and_runtime(monkeypatch):
         "canonical-primary-image",
         "canonical-fallback-image",
     )
-    assert (bridge.HERMES_MODEL, bridge.HERMES_FALLBACK_MODEL, bridge.OCR_MODEL, bridge.OCR_FALLBACK_MODEL) == (
+    assert (bridge.PRIMARY_MODEL, bridge.FALLBACK_MODEL, bridge.OCR_MODEL, bridge.OCR_FALLBACK_MODEL) == (
         routing.primary_model,
         routing.fallback_model,
         routing.primary_image_model,

@@ -2,7 +2,7 @@
 
 These helpers only parse command syntax. Command execution remains in the bridge
 or command modules so parsing can be reused by other adapters without carrying
-QQ/Hermes runtime state.
+QQ bot runtime state.
 """
 from __future__ import annotations
 

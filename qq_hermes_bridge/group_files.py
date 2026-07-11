@@ -1,4 +1,4 @@
-"""Group-scoped file helpers for QQ/Hermes bridge prompts.
+"""Group-scoped file helpers for QQ bot bridge prompts.
 
 The functions are parameterized instead of reading bridge globals directly. This
 makes them reusable for other adapters and keeps bridge.py free to preserve its

@@ -1,4 +1,4 @@
-"""Content-safe runtime analytics helpers for QQ/Hermes bridge.
+"""Content-safe runtime analytics helpers for the QQ bot bridge.
 
 This module intentionally records labels, lengths, counters, statuses and hashes
 only. Raw messages, replies, prompts, model output, tokens and responses should

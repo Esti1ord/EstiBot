@@ -41,7 +41,7 @@ def test_direct_reply_duplicate_and_send_failure_results():
 def test_direct_reply_generation_failure_notice_result():
     failed = reply_processing.direct_reply_generation_failed_result(
         trigger="at",
-        reason="direct_hermes_empty",
+        reason="direct_model_empty",
         queue_remaining=2,
         failure_notice_sent=True,
         response={"ok": True},
@@ -50,7 +50,7 @@ def test_direct_reply_generation_failure_notice_result():
         "ok": False,
         "replied": False,
         "trigger": "at",
-        "error": "direct_hermes_empty",
+        "error": "direct_model_empty",
         "generation_failed": True,
         "failure_notice_sent": True,
         "queue_remaining": 2,

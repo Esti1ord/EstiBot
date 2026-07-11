@@ -1,15 +1,15 @@
-# qq-hermes Claude Notes
+# qq-hermes Development Notes
 
-- `./venv/bin/python -m pytest tests -q` - full regression suite.
-- `./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py` - quick syntax check before prompt/bridge commits.
-- Prompt changes - keep direct/proactive PromptService changes scoped and commit each key improvement separately.
-- Proactive prompt - keep `<SILENT>` appearing exactly once in the rendered prompt.
-- Prompt diagnostics - bridge logs section metadata only; never log full prompt text.
-- `/home/roxy/.hermes/config.yaml` - local secret config; do not print or commit.
-- `.codegraph/` - local codegraph index; ignore and do not commit.
-- Git workflow - feature branches merge to main with `--no-ff` for clear history.
-- Root `bridge.py` is a thin compatibility shim that execs `qq_hermes_bridge/runtime.py`; keep runtime changes in `runtime.py` while preserving `bridge:app` imports and legacy monkeypatchable globals.
-- Metrics - `qq_hermes_bridge/metrics.py` is dependency-free and content-safe; `/metrics` omits `group_id` labels by default unless `PROMETHEUS_INCLUDE_GROUP_ID_LABEL=true`.
-- Hermes CLI warnings - `strip_cli_warning_lines()` removes "Warning: Unknown toolsets:" from stdout.
-- XML cleanup - process matched tag pairs first, then standalone tags; avoid removing content between unrelated tags.
-- Test file creation - use Bash heredoc for complex multi-line strings with special chars instead of inline Python.
+## Validation
+
+- `./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py`
+- `GROUP_IDS=975805598,1079839771 ./venv/bin/python -m pytest tests -q`
+- `git diff --check`
+
+## Runtime contracts
+
+- Root `bridge.py` is a thin compatibility shim that executes `qq_hermes_bridge/runtime.py`; keep runtime changes in the package while preserving `bridge:app` and monkeypatchable globals.
+- Text generation and OCR are OpenAI-compatible HTTP-only routes. Canonical environment parsing lives in `model_routing.py`.
+- Web search is bridge-owned orchestration through `search_service.py` and `search_provider.py`.
+- Metrics remain dependency-free and content-safe. `/metrics` omits `group_id` labels unless explicitly enabled.
+- Never print or commit local `.env`, provider credentials, prompt/chat/search/OCR content, private group files, or logs.

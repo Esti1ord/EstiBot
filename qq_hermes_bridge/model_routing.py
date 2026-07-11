@@ -7,18 +7,10 @@ from dataclasses import dataclass
 from qq_hermes_bridge import config_utils
 
 
-def normalize_text_model_transport(value: object) -> str:
-    """Normalize the text backend while keeping legacy deployments compatible."""
-
-    normalized = str(value or "").strip().lower()
-    return normalized if normalized in {"auto", "http"} else "auto"
-
-
 @dataclass(frozen=True)
 class ModelRoutingConfig:
     """Resolved primary/fallback routes consumed by config and runtime."""
 
-    text_model_transport: str
     primary_model: str
     primary_provider: str
     primary_base_url: str
@@ -39,24 +31,19 @@ class ModelRoutingConfig:
     direct_max_output_chars: int
     primary_image_provider: str
     primary_image_model: str
-    primary_image_hermes_provider: str
     primary_image_base_url: str
     primary_image_api_key_env: str
     fallback_image_enabled: bool
     fallback_image_provider: str
     fallback_image_model: str
-    fallback_image_hermes_provider: str
     fallback_image_base_url: str
     fallback_image_api_key_env: str
 
 
 def load_model_routing_config() -> ModelRoutingConfig:
-    """Resolve all text/OCR route aliases exactly once from the environment."""
+    """Resolve all canonical text and OCR routes from the environment."""
 
     return ModelRoutingConfig(
-        text_model_transport=normalize_text_model_transport(
-            os.getenv("TEXT_MODEL_TRANSPORT", "auto")
-        ),
         primary_model=config_utils.env_first(
             *config_utils.PRIMARY_CHAT_MODEL_ENV_NAMES,
             default=config_utils.DEFAULT_PRIMARY_CHAT_MODEL,
@@ -72,7 +59,7 @@ def load_model_routing_config() -> ModelRoutingConfig:
             config_utils.PRIMARY_CHAT_API_KEY_ENV_GROUPS
         ),
         fallback_enabled=config_utils.parse_bool(
-            os.getenv("HERMES_FALLBACK_ENABLED", "true")
+            os.getenv("MODEL_FALLBACK_ENABLED", "true")
         ),
         fallback_model=config_utils.env_first(
             *config_utils.FALLBACK_CHAT_MODEL_ENV_NAMES,
@@ -89,10 +76,10 @@ def load_model_routing_config() -> ModelRoutingConfig:
             config_utils.FALLBACK_CHAT_API_KEY_ENV_GROUPS
         ),
         model_by_group=config_utils.parse_group_str_map(
-            os.getenv("HERMES_MODEL_BY_GROUP", "")
+            os.getenv("PRIMARY_MODEL_BY_GROUP", "")
         ),
         provider_by_group=config_utils.parse_group_str_map(
-            os.getenv("HERMES_PROVIDER_BY_GROUP", "")
+            os.getenv("PRIMARY_MODEL_PROVIDER_BY_GROUP", "")
         ),
         direct_fast_model_alias=config_utils.env_first(
             "DIRECT_FAST_MODEL_ALIAS", default=""
@@ -128,9 +115,6 @@ def load_model_routing_config() -> ModelRoutingConfig:
             *config_utils.PRIMARY_OCR_MODEL_ENV_NAMES,
             default=config_utils.DEFAULT_PRIMARY_OCR_MODEL,
         ),
-        primary_image_hermes_provider=config_utils.env_first(
-            *config_utils.PRIMARY_OCR_HERMES_PROVIDER_ENV_NAMES
-        ),
         primary_image_base_url=config_utils.env_first(
             *config_utils.PRIMARY_OCR_PROVIDER_URL_ENV_NAMES
         ),
@@ -148,9 +132,6 @@ def load_model_routing_config() -> ModelRoutingConfig:
             *config_utils.FALLBACK_OCR_MODEL_ENV_NAMES,
             default=config_utils.DEFAULT_FALLBACK_OCR_MODEL,
         ),
-        fallback_image_hermes_provider=config_utils.env_first(
-            *config_utils.FALLBACK_OCR_HERMES_PROVIDER_ENV_NAMES
-        ),
         fallback_image_base_url=config_utils.env_first(
             *config_utils.FALLBACK_OCR_PROVIDER_URL_ENV_NAMES
         ),
@@ -163,5 +144,4 @@ def load_model_routing_config() -> ModelRoutingConfig:
 __all__ = [
     "ModelRoutingConfig",
     "load_model_routing_config",
-    "normalize_text_model_transport",
 ]

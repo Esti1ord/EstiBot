@@ -201,7 +201,7 @@ def test_non_allowlisted_group_ignored_then_allowlisted_direct_reply_still_enque
     sent = []
     prompts = []
 
-    def fake_run_hermes_raw(prompt, group_id=None, use_group_session=True, purpose="unknown"):
+    def fake_generate_text_raw(prompt, group_id=None, use_context=True, purpose="unknown"):
         prompts.append((group_id, prompt))
         return "允许群回答"
 
@@ -209,7 +209,7 @@ def test_non_allowlisted_group_ignored_then_allowlisted_direct_reply_still_enque
         sent.append((group_id, message))
         return {"ok": True}
 
-    monkeypatch.setattr(bridge, "run_hermes_raw", fake_run_hermes_raw)
+    monkeypatch.setattr(bridge, "generate_text_raw", fake_generate_text_raw)
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
 
     async def run_events():

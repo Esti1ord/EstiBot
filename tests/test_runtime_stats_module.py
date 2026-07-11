@@ -115,7 +115,7 @@ def test_runtime_perf_fields_survive_without_content():
             "kind": "direct",
             "phase": "send",
             "purpose": "direct_reply",
-            "provider": "hermes",
+            "provider": "legacy_cli",
             "backend": "curl",
             "duration_ms": 1234,
             "duration_bucket": runtime_stats.duration_bucket(1234),

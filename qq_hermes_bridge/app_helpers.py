@@ -1,4 +1,4 @@
-"""Small FastAPI response helpers for the QQ/Hermes bridge."""
+"""Small FastAPI response helpers for the QQ bot bridge."""
 from __future__ import annotations
 
 import hmac

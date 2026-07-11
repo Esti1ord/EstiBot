@@ -43,5 +43,5 @@ schemas.
 - Do not assume local JSON/JSONL runtime files are database tables.
 - Do not make core command behavior depend solely on gitignored local data files;
   see `quality-guidelines.md` for the clean-checkout command contract.
-- Do not commit private runtime data from `groups/`, `logs/`, `.hermes/`, or local
+- Do not commit private runtime data from `groups/`, `logs/`, external model home state, or local
   secret/config paths while documenting persistence behavior.

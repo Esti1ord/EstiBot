@@ -1,4 +1,4 @@
-"""Outbound message helpers for QQ/Hermes bridge."""
+"""Outbound message helpers for the QQ bot bridge."""
 from __future__ import annotations
 
 import hashlib

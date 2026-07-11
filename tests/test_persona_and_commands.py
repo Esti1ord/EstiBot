@@ -198,10 +198,10 @@ def test_jrrp_keyword_sends_deterministic_once_per_day_without_llm(monkeypatch, 
     bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
     bridge._last_reply_at = 0.0
     sent = []
-    hermes_calls = []
+    model_calls = []
 
-    monkeypatch.setattr(bridge, "run_hermes", lambda *args, **kwargs: hermes_calls.append(args) or "不该调用")
-    monkeypatch.setattr(bridge, "run_hermes_raw", lambda *args, **kwargs: hermes_calls.append(args) or "不该调用")
+    monkeypatch.setattr(bridge, "generate_text", lambda *args, **kwargs: model_calls.append(args) or "不该调用")
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda *args, **kwargs: model_calls.append(args) or "不该调用")
 
     class FixedDateTime(bridge.datetime):
         @classmethod
@@ -240,7 +240,7 @@ def test_jrrp_keyword_sends_deterministic_once_per_day_without_llm(monkeypatch, 
     assert "种子" not in sent[0][1]
     assert "2026060221052544866989" not in sent[0][1]
     assert sent[1][1] == "你今日已经抽过了"
-    assert hermes_calls == []
+    assert model_calls == []
 
 
 def test_direct_only_knobs_do_not_affect_jrrp_command(monkeypatch, tmp_path):
@@ -265,11 +265,11 @@ def test_direct_only_knobs_do_not_affect_jrrp_command(monkeypatch, tmp_path):
     bridge.DIRECT_MODEL_TIMEOUT_SECONDS = 3
     bridge.DIRECT_MAX_OUTPUT_CHARS = 24
     sent = []
-    hermes_calls = []
+    model_calls = []
 
-    monkeypatch.setattr(bridge, "run_hermes", lambda *args, **kwargs: hermes_calls.append(("hermes", args, kwargs)) or "不该调用")
-    monkeypatch.setattr(bridge, "run_hermes_raw", lambda *args, **kwargs: hermes_calls.append(("raw", args, kwargs)) or "不该调用")
-    monkeypatch.setattr(bridge, "run_direct_hermes_raw", lambda *args, **kwargs: hermes_calls.append(("direct", args, kwargs)) or "不该调用")
+    monkeypatch.setattr(bridge, "generate_text", lambda *args, **kwargs: model_calls.append(("text", args, kwargs)) or "不该调用")
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda *args, **kwargs: model_calls.append(("raw", args, kwargs)) or "不该调用")
+    monkeypatch.setattr(bridge, "generate_direct_text_raw", lambda *args, **kwargs: model_calls.append(("direct", args, kwargs)) or "不该调用")
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
@@ -289,7 +289,7 @@ def test_direct_only_knobs_do_not_affect_jrrp_command(monkeypatch, tmp_path):
     assert result["trigger"] == "jrrp"
     assert result["replied"] is True
     assert sent[0][1].startswith("@曲 今日人品：")
-    assert hermes_calls == []
+    assert model_calls == []
 
 
 def test_jrrp_command_requires_exact_message():

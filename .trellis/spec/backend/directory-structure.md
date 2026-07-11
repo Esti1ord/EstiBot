@@ -6,7 +6,7 @@
 
 ## Overview
 
-This repository is a single Python/FastAPI service for the QQ Hermes bridge. The
+This repository is a single Python/FastAPI service for the QQ bot bridge. The
 root `bridge.py` is intentionally a compatibility entry point; runtime behavior
 belongs in `qq_hermes_bridge/` modules.
 
@@ -35,10 +35,10 @@ qq-hermes/
 ## Module Organization
 
 - Put new reusable business logic in focused `qq_hermes_bridge/*.py` modules.
-- Runtime model access is HTTP-only. Do not add a Hermes CLI/session adapter,
-  subprocess fallback, or reads from `~/.hermes` back into the package.
-- Keep text/direct/OCR env alias parsing in `model_routing.py`; `runtime.py`
-  consumes its resolved object and must not maintain duplicate chains.
+- Runtime model access is HTTP-only. Do not add an external model CLI/session
+  adapter, subprocess fallback, or reads from external model home state.
+- Keep canonical text/direct/OCR env parsing in `model_routing.py`; `runtime.py`
+  consumes its resolved object and must not maintain duplicate config chains.
 - `ModelRoutingConfig` is the only typed whole-route configuration object. Do not
   add a second flat configuration mirror unless production code consumes it;
   tests must target the canonical loader and actual runtime globals.

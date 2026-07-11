@@ -1,7 +1,7 @@
-"""Command reply and prompt builders for the QQ/Hermes bridge.
+"""Command reply and prompt builders for the QQ bot bridge.
 
 This module keeps command-specific text construction stateless. Runtime I/O
-(subprocess, OneBot, group cache lookup) stays in bridge.py and is injected via
+(network I/O, OneBot, group cache lookup) stays in runtime.py and is injected via
 arguments so tests can cover formatting without booting the bridge service.
 """
 from __future__ import annotations

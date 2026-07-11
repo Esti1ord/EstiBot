@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 """
-QQ 群 @ Hermes 桥接服务。
+QQ 群聊天机器人桥接服务。
 
-用途：接收 NapCat/OneBot v11 的 HTTP 事件，只处理指定群内 @ 机器人账号的消息，调用 Hermes 生成回复，再通过 OneBot HTTP API 发回群里。
+用途：接收 NapCat/OneBot v11 的 HTTP 事件，处理指定群内的机器人消息，调用 OpenAI-compatible HTTP 模型生成回复，再通过 OneBot HTTP API 发回群里。
 
-默认配置见同目录 .env.example。不要把 QQ 密码、验证码、二维码交给本脚本或 Hermes。
+默认配置见同目录 .env.example。不要把 QQ 密码、验证码或二维码交给本服务。
 """
 from __future__ import annotations
 
 import asyncio
 import hashlib
-import inspect
 import ipaddress
 import json
 import os
@@ -87,28 +86,27 @@ WEB_SEARCH_SERVICE = search_service.SearchService(
     search_provider.AnySearchProvider(WEB_SEARCH_CONFIG),
     cache_ttl_seconds=WEB_SEARCH_CACHE_TTL_SECONDS,
 )
-TEXT_MODEL_TRANSPORT = MODEL_ROUTING_CONFIG.text_model_transport
-HERMES_MODEL = MODEL_ROUTING_CONFIG.primary_model
-HERMES_PROVIDER = MODEL_ROUTING_CONFIG.primary_provider
-HERMES_PROVIDER_BASE_URL = MODEL_ROUTING_CONFIG.primary_base_url
-HERMES_API_KEY_ENV = MODEL_ROUTING_CONFIG.primary_api_key_env
-HERMES_FALLBACK_ENABLED = MODEL_ROUTING_CONFIG.fallback_enabled
-HERMES_FALLBACK_MODEL = MODEL_ROUTING_CONFIG.fallback_model
-HERMES_FALLBACK_PROVIDER = MODEL_ROUTING_CONFIG.fallback_provider
-HERMES_FALLBACK_PROVIDER_BASE_URL = MODEL_ROUTING_CONFIG.fallback_base_url
-HERMES_FALLBACK_API_KEY_ENV = MODEL_ROUTING_CONFIG.fallback_api_key_env
+PRIMARY_MODEL = MODEL_ROUTING_CONFIG.primary_model
+PRIMARY_MODEL_PROVIDER = MODEL_ROUTING_CONFIG.primary_provider
+PRIMARY_MODEL_BASE_URL = MODEL_ROUTING_CONFIG.primary_base_url
+PRIMARY_MODEL_API_KEY_ENV = MODEL_ROUTING_CONFIG.primary_api_key_env
+MODEL_FALLBACK_ENABLED = MODEL_ROUTING_CONFIG.fallback_enabled
+FALLBACK_MODEL = MODEL_ROUTING_CONFIG.fallback_model
+FALLBACK_MODEL_PROVIDER = MODEL_ROUTING_CONFIG.fallback_provider
+FALLBACK_MODEL_BASE_URL = MODEL_ROUTING_CONFIG.fallback_base_url
+FALLBACK_MODEL_API_KEY_ENV = MODEL_ROUTING_CONFIG.fallback_api_key_env
 DIRECT_FAST_MODEL_ALIAS = MODEL_ROUTING_CONFIG.direct_fast_model_alias
 DIRECT_STRONG_MODEL_ALIAS = MODEL_ROUTING_CONFIG.direct_strong_model_alias
 DIRECT_CHAT_MODEL_PROVIDER = MODEL_ROUTING_CONFIG.direct_provider
 DIRECT_CHAT_MODEL_BASE_URL = MODEL_ROUTING_CONFIG.direct_base_url
 DIRECT_CHAT_MODEL_API_KEY_ENV = MODEL_ROUTING_CONFIG.direct_api_key_env
-HERMES_MODEL_BY_GROUP = MODEL_ROUTING_CONFIG.model_by_group
-HERMES_PROVIDER_BY_GROUP = MODEL_ROUTING_CONFIG.provider_by_group
+PRIMARY_MODEL_BY_GROUP = MODEL_ROUTING_CONFIG.model_by_group
+PRIMARY_MODEL_PROVIDER_BY_GROUP = MODEL_ROUTING_CONFIG.provider_by_group
 REPLY_PREFIX = os.getenv("REPLY_PREFIX", "").strip()
 MAX_PROMPT_CHARS = int(os.getenv("MAX_PROMPT_CHARS", "3500"))
 DIRECT_PROMPT_PROFILE = prompt_service.normalize_direct_prompt_profile(os.getenv("DIRECT_PROMPT_PROFILE", "fast"))
 DIRECT_PROMPT_TOTAL_BUDGET_CHARS = max(0, int(os.getenv("DIRECT_PROMPT_TOTAL_BUDGET_CHARS", "6500")))
-HERMES_TIMEOUT = int(os.getenv("HERMES_TIMEOUT", "180"))
+MODEL_TIMEOUT_SECONDS = int(os.getenv("MODEL_TIMEOUT_SECONDS", "180"))
 DIRECT_MODEL_TIMEOUT_SECONDS = MODEL_ROUTING_CONFIG.direct_timeout_seconds
 MIN_SECONDS_BETWEEN_REPLIES = float(os.getenv("MIN_SECONDS_BETWEEN_REPLIES", "2"))
 CONTEXT_MAX_MESSAGES = int(os.getenv("CONTEXT_MAX_MESSAGES", "20"))
@@ -147,13 +145,11 @@ OCR_DIRECT_PROMPT_WAIT_MS = max(0, int(os.getenv("OCR_DIRECT_PROMPT_WAIT_MS", "1
 OCR_INCLUDE_IN_CONTEXT = config_utils.parse_bool(os.getenv("OCR_INCLUDE_IN_CONTEXT", "true"))
 OCR_PERSIST_TEXT_IN_CONTEXT = config_utils.parse_bool(os.getenv("OCR_PERSIST_TEXT_IN_CONTEXT", "false"))
 OCR_MODEL = MODEL_ROUTING_CONFIG.primary_image_model
-OCR_HERMES_PROVIDER = MODEL_ROUTING_CONFIG.primary_image_hermes_provider
 OCR_PROVIDER_BASE_URL = MODEL_ROUTING_CONFIG.primary_image_base_url
 OCR_API_KEY_ENV = MODEL_ROUTING_CONFIG.primary_image_api_key_env
 OCR_FALLBACK_ENABLED = MODEL_ROUTING_CONFIG.fallback_image_enabled
 OCR_FALLBACK_PROVIDER = MODEL_ROUTING_CONFIG.fallback_image_provider
 OCR_FALLBACK_MODEL = MODEL_ROUTING_CONFIG.fallback_image_model
-OCR_FALLBACK_HERMES_PROVIDER = MODEL_ROUTING_CONFIG.fallback_image_hermes_provider
 OCR_FALLBACK_PROVIDER_BASE_URL = MODEL_ROUTING_CONFIG.fallback_image_base_url
 OCR_FALLBACK_API_KEY_ENV = MODEL_ROUTING_CONFIG.fallback_image_api_key_env
 OCR_IMAGE_PROMPT = os.getenv("OCR_IMAGE_PROMPT", vision.DEFAULT_IMAGE_PROMPT).strip() or vision.DEFAULT_IMAGE_PROMPT
@@ -254,7 +250,7 @@ REPLY_TEMPLATES = {
         "这条我先不硬接",
         "我有点卡住了 等会再说",
     ],
-    "hermes_error": [
+    "model_error": [
         "我这边卡了一下 等会再试",
         "刚才没跑顺 稍后再问我一次",
         "这下没处理好 先缓一下",
@@ -1819,8 +1815,7 @@ def _ocr_provider_key(
     model: str | None,
     base_url: str | None,
     api_key_env: str | None,
-    hermes_provider: str | None = None,
-) -> tuple[str, str, str, str, str]:
+) -> tuple[str, str, str, str]:
     provider_kind = vision.normalize_vision_provider_kind(provider)
     normalized_base_url = str(base_url or "").strip()
     if provider_kind == "openai_compatible":
@@ -1830,7 +1825,6 @@ def _ocr_provider_key(
         str(model or "").strip().lower(),
         normalized_base_url,
         str(api_key_env or "").strip(),
-        "",
     )
 
 
@@ -1867,7 +1861,6 @@ def ocr_backend_status(provider: str | None) -> dict[str, Any]:
     return {
         "backend": labels[provider_kind],
         "backend_kind": provider_kind,
-        "legacy_hermes": False,
     }
 
 
@@ -1900,8 +1893,8 @@ def ocr_fallback_available() -> bool:
     fallback_kind = vision.normalize_vision_provider_kind(OCR_FALLBACK_PROVIDER)
     if fallback_kind in {"none", "unsupported"}:
         return False
-    primary = _ocr_provider_key(OCR_PROVIDER, OCR_MODEL, OCR_PROVIDER_BASE_URL, OCR_API_KEY_ENV, OCR_HERMES_PROVIDER)
-    fallback = _ocr_provider_key(OCR_FALLBACK_PROVIDER, OCR_FALLBACK_MODEL, OCR_FALLBACK_PROVIDER_BASE_URL, OCR_FALLBACK_API_KEY_ENV, OCR_FALLBACK_HERMES_PROVIDER)
+    primary = _ocr_provider_key(OCR_PROVIDER, OCR_MODEL, OCR_PROVIDER_BASE_URL, OCR_API_KEY_ENV)
+    fallback = _ocr_provider_key(OCR_FALLBACK_PROVIDER, OCR_FALLBACK_MODEL, OCR_FALLBACK_PROVIDER_BASE_URL, OCR_FALLBACK_API_KEY_ENV)
     return fallback != primary
 
 
@@ -2384,16 +2377,16 @@ def remember_message_and_schedule_context_ocr(event: dict[str, Any]) -> dict[str
         schedule_context_ocr_for_event(event, base_text=base_text, identity=message_identity_from_event(event))
     return item
 
-def hermes_model_for_group(group_id: int | None) -> str:
-    if group_id is not None and group_id in HERMES_MODEL_BY_GROUP:
-        return HERMES_MODEL_BY_GROUP[group_id]
-    return HERMES_MODEL
+def primary_model_for_group(group_id: int | None) -> str:
+    if group_id is not None and group_id in PRIMARY_MODEL_BY_GROUP:
+        return PRIMARY_MODEL_BY_GROUP[group_id]
+    return PRIMARY_MODEL
 
 
-def hermes_provider_for_group(group_id: int | None) -> str:
-    if group_id is not None and group_id in HERMES_PROVIDER_BY_GROUP:
-        return HERMES_PROVIDER_BY_GROUP[group_id]
-    return HERMES_PROVIDER
+def primary_model_provider_for_group(group_id: int | None) -> str:
+    if group_id is not None and group_id in PRIMARY_MODEL_PROVIDER_BY_GROUP:
+        return PRIMARY_MODEL_PROVIDER_BY_GROUP[group_id]
+    return PRIMARY_MODEL_PROVIDER
 
 
 def direct_fast_lane_configured() -> bool:
@@ -2419,7 +2412,7 @@ def direct_model_for_group(group_id: int | None, *, strong: bool = False) -> str
         return DIRECT_STRONG_MODEL_ALIAS
     if DIRECT_FAST_MODEL_ALIAS:
         return DIRECT_FAST_MODEL_ALIAS
-    return hermes_model_for_group(group_id)
+    return primary_model_for_group(group_id)
 
 
 def direct_intent_is_reply_to_bot(intent: dict[str, Any]) -> bool:
@@ -2460,11 +2453,11 @@ def direct_profile_for_intent(intent: dict[str, Any], *, media_context: Any = No
 
 
 def direct_provider_for_group(group_id: int | None) -> str:
-    return DIRECT_CHAT_MODEL_PROVIDER or hermes_provider_for_group(group_id)
+    return DIRECT_CHAT_MODEL_PROVIDER or primary_model_provider_for_group(group_id)
 
 
 def direct_model_timeout_seconds() -> int:
-    return DIRECT_MODEL_TIMEOUT_SECONDS or HERMES_TIMEOUT
+    return DIRECT_MODEL_TIMEOUT_SECONDS or MODEL_TIMEOUT_SECONDS
 
 
 def direct_max_output_chars() -> int:
@@ -2526,24 +2519,6 @@ def run_proactive_reply(
     return reply
 
 
-def call_run_proactive_reply_compat(event: dict[str, Any], reasons: list[str], external_search_context: str) -> str:
-    """Call legacy two-argument monkeypatches while new runtime passes evidence."""
-    run_callable = run_proactive_reply
-    try:
-        signature = inspect.signature(run_callable)
-    except (TypeError, ValueError):
-        return run_callable(event, reasons, external_search_context)
-    parameters = tuple(signature.parameters.values())
-    context_parameter = next((parameter for parameter in parameters if parameter.name == "external_search_context"), None)
-    if any(parameter.kind is inspect.Parameter.VAR_KEYWORD for parameter in parameters) or (
-        context_parameter is not None and context_parameter.kind is not inspect.Parameter.POSITIONAL_ONLY
-    ):
-        return run_callable(event, reasons, external_search_context=external_search_context)
-    if context_parameter is not None or any(parameter.kind is inspect.Parameter.VAR_POSITIONAL for parameter in parameters):
-        return run_callable(event, reasons, external_search_context)
-    return run_callable(event, reasons)
-
-
 def _model_provider_key(model: str | None, provider: str | None, base_url: str | None = None, api_key_env: str | None = None) -> tuple[str, str, str, str]:
     normalized_provider = {"官方": "deepseek"}.get(str(provider or "").strip(), str(provider or "").strip()).lower()
     if not model_client.provider_supports_direct_http(normalized_provider):
@@ -2591,10 +2566,10 @@ def missing_text_http_config_result() -> dict[str, Any]:
 
 def primary_text_http_config_for_group(group_id: int | None = None) -> dict[str, str] | None:
     return text_model_http_config(
-        model=hermes_model_for_group(group_id),
-        provider=hermes_provider_for_group(group_id),
-        base_url=HERMES_PROVIDER_BASE_URL,
-        api_key_env=HERMES_API_KEY_ENV,
+        model=primary_model_for_group(group_id),
+        provider=primary_model_provider_for_group(group_id),
+        base_url=PRIMARY_MODEL_BASE_URL,
+        api_key_env=PRIMARY_MODEL_API_KEY_ENV,
     )
 
 
@@ -2608,18 +2583,18 @@ def direct_text_http_config_for_group(group_id: int | None = None, *, strong: bo
         )
     return text_model_http_config(
         model=direct_model_for_group(group_id, strong=strong),
-        provider=hermes_provider_for_group(group_id),
-        base_url=HERMES_PROVIDER_BASE_URL,
-        api_key_env=HERMES_API_KEY_ENV,
+        provider=primary_model_provider_for_group(group_id),
+        base_url=PRIMARY_MODEL_BASE_URL,
+        api_key_env=PRIMARY_MODEL_API_KEY_ENV,
     )
 
 
 def fallback_text_http_config() -> dict[str, str] | None:
     return text_model_http_config(
-        model=HERMES_FALLBACK_MODEL,
-        provider=HERMES_FALLBACK_PROVIDER,
-        base_url=HERMES_FALLBACK_PROVIDER_BASE_URL,
-        api_key_env=HERMES_FALLBACK_API_KEY_ENV,
+        model=FALLBACK_MODEL,
+        provider=FALLBACK_MODEL_PROVIDER,
+        base_url=FALLBACK_MODEL_BASE_URL,
+        api_key_env=FALLBACK_MODEL_API_KEY_ENV,
     )
 
 
@@ -2669,7 +2644,7 @@ def run_text_http_result(
     timeout_s: int | None = None,
     max_reply_chars: int | None = None,
 ) -> dict[str, Any]:
-    effective_timeout_s = HERMES_TIMEOUT if timeout_s is None else max(1, int(timeout_s or HERMES_TIMEOUT))
+    effective_timeout_s = MODEL_TIMEOUT_SECONDS if timeout_s is None else max(1, int(timeout_s or MODEL_TIMEOUT_SECONDS))
     effective_max_reply_chars = MAX_REPLY_CHARS if max_reply_chars is None else max(1, int(max_reply_chars or MAX_REPLY_CHARS))
     start = time.monotonic()
     log({
@@ -2696,10 +2671,9 @@ def run_text_http_result(
     duration = runtime_stats.duration_ms(start)
     ok = bool(result.get("ok") and str(result.get("text") or "").strip())
     runtime_stat(
-        "hermes_call",
+        "model_call",
         purpose=purpose,
         group_id=group_id,
-        use_group_session=False,
         duration_ms=duration,
         ok=ok,
         error="" if ok else str(result.get("reason") or "unknown"),
@@ -2712,9 +2686,9 @@ def run_text_http_result(
         transport="http",
         phase=phase,
     )
-    increment_runtime_counter("hermes_calls")
+    increment_runtime_counter("model_calls")
     if not ok:
-        increment_runtime_counter("hermes_errors")
+        increment_runtime_counter("model_errors")
     log({
         "type": "text_http_result",
         "purpose": purpose,
@@ -2728,7 +2702,7 @@ def run_text_http_result(
     return result
 
 
-def hermes_fallback_available(
+def model_fallback_available(
     group_id: int | None = None,
     *,
     active_model: str | None = None,
@@ -2736,25 +2710,25 @@ def hermes_fallback_available(
     active_base_url: str | None = None,
     active_api_key_env: str | None = None,
 ) -> bool:
-    if not HERMES_FALLBACK_ENABLED:
+    if not MODEL_FALLBACK_ENABLED:
         return False
-    if not (HERMES_FALLBACK_MODEL or HERMES_FALLBACK_PROVIDER):
+    if not (FALLBACK_MODEL or FALLBACK_MODEL_PROVIDER):
         return False
     active = _model_provider_key(
-        hermes_model_for_group(group_id) if active_model is None else active_model,
-        hermes_provider_for_group(group_id) if active_provider is None else active_provider,
-        HERMES_PROVIDER_BASE_URL if active_base_url is None else active_base_url,
-        HERMES_API_KEY_ENV if active_api_key_env is None else active_api_key_env,
+        primary_model_for_group(group_id) if active_model is None else active_model,
+        primary_model_provider_for_group(group_id) if active_provider is None else active_provider,
+        PRIMARY_MODEL_BASE_URL if active_base_url is None else active_base_url,
+        PRIMARY_MODEL_API_KEY_ENV if active_api_key_env is None else active_api_key_env,
     )
-    fallback = _model_provider_key(HERMES_FALLBACK_MODEL, HERMES_FALLBACK_PROVIDER, HERMES_FALLBACK_PROVIDER_BASE_URL, HERMES_FALLBACK_API_KEY_ENV)
+    fallback = _model_provider_key(FALLBACK_MODEL, FALLBACK_MODEL_PROVIDER, FALLBACK_MODEL_BASE_URL, FALLBACK_MODEL_API_KEY_ENV)
     return fallback != active
 
 
-def _hermes_result_needs_fallback(result: dict[str, Any]) -> bool:
+def _model_result_needs_fallback(result: dict[str, Any]) -> bool:
     return not result.get("ok") or not str(result.get("text") or "").strip()
 
 
-def run_hermes_fallback_result(
+def run_model_fallback_result(
     prompt: str,
     group_id: int | None = None,
     *,
@@ -2767,7 +2741,7 @@ def run_hermes_fallback_result(
     timeout_s: int | None = None,
     max_reply_chars: int | None = None,
 ) -> dict[str, Any] | None:
-    if not hermes_fallback_available(
+    if not model_fallback_available(
         group_id,
         active_model=active_model,
         active_provider=active_provider,
@@ -2776,7 +2750,7 @@ def run_hermes_fallback_result(
     ):
         return None
     fallback_purpose = f"{purpose}_fallback" if purpose else "fallback"
-    log({"type": "hermes_fallback_attempt", "group_id": group_id, "purpose": purpose, "primary_reason": primary_reason or "unknown"})
+    log({"type": "model_fallback_attempt", "group_id": group_id, "purpose": purpose, "primary_reason": primary_reason or "unknown"})
     http_config = fallback_text_http_config()
     if http_config is not None:
         result = run_text_http_result(
@@ -2791,7 +2765,7 @@ def run_hermes_fallback_result(
     else:
         result = missing_text_http_config_result()
     log({
-        "type": "hermes_fallback_result",
+        "type": "model_fallback_result",
         "group_id": group_id,
         "purpose": purpose,
         "ok": bool(result.get("ok") and str(result.get("text") or "").strip()),
@@ -2813,8 +2787,8 @@ def _generate_standard_text_result(prompt: str, group_id: int | None = None, use
         )
     else:
         primary = missing_text_http_config_result()
-    if _hermes_result_needs_fallback(primary):
-        fallback = run_hermes_fallback_result(prompt, group_id, purpose=purpose, primary_reason=str(primary.get("reason") or "unknown"))
+    if _model_result_needs_fallback(primary):
+        fallback = run_model_fallback_result(prompt, group_id, purpose=purpose, primary_reason=str(primary.get("reason") or "unknown"))
         if fallback is not None:
             return fallback
     return primary
@@ -2849,10 +2823,10 @@ def _generate_direct_text_result(
         primary = missing_text_http_config_result()
         active_model = direct_model_for_group(group_id, strong=strong)
         active_provider = direct_provider_for_group(group_id)
-        active_base_url = DIRECT_CHAT_MODEL_BASE_URL if direct_transport_override_configured() else HERMES_PROVIDER_BASE_URL
-        active_api_key_env = DIRECT_CHAT_MODEL_API_KEY_ENV if direct_transport_override_configured() else HERMES_API_KEY_ENV
-    if _hermes_result_needs_fallback(primary):
-        fallback = run_hermes_fallback_result(
+        active_base_url = DIRECT_CHAT_MODEL_BASE_URL if direct_transport_override_configured() else PRIMARY_MODEL_BASE_URL
+        active_api_key_env = DIRECT_CHAT_MODEL_API_KEY_ENV if direct_transport_override_configured() else PRIMARY_MODEL_API_KEY_ENV
+    if _model_result_needs_fallback(primary):
+        fallback = run_model_fallback_result(
             prompt,
             group_id,
             purpose=purpose,
@@ -2907,42 +2881,6 @@ def generate_text_result(
     return TEXT_GENERATION_SERVICE.generate(request).to_mapping()
 
 
-def _call_run_hermes_raw_for_direct(
-    prompt: str,
-    group_id: int | None = None,
-    *,
-    use_group_session: bool = True,
-    purpose: str = "direct_reply",
-) -> str:
-    run_callable = run_hermes_raw
-    try:
-        signature = inspect.signature(run_callable)
-    except (TypeError, ValueError):
-        try:
-            return run_callable(prompt, group_id, use_group_session=use_group_session, purpose=purpose)
-        except TypeError as exc:
-            message = str(exc)
-            if "unexpected keyword argument" not in message or "purpose" not in message:
-                raise
-            return run_callable(prompt, group_id, use_group_session=use_group_session)
-
-    accepts_purpose = False
-    for parameter in signature.parameters.values():
-        if parameter.kind is inspect.Parameter.VAR_KEYWORD:
-            accepts_purpose = True
-            break
-        if parameter.name == "purpose" and parameter.kind in {
-            inspect.Parameter.POSITIONAL_OR_KEYWORD,
-            inspect.Parameter.KEYWORD_ONLY,
-        }:
-            accepts_purpose = True
-            break
-
-    if accepts_purpose:
-        return run_callable(prompt, group_id, use_group_session=use_group_session, purpose=purpose)
-    return run_callable(prompt, group_id, use_group_session=use_group_session)
-
-
 def generate_text_raw(
     prompt: str,
     group_id: int | None = None,
@@ -2951,10 +2889,6 @@ def generate_text_raw(
     purpose: str = "unknown",
     profile: generation_service.GenerationProfile = "standard",
 ) -> str:
-    legacy_callable = globals().get("run_hermes_raw")
-    default_callable = globals().get("_DEFAULT_RUN_HERMES_RAW")
-    if profile == "standard" and default_callable is not None and legacy_callable is not default_callable:
-        return _call_run_hermes_raw_for_direct(prompt, group_id, use_group_session=use_context, purpose=purpose)
     return str(
         generate_text_result(
             prompt,
@@ -2967,47 +2901,10 @@ def generate_text_raw(
     )
 
 
-def _call_legacy_run_hermes(
-    run_callable: Any,
-    prompt: str,
-    group_id: int | None,
-    *,
-    use_context: bool,
-    purpose: str,
-) -> str:
-    candidates = (
-        ((prompt, group_id), {"use_group_session": use_context, "purpose": purpose}),
-        ((prompt, group_id), {"use_group_session": use_context}),
-        ((prompt, group_id), {}),
-        ((prompt,), {}),
-    )
-    try:
-        signature = inspect.signature(run_callable)
-    except (TypeError, ValueError):
-        return run_callable(prompt, group_id, use_group_session=use_context, purpose=purpose)
-    for args, kwargs in candidates:
-        try:
-            signature.bind(*args, **kwargs)
-        except TypeError:
-            continue
-        return run_callable(*args, **kwargs)
-    return run_callable(prompt)
-
-
 def generate_text(prompt: str, group_id: int | None = None, *, use_context: bool = True, purpose: str = "unknown") -> str:
-    legacy_callable = globals().get("run_hermes")
-    default_callable = globals().get("_DEFAULT_RUN_HERMES")
-    if default_callable is not None and legacy_callable is not default_callable:
-        return _call_legacy_run_hermes(
-            legacy_callable,
-            prompt,
-            group_id,
-            use_context=use_context,
-            purpose=purpose,
-        )
     raw = generate_text_raw(prompt, group_id, use_context=use_context, purpose=purpose)
     if not raw:
-        return pick_template("hermes_error", str(group_id or ""))
+        return pick_template("model_error", str(group_id or ""))
     return finalize_reply(raw)
 
 
@@ -3015,106 +2912,41 @@ def generate_direct_text_raw(
     prompt: str,
     group_id: int | None = None,
     *,
-    use_group_session: bool = True,
+    use_context: bool = True,
     purpose: str = "direct_reply",
     strong: bool = False,
 ) -> str:
-    legacy_direct_callable = globals().get("run_direct_hermes_raw")
-    default_direct_callable = globals().get("_DEFAULT_RUN_DIRECT_HERMES_RAW")
-    if default_direct_callable is not None and legacy_direct_callable is not default_direct_callable:
-        return legacy_direct_callable(
-            prompt,
-            group_id,
-            use_group_session=use_group_session,
-            purpose=purpose,
-            strong=strong,
-        )
     if direct_fast_lane_configured() or (strong and DIRECT_STRONG_MODEL_ALIAS):
         return generate_text_raw(
             prompt,
             group_id,
-            use_context=use_group_session,
+            use_context=use_context,
             purpose=purpose,
             profile="direct_strong" if strong else "direct",
         )
     return generate_text_raw(
         prompt,
         group_id,
-        use_context=use_group_session,
+        use_context=use_context,
         purpose=purpose,
     )
 
 
-def run_hermes_raw_result(prompt: str, group_id: int | None = None, use_group_session: bool = True, purpose: str = "unknown") -> dict[str, Any]:
-    return generate_text_result(prompt, group_id, use_context=use_group_session, purpose=purpose)
-
-
-def run_hermes_raw(prompt: str, group_id: int | None = None, use_group_session: bool = True, purpose: str = "unknown") -> str:
-    return str(
-        generate_text_result(
-            prompt,
-            group_id,
-            use_context=use_group_session,
-            purpose=purpose,
-        ).get("text")
-        or ""
-    )
-
-
-def run_direct_hermes_raw_result(
+def generate_direct_text_result(
     prompt: str,
     group_id: int | None = None,
     *,
-    use_group_session: bool = True,
+    use_context: bool = True,
     purpose: str = "direct_reply",
     strong: bool = False,
 ) -> dict[str, Any]:
     return generate_text_result(
         prompt,
         group_id,
-        use_context=use_group_session,
+        use_context=use_context,
         purpose=purpose,
         profile="direct_strong" if strong else "direct",
     )
-
-
-def run_direct_hermes_raw(
-    prompt: str,
-    group_id: int | None = None,
-    *,
-    use_group_session: bool = True,
-    purpose: str = "direct_reply",
-    strong: bool = False,
-) -> str:
-    if direct_fast_lane_configured() or (strong and DIRECT_STRONG_MODEL_ALIAS):
-        return str(
-            run_direct_hermes_raw_result(
-                prompt,
-                group_id,
-                use_group_session=use_group_session,
-                purpose=purpose,
-                strong=strong,
-            ).get("text")
-            or ""
-        )
-    return _call_run_hermes_raw_for_direct(
-        prompt,
-        group_id,
-        use_group_session=use_group_session,
-        purpose=purpose,
-    )
-
-
-def run_hermes(prompt: str, group_id: int | None = None, use_group_session: bool = True, purpose: str = "unknown") -> str:
-    raw = run_hermes_raw(prompt, group_id, use_group_session, purpose=purpose)
-    if not raw:
-        return pick_template("hermes_error", str(group_id or ""))
-    return finalize_reply(raw)
-
-
-_DEFAULT_RUN_HERMES_RAW = run_hermes_raw
-_DEFAULT_RUN_DIRECT_HERMES_RAW = run_direct_hermes_raw
-_DEFAULT_RUN_HERMES = run_hermes
 
 
 def direct_retry_prompt(prompt: str) -> str:
@@ -3128,12 +2960,12 @@ def direct_retry_prompt(prompt: str) -> str:
 def generate_direct_reply(prompt: str, group_id: int | None = None, *, strong: bool = False) -> dict[str, Any]:
     raw = generate_direct_text_raw(prompt, group_id, purpose="direct_reply", strong=strong)
     if not raw:
-        log({"type": "direct_reply_empty_retry", "group_id": group_id, "retry_use_group_session": False})
-        raw = generate_direct_text_raw(direct_retry_prompt(prompt), group_id, use_group_session=False, purpose="direct_reply_retry", strong=strong)
+        log({"type": "direct_reply_empty_retry", "group_id": group_id, "retry_use_context": False})
+        raw = generate_direct_text_raw(direct_retry_prompt(prompt), group_id, use_context=False, purpose="direct_reply_retry", strong=strong)
     if not raw:
-        reply = pick_template("hermes_error", str(group_id or ""))
-        log({"type": "direct_reply_generation_failed", "group_id": group_id, "reason": "direct_hermes_empty"})
-        return {"ok": False, "generation_failed": True, "reason": "direct_hermes_empty", "reply": reply}
+        reply = pick_template("model_error", str(group_id or ""))
+        log({"type": "direct_reply_generation_failed", "group_id": group_id, "reason": "direct_model_empty"})
+        return {"ok": False, "generation_failed": True, "reason": "direct_model_empty", "reply": reply}
     return {"ok": True, "generation_failed": False, "reply": finalize_direct_reply(raw)}
 
 
@@ -3469,7 +3301,7 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
             "ok": False,
             "generation_failed": True,
             "reason": "direct_reply_failed",
-            "reply": pick_template("hermes_error", str(group_id or "")),
+            "reply": pick_template("model_error", str(group_id or "")),
         }
     perf["prompt_build_ms"] = prompt_build_ms
     perf["generation_ms"] = generation_ms
@@ -3479,8 +3311,8 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
     reason = str(generated.get("reason") or "")
     generation_failed = bool(generated.get("generation_failed"))
     if not reply:
-        reply = pick_template("hermes_error", str(group_id or ""))
-        reason = reason or "direct_hermes_empty"
+        reply = pick_template("model_error", str(group_id or ""))
+        reason = reason or "direct_model_empty"
         generation_failed = True
     if generation_failed:
         reply = direct_failure_notice_for_event(event)
@@ -3529,7 +3361,7 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
         if generation_failed:
             result = reply_processing.direct_reply_generation_failed_result(
                 trigger=trigger,
-                reason=reason or "direct_hermes_empty",
+                reason=reason or "direct_model_empty",
                 queue_remaining=reply_queue_size(group_id),
                 failure_notice_sent=False,
                 response=data,
@@ -3547,7 +3379,7 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
         log({"type": "direct_generation_failed_notice_sent", "group_id": group_id, "user_id": event.get("user_id"), "reason": reason})
         result = reply_processing.direct_reply_generation_failed_result(
             trigger=trigger,
-            reason=reason or "direct_hermes_empty",
+            reason=reason or "direct_model_empty",
             queue_remaining=reply_queue_size(group_id),
             failure_notice_sent=True,
             response=data,
@@ -3560,7 +3392,7 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
             reply=reply_to_analysis_text(reply),
             generation_failed=True,
             failure_notice_sent=True,
-            reason=reason or "direct_hermes_empty",
+            reason=reason or "direct_model_empty",
             queue_remaining=reply_queue_size(group_id),
         )
         record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result, output_len=len(reply), duration_start=start, perf=perf)
@@ -3777,7 +3609,7 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
     )
     generation_start = runtime_now()
     reply = await asyncio.to_thread(
-        call_run_proactive_reply_compat,
+        run_proactive_reply,
         event,
         proactive.get("reasons", []),
         str(search_result.get("context") or ""),
@@ -4022,7 +3854,7 @@ async def app_lifespan(app: FastAPI):
         close_text_http_client()
 
 
-app = FastAPI(title="QQ Hermes Bridge", lifespan=app_lifespan)
+app = FastAPI(title="QQ Bot Bridge", lifespan=app_lifespan)
 
 
 _last_reply_at = 0.0
@@ -4041,7 +3873,6 @@ runtime_stat(
     prometheus_group_id_label_enabled=PROMETHEUS_INCLUDE_GROUP_ID_LABEL,
     context_persist_enabled=CONTEXT_PERSIST_ENABLED,
     proactive_enabled=PROACTIVE_ENABLED,
-    group_sessions_enabled=False,
     direct_coalesce_window_ms=DIRECT_COALESCE_WINDOW_MS,
 )
 
@@ -4086,8 +3917,8 @@ def _admin_group_ids(selected_group_id: int | None = None) -> list[int]:
     ids.update(key for key in _proactive_state_by_group.keys() if isinstance(key, int))
     ids.update(key for key in _recent_activity_by_group.keys() if isinstance(key, int))
     ids.update(key for key in _proactive_reply_times_by_group.keys() if isinstance(key, int))
-    ids.update(key for key in HERMES_MODEL_BY_GROUP.keys() if isinstance(key, int))
-    ids.update(key for key in HERMES_PROVIDER_BY_GROUP.keys() if isinstance(key, int))
+    ids.update(key for key in PRIMARY_MODEL_BY_GROUP.keys() if isinstance(key, int))
+    ids.update(key for key in PRIMARY_MODEL_PROVIDER_BY_GROUP.keys() if isinstance(key, int))
     for key in _reply_queue_by_group.keys():
         if isinstance(key, tuple) and key and isinstance(key[0], int):
             ids.add(key[0])
@@ -4236,11 +4067,11 @@ def _admin_group_state(group_id: int, now: float) -> dict[str, Any]:
         "is_target_group": group_id == TARGET_GROUP_ID,
         "allowed": group_id in ALLOWED_GROUP_IDS,
         "model": admin_view.safe_model_provider_details(
-            hermes_model_for_group(group_id),
-            hermes_provider_for_group(group_id),
+            primary_model_for_group(group_id),
+            primary_model_provider_for_group(group_id),
         ),
-        "model_override": group_id in HERMES_MODEL_BY_GROUP,
-        "provider_override": group_id in HERMES_PROVIDER_BY_GROUP,
+        "model_override": group_id in PRIMARY_MODEL_BY_GROUP,
+        "provider_override": group_id in PRIMARY_MODEL_PROVIDER_BY_GROUP,
         "context": _admin_context_stats_for_group(group_id),
         "queues": {
             "direct": direct_queue_size,
@@ -4285,12 +4116,12 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
     group_states = [_admin_group_state(gid, now) for gid in _admin_group_ids(selected_group_id)]
     selected_proactive = next((group.get("proactive") for group in group_states if group.get("group_id") == selected_group_id), _admin_proactive_state_for_group(selected_group_id, now))
     selected_context_stats = _admin_context_stats_for_group(selected_group_id)
-    primary_model = admin_view.safe_model_provider_details(HERMES_MODEL, HERMES_PROVIDER)
+    primary_model = admin_view.safe_model_provider_details(PRIMARY_MODEL, PRIMARY_MODEL_PROVIDER)
     selected_model = admin_view.safe_model_provider_details(
-        hermes_model_for_group(selected_group_id),
-        hermes_provider_for_group(selected_group_id),
+        primary_model_for_group(selected_group_id),
+        primary_model_provider_for_group(selected_group_id),
     )
-    fallback_model = admin_view.safe_model_provider_details(HERMES_FALLBACK_MODEL, HERMES_FALLBACK_PROVIDER)
+    fallback_model = admin_view.safe_model_provider_details(FALLBACK_MODEL, FALLBACK_MODEL_PROVIDER)
     direct_strong_model = admin_view.safe_model_provider_details(
         DIRECT_STRONG_MODEL_ALIAS,
         direct_provider_for_group(selected_group_id),
@@ -4318,7 +4149,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
     direct_http_status = text_http_config_status(direct_text_http_config_for_group(selected_group_id))
     fallback_http_status = text_http_config_status(
         fallback_text_http_config(),
-        enabled=HERMES_FALLBACK_ENABLED,
+        enabled=MODEL_FALLBACK_ENABLED,
     )
     return {
         "ok": True,
@@ -4346,9 +4177,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         },
         "model_routing": {
             "text_backend": "Direct HTTP API",
-            "text_transport": model_routing.normalize_text_model_transport(TEXT_MODEL_TRANSPORT),
             "strict_http": strict_http,
-            "cli_fallback_allowed": False,
             "http": {
                 "primary": primary_http_status,
                 "fallback": fallback_http_status,
@@ -4359,8 +4188,8 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "selected_group": selected_model,
             "fallback": {
                 **fallback_model,
-                "enabled": HERMES_FALLBACK_ENABLED,
-                "available_for_selected_group": hermes_fallback_available(selected_group_id),
+                "enabled": MODEL_FALLBACK_ENABLED,
+                "available_for_selected_group": model_fallback_available(selected_group_id),
             },
             "direct_strong": {
                 **direct_strong_model,
@@ -4368,11 +4197,8 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
                 "model_only_override": True,
                 "triggered_by": ["reply_to_bot", "media_context"],
             },
-            "group_model_override_count": len(HERMES_MODEL_BY_GROUP),
-            "group_provider_override_count": len(HERMES_PROVIDER_BY_GROUP),
-            "sessions_applicable": False,
-            "group_sessions_enabled": False,
-            "session_autocompact_enabled": False,
+            "group_model_override_count": len(PRIMARY_MODEL_BY_GROUP),
+            "group_provider_override_count": len(PRIMARY_MODEL_PROVIDER_BY_GROUP),
         },
         "ocr": {
             **ocr_primary,

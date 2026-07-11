@@ -77,7 +77,7 @@ def test_onebot_replies_when_user_replies_to_bot_without_at(monkeypatch):
     bridge.PROACTIVE_ENABLED = False
     sent = []
 
-    monkeypatch.setattr(bridge, "run_hermes_raw", lambda prompt, *args, **kwargs: "还能抢救一下")
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda prompt, *args, **kwargs: "还能抢救一下")
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
@@ -123,11 +123,10 @@ def test_reply_to_missing_text_does_not_ask_user_to_resend(monkeypatch):
     bridge = load_bridge_module()
     bridge.BOT_QQ = "3975680980"
     event = make_reply_event({"qq": "2563576347", "message_id": "missing"}, text="@Esti1ord 怎么办")
-    monkeypatch.setattr(bridge, "run_hermes", lambda prompt, *args, **kwargs: prompt)
+    monkeypatch.setattr(bridge, "generate_text", lambda prompt, *args, **kwargs: prompt)
 
     prompt = bridge.build_prompt(event, "怎么办")
 
     assert "未取到原文" not in prompt
     assert "再发一遍" not in prompt
     assert "引用消息ID: missing" in prompt
-

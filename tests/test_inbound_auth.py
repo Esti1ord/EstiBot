@@ -58,7 +58,7 @@ def test_test_endpoint_rejects_missing_inbound_token_when_configured():
 def test_test_endpoint_allows_valid_inbound_token(monkeypatch):
     bridge = load_bridge_module()
     bridge.BRIDGE_INBOUND_TOKEN = "secret"
-    monkeypatch.setattr(bridge, "run_hermes", lambda prompt: "ok reply")
+    monkeypatch.setattr(bridge, "generate_text", lambda prompt, **kwargs: "ok reply")
 
     result = asyncio.run(bridge.test(FakeRequest(headers={"X-Bridge-Token": "secret"}), bridge.TestRequest(text="hi")))
 

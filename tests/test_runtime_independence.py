@@ -1,5 +1,9 @@
 import ast
+import os
 from pathlib import Path
+import subprocess
+import sys
+import textwrap
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,7 +42,7 @@ def test_runtime_has_no_hermes_process_or_session_access():
     assert "HERMES_HOME" not in package_text
     assert "/.hermes" not in package_text
     assert "hermes_runtime" not in package_text
-    assert "HermesVisionProvider" not in package_text
+    assert "ModelVisionProvider" not in package_text
     assert not (PACKAGE_ROOT / "hermes_runtime.py").exists()
 
 
@@ -59,3 +63,60 @@ def test_runtime_text_generation_is_http_only_even_for_auto_compat_value():
     assert isinstance(function.body[1].value, ast.Constant)
     assert function.body[1].value.value is True
     assert 'transport="cli"' not in runtime_text
+
+
+def test_runtime_imports_without_dotenv_or_hermes_environment(tmp_path):
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if not key.startswith("HERMES_")
+    }
+    env.update(
+        {
+            "PYTHONPATH": str(ROOT),
+            "GROUP_IDS": "975805598,1079839771",
+            "PRIMARY_MODEL": "text-model",
+            "PRIMARY_MODEL_PROVIDER": "openai_compatible",
+            "PRIMARY_MODEL_BASE_URL": "https://provider.invalid/v1",
+            "PRIMARY_MODEL_API_KEY_ENV": "TEST_TEXT_KEY",
+            "TEST_TEXT_KEY": "local-test-value",
+            "PRIMARY_IMAGE_MODEL": "vision-model",
+            "PRIMARY_IMAGE_MODEL_PROVIDER": "openai_compatible",
+            "PRIMARY_IMAGE_MODEL_BASE_URL": "https://provider.invalid/v1",
+            "PRIMARY_IMAGE_MODEL_API_KEY_ENV": "TEST_VISION_KEY",
+            "TEST_VISION_KEY": "local-test-value",
+            "OCR_ENABLED": "true",
+            "OCR_EXTERNAL_PROVIDER_ALLOWED": "true",
+        }
+    )
+    runtime_path = PACKAGE_ROOT / "runtime.py"
+    synthetic_path = tmp_path / "qq_hermes_bridge" / "runtime.py"
+    code = textwrap.dedent(
+        f"""
+        import runpy
+        from pathlib import Path
+        state = runpy.run_path({str(runtime_path)!r}, init_globals={{"_RUNTIME_PATH": Path({str(synthetic_path)!r})}})
+        assert state["BASE_DIR"] == Path({str(tmp_path)!r})
+        assert not (state["BASE_DIR"] / ".env").exists()
+        assert state["primary_text_http_config_for_group"]()["model"] == "text-model"
+        runtime_globals = state["generate_text_result"].__globals__
+        runtime_globals["run_text_http_result"] = lambda prompt, **kwargs: {{"ok": True, "text": "independent", "reason": ""}}
+        generated = state["generate_text_result"]("local prompt", purpose="isolation_test")
+        assert generated == {{"ok": True, "text": "independent", "reason": ""}}
+        provider = state["build_ocr_provider"]()
+        assert provider.name == "openai_compatible"
+        assert provider.model == "vision-model"
+        """
+    )
+
+    completed = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=tmp_path,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=False,
+    )
+
+    assert completed.returncode == 0, completed.stderr

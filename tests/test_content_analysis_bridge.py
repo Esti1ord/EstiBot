@@ -78,7 +78,7 @@ def test_direct_reply_analysis_records_user_context_and_final_reply(monkeypatch)
     sent = []
 
     monkeypatch.setattr(bridge, "content_analysis_log", lambda kind, group_id, **fields: records.append({"kind": kind, "group_id": group_id, **fields}))
-    monkeypatch.setattr(bridge, "run_hermes_raw", lambda *args, **kwargs: "可以，先看最近一句。")
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda *args, **kwargs: "可以，先看最近一句。")
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))

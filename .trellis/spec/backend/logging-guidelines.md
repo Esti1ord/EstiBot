@@ -190,8 +190,7 @@ Admin access contract:
   - runtime status, PID, start time, uptime, enabled flags, queue counts, worker
     counts, inflight counts, and integer counters;
   - text-backend status under `model_routing`, including the fixed display label,
-    normalized transport, `strict_http`, `cli_fallback_allowed`,
-    `sessions_applicable`, and nested primary/fallback/direct HTTP
+    normalized transport, `strict_http`, and nested primary/fallback/direct HTTP
     `configured`/`ready` booleans;
   - primary/selected/fallback model/provider display labels after redaction;
   - OCR enabled/configured booleans, safe model/provider labels, and safe OCR
@@ -212,14 +211,12 @@ Admin access contract:
   route is enabled and that environment variable currently has a non-empty value.
   These fields are configuration readiness only; `/admin/state` must not perform
   a live provider health request.
-- The page must identify the text backend as `Direct HTTP API`, report CLI
-  fallback as disabled, and hide session/autocompact controls because external
-  model sessions are not part of the runtime.
+- The page must identify the text backend as `Direct HTTP API` and contain no
+  process-fallback or external model-session controls.
 - OCR must remain a separately labeled routing/configuration panel; text HTTP
   status must not imply that OCR uses the same transport.
-- Historical internal counter keys such as `hermes_errors` may remain for
-  compatibility, but user-facing admin labels must use backend-neutral wording
-  such as `模型/API 调用错误`.
+- Internal counter keys use `model_errors`; user-facing admin labels use
+  backend-neutral wording such as `模型/API 调用错误`.
 
 ### 4. Validation & Error Matrix
 
@@ -234,7 +231,7 @@ Admin access contract:
 | Prompt composition is requested | Return concise `prompt_composition` section metadata/static summaries only; no section body text |
 | Strict text HTTP config has model/provider/URL/API env name and a non-empty API key value | Corresponding HTTP status reports `configured: true`, `ready: true` |
 | HTTP config has an API env name but its value is empty/missing | Report `configured: true`, `ready: false`; do not return the env name |
-| Strict HTTP mode is active | Report `Direct HTTP API`, `strict_http: true`, `cli_fallback_allowed: false`, and `sessions_applicable: false` |
+| Strict HTTP mode is active | Report `Direct HTTP API` and `strict_http: true`; omit process/session fields |
 | Admin page shows metric trends | Compute short-lived client-side deltas from the current and previous safe `/admin/state` payload; do not persist or add server-side history unless separately specified |
 | Admin page shows JSON details | Render only the content-safe `/admin/state` payload; do not fetch or inline raw runtime stores |
 
@@ -251,7 +248,7 @@ Admin access contract:
 - Bad: Showing provider base URLs, API env var names, user ids, image URLs, full
   prompt sections, or chat snippets in the admin page for debugging convenience.
 - Bad: probing the upstream model API on every five-second admin refresh or
-  presenting Hermes session controls as active in strict HTTP mode.
+  adding process or external model-session controls to the independent runtime.
 
 ### 6. Tests Required
 
@@ -260,8 +257,8 @@ Admin access contract:
   - `/admin` returns local dependency-free HTML;
   - `/admin/state` contains runtime/model/`prompt_composition` top-level shapes and
     may keep `context_composition` as a compatibility alias;
-  - strict HTTP state includes Direct HTTP API wording, primary/fallback/direct
-    configuration readiness, disabled CLI fallback, and non-applicable sessions;
+  - strict HTTP state includes Direct HTTP API wording and primary/fallback/direct
+    configuration readiness, with no process/session fields;
   - non-loopback requests require a valid bridge token;
   - serialized JSON excludes raw chat text, summaries, OCR text, provider URLs,
     API env names, tokens, nicknames, raw user ids, and image URLs;
@@ -283,8 +280,8 @@ Admin access contract:
 @app.get("/admin/state")
 async def admin_state() -> dict[str, Any]:
     return {
-        "provider_url": HERMES_PROVIDER_BASE_URL,
-        "api_key_env": HERMES_API_KEY_ENV,
+        "provider_url": PRIMARY_MODEL_BASE_URL,
+        "api_key_env": PRIMARY_MODEL_API_KEY_ENV,
         "recent_messages": list(_recent_messages_by_group[TARGET_GROUP_ID]),
         "prompt": build_prompt(...),
     }
@@ -312,7 +309,7 @@ async def admin_state(req: Request, group_id: int | None = None) -> dict[str, An
     require_admin_access(req)
     return {
         "runtime": {"status": "running", "uptime_seconds": uptime_seconds},
-        "model_routing": {"primary": admin_view.safe_model_provider_details(HERMES_MODEL, HERMES_PROVIDER)},
+        "model_routing": {"primary": admin_view.safe_model_provider_details(PRIMARY_MODEL, PRIMARY_MODEL_PROVIDER)},
         "context_composition": admin_view.build_context_composition_overview(...),
         "safety": {"prompt_text_hidden": True, "provider_urls_hidden": True},
     }
@@ -565,7 +562,7 @@ Safe runtime stat names used by reply-speed observability include:
 reply_intent_dequeued
 direct_reply_result
 proactive_reply_result
-hermes_call
+model_call
 prompt_rendered
 ocr_direct_prompt_wait
 ocr_fetch_result
@@ -596,8 +593,8 @@ Runtime stats and metrics contracts:
   `PROMETHEUS_INCLUDE_GROUP_ID_LABEL=true`.
 - Reply-speed histograms/counters may expose durations, chars, queue sizes,
   section counts, truncation booleans/counts, profile labels, coalesced counts,
-  coalescing window milliseconds, transport phase (`cli_primary`,
-  `http_fallback`, etc.), and safe status enums.
+  coalescing window milliseconds, HTTP transport phase (`http_primary` or
+  `http_fallback`), and safe status enums.
 - `prompt_rendered` and admin prompt composition expose only metadata:
   prompt kind/profile, total budget, total char count, section keys/titles,
   section source/priority, section budget chars, rendered/original char counts,
@@ -689,7 +686,7 @@ emit_perf_stat(
     profile=raw_sender_profile,
     prompt=rendered_prompt.text,
     image_url=image_url,
-    provider_url=HERMES_PROVIDER_BASE_URL,
+    provider_url=PRIMARY_MODEL_BASE_URL,
 )
 ```
 

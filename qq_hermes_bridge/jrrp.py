@@ -1,7 +1,7 @@
 """Deterministic JRRP (今日人品) command helpers.
 
 File paths and logging callbacks are provided by callers so this module can be
-reused by other chat bridges without depending on QQ/Hermes bridge globals.
+reused by other chat bridges without depending on QQ bot runtime globals.
 """
 from __future__ import annotations
 

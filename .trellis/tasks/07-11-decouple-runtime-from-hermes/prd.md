@@ -44,11 +44,11 @@ Hermes CLI, Hermes sessions, Hermes skills, or files under `~/.hermes`.
 - [x] Primary and fallback OCR work through direct HTTP model providers.
 - [x] Running the service does not execute `hermes`, read `~/.hermes`, or access
       Hermes session databases.
-- [ ] The service starts and its full supported feature set works with all
+- [x] The service starts and its full supported feature set works with all
       `HERMES_*` environment variables unset.
-- [ ] Admin state, runtime stats, and metrics use model/provider-neutral terms.
-- [ ] Full test suite and Python compilation pass after the final cleanup.
-- [ ] Repository audit confirms remaining “Hermes” references are historical
+- [x] Admin state, runtime stats, and metrics use model/provider-neutral terms.
+- [x] Full test suite and Python compilation pass after the final cleanup.
+- [x] Repository audit confirms remaining “Hermes” references are historical
       migration notes only, or the optional project/repository name if retained.
 
 ## Definition of Done

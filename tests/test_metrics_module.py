@@ -55,12 +55,12 @@ def test_metrics_expose_latency_breakdowns_with_safe_labels():
         {"ok": True, "replied": True, "e2e_ms": 2500, "queue_wait_ms": 125, "group_id": 975688631},
     )
     metrics.observe_runtime_stat(
-        "hermes_call",
+        "model_call",
         {"ok": True, "duration_ms": 1500, "transport": "http", "phase": "primary", "purpose": "direct_reply"},
     )
     metrics.observe_runtime_stat(
-        "hermes_call",
-        {"ok": False, "duration_ms": 3000, "transport": "cli", "phase": "fallback", "error": "TimeoutExpired"},
+        "model_call",
+        {"ok": False, "duration_ms": 3000, "transport": "http", "phase": "fallback", "error": "timeout"},
     )
     metrics.observe_runtime_stat("prompt_rendered", {"kind": "direct", "char_count": 2345, "truncated_count": 2})
     metrics.observe_runtime_stat(
@@ -73,8 +73,8 @@ def test_metrics_expose_latency_breakdowns_with_safe_labels():
     assert "qq_hermes_queue_wait_seconds_bucket" in rendered
     assert 'qq_hermes_reply_duration_seconds_count{status="sent",type="direct"} 1' in rendered
     assert 'qq_hermes_queue_wait_seconds_count{type="direct"} 1' in rendered
-    assert 'qq_hermes_hermes_call_duration_seconds_count{status="ok",type="http_primary"} 1' in rendered
-    assert 'qq_hermes_hermes_call_duration_seconds_count{status="timeout",type="cli_fallback"} 1' in rendered
+    assert 'qq_hermes_model_call_duration_seconds_count{status="ok",type="http_primary"} 1' in rendered
+    assert 'qq_hermes_model_call_duration_seconds_count{status="timeout",type="http_fallback"} 1' in rendered
     assert 'qq_hermes_prompt_chars_count{type="direct"} 1' in rendered
     assert 'qq_hermes_prompt_truncated_sections_count{type="direct"} 1' in rendered
     assert 'qq_hermes_ocr_duration_seconds_count{status="ok",type="route_direct"} 1' in rendered

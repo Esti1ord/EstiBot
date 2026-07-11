@@ -15,13 +15,13 @@ def load_bridge_module():
 def test_reply_template_choice_is_stable_but_varies_by_key():
     bridge = load_bridge_module()
 
-    a1 = bridge.pick_template("hermes_error", "group:1:user:a")
-    a2 = bridge.pick_template("hermes_error", "group:1:user:a")
-    choices = {bridge.pick_template("hermes_error", f"group:1:user:{i}") for i in range(20)}
+    a1 = bridge.pick_template("model_error", "group:1:user:a")
+    a2 = bridge.pick_template("model_error", "group:1:user:a")
+    choices = {bridge.pick_template("model_error", f"group:1:user:{i}") for i in range(20)}
 
     assert a1 == a2
     assert len(choices) >= 2
-    assert a1 in bridge.REPLY_TEMPLATES["hermes_error"]
+    assert a1 in bridge.REPLY_TEMPLATES["model_error"]
 
 
 def test_finalize_empty_reply_uses_template_pool(monkeypatch):

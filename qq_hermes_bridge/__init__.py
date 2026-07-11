@@ -1,1 +1,1 @@
-"""Modular implementation package for the QQ/Hermes bridge."""
+"""Modular implementation package for the qq-hermes bot service."""

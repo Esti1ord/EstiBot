@@ -1,4 +1,4 @@
-"""Shared text matching primitives for QQ/Hermes bridge helpers.
+"""Shared text matching primitives for QQ bot bridge helpers.
 
 The helpers here intentionally stay small and stateless. Callers own policy
 (deciding which phrases matter, scoring, throttling, routing) while this module

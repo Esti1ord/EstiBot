@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compatibility entry point for QQ Hermes Bridge."""
+"""Compatibility entry point for the qq-hermes bot service."""
 from __future__ import annotations
 
 from pathlib import Path

@@ -1,4 +1,4 @@
-"""Reusable text-cleanup helpers for QQ/Hermes bridge replies.
+"""Reusable text-cleanup helpers for QQ bot bridge replies.
 
 The helpers in this module are intentionally stateless: callers pass runtime
 configuration such as length limits and punctuation-style flags explicitly. This

@@ -176,10 +176,6 @@ def build_vision_provider(
     return NoopVisionProvider()
 
 
-# Temporary compatibility alias for external imports and staged test migration.
-ModelVisionProvider = OpenAICompatibleVisionProvider
-
-
 def build_openai_compatible_vision_request(
     *,
     model: str,

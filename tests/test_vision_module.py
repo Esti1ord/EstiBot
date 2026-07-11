@@ -217,7 +217,7 @@ def test_openai_compatible_vision_provider_uses_fixed_internal_error(monkeypatch
 
 def test_build_vision_provider_selects_http_model_or_noop():
     assert isinstance(vision.build_vision_provider("none"), vision.NoopVisionProvider)
-    assert isinstance(vision.build_vision_provider("hermes", model="m"), vision.NoopVisionProvider)
+    assert isinstance(vision.build_vision_provider("legacy_cli", model="m"), vision.NoopVisionProvider)
     model_provider = vision.build_vision_provider(
         "openai_compatible",
         model="vision-model",
@@ -244,7 +244,7 @@ def test_build_vision_provider_keeps_builtin_provider_names_out_of_model_aliases
 
     assert isinstance(vision.build_vision_provider("none", **common), vision.NoopVisionProvider)
     assert isinstance(vision.build_vision_provider("mock", **common), vision.MockVisionProvider)
-    assert isinstance(vision.build_vision_provider("hermes", **common), vision.NoopVisionProvider)
+    assert isinstance(vision.build_vision_provider("legacy_cli", **common), vision.NoopVisionProvider)
 
 
 @pytest.mark.parametrize("alias", ["model", "model_vision", "openai", "openai_compatible", "custom", "axonhub", "SiliconFlow"])
@@ -265,7 +265,7 @@ def test_build_vision_provider_supports_model_aliases(alias):
     [
         ("custom", "openai_compatible"),
         ("SiliconFlow", "openai_compatible"),
-        ("hermes", "unsupported"),
+        ("legacy_cli", "unsupported"),
         ("vision", "unsupported"),
         ("mock", "mock"),
         ("none", "none"),

@@ -136,7 +136,7 @@ def test_proactive_group_cooldown_does_not_block_direct_or_commands(monkeypatch)
         return {"ok": True, "status": "ok"}
 
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
-    monkeypatch.setattr(bridge, "run_hermes_raw", lambda *args, **kwargs: "直回不进主动冷却")
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda *args, **kwargs: "直回不进主动冷却")
 
     class DirectRequest:
         async def json(self):
@@ -254,7 +254,7 @@ def test_non_at_group_message_can_trigger_proactive_reply(monkeypatch):
     bridge._recent_messages_by_group.clear()
     sent = []
 
-    monkeypatch.setattr(bridge, "run_hermes_raw", lambda prompt, *args, **kwargs: "这群今天像集体低电量。")
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda prompt, *args, **kwargs: "这群今天像集体低电量。")
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
@@ -275,7 +275,7 @@ def test_non_at_group_message_can_trigger_proactive_reply(monkeypatch):
     assert "内容：这群今天像集体低电量。" in context
 
 
-def test_proactive_uses_generic_hermes_when_direct_only_knobs_are_set(monkeypatch):
+def test_proactive_uses_standard_generation_when_direct_only_knobs_are_set(monkeypatch):
     bridge = load_bridge_module()
     configure_proactive(bridge)
     bridge.PROACTIVE_TRIGGER_THRESHOLD = 1.0
@@ -288,10 +288,10 @@ def test_proactive_uses_generic_hermes_when_direct_only_knobs_are_set(monkeypatc
     bridge.DIRECT_MODEL_TIMEOUT_SECONDS = 3
     bridge.DIRECT_MAX_OUTPUT_CHARS = 24
     sent = []
-    hermes_calls = []
+    model_calls = []
 
-    def fake_run_hermes_raw(prompt, group_id=None, use_group_session=True, purpose="unknown"):
-        hermes_calls.append({"group_id": group_id, "use_group_session": use_group_session, "purpose": purpose})
+    def fake_generate_text_raw(prompt, group_id=None, use_context=True, purpose="unknown"):
+        model_calls.append({"group_id": group_id, "use_context": use_context, "purpose": purpose})
         return "这群今天像集体低电量。"
 
     def fail_direct(*args, **kwargs):
@@ -301,8 +301,8 @@ def test_proactive_uses_generic_hermes_when_direct_only_knobs_are_set(monkeypatc
         sent.append((group_id, message))
         return {"ok": True, "status": "ok"}
 
-    monkeypatch.setattr(bridge, "run_hermes_raw", fake_run_hermes_raw)
-    monkeypatch.setattr(bridge, "run_direct_hermes_raw", fail_direct)
+    monkeypatch.setattr(bridge, "generate_text_raw", fake_generate_text_raw)
+    monkeypatch.setattr(bridge, "generate_direct_text_raw", fail_direct)
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
 
     class FakeRequest:
@@ -313,7 +313,7 @@ def test_proactive_uses_generic_hermes_when_direct_only_knobs_are_set(monkeypatc
 
     assert result["queued"] is True
     assert sent == [(975688631, "这群今天像集体低电量。")]
-    assert hermes_calls == [{"group_id": 975688631, "use_group_session": False, "purpose": "proactive_reply"}]
+    assert model_calls == [{"group_id": 975688631, "use_context": False, "purpose": "proactive_reply"}]
 
 
 def test_duplicate_onebot_events_do_not_send_duplicate_proactive_replies(monkeypatch):
@@ -322,7 +322,7 @@ def test_duplicate_onebot_events_do_not_send_duplicate_proactive_replies(monkeyp
     bridge.PROACTIVE_TRIGGER_THRESHOLD = 1.0
     bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
     sent = []
-    monkeypatch.setattr(bridge, "run_hermes_raw", lambda prompt, *args, **kwargs: "这群今天像集体低电量。")
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda prompt, *args, **kwargs: "这群今天像集体低电量。")
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
@@ -352,7 +352,7 @@ def test_parallel_proactive_triggers_are_queued_not_dropped(monkeypatch):
     bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
     sent = []
 
-    def slow_reply(event, reasons):
+    def slow_reply(event, reasons, external_search_context=""):
         import time
         time.sleep(0.05)
         return f"这群今天像集体低电量 {event.get('user_id')}"
@@ -393,7 +393,7 @@ def test_parallel_identical_proactive_replies_suppress_duplicate_send(monkeypatc
     bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
     sent = []
 
-    monkeypatch.setattr(bridge, "run_proactive_reply", lambda event, reasons: "气溶质上听着像把姓氏学做成了化学题")
+    monkeypatch.setattr(bridge, "run_proactive_reply", lambda event, reasons, external_search_context="": "气溶质上听着像把姓氏学做成了化学题")
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
@@ -429,7 +429,7 @@ def test_proactive_realtime_topic_is_silent_when_required_search_is_disabled(mon
     bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
     sent = []
 
-    monkeypatch.setattr(bridge, "run_hermes_raw", lambda prompt, *args, **kwargs: (_ for _ in ()).throw(AssertionError("disabled required search must skip model generation")))
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda prompt, *args, **kwargs: (_ for _ in ()).throw(AssertionError("disabled required search must skip model generation")))
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
@@ -569,15 +569,6 @@ def test_proactive_search_service_exception_is_silent_before_generation_and_send
     assert sent == []
 
 
-def test_proactive_reply_compat_supports_positional_varargs(monkeypatch):
-    bridge = load_bridge_module()
-    calls = []
-    monkeypatch.setattr(bridge, "run_proactive_reply", lambda *args: calls.append(args) or "ok")
-
-    assert bridge.call_run_proactive_reply_compat({"group_id": 1}, ["hot"], "evidence") == "ok"
-    assert calls == [({"group_id": 1}, ["hot"], "evidence")]
-
-
 def test_proactive_no_search_fast_path_does_not_call_provider(monkeypatch):
     bridge = load_bridge_module()
     configure_proactive(bridge)
@@ -659,8 +650,8 @@ def test_non_at_estilord_message_sends_direct_qq_reply(monkeypatch):
     bridge.PROACTIVE_GROUP_COOLDOWN_SECONDS = 0.0
     bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
     sent = []
-    monkeypatch.setattr(bridge, "run_hermes_raw", lambda *args, **kwargs: "我在，怎么了")
-    monkeypatch.setattr(bridge, "run_proactive_reply", lambda event, reasons: (_ for _ in ()).throw(AssertionError("name mentions should route as direct replies")))
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda *args, **kwargs: "我在，怎么了")
+    monkeypatch.setattr(bridge, "run_proactive_reply", lambda event, reasons, external_search_context="": (_ for _ in ()).throw(AssertionError("name mentions should route as direct replies")))
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
@@ -733,24 +724,24 @@ def test_proactive_reply_treats_silent_marker_as_silent_and_uses_no_session(monk
     configure_proactive(bridge)
     calls = []
 
-    def fake_run(prompt, group_id=None, use_group_session=True, purpose="unknown"):
-        calls.append({"prompt": prompt, "group_id": group_id, "use_group_session": use_group_session, "purpose": purpose})
+    def fake_run(prompt, group_id=None, use_context=True, purpose="unknown"):
+        calls.append({"prompt": prompt, "group_id": group_id, "use_context": use_context, "purpose": purpose})
         return "<SILENT>"
 
-    monkeypatch.setattr(bridge, "run_hermes_raw", fake_run)
+    monkeypatch.setattr(bridge, "generate_text_raw", fake_run)
 
     reply = bridge.run_proactive_reply(make_event(text="普通热闹消息"), ["burst"])
 
     assert reply == ""
     assert calls[0]["group_id"] == 975688631
-    assert calls[0]["use_group_session"] is False
+    assert calls[0]["use_context"] is False
     assert calls[0]["purpose"] == "proactive_reply"
 
 
 def test_proactive_reply_treats_output_silent_instruction_as_silent(monkeypatch):
     bridge = load_bridge_module()
     configure_proactive(bridge)
-    monkeypatch.setattr(bridge, "run_hermes_raw", lambda *args, **kwargs: "输出 <SILENT>")
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda *args, **kwargs: "输出 <SILENT>")
 
     reply = bridge.run_proactive_reply(make_event(text="普通热闹消息"), ["burst"])
 
@@ -760,7 +751,7 @@ def test_proactive_reply_treats_output_silent_instruction_as_silent(monkeypatch)
 def test_proactive_reply_treats_fallback_templates_as_silent(monkeypatch):
     bridge = load_bridge_module()
     configure_proactive(bridge)
-    monkeypatch.setattr(bridge, "run_hermes_raw", lambda *args, **kwargs: "我有点卡住了 等会再说")
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda *args, **kwargs: "我有点卡住了 等会再说")
 
     reply = bridge.run_proactive_reply(make_event(text="普通热闹消息"), ["burst"])
 
@@ -771,7 +762,7 @@ def test_proactive_reply_treats_silence_rationale_as_silent(monkeypatch):
     bridge = load_bridge_module()
     configure_proactive(bridge)
     leaked = "空的输出是正确的——这个主动发言判断的结果就是当前话题已经是持续讨论 群友之间在不断回应，所以没有新的接话点不需要再输出什么了"
-    monkeypatch.setattr(bridge, "run_hermes_raw", lambda *args, **kwargs: leaked)
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda *args, **kwargs: leaked)
 
     reply = bridge.run_proactive_reply(make_event(text="普通热闹消息"), ["burst"])
 
@@ -783,7 +774,7 @@ def test_proactive_reply_repeated_recent_bot_wording_is_silent(monkeypatch):
     configure_proactive(bridge)
     bridge._recent_messages_by_group.clear()
     bridge.remember_bot_reply(975688631, "这群今天像集体低电量", 3975680980)
-    monkeypatch.setattr(bridge, "run_hermes_raw", lambda *args, **kwargs: "这群今天像集体低电量。")
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda *args, **kwargs: "这群今天像集体低电量。")
 
     reply = bridge.run_proactive_reply(make_event(text="又开始热闹了"), ["burst"])
 
@@ -799,7 +790,7 @@ def test_proactive_trigger_with_repeated_bot_wording_does_not_send(monkeypatch):
     bridge._recent_messages_by_group.clear()
     bridge.remember_bot_reply(975688631, "这群今天像集体低电量", 3975680980)
     sent = []
-    monkeypatch.setattr(bridge, "run_hermes_raw", lambda *args, **kwargs: "这群今天像集体低电量。")
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda *args, **kwargs: "这群今天像集体低电量。")
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
@@ -828,7 +819,7 @@ def test_distinct_proactive_reply_after_bot_history_still_sends(monkeypatch):
     bridge._recent_messages_by_group.clear()
     bridge.remember_bot_reply(975688631, "这群今天像集体低电量", 3975680980)
     sent = []
-    monkeypatch.setattr(bridge, "run_hermes_raw", lambda *args, **kwargs: "那还是先看晚上吃什么")
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda *args, **kwargs: "那还是先看晚上吃什么")
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
@@ -870,7 +861,7 @@ def test_other_group_direct_backlog_does_not_skip_proactive_as_direct_pending(mo
         "revalidate_proactive_score",
         lambda group_id, proactive_data, now=None: {"should_trigger": True, "score": 99, "reasons": ["hot"], "blocked": ""},
     )
-    monkeypatch.setattr(bridge, "run_proactive_reply", lambda event, reasons: calls.append((event.get("group_id"), reasons)) or "B主动回答")
+    monkeypatch.setattr(bridge, "run_proactive_reply", lambda event, reasons, external_search_context="": calls.append((event.get("group_id"), reasons)) or "B主动回答")
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
@@ -904,7 +895,7 @@ def test_queued_proactive_revalidates_cooldown_before_generation(monkeypatch):
     bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
     bridge.proactive_state_for_group(975688631)["last_proactive_at"] = 1000.0
     monkeypatch.setattr(bridge.time, "time", lambda: 1005.0)
-    monkeypatch.setattr(bridge, "run_proactive_reply", lambda event, reasons: (_ for _ in ()).throw(AssertionError("blocked proactive intent must not generate")))
+    monkeypatch.setattr(bridge, "run_proactive_reply", lambda event, reasons, external_search_context="": (_ for _ in ()).throw(AssertionError("blocked proactive intent must not generate")))
     monkeypatch.setattr(bridge, "orchestrate_search", lambda *_args, **_kwargs: (_ for _ in ()).throw(AssertionError("blocked proactive intent must not search")))
 
     result = asyncio.run(bridge.process_proactive_reply_intent(
@@ -934,7 +925,7 @@ def test_queued_proactive_revalidates_sliding_window_before_generation(monkeypat
     assert queued_proactive["should_trigger"] is True
 
     monkeypatch.setattr(bridge.time, "time", lambda: 1040.0)
-    monkeypatch.setattr(bridge, "run_proactive_reply", lambda event, reasons: (_ for _ in ()).throw(AssertionError("stale proactive intent must not generate")))
+    monkeypatch.setattr(bridge, "run_proactive_reply", lambda event, reasons, external_search_context="": (_ for _ in ()).throw(AssertionError("stale proactive intent must not generate")))
     monkeypatch.setattr(bridge, "orchestrate_search", lambda *_args, **_kwargs: (_ for _ in ()).throw(AssertionError("score-low proactive intent must not search")))
 
     result = asyncio.run(bridge.process_proactive_reply_intent(
@@ -952,7 +943,7 @@ def test_proactive_trigger_with_fallback_output_does_not_send(monkeypatch):
     bridge.PROACTIVE_GROUP_COOLDOWN_SECONDS = 0.0
     bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
     sent = []
-    monkeypatch.setattr(bridge, "run_hermes_raw", lambda *args, **kwargs: "我还没组织好")
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda *args, **kwargs: "我还没组织好")
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))

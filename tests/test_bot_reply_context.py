@@ -60,7 +60,7 @@ def test_proactive_reply_is_recorded_as_bot_context(monkeypatch):
     bridge = load_bridge_module()
     configure_bridge(bridge)
     sent = []
-    monkeypatch.setattr(bridge, "run_hermes_raw", lambda prompt, *args, **kwargs: "这群今天像集体低电量。")
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda prompt, *args, **kwargs: "这群今天像集体低电量。")
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))
@@ -87,7 +87,7 @@ def test_direct_reply_is_recorded_as_bot_context(monkeypatch):
     bridge = load_bridge_module()
     configure_bridge(bridge)
     sent = []
-    monkeypatch.setattr(bridge, "run_hermes_raw", lambda prompt, *args, **kwargs: "能 已经正常说话了")
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda prompt, *args, **kwargs: "能 已经正常说话了")
 
     async def fake_send(group_id, message):
         sent.append((group_id, message))

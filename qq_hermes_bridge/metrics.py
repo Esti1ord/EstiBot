@@ -1,4 +1,4 @@
-"""Lightweight Prometheus text metrics for the QQ/Hermes bridge.
+"""Lightweight Prometheus text metrics for the qq-hermes bot service.
 
 This module intentionally avoids the external ``prometheus_client`` dependency so
 production deployments can expose basic metrics without changing install steps.
@@ -366,14 +366,14 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
             )
         return
 
-    if stat_name == "hermes_call":
-        hermes_type = _hermes_call_type(safe_fields)
+    if stat_name == "model_call":
+        model_call_type = _model_call_type(safe_fields)
         status = _operation_status(safe_fields)
         _registry.histogram(
-            "hermes_call_duration_seconds",
-            "Hermes text generation call duration in seconds.",
+            "model_call_duration_seconds",
+            "Text model generation call duration in seconds.",
             _milliseconds_to_seconds(safe_fields.get("duration_ms")),
-            type=hermes_type,
+            type=model_call_type,
             status=status,
         )
         if safe_fields.get("ok") is False:
@@ -381,7 +381,7 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
                 "errors_total",
                 "Errors observed by bridge component.",
                 1,
-                component="hermes",
+                component="model",
                 error_type=_sanitize_label_value(safe_fields.get("error") or "nonzero_returncode"),
             )
         return
@@ -608,8 +608,8 @@ def _skip_status(fields: dict[str, Any]) -> str:
     return reason if reason in known else "skipped"
 
 
-def _hermes_call_type(fields: dict[str, Any]) -> str:
-    transport = _sanitize_label_value(fields.get("transport") or "cli")
+def _model_call_type(fields: dict[str, Any]) -> str:
+    transport = _sanitize_label_value(fields.get("transport") or "http")
     phase = _sanitize_label_value(fields.get("phase") or ("fallback" if "fallback" in str(fields.get("purpose") or "").lower() else "primary"))
     if phase not in {"primary", "fallback"}:
         phase = "primary"
@@ -646,7 +646,7 @@ def _operation_status(fields: dict[str, Any]) -> str:
         error = _sanitize_label_value(fields.get("error") or fields.get("reason") or "error")
         if error in {"timeout", "timeoutexpired"}:
             return "timeout"
-        if error in {"hermes_empty_output", "malformed_response"}:
+        if error in {"model_empty_output", "malformed_response"}:
             return "empty"
         return "error"
     return "unknown"

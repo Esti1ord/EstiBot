@@ -11,7 +11,7 @@
 - Trigger: adding/changing web-search configuration, query policy, privacy
   sanitization, provider requests, response normalization, evidence caching, or
   prompt injection of search evidence.
-- Why: search is a QQ bridge capability, not a Hermes skill. The bridge must
+- Why: search is a QQ bridge capability, not an external model skill. The bridge must
   control whether a query leaves the service, how long it may run, and which
   bounded evidence reaches the model.
 
@@ -61,8 +61,8 @@ Environment keys:
 | `WEB_SEARCH_MAX_RESULTS` | `5` | Bounded to 1–10 results |
 | `WEB_SEARCH_CACHE_TTL_SECONDS` | `600` | Successful-response TTL; failures are not cached |
 
-- Search calls use JSON-RPC `tools/call` directly; no Hermes CLI, Hermes skill,
-  or `~/.hermes` file is accessed.
+- Search calls use JSON-RPC `tools/call` directly; no external model CLI, external model skill,
+  or `external model home state` file is accessed.
 - Queries must be plain strings and must remove CQ codes, QQ/group identifiers,
   private long numeric IDs, and group-chat mentions before network transport.
 - Sanitization should preserve plausible public `YYYYMMDD` dates and email
@@ -84,13 +84,13 @@ Environment keys:
   tokens such as `<SILENT>` before injection. Proactive prompts must still
   contain exactly one bridge-owned `<SILENT>` token.
 - Direct fast and rich prompt profiles both retain the high-priority
-  `external_search` section. Direct prompts do not name a Hermes skill.
+  `external_search` section. Direct prompts do not name an external model skill.
 - Proactive search runs only after queue policy and proactive score/opening
   revalidation confirm eligibility. It uses only the active event's
   user-authored text. Required search that is disabled, fails, returns an
   invalid response, or has no evidence cancels the proactive reply before model
   generation and before outbound send.
-- Direct and proactive prompt policies must not contain Hermes skill names or
+- Direct and proactive prompt policies must not contain external model skill names or
   instruct the model to call tools. The bridge is the sole search orchestrator.
 - Errors are fixed low-cardinality values and never include queries, response
   bodies, URLs, credentials, or exception class names.
@@ -137,8 +137,8 @@ Environment keys:
   boundaries, fast/rich budgets, one final outbound reply, and safe metrics.
 - Proactive integration tests must prove blocked/score-low candidates never
   search; required-search failure/disable/provider exceptions stay silent;
-  successful evidence reaches generation; legacy call compatibility does not
-  bypass the evidence argument; and exactly one `<SILENT>` remains after
+  successful evidence reaches generation; neutral generation calls preserve
+  the evidence argument; and exactly one `<SILENT>` remains after
   adversarial evidence injection.
 - A harmless live smoke test should be used when the AnySearch protocol changes;
   output must be summarized structurally and never expose credentials.

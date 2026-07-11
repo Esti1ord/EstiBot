@@ -54,7 +54,7 @@ def test_admin_html_endpoint_renders_local_page():
     assert "QQ 机器人本地数据查看" in body
     assert "文本模型 / Direct HTTP API" in body
     assert "OCR / 媒体（独立配置）" in body
-    assert "CLI Fallback 允许" in body
+    assert "CLI Fallback 允许" not in body
     assert "群会话启用" not in body
     assert "Hermes 模型调用错误" not in body
     assert "输入给机器人的提示词组成概览" in body
@@ -110,21 +110,20 @@ def test_admin_state_json_shape_includes_runtime_model_and_context_overview():
     group_id = 123456789
     bridge.ALLOWED_GROUP_IDS = {group_id}
     bridge.TARGET_GROUP_ID = group_id
-    bridge.HERMES_MODEL = "gpt-5.4"
-    bridge.HERMES_PROVIDER = "custom"
-    bridge.TEXT_MODEL_TRANSPORT = "http"
-    bridge.HERMES_PROVIDER_BASE_URL = "https://primary.example/v1"
-    bridge.HERMES_API_KEY_ENV = "TEST_ADMIN_PRIMARY_API_KEY"
-    bridge.os.environ[bridge.HERMES_API_KEY_ENV] = "test-primary-key"
-    bridge.HERMES_FALLBACK_ENABLED = True
-    bridge.HERMES_FALLBACK_MODEL = "fallback-model"
-    bridge.HERMES_FALLBACK_PROVIDER = "custom"
-    bridge.HERMES_FALLBACK_PROVIDER_BASE_URL = "https://fallback.example/v1"
-    bridge.HERMES_FALLBACK_API_KEY_ENV = "TEST_ADMIN_FALLBACK_API_KEY"
-    bridge.os.environ[bridge.HERMES_FALLBACK_API_KEY_ENV] = "test-fallback-key"
+    bridge.PRIMARY_MODEL = "gpt-5.4"
+    bridge.PRIMARY_MODEL_PROVIDER = "custom"
+    bridge.PRIMARY_MODEL_BASE_URL = "https://primary.example/v1"
+    bridge.PRIMARY_MODEL_API_KEY_ENV = "TEST_ADMIN_PRIMARY_API_KEY"
+    bridge.os.environ[bridge.PRIMARY_MODEL_API_KEY_ENV] = "test-primary-key"
+    bridge.MODEL_FALLBACK_ENABLED = True
+    bridge.FALLBACK_MODEL = "fallback-model"
+    bridge.FALLBACK_MODEL_PROVIDER = "custom"
+    bridge.FALLBACK_MODEL_BASE_URL = "https://fallback.example/v1"
+    bridge.FALLBACK_MODEL_API_KEY_ENV = "TEST_ADMIN_FALLBACK_API_KEY"
+    bridge.os.environ[bridge.FALLBACK_MODEL_API_KEY_ENV] = "test-fallback-key"
     bridge.DIRECT_STRONG_MODEL_ALIAS = "safe-strong-direct-model"
-    bridge.HERMES_MODEL_BY_GROUP = {group_id: "deepseekv4flash"}
-    bridge.HERMES_PROVIDER_BY_GROUP = {}
+    bridge.PRIMARY_MODEL_BY_GROUP = {group_id: "deepseekv4flash"}
+    bridge.PRIMARY_MODEL_PROVIDER_BY_GROUP = {}
     bridge._recent_messages_by_group[group_id] = deque([
         {"user_id": 10001, "name": "群友A", "text": "一条测试消息"},
         {"user_id": "bot", "name": "Esti", "role": "机器人", "text": "一条机器人回复"},
@@ -142,7 +141,7 @@ def test_admin_state_json_shape_includes_runtime_model_and_context_overview():
         "direct_send_errors": 3,
         "send_errors": 5,
         "command_errors": 7,
-        "hermes_errors": 11,
+        "model_errors": 11,
         "unrelated_errors": 100,
     })
     bridge.PROACTIVE_ENABLED = True
@@ -169,12 +168,18 @@ def test_admin_state_json_shape_includes_runtime_model_and_context_overview():
     assert state["model_routing"]["primary"]["model"] == "gpt-5.4"
     assert state["model_routing"]["primary"]["provider"] == "custom"
     assert state["model_routing"]["text_backend"] == "Direct HTTP API"
-    assert state["model_routing"]["text_transport"] == "http"
     assert state["model_routing"]["strict_http"] is True
-    assert state["model_routing"]["cli_fallback_allowed"] is False
-    assert state["model_routing"]["sessions_applicable"] is False
-    assert state["model_routing"]["group_sessions_enabled"] is False
-    assert state["model_routing"]["session_autocompact_enabled"] is False
+    assert set(state["model_routing"]) == {
+        "text_backend",
+        "strict_http",
+        "http",
+        "primary",
+        "selected_group",
+        "fallback",
+        "direct_strong",
+        "group_model_override_count",
+        "group_provider_override_count",
+    }
     assert state["model_routing"]["http"]["primary"] == {"configured": True, "ready": True}
     assert state["model_routing"]["http"]["direct"] == {"configured": True, "ready": True}
     assert state["model_routing"]["http"]["fallback"] == {"configured": True, "ready": True}
@@ -214,7 +219,7 @@ def test_admin_state_json_shape_includes_runtime_model_and_context_overview():
         {"key": "direct_send_errors", "label": "直接回复发送失败", "count": 3},
         {"key": "send_errors", "label": "群消息发送失败", "count": 5},
         {"key": "command_errors", "label": "命令处理错误", "count": 7},
-        {"key": "hermes_errors", "label": "模型/API 调用错误", "count": 11},
+        {"key": "model_errors", "label": "模型/API 调用错误", "count": 11},
     ]
 
     group = next(item for item in state["groups"] if item["group_id"] == group_id)
@@ -257,19 +262,18 @@ def test_admin_state_excludes_sensitive_values_and_raw_content():
 
     bridge.TARGET_GROUP_ID = group_id
     bridge.ALLOWED_GROUP_IDS = {group_id}
-    bridge.HERMES_MODEL = "sk-secret-token-abcdef123456"
-    bridge.HERMES_PROVIDER = provider_url
-    bridge.TEXT_MODEL_TRANSPORT = "http"
-    bridge.HERMES_PROVIDER_BASE_URL = provider_url
-    bridge.HERMES_API_KEY_ENV = "ADMIN_SECRET_PRIMARY_API_KEY"
-    bridge.os.environ[bridge.HERMES_API_KEY_ENV] = "secret-primary-api-key-value"
-    bridge.HERMES_FALLBACK_MODEL = "PRIMARY_OCR_MODEL_API_KEY"
-    bridge.HERMES_FALLBACK_PROVIDER = "gateway.example"
-    bridge.HERMES_FALLBACK_PROVIDER_BASE_URL = "https://fallback-secret.example/v1"
-    bridge.HERMES_FALLBACK_API_KEY_ENV = "ADMIN_SECRET_FALLBACK_API_KEY"
-    bridge.os.environ[bridge.HERMES_FALLBACK_API_KEY_ENV] = "secret-fallback-api-key-value"
-    bridge.HERMES_PROVIDER_BY_GROUP = {group_id: "127.0.0.1:11434"}
-    bridge.HERMES_MODEL_BY_GROUP = {}
+    bridge.PRIMARY_MODEL = "sk-secret-token-abcdef123456"
+    bridge.PRIMARY_MODEL_PROVIDER = provider_url
+    bridge.PRIMARY_MODEL_BASE_URL = provider_url
+    bridge.PRIMARY_MODEL_API_KEY_ENV = "ADMIN_SECRET_PRIMARY_API_KEY"
+    bridge.os.environ[bridge.PRIMARY_MODEL_API_KEY_ENV] = "secret-primary-api-key-value"
+    bridge.FALLBACK_MODEL = "PRIMARY_OCR_MODEL_API_KEY"
+    bridge.FALLBACK_MODEL_PROVIDER = "gateway.example"
+    bridge.FALLBACK_MODEL_BASE_URL = "https://fallback-secret.example/v1"
+    bridge.FALLBACK_MODEL_API_KEY_ENV = "ADMIN_SECRET_FALLBACK_API_KEY"
+    bridge.os.environ[bridge.FALLBACK_MODEL_API_KEY_ENV] = "secret-fallback-api-key-value"
+    bridge.PRIMARY_MODEL_PROVIDER_BY_GROUP = {group_id: "127.0.0.1:11434"}
+    bridge.PRIMARY_MODEL_BY_GROUP = {}
     bridge.DIRECT_STRONG_MODEL_ALIAS = "DIRECT_SECRET_API_KEY"
     bridge.OCR_PROVIDER = provider_url
     bridge.OCR_MODEL = "ocr-model"
@@ -337,13 +341,12 @@ def test_admin_http_readiness_requires_api_key_value():
     group_id = 975688631
     bridge.TARGET_GROUP_ID = group_id
     bridge.ALLOWED_GROUP_IDS = {group_id}
-    bridge.TEXT_MODEL_TRANSPORT = "http"
-    bridge.HERMES_MODEL = "ready-model"
-    bridge.HERMES_PROVIDER = "custom"
-    bridge.HERMES_PROVIDER_BASE_URL = "https://primary.example/v1"
-    bridge.HERMES_API_KEY_ENV = "TEST_ADMIN_MISSING_API_KEY"
-    bridge.os.environ.pop(bridge.HERMES_API_KEY_ENV, None)
-    bridge.HERMES_FALLBACK_ENABLED = False
+    bridge.PRIMARY_MODEL = "ready-model"
+    bridge.PRIMARY_MODEL_PROVIDER = "custom"
+    bridge.PRIMARY_MODEL_BASE_URL = "https://primary.example/v1"
+    bridge.PRIMARY_MODEL_API_KEY_ENV = "TEST_ADMIN_MISSING_API_KEY"
+    bridge.os.environ.pop(bridge.PRIMARY_MODEL_API_KEY_ENV, None)
+    bridge.MODEL_FALLBACK_ENABLED = False
 
     state = asyncio.run(bridge.admin_state(FakeRequest(), group_id))
 
@@ -615,7 +618,7 @@ def test_admin_ocr_reports_independent_http_readiness_and_legacy_flag(monkeypatc
     bridge.OCR_PROVIDER_BASE_URL = "https://vision.example.test/v1"
     bridge.OCR_API_KEY_ENV = "VISION_READY_KEY"
     bridge.OCR_FALLBACK_ENABLED = True
-    bridge.OCR_FALLBACK_PROVIDER = "hermes"
+    bridge.OCR_FALLBACK_PROVIDER = "legacy_cli"
     bridge.OCR_FALLBACK_MODEL = "legacy-vision"
     monkeypatch.setenv("VISION_READY_KEY", "secret")
 
@@ -623,11 +626,9 @@ def test_admin_ocr_reports_independent_http_readiness_and_legacy_flag(monkeypatc
 
     assert state["ocr"]["backend"] == "OpenAI-compatible HTTP API"
     assert state["ocr"]["backend_kind"] == "openai_compatible"
-    assert state["ocr"]["legacy_hermes"] is False
     assert state["ocr"]["http"] == {"configured": True, "ready": True}
     assert state["ocr"]["fallback"]["backend"] == "Unsupported"
     assert state["ocr"]["fallback"]["backend_kind"] == "unsupported"
-    assert state["ocr"]["fallback"]["legacy_hermes"] is False
     assert state["ocr"]["fallback"]["http"] == {"configured": False, "ready": False}
 
 
@@ -640,7 +641,6 @@ def test_admin_ocr_backend_labels_do_not_misreport_non_http_providers():
 
     assert state["ocr"]["backend"] == "Disabled"
     assert state["ocr"]["backend_kind"] == "none"
-    assert state["ocr"]["legacy_hermes"] is False
     assert state["ocr"]["http"] == {"configured": False, "ready": False}
     assert state["ocr"]["fallback"]["backend"] == "Unsupported"
     assert state["ocr"]["fallback"]["backend_kind"] == "unsupported"
