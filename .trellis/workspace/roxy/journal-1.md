@@ -321,3 +321,36 @@ Added a shared typed model-routing configuration, normalized local and example e
 ### Next Steps
 
 - None - task complete
+
+
+## Session 10: Clean unused local env variables
+
+**Date**: 2026-07-11
+**Task**: Clean unused local env variables
+**Branch**: `main`
+
+### Summary
+
+Reduced the gitignored local env from 59 to 33 active assignments without changing runtime behavior, documented the audit, and restarted the healthy bridge service.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `d548b3e` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
