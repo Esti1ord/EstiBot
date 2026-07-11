@@ -493,9 +493,10 @@ def test_proactive_required_search_success_injects_sanitized_evidence_and_sends_
     result = asyncio.run(run_event_and_drain(bridge, FakeRequest()))
 
     assert result["queued"] is True
-    assert searched[0].query == "这个最新官宣是真的吗"
-    assert "123456789" not in searched[0].query
-    assert "975805598" not in searched[0].query
+    assert any(request.query == "这个最新官宣是真的吗" for request in searched)
+    assert 1 <= len(searched) <= 4
+    assert all("123456789" not in request.query for request in searched)
+    assert all("975805598" not in request.query for request in searched)
     assert "[S1] 标题：官方公告" in generated[0]
     assert sent == [(975688631, "官宣了 这瓜是真的")]
 

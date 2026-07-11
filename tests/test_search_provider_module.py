@@ -208,6 +208,25 @@ def test_anysearch_provider_uses_low_cardinality_internal_errors():
     assert response == search_service.SearchResponse(ok=False, error_type="internal_error")
 
 
+def test_anysearch_provider_caps_transport_timeout_to_plan_remaining_budget():
+    captured = []
+
+    class Client:
+        def post(self, *args, **kwargs):
+            captured.append(kwargs["timeout"])
+            return httpx.Response(
+                200,
+                json={"result": {"content": [{"type": "text", "text": '{"results":[{"title":"T","url":"https://example.test","snippet":"S"}]}'}]}},
+            )
+
+    response = search_provider.AnySearchProvider(
+        enabled_config(timeout_seconds=5), client=Client()
+    ).search(search_service.SearchRequest("latest", timeout_seconds=0.25))
+
+    assert response.ok is True
+    assert captured == [0.25]
+
+
 def test_anysearch_provider_rejects_invalid_endpoint_and_api_env_name():
     request = search_service.SearchRequest("news")
 

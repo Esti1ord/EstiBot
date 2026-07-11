@@ -1,0 +1,4 @@
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Verify search evidence remains bounded/private and final answers remain conversational rather than citation-heavy."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Verify direct/proactive failure and latency contracts across multi-query execution."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Audit plans, queries, URLs, evidence, and response text out of observability."}
+{"file":".trellis/tasks/07-11-improve-search-quality-natural-replies/research/search-quality-architecture.md","reason":"Review each stage against the bounded search-quality architecture."}

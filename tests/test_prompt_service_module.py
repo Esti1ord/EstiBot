@@ -86,6 +86,20 @@ def test_direct_prompt_includes_external_metric_evidence_gate():
     assert "<SILENT>" not in prompt
 
 
+def test_direct_search_reply_contract_keeps_internal_evidence_out_of_natural_qq_prose():
+    prompt = prompt_service.build_rendered_chat_prompt(**DIRECT_PROMPT_KWARGS).text
+
+    assert "别露证据编号/provider/排序/规划" in prompt
+    assert "1-3句自然口语" in prompt
+    assert "不列来源清单" in prompt
+    assert "根据搜索结果" in prompt
+    assert "综合资料" in prompt
+    assert "以下是详细分析" in prompt
+    assert "明确问出处" in prompt
+    assert "顺口提一个关键依据" in prompt
+    assert "确有用的链接" in prompt
+
+
 def test_build_direct_prompt_request_sections_and_metadata():
     request = prompt_service.build_direct_prompt_request(**DIRECT_PROMPT_KWARGS)
 
@@ -238,6 +252,17 @@ def test_proactive_prompt_includes_external_metric_evidence_gate_and_silence_pre
     assert "不能可靠估" in prompt
     assert "主播" not in prompt
     assert "B站" not in prompt
+    assert prompt.count("<SILENT>") == 1
+
+
+def test_proactive_search_reply_contract_is_natural_without_exposing_internal_labels():
+    prompt = prompt_service.build_rendered_proactive_prompt(**PROACTIVE_PROMPT_KWARGS).text
+
+    assert "[S1]/[S2]" in prompt
+    assert "给群友的回复绝不显示这些标签" in prompt
+    assert "不列来源清单、不堆链接" in prompt
+    assert "根据搜索结果" in prompt
+    assert "自然提一项最关键依据" in prompt
     assert prompt.count("<SILENT>") == 1
 
 

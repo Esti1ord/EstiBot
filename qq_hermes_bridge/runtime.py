@@ -1723,9 +1723,15 @@ def format_search_evidence(response: search_service.SearchResponse, *, max_chars
 
 
 async def orchestrate_search(group_id: int, user_text: str, *, route: str) -> dict[str, Any]:
-    decision = search_service.decide_search(user_text)
+    plan = search_service.build_search_plan(
+        user_text,
+        max_results=WEB_SEARCH_MAX_RESULTS,
+        total_budget_seconds=WEB_SEARCH_TIMEOUT_SECONDS,
+    )
+    decision = plan.decision
     started = runtime_now()
     response: search_service.SearchResponse | None = None
+    plan_result: search_service.SearchPlanResult | None = None
     status = "not_required"
     if decision.action == "search":
         if not WEB_SEARCH_ENABLED:
@@ -1733,12 +1739,24 @@ async def orchestrate_search(group_id: int, user_text: str, *, route: str) -> di
         else:
             try:
                 candidate = await asyncio.to_thread(
+                    search_service.execute_search_plan,
                     WEB_SEARCH_SERVICE.search,
-                    search_service.SearchRequest(decision.query, max_results=WEB_SEARCH_MAX_RESULTS),
+                    plan,
                 )
             except Exception:
-                candidate = search_service.SearchResponse(ok=False, error_type="internal_error")
-            response = candidate if isinstance(candidate, search_service.SearchResponse) else search_service.SearchResponse(ok=False, error_type="internal_error")
+                candidate = search_service.SearchPlanResult(
+                    response=search_service.SearchResponse(ok=False, error_type="internal_error"),
+                    planned_query_count=len(plan.queries),
+                    completed_query_count=0,
+                    successful_query_count=0,
+                )
+            plan_result = candidate if isinstance(candidate, search_service.SearchPlanResult) else search_service.SearchPlanResult(
+                response=search_service.SearchResponse(ok=False, error_type="internal_error"),
+                planned_query_count=len(plan.queries),
+                completed_query_count=0,
+                successful_query_count=0,
+            )
+            response = plan_result.response
             status = "ok" if response.ok and response.results else "failed"
     duration_ms = runtime_elapsed_ms(started)
     error_type = str(response.error_type if response is not None else "")
@@ -1767,7 +1785,13 @@ async def orchestrate_search(group_id: int, user_text: str, *, route: str) -> di
         context = "状态：本次问题需要外部联网核查，但搜索功能当前未启用，没有可用外部证据。只能给一条最终的不确定性说明、保守回答或简短追问；禁止承诺稍后搜索。"
     else:
         context = "状态：本次问题需要外部联网核查，但本次搜索失败或没有可用结果，没有可用外部证据。只能给一条最终的不确定性说明、保守回答或简短追问；禁止承诺稍后搜索。"
-    return {"decision": decision, "response": response, "status": status, "context": context, "duration_ms": duration_ms}
+    return {
+        "decision": decision,
+        "response": response,
+        "status": status,
+        "context": context,
+        "duration_ms": duration_ms,
+    }
 
 
 async def orchestrate_direct_search(group_id: int, user_text: str) -> dict[str, Any]:

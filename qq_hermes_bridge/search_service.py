@@ -1,11 +1,15 @@
 """Provider-neutral web-search contracts, policy, privacy, and caching."""
 from __future__ import annotations
 
+import math
 import re
 import threading
 import time
+from concurrent.futures import Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, replace
-from typing import Literal, Protocol
+from datetime import date, timedelta
+from typing import Callable, Literal, Protocol
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 
 SearchAction = Literal["answer", "search", "clarify"]
@@ -16,6 +20,7 @@ class SearchRequest:
     query: str
     max_results: int = 5
     category: str = "general"
+    timeout_seconds: float | None = None
 
 
 @dataclass(frozen=True)
@@ -42,6 +47,26 @@ class SearchDecision:
     query: str = ""
 
 
+@dataclass(frozen=True)
+class SearchPlan:
+    """A bounded, provider-neutral plan derived only from user-authored text."""
+
+    decision: SearchDecision
+    queries: tuple[str, ...] = ()
+    max_results: int = 5
+    category: str = "general"
+    total_budget_seconds: float = 8.0
+
+
+@dataclass(frozen=True)
+class SearchPlanResult:
+    response: SearchResponse
+    planned_query_count: int
+    completed_query_count: int
+    successful_query_count: int
+    timed_out: bool = False
+
+
 class SearchProvider(Protocol):
     def search(self, request: SearchRequest) -> SearchResponse: ...
 
@@ -60,6 +85,42 @@ _MENTION_RE = re.compile(r"(?<![\w.+-])[@＠][^\s，。！？,.!?;；:：]{1,32}
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]+")
 _SPACE_RE = re.compile(r"\s+")
 _SAFE_CATEGORIES = frozenset({"general", "news"})
+_PUBLIC_DATE_RE = re.compile(r"(?<!\d)(?:19|20|21)\d{2}(?:[-/.年]\d{1,2}(?:[-/.月]\d{1,2}日?)?)?(?!\d)")
+_LATIN_ENTITY_RE = re.compile(r"(?<![@\w])([A-Za-z][A-Za-z0-9.+_-]{1,31})(?![@\w])")
+_LATIN_ENTITY_STOPWORDS = frozenset({
+    "and", "for", "from", "latest", "look", "news", "official", "search", "the", "today", "up",
+})
+_TRACKING_QUERY_KEYS = frozenset({
+    "dclid",
+    "fbclid",
+    "gclid",
+    "igshid",
+    "mc_cid",
+    "mc_eid",
+    "msclkid",
+    "ref",
+    "ref_src",
+    "spm",
+    "vero_id",
+    "yclid",
+})
+_RELATIVE_DATE_OFFSETS = (
+    ("大后天", 3),
+    ("后天", 2),
+    ("明天", 1),
+    ("今天", 0),
+    ("今日", 0),
+    ("昨天", -1),
+    ("前天", -2),
+)
+_IMPRECISE_RELATIVE_DATES = (
+    "上周",
+    "下周",
+    "上个月",
+    "下个月",
+    "去年",
+    "明年",
+)
 
 
 def _remove_probable_private_id(match: re.Match[str]) -> str:
@@ -100,6 +161,7 @@ _CURRENT = ("最新", "现在", "目前", "今天", "今日", "刚刚", "实时"
 _VOLATILE = ("天气", "气温", "股价", "价格", "汇率", "比分", "赛果", "新闻", "政策", "法规", "版本", "航班", "库存", "票房", "选举", "发布会")
 _EXTERNAL_FACT = ("官宣", "官网", "官方消息", "有没有报道", "新闻报道", "资料来源", "出处", "是真的吗", "事实核查", "谁发布的", "哪家公司")
 _HIGH_RISK_METRIC = ("流水", "营收", "收入", "市值", "增长率", "排名", "规模", "用户数", "销量", "市场份额", "观看量", "下载量", "revenue", "market cap", "growth rate")
+_AMBIGUOUS_ENTITY = ("同名", "到底是哪个", "具体是哪个", "是哪家公司", "哪个版本", "全称", "是指哪个")
 _LOCAL_OR_TRANSFORM = ("刚才群里", "群聊里", "这段话", "上文", "根据上下文", "这张图", "总结", "改写", "润色", "翻译", "续写", "解释我发的")
 _SUBJECTIVE = ("你觉得", "你怎么看", "吐槽", "评价一下", "主观", "推荐个", "聊聊")
 _STABLE = ("怎么算", "证明", "定义", "什么是递归", "解释概念", "写代码", "函数", "语法", "1+1", "为什么天空")
@@ -111,14 +173,16 @@ def _contains_any(text: str, markers: tuple[str, ...]) -> bool:
 
 
 def decide_search(text: object) -> SearchDecision:
-    raw = str(text or "").strip()
+    if not isinstance(text, str):
+        return SearchDecision(action="clarify", reason="invalid_input")
+    raw = text.strip()
     query = sanitize_search_query(raw)
     if not raw:
         return SearchDecision(action="clarify", reason="empty_input")
-    if _contains_any(raw, _EXPLICIT_SEARCH):
-        return SearchDecision(action="search" if query else "clarify", reason="explicit_search", query=query)
     if _contains_any(raw, _LOCAL_OR_TRANSFORM):
         return SearchDecision(action="answer", reason="local_or_transform")
+    if _contains_any(raw, _EXPLICIT_SEARCH):
+        return SearchDecision(action="search" if query else "clarify", reason="explicit_search", query=query)
     if _contains_any(raw, _SUBJECTIVE):
         return SearchDecision(action="answer", reason="subjective")
     if _contains_any(raw, _CURRENT):
@@ -132,6 +196,252 @@ def decide_search(text: object) -> SearchDecision:
     if _contains_any(raw, _STABLE):
         return SearchDecision(action="answer", reason="stable_knowledge")
     return SearchDecision(action="answer", reason="no_search_signal")
+
+
+def _append_complementary_query(queries: list[str], value: object, *, max_queries: int) -> None:
+    query = sanitize_search_query(value)
+    if not query:
+        return
+    folded = query.casefold()
+    if any(existing.casefold() == folded for existing in queries):
+        return
+    if len(queries) < max_queries:
+        queries.append(query)
+
+
+def _expanded_query(base: str, suffix: str) -> str:
+    clean_suffix = sanitize_search_query(suffix, max_chars=80)
+    if not clean_suffix:
+        return sanitize_search_query(base)
+    base_budget = max(1, 200 - len(clean_suffix) - 1)
+    return sanitize_search_query(f"{sanitize_search_query(base, max_chars=base_budget)} {clean_suffix}")
+
+
+def _bounded_plan_results(value: object) -> int:
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        parsed = 5
+    return max(1, min(10, parsed))
+
+
+def _bounded_plan_budget(value: object) -> float:
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError):
+        parsed = 8.0
+    if not math.isfinite(parsed):
+        parsed = 8.0
+    return max(0.1, min(60.0, parsed))
+
+
+def _latin_public_entity(query: str) -> str:
+    if "@" in query:
+        return ""
+    for match in _LATIN_ENTITY_RE.finditer(query):
+        candidate = match.group(1)
+        if candidate.casefold() not in _LATIN_ENTITY_STOPWORDS:
+            return candidate
+    return ""
+
+
+def _current_query_suffix(raw: str, base: str, *, current_date: date) -> str:
+    if _PUBLIC_DATE_RE.search(base):
+        return "最新"
+    for marker, offset_days in _RELATIVE_DATE_OFFSETS:
+        if marker in raw:
+            return (current_date + timedelta(days=offset_days)).isoformat()
+    if _contains_any(raw, _IMPRECISE_RELATIVE_DATES):
+        return ""
+    return f"{current_date.isoformat()} 最新"
+
+
+def build_search_plan(
+    text: object,
+    *,
+    max_results: int = 5,
+    total_budget_seconds: float = 8.0,
+    today: date | None = None,
+) -> SearchPlan:
+    """Build one to four conservative recall queries without chat context.
+
+    Query expansion is intentionally deterministic. It never invents an entity or
+    forwards a prompt/context object, and every derived query passes through the
+    same privacy sanitizer as a direct provider request.
+    """
+    decision = decide_search(text)
+    bounded_results = _bounded_plan_results(max_results)
+    budget = _bounded_plan_budget(total_budget_seconds)
+    if decision.action != "search" or not decision.query:
+        return SearchPlan(
+            decision=decision,
+            max_results=bounded_results,
+            total_budget_seconds=budget,
+        )
+
+    base = sanitize_search_query(decision.query)
+    queries: list[str] = []
+    _append_complementary_query(queries, base, max_queries=4)
+    raw = str(text or "")
+    has_current_signal = _contains_any(raw, _CURRENT) or _contains_any(raw, _VOLATILE)
+    wants_official = decision.reason in {"external_fact", "high_risk_metric"} or _contains_any(
+        raw, ("官方", "官网", "官宣", "出处", "谁发布的")
+    )
+    if wants_official:
+        _append_complementary_query(queries, _expanded_query(base, "官方 原始来源"), max_queries=4)
+    if _contains_any(raw, _AMBIGUOUS_ENTITY):
+        _append_complementary_query(queries, _expanded_query(base, "全称 官方"), max_queries=4)
+    if has_current_signal:
+        current_date = today or date.today()
+        current_suffix = _current_query_suffix(raw, base, current_date=current_date)
+        if current_suffix:
+            _append_complementary_query(queries, _expanded_query(base, current_suffix), max_queries=4)
+    if decision.reason == "high_risk_metric":
+        _append_complementary_query(queries, _expanded_query(base, "官方数据 统计口径"), max_queries=4)
+
+    latin_entity = _latin_public_entity(base)
+    if latin_entity and (has_current_signal or wants_official or decision.reason == "high_risk_metric"):
+        year = (today or date.today()).year
+        english_terms = "official data methodology" if decision.reason == "high_risk_metric" else "official latest news"
+        _append_complementary_query(queries, f"{latin_entity} {english_terms} {year}", max_queries=4)
+
+    category = "news" if _contains_any(raw, ("新闻", "报道", "官宣", "发布会", "news")) else "general"
+    return SearchPlan(
+        decision=replace(decision, query=base),
+        queries=tuple(queries[:4]),
+        max_results=bounded_results,
+        category=category,
+        total_budget_seconds=budget,
+    )
+
+
+def _evidence_dedupe_key(item: SearchEvidence) -> tuple[str, ...]:
+    try:
+        parsed = urlsplit(str(item.url or "").strip())
+        hostname = (parsed.hostname or "").casefold()
+        if parsed.scheme.casefold() in {"http", "https"} and hostname:
+            port = parsed.port
+            netloc = hostname
+            if port and not ((parsed.scheme.casefold() == "http" and port == 80) or (parsed.scheme.casefold() == "https" and port == 443)):
+                netloc = f"{hostname}:{port}"
+            path = parsed.path.rstrip("/") or "/"
+            query = urlencode(sorted(
+                (key, value)
+                for key, value in parse_qsl(parsed.query, keep_blank_values=True)
+                if key.casefold() not in _TRACKING_QUERY_KEYS and not key.casefold().startswith("utm_")
+            ))
+            normalized = urlunsplit((parsed.scheme.casefold(), netloc, path, query, ""))
+            return ("url", normalized)
+    except (TypeError, ValueError):
+        pass
+    return (
+        "content",
+        " ".join(str(item.title or "").split()).casefold(),
+        " ".join(str(item.snippet or "").split()).casefold(),
+    )
+
+
+def execute_search_plan(
+    search_fn: Callable[[SearchRequest], SearchResponse],
+    plan: SearchPlan,
+) -> SearchPlanResult:
+    """Execute plan queries concurrently under one wall-clock budget."""
+    clean_queries: list[str] = []
+    for query in tuple(plan.queries)[:4]:
+        _append_complementary_query(clean_queries, query, max_queries=4)
+    planned_count = len(clean_queries)
+    if plan.decision.action != "search" or not clean_queries:
+        return SearchPlanResult(
+            response=SearchResponse(ok=False, error_type="empty_sanitized_query"),
+            planned_query_count=planned_count,
+            completed_query_count=0,
+            successful_query_count=0,
+        )
+
+    budget = _bounded_plan_budget(plan.total_budget_seconds)
+    deadline = time.monotonic() + budget
+
+    def run_query(query: str) -> SearchResponse:
+        remaining = max(0.001, deadline - time.monotonic())
+        request = SearchRequest(
+            query=query,
+            max_results=_bounded_plan_results(plan.max_results),
+            category=normalize_search_category(plan.category),
+            timeout_seconds=remaining,
+        )
+        return search_fn(request)
+
+    workers = min(4, planned_count)
+    futures: list[Future[SearchResponse]] = []
+    with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="web-search-plan") as executor:
+        for query in clean_queries:
+            futures.append(executor.submit(run_query, query))
+        done, not_done = wait(futures, timeout=budget)
+        for future in not_done:
+            future.cancel()
+
+    responses: list[SearchResponse | None] = []
+    completed_count = 0
+    successful_count = 0
+    for future in futures:
+        if future not in done or future.cancelled():
+            responses.append(None)
+            continue
+        completed_count += 1
+        try:
+            response = future.result()
+        except Exception:
+            response = SearchResponse(ok=False, error_type="internal_error")
+        if not isinstance(response, SearchResponse):
+            response = SearchResponse(ok=False, error_type="internal_error")
+        elif response.ok and not response.results:
+            response = SearchResponse(ok=False, error_type="empty_results")
+        if response.ok:
+            successful_count += 1
+        responses.append(response)
+
+    merged: list[SearchEvidence] = []
+    seen: set[tuple[str, ...]] = set()
+    successful_responses = [response for response in responses if response is not None and response.ok]
+    for response in responses:
+        if response is None or not response.ok:
+            continue
+        for item in response.results:
+            if not isinstance(item, SearchEvidence):
+                continue
+            key = _evidence_dedupe_key(item)
+            if key in seen:
+                continue
+            seen.add(key)
+            merged.append(item)
+            if len(merged) >= _bounded_plan_results(plan.max_results):
+                break
+        if len(merged) >= _bounded_plan_results(plan.max_results):
+            break
+
+    timed_out = any(
+        response is None or response.error_type == "timeout"
+        for response in responses
+    )
+    if merged:
+        aggregate = SearchResponse(
+            ok=True,
+            results=tuple(merged),
+            cached=bool(successful_responses) and all(response.cached for response in successful_responses),
+        )
+    else:
+        error_type = "timeout" if timed_out else next(
+            (response.error_type for response in responses if response is not None and response.error_type),
+            "empty_results",
+        )
+        aggregate = SearchResponse(ok=False, error_type=error_type)
+    return SearchPlanResult(
+        response=aggregate,
+        planned_query_count=planned_count,
+        completed_query_count=completed_count,
+        successful_query_count=successful_count,
+        timed_out=timed_out,
+    )
 
 
 class SearchService:
@@ -161,6 +471,7 @@ class SearchService:
             query=clean_query,
             max_results=max(1, min(10, int(request.max_results or 1))),
             category=normalize_search_category(request.category),
+            timeout_seconds=request.timeout_seconds,
         )
         key = (clean_request.query.casefold(), clean_request.max_results, clean_request.category)
         now = float(self._now_fn())
@@ -181,12 +492,22 @@ class SearchService:
                 owner = False
 
         if not owner:
-            flight.event.wait()
+            timeout = clean_request.timeout_seconds
+            if timeout is not None:
+                try:
+                    parsed_timeout = float(timeout)
+                except (TypeError, ValueError):
+                    timeout = None
+                else:
+                    timeout = max(0.001, parsed_timeout) if math.isfinite(parsed_timeout) else None
+            completed = flight.event.wait(timeout=timeout)
             with self._lock:
-                response = flight.response or SearchResponse(ok=False, error_type="internal_error")
                 flight.waiters -= 1
-                if flight.waiters == 0 and self._inflight.get(key) is flight:
+                response = flight.response or SearchResponse(ok=False, error_type="internal_error")
+                if completed and flight.waiters == 0 and self._inflight.get(key) is flight:
                     self._inflight.pop(key, None)
+            if not completed:
+                return SearchResponse(ok=False, error_type="timeout")
             return replace(response, cached=response.ok)
 
         try:

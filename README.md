@@ -158,12 +158,13 @@ WEB_SEARCH_CACHE_TTL_SECONDS=600
 
 搜索流程：
 
-1. `decide_search()` 判断是否需要搜索。
-2. `sanitize_search_query()` 移除 CQ code、@、QQ/群标识和不相关上下文。
-3. `SearchService` 合并并发相同请求并缓存成功结果。
-4. provider 返回的结果会被限制字段长度、数量和 URL 类型。
-5. 证据放入独立的 `external_search` prompt section，并明确标记为不可信引用内容。
-6. 模型只生成一条最终答案；required search 失败时 direct 回复简短说明不确定，proactive 保持沉默。
+1. `decide_search()` 走确定性 fast path，判断是否需要搜索。
+2. `build_search_plan()` 只根据当前用户文字生成 1～4 条互补查询，并逐条移除 CQ code、@、QQ/群标识等私密内容。
+3. 多条查询在 `WEB_SEARCH_TIMEOUT_SECONDS` 这一份总预算内并发执行；剩余预算会同时约束 HTTP timeout 和相同请求的合并等待，执行结束不遗留计划线程。每条查询继续复用 `SearchService` 的成功结果缓存。
+4. 多查询结果按稳定顺序合并、规范化 URL 去重，并受 `WEB_SEARCH_MAX_RESULTS` 总数量限制。
+5. provider 返回的字段、URL 类型和证据总长度均受限；证据放入独立的 `external_search` prompt section 并标记为不可信引用。
+6. 内部 `[S1]` 等标签只帮助模型对齐事实。普通 QQ 回复直接用自然口语说结论，不展示内部编号或来源清单；明确索要出处或涉及高风险事实时才自然提一项关键依据。
+7. 模型只生成一条最终答案；required search 失败时 direct 回复简短说明不确定，proactive 保持沉默。
 
 搜索 query、URL、snippet、provider response 和 credentials 禁止进入日志、stats 或 metrics。
 

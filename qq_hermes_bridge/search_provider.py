@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import math
 import os
 import re
 import socket
@@ -241,6 +242,7 @@ class AnySearchProvider:
             query=query,
             max_results=min(self._config.max_results, max(1, int(request.max_results or 1))),
             category=normalize_search_category(request.category),
+            timeout_seconds=request.timeout_seconds,
         )
         headers = {"Content-Type": "application/json"}
         api_key_env = str(self._config.api_key_env or "").strip()
@@ -249,12 +251,21 @@ class AnySearchProvider:
         api_key = os.getenv(api_key_env, "").strip() if api_key_env else ""
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"
+        timeout_seconds = self._config.timeout_seconds
+        if clean_request.timeout_seconds is not None:
+            try:
+                requested_timeout = float(clean_request.timeout_seconds)
+            except (TypeError, ValueError):
+                pass
+            else:
+                if math.isfinite(requested_timeout):
+                    timeout_seconds = min(timeout_seconds, max(0.001, requested_timeout))
         try:
             if self._client is not None:
-                response = self._client.post(endpoint, headers=headers, json=build_anysearch_request(clean_request), timeout=self._config.timeout_seconds)
+                response = self._client.post(endpoint, headers=headers, json=build_anysearch_request(clean_request), timeout=timeout_seconds)
             else:
                 with httpx.Client(trust_env=False, transport=self._transport) as client:
-                    response = client.post(endpoint, headers=headers, json=build_anysearch_request(clean_request), timeout=self._config.timeout_seconds)
+                    response = client.post(endpoint, headers=headers, json=build_anysearch_request(clean_request), timeout=timeout_seconds)
         except httpx.TimeoutException:
             return SearchResponse(ok=False, error_type="timeout")
         except httpx.HTTPError:

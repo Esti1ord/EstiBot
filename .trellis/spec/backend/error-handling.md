@@ -70,6 +70,16 @@ secret value is read only at call time. Canonical provider aliases are
   evidence into a dedicated prompt section.
 - Query sanitization removes QQ identifiers, CQ codes, mentions, and unrelated
   context before provider calls.
+- A SearchPlan contains at most four independently sanitized queries and executes
+  them concurrently under one overall timeout. It reuses the per-query cache and
+  request-coalescing path rather than bypassing provider-neutral safeguards. The
+  remaining common budget bounds both provider transport and coalesced waits, and
+  plan-owned worker threads are reaped before the executor returns.
+- Partial plan success is usable. If every query fails or misses the common
+  deadline, return one fixed safe error type; never include a query, URL, plan,
+  response body, or raw exception detail.
+- Aggregated evidence is deterministic, URL-deduplicated, and bounded before it
+  crosses the prompt boundary.
 - Required direct search failure yields an uncertainty/clarification response;
   required proactive search failure yields silence.
 - Search never sends an interim promise and each intent still sends at most one

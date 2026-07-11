@@ -14,7 +14,8 @@ Runtime observability has two content-safe outputs:
    `GET /metrics`.
 
 Both outputs must avoid raw chat content, prompts, model outputs, OCR text,
-URLs, tokens, cookies, user identifiers, and full provider responses.
+search plans/queries/evidence, URLs, tokens, cookies, user identifiers, and full
+provider responses.
 
 ---
 

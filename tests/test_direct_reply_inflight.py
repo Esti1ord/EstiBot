@@ -330,13 +330,15 @@ def test_direct_search_orchestration_sanitizes_query_and_emits_safe_metadata(mon
     )
 
     assert result["status"] == "ok"
-    assert calls[0].query == "查一下最新新闻"
-    assert calls[0].max_results == 3
+    assert any(request.query == "查一下最新新闻" for request in calls)
+    assert all(request.max_results == 3 for request in calls)
+    assert 1 <= len(calls) <= 4
     assert "[S1] 标题：Official result" in result["context"]
     assert "https://secret.example.test/item" in result["context"]
     metadata = repr(logs + stats)
     assert "查一下最新新闻" not in metadata
     assert "secret.example.test" not in metadata
+    assert "Verified summary" not in metadata
     assert "123456789" not in metadata
     assert logs[0]["result_count"] == 1
     assert logs[0]["status"] == "ok"

@@ -23,6 +23,7 @@ class SearchRequest:
     query: str
     max_results: int = 5
     category: str = "general"
+    timeout_seconds: float | None = None
 
 @dataclass(frozen=True)
 class SearchEvidence:
@@ -39,7 +40,17 @@ class SearchResponse:
     error_type: str = ""
     cached: bool = False
 
+@dataclass(frozen=True)
+class SearchPlan:
+    decision: SearchDecision
+    queries: tuple[str, ...] = ()
+    max_results: int = 5
+    category: str = "general"
+    total_budget_seconds: float = 8.0
+
 def decide_search(text: object) -> SearchDecision: ...
+def build_search_plan(text: object, *, max_results: int = 5, total_budget_seconds: float = 8.0, ...) -> SearchPlan: ...
+def execute_search_plan(search_fn, plan: SearchPlan) -> SearchPlanResult: ...
 def sanitize_search_query(value: object, *, max_chars: int = 200) -> str: ...
 ```
 
@@ -57,7 +68,7 @@ Environment keys:
 | `WEB_SEARCH_PROVIDER` | `anysearch` | Low-cardinality provider identifier |
 | `WEB_SEARCH_ENDPOINT` | AnySearch MCP endpoint | Must be a public HTTP(S) endpoint |
 | `WEB_SEARCH_API_KEY_ENV` | `ANYSEARCH_API_KEY` | Environment-variable name, never a secret value |
-| `WEB_SEARCH_TIMEOUT_SECONDS` | `8` | Bounded to 1–60 seconds |
+| `WEB_SEARCH_TIMEOUT_SECONDS` | `8` | One overall SearchPlan wall-clock budget, bounded to 1–60 seconds |
 | `WEB_SEARCH_MAX_RESULTS` | `5` | Bounded to 1–10 results |
 | `WEB_SEARCH_CACHE_TTL_SECONDS` | `600` | Successful-response TTL; failures are not cached |
 
@@ -65,6 +76,24 @@ Environment keys:
   or `external model home state` file is accessed.
 - Queries must be plain strings and must remove CQ codes, QQ/group identifiers,
   private long numeric IDs, and group-chat mentions before network transport.
+- A required-search decision produces one to four deterministic, complementary
+  sanitized queries. Expansion may add a current date, official/original-source
+  terms, entity/full-name disambiguation terms, metric-methodology terms, or a
+  conservative English query for a public Latin-script entity; it must not invent
+  an entity or consume recent chat, profiles, prompts, event dictionaries, OCR
+  text, or other private context.
+- Plan queries execute concurrently under one overall deadline. Each query goes
+  through the existing `SearchService.search()` path so cache and identical-call
+  coalescing remain effective. The common deadline's remaining budget is passed
+  through `SearchRequest.timeout_seconds` to both coalesced waits and provider
+  HTTP timeout handling; plan-owned worker threads are reaped before return.
+- Relative dates are resolved conservatively: exact forms such as today,
+  tomorrow, and yesterday may receive the corresponding calendar date, while
+  imprecise forms such as next week or last year must not be rewritten as today.
+- Aggregation follows plan order rather than completion order, normalizes URLs
+  for deduplication, and applies one final result-count bound across all queries.
+  A partial success remains usable; all exceptions/failures normalize to fixed
+  safe error types.
 - Sanitization should preserve plausible public `YYYYMMDD` dates and email
   addresses to avoid unnecessary semantic loss.
 - Evidence URLs must be public HTTP(S), contain no credentials, whitespace,
@@ -92,6 +121,12 @@ Environment keys:
   generation and before outbound send.
 - Direct and proactive prompt policies must not contain external model skill names or
   instruct the model to call tools. The bridge is the sole search orchestrator.
+- Evidence IDs such as `[S1]`, provider names, ranking, and planning details are
+  internal alignment aids. Ordinary QQ replies lead with the answer in one to
+  three natural sentences and do not show evidence IDs, source inventories, or
+  phrases such as “根据搜索结果”“综合资料”“以下是详细分析”. Only an explicit
+  source request, high-risk exact fact, or disputed claim may naturally mention
+  one key basis or one genuinely useful link.
 - Errors are fixed low-cardinality values and never include queries, response
   bodies, URLs, credentials, or exception class names.
 - `web_search_result` runtime stats and Prometheus metrics may include only
@@ -126,8 +161,10 @@ Environment keys:
 ### 6. Tests Required
 
 - `tests/test_search_service_module.py` must cover deterministic search/no-search
-  policy, privacy sanitization, public date/email preservation, cache TTL,
-  provider failures, and concurrent request coalescing.
+  policy, one-to-four-query planning, expansion privacy, public date/email
+  preservation, cache TTL, provider failures, concurrent request coalescing,
+  concurrent plan execution, overall deadline, stable merge, URL deduplication,
+  result bounds, and partial failure.
 - `tests/test_search_provider_module.py` must cover JSON-RPC request shape,
   authenticated/anonymous modes, live Markdown response parsing, structured
   response parsing, deduplication, unsafe URL rejection, bounded config, and all
@@ -140,6 +177,9 @@ Environment keys:
   successful evidence reaches generation; neutral generation calls preserve
   the evidence argument; and exactly one `<SILENT>` remains after
   adversarial evidence injection.
+- Prompt tests must prove direct/proactive output rules hide internal evidence
+  labels and source dumps by default while retaining natural traceability for an
+  explicit source request or high-risk fact.
 - A harmless live smoke test should be used when the AnySearch protocol changes;
   output must be summarized structurally and never expose credentials.
 
