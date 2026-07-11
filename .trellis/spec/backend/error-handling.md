@@ -17,9 +17,8 @@ responses.
 
 ## Error Types
 
-- **Hermes text generation failure**: subprocess launch failure, timeout, nonzero
-  exit, unknown/invalid provider identifier, missing/invalid group session, or
-  empty model output.
+- **Text generation failure**: missing direct-HTTP configuration, timeout, HTTP
+  failure, malformed provider response, or empty model output.
 - **OCR provider failure**: image fetch failure, external provider error, skipped
   provider, malformed provider response, missing model/base URL/API-key env name,
   or missing API key value.
@@ -217,19 +216,16 @@ OCR env precedence:
 
 Behavior contracts:
 
-- `TEXT_MODEL_TRANSPORT=http` is strict: all bot text generation uses the
-  configured OpenAI-compatible HTTP primary/fallback routes. Missing HTTP
-  configuration returns `http_config_missing`; primary/fallback/direct/retry,
-  proactive, summary, and test text paths must never execute `hermes chat`,
-  bootstrap/continue a Hermes session, or compact a Hermes session.
-- `TEXT_MODEL_TRANSPORT=auto` preserves compatibility: use HTTP when complete,
-  otherwise the historical Hermes CLI/session path may run.
-- Strict HTTP transport disables effective Hermes group sessions and session
-  autocompaction in runtime and admin state. The configured raw
-  session preference may be retained separately, but it is not effective while
-  strict HTTP transport is active.
-- Text transport does not control OCR. `PRIMARY_IMAGE_MODEL_PROVIDER=hermes`
-  may continue using `HermesVisionProvider` independently.
+- All bot text generation uses configured OpenAI-compatible HTTP
+  primary/fallback routes. Missing HTTP configuration returns
+  `http_config_missing`; primary/fallback/direct/retry, proactive, summary, and
+  test paths never execute a CLI command or access an external session store.
+- `TEXT_MODEL_TRANSPORT` is temporarily accepted for configuration compatibility,
+  but `auto` no longer restores CLI/session fallback.
+- Group sessions and session autocompaction are removed. Admin state always
+  reports sessions as non-applicable and CLI fallback as disabled.
+- OCR supports direct OpenAI-compatible HTTP, mock, and disabled providers.
+  Legacy Hermes provider aliases are unsupported and safely build a noop route.
 - `qq_hermes_bridge.model_routing.load_model_routing_config()` is the only
   model-route env parser used by production runtime.
   It owns primary/fallback text, per-group overrides, direct fast/strong routing,
@@ -248,11 +244,6 @@ Behavior contracts:
   block for normal traffic.
 - If only one per-group text override exists, override only that field and keep
   the other field from the resolved primary text block.
-- Hermes CLI provider names must be Hermes-known identifiers after safe alias
-  normalization. Legacy display label `官方` maps to `deepseek`; other unknown
-  labels cause a nonzero Hermes run, may trigger fallback, and must not be
-  documented as valid active `*_PROVIDER` values unless Hermes is configured to
-  recognize them.
 - OpenAI-compatible text providers use direct HTTP only when provider is a
   supported direct alias and both provider URL and API-key env name are present.
   Missing URL/model/API config must return safe low-cardinality reasons without
@@ -263,12 +254,10 @@ Behavior contracts:
 - Direct HTTP request payloads may include the prompt and image/OCR content only
   in the outbound provider request. Logs/stats/results must contain booleans,
   lengths, status/reason, purpose/phase, and durations only.
-- `run_hermes_raw_result()` attempts the active primary path first: direct HTTP
-  when fully configured, otherwise Hermes CLI/session. Fallback is attempted when
+- The generation adapter attempts the direct HTTP primary path first. Fallback is attempted when
   the primary path fails, times out, returns nonzero/HTTP error, has malformed
   response, or returns empty output.
-- Text fallback must run with `use_group_session=False`; do not continue or
-  mutate the primary group session during outage recovery.
+- Text fallback is stateless and never reads or mutates a session store.
 - Text fallback is skipped when the fallback `(model, normalized provider,
   base_url, api_key_env)` matches the active primary identity after per-group
   overrides and provider normalization.
@@ -279,11 +268,8 @@ Behavior contracts:
   `OpenAICompatibleVisionProvider`; `ModelVisionProvider` is a temporary import
   alias only. Its model, URL, and API-key env name come exclusively from the
   resolved image configuration and never fall back to the text model/provider.
-- `OCR_PROVIDER=hermes` selects the legacy Hermes CLI adapter only. It must not reuse
-  the text generation `HERMES_PROVIDER`; leave `OCR_HERMES_PROVIDER` empty for
-  model-based auto resolution or set the dedicated OCR override explicitly.
-  Primary and fallback OCR Hermes overrides are independent and participate in
-  fallback identity comparison only for Hermes adapters.
+- `OCR_PROVIDER=hermes` and related legacy aliases are unsupported after runtime
+  decoupling and return `NoopVisionProvider`; they never execute a subprocess.
 - Primary/fallback OCR provider construction must still obey
   `OCR_EXTERNAL_PROVIDER_ALLOWED`. If the gate is off, external provider builds
   return `NoopVisionProvider`.
@@ -291,12 +277,6 @@ Behavior contracts:
   returns any non-`ok` status, including `error` and `skipped`. If fallback also
   fails, downstream OCR context degrades to placeholders rather than fabricating
   text.
-- Hermes nonzero stdout/stderr may be inspected in memory only to produce safe
-  low-cardinality reasons such as `missing_credentials`,
-  `provider_unavailable`, or `hermes_nonzero`. Raw diagnostics must not be
-  returned, logged, persisted, or emitted to metrics.
-- Hermes exit code 0 with no usable output after removing session metadata is
-  `empty_output`, not success, so fallback remains available.
 - The process-local OCR cache stores only successful recognition results.
   Provider errors, skipped results, and empty output must be retried rather than
   cached for `OCR_CACHE_TTL_SECONDS`.
@@ -332,9 +312,9 @@ instead of exposing provider details or rotating raw provider errors.
 | Strict HTTP primary fails and fallback HTTP config is complete | Call fallback HTTP only |
 | Strict HTTP primary or fallback URL/API config is missing | Return safe `http_config_missing`; never fall back to CLI |
 | Strict HTTP direct reply produces empty output and retries | Retry through HTTP only |
-| Strict HTTP mode with `HERMES_GROUP_SESSIONS_ENABLED=true` | Effective session and autocompact state is false |
-| Strict HTTP text mode with Hermes OCR provider | Text uses HTTP; OCR remains Hermes-backed |
-| `TEXT_MODEL_TRANSPORT=auto` with incomplete HTTP config | Preserve the legacy CLI compatibility path |
+| Any obsolete session env keys are set | Ignore them; sessions and autocompaction remain unavailable |
+| Hermes OCR provider alias is selected | Build a noop provider; never execute a CLI process |
+| `TEXT_MODEL_TRANSPORT=auto` with incomplete HTTP config | Return `http_config_missing`; never restore CLI fallback |
 | A canonical model slot and one or more compatibility aliases are all non-empty | Use the canonical slot |
 | `.env.example` is validated | Every key appears once; only the four canonical daily model slots have non-empty model defaults |
 | `PRIMARY_MODEL` / `PRIMARY_CHAT_MODEL` and `HERMES_MODEL` are all set | Use `PRIMARY_MODEL` |
@@ -343,25 +323,21 @@ instead of exposing provider details or rotating raw provider errors.
 | `PRIMARY_MODEL_*` / `PRIMARY_CHAT_MODEL_*` and custom-channel text URL/API aliases are both set | Use the canonical `PRIMARY_MODEL_*` / `PRIMARY_CHAT_MODEL_*` aliases |
 | `VICE_CHAT_MODEL` and `HERMES_FALLBACK_MODEL` are both set | Use `VICE_CHAT_MODEL` |
 | Neither vice alias nor legacy text fallback is set | Use hard-coded text fallback defaults `deepseekv4flash` / `custom` |
-| Primary text provider is direct-compatible but URL or API env is missing | Use Hermes CLI path rather than direct HTTP |
+| Primary text provider is direct-compatible but URL or API env is missing | Return `http_config_missing` and try only a distinct configured HTTP fallback |
 | Primary direct HTTP helper returns HTTP status / invalid JSON / malformed response / empty text | Return a safe reason, omit prompt/URL/API env/response body/output, then try fallback when enabled |
-| `官方` is configured as fallback text provider | Normalize to Hermes provider `deepseek` before CLI invocation and fallback identity comparison |
+| `官方` is configured as fallback text provider | Retain compatibility normalization only for duplicate-route identity comparison |
 | Group id is absent from both text override maps | Use the resolved primary text block |
 | Group id is present only in `HERMES_MODEL_BY_GROUP` | Override model only; keep provider from the resolved primary block |
-| Active text provider label is unknown to Hermes CLI | Hermes run returns nonzero; safe logs/stats only; normal fallback/visible-failure rules continue |
-| Primary Hermes subprocess returns nonzero / launch error / timeout / empty output | Try fallback no-session command when available |
+| Active text provider is unsupported for direct HTTP | Treat the route as unconfigured and apply safe HTTP fallback/visible-failure rules |
 | Fallback text identity equals active per-group primary identity after provider/base-url/API-env normalization | Skip fallback to avoid retrying the same outage |
 | Raw OCR key env like `PRIMARY_OCR_MODEL_API` is set | Store/pass the env var name `PRIMARY_OCR_MODEL_API`, not the secret value |
 | Explicit `PRIMARY_OCR_MODEL_API_KEY_ENV` and raw `PRIMARY_OCR_MODEL_API` are both set | Use the explicit env-name value |
 | `PRIMARY_IMAGE_MODEL_*` / `PRIMARY_OCR_MODEL_*` and legacy `OCR_*` values are both set | Use the primary image/OCR alias chain |
 | `VICE_IMAGE_MODEL_*` / `VICE_OCR_MODEL_*` and legacy `OCR_FALLBACK_*` values are both set | Use the vice image/OCR alias chain |
-| Hermes OCR adapter is selected and no OCR Hermes provider override is set | Omit `--provider`; do not pass text `HERMES_PROVIDER` |
-| Primary/fallback use the same Hermes OCR model but different dedicated inference providers | Treat them as distinct identities and allow fallback |
+| Hermes OCR adapter alias is selected | Treat it as unsupported and build a noop provider |
 | `OCR_EXTERNAL_PROVIDER_ALLOWED=false` | Build no external primary/fallback OCR provider |
 | Primary OCR provider returns `ok` | Do not run OCR fallback |
 | Primary OCR provider returns `error` or `skipped` | Try OCR fallback if available |
-| Hermes exits nonzero with a missing-key or HTTP 503 diagnostic on stdout | Return a safe normalized category and omit raw stdout/stderr |
-| Hermes exits 0 with only `session_id` metadata | Return `empty_output`, run fallback if available, and do not cache it |
 | OCR returns `error` during a transient outage | Do not cache the failure; a later request retries provider execution |
 | Direct fast/strong aliases are unset or `0` | Normal direct replies preserve legacy routing, timeout, and output cap semantics |
 | `DIRECT_STRONG_MODEL_ALIAS` is set and direct intent replies to the bot or carries current/quoted media/OCR context | Override only the active direct model; keep provider/base-url/API-env/session/fallback unchanged |
@@ -376,13 +352,13 @@ instead of exposing provider details or rotating raw provider errors.
   `HERMES_MODEL_BY_GROUP` changes only the targeted group.
 - Good: `runtime.py` consumes one shared loader; changing
   `PRIMARY_IMAGE_MODEL` changes `OCR_MODEL` after restart.
-- Good: strict HTTP primary fails, HTTP fallback succeeds, and a test makes
-  `subprocess.run` raise if any CLI call is attempted.
+- Good: direct HTTP primary fails, HTTP fallback succeeds, and a source audit
+  proves runtime code has no subprocess/session adapter.
 - Good: primary text provider is `custom`, URL/API env are configured, and the
   runtime uses direct HTTP with logs containing only status/reason, booleans,
   lengths, purpose/phase, and duration.
-- Good: fallback text provider is legacy label `官方`; runtime sends Hermes CLI
-  `--provider deepseek` and compares fallback identity using `deepseek`.
+- Good: fallback identity comparison treats the legacy label `官方` consistently
+  without enabling any CLI route.
 - Good: `DIRECT_STRONG_MODEL_ALIAS` is set, a direct intent replies to the bot
   or includes current/quoted media, and runtime passes only the strong model alias
   while preserving the selected provider/session/fallback identity.
@@ -392,10 +368,8 @@ instead of exposing provider details or rotating raw provider errors.
 - Good: `IMAGE_MODEL` / `IMAGE_MODEL_BASE_URL` / `IMAGE_MODEL_API` are present;
   runtime treats them as primary OCR aliases when canonical `PRIMARY_IMAGE_MODEL_*`
   and `PRIMARY_OCR_MODEL_*` values are unset.
-- Good: primary and fallback both use the Hermes adapter with the same model but
-  distinct dedicated OCR inference providers; a primary failure reaches fallback.
-- Base: only legacy `HERMES_*`, `OCR_*`, and `OCR_FALLBACK_*` names are set;
-  runtime stays compatible and fallback still works.
+- Base: temporary legacy env aliases may still feed direct HTTP configuration;
+  they never authorize subprocess or external session access.
 - Bad: setting `VICE_CHAT_MODEL` / `VICE_CHAT_MODEL_PROVIDER` and expecting all
   normal traffic to use them. The vice block is fallback-only.
 - Bad: resolving model/provider/URL/API aliases again in `runtime.py`, or
@@ -403,13 +377,10 @@ instead of exposing provider details or rotating raw provider errors.
   model values in the maintained local `.env`.
 - Bad: treating strict HTTP as “HTTP preferred” and silently starting Hermes CLI
   when a URL/API key is missing or an HTTP request fails.
-- Bad: using a display/vendor label other than the supported `官方` alias as
-  `PRIMARY_CHAT_MODEL_PROVIDER` or `VICE_CHAT_MODEL_PROVIDER` when Hermes CLI
-  does not know that identifier.
+- Bad: treating an unsupported provider label as permission to run a local CLI.
 - Bad: writing the actual secret into `OCR_API_KEY_ENV` or
   `OCR_FALLBACK_API_KEY_ENV`; those fields carry env var names only.
-- Bad: passing text `HERMES_PROVIDER` into Hermes OCR by default, or treating an
-  empty/session-only Hermes response as successful recognition.
+- Bad: reintroducing Hermes OCR subprocess behavior for a legacy provider alias.
 - Bad: logging prompts, OCR text, provider base URLs, API key env names/values,
   or raw provider payloads while debugging precedence or fallback failures.
 
@@ -421,17 +392,16 @@ instead of exposing provider details or rotating raw provider errors.
   - `.env.example` has unique keys and only four non-empty daily model slots;
   - tests remain deterministic with a populated local `.env` and when canonical
     route values are explicitly masked;
-  - `TEXT_MODEL_TRANSPORT` normalizes to `http` / `auto`, and strict HTTP makes
-    runtime group sessions ineffective.
+  - `TEXT_MODEL_TRANSPORT` may normalize to `http` / `auto`, but runtime model
+    access remains HTTP-only and has no group sessions.
 - `tests/test_text_transport_http.py` must assert:
   - primary/fallback/direct/proactive/summary and direct empty-output retry use
-    HTTP only while `subprocess.run`, session bootstrap, and compaction are
-    forbidden;
+    HTTP only;
   - missing primary/fallback HTTP config returns `http_config_missing`;
   - admin state reports `text_transport=http`, group sessions disabled, and
     session autocompaction disabled;
-  - `auto` retains CLI compatibility;
-  - strict text transport does not change Hermes OCR provider selection.
+  - `auto` does not restore CLI compatibility;
+  - Hermes OCR aliases degrade safely to noop providers.
   - primary/vice text aliases win over legacy `HERMES_*` names, including
     `PRIMARY_MODEL` / `VICE_MODEL` precedence before `PRIMARY_CHAT_MODEL` /
     `VICE_CHAT_MODEL`;
@@ -448,39 +418,26 @@ instead of exposing provider details or rotating raw provider errors.
   - primary/fallback dedicated OCR Hermes provider aliases resolve independently;
   - hard-coded text/OCR fallback defaults apply only when alias and legacy keys
     are both unset.
-- `tests/test_hermes_group_sessions.py` must assert:
-  - bridge import prefers primary/vice chat aliases;
-  - default groups use the primary text block and `HERMES_*_BY_GROUP` only
-    overrides targeted groups;
-  - primary nonzero/empty output triggers a second command without `--continue`;
-  - direct HTTP primary/fallback routing is used when URL/API env are configured;
-  - direct HTTP fallback does not use group sessions;
-  - `官方` is normalized to `deepseek` for Hermes CLI and fallback identity comparison;
-  - matching primary/fallback model-provider/base-url/API-env skips fallback;
-  - direct fast/strong aliases apply only to direct replies and keep default behavior unchanged when empty;
-  - strong direct routing applies to reply-to-bot/media/OCR direct intents only and preserves provider/base-url/API-env/session/fallback behavior;
-  - strong direct logs/runtime stats do not include prompt/model/provider URL/API env details.
+- `tests/test_runtime_independence.py` must assert runtime/package source has no
+  Hermes subprocess adapter, `~/.hermes` access, session database helper, or
+  legacy vision provider.
 - `tests/test_bridge_ocr.py` must assert:
   - primary OCR aliases win over legacy `OCR_*` settings;
   - vice OCR aliases win over legacy `OCR_FALLBACK_*` settings;
   - OCR fallback/provider wiring passes env names, not secret values;
-  - Hermes OCR does not inherit text `HERMES_PROVIDER`;
-  - primary/fallback Hermes OCR overrides are independent and affect fallback
-    identity comparison;
+  - legacy Hermes OCR aliases build noop providers;
   - failed/empty OCR results are not cached while successful results are cached;
   - `OCR_EXTERNAL_PROVIDER_ALLOWED=false` returns `NoopVisionProvider`;
   - OCR fallback logs omit provider URLs and API key env names.
-- `tests/test_vision_module.py` must assert:
-  - stdout-only missing-credential and provider-unavailable failures become safe
-    low-cardinality categories without retaining raw diagnostics;
-  - Hermes exit code 0 with only session metadata becomes `empty_output`.
+- `tests/test_vision_module.py` must assert OpenAI-compatible HTTP, mock, noop,
+  and unsupported-provider behavior without any CLI adapter.
 - If the direct visible failure path changes,
   `tests/test_direct_reply_inflight.py` must still assert the exact notice
   `没有油烧了谁给我加加油` with reply/@ prefix behavior.
 - Syntax and focused validation:
   ```bash
   ./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py
-  ./venv/bin/python -m pytest tests/test_config_utils_module.py tests/test_hermes_runtime_module.py tests/test_hermes_group_sessions.py tests/test_bridge_ocr.py tests/test_direct_reply_inflight.py -q
+  ./venv/bin/python -m pytest tests/test_config_utils_module.py tests/test_text_transport_http.py tests/test_runtime_independence.py tests/test_bridge_ocr.py tests/test_direct_reply_inflight.py -q
   ```
 
 #### 7. Wrong vs Correct
@@ -527,11 +484,9 @@ OCR_MODEL = MODEL_ROUTING_CONFIG.primary_image_model
 ### 1. Scope / Trigger
 
 - Trigger: changing OpenAI-compatible text request construction, direct HTTP
-  provider aliases, HTTP response parsing, or the boundary between generic
-  model access and the legacy Hermes CLI/session adapter.
-- Why: HTTP model generation is a service-owned capability. Keeping it inside
-  `hermes_runtime.py` incorrectly couples ordinary provider access to Hermes and
-  makes later search/OCR orchestration depend on a legacy runtime.
+  provider aliases, or HTTP response parsing.
+- Why: HTTP model generation is a service-owned capability and must remain free
+  of local CLI/session dependencies.
 
 ### 2. Signatures
 
@@ -558,7 +513,7 @@ def run_openai_compatible_chat_completion(...) -> dict[str, Any]: ...
 ```
 
 The canonical implementation lives in `qq_hermes_bridge/model_client.py`.
-`qq_hermes_bridge/hermes_runtime.py` owns Hermes CLI/session behavior only.
+There is no CLI/session runtime adapter.
 
 ### 3. Contracts
 
@@ -571,8 +526,7 @@ The canonical implementation lives in `qq_hermes_bridge/model_client.py`.
   optional numeric `status_code`; they never contain prompt text, response
   bodies, URLs, headers, or credentials.
 - Runtime HTTP primary/fallback/direct routes call `model_client` directly.
-- Moving HTTP behavior must not change the legacy CLI/session fallback contract
-  until that adapter is intentionally removed in a later migration.
+- HTTP failures remain content-safe and never fall back to a local CLI process.
 
 ### 4. Validation & Error Matrix
 
@@ -593,10 +547,8 @@ The canonical implementation lives in `qq_hermes_bridge/model_client.py`.
 
 - Good: `runtime.run_text_http_result()` delegates to `model_client`, reuses the
   shared HTTP client, and emits only content-safe runtime metadata.
-- Base: `hermes_runtime.build_hermes_cmd()` remains available temporarily for
-  explicit legacy fallback but imports no HTTP client behavior.
-- Bad: adding provider aliases, HTTP requests, or API-key lookup back into
-  `hermes_runtime.py`.
+- Base: incomplete HTTP configuration returns `http_config_missing`.
+- Bad: reintroducing a CLI/session adapter or reading `~/.hermes`.
 
 ### 6. Tests Required
 
@@ -670,8 +622,8 @@ Runtime entry points are `generate_text_result()`, `generate_text_raw()`,
 - `profile=standard` uses the normal primary/group route;
   `profile=direct|direct_strong` uses direct routing and preserves fast/strong
   selection rules.
-- `use_context` controls legacy group-session use only while the compatibility
-  adapter exists; HTTP generation remains stateless.
+- `use_context` is retained in the request shape for compatibility; HTTP
+  generation is stateless and does not use an external model session.
 - `GenerationResult.from_mapping()` must never treat empty text as success and
   must preserve safe extra result fields as metadata.
 - `run_hermes*` functions are temporary compatibility wrappers only. New
@@ -686,7 +638,7 @@ Runtime entry points are `generate_text_result()`, `generate_text_raw()`,
 | Standard profile | Use standard primary/group/fallback route |
 | Direct profile | Use direct route when configured |
 | Direct strong profile | Apply strong model alias without changing provider/fallback semantics |
-| `use_context=false` in legacy mode | Do not continue/bootstrap a group session |
+| `use_context=false` | Same stateless HTTP transport; no external session exists |
 | Legacy wrapper is monkeypatched | Compatibility path must not recurse indefinitely |
 
 ### 5. Good/Base/Bad Cases

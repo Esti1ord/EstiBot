@@ -35,6 +35,8 @@ qq-hermes/
 ## Module Organization
 
 - Put new reusable business logic in focused `qq_hermes_bridge/*.py` modules.
+- Runtime model access is HTTP-only. Do not add a Hermes CLI/session adapter,
+  subprocess fallback, or reads from `~/.hermes` back into the package.
 - Keep text/direct/OCR env alias parsing in `model_routing.py`; `runtime.py`
   consumes its resolved object and must not maintain duplicate chains.
 - `ModelRoutingConfig` is the only typed whole-route configuration object. Do not

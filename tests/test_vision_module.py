@@ -1,7 +1,5 @@
 import base64
 import json
-import subprocess
-from pathlib import Path
 
 import httpx
 import pytest
@@ -217,103 +215,11 @@ def test_openai_compatible_vision_provider_uses_fixed_internal_error(monkeypatch
     assert "secret provider detail" not in repr(result)
 
 
-def test_hermes_vision_provider_invokes_hermes_with_temp_image_and_cleans_output(tmp_path):
-    calls = []
-
-    def fake_runner(cmd, **kwargs):
-        calls.append((cmd, kwargs, Path(cmd[cmd.index("--image") + 1]).read_bytes()))
-        return subprocess.CompletedProcess(cmd, 0, stdout="session_id: abc\n识别文字", stderr="")
-
-    provider = vision.HermesVisionProvider(
-        hermes_bin="/bin/hermes",
-        model="gpt-5.5",
-        provider="openai-gpt",
-        timeout=12,
-        max_result_chars=100,
-        cwd=tmp_path,
-        runner=fake_runner,
-    )
-
-    result = provider.recognize_image(make_fetch_result(b"fixture-bytes"), prompt="识别")
-
-    assert result.status == "ok"
-    assert result.text == "识别文字"
-    assert result.provider == "hermes"
-    cmd, kwargs, image_bytes = calls[0]
-    assert cmd[:4] == ["/bin/hermes", "chat", "-q", "识别"]
-    assert "--image" in cmd
-    assert cmd[-4:] == ["--model", "gpt-5.5", "--provider", "openai-gpt"]
-    assert kwargs["timeout"] == 12
-    assert kwargs["cwd"] == str(tmp_path)
-    assert image_bytes == b"fixture-bytes"
-    assert not Path(cmd[cmd.index("--image") + 1]).exists()
-
-
-def test_hermes_vision_provider_reports_fetch_and_process_errors():
-    bad_fetch = media_fetch.MediaFetchResult(ref=media.MediaRef(index=1, type="image"), status="error", error="timeout")
-    assert vision.HermesVisionProvider(hermes_bin="hermes").recognize_image(bad_fetch).error == "timeout"
-
-    def failing_runner(cmd, **kwargs):
-        return subprocess.CompletedProcess(cmd, 2, stdout="", stderr="bad")
-
-    result = vision.HermesVisionProvider(hermes_bin="hermes", runner=failing_runner).recognize_image(make_fetch_result())
-    assert result.status == "error"
-    assert result.error == "hermes_nonzero"
-    assert result.description == ""
-
-
-def test_hermes_vision_provider_classifies_stdout_only_failures_without_exposing_content():
-    secret = "Provider resolver returned an empty API key for SECRET_ACCOUNT_123"
-
-    def missing_key_runner(cmd, **kwargs):
-        return subprocess.CompletedProcess(cmd, 1, stdout=secret, stderr="")
-
-    missing = vision.HermesVisionProvider(hermes_bin="hermes", runner=missing_key_runner).recognize_image(make_fetch_result())
-    assert missing.status == "error"
-    assert missing.error == "missing_credentials"
-    assert secret not in repr(missing)
-
-    outage = "Upstream service temporarily unavailable; try again later. PRIVATE_RESPONSE_456"
-
-    def outage_runner(cmd, **kwargs):
-        return subprocess.CompletedProcess(cmd, 1, stdout=outage, stderr="")
-
-    unavailable = vision.HermesVisionProvider(hermes_bin="hermes", runner=outage_runner).recognize_image(make_fetch_result())
-    assert unavailable.status == "error"
-    assert unavailable.error == "provider_unavailable"
-    assert outage not in repr(unavailable)
-
-
-def test_hermes_vision_provider_classifies_common_missing_key_and_empty_output_failures():
-    diagnostic = "Provider custom requires an API key, but the API key was not found"
-
-    def missing_key_runner(cmd, **kwargs):
-        return subprocess.CompletedProcess(cmd, 1, stdout=diagnostic, stderr="")
-
-    missing = vision.HermesVisionProvider(hermes_bin="hermes", runner=missing_key_runner).recognize_image(make_fetch_result())
-    assert missing.status == "error"
-    assert missing.error == "missing_credentials"
-    assert diagnostic not in repr(missing)
-
-    def empty_runner(cmd, **kwargs):
-        return subprocess.CompletedProcess(cmd, 0, stdout="session_id: abc\n", stderr="")
-
-    empty = vision.HermesVisionProvider(hermes_bin="hermes", runner=empty_runner).recognize_image(make_fetch_result())
-    assert empty.status == "error"
-    assert empty.error == "empty_output"
-
-
-def test_build_vision_provider_selects_hermes_model_or_noop(tmp_path):
-    assert isinstance(vision.build_vision_provider("none", hermes_bin="hermes"), vision.NoopVisionProvider)
-    provider = vision.build_vision_provider("hermes", hermes_bin="hermes", model="m", hermes_provider="p", cwd=tmp_path)
-    assert isinstance(provider, vision.HermesVisionProvider)
-    assert provider.model == "m"
-    assert provider.provider == "p"
-    assert provider.cwd == tmp_path
-
+def test_build_vision_provider_selects_http_model_or_noop():
+    assert isinstance(vision.build_vision_provider("none"), vision.NoopVisionProvider)
+    assert isinstance(vision.build_vision_provider("hermes", model="m"), vision.NoopVisionProvider)
     model_provider = vision.build_vision_provider(
         "openai_compatible",
-        hermes_bin="hermes",
         model="vision-model",
         base_url="https://api.example.test/v1",
         api_key_env="VISION_API_KEY",
@@ -329,25 +235,22 @@ def test_build_vision_provider_selects_hermes_model_or_noop(tmp_path):
     assert model_provider.max_result_chars == 321
 
 
-def test_build_vision_provider_keeps_builtin_provider_names_out_of_model_aliases(tmp_path):
+def test_build_vision_provider_keeps_builtin_provider_names_out_of_model_aliases():
     common = {
-        "hermes_bin": "hermes",
         "model": "vision-model",
         "base_url": "https://api.example.test/v1",
         "api_key_env": "VISION_API_KEY",
-        "cwd": tmp_path,
     }
 
     assert isinstance(vision.build_vision_provider("none", **common), vision.NoopVisionProvider)
     assert isinstance(vision.build_vision_provider("mock", **common), vision.MockVisionProvider)
-    assert isinstance(vision.build_vision_provider("hermes", **common), vision.HermesVisionProvider)
+    assert isinstance(vision.build_vision_provider("hermes", **common), vision.NoopVisionProvider)
 
 
 @pytest.mark.parametrize("alias", ["model", "model_vision", "openai", "openai_compatible", "custom", "axonhub", "SiliconFlow"])
 def test_build_vision_provider_supports_model_aliases(alias):
     provider = vision.build_vision_provider(
         alias,
-        hermes_bin="hermes",
         model="vision-model",
         base_url="https://api.example.test/v1",
         api_key_env="VISION_API_KEY",
@@ -362,8 +265,8 @@ def test_build_vision_provider_supports_model_aliases(alias):
     [
         ("custom", "openai_compatible"),
         ("SiliconFlow", "openai_compatible"),
-        ("hermes", "legacy_hermes"),
-        ("vision", "legacy_hermes"),
+        ("hermes", "unsupported"),
+        ("vision", "unsupported"),
         ("mock", "mock"),
         ("none", "none"),
         ("unknown", "unsupported"),

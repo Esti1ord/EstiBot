@@ -15,7 +15,6 @@ import ipaddress
 import json
 import os
 import re
-import subprocess
 import time
 from collections import deque
 from contextlib import asynccontextmanager
@@ -28,7 +27,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse
 from pydantic import BaseModel
 
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, events, generation_service, group_files, handlers, hermes_runtime, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, proactive, profiles, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, search_config, search_provider, search_service, self_learning, text_utils, user_controls, vision
+from qq_hermes_bridge import admin_memory, admin_view, app_helpers, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, events, generation_service, group_files, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, proactive, profiles, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, search_config, search_provider, search_service, self_learning, text_utils, user_controls, vision
 
 _RUNTIME_SOURCE_PATH = globals().get("_RUNTIME_PATH")
 BASE_DIR = (
@@ -77,7 +76,6 @@ BOT_QQ = os.getenv("BOT_QQ", "").strip()
 ONEBOT_HTTP_URL = os.getenv("ONEBOT_HTTP_URL", "http://127.0.0.1:3000").rstrip("/")
 ONEBOT_ACCESS_TOKEN = os.getenv("ONEBOT_ACCESS_TOKEN", "").strip()
 BRIDGE_INBOUND_TOKEN = os.getenv("BRIDGE_INBOUND_TOKEN", "").strip()
-HERMES_BIN = os.getenv("HERMES_BIN", "/home/roxy/.local/bin/hermes")
 MODEL_ROUTING_CONFIG = model_routing.load_model_routing_config()
 WEB_SEARCH_CONFIG = search_config.load_search_config()
 WEB_SEARCH_ENABLED = WEB_SEARCH_CONFIG.enabled
@@ -106,13 +104,6 @@ DIRECT_CHAT_MODEL_BASE_URL = MODEL_ROUTING_CONFIG.direct_base_url
 DIRECT_CHAT_MODEL_API_KEY_ENV = MODEL_ROUTING_CONFIG.direct_api_key_env
 HERMES_MODEL_BY_GROUP = MODEL_ROUTING_CONFIG.model_by_group
 HERMES_PROVIDER_BY_GROUP = MODEL_ROUTING_CONFIG.provider_by_group
-HERMES_GROUP_SESSIONS_CONFIGURED = os.getenv("HERMES_GROUP_SESSIONS_ENABLED", "true").lower() in {"1", "true", "yes"}
-HERMES_GROUP_SESSIONS_ENABLED = HERMES_GROUP_SESSIONS_CONFIGURED and TEXT_MODEL_TRANSPORT != "http"
-HERMES_GROUP_SESSION_PREFIX = os.getenv("HERMES_GROUP_SESSION_PREFIX", "qq-group").strip() or "qq-group"
-HERMES_SESSION_AUTOCOMPACT_ENABLED = os.getenv("HERMES_SESSION_AUTOCOMPACT_ENABLED", "true").lower() in {"1", "true", "yes"}
-HERMES_SESSION_MAX_MESSAGES = int(os.getenv("HERMES_SESSION_MAX_MESSAGES", "80"))
-HERMES_SESSION_MAX_BODY_CHARS = int(os.getenv("HERMES_SESSION_MAX_BODY_CHARS", "180000"))
-HERMES_SESSION_COMPACT_SUMMARY_CHARS = int(os.getenv("HERMES_SESSION_COMPACT_SUMMARY_CHARS", "1200"))
 REPLY_PREFIX = os.getenv("REPLY_PREFIX", "").strip()
 MAX_PROMPT_CHARS = int(os.getenv("MAX_PROMPT_CHARS", "3500"))
 DIRECT_PROMPT_PROFILE = prompt_service.normalize_direct_prompt_profile(os.getenv("DIRECT_PROMPT_PROFILE", "fast"))
@@ -1839,7 +1830,7 @@ def _ocr_provider_key(
         str(model or "").strip().lower(),
         normalized_base_url,
         str(api_key_env or "").strip(),
-        str(hermes_provider or "").strip().lower() if provider_kind == "legacy_hermes" else "",
+        "",
     )
 
 
@@ -1869,7 +1860,6 @@ def ocr_backend_status(provider: str | None) -> dict[str, Any]:
     provider_kind = vision.normalize_vision_provider_kind(provider)
     labels = {
         "openai_compatible": "OpenAI-compatible HTTP API",
-        "legacy_hermes": "Legacy Hermes CLI",
         "mock": "Mock",
         "none": "Disabled",
         "unsupported": "Unsupported",
@@ -1877,13 +1867,12 @@ def ocr_backend_status(provider: str | None) -> dict[str, Any]:
     return {
         "backend": labels[provider_kind],
         "backend_kind": provider_kind,
-        "legacy_hermes": provider_kind == "legacy_hermes",
+        "legacy_hermes": False,
     }
 
 
 def build_ocr_provider() -> vision.VisionProvider:
     provider_name = str(OCR_PROVIDER or "").strip().lower()
-    provider_kind = vision.normalize_vision_provider_kind(provider_name)
     if provider_name in {"", "none"}:
         return vision.NoopVisionProvider()
     if provider_name == "mock":
@@ -1900,14 +1889,6 @@ def build_ocr_provider() -> vision.VisionProvider:
         "timeout": OCR_PROVIDER_TIMEOUT,
         "max_result_chars": OCR_MAX_RESULT_CHARS,
     }
-    if provider_kind == "legacy_hermes":
-        return vision.build_vision_provider(
-            OCR_PROVIDER,
-            hermes_bin=HERMES_BIN,
-            hermes_provider=OCR_HERMES_PROVIDER,
-            cwd=BASE_DIR,
-            **common,
-        )
     return vision.build_vision_provider(OCR_PROVIDER, **common)
 
 
@@ -1927,8 +1908,6 @@ def ocr_fallback_available() -> bool:
 def build_ocr_fallback_provider() -> vision.VisionProvider:
     if not ocr_fallback_available():
         return vision.NoopVisionProvider()
-    provider_name = str(OCR_FALLBACK_PROVIDER or "").strip().lower()
-    provider_kind = vision.normalize_vision_provider_kind(provider_name)
     common = {
         "model": OCR_FALLBACK_MODEL,
         "base_url": OCR_FALLBACK_PROVIDER_BASE_URL,
@@ -1936,14 +1915,6 @@ def build_ocr_fallback_provider() -> vision.VisionProvider:
         "timeout": OCR_PROVIDER_TIMEOUT,
         "max_result_chars": OCR_MAX_RESULT_CHARS,
     }
-    if provider_kind == "legacy_hermes":
-        return vision.build_vision_provider(
-            OCR_FALLBACK_PROVIDER,
-            hermes_bin=HERMES_BIN,
-            hermes_provider=OCR_FALLBACK_HERMES_PROVIDER,
-            cwd=BASE_DIR,
-            **common,
-        )
     return vision.build_vision_provider(OCR_FALLBACK_PROVIDER, **common)
 
 
@@ -2413,122 +2384,6 @@ def remember_message_and_schedule_context_ocr(event: dict[str, Any]) -> dict[str
         schedule_context_ocr_for_event(event, base_text=base_text, identity=message_identity_from_event(event))
     return item
 
-def hermes_session_name_for_group(group_id: int | None) -> str:
-    return hermes_runtime.hermes_session_name_for_group(
-        group_id,
-        target_group_id=TARGET_GROUP_ID,
-        group_session_prefix=HERMES_GROUP_SESSION_PREFIX,
-    )
-
-
-def _sqlite_message_count_for_session(session_id: str) -> int:
-    try:
-        db_path = Path(os.getenv("HERMES_HOME", "/home/roxy/.hermes")) / "state.db"
-        return hermes_runtime.sqlite_message_count_for_session(session_id, db_path=db_path)
-    except Exception as exc:
-        log({"type": "hermes_session_inspect_error", "session_id": session_id, "error": type(exc).__name__})
-        return 0
-
-
-def _estimated_session_body_chars(session_id: str) -> int:
-    try:
-        db_path = Path(os.getenv("HERMES_HOME", "/home/roxy/.hermes")) / "state.db"
-        return hermes_runtime.estimated_session_body_chars(session_id, db_path=db_path)
-    except Exception as exc:
-        log({"type": "hermes_session_inspect_error", "session_id": session_id, "error": type(exc).__name__})
-        return 0
-
-
-def hermes_session_id_by_title(session_name: str) -> str:
-    try:
-        db_path = Path(os.getenv("HERMES_HOME", "/home/roxy/.hermes")) / "state.db"
-        return hermes_runtime.session_id_by_title(session_name, db_path=db_path)
-    except Exception as exc:
-        log({"type": "hermes_session_lookup_error", "session_name": session_name, "error": type(exc).__name__})
-        return ""
-
-
-def hermes_session_needs_compaction(session_id: str) -> tuple[bool, dict[str, int]]:
-    return hermes_runtime.session_needs_compaction(
-        session_id,
-        max_messages=HERMES_SESSION_MAX_MESSAGES,
-        max_body_chars=HERMES_SESSION_MAX_BODY_CHARS,
-        message_count_fn=_sqlite_message_count_for_session,
-        body_chars_fn=_estimated_session_body_chars,
-    )
-
-
-def hermes_session_summary_for_group(group_id: int | None) -> str:
-    gid = group_id if group_id is not None else TARGET_GROUP_ID
-    return hermes_runtime.session_summary_prompt(
-        gid,
-        summaries=format_context_summaries(gid),
-        recent=format_recent_context(gid),
-        max_chars=HERMES_SESSION_COMPACT_SUMMARY_CHARS,
-    )
-
-
-def delete_hermes_session(session_id: str, reason: str) -> bool:
-    if not session_id:
-        return False
-    cmd = hermes_runtime.delete_session_cmd(HERMES_BIN, session_id)
-    try:
-        r = subprocess.run(cmd, text=True, capture_output=True, timeout=30, cwd=str(BASE_DIR))
-    except Exception as exc:
-        log({"type": "hermes_session_delete_error", "session_id": session_id, "reason": reason, "error": type(exc).__name__})
-        return False
-    log({
-        "type": "hermes_session_deleted" if r.returncode == 0 else "hermes_session_delete_error",
-        "session_id": session_id,
-        "reason": reason,
-        "returncode": r.returncode,
-        "stdout_len": len(r.stdout or ""),
-        "stderr_len": len(r.stderr or ""),
-    })
-    return r.returncode == 0
-
-
-def compact_group_hermes_session_if_needed(group_id: int | None) -> bool:
-    if not HERMES_SESSION_AUTOCOMPACT_ENABLED or not effective_hermes_group_sessions_enabled():
-        return False
-    session_name = hermes_session_name_for_group(group_id)
-    session_id = hermes_session_id_by_title(session_name)
-    needs, stats = hermes_session_needs_compaction(session_id)
-    if not needs:
-        return False
-    gid = group_id if group_id is not None else TARGET_GROUP_ID
-    summary_prompt = hermes_session_summary_for_group(gid)
-    log({"type": "hermes_session_autocompact_start", "group_id": gid, "session_name": session_name, "session_id": session_id, **stats})
-    if not delete_hermes_session(session_id, "autocompact_threshold"):
-        return False
-    p = bootstrap_group_session(summary_prompt, group_id)
-    if p is not None and p.returncode == 0:
-        new_session_id = extract_session_id((p.stdout or "") + "\n" + (p.stderr or ""))
-        log({"type": "hermes_session_autocompact_done", "group_id": gid, "old_session_id": session_id, "new_session_id": new_session_id})
-        return True
-    log({
-        "type": "hermes_session_autocompact_error",
-        "group_id": gid,
-        "old_session_id": session_id,
-        "returncode": getattr(p, "returncode", None),
-        "stdout_len": len(getattr(p, "stdout", "") or ""),
-        "stderr_len": len(getattr(p, "stderr", "") or ""),
-    })
-    return False
-
-
-def output_indicates_missing_session(output: str) -> bool:
-    return hermes_runtime.output_indicates_missing_session(output)
-
-
-def extract_session_id(output: str) -> str:
-    return hermes_runtime.extract_session_id(output)
-
-
-def strip_session_footer(output: str) -> str:
-    return hermes_runtime.strip_session_footer(output)
-
-
 def hermes_model_for_group(group_id: int | None) -> str:
     if group_id is not None and group_id in HERMES_MODEL_BY_GROUP:
         return HERMES_MODEL_BY_GROUP[group_id]
@@ -2616,155 +2471,6 @@ def direct_max_output_chars() -> int:
     return DIRECT_MAX_OUTPUT_CHARS or MAX_REPLY_CHARS
 
 
-def build_hermes_cmd(
-    prompt: str,
-    group_id: int | None = None,
-    use_group_session: bool = True,
-    model: str | None = None,
-    provider: str | None = None,
-) -> list[str]:
-    return hermes_runtime.build_hermes_cmd(
-        prompt,
-        group_id=group_id,
-        use_group_session=use_group_session,
-        model=model,
-        provider=provider,
-        hermes_bin=HERMES_BIN,
-        group_sessions_enabled=effective_hermes_group_sessions_enabled(),
-        group_session_prefix=HERMES_GROUP_SESSION_PREFIX,
-        target_group_id=TARGET_GROUP_ID,
-        hermes_model=hermes_model_for_group(group_id),
-        hermes_provider=hermes_provider_for_group(group_id),
-    )
-
-
-def run_hermes_cmd(
-    cmd: list[str],
-    *,
-    purpose: str = "unknown",
-    group_id: int | None = None,
-    use_group_session: bool = True,
-    input_chars: int = 0,
-    timeout_s: int | None = None,
-    model_configured: bool | None = None,
-    provider_configured: bool | None = None,
-) -> subprocess.CompletedProcess[str] | None:
-    effective_timeout_s = HERMES_TIMEOUT if timeout_s is None else max(1, int(timeout_s or HERMES_TIMEOUT))
-    effective_model_configured = bool("--model" in cmd) if model_configured is None else bool(model_configured)
-    effective_provider_configured = bool("--provider" in cmd) if provider_configured is None else bool(provider_configured)
-    log({
-        "type": "hermes_start",
-        "purpose": purpose,
-        "group_id": group_id,
-        "use_group_session": use_group_session,
-        "has_model": effective_model_configured,
-        "has_provider": effective_provider_configured,
-        "timeout_s": effective_timeout_s,
-    })
-    start = time.monotonic()
-    phase = "fallback" if "fallback" in str(purpose or "").lower() else "primary"
-    try:
-        result = subprocess.run(cmd, text=True, capture_output=True, timeout=effective_timeout_s, cwd=str(BASE_DIR))
-        runtime_stat(
-            "hermes_call",
-            purpose=purpose,
-            group_id=group_id,
-            use_group_session=use_group_session,
-            duration_ms=runtime_stats.duration_ms(start),
-            ok=result.returncode == 0,
-            returncode=result.returncode,
-            input_chars=input_chars,
-            output_len=len(result.stdout or "") + len(result.stderr or ""),
-            timeout_s=effective_timeout_s,
-            model_configured=effective_model_configured,
-            provider_configured=effective_provider_configured,
-            transport="cli",
-            phase=phase,
-        )
-        increment_runtime_counter("hermes_calls")
-        if result.returncode != 0:
-            increment_runtime_counter("hermes_errors")
-        return result
-    except FileNotFoundError:
-        runtime_stat(
-            "hermes_call",
-            purpose=purpose,
-            group_id=group_id,
-            use_group_session=use_group_session,
-            duration_ms=runtime_stats.duration_ms(start),
-            ok=False,
-            error="FileNotFoundError",
-            input_chars=input_chars,
-            timeout_s=effective_timeout_s,
-            transport="cli",
-            phase=phase,
-        )
-        increment_runtime_counter("hermes_calls")
-        increment_runtime_counter("hermes_errors")
-        log({"type": "hermes_error", "error": "FileNotFoundError", "hermes_bin_configured": bool(HERMES_BIN)})
-    except subprocess.TimeoutExpired:
-        runtime_stat(
-            "hermes_call",
-            purpose=purpose,
-            group_id=group_id,
-            use_group_session=use_group_session,
-            duration_ms=runtime_stats.duration_ms(start),
-            ok=False,
-            error="TimeoutExpired",
-            input_chars=input_chars,
-            timeout_s=effective_timeout_s,
-            transport="cli",
-            phase=phase,
-        )
-        increment_runtime_counter("hermes_calls")
-        increment_runtime_counter("hermes_errors")
-        log({"type": "hermes_error", "error": "TimeoutExpired", "timeout": effective_timeout_s})
-    except Exception as exc:
-        runtime_stat(
-            "hermes_call",
-            purpose=purpose,
-            group_id=group_id,
-            use_group_session=use_group_session,
-            duration_ms=runtime_stats.duration_ms(start),
-            ok=False,
-            error=type(exc).__name__,
-            input_chars=input_chars,
-            timeout_s=effective_timeout_s,
-            transport="cli",
-            phase=phase,
-        )
-        increment_runtime_counter("hermes_calls")
-        increment_runtime_counter("hermes_errors")
-        log({"type": "hermes_error", "error": type(exc).__name__})
-    return None
-
-
-def bootstrap_group_session(prompt: str, group_id: int | None) -> subprocess.CompletedProcess[str] | None:
-    p = run_hermes_cmd(build_hermes_cmd(prompt, group_id=group_id, use_group_session=False), purpose="session_bootstrap", group_id=group_id, use_group_session=False, input_chars=len(prompt))
-    if not p or p.returncode != 0:
-        return p
-    session_id = extract_session_id((p.stdout or "") + "\n" + (p.stderr or ""))
-    if session_id:
-        session_name = hermes_session_name_for_group(group_id)
-        rename_cmd = [HERMES_BIN, "sessions", "rename", session_id, session_name]
-        try:
-            r = subprocess.run(rename_cmd, text=True, capture_output=True, timeout=30, cwd=str(BASE_DIR))
-            if r.returncode != 0:
-                log({
-                    "type": "hermes_session_rename_error",
-                    "returncode": r.returncode,
-                    "stdout_len": len(r.stdout or ""),
-                    "stderr_len": len(r.stderr or ""),
-                    "session_id": session_id,
-                    "session_name": session_name,
-                })
-            else:
-                log({"type": "hermes_session_created", "session_id": session_id, "session_name": session_name})
-        except Exception as exc:
-            log({"type": "hermes_session_rename_error", "error": type(exc).__name__, "session_id": session_id, "session_name": session_name})
-    return p
-
-
 def _proactive_output_should_suppress(output: str) -> bool:
     return model_output.proactive_output_should_suppress(output)
 
@@ -2839,7 +2545,7 @@ def call_run_proactive_reply_compat(event: dict[str, Any], reasons: list[str], e
 
 
 def _model_provider_key(model: str | None, provider: str | None, base_url: str | None = None, api_key_env: str | None = None) -> tuple[str, str, str, str]:
-    normalized_provider = str(hermes_runtime.normalize_provider_for_hermes(provider)).strip().lower()
+    normalized_provider = {"官方": "deepseek"}.get(str(provider or "").strip(), str(provider or "").strip()).lower()
     if not model_client.provider_supports_direct_http(normalized_provider):
         base_url = ""
         api_key_env = ""
@@ -2874,15 +2580,9 @@ def text_model_http_config(
 
 
 def text_model_http_only() -> bool:
-    """Return whether text generation is forbidden from using Hermes CLI."""
+    """Text generation is permanently restricted to direct HTTP providers."""
 
-    return model_routing.normalize_text_model_transport(TEXT_MODEL_TRANSPORT) == "http"
-
-
-def effective_hermes_group_sessions_enabled() -> bool:
-    """Group sessions are meaningful only when text generation may use the CLI."""
-
-    return HERMES_GROUP_SESSIONS_ENABLED and not text_model_http_only()
+    return True
 
 
 def missing_text_http_config_result() -> dict[str, Any]:
@@ -3050,45 +2750,6 @@ def hermes_fallback_available(
     return fallback != active
 
 
-def _hermes_raw_result_from_process(
-    p: subprocess.CompletedProcess[str] | None,
-    *,
-    prompt: str,
-    group_id: int | None,
-    use_group_session: bool,
-    allow_session_bootstrap: bool,
-) -> dict[str, Any]:
-    if p is None:
-        return {"ok": False, "text": "", "reason": "hermes_process_failed"}
-    output = (p.stdout or "") + "\n" + (p.stderr or "")
-    if (
-        allow_session_bootstrap
-        and p.returncode != 0
-        and effective_hermes_group_sessions_enabled()
-        and use_group_session
-        and output_indicates_missing_session(output)
-    ):
-        log({
-            "type": "hermes_missing_group_session",
-            "group_id": group_id,
-            "session_name": hermes_session_name_for_group(group_id),
-            "output_len": len(output),
-        })
-        p = bootstrap_group_session(prompt, group_id)
-        if p is None:
-            return {"ok": False, "text": "", "reason": "hermes_session_bootstrap_failed"}
-    if p.returncode != 0:
-        log({
-            "type": "hermes_error",
-            "returncode": p.returncode,
-            "stdout_len": len(p.stdout or ""),
-            "stderr_len": len(p.stderr or ""),
-        })
-        return {"ok": False, "text": "", "reason": "hermes_nonzero", "returncode": p.returncode}
-    text = strip_session_footer(p.stdout or "")
-    return {"ok": True, "text": text, "reason": "" if text else "hermes_empty_output"}
-
-
 def _hermes_result_needs_fallback(result: dict[str, Any]) -> bool:
     return not result.get("ok") or not str(result.get("text") or "").strip()
 
@@ -3127,30 +2788,8 @@ def run_hermes_fallback_result(
             timeout_s=timeout_s,
             max_reply_chars=max_reply_chars,
         )
-    elif text_model_http_only():
-        result = missing_text_http_config_result()
     else:
-        p = run_hermes_cmd(
-            build_hermes_cmd(
-                prompt,
-                group_id=group_id,
-                use_group_session=False,
-                model=HERMES_FALLBACK_MODEL,
-                provider=HERMES_FALLBACK_PROVIDER,
-            ),
-            purpose=fallback_purpose,
-            group_id=group_id,
-            use_group_session=False,
-            input_chars=len(prompt),
-            timeout_s=timeout_s,
-        )
-        result = _hermes_raw_result_from_process(
-            p,
-            prompt=prompt,
-            group_id=group_id,
-            use_group_session=False,
-            allow_session_bootstrap=False,
-        )
+        result = missing_text_http_config_result()
     log({
         "type": "hermes_fallback_result",
         "group_id": group_id,
@@ -3172,19 +2811,8 @@ def _generate_standard_text_result(prompt: str, group_id: int | None = None, use
             purpose=purpose,
             phase="primary",
         )
-    elif text_model_http_only():
-        primary = missing_text_http_config_result()
     else:
-        if use_context:
-            compact_group_hermes_session_if_needed(group_id)
-        p = run_hermes_cmd(build_hermes_cmd(prompt, group_id=group_id, use_group_session=use_context), purpose=purpose, group_id=group_id, use_group_session=use_context, input_chars=len(prompt))
-        primary = _hermes_raw_result_from_process(
-            p,
-            prompt=prompt,
-            group_id=group_id,
-            use_group_session=use_context,
-            allow_session_bootstrap=True,
-        )
+        primary = missing_text_http_config_result()
     if _hermes_result_needs_fallback(primary):
         fallback = run_hermes_fallback_result(prompt, group_id, purpose=purpose, primary_reason=str(primary.get("reason") or "unknown"))
         if fallback is not None:
@@ -3217,44 +2845,12 @@ def _generate_direct_text_result(
         active_provider = http_config.get("provider") or ""
         active_base_url = http_config.get("base_url") or ""
         active_api_key_env = http_config.get("api_key_env") or ""
-    elif text_model_http_only():
+    else:
         primary = missing_text_http_config_result()
         active_model = direct_model_for_group(group_id, strong=strong)
         active_provider = direct_provider_for_group(group_id)
         active_base_url = DIRECT_CHAT_MODEL_BASE_URL if direct_transport_override_configured() else HERMES_PROVIDER_BASE_URL
         active_api_key_env = DIRECT_CHAT_MODEL_API_KEY_ENV if direct_transport_override_configured() else HERMES_API_KEY_ENV
-    else:
-        model = direct_model_for_group(group_id, strong=strong)
-        provider = direct_provider_for_group(group_id)
-        if use_context:
-            compact_group_hermes_session_if_needed(group_id)
-        p = run_hermes_cmd(
-            build_hermes_cmd(
-                prompt,
-                group_id=group_id,
-                use_group_session=use_context,
-                model=model,
-                provider=provider,
-            ),
-            purpose=purpose,
-            group_id=group_id,
-            use_group_session=use_context,
-            input_chars=len(prompt),
-            timeout_s=timeout_s,
-            model_configured=bool(model),
-            provider_configured=bool(provider),
-        )
-        primary = _hermes_raw_result_from_process(
-            p,
-            prompt=prompt,
-            group_id=group_id,
-            use_group_session=use_context,
-            allow_session_bootstrap=True,
-        )
-        active_model = model
-        active_provider = provider
-        active_base_url = ""
-        active_api_key_env = ""
     if _hermes_result_needs_fallback(primary):
         fallback = run_hermes_fallback_result(
             prompt,
@@ -4445,7 +4041,7 @@ runtime_stat(
     prometheus_group_id_label_enabled=PROMETHEUS_INCLUDE_GROUP_ID_LABEL,
     context_persist_enabled=CONTEXT_PERSIST_ENABLED,
     proactive_enabled=PROACTIVE_ENABLED,
-    group_sessions_enabled=effective_hermes_group_sessions_enabled(),
+    group_sessions_enabled=False,
     direct_coalesce_window_ms=DIRECT_COALESCE_WINDOW_MS,
 )
 
@@ -4717,7 +4313,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
     active_ocr_context_tasks = sum(1 for task in _ocr_context_tasks if task is not None and not task.done())
     runtime_counters = admin_view.safe_counters(_runtime_counters)
     reply_errors = admin_view.build_reply_error_summary(runtime_counters)
-    strict_http = text_model_http_only()
+    strict_http = True
     primary_http_status = text_http_config_status(primary_text_http_config_for_group(selected_group_id))
     direct_http_status = text_http_config_status(direct_text_http_config_for_group(selected_group_id))
     fallback_http_status = text_http_config_status(
@@ -4749,10 +4345,10 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "counters": runtime_counters,
         },
         "model_routing": {
-            "text_backend": "Direct HTTP API" if strict_http else "Hermes CLI",
+            "text_backend": "Direct HTTP API",
             "text_transport": model_routing.normalize_text_model_transport(TEXT_MODEL_TRANSPORT),
             "strict_http": strict_http,
-            "cli_fallback_allowed": not strict_http,
+            "cli_fallback_allowed": False,
             "http": {
                 "primary": primary_http_status,
                 "fallback": fallback_http_status,
@@ -4774,9 +4370,9 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             },
             "group_model_override_count": len(HERMES_MODEL_BY_GROUP),
             "group_provider_override_count": len(HERMES_PROVIDER_BY_GROUP),
-            "sessions_applicable": not strict_http,
-            "group_sessions_enabled": effective_hermes_group_sessions_enabled(),
-            "session_autocompact_enabled": HERMES_SESSION_AUTOCOMPACT_ENABLED and effective_hermes_group_sessions_enabled(),
+            "sessions_applicable": False,
+            "group_sessions_enabled": False,
+            "session_autocompact_enabled": False,
         },
         "ocr": {
             **ocr_primary,

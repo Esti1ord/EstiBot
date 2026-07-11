@@ -4,10 +4,7 @@ from __future__ import annotations
 import base64
 from dataclasses import dataclass
 import os
-from pathlib import Path
-import subprocess
-import tempfile
-from typing import Any, Callable, Protocol
+from typing import Any, Protocol
 
 import httpx
 
@@ -17,42 +14,6 @@ from .media_fetch import MediaFetchResult
 
 
 DEFAULT_IMAGE_PROMPT = "请对这张图片做OCR，输出可见的主要文字内容和一句简短概括。不要编造看不清的内容。"
-
-
-def classify_hermes_vision_failure(stdout: str, stderr: str) -> str:
-    """Map Hermes diagnostics to safe, low-cardinality OCR error categories."""
-    diagnostic = f"{stdout or ''}\n{stderr or ''}".lower()
-    missing_credential_markers = (
-        "api key is not set",
-        "api key not set",
-        "api key is missing",
-        "api key not found",
-        "api key is required",
-        "api key required",
-        "requires an api key",
-        "empty api key",
-        "missing api key",
-        "no api key",
-        "credential is missing",
-        "credentials are missing",
-        "missing credential",
-    )
-    unavailable_markers = (
-        "temporarily unavailable",
-        "service unavailable",
-        "provider unavailable",
-        "upstream unavailable",
-        "try again later",
-        "overloaded",
-        "status code 503",
-        "status: 503",
-        "http 503",
-    )
-    if any(marker in diagnostic for marker in missing_credential_markers):
-        return "missing_credentials"
-    if any(marker in diagnostic for marker in unavailable_markers):
-        return "provider_unavailable"
-    return "hermes_nonzero"
 
 
 class VisionProvider(Protocol):
@@ -164,81 +125,6 @@ class OpenAICompatibleVisionProvider:
         )
 
 
-@dataclass(frozen=True)
-class HermesVisionProvider:
-    """Legacy Hermes CLI vision adapter retained during staged migration."""
-    hermes_bin: str
-    model: str = ""
-    provider: str = ""
-    timeout: float = 60.0
-    max_result_chars: int = 1200
-    cwd: Path | None = None
-    runner: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run
-    name: str = "hermes"
-
-    def recognize_image(self, image: MediaFetchResult, *, prompt: str = DEFAULT_IMAGE_PROMPT) -> MediaRecognition:
-        if image.status != "ok":
-            return MediaRecognition(index=image.ref.index, type=image.ref.type, status="error", provider=self.name, error=image.error or image.status)
-        if not image.content:
-            return MediaRecognition(index=image.ref.index, type=image.ref.type, status="error", provider=self.name, error="empty_image")
-
-        suffix = _suffix_for_content_type(image.content_type)
-        temp_path = ""
-        try:
-            with tempfile.NamedTemporaryFile(prefix="qq-hermes-ocr-", suffix=suffix, delete=False) as tmp:
-                tmp.write(image.content)
-                temp_path = tmp.name
-            cmd = [self.hermes_bin, "chat", "-q", prompt, "--image", temp_path, "--quiet"]
-            if self.model:
-                cmd.extend(["--model", self.model])
-            if self.provider:
-                cmd.extend(["--provider", self.provider])
-            result = self.runner(
-                cmd,
-                text=True,
-                capture_output=True,
-                timeout=self.timeout,
-                cwd=str(self.cwd) if self.cwd else None,
-            )
-        except subprocess.TimeoutExpired:
-            return MediaRecognition(index=image.ref.index, type=image.ref.type, status="error", provider=self.name, error="TimeoutExpired")
-        except FileNotFoundError:
-            return MediaRecognition(index=image.ref.index, type=image.ref.type, status="error", provider=self.name, error="FileNotFoundError")
-        except Exception as exc:
-            return MediaRecognition(index=image.ref.index, type=image.ref.type, status="error", provider=self.name, error=type(exc).__name__)
-        finally:
-            if temp_path:
-                try:
-                    Path(temp_path).unlink(missing_ok=True)
-                except Exception:
-                    pass
-
-        output = clean_hermes_vision_output(result.stdout or "")
-        if result.returncode != 0:
-            return MediaRecognition(
-                index=image.ref.index,
-                type=image.ref.type,
-                status="error",
-                provider=self.name,
-                error=classify_hermes_vision_failure(result.stdout or "", result.stderr or ""),
-            )
-        if not output:
-            return MediaRecognition(
-                index=image.ref.index,
-                type=image.ref.type,
-                status="error",
-                provider=self.name,
-                error="empty_output",
-            )
-        return MediaRecognition(
-            index=image.ref.index,
-            type=image.ref.type,
-            status="ok",
-            text=clip_result(output, self.max_result_chars),
-            provider=self.name,
-        )
-
-
 OPENAI_COMPATIBLE_PROVIDER_ALIASES = {
     "model",
     "model_vision",
@@ -251,15 +137,10 @@ OPENAI_COMPATIBLE_PROVIDER_ALIASES = {
     "silicon-flow",
 }
 
-LEGACY_HERMES_PROVIDER_ALIASES = {"hermes", "hermes_vision", "vision"}
-
-
 def normalize_vision_provider_kind(provider: object) -> str:
     """Return the effective backend kind for routing and identity checks."""
 
     name = str(provider or "none").strip().lower()
-    if name in LEGACY_HERMES_PROVIDER_ALIASES:
-        return "legacy_hermes"
     if name in OPENAI_COMPATIBLE_PROVIDER_ALIASES:
         return "openai_compatible"
     if name == "mock":
@@ -272,27 +153,15 @@ def normalize_vision_provider_kind(provider: object) -> str:
 def build_vision_provider(
     provider: str,
     *,
-    hermes_bin: str = "",
     model: str = "",
-    hermes_provider: str = "",
     base_url: str = "",
     api_key_env: str = "",
     timeout: float = 60.0,
     max_result_chars: int = 1200,
-    cwd: Path | None = None,
     transport: httpx.BaseTransport | None = None,
 ) -> VisionProvider:
     name = str(provider or "none").strip().lower()
     provider_kind = normalize_vision_provider_kind(name)
-    if provider_kind == "legacy_hermes":
-        return HermesVisionProvider(
-            hermes_bin=hermes_bin,
-            model=model,
-            provider=hermes_provider,
-            timeout=timeout,
-            max_result_chars=max_result_chars,
-            cwd=cwd,
-        )
     if provider_kind == "openai_compatible":
         return OpenAICompatibleVisionProvider(
             base_url=base_url,
@@ -353,31 +222,11 @@ def max_tokens_for_result_chars(max_chars: int) -> int:
     return max(64, min(4096, int(chars * 0.75) + 64))
 
 
-def clean_hermes_vision_output(text: str) -> str:
-    lines = []
-    for line in str(text or "").splitlines():
-        if line.strip().startswith("session_id:"):
-            continue
-        lines.append(line)
-    return "\n".join(lines).strip()
-
-
 def clip_result(text: str, max_chars: int) -> str:
     clean = str(text or "").strip()
     if max_chars > 0 and len(clean) > max_chars:
         return clean[:max_chars].rstrip() + "…"
     return clean
-
-
-def _suffix_for_content_type(content_type: str) -> str:
-    normalized = str(content_type or "").split(";", 1)[0].strip().lower()
-    if normalized == "image/jpeg":
-        return ".jpg"
-    if normalized == "image/webp":
-        return ".webp"
-    if normalized == "image/gif":
-        return ".gif"
-    return ".png"
 
 
 def _data_url_content_type(content_type: str) -> str:

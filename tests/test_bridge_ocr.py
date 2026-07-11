@@ -2,7 +2,6 @@ import asyncio
 from dataclasses import replace
 import importlib.util
 from pathlib import Path
-import subprocess
 
 import httpx
 
@@ -929,7 +928,7 @@ def test_build_ocr_provider_wires_model_base_url_and_api_key_env():
     assert provider.max_result_chars == 456
 
 
-def test_build_ocr_provider_does_not_inherit_text_hermes_provider():
+def test_removed_hermes_ocr_provider_is_not_available():
     bridge = load_bridge_module()
     configure_bridge(bridge)
     bridge.OCR_ENABLED = True
@@ -941,57 +940,7 @@ def test_build_ocr_provider_does_not_inherit_text_hermes_provider():
 
     provider = bridge.build_ocr_provider()
 
-    assert isinstance(provider, vision.HermesVisionProvider)
-    assert provider.model == "vision-model"
-    assert provider.provider == ""
-
-
-def test_build_ocr_providers_use_independent_hermes_provider_overrides():
-    bridge = load_bridge_module()
-    configure_bridge(bridge)
-    bridge.OCR_ENABLED = True
-    bridge.OCR_EXTERNAL_PROVIDER_ALLOWED = True
-    bridge.OCR_PROVIDER = "hermes"
-    bridge.OCR_MODEL = "primary-vision"
-    bridge.OCR_HERMES_PROVIDER = "primary-inference"
-    bridge.OCR_FALLBACK_ENABLED = True
-    bridge.OCR_FALLBACK_PROVIDER = "hermes"
-    bridge.OCR_FALLBACK_MODEL = "primary-vision"
-    bridge.OCR_FALLBACK_HERMES_PROVIDER = "fallback-inference"
-
-    primary = bridge.build_ocr_provider()
-    fallback = bridge.build_ocr_fallback_provider()
-
-    assert isinstance(primary, vision.HermesVisionProvider)
-    assert primary.provider == "primary-inference"
-    assert isinstance(fallback, vision.HermesVisionProvider)
-    assert fallback.provider == "fallback-inference"
-
-
-def test_empty_hermes_output_reaches_ocr_fallback(monkeypatch):
-    bridge = load_bridge_module()
-    configure_bridge(bridge)
-    monkeypatch.setattr(
-        bridge,
-        "build_ocr_fallback_provider",
-        lambda: vision.MockVisionProvider(text="fallback recovered"),
-    )
-
-    def empty_runner(cmd, **kwargs):
-        return subprocess.CompletedProcess(cmd, 0, stdout="session_id: abc\n", stderr="")
-
-    primary = vision.HermesVisionProvider(hermes_bin="hermes", runner=empty_runner)
-    fetched = media_fetch.MediaFetchResult(
-        ref=media.MediaRef(index=0, type="image"),
-        status="ok",
-        content=b"image",
-        content_type="image/png",
-    )
-
-    result = asyncio.run(bridge.recognize_image_with_fallback(fetched, primary))
-
-    assert result.status == "ok"
-    assert result.text == "fallback recovered"
+    assert isinstance(provider, vision.NoopVisionProvider)
 
 
 def test_build_ocr_provider_does_not_treat_builtin_names_as_http_aliases():
@@ -1010,7 +959,7 @@ def test_build_ocr_provider_does_not_treat_builtin_names_as_http_aliases():
     assert isinstance(bridge.build_ocr_provider(), vision.MockVisionProvider)
 
     bridge.OCR_PROVIDER = "hermes"
-    assert isinstance(bridge.build_ocr_provider(), vision.HermesVisionProvider)
+    assert isinstance(bridge.build_ocr_provider(), vision.NoopVisionProvider)
 
 
 def test_build_ocr_provider_requires_enablement_for_external_http_alias():
@@ -1282,18 +1231,6 @@ def test_runtime_primary_and_fallback_http_ocr_never_invoke_cli(monkeypatch):
     bridge.OCR_FALLBACK_API_KEY_ENV = "FALLBACK_VISION_KEY"
     monkeypatch.setenv("PRIMARY_VISION_KEY", "primary-secret")
     monkeypatch.setenv("FALLBACK_VISION_KEY", "fallback-secret")
-    class ForbiddenHermesBin:
-        def __str__(self):
-            raise AssertionError("HTTP OCR must not read HERMES_BIN")
-
-    bridge.HERMES_BIN = ForbiddenHermesBin()
-    monkeypatch.setattr(
-        bridge.vision,
-        "HermesVisionProvider",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(
-            AssertionError("HTTP OCR must not construct a legacy CLI provider")
-        ),
-    )
     requests = []
 
     def handler(request: httpx.Request) -> httpx.Response:

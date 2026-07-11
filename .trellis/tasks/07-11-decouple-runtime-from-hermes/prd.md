@@ -42,7 +42,7 @@ Hermes CLI, Hermes sessions, Hermes skills, or files under `~/.hermes`.
 - [x] Search tests cover required-search, no-search, privacy sanitization,
       evidence mismatch, timeout, direct reply, and proactive silence paths.
 - [x] Primary and fallback OCR work through direct HTTP model providers.
-- [ ] Running the service does not execute `hermes`, read `~/.hermes`, or access
+- [x] Running the service does not execute `hermes`, read `~/.hermes`, or access
       Hermes session databases.
 - [ ] The service starts and its full supported feature set works with all
       `HERMES_*` environment variables unset.

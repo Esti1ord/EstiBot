@@ -212,9 +212,9 @@ Admin access contract:
   route is enabled and that environment variable currently has a non-empty value.
   These fields are configuration readiness only; `/admin/state` must not perform
   a live provider health request.
-- In strict HTTP mode, the page must identify the text backend as
-  `Direct HTTP API`, report CLI fallback as disabled, and hide session/autocompact
-  controls because Hermes CLI sessions are not applicable.
+- The page must identify the text backend as `Direct HTTP API`, report CLI
+  fallback as disabled, and hide session/autocompact controls because external
+  model sessions are not part of the runtime.
 - OCR must remain a separately labeled routing/configuration panel; text HTTP
   status must not imply that OCR uses the same transport.
 - Historical internal counter keys such as `hermes_errors` may remain for

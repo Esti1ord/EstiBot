@@ -625,9 +625,9 @@ def test_admin_ocr_reports_independent_http_readiness_and_legacy_flag(monkeypatc
     assert state["ocr"]["backend_kind"] == "openai_compatible"
     assert state["ocr"]["legacy_hermes"] is False
     assert state["ocr"]["http"] == {"configured": True, "ready": True}
-    assert state["ocr"]["fallback"]["backend"] == "Legacy Hermes CLI"
-    assert state["ocr"]["fallback"]["backend_kind"] == "legacy_hermes"
-    assert state["ocr"]["fallback"]["legacy_hermes"] is True
+    assert state["ocr"]["fallback"]["backend"] == "Unsupported"
+    assert state["ocr"]["fallback"]["backend_kind"] == "unsupported"
+    assert state["ocr"]["fallback"]["legacy_hermes"] is False
     assert state["ocr"]["fallback"]["http"] == {"configured": False, "ready": False}
 
 
