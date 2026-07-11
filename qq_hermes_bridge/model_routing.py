@@ -7,10 +7,18 @@ from dataclasses import dataclass
 from qq_hermes_bridge import config_utils
 
 
+def normalize_text_model_transport(value: object) -> str:
+    """Normalize the text backend while keeping legacy deployments compatible."""
+
+    normalized = str(value or "").strip().lower()
+    return normalized if normalized in {"auto", "http"} else "auto"
+
+
 @dataclass(frozen=True)
 class ModelRoutingConfig:
     """Resolved primary/fallback routes consumed by config and runtime."""
 
+    text_model_transport: str
     primary_model: str
     primary_provider: str
     primary_base_url: str
@@ -46,6 +54,9 @@ def load_model_routing_config() -> ModelRoutingConfig:
     """Resolve all text/OCR route aliases exactly once from the environment."""
 
     return ModelRoutingConfig(
+        text_model_transport=normalize_text_model_transport(
+            os.getenv("TEXT_MODEL_TRANSPORT", "auto")
+        ),
         primary_model=config_utils.env_first(
             *config_utils.PRIMARY_CHAT_MODEL_ENV_NAMES,
             default=config_utils.DEFAULT_PRIMARY_CHAT_MODEL,
@@ -149,4 +160,8 @@ def load_model_routing_config() -> ModelRoutingConfig:
     )
 
 
-__all__ = ["ModelRoutingConfig", "load_model_routing_config"]
+__all__ = [
+    "ModelRoutingConfig",
+    "load_model_routing_config",
+    "normalize_text_model_transport",
+]

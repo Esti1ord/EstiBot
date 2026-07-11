@@ -84,6 +84,7 @@ ONEBOT_ACCESS_TOKEN = os.getenv("ONEBOT_ACCESS_TOKEN", "").strip()
 BRIDGE_INBOUND_TOKEN = os.getenv("BRIDGE_INBOUND_TOKEN", "").strip()
 HERMES_BIN = os.getenv("HERMES_BIN", "/home/roxy/.local/bin/hermes")
 MODEL_ROUTING_CONFIG = model_routing.load_model_routing_config()
+TEXT_MODEL_TRANSPORT = MODEL_ROUTING_CONFIG.text_model_transport
 HERMES_MODEL = MODEL_ROUTING_CONFIG.primary_model
 HERMES_PROVIDER = MODEL_ROUTING_CONFIG.primary_provider
 HERMES_PROVIDER_BASE_URL = MODEL_ROUTING_CONFIG.primary_base_url
@@ -100,7 +101,8 @@ DIRECT_CHAT_MODEL_BASE_URL = MODEL_ROUTING_CONFIG.direct_base_url
 DIRECT_CHAT_MODEL_API_KEY_ENV = MODEL_ROUTING_CONFIG.direct_api_key_env
 HERMES_MODEL_BY_GROUP = MODEL_ROUTING_CONFIG.model_by_group
 HERMES_PROVIDER_BY_GROUP = MODEL_ROUTING_CONFIG.provider_by_group
-HERMES_GROUP_SESSIONS_ENABLED = os.getenv("HERMES_GROUP_SESSIONS_ENABLED", "true").lower() in {"1", "true", "yes"}
+HERMES_GROUP_SESSIONS_CONFIGURED = os.getenv("HERMES_GROUP_SESSIONS_ENABLED", "true").lower() in {"1", "true", "yes"}
+HERMES_GROUP_SESSIONS_ENABLED = HERMES_GROUP_SESSIONS_CONFIGURED and TEXT_MODEL_TRANSPORT != "http"
 HERMES_GROUP_SESSION_PREFIX = os.getenv("HERMES_GROUP_SESSION_PREFIX", "qq-group").strip() or "qq-group"
 HERMES_SESSION_AUTOCOMPACT_ENABLED = os.getenv("HERMES_SESSION_AUTOCOMPACT_ENABLED", "true").lower() in {"1", "true", "yes"}
 HERMES_SESSION_MAX_MESSAGES = int(os.getenv("HERMES_SESSION_MAX_MESSAGES", "80"))
@@ -2389,7 +2391,7 @@ def delete_hermes_session(session_id: str, reason: str) -> bool:
 
 
 def compact_group_hermes_session_if_needed(group_id: int | None) -> bool:
-    if not HERMES_SESSION_AUTOCOMPACT_ENABLED or not HERMES_GROUP_SESSIONS_ENABLED:
+    if not HERMES_SESSION_AUTOCOMPACT_ENABLED or not effective_hermes_group_sessions_enabled():
         return False
     session_name = hermes_session_name_for_group(group_id)
     session_id = hermes_session_id_by_title(session_name)
@@ -2530,7 +2532,7 @@ def build_hermes_cmd(
         model=model,
         provider=provider,
         hermes_bin=HERMES_BIN,
-        group_sessions_enabled=HERMES_GROUP_SESSIONS_ENABLED,
+        group_sessions_enabled=effective_hermes_group_sessions_enabled(),
         group_session_prefix=HERMES_GROUP_SESSION_PREFIX,
         target_group_id=TARGET_GROUP_ID,
         hermes_model=hermes_model_for_group(group_id),
@@ -2746,6 +2748,22 @@ def text_model_http_config(
     }
 
 
+def text_model_http_only() -> bool:
+    """Return whether text generation is forbidden from using Hermes CLI."""
+
+    return model_routing.normalize_text_model_transport(TEXT_MODEL_TRANSPORT) == "http"
+
+
+def effective_hermes_group_sessions_enabled() -> bool:
+    """Group sessions are meaningful only when text generation may use the CLI."""
+
+    return HERMES_GROUP_SESSIONS_ENABLED and not text_model_http_only()
+
+
+def missing_text_http_config_result() -> dict[str, Any]:
+    return {"ok": False, "text": "", "reason": "http_config_missing"}
+
+
 def primary_text_http_config_for_group(group_id: int | None = None) -> dict[str, str] | None:
     return text_model_http_config(
         model=hermes_model_for_group(group_id),
@@ -2904,7 +2922,7 @@ def _hermes_raw_result_from_process(
     if (
         allow_session_bootstrap
         and p.returncode != 0
-        and HERMES_GROUP_SESSIONS_ENABLED
+        and effective_hermes_group_sessions_enabled()
         and use_group_session
         and output_indicates_missing_session(output)
     ):
@@ -2967,6 +2985,8 @@ def run_hermes_fallback_result(
             timeout_s=timeout_s,
             max_reply_chars=max_reply_chars,
         )
+    elif text_model_http_only():
+        result = missing_text_http_config_result()
     else:
         p = run_hermes_cmd(
             build_hermes_cmd(
@@ -3010,6 +3030,8 @@ def run_hermes_raw_result(prompt: str, group_id: int | None = None, use_group_se
             purpose=purpose,
             phase="primary",
         )
+    elif text_model_http_only():
+        primary = missing_text_http_config_result()
     else:
         if use_group_session:
             compact_group_hermes_session_if_needed(group_id)
@@ -3057,6 +3079,12 @@ def run_direct_hermes_raw_result(
         active_provider = http_config.get("provider") or ""
         active_base_url = http_config.get("base_url") or ""
         active_api_key_env = http_config.get("api_key_env") or ""
+    elif text_model_http_only():
+        primary = missing_text_http_config_result()
+        active_model = direct_model_for_group(group_id, strong=strong)
+        active_provider = direct_provider_for_group(group_id)
+        active_base_url = DIRECT_CHAT_MODEL_BASE_URL if direct_transport_override_configured() else HERMES_PROVIDER_BASE_URL
+        active_api_key_env = DIRECT_CHAT_MODEL_API_KEY_ENV if direct_transport_override_configured() else HERMES_API_KEY_ENV
     else:
         model = direct_model_for_group(group_id, strong=strong)
         provider = direct_provider_for_group(group_id)
@@ -4072,7 +4100,7 @@ runtime_stat(
     prometheus_group_id_label_enabled=PROMETHEUS_INCLUDE_GROUP_ID_LABEL,
     context_persist_enabled=CONTEXT_PERSIST_ENABLED,
     proactive_enabled=PROACTIVE_ENABLED,
-    group_sessions_enabled=HERMES_GROUP_SESSIONS_ENABLED,
+    group_sessions_enabled=effective_hermes_group_sessions_enabled(),
     direct_coalesce_window_ms=DIRECT_COALESCE_WINDOW_MS,
 )
 
@@ -4383,8 +4411,9 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             },
             "group_model_override_count": len(HERMES_MODEL_BY_GROUP),
             "group_provider_override_count": len(HERMES_PROVIDER_BY_GROUP),
-            "group_sessions_enabled": HERMES_GROUP_SESSIONS_ENABLED,
-            "session_autocompact_enabled": HERMES_SESSION_AUTOCOMPACT_ENABLED,
+            "text_transport": model_routing.normalize_text_model_transport(TEXT_MODEL_TRANSPORT),
+            "group_sessions_enabled": effective_hermes_group_sessions_enabled(),
+            "session_autocompact_enabled": HERMES_SESSION_AUTOCOMPACT_ENABLED and effective_hermes_group_sessions_enabled(),
         },
         "ocr": {
             **ocr_primary,

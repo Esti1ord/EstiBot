@@ -1,0 +1,206 @@
+import importlib.util
+import os
+from pathlib import Path
+import subprocess
+
+from qq_hermes_bridge import config as bridge_config, model_routing
+
+
+BRIDGE_PATH = Path(__file__).resolve().parents[1] / "bridge.py"
+
+
+def load_bridge_module():
+    original_environ = dict(os.environ)
+    spec = importlib.util.spec_from_file_location("bridge_http_transport_under_test", BRIDGE_PATH)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        os.environ.clear()
+        os.environ.update(original_environ)
+    return module
+
+
+def forbid_cli(*_args, **_kwargs):
+    raise AssertionError("Hermes CLI must not run in strict HTTP text mode")
+
+
+def configure_http_routes(bridge):
+    bridge.TEXT_MODEL_TRANSPORT = "http"
+    bridge.HERMES_MODEL = "primary-model"
+    bridge.HERMES_PROVIDER = "custom"
+    bridge.HERMES_PROVIDER_BASE_URL = "https://primary.invalid/v1"
+    bridge.HERMES_API_KEY_ENV = "PRIMARY_TEST_KEY"
+    bridge.HERMES_MODEL_BY_GROUP = {}
+    bridge.HERMES_PROVIDER_BY_GROUP = {}
+    bridge.HERMES_FALLBACK_ENABLED = True
+    bridge.HERMES_FALLBACK_MODEL = "fallback-model"
+    bridge.HERMES_FALLBACK_PROVIDER = "custom"
+    bridge.HERMES_FALLBACK_PROVIDER_BASE_URL = "https://fallback.invalid/v1"
+    bridge.HERMES_FALLBACK_API_KEY_ENV = "FALLBACK_TEST_KEY"
+    bridge.DIRECT_CHAT_MODEL_PROVIDER = ""
+    bridge.DIRECT_CHAT_MODEL_BASE_URL = ""
+    bridge.DIRECT_CHAT_MODEL_API_KEY_ENV = ""
+
+
+def test_text_transport_normalization_and_typed_config(tmp_path, monkeypatch):
+    assert model_routing.normalize_text_model_transport(" HTTP ") == "http"
+    assert model_routing.normalize_text_model_transport("auto") == "auto"
+    assert model_routing.normalize_text_model_transport("unsupported") == "auto"
+
+    monkeypatch.setenv("TEXT_MODEL_TRANSPORT", "http")
+    monkeypatch.setenv("HERMES_GROUP_SESSIONS_ENABLED", "true")
+    loaded = bridge_config.load_config(tmp_path)
+
+    assert loaded.model_routing.text_model_transport == "http"
+    assert loaded.text_model_transport == "http"
+    assert loaded.hermes_group_sessions_enabled is False
+
+
+def test_strict_http_primary_and_fallback_never_use_cli(monkeypatch):
+    bridge = load_bridge_module()
+    configure_http_routes(bridge)
+    monkeypatch.setattr(bridge.subprocess, "run", forbid_cli)
+    phases = []
+
+    def fake_http(_prompt, *, config, phase, **_kwargs):
+        phases.append((phase, config["model"]))
+        if phase == "primary":
+            return {"ok": False, "text": "", "reason": "http_status"}
+        return {"ok": True, "text": "fallback answer", "reason": ""}
+
+    monkeypatch.setattr(bridge, "run_text_http_result", fake_http)
+
+    result = bridge.run_hermes_raw_result("prompt", group_id=781423661)
+
+    assert result == {"ok": True, "text": "fallback answer", "reason": ""}
+    assert phases == [("primary", "primary-model"), ("fallback", "fallback-model")]
+
+
+def test_strict_http_missing_primary_and_fallback_config_fail_safely(monkeypatch):
+    bridge = load_bridge_module()
+    configure_http_routes(bridge)
+    bridge.HERMES_PROVIDER_BASE_URL = ""
+    bridge.HERMES_API_KEY_ENV = ""
+    bridge.HERMES_FALLBACK_PROVIDER_BASE_URL = ""
+    bridge.HERMES_FALLBACK_API_KEY_ENV = ""
+    monkeypatch.setattr(bridge.subprocess, "run", forbid_cli)
+    monkeypatch.setattr(bridge, "compact_group_hermes_session_if_needed", forbid_cli)
+    monkeypatch.setattr(bridge, "bootstrap_group_session", forbid_cli)
+
+    primary = bridge.run_hermes_raw_result("prompt", group_id=781423661)
+    direct = bridge.run_direct_hermes_raw_result("prompt", group_id=781423661)
+
+    assert primary == {"ok": False, "text": "", "reason": "http_config_missing"}
+    assert direct == {"ok": False, "text": "", "reason": "http_config_missing"}
+
+
+def test_strict_http_direct_proactive_and_summary_paths_use_http(monkeypatch):
+    bridge = load_bridge_module()
+    configure_http_routes(bridge)
+    monkeypatch.setattr(bridge.subprocess, "run", forbid_cli)
+    monkeypatch.setattr(bridge, "compact_group_hermes_session_if_needed", forbid_cli)
+    monkeypatch.setattr(bridge, "bootstrap_group_session", forbid_cli)
+    purposes = []
+
+    def fake_http(_prompt, *, purpose, **_kwargs):
+        purposes.append(purpose)
+        return {"ok": True, "text": "safe http answer", "reason": ""}
+
+    monkeypatch.setattr(bridge, "run_text_http_result", fake_http)
+    monkeypatch.setattr(bridge, "build_proactive_prompt", lambda *_args, **_kwargs: "proactive prompt")
+    monkeypatch.setattr(bridge, "_proactive_output_should_suppress", lambda _text: False)
+    monkeypatch.setattr(bridge, "_proactive_output_repeats_recent_bot_wording", lambda *_args: False)
+
+    direct = bridge.run_direct_hermes_raw_result("direct prompt", group_id=781423661)
+    proactive = bridge.run_proactive_reply({"group_id": 781423661}, ["topic"])
+    summary = bridge.summarize_context_messages(
+        781423661,
+        [{"name": "tester", "text": "message"}],
+    )
+
+    assert direct["text"] == "safe http answer"
+    assert proactive == "safe http answer"
+    assert summary == "safe http answer"
+    assert purposes == ["direct_reply", "proactive_reply", "unknown"]
+
+
+def test_strict_http_direct_empty_output_retry_stays_on_http(monkeypatch):
+    bridge = load_bridge_module()
+    configure_http_routes(bridge)
+    monkeypatch.setattr(bridge.subprocess, "run", forbid_cli)
+    prompts = []
+
+    def fake_http(prompt, **_kwargs):
+        prompts.append(prompt)
+        if len(prompts) == 1:
+            return {"ok": False, "text": "", "reason": "empty_output"}
+        return {"ok": True, "text": "retry answer", "reason": ""}
+
+    monkeypatch.setattr(bridge, "run_text_http_result", fake_http)
+    bridge.HERMES_FALLBACK_ENABLED = False
+
+    result = bridge.generate_direct_reply("direct prompt", group_id=781423661)
+
+    assert result["ok"] is True
+    assert result["reply"] == "retry answer"
+    assert len(prompts) == 2
+    assert "上一轮直接回复生成了空内容" in prompts[1]
+
+
+def test_auto_transport_preserves_cli_compatibility(monkeypatch):
+    bridge = load_bridge_module()
+    configure_http_routes(bridge)
+    bridge.TEXT_MODEL_TRANSPORT = "auto"
+    bridge.HERMES_PROVIDER_BASE_URL = ""
+    bridge.HERMES_API_KEY_ENV = ""
+    bridge.HERMES_FALLBACK_ENABLED = False
+    calls = []
+
+    def fake_run(cmd, **_kwargs):
+        calls.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, stdout="cli answer", stderr="")
+
+    monkeypatch.setattr(bridge.subprocess, "run", fake_run)
+
+    result = bridge.run_hermes_raw_result(
+        "prompt",
+        group_id=781423661,
+        use_group_session=False,
+    )
+
+    assert result == {"ok": True, "text": "cli answer", "reason": ""}
+    assert len(calls) == 1
+    assert calls[0][0] == bridge.HERMES_BIN
+
+
+def test_strict_http_does_not_change_ocr_provider_selection():
+    bridge = load_bridge_module()
+    bridge.TEXT_MODEL_TRANSPORT = "http"
+    bridge.OCR_EXTERNAL_PROVIDER_ALLOWED = True
+    bridge.OCR_PROVIDER = "hermes"
+    bridge.OCR_MODEL = "ocr-model"
+    bridge.OCR_HERMES_PROVIDER = ""
+
+    provider = bridge.build_ocr_provider()
+
+    assert provider.name == "hermes"
+    assert provider.model == "ocr-model"
+    assert provider.provider == ""
+
+
+def test_strict_http_admin_state_disables_effective_sessions(monkeypatch):
+    bridge = load_bridge_module()
+    configure_http_routes(bridge)
+    bridge.HERMES_GROUP_SESSIONS_ENABLED = True
+    bridge.HERMES_SESSION_AUTOCOMPACT_ENABLED = True
+    bridge.ALLOWED_GROUP_IDS = {781423661}
+    bridge.TARGET_GROUP_ID = 781423661
+
+    state = bridge.build_admin_state(781423661)
+
+    assert bridge.effective_hermes_group_sessions_enabled() is False
+    assert state["model_routing"]["text_transport"] == "http"
+    assert state["model_routing"]["group_sessions_enabled"] is False
+    assert state["model_routing"]["session_autocompact_enabled"] is False

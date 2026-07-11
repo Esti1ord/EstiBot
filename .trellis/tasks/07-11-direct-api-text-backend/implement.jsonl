@@ -1,0 +1,5 @@
+{"file":".trellis/spec/backend/error-handling.md","reason":"Implement strict HTTP text transport, safe missing-config failures, and HTTP-only fallback without secret leakage."}
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Keep transport parsing in the shared model-routing configuration boundary and preserve bridge compatibility."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Preserve low-cardinality transport/error observability without URLs, prompts, or API env names."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Trace transport mode through env, typed config, runtime globals, all text consumers, fallback, admin state, and deployment restart."}
+{"file":".trellis/tasks/07-11-direct-api-text-backend/research/text-call-path.md","reason":"Use the audited shared call paths and confirmed complete HTTP configuration."}

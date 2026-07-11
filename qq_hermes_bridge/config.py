@@ -57,6 +57,7 @@ class Config:
     bridge_inbound_token: str
     hermes_bin: str
     model_routing: model_routing.ModelRoutingConfig
+    text_model_transport: str
     hermes_model: str
     hermes_provider: str
     hermes_provider_base_url: str
@@ -277,6 +278,7 @@ def load_config(base_dir: Path | None = None) -> Config:
     bridge_inbound_token = os.getenv("BRIDGE_INBOUND_TOKEN", "").strip()
     hermes_bin = os.getenv("HERMES_BIN", "/home/roxy/.local/bin/hermes")
     resolved_model_routing = model_routing.load_model_routing_config()
+    text_model_transport = resolved_model_routing.text_model_transport
     hermes_model = resolved_model_routing.primary_model
     hermes_provider = resolved_model_routing.primary_provider
     hermes_provider_base_url = resolved_model_routing.primary_base_url
@@ -293,7 +295,10 @@ def load_config(base_dir: Path | None = None) -> Config:
     direct_chat_model_api_key_env = resolved_model_routing.direct_api_key_env
     hermes_model_by_group = resolved_model_routing.model_by_group
     hermes_provider_by_group = resolved_model_routing.provider_by_group
-    hermes_group_sessions_enabled = _bool_env("HERMES_GROUP_SESSIONS_ENABLED", "true")
+    hermes_group_sessions_enabled = (
+        _bool_env("HERMES_GROUP_SESSIONS_ENABLED", "true")
+        and text_model_transport != "http"
+    )
     hermes_group_session_prefix = os.getenv("HERMES_GROUP_SESSION_PREFIX", "qq-group").strip() or "qq-group"
     hermes_session_autocompact_enabled = _bool_env("HERMES_SESSION_AUTOCOMPACT_ENABLED", "true")
     hermes_session_max_messages = int(os.getenv("HERMES_SESSION_MAX_MESSAGES", "80"))
@@ -456,6 +461,7 @@ def load_config(base_dir: Path | None = None) -> Config:
         bridge_inbound_token=bridge_inbound_token,
         hermes_bin=hermes_bin,
         model_routing=resolved_model_routing,
+        text_model_transport=text_model_transport,
         hermes_model=hermes_model,
         hermes_provider=hermes_provider,
         hermes_provider_base_url=hermes_provider_base_url,

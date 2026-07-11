@@ -172,6 +172,7 @@ ONEBOT_ACCESS_TOKEN=<NapCat OneBot HTTP API token，如未设置可留空>
 BRIDGE_INBOUND_TOKEN=<NapCat 上报 bridge 时使用的 token，如未启用可留空>
 HERMES_BIN=/home/roxy/.local/bin/hermes
 HERMES_HOME=/home/roxy/.hermes
+TEXT_MODEL_TRANSPORT=http
 PRIMARY_MODEL_PROVIDER=custom
 PRIMARY_MODEL=deepseekv4
 PRIMARY_MODEL_URL=<custom supplier base url or chat/completions endpoint>
@@ -185,7 +186,7 @@ VICE_IMAGE_MODEL_PROVIDER=custom
 VICE_IMAGE_MODEL=gpt-5.4
 ```
 
-日常切换模型只需要修改 `.env` 中四个模型键并重启 Bridge：`PRIMARY_MODEL`（主对话）、`VICE_MODEL`（对话 fallback）、`PRIMARY_IMAGE_MODEL`（主识图）、`VICE_IMAGE_MODEL`（识图 fallback）。对应的 provider 键分别是 `PRIMARY_MODEL_PROVIDER`、`VICE_MODEL_PROVIDER`、`PRIMARY_IMAGE_MODEL_PROVIDER`、`VICE_IMAGE_MODEL_PROVIDER`，应与模型键放在同一配置块维护。旧别名仍兼容，但建议保持为空，避免优先级遮蔽。主文本 provider 为 `custom`、`model`、`openai`、`openai_compatible`、`openai-gpt`、`axonhub`、`siliconflow` 等 OpenAI-compatible 别名，并且配置了 `PRIMARY_MODEL_URL` / `PRIMARY_MODEL_BASE_URL`（或兼容的 `PRIMARY_CHAT_MODEL_BASE_URL` / `PRIMARY_CHAT_MODEL_URL`）以及 API-key env 名时，Bridge 会直接请求 `/chat/completions`；`PRIMARY_MODEL_APIKEY` 是 raw API-key alias，Bridge 传递变量名本身而不是 secret 值。如果已有自定义通道配置使用 `CUSTOM_CHAT_MODEL_BASE_URL` / `CUSTOM_CHAT_MODEL_URL` / `CUSTOM_PROVIDER_BASE_URL` / `CUSTOM_PROVIDER_URL` 与 `CUSTOM_CHAT_MODEL_API_KEY` / `CUSTOM_CHAT_MODEL_API` / `CUSTOM_API_KEY` 等别名，也会在 canonical primary aliases 未设置时生效。否则继续走 Hermes CLI。URL、API key env 名和值、prompt 和模型输出都不应写进日志、issue、聊天或提交记录。
+日常切换模型只需要修改 `.env` 中四个模型键并重启 Bridge：`PRIMARY_MODEL`（主对话）、`VICE_MODEL`（对话 fallback）、`PRIMARY_IMAGE_MODEL`（主识图）、`VICE_IMAGE_MODEL`（识图 fallback）。对应的 provider 键分别是 `PRIMARY_MODEL_PROVIDER`、`VICE_MODEL_PROVIDER`、`PRIMARY_IMAGE_MODEL_PROVIDER`、`VICE_IMAGE_MODEL_PROVIDER`，应与模型键放在同一配置块维护。旧别名仍兼容，但建议保持为空，避免优先级遮蔽。文本生成建议设置 `TEXT_MODEL_TRANSPORT=http`：所有对话、direct、proactive、摘要和分析调用都只请求 OpenAI-compatible API，缺少 URL/API 配置时安全失败，绝不会改走 Hermes CLI、创建群会话或压缩 Hermes 会话。兼容值 `auto` 保留旧的“HTTP 配置完整时优先 HTTP，否则允许 CLI”行为。主文本 provider 为 `custom`、`model`、`openai`、`openai_compatible`、`openai-gpt`、`axonhub`、`siliconflow` 等 OpenAI-compatible 别名，并且配置了 `PRIMARY_MODEL_URL` / `PRIMARY_MODEL_BASE_URL`（或兼容的 `PRIMARY_CHAT_MODEL_BASE_URL` / `PRIMARY_CHAT_MODEL_URL`）以及 API-key env 名时，Bridge 会直接请求 `/chat/completions`；`PRIMARY_MODEL_APIKEY` 是 raw API-key alias，Bridge 传递变量名本身而不是 secret 值。如果已有自定义通道配置使用 `CUSTOM_CHAT_MODEL_BASE_URL` / `CUSTOM_CHAT_MODEL_URL` / `CUSTOM_PROVIDER_BASE_URL` / `CUSTOM_PROVIDER_URL` 与 `CUSTOM_CHAT_MODEL_API_KEY` / `CUSTOM_CHAT_MODEL_API` / `CUSTOM_API_KEY` 等别名，也会在 canonical primary aliases 未设置时生效。OCR/识图路由不受 `TEXT_MODEL_TRANSPORT` 影响，仍可单独使用 Hermes adapter。URL、API key env 名和值、prompt 和模型输出都不应写进日志、issue、聊天或提交记录。
 
 Direct 回复还可以单独配置 fast/strong lane 覆盖：`DIRECT_FAST_MODEL_ALIAS` 会作为普通 direct 回复的模型覆盖；`DIRECT_STRONG_MODEL_ALIAS` 只在更需要稳态推理的 direct 场景作为模型覆盖使用，包括用户回复机器人消息、当前或被引用消息包含图片/OCR 上下文。strong lane 是 **model-only** 覆盖：provider、provider base URL、API-key env 名、Hermes group session、fallback 身份、timeout 和输出上限都沿用当前 direct 生效配置。`DIRECT_MODEL_TIMEOUT_SECONDS` 和 `DIRECT_MAX_OUTPUT_CHARS` 只覆盖 direct 模型超时和回复输出上限；需要 direct 走独立 OpenAI-compatible 通道时再配置 `DIRECT_CHAT_MODEL_PROVIDER`、`DIRECT_CHAT_MODEL_BASE_URL` 或 `DIRECT_CHAT_MODEL_URL`，以及 `DIRECT_CHAT_MODEL_API_KEY_ENV`（或本地 `.env` 里的 raw key 别名）。这些值为空或 `0` 时完全继承普通主文本路由，不影响 proactive、摘要、命令、OCR 或其它 Hermes 调用；日志/metrics/admin state 只记录是否配置、profile、timeout 和输出上限等安全元数据，不记录模型名、provider URL、API-key env 名、prompt 或输出。
 

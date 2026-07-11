@@ -49,6 +49,7 @@ responses.
 Runtime globals in `qq_hermes_bridge/runtime.py`:
 
 ```python
+TEXT_MODEL_TRANSPORT: str
 HERMES_MODEL: str
 HERMES_PROVIDER: str
 HERMES_PROVIDER_BASE_URL: str
@@ -87,6 +88,7 @@ Runtime/config helper signatures:
 ```python
 @dataclass(frozen=True)
 class ModelRoutingConfig:
+    text_model_transport: str
     primary_model: str
     primary_provider: str
     primary_base_url: str
@@ -102,6 +104,7 @@ class ModelRoutingConfig:
     # Additional URL/API/group/direct/Hermes-provider fields omitted here.
 
 def load_model_routing_config() -> ModelRoutingConfig: ...
+def normalize_text_model_transport(value: object) -> str: ...
 def env_first(*names: str, default: str = "") -> str: ...
 def env_name_if_set(*names: str) -> str: ...
 def hermes_model_for_group(group_id: int | None) -> str: ...
@@ -224,6 +227,19 @@ OCR env precedence:
 
 Behavior contracts:
 
+- `TEXT_MODEL_TRANSPORT=http` is strict: all bot text generation uses the
+  configured OpenAI-compatible HTTP primary/fallback routes. Missing HTTP
+  configuration returns `http_config_missing`; primary/fallback/direct/retry,
+  proactive, summary, and test text paths must never execute `hermes chat`,
+  bootstrap/continue a Hermes session, or compact a Hermes session.
+- `TEXT_MODEL_TRANSPORT=auto` preserves compatibility: use HTTP when complete,
+  otherwise the historical Hermes CLI/session path may run.
+- Strict HTTP transport disables effective Hermes group sessions and session
+  autocompaction in runtime, typed config, and admin state. The configured raw
+  session preference may be retained separately, but it is not effective while
+  strict HTTP transport is active.
+- Text transport does not control OCR. `PRIMARY_IMAGE_MODEL_PROVIDER=hermes`
+  may continue using `HermesVisionProvider` independently.
 - `qq_hermes_bridge.model_routing.load_model_routing_config()` is the only
   model-route env parser used by production runtime and `config.load_config()`.
   It owns primary/fallback text, per-group overrides, direct fast/strong routing,
@@ -318,6 +334,13 @@ instead of exposing provider details or rotating raw provider errors.
 
 | Condition | Expected behavior |
 |---|---|
+| `TEXT_MODEL_TRANSPORT=http` and primary HTTP config is complete | Call primary HTTP directly; never invoke CLI/session helpers |
+| Strict HTTP primary fails and fallback HTTP config is complete | Call fallback HTTP only |
+| Strict HTTP primary or fallback URL/API config is missing | Return safe `http_config_missing`; never fall back to CLI |
+| Strict HTTP direct reply produces empty output and retries | Retry through HTTP only |
+| Strict HTTP mode with `HERMES_GROUP_SESSIONS_ENABLED=true` | Effective session and autocompact state is false |
+| Strict HTTP text mode with Hermes OCR provider | Text uses HTTP; OCR remains Hermes-backed |
+| `TEXT_MODEL_TRANSPORT=auto` with incomplete HTTP config | Preserve the legacy CLI compatibility path |
 | Runtime and typed config load the same environment | Runtime globals and `Config` compatibility fields equal the corresponding shared `ModelRoutingConfig` fields |
 | A canonical model slot and one or more compatibility aliases are all non-empty | Use the canonical slot |
 | `.env.example` is validated | Every key appears once; only the four canonical daily model slots have non-empty model defaults |
@@ -361,6 +384,8 @@ instead of exposing provider details or rotating raw provider errors.
 - Good: `runtime.py` and `config.load_config()` both consume one shared loader;
   changing `PRIMARY_IMAGE_MODEL` changes both `OCR_MODEL` and
   `Config.ocr_model` after restart.
+- Good: strict HTTP primary fails, HTTP fallback succeeds, and a test makes
+  `subprocess.run` raise if any CLI call is attempted.
 - Good: primary text provider is `custom`, URL/API env are configured, and the
   runtime uses direct HTTP with logs containing only status/reason, booleans,
   lengths, purpose/phase, and duration.
@@ -384,6 +409,8 @@ instead of exposing provider details or rotating raw provider errors.
 - Bad: resolving model/provider/URL/API aliases again in `runtime.py` or
   `config.py`, or keeping conflicting non-empty canonical and compatibility
   model values in the maintained local `.env`.
+- Bad: treating strict HTTP as “HTTP preferred” and silently starting Hermes CLI
+  when a URL/API key is missing or an HTTP request fails.
 - Bad: using a display/vendor label other than the supported `官方` alias as
   `PRIMARY_CHAT_MODEL_PROVIDER` or `VICE_CHAT_MODEL_PROVIDER` when Hermes CLI
   does not know that identifier.
@@ -402,6 +429,17 @@ instead of exposing provider details or rotating raw provider errors.
   - `.env.example` has unique keys and only four non-empty daily model slots;
   - tests remain deterministic with a populated local `.env` and when canonical
     route values are explicitly masked;
+  - `TEXT_MODEL_TRANSPORT` normalizes to `http` / `auto`, and strict HTTP makes
+    typed-config group sessions ineffective.
+- `tests/test_text_transport_http.py` must assert:
+  - primary/fallback/direct/proactive/summary and direct empty-output retry use
+    HTTP only while `subprocess.run`, session bootstrap, and compaction are
+    forbidden;
+  - missing primary/fallback HTTP config returns `http_config_missing`;
+  - admin state reports `text_transport=http`, group sessions disabled, and
+    session autocompaction disabled;
+  - `auto` retains CLI compatibility;
+  - strict text transport does not change Hermes OCR provider selection.
   - primary/vice text aliases win over legacy `HERMES_*` names, including
     `PRIMARY_MODEL` / `VICE_MODEL` precedence before `PRIMARY_CHAT_MODEL` /
     `VICE_CHAT_MODEL`;
@@ -458,6 +496,10 @@ instead of exposing provider details or rotating raw provider errors.
 ##### Wrong
 
 ```python
+# Strict HTTP must not degrade into CLI.
+if http_config is None:
+    return run_hermes_cmd(build_hermes_cmd(prompt))
+
 # Duplicates the model-routing parser and can drift from typed config.
 HERMES_MODEL = env_first("PRIMARY_MODEL", "PRIMARY_CHAT_MODEL", "HERMES_MODEL")
 OCR_MODEL = env_first("PRIMARY_IMAGE_MODEL", "PRIMARY_OCR_MODEL", "OCR_MODEL")
@@ -471,6 +513,12 @@ ocr_api_key_env = os.getenv("PRIMARY_OCR_MODEL_API", os.getenv("OCR_API_KEY_ENV"
 ##### Correct
 
 ```python
+# Strict HTTP reports configuration failure and leaves CLI unreachable.
+if http_config is not None:
+    return run_text_http_result(prompt, config=http_config)
+if text_model_http_only():
+    return {"ok": False, "text": "", "reason": "http_config_missing"}
+
 # Resolve every text/direct/OCR route once, then preserve compatibility names.
 MODEL_ROUTING_CONFIG = model_routing.load_model_routing_config()
 HERMES_MODEL = MODEL_ROUTING_CONFIG.primary_model
