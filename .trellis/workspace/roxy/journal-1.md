@@ -354,3 +354,36 @@ Reduced the gitignored local env from 59 to 33 active assignments without changi
 ### Next Steps
 
 - None - task complete
+
+
+## Session 11: Use direct API for all bot text generation
+
+**Date**: 2026-07-11
+**Task**: Use direct API for all bot text generation
+**Branch**: `main`
+
+### Summary
+
+Enforced strict HTTP-only text generation for primary, fallback, direct, proactive, summary and retry paths; preserved OCR independence; verified 472 tests and a successful live HTTP smoke request.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `0d1aa4b` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

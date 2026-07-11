@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 10
+- **Total Sessions**: 11
 - **Last Active**: 2026-07-11
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~356 | Active |
+| `journal-1.md` | ~389 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 11 | 2026-07-11 | Use direct API for all bot text generation | `0d1aa4b` | `main` |
 | 10 | 2026-07-11 | Clean unused local env variables | `d548b3e` | `main` |
 | 9 | 2026-07-11 | Unify model and OCR configuration | `9518682` | `main` |
 | 8 | 2026-07-11 | Fix OCR and review project design | `968297a` | `main` |
