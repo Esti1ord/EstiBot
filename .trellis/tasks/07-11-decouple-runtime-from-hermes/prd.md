@@ -31,7 +31,7 @@ Hermes CLI, Hermes sessions, Hermes skills, or files under `~/.hermes`.
 
 ## Acceptance Criteria
 
-- [ ] Active text generation calls provider-neutral APIs; new business logic
+- [x] Active text generation calls provider-neutral APIs; new business logic
       contains no calls to `run_hermes*`.
 - [ ] Direct and proactive factual questions can invoke a real SearchProvider
       without Hermes or a locally installed skill.
@@ -121,4 +121,3 @@ keep ordinary chat on the fast path.
 3. HTTP OCR migration — OCR integration tests pass, then commit.
 4. Hermes runtime removal and neutral naming — full suite, compile, config, and
    repository audit pass, then commit.
-

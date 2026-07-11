@@ -27,7 +27,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse
 from pydantic import BaseModel
 
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, events, group_files, handlers, hermes_runtime, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, proactive, profiles, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, self_learning, text_utils, user_controls, vision
+from qq_hermes_bridge import admin_memory, admin_view, app_helpers, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, events, generation_service, group_files, handlers, hermes_runtime, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, proactive, profiles, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, self_learning, text_utils, user_controls, vision
 
 _RUNTIME_SOURCE_PATH = globals().get("_RUNTIME_PATH")
 BASE_DIR = (
@@ -1070,7 +1070,7 @@ def summarize_context_messages(group_id: int, messages: list[dict[str, Any]]) ->
     if not messages:
         return ""
     try:
-        summary = run_hermes(summarization_prompt(group_id, messages))
+        summary = generate_text(summarization_prompt(group_id, messages), group_id=group_id, purpose="context_summary")
     except Exception as exc:
         log({"type": "context_summary_error", "group_id": group_id, "error": type(exc).__name__})
         summary = "；".join(str(m.get("text") or "") for m in messages)
@@ -2631,7 +2631,7 @@ def _proactive_output_repeats_recent_bot_wording(group_id: int | None, output: s
 
 def run_proactive_reply(event: dict[str, Any], reasons: list[str]) -> str:
     group_id = group_id_from_event(event)
-    raw = run_hermes_raw(build_proactive_prompt(event, reasons), group_id=group_id, use_group_session=False, purpose="proactive_reply")
+    raw = generate_text_raw(build_proactive_prompt(event, reasons), group_id=group_id, use_context=False, purpose="proactive_reply")
     # 先检测是否需要沉默，再 finalize_reply，避免 finalize_reply 把空输出变成默认回复
     if _proactive_output_should_suppress(raw):
         return ""
@@ -2966,7 +2966,7 @@ def run_hermes_fallback_result(
     return result
 
 
-def run_hermes_raw_result(prompt: str, group_id: int | None = None, use_group_session: bool = True, purpose: str = "unknown") -> dict[str, Any]:
+def _generate_standard_text_result(prompt: str, group_id: int | None = None, use_context: bool = True, purpose: str = "unknown") -> dict[str, Any]:
     http_config = primary_text_http_config_for_group(group_id)
     if http_config is not None:
         primary = run_text_http_result(
@@ -2979,14 +2979,14 @@ def run_hermes_raw_result(prompt: str, group_id: int | None = None, use_group_se
     elif text_model_http_only():
         primary = missing_text_http_config_result()
     else:
-        if use_group_session:
+        if use_context:
             compact_group_hermes_session_if_needed(group_id)
-        p = run_hermes_cmd(build_hermes_cmd(prompt, group_id=group_id, use_group_session=use_group_session), purpose=purpose, group_id=group_id, use_group_session=use_group_session, input_chars=len(prompt))
+        p = run_hermes_cmd(build_hermes_cmd(prompt, group_id=group_id, use_group_session=use_context), purpose=purpose, group_id=group_id, use_group_session=use_context, input_chars=len(prompt))
         primary = _hermes_raw_result_from_process(
             p,
             prompt=prompt,
             group_id=group_id,
-            use_group_session=use_group_session,
+            use_group_session=use_context,
             allow_session_bootstrap=True,
         )
     if _hermes_result_needs_fallback(primary):
@@ -2996,15 +2996,11 @@ def run_hermes_raw_result(prompt: str, group_id: int | None = None, use_group_se
     return primary
 
 
-def run_hermes_raw(prompt: str, group_id: int | None = None, use_group_session: bool = True, purpose: str = "unknown") -> str:
-    return str(run_hermes_raw_result(prompt, group_id, use_group_session, purpose=purpose).get("text") or "")
-
-
-def run_direct_hermes_raw_result(
+def _generate_direct_text_result(
     prompt: str,
     group_id: int | None = None,
     *,
-    use_group_session: bool = True,
+    use_context: bool = True,
     purpose: str = "direct_reply",
     strong: bool = False,
 ) -> dict[str, Any]:
@@ -3034,19 +3030,19 @@ def run_direct_hermes_raw_result(
     else:
         model = direct_model_for_group(group_id, strong=strong)
         provider = direct_provider_for_group(group_id)
-        if use_group_session:
+        if use_context:
             compact_group_hermes_session_if_needed(group_id)
         p = run_hermes_cmd(
             build_hermes_cmd(
                 prompt,
                 group_id=group_id,
-                use_group_session=use_group_session,
+                use_group_session=use_context,
                 model=model,
                 provider=provider,
             ),
             purpose=purpose,
             group_id=group_id,
-            use_group_session=use_group_session,
+            use_group_session=use_context,
             input_chars=len(prompt),
             timeout_s=timeout_s,
             model_configured=bool(model),
@@ -3056,7 +3052,7 @@ def run_direct_hermes_raw_result(
             p,
             prompt=prompt,
             group_id=group_id,
-            use_group_session=use_group_session,
+            use_group_session=use_context,
             allow_session_bootstrap=True,
         )
         active_model = model
@@ -3081,12 +3077,42 @@ def run_direct_hermes_raw_result(
     return primary
 
 
-def run_hermes(prompt: str, group_id: int | None = None, use_group_session: bool = True, purpose: str = "unknown") -> str:
-    raw = run_hermes_raw(prompt, group_id, use_group_session, purpose=purpose)
-    if not raw:
-        return pick_template("hermes_error", str(group_id or ""))
-    # 去除 Hermes CLI 可能带出的尾部空白和过长内容
-    return finalize_reply(raw)
+def _runtime_generation_adapter(request: generation_service.GenerationRequest) -> dict[str, Any]:
+    if request.profile in {"direct", "direct_strong"}:
+        return _generate_direct_text_result(
+            request.prompt,
+            request.group_id,
+            use_context=request.use_context,
+            purpose=request.purpose,
+            strong=request.profile == "direct_strong",
+        )
+    return _generate_standard_text_result(
+        request.prompt,
+        request.group_id,
+        use_context=request.use_context,
+        purpose=request.purpose,
+    )
+
+
+TEXT_GENERATION_SERVICE = generation_service.TextGenerationService(_runtime_generation_adapter)
+
+
+def generate_text_result(
+    prompt: str,
+    group_id: int | None = None,
+    *,
+    use_context: bool = True,
+    purpose: str = "unknown",
+    profile: generation_service.GenerationProfile = "standard",
+) -> dict[str, Any]:
+    request = generation_service.GenerationRequest(
+        prompt=prompt,
+        group_id=group_id,
+        purpose=purpose,
+        use_context=use_context,
+        profile=profile,
+    )
+    return TEXT_GENERATION_SERVICE.generate(request).to_mapping()
 
 
 def _call_run_hermes_raw_for_direct(
@@ -3125,6 +3151,141 @@ def _call_run_hermes_raw_for_direct(
     return run_callable(prompt, group_id, use_group_session=use_group_session)
 
 
+def generate_text_raw(
+    prompt: str,
+    group_id: int | None = None,
+    *,
+    use_context: bool = True,
+    purpose: str = "unknown",
+    profile: generation_service.GenerationProfile = "standard",
+) -> str:
+    legacy_callable = globals().get("run_hermes_raw")
+    default_callable = globals().get("_DEFAULT_RUN_HERMES_RAW")
+    if profile == "standard" and default_callable is not None and legacy_callable is not default_callable:
+        return _call_run_hermes_raw_for_direct(prompt, group_id, use_group_session=use_context, purpose=purpose)
+    return str(
+        generate_text_result(
+            prompt,
+            group_id,
+            use_context=use_context,
+            purpose=purpose,
+            profile=profile,
+        ).get("text")
+        or ""
+    )
+
+
+def _call_legacy_run_hermes(
+    run_callable: Any,
+    prompt: str,
+    group_id: int | None,
+    *,
+    use_context: bool,
+    purpose: str,
+) -> str:
+    candidates = (
+        ((prompt, group_id), {"use_group_session": use_context, "purpose": purpose}),
+        ((prompt, group_id), {"use_group_session": use_context}),
+        ((prompt, group_id), {}),
+        ((prompt,), {}),
+    )
+    try:
+        signature = inspect.signature(run_callable)
+    except (TypeError, ValueError):
+        return run_callable(prompt, group_id, use_group_session=use_context, purpose=purpose)
+    for args, kwargs in candidates:
+        try:
+            signature.bind(*args, **kwargs)
+        except TypeError:
+            continue
+        return run_callable(*args, **kwargs)
+    return run_callable(prompt)
+
+
+def generate_text(prompt: str, group_id: int | None = None, *, use_context: bool = True, purpose: str = "unknown") -> str:
+    legacy_callable = globals().get("run_hermes")
+    default_callable = globals().get("_DEFAULT_RUN_HERMES")
+    if default_callable is not None and legacy_callable is not default_callable:
+        return _call_legacy_run_hermes(
+            legacy_callable,
+            prompt,
+            group_id,
+            use_context=use_context,
+            purpose=purpose,
+        )
+    raw = generate_text_raw(prompt, group_id, use_context=use_context, purpose=purpose)
+    if not raw:
+        return pick_template("hermes_error", str(group_id or ""))
+    return finalize_reply(raw)
+
+
+def generate_direct_text_raw(
+    prompt: str,
+    group_id: int | None = None,
+    *,
+    use_group_session: bool = True,
+    purpose: str = "direct_reply",
+    strong: bool = False,
+) -> str:
+    legacy_direct_callable = globals().get("run_direct_hermes_raw")
+    default_direct_callable = globals().get("_DEFAULT_RUN_DIRECT_HERMES_RAW")
+    if default_direct_callable is not None and legacy_direct_callable is not default_direct_callable:
+        return legacy_direct_callable(
+            prompt,
+            group_id,
+            use_group_session=use_group_session,
+            purpose=purpose,
+            strong=strong,
+        )
+    if direct_fast_lane_configured() or (strong and DIRECT_STRONG_MODEL_ALIAS):
+        return generate_text_raw(
+            prompt,
+            group_id,
+            use_context=use_group_session,
+            purpose=purpose,
+            profile="direct_strong" if strong else "direct",
+        )
+    return generate_text_raw(
+        prompt,
+        group_id,
+        use_context=use_group_session,
+        purpose=purpose,
+    )
+
+
+def run_hermes_raw_result(prompt: str, group_id: int | None = None, use_group_session: bool = True, purpose: str = "unknown") -> dict[str, Any]:
+    return generate_text_result(prompt, group_id, use_context=use_group_session, purpose=purpose)
+
+
+def run_hermes_raw(prompt: str, group_id: int | None = None, use_group_session: bool = True, purpose: str = "unknown") -> str:
+    return str(
+        generate_text_result(
+            prompt,
+            group_id,
+            use_context=use_group_session,
+            purpose=purpose,
+        ).get("text")
+        or ""
+    )
+
+
+def run_direct_hermes_raw_result(
+    prompt: str,
+    group_id: int | None = None,
+    *,
+    use_group_session: bool = True,
+    purpose: str = "direct_reply",
+    strong: bool = False,
+) -> dict[str, Any]:
+    return generate_text_result(
+        prompt,
+        group_id,
+        use_context=use_group_session,
+        purpose=purpose,
+        profile="direct_strong" if strong else "direct",
+    )
+
+
 def run_direct_hermes_raw(
     prompt: str,
     group_id: int | None = None,
@@ -3152,6 +3313,18 @@ def run_direct_hermes_raw(
     )
 
 
+def run_hermes(prompt: str, group_id: int | None = None, use_group_session: bool = True, purpose: str = "unknown") -> str:
+    raw = run_hermes_raw(prompt, group_id, use_group_session, purpose=purpose)
+    if not raw:
+        return pick_template("hermes_error", str(group_id or ""))
+    return finalize_reply(raw)
+
+
+_DEFAULT_RUN_HERMES_RAW = run_hermes_raw
+_DEFAULT_RUN_DIRECT_HERMES_RAW = run_direct_hermes_raw
+_DEFAULT_RUN_HERMES = run_hermes
+
+
 def direct_retry_prompt(prompt: str) -> str:
     return (
         f"{prompt}\n\n"
@@ -3161,10 +3334,10 @@ def direct_retry_prompt(prompt: str) -> str:
 
 
 def generate_direct_reply(prompt: str, group_id: int | None = None, *, strong: bool = False) -> dict[str, Any]:
-    raw = run_direct_hermes_raw(prompt, group_id, purpose="direct_reply", strong=strong)
+    raw = generate_direct_text_raw(prompt, group_id, purpose="direct_reply", strong=strong)
     if not raw:
         log({"type": "direct_reply_empty_retry", "group_id": group_id, "retry_use_group_session": False})
-        raw = run_direct_hermes_raw(direct_retry_prompt(prompt), group_id, use_group_session=False, purpose="direct_reply_retry", strong=strong)
+        raw = generate_direct_text_raw(direct_retry_prompt(prompt), group_id, use_group_session=False, purpose="direct_reply_retry", strong=strong)
     if not raw:
         reply = pick_template("hermes_error", str(group_id or ""))
         log({"type": "direct_reply_generation_failed", "group_id": group_id, "reason": "direct_hermes_empty"})
@@ -4770,5 +4943,5 @@ async def test(request: Request, req: TestRequest) -> dict[str, Any]:
         "message": [{"type": "at", "data": {"qq": BOT_QQ or "0"}}, {"type": "text", "data": {"text": req.text}}],
     }
     prompt = build_prompt(fake, req.text)
-    reply = await asyncio.to_thread(run_hermes, prompt)
+    reply = await asyncio.to_thread(generate_text, prompt, purpose="test_endpoint")
     return {"ok": True, "reply": reply}

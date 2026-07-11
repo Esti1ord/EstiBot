@@ -622,6 +622,109 @@ result = model_client.run_openai_compatible_chat_completion(prompt, ...)
 
 ---
 
+## Scenario: Provider-neutral text generation service
+
+### 1. Scope / Trigger
+
+- Trigger: changing business-facing text generation calls for direct replies,
+  proactive replies, context summaries, test endpoints, or future tool/search
+  orchestration.
+- Why: business logic must depend on a stable generation contract rather than
+  Hermes-named functions or a specific HTTP/CLI transport.
+
+### 2. Signatures
+
+```python
+GenerationProfile = Literal["standard", "direct", "direct_strong"]
+
+@dataclass(frozen=True)
+class GenerationRequest:
+    prompt: str
+    group_id: int | None = None
+    purpose: str = "unknown"
+    use_context: bool = True
+    profile: GenerationProfile = "standard"
+
+@dataclass(frozen=True)
+class GenerationResult:
+    ok: bool
+    text: str
+    reason: str = ""
+    metadata: dict[str, Any] | None = None
+
+class TextGenerationService:
+    def generate(self, request: GenerationRequest) -> GenerationResult: ...
+```
+
+Runtime entry points are `generate_text_result()`, `generate_text_raw()`,
+`generate_text()`, and `generate_direct_text_raw()`.
+
+### 3. Contracts
+
+- Direct, proactive, summary, and internal test business paths call neutral
+  `generate_*` functions.
+- `profile=standard` uses the normal primary/group route;
+  `profile=direct|direct_strong` uses direct routing and preserves fast/strong
+  selection rules.
+- `use_context` controls legacy group-session use only while the compatibility
+  adapter exists; HTTP generation remains stateless.
+- `GenerationResult.from_mapping()` must never treat empty text as success and
+  must preserve safe extra result fields as metadata.
+- `run_hermes*` functions are temporary compatibility wrappers only. New
+  business code and new tests must not introduce calls to them.
+
+### 4. Validation & Error Matrix
+
+| Condition | Expected behavior |
+|---|---|
+| Adapter returns successful non-empty text | `GenerationResult.ok=true` |
+| Adapter returns `ok=true` with empty text | Normalize to `ok=false` |
+| Standard profile | Use standard primary/group/fallback route |
+| Direct profile | Use direct route when configured |
+| Direct strong profile | Apply strong model alias without changing provider/fallback semantics |
+| `use_context=false` in legacy mode | Do not continue/bootstrap a group session |
+| Legacy wrapper is monkeypatched | Compatibility path must not recurse indefinitely |
+
+### 5. Good/Base/Bad Cases
+
+- Good: `run_proactive_reply()` calls `generate_text_raw(...,
+  purpose="proactive_reply", use_context=False)`.
+- Base: an older test monkeypatches `run_hermes_raw`; compatibility forwarding
+  works temporarily without becoming the production business path.
+- Bad: new search or reply orchestration calls `run_hermes_raw()` directly.
+
+### 6. Tests Required
+
+- `tests/test_generation_service_module.py` must cover request forwarding,
+  result normalization, metadata preservation, and empty-output handling.
+- Runtime tests must cover all generation profiles and prove active direct,
+  proactive, summary, and test routes use neutral functions.
+- Compatibility tests must cover wrappers around original legacy callables and
+  prove no infinite recursion.
+- Existing direct fast/strong, fallback, session, and strict HTTP suites remain
+  required until the legacy adapter is removed.
+
+### 7. Wrong vs Correct
+
+#### Wrong
+
+```python
+raw = run_hermes_raw(prompt, group_id=group_id)
+```
+
+#### Correct
+
+```python
+raw = generate_text_raw(
+    prompt,
+    group_id=group_id,
+    purpose="proactive_reply",
+    use_context=False,
+)
+```
+
+---
+
 ## API Error Responses
 
 The bridge does not expose provider or env-resolution failure details directly

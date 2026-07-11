@@ -152,7 +152,100 @@ def test_strict_http_direct_proactive_and_summary_paths_use_http(monkeypatch):
     assert direct["text"] == "safe http answer"
     assert proactive == "safe http answer"
     assert summary == "safe http answer"
-    assert purposes == ["direct_reply", "proactive_reply", "unknown"]
+    assert purposes == ["direct_reply", "proactive_reply", "context_summary"]
+
+
+def test_active_generation_callers_use_neutral_apis(monkeypatch):
+    bridge = load_bridge_module()
+    calls = []
+
+    monkeypatch.setattr(bridge, "run_hermes", forbid_cli)
+    monkeypatch.setattr(bridge, "run_hermes_raw", forbid_cli)
+    monkeypatch.setattr(bridge, "run_direct_hermes_raw", forbid_cli)
+    monkeypatch.setattr(
+        bridge,
+        "generate_direct_text_raw",
+        lambda prompt, group_id=None, **kwargs: calls.append(("direct", prompt, group_id, kwargs)) or "direct answer",
+    )
+    monkeypatch.setattr(
+        bridge,
+        "generate_text_raw",
+        lambda prompt, group_id=None, **kwargs: calls.append(("raw", prompt, group_id, kwargs)) or "proactive answer",
+    )
+    monkeypatch.setattr(
+        bridge,
+        "generate_text",
+        lambda prompt, group_id=None, **kwargs: calls.append(("text", prompt, group_id, kwargs)) or "summary answer",
+    )
+    monkeypatch.setattr(bridge, "build_proactive_prompt", lambda *_args, **_kwargs: "proactive prompt")
+    monkeypatch.setattr(bridge, "_proactive_output_should_suppress", lambda _text: False)
+    monkeypatch.setattr(bridge, "_proactive_output_repeats_recent_bot_wording", lambda *_args: False)
+
+    direct = bridge.generate_direct_reply("direct prompt", group_id=1079839771)
+    proactive = bridge.run_proactive_reply({"group_id": 1079839771}, ["topic"])
+    summary = bridge.summarize_context_messages(1079839771, [{"name": "tester", "text": "message"}])
+
+    assert direct["reply"] == "direct answer"
+    assert proactive == "proactive answer"
+    assert summary == "summary answer"
+    assert [call[0] for call in calls] == ["direct", "raw", "text"]
+    assert calls[1][3]["purpose"] == "proactive_reply"
+    assert calls[1][3]["use_context"] is False
+    assert calls[2][3]["purpose"] == "context_summary"
+
+
+def test_generate_text_result_routes_neutral_profiles(monkeypatch):
+    bridge = load_bridge_module()
+    calls = []
+
+    monkeypatch.setattr(
+        bridge,
+        "_generate_standard_text_result",
+        lambda prompt, group_id=None, **kwargs: calls.append(("standard", prompt, group_id, kwargs)) or {"ok": True, "text": "standard", "reason": ""},
+    )
+    monkeypatch.setattr(
+        bridge,
+        "_generate_direct_text_result",
+        lambda prompt, group_id=None, **kwargs: calls.append(("direct", prompt, group_id, kwargs)) or {"ok": True, "text": "direct", "reason": ""},
+    )
+
+    standard = bridge.generate_text_result("one", 1, purpose="summary")
+    strong = bridge.generate_text_result("two", 2, use_context=False, purpose="direct", profile="direct_strong")
+
+    assert standard["text"] == "standard"
+    assert strong["text"] == "direct"
+    assert calls == [
+        ("standard", "one", 1, {"use_context": True, "purpose": "summary"}),
+        ("direct", "two", 2, {"use_context": False, "purpose": "direct", "strong": True}),
+    ]
+
+
+def test_neutral_apis_tolerate_legacy_wrappers_around_original_callables(monkeypatch):
+    bridge = load_bridge_module()
+    calls = []
+    original_raw = bridge.run_hermes_raw
+    original_direct = bridge.run_direct_hermes_raw
+    original_text = bridge.run_hermes
+
+    monkeypatch.setattr(
+        bridge,
+        "generate_text_result",
+        lambda prompt, group_id=None, **kwargs: calls.append((prompt, group_id, kwargs))
+        or {"ok": True, "text": "wrapped answer", "reason": ""},
+    )
+    monkeypatch.setattr(bridge, "run_hermes_raw", lambda *args, **kwargs: original_raw(*args, **kwargs))
+    assert bridge.generate_text_raw("raw", 1, use_context=False, purpose="raw_test") == "wrapped answer"
+
+    monkeypatch.setattr(bridge, "run_direct_hermes_raw", lambda *args, **kwargs: original_direct(*args, **kwargs))
+    assert bridge.generate_direct_text_raw("direct", 2, use_group_session=False, purpose="direct_test") == "wrapped answer"
+
+    monkeypatch.setattr(bridge, "run_hermes", lambda *args, **kwargs: original_text(*args, **kwargs))
+    assert bridge.generate_text("text", 3, use_context=False, purpose="text_test") == "wrapped answer"
+    assert calls == [
+        ("raw", 1, {"use_context": False, "purpose": "raw_test"}),
+        ("direct", 2, {"use_context": False, "purpose": "direct_test"}),
+        ("text", 3, {"use_context": False, "purpose": "text_test"}),
+    ]
 
 
 def test_strict_http_direct_empty_output_retry_stays_on_http(monkeypatch):
