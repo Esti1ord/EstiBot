@@ -387,3 +387,36 @@ Enforced strict HTTP-only text generation for primary, fallback, direct, proacti
 ### Next Steps
 
 - None - task complete
+
+
+## Session 12: Adapt admin for direct HTTP backend
+
+**Date**: 2026-07-11
+**Task**: Adapt admin for direct HTTP backend
+**Branch**: `main`
+
+### Summary
+
+Updated /admin and /admin/state for strict Direct HTTP API routing, added content-safe readiness booleans, hid inapplicable session controls, kept OCR independent, added regressions, passed 473 tests, restarted and smoke-tested port 18765.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `240eef2` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
