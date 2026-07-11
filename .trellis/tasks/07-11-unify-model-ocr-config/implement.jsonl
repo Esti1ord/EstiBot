@@ -1,0 +1,6 @@
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Preserve bridge.py runtime-global compatibility while moving parsing into a focused configuration object."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Preserve model/OCR alias precedence, fallback identity, and secret-safe API env-name contracts."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Apply clean-checkout and regression-testing expectations."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Trace env values through typed config, runtime globals, providers, docs, and deployment restart."}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Eliminate duplicated model-routing parsing instead of adding a third config path."}
+{"file":".trellis/tasks/07-11-unify-model-ocr-config/research/current-config.md","reason":"Use the redacted current alias-conflict findings and chosen canonical four-key convention."}

@@ -85,6 +85,23 @@ DIRECT_GENERATION_FAILURE_NOTICE: str
 Runtime/config helper signatures:
 
 ```python
+@dataclass(frozen=True)
+class ModelRoutingConfig:
+    primary_model: str
+    primary_provider: str
+    primary_base_url: str
+    primary_api_key_env: str
+    fallback_model: str
+    fallback_provider: str
+    direct_fast_model_alias: str
+    direct_strong_model_alias: str
+    primary_image_model: str
+    primary_image_provider: str
+    fallback_image_model: str
+    fallback_image_provider: str
+    # Additional URL/API/group/direct/Hermes-provider fields omitted here.
+
+def load_model_routing_config() -> ModelRoutingConfig: ...
 def env_first(*names: str, default: str = "") -> str: ...
 def env_name_if_set(*names: str) -> str: ...
 def hermes_model_for_group(group_id: int | None) -> str: ...
@@ -164,6 +181,9 @@ runtime fields one-to-one using lowercase names, for example `hermes_model`,
 `hermes_fallback_provider_base_url`, `hermes_fallback_api_key_env`,
 `ocr_hermes_provider`, `ocr_api_key_env`,
 `ocr_fallback_hermes_provider`, and `ocr_fallback_api_key_env`.
+`Config.model_routing` stores the resolved `ModelRoutingConfig`; the historical
+flat fields are compatibility mirrors of that object, not independent parsing
+results.
 
 #### 3. Contracts
 
@@ -204,6 +224,19 @@ OCR env precedence:
 
 Behavior contracts:
 
+- `qq_hermes_bridge.model_routing.load_model_routing_config()` is the only
+  model-route env parser used by production runtime and `config.load_config()`.
+  It owns primary/fallback text, per-group overrides, direct fast/strong routing,
+  and primary/fallback OCR routing. Do not repeat those `env_first()` / API-env
+  resolution chains in `runtime.py` or `config.py`.
+- Maintained `.env` files use four canonical daily model slots:
+  `PRIMARY_MODEL`, `VICE_MODEL`, `PRIMARY_IMAGE_MODEL`, and
+  `VICE_IMAGE_MODEL`. Their matching canonical provider/URL/API families should
+  be kept in the same model-routing block. Compatibility aliases remain
+  supported but should be empty when a canonical slot is maintained.
+- `runtime.py` initializes `MODEL_ROUTING_CONFIG` once and copies its resolved
+  values into the historical uppercase globals. Those globals remain
+  monkeypatch-compatible for legacy tests and the `bridge.py` exec namespace.
 - Groups not listed in `HERMES_MODEL_BY_GROUP` / `HERMES_PROVIDER_BY_GROUP`
   use the resolved primary text block. They do not inherit the vice/fallback
   block for normal traffic.
@@ -285,6 +318,9 @@ instead of exposing provider details or rotating raw provider errors.
 
 | Condition | Expected behavior |
 |---|---|
+| Runtime and typed config load the same environment | Runtime globals and `Config` compatibility fields equal the corresponding shared `ModelRoutingConfig` fields |
+| A canonical model slot and one or more compatibility aliases are all non-empty | Use the canonical slot |
+| `.env.example` is validated | Every key appears once; only the four canonical daily model slots have non-empty model defaults |
 | `PRIMARY_MODEL` / `PRIMARY_CHAT_MODEL` and `HERMES_MODEL` are all set | Use `PRIMARY_MODEL` |
 | `PRIMARY_MODEL_PROVIDER` / `PRIMARY_CHAT_MODEL_PROVIDER` and `HERMES_PROVIDER` are all set | Use `PRIMARY_MODEL_PROVIDER` |
 | `CUSTOM_CHAT_MODEL_*` / `CUSTOM_PROVIDER_*` and `HERMES_*` text URL/API aliases are both set | Use the custom-channel aliases for primary direct HTTP config, because they are more specific than legacy Hermes aliases |
@@ -322,6 +358,9 @@ instead of exposing provider details or rotating raw provider errors.
 - Good: `PRIMARY_MODEL` / `PRIMARY_MODEL_PROVIDER` and legacy
   `HERMES_*` are both present; runtime uses the primary aliases, while
   `HERMES_MODEL_BY_GROUP` changes only the targeted group.
+- Good: `runtime.py` and `config.load_config()` both consume one shared loader;
+  changing `PRIMARY_IMAGE_MODEL` changes both `OCR_MODEL` and
+  `Config.ocr_model` after restart.
 - Good: primary text provider is `custom`, URL/API env are configured, and the
   runtime uses direct HTTP with logs containing only status/reason, booleans,
   lengths, purpose/phase, and duration.
@@ -342,6 +381,9 @@ instead of exposing provider details or rotating raw provider errors.
   runtime stays compatible and fallback still works.
 - Bad: setting `VICE_CHAT_MODEL` / `VICE_CHAT_MODEL_PROVIDER` and expecting all
   normal traffic to use them. The vice block is fallback-only.
+- Bad: resolving model/provider/URL/API aliases again in `runtime.py` or
+  `config.py`, or keeping conflicting non-empty canonical and compatibility
+  model values in the maintained local `.env`.
 - Bad: using a display/vendor label other than the supported `官方` alias as
   `PRIMARY_CHAT_MODEL_PROVIDER` or `VICE_CHAT_MODEL_PROVIDER` when Hermes CLI
   does not know that identifier.
@@ -355,6 +397,11 @@ instead of exposing provider details or rotating raw provider errors.
 #### 6. Tests Required
 
 - `tests/test_config_utils_module.py` must assert:
+  - one shared `ModelRoutingConfig` loader drives runtime globals and typed
+    `Config` compatibility fields for text, group, direct, and OCR routes;
+  - `.env.example` has unique keys and only four non-empty daily model slots;
+  - tests remain deterministic with a populated local `.env` and when canonical
+    route values are explicitly masked;
   - primary/vice text aliases win over legacy `HERMES_*` names, including
     `PRIMARY_MODEL` / `VICE_MODEL` precedence before `PRIMARY_CHAT_MODEL` /
     `VICE_CHAT_MODEL`;
@@ -411,6 +458,10 @@ instead of exposing provider details or rotating raw provider errors.
 ##### Wrong
 
 ```python
+# Duplicates the model-routing parser and can drift from typed config.
+HERMES_MODEL = env_first("PRIMARY_MODEL", "PRIMARY_CHAT_MODEL", "HERMES_MODEL")
+OCR_MODEL = env_first("PRIMARY_IMAGE_MODEL", "PRIMARY_OCR_MODEL", "OCR_MODEL")
+
 # Gives legacy/fallback precedence over aliases and copies a secret value.
 hermes_model = os.getenv("HERMES_MODEL", os.getenv("PRIMARY_CHAT_MODEL", ""))
 hermes_provider = os.getenv("HERMES_FALLBACK_PROVIDER", os.getenv("HERMES_PROVIDER", ""))
@@ -420,6 +471,11 @@ ocr_api_key_env = os.getenv("PRIMARY_OCR_MODEL_API", os.getenv("OCR_API_KEY_ENV"
 ##### Correct
 
 ```python
+# Resolve every text/direct/OCR route once, then preserve compatibility names.
+MODEL_ROUTING_CONFIG = model_routing.load_model_routing_config()
+HERMES_MODEL = MODEL_ROUTING_CONFIG.primary_model
+OCR_MODEL = MODEL_ROUTING_CONFIG.primary_image_model
+
 # Resolve aliases first, keep vice config fallback-only, and pass env names only.
 hermes_model = _env_first("PRIMARY_MODEL", "PRIMARY_CHAT_MODEL", "HERMES_MODEL", default="deepseekv4")
 hermes_provider = _env_first("PRIMARY_MODEL_PROVIDER", "PRIMARY_CHAT_MODEL_PROVIDER", "HERMES_PROVIDER", default="custom")

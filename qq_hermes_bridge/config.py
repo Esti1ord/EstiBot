@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from qq_hermes_bridge import config_utils, content_analysis_log, runtime_stats, self_learning, vision
+from qq_hermes_bridge import config_utils, content_analysis_log, model_routing, runtime_stats, self_learning, vision
 
 STYLE_HINTS = [
     "像群友随口接话，短一点，不要端着。",
@@ -35,6 +35,8 @@ REPLY_TEMPLATES = {
     ],
 }
 
+ModelRoutingConfig = model_routing.ModelRoutingConfig
+
 
 @dataclass
 class Config:
@@ -54,6 +56,7 @@ class Config:
     onebot_access_token: str
     bridge_inbound_token: str
     hermes_bin: str
+    model_routing: model_routing.ModelRoutingConfig
     hermes_model: str
     hermes_provider: str
     hermes_provider_base_url: str
@@ -252,13 +255,6 @@ def _env_first(*names: str, default: str = "") -> str:
     return config_utils.env_first(*names, default=default)
 
 
-def _api_key_env_name(*, explicit_names: tuple[str, ...], raw_names: tuple[str, ...]) -> str:
-    raw_name = config_utils.env_name_if_set(*raw_names)
-    if raw_name:
-        return raw_name
-    return _env_first(*explicit_names)
-
-
 def load_config(base_dir: Path | None = None) -> Config:
     resolved_base_dir = Path(base_dir).resolve() if base_dir is not None else Path(__file__).resolve().parent.parent
     log_dir = resolved_base_dir / "logs"
@@ -280,25 +276,23 @@ def load_config(base_dir: Path | None = None) -> Config:
     onebot_access_token = os.getenv("ONEBOT_ACCESS_TOKEN", "").strip()
     bridge_inbound_token = os.getenv("BRIDGE_INBOUND_TOKEN", "").strip()
     hermes_bin = os.getenv("HERMES_BIN", "/home/roxy/.local/bin/hermes")
-    hermes_model = _env_first(*config_utils.PRIMARY_CHAT_MODEL_ENV_NAMES, default=config_utils.DEFAULT_PRIMARY_CHAT_MODEL)
-    hermes_provider = _env_first(*config_utils.PRIMARY_CHAT_PROVIDER_ENV_NAMES, default=config_utils.DEFAULT_PRIMARY_CHAT_PROVIDER)
-    hermes_provider_base_url = _env_first(*config_utils.PRIMARY_CHAT_PROVIDER_URL_ENV_NAMES)
-    hermes_api_key_env = config_utils.api_key_env_name_from_groups(config_utils.PRIMARY_CHAT_API_KEY_ENV_GROUPS)
-    hermes_fallback_enabled = config_utils.parse_bool(os.getenv("HERMES_FALLBACK_ENABLED", "true"))
-    hermes_fallback_model = _env_first(*config_utils.FALLBACK_CHAT_MODEL_ENV_NAMES, default=config_utils.DEFAULT_FALLBACK_CHAT_MODEL)
-    hermes_fallback_provider = _env_first(*config_utils.FALLBACK_CHAT_PROVIDER_ENV_NAMES, default=config_utils.DEFAULT_FALLBACK_CHAT_PROVIDER)
-    hermes_fallback_provider_base_url = _env_first(*config_utils.FALLBACK_CHAT_PROVIDER_URL_ENV_NAMES)
-    hermes_fallback_api_key_env = config_utils.api_key_env_name_from_groups(config_utils.FALLBACK_CHAT_API_KEY_ENV_GROUPS)
-    direct_fast_model_alias = _env_first("DIRECT_FAST_MODEL_ALIAS", default="")
-    direct_strong_model_alias = _env_first("DIRECT_STRONG_MODEL_ALIAS", default="")
-    direct_chat_model_provider = _env_first("DIRECT_CHAT_MODEL_PROVIDER", default="")
-    direct_chat_model_base_url = _env_first("DIRECT_CHAT_MODEL_URL", "DIRECT_CHAT_MODEL_BASE_URL")
-    direct_chat_model_api_key_env = _api_key_env_name(
-        explicit_names=("DIRECT_CHAT_MODEL_API_KEY_ENV",),
-        raw_names=("DIRECT_CHAT_MODEL_API_KEY", "DIRECT_CHAT_MODEL_API"),
-    )
-    hermes_model_by_group = config_utils.parse_group_str_map(os.getenv("HERMES_MODEL_BY_GROUP", ""))
-    hermes_provider_by_group = config_utils.parse_group_str_map(os.getenv("HERMES_PROVIDER_BY_GROUP", ""))
+    resolved_model_routing = model_routing.load_model_routing_config()
+    hermes_model = resolved_model_routing.primary_model
+    hermes_provider = resolved_model_routing.primary_provider
+    hermes_provider_base_url = resolved_model_routing.primary_base_url
+    hermes_api_key_env = resolved_model_routing.primary_api_key_env
+    hermes_fallback_enabled = resolved_model_routing.fallback_enabled
+    hermes_fallback_model = resolved_model_routing.fallback_model
+    hermes_fallback_provider = resolved_model_routing.fallback_provider
+    hermes_fallback_provider_base_url = resolved_model_routing.fallback_base_url
+    hermes_fallback_api_key_env = resolved_model_routing.fallback_api_key_env
+    direct_fast_model_alias = resolved_model_routing.direct_fast_model_alias
+    direct_strong_model_alias = resolved_model_routing.direct_strong_model_alias
+    direct_chat_model_provider = resolved_model_routing.direct_provider
+    direct_chat_model_base_url = resolved_model_routing.direct_base_url
+    direct_chat_model_api_key_env = resolved_model_routing.direct_api_key_env
+    hermes_model_by_group = resolved_model_routing.model_by_group
+    hermes_provider_by_group = resolved_model_routing.provider_by_group
     hermes_group_sessions_enabled = _bool_env("HERMES_GROUP_SESSIONS_ENABLED", "true")
     hermes_group_session_prefix = os.getenv("HERMES_GROUP_SESSION_PREFIX", "qq-group").strip() or "qq-group"
     hermes_session_autocompact_enabled = _bool_env("HERMES_SESSION_AUTOCOMPACT_ENABLED", "true")
@@ -312,7 +306,7 @@ def load_config(base_dir: Path | None = None) -> Config:
         direct_prompt_profile = "rich"
     direct_prompt_total_budget_chars = max(0, int(os.getenv("DIRECT_PROMPT_TOTAL_BUDGET_CHARS", "6500")))
     hermes_timeout = int(os.getenv("HERMES_TIMEOUT", "180"))
-    direct_model_timeout_seconds = max(0, int(os.getenv("DIRECT_MODEL_TIMEOUT_SECONDS", "0")))
+    direct_model_timeout_seconds = resolved_model_routing.direct_timeout_seconds
     min_seconds_between_replies = float(os.getenv("MIN_SECONDS_BETWEEN_REPLIES", "2"))
     context_max_messages = int(os.getenv("CONTEXT_MAX_MESSAGES", "20"))
     context_summary_max = int(os.getenv("CONTEXT_SUMMARY_MAX", "30"))
@@ -330,14 +324,14 @@ def load_config(base_dir: Path | None = None) -> Config:
     max_pending_direct_replies = int(os.getenv("MAX_PENDING_DIRECT_REPLIES", str(max(20, max_pending_replies))))
     direct_coalesce_window_ms = max(0, int(os.getenv("DIRECT_COALESCE_WINDOW_MS", "0")))
     max_reply_chars = int(os.getenv("MAX_REPLY_CHARS", "450"))
-    direct_max_output_chars = max(0, int(os.getenv("DIRECT_MAX_OUTPUT_CHARS", "0")))
+    direct_max_output_chars = resolved_model_routing.direct_max_output_chars
     punctuation_style_enabled = _bool_env("PUNCTUATION_STYLE_ENABLED", "false")
     skip_unclear_mentions = os.getenv("SKIP_UNCLEAR_MENTIONS", "true").lower() not in {"0", "false", "no"}
     context_persist_enabled = _bool_env("CONTEXT_PERSIST_ENABLED", "false")
     context_cache_file = Path(os.getenv("CONTEXT_CACHE_FILE", str(resolved_base_dir / "logs" / "recent_context.jsonl")))
     ocr_enabled = config_utils.parse_bool(os.getenv("OCR_ENABLED", "false"))
     ocr_trigger_mode = os.getenv("OCR_TRIGGER_MODE", "direct_only").strip() or "direct_only"
-    ocr_provider = _env_first(*config_utils.PRIMARY_OCR_PROVIDER_ENV_NAMES, default=config_utils.DEFAULT_PRIMARY_OCR_PROVIDER)
+    ocr_provider = resolved_model_routing.primary_image_provider
     ocr_external_provider_allowed = config_utils.parse_bool(os.getenv("OCR_EXTERNAL_PROVIDER_ALLOWED", "false"))
     ocr_max_images_per_message = int(os.getenv("OCR_MAX_IMAGES_PER_MESSAGE", "2"))
     ocr_max_bytes_per_image = int(os.getenv("OCR_MAX_BYTES_PER_IMAGE", "6291456"))
@@ -351,16 +345,16 @@ def load_config(base_dir: Path | None = None) -> Config:
     ocr_persist_text_in_context = config_utils.parse_bool(os.getenv("OCR_PERSIST_TEXT_IN_CONTEXT", "false"))
     ocr_log_text = config_utils.parse_bool(os.getenv("OCR_LOG_TEXT", "false"))
     ocr_log_image_urls = config_utils.parse_bool(os.getenv("OCR_LOG_IMAGE_URLS", "false"))
-    ocr_model = _env_first(*config_utils.PRIMARY_OCR_MODEL_ENV_NAMES, default=config_utils.DEFAULT_PRIMARY_OCR_MODEL)
-    ocr_hermes_provider = _env_first(*config_utils.PRIMARY_OCR_HERMES_PROVIDER_ENV_NAMES)
-    ocr_provider_base_url = _env_first(*config_utils.PRIMARY_OCR_PROVIDER_URL_ENV_NAMES)
-    ocr_api_key_env = config_utils.api_key_env_name_from_groups(config_utils.PRIMARY_OCR_API_KEY_ENV_GROUPS)
-    ocr_fallback_enabled = config_utils.parse_bool(os.getenv("OCR_FALLBACK_ENABLED", "true"))
-    ocr_fallback_provider = _env_first(*config_utils.FALLBACK_OCR_PROVIDER_ENV_NAMES, default=config_utils.DEFAULT_FALLBACK_OCR_PROVIDER)
-    ocr_fallback_model = _env_first(*config_utils.FALLBACK_OCR_MODEL_ENV_NAMES, default=config_utils.DEFAULT_FALLBACK_OCR_MODEL)
-    ocr_fallback_hermes_provider = _env_first(*config_utils.FALLBACK_OCR_HERMES_PROVIDER_ENV_NAMES)
-    ocr_fallback_provider_base_url = _env_first(*config_utils.FALLBACK_OCR_PROVIDER_URL_ENV_NAMES)
-    ocr_fallback_api_key_env = config_utils.api_key_env_name_from_groups(config_utils.FALLBACK_OCR_API_KEY_ENV_GROUPS)
+    ocr_model = resolved_model_routing.primary_image_model
+    ocr_hermes_provider = resolved_model_routing.primary_image_hermes_provider
+    ocr_provider_base_url = resolved_model_routing.primary_image_base_url
+    ocr_api_key_env = resolved_model_routing.primary_image_api_key_env
+    ocr_fallback_enabled = resolved_model_routing.fallback_image_enabled
+    ocr_fallback_provider = resolved_model_routing.fallback_image_provider
+    ocr_fallback_model = resolved_model_routing.fallback_image_model
+    ocr_fallback_hermes_provider = resolved_model_routing.fallback_image_hermes_provider
+    ocr_fallback_provider_base_url = resolved_model_routing.fallback_image_base_url
+    ocr_fallback_api_key_env = resolved_model_routing.fallback_image_api_key_env
     ocr_image_prompt = os.getenv("OCR_IMAGE_PROMPT", vision.DEFAULT_IMAGE_PROMPT).strip() or vision.DEFAULT_IMAGE_PROMPT
     ocr_context_group_ids = content_analysis_log.parse_group_ids(os.getenv("OCR_CONTEXT_GROUP_IDS", ""))
     ocr_max_concurrent_tasks = max(1, int(os.getenv("OCR_MAX_CONCURRENT_TASKS", "2")))
@@ -461,6 +455,7 @@ def load_config(base_dir: Path | None = None) -> Config:
         onebot_access_token=onebot_access_token,
         bridge_inbound_token=bridge_inbound_token,
         hermes_bin=hermes_bin,
+        model_routing=resolved_model_routing,
         hermes_model=hermes_model,
         hermes_provider=hermes_provider,
         hermes_provider_base_url=hermes_provider_base_url,
@@ -614,6 +609,7 @@ def load_config(base_dir: Path | None = None) -> Config:
 
 __all__ = [
     "Config",
+    "ModelRoutingConfig",
     "REPLY_TEMPLATES",
     "STYLE_HINTS",
     "env_list",

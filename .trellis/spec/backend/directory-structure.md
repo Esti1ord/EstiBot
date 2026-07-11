@@ -20,6 +20,7 @@ qq-hermes/
 ├── qq_hermes_bridge/
 │   ├── runtime.py            # FastAPI app, routes, queue workers, runtime globals
 │   ├── config.py             # typed flat Config loader scaffold
+│   ├── model_routing.py       # single-source typed text/direct/OCR routing loader
 │   ├── metrics.py            # dependency-free Prometheus text exporter
 │   ├── app_helpers.py        # request auth and health response helpers
 │   ├── handlers.py           # routing decisions
@@ -35,6 +36,8 @@ qq-hermes/
 ## Module Organization
 
 - Put new reusable business logic in focused `qq_hermes_bridge/*.py` modules.
+- Keep text/direct/OCR env alias parsing in `model_routing.py`; `runtime.py` and
+  `config.py` consume its resolved object and must not maintain duplicate chains.
 - Keep root `bridge.py` thin. Do not add runtime logic there.
 - Keep FastAPI routes and global runtime state in `qq_hermes_bridge/runtime.py`
   until an app-context refactor replaces the current globals.

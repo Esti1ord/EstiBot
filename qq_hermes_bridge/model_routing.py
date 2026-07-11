@@ -1,0 +1,152 @@
+"""Typed single-source loader for text and image model routing."""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+
+from qq_hermes_bridge import config_utils
+
+
+@dataclass(frozen=True)
+class ModelRoutingConfig:
+    """Resolved primary/fallback routes consumed by config and runtime."""
+
+    primary_model: str
+    primary_provider: str
+    primary_base_url: str
+    primary_api_key_env: str
+    fallback_enabled: bool
+    fallback_model: str
+    fallback_provider: str
+    fallback_base_url: str
+    fallback_api_key_env: str
+    model_by_group: dict[int, str]
+    provider_by_group: dict[int, str]
+    direct_fast_model_alias: str
+    direct_strong_model_alias: str
+    direct_provider: str
+    direct_base_url: str
+    direct_api_key_env: str
+    direct_timeout_seconds: int
+    direct_max_output_chars: int
+    primary_image_provider: str
+    primary_image_model: str
+    primary_image_hermes_provider: str
+    primary_image_base_url: str
+    primary_image_api_key_env: str
+    fallback_image_enabled: bool
+    fallback_image_provider: str
+    fallback_image_model: str
+    fallback_image_hermes_provider: str
+    fallback_image_base_url: str
+    fallback_image_api_key_env: str
+
+
+def load_model_routing_config() -> ModelRoutingConfig:
+    """Resolve all text/OCR route aliases exactly once from the environment."""
+
+    return ModelRoutingConfig(
+        primary_model=config_utils.env_first(
+            *config_utils.PRIMARY_CHAT_MODEL_ENV_NAMES,
+            default=config_utils.DEFAULT_PRIMARY_CHAT_MODEL,
+        ),
+        primary_provider=config_utils.env_first(
+            *config_utils.PRIMARY_CHAT_PROVIDER_ENV_NAMES,
+            default=config_utils.DEFAULT_PRIMARY_CHAT_PROVIDER,
+        ),
+        primary_base_url=config_utils.env_first(
+            *config_utils.PRIMARY_CHAT_PROVIDER_URL_ENV_NAMES
+        ),
+        primary_api_key_env=config_utils.api_key_env_name_from_groups(
+            config_utils.PRIMARY_CHAT_API_KEY_ENV_GROUPS
+        ),
+        fallback_enabled=config_utils.parse_bool(
+            os.getenv("HERMES_FALLBACK_ENABLED", "true")
+        ),
+        fallback_model=config_utils.env_first(
+            *config_utils.FALLBACK_CHAT_MODEL_ENV_NAMES,
+            default=config_utils.DEFAULT_FALLBACK_CHAT_MODEL,
+        ),
+        fallback_provider=config_utils.env_first(
+            *config_utils.FALLBACK_CHAT_PROVIDER_ENV_NAMES,
+            default=config_utils.DEFAULT_FALLBACK_CHAT_PROVIDER,
+        ),
+        fallback_base_url=config_utils.env_first(
+            *config_utils.FALLBACK_CHAT_PROVIDER_URL_ENV_NAMES
+        ),
+        fallback_api_key_env=config_utils.api_key_env_name_from_groups(
+            config_utils.FALLBACK_CHAT_API_KEY_ENV_GROUPS
+        ),
+        model_by_group=config_utils.parse_group_str_map(
+            os.getenv("HERMES_MODEL_BY_GROUP", "")
+        ),
+        provider_by_group=config_utils.parse_group_str_map(
+            os.getenv("HERMES_PROVIDER_BY_GROUP", "")
+        ),
+        direct_fast_model_alias=config_utils.env_first(
+            "DIRECT_FAST_MODEL_ALIAS", default=""
+        ),
+        direct_strong_model_alias=config_utils.env_first(
+            "DIRECT_STRONG_MODEL_ALIAS", default=""
+        ),
+        direct_provider=config_utils.env_first(
+            "DIRECT_CHAT_MODEL_PROVIDER", default=""
+        ),
+        direct_base_url=config_utils.env_first(
+            "DIRECT_CHAT_MODEL_URL", "DIRECT_CHAT_MODEL_BASE_URL"
+        ),
+        direct_api_key_env=config_utils.api_key_env_name_from_groups(
+            (
+                (
+                    ("DIRECT_CHAT_MODEL_API_KEY_ENV",),
+                    ("DIRECT_CHAT_MODEL_API_KEY", "DIRECT_CHAT_MODEL_API"),
+                ),
+            )
+        ),
+        direct_timeout_seconds=max(
+            0, int(os.getenv("DIRECT_MODEL_TIMEOUT_SECONDS", "0"))
+        ),
+        direct_max_output_chars=max(
+            0, int(os.getenv("DIRECT_MAX_OUTPUT_CHARS", "0"))
+        ),
+        primary_image_provider=config_utils.env_first(
+            *config_utils.PRIMARY_OCR_PROVIDER_ENV_NAMES,
+            default=config_utils.DEFAULT_PRIMARY_OCR_PROVIDER,
+        ),
+        primary_image_model=config_utils.env_first(
+            *config_utils.PRIMARY_OCR_MODEL_ENV_NAMES,
+            default=config_utils.DEFAULT_PRIMARY_OCR_MODEL,
+        ),
+        primary_image_hermes_provider=config_utils.env_first(
+            *config_utils.PRIMARY_OCR_HERMES_PROVIDER_ENV_NAMES
+        ),
+        primary_image_base_url=config_utils.env_first(
+            *config_utils.PRIMARY_OCR_PROVIDER_URL_ENV_NAMES
+        ),
+        primary_image_api_key_env=config_utils.api_key_env_name_from_groups(
+            config_utils.PRIMARY_OCR_API_KEY_ENV_GROUPS
+        ),
+        fallback_image_enabled=config_utils.parse_bool(
+            os.getenv("OCR_FALLBACK_ENABLED", "true")
+        ),
+        fallback_image_provider=config_utils.env_first(
+            *config_utils.FALLBACK_OCR_PROVIDER_ENV_NAMES,
+            default=config_utils.DEFAULT_FALLBACK_OCR_PROVIDER,
+        ),
+        fallback_image_model=config_utils.env_first(
+            *config_utils.FALLBACK_OCR_MODEL_ENV_NAMES,
+            default=config_utils.DEFAULT_FALLBACK_OCR_MODEL,
+        ),
+        fallback_image_hermes_provider=config_utils.env_first(
+            *config_utils.FALLBACK_OCR_HERMES_PROVIDER_ENV_NAMES
+        ),
+        fallback_image_base_url=config_utils.env_first(
+            *config_utils.FALLBACK_OCR_PROVIDER_URL_ENV_NAMES
+        ),
+        fallback_image_api_key_env=config_utils.api_key_env_name_from_groups(
+            config_utils.FALLBACK_OCR_API_KEY_ENV_GROUPS
+        ),
+    )
+
+
+__all__ = ["ModelRoutingConfig", "load_model_routing_config"]

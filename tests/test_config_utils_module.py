@@ -1,6 +1,25 @@
+import importlib.util
 import os
+from pathlib import Path
 
-from qq_hermes_bridge import config as bridge_config, config_utils
+from qq_hermes_bridge import config as bridge_config, config_utils, model_routing
+
+
+BRIDGE_PATH = Path(__file__).resolve().parents[1] / "bridge.py"
+
+
+def load_bridge_module():
+    original_environ = dict(os.environ)
+    spec = importlib.util.spec_from_file_location("bridge_config_under_test", BRIDGE_PATH)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        for name in set(os.environ) - set(original_environ):
+            del os.environ[name]
+        os.environ.update(original_environ)
+    return module
 
 
 def test_parse_bool_accepts_true_values_and_false_values():
@@ -33,6 +52,154 @@ def test_env_name_if_set_returns_the_first_nonempty_env_name(monkeypatch):
 
     assert config_utils.env_name_if_set("FIRST_NAME", "SECOND_NAME") == "SECOND_NAME"
     assert config_utils.env_name_if_set("MISSING_NAME") == ""
+
+
+def test_canonical_model_slots_drive_shared_config_and_runtime(tmp_path, monkeypatch):
+    canonical = {
+        "PRIMARY_MODEL": "canonical-primary-text",
+        "PRIMARY_MODEL_PROVIDER": "canonical-primary-provider",
+        "VICE_MODEL": "canonical-fallback-text",
+        "VICE_MODEL_PROVIDER": "canonical-fallback-provider",
+        "PRIMARY_IMAGE_MODEL": "canonical-primary-image",
+        "PRIMARY_IMAGE_MODEL_PROVIDER": "canonical-primary-image-provider",
+        "VICE_IMAGE_MODEL": "canonical-fallback-image",
+        "VICE_IMAGE_MODEL_PROVIDER": "canonical-fallback-image-provider",
+    }
+    compatibility = {
+        "PRIMARY_CHAT_MODEL": "ignored-primary-text",
+        "PRIMARY_CHAT_MODEL_PROVIDER": "ignored-primary-provider",
+        "HERMES_MODEL": "ignored-legacy-text",
+        "HERMES_PROVIDER": "ignored-legacy-provider",
+        "VICE_CHAT_MODEL": "ignored-fallback-text",
+        "VICE_CHAT_MODEL_PROVIDER": "ignored-fallback-provider",
+        "PRIMARY_OCR_MODEL": "ignored-primary-image",
+        "PRIMARY_OCR_MODEL_PROVIDER": "ignored-primary-image-provider",
+        "IMAGE_MODEL": "ignored-image-model",
+        "IMAGE_MODEL_PROVIDER": "ignored-image-provider",
+        "OCR_MODEL": "ignored-legacy-image",
+        "OCR_PROVIDER": "ignored-legacy-image-provider",
+        "VICE_OCR_MODEL": "ignored-fallback-image",
+        "VICE_OCR_MODEL_PROVIDER": "ignored-fallback-image-provider",
+        "OCR_FALLBACK_MODEL": "ignored-legacy-fallback-image",
+        "OCR_FALLBACK_PROVIDER": "ignored-legacy-fallback-image-provider",
+    }
+    for name, value in {**canonical, **compatibility}.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.setenv("GROUP_IDS", "975805598")
+
+    routing = model_routing.load_model_routing_config()
+    loaded = bridge_config.load_config(tmp_path)
+    bridge = load_bridge_module()
+
+    assert (
+        routing.primary_model,
+        routing.fallback_model,
+        routing.primary_image_model,
+        routing.fallback_image_model,
+    ) == (
+        "canonical-primary-text",
+        "canonical-fallback-text",
+        "canonical-primary-image",
+        "canonical-fallback-image",
+    )
+    assert loaded.model_routing == routing
+    assert (
+        loaded.hermes_model,
+        loaded.hermes_fallback_model,
+        loaded.ocr_model,
+        loaded.ocr_fallback_model,
+    ) == (
+        routing.primary_model,
+        routing.fallback_model,
+        routing.primary_image_model,
+        routing.fallback_image_model,
+    )
+    assert (
+        bridge.HERMES_MODEL,
+        bridge.HERMES_FALLBACK_MODEL,
+        bridge.OCR_MODEL,
+        bridge.OCR_FALLBACK_MODEL,
+    ) == (
+        routing.primary_model,
+        routing.fallback_model,
+        routing.primary_image_model,
+        routing.fallback_image_model,
+    )
+    assert bridge.HERMES_PROVIDER == routing.primary_provider
+    assert bridge.HERMES_FALLBACK_PROVIDER == routing.fallback_provider
+    assert bridge.OCR_PROVIDER == routing.primary_image_provider
+    assert bridge.OCR_FALLBACK_PROVIDER == routing.fallback_image_provider
+
+
+def test_shared_model_routing_includes_direct_route_fields(tmp_path, monkeypatch):
+    monkeypatch.setenv("GROUP_IDS", "975805598")
+    monkeypatch.setenv("DIRECT_FAST_MODEL_ALIAS", "fast-model")
+    monkeypatch.setenv("DIRECT_STRONG_MODEL_ALIAS", "strong-model")
+    monkeypatch.setenv("DIRECT_CHAT_MODEL_PROVIDER", "openai_compatible")
+    monkeypatch.setenv("DIRECT_CHAT_MODEL_URL", "https://direct.example.test/v1")
+    monkeypatch.setenv("DIRECT_CHAT_MODEL_API", "dummy-direct-secret")
+    monkeypatch.setenv("DIRECT_MODEL_TIMEOUT_SECONDS", "17")
+    monkeypatch.setenv("DIRECT_MAX_OUTPUT_CHARS", "321")
+
+    loaded = bridge_config.load_config(tmp_path)
+    bridge = load_bridge_module()
+    routing = loaded.model_routing
+
+    assert routing.direct_fast_model_alias == "fast-model"
+    assert routing.direct_strong_model_alias == "strong-model"
+    assert routing.direct_provider == "openai_compatible"
+    assert routing.direct_base_url == "https://direct.example.test/v1"
+    assert routing.direct_api_key_env == "DIRECT_CHAT_MODEL_API"
+    assert routing.direct_timeout_seconds == 17
+    assert routing.direct_max_output_chars == 321
+    assert loaded.direct_fast_model_alias == routing.direct_fast_model_alias
+    assert loaded.direct_strong_model_alias == routing.direct_strong_model_alias
+    assert loaded.direct_chat_model_provider == routing.direct_provider
+    assert loaded.direct_chat_model_base_url == routing.direct_base_url
+    assert loaded.direct_chat_model_api_key_env == routing.direct_api_key_env
+    assert bridge.DIRECT_FAST_MODEL_ALIAS == routing.direct_fast_model_alias
+    assert bridge.DIRECT_STRONG_MODEL_ALIAS == routing.direct_strong_model_alias
+    assert bridge.DIRECT_CHAT_MODEL_PROVIDER == routing.direct_provider
+    assert bridge.DIRECT_CHAT_MODEL_BASE_URL == routing.direct_base_url
+    assert bridge.DIRECT_CHAT_MODEL_API_KEY_ENV == routing.direct_api_key_env
+    assert bridge.DIRECT_MODEL_TIMEOUT_SECONDS == routing.direct_timeout_seconds
+    assert bridge.DIRECT_MAX_OUTPUT_CHARS == routing.direct_max_output_chars
+
+
+def test_env_example_has_unique_keys_and_only_canonical_daily_model_values():
+    env_path = Path(__file__).resolve().parents[1] / ".env.example"
+    entries = [
+        line.split("=", 1)
+        for line in env_path.read_text(encoding="utf-8").splitlines()
+        if line and not line.startswith("#") and "=" in line
+    ]
+    keys = [key for key, _value in entries]
+    values = dict(entries)
+
+    assert len(keys) == len(set(keys))
+    assert all(
+        values[name]
+        for name in (
+            "PRIMARY_MODEL",
+            "VICE_MODEL",
+            "PRIMARY_IMAGE_MODEL",
+            "VICE_IMAGE_MODEL",
+        )
+    )
+    assert all(
+        values[name] == ""
+        for name in (
+            "PRIMARY_CHAT_MODEL",
+            "HERMES_MODEL",
+            "VICE_CHAT_MODEL",
+            "HERMES_FALLBACK_MODEL",
+            "PRIMARY_OCR_MODEL",
+            "IMAGE_MODEL",
+            "OCR_MODEL",
+            "VICE_OCR_MODEL",
+            "OCR_FALLBACK_MODEL",
+        )
+    )
 
 
 def test_parse_group_float_map_accepts_colon_and_equals_and_ignores_bad_items():
@@ -163,6 +330,32 @@ def test_load_config_disables_punctuation_style_by_default(tmp_path, monkeypatch
 def test_load_config_prefers_primary_and_vice_aliases_over_legacy_envs(tmp_path, monkeypatch):
     monkeypatch.setenv("GROUP_IDS", "975805598")
     for name in (
+        "PRIMARY_MODEL",
+        "PRIMARY_MODEL_PROVIDER",
+        "VICE_MODEL",
+        "VICE_MODEL_PROVIDER",
+        "VICE_MODEL_URL",
+        "VICE_MODEL_BASE_URL",
+        "VICE_MODEL_API_KEY_ENV",
+        "VICE_MODEL_API_KEY",
+        "VICE_MODEL_API",
+        "PRIMARY_IMAGE_MODEL",
+        "PRIMARY_IMAGE_MODEL_PROVIDER",
+        "PRIMARY_IMAGE_MODEL_URL",
+        "PRIMARY_IMAGE_MODEL_BASE_URL",
+        "PRIMARY_IMAGE_MODEL_API_KEY_ENV",
+        "PRIMARY_IMAGE_MODEL_API_KEY",
+        "PRIMARY_IMAGE_MODEL_API",
+        "VICE_IMAGE_MODEL",
+        "VICE_IMAGE_MODEL_PROVIDER",
+        "VICE_IMAGE_MODEL_URL",
+        "VICE_IMAGE_MODEL_BASE_URL",
+        "VICE_IMAGE_MODEL_API_KEY_ENV",
+        "VICE_IMAGE_MODEL_API_KEY",
+        "VICE_IMAGE_MODEL_API",
+    ):
+        monkeypatch.setenv(name, "")
+    for name in (
         "PRIMARY_MODEL_URL",
         "PRIMARY_MODEL_BASE_URL",
         "PRIMARY_MODEL_PROVIDER_URL",
@@ -240,6 +433,9 @@ def test_load_config_resolves_independent_ocr_hermes_provider_overrides(tmp_path
 
 
 def test_api_key_env_explicit_alias_wins_over_raw_alias(monkeypatch):
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_API_KEY_ENV", "")
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_API_KEY", "")
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_API", "")
     monkeypatch.setenv("PRIMARY_OCR_MODEL_API_KEY_ENV", "EXPLICIT_VISION_KEY")
     monkeypatch.setenv("PRIMARY_OCR_MODEL_API", "raw-secret-value")
 
@@ -250,6 +446,8 @@ def test_api_key_env_explicit_alias_wins_over_raw_alias(monkeypatch):
 
 def test_load_config_supports_custom_chat_aliases_for_primary_text(tmp_path, monkeypatch):
     monkeypatch.setenv("GROUP_IDS", "975805598")
+    monkeypatch.setenv("PRIMARY_MODEL", "")
+    monkeypatch.setenv("PRIMARY_MODEL_PROVIDER", "")
     for name in (
         "PRIMARY_MODEL_URL",
         "PRIMARY_MODEL_BASE_URL",
@@ -346,6 +544,13 @@ def test_load_config_prefers_primary_model_url_and_apikey_aliases(tmp_path, monk
 
 def test_load_config_supports_local_image_model_aliases_for_primary_ocr(tmp_path, monkeypatch):
     monkeypatch.setenv("GROUP_IDS", "975805598")
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_PROVIDER", "")
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL", "")
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_URL", "")
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_BASE_URL", "")
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_API_KEY_ENV", "")
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_API_KEY", "")
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_API", "")
     monkeypatch.delenv("PRIMARY_OCR_MODEL_PROVIDER", raising=False)
     monkeypatch.delenv("PRIMARY_OCR_MODEL", raising=False)
     monkeypatch.delenv("PRIMARY_OCR_MODEL_URL", raising=False)
@@ -389,6 +594,29 @@ def test_load_dotenv_sets_missing_values_without_overwriting_existing(tmp_path, 
 
 def test_load_config_includes_text_and_ocr_fallback_defaults(tmp_path, monkeypatch):
     monkeypatch.setenv("GROUP_IDS", "975805598")
+    for name in (
+        "PRIMARY_MODEL",
+        "PRIMARY_MODEL_PROVIDER",
+        "VICE_MODEL",
+        "VICE_MODEL_PROVIDER",
+        "PRIMARY_IMAGE_MODEL",
+        "PRIMARY_IMAGE_MODEL_PROVIDER",
+        "PRIMARY_IMAGE_MODEL_HERMES_PROVIDER",
+        "PRIMARY_IMAGE_MODEL_URL",
+        "PRIMARY_IMAGE_MODEL_BASE_URL",
+        "PRIMARY_IMAGE_MODEL_API_KEY_ENV",
+        "PRIMARY_IMAGE_MODEL_API_KEY",
+        "PRIMARY_IMAGE_MODEL_API",
+        "VICE_IMAGE_MODEL",
+        "VICE_IMAGE_MODEL_PROVIDER",
+        "VICE_IMAGE_MODEL_HERMES_PROVIDER",
+        "VICE_IMAGE_MODEL_URL",
+        "VICE_IMAGE_MODEL_BASE_URL",
+        "VICE_IMAGE_MODEL_API_KEY_ENV",
+        "VICE_IMAGE_MODEL_API_KEY",
+        "VICE_IMAGE_MODEL_API",
+    ):
+        monkeypatch.setenv(name, "")
     for name in (
         "PRIMARY_MODEL_URL",
         "PRIMARY_MODEL_BASE_URL",

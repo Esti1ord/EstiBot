@@ -1026,6 +1026,10 @@ def test_build_ocr_provider_requires_enablement_for_external_http_alias():
 
 
 def test_build_ocr_provider_prefers_primary_ocr_aliases_and_raw_api_env_name(monkeypatch):
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_PROVIDER", "")
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL", "")
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_BASE_URL", "")
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_API_KEY", "")
     monkeypatch.setenv("PRIMARY_OCR_MODEL_PROVIDER", "custom")
     monkeypatch.setenv("PRIMARY_OCR_MODEL", "alias-primary-vision")
     monkeypatch.setenv("PRIMARY_OCR_MODEL_URL", "https://api.example.test/v1")
@@ -1048,6 +1052,10 @@ def test_build_ocr_provider_prefers_primary_ocr_aliases_and_raw_api_env_name(mon
 
 
 def test_build_ocr_provider_supports_local_image_model_aliases(monkeypatch):
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_PROVIDER", "")
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL", "")
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_BASE_URL", "")
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_API_KEY", "")
     for name in (
         "PRIMARY_OCR_MODEL_PROVIDER",
         "PRIMARY_OCR_MODEL",
@@ -1080,6 +1088,10 @@ def test_build_ocr_provider_supports_local_image_model_aliases(monkeypatch):
 
 
 def test_build_ocr_provider_uses_custom_mimo_defaults(monkeypatch):
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_PROVIDER", "")
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL", "")
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_BASE_URL", "")
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_API_KEY", "")
     for name in (
         "PRIMARY_OCR_MODEL_PROVIDER",
         "PRIMARY_OCR_MODEL",
@@ -1187,6 +1199,8 @@ def test_build_ocr_fallback_provider_wires_openai_compatible_config():
 
 
 def test_build_ocr_fallback_provider_prefers_vice_ocr_aliases_and_raw_api_env_name(monkeypatch):
+    monkeypatch.setenv("VICE_IMAGE_MODEL_PROVIDER", "")
+    monkeypatch.setenv("VICE_IMAGE_MODEL", "")
     monkeypatch.setenv("OCR_PROVIDER", "hermes")
     monkeypatch.setenv("OCR_MODEL", "primary-vision")
     monkeypatch.setenv("HERMES_MODEL", "primary-text")

@@ -1,0 +1,4 @@
+{"file":".trellis/spec/backend/error-handling.md","reason":"Verify canonical model precedence, fallback routing, and no secret leakage."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Verify focused/full tests and clean-checkout behavior."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Check runtime, typed config, local env, templates, docs, and service behavior remain aligned."}
+{"file":".trellis/tasks/07-11-unify-model-ocr-config/research/current-config.md","reason":"Confirm the implementation resolves the observed alias conflicts without changing credentials."}

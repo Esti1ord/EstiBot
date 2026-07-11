@@ -115,6 +115,10 @@ def test_build_hermes_cmd_uses_group_model_provider_overrides():
 
 
 def test_bridge_import_prefers_primary_and_vice_chat_aliases(monkeypatch):
+    monkeypatch.setenv("PRIMARY_MODEL", "")
+    monkeypatch.setenv("PRIMARY_MODEL_PROVIDER", "")
+    monkeypatch.setenv("VICE_MODEL", "")
+    monkeypatch.setenv("VICE_MODEL_PROVIDER", "")
     monkeypatch.setenv("PRIMARY_CHAT_MODEL", "alias-primary-text")
     monkeypatch.setenv("PRIMARY_CHAT_MODEL_PROVIDER", "deepseek")
     monkeypatch.setenv("VICE_CHAT_MODEL", "alias-fallback-text")
@@ -410,6 +414,8 @@ def test_bridge_import_primary_model_aliases_precede_primary_chat_and_custom(mon
 
 
 def test_bridge_import_custom_chat_aliases_activate_direct_http(monkeypatch):
+    monkeypatch.setenv("PRIMARY_MODEL", "")
+    monkeypatch.setenv("PRIMARY_MODEL_PROVIDER", "")
     monkeypatch.setenv("PRIMARY_MODEL_APIKEY", "")
     monkeypatch.setenv("PRIMARY_MODEL_API_KEY_ENV", "")
     monkeypatch.setenv("PRIMARY_MODEL_API_KEY", "")
@@ -444,6 +450,8 @@ def test_bridge_import_custom_chat_aliases_activate_direct_http(monkeypatch):
 
 
 def test_run_hermes_imported_custom_aliases_use_direct_http_safely(monkeypatch):
+    monkeypatch.setenv("PRIMARY_MODEL", "")
+    monkeypatch.setenv("PRIMARY_MODEL_PROVIDER", "")
     monkeypatch.setenv("PRIMARY_MODEL_APIKEY", "")
     monkeypatch.setenv("PRIMARY_MODEL_API_KEY_ENV", "")
     monkeypatch.setenv("PRIMARY_MODEL_API_KEY", "")
