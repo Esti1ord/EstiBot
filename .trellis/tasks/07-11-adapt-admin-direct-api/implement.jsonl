@@ -1,0 +1,6 @@
+{"file":".trellis/spec/backend/index.md","reason":"Follow backend pre-development and module contract routing."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"The local /admin payload and content-safety contract is defined here."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Preserve text routing, fallback, secret handling, and provider configuration behavior."}
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Keep runtime routes in runtime.py and reusable view logic in the focused admin module."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Coordinate the runtime state payload with dependency-free HTML/JS rendering."}
+{"file":".trellis/tasks/07-11-adapt-admin-direct-api/research/admin-direct-http-state.md","reason":"Use the researched readiness semantics and compatibility decisions."}

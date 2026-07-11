@@ -20,7 +20,7 @@ REPLY_ERROR_REASONS: tuple[dict[str, str], ...] = (
     {"key": "direct_send_errors", "label": "直接回复发送失败"},
     {"key": "send_errors", "label": "群消息发送失败"},
     {"key": "command_errors", "label": "命令处理错误"},
-    {"key": "hermes_errors", "label": "Hermes 模型调用错误"},
+    {"key": "hermes_errors", "label": "模型/API 调用错误"},
 )
 
 _SENSITIVE_MARKERS = (
@@ -452,7 +452,7 @@ def build_admin_html() -> str:
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>QQ Hermes 本地状态</title>
+  <title>QQ 机器人本地状态</title>
   <style>
     :root { color-scheme: light dark; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
     body { margin: 0; background: #0f172a; color: #e2e8f0; }
@@ -507,8 +507,8 @@ def build_admin_html() -> str:
 </head>
 <body>
   <header>
-    <h1>QQ Hermes 本地数据查看</h1>
-    <p>实时查看运行状态、当前模型路由、输入给机器人的提示词组成概览，以及手动管理记忆 / 自学习内容。</p>
+    <h1>QQ 机器人本地数据查看</h1>
+    <p>实时查看运行状态、Direct HTTP API 模型路由、输入给机器人的提示词组成概览，以及手动管理记忆 / 自学习内容。</p>
     <p>安全策略：本页不展示原始聊天、完整 prompt、模型输出、OCR 文本、Provider URL、Token/Cookie 或本地密钥路径。</p>
     <div class="toolbar">
       <button id="refresh" type="button">立即刷新</button>
@@ -527,8 +527,8 @@ def build_admin_html() -> str:
     <section><h2>实时连接状态</h2><div id="connection"></div><div id="error-details" class="error-box hidden" role="alert"></div></section>
     <section><h2>运行状态</h2><div id="runtime"></div></section>
     <section><h2>主动发言评分</h2><div id="proactive"></div></section>
-    <section><h2>模型 / Provider</h2><div id="model"></div></section>
-    <section><h2>OCR / 媒体</h2><div id="ocr"></div></section>
+    <section><h2>文本模型 / Direct HTTP API</h2><div id="model"></div></section>
+    <section><h2>OCR / 媒体（独立配置）</h2><div id="ocr"></div></section>
     <section class="full"><h2>指标趋势</h2><div id="metrics" class="metric-grid"></div></section>
     <section class="full"><h2>回复错误原因</h2><div id="reply-error-reasons"></div></section>
     <section class="full"><h2>群状态</h2><div id="groups"></div></section>
@@ -711,29 +711,43 @@ function renderProactive(state) {
 }
 function renderModel(state) {
   const routing = state.model_routing || {};
+  const http = routing.http || {};
+  const primaryHttp = http.primary || {};
+  const fallbackHttp = http.fallback || {};
+  const directHttp = http.direct || {};
   const primary = routing.primary || {};
   const selected = routing.selected_group || {};
   const fallback = routing.fallback || {};
-  renderKV($('model'), [
+  const rows = [
+    ['文本后端', routing.text_backend || 'Direct HTTP API'],
+    ['严格 HTTP 模式', routing.strict_http],
+    ['主 API 已配置 / 就绪', `${text(primaryHttp.configured)} / ${text(primaryHttp.ready)}`],
+    ['Direct API 已配置 / 就绪', `${text(directHttp.configured)} / ${text(directHttp.ready)}`],
+    ['Fallback API 已配置 / 就绪', `${text(fallbackHttp.configured)} / ${text(fallbackHttp.ready)}`],
+    ['CLI Fallback 允许', routing.cli_fallback_allowed],
     ['主模型', primary.model],
     ['主 Provider', primary.provider],
     ['当前群模型', selected.model],
     ['当前群 Provider', selected.provider],
     ['按群模型覆盖数', routing.group_model_override_count],
     ['按群 Provider 覆盖数', routing.group_provider_override_count],
-    ['群会话启用', routing.group_sessions_enabled],
-    ['会话自动压缩', routing.session_autocompact_enabled],
     ['Fallback 启用', fallback.enabled],
     ['Fallback 可用', fallback.available_for_selected_group],
     ['Fallback 模型', fallback.model],
     ['Fallback Provider', fallback.provider],
-  ]);
+  ];
+  if (routing.sessions_applicable) {
+    rows.push(['模型会话启用', routing.group_sessions_enabled]);
+    rows.push(['会话自动压缩', routing.session_autocompact_enabled]);
+  }
+  renderKV($('model'), rows);
 }
 function renderOcr(state) {
   const ocr = state.ocr || {};
   const fallback = ocr.fallback || {};
   const status = ocr.status || {};
   renderKV($('ocr'), [
+    ['与文本模型路由独立', true],
     ['OCR 启用', ocr.enabled],
     ['外部 Provider 允许', ocr.external_provider_allowed],
     ['Provider', ocr.provider],
@@ -793,7 +807,7 @@ function metricRows(state) {
     { key: 'direct_inflight_count', label: 'Direct inflight', value: numberValue(pending.direct_inflight_count), desc: '直接回复生成中' },
     { key: 'proactive_inflight_count', label: 'Proactive inflight', value: numberValue(pending.proactive_inflight_count), desc: '主动发言生成中' },
     { key: 'reply_success_total', label: '回复成功计数', value: replySuccess, desc: 'direct / proactive / command 成功' },
-    { key: 'reply_error_total', label: '回复错误计数', value: replyErrors, desc: '发送、生成、命令和 Hermes 错误' },
+    { key: 'reply_error_total', label: '回复错误计数', value: replyErrors, desc: '发送、生成、命令和模型/API 错误' },
     { key: 'events_total', label: '事件总数', value: numberValue(counters.events_total), desc: '收到的 OneBot 事件计数' },
     { key: 'ignored_total', label: '忽略计数', value: numberValue(counters.ignored_total), desc: '未进入回复流程的事件' },
     { key: 'ocr_enabled', label: 'OCR 状态', value: ocr.enabled ? '启用' : '关闭', desc: '当前 OCR 配置状态', trend: false },

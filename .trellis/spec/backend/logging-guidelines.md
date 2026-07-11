@@ -189,6 +189,10 @@ Admin access contract:
 - May include content-safe fields such as:
   - runtime status, PID, start time, uptime, enabled flags, queue counts, worker
     counts, inflight counts, and integer counters;
+  - text-backend status under `model_routing`, including the fixed display label,
+    normalized transport, `strict_http`, `cli_fallback_allowed`,
+    `sessions_applicable`, and nested primary/fallback/direct HTTP
+    `configured`/`ready` booleans;
   - primary/selected/fallback model/provider display labels after redaction;
   - OCR enabled/configured booleans, safe model/provider labels, and safe OCR
     status counts such as active inflight tasks, context task count, and cache
@@ -203,6 +207,19 @@ Admin access contract:
 - Must not include raw chat text, prompt bodies, model outputs, OCR text, provider
   URLs, API key env names/values, tokens/cookies, image URLs, full provider
   responses, local secret config paths, raw user identifiers, or nicknames.
+- HTTP `configured` means the runtime has a supported provider, model, base URL,
+  and API-key environment-variable name. HTTP `ready` additionally means the
+  route is enabled and that environment variable currently has a non-empty value.
+  These fields are configuration readiness only; `/admin/state` must not perform
+  a live provider health request.
+- In strict HTTP mode, the page must identify the text backend as
+  `Direct HTTP API`, report CLI fallback as disabled, and hide session/autocompact
+  controls because Hermes CLI sessions are not applicable.
+- OCR must remain a separately labeled routing/configuration panel; text HTTP
+  status must not imply that OCR uses the same transport.
+- Historical internal counter keys such as `hermes_errors` may remain for
+  compatibility, but user-facing admin labels must use backend-neutral wording
+  such as `模型/API 调用错误`.
 
 ### 4. Validation & Error Matrix
 
@@ -215,6 +232,9 @@ Admin access contract:
 | Model/provider label looks like URL, token, API key, or local path | Return `[redacted]` and redaction flag |
 | Recent context contains chat text, user ids, nicknames, image URLs, or OCR text | Return counts/lengths only; raw values absent from serialized JSON |
 | Prompt composition is requested | Return concise `prompt_composition` section metadata/static summaries only; no section body text |
+| Strict text HTTP config has model/provider/URL/API env name and a non-empty API key value | Corresponding HTTP status reports `configured: true`, `ready: true` |
+| HTTP config has an API env name but its value is empty/missing | Report `configured: true`, `ready: false`; do not return the env name |
+| Strict HTTP mode is active | Report `Direct HTTP API`, `strict_http: true`, `cli_fallback_allowed: false`, and `sessions_applicable: false` |
 | Admin page shows metric trends | Compute short-lived client-side deltas from the current and previous safe `/admin/state` payload; do not persist or add server-side history unless separately specified |
 | Admin page shows JSON details | Render only the content-safe `/admin/state` payload; do not fetch or inline raw runtime stores |
 
@@ -223,11 +243,15 @@ Admin access contract:
 - Good: `/admin/state` reports `recent_message_count`, `summary_total_chars`,
   `group_model_override_count`, and prompt section `budget_chars` without exposing
   the underlying messages, summaries, or prompts.
+- Good: report `http.primary.ready: true` after checking the configured secret in
+  process memory, without serializing the secret or its environment-variable name.
 - Good: the admin page labels the section as "prompt composition" / `输入给机器人的提示词组成概览`, uses compact tables or chips, and keeps longer debugging detail in the already-safe JSON panel.
 - Base: A local browser on `127.0.0.1` opens `/admin`, selects a group, and polls `/admin/state?group_id=<id>`.
 - Bad: Publishing `/admin/state` on `0.0.0.0` without loopback/token protection.
 - Bad: Showing provider base URLs, API env var names, user ids, image URLs, full
   prompt sections, or chat snippets in the admin page for debugging convenience.
+- Bad: probing the upstream model API on every five-second admin refresh or
+  presenting Hermes session controls as active in strict HTTP mode.
 
 ### 6. Tests Required
 
@@ -236,12 +260,15 @@ Admin access contract:
   - `/admin` returns local dependency-free HTML;
   - `/admin/state` contains runtime/model/`prompt_composition` top-level shapes and
     may keep `context_composition` as a compatibility alias;
+  - strict HTTP state includes Direct HTTP API wording, primary/fallback/direct
+    configuration readiness, disabled CLI fallback, and non-applicable sessions;
   - non-loopback requests require a valid bridge token;
   - serialized JSON excludes raw chat text, summaries, OCR text, provider URLs,
     API env names, tokens, nicknames, raw user ids, and image URLs;
   - prompt composition sections expose concise metadata only, not `body` or raw `text`;
   - the HTML contains realtime connection status, group selector, metric trend cards,
     and a read-only JSON panel backed only by `/admin/state`.
+  - the HTML labels OCR as independent and uses model/API-neutral error wording.
 - Runtime validation:
   ```bash
   ./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py
@@ -263,7 +290,21 @@ async def admin_state() -> dict[str, Any]:
     }
 ```
 
-#### Correct
+#### Correct readiness payload
+
+```python
+config = primary_text_http_config_for_group(group_id)
+return {
+    "text_backend": "Direct HTTP API",
+    "strict_http": True,
+    "http": {"primary": text_http_config_status(config)},
+}
+```
+
+The helper may inspect the configured environment variable in process memory,
+but only its boolean readiness result crosses the `/admin/state` boundary.
+
+#### Correct route boundary
 
 ```python
 @app.get("/admin/state")

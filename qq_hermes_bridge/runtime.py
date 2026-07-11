@@ -2798,6 +2798,23 @@ def fallback_text_http_config() -> dict[str, str] | None:
     )
 
 
+def text_http_config_status(config: dict[str, str] | None, *, enabled: bool = True) -> dict[str, bool]:
+    """Return content-safe HTTP configuration readiness without exposing config values."""
+
+    configured = bool(
+        config
+        and str(config.get("model") or "").strip()
+        and str(config.get("provider") or "").strip()
+        and str(config.get("base_url") or "").strip()
+        and str(config.get("api_key_env") or "").strip()
+    )
+    api_key_env = str((config or {}).get("api_key_env") or "").strip()
+    return {
+        "configured": configured,
+        "ready": bool(enabled and configured and os.getenv(api_key_env, "").strip()),
+    }
+
+
 def text_http_client() -> httpx.Client:
     global _text_http_client
     if _text_http_client is None or _text_http_client.is_closed:
@@ -4371,6 +4388,13 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
     active_ocr_context_tasks = sum(1 for task in _ocr_context_tasks if task is not None and not task.done())
     runtime_counters = admin_view.safe_counters(_runtime_counters)
     reply_errors = admin_view.build_reply_error_summary(runtime_counters)
+    strict_http = text_model_http_only()
+    primary_http_status = text_http_config_status(primary_text_http_config_for_group(selected_group_id))
+    direct_http_status = text_http_config_status(direct_text_http_config_for_group(selected_group_id))
+    fallback_http_status = text_http_config_status(
+        fallback_text_http_config(),
+        enabled=HERMES_FALLBACK_ENABLED,
+    )
     return {
         "ok": True,
         "generated_at": datetime.fromtimestamp(now).isoformat(timespec="seconds"),
@@ -4396,6 +4420,16 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "counters": runtime_counters,
         },
         "model_routing": {
+            "text_backend": "Direct HTTP API" if strict_http else "Hermes CLI",
+            "text_transport": model_routing.normalize_text_model_transport(TEXT_MODEL_TRANSPORT),
+            "strict_http": strict_http,
+            "cli_fallback_allowed": not strict_http,
+            "http": {
+                "primary": primary_http_status,
+                "fallback": fallback_http_status,
+                "direct": direct_http_status,
+                "direct_override_configured": direct_transport_override_configured(),
+            },
             "primary": primary_model,
             "selected_group": selected_model,
             "fallback": {
@@ -4411,7 +4445,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             },
             "group_model_override_count": len(HERMES_MODEL_BY_GROUP),
             "group_provider_override_count": len(HERMES_PROVIDER_BY_GROUP),
-            "text_transport": model_routing.normalize_text_model_transport(TEXT_MODEL_TRANSPORT),
+            "sessions_applicable": not strict_http,
             "group_sessions_enabled": effective_hermes_group_sessions_enabled(),
             "session_autocompact_enabled": HERMES_SESSION_AUTOCOMPACT_ENABLED and effective_hermes_group_sessions_enabled(),
         },

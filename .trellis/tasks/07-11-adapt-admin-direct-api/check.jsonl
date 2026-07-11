@@ -1,0 +1,6 @@
+{"file":".trellis/spec/backend/index.md","reason":"Apply the backend quality checklist to runtime and admin changes."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Verify the /admin state shape, access behavior, and content-safety exclusions."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Verify fallback/readiness status matches real runtime routing without leaking secrets."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Run the repository test and syntax quality gates."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Check backend-to-admin-JS field consistency and edge cases."}
+{"file":".trellis/tasks/07-11-adapt-admin-direct-api/research/admin-direct-http-state.md","reason":"Check implementation against the selected readiness and UI semantics."}

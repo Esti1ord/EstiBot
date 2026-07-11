@@ -51,7 +51,12 @@ def test_admin_html_endpoint_renders_local_page():
     assert "/admin/memory/delete" in route_paths
     assert "/admin/memory/strengthen" in route_paths
     assert response.media_type == "text/html"
-    assert "QQ Hermes 本地数据查看" in body
+    assert "QQ 机器人本地数据查看" in body
+    assert "文本模型 / Direct HTTP API" in body
+    assert "OCR / 媒体（独立配置）" in body
+    assert "CLI Fallback 允许" in body
+    assert "群会话启用" not in body
+    assert "Hermes 模型调用错误" not in body
     assert "输入给机器人的提示词组成概览" in body
     assert "实时连接状态" in body
     assert "成功刷新次数" in body
@@ -106,7 +111,17 @@ def test_admin_state_json_shape_includes_runtime_model_and_context_overview():
     bridge.ALLOWED_GROUP_IDS = {group_id}
     bridge.TARGET_GROUP_ID = group_id
     bridge.HERMES_MODEL = "gpt-5.4"
-    bridge.HERMES_PROVIDER = "官方"
+    bridge.HERMES_PROVIDER = "custom"
+    bridge.TEXT_MODEL_TRANSPORT = "http"
+    bridge.HERMES_PROVIDER_BASE_URL = "https://primary.example/v1"
+    bridge.HERMES_API_KEY_ENV = "TEST_ADMIN_PRIMARY_API_KEY"
+    bridge.os.environ[bridge.HERMES_API_KEY_ENV] = "test-primary-key"
+    bridge.HERMES_FALLBACK_ENABLED = True
+    bridge.HERMES_FALLBACK_MODEL = "fallback-model"
+    bridge.HERMES_FALLBACK_PROVIDER = "custom"
+    bridge.HERMES_FALLBACK_PROVIDER_BASE_URL = "https://fallback.example/v1"
+    bridge.HERMES_FALLBACK_API_KEY_ENV = "TEST_ADMIN_FALLBACK_API_KEY"
+    bridge.os.environ[bridge.HERMES_FALLBACK_API_KEY_ENV] = "test-fallback-key"
     bridge.DIRECT_STRONG_MODEL_ALIAS = "safe-strong-direct-model"
     bridge.HERMES_MODEL_BY_GROUP = {group_id: "deepseekv4flash"}
     bridge.HERMES_PROVIDER_BY_GROUP = {}
@@ -152,9 +167,19 @@ def test_admin_state_json_shape_includes_runtime_model_and_context_overview():
     assert state["selected_group_id"] == group_id
     assert state["runtime"]["target_group_id"] == group_id
     assert state["model_routing"]["primary"]["model"] == "gpt-5.4"
-    assert state["model_routing"]["primary"]["provider"] == "官方"
+    assert state["model_routing"]["primary"]["provider"] == "custom"
+    assert state["model_routing"]["text_backend"] == "Direct HTTP API"
+    assert state["model_routing"]["text_transport"] == "http"
+    assert state["model_routing"]["strict_http"] is True
+    assert state["model_routing"]["cli_fallback_allowed"] is False
+    assert state["model_routing"]["sessions_applicable"] is False
+    assert state["model_routing"]["group_sessions_enabled"] is False
+    assert state["model_routing"]["session_autocompact_enabled"] is False
+    assert state["model_routing"]["http"]["primary"] == {"configured": True, "ready": True}
+    assert state["model_routing"]["http"]["direct"] == {"configured": True, "ready": True}
+    assert state["model_routing"]["http"]["fallback"] == {"configured": True, "ready": True}
     assert state["model_routing"]["direct_strong"]["model"] == "safe-strong-direct-model"
-    assert state["model_routing"]["direct_strong"]["provider"] == "官方"
+    assert state["model_routing"]["direct_strong"]["provider"] == "custom"
     assert state["model_routing"]["direct_strong"]["enabled"] is True
     assert state["model_routing"]["direct_strong"]["model_only_override"] is True
     assert state["model_routing"]["direct_strong"]["triggered_by"] == ["reply_to_bot", "media_context"]
@@ -189,7 +214,7 @@ def test_admin_state_json_shape_includes_runtime_model_and_context_overview():
         {"key": "direct_send_errors", "label": "直接回复发送失败", "count": 3},
         {"key": "send_errors", "label": "群消息发送失败", "count": 5},
         {"key": "command_errors", "label": "命令处理错误", "count": 7},
-        {"key": "hermes_errors", "label": "Hermes 模型调用错误", "count": 11},
+        {"key": "hermes_errors", "label": "模型/API 调用错误", "count": 11},
     ]
 
     group = next(item for item in state["groups"] if item["group_id"] == group_id)
@@ -234,8 +259,15 @@ def test_admin_state_excludes_sensitive_values_and_raw_content():
     bridge.ALLOWED_GROUP_IDS = {group_id}
     bridge.HERMES_MODEL = "sk-secret-token-abcdef123456"
     bridge.HERMES_PROVIDER = provider_url
+    bridge.TEXT_MODEL_TRANSPORT = "http"
+    bridge.HERMES_PROVIDER_BASE_URL = provider_url
+    bridge.HERMES_API_KEY_ENV = "ADMIN_SECRET_PRIMARY_API_KEY"
+    bridge.os.environ[bridge.HERMES_API_KEY_ENV] = "secret-primary-api-key-value"
     bridge.HERMES_FALLBACK_MODEL = "PRIMARY_OCR_MODEL_API_KEY"
     bridge.HERMES_FALLBACK_PROVIDER = "gateway.example"
+    bridge.HERMES_FALLBACK_PROVIDER_BASE_URL = "https://fallback-secret.example/v1"
+    bridge.HERMES_FALLBACK_API_KEY_ENV = "ADMIN_SECRET_FALLBACK_API_KEY"
+    bridge.os.environ[bridge.HERMES_FALLBACK_API_KEY_ENV] = "secret-fallback-api-key-value"
     bridge.HERMES_PROVIDER_BY_GROUP = {group_id: "127.0.0.1:11434"}
     bridge.HERMES_MODEL_BY_GROUP = {}
     bridge.DIRECT_STRONG_MODEL_ALIAS = "DIRECT_SECRET_API_KEY"
@@ -285,6 +317,11 @@ def test_admin_state_excludes_sensitive_values_and_raw_content():
         onebot_token,
         "secret-bridge-token",
         "PRIMARY_OCR_MODEL_API_KEY",
+        "ADMIN_SECRET_PRIMARY_API_KEY",
+        "ADMIN_SECRET_FALLBACK_API_KEY",
+        "secret-primary-api-key-value",
+        "secret-fallback-api-key-value",
+        "fallback-secret.example",
         "DIRECT_SECRET_API_KEY",
         "gateway.example",
         "ocr-gateway.example",
@@ -293,6 +330,26 @@ def test_admin_state_excludes_sensitive_values_and_raw_content():
         "998877665544",
     ]:
         assert forbidden not in rendered
+
+
+def test_admin_http_readiness_requires_api_key_value():
+    bridge = load_bridge_module()
+    group_id = 975688631
+    bridge.TARGET_GROUP_ID = group_id
+    bridge.ALLOWED_GROUP_IDS = {group_id}
+    bridge.TEXT_MODEL_TRANSPORT = "http"
+    bridge.HERMES_MODEL = "ready-model"
+    bridge.HERMES_PROVIDER = "custom"
+    bridge.HERMES_PROVIDER_BASE_URL = "https://primary.example/v1"
+    bridge.HERMES_API_KEY_ENV = "TEST_ADMIN_MISSING_API_KEY"
+    bridge.os.environ.pop(bridge.HERMES_API_KEY_ENV, None)
+    bridge.HERMES_FALLBACK_ENABLED = False
+
+    state = asyncio.run(bridge.admin_state(FakeRequest(), group_id))
+
+    assert state["model_routing"]["http"]["primary"] == {"configured": True, "ready": False}
+    assert state["model_routing"]["http"]["direct"] == {"configured": True, "ready": False}
+    assert state["model_routing"]["http"]["fallback"]["ready"] is False
 
 
 def test_admin_memory_mutation_endpoints_require_admin_access():
