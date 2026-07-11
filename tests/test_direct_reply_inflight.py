@@ -367,6 +367,34 @@ def test_direct_no_search_decision_does_not_execute_provider(monkeypatch):
     assert "无需联网搜索" in result["context"]
 
 
+def test_direct_weak_high_risk_evidence_keeps_one_natural_uncertainty_context(monkeypatch):
+    bridge = load_bridge_module()
+    bridge.WEB_SEARCH_ENABLED = True
+
+    class ProviderService:
+        def search(self, request):
+            return bridge.search_service.SearchResponse(
+                ok=True,
+                results=(bridge.search_service.SearchEvidence(
+                    "相关讨论",
+                    "https://single-source.example/item",
+                    "有人提到 Project 的营收，但没有原始报告或统计口径。",
+                ),),
+            )
+
+    bridge.WEB_SEARCH_SERVICE = ProviderService()
+    monkeypatch.setattr(bridge, "log", lambda _event: None)
+    monkeypatch.setattr(bridge, "emit_perf_stat", lambda *_args, **_kwargs: None)
+
+    result = asyncio.run(bridge.orchestrate_direct_search(975688631, "Project 最新营收是多少"))
+
+    assert result["status"] == "ok"
+    assert result["assessment"].status == "insufficient"
+    assert "证据还不足" in result["context"]
+    assert "不能硬" not in result["context"]
+    assert "根据搜索结果" not in result["context"]
+
+
 def test_required_search_failure_produces_one_final_direct_reply(monkeypatch):
     bridge = load_bridge_module()
     configure_bridge(bridge)

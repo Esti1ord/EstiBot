@@ -26,7 +26,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse
 from pydantic import BaseModel
 
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, events, generation_service, group_files, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, proactive, profiles, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, search_config, search_provider, search_service, self_learning, text_utils, user_controls, vision
+from qq_hermes_bridge import admin_memory, admin_view, app_helpers, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, events, generation_service, group_files, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, page_fetch, proactive, profiles, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, search_config, search_provider, search_service, self_learning, text_utils, user_controls, vision
 
 _RUNTIME_SOURCE_PATH = globals().get("_RUNTIME_PATH")
 BASE_DIR = (
@@ -85,6 +85,13 @@ WEB_SEARCH_SERVICE = search_service.SearchService(
     search_provider.build_search_provider(WEB_SEARCH_CONFIG),
     cache_ttl_seconds=WEB_SEARCH_CACHE_TTL_SECONDS,
 )
+WEB_SEARCH_PAGE_FETCHER = page_fetch.SafePageFetcher(page_fetch.PageFetchConfig(
+    enabled=WEB_SEARCH_CONFIG.page_fetch_enabled,
+    max_pages=WEB_SEARCH_CONFIG.page_fetch_max_pages,
+    max_redirects=WEB_SEARCH_CONFIG.page_fetch_max_redirects,
+    max_bytes=WEB_SEARCH_CONFIG.page_fetch_max_bytes,
+    max_excerpt_chars=WEB_SEARCH_CONFIG.page_fetch_max_excerpt_chars,
+))
 PRIMARY_MODEL = MODEL_ROUTING_CONFIG.primary_model
 PRIMARY_MODEL_PROVIDER = MODEL_ROUTING_CONFIG.primary_provider
 PRIMARY_MODEL_BASE_URL = MODEL_ROUTING_CONFIG.primary_base_url
@@ -1698,13 +1705,17 @@ def format_search_evidence(response: search_service.SearchResponse, *, max_chars
         source = _single_line_search_field(item.source, 120) or "（未知来源）"
         published_at = _single_line_search_field(item.published_at, 60)
         snippet = _single_line_search_field(item.snippet, 520) or "（无摘要）"
+        page_excerpt = _single_line_search_field(item.page_excerpt, 720)
         url = _single_line_search_field(item.url, 700)
-        block = "\n".join([
+        lines = [
             f"[S{index}] 标题：{title}",
             f"来源：{source}" + (f"；发布时间：{published_at}" if published_at else ""),
             f"摘要：{snippet}",
-            f"URL：{url}",
-        ])
+        ]
+        if page_excerpt:
+            lines.append(f"页面相关摘录：{page_excerpt}")
+        lines.append(f"URL：{url}")
+        block = "\n".join(lines)
         candidate = "\n".join([prefix, *blocks, block, suffix])
         if len(candidate) > limit:
             break
@@ -1738,9 +1749,15 @@ async def orchestrate_search(group_id: int, user_text: str, *, route: str) -> di
         else:
             try:
                 candidate = await asyncio.to_thread(
-                    search_service.execute_search_plan,
+                    search_service.execute_verified_search_plan,
                     WEB_SEARCH_SERVICE.search,
                     plan,
+                    enrich_fn=lambda evidence, query, deadline: page_fetch.fetch_top_pages(
+                        evidence,
+                        WEB_SEARCH_PAGE_FETCHER,
+                        query,
+                        deadline=deadline,
+                    ),
                 )
             except Exception:
                 candidate = search_service.SearchPlanResult(
@@ -1761,6 +1778,8 @@ async def orchestrate_search(group_id: int, user_text: str, *, route: str) -> di
     error_type = str(response.error_type if response is not None else "")
     result_count = len(response.results) if response is not None else 0
     cached = bool(response.cached) if response is not None else False
+    assessment = plan_result.assessment if plan_result is not None else None
+    assessment_status = str(getattr(assessment, "status", "") or "")
     fields = {
         "group_id": group_id,
         "route": route,
@@ -1772,6 +1791,8 @@ async def orchestrate_search(group_id: int, user_text: str, *, route: str) -> di
         "result_count": result_count,
         "error_type": error_type,
         "cached": cached,
+        "assessment_status": assessment_status,
+        "followup_attempted": bool(plan_result and plan_result.followup_attempted),
         "duration_ms": duration_ms,
     }
     log({"type": "web_search_result", **fields})
@@ -1779,7 +1800,19 @@ async def orchestrate_search(group_id: int, user_text: str, *, route: str) -> di
     if decision.action != "search":
         context = "状态：本次问题无需联网搜索。按本地上下文、用户已提供材料和稳定知识回答；不要声称搜索过。"
     elif status == "ok" and response is not None:
-        context = format_search_evidence(response)
+        evidence_context = format_search_evidence(response)
+        if assessment_status == "conflicting":
+            context = (
+                "状态：外部资料存在实质冲突，不能硬选一个结论。请像正常聊天一样直接说明几种说法哪里不一致、"
+                "目前能确认到哪一步；不要写成资料汇编，也不要暴露内部证据编号。\n" + evidence_context
+            )
+        elif assessment_status == "insufficient":
+            context = (
+                "状态：找到了相关资料，但证据还不足以支撑确定结论。请用自然口语说清暂时不能确认的点，"
+                "不要拿弱证据补出数字或下硬结论，也不要写成引用报告。\n" + evidence_context
+            )
+        else:
+            context = evidence_context
     elif status == "disabled":
         context = "状态：本次问题需要外部联网核查，但搜索功能当前未启用，没有可用外部证据。只能给一条最终的不确定性说明、保守回答或简短追问；禁止承诺稍后搜索。"
     else:
@@ -1788,6 +1821,7 @@ async def orchestrate_search(group_id: int, user_text: str, *, route: str) -> di
         "decision": decision,
         "response": response,
         "status": status,
+        "assessment": assessment,
         "context": context,
         "duration_ms": duration_ms,
     }
@@ -3606,15 +3640,21 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
     search_ms = int(search_result.get("duration_ms") or 0)
     perf["search_ms"] = search_ms
     search_decision = search_result.get("decision")
-    if getattr(search_decision, "action", "answer") == "search" and search_result.get("status") != "ok":
+    search_assessment = search_result.get("assessment")
+    evidence_status = str(getattr(search_assessment, "status", "") or "")
+    required_evidence_unusable = evidence_status in {"insufficient", "conflicting"}
+    if getattr(search_decision, "action", "answer") == "search" and (
+        search_result.get("status") != "ok" or required_evidence_unusable
+    ):
         search_status = str(search_result.get("status") or "failed")
+        blocked_status = search_status if search_status != "ok" else evidence_status
         return complete_proactive_skip(
             group_id,
             event,
             proactive,
             result_reason="proactive_search_disabled" if search_status == "disabled" else "proactive_search_failed",
-            analysis_reason="search_unavailable",
-            blocked=search_status,
+            analysis_reason="evidence_unusable" if required_evidence_unusable else "search_unavailable",
+            blocked=blocked_status,
             phase="search",
             duration_start=start,
             perf=perf,
@@ -4235,6 +4275,12 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
                 WEB_SEARCH_CONFIG.secondary,
                 is_secondary=True,
             ),
+            "page_fetch": {
+                "enabled": WEB_SEARCH_CONFIG.page_fetch_enabled,
+                "configured": True,
+                "ready": bool(WEB_SEARCH_ENABLED and WEB_SEARCH_CONFIG.page_fetch_enabled),
+                "max_page_count": WEB_SEARCH_CONFIG.page_fetch_max_pages,
+            },
         },
         "ocr": {
             **ocr_primary,

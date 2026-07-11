@@ -62,16 +62,16 @@ answer rather than a report full of citations and source labels.
       ensemble is structurally ready with a verified secondary implementation.
 - [x] Evidence ranking explicitly accounts for relevance, freshness, authority,
       source independence, and completeness.
-- [ ] Top-page fetching is SSRF-safe, bounded, and does not execute or obey page
+- [x] Top-page fetching is SSRF-safe, bounded, and does not execute or obey page
       instructions.
-- [ ] High-risk claims require adequate evidence; contradiction and evidence-gap
+- [x] High-risk claims require adequate evidence; contradiction and evidence-gap
       behavior are tested.
 - [x] Direct and proactive latency/failure contracts remain intact.
 - [x] Search-backed replies pass natural-language style tests and do not expose
       internal citation IDs or source dumps by default.
 - [ ] Explicit source requests and high-risk facts remain traceable.
 - [x] Logs, metrics, and admin state remain content-safe and low-cardinality.
-- [ ] Full tests, Python compilation, and repository audits pass.
+- [x] Full tests, Python compilation, and repository audits pass.
 
 ## Implementation Stages and Commit Gates
 

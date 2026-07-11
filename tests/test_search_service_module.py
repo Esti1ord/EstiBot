@@ -698,3 +698,217 @@ def test_domain_diversity_does_not_displace_clearly_better_official_pages():
         "https://project.com/release/version",
         "https://project.com/docs/availability",
     }
+
+
+def test_high_risk_assessment_accepts_original_source_or_two_independent_sources():
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision("search", "high_risk_metric", "Project 营收"),
+        queries=("Project 营收",),
+    )
+    official = search_service.SearchEvidence(
+        "Project annual report",
+        "https://project.example/report/annual",
+        "Project 公布了年度营收和统计口径。",
+    )
+    two_sources = (
+        search_service.SearchEvidence("报道一", "https://news-one.example/a", "Project 营收数据和统计口径。"),
+        search_service.SearchEvidence("报道二", "https://news-two.example/b", "Project 营收数据和统计口径。"),
+    )
+
+    assert search_service.assess_search_evidence((official,), plan).status == "sufficient"
+    assert search_service.assess_search_evidence(two_sources, plan).status == "sufficient"
+    assert search_service.assess_search_evidence(two_sources[:1], plan).status == "insufficient"
+
+
+def test_high_risk_assessment_does_not_trust_provider_source_label_as_authority():
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision("search", "high_risk_metric", "Project 营收"),
+        queries=("Project 营收",),
+    )
+    spoofed_label = search_service.SearchEvidence(
+        "Project 营收转述",
+        "https://random-news.example/post",
+        "Project 营收据称有所增长，但没有原始报告。",
+        source="Project 官方权威来源",
+    )
+
+    assessment = search_service.assess_search_evidence((spoofed_label,), plan)
+
+    assert assessment.status == "insufficient"
+    assert assessment.original_source_count == 0
+
+
+def test_current_assessment_requires_dated_recent_evidence():
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision("search", "current", "Project 最新发布"),
+        queries=("Project 最新发布",),
+        category="news",
+    )
+    undated = search_service.SearchEvidence("Project 发布", "https://example.test/a", "Project 发布了更新。")
+    recent = search_service.SearchEvidence(
+        "Project 发布",
+        "https://example.test/a",
+        "Project 发布了更新。",
+        published_at="2026-07-11",
+    )
+
+    assert search_service.assess_search_evidence((undated,), plan, today=date(2026, 7, 12)).reason == "current_needs_recent_evidence"
+    assert search_service.assess_search_evidence((recent,), plan, today=date(2026, 7, 12)).status == "sufficient"
+
+
+def test_current_assessment_accepts_complete_date_in_bounded_evidence_but_not_year_or_version():
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision("search", "current", "Project 最新发布"),
+        queries=("Project 最新发布",),
+        category="news",
+    )
+    dated_snippet = search_service.SearchEvidence(
+        "Project 发布",
+        "https://example.test/a",
+        "Project 已在 2026年7月11日 发布更新。",
+    )
+    bare_year = search_service.SearchEvidence(
+        "Project 2026 edition",
+        "https://example.test/b",
+        "Project version 7.11 is now available.",
+    )
+
+    assert search_service.assess_search_evidence(
+        (dated_snippet,), plan, today=date(2026, 7, 12),
+    ).status == "sufficient"
+    assert search_service.assess_search_evidence(
+        (bare_year,), plan, today=date(2026, 7, 12),
+    ).status == "insufficient"
+
+
+def test_numeric_conflict_requires_same_unit_similar_context_and_independent_domains():
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision("search", "high_risk_metric", "Project 2026 营收"),
+        queries=("Project 2026 营收",),
+    )
+    first = search_service.SearchEvidence(
+        "Project 年度营收",
+        "https://one.example/report",
+        "Project 2026 年度营收统计口径下的金额为 100万元，范围是中国市场。",
+    )
+    conflict = search_service.SearchEvidence(
+        "Project 年度营收",
+        "https://two.example/report",
+        "Project 2026 年度营收统计口径下的金额为 200万元，范围是中国市场。",
+    )
+    different_unit = search_service.SearchEvidence(
+        "Project 年度营收",
+        "https://three.example/report",
+        "Project 2026 年度营收统计口径下的金额为 2亿元，范围是中国市场。",
+    )
+    unrelated = search_service.SearchEvidence(
+        "门票价格",
+        "https://four.example/tickets",
+        "另一个活动的普通门票价格为 200万元，这只是测试用的无关语境。",
+    )
+
+    assert search_service.assess_search_evidence((first, conflict), plan).status == "conflicting"
+    assert search_service.assess_search_evidence((first, different_unit), plan).status != "conflicting"
+    assert search_service.assess_search_evidence((first, unrelated), plan).status != "conflicting"
+
+
+def test_numeric_conflict_does_not_treat_ranges_as_point_value_disagreement():
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision("search", "high_risk_metric", "Project 营收"),
+        queries=("Project 营收",),
+    )
+    range_value = search_service.SearchEvidence(
+        "Project 营收区间",
+        "https://one.example/report",
+        "Project 年度营收按相同统计口径预计为 100万元～200万元。",
+    )
+    point_value = search_service.SearchEvidence(
+        "Project 营收估计",
+        "https://two.example/report",
+        "Project 年度营收按相同统计口径预计为 150万元。",
+    )
+
+    assert search_service.assess_search_evidence((range_value, point_value), plan).status != "conflicting"
+
+
+def test_numeric_conflict_requires_matching_year_and_version_scope():
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision("search", "high_risk_metric", "Project 营收"),
+        queries=("Project 营收",),
+    )
+    year_2025 = search_service.SearchEvidence(
+        "Project 营收",
+        "https://one.example/report",
+        "Project 2025 年度营收按正式统计口径为 100万元。",
+    )
+    year_2026 = search_service.SearchEvidence(
+        "Project 营收",
+        "https://two.example/report",
+        "Project 2026 年度营收按正式统计口径为 200万元。",
+    )
+    version_one = search_service.SearchEvidence(
+        "Project 指标",
+        "https://three.example/report",
+        "Project v1.2 年度营收按正式统计口径为 100万元。",
+    )
+    version_two = search_service.SearchEvidence(
+        "Project 指标",
+        "https://four.example/report",
+        "Project v2.0 年度营收按正式统计口径为 200万元。",
+    )
+
+    assert search_service.assess_search_evidence((year_2025, year_2026), plan).status != "conflicting"
+    assert search_service.assess_search_evidence((version_one, version_two), plan).status != "conflicting"
+
+
+def test_verified_plan_performs_at_most_one_sanitized_followup_and_reassesses():
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision("search", "high_risk_metric", "Project 营收 QQ: 123456789"),
+        queries=("Project 营收",),
+        max_results=5,
+        total_budget_seconds=1,
+    )
+    calls = []
+
+    def search(request):
+        calls.append(request.query)
+        domain = "one.example" if len(calls) == 1 else "two.example"
+        return search_service.SearchResponse(
+            ok=True,
+            results=(search_service.SearchEvidence("Project 营收", f"https://{domain}/item", "Project 年度营收数据。"),),
+        )
+
+    result = search_service.execute_verified_search_plan(search, plan, today=date(2026, 7, 12))
+
+    assert result.followup_attempted is True
+    assert len(calls) == 2
+    assert "123456789" not in calls[1]
+    assert result.assessment is not None
+    assert result.assessment.status == "sufficient"
+
+
+def test_verified_plan_cached_flag_requires_every_contributing_search_to_be_cached():
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision("search", "high_risk_metric", "Project 营收"),
+        queries=("Project 营收",),
+        total_budget_seconds=1,
+    )
+    calls = 0
+
+    def search(request):
+        nonlocal calls
+        calls += 1
+        return search_service.SearchResponse(
+            ok=True,
+            cached=calls == 1,
+            results=(search_service.SearchEvidence(
+                "Project 营收",
+                f"https://source-{calls}.example/report",
+                "Project 年度营收及统计口径。",
+            ),),
+        )
+
+    result = search_service.execute_verified_search_plan(search, plan)
+
+    assert calls == 2
+    assert result.response.cached is False

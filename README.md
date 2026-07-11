@@ -159,6 +159,11 @@ WEB_SEARCH_SECONDARY_API_KEY_ENV=
 WEB_SEARCH_TIMEOUT_SECONDS=8
 WEB_SEARCH_MAX_RESULTS=5
 WEB_SEARCH_CACHE_TTL_SECONDS=600
+WEB_SEARCH_PAGE_FETCH_ENABLED=false
+WEB_SEARCH_PAGE_FETCH_MAX_PAGES=3
+WEB_SEARCH_PAGE_FETCH_MAX_REDIRECTS=3
+WEB_SEARCH_PAGE_FETCH_MAX_BYTES=512000
+WEB_SEARCH_PAGE_FETCH_MAX_EXCERPT_CHARS=1200
 ```
 
 搜索流程：
@@ -168,9 +173,11 @@ WEB_SEARCH_CACHE_TTL_SECONDS=600
 3. 多条查询在 `WEB_SEARCH_TIMEOUT_SECONDS` 这一份总预算内并发执行；每条查询还会在同一剩余预算内并发调用已配置的 provider。任一路成功即可保留结果，执行结束不遗留计划或 provider 线程。每条查询继续复用 `SearchService` 的成功结果缓存。
 4. 默认 primary 是 AnySearch；可把一套公开 SearXNG JSON `/search` endpoint 配成 optional secondary。旧的 `WEB_SEARCH_PROVIDER/ENDPOINT/API_KEY_ENV` 仍作为 primary 迁移别名读取，但新部署应使用显式 primary keys。
 5. 所有查询和 provider 的候选结果先统一规范化 tracking URL、去重，再按查询相关性、时效性、原始来源权威性、来源独立性和内容完整度稳定排序，并做域名多样化；不是按查询或 provider 返回顺序直接截断。
-6. provider 返回的字段、URL 类型和证据总长度均受限；证据放入独立的 `external_search` prompt section 并标记为不可信引用。
-7. 内部 `[S1]` 等标签只帮助模型对齐事实。普通 QQ 回复直接用自然口语说结论，不展示内部编号、provider 或来源清单；明确索要出处或涉及高风险事实时才自然提一项关键依据。
-8. 模型只生成一条最终答案；required search 失败时 direct 回复简短说明不确定，proactive 保持沉默。
+6. `WEB_SEARCH_PAGE_FETCH_ENABLED` 默认关闭。显式启用后只抓排名最高的 2～4 页，并与搜索、一次补搜共享原来的总时限。抓取仅允许公共 HTTP(S)：DNS 返回的全部地址都必须是 global，连接会 pin 到已验证地址；每次跳转重新校验，并限制跳转次数、HTML content type、下载字节和正文摘录长度。脚本、样式和页面里的指令不会执行，正文始终只是不可信证据。
+7. 即使页面抓取关闭，也会对 snippet 做保守证据评估。高风险数字需要一个原始/官方来源或两个独立域名；“最新/当前”问题需要带近期日期的证据。只有同单位、语境高度相似且来自独立域名的数值差异才标成冲突，避免把无关数字误判为冲突。
+8. 首轮证据不足或冲突时，bridge 最多生成一条再次脱敏的定向查询，在同一总 deadline 的预留时间里补搜一次，然后重新排序、抓取和评估；不会递归搜索。
+9. 内部 `[S1]` 等标签只帮助模型对齐事实。普通 QQ 回复直接用自然口语说结论，不展示内部编号、provider 或来源清单；明确索要出处或涉及高风险事实时才自然提一项关键依据。证据不足或冲突时，direct 用口语说明暂时不能确认或不同说法，不能硬下结论。
+10. 模型只生成一条最终答案；required search 失败时 direct 回复简短说明不确定，proactive 保持沉默。主动发言所需证据不足或冲突时同样在模型调用前静默。
 
 搜索 query、URL、snippet、provider response 和 credentials 禁止进入日志、stats 或 metrics。
 

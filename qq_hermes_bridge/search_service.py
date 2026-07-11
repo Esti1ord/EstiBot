@@ -37,6 +37,8 @@ class SearchEvidence:
     # provider topology or ranking machinery by accident.
     provider_ids: tuple[str, ...] = field(default=(), repr=False, compare=False)
     provider_rank: int = field(default=0, repr=False, compare=False)
+    page_excerpt: str = field(default="", repr=False, compare=False)
+    page_fetched: bool = field(default=False, repr=False, compare=False)
 
 
 @dataclass(frozen=True)
@@ -72,6 +74,22 @@ class SearchPlanResult:
     completed_query_count: int
     successful_query_count: int
     timed_out: bool = False
+    assessment: "EvidenceAssessment | None" = None
+    followup_attempted: bool = False
+
+
+EvidenceStatus = Literal["sufficient", "insufficient", "conflicting"]
+
+
+@dataclass(frozen=True)
+class EvidenceAssessment:
+    """Low-cardinality evidence gate; it never stores claims or page text."""
+
+    status: EvidenceStatus
+    reason: str
+    independent_source_count: int = 0
+    recent_source_count: int = 0
+    original_source_count: int = 0
 
 
 class SearchProvider(Protocol):
@@ -236,6 +254,12 @@ _IMPRECISE_RELATIVE_DATES = (
 _WORD_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9.+_-]{1,31}")
 _CJK_RUN_RE = re.compile(r"[\u3400-\u9fff]{2,}")
 _DATE_PREFIX_RE = re.compile(r"(?<!\d)((?:19|20|21)\d{2})[-/.年](\d{1,2})(?:[-/.月](\d{1,2}))?")
+_EXPLICIT_DAY_DATE_RE = re.compile(
+    r"(?<!\d)((?:19|20|21)\d{2})[-/.年](0?[1-9]|1[0-2])[-/.月](0?[1-9]|[12]\d|3[01])日?(?!\d)"
+)
+_COMPACT_DAY_DATE_RE = re.compile(
+    r"(?<!\d)((?:19|20|21)\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?!\d)"
+)
 _ORIGINAL_PATH_MARKERS = (
     "/announcement", "/blog/", "/docs/", "/news/", "/press/", "/release", "/report", "/statistics",
 )
@@ -528,6 +552,24 @@ def _parse_published_date(value: object) -> date | None:
         return None
 
 
+def _evidence_published_date(item: SearchEvidence) -> date | None:
+    explicit = _parse_published_date(item.published_at)
+    if explicit is not None:
+        return explicit
+    # AnySearch Markdown commonly has no dedicated date field. Accept only a
+    # complete calendar date from bounded evidence, never a bare year/version.
+    text = " ".join(
+        str(value or "") for value in (item.title, item.snippet, item.page_excerpt)
+    )[:6000]
+    match = _EXPLICIT_DAY_DATE_RE.search(text) or _COMPACT_DAY_DATE_RE.search(text)
+    if match is None:
+        return None
+    try:
+        return date(*(int(part) for part in match.groups()))
+    except ValueError:
+        return None
+
+
 def _relevance_score(
     item: SearchEvidence,
     primary_terms: set[str],
@@ -536,7 +578,7 @@ def _relevance_score(
     if not primary_terms and not expansion_terms:
         return 0.5
     title_terms = _search_terms(item.title)
-    snippet_terms = _search_terms(item.snippet)
+    snippet_terms = _search_terms(f"{item.snippet} {item.page_excerpt}")
     source_terms = _search_terms(_site_key(item.url).replace(".", " "))
     primary = primary_terms or expansion_terms
     expansion_only = expansion_terms - primary
@@ -554,7 +596,7 @@ def _relevance_score(
 
 
 def _freshness_score(item: SearchEvidence, *, time_sensitive: bool, today: date) -> float:
-    published = _parse_published_date(item.published_at)
+    published = _evidence_published_date(item)
     if published is None:
         return 0.18 if time_sensitive else 0.55
     age_days = (today - published).days
@@ -616,7 +658,7 @@ def _authority_score(item: SearchEvidence, query_terms: set[str]) -> float:
 def _completeness_score(item: SearchEvidence) -> float:
     score = 0.0
     title = str(item.title or "").strip()
-    snippet = str(item.snippet or "").strip()
+    snippet = f"{item.snippet or ''} {item.page_excerpt or ''}".strip()
     title_terms = _search_terms(title)
     snippet_terms = _search_terms(snippet)
     if title:
@@ -631,7 +673,7 @@ def _completeness_score(item: SearchEvidence) -> float:
         score += 0.16
     if len(snippet_terms) >= 12:
         score += 0.16
-    if _parse_published_date(item.published_at) is not None:
+    if _evidence_published_date(item) is not None:
         score += 0.20
     if _site_key(item.url):
         score += 0.15
@@ -726,9 +768,260 @@ def rank_search_evidence(
     return tuple(selected)
 
 
+_NUMBER_WITH_UNIT_RE = re.compile(
+    r"(?<![\w.])(-?\d{1,3}(?:,\d{3})*(?:\.\d+)?|-?\d+(?:\.\d+)?)\s*"
+    r"(%|％|万美元|亿元|万元|人民币|美元|万|亿|元|人|户|次|台|套|家|名|位|倍)(?!\w)",
+    re.IGNORECASE,
+)
+_NUMERIC_CONTEXT_STOPWORDS = frozenset({"最新", "官方", "数据", "显示", "目前", "现在", "大约", "约为"})
+_NUMERIC_SCOPE_RE = re.compile(
+    r"\b(?:19|20|21)\d{2}\b|\bq[1-4]\b|(?:版本|version|v)\s*\d+(?:\.\d+){1,3}",
+    re.IGNORECASE,
+)
+
+
+def _is_time_sensitive(plan: SearchPlan) -> bool:
+    return plan.category == "news" or plan.decision.reason in {"current", "volatile"}
+
+
+def _is_original_evidence(item: SearchEvidence, plan: SearchPlan) -> bool:
+    try:
+        parsed = urlsplit(item.url)
+    except ValueError:
+        return False
+    site = _site_key(item.url)
+    path = (parsed.path or "/").casefold()
+    query_terms = _search_terms(plan.decision.query)
+    site_terms = _search_terms(site.replace(".", " ").replace("-", " "))
+    entity_terms = {term for term in query_terms if re.search(r"[a-z0-9]", term)}
+    institutional = site.endswith((".gov", ".gov.cn", ".edu", ".edu.cn"))
+    original_path = any(marker in path for marker in _ORIGINAL_PATH_MARKERS)
+    entity_domain = bool(entity_terms and entity_terms & site_terms)
+    # A generic `/report` path alone is not proof of first-party ownership.
+    # Require either an institutional domain or an entity-matching domain with
+    # an original-content path; false negatives are safer for exact metrics.
+    return bool(site and (institutional or (entity_domain and original_path)))
+
+
+def _recent_evidence_count(evidence: Sequence[SearchEvidence], plan: SearchPlan, today: date) -> int:
+    max_age_days = 7 if plan.decision.reason == "volatile" or plan.category == "news" else 30
+    count = 0
+    for item in evidence:
+        published = _evidence_published_date(item)
+        if published is None:
+            continue
+        age = (today - published).days
+        if 0 <= age <= max_age_days:
+            count += 1
+    return count
+
+
+def _numeric_mentions(item: SearchEvidence) -> list[tuple[float, str, set[str], frozenset[str]]]:
+    text = " ".join(str(value or "") for value in (item.title, item.snippet, item.page_excerpt))[:6000]
+    mentions: list[tuple[float, str, set[str], frozenset[str]]] = []
+    for match in _NUMBER_WITH_UNIT_RE.finditer(text):
+        before = text[max(0, match.start() - 3):match.start()]
+        after = text[match.end():min(len(text), match.end() + 16)]
+        # A bounded range is not one asserted point value. Ignore either
+        # endpoint so ranges do not conflict with unrelated point estimates.
+        if re.search(r"(?:[-~～—–至到]\s*)$", before) or re.match(
+            r"\s*(?:[-~～—–至到])\s*-?\d", after,
+        ):
+            continue
+        try:
+            value = float(match.group(1).replace(",", ""))
+        except ValueError:
+            continue
+        unit = match.group(2).replace("％", "%").casefold()
+        start = max(0, match.start() - 60)
+        end = min(len(text), match.end() + 60)
+        context = _search_terms(text[start:end]) - _NUMERIC_CONTEXT_STOPWORDS
+        scope = frozenset(match.group(0).casefold() for match in _NUMERIC_SCOPE_RE.finditer(text[start:end]))
+        # Require enough shared semantic context later; bare price lists and
+        # unrelated figures must not produce a conflict state.
+        if len(context) >= 2:
+            mentions.append((value, unit, context, scope))
+    return mentions[:20]
+
+
+def _has_conservative_numeric_conflict(evidence: Sequence[SearchEvidence]) -> bool:
+    by_site: list[tuple[str, list[tuple[float, str, set[str], frozenset[str]]]]] = []
+    for item in evidence[:8]:
+        site = _site_key(item.url)
+        mentions = _numeric_mentions(item)
+        if site and mentions:
+            by_site.append((site, mentions))
+    for left_index, (left_site, left_mentions) in enumerate(by_site):
+        for right_site, right_mentions in by_site[left_index + 1:]:
+            if left_site == right_site:
+                continue
+            for left_value, left_unit, left_context, left_scope in left_mentions:
+                for right_value, right_unit, right_context, right_scope in right_mentions:
+                    if left_unit != right_unit or math.isclose(left_value, right_value, rel_tol=0.005, abs_tol=0.01):
+                        continue
+                    if left_scope != right_scope:
+                        continue
+                    shared = left_context & right_context
+                    similarity = len(shared) / max(1, len(left_context | right_context))
+                    if len(shared) >= 3 and similarity >= 0.65:
+                        return True
+    return False
+
+
+def assess_search_evidence(
+    evidence: Iterable[SearchEvidence],
+    plan: SearchPlan,
+    *,
+    today: date | None = None,
+) -> EvidenceAssessment:
+    """Apply conservative, provider-neutral sufficiency rules."""
+    items = tuple(item for item in evidence if isinstance(item, SearchEvidence))
+    primary_terms = _search_terms(plan.decision.query)
+    relevant_items = tuple(
+        item for item in items
+        if _relevance_score(item, primary_terms, primary_terms) >= 0.12
+    )
+    sites = {_site_key(item.url) for item in relevant_items if _site_key(item.url)}
+    current_date = today or date.today()
+    originals = sum(1 for item in relevant_items if _is_original_evidence(item, plan))
+    recent = _recent_evidence_count(relevant_items, plan, current_date)
+    common = {
+        "independent_source_count": len(sites),
+        "recent_source_count": recent,
+        "original_source_count": originals,
+    }
+    if not items:
+        return EvidenceAssessment("insufficient", "no_evidence", **common)
+    if _has_conservative_numeric_conflict(items):
+        return EvidenceAssessment("conflicting", "numeric_conflict", **common)
+    if plan.decision.reason == "high_risk_metric" and originals < 1 and len(sites) < 2:
+        return EvidenceAssessment("insufficient", "high_risk_needs_corroboration", **common)
+    if _is_time_sensitive(plan) and recent < 1:
+        return EvidenceAssessment("insufficient", "current_needs_recent_evidence", **common)
+    return EvidenceAssessment("sufficient", "adequate_evidence", **common)
+
+
+def build_targeted_followup_query(
+    plan: SearchPlan,
+    assessment: EvidenceAssessment,
+    *,
+    today: date | None = None,
+) -> str:
+    base = sanitize_search_query(plan.decision.query)
+    if not base or assessment.status == "sufficient":
+        return ""
+    if assessment.status == "conflicting":
+        suffix = "官方 原始来源 核实 统计口径"
+    elif plan.decision.reason == "high_risk_metric":
+        suffix = "官方数据 原始来源 统计口径"
+    elif _is_time_sensitive(plan):
+        suffix = f"{(today or date.today()).isoformat()} 官方 最新"
+    else:
+        suffix = "官方 原始来源"
+    query = sanitize_search_query(_expanded_query(base, suffix))
+    existing = {item.casefold() for item in plan.queries}
+    return "" if not query or query.casefold() in existing else query
+
+
+EvidenceEnricher = Callable[[tuple[SearchEvidence, ...], object, float], tuple[SearchEvidence, ...]]
+
+
+def execute_verified_search_plan(
+    search_fn: Callable[[SearchRequest], SearchResponse],
+    plan: SearchPlan,
+    *,
+    enrich_fn: EvidenceEnricher | None = None,
+    now_fn: Callable[[], float] = time.monotonic,
+    today: date | None = None,
+) -> SearchPlanResult:
+    """Search, optionally fetch pages, assess, and perform one follow-up.
+
+    All phases share the original plan budget. The initial recall deliberately
+    leaves a bounded reserve for page evidence and one non-recursive follow-up.
+    """
+    started = now_fn()
+    overall_deadline = started + _bounded_plan_budget(plan.total_budget_seconds)
+    initial_deadline = min(overall_deadline, started + max(0.1, plan.total_budget_seconds * 0.65))
+    initial = execute_search_plan(search_fn, plan, deadline=initial_deadline, now_fn=now_fn)
+    response = initial.response
+    all_search_evidence_cached = bool(response.ok and response.cached)
+    evidence = response.results if response.ok else ()
+    if evidence and enrich_fn is not None and now_fn() < overall_deadline:
+        fetch_deadline = min(overall_deadline, now_fn() + max(0.05, (overall_deadline - now_fn()) * 0.45))
+        try:
+            evidence = enrich_fn(tuple(evidence), plan.decision.query, fetch_deadline)
+        except Exception:
+            evidence = tuple(evidence)
+    assessment = assess_search_evidence(evidence, plan, today=today)
+    followup_query = build_targeted_followup_query(plan, assessment, today=today)
+    followup_attempted = False
+    completed = initial.completed_query_count
+    successful = initial.successful_query_count
+    timed_out = initial.timed_out
+
+    if followup_query and now_fn() < overall_deadline - 0.02:
+        followup_attempted = True
+        remaining = overall_deadline - now_fn()
+        followup_search_deadline = min(overall_deadline, now_fn() + max(0.01, remaining * 0.65))
+        followup_plan = SearchPlan(
+            decision=plan.decision,
+            queries=(followup_query,),
+            max_results=plan.max_results,
+            category=plan.category,
+            total_budget_seconds=max(0.1, remaining),
+        )
+        followup = execute_search_plan(
+            search_fn,
+            followup_plan,
+            deadline=followup_search_deadline,
+            now_fn=now_fn,
+        )
+        completed += followup.completed_query_count
+        successful += followup.successful_query_count
+        timed_out = timed_out or followup.timed_out
+        merged_candidates = [*evidence]
+        if followup.response.ok:
+            merged_candidates.extend(followup.response.results)
+            all_search_evidence_cached = (
+                followup.response.cached
+                if not evidence
+                else all_search_evidence_cached and followup.response.cached
+            )
+        evidence = rank_search_evidence(
+            merged_candidates,
+            plan,
+            today=today,
+        )[:_bounded_plan_results(plan.max_results)]
+        if evidence and enrich_fn is not None and now_fn() < overall_deadline:
+            try:
+                evidence = enrich_fn(tuple(evidence), plan.decision.query, overall_deadline)
+            except Exception:
+                evidence = tuple(evidence)
+        assessment = assess_search_evidence(evidence, plan, today=today)
+
+    if evidence:
+        response = SearchResponse(
+            ok=True,
+            results=tuple(evidence),
+            cached=all_search_evidence_cached,
+        )
+    return SearchPlanResult(
+        response=response,
+        planned_query_count=initial.planned_query_count + (1 if followup_attempted else 0),
+        completed_query_count=completed,
+        successful_query_count=successful,
+        timed_out=timed_out or now_fn() >= overall_deadline,
+        assessment=assessment,
+        followup_attempted=followup_attempted,
+    )
+
+
 def execute_search_plan(
     search_fn: Callable[[SearchRequest], SearchResponse],
     plan: SearchPlan,
+    *,
+    deadline: float | None = None,
+    now_fn: Callable[[], float] = time.monotonic,
 ) -> SearchPlanResult:
     """Execute plan queries concurrently under one wall-clock budget."""
     clean_queries: list[str] = []
@@ -744,10 +1037,11 @@ def execute_search_plan(
         )
 
     budget = _bounded_plan_budget(plan.total_budget_seconds)
-    deadline = time.monotonic() + budget
+    deadline = deadline if deadline is not None else now_fn() + budget
+    budget = max(0.001, min(budget, deadline - now_fn()))
 
     def run_query(query: str) -> SearchResponse:
-        remaining = max(0.001, deadline - time.monotonic())
+        remaining = max(0.001, deadline - now_fn())
         request = SearchRequest(
             query=query,
             max_results=_bounded_plan_results(plan.max_results),

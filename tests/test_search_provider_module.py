@@ -271,6 +271,11 @@ def test_search_config_loads_safe_defaults_and_bounds(monkeypatch):
         "WEB_SEARCH_TIMEOUT_SECONDS",
         "WEB_SEARCH_MAX_RESULTS",
         "WEB_SEARCH_CACHE_TTL_SECONDS",
+        "WEB_SEARCH_PAGE_FETCH_ENABLED",
+        "WEB_SEARCH_PAGE_FETCH_MAX_PAGES",
+        "WEB_SEARCH_PAGE_FETCH_MAX_REDIRECTS",
+        "WEB_SEARCH_PAGE_FETCH_MAX_BYTES",
+        "WEB_SEARCH_PAGE_FETCH_MAX_EXCERPT_CHARS",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -280,16 +285,28 @@ def test_search_config_loads_safe_defaults_and_bounds(monkeypatch):
     assert default.endpoint == "https://api.anysearch.com/mcp"
     assert default.api_key_env == "ANYSEARCH_API_KEY"
     assert default.secondary is None
+    assert default.page_fetch_enabled is False
+    assert default.page_fetch_max_pages == 3
 
     monkeypatch.setenv("WEB_SEARCH_ENABLED", "true")
     monkeypatch.setenv("WEB_SEARCH_TIMEOUT_SECONDS", "999")
     monkeypatch.setenv("WEB_SEARCH_MAX_RESULTS", "99")
     monkeypatch.setenv("WEB_SEARCH_CACHE_TTL_SECONDS", "-1")
+    monkeypatch.setenv("WEB_SEARCH_PAGE_FETCH_ENABLED", "true")
+    monkeypatch.setenv("WEB_SEARCH_PAGE_FETCH_MAX_PAGES", "99")
+    monkeypatch.setenv("WEB_SEARCH_PAGE_FETCH_MAX_REDIRECTS", "99")
+    monkeypatch.setenv("WEB_SEARCH_PAGE_FETCH_MAX_BYTES", "99999999")
+    monkeypatch.setenv("WEB_SEARCH_PAGE_FETCH_MAX_EXCERPT_CHARS", "99999")
     bounded = search_config.load_search_config()
     assert bounded.enabled is True
     assert bounded.timeout_seconds == 60.0
     assert bounded.max_results == 10
     assert bounded.cache_ttl_seconds == 0.0
+    assert bounded.page_fetch_enabled is True
+    assert bounded.page_fetch_max_pages == 4
+    assert bounded.page_fetch_max_redirects == 5
+    assert bounded.page_fetch_max_bytes == 2_000_000
+    assert bounded.page_fetch_max_excerpt_chars == 2400
 
     monkeypatch.setenv("WEB_SEARCH_TIMEOUT_SECONDS", "nan")
     assert search_config.load_search_config().timeout_seconds == 8.0

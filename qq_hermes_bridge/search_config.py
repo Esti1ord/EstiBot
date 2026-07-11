@@ -27,6 +27,11 @@ class SearchConfig:
     timeout_seconds: float
     max_results: int
     cache_ttl_seconds: float
+    page_fetch_enabled: bool = False
+    page_fetch_max_pages: int = 3
+    page_fetch_max_redirects: int = 3
+    page_fetch_max_bytes: int = 512_000
+    page_fetch_max_excerpt_chars: int = 1200
 
     @property
     def provider(self) -> str:
@@ -108,4 +113,9 @@ def load_search_config() -> SearchConfig:
         timeout_seconds=_bounded_float(os.getenv("WEB_SEARCH_TIMEOUT_SECONDS", "8"), default=8.0, minimum=1.0, maximum=60.0),
         max_results=_bounded_int(os.getenv("WEB_SEARCH_MAX_RESULTS", "5"), default=5, minimum=1, maximum=10),
         cache_ttl_seconds=_bounded_float(os.getenv("WEB_SEARCH_CACHE_TTL_SECONDS", "600"), default=600.0, minimum=0.0, maximum=86400.0),
+        page_fetch_enabled=config_utils.parse_bool(os.getenv("WEB_SEARCH_PAGE_FETCH_ENABLED", "false")),
+        page_fetch_max_pages=_bounded_int(os.getenv("WEB_SEARCH_PAGE_FETCH_MAX_PAGES", "3"), default=3, minimum=2, maximum=4),
+        page_fetch_max_redirects=_bounded_int(os.getenv("WEB_SEARCH_PAGE_FETCH_MAX_REDIRECTS", "3"), default=3, minimum=0, maximum=5),
+        page_fetch_max_bytes=_bounded_int(os.getenv("WEB_SEARCH_PAGE_FETCH_MAX_BYTES", "512000"), default=512_000, minimum=32_768, maximum=2_000_000),
+        page_fetch_max_excerpt_chars=_bounded_int(os.getenv("WEB_SEARCH_PAGE_FETCH_MAX_EXCERPT_CHARS", "1200"), default=1200, minimum=240, maximum=2400),
     )

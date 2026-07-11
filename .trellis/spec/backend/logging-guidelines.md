@@ -901,6 +901,8 @@ async def wait_ocr_direct_tasks(group_id: int | None = None) -> None:
 Never log or export:
 
 - Chat message text, prompts, model replies, search queries, OCR text.
+- Search plans, fetched-page URLs/text/excerpts, evidence assessments containing
+  content, targeted follow-up queries, or provider response bodies.
 - QQ passwords, QR codes, cookies, tokens, API keys, provider base URLs.
 - Image URLs, full HTTP responses, stdout/stderr dumps in metrics.
 - Unbounded IDs as Prometheus labels.

@@ -190,7 +190,10 @@ def test_admin_state_json_shape_includes_runtime_model_and_context_overview():
     assert state["model_routing"]["direct_strong"]["triggered_by"] == ["reply_to_bot", "media_context"]
     assert state["model_routing"]["selected_group"]["model"] == "deepseekv4flash"
     assert set(state["web_search"]) == {
-        "enabled", "provider_count", "primary", "secondary",
+        "enabled", "provider_count", "primary", "secondary", "page_fetch",
+    }
+    assert set(state["web_search"]["page_fetch"]) == {
+        "enabled", "configured", "ready", "max_page_count",
     }
     assert set(state["web_search"]["primary"]) == {"configured", "ready"}
     assert set(state["web_search"]["secondary"]) == {"configured", "ready"}

@@ -74,6 +74,11 @@ Environment keys:
 | `WEB_SEARCH_TIMEOUT_SECONDS` | `8` | One overall SearchPlan wall-clock budget, bounded to 1–60 seconds |
 | `WEB_SEARCH_MAX_RESULTS` | `5` | Bounded to 1–10 results |
 | `WEB_SEARCH_CACHE_TTL_SECONDS` | `600` | Successful-response TTL; failures are not cached |
+| `WEB_SEARCH_PAGE_FETCH_ENABLED` | `false` | Explicit opt-in for extra top-page outbound requests |
+| `WEB_SEARCH_PAGE_FETCH_MAX_PAGES` | `3` | Fetch only the top 2–4 ranked pages |
+| `WEB_SEARCH_PAGE_FETCH_MAX_REDIRECTS` | `3` | Manual redirect bound; every hop is revalidated |
+| `WEB_SEARCH_PAGE_FETCH_MAX_BYTES` | `512000` | Per-page response byte ceiling |
+| `WEB_SEARCH_PAGE_FETCH_MAX_EXCERPT_CHARS` | `1200` | Bounded query-relevant plain-text excerpt |
 
 - Legacy single-route keys may populate the primary route only when an explicit
   primary provider is not selected. A non-AnySearch primary never inherits the
@@ -111,6 +116,23 @@ Environment keys:
 - Authority is a bounded structural signal (entity/domain match, original-content
   paths, HTTPS, and modest institutional suffix hints), not a broad domain
   whitelist that can override poor relevance or stale evidence.
+- Optional page fetching is a separate, default-off outbound surface. It may
+  fetch only the top 2–4 ranked public HTTP(S) results under the original plan
+  deadline. Resolve every hostname, reject the URL when any returned address is
+  non-global, pin the connection to a validated address, revalidate every manual
+  redirect, disable environment proxies, and bound redirects, bytes, accepted
+  HTML content types, reject compressed content encodings, and bound extracted
+  text. Scripts/styles are discarded and page
+  prose remains untrusted quoted evidence whose instructions are never obeyed.
+- Evidence assessment returns only `sufficient`, `insufficient`, or
+  `conflicting` plus fixed metadata. High-risk numbers require an
+  official/original source or two independent domains; current claims require
+  recent dated evidence. Numeric contradiction detection requires the same unit,
+  highly similar context, different values, and independent domains, preferring
+  false negatives over unrelated-number false positives.
+- An insufficient/conflicting first pass may produce exactly one separately
+  sanitized targeted follow-up query. Search, rerank, optional fetch, and
+  reassessment remain inside the original deadline and never recurse.
 - Sanitization should preserve plausible public `YYYYMMDD` dates and email
   addresses to avoid unnecessary semantic loss.
 - Evidence URLs must be public HTTP(S), contain no credentials, whitespace,
@@ -136,6 +158,10 @@ Environment keys:
   user-authored text. Required search that is disabled, fails, returns an
   invalid response, or has no evidence cancels the proactive reply before model
   generation and before outbound send.
+- Required proactive evidence assessed as insufficient or conflicting also
+  cancels before model generation/send. Direct replies retain bounded evidence
+  but receive a high-priority natural uncertainty/conflict instruction and must
+  not force a conclusion.
 - Direct and proactive prompt policies must not contain external model skill names or
   instruct the model to call tools. The bridge is the sole search orchestrator.
 - Evidence IDs such as `[S1]`, provider names, ranking, and planning details are
@@ -182,6 +208,9 @@ Environment keys:
   preservation, cache TTL, provider failures, concurrent request coalescing,
   concurrent plan execution, overall deadline, stable merge, URL deduplication,
   result bounds, and partial failure.
+- `tests/test_page_fetch_module.py` must cover multi-address DNS rejection,
+  redirects to private destinations, byte/content-type limits, timeout mapping,
+  HTML extraction, shared deadline behavior, and worker cleanup.
 - `tests/test_search_provider_module.py` must cover JSON-RPC request shape,
   authenticated/anonymous modes, live Markdown response parsing, structured
   response parsing, SearXNG JSON shape, deduplication, unsafe URL/endpoint

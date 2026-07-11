@@ -84,8 +84,20 @@ secret value is read only at call time. Canonical provider aliases are
 - Aggregated evidence from all queries/providers is deterministic, tracking-URL
   deduplicated, ranked for relevance/freshness/authority/independence/completeness,
   domain-diversified, and bounded before it crosses the prompt boundary.
+- Optional top-page fetching is default-off and returns fixed errors only:
+  `disabled`, `invalid_url`, `dns_error`, `unsafe_address`, `timeout`,
+  `http_error`, `http_status`, `redirect_limit`, `too_large`,
+  `invalid_content_type`, `unsupported_content_encoding`, `invalid_encoding`, `empty_content`, or
+  `internal_error`. Every DNS address and redirect hop is checked before a
+  connection, and the connection is pinned to a validated address.
+- Evidence sufficiency and one targeted follow-up share the original SearchPlan
+  deadline. Follow-up is non-recursive; a timeout or failure preserves usable
+  first-pass evidence and a fixed assessment state.
 - Required direct search failure yields an uncertainty/clarification response;
   required proactive search failure yields silence.
+- Direct insufficient/conflicting evidence yields one natural uncertainty or
+  disagreement answer; proactive insufficient/conflicting evidence is silent
+  before model generation.
 - Search never sends an interim promise and each intent still sends at most one
   final reply.
 
@@ -94,7 +106,7 @@ secret value is read only at call time. Canonical provider aliases are
 - Admin state exposes only safe model/provider labels, booleans, counts, route
   readiness, and normalized backend kinds.
 - Search admin state exposes only enabled/configured/ready booleans and configured
-  provider count; endpoints, API-key env names, queries, URLs, evidence, ranking
+  provider/page counts; endpoints, API-key env names, queries, URLs, evidence, ranking
   scores, and provider response bodies remain hidden.
 - Admin routing contains no process, CLI, or model-session controls.
 - Runtime counters use `model_calls` and `model_errors`.
