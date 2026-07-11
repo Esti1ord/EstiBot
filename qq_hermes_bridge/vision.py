@@ -24,6 +24,42 @@ from .media_fetch import MediaFetchResult
 DEFAULT_IMAGE_PROMPT = "请对这张图片做OCR，输出可见的主要文字内容和一句简短概括。不要编造看不清的内容。"
 
 
+def classify_hermes_vision_failure(stdout: str, stderr: str) -> str:
+    """Map Hermes diagnostics to safe, low-cardinality OCR error categories."""
+    diagnostic = f"{stdout or ''}\n{stderr or ''}".lower()
+    missing_credential_markers = (
+        "api key is not set",
+        "api key not set",
+        "api key is missing",
+        "api key not found",
+        "api key is required",
+        "api key required",
+        "requires an api key",
+        "empty api key",
+        "missing api key",
+        "no api key",
+        "credential is missing",
+        "credentials are missing",
+        "missing credential",
+    )
+    unavailable_markers = (
+        "temporarily unavailable",
+        "service unavailable",
+        "provider unavailable",
+        "upstream unavailable",
+        "try again later",
+        "overloaded",
+        "status code 503",
+        "status: 503",
+        "http 503",
+    )
+    if any(marker in diagnostic for marker in missing_credential_markers):
+        return "missing_credentials"
+    if any(marker in diagnostic for marker in unavailable_markers):
+        return "provider_unavailable"
+    return "hermes_nonzero"
+
+
 class VisionProvider(Protocol):
     name: str
 
@@ -188,8 +224,15 @@ class HermesVisionProvider:
                 type=image.ref.type,
                 status="error",
                 provider=self.name,
-                error=f"returncode:{result.returncode}",
-                description=clean_hermes_vision_output(result.stderr or "")[: self.max_result_chars],
+                error=classify_hermes_vision_failure(result.stdout or "", result.stderr or ""),
+            )
+        if not output:
+            return MediaRecognition(
+                index=image.ref.index,
+                type=image.ref.type,
+                status="error",
+                provider=self.name,
+                error="empty_output",
             )
         return MediaRecognition(
             index=image.ref.index,

@@ -92,6 +92,12 @@ FALLBACK_CHAT_API_KEY_ENV_GROUPS = (
 
 PRIMARY_OCR_PROVIDER_ENV_NAMES = ("PRIMARY_IMAGE_MODEL_PROVIDER", "PRIMARY_OCR_MODEL_PROVIDER", "IMAGE_MODEL_PROVIDER", "OCR_PROVIDER")
 PRIMARY_OCR_MODEL_ENV_NAMES = ("PRIMARY_IMAGE_MODEL", "PRIMARY_OCR_MODEL", "IMAGE_MODEL", "OCR_MODEL")
+PRIMARY_OCR_HERMES_PROVIDER_ENV_NAMES = (
+    "PRIMARY_IMAGE_MODEL_HERMES_PROVIDER",
+    "PRIMARY_OCR_MODEL_HERMES_PROVIDER",
+    "IMAGE_MODEL_HERMES_PROVIDER",
+    "OCR_HERMES_PROVIDER",
+)
 PRIMARY_OCR_PROVIDER_URL_ENV_NAMES = (
     "PRIMARY_IMAGE_MODEL_URL",
     "PRIMARY_IMAGE_MODEL_BASE_URL",
@@ -118,6 +124,11 @@ PRIMARY_OCR_API_KEY_ENV_GROUPS = (
 
 FALLBACK_OCR_PROVIDER_ENV_NAMES = ("VICE_IMAGE_MODEL_PROVIDER", "VICE_OCR_MODEL_PROVIDER", "OCR_FALLBACK_PROVIDER")
 FALLBACK_OCR_MODEL_ENV_NAMES = ("VICE_IMAGE_MODEL", "VICE_OCR_MODEL", "OCR_FALLBACK_MODEL")
+FALLBACK_OCR_HERMES_PROVIDER_ENV_NAMES = (
+    "VICE_IMAGE_MODEL_HERMES_PROVIDER",
+    "VICE_OCR_MODEL_HERMES_PROVIDER",
+    "OCR_FALLBACK_HERMES_PROVIDER",
+)
 FALLBACK_OCR_PROVIDER_URL_ENV_NAMES = (
     "VICE_IMAGE_MODEL_URL",
     "VICE_IMAGE_MODEL_BASE_URL",
@@ -187,12 +198,12 @@ def env_name_if_set(*names: str) -> str:
 def api_key_env_name_from_groups(groups: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...]) -> str:
     """Resolve API-key env names by alias family without exposing secret values."""
     for explicit_names, raw_names in groups:
-        raw_name = env_name_if_set(*raw_names)
-        if raw_name:
-            return raw_name
         explicit_name = env_first(*explicit_names)
         if explicit_name:
             return explicit_name
+        raw_name = env_name_if_set(*raw_names)
+        if raw_name:
+            return raw_name
     return ""
 
 

@@ -160,11 +160,13 @@ OCR_PERSIST_TEXT_IN_CONTEXT = config_utils.parse_bool(os.getenv("OCR_PERSIST_TEX
 OCR_LOG_TEXT = config_utils.parse_bool(os.getenv("OCR_LOG_TEXT", "false"))
 OCR_LOG_IMAGE_URLS = config_utils.parse_bool(os.getenv("OCR_LOG_IMAGE_URLS", "false"))
 OCR_MODEL = _env_first(*config_utils.PRIMARY_OCR_MODEL_ENV_NAMES, default=config_utils.DEFAULT_PRIMARY_OCR_MODEL)
+OCR_HERMES_PROVIDER = _env_first(*config_utils.PRIMARY_OCR_HERMES_PROVIDER_ENV_NAMES)
 OCR_PROVIDER_BASE_URL = _env_first(*config_utils.PRIMARY_OCR_PROVIDER_URL_ENV_NAMES)
 OCR_API_KEY_ENV = config_utils.api_key_env_name_from_groups(config_utils.PRIMARY_OCR_API_KEY_ENV_GROUPS)
 OCR_FALLBACK_ENABLED = config_utils.parse_bool(os.getenv("OCR_FALLBACK_ENABLED", "true"))
 OCR_FALLBACK_PROVIDER = _env_first(*config_utils.FALLBACK_OCR_PROVIDER_ENV_NAMES, default=config_utils.DEFAULT_FALLBACK_OCR_PROVIDER)
 OCR_FALLBACK_MODEL = _env_first(*config_utils.FALLBACK_OCR_MODEL_ENV_NAMES, default=config_utils.DEFAULT_FALLBACK_OCR_MODEL)
+OCR_FALLBACK_HERMES_PROVIDER = _env_first(*config_utils.FALLBACK_OCR_HERMES_PROVIDER_ENV_NAMES)
 OCR_FALLBACK_PROVIDER_BASE_URL = _env_first(*config_utils.FALLBACK_OCR_PROVIDER_URL_ENV_NAMES)
 OCR_FALLBACK_API_KEY_ENV = config_utils.api_key_env_name_from_groups(config_utils.FALLBACK_OCR_API_KEY_ENV_GROUPS)
 OCR_IMAGE_PROMPT = os.getenv("OCR_IMAGE_PROMPT", vision.DEFAULT_IMAGE_PROMPT).strip() or vision.DEFAULT_IMAGE_PROMPT
@@ -1778,12 +1780,20 @@ def ocr_enabled_for_route(route: str) -> bool:
     return route == "direct"
 
 
-def _ocr_provider_key(provider: str | None, model: str | None, base_url: str | None, api_key_env: str | None) -> tuple[str, str, str, str]:
+def _ocr_provider_key(
+    provider: str | None,
+    model: str | None,
+    base_url: str | None,
+    api_key_env: str | None,
+    hermes_provider: str | None = None,
+) -> tuple[str, str, str, str, str]:
+    provider_name = str(provider or "").strip().lower()
     return (
-        str(provider or "").strip().lower(),
+        provider_name,
         str(model or "").strip().lower(),
         str(base_url or "").strip(),
         str(api_key_env or "").strip(),
+        str(hermes_provider or "").strip().lower() if provider_name in {"hermes", "hermes_vision", "vision"} else "",
     )
 
 
@@ -1796,7 +1806,7 @@ def build_ocr_provider() -> vision.VisionProvider:
             OCR_PROVIDER,
             hermes_bin=HERMES_BIN,
             model=OCR_MODEL or HERMES_MODEL,
-            hermes_provider=HERMES_PROVIDER,
+            hermes_provider=OCR_HERMES_PROVIDER,
             base_url=OCR_PROVIDER_BASE_URL,
             api_key_env=OCR_API_KEY_ENV,
             timeout=OCR_PROVIDER_TIMEOUT,
@@ -1809,7 +1819,7 @@ def build_ocr_provider() -> vision.VisionProvider:
         OCR_PROVIDER,
         hermes_bin=HERMES_BIN,
         model=OCR_MODEL or HERMES_MODEL,
-        hermes_provider=HERMES_PROVIDER,
+        hermes_provider=OCR_HERMES_PROVIDER,
         base_url=OCR_PROVIDER_BASE_URL,
         api_key_env=OCR_API_KEY_ENV,
         timeout=OCR_PROVIDER_TIMEOUT,
@@ -1825,8 +1835,8 @@ def ocr_fallback_available() -> bool:
         return False
     if str(OCR_FALLBACK_PROVIDER or "").strip().lower() in {"", "none"}:
         return False
-    primary = _ocr_provider_key(OCR_PROVIDER, OCR_MODEL or HERMES_MODEL, OCR_PROVIDER_BASE_URL, OCR_API_KEY_ENV)
-    fallback = _ocr_provider_key(OCR_FALLBACK_PROVIDER, OCR_FALLBACK_MODEL, OCR_FALLBACK_PROVIDER_BASE_URL, OCR_FALLBACK_API_KEY_ENV)
+    primary = _ocr_provider_key(OCR_PROVIDER, OCR_MODEL or HERMES_MODEL, OCR_PROVIDER_BASE_URL, OCR_API_KEY_ENV, OCR_HERMES_PROVIDER)
+    fallback = _ocr_provider_key(OCR_FALLBACK_PROVIDER, OCR_FALLBACK_MODEL, OCR_FALLBACK_PROVIDER_BASE_URL, OCR_FALLBACK_API_KEY_ENV, OCR_FALLBACK_HERMES_PROVIDER)
     return fallback != primary
 
 
@@ -1837,7 +1847,7 @@ def build_ocr_fallback_provider() -> vision.VisionProvider:
         OCR_FALLBACK_PROVIDER,
         hermes_bin=HERMES_BIN,
         model=OCR_FALLBACK_MODEL,
-        hermes_provider=HERMES_PROVIDER,
+        hermes_provider=OCR_FALLBACK_HERMES_PROVIDER,
         base_url=OCR_FALLBACK_PROVIDER_BASE_URL,
         api_key_env=OCR_FALLBACK_API_KEY_ENV,
         timeout=OCR_PROVIDER_TIMEOUT,
@@ -2022,7 +2032,7 @@ async def fetch_and_recognize_one_media_cached(ref: media.MediaRef, provider: vi
     _ocr_inflight[key] = task
     try:
         result = await task
-        if OCR_CACHE_MAX_ENTRIES > 0:
+        if OCR_CACHE_MAX_ENTRIES > 0 and result.status == "ok":
             _ocr_result_cache[key] = (time.monotonic(), result)
             prune_ocr_cache()
         emit_perf_stat("ocr_cache_event", hit=False, inflight_joined=False, cache_size=len(_ocr_result_cache), duration_ms=runtime_elapsed_ms(start))

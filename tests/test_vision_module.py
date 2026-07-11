@@ -237,8 +237,49 @@ def test_hermes_vision_provider_reports_fetch_and_process_errors():
 
     result = vision.HermesVisionProvider(hermes_bin="hermes", runner=failing_runner).recognize_image(make_fetch_result())
     assert result.status == "error"
-    assert result.error == "returncode:2"
-    assert result.description == "bad"
+    assert result.error == "hermes_nonzero"
+    assert result.description == ""
+
+
+def test_hermes_vision_provider_classifies_stdout_only_failures_without_exposing_content():
+    secret = "Provider resolver returned an empty API key for SECRET_ACCOUNT_123"
+
+    def missing_key_runner(cmd, **kwargs):
+        return subprocess.CompletedProcess(cmd, 1, stdout=secret, stderr="")
+
+    missing = vision.HermesVisionProvider(hermes_bin="hermes", runner=missing_key_runner).recognize_image(make_fetch_result())
+    assert missing.status == "error"
+    assert missing.error == "missing_credentials"
+    assert secret not in repr(missing)
+
+    outage = "Upstream service temporarily unavailable; try again later. PRIVATE_RESPONSE_456"
+
+    def outage_runner(cmd, **kwargs):
+        return subprocess.CompletedProcess(cmd, 1, stdout=outage, stderr="")
+
+    unavailable = vision.HermesVisionProvider(hermes_bin="hermes", runner=outage_runner).recognize_image(make_fetch_result())
+    assert unavailable.status == "error"
+    assert unavailable.error == "provider_unavailable"
+    assert outage not in repr(unavailable)
+
+
+def test_hermes_vision_provider_classifies_common_missing_key_and_empty_output_failures():
+    diagnostic = "Provider custom requires an API key, but the API key was not found"
+
+    def missing_key_runner(cmd, **kwargs):
+        return subprocess.CompletedProcess(cmd, 1, stdout=diagnostic, stderr="")
+
+    missing = vision.HermesVisionProvider(hermes_bin="hermes", runner=missing_key_runner).recognize_image(make_fetch_result())
+    assert missing.status == "error"
+    assert missing.error == "missing_credentials"
+    assert diagnostic not in repr(missing)
+
+    def empty_runner(cmd, **kwargs):
+        return subprocess.CompletedProcess(cmd, 0, stdout="session_id: abc\n", stderr="")
+
+    empty = vision.HermesVisionProvider(hermes_bin="hermes", runner=empty_runner).recognize_image(make_fetch_result())
+    assert empty.status == "error"
+    assert empty.error == "empty_output"
 
 
 def test_build_vision_provider_selects_hermes_model_or_noop(tmp_path):

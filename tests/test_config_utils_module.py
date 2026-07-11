@@ -226,6 +226,28 @@ def test_load_config_prefers_primary_and_vice_aliases_over_legacy_envs(tmp_path,
     assert loaded.ocr_fallback_api_key_env == "VICE_OCR_MODEL_API"
 
 
+def test_load_config_resolves_independent_ocr_hermes_provider_overrides(tmp_path, monkeypatch):
+    monkeypatch.setenv("GROUP_IDS", "975805598")
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_HERMES_PROVIDER", "primary-hermes-provider")
+    monkeypatch.setenv("PRIMARY_OCR_MODEL_HERMES_PROVIDER", "ignored-primary-provider")
+    monkeypatch.setenv("VICE_IMAGE_MODEL_HERMES_PROVIDER", "fallback-hermes-provider")
+    monkeypatch.setenv("VICE_OCR_MODEL_HERMES_PROVIDER", "ignored-fallback-provider")
+
+    loaded = bridge_config.load_config(tmp_path)
+
+    assert loaded.ocr_hermes_provider == "primary-hermes-provider"
+    assert loaded.ocr_fallback_hermes_provider == "fallback-hermes-provider"
+
+
+def test_api_key_env_explicit_alias_wins_over_raw_alias(monkeypatch):
+    monkeypatch.setenv("PRIMARY_OCR_MODEL_API_KEY_ENV", "EXPLICIT_VISION_KEY")
+    monkeypatch.setenv("PRIMARY_OCR_MODEL_API", "raw-secret-value")
+
+    resolved = config_utils.api_key_env_name_from_groups(config_utils.PRIMARY_OCR_API_KEY_ENV_GROUPS)
+
+    assert resolved == "EXPLICIT_VISION_KEY"
+
+
 def test_load_config_supports_custom_chat_aliases_for_primary_text(tmp_path, monkeypatch):
     monkeypatch.setenv("GROUP_IDS", "975805598")
     for name in (
@@ -348,7 +370,7 @@ def test_load_config_supports_local_image_model_aliases_for_primary_ocr(tmp_path
     assert loaded.ocr_provider == "custom"
     assert loaded.ocr_model == "local-mimo"
     assert loaded.ocr_provider_base_url == "https://image.example.test/v1"
-    assert loaded.ocr_api_key_env == "IMAGE_MODEL_API"
+    assert loaded.ocr_api_key_env == "LEGACY_VISION_KEY"
 
 
 def test_load_dotenv_sets_missing_values_without_overwriting_existing(tmp_path, monkeypatch):

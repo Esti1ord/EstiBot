@@ -121,11 +121,13 @@ class Config:
     ocr_log_text: bool
     ocr_log_image_urls: bool
     ocr_model: str
+    ocr_hermes_provider: str
     ocr_provider_base_url: str
     ocr_api_key_env: str
     ocr_fallback_enabled: bool
     ocr_fallback_provider: str
     ocr_fallback_model: str
+    ocr_fallback_hermes_provider: str
     ocr_fallback_provider_base_url: str
     ocr_fallback_api_key_env: str
     ocr_image_prompt: str
@@ -350,11 +352,13 @@ def load_config(base_dir: Path | None = None) -> Config:
     ocr_log_text = config_utils.parse_bool(os.getenv("OCR_LOG_TEXT", "false"))
     ocr_log_image_urls = config_utils.parse_bool(os.getenv("OCR_LOG_IMAGE_URLS", "false"))
     ocr_model = _env_first(*config_utils.PRIMARY_OCR_MODEL_ENV_NAMES, default=config_utils.DEFAULT_PRIMARY_OCR_MODEL)
+    ocr_hermes_provider = _env_first(*config_utils.PRIMARY_OCR_HERMES_PROVIDER_ENV_NAMES)
     ocr_provider_base_url = _env_first(*config_utils.PRIMARY_OCR_PROVIDER_URL_ENV_NAMES)
     ocr_api_key_env = config_utils.api_key_env_name_from_groups(config_utils.PRIMARY_OCR_API_KEY_ENV_GROUPS)
     ocr_fallback_enabled = config_utils.parse_bool(os.getenv("OCR_FALLBACK_ENABLED", "true"))
     ocr_fallback_provider = _env_first(*config_utils.FALLBACK_OCR_PROVIDER_ENV_NAMES, default=config_utils.DEFAULT_FALLBACK_OCR_PROVIDER)
     ocr_fallback_model = _env_first(*config_utils.FALLBACK_OCR_MODEL_ENV_NAMES, default=config_utils.DEFAULT_FALLBACK_OCR_MODEL)
+    ocr_fallback_hermes_provider = _env_first(*config_utils.FALLBACK_OCR_HERMES_PROVIDER_ENV_NAMES)
     ocr_fallback_provider_base_url = _env_first(*config_utils.FALLBACK_OCR_PROVIDER_URL_ENV_NAMES)
     ocr_fallback_api_key_env = config_utils.api_key_env_name_from_groups(config_utils.FALLBACK_OCR_API_KEY_ENV_GROUPS)
     ocr_image_prompt = os.getenv("OCR_IMAGE_PROMPT", vision.DEFAULT_IMAGE_PROMPT).strip() or vision.DEFAULT_IMAGE_PROMPT
@@ -524,11 +528,13 @@ def load_config(base_dir: Path | None = None) -> Config:
         ocr_log_text=ocr_log_text,
         ocr_log_image_urls=ocr_log_image_urls,
         ocr_model=ocr_model,
+        ocr_hermes_provider=ocr_hermes_provider,
         ocr_provider_base_url=ocr_provider_base_url,
         ocr_api_key_env=ocr_api_key_env,
         ocr_fallback_enabled=ocr_fallback_enabled,
         ocr_fallback_provider=ocr_fallback_provider,
         ocr_fallback_model=ocr_fallback_model,
+        ocr_fallback_hermes_provider=ocr_fallback_hermes_provider,
         ocr_fallback_provider_base_url=ocr_fallback_provider_base_url,
         ocr_fallback_api_key_env=ocr_fallback_api_key_env,
         ocr_image_prompt=ocr_image_prompt,

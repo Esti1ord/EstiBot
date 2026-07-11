@@ -1,6 +1,7 @@
 import asyncio
 import importlib.util
 from pathlib import Path
+import subprocess
 
 from qq_hermes_bridge import media, media_fetch, vision
 
@@ -837,6 +838,39 @@ def test_context_ocr_cache_reuses_same_image_for_multiple_messages(monkeypatch):
     assert all("缓存OCR" in item["text"] for item in recent)
 
 
+def test_context_ocr_cache_does_not_reuse_failed_result(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    calls = []
+
+    async def fake_recognize(ref, provider):
+        calls.append(ref)
+        status = "error" if len(calls) == 1 else "ok"
+        return media.MediaRecognition(
+            index=ref.index,
+            type=ref.type,
+            status=status,
+            text="recovered" if status == "ok" else "",
+            provider="mock",
+            error="provider_unavailable" if status == "error" else "",
+        )
+
+    monkeypatch.setattr(bridge, "fetch_and_recognize_one_media", fake_recognize)
+    ref = media.MediaRef(index=0, type="image", url="https://cdn.example.test/retry.png")
+
+    async def run():
+        first = await bridge.fetch_and_recognize_one_media_cached(ref, vision.MockVisionProvider())
+        second = await bridge.fetch_and_recognize_one_media_cached(ref, vision.MockVisionProvider())
+        return first, second
+
+    first, second = asyncio.run(run())
+
+    assert first.status == "error"
+    assert second.status == "ok"
+    assert len(calls) == 2
+    assert len(bridge._ocr_result_cache) == 1
+
+
 def test_context_ocr_failure_leaves_base_image_context(monkeypatch):
     bridge = load_bridge_module()
     configure_bridge(bridge)
@@ -894,7 +928,7 @@ def test_build_ocr_provider_wires_model_base_url_and_api_key_env():
     assert provider.max_result_chars == 456
 
 
-def test_build_ocr_provider_allows_hermes_when_ocr_and_external_permission_enabled():
+def test_build_ocr_provider_does_not_inherit_text_hermes_provider():
     bridge = load_bridge_module()
     configure_bridge(bridge)
     bridge.OCR_ENABLED = True
@@ -902,12 +936,61 @@ def test_build_ocr_provider_allows_hermes_when_ocr_and_external_permission_enabl
     bridge.OCR_EXTERNAL_PROVIDER_ALLOWED = True
     bridge.OCR_MODEL = "vision-model"
     bridge.HERMES_PROVIDER = "known-provider"
+    bridge.OCR_HERMES_PROVIDER = ""
 
     provider = bridge.build_ocr_provider()
 
     assert isinstance(provider, vision.HermesVisionProvider)
     assert provider.model == "vision-model"
-    assert provider.provider == "known-provider"
+    assert provider.provider == ""
+
+
+def test_build_ocr_providers_use_independent_hermes_provider_overrides():
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_ENABLED = True
+    bridge.OCR_EXTERNAL_PROVIDER_ALLOWED = True
+    bridge.OCR_PROVIDER = "hermes"
+    bridge.OCR_MODEL = "primary-vision"
+    bridge.OCR_HERMES_PROVIDER = "primary-inference"
+    bridge.OCR_FALLBACK_ENABLED = True
+    bridge.OCR_FALLBACK_PROVIDER = "hermes"
+    bridge.OCR_FALLBACK_MODEL = "primary-vision"
+    bridge.OCR_FALLBACK_HERMES_PROVIDER = "fallback-inference"
+
+    primary = bridge.build_ocr_provider()
+    fallback = bridge.build_ocr_fallback_provider()
+
+    assert isinstance(primary, vision.HermesVisionProvider)
+    assert primary.provider == "primary-inference"
+    assert isinstance(fallback, vision.HermesVisionProvider)
+    assert fallback.provider == "fallback-inference"
+
+
+def test_empty_hermes_output_reaches_ocr_fallback(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    monkeypatch.setattr(
+        bridge,
+        "build_ocr_fallback_provider",
+        lambda: vision.MockVisionProvider(text="fallback recovered"),
+    )
+
+    def empty_runner(cmd, **kwargs):
+        return subprocess.CompletedProcess(cmd, 0, stdout="session_id: abc\n", stderr="")
+
+    primary = vision.HermesVisionProvider(hermes_bin="hermes", runner=empty_runner)
+    fetched = media_fetch.MediaFetchResult(
+        ref=media.MediaRef(index=0, type="image"),
+        status="ok",
+        content=b"image",
+        content_type="image/png",
+    )
+
+    result = asyncio.run(bridge.recognize_image_with_fallback(fetched, primary))
+
+    assert result.status == "ok"
+    assert result.text == "fallback recovered"
 
 
 def test_build_ocr_provider_does_not_treat_builtin_names_as_http_aliases():
@@ -993,7 +1076,7 @@ def test_build_ocr_provider_supports_local_image_model_aliases(monkeypatch):
     assert isinstance(provider, vision.ModelVisionProvider)
     assert provider.model == "local-mimo"
     assert provider.base_url == "https://image.example.test/v1"
-    assert provider.api_key_env == "IMAGE_MODEL_API"
+    assert provider.api_key_env == "LEGACY_VISION_KEY"
 
 
 def test_build_ocr_provider_uses_custom_mimo_defaults(monkeypatch):

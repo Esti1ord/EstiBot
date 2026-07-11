@@ -62,11 +62,13 @@ HERMES_MODEL_BY_GROUP: dict[int, str]
 HERMES_PROVIDER_BY_GROUP: dict[int, str]
 OCR_PROVIDER: str
 OCR_MODEL: str
+OCR_HERMES_PROVIDER: str
 OCR_PROVIDER_BASE_URL: str
 OCR_API_KEY_ENV: str
 OCR_FALLBACK_ENABLED: bool
 OCR_FALLBACK_PROVIDER: str
 OCR_FALLBACK_MODEL: str
+OCR_FALLBACK_HERMES_PROVIDER: str
 OCR_FALLBACK_PROVIDER_BASE_URL: str
 OCR_FALLBACK_API_KEY_ENV: str
 OCR_EXTERNAL_PROVIDER_ALLOWED: bool
@@ -148,6 +150,7 @@ def run_direct_hermes_raw_result(
 ) -> dict[str, Any]: ...
 def build_ocr_provider() -> vision.VisionProvider: ...
 def build_ocr_fallback_provider() -> vision.VisionProvider: ...
+def classify_hermes_vision_failure(stdout: str, stderr: str) -> str: ...
 async def recognize_image_with_fallback(
     fetched: media_fetch.MediaFetchResult,
     primary_provider: vision.VisionProvider,
@@ -159,7 +162,8 @@ Typed config fields in `qq_hermes_bridge/config.py` mirror these env-backed
 runtime fields one-to-one using lowercase names, for example `hermes_model`,
 `hermes_provider_base_url`, `hermes_api_key_env`,
 `hermes_fallback_provider_base_url`, `hermes_fallback_api_key_env`,
-`ocr_api_key_env`, and `ocr_fallback_api_key_env`.
+`ocr_hermes_provider`, `ocr_api_key_env`,
+`ocr_fallback_hermes_provider`, and `ocr_fallback_api_key_env`.
 
 #### 3. Contracts
 
@@ -189,10 +193,12 @@ OCR env precedence:
 |---|---|---|
 | Primary OCR provider | `PRIMARY_IMAGE_MODEL_PROVIDER` → `PRIMARY_OCR_MODEL_PROVIDER` → `IMAGE_MODEL_PROVIDER` → `OCR_PROVIDER` → `custom` | The primary image slot is canonical; OCR/image legacy names remain compatible as fallback aliases |
 | Primary OCR model | `PRIMARY_IMAGE_MODEL` → `PRIMARY_OCR_MODEL` → `IMAGE_MODEL` → `OCR_MODEL` → `mimo` | Used for model-backed OCR providers; builders may fall back to `HERMES_MODEL` when required |
+| Primary OCR Hermes inference provider | `PRIMARY_IMAGE_MODEL_HERMES_PROVIDER` → `PRIMARY_OCR_MODEL_HERMES_PROVIDER` → `IMAGE_MODEL_HERMES_PROVIDER` → `OCR_HERMES_PROVIDER` → empty | Applies only when the bridge OCR adapter is Hermes. Empty lets Hermes resolve the inference provider from the OCR model; never inherit text `HERMES_PROVIDER` implicitly |
 | Primary OCR URL | `PRIMARY_IMAGE_MODEL_URL` → `PRIMARY_IMAGE_MODEL_BASE_URL` → `PRIMARY_OCR_MODEL_URL` → `PRIMARY_OCR_MODEL_BASE_URL` → `IMAGE_MODEL_URL` → `IMAGE_MODEL_BASE_URL` → `OCR_PROVIDER_BASE_URL` | Provider root or `/chat/completions` endpoint; never log it |
 | Primary OCR API key env name | explicit/raw primary image group (`PRIMARY_IMAGE_MODEL_API_KEY_ENV`, then raw-name detection on `PRIMARY_IMAGE_MODEL_API_KEY` / `PRIMARY_IMAGE_MODEL_API`), then explicit/raw primary OCR group (`PRIMARY_OCR_MODEL_API_KEY_ENV`, then raw-name detection on `PRIMARY_OCR_MODEL_API_KEY` / `PRIMARY_OCR_MODEL_API`), then image/legacy group (`IMAGE_MODEL_API_KEY_ENV` / `OCR_API_KEY_ENV`, then raw-name detection on `IMAGE_MODEL_API_KEY` / `IMAGE_MODEL_API` / `OCR_API_KEY`) | Pass the env var name into the provider; do not copy or log the secret value |
 | Fallback OCR provider | `VICE_IMAGE_MODEL_PROVIDER` → `VICE_OCR_MODEL_PROVIDER` → `OCR_FALLBACK_PROVIDER` → `custom` | Used only after non-`ok` primary OCR result and only when external providers are allowed |
 | Fallback OCR model | `VICE_IMAGE_MODEL` → `VICE_OCR_MODEL` → `OCR_FALLBACK_MODEL` → `gpt-5.4` | Used only for OCR fallback |
+| Fallback OCR Hermes inference provider | `VICE_IMAGE_MODEL_HERMES_PROVIDER` → `VICE_OCR_MODEL_HERMES_PROVIDER` → `OCR_FALLBACK_HERMES_PROVIDER` → empty | Applies only to a Hermes fallback adapter and is independent from the primary OCR and text providers |
 | Fallback OCR URL | `VICE_IMAGE_MODEL_URL` → `VICE_IMAGE_MODEL_BASE_URL` → `VICE_OCR_MODEL_URL` → `VICE_OCR_MODEL_BASE_URL` → `OCR_FALLBACK_PROVIDER_BASE_URL` | Provider root or `/chat/completions` endpoint; never log it |
 | Fallback OCR API key env name | explicit/raw vice image group (`VICE_IMAGE_MODEL_API_KEY_ENV`, then raw-name detection on `VICE_IMAGE_MODEL_API_KEY` / `VICE_IMAGE_MODEL_API`), then explicit/raw vice OCR group (`VICE_OCR_MODEL_API_KEY_ENV`, then raw-name detection on `VICE_OCR_MODEL_API_KEY` / `VICE_OCR_MODEL_API`), then legacy group (`OCR_FALLBACK_API_KEY_ENV`, then raw-name detection on `OCR_FALLBACK_API_KEY`) | Pass the env var name into the provider; do not copy or log the secret value |
 
@@ -230,6 +236,11 @@ Behavior contracts:
 - `build_ocr_provider()` / `build_ocr_fallback_provider()` must pass API key env
   names into runtime vision providers. The bridge must not rewrite/copy secret
   values into new env vars, config fields, logs, or metrics.
+- `OCR_PROVIDER=hermes` selects the Hermes CLI adapter only. It must not reuse
+  the text generation `HERMES_PROVIDER`; leave `OCR_HERMES_PROVIDER` empty for
+  model-based auto resolution or set the dedicated OCR override explicitly.
+  Primary and fallback OCR Hermes overrides are independent and participate in
+  fallback identity comparison only for Hermes adapters.
 - Primary/fallback OCR provider construction must still obey
   `OCR_EXTERNAL_PROVIDER_ALLOWED`. If the gate is off, external provider builds
   return `NoopVisionProvider`.
@@ -237,6 +248,15 @@ Behavior contracts:
   returns any non-`ok` status, including `error` and `skipped`. If fallback also
   fails, downstream OCR context degrades to placeholders rather than fabricating
   text.
+- Hermes nonzero stdout/stderr may be inspected in memory only to produce safe
+  low-cardinality reasons such as `missing_credentials`,
+  `provider_unavailable`, or `hermes_nonzero`. Raw diagnostics must not be
+  returned, logged, persisted, or emitted to metrics.
+- Hermes exit code 0 with no usable output after removing session metadata is
+  `empty_output`, not success, so fallback remains available.
+- The process-local OCR cache stores only successful recognition results.
+  Provider errors, skipped results, and empty output must be retried rather than
+  cached for `OCR_CACHE_TTL_SECONDS`.
 - Direct fast-lane overrides are direct-only. Empty `DIRECT_*` values must preserve
   the legacy direct path and must not change proactive replies, summaries, commands,
   OCR, or generic Hermes calls.
@@ -280,11 +300,17 @@ instead of exposing provider details or rotating raw provider errors.
 | Primary Hermes subprocess returns nonzero / launch error / timeout / empty output | Try fallback no-session command when available |
 | Fallback text identity equals active per-group primary identity after provider/base-url/API-env normalization | Skip fallback to avoid retrying the same outage |
 | Raw OCR key env like `PRIMARY_OCR_MODEL_API` is set | Store/pass the env var name `PRIMARY_OCR_MODEL_API`, not the secret value |
+| Explicit `PRIMARY_OCR_MODEL_API_KEY_ENV` and raw `PRIMARY_OCR_MODEL_API` are both set | Use the explicit env-name value |
 | `PRIMARY_IMAGE_MODEL_*` / `PRIMARY_OCR_MODEL_*` and legacy `OCR_*` values are both set | Use the primary image/OCR alias chain |
 | `VICE_IMAGE_MODEL_*` / `VICE_OCR_MODEL_*` and legacy `OCR_FALLBACK_*` values are both set | Use the vice image/OCR alias chain |
+| Hermes OCR adapter is selected and no OCR Hermes provider override is set | Omit `--provider`; do not pass text `HERMES_PROVIDER` |
+| Primary/fallback use the same Hermes OCR model but different dedicated inference providers | Treat them as distinct identities and allow fallback |
 | `OCR_EXTERNAL_PROVIDER_ALLOWED=false` | Build no external primary/fallback OCR provider |
 | Primary OCR provider returns `ok` | Do not run OCR fallback |
 | Primary OCR provider returns `error` or `skipped` | Try OCR fallback if available |
+| Hermes exits nonzero with a missing-key or HTTP 503 diagnostic on stdout | Return a safe normalized category and omit raw stdout/stderr |
+| Hermes exits 0 with only `session_id` metadata | Return `empty_output`, run fallback if available, and do not cache it |
+| OCR returns `error` during a transient outage | Do not cache the failure; a later request retries provider execution |
 | Direct fast/strong aliases are unset or `0` | Normal direct replies preserve legacy routing, timeout, and output cap semantics |
 | `DIRECT_STRONG_MODEL_ALIAS` is set and direct intent replies to the bot or carries current/quoted media/OCR context | Override only the active direct model; keep provider/base-url/API-env/session/fallback unchanged |
 | `DIRECT_STRONG_MODEL_ALIAS` is set but direct intent is a standard @/name text reply | Ignore the strong alias and use normal direct model selection |
@@ -310,6 +336,8 @@ instead of exposing provider details or rotating raw provider errors.
 - Good: `IMAGE_MODEL` / `IMAGE_MODEL_BASE_URL` / `IMAGE_MODEL_API` are present;
   runtime treats them as primary OCR aliases when canonical `PRIMARY_IMAGE_MODEL_*`
   and `PRIMARY_OCR_MODEL_*` values are unset.
+- Good: primary and fallback both use the Hermes adapter with the same model but
+  distinct dedicated OCR inference providers; a primary failure reaches fallback.
 - Base: only legacy `HERMES_*`, `OCR_*`, and `OCR_FALLBACK_*` names are set;
   runtime stays compatible and fallback still works.
 - Bad: setting `VICE_CHAT_MODEL` / `VICE_CHAT_MODEL_PROVIDER` and expecting all
@@ -319,6 +347,8 @@ instead of exposing provider details or rotating raw provider errors.
   does not know that identifier.
 - Bad: writing the actual secret into `OCR_API_KEY_ENV` or
   `OCR_FALLBACK_API_KEY_ENV`; those fields carry env var names only.
+- Bad: passing text `HERMES_PROVIDER` into Hermes OCR by default, or treating an
+  empty/session-only Hermes response as successful recognition.
 - Bad: logging prompts, OCR text, provider base URLs, API key env names/values,
   or raw provider payloads while debugging precedence or fallback failures.
 
@@ -337,6 +367,8 @@ instead of exposing provider details or rotating raw provider errors.
   - raw text/OCR key envs resolve to env var names such as `PRIMARY_MODEL_APIKEY`, `PRIMARY_CHAT_MODEL_API`,
     `VICE_MODEL_API`, `VICE_CHAT_MODEL_API`, `PRIMARY_IMAGE_MODEL_API`, `PRIMARY_OCR_MODEL_API`,
     `VICE_IMAGE_MODEL_API`, and `VICE_OCR_MODEL_API`, not secret values;
+  - explicit `*_API_KEY_ENV` aliases win over raw aliases within the same family;
+  - primary/fallback dedicated OCR Hermes provider aliases resolve independently;
   - hard-coded text/OCR fallback defaults apply only when alias and legacy keys
     are both unset.
 - `tests/test_hermes_group_sessions.py` must assert:
@@ -355,8 +387,16 @@ instead of exposing provider details or rotating raw provider errors.
   - primary OCR aliases win over legacy `OCR_*` settings;
   - vice OCR aliases win over legacy `OCR_FALLBACK_*` settings;
   - OCR fallback/provider wiring passes env names, not secret values;
+  - Hermes OCR does not inherit text `HERMES_PROVIDER`;
+  - primary/fallback Hermes OCR overrides are independent and affect fallback
+    identity comparison;
+  - failed/empty OCR results are not cached while successful results are cached;
   - `OCR_EXTERNAL_PROVIDER_ALLOWED=false` returns `NoopVisionProvider`;
   - OCR fallback logs omit provider URLs and API key env names.
+- `tests/test_vision_module.py` must assert:
+  - stdout-only missing-credential and provider-unavailable failures become safe
+    low-cardinality categories without retaining raw diagnostics;
+  - Hermes exit code 0 with only session metadata becomes `empty_output`.
 - If the direct visible failure path changes,
   `tests/test_direct_reply_inflight.py` must still assert the exact notice
   `没有油烧了谁给我加加油` with reply/@ prefix behavior.
@@ -402,6 +442,11 @@ hermes_fallback_provider = _env_first(
 ocr_api_key_env = config_utils.api_key_env_name_from_groups(
     config_utils.PRIMARY_OCR_API_KEY_ENV_GROUPS
 )
+ocr_hermes_provider = _env_first(
+    *config_utils.PRIMARY_OCR_HERMES_PROVIDER_ENV_NAMES
+)
+# Pass ocr_hermes_provider to the Hermes vision adapter. Do not pass
+# HERMES_PROVIDER unless the user explicitly configured it as an OCR override.
 ```
 
 ---
