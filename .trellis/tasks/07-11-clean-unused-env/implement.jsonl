@@ -1,0 +1,4 @@
+{"file":".trellis/spec/backend/error-handling.md","reason":"Preserve provider/env precedence and indirect secret env-name behavior while pruning local configuration."}
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Respect the model-routing single-source boundary and bridge compatibility contract."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Check .env values across startup scripts, runtime parsing, providers, Hermes subprocesses, and service restart."}
+{"file":".trellis/tasks/07-11-clean-unused-env/research/env-audit.md","reason":"Use the redacted classification and demonstrated no-op reasons for safe deletion."}
