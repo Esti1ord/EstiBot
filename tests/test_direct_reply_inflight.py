@@ -295,6 +295,115 @@ def test_process_direct_reply_intent_can_run_without_queue_wrapper(monkeypatch):
     assert sent == [(975688631, "[CQ:reply,id=501]直接回答")]
 
 
+def test_direct_search_orchestration_sanitizes_query_and_emits_safe_metadata(monkeypatch):
+    bridge = load_bridge_module()
+    bridge.WEB_SEARCH_ENABLED = True
+    bridge.WEB_SEARCH_MAX_RESULTS = 3
+    calls = []
+    logs = []
+    stats = []
+
+    class ProviderService:
+        def search(self, request):
+            calls.append(request)
+            return bridge.search_service.SearchResponse(
+                ok=True,
+                results=(
+                    bridge.search_service.SearchEvidence(
+                        title="Official result",
+                        url="https://secret.example.test/item",
+                        snippet="Verified summary",
+                        source="secret.example.test",
+                    ),
+                ),
+            )
+
+    bridge.WEB_SEARCH_SERVICE = ProviderService()
+    monkeypatch.setattr(bridge, "log", lambda event: logs.append(event))
+    monkeypatch.setattr(bridge, "emit_perf_stat", lambda stat, **fields: stats.append({"stat": stat, **fields}))
+
+    result = asyncio.run(
+        bridge.orchestrate_direct_search(
+            975688631,
+            "[CQ:at,qq=3975680980] @群友 查一下最新新闻 QQ: 123456789 群号 975805598",
+        )
+    )
+
+    assert result["status"] == "ok"
+    assert calls[0].query == "查一下最新新闻"
+    assert calls[0].max_results == 3
+    assert "[S1] 标题：Official result" in result["context"]
+    assert "https://secret.example.test/item" in result["context"]
+    metadata = repr(logs + stats)
+    assert "查一下最新新闻" not in metadata
+    assert "secret.example.test" not in metadata
+    assert "123456789" not in metadata
+    assert logs[0]["result_count"] == 1
+    assert logs[0]["status"] == "ok"
+
+
+def test_direct_no_search_decision_does_not_execute_provider(monkeypatch):
+    bridge = load_bridge_module()
+    bridge.WEB_SEARCH_ENABLED = True
+
+    class ProviderService:
+        def search(self, request):
+            raise AssertionError("subjective/local direct reply must not search")
+
+    bridge.WEB_SEARCH_SERVICE = ProviderService()
+    monkeypatch.setattr(bridge, "log", lambda _event: None)
+    monkeypatch.setattr(bridge, "emit_perf_stat", lambda *_args, **_kwargs: None)
+
+    result = asyncio.run(bridge.orchestrate_direct_search(975688631, "你觉得这个梗好笑吗"))
+
+    assert result["status"] == "not_required"
+    assert result["decision"].action == "answer"
+    assert "无需联网搜索" in result["context"]
+
+
+def test_required_search_failure_produces_one_final_direct_reply(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    sent = []
+    prompt_inputs = []
+
+    async def fake_search(group_id, user_text):
+        return {
+            "status": "failed",
+            "duration_ms": 4,
+            "context": "状态：本次问题需要外部联网核查，但本次搜索失败，没有可用外部证据。禁止承诺稍后搜索。",
+        }
+
+    def fake_build_prompt(event, user_text, media_context, external_search_context):
+        prompt_inputs.append(external_search_context)
+        return f"最终提示：{external_search_context}"
+
+    def fake_generate(prompt, group_id=None, strong=False):
+        assert "没有可用外部证据" in prompt
+        return {"ok": True, "generation_failed": False, "reply": "这条我现在没法可靠核实，你有官方链接吗？"}
+
+    async def fake_send(group_id, message):
+        sent.append((group_id, message))
+        return {"ok": True}
+
+    monkeypatch.setattr(bridge, "orchestrate_direct_search", fake_search)
+    monkeypatch.setattr(bridge, "build_prompt", fake_build_prompt)
+    monkeypatch.setattr(bridge, "generate_direct_reply", fake_generate)
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+    event = make_at_event(text="Esti 查一下最新官宣", user_id=3, message_id=550)
+
+    result = asyncio.run(
+        bridge.process_direct_reply_intent(
+            975688631,
+            {"kind": "direct", "event": event, "user_text": "Esti 查一下最新官宣", "trigger": "at"},
+        )
+    )
+
+    assert result["replied"] is True
+    assert len(prompt_inputs) == 1
+    assert sent == [(975688631, "[CQ:reply,id=550]这条我现在没法可靠核实，你有官方链接吗？")]
+
+
 def test_direct_send_failure_log_does_not_include_response_or_reply_text(monkeypatch):
     bridge = load_bridge_module()
     configure_bridge(bridge)

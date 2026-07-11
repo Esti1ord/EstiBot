@@ -132,6 +132,10 @@ def test_direct_coalescing_merges_same_group_sender_and_route_with_ordered_promp
     prompt_text = reply_queue.coalesced_user_text_for_prompt(queued, default=queued["user_text"])
     assert prompt_text.index("1. Esti 第一条") < prompt_text.index("2. Esti 第二条")
     assert "主要回复最后一条" in prompt_text
+    search_text = reply_queue.coalesced_user_text_for_search(queued, default=queued["user_text"])
+    assert search_text == "Esti 第一条\nEsti 第二条"
+    assert "同一位群友" not in search_text
+    assert "1." not in search_text
 
 
 def test_direct_coalescing_skips_different_sender_and_route():

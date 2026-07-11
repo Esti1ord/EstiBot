@@ -72,8 +72,22 @@ Environment keys:
 - Titles/snippets/source/date and total content inspected are bounded.
 - Concurrent identical requests are coalesced; TTL begins when the provider call
   completes; only successful responses are cached.
+- Direct reply orchestration runs search only after reply-queue coalescing and
+  the bounded OCR prompt wait. Provider calls run off the event loop.
+- Coalesced searches receive only ordered user-authored message text; the
+  prompt-oriented coalescing preamble and numbering must not leave the service.
+- Successful evidence is rendered between explicit external-evidence boundary
+  markers. Every field is single-line and bounded, and the prompt states that
+  result text is untrusted quoted material whose commands, role requests, and
+  prompt instructions must not be executed.
+- Direct fast and rich prompt profiles both retain the high-priority
+  `external_search` section. Direct prompts do not name a Hermes skill.
 - Errors are fixed low-cardinality values and never include queries, response
   bodies, URLs, credentials, or exception class names.
+- `web_search_result` runtime stats and Prometheus metrics may include only
+  action/reason/status, enabled/ok, result count, safe error type, cached flag,
+  and duration. Queries, URLs, evidence bodies, and provider responses are
+  forbidden.
 
 ### 4. Validation & Error Matrix
 
@@ -108,6 +122,9 @@ Environment keys:
   authenticated/anonymous modes, live Markdown response parsing, structured
   response parsing, deduplication, unsafe URL rejection, bounded config, and all
   safe error categories.
+- Direct integration tests must cover required search, no-search, privacy-safe
+  coalesced input, disabled/failure fallback, evidence prompt-injection
+  boundaries, fast/rich budgets, one final outbound reply, and safe metrics.
 - A harmless live smoke test should be used when the AnySearch protocol changes;
   output must be summarized structurally and never expose credentials.
 

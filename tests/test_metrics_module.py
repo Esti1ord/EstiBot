@@ -146,6 +146,29 @@ def test_metrics_expose_queue_coalescing_events_safely():
     assert "SECRET_CHAT_TEXT" not in rendered
     assert "message" not in rendered
 
+
+def test_metrics_expose_web_search_outcomes_without_query_or_url_labels():
+    metrics.observe_runtime_stat(
+        "web_search_result",
+        {
+            "status": "failed",
+            "error_type": "timeout",
+            "duration_ms": 8001,
+            "group_id": 975688631,
+            "query": "SECRET SEARCH QUERY",
+            "url": "https://secret.example/path",
+        },
+    )
+
+    rendered = metrics.generate_latest()
+
+    assert 'qq_hermes_web_searches_total{status="failed"} 1' in rendered
+    assert 'qq_hermes_web_search_duration_seconds_count{status="failed"} 1' in rendered
+    assert 'qq_hermes_errors_total{component="search",error_type="timeout"} 1' in rendered
+    assert "SECRET SEARCH QUERY" not in rendered
+    assert "secret.example" not in rendered
+    assert "group_id" not in rendered
+
 def test_metrics_drop_unsafe_or_high_cardinality_labels_and_values():
     metrics._registry.counter(  # noqa: SLF001 - focused safety regression for the lightweight exporter
         "messages_total",

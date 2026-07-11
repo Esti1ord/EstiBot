@@ -324,6 +324,7 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
                 type=reply_type,
             )
         _observe_reply_stage(reply_type, status, "prompt_build", safe_fields.get("prompt_build_ms"))
+        _observe_reply_stage(reply_type, status, "search", safe_fields.get("search_ms"))
         _observe_reply_stage(reply_type, status, "generation", safe_fields.get("generation_ms"))
         if reply_type == "proactive" and status not in {"ok", "sent"}:
             _registry.counter(
@@ -338,6 +339,30 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
                 "Direct replies suppressed by duplicate outbound coalescing.",
                 1,
                 status=status,
+            )
+        return
+
+    if stat_name == "web_search_result":
+        status = _sanitize_label_value(safe_fields.get("status") or "unknown")
+        _registry.counter(
+            "web_searches_total",
+            "Bridge-owned web search decisions and outcomes by status.",
+            1,
+            status=status,
+        )
+        _registry.histogram(
+            "web_search_duration_seconds",
+            "Bridge-owned web search orchestration latency in seconds.",
+            _milliseconds_to_seconds(safe_fields.get("duration_ms")),
+            status=status,
+        )
+        if status == "failed":
+            _registry.counter(
+                "errors_total",
+                "Errors observed by bridge component.",
+                1,
+                component="search",
+                error_type=_sanitize_label_value(safe_fields.get("error_type") or "search_failed"),
             )
         return
 

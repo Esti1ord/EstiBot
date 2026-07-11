@@ -150,15 +150,16 @@ def test_proactive_prompt_does_not_inject_search_context():
     assert "转会还未官宣" not in prompt
 
 
-def test_reply_prompts_allow_any_search_skill_without_injected_search_results():
+def test_direct_prompt_uses_bridge_search_section_while_proactive_keeps_legacy_search_capability():
     bridge = load_bridge_module()
 
     direct_prompt = bridge.build_prompt(make_event(text="这条最新比赛延期消息是真的吗"), "这条最新比赛延期消息是真的吗")
     proactive_prompt = bridge.build_proactive_prompt(make_event(text="这个最新转会瓜好像很真"), ["topic:足球"])
 
-    assert "any-search-skill" in direct_prompt
-    assert "主动调用 any-search-skill" in direct_prompt
-    assert "不需要用户明确说“搜/查”" in direct_prompt
+    assert "any-search-skill" not in direct_prompt
+    assert "## 外部搜索状态与证据" in direct_prompt
+    assert "状态：本次问题无需联网搜索" in direct_prompt
+    assert "桥接服务在本次生成前完成" in direct_prompt
     assert "普通聊天不要声称自己正在联网搜索" not in direct_prompt
     assert "不要声称已搜索或编造" not in direct_prompt
 

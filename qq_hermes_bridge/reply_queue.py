@@ -154,6 +154,25 @@ def coalesced_user_text_for_prompt(intent: dict[str, Any] | None, *, default: st
     return "同一位群友在短时间内连续发了几条消息。请按顺序一起理解，主要回复最后一条：\n" + "\n".join(lines)
 
 
+def coalesced_user_text_for_search(intent: dict[str, Any] | None, *, default: str = "") -> str:
+    """Return only active user-authored text for bridge-owned search policy/querying.
+
+    The prompt-oriented coalescing preamble and numbering are useful to the model,
+    but are unrelated private context from a search provider's perspective.
+    """
+    if not isinstance(intent, dict):
+        return str(default or "")
+    items = intent.get(_COALESCED_ITEMS_KEY)
+    if not isinstance(items, list) or len(items) <= 1:
+        return str(default if default not in (None, "") else intent.get("user_text") or "")
+    texts = [
+        str(item.get("user_text") or "").strip()
+        for item in items
+        if isinstance(item, dict) and str(item.get("user_text") or "").strip()
+    ]
+    return "\n".join(texts) if texts else str(default or "")
+
+
 def _intent_timestamp(intent: dict[str, Any], now: float) -> float:
     for key in ("_coalesced_last_at", "_perf_enqueued_at"):
         try:
