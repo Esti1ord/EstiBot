@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 12
+- **Total Sessions**: 13
 - **Last Active**: 2026-07-11
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~422 | Active |
+| `journal-1.md` | ~455 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 13 | 2026-07-11 | Switch primary text and OCR models | `0181077` | `main` |
 | 12 | 2026-07-11 | Adapt admin for direct HTTP backend | `240eef2` | `main` |
 | 11 | 2026-07-11 | Use direct API for all bot text generation | `0d1aa4b` | `main` |
 | 10 | 2026-07-11 | Clean unused local env variables | `d548b3e` | `main` |

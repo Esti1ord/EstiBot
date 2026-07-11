@@ -420,3 +420,36 @@ Updated /admin and /admin/state for strict Direct HTTP API routing, added conten
 ### Next Steps
 
 - None - task complete
+
+
+## Session 13: Switch primary text and OCR models
+
+**Date**: 2026-07-11
+**Task**: Switch primary text and OCR models
+**Branch**: `main`
+
+### Summary
+
+Changed local .env primary text model to gpt-5.6-sol and OCR model to gpt-5.5, verified the direct API returned HTTP 200 with gpt-5.6-sol, restarted the bridge, and confirmed /admin/state plus health on port 18765.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `0181077` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
