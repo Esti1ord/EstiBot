@@ -5,10 +5,12 @@ import math
 import re
 import threading
 import time
+from collections import Counter
 from concurrent.futures import Future, ThreadPoolExecutor, wait
-from dataclasses import dataclass, replace
-from datetime import date, timedelta
-from typing import Callable, Literal, Protocol
+from dataclasses import dataclass, field, replace
+from datetime import date, datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
+from typing import Callable, Iterable, Literal, Protocol, Sequence
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 
@@ -30,6 +32,11 @@ class SearchEvidence:
     snippet: str
     source: str = ""
     published_at: str = ""
+    # Retrieval provenance is intentionally internal-only. It is excluded from
+    # repr/equality so diagnostics and ordinary response formatting cannot leak
+    # provider topology or ranking machinery by accident.
+    provider_ids: tuple[str, ...] = field(default=(), repr=False, compare=False)
+    provider_rank: int = field(default=0, repr=False, compare=False)
 
 
 @dataclass(frozen=True)
@@ -68,7 +75,112 @@ class SearchPlanResult:
 
 
 class SearchProvider(Protocol):
+    name: str
+
     def search(self, request: SearchRequest) -> SearchResponse: ...
+
+
+class EnsembleSearchProvider:
+    """Fan out one sanitized request across configured providers.
+
+    Providers share one request deadline. Results are intentionally left
+    unranked here: all query/provider candidates are ranked together after the
+    complete SearchPlan has returned.
+    """
+
+    name = "ensemble"
+
+    def __init__(self, providers: Sequence[SearchProvider]) -> None:
+        unique: list[SearchProvider] = []
+        seen_identities: set[object] = set()
+        for provider in providers:
+            if provider is None:
+                continue
+            identity = getattr(provider, "identity", None)
+            try:
+                duplicate = identity is not None and identity in seen_identities
+            except TypeError:
+                duplicate = False
+                identity = None
+            if duplicate:
+                continue
+            if identity is not None:
+                seen_identities.add(identity)
+            unique.append(provider)
+        self._providers = tuple(unique)
+
+    @property
+    def provider_count(self) -> int:
+        return len(self._providers)
+
+    def search(self, request: SearchRequest) -> SearchResponse:
+        if not self._providers:
+            return SearchResponse(ok=False, error_type="unsupported_provider")
+        budget = _bounded_request_timeout(request.timeout_seconds)
+        deadline = time.monotonic() + budget
+
+        def call_provider(provider: SearchProvider) -> SearchResponse:
+            remaining = max(0.001, deadline - time.monotonic())
+            bounded_request = replace(request, timeout_seconds=remaining)
+            try:
+                response = provider.search(bounded_request)
+            except Exception:
+                return SearchResponse(ok=False, error_type="internal_error")
+            if not isinstance(response, SearchResponse):
+                return SearchResponse(ok=False, error_type="internal_error")
+            if response.ok and not response.results:
+                return SearchResponse(ok=False, error_type="empty_results")
+            return response
+
+        futures: list[Future[SearchResponse]] = []
+        with ThreadPoolExecutor(
+            max_workers=len(self._providers),
+            thread_name_prefix="web-search-provider",
+        ) as executor:
+            futures = [executor.submit(call_provider, provider) for provider in self._providers]
+            done, not_done = wait(futures, timeout=budget)
+            for future in not_done:
+                future.cancel()
+
+        responses: list[SearchResponse | None] = []
+        for future in futures:
+            if future not in done or future.cancelled():
+                responses.append(None)
+                continue
+            try:
+                responses.append(future.result())
+            except Exception:
+                responses.append(SearchResponse(ok=False, error_type="internal_error"))
+
+        merged: list[SearchEvidence] = []
+        all_cached = True
+        candidate_limit = min(20, max(1, int(request.max_results or 1)) * len(self._providers))
+        for provider, response in zip(self._providers, responses):
+            if response is None or not response.ok:
+                continue
+            all_cached = all_cached and response.cached
+            provider_id = _safe_provider_id(getattr(provider, "name", "unknown"))
+            for rank, item in enumerate(response.results, start=1):
+                if not isinstance(item, SearchEvidence):
+                    continue
+                provenance = tuple(dict.fromkeys((*item.provider_ids, provider_id)))
+                merged.append(replace(
+                    item,
+                    provider_ids=provenance,
+                    provider_rank=item.provider_rank or rank,
+                ))
+                if len(merged) >= candidate_limit:
+                    break
+            if len(merged) >= candidate_limit:
+                break
+        if merged:
+            return SearchResponse(ok=True, results=tuple(merged), cached=all_cached)
+        timed_out = any(response is None or response.error_type == "timeout" for response in responses)
+        error_type = "timeout" if timed_out else next(
+            (response.error_type for response in responses if response is not None and response.error_type),
+            "empty_results",
+        )
+        return SearchResponse(ok=False, error_type=error_type)
 
 
 @dataclass
@@ -121,6 +233,31 @@ _IMPRECISE_RELATIVE_DATES = (
     "去年",
     "明年",
 )
+_WORD_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9.+_-]{1,31}")
+_CJK_RUN_RE = re.compile(r"[\u3400-\u9fff]{2,}")
+_DATE_PREFIX_RE = re.compile(r"(?<!\d)((?:19|20|21)\d{2})[-/.年](\d{1,2})(?:[-/.月](\d{1,2}))?")
+_ORIGINAL_PATH_MARKERS = (
+    "/announcement", "/blog/", "/docs/", "/news/", "/press/", "/release", "/report", "/statistics",
+)
+_AGGREGATION_MARKERS = (
+    "aggregator", "/amp/", "/search", "/tag/", "/topic/", "转载", "汇总", "聚合",
+)
+_PROVIDER_ID_RE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
+
+
+def _safe_provider_id(value: object) -> str:
+    normalized = str(value or "unknown").strip().lower()
+    return normalized if _PROVIDER_ID_RE.fullmatch(normalized) else "unknown"
+
+
+def _bounded_request_timeout(value: object) -> float:
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError):
+        parsed = 8.0
+    if not math.isfinite(parsed):
+        parsed = 8.0
+    return max(0.001, min(60.0, parsed))
 
 
 def _remove_probable_private_id(match: re.Match[str]) -> str:
@@ -341,6 +478,254 @@ def _evidence_dedupe_key(item: SearchEvidence) -> tuple[str, ...]:
     )
 
 
+def _site_key(value: object) -> str:
+    try:
+        host = (urlsplit(str(value or "")).hostname or "").rstrip(".").casefold()
+    except ValueError:
+        return ""
+    if host.startswith("www."):
+        host = host[4:]
+    labels = [label for label in host.split(".") if label]
+    if len(labels) <= 2:
+        return host
+    common_second_level = {"ac", "co", "com", "edu", "gov", "net", "org"}
+    if len(labels[-1]) == 2 and labels[-2] in common_second_level and len(labels) >= 3:
+        return ".".join(labels[-3:])
+    return ".".join(labels[-2:])
+
+
+def _search_terms(value: object) -> set[str]:
+    text = str(value or "").casefold()
+    terms = {match.group(0) for match in _WORD_RE.finditer(text)}
+    for run in _CJK_RUN_RE.findall(text):
+        terms.update(run[index:index + 2] for index in range(len(run) - 1))
+    return {term for term in terms if term not in {"一下", "帮我", "搜索", "最新", "官方", "新闻"}}
+
+
+def _parse_published_date(value: object) -> date | None:
+    raw = str(value or "").strip()[:80]
+    if not raw:
+        return None
+    normalized = raw.replace("Z", "+00:00")
+    try:
+        return datetime.fromisoformat(normalized).date()
+    except ValueError:
+        pass
+    try:
+        parsed = parsedate_to_datetime(raw)
+    except (TypeError, ValueError, OverflowError):
+        parsed = None
+    if parsed is not None:
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.date()
+    match = _DATE_PREFIX_RE.search(raw)
+    if match is None:
+        return None
+    try:
+        return date(int(match.group(1)), int(match.group(2)), int(match.group(3) or 1))
+    except ValueError:
+        return None
+
+
+def _relevance_score(
+    item: SearchEvidence,
+    primary_terms: set[str],
+    expansion_terms: set[str],
+) -> float:
+    if not primary_terms and not expansion_terms:
+        return 0.5
+    title_terms = _search_terms(item.title)
+    snippet_terms = _search_terms(item.snippet)
+    source_terms = _search_terms(_site_key(item.url).replace(".", " "))
+    primary = primary_terms or expansion_terms
+    expansion_only = expansion_terms - primary
+    title_overlap = len(primary & title_terms) / len(primary)
+    snippet_overlap = len(primary & snippet_terms) / len(primary)
+    source_overlap = len(primary & source_terms) / len(primary)
+    expansion_bonus = 0.0
+    if expansion_only:
+        combined_terms = title_terms | snippet_terms | source_terms
+        expansion_bonus = 0.08 * len(expansion_only & combined_terms) / len(expansion_only)
+    return min(
+        1.0,
+        0.65 * title_overlap + 0.25 * snippet_overlap + 0.10 * source_overlap + expansion_bonus,
+    )
+
+
+def _freshness_score(item: SearchEvidence, *, time_sensitive: bool, today: date) -> float:
+    published = _parse_published_date(item.published_at)
+    if published is None:
+        return 0.18 if time_sensitive else 0.55
+    age_days = (today - published).days
+    if age_days < -2:
+        return 0.0
+    age_days = max(0, age_days)
+    if time_sensitive:
+        if age_days <= 1:
+            return 1.0
+        if age_days <= 3:
+            return 0.9
+        if age_days <= 7:
+            return 0.75
+        if age_days <= 30:
+            return 0.45
+        if age_days <= 365:
+            return 0.15
+        return 0.05
+    if age_days <= 30:
+        return 1.0
+    if age_days <= 365:
+        return 0.85
+    if age_days <= 365 * 5:
+        return 0.65
+    return 0.4
+
+
+def _authority_score(item: SearchEvidence, query_terms: set[str]) -> float:
+    try:
+        parsed = urlsplit(item.url)
+    except ValueError:
+        return 0.0
+    host = (parsed.hostname or "").casefold()
+    if not host:
+        return 0.0
+    site = _site_key(item.url)
+    score = 0.35
+    if parsed.scheme.casefold() == "https":
+        score += 0.08
+    path = (parsed.path or "/").casefold()
+    if any(marker in path for marker in _ORIGINAL_PATH_MARKERS):
+        score += 0.20
+    # Only the registrable site identity may match an entity. A hostname such as
+    # openai.attacker.example must not gain authority from a spoofed subdomain.
+    domain_terms = _search_terms(site.replace(".", " ").replace("-", " "))
+    public_entity_terms = {term for term in query_terms if re.search(r"[a-z0-9]", term)}
+    if public_entity_terms and domain_terms & public_entity_terms:
+        score += 0.27
+    combined = f"{host}{path} {item.title}".casefold()
+    if any(marker in combined for marker in _AGGREGATION_MARKERS):
+        score -= 0.22
+    # Reserved institutional suffixes are a modest signal, never a shortcut
+    # that can overcome poor relevance or stale evidence.
+    if site.endswith(".gov") or site.endswith(".gov.cn") or site.endswith(".edu") or site.endswith(".edu.cn"):
+        score += 0.10
+    return max(0.0, min(1.0, score))
+
+
+def _completeness_score(item: SearchEvidence) -> float:
+    score = 0.0
+    title = str(item.title or "").strip()
+    snippet = str(item.snippet or "").strip()
+    title_terms = _search_terms(title)
+    snippet_terms = _search_terms(snippet)
+    if title:
+        score += 0.10
+    if len(title_terms) >= 2:
+        score += 0.15
+    if snippet:
+        score += 0.08
+    # Reward distinct factual content, not raw character count. Repeated filler
+    # therefore cannot look complete merely by being long.
+    if len(snippet_terms) >= 5:
+        score += 0.16
+    if len(snippet_terms) >= 12:
+        score += 0.16
+    if _parse_published_date(item.published_at) is not None:
+        score += 0.20
+    if _site_key(item.url):
+        score += 0.15
+    return min(1.0, score)
+
+
+def _prefer_duplicate(left: SearchEvidence, right: SearchEvidence) -> SearchEvidence:
+    left_quality = (_completeness_score(left), -max(0, left.provider_rank))
+    right_quality = (_completeness_score(right), -max(0, right.provider_rank))
+    if right_quality != left_quality:
+        winner = right if right_quality > left_quality else left
+    else:
+        winner = min(
+            (left, right),
+            key=lambda item: (
+                item.title.casefold(),
+                item.snippet.casefold(),
+                item.url.casefold(),
+            ),
+        )
+    providers = tuple(dict.fromkeys((*left.provider_ids, *right.provider_ids)))
+    ranks = [rank for rank in (left.provider_rank, right.provider_rank) if rank > 0]
+    return replace(
+        winner,
+        provider_ids=providers,
+        provider_rank=min(ranks) if ranks else 0,
+    )
+
+
+def rank_search_evidence(
+    evidence: Iterable[SearchEvidence],
+    plan: SearchPlan,
+    *,
+    today: date | None = None,
+) -> tuple[SearchEvidence, ...]:
+    """Deduplicate and rank all plan candidates with stable domain diversity."""
+    deduplicated: dict[tuple[str, ...], SearchEvidence] = {}
+    first_seen: dict[tuple[str, ...], int] = {}
+    for index, item in enumerate(evidence):
+        if not isinstance(item, SearchEvidence):
+            continue
+        key = _evidence_dedupe_key(item)
+        if key in deduplicated:
+            deduplicated[key] = _prefer_duplicate(deduplicated[key], item)
+        else:
+            deduplicated[key] = item
+            first_seen[key] = index
+    items = list(deduplicated.items())
+    if not items:
+        return ()
+    primary_terms = _search_terms(plan.decision.query)
+    expansion_terms: set[str] = set()
+    for query in plan.queries:
+        expansion_terms.update(_search_terms(query))
+    sites = [_site_key(item.url) for _, item in items]
+    site_counts = Counter(site for site in sites if site)
+    time_sensitive = plan.category == "news" or plan.decision.reason in {"current", "volatile"}
+    current_date = today or date.today()
+
+    scored: list[tuple[float, str, int, SearchEvidence]] = []
+    for key, item in items:
+        site = _site_key(item.url)
+        independence = 1.0 if site_counts.get(site, 1) <= 1 else 0.75
+        score = (
+            0.36 * _relevance_score(item, primary_terms, expansion_terms)
+            + 0.22 * _freshness_score(item, time_sensitive=time_sensitive, today=current_date)
+            + 0.20 * _authority_score(item, primary_terms)
+            + 0.12 * independence
+            + 0.10 * _completeness_score(item)
+        )
+        scored.append((score, str(key), first_seen[key], item))
+    scored.sort(key=lambda row: (-row[0], row[1], row[2]))
+
+    # A small deterministic diversity penalty prevents one prolific domain from
+    # occupying every prompt slot while still allowing a clearly superior second
+    # page from the same original source.
+    selected: list[SearchEvidence] = []
+    remaining = list(scored)
+    selected_sites: Counter[str] = Counter()
+    while remaining:
+        best_index = min(
+            range(len(remaining)),
+            key=lambda index: (
+                -(remaining[index][0] - 0.04 * selected_sites[_site_key(remaining[index][3].url)]),
+                remaining[index][1],
+                remaining[index][2],
+            ),
+        )
+        _, _, _, item = remaining.pop(best_index)
+        selected.append(item)
+        selected_sites[_site_key(item.url)] += 1
+    return tuple(selected)
+
+
 def execute_search_plan(
     search_fn: Callable[[SearchRequest], SearchResponse],
     plan: SearchPlan,
@@ -400,8 +785,7 @@ def execute_search_plan(
             successful_count += 1
         responses.append(response)
 
-    merged: list[SearchEvidence] = []
-    seen: set[tuple[str, ...]] = set()
+    candidates: list[SearchEvidence] = []
     successful_responses = [response for response in responses if response is not None and response.ok]
     for response in responses:
         if response is None or not response.ok:
@@ -409,15 +793,9 @@ def execute_search_plan(
         for item in response.results:
             if not isinstance(item, SearchEvidence):
                 continue
-            key = _evidence_dedupe_key(item)
-            if key in seen:
-                continue
-            seen.add(key)
-            merged.append(item)
-            if len(merged) >= _bounded_plan_results(plan.max_results):
-                break
-        if len(merged) >= _bounded_plan_results(plan.max_results):
-            break
+            candidates.append(item)
+    ranked = rank_search_evidence(candidates, plan)
+    merged = ranked[:_bounded_plan_results(plan.max_results)]
 
     timed_out = any(
         response is None or response.error_type == "timeout"

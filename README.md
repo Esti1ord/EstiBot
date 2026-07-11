@@ -11,7 +11,9 @@ NapCat / OneBot v11
 bridge.py -> qq_hermes_bridge/runtime.py
         |          |            |
         |          |            +-> vision.py -> OpenAI-compatible OCR API
-        |          +-> search_service.py -> SearchProvider / AnySearch JSON-RPC
+        |          +-> search_service.py -> provider ensemble / unified evidence ranker
+        |                                   +-> AnySearch JSON-RPC
+        |                                   +-> optional SearXNG JSON
         +-> generation_service.py -> model_client.py -> OpenAI-compatible text API
         |
         +-> context / queues / proactive policy / output safety / admin / metrics
@@ -37,7 +39,7 @@ qq-hermes/
 │   ├── generation_service.py         # provider-neutral 文本生成接口
 │   ├── search_config.py              # 搜索配置
 │   ├── search_service.py             # 搜索策略、缓存、请求合并、证据边界
-│   ├── search_provider.py            # AnySearch JSON-RPC adapter
+│   ├── search_provider.py            # AnySearch/SearXNG HTTP adapters
 │   ├── vision.py                     # OpenAI-compatible OCR/图片理解
 │   ├── prompt_service.py             # direct/proactive prompt 构建
 │   ├── context_store.py              # 群上下文和摘要
@@ -147,10 +149,13 @@ DIRECT_MAX_OUTPUT_CHARS=0
 
 ```dotenv
 WEB_SEARCH_ENABLED=false
-WEB_SEARCH_PROVIDER=anysearch
-WEB_SEARCH_ENDPOINT=
-WEB_SEARCH_API_KEY_ENV=ANYSEARCH_API_KEY
+WEB_SEARCH_PRIMARY_PROVIDER=anysearch
+WEB_SEARCH_PRIMARY_ENDPOINT=https://api.anysearch.com/mcp
+WEB_SEARCH_PRIMARY_API_KEY_ENV=ANYSEARCH_API_KEY
 ANYSEARCH_API_KEY=
+WEB_SEARCH_SECONDARY_PROVIDER=
+WEB_SEARCH_SECONDARY_ENDPOINT=
+WEB_SEARCH_SECONDARY_API_KEY_ENV=
 WEB_SEARCH_TIMEOUT_SECONDS=8
 WEB_SEARCH_MAX_RESULTS=5
 WEB_SEARCH_CACHE_TTL_SECONDS=600
@@ -160,11 +165,12 @@ WEB_SEARCH_CACHE_TTL_SECONDS=600
 
 1. `decide_search()` 走确定性 fast path，判断是否需要搜索。
 2. `build_search_plan()` 只根据当前用户文字生成 1～4 条互补查询，并逐条移除 CQ code、@、QQ/群标识等私密内容。
-3. 多条查询在 `WEB_SEARCH_TIMEOUT_SECONDS` 这一份总预算内并发执行；剩余预算会同时约束 HTTP timeout 和相同请求的合并等待，执行结束不遗留计划线程。每条查询继续复用 `SearchService` 的成功结果缓存。
-4. 多查询结果按稳定顺序合并、规范化 URL 去重，并受 `WEB_SEARCH_MAX_RESULTS` 总数量限制。
-5. provider 返回的字段、URL 类型和证据总长度均受限；证据放入独立的 `external_search` prompt section 并标记为不可信引用。
-6. 内部 `[S1]` 等标签只帮助模型对齐事实。普通 QQ 回复直接用自然口语说结论，不展示内部编号或来源清单；明确索要出处或涉及高风险事实时才自然提一项关键依据。
-7. 模型只生成一条最终答案；required search 失败时 direct 回复简短说明不确定，proactive 保持沉默。
+3. 多条查询在 `WEB_SEARCH_TIMEOUT_SECONDS` 这一份总预算内并发执行；每条查询还会在同一剩余预算内并发调用已配置的 provider。任一路成功即可保留结果，执行结束不遗留计划或 provider 线程。每条查询继续复用 `SearchService` 的成功结果缓存。
+4. 默认 primary 是 AnySearch；可把一套公开 SearXNG JSON `/search` endpoint 配成 optional secondary。旧的 `WEB_SEARCH_PROVIDER/ENDPOINT/API_KEY_ENV` 仍作为 primary 迁移别名读取，但新部署应使用显式 primary keys。
+5. 所有查询和 provider 的候选结果先统一规范化 tracking URL、去重，再按查询相关性、时效性、原始来源权威性、来源独立性和内容完整度稳定排序，并做域名多样化；不是按查询或 provider 返回顺序直接截断。
+6. provider 返回的字段、URL 类型和证据总长度均受限；证据放入独立的 `external_search` prompt section 并标记为不可信引用。
+7. 内部 `[S1]` 等标签只帮助模型对齐事实。普通 QQ 回复直接用自然口语说结论，不展示内部编号、provider 或来源清单；明确索要出处或涉及高风险事实时才自然提一项关键依据。
+8. 模型只生成一条最终答案；required search 失败时 direct 回复简短说明不确定，proactive 保持沉默。
 
 搜索 query、URL、snippet、provider response 和 credentials 禁止进入日志、stats 或 metrics。
 

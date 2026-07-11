@@ -8,13 +8,28 @@ from qq_hermes_bridge import search_config, search_provider, search_service
 def enabled_config(**overrides):
     values = {
         "enabled": True,
-        "provider": "anysearch",
-        "endpoint": "https://api.anysearch.test/mcp",
-        "api_key_env": "ANYSEARCH_TEST_KEY",
+        "primary": search_config.SearchProviderConfig(
+            name="anysearch",
+            endpoint="https://api.anysearch.test/mcp",
+            api_key_env="ANYSEARCH_TEST_KEY",
+        ),
+        "secondary": None,
         "timeout_seconds": 5.0,
         "max_results": 5,
         "cache_ttl_seconds": 600.0,
     }
+    route_overrides = {
+        key: overrides.pop(key)
+        for key in tuple(overrides)
+        if key in {"provider", "endpoint", "api_key_env"}
+    }
+    if route_overrides:
+        primary = values["primary"]
+        values["primary"] = search_config.SearchProviderConfig(
+            name=route_overrides.get("provider", primary.name),
+            endpoint=route_overrides.get("endpoint", primary.endpoint),
+            api_key_env=route_overrides.get("api_key_env", primary.api_key_env),
+        )
     values.update(overrides)
     return search_config.SearchConfig(**values)
 
@@ -247,6 +262,12 @@ def test_search_config_loads_safe_defaults_and_bounds(monkeypatch):
         "WEB_SEARCH_PROVIDER",
         "WEB_SEARCH_ENDPOINT",
         "WEB_SEARCH_API_KEY_ENV",
+        "WEB_SEARCH_PRIMARY_PROVIDER",
+        "WEB_SEARCH_PRIMARY_ENDPOINT",
+        "WEB_SEARCH_PRIMARY_API_KEY_ENV",
+        "WEB_SEARCH_SECONDARY_PROVIDER",
+        "WEB_SEARCH_SECONDARY_ENDPOINT",
+        "WEB_SEARCH_SECONDARY_API_KEY_ENV",
         "WEB_SEARCH_TIMEOUT_SECONDS",
         "WEB_SEARCH_MAX_RESULTS",
         "WEB_SEARCH_CACHE_TTL_SECONDS",
@@ -258,6 +279,7 @@ def test_search_config_loads_safe_defaults_and_bounds(monkeypatch):
     assert default.provider == "anysearch"
     assert default.endpoint == "https://api.anysearch.com/mcp"
     assert default.api_key_env == "ANYSEARCH_API_KEY"
+    assert default.secondary is None
 
     monkeypatch.setenv("WEB_SEARCH_ENABLED", "true")
     monkeypatch.setenv("WEB_SEARCH_TIMEOUT_SECONDS", "999")
@@ -271,3 +293,169 @@ def test_search_config_loads_safe_defaults_and_bounds(monkeypatch):
 
     monkeypatch.setenv("WEB_SEARCH_TIMEOUT_SECONDS", "nan")
     assert search_config.load_search_config().timeout_seconds == 8.0
+
+
+def test_search_config_supports_explicit_primary_and_optional_secondary(monkeypatch):
+    monkeypatch.setenv("WEB_SEARCH_PRIMARY_PROVIDER", "anysearch")
+    monkeypatch.setenv("WEB_SEARCH_PRIMARY_ENDPOINT", "https://primary.example.test/mcp")
+    monkeypatch.setenv("WEB_SEARCH_PRIMARY_API_KEY_ENV", "PRIMARY_SEARCH_KEY")
+    monkeypatch.setenv("WEB_SEARCH_SECONDARY_PROVIDER", "searxng")
+    monkeypatch.setenv("WEB_SEARCH_SECONDARY_ENDPOINT", "https://secondary.example.test/search")
+    monkeypatch.setenv("WEB_SEARCH_SECONDARY_API_KEY_ENV", "SECONDARY_SEARCH_KEY")
+
+    config = search_config.load_search_config()
+
+    assert config.primary == search_config.SearchProviderConfig(
+        name="anysearch",
+        endpoint="https://primary.example.test/mcp",
+        api_key_env="PRIMARY_SEARCH_KEY",
+    )
+    assert config.secondary == search_config.SearchProviderConfig(
+        name="searxng",
+        endpoint="https://secondary.example.test/search",
+        api_key_env="SECONDARY_SEARCH_KEY",
+    )
+    assert search_provider.configured_search_provider_count(config) == 2
+
+
+def test_non_anysearch_primary_requires_its_own_endpoint_and_does_not_inherit_anysearch_credentials(monkeypatch):
+    for key in ("WEB_SEARCH_PRIMARY_ENDPOINT", "WEB_SEARCH_PRIMARY_API_KEY_ENV"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("WEB_SEARCH_ENABLED", "true")
+    monkeypatch.setenv("WEB_SEARCH_PRIMARY_PROVIDER", "searxng")
+    monkeypatch.setenv("WEB_SEARCH_ENDPOINT", "https://stale-anysearch.example.test/mcp")
+    monkeypatch.setenv("WEB_SEARCH_API_KEY_ENV", "STALE_ANYSEARCH_KEY")
+
+    config = search_config.load_search_config()
+
+    assert config.primary.endpoint == ""
+    assert config.primary.api_key_env == ""
+    assert search_provider.search_provider_route_status(config, config.primary) == {
+        "configured": False,
+        "ready": False,
+    }
+    assert search_provider.configured_search_provider_count(config) == 0
+
+
+def test_duplicate_primary_and_secondary_route_is_not_reported_or_called_twice():
+    route = search_config.SearchProviderConfig(
+        name="anysearch",
+        endpoint="https://same.example.test/mcp",
+        api_key_env="",
+    )
+    config = enabled_config(primary=route, secondary=route)
+
+    provider = search_provider.build_search_provider(config)
+
+    assert provider.provider_count == 1
+    assert search_provider.configured_search_provider_count(config) == 1
+    assert search_provider.search_provider_route_status(
+        config,
+        config.secondary,
+        is_secondary=True,
+    ) == {
+        "configured": False,
+        "ready": False,
+    }
+
+
+def test_search_provider_config_repr_hides_endpoint_and_api_env_name():
+    config = enabled_config()
+
+    rendered = repr(config)
+
+    assert "api.anysearch.test" not in rendered
+    assert "ANYSEARCH_TEST_KEY" not in rendered
+
+
+def test_searxng_provider_uses_json_shape_sanitized_query_and_bounded_timeout(monkeypatch):
+    monkeypatch.setenv("SEARXNG_TEST_KEY", "secret-key")
+    requests = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json={"results": [
+            {
+                "title": "Fresh release",
+                "url": "https://project.example.test/news/release",
+                "content": "Release details",
+                "publishedDate": "2026-07-11",
+            },
+            {"title": "Unsafe", "url": "http://127.0.0.1/admin", "content": "private"},
+        ]})
+
+    config = enabled_config(
+        provider="searxng",
+        endpoint="https://search.example.test/search",
+        api_key_env="SEARXNG_TEST_KEY",
+    )
+    response = search_provider.SearxngProvider(
+        config,
+        transport=httpx.MockTransport(handler),
+    ).search(search_service.SearchRequest("[CQ:at,qq=123456789] @群友 最新发布", category="news", timeout_seconds=0.25))
+
+    assert response.ok is True
+    assert [item.title for item in response.results] == ["Fresh release"]
+    assert response.results[0].published_at == "2026-07-11"
+    request = requests[0]
+    assert request.headers["authorization"] == "Bearer secret-key"
+    assert request.url.params["q"] == "最新发布"
+    assert request.url.params["format"] == "json"
+    assert request.url.params["categories"] == "news"
+
+
+def test_searxng_provider_errors_and_endpoint_validation_are_content_safe():
+    request = search_service.SearchRequest("private query")
+    invalid_endpoint = search_provider.SearxngProvider(
+        enabled_config(provider="searxng", endpoint="http://2130706433/search", api_key_env="")
+    ).search(request)
+    invalid_env = search_provider.SearxngProvider(
+        enabled_config(provider="searxng", api_key_env="literal secret")
+    ).search(request)
+
+    def invalid_json_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=b"private response")
+
+    def timeout_handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("private response", request=request)
+
+    def status_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(503, content=b"private response")
+
+    invalid_json = search_provider.SearxngProvider(
+        enabled_config(provider="searxng", api_key_env=""),
+        transport=httpx.MockTransport(invalid_json_handler),
+    ).search(request)
+    timeout = search_provider.SearxngProvider(
+        enabled_config(provider="searxng", api_key_env=""),
+        transport=httpx.MockTransport(timeout_handler),
+    ).search(request)
+    status = search_provider.SearxngProvider(
+        enabled_config(provider="searxng", api_key_env=""),
+        transport=httpx.MockTransport(status_handler),
+    ).search(request)
+
+    assert invalid_endpoint.error_type == "invalid_endpoint"
+    assert invalid_env.error_type == "invalid_api_key_env"
+    assert invalid_json == search_service.SearchResponse(ok=False, error_type="invalid_json")
+    assert timeout == search_service.SearchResponse(ok=False, error_type="timeout")
+    assert status == search_service.SearchResponse(ok=False, error_type="http_status")
+    assert "private" not in repr(invalid_json)
+
+
+def test_searxng_provider_does_not_follow_redirects():
+    requests = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        if len(requests) == 1:
+            return httpx.Response(302, headers={"Location": "http://127.0.0.1/private"})
+        return httpx.Response(200, json={"results": []})
+
+    response = search_provider.SearxngProvider(
+        enabled_config(provider="searxng", endpoint="https://search.example.test/search", api_key_env=""),
+        transport=httpx.MockTransport(handler),
+    ).search(search_service.SearchRequest("latest release"))
+
+    assert response == search_service.SearchResponse(ok=False, error_type="http_status")
+    assert len(requests) == 1

@@ -65,14 +65,22 @@ Environment keys:
 | Key | Default | Contract |
 |---|---:|---|
 | `WEB_SEARCH_ENABLED` | `false` | Search remains off until explicitly enabled |
-| `WEB_SEARCH_PROVIDER` | `anysearch` | Low-cardinality provider identifier |
-| `WEB_SEARCH_ENDPOINT` | AnySearch MCP endpoint | Must be a public HTTP(S) endpoint |
-| `WEB_SEARCH_API_KEY_ENV` | `ANYSEARCH_API_KEY` | Environment-variable name, never a secret value |
+| `WEB_SEARCH_PRIMARY_PROVIDER` | `anysearch` | Primary low-cardinality provider identifier |
+| `WEB_SEARCH_PRIMARY_ENDPOINT` | AnySearch MCP endpoint | Must be a public HTTP(S) endpoint |
+| `WEB_SEARCH_PRIMARY_API_KEY_ENV` | `ANYSEARCH_API_KEY` | Environment-variable name, never a secret value |
+| `WEB_SEARCH_SECONDARY_PROVIDER` | empty | Optional independent provider; `searxng` is supported |
+| `WEB_SEARCH_SECONDARY_ENDPOINT` | empty | Public SearXNG JSON `/search` endpoint when enabled |
+| `WEB_SEARCH_SECONDARY_API_KEY_ENV` | empty | Optional environment-variable name, never a secret value |
 | `WEB_SEARCH_TIMEOUT_SECONDS` | `8` | One overall SearchPlan wall-clock budget, bounded to 1–60 seconds |
 | `WEB_SEARCH_MAX_RESULTS` | `5` | Bounded to 1–10 results |
 | `WEB_SEARCH_CACHE_TTL_SECONDS` | `600` | Successful-response TTL; failures are not cached |
 
-- Search calls use JSON-RPC `tools/call` directly; no external model CLI, external model skill,
+- Legacy single-route keys may populate the primary route only when an explicit
+  primary provider is not selected. A non-AnySearch primary never inherits the
+  AnySearch endpoint or API-key env defaults, and an exact duplicate secondary
+  route is neither called twice nor reported as an additional ready provider.
+- AnySearch calls use JSON-RPC `tools/call` directly and SearXNG calls its JSON
+  search endpoint directly; no external model CLI, external model skill,
   or `external model home state` file is accessed.
 - Queries must be plain strings and must remove CQ codes, QQ/group identifiers,
   private long numeric IDs, and group-chat mentions before network transport.
@@ -90,10 +98,19 @@ Environment keys:
 - Relative dates are resolved conservatively: exact forms such as today,
   tomorrow, and yesterday may receive the corresponding calendar date, while
   imprecise forms such as next week or last year must not be rewritten as today.
-- Aggregation follows plan order rather than completion order, normalizes URLs
-  for deduplication, and applies one final result-count bound across all queries.
-  A partial success remains usable; all exceptions/failures normalize to fixed
-  safe error types.
+- Each plan query fans out concurrently to configured provider routes within that
+  query's remaining common deadline. A partial provider or query success remains
+  usable; all exceptions/failures normalize to fixed safe error types and all
+  plan/provider worker threads are reaped before return.
+- Candidates from every query and provider enter one deterministic ranking pass
+  before the final result bound. Tracking URLs are normalized for deduplication;
+  ranking explicitly combines query relevance, category-sensitive freshness,
+  original-source authority, source independence, and content completeness, then
+  applies a small stable same-domain diversity penalty. Provider/query order is
+  not treated as quality order.
+- Authority is a bounded structural signal (entity/domain match, original-content
+  paths, HTTPS, and modest institutional suffix hints), not a broad domain
+  whitelist that can override poor relevance or stale evidence.
 - Sanitization should preserve plausible public `YYYYMMDD` dates and email
   addresses to avoid unnecessary semantic loss.
 - Evidence URLs must be public HTTP(S), contain no credentials, whitespace,
@@ -167,8 +184,8 @@ Environment keys:
   result bounds, and partial failure.
 - `tests/test_search_provider_module.py` must cover JSON-RPC request shape,
   authenticated/anonymous modes, live Markdown response parsing, structured
-  response parsing, deduplication, unsafe URL rejection, bounded config, and all
-  safe error categories.
+  response parsing, SearXNG JSON shape, deduplication, unsafe URL/endpoint
+  rejection, bounded primary/secondary config, and all safe error categories.
 - Direct integration tests must cover required search, no-search, privacy-safe
   coalesced input, disabled/failure fallback, evidence prompt-injection
   boundaries, fast/rich budgets, one final outbound reply, and safe metrics.

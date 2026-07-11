@@ -78,8 +78,12 @@ secret value is read only at call time. Canonical provider aliases are
 - Partial plan success is usable. If every query fails or misses the common
   deadline, return one fixed safe error type; never include a query, URL, plan,
   response body, or raw exception detail.
-- Aggregated evidence is deterministic, URL-deduplicated, and bounded before it
-  crosses the prompt boundary.
+- Each query may fan out to an AnySearch primary and optional SearXNG secondary
+  under the same remaining deadline. Partial provider success is usable; provider
+  workers are reaped and do not multiply the overall SearchPlan budget.
+- Aggregated evidence from all queries/providers is deterministic, tracking-URL
+  deduplicated, ranked for relevance/freshness/authority/independence/completeness,
+  domain-diversified, and bounded before it crosses the prompt boundary.
 - Required direct search failure yields an uncertainty/clarification response;
   required proactive search failure yields silence.
 - Search never sends an interim promise and each intent still sends at most one
@@ -89,6 +93,9 @@ secret value is read only at call time. Canonical provider aliases are
 
 - Admin state exposes only safe model/provider labels, booleans, counts, route
   readiness, and normalized backend kinds.
+- Search admin state exposes only enabled/configured/ready booleans and configured
+  provider count; endpoints, API-key env names, queries, URLs, evidence, ranking
+  scores, and provider response bodies remain hidden.
 - Admin routing contains no process, CLI, or model-session controls.
 - Runtime counters use `model_calls` and `model_errors`.
 - Runtime stats use `model_call`; Prometheus exports

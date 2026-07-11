@@ -189,6 +189,12 @@ def test_admin_state_json_shape_includes_runtime_model_and_context_overview():
     assert state["model_routing"]["direct_strong"]["model_only_override"] is True
     assert state["model_routing"]["direct_strong"]["triggered_by"] == ["reply_to_bot", "media_context"]
     assert state["model_routing"]["selected_group"]["model"] == "deepseekv4flash"
+    assert set(state["web_search"]) == {
+        "enabled", "provider_count", "primary", "secondary",
+    }
+    assert set(state["web_search"]["primary"]) == {"configured", "ready"}
+    assert set(state["web_search"]["secondary"]) == {"configured", "ready"}
+    assert state["web_search"]["provider_count"] in {1, 2}
     assert state["safety"]["raw_chat_hidden"] is True
     assert state["safety"]["prompt_text_hidden"] is True
     assert state["prompt_composition"] == state["context_composition"]
@@ -308,6 +314,9 @@ def test_admin_state_excludes_sensitive_values_and_raw_content():
     assert state["safety"]["provider_urls_hidden"] is True
     assert state["safety"]["api_env_hidden"] is True
     assert state["safety"]["ocr_text_hidden"] is True
+    assert bridge.WEB_SEARCH_CONFIG.primary.endpoint not in rendered
+    if bridge.WEB_SEARCH_CONFIG.primary.api_key_env:
+        assert bridge.WEB_SEARCH_CONFIG.primary.api_key_env not in rendered
 
     for forbidden in [
         raw_chat,

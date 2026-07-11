@@ -58,9 +58,9 @@ answer rather than a report full of citations and source labels.
       recall without sending private identifiers or prompt context.
 - [x] Multiple query results are merged deterministically, URL-deduplicated,
       and bounded before prompt injection.
-- [ ] At least two independent provider routes are supported or a provider
+- [x] At least two independent provider routes are supported or a provider
       ensemble is structurally ready with a verified secondary implementation.
-- [ ] Evidence ranking explicitly accounts for relevance, freshness, authority,
+- [x] Evidence ranking explicitly accounts for relevance, freshness, authority,
       source independence, and completeness.
 - [ ] Top-page fetching is SSRF-safe, bounded, and does not execute or obey page
       instructions.

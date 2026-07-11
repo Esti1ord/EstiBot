@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import os
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from . import config_utils
 
@@ -12,15 +12,34 @@ DEFAULT_ANYSEARCH_ENDPOINT = "https://api.anysearch.com/mcp"
 
 
 @dataclass(frozen=True)
+class SearchProviderConfig:
+    name: str
+    endpoint: str = field(repr=False)
+    api_key_env: str = field(default="", repr=False)
+    enabled: bool = True
+
+
+@dataclass(frozen=True)
 class SearchConfig:
     enabled: bool
-    provider: str
-    endpoint: str
-    api_key_env: str
+    primary: SearchProviderConfig
+    secondary: SearchProviderConfig | None
     timeout_seconds: float
     max_results: int
     cache_ttl_seconds: float
 
+    @property
+    def provider(self) -> str:
+        """Compatibility view for callers migrating from the single route."""
+        return self.primary.name
+
+    @property
+    def endpoint(self) -> str:
+        return self.primary.endpoint
+
+    @property
+    def api_key_env(self) -> str:
+        return self.primary.api_key_env
 
 def _bounded_int(value: object, *, default: int, minimum: int, maximum: int) -> int:
     try:
@@ -41,11 +60,51 @@ def _bounded_float(value: object, *, default: float, minimum: float, maximum: fl
 
 
 def load_search_config() -> SearchConfig:
+    explicit_primary_name = os.getenv("WEB_SEARCH_PRIMARY_PROVIDER")
+    legacy_primary_name = str(os.getenv("WEB_SEARCH_PROVIDER", "anysearch") or "anysearch").strip().lower()
+    selected_primary_name = explicit_primary_name if explicit_primary_name is not None else legacy_primary_name
+    primary_name = str(selected_primary_name or "").strip().lower()
+    explicit_primary_endpoint = os.getenv("WEB_SEARCH_PRIMARY_ENDPOINT")
+    legacy_primary_endpoint = os.getenv("WEB_SEARCH_ENDPOINT")
+    if explicit_primary_endpoint is not None:
+        primary_endpoint = str(explicit_primary_endpoint or "").strip()
+    elif legacy_primary_endpoint is not None and primary_name == legacy_primary_name:
+        primary_endpoint = str(legacy_primary_endpoint or "").strip()
+    elif primary_name == "anysearch":
+        primary_endpoint = DEFAULT_ANYSEARCH_ENDPOINT
+    else:
+        # The AnySearch default is not a valid implicit endpoint for another
+        # protocol. Requiring an explicit URL prevents a SearXNG route from
+        # looking ready while it actually points at the MCP endpoint.
+        primary_endpoint = ""
+    explicit_primary_api_key_env = os.getenv("WEB_SEARCH_PRIMARY_API_KEY_ENV")
+    legacy_primary_api_key_env = os.getenv("WEB_SEARCH_API_KEY_ENV")
+    if explicit_primary_api_key_env is not None:
+        primary_api_key_env = str(explicit_primary_api_key_env or "").strip()
+    elif legacy_primary_api_key_env is not None and primary_name == legacy_primary_name:
+        primary_api_key_env = str(legacy_primary_api_key_env or "").strip()
+    else:
+        primary_api_key_env = "ANYSEARCH_API_KEY" if primary_name == "anysearch" else ""
+    secondary_name = str(os.getenv("WEB_SEARCH_SECONDARY_PROVIDER", "") or "").strip().lower()
+    secondary_endpoint = str(os.getenv("WEB_SEARCH_SECONDARY_ENDPOINT", "") or "").strip()
+    secondary_api_key_env = str(os.getenv("WEB_SEARCH_SECONDARY_API_KEY_ENV", "") or "").strip()
+    secondary = None
+    if secondary_name or secondary_endpoint:
+        secondary = SearchProviderConfig(
+            name=secondary_name,
+            endpoint=secondary_endpoint,
+            api_key_env=secondary_api_key_env,
+            enabled=True,
+        )
     return SearchConfig(
         enabled=config_utils.parse_bool(os.getenv("WEB_SEARCH_ENABLED", "false")),
-        provider=str(os.getenv("WEB_SEARCH_PROVIDER", "anysearch") or "anysearch").strip().lower(),
-        endpoint=str(os.getenv("WEB_SEARCH_ENDPOINT", DEFAULT_ANYSEARCH_ENDPOINT) or DEFAULT_ANYSEARCH_ENDPOINT).strip(),
-        api_key_env=str(os.getenv("WEB_SEARCH_API_KEY_ENV", "ANYSEARCH_API_KEY") or "").strip(),
+        primary=SearchProviderConfig(
+            name=primary_name,
+            endpoint=primary_endpoint,
+            api_key_env=primary_api_key_env,
+            enabled=True,
+        ),
+        secondary=secondary,
         timeout_seconds=_bounded_float(os.getenv("WEB_SEARCH_TIMEOUT_SECONDS", "8"), default=8.0, minimum=1.0, maximum=60.0),
         max_results=_bounded_int(os.getenv("WEB_SEARCH_MAX_RESULTS", "5"), default=5, minimum=1, maximum=10),
         cache_ttl_seconds=_bounded_float(os.getenv("WEB_SEARCH_CACHE_TTL_SECONDS", "600"), default=600.0, minimum=0.0, maximum=86400.0),

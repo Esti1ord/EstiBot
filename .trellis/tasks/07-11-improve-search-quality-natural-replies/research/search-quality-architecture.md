@@ -36,3 +36,12 @@ bounded concurrent executor. Do not add page fetching or a second external
 provider in the same commit. Add prompt/output rules proving internal evidence
 labels do not become visible source-list prose.
 
+## Stage 2 Decision
+
+Keep AnySearch as the default primary route and support an explicitly configured
+SearXNG JSON secondary. Fan out providers inside each query's remaining plan
+deadline, retain partial success, then rank every query/provider candidate in one
+pass. Ranking combines lexical query relevance, category-sensitive publication
+freshness, structural original-source authority, source-domain independence, and
+content completeness with deterministic URL deduplication and domain diversity.
+Provider provenance remains internal metadata and is never rendered or logged.

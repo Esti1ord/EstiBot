@@ -314,6 +314,8 @@ def test_direct_search_orchestration_sanitizes_query_and_emits_safe_metadata(mon
                         url="https://secret.example.test/item",
                         snippet="Verified summary",
                         source="secret.example.test",
+                        provider_ids=("private-provider-topology",),
+                        provider_rank=99,
                     ),
                 ),
             )
@@ -335,6 +337,8 @@ def test_direct_search_orchestration_sanitizes_query_and_emits_safe_metadata(mon
     assert 1 <= len(calls) <= 4
     assert "[S1] 标题：Official result" in result["context"]
     assert "https://secret.example.test/item" in result["context"]
+    assert "private-provider-topology" not in result["context"]
+    assert "provider_rank" not in result["context"]
     metadata = repr(logs + stats)
     assert "查一下最新新闻" not in metadata
     assert "secret.example.test" not in metadata

@@ -12,9 +12,11 @@ from urllib.parse import urlparse, urlunparse
 
 import httpx
 
-from .search_config import SearchConfig
+from .search_config import SearchConfig, SearchProviderConfig
 from .search_service import (
+    EnsembleSearchProvider,
     SearchEvidence,
+    SearchProvider,
     SearchRequest,
     SearchResponse,
     normalize_search_category,
@@ -105,7 +107,14 @@ def _evidence_from_item(item: object) -> SearchEvidence | None:
     # The URL hostname is the only authoritative source identity. A provider's
     # display/source field may be useful prose, but must not spoof another site.
     source = _clip(urlparse(url).hostname, 120)
-    published_at = _clip(item.get("published_at") or item.get("publishedAt") or item.get("date") or item.get("published_time"), 80)
+    published_at = _clip(
+        item.get("published_at")
+        or item.get("publishedAt")
+        or item.get("publishedDate")
+        or item.get("date")
+        or item.get("published_time"),
+        80,
+    )
     return SearchEvidence(title=title, url=url, snippet=snippet, source=source, published_at=published_at)
 
 
@@ -219,21 +228,27 @@ class AnySearchProvider:
         self,
         config: SearchConfig,
         *,
+        route: SearchProviderConfig | None = None,
         transport: httpx.BaseTransport | None = None,
         client: httpx.Client | None = None,
     ) -> None:
         self._config = config
+        self._route = route or config.primary
         self._transport = transport
         self._client = client
+
+    @property
+    def identity(self) -> tuple[str, str]:
+        return (self.name, _valid_endpoint(self._route.endpoint).casefold())
 
     def search(self, request: SearchRequest) -> SearchResponse:
         if not self._config.enabled:
             return SearchResponse(ok=False, error_type="disabled")
-        if self._config.provider != self.name:
+        if not self._route.enabled or self._route.name != self.name:
             return SearchResponse(ok=False, error_type="unsupported_provider")
-        endpoint = _valid_endpoint(self._config.endpoint)
+        endpoint = _valid_endpoint(self._route.endpoint)
         if not endpoint:
-            error_type = "missing_endpoint" if not str(self._config.endpoint or "").strip() else "invalid_endpoint"
+            error_type = "missing_endpoint" if not str(self._route.endpoint or "").strip() else "invalid_endpoint"
             return SearchResponse(ok=False, error_type=error_type)
         query = sanitize_search_query(request.query)
         if not query:
@@ -245,7 +260,7 @@ class AnySearchProvider:
             timeout_seconds=request.timeout_seconds,
         )
         headers = {"Content-Type": "application/json"}
-        api_key_env = str(self._config.api_key_env or "").strip()
+        api_key_env = str(self._route.api_key_env or "").strip()
         if api_key_env and not _ENV_NAME_RE.fullmatch(api_key_env):
             return SearchResponse(ok=False, error_type="invalid_api_key_env")
         api_key = os.getenv(api_key_env, "").strip() if api_key_env else ""
@@ -262,10 +277,22 @@ class AnySearchProvider:
                     timeout_seconds = min(timeout_seconds, max(0.001, requested_timeout))
         try:
             if self._client is not None:
-                response = self._client.post(endpoint, headers=headers, json=build_anysearch_request(clean_request), timeout=timeout_seconds)
+                response = self._client.post(
+                    endpoint,
+                    headers=headers,
+                    json=build_anysearch_request(clean_request),
+                    timeout=timeout_seconds,
+                    follow_redirects=False,
+                )
             else:
                 with httpx.Client(trust_env=False, transport=self._transport) as client:
-                    response = client.post(endpoint, headers=headers, json=build_anysearch_request(clean_request), timeout=timeout_seconds)
+                    response = client.post(
+                        endpoint,
+                        headers=headers,
+                        json=build_anysearch_request(clean_request),
+                        timeout=timeout_seconds,
+                        follow_redirects=False,
+                    )
         except httpx.TimeoutException:
             return SearchResponse(ok=False, error_type="timeout")
         except httpx.HTTPError:
@@ -279,3 +306,168 @@ class AnySearchProvider:
         except ValueError:
             return SearchResponse(ok=False, error_type="invalid_json")
         return normalize_anysearch_response(payload, max_results=clean_request.max_results)
+
+
+def normalize_searxng_response(payload: object, *, max_results: int) -> SearchResponse:
+    if not isinstance(payload, dict):
+        return SearchResponse(ok=False, error_type="invalid_response")
+    raw_results = payload.get("results")
+    if not isinstance(raw_results, list):
+        return SearchResponse(ok=False, error_type="invalid_response")
+    evidence: list[SearchEvidence] = []
+    seen: set[str] = set()
+    for raw in raw_results[:50]:
+        item = _evidence_from_item(raw)
+        if item is None:
+            continue
+        key = item.url.casefold()
+        if key in seen:
+            continue
+        seen.add(key)
+        evidence.append(item)
+        if len(evidence) >= max(1, min(10, int(max_results or 1))):
+            break
+    if not evidence:
+        return SearchResponse(ok=False, error_type="empty_results")
+    return SearchResponse(ok=True, results=tuple(evidence))
+
+
+class SearxngProvider:
+    """SearXNG JSON API adapter for a separately configured public endpoint."""
+
+    name = "searxng"
+
+    def __init__(
+        self,
+        config: SearchConfig,
+        *,
+        route: SearchProviderConfig | None = None,
+        transport: httpx.BaseTransport | None = None,
+        client: httpx.Client | None = None,
+    ) -> None:
+        self._config = config
+        self._route = route or config.primary
+        self._transport = transport
+        self._client = client
+
+    @property
+    def identity(self) -> tuple[str, str]:
+        return (self.name, _valid_endpoint(self._route.endpoint).casefold())
+
+    def search(self, request: SearchRequest) -> SearchResponse:
+        if not self._config.enabled:
+            return SearchResponse(ok=False, error_type="disabled")
+        if not self._route.enabled or self._route.name != self.name:
+            return SearchResponse(ok=False, error_type="unsupported_provider")
+        endpoint = _valid_endpoint(self._route.endpoint)
+        if not endpoint:
+            error_type = "missing_endpoint" if not str(self._route.endpoint or "").strip() else "invalid_endpoint"
+            return SearchResponse(ok=False, error_type=error_type)
+        query = sanitize_search_query(request.query)
+        if not query:
+            return SearchResponse(ok=False, error_type="empty_sanitized_query")
+        clean_request = SearchRequest(
+            query=query,
+            max_results=min(self._config.max_results, max(1, int(request.max_results or 1))),
+            category=normalize_search_category(request.category),
+            timeout_seconds=request.timeout_seconds,
+        )
+        api_key_env = str(self._route.api_key_env or "").strip()
+        if api_key_env and not _ENV_NAME_RE.fullmatch(api_key_env):
+            return SearchResponse(ok=False, error_type="invalid_api_key_env")
+        api_key = os.getenv(api_key_env, "").strip() if api_key_env else ""
+        headers = {"Accept": "application/json"}
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+        timeout_seconds = self._config.timeout_seconds
+        if clean_request.timeout_seconds is not None:
+            try:
+                requested_timeout = float(clean_request.timeout_seconds)
+            except (TypeError, ValueError):
+                pass
+            else:
+                if math.isfinite(requested_timeout):
+                    timeout_seconds = min(timeout_seconds, max(0.001, requested_timeout))
+        params = {
+            "q": clean_request.query,
+            "format": "json",
+            "categories": clean_request.category,
+        }
+        try:
+            if self._client is not None:
+                response = self._client.get(
+                    endpoint,
+                    headers=headers,
+                    params=params,
+                    timeout=timeout_seconds,
+                    follow_redirects=False,
+                )
+            else:
+                with httpx.Client(trust_env=False, transport=self._transport) as client:
+                    response = client.get(
+                        endpoint,
+                        headers=headers,
+                        params=params,
+                        timeout=timeout_seconds,
+                        follow_redirects=False,
+                    )
+        except httpx.TimeoutException:
+            return SearchResponse(ok=False, error_type="timeout")
+        except httpx.HTTPError:
+            return SearchResponse(ok=False, error_type="http_error")
+        except Exception:
+            return SearchResponse(ok=False, error_type="internal_error")
+        if response.status_code < 200 or response.status_code >= 300:
+            return SearchResponse(ok=False, error_type="http_status")
+        try:
+            payload = response.json()
+        except ValueError:
+            return SearchResponse(ok=False, error_type="invalid_json")
+        return normalize_searxng_response(payload, max_results=clean_request.max_results)
+
+
+def build_search_provider(config: SearchConfig) -> SearchProvider:
+    """Build a provider-neutral ensemble from configured public HTTP routes."""
+    providers: list[SearchProvider] = []
+    for route in (config.primary, config.secondary):
+        if route is None or not route.enabled:
+            continue
+        if route.name == AnySearchProvider.name:
+            providers.append(AnySearchProvider(config, route=route))
+        elif route.name == SearxngProvider.name:
+            providers.append(SearxngProvider(config, route=route))
+    return EnsembleSearchProvider(providers)
+
+
+def search_provider_route_status(
+    config: SearchConfig,
+    route: SearchProviderConfig | None,
+    *,
+    is_secondary: bool = False,
+) -> dict[str, object]:
+    if route is None:
+        return {"configured": False, "ready": False}
+    supported = route.name in {AnySearchProvider.name, SearxngProvider.name}
+    env_name_valid = not route.api_key_env or bool(_ENV_NAME_RE.fullmatch(route.api_key_env))
+    configured = bool(route.enabled and supported and _valid_endpoint(route.endpoint) and env_name_valid)
+    if configured and is_secondary:
+        primary_identity = (config.primary.name, _valid_endpoint(config.primary.endpoint).casefold())
+        route_identity = (route.name, _valid_endpoint(route.endpoint).casefold())
+        if route_identity == primary_identity:
+            configured = False
+    return {
+        "configured": configured,
+        "ready": bool(config.enabled and configured),
+    }
+
+
+def configured_search_provider_count(config: SearchConfig) -> int:
+    identities: set[tuple[str, str]] = set()
+    for index, route in enumerate((config.primary, config.secondary)):
+        if (
+            not search_provider_route_status(config, route, is_secondary=index == 1)["configured"]
+            or route is None
+        ):
+            continue
+        identities.add((route.name, _valid_endpoint(route.endpoint).casefold()))
+    return len(identities)

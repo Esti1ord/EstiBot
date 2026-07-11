@@ -78,12 +78,11 @@ BRIDGE_INBOUND_TOKEN = os.getenv("BRIDGE_INBOUND_TOKEN", "").strip()
 MODEL_ROUTING_CONFIG = model_routing.load_model_routing_config()
 WEB_SEARCH_CONFIG = search_config.load_search_config()
 WEB_SEARCH_ENABLED = WEB_SEARCH_CONFIG.enabled
-WEB_SEARCH_PROVIDER = WEB_SEARCH_CONFIG.provider
 WEB_SEARCH_TIMEOUT_SECONDS = WEB_SEARCH_CONFIG.timeout_seconds
 WEB_SEARCH_MAX_RESULTS = WEB_SEARCH_CONFIG.max_results
 WEB_SEARCH_CACHE_TTL_SECONDS = WEB_SEARCH_CONFIG.cache_ttl_seconds
 WEB_SEARCH_SERVICE = search_service.SearchService(
-    search_provider.AnySearchProvider(WEB_SEARCH_CONFIG),
+    search_provider.build_search_provider(WEB_SEARCH_CONFIG),
     cache_ttl_seconds=WEB_SEARCH_CACHE_TTL_SECONDS,
 )
 PRIMARY_MODEL = MODEL_ROUTING_CONFIG.primary_model
@@ -4223,6 +4222,19 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             },
             "group_model_override_count": len(PRIMARY_MODEL_BY_GROUP),
             "group_provider_override_count": len(PRIMARY_MODEL_PROVIDER_BY_GROUP),
+        },
+        "web_search": {
+            "enabled": WEB_SEARCH_ENABLED,
+            "provider_count": search_provider.configured_search_provider_count(WEB_SEARCH_CONFIG),
+            "primary": search_provider.search_provider_route_status(
+                WEB_SEARCH_CONFIG,
+                WEB_SEARCH_CONFIG.primary,
+            ),
+            "secondary": search_provider.search_provider_route_status(
+                WEB_SEARCH_CONFIG,
+                WEB_SEARCH_CONFIG.secondary,
+                is_secondary=True,
+            ),
         },
         "ocr": {
             **ocr_primary,

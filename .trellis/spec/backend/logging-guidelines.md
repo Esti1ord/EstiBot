@@ -197,6 +197,9 @@ Admin access contract:
   - OCR enabled/configured booleans, safe model/provider labels, and safe OCR
     status counts such as active inflight tasks, context task count, and cache
     entry count;
+  - web-search enabled/configured/ready booleans and configured provider count,
+    without provider endpoints, API-key env names, queries, URLs, evidence,
+    provenance, or ranking scores;
   - group counts, queue sizes, context message counts, summary counts, stored text
     lengths, and prompt-section metadata;
   - `prompt_composition` as the canonical prompt-composition payload, with

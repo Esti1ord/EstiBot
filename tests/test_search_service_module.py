@@ -218,7 +218,7 @@ def test_search_service_coalesces_concurrent_identical_queries():
     assert sorted(response.cached for response in responses) == [False, True]
 
 
-def test_search_plan_executes_concurrently_merges_in_plan_order_and_deduplicates_urls():
+def test_search_plan_executes_concurrently_unifies_ranking_and_deduplicates_urls():
     entered = 0
     lock = threading.Lock()
     release = threading.Event()
@@ -257,7 +257,7 @@ def test_search_plan_executes_concurrently_merges_in_plan_order_and_deduplicates
     result = search_service.execute_search_plan(search, plan)
 
     assert result.response.ok is True
-    assert [item.title for item in result.response.results] == ["First", "Unique", "Last"]
+    assert [item.title for item in result.response.results] == ["Unique", "Duplicate", "Last"]
     assert result.planned_query_count == 2
     assert result.completed_query_count == 2
     assert result.successful_query_count == 2
@@ -376,3 +376,325 @@ def test_search_plan_keeps_successful_evidence_when_another_query_fails_safely()
     assert result.response.ok is True
     assert [item.title for item in result.response.results] == ["Good"]
     assert result.successful_query_count == 1
+
+
+def test_provider_ensemble_runs_concurrently_and_keeps_partial_success():
+    entered = threading.Barrier(2)
+    seen_timeouts = []
+
+    class Provider:
+        def __init__(self, name, response):
+            self.name = name
+            self.response = response
+
+        def search(self, request):
+            seen_timeouts.append(request.timeout_seconds)
+            entered.wait(timeout=1)
+            return self.response
+
+    ensemble = search_service.EnsembleSearchProvider((
+        Provider("anysearch", search_service.SearchResponse(
+            ok=True,
+            results=(search_service.SearchEvidence("Good", "https://one.example.test/news", "useful details"),),
+        )),
+        Provider("searxng", search_service.SearchResponse(ok=False, error_type="http_status")),
+    ))
+
+    response = ensemble.search(search_service.SearchRequest("latest", timeout_seconds=0.5))
+
+    assert response.ok is True
+    assert [item.title for item in response.results] == ["Good"]
+    assert response.results[0].provider_ids == ("anysearch",)
+    assert len(seen_timeouts) == 2
+    assert all(0 < timeout <= 0.5 for timeout in seen_timeouts)
+
+
+def test_provider_ensemble_enforces_one_budget_and_reaps_threads():
+    class SlowProvider:
+        def __init__(self, name):
+            self.name = name
+
+        def search(self, request):
+            time.sleep(request.timeout_seconds)
+            return search_service.SearchResponse(ok=False, error_type="timeout")
+
+    ensemble = search_service.EnsembleSearchProvider((SlowProvider("one"), SlowProvider("two")))
+    started = time.monotonic()
+    response = ensemble.search(search_service.SearchRequest("latest", timeout_seconds=0.08))
+    elapsed = time.monotonic() - started
+
+    assert response == search_service.SearchResponse(ok=False, error_type="timeout")
+    assert 0.06 <= elapsed < 0.2
+    assert not any(thread.name.startswith("web-search-provider") for thread in threading.enumerate())
+
+
+def test_plan_and_provider_fanout_share_budget_and_run_concurrently():
+    entered = threading.Barrier(4)
+    seen_timeouts = []
+    lock = threading.Lock()
+
+    class Provider:
+        def __init__(self, name):
+            self.name = name
+
+        def search(self, request):
+            with lock:
+                seen_timeouts.append(request.timeout_seconds)
+            entered.wait(timeout=1)
+            time.sleep(0.02)
+            return search_service.SearchResponse(
+                ok=True,
+                results=(search_service.SearchEvidence(
+                    f"{self.name} {request.query}",
+                    f"https://{self.name}.example.test/{request.query[-1]}",
+                    "relevant factual detail with date and scope",
+                ),),
+            )
+
+    ensemble = search_service.EnsembleSearchProvider((Provider("one"), Provider("two")))
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision("search", "current", "release"),
+        queries=("release one", "release two"),
+        max_results=4,
+        total_budget_seconds=0.3,
+    )
+
+    started = time.monotonic()
+    result = search_service.execute_search_plan(ensemble.search, plan)
+    elapsed = time.monotonic() - started
+
+    assert result.response.ok is True
+    assert len(seen_timeouts) == 4
+    assert all(0 < timeout <= 0.3 for timeout in seen_timeouts)
+    assert elapsed < 0.15
+    assert not any(
+        thread.name.startswith(("web-search-plan", "web-search-provider"))
+        for thread in threading.enumerate()
+    )
+
+
+def test_ranker_balances_relevance_freshness_authority_independence_and_completeness():
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision("search", "current", "OpenAI latest release"),
+        queries=("OpenAI latest release", "OpenAI official latest news"),
+        max_results=5,
+        category="news",
+    )
+    candidates = (
+        search_service.SearchEvidence(
+            "OpenAI latest release notes",
+            "https://openai.com/news/latest-release",
+            "OpenAI published the current release with detailed changes and availability information.",
+            published_at="2026-07-11",
+        ),
+        search_service.SearchEvidence(
+            "OpenAI release archive",
+            "https://openai.com/news/old-release",
+            "An older OpenAI release with detailed notes and historical information.",
+            published_at="2022-01-01",
+        ),
+        search_service.SearchEvidence(
+            "OpenAI latest release roundup",
+            "https://aggregator.example.test/topic/openai-release",
+            "A fresh aggregation of the same announcement with enough summary text for comparison.",
+            published_at="2026-07-11",
+        ),
+        search_service.SearchEvidence(
+            "Unrelated fresh football release",
+            "https://sports.example.test/news/release",
+            "Fresh but unrelated sports reporting with a long and complete summary for testing.",
+            published_at="2026-07-11",
+        ),
+        search_service.SearchEvidence(
+            "OpenAI release",
+            "https://independent.example.test/report/openai",
+            "Independent reporting confirms the release date and principal availability details.",
+            published_at="2026-07-10",
+        ),
+    )
+
+    ranked = search_service.rank_search_evidence(candidates, plan, today=date(2026, 7, 11))
+
+    titles = [item.title for item in ranked]
+    assert titles[0] == "OpenAI latest release notes"
+    assert titles.index("OpenAI release archive") > titles.index("OpenAI release")
+    assert titles.index("Unrelated fresh football release") > titles.index("OpenAI release")
+    assert titles.index("OpenAI latest release roundup") > titles.index("OpenAI latest release notes")
+
+
+def test_ranker_deduplicates_tracking_urls_merges_provenance_and_is_stable():
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision("search", "external_fact", "Project fact"),
+        queries=("Project fact", "Project official original source"),
+        max_results=3,
+    )
+    candidates = (
+        search_service.SearchEvidence(
+            "Project fact",
+            "https://project.example.test/report?utm_source=one&fbclid=x#section",
+            "Short",
+            provider_ids=("anysearch",),
+            provider_rank=2,
+        ),
+        search_service.SearchEvidence(
+            "Project fact report",
+            "https://project.example.test/report",
+            "A much more complete description of the same project fact and its original scope.",
+            published_at="2026-07-01",
+            provider_ids=("searxng",),
+            provider_rank=1,
+        ),
+        search_service.SearchEvidence(
+            "Independent Project fact",
+            "https://independent.example.test/report/project",
+            "Independent description of the project fact with useful context.",
+            published_at="2026-07-02",
+        ),
+    )
+
+    first = search_service.rank_search_evidence(candidates, plan, today=date(2026, 7, 11))
+    second = search_service.rank_search_evidence(candidates, plan, today=date(2026, 7, 11))
+
+    assert first == second
+    assert len(first) == 2
+    merged = next(item for item in first if "project.example.test" in item.url)
+    assert merged.provider_ids == ("anysearch", "searxng")
+    assert "much more complete" in merged.snippet
+
+
+def test_ranker_is_provider_order_independent_on_equal_quality():
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision("search", "external_fact", "Project release"),
+        queries=("Project release",),
+        max_results=3,
+    )
+    candidates = (
+        search_service.SearchEvidence(
+            "Project release alpha",
+            "https://alpha.example.test/release",
+            "Project release details with scope date and availability.",
+            published_at="2026-07-10",
+        ),
+        search_service.SearchEvidence(
+            "Project release beta",
+            "https://beta.example.test/release",
+            "Project release details with scope date and availability.",
+            published_at="2026-07-10",
+        ),
+    )
+
+    forward = search_service.rank_search_evidence(candidates, plan, today=date(2026, 7, 11))
+    reverse = search_service.rank_search_evidence(tuple(reversed(candidates)), plan, today=date(2026, 7, 11))
+
+    assert [item.url for item in forward] == [item.url for item in reverse]
+
+
+def test_ranker_handles_chinese_relevance_and_does_not_reward_repeated_filler():
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision("search", "volatile", "上海今天暴雨预警"),
+        queries=("上海今天暴雨预警", "上海暴雨预警 官方"),
+        max_results=3,
+        category="news",
+    )
+    candidates = (
+        search_service.SearchEvidence(
+            "上海暴雨预警更新",
+            "https://weather.example.test/news/shanghai",
+            "上海气象部门今天更新暴雨预警，说明影响区域和预计持续时间。",
+            published_at="2026-07-11",
+        ),
+        search_service.SearchEvidence(
+            "上海今天暴雨预警",
+            "https://filler.example.test/news/shanghai",
+            "垃圾" * 200,
+            published_at="2026-07-11",
+        ),
+        search_service.SearchEvidence(
+            "北京晴天预报",
+            "https://unrelated.example.test/news/beijing",
+            "北京今天晴朗，气象部门发布高温提示。",
+            published_at="2026-07-11",
+        ),
+    )
+
+    ranked = search_service.rank_search_evidence(candidates, plan, today=date(2026, 7, 11))
+
+    assert ranked[0].url == "https://weather.example.test/news/shanghai"
+    assert ranked.index(candidates[2]) > ranked.index(candidates[0])
+
+
+def test_ranker_rejects_spoofed_authority_and_far_future_freshness():
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision("search", "current", "OpenAI release"),
+        queries=("OpenAI release", "OpenAI official latest release"),
+        max_results=4,
+        category="news",
+    )
+    official = search_service.SearchEvidence(
+        "OpenAI release",
+        "https://openai.com/release/current",
+        "OpenAI release details with availability scope and current status.",
+        published_at="2026-07-11",
+    )
+    spoofed = search_service.SearchEvidence(
+        "OpenAI release",
+        "https://openai.attacker.example/release/current",
+        "OpenAI release details with availability scope and current status.",
+        published_at="2026-07-11",
+    )
+    far_future = search_service.SearchEvidence(
+        "OpenAI release",
+        "https://future.example.test/release/current",
+        "OpenAI release details with availability scope and current status.",
+        published_at="2099-01-01",
+    )
+    unknown_date = search_service.SearchEvidence(
+        "OpenAI release",
+        "https://undated.example.test/release/current",
+        "OpenAI release details with availability scope and current status.",
+    )
+
+    ranked = search_service.rank_search_evidence(
+        (spoofed, far_future, unknown_date, official),
+        plan,
+        today=date(2026, 7, 11),
+    )
+
+    assert ranked.index(official) < ranked.index(spoofed)
+    assert ranked.index(unknown_date) < ranked.index(far_future)
+
+
+def test_domain_diversity_does_not_displace_clearly_better_official_pages():
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision("search", "current", "Project release availability"),
+        queries=("Project release availability", "Project official release"),
+        max_results=2,
+        category="news",
+    )
+    candidates = (
+        search_service.SearchEvidence(
+            "Project release availability",
+            "https://project.com/release/version",
+            "Project release availability, supported regions, rollout date, and version details.",
+            published_at="2026-07-11",
+        ),
+        search_service.SearchEvidence(
+            "Project release region availability",
+            "https://project.com/docs/availability",
+            "Project release region availability and rollout scope from the official documentation.",
+            published_at="2026-07-11",
+        ),
+        search_service.SearchEvidence(
+            "Technology digest",
+            "https://digest.example.test/topic/project",
+            "A general technology digest that briefly mentions an unspecified project release.",
+            published_at="2026-07-11",
+        ),
+    )
+
+    ranked = search_service.rank_search_evidence(candidates, plan, today=date(2026, 7, 11))
+
+    assert {item.url for item in ranked[:2]} == {
+        "https://project.com/release/version",
+        "https://project.com/docs/availability",
+    }
