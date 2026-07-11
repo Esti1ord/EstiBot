@@ -604,3 +604,44 @@ def test_admin_strengthened_sample_is_injected_but_disabled_sample_is_not(tmp_pa
     ))
     context = bridge.self_learning_context_for_prompt(group_id)
     assert "可强化的群内梗" not in context
+
+
+def test_admin_ocr_reports_independent_http_readiness_and_legacy_flag(monkeypatch):
+    bridge = load_bridge_module()
+    bridge.OCR_ENABLED = True
+    bridge.OCR_EXTERNAL_PROVIDER_ALLOWED = True
+    bridge.OCR_PROVIDER = "custom"
+    bridge.OCR_MODEL = "vision-model"
+    bridge.OCR_PROVIDER_BASE_URL = "https://vision.example.test/v1"
+    bridge.OCR_API_KEY_ENV = "VISION_READY_KEY"
+    bridge.OCR_FALLBACK_ENABLED = True
+    bridge.OCR_FALLBACK_PROVIDER = "hermes"
+    bridge.OCR_FALLBACK_MODEL = "legacy-vision"
+    monkeypatch.setenv("VISION_READY_KEY", "secret")
+
+    state = bridge.build_admin_state(bridge.TARGET_GROUP_ID)
+
+    assert state["ocr"]["backend"] == "OpenAI-compatible HTTP API"
+    assert state["ocr"]["backend_kind"] == "openai_compatible"
+    assert state["ocr"]["legacy_hermes"] is False
+    assert state["ocr"]["http"] == {"configured": True, "ready": True}
+    assert state["ocr"]["fallback"]["backend"] == "Legacy Hermes CLI"
+    assert state["ocr"]["fallback"]["backend_kind"] == "legacy_hermes"
+    assert state["ocr"]["fallback"]["legacy_hermes"] is True
+    assert state["ocr"]["fallback"]["http"] == {"configured": False, "ready": False}
+
+
+def test_admin_ocr_backend_labels_do_not_misreport_non_http_providers():
+    bridge = load_bridge_module()
+    bridge.OCR_PROVIDER = "none"
+    bridge.OCR_FALLBACK_PROVIDER = "unknown-provider"
+
+    state = bridge.build_admin_state(bridge.TARGET_GROUP_ID)
+
+    assert state["ocr"]["backend"] == "Disabled"
+    assert state["ocr"]["backend_kind"] == "none"
+    assert state["ocr"]["legacy_hermes"] is False
+    assert state["ocr"]["http"] == {"configured": False, "ready": False}
+    assert state["ocr"]["fallback"]["backend"] == "Unsupported"
+    assert state["ocr"]["fallback"]["backend_kind"] == "unsupported"
+    assert state["ocr"]["fallback"]["available"] is False

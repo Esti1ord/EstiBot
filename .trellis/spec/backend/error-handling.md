@@ -205,7 +205,7 @@ OCR env precedence:
 | Setting | Resolution order | Contract |
 |---|---|---|
 | Primary OCR provider | `PRIMARY_IMAGE_MODEL_PROVIDER` → `PRIMARY_OCR_MODEL_PROVIDER` → `IMAGE_MODEL_PROVIDER` → `OCR_PROVIDER` → `custom` | The primary image slot is canonical; OCR/image legacy names remain compatible as fallback aliases |
-| Primary OCR model | `PRIMARY_IMAGE_MODEL` → `PRIMARY_OCR_MODEL` → `IMAGE_MODEL` → `OCR_MODEL` → `mimo` | Used for model-backed OCR providers; builders may fall back to `HERMES_MODEL` when required |
+| Primary OCR model | `PRIMARY_IMAGE_MODEL` → `PRIMARY_OCR_MODEL` → `IMAGE_MODEL` → `OCR_MODEL` → `mimo` | Used for model-backed OCR providers; builders never inherit the text model |
 | Primary OCR Hermes inference provider | `PRIMARY_IMAGE_MODEL_HERMES_PROVIDER` → `PRIMARY_OCR_MODEL_HERMES_PROVIDER` → `IMAGE_MODEL_HERMES_PROVIDER` → `OCR_HERMES_PROVIDER` → empty | Applies only when the bridge OCR adapter is Hermes. Empty lets Hermes resolve the inference provider from the OCR model; never inherit text `HERMES_PROVIDER` implicitly |
 | Primary OCR URL | `PRIMARY_IMAGE_MODEL_URL` → `PRIMARY_IMAGE_MODEL_BASE_URL` → `PRIMARY_OCR_MODEL_URL` → `PRIMARY_OCR_MODEL_BASE_URL` → `IMAGE_MODEL_URL` → `IMAGE_MODEL_BASE_URL` → `OCR_PROVIDER_BASE_URL` | Provider root or `/chat/completions` endpoint; never log it |
 | Primary OCR API key env name | explicit/raw primary image group (`PRIMARY_IMAGE_MODEL_API_KEY_ENV`, then raw-name detection on `PRIMARY_IMAGE_MODEL_API_KEY` / `PRIMARY_IMAGE_MODEL_API`), then explicit/raw primary OCR group (`PRIMARY_OCR_MODEL_API_KEY_ENV`, then raw-name detection on `PRIMARY_OCR_MODEL_API_KEY` / `PRIMARY_OCR_MODEL_API`), then image/legacy group (`IMAGE_MODEL_API_KEY_ENV` / `OCR_API_KEY_ENV`, then raw-name detection on `IMAGE_MODEL_API_KEY` / `IMAGE_MODEL_API` / `OCR_API_KEY`) | Pass the env var name into the provider; do not copy or log the secret value |
@@ -275,7 +275,11 @@ Behavior contracts:
 - `build_ocr_provider()` / `build_ocr_fallback_provider()` must pass API key env
   names into runtime vision providers. The bridge must not rewrite/copy secret
   values into new env vars, config fields, logs, or metrics.
-- `OCR_PROVIDER=hermes` selects the Hermes CLI adapter only. It must not reuse
+- OpenAI-compatible HTTP OCR is the canonical image route and uses
+  `OpenAICompatibleVisionProvider`; `ModelVisionProvider` is a temporary import
+  alias only. Its model, URL, and API-key env name come exclusively from the
+  resolved image configuration and never fall back to the text model/provider.
+- `OCR_PROVIDER=hermes` selects the legacy Hermes CLI adapter only. It must not reuse
   the text generation `HERMES_PROVIDER`; leave `OCR_HERMES_PROVIDER` empty for
   model-based auto resolution or set the dedicated OCR override explicitly.
   Primary and fallback OCR Hermes overrides are independent and participate in

@@ -1,7 +1,10 @@
 import asyncio
+from dataclasses import replace
 import importlib.util
 from pathlib import Path
 import subprocess
+
+import httpx
 
 from qq_hermes_bridge import media, media_fetch, vision
 
@@ -918,7 +921,7 @@ def test_build_ocr_provider_wires_model_base_url_and_api_key_env():
 
     provider = bridge.build_ocr_provider()
 
-    assert isinstance(provider, vision.ModelVisionProvider)
+    assert isinstance(provider, vision.OpenAICompatibleVisionProvider)
     assert provider.model == "vision-model"
     assert provider.base_url == "https://api.example.test/v1"
     assert provider.api_key_env == "VISION_API_KEY"
@@ -1027,7 +1030,10 @@ def test_build_ocr_provider_prefers_primary_ocr_aliases_and_raw_api_env_name(mon
     monkeypatch.setenv("PRIMARY_IMAGE_MODEL_PROVIDER", "")
     monkeypatch.setenv("PRIMARY_IMAGE_MODEL", "")
     monkeypatch.setenv("PRIMARY_IMAGE_MODEL_BASE_URL", "")
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_URL", "")
     monkeypatch.setenv("PRIMARY_IMAGE_MODEL_API_KEY", "")
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_API_KEY_ENV", "")
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_API", "")
     monkeypatch.setenv("PRIMARY_OCR_MODEL_PROVIDER", "custom")
     monkeypatch.setenv("PRIMARY_OCR_MODEL", "alias-primary-vision")
     monkeypatch.setenv("PRIMARY_OCR_MODEL_URL", "https://api.example.test/v1")
@@ -1043,7 +1049,7 @@ def test_build_ocr_provider_prefers_primary_ocr_aliases_and_raw_api_env_name(mon
 
     provider = bridge.build_ocr_provider()
 
-    assert isinstance(provider, vision.ModelVisionProvider)
+    assert isinstance(provider, vision.OpenAICompatibleVisionProvider)
     assert provider.model == "alias-primary-vision"
     assert provider.base_url == "https://api.example.test/v1"
     assert provider.api_key_env == "PRIMARY_OCR_MODEL_API"
@@ -1053,7 +1059,10 @@ def test_build_ocr_provider_supports_local_image_model_aliases(monkeypatch):
     monkeypatch.setenv("PRIMARY_IMAGE_MODEL_PROVIDER", "")
     monkeypatch.setenv("PRIMARY_IMAGE_MODEL", "")
     monkeypatch.setenv("PRIMARY_IMAGE_MODEL_BASE_URL", "")
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_URL", "")
     monkeypatch.setenv("PRIMARY_IMAGE_MODEL_API_KEY", "")
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_API_KEY_ENV", "")
+    monkeypatch.setenv("PRIMARY_IMAGE_MODEL_API", "")
     for name in (
         "PRIMARY_OCR_MODEL_PROVIDER",
         "PRIMARY_OCR_MODEL",
@@ -1079,7 +1088,7 @@ def test_build_ocr_provider_supports_local_image_model_aliases(monkeypatch):
 
     provider = bridge.build_ocr_provider()
 
-    assert isinstance(provider, vision.ModelVisionProvider)
+    assert isinstance(provider, vision.OpenAICompatibleVisionProvider)
     assert provider.model == "local-mimo"
     assert provider.base_url == "https://image.example.test/v1"
     assert provider.api_key_env == "LEGACY_VISION_KEY"
@@ -1188,7 +1197,7 @@ def test_build_ocr_fallback_provider_wires_openai_compatible_config():
 
     provider = bridge.build_ocr_fallback_provider()
 
-    assert isinstance(provider, vision.ModelVisionProvider)
+    assert isinstance(provider, vision.OpenAICompatibleVisionProvider)
     assert provider.model == "gpt-5.4"
     assert provider.base_url == "https://fallback.example.test/v1"
     assert provider.api_key_env == "VISION_FALLBACK_API_KEY"
@@ -1199,6 +1208,11 @@ def test_build_ocr_fallback_provider_wires_openai_compatible_config():
 def test_build_ocr_fallback_provider_prefers_vice_ocr_aliases_and_raw_api_env_name(monkeypatch):
     monkeypatch.setenv("VICE_IMAGE_MODEL_PROVIDER", "")
     monkeypatch.setenv("VICE_IMAGE_MODEL", "")
+    monkeypatch.setenv("VICE_IMAGE_MODEL_URL", "")
+    monkeypatch.setenv("VICE_IMAGE_MODEL_BASE_URL", "")
+    monkeypatch.setenv("VICE_IMAGE_MODEL_API_KEY_ENV", "")
+    monkeypatch.setenv("VICE_IMAGE_MODEL_API_KEY", "")
+    monkeypatch.setenv("VICE_IMAGE_MODEL_API", "")
     monkeypatch.setenv("OCR_PROVIDER", "hermes")
     monkeypatch.setenv("OCR_MODEL", "primary-vision")
     monkeypatch.setenv("HERMES_MODEL", "primary-text")
@@ -1216,7 +1230,7 @@ def test_build_ocr_fallback_provider_prefers_vice_ocr_aliases_and_raw_api_env_na
 
     provider = bridge.build_ocr_fallback_provider()
 
-    assert isinstance(provider, vision.ModelVisionProvider)
+    assert isinstance(provider, vision.OpenAICompatibleVisionProvider)
     assert provider.model == "alias-fallback-vision"
     assert provider.base_url == "https://fallback.example.test/v1"
     assert provider.api_key_env == "VICE_OCR_MODEL_API"
@@ -1235,3 +1249,124 @@ def test_build_ocr_fallback_provider_requires_external_provider_permission():
     provider = bridge.build_ocr_fallback_provider()
 
     assert isinstance(provider, vision.NoopVisionProvider)
+
+
+def test_ocr_fallback_identity_canonicalizes_http_alias_and_endpoint():
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_PROVIDER = "custom"
+    bridge.OCR_MODEL = "same-vision"
+    bridge.OCR_PROVIDER_BASE_URL = "https://vision.example.test/v1"
+    bridge.OCR_API_KEY_ENV = "VISION_KEY"
+    bridge.OCR_FALLBACK_ENABLED = True
+    bridge.OCR_FALLBACK_PROVIDER = "openai_compatible"
+    bridge.OCR_FALLBACK_MODEL = "same-vision"
+    bridge.OCR_FALLBACK_PROVIDER_BASE_URL = "https://vision.example.test/v1/chat/completions"
+    bridge.OCR_FALLBACK_API_KEY_ENV = "VISION_KEY"
+
+    assert bridge.ocr_fallback_available() is False
+    assert isinstance(bridge.build_ocr_fallback_provider(), vision.NoopVisionProvider)
+
+
+def test_runtime_primary_and_fallback_http_ocr_never_invoke_cli(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_PROVIDER = "custom"
+    bridge.OCR_MODEL = "primary-vision"
+    bridge.OCR_PROVIDER_BASE_URL = "https://primary.example.test/v1"
+    bridge.OCR_API_KEY_ENV = "PRIMARY_VISION_KEY"
+    bridge.OCR_FALLBACK_ENABLED = True
+    bridge.OCR_FALLBACK_PROVIDER = "openai_compatible"
+    bridge.OCR_FALLBACK_MODEL = "fallback-vision"
+    bridge.OCR_FALLBACK_PROVIDER_BASE_URL = "https://fallback.example.test/v1"
+    bridge.OCR_FALLBACK_API_KEY_ENV = "FALLBACK_VISION_KEY"
+    monkeypatch.setenv("PRIMARY_VISION_KEY", "primary-secret")
+    monkeypatch.setenv("FALLBACK_VISION_KEY", "fallback-secret")
+    class ForbiddenHermesBin:
+        def __str__(self):
+            raise AssertionError("HTTP OCR must not read HERMES_BIN")
+
+    bridge.HERMES_BIN = ForbiddenHermesBin()
+    monkeypatch.setattr(
+        bridge.vision,
+        "HermesVisionProvider",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(
+            AssertionError("HTTP OCR must not construct a legacy CLI provider")
+        ),
+    )
+    requests = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(str(request.url))
+        return httpx.Response(200, json={"choices": [{"message": {"content": "recognized"}}]})
+
+    transport = httpx.MockTransport(handler)
+    primary = replace(bridge.build_ocr_provider(), transport=transport)
+    fallback = replace(bridge.build_ocr_fallback_provider(), transport=transport)
+    fetched = media_fetch.MediaFetchResult(
+        ref=media.MediaRef(index=0, type="image"),
+        status="ok",
+        content=b"image",
+        content_type="image/png",
+    )
+
+    assert isinstance(primary, vision.OpenAICompatibleVisionProvider)
+    assert isinstance(fallback, vision.OpenAICompatibleVisionProvider)
+    assert primary.recognize_image(fetched).status == "ok"
+    assert fallback.recognize_image(fetched).status == "ok"
+    assert requests == [
+        "https://primary.example.test/v1/chat/completions",
+        "https://fallback.example.test/v1/chat/completions",
+    ]
+
+
+def test_http_ocr_missing_own_model_does_not_inherit_text_model(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_PROVIDER = "custom"
+    bridge.OCR_MODEL = ""
+    bridge.OCR_PROVIDER_BASE_URL = "https://primary.example.test/v1"
+    bridge.OCR_API_KEY_ENV = "PRIMARY_VISION_KEY"
+    bridge.HERMES_MODEL = "must-not-be-used-for-ocr"
+    monkeypatch.setenv("PRIMARY_VISION_KEY", "primary-secret")
+    provider = bridge.build_ocr_provider()
+    fetched = media_fetch.MediaFetchResult(
+        ref=media.MediaRef(index=0, type="image"),
+        status="ok",
+        content=b"image",
+        content_type="image/png",
+    )
+
+    assert isinstance(provider, vision.OpenAICompatibleVisionProvider)
+    assert provider.model == ""
+    result = provider.recognize_image(fetched)
+    assert result.status == "error"
+    assert result.error == "missing_model"
+
+
+def test_http_ocr_does_not_inherit_text_provider_or_http_config(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_PROVIDER = "custom"
+    bridge.OCR_MODEL = "vision-model"
+    bridge.OCR_PROVIDER_BASE_URL = ""
+    bridge.OCR_API_KEY_ENV = ""
+    bridge.HERMES_PROVIDER = "openai"
+    bridge.HERMES_PROVIDER_BASE_URL = "https://text.example.test/v1"
+    bridge.HERMES_API_KEY_ENV = "TEXT_KEY"
+    monkeypatch.setenv("TEXT_KEY", "text-secret")
+
+    provider = bridge.build_ocr_provider()
+    fetched = media_fetch.MediaFetchResult(
+        ref=media.MediaRef(index=0, type="image"),
+        status="ok",
+        content=b"image",
+        content_type="image/png",
+    )
+
+    assert isinstance(provider, vision.OpenAICompatibleVisionProvider)
+    assert provider.base_url == ""
+    assert provider.api_key_env == ""
+    result = provider.recognize_image(fetched)
+    assert result.status == "error"
+    assert result.error == "missing_base_url"

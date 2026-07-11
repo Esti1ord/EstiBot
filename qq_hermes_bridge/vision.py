@@ -1,9 +1,4 @@
-"""Vision/OCR provider abstractions for media recognition.
-
-The fastest available implementation uses Hermes' existing ``chat --image``
-support. Providers return ``MediaRecognition`` so bridge code can add recognized
-image text to prompts/context without depending on a specific OCR backend.
-"""
+"""Provider-neutral vision/OCR adapters for media recognition."""
 from __future__ import annotations
 
 import base64
@@ -95,7 +90,7 @@ class MockVisionProvider:
 
 
 @dataclass(frozen=True)
-class ModelVisionProvider:
+class OpenAICompatibleVisionProvider:
     """OpenAI-compatible model vision provider.
 
     ``api_key_env`` is the name of the environment variable containing the API
@@ -108,7 +103,7 @@ class ModelVisionProvider:
     timeout: float = 60.0
     max_result_chars: int = 1200
     transport: httpx.BaseTransport | None = None
-    name: str = "model"
+    name: str = "openai_compatible"
 
     def recognize_image(self, image: MediaFetchResult, *, prompt: str = DEFAULT_IMAGE_PROMPT) -> MediaRecognition:
         if image.status != "ok":
@@ -146,8 +141,8 @@ class ModelVisionProvider:
             return MediaRecognition(index=image.ref.index, type=image.ref.type, status="error", provider=self.name, error="timeout")
         except httpx.HTTPError:
             return MediaRecognition(index=image.ref.index, type=image.ref.type, status="error", provider=self.name, error="http_error")
-        except Exception as exc:
-            return MediaRecognition(index=image.ref.index, type=image.ref.type, status="error", provider=self.name, error=type(exc).__name__)
+        except Exception:
+            return MediaRecognition(index=image.ref.index, type=image.ref.type, status="error", provider=self.name, error="internal_error")
 
         if response.status_code < 200 or response.status_code >= 300:
             return MediaRecognition(index=image.ref.index, type=image.ref.type, status="error", provider=self.name, error="http_status")
@@ -171,6 +166,7 @@ class ModelVisionProvider:
 
 @dataclass(frozen=True)
 class HermesVisionProvider:
+    """Legacy Hermes CLI vision adapter retained during staged migration."""
     hermes_bin: str
     model: str = ""
     provider: str = ""
@@ -255,11 +251,28 @@ OPENAI_COMPATIBLE_PROVIDER_ALIASES = {
     "silicon-flow",
 }
 
+LEGACY_HERMES_PROVIDER_ALIASES = {"hermes", "hermes_vision", "vision"}
+
+
+def normalize_vision_provider_kind(provider: object) -> str:
+    """Return the effective backend kind for routing and identity checks."""
+
+    name = str(provider or "none").strip().lower()
+    if name in LEGACY_HERMES_PROVIDER_ALIASES:
+        return "legacy_hermes"
+    if name in OPENAI_COMPATIBLE_PROVIDER_ALIASES:
+        return "openai_compatible"
+    if name == "mock":
+        return "mock"
+    if name in {"", "none"}:
+        return "none"
+    return "unsupported"
+
 
 def build_vision_provider(
     provider: str,
     *,
-    hermes_bin: str,
+    hermes_bin: str = "",
     model: str = "",
     hermes_provider: str = "",
     base_url: str = "",
@@ -270,7 +283,8 @@ def build_vision_provider(
     transport: httpx.BaseTransport | None = None,
 ) -> VisionProvider:
     name = str(provider or "none").strip().lower()
-    if name in {"hermes", "hermes_vision", "vision"}:
+    provider_kind = normalize_vision_provider_kind(name)
+    if provider_kind == "legacy_hermes":
         return HermesVisionProvider(
             hermes_bin=hermes_bin,
             model=model,
@@ -279,8 +293,8 @@ def build_vision_provider(
             max_result_chars=max_result_chars,
             cwd=cwd,
         )
-    if name in OPENAI_COMPATIBLE_PROVIDER_ALIASES:
-        return ModelVisionProvider(
+    if provider_kind == "openai_compatible":
+        return OpenAICompatibleVisionProvider(
             base_url=base_url,
             model=model,
             api_key_env=api_key_env,
@@ -288,9 +302,13 @@ def build_vision_provider(
             max_result_chars=max_result_chars,
             transport=transport,
         )
-    if name == "mock":
+    if provider_kind == "mock":
         return MockVisionProvider(text="mock ocr result")
     return NoopVisionProvider()
+
+
+# Temporary compatibility alias for external imports and staged test migration.
+ModelVisionProvider = OpenAICompatibleVisionProvider
 
 
 def build_openai_compatible_vision_request(

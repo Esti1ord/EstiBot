@@ -45,7 +45,7 @@ def test_model_vision_provider_sends_openai_compatible_image_request(monkeypatch
         requests.append(request)
         return httpx.Response(200, json={"choices": [{"message": {"content": "图片里有文字"}}]})
 
-    provider = vision.ModelVisionProvider(
+    provider = vision.OpenAICompatibleVisionProvider(
         base_url="https://api.example.test/v1",
         model="vision-model",
         api_key_env="VISION_API_KEY",
@@ -58,7 +58,7 @@ def test_model_vision_provider_sends_openai_compatible_image_request(monkeypatch
 
     assert result.status == "ok"
     assert result.text == "图片里有文字"
-    assert result.provider == "model"
+    assert result.provider == "openai_compatible"
     request = requests[0]
     assert str(request.url) == "https://api.example.test/v1/chat/completions"
     assert request.headers["authorization"] == "Bearer test-api-key"
@@ -112,7 +112,7 @@ def test_model_vision_provider_parses_content_list_response(monkeypatch):
             },
         )
 
-    provider = vision.ModelVisionProvider(
+    provider = vision.OpenAICompatibleVisionProvider(
         base_url="https://api.example.test/v1/chat/completions",
         model="vision-model",
         api_key_env="VISION_API_KEY",
@@ -131,10 +131,10 @@ def test_model_vision_provider_missing_config_errors_are_safe(monkeypatch):
     image = make_fetch_result()
 
     cases = [
-        (vision.ModelVisionProvider(base_url="", model="vision-model", api_key_env="VISION_API_KEY"), "missing_base_url"),
-        (vision.ModelVisionProvider(base_url="https://api.example.test/v1", model="", api_key_env="VISION_API_KEY"), "missing_model"),
-        (vision.ModelVisionProvider(base_url="https://api.example.test/v1", model="vision-model", api_key_env=""), "missing_api_key_env"),
-        (vision.ModelVisionProvider(base_url="https://api.example.test/v1", model="vision-model", api_key_env="MISSING_VISION_KEY"), "missing_api_key"),
+        (vision.OpenAICompatibleVisionProvider(base_url="", model="vision-model", api_key_env="VISION_API_KEY"), "missing_base_url"),
+        (vision.OpenAICompatibleVisionProvider(base_url="https://api.example.test/v1", model="", api_key_env="VISION_API_KEY"), "missing_model"),
+        (vision.OpenAICompatibleVisionProvider(base_url="https://api.example.test/v1", model="vision-model", api_key_env=""), "missing_api_key_env"),
+        (vision.OpenAICompatibleVisionProvider(base_url="https://api.example.test/v1", model="vision-model", api_key_env="MISSING_VISION_KEY"), "missing_api_key"),
     ]
 
     for provider, expected_error in cases:
@@ -151,7 +151,7 @@ def test_model_vision_provider_http_and_malformed_errors_do_not_expose_secrets(m
     def http_error_handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(401, content=b"secret response body with secret-api-key")
 
-    http_error_provider = vision.ModelVisionProvider(
+    http_error_provider = vision.OpenAICompatibleVisionProvider(
         base_url="https://api.example.test/v1",
         model="vision-model",
         api_key_env="VISION_API_KEY",
@@ -167,7 +167,7 @@ def test_model_vision_provider_http_and_malformed_errors_do_not_expose_secrets(m
     def malformed_handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, content=b"not json secret-api-key")
 
-    malformed_provider = vision.ModelVisionProvider(
+    malformed_provider = vision.OpenAICompatibleVisionProvider(
         base_url="https://api.example.test/v1",
         model="vision-model",
         api_key_env="VISION_API_KEY",
@@ -183,7 +183,7 @@ def test_model_vision_provider_http_and_malformed_errors_do_not_expose_secrets(m
     def no_text_handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"choices": [{"message": {"content": []}}]})
 
-    no_text_provider = vision.ModelVisionProvider(
+    no_text_provider = vision.OpenAICompatibleVisionProvider(
         base_url="https://api.example.test/v1",
         model="vision-model",
         api_key_env="VISION_API_KEY",
@@ -194,6 +194,27 @@ def test_model_vision_provider_http_and_malformed_errors_do_not_expose_secrets(m
     assert no_text.status == "error"
     assert no_text.error == "malformed_response"
     assert "secret-api-key" not in repr(no_text)
+
+
+def test_openai_compatible_vision_provider_uses_fixed_internal_error(monkeypatch):
+    monkeypatch.setenv("VISION_API_KEY", "secret-api-key")
+
+    def unexpected_error(_request: httpx.Request) -> httpx.Response:
+        raise RuntimeError("secret provider detail")
+
+    provider = vision.OpenAICompatibleVisionProvider(
+        base_url="https://api.example.test/v1",
+        model="vision-model",
+        api_key_env="VISION_API_KEY",
+        transport=httpx.MockTransport(unexpected_error),
+    )
+
+    result = provider.recognize_image(make_fetch_result())
+
+    assert result.status == "error"
+    assert result.error == "internal_error"
+    assert "RuntimeError" not in repr(result)
+    assert "secret provider detail" not in repr(result)
 
 
 def test_hermes_vision_provider_invokes_hermes_with_temp_image_and_cleans_output(tmp_path):
@@ -299,8 +320,8 @@ def test_build_vision_provider_selects_hermes_model_or_noop(tmp_path):
         timeout=9,
         max_result_chars=321,
     )
-    assert isinstance(model_provider, vision.ModelVisionProvider)
-    assert model_provider.name == "model"
+    assert isinstance(model_provider, vision.OpenAICompatibleVisionProvider)
+    assert model_provider.name == "openai_compatible"
     assert model_provider.model == "vision-model"
     assert model_provider.base_url == "https://api.example.test/v1"
     assert model_provider.api_key_env == "VISION_API_KEY"
@@ -332,5 +353,21 @@ def test_build_vision_provider_supports_model_aliases(alias):
         api_key_env="VISION_API_KEY",
     )
 
-    assert isinstance(provider, vision.ModelVisionProvider)
-    assert provider.name == "model"
+    assert isinstance(provider, vision.OpenAICompatibleVisionProvider)
+    assert provider.name == "openai_compatible"
+
+
+@pytest.mark.parametrize(
+    ("provider", "expected"),
+    [
+        ("custom", "openai_compatible"),
+        ("SiliconFlow", "openai_compatible"),
+        ("hermes", "legacy_hermes"),
+        ("vision", "legacy_hermes"),
+        ("mock", "mock"),
+        ("none", "none"),
+        ("unknown", "unsupported"),
+    ],
+)
+def test_normalize_vision_provider_kind(provider, expected):
+    assert vision.normalize_vision_provider_kind(provider) == expected

@@ -1830,45 +1830,85 @@ def _ocr_provider_key(
     api_key_env: str | None,
     hermes_provider: str | None = None,
 ) -> tuple[str, str, str, str, str]:
-    provider_name = str(provider or "").strip().lower()
+    provider_kind = vision.normalize_vision_provider_kind(provider)
+    normalized_base_url = str(base_url or "").strip()
+    if provider_kind == "openai_compatible":
+        normalized_base_url = vision.normalize_chat_completions_url(normalized_base_url)
     return (
-        provider_name,
+        provider_kind,
         str(model or "").strip().lower(),
-        str(base_url or "").strip(),
+        normalized_base_url,
         str(api_key_env or "").strip(),
-        str(hermes_provider or "").strip().lower() if provider_name in {"hermes", "hermes_vision", "vision"} else "",
+        str(hermes_provider or "").strip().lower() if provider_kind == "legacy_hermes" else "",
     )
+
+
+def ocr_http_config_status(
+    provider: str | None,
+    model: str | None,
+    base_url: str | None,
+    api_key_env: str | None,
+    *,
+    enabled: bool,
+) -> dict[str, bool]:
+    http_provider = vision.normalize_vision_provider_kind(provider) == "openai_compatible"
+    configured = bool(
+        http_provider
+        and str(model or "").strip()
+        and str(base_url or "").strip()
+        and str(api_key_env or "").strip()
+    )
+    key_env = str(api_key_env or "").strip()
+    return {
+        "configured": configured,
+        "ready": bool(enabled and configured and os.getenv(key_env, "").strip()),
+    }
+
+
+def ocr_backend_status(provider: str | None) -> dict[str, Any]:
+    provider_kind = vision.normalize_vision_provider_kind(provider)
+    labels = {
+        "openai_compatible": "OpenAI-compatible HTTP API",
+        "legacy_hermes": "Legacy Hermes CLI",
+        "mock": "Mock",
+        "none": "Disabled",
+        "unsupported": "Unsupported",
+    }
+    return {
+        "backend": labels[provider_kind],
+        "backend_kind": provider_kind,
+        "legacy_hermes": provider_kind == "legacy_hermes",
+    }
 
 
 def build_ocr_provider() -> vision.VisionProvider:
     provider_name = str(OCR_PROVIDER or "").strip().lower()
+    provider_kind = vision.normalize_vision_provider_kind(provider_name)
     if provider_name in {"", "none"}:
         return vision.NoopVisionProvider()
     if provider_name == "mock":
         return vision.build_vision_provider(
             OCR_PROVIDER,
-            hermes_bin=HERMES_BIN,
-            model=OCR_MODEL or HERMES_MODEL,
-            hermes_provider=OCR_HERMES_PROVIDER,
-            base_url=OCR_PROVIDER_BASE_URL,
-            api_key_env=OCR_API_KEY_ENV,
-            timeout=OCR_PROVIDER_TIMEOUT,
-            max_result_chars=OCR_MAX_RESULT_CHARS,
-            cwd=BASE_DIR,
+            model=OCR_MODEL,
         )
     if not OCR_ENABLED or not OCR_EXTERNAL_PROVIDER_ALLOWED:
         return vision.NoopVisionProvider()
-    return vision.build_vision_provider(
-        OCR_PROVIDER,
-        hermes_bin=HERMES_BIN,
-        model=OCR_MODEL or HERMES_MODEL,
-        hermes_provider=OCR_HERMES_PROVIDER,
-        base_url=OCR_PROVIDER_BASE_URL,
-        api_key_env=OCR_API_KEY_ENV,
-        timeout=OCR_PROVIDER_TIMEOUT,
-        max_result_chars=OCR_MAX_RESULT_CHARS,
-        cwd=BASE_DIR,
-    )
+    common = {
+        "model": OCR_MODEL,
+        "base_url": OCR_PROVIDER_BASE_URL,
+        "api_key_env": OCR_API_KEY_ENV,
+        "timeout": OCR_PROVIDER_TIMEOUT,
+        "max_result_chars": OCR_MAX_RESULT_CHARS,
+    }
+    if provider_kind == "legacy_hermes":
+        return vision.build_vision_provider(
+            OCR_PROVIDER,
+            hermes_bin=HERMES_BIN,
+            hermes_provider=OCR_HERMES_PROVIDER,
+            cwd=BASE_DIR,
+            **common,
+        )
+    return vision.build_vision_provider(OCR_PROVIDER, **common)
 
 
 def ocr_fallback_available() -> bool:
@@ -1876,9 +1916,10 @@ def ocr_fallback_available() -> bool:
         return False
     if not OCR_EXTERNAL_PROVIDER_ALLOWED:
         return False
-    if str(OCR_FALLBACK_PROVIDER or "").strip().lower() in {"", "none"}:
+    fallback_kind = vision.normalize_vision_provider_kind(OCR_FALLBACK_PROVIDER)
+    if fallback_kind in {"none", "unsupported"}:
         return False
-    primary = _ocr_provider_key(OCR_PROVIDER, OCR_MODEL or HERMES_MODEL, OCR_PROVIDER_BASE_URL, OCR_API_KEY_ENV, OCR_HERMES_PROVIDER)
+    primary = _ocr_provider_key(OCR_PROVIDER, OCR_MODEL, OCR_PROVIDER_BASE_URL, OCR_API_KEY_ENV, OCR_HERMES_PROVIDER)
     fallback = _ocr_provider_key(OCR_FALLBACK_PROVIDER, OCR_FALLBACK_MODEL, OCR_FALLBACK_PROVIDER_BASE_URL, OCR_FALLBACK_API_KEY_ENV, OCR_FALLBACK_HERMES_PROVIDER)
     return fallback != primary
 
@@ -1886,17 +1927,24 @@ def ocr_fallback_available() -> bool:
 def build_ocr_fallback_provider() -> vision.VisionProvider:
     if not ocr_fallback_available():
         return vision.NoopVisionProvider()
-    return vision.build_vision_provider(
-        OCR_FALLBACK_PROVIDER,
-        hermes_bin=HERMES_BIN,
-        model=OCR_FALLBACK_MODEL,
-        hermes_provider=OCR_FALLBACK_HERMES_PROVIDER,
-        base_url=OCR_FALLBACK_PROVIDER_BASE_URL,
-        api_key_env=OCR_FALLBACK_API_KEY_ENV,
-        timeout=OCR_PROVIDER_TIMEOUT,
-        max_result_chars=OCR_MAX_RESULT_CHARS,
-        cwd=BASE_DIR,
-    )
+    provider_name = str(OCR_FALLBACK_PROVIDER or "").strip().lower()
+    provider_kind = vision.normalize_vision_provider_kind(provider_name)
+    common = {
+        "model": OCR_FALLBACK_MODEL,
+        "base_url": OCR_FALLBACK_PROVIDER_BASE_URL,
+        "api_key_env": OCR_FALLBACK_API_KEY_ENV,
+        "timeout": OCR_PROVIDER_TIMEOUT,
+        "max_result_chars": OCR_MAX_RESULT_CHARS,
+    }
+    if provider_kind == "legacy_hermes":
+        return vision.build_vision_provider(
+            OCR_FALLBACK_PROVIDER,
+            hermes_bin=HERMES_BIN,
+            hermes_provider=OCR_FALLBACK_HERMES_PROVIDER,
+            cwd=BASE_DIR,
+            **common,
+        )
+    return vision.build_vision_provider(OCR_FALLBACK_PROVIDER, **common)
 
 
 def ocr_cache_key(ref: media.MediaRef) -> str:
@@ -4651,8 +4699,9 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         DIRECT_STRONG_MODEL_ALIAS,
         direct_provider_for_group(selected_group_id),
     )
-    ocr_primary = admin_view.safe_model_provider_details(OCR_MODEL or HERMES_MODEL, OCR_PROVIDER)
+    ocr_primary = admin_view.safe_model_provider_details(OCR_MODEL, OCR_PROVIDER)
     ocr_fallback = admin_view.safe_model_provider_details(OCR_FALLBACK_MODEL, OCR_FALLBACK_PROVIDER)
+    ocr_route_enabled = OCR_ENABLED and OCR_EXTERNAL_PROVIDER_ALLOWED
     queue_total = sum(int((group.get("queues") or {}).get("total") or 0) for group in group_states)
     active_worker_count = sum(1 for task in _reply_workers_by_group.values() if task is not None and not task.done())
     prompt_composition = admin_view.build_context_composition_overview(
@@ -4731,6 +4780,14 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         },
         "ocr": {
             **ocr_primary,
+            **ocr_backend_status(OCR_PROVIDER),
+            "http": ocr_http_config_status(
+                OCR_PROVIDER,
+                OCR_MODEL,
+                OCR_PROVIDER_BASE_URL,
+                OCR_API_KEY_ENV,
+                enabled=ocr_route_enabled,
+            ),
             "enabled": OCR_ENABLED,
             "external_provider_allowed": OCR_EXTERNAL_PROVIDER_ALLOWED,
             "include_in_prompt": OCR_INCLUDE_IN_PROMPT,
@@ -4745,6 +4802,14 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             },
             "fallback": {
                 **ocr_fallback,
+                **ocr_backend_status(OCR_FALLBACK_PROVIDER),
+                "http": ocr_http_config_status(
+                    OCR_FALLBACK_PROVIDER,
+                    OCR_FALLBACK_MODEL,
+                    OCR_FALLBACK_PROVIDER_BASE_URL,
+                    OCR_FALLBACK_API_KEY_ENV,
+                    enabled=ocr_route_enabled and OCR_FALLBACK_ENABLED,
+                ),
                 "enabled": OCR_FALLBACK_ENABLED,
                 "available": ocr_fallback_available(),
             },
