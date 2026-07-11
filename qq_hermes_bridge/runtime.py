@@ -27,7 +27,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse
 from pydantic import BaseModel
 
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, events, group_files, handlers, hermes_runtime, jrrp, logging_utils, matching, media, media_fetch, metrics, model_output, model_routing, onebot, outbound, proactive, profiles, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, self_learning, text_utils, user_controls, vision
+from qq_hermes_bridge import admin_memory, admin_view, app_helpers, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, events, group_files, handlers, hermes_runtime, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, proactive, profiles, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, self_learning, text_utils, user_controls, vision
 
 _RUNTIME_SOURCE_PATH = globals().get("_RUNTIME_PATH")
 BASE_DIR = (
@@ -2644,7 +2644,7 @@ def run_proactive_reply(event: dict[str, Any], reasons: list[str]) -> str:
 
 def _model_provider_key(model: str | None, provider: str | None, base_url: str | None = None, api_key_env: str | None = None) -> tuple[str, str, str, str]:
     normalized_provider = str(hermes_runtime.normalize_provider_for_hermes(provider)).strip().lower()
-    if not hermes_runtime.provider_supports_direct_http(normalized_provider):
+    if not model_client.provider_supports_direct_http(normalized_provider):
         base_url = ""
         api_key_env = ""
     return (
@@ -2665,7 +2665,7 @@ def text_model_http_config(
     clean_provider = str(provider or "").strip()
     clean_base_url = str(base_url or "").strip()
     clean_api_key_env = str(api_key_env or "").strip()
-    if not hermes_runtime.provider_supports_direct_http(clean_provider):
+    if not model_client.provider_supports_direct_http(clean_provider):
         return None
     if not clean_base_url or not clean_api_key_env:
         return None
@@ -2788,7 +2788,7 @@ def run_text_http_result(
         "timeout_s": effective_timeout_s,
         "output_cap_chars": effective_max_reply_chars,
     })
-    result = hermes_runtime.run_openai_compatible_chat_completion(
+    result = model_client.run_openai_compatible_chat_completion(
         prompt,
         base_url=config.get("base_url", ""),
         model=config.get("model", ""),

@@ -1,0 +1,7 @@
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Preserve runtime module boundaries and bridge.py compatibility while extracting neutral services."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Preserve primary/fallback, provider configuration, and safe failure contracts during decoupling."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Keep model/search/OCR diagnostics content-safe and migrate observability terminology safely."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Preserve search evidence gates and direct/proactive output contracts."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"The migration spans configuration, providers, runtime orchestration, admin state, metrics, and tests."}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Reuse existing HTTP and vision helpers before adding new provider abstractions."}
+{"file":".trellis/tasks/07-11-decouple-runtime-from-hermes/research/runtime-coupling.md","reason":"Use the audited active versus dormant Hermes coupling inventory."}

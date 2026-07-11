@@ -79,6 +79,34 @@ def test_strict_http_primary_and_fallback_never_use_cli(monkeypatch):
     assert phases == [("primary", "primary-model"), ("fallback", "fallback-model")]
 
 
+def test_runtime_http_path_uses_neutral_model_client(monkeypatch):
+    bridge = load_bridge_module()
+    calls = []
+
+    def fake_generate(prompt, **kwargs):
+        calls.append((prompt, kwargs))
+        return {"ok": True, "text": "neutral client answer", "reason": ""}
+
+    monkeypatch.setattr(bridge.model_client, "run_openai_compatible_chat_completion", fake_generate)
+
+    result = bridge.run_text_http_result(
+        "prompt",
+        config={
+            "model": "test-model",
+            "provider": "custom",
+            "base_url": "https://chat.example.test/v1",
+            "api_key_env": "TEXT_API_KEY",
+        },
+        group_id=1079839771,
+        purpose="test",
+    )
+
+    assert result == {"ok": True, "text": "neutral client answer", "reason": ""}
+    assert calls[0][0] == "prompt"
+    assert calls[0][1]["model"] == "test-model"
+    assert calls[0][1]["client"] is bridge.text_http_client()
+
+
 def test_strict_http_missing_primary_and_fallback_config_fail_safely(monkeypatch):
     bridge = load_bridge_module()
     configure_http_routes(bridge)

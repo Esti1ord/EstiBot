@@ -1,0 +1,5 @@
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Verify module extraction preserves bridge import and runtime contracts."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Verify independent providers preserve safe primary/fallback behavior."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Verify renamed diagnostics remain content-safe and low-cardinality."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Verify search evidence and direct/proactive output invariants remain intact."}
+{"file":".trellis/tasks/07-11-decouple-runtime-from-hermes/research/runtime-coupling.md","reason":"Audit completion against every active and dormant coupling item."}

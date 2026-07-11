@@ -518,6 +518,110 @@ OCR_MODEL = MODEL_ROUTING_CONFIG.primary_image_model
 
 ---
 
+## Scenario: Provider-neutral direct HTTP text client
+
+### 1. Scope / Trigger
+
+- Trigger: changing OpenAI-compatible text request construction, direct HTTP
+  provider aliases, HTTP response parsing, or the boundary between generic
+  model access and the legacy Hermes CLI/session adapter.
+- Why: HTTP model generation is a service-owned capability. Keeping it inside
+  `hermes_runtime.py` incorrectly couples ordinary provider access to Hermes and
+  makes later search/OCR orchestration depend on a legacy runtime.
+
+### 2. Signatures
+
+```python
+@dataclass(frozen=True)
+class OpenAICompatibleTextConfig:
+    base_url: str
+    model: str
+    api_key_env: str
+    timeout: float
+    max_reply_chars: int = 0
+
+class OpenAICompatibleTextClient:
+    def generate(
+        self,
+        prompt: str,
+        *,
+        config: OpenAICompatibleTextConfig,
+    ) -> dict[str, Any]: ...
+
+def provider_supports_direct_http(provider: str | None) -> bool: ...
+
+def run_openai_compatible_chat_completion(...) -> dict[str, Any]: ...
+```
+
+The canonical implementation lives in `qq_hermes_bridge/model_client.py`.
+`qq_hermes_bridge/hermes_runtime.py` owns Hermes CLI/session behavior only.
+
+### 3. Contracts
+
+- Direct HTTP provider aliases and capability checks belong to `model_client`.
+- The request contains only `model`, one user `messages` item, and bounded
+  `max_tokens`; NUL bytes are removed from the prompt before transport.
+- `api_key_env` is an environment-variable name. The client reads its value at
+  call time and never returns or logs the name/value.
+- HTTP results use content-safe fields such as `ok`, `text`, `reason`, and an
+  optional numeric `status_code`; they never contain prompt text, response
+  bodies, URLs, headers, or credentials.
+- Runtime HTTP primary/fallback/direct routes call `model_client` directly.
+- Moving HTTP behavior must not change the legacy CLI/session fallback contract
+  until that adapter is intentionally removed in a later migration.
+
+### 4. Validation & Error Matrix
+
+| Condition | Result |
+|---|---|
+| Missing base URL | `missing_base_url` |
+| Missing model | `missing_model` |
+| Missing API-key env name | `missing_api_key_env` |
+| Named env has no value | `missing_api_key` |
+| Timeout | `timeout` |
+| HTTP transport error | `http_error` |
+| Non-2xx response | `http_status` plus numeric status only |
+| Invalid JSON | `invalid_json` |
+| Missing usable completion text | `malformed_response` |
+| Valid completion | `ok=true`, normalized text, empty reason |
+
+### 5. Good/Base/Bad Cases
+
+- Good: `runtime.run_text_http_result()` delegates to `model_client`, reuses the
+  shared HTTP client, and emits only content-safe runtime metadata.
+- Base: `hermes_runtime.build_hermes_cmd()` remains available temporarily for
+  explicit legacy fallback but imports no HTTP client behavior.
+- Bad: adding provider aliases, HTTP requests, or API-key lookup back into
+  `hermes_runtime.py`.
+
+### 6. Tests Required
+
+- `tests/test_model_client_module.py` must cover provider alias ownership,
+  request URL/body/header construction, root URL normalization, safe failure
+  reasons, and absence of prompt/credential/response-body leakage.
+- `tests/test_text_transport_http.py` must assert the runtime HTTP path delegates
+  through `model_client` and strict HTTP never invokes the Hermes CLI.
+- Primary/fallback/direct routing tests must monkeypatch `model_client`, not
+  `hermes_runtime`, when simulating HTTP model responses.
+
+### 7. Wrong vs Correct
+
+#### Wrong
+
+```python
+# Generic HTTP model access hidden inside a Hermes-specific module.
+result = hermes_runtime.run_openai_compatible_chat_completion(prompt, ...)
+```
+
+#### Correct
+
+```python
+# Generic provider access is independent; Hermes remains a legacy adapter only.
+result = model_client.run_openai_compatible_chat_completion(prompt, ...)
+```
+
+---
+
 ## API Error Responses
 
 The bridge does not expose provider or env-resolution failure details directly

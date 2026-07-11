@@ -487,7 +487,7 @@ def test_run_hermes_imported_custom_aliases_use_direct_http_safely(monkeypatch):
         return {"ok": True, "text": "custom direct answer", "reason": ""}
 
     monkeypatch.setattr(bridge, "log", lambda event: logs.append(event))
-    monkeypatch.setattr(bridge.hermes_runtime, "run_openai_compatible_chat_completion", fake_http)
+    monkeypatch.setattr(bridge.model_client, "run_openai_compatible_chat_completion", fake_http)
     monkeypatch.setattr(bridge.subprocess, "run", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("CLI should not run")))
 
     assert bridge.run_hermes_raw("SECRET_PROMPT", group_id=1079839771) == "custom direct answer"
@@ -522,7 +522,7 @@ def test_run_hermes_uses_direct_http_primary_when_url_and_api_env_configured(mon
         return {"ok": True, "text": "direct answer", "reason": ""}
 
     monkeypatch.setattr(bridge, "log", lambda event: logs.append(event))
-    monkeypatch.setattr(bridge.hermes_runtime, "run_openai_compatible_chat_completion", fake_http)
+    monkeypatch.setattr(bridge.model_client, "run_openai_compatible_chat_completion", fake_http)
     monkeypatch.setattr(bridge.subprocess, "run", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("CLI should not run")))
 
     assert bridge.run_hermes_raw("SECRET_PROMPT", group_id=1079839771) == "direct answer"
@@ -637,7 +637,7 @@ def test_direct_fast_lane_http_override_passes_limits_and_logs_safely(monkeypatc
         return {"ok": True, "text": "direct http answer", "reason": ""}
 
     monkeypatch.setattr(bridge, "log", lambda event: logs.append(event))
-    monkeypatch.setattr(bridge.hermes_runtime, "run_openai_compatible_chat_completion", fake_http)
+    monkeypatch.setattr(bridge.model_client, "run_openai_compatible_chat_completion", fake_http)
     monkeypatch.setattr(bridge.subprocess, "run", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("CLI should not run")))
 
     assert bridge.run_direct_hermes_raw("SECRET_PROMPT", group_id=1079839771) == "direct http answer"
@@ -807,7 +807,7 @@ def test_direct_strong_http_lane_preserves_direct_transport_and_logs_safely(monk
         return {"ok": True, "text": "strong http answer", "reason": ""}
 
     monkeypatch.setattr(bridge, "log", lambda event: logs.append(event))
-    monkeypatch.setattr(bridge.hermes_runtime, "run_openai_compatible_chat_completion", fake_http)
+    monkeypatch.setattr(bridge.model_client, "run_openai_compatible_chat_completion", fake_http)
     monkeypatch.setattr(bridge.subprocess, "run", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("CLI should not run")))
 
     assert bridge.run_direct_hermes_raw("SECRET_PROMPT", group_id=1079839771, strong=True) == "strong http answer"
@@ -834,7 +834,7 @@ def test_text_http_client_is_reused_for_direct_http_calls(monkeypatch):
         calls.append({"prompt": prompt, **kwargs})
         return {"ok": True, "text": "direct answer", "reason": ""}
 
-    monkeypatch.setattr(bridge.hermes_runtime, "run_openai_compatible_chat_completion", fake_http)
+    monkeypatch.setattr(bridge.model_client, "run_openai_compatible_chat_completion", fake_http)
 
     try:
         first = bridge.run_text_http_result(
@@ -902,7 +902,7 @@ def test_run_hermes_uses_direct_http_fallback_without_group_session(monkeypatch)
         return {"ok": True, "text": "fallback via http", "reason": ""}
 
     monkeypatch.setattr(bridge.subprocess, "run", fake_run)
-    monkeypatch.setattr(bridge.hermes_runtime, "run_openai_compatible_chat_completion", fake_http)
+    monkeypatch.setattr(bridge.model_client, "run_openai_compatible_chat_completion", fake_http)
 
     assert bridge.run_hermes_raw("prompt", group_id=1079839771) == "fallback via http"
 
