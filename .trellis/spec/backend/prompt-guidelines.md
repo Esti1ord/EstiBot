@@ -4,6 +4,131 @@
 
 ---
 
+## Scenario: Bridge-owned web search provider and evidence boundary
+
+### 1. Scope / Trigger
+
+- Trigger: adding/changing web-search configuration, query policy, privacy
+  sanitization, provider requests, response normalization, evidence caching, or
+  prompt injection of search evidence.
+- Why: search is a QQ bridge capability, not a Hermes skill. The bridge must
+  control whether a query leaves the service, how long it may run, and which
+  bounded evidence reaches the model.
+
+### 2. Signatures
+
+```python
+@dataclass(frozen=True)
+class SearchRequest:
+    query: str
+    max_results: int = 5
+    category: str = "general"
+
+@dataclass(frozen=True)
+class SearchEvidence:
+    title: str
+    url: str
+    snippet: str
+    source: str = ""
+    published_at: str = ""
+
+@dataclass(frozen=True)
+class SearchResponse:
+    ok: bool
+    results: tuple[SearchEvidence, ...] = ()
+    error_type: str = ""
+    cached: bool = False
+
+def decide_search(text: object) -> SearchDecision: ...
+def sanitize_search_query(value: object, *, max_chars: int = 200) -> str: ...
+```
+
+Provider-neutral contracts and caching live in `search_service.py`; direct
+AnySearch JSON-RPC transport lives in `search_provider.py`; environment parsing
+lives in `search_config.py`.
+
+### 3. Contracts
+
+Environment keys:
+
+| Key | Default | Contract |
+|---|---:|---|
+| `WEB_SEARCH_ENABLED` | `false` | Search remains off until explicitly enabled |
+| `WEB_SEARCH_PROVIDER` | `anysearch` | Low-cardinality provider identifier |
+| `WEB_SEARCH_ENDPOINT` | AnySearch MCP endpoint | Must be a public HTTP(S) endpoint |
+| `WEB_SEARCH_API_KEY_ENV` | `ANYSEARCH_API_KEY` | Environment-variable name, never a secret value |
+| `WEB_SEARCH_TIMEOUT_SECONDS` | `8` | Bounded to 1–60 seconds |
+| `WEB_SEARCH_MAX_RESULTS` | `5` | Bounded to 1–10 results |
+| `WEB_SEARCH_CACHE_TTL_SECONDS` | `600` | Successful-response TTL; failures are not cached |
+
+- Search calls use JSON-RPC `tools/call` directly; no Hermes CLI, Hermes skill,
+  or `~/.hermes` file is accessed.
+- Queries must be plain strings and must remove CQ codes, QQ/group identifiers,
+  private long numeric IDs, and group-chat mentions before network transport.
+- Sanitization should preserve plausible public `YYYYMMDD` dates and email
+  addresses to avoid unnecessary semantic loss.
+- Evidence URLs must be public HTTP(S), contain no credentials, whitespace,
+  control characters, localhost, private/non-global IP literals, or fragments.
+- Titles/snippets/source/date and total content inspected are bounded.
+- Concurrent identical requests are coalesced; TTL begins when the provider call
+  completes; only successful responses are cached.
+- Errors are fixed low-cardinality values and never include queries, response
+  bodies, URLs, credentials, or exception class names.
+
+### 4. Validation & Error Matrix
+
+| Condition | Result |
+|---|---|
+| Search disabled | `disabled` |
+| Unsupported provider | `unsupported_provider` |
+| Empty/invalid endpoint | `missing_endpoint` / `invalid_endpoint` |
+| Invalid API-key env name | `invalid_api_key_env` |
+| Sanitized query is empty | `empty_sanitized_query` |
+| Timeout / HTTP error / non-2xx | `timeout` / `http_error` / `http_status` |
+| Invalid JSON / JSON-RPC error / tool error | `invalid_json` / `rpc_error` / `tool_error` |
+| No usable evidence | `empty_results` |
+| Unexpected provider exception | `internal_error` |
+| Successful duplicate query within TTL | cached successful response |
+
+### 5. Good/Base/Bad Cases
+
+- Good: send only a sanitized public query and inject 3–5 normalized evidence
+  records into final-answer generation.
+- Base: AnySearch returns its live Markdown result shape; the provider parses
+  `### n. title`, `- **URL**:`, and bounded summary text.
+- Bad: pass a full prompt, event dict, QQ ID, CQ message, or complete recent
+  context to a search provider.
+
+### 6. Tests Required
+
+- `tests/test_search_service_module.py` must cover deterministic search/no-search
+  policy, privacy sanitization, public date/email preservation, cache TTL,
+  provider failures, and concurrent request coalescing.
+- `tests/test_search_provider_module.py` must cover JSON-RPC request shape,
+  authenticated/anonymous modes, live Markdown response parsing, structured
+  response parsing, deduplication, unsafe URL rejection, bounded config, and all
+  safe error categories.
+- A harmless live smoke test should be used when the AnySearch protocol changes;
+  output must be summarized structurally and never expose credentials.
+
+### 7. Wrong vs Correct
+
+#### Wrong
+
+```python
+# Hidden model/skill behavior and private context leave the bridge unchecked.
+prompt += "请调用 any-search-skill 搜索完整群聊上下文"
+```
+
+#### Correct
+
+```python
+decision = decide_search(user_text)
+response = search_service.search(SearchRequest(query=decision.query))
+```
+
+---
+
 ## Scenario: External fact and metric evidence gate
 
 ### 1. Scope / Trigger
