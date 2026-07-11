@@ -115,7 +115,7 @@ Metric contracts:
 - Runtime validation:
   ```bash
   ./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py scripts/sync_people_from_qqdocs.py
-  GROUP_IDS=975805598,781423661 ./venv/bin/python -m pytest tests -q
+  GROUP_IDS=975805598,1079839771 ./venv/bin/python -m pytest tests -q
   ```
 
 ### 7. Wrong vs Correct
@@ -797,12 +797,12 @@ required/group-scoped helpers above.
 
 ### 5. Good/Base/Bad Cases
 
-- Good: `send_group_msg_rate_limited(781423661, msg)` uses
-  `send_lock_for_group(781423661)` and `_last_reply_at_by_group[781423661]`.
+- Good: `send_group_msg_rate_limited(1079839771, msg)` uses
+  `send_lock_for_group(1079839771)` and `_last_reply_at_by_group[1079839771]`.
 - Good: `/onebot` computes `group_id = required_group_id_from_event(event)` once and
   passes it into command/proactive/direct route helper calls.
-- Good: `select_proactive_route_action(event, group_id=781423661)` also calls
-  `update_proactive_score(event, group_id=781423661)` so proactive state is keyed to
+- Good: `select_proactive_route_action(event, group_id=1079839771)` also calls
+  `update_proactive_score(event, group_id=1079839771)` so proactive state is keyed to
   the explicit route group.
 - Good: `schedule_direct_ocr_for_event()` registers a task in `_ocr_direct_tasks` and
   `_ocr_direct_tasks_by_group[group_id]`, and the done callback cleans both.

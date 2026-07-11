@@ -16,7 +16,7 @@ def test_group_session_name_is_stable_and_group_scoped():
     bridge = load_bridge_module()
 
     assert bridge.hermes_session_name_for_group(975805598) == "qq-group-975805598"
-    assert bridge.hermes_session_name_for_group(781423661) == "qq-group-781423661"
+    assert bridge.hermes_session_name_for_group(1079839771) == "qq-group-1079839771"
 
 
 def test_run_hermes_bootstraps_missing_group_session_then_renames(monkeypatch):
@@ -30,7 +30,7 @@ def test_run_hermes_bootstraps_missing_group_session_then_renames(monkeypatch):
 
     class FakeMissing:
         returncode = 1
-        stdout = "No session found matching 'qq-group-781423661'."
+        stdout = "No session found matching 'qq-group-1079839771'."
         stderr = ""
 
     class FakeCreated:
@@ -53,14 +53,14 @@ def test_run_hermes_bootstraps_missing_group_session_then_renames(monkeypatch):
 
     monkeypatch.setattr(bridge.subprocess, "run", fake_run)
 
-    reply = bridge.run_hermes("prompt", group_id=781423661)
+    reply = bridge.run_hermes("prompt", group_id=1079839771)
 
     assert reply == "好的"
     assert calls[0][:4] == ["hermes", "chat", "-q", "prompt"]
     assert "--continue" in calls[0]
     assert calls[1][:4] == ["hermes", "chat", "-q", "prompt"]
     assert "--continue" not in calls[1]
-    assert calls[2] == ["hermes", "sessions", "rename", "20260530_224159_7ab561", "qq-group-781423661"]
+    assert calls[2] == ["hermes", "sessions", "rename", "20260530_224159_7ab561", "qq-group-1079839771"]
 
 
 def test_run_hermes_uses_existing_group_continue_session(monkeypatch):
@@ -83,15 +83,15 @@ def test_run_hermes_uses_existing_group_continue_session(monkeypatch):
 
     monkeypatch.setattr(bridge.subprocess, "run", fake_run)
 
-    reply = bridge.run_hermes("prompt", group_id=781423661)
+    reply = bridge.run_hermes("prompt", group_id=1079839771)
 
     assert reply == "好的"
     assert seen["cmd"][:4] == ["hermes", "chat", "-q", "prompt"]
     assert "--continue" in seen["cmd"]
     idx = seen["cmd"].index("--continue")
-    assert seen["cmd"][idx + 1] == "qq-group-781423661"
+    assert seen["cmd"][idx + 1] == "qq-group-1079839771"
     assert "--source" in seen["cmd"]
-    assert seen["cmd"][seen["cmd"].index("--source") + 1] == "qq-bridge:781423661"
+    assert seen["cmd"][seen["cmd"].index("--source") + 1] == "qq-bridge:1079839771"
 
 
 
@@ -101,11 +101,11 @@ def test_build_hermes_cmd_uses_group_model_provider_overrides():
     bridge.HERMES_BIN = "hermes"
     bridge.HERMES_MODEL = "default-model"
     bridge.HERMES_PROVIDER = "default-provider"
-    bridge.HERMES_MODEL_BY_GROUP = {781423661: "deepseek-v4-flash"}
-    bridge.HERMES_PROVIDER_BY_GROUP = {781423661: "deepseek"}
+    bridge.HERMES_MODEL_BY_GROUP = {1079839771: "deepseek-v4-flash"}
+    bridge.HERMES_PROVIDER_BY_GROUP = {1079839771: "deepseek"}
     bridge.HERMES_GROUP_SESSIONS_ENABLED = True
 
-    routed = bridge.build_hermes_cmd("prompt", group_id=781423661)
+    routed = bridge.build_hermes_cmd("prompt", group_id=1079839771)
     default = bridge.build_hermes_cmd("prompt", group_id=975805598)
 
     assert routed[routed.index("--model") + 1] == "deepseek-v4-flash"
@@ -155,7 +155,7 @@ def test_run_hermes_start_log_does_not_include_prompt_model_or_provider(monkeypa
     monkeypatch.setattr(bridge, "log", lambda event: logs.append(event))
     monkeypatch.setattr(bridge.subprocess, "run", lambda cmd, **kwargs: FakeCompleted())
 
-    assert bridge.run_hermes_raw("SECRET_PROMPT_TEXT", group_id=781423661) == "answer"
+    assert bridge.run_hermes_raw("SECRET_PROMPT_TEXT", group_id=1079839771) == "answer"
 
     rendered = repr(logs)
     assert "SECRET_PROMPT_TEXT" not in rendered
@@ -179,7 +179,7 @@ def test_group_session_error_logs_do_not_include_stdout_or_stderr(monkeypatch):
 
     class FakeMissing:
         returncode = 1
-        stdout = "No session found matching 'qq-group-781423661'."
+        stdout = "No session found matching 'qq-group-1079839771'."
         stderr = ""
 
     class FakeCreated:
@@ -203,7 +203,7 @@ def test_group_session_error_logs_do_not_include_stdout_or_stderr(monkeypatch):
     monkeypatch.setattr(bridge, "log", lambda event: logs.append(event))
     monkeypatch.setattr(bridge.subprocess, "run", fake_run)
 
-    assert bridge.run_hermes_raw("prompt", group_id=781423661) == "session created"
+    assert bridge.run_hermes_raw("prompt", group_id=1079839771) == "session created"
 
     rendered = repr(logs)
     assert "SECRET_RENAME_STDOUT" not in rendered
@@ -234,7 +234,7 @@ def test_run_hermes_can_disable_group_sessions(monkeypatch):
 
     monkeypatch.setattr(bridge.subprocess, "run", fake_run)
 
-    bridge.run_hermes("prompt", group_id=781423661)
+    bridge.run_hermes("prompt", group_id=1079839771)
 
     assert "--continue" not in seen["cmd"]
 
@@ -272,11 +272,11 @@ def test_run_hermes_autocompacts_oversized_group_session(monkeypatch):
     monkeypatch.setattr(bridge, "_estimated_session_body_chars", lambda session_id: 100)
     monkeypatch.setattr(bridge.subprocess, "run", fake_run)
 
-    reply = bridge.run_hermes("prompt", group_id=781423661)
+    reply = bridge.run_hermes("prompt", group_id=1079839771)
 
     assert reply == "好的"
     assert ["hermes", "sessions", "delete", "--yes", "old_session"] in calls
-    assert ["hermes", "sessions", "rename", "20260531_compacted", "qq-group-781423661"] in calls
+    assert ["hermes", "sessions", "rename", "20260531_compacted", "qq-group-1079839771"] in calls
     assert calls[-1][:4] == ["hermes", "chat", "-q", "prompt"]
     assert "--continue" in calls[-1]
 
@@ -310,7 +310,7 @@ def test_run_hermes_uses_no_session_fallback_model_when_primary_fails(monkeypatc
 
     monkeypatch.setattr(bridge.subprocess, "run", fake_run)
 
-    reply = bridge.run_hermes_raw("prompt", group_id=781423661)
+    reply = bridge.run_hermes_raw("prompt", group_id=1079839771)
 
     assert reply == "fallback answer"
     assert len(calls) == 2
@@ -346,7 +346,7 @@ def test_run_hermes_uses_fallback_for_empty_primary_output(monkeypatch):
 
     monkeypatch.setattr(bridge.subprocess, "run", fake_run)
 
-    reply = bridge.run_hermes_raw("prompt", group_id=781423661)
+    reply = bridge.run_hermes_raw("prompt", group_id=1079839771)
 
     assert reply == "fallback answer"
     assert len(calls) == 2
@@ -376,7 +376,7 @@ def test_run_hermes_skips_fallback_when_same_as_active_primary(monkeypatch):
 
     monkeypatch.setattr(bridge.subprocess, "run", fake_run)
 
-    result = bridge.run_hermes_raw_result("prompt", group_id=781423661)
+    result = bridge.run_hermes_raw_result("prompt", group_id=1079839771)
 
     assert result["ok"] is False
     assert result["reason"] == "hermes_nonzero"
@@ -392,7 +392,7 @@ def test_build_hermes_cmd_maps_official_chinese_provider_alias_to_deepseek():
     bridge.HERMES_PROVIDER_BY_GROUP = {}
     bridge.HERMES_GROUP_SESSIONS_ENABLED = False
 
-    cmd = bridge.build_hermes_cmd("prompt", group_id=781423661)
+    cmd = bridge.build_hermes_cmd("prompt", group_id=1079839771)
 
     assert cmd[cmd.index("--provider") + 1] == "deepseek"
 
@@ -440,7 +440,7 @@ def test_bridge_import_custom_chat_aliases_activate_direct_http(monkeypatch):
 
     bridge = load_bridge_module()
 
-    config = bridge.primary_text_http_config_for_group(781423661)
+    config = bridge.primary_text_http_config_for_group(1079839771)
     assert config == {
         "model": "custom-chat-model",
         "provider": "custom",
@@ -490,7 +490,7 @@ def test_run_hermes_imported_custom_aliases_use_direct_http_safely(monkeypatch):
     monkeypatch.setattr(bridge.hermes_runtime, "run_openai_compatible_chat_completion", fake_http)
     monkeypatch.setattr(bridge.subprocess, "run", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("CLI should not run")))
 
-    assert bridge.run_hermes_raw("SECRET_PROMPT", group_id=781423661) == "custom direct answer"
+    assert bridge.run_hermes_raw("SECRET_PROMPT", group_id=1079839771) == "custom direct answer"
 
     assert len(calls) == 1
     assert calls[0]["base_url"] == "https://custom-chat.example.test/v1"
@@ -525,7 +525,7 @@ def test_run_hermes_uses_direct_http_primary_when_url_and_api_env_configured(mon
     monkeypatch.setattr(bridge.hermes_runtime, "run_openai_compatible_chat_completion", fake_http)
     monkeypatch.setattr(bridge.subprocess, "run", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("CLI should not run")))
 
-    assert bridge.run_hermes_raw("SECRET_PROMPT", group_id=781423661) == "direct answer"
+    assert bridge.run_hermes_raw("SECRET_PROMPT", group_id=1079839771) == "direct answer"
 
     assert len(calls) == 1
     assert calls[0]["base_url"] == "https://chat.example.test/v1"
@@ -557,12 +557,12 @@ def test_run_direct_hermes_raw_uses_legacy_path_when_direct_knobs_unset(monkeypa
 
     monkeypatch.setattr(bridge, "run_hermes_raw", fake_run_hermes_raw)
 
-    assert bridge.run_direct_hermes_raw("SECRET_PROMPT", group_id=781423661, use_group_session=False, purpose="direct_reply") == "legacy direct answer"
+    assert bridge.run_direct_hermes_raw("SECRET_PROMPT", group_id=1079839771, use_group_session=False, purpose="direct_reply") == "legacy direct answer"
 
     assert calls == [
         {
             "prompt": "SECRET_PROMPT",
-            "group_id": 781423661,
+            "group_id": 1079839771,
             "use_group_session": False,
             "purpose": "direct_reply",
         }
@@ -600,7 +600,7 @@ def test_direct_fast_lane_cli_uses_direct_model_timeout_and_output_cap_safely(mo
     monkeypatch.setattr(bridge, "log", lambda event: logs.append(event))
     monkeypatch.setattr(bridge.subprocess, "run", fake_run)
 
-    result = bridge.generate_direct_reply("SECRET_PROMPT", group_id=781423661)
+    result = bridge.generate_direct_reply("SECRET_PROMPT", group_id=1079839771)
 
     assert result == {"ok": True, "generation_failed": False, "reply": "abcde"}
     assert len(calls) == 1
@@ -640,7 +640,7 @@ def test_direct_fast_lane_http_override_passes_limits_and_logs_safely(monkeypatc
     monkeypatch.setattr(bridge.hermes_runtime, "run_openai_compatible_chat_completion", fake_http)
     monkeypatch.setattr(bridge.subprocess, "run", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("CLI should not run")))
 
-    assert bridge.run_direct_hermes_raw("SECRET_PROMPT", group_id=781423661) == "direct http answer"
+    assert bridge.run_direct_hermes_raw("SECRET_PROMPT", group_id=1079839771) == "direct http answer"
 
     assert len(calls) == 1
     assert calls[0]["prompt"] == "SECRET_PROMPT"
@@ -698,7 +698,7 @@ def test_direct_fast_lane_skips_duplicate_fallback_after_provider_normalization(
 
     monkeypatch.setattr(bridge.subprocess, "run", fake_run)
 
-    result = bridge.run_direct_hermes_raw_result("prompt", group_id=781423661)
+    result = bridge.run_direct_hermes_raw_result("prompt", group_id=1079839771)
 
     assert result["ok"] is False
     assert result["reason"] == "hermes_nonzero"
@@ -740,7 +740,7 @@ def test_direct_strong_lane_skips_duplicate_fallback_after_provider_normalizatio
 
     monkeypatch.setattr(bridge.subprocess, "run", fake_run)
 
-    result = bridge.run_direct_hermes_raw_result("prompt", group_id=781423661, strong=True)
+    result = bridge.run_direct_hermes_raw_result("prompt", group_id=1079839771, strong=True)
 
     assert result["ok"] is False
     assert result["reason"] == "hermes_nonzero"
@@ -779,7 +779,7 @@ def test_direct_strong_lane_overrides_model_only_and_preserves_provider(monkeypa
 
     monkeypatch.setattr(bridge.subprocess, "run", fake_run)
 
-    assert bridge.run_direct_hermes_raw("SECRET_PROMPT", group_id=781423661, strong=True) == "strong direct answer"
+    assert bridge.run_direct_hermes_raw("SECRET_PROMPT", group_id=1079839771, strong=True) == "strong direct answer"
 
     assert len(calls) == 1
     cmd = calls[0]
@@ -810,7 +810,7 @@ def test_direct_strong_http_lane_preserves_direct_transport_and_logs_safely(monk
     monkeypatch.setattr(bridge.hermes_runtime, "run_openai_compatible_chat_completion", fake_http)
     monkeypatch.setattr(bridge.subprocess, "run", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("CLI should not run")))
 
-    assert bridge.run_direct_hermes_raw("SECRET_PROMPT", group_id=781423661, strong=True) == "strong http answer"
+    assert bridge.run_direct_hermes_raw("SECRET_PROMPT", group_id=1079839771, strong=True) == "strong http answer"
 
     assert len(calls) == 1
     assert calls[0]["prompt"] == "SECRET_PROMPT"
@@ -845,7 +845,7 @@ def test_text_http_client_is_reused_for_direct_http_calls(monkeypatch):
                 "base_url": "https://chat.example.test/v1",
                 "api_key_env": "TEXT_API_KEY",
             },
-            group_id=781423661,
+            group_id=1079839771,
             purpose="direct_reply",
         )
         second = bridge.run_text_http_result(
@@ -856,7 +856,7 @@ def test_text_http_client_is_reused_for_direct_http_calls(monkeypatch):
                 "base_url": "https://chat.example.test/v1",
                 "api_key_env": "TEXT_API_KEY",
             },
-            group_id=781423661,
+            group_id=1079839771,
             purpose="direct_reply",
         )
     finally:
@@ -904,7 +904,7 @@ def test_run_hermes_uses_direct_http_fallback_without_group_session(monkeypatch)
     monkeypatch.setattr(bridge.subprocess, "run", fake_run)
     monkeypatch.setattr(bridge.hermes_runtime, "run_openai_compatible_chat_completion", fake_http)
 
-    assert bridge.run_hermes_raw("prompt", group_id=781423661) == "fallback via http"
+    assert bridge.run_hermes_raw("prompt", group_id=1079839771) == "fallback via http"
 
     assert len(cli_calls) == 1
     assert "--continue" in cli_calls[0]
@@ -941,7 +941,7 @@ def test_run_hermes_skips_fallback_when_same_after_provider_normalization(monkey
 
     monkeypatch.setattr(bridge.subprocess, "run", fake_run)
 
-    result = bridge.run_hermes_raw_result("prompt", group_id=781423661)
+    result = bridge.run_hermes_raw_result("prompt", group_id=1079839771)
 
     assert result["ok"] is False
     assert result["reason"] == "hermes_nonzero"

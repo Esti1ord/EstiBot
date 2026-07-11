@@ -132,9 +132,9 @@ def test_context_cache_persists_recent_and_summaries_by_group(tmp_path):
     bridge._recent_messages_by_group.clear()
     bridge._context_summaries_by_group.clear()
     bridge.recent_messages_for_group(975688631).append({"user_id": 1, "name": "甲", "text": "旧群近况"})
-    bridge.recent_messages_for_group(781423661).append({"user_id": 2, "name": "乙", "text": "新群近况"})
+    bridge.recent_messages_for_group(1079839771).append({"user_id": 2, "name": "乙", "text": "新群近况"})
     bridge.context_summaries_for_group(975688631).append("旧群摘要")
-    bridge.context_summaries_for_group(781423661).append("新群摘要")
+    bridge.context_summaries_for_group(1079839771).append("新群摘要")
 
     bridge.save_context_cache()
     bridge._recent_messages_by_group.clear()
@@ -142,13 +142,13 @@ def test_context_cache_persists_recent_and_summaries_by_group(tmp_path):
     bridge.load_context_cache()
 
     old_context = bridge.format_recent_context(975688631)
-    new_context = bridge.format_recent_context(781423661)
+    new_context = bridge.format_recent_context(1079839771)
     assert "[1] 发言人：甲（QQ: 1）" in old_context
     assert "[1] 内容：旧群近况" in old_context
     assert "[1] 发言人：乙（QQ: 2）" in new_context
     assert "[1] 内容：新群近况" in new_context
     assert bridge.format_context_summaries(975688631) == "- 旧群摘要"
-    assert bridge.format_context_summaries(781423661) == "- 新群摘要"
+    assert bridge.format_context_summaries(1079839771) == "- 新群摘要"
 
 
 def test_summarization_prompt_marks_bot_role_and_discourages_reusing_bot_catchphrases():

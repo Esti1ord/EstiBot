@@ -185,9 +185,9 @@ def test_context_command_reply_is_group_scoped():
     bridge._recent_messages_by_group.clear()
     bridge._context_summaries_by_group.clear()
     bridge.context_summaries_for_group(975688631).append("本群摘要")
-    bridge.context_summaries_for_group(781423661).append("别群摘要")
+    bridge.context_summaries_for_group(1079839771).append("别群摘要")
     bridge.remember_message(make_event(group_id=975688631, nickname="本群", text="本群消息"))
-    bridge.remember_message(make_event(group_id=781423661, nickname="别群", text="别群消息"))
+    bridge.remember_message(make_event(group_id=1079839771, nickname="别群", text="别群消息"))
 
     reply = bridge.build_context_command_reply(975688631)
 
@@ -311,7 +311,7 @@ def test_default_real_context_cache_is_not_overwritten_during_pytest(monkeypatch
 def test_send_group_msg_reports_failed_status_for_context_command(monkeypatch):
     bridge = load_bridge_module()
     bridge.BOT_QQ = "3975680980"
-    bridge.ALLOWED_GROUP_IDS = {781423661}
+    bridge.ALLOWED_GROUP_IDS = {1079839771}
     bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
     bridge.PROACTIVE_ENABLED = False
     bridge._recent_messages_by_group.clear()
@@ -324,7 +324,7 @@ def test_send_group_msg_reports_failed_status_for_context_command(monkeypatch):
 
     class FakeRequest:
         async def json(self):
-            return make_event(group_id=781423661, user_id=222, nickname="乙", text="/context", message_id=7302)
+            return make_event(group_id=1079839771, user_id=222, nickname="乙", text="/context", message_id=7302)
 
     result = asyncio.run(bridge.onebot_event(FakeRequest()))
 

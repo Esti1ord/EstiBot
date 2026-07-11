@@ -54,10 +54,10 @@ def test_second_group_does_not_receive_global_people_profiles(tmp_path):
     bridge.GROUP_CONFIG_DIR = tmp_path / "groups"
     bridge.PERSONA_FILE.write_text("默认人格", encoding="utf-8")
     bridge.PEOPLE_FILE.write_text("""# people\n\n## 1\n- 昵称：武汉人\n- 标签：武汉\n- 经历/背景：旧群的武汉资料。\n""", encoding="utf-8")
-    (bridge.GROUP_CONFIG_DIR / "781423661").mkdir(parents=True)
-    (bridge.GROUP_CONFIG_DIR / "781423661" / "persona.md").write_text("新群人格", encoding="utf-8")
+    (bridge.GROUP_CONFIG_DIR / "1079839771").mkdir(parents=True)
+    (bridge.GROUP_CONFIG_DIR / "1079839771" / "persona.md").write_text("新群人格", encoding="utf-8")
 
-    prompt = bridge.build_prompt(make_event(781423661, "武汉怎么样"), "武汉怎么样")
+    prompt = bridge.build_prompt(make_event(1079839771, "武汉怎么样"), "武汉怎么样")
 
     assert "新群人格" in prompt
     assert "旧群的武汉资料" not in prompt
@@ -85,7 +85,7 @@ def configure_route_bridge(bridge):
     bridge.PROACTIVE_TRIGGER_THRESHOLD = 70.0
     bridge.PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP = {}
     bridge.BOT_QQ = "3975680980"
-    bridge.ALLOWED_GROUP_IDS = {975805598, 781423661}
+    bridge.ALLOWED_GROUP_IDS = {975805598, 1079839771}
     bridge._recent_messages_by_group.clear()
     bridge._context_summaries_by_group.clear()
     bridge._proactive_state_by_group.clear()
@@ -185,12 +185,12 @@ def test_proactive_route_uses_required_group_id_for_state(monkeypatch):
         or {"queued": True, "kind": intent.get("kind"), "queue_size": 1},
     )
 
-    action = bridge.select_proactive_route_action(event, group_id=781423661)
+    action = bridge.select_proactive_route_action(event, group_id=1079839771)
 
     assert action["kind"] == "process_reply_intent"
-    assert action["group_id"] == 781423661
-    assert enqueued and enqueued[0][0] == 781423661
-    assert 781423661 in bridge._proactive_state_by_group
+    assert action["group_id"] == 1079839771
+    assert enqueued and enqueued[0][0] == 1079839771
+    assert 1079839771 in bridge._proactive_state_by_group
     assert bridge.TARGET_GROUP_ID not in bridge._proactive_state_by_group
 
 
@@ -213,7 +213,7 @@ def test_non_allowlisted_group_ignored_then_allowlisted_direct_reply_still_enque
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
 
     async def run_events():
-        ignored = await bridge.onebot_event(FakeRequest(make_event(781423661, text="不允许群", user_id=444)))
+        ignored = await bridge.onebot_event(FakeRequest(make_event(1079839771, text="不允许群", user_id=444)))
         allowed = await bridge.onebot_event(FakeRequest(make_event(975805598, text="允许群", user_id=555)))
         await bridge.wait_reply_worker(975805598)
         return ignored, allowed
@@ -224,12 +224,12 @@ def test_non_allowlisted_group_ignored_then_allowlisted_direct_reply_still_enque
     assert allowed["queued"] is True
     assert [group_id for group_id, _prompt in prompts] == [975805598]
     assert sent == [(975805598, "允许群回答")]
-    assert 781423661 not in bridge._recent_messages_by_group
-    assert bridge.reply_queue_size(781423661) == 0
+    assert 1079839771 not in bridge._recent_messages_by_group
+    assert bridge.reply_queue_size(1079839771) == 0
 
 
 def test_test_request_can_choose_group_id():
     bridge = load_bridge_module()
-    req = bridge.TestRequest(text="测试", group_id=781423661)
+    req = bridge.TestRequest(text="测试", group_id=1079839771)
 
-    assert req.group_id == 781423661
+    assert req.group_id == 1079839771

@@ -73,7 +73,7 @@ def test_strict_http_primary_and_fallback_never_use_cli(monkeypatch):
 
     monkeypatch.setattr(bridge, "run_text_http_result", fake_http)
 
-    result = bridge.run_hermes_raw_result("prompt", group_id=781423661)
+    result = bridge.run_hermes_raw_result("prompt", group_id=1079839771)
 
     assert result == {"ok": True, "text": "fallback answer", "reason": ""}
     assert phases == [("primary", "primary-model"), ("fallback", "fallback-model")]
@@ -90,8 +90,8 @@ def test_strict_http_missing_primary_and_fallback_config_fail_safely(monkeypatch
     monkeypatch.setattr(bridge, "compact_group_hermes_session_if_needed", forbid_cli)
     monkeypatch.setattr(bridge, "bootstrap_group_session", forbid_cli)
 
-    primary = bridge.run_hermes_raw_result("prompt", group_id=781423661)
-    direct = bridge.run_direct_hermes_raw_result("prompt", group_id=781423661)
+    primary = bridge.run_hermes_raw_result("prompt", group_id=1079839771)
+    direct = bridge.run_direct_hermes_raw_result("prompt", group_id=1079839771)
 
     assert primary == {"ok": False, "text": "", "reason": "http_config_missing"}
     assert direct == {"ok": False, "text": "", "reason": "http_config_missing"}
@@ -114,10 +114,10 @@ def test_strict_http_direct_proactive_and_summary_paths_use_http(monkeypatch):
     monkeypatch.setattr(bridge, "_proactive_output_should_suppress", lambda _text: False)
     monkeypatch.setattr(bridge, "_proactive_output_repeats_recent_bot_wording", lambda *_args: False)
 
-    direct = bridge.run_direct_hermes_raw_result("direct prompt", group_id=781423661)
-    proactive = bridge.run_proactive_reply({"group_id": 781423661}, ["topic"])
+    direct = bridge.run_direct_hermes_raw_result("direct prompt", group_id=1079839771)
+    proactive = bridge.run_proactive_reply({"group_id": 1079839771}, ["topic"])
     summary = bridge.summarize_context_messages(
-        781423661,
+        1079839771,
         [{"name": "tester", "text": "message"}],
     )
 
@@ -142,7 +142,7 @@ def test_strict_http_direct_empty_output_retry_stays_on_http(monkeypatch):
     monkeypatch.setattr(bridge, "run_text_http_result", fake_http)
     bridge.HERMES_FALLBACK_ENABLED = False
 
-    result = bridge.generate_direct_reply("direct prompt", group_id=781423661)
+    result = bridge.generate_direct_reply("direct prompt", group_id=1079839771)
 
     assert result["ok"] is True
     assert result["reply"] == "retry answer"
@@ -167,7 +167,7 @@ def test_auto_transport_preserves_cli_compatibility(monkeypatch):
 
     result = bridge.run_hermes_raw_result(
         "prompt",
-        group_id=781423661,
+        group_id=1079839771,
         use_group_session=False,
     )
 
@@ -196,10 +196,10 @@ def test_strict_http_admin_state_disables_effective_sessions(monkeypatch):
     configure_http_routes(bridge)
     bridge.HERMES_GROUP_SESSIONS_ENABLED = True
     bridge.HERMES_SESSION_AUTOCOMPACT_ENABLED = True
-    bridge.ALLOWED_GROUP_IDS = {781423661}
-    bridge.TARGET_GROUP_ID = 781423661
+    bridge.ALLOWED_GROUP_IDS = {1079839771}
+    bridge.TARGET_GROUP_ID = 1079839771
 
-    state = bridge.build_admin_state(781423661)
+    state = bridge.build_admin_state(1079839771)
 
     assert bridge.effective_hermes_group_sessions_enabled() is False
     assert state["model_routing"]["text_transport"] == "http"

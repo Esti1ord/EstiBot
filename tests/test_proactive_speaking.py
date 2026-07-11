@@ -97,7 +97,7 @@ def test_proactive_score_uses_sliding_window_and_is_group_scoped():
     later = bridge.proactive_state_for_group(975688631)["score"]
 
     assert later < first + 1.0
-    assert bridge.proactive_state_for_group(781423661)["score"] == 0.0
+    assert bridge.proactive_state_for_group(1079839771)["score"] == 0.0
 
 
 def test_proactive_trigger_blocked_by_cooldown_only():
@@ -712,10 +712,10 @@ def test_other_group_direct_backlog_does_not_skip_proactive_as_direct_pending(mo
 
     result = asyncio.run(
         bridge.process_proactive_reply_intent(
-            781423661,
+            1079839771,
             {
                 "kind": "proactive",
-                "event": make_event(group_id=781423661, user_id=2, text="B热闹话题"),
+                "event": make_event(group_id=1079839771, user_id=2, text="B热闹话题"),
                 "proactive": {"should_trigger": True, "score": 99, "reasons": ["hot"]},
             },
         )
@@ -723,8 +723,8 @@ def test_other_group_direct_backlog_does_not_skip_proactive_as_direct_pending(mo
 
     assert result["proactive_replied"] is True
     assert result.get("ignored") != "direct_pending"
-    assert calls == [(781423661, ["hot"])]
-    assert sent == [(781423661, "B主动回答")]
+    assert calls == [(1079839771, ["hot"])]
+    assert sent == [(1079839771, "B主动回答")]
     assert bridge.reply_queue_size_by_kind(975805598, "direct") == 1
 
 
@@ -822,13 +822,13 @@ def test_group_specific_proactive_threshold_overrides_global_threshold():
     bridge = load_bridge_module()
     configure_proactive(bridge)
     bridge.PROACTIVE_TRIGGER_THRESHOLD = 70.0
-    bridge.PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP = {781423661: 999.0, 975688631: 70.0}
+    bridge.PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP = {1079839771: 999.0, 975688631: 70.0}
     bridge.PROACTIVE_GROUP_COOLDOWN_SECONDS = 0.0
 
     hang_events = [
-        make_event(group_id=781423661, user_id=1, text="00年成都男，可以找到有深圳房子的本地人吗"),
-        make_event(group_id=781423661, user_id=2, text="00港大男，可以找到六段实习吗"),
-        make_event(group_id=781423661, user_id=3, text="00江西男，可以找到0彩礼小仙女吗"),
+        make_event(group_id=1079839771, user_id=1, text="00年成都男，可以找到有深圳房子的本地人吗"),
+        make_event(group_id=1079839771, user_id=2, text="00港大男，可以找到六段实习吗"),
+        make_event(group_id=1079839771, user_id=3, text="00江西男，可以找到0彩礼小仙女吗"),
     ]
     hang = None
     for i, event in enumerate(hang_events):
@@ -851,6 +851,6 @@ def test_group_specific_proactive_threshold_overrides_global_threshold():
 def test_parse_group_thresholds_env_format():
     bridge = load_bridge_module()
 
-    parsed = bridge.parse_group_float_map("781423661=999,975688631:16, bad, 123=oops")
+    parsed = bridge.parse_group_float_map("1079839771=999,975688631:16, bad, 123=oops")
 
-    assert parsed == {781423661: 999.0, 975688631: 16.0}
+    assert parsed == {1079839771: 999.0, 975688631: 16.0}

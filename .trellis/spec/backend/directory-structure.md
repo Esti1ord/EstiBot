@@ -115,7 +115,7 @@ qq-hermes/
 - Any change to `BASE_DIR` logic must assert paths remain under the repo root.
 - Full regression for runtime refactors:
   ```bash
-  GROUP_IDS=975805598,781423661 ./venv/bin/python -m pytest tests -q
+  GROUP_IDS=975805598,1079839771 ./venv/bin/python -m pytest tests -q
   ```
 
 ### 7. Wrong vs Correct

@@ -39,6 +39,6 @@ def test_new_group_without_people_still_has_no_people_file(tmp_path):
     bridge.GROUP_CONFIG_DIR = tmp_path / "groups"
     bridge.PEOPLE_FILE = tmp_path / "people.md"
     bridge.PEOPLE_FILE.write_text("根目录旧people", encoding="utf-8")
-    (bridge.GROUP_CONFIG_DIR / "781423661").mkdir(parents=True)
+    (bridge.GROUP_CONFIG_DIR / "1079839771").mkdir(parents=True)
 
-    assert bridge.group_people_file_for_group(781423661) is None
+    assert bridge.group_people_file_for_group(1079839771) is None

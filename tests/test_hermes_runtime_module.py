@@ -9,7 +9,7 @@ from qq_hermes_bridge import hermes_runtime
 def test_build_hermes_cmd_adds_group_session_model_provider_and_source():
     cmd = hermes_runtime.build_hermes_cmd(
         "prompt",
-        group_id=781423661,
+        group_id=1079839771,
         hermes_bin="hermes",
         group_sessions_enabled=True,
         group_session_prefix="qq-group",
@@ -19,8 +19,8 @@ def test_build_hermes_cmd_adds_group_session_model_provider_and_source():
     )
 
     assert cmd[:4] == ["hermes", "chat", "-q", "prompt"]
-    assert cmd[cmd.index("--continue") + 1] == "qq-group-781423661"
-    assert cmd[cmd.index("--source") + 1] == "qq-bridge:781423661"
+    assert cmd[cmd.index("--continue") + 1] == "qq-group-1079839771"
+    assert cmd[cmd.index("--source") + 1] == "qq-bridge:1079839771"
     assert cmd[cmd.index("--model") + 1] == "chat-model"
     assert cmd[cmd.index("--provider") + 1] == "chat-provider"
 
@@ -28,7 +28,7 @@ def test_build_hermes_cmd_adds_group_session_model_provider_and_source():
 def test_build_hermes_cmd_removes_null_bytes_from_prompt():
     cmd = hermes_runtime.build_hermes_cmd(
         "前\x00后",
-        group_id=781423661,
+        group_id=1079839771,
         hermes_bin="hermes",
         group_sessions_enabled=False,
         group_session_prefix="qq-group",
@@ -62,13 +62,13 @@ def test_session_sqlite_inspection_reads_counts_chars_and_latest_title(tmp_path)
 
 def test_session_summary_prompt_is_clipped_and_mentions_group_reset():
     text = hermes_runtime.session_summary_prompt(
-        781423661,
+        1079839771,
         summaries="摘要" * 20,
         recent="最近" * 20,
         max_chars=80,
     )
 
-    assert text.startswith("这是 QQ 群 781423661 的桥接会话自动压缩摘要")
+    assert text.startswith("这是 QQ 群 1079839771 的桥接会话自动压缩摘要")
     assert len(text) == 80
 
 

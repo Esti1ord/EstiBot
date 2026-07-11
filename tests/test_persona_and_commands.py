@@ -61,12 +61,12 @@ def test_build_prompt_labels_base_and_group_persona(tmp_path):
 def test_group_knowledge_is_not_in_normal_prompts(tmp_path):
     bridge = load_bridge_module()
     bridge.GROUP_CONFIG_DIR = tmp_path / "groups"
-    group_dir = bridge.GROUP_CONFIG_DIR / "781423661"
+    group_dir = bridge.GROUP_CONFIG_DIR / "1079839771"
     group_dir.mkdir(parents=True)
     (group_dir / "knowledge.md").write_text("## 热门足球社区\n- 虎扑足球：https://bbs.hupu.com/soccer", encoding="utf-8")
 
-    direct_prompt = bridge.build_prompt(make_event(text="虎扑怎么看", group_id=781423661), "虎扑怎么看")
-    proactive_prompt = bridge.build_proactive_prompt(make_event(text="聊足球", group_id=781423661), ["topic:足球"])
+    direct_prompt = bridge.build_prompt(make_event(text="虎扑怎么看", group_id=1079839771), "虎扑怎么看")
+    proactive_prompt = bridge.build_proactive_prompt(make_event(text="聊足球", group_id=1079839771), ["topic:足球"])
 
     assert "虎扑足球" not in direct_prompt
     assert "虎扑足球" not in proactive_prompt

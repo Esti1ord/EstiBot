@@ -493,7 +493,7 @@ def test_wait_ocr_direct_tasks_filters_by_group(monkeypatch):
     bridge = load_bridge_module()
     configure_bridge(bridge)
     group_a = 975805598
-    group_b = 781423661
+    group_b = 1079839771
     bridge.TARGET_GROUP_ID = group_a
     bridge.ALLOWED_GROUP_IDS = {group_a, group_b}
     slow_started = asyncio.Event()
@@ -554,7 +554,7 @@ def test_wait_ocr_context_tasks_filters_by_group(monkeypatch):
     bridge = load_bridge_module()
     configure_bridge(bridge)
     group_a = 975805598
-    group_b = 781423661
+    group_b = 1079839771
     bridge.TARGET_GROUP_ID = group_a
     bridge.ALLOWED_GROUP_IDS = {group_a, group_b}
     bridge.OCR_TRIGGER_MODE = "direct_and_context"
