@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 39
+- **Total Sessions**: 40
 - **Last Active**: 2026-07-13
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~1313 | Active |
+| `journal-1.md` | ~1346 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 40 | 2026-07-13 | Complete final Search Runtime v2 audit | `2bf3eb8` | `main` |
 | 39 | 2026-07-13 | Remove legacy search v1 runtime | `37eedbd` | `main` |
 | 38 | 2026-07-13 | Make Search Runtime v2 the default | `ddf4b95` | `main` |
 | 37 | 2026-07-12 | Add search v2 canary and rollback drills | `88e293d` | `main` |
