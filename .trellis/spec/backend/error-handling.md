@@ -99,6 +99,11 @@ secret value is read only at call time. Canonical provider aliases are
   authentication, rate-limit, quota,
   transport, JSON, and response-shape failures map to fixed safe error types;
   another provider's usable evidence survives every Tavily failure.
+- `search/providers/tavily.py` is the canonical Tavily implementation and uses
+  v2 `SearchRequest`/`SearchResponse`/`Evidence` contracts. Historical Tavily
+  names in `search_provider.py` are lossless v1 compatibility adapters until
+  Phase 7; factory construction remains late-bound there for monkeypatch and
+  bridge compatibility, while route identity/readiness use canonical helpers.
 - Local SearXNG inherits a gitignored copy of the host CA bundle through a
   read-only mount and `SSL_CERT_FILE`; never disable certificate verification to
   work around environment-specific trust roots. A live smoke succeeds only with

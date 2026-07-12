@@ -20,7 +20,8 @@
   "subtasks": [],
   "children": [
     "07-12-search-v2-phase0-baseline",
-    "07-12-search-v2-phase1-contracts-providers"
+    "07-12-search-v2-phase1-contracts-providers",
+    "07-12-search-v2-phase2a-tavily-adapter"
   ],
   "parent": null,
   "relatedFiles": [],

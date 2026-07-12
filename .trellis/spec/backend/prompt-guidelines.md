@@ -82,8 +82,8 @@ def decide_search(text: object) -> SearchDecision: ...
 def build_search_plan(text: object, *, max_results: int = 5, candidate_results: int = 20, total_budget_seconds: float = 8.0, ...) -> SearchPlan: ...
 def execute_search_plan(search_fn, plan: SearchPlan) -> SearchPlanResult: ...
 def sanitize_search_query(value: object, *, max_chars: int = 200) -> str: ...
-def build_tavily_request(request: SearchRequest) -> dict[str, object]: ...
-def normalize_tavily_response(payload: object, *, max_results: int) -> SearchResponse: ...
+def build_tavily_request(request: SearchRequest) -> dict[str, object]: ...  # v1 compatibility
+def normalize_tavily_response(payload: object, *, max_results: int) -> SearchResponse: ...  # v1 compatibility
 def select_search_orchestrator(config: SearchConfig, *, group_id: object = None) -> SearchOrchestratorSelection: ...
 def build_preflight(config: SearchConfig, *, dotenv_path: Path | None = None) -> dict[str, Any]: ...
 
@@ -100,9 +100,13 @@ class SearchSubjectMemory:
     def remember(self, group_key: object, user_key: object, text: object) -> bool: ...
 ```
 
-Provider-neutral contracts and caching live in `search_service.py`; direct
-AnySearch JSON-RPC transport lives in `search_provider.py`; environment parsing
-lives in `search_config.py`.
+Provider-neutral v1 contracts and caching live in `search_service.py`; direct
+AnySearch JSON-RPC and SearXNG transports live in `search_provider.py`;
+environment parsing lives in `search_config.py`. The canonical Tavily v2
+transport, request compiler, exact endpoint validator, response normalizer,
+health state, and dispatched-basic attempt accounting live in
+`search/providers/tavily.py`. Historical Tavily names in `search_provider.py`
+are explicit Phase 7 compatibility adapters only.
 
 During Search Runtime v2 migration, pure immutable target contracts live in
 `search/contracts.py`, the synchronous provider protocol lives in
@@ -149,6 +153,27 @@ emit provenance, plan IDs, provider keys, queries, URLs/evidence, endpoint or
 credential identity, scalar caller keys, prompts, or bodies. Page verification
 is bridge-computed and separate from retrieval provenance. Provider-boundary
 adapters discard provider-authored provenance/verification flags.
+
+Canonical Tavily Phase 2a signatures:
+
+```python
+def valid_endpoint(value: object) -> str: ...
+def build_request(request: search.contracts.SearchRequest) -> dict[str, object]: ...
+def normalize_response(payload: object, *, max_results: int) -> search.contracts.SearchResponse: ...
+
+class search.providers.tavily.TavilyProvider:
+    name = "tavily"
+    def search(
+        self, request: search.contracts.SearchRequest
+    ) -> search.contracts.SearchResponse: ...
+```
+
+The canonical provider imports no bridge runtime globals. Provider payload
+trust flags are ignored; retrieval provenance, verification, original-source,
+and date-constraint metadata remain bridge-computed outside the transport. A
+v2 `SearchRequest` retains at most 10,000 characters at the typed boundary so
+the provider can remove long CQ/mention/identifier prefixes before applying the
+historical 200-character outbound query limit.
 
 ### 3. Contracts
 
@@ -392,6 +417,7 @@ Environment keys:
 | Tavily HTTP 429 | `rate_limited` |
 | Tavily HTTP 432/433 | `quota_exceeded` |
 | Sanitized query is empty | `empty_sanitized_query` |
+| Tavily request timeout override is invalid or non-finite | Ignore the override and use the configured provider timeout |
 | Timeout / HTTP error / non-2xx | `timeout` / `http_error` / `http_status` |
 | Invalid JSON / JSON-RPC error / tool error | `invalid_json` / `rpc_error` / `tool_error` |
 | AnySearch account-onboarding response instead of results | `authentication_required` |

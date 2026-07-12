@@ -29,7 +29,9 @@ qq-hermes/
 │   │   ├── contracts.py      # pure immutable intent/plan/evidence contracts
 │   │   ├── compat.py         # explicit v1 adapters; removed in Phase 7
 │   │   ├── runtime.py        # v1-backed facade during migration
-│   │   └── providers/base.py # synchronous provider-neutral protocol
+│   │   └── providers/
+│   │       ├── base.py       # synchronous provider-neutral protocol
+│   │       └── tavily.py     # canonical Tavily request/transport/normalization
 │   └── ...                   # focused business modules
 ├── tests/                    # pytest tests, many import bridge.py directly by path
 └── scripts/                  # operational scripts
@@ -200,8 +202,13 @@ WEB_SEARCH_RUNTIME: SearchRuntime
   Deduplication merges independent paths. `PageVerification` remains separate
   and never replaces retrieval provenance.
 - `search/providers/base.py` preserves the synchronous
-  `search(SearchRequest) -> SearchResponse` boundary. Provider transports stay
-  in `search_provider.py` until Phase 2.
+  `search(SearchRequest) -> SearchResponse` boundary. Tavily's canonical v2
+  transport lives in `search/providers/tavily.py`; AnySearch and SearXNG remain
+  in `search_provider.py` until their own Phase 2 split tasks.
+- `search_provider.TavilyProvider`, `build_tavily_request`,
+  `normalize_tavily_response`, and the private endpoint helper are explicit v1
+  compatibility adapters/exports. They convert through `search/compat.py`, keep
+  late-bound factory monkeypatch behavior, and are removed in Phase 7.
 - `search/compat.py` is the sole conversion boundary between v1 and v2
   dataclasses. Provider-boundary adaptation discards provider-authored provenance,
   verification, date-pinned, rank, and original-source flags unless a caller

@@ -275,11 +275,26 @@ class SearchRequest:
     query_purpose: QueryPurpose = "primary"
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "query", _text(self.query, 200))
+        # Provider adapters must remove CQ codes, mentions, and identifiers
+        # before applying the 200-character outbound limit.  Retain a bounded
+        # raw request here so a long private prefix cannot consume the entire
+        # public query before the provider's privacy sanitizer sees it.
+        object.__setattr__(self, "query", _text(self.query, 10_000))
         object.__setattr__(self, "max_results", _integer(self.max_results, default=5, minimum=1, maximum=50))
         object.__setattr__(self, "category", _text(self.category, 32) or "general")
         if self.timeout_seconds is not None:
-            object.__setattr__(self, "timeout_seconds", _number(self.timeout_seconds, default=8.0, minimum=0.001, maximum=60.0))
+            try:
+                timeout_seconds = float(self.timeout_seconds)
+            except (TypeError, ValueError):
+                timeout_seconds = None
+            if timeout_seconds is None or timeout_seconds != timeout_seconds or timeout_seconds in {float("inf"), float("-inf")}:
+                # ``None`` means "use the configured provider timeout". This
+                # preserves the v1 behavior for malformed/non-finite overrides
+                # instead of silently replacing a longer configured timeout
+                # with the generic v2 numeric default.
+                object.__setattr__(self, "timeout_seconds", None)
+            else:
+                object.__setattr__(self, "timeout_seconds", max(0.001, min(60.0, timeout_seconds)))
         object.__setattr__(self, "query_variant_id", _text(self.query_variant_id, 64))
         object.__setattr__(self, "query_purpose", _choice(self.query_purpose, _PURPOSES, "primary"))
 

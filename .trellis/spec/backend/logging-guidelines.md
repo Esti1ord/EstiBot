@@ -111,6 +111,11 @@ Metric contracts:
   names/values, prompts, IDs, or bodies.
 - The basic credit-equivalent counter is locally computed from dispatched Tavily
   `basic` request attempts. It is a bounded cost proxy, not provider billing.
+- Canonical ownership of that counter is
+  `search/providers/tavily.py`: configuration, credential, query, and endpoint
+  failures before HTTP dispatch remain zero; timeout, transport, HTTP, JSON,
+  shape, empty, and successful outcomes after dispatch retain one attempt. The
+  v1 adapter must preserve the execution summary losslessly.
 - `web_search_reply_quality.false_refusal_proxy` is a boolean derived after
   visible-output cleanup. It is true only for sufficient/qualified evidence plus
   an approved deterministic refusal phrase; it never emits reply text and is not

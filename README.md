@@ -39,7 +39,8 @@ qq-hermes/
 │   ├── generation_service.py         # provider-neutral 文本生成接口
 │   ├── search_config.py              # 搜索配置
 │   ├── search_service.py             # 搜索策略、缓存、请求合并、证据边界
-│   ├── search_provider.py            # AnySearch/SearXNG/Tavily HTTP adapters
+│   ├── search_provider.py            # AnySearch/SearXNG + temporary v1 Tavily adapter
+│   ├── search/providers/tavily.py    # canonical v2 Tavily HTTP adapter
 │   ├── vision.py                     # OpenAI-compatible OCR/图片理解
 │   ├── prompt_service.py             # direct/proactive prompt 构建
 │   ├── context_store.py              # 群上下文和摘要

@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/backend/prompt-guidelines.md", "reason": "Exact Tavily endpoint, request, credential, normalization, privacy, and provider contracts"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Preserve fixed provider errors, health behavior, and failure isolation"}
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Canonical search package layout and Phase 7 compatibility ownership"}
+{"file": ".trellis/spec/backend/logging-guidelines.md", "reason": "Preserve dispatched-only local credit attempts and content-safe telemetry"}
+{"file": ".trellis/tasks/archive/2026-07/07-12-plan-search-architecture-refactor/research/current-search-architecture-audit.md", "reason": "Approved provider coupling audit and staged split constraints"}

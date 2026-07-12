@@ -8,14 +8,14 @@ import os
 import re
 import socket
 from dataclasses import replace
-from datetime import date, datetime
-from email.utils import parsedate_to_datetime
 from typing import Any
 from urllib.parse import urlparse, urlunparse
 
 import httpx
 
-from .search_config import DEFAULT_TAVILY_ENDPOINT, SearchConfig, SearchProviderConfig
+from .search import compat as search_compat
+from .search.providers import tavily as canonical_tavily
+from .search_config import SearchConfig, SearchProviderConfig
 from .search_service import (
     SearchEvidence,
     SearchProvider,
@@ -57,7 +57,6 @@ _NORMAL_RESULT_KEY_RE = re.compile(
 )
 _MAX_CONTENT_ITEMS = 8
 _MAX_CONTENT_TEXT_CHARS = 64_000
-_TAVILY_MAX_RESULTS = 20
 
 
 def build_anysearch_request(request: SearchRequest) -> dict[str, Any]:
@@ -76,17 +75,8 @@ def build_anysearch_request(request: SearchRequest) -> dict[str, Any]:
 
 
 def build_tavily_request(request: SearchRequest) -> dict[str, Any]:
-    """Build the fixed-cost, result-only Tavily request contract."""
-    return {
-        "query": request.query,
-        "search_depth": "basic",
-        "auto_parameters": False,
-        "topic": "news" if normalize_search_category(request.category) == "news" else "general",
-        "max_results": max(1, min(_TAVILY_MAX_RESULTS, int(request.max_results or 1))),
-        "include_answer": False,
-        "include_raw_content": False,
-        "include_images": False,
-    }
+    """Phase 7 compatibility export for the canonical Tavily builder."""
+    return canonical_tavily.build_request(search_compat.v1_request_to_v2(request))
 
 
 def _clip(value: object, limit: int) -> str:
@@ -145,22 +135,8 @@ def _valid_endpoint(value: object, *, allow_loopback: bool = False) -> str:
 
 
 def _valid_tavily_endpoint(value: object) -> str:
-    """Keep the operator key pinned to Tavily's official HTTPS Search API."""
-    endpoint = _valid_endpoint(value)
-    if not endpoint:
-        return ""
-    parsed = urlparse(endpoint)
-    official = urlparse(DEFAULT_TAVILY_ENDPOINT)
-    if (
-        parsed.scheme != "https"
-        or parsed.hostname != official.hostname
-        or parsed.port is not None
-        or parsed.path.rstrip("/") != official.path.rstrip("/")
-        or parsed.params
-        or parsed.query
-    ):
-        return ""
-    return DEFAULT_TAVILY_ENDPOINT
+    """Phase 7 compatibility export for exact Tavily endpoint validation."""
+    return canonical_tavily.valid_endpoint(value)
 
 
 def _evidence_from_item(item: object) -> SearchEvidence | None:
@@ -183,32 +159,6 @@ def _evidence_from_item(item: object) -> SearchEvidence | None:
         80,
     )
     return SearchEvidence(title=title, url=url, snippet=snippet, source=source, published_at=published_at)
-
-
-def _safe_publication_date(value: object) -> str:
-    """Accept only parseable bounded dates; never retain arbitrary provider text."""
-    if not isinstance(value, str):
-        return ""
-    raw = value.strip()
-    if not raw or len(raw) > 80 or any(ord(char) < 32 for char in raw):
-        return ""
-    try:
-        parsed_date = date.fromisoformat(raw)
-    except ValueError:
-        parsed_date = None
-    if parsed_date is not None:
-        return parsed_date.isoformat()
-    try:
-        parsed_datetime = datetime.fromisoformat(raw.replace("Z", "+00:00"))
-    except ValueError:
-        try:
-            parsed_datetime = parsedate_to_datetime(raw)
-        except (TypeError, ValueError, OverflowError):
-            return ""
-    # A publication date is a publisher-local calendar label. Converting an
-    # offset timestamp to UTC can incorrectly move an article near midnight to
-    # the preceding day and break freshness matching.
-    return parsed_datetime.date().isoformat()
 
 
 def _candidate_items(value: object, *, depth: int = 0) -> list[object]:
@@ -529,56 +479,20 @@ class AnySearchProvider:
 
 
 def normalize_tavily_response(payload: object, *, max_results: int) -> SearchResponse:
-    if not isinstance(payload, dict):
-        return SearchResponse(ok=False, error_type="invalid_response")
-    raw_results = payload.get("results")
-    if not isinstance(raw_results, list):
-        return SearchResponse(ok=False, error_type="invalid_response")
-    evidence: list[SearchEvidence] = []
-    seen: set[str] = set()
-    shaped_item_seen = False
-    for raw in raw_results[:_TAVILY_MAX_RESULTS]:
-        if not isinstance(raw, dict):
-            continue
-        title_value = raw.get("title")
-        url_value = raw.get("url")
-        content_value = raw.get("content")
-        if not isinstance(title_value, str) or not isinstance(url_value, str) or not isinstance(content_value, str):
-            continue
-        shaped_item_seen = True
-        url = _safe_http_url(url_value)
-        title = _clip(title_value, 240)
-        snippet = _clip(content_value, 1000)
-        if not url or not (title or snippet):
-            continue
-        key = url.casefold()
-        if key in seen:
-            continue
-        seen.add(key)
-        evidence.append(SearchEvidence(
-            title=title,
-            url=url,
-            snippet=snippet,
-            source=_clip(urlparse(url).hostname, 120),
-            published_at=_safe_publication_date(
-                raw.get("published_date")
-                or raw.get("published_at")
-                or raw.get("publishedDate")
-            ),
-        ))
-        if len(evidence) >= max(1, min(_TAVILY_MAX_RESULTS, int(max_results or 1))):
-            break
-    if evidence:
-        return SearchResponse(ok=True, results=tuple(evidence))
-    if raw_results and not shaped_item_seen:
-        return SearchResponse(ok=False, error_type="invalid_response")
-    return SearchResponse(ok=False, error_type="empty_results")
+    """Phase 7 compatibility export for canonical Tavily normalization."""
+    return search_compat.v2_response_to_v1(
+        canonical_tavily.normalize_response(payload, max_results=max_results)
+    )
 
 
 class TavilyProvider:
-    """Result-only Tavily Search adapter with fixed-cost request settings."""
+    """Phase 7 v1 adapter over the canonical v2 Tavily provider.
 
-    name = "tavily"
+    This public name remains late-bound in ``build_search_provider`` so callers
+    and tests that monkeypatch the historical class retain the old factory seam.
+    """
+
+    name = canonical_tavily.TAVILY_PROVIDER_NAME
 
     def __init__(
         self,
@@ -588,132 +502,31 @@ class TavilyProvider:
         transport: httpx.BaseTransport | None = None,
         client: httpx.Client | None = None,
     ) -> None:
-        self._config = config
-        self._route = route or config.primary
-        self._transport = transport
-        self._client = client
-        self._runtime_health = "unknown"
+        self._canonical = canonical_tavily.TavilyProvider(
+            config,
+            route=route,
+            transport=transport,
+            client=client,
+        )
 
     @property
     def identity(self) -> tuple[str, str]:
-        return (self.name, _valid_tavily_endpoint(self._route.endpoint).casefold())
+        return self._canonical.identity
 
     @property
     def runtime_health(self) -> str:
-        return self._runtime_health
+        return self._canonical.runtime_health
 
     @property
     def route_config(self) -> SearchProviderConfig:
-        return self._route
-
-    def _runtime_failure(self, error_type: str) -> SearchResponse:
-        self._runtime_health = (
-            "authentication_required"
-            if error_type in {"missing_api_key", "authentication_required"}
-            else "unavailable"
-        )
-        return SearchResponse(ok=False, error_type=error_type)
-
-    @staticmethod
-    def _with_basic_credit_attempt(response: SearchResponse) -> SearchResponse:
-        """Mark one locally dispatched Tavily basic request, not provider billing."""
-        summary = response.stage_summary
-        return replace(
-            response,
-            stage_summary=replace(
-                summary,
-                tavily_basic_credit_equivalent_attempts=(
-                    summary.tavily_basic_credit_equivalent_attempts + 1
-                ),
-            ),
-        )
+        return self._canonical.route_config
 
     def search(self, request: SearchRequest) -> SearchResponse:
-        if not self._config.enabled:
-            return SearchResponse(ok=False, error_type="disabled")
-        if not self._route.enabled or self._route.name != self.name:
-            return SearchResponse(ok=False, error_type="unsupported_provider")
-        endpoint = _valid_tavily_endpoint(self._route.endpoint)
-        if not endpoint:
-            error_type = "missing_endpoint" if not str(self._route.endpoint or "").strip() else "invalid_endpoint"
-            return self._runtime_failure(error_type)
-        query = sanitize_search_query(request.query)
-        if not query:
-            return SearchResponse(ok=False, error_type="empty_sanitized_query")
-        api_key_env = str(self._route.api_key_env or "").strip()
-        if api_key_env and not _ENV_NAME_RE.fullmatch(api_key_env):
-            return self._runtime_failure("invalid_api_key_env")
-        api_key = os.getenv(api_key_env, "").strip() if api_key_env else ""
-        if not api_key:
-            return self._runtime_failure("missing_api_key")
-        clean_request = SearchRequest(
-            query=query,
-            max_results=min(
-                _TAVILY_MAX_RESULTS,
-                self._config.candidate_results,
-                max(1, int(request.max_results or 1)),
-            ),
-            category=normalize_search_category(request.category),
-            timeout_seconds=request.timeout_seconds,
-        )
-        timeout_seconds = self._config.timeout_seconds
-        if clean_request.timeout_seconds is not None:
-            try:
-                requested_timeout = float(clean_request.timeout_seconds)
-            except (TypeError, ValueError):
-                pass
-            else:
-                if math.isfinite(requested_timeout):
-                    timeout_seconds = min(timeout_seconds, max(0.001, requested_timeout))
-        headers = {
-            "Accept": "application/json",
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        }
-        try:
-            if self._client is not None:
-                response = self._client.post(
-                    endpoint,
-                    headers=headers,
-                    json=build_tavily_request(clean_request),
-                    timeout=timeout_seconds,
-                    follow_redirects=False,
-                )
-            else:
-                with httpx.Client(trust_env=False, transport=self._transport) as client:
-                    response = client.post(
-                        endpoint,
-                        headers=headers,
-                        json=build_tavily_request(clean_request),
-                        timeout=timeout_seconds,
-                        follow_redirects=False,
-                    )
-        except httpx.TimeoutException:
-            return self._with_basic_credit_attempt(self._runtime_failure("timeout"))
-        except httpx.HTTPError:
-            return self._with_basic_credit_attempt(self._runtime_failure("http_error"))
-        except Exception:
-            return self._with_basic_credit_attempt(self._runtime_failure("internal_error"))
-        if response.status_code == 401:
-            return self._with_basic_credit_attempt(
-                self._runtime_failure("authentication_required")
-            )
-        if response.status_code == 429:
-            return self._with_basic_credit_attempt(self._runtime_failure("rate_limited"))
-        if response.status_code in {432, 433}:
-            return self._with_basic_credit_attempt(self._runtime_failure("quota_exceeded"))
-        if response.status_code < 200 or response.status_code >= 300:
-            return self._with_basic_credit_attempt(self._runtime_failure("http_status"))
-        try:
-            payload = response.json()
-        except ValueError:
-            return self._with_basic_credit_attempt(self._runtime_failure("invalid_json"))
-        normalized = normalize_tavily_response(payload, max_results=clean_request.max_results)
-        if normalized.ok or normalized.error_type == "empty_results":
-            self._runtime_health = "available"
-        else:
-            self._runtime_health = "unavailable"
-        return self._with_basic_credit_attempt(normalized)
+        # V1 historically sanitizes before applying its 200-character outbound
+        # bound.  Preserve that ordering before entering the bounded v2 type.
+        clean_request = replace(request, query=sanitize_search_query(request.query))
+        response = self._canonical.search(search_compat.v1_request_to_v2(clean_request))
+        return search_compat.v2_response_to_v1(response)
 
 
 def normalize_searxng_response(payload: object, *, max_results: int) -> SearchResponse:
@@ -861,7 +674,7 @@ def build_search_provider(config: SearchConfig) -> SearchProvider:
             return None
         if route.name == AnySearchProvider.name:
             return AnySearchProvider(config, route=route)
-        if route.name == TavilyProvider.name:
+        if route.name == canonical_tavily.TAVILY_PROVIDER_NAME:
             return TavilyProvider(config, route=route)
         if route.name == SearxngProvider.name:
             return SearxngProvider(config, route=route)
@@ -885,17 +698,26 @@ def search_provider_route_status(
 ) -> dict[str, object]:
     if route is None:
         return {"configured": False, "ready": False, "health": "unknown"}
-    supported = route.name in {AnySearchProvider.name, SearxngProvider.name, TavilyProvider.name}
-    env_name_valid = not route.api_key_env or bool(_ENV_NAME_RE.fullmatch(route.api_key_env))
+    supported = route.name in {
+        AnySearchProvider.name,
+        SearxngProvider.name,
+        canonical_tavily.TAVILY_PROVIDER_NAME,
+    }
+    is_tavily = route.name == canonical_tavily.TAVILY_PROVIDER_NAME
+    env_name_valid = (
+        canonical_tavily.api_key_env_valid(route.api_key_env)
+        if is_tavily
+        else not route.api_key_env or bool(_ENV_NAME_RE.fullmatch(route.api_key_env))
+    )
     endpoint = (
         _valid_tavily_endpoint(route.endpoint)
-        if route.name == TavilyProvider.name
+        if is_tavily
         else _valid_endpoint(
             route.endpoint,
             allow_loopback=route.name == SearxngProvider.name,
         )
     )
-    requires_api_key = route.name == TavilyProvider.name
+    requires_api_key = is_tavily
     configured = bool(
         route.enabled
         and supported
@@ -911,7 +733,7 @@ def search_provider_route_status(
                 continue
             earlier_endpoint = (
                 _valid_tavily_endpoint(earlier.endpoint)
-                if earlier.name == TavilyProvider.name
+                if earlier.name == canonical_tavily.TAVILY_PROVIDER_NAME
                 else _valid_endpoint(
                     earlier.endpoint,
                     allow_loopback=earlier.name == SearxngProvider.name,
@@ -928,11 +750,11 @@ def search_provider_route_status(
         health_for_route = getattr(provider, "runtime_health_for_route", None)
         if callable(health_for_route):
             candidate = health_for_route(route)
-            if candidate in {"unknown", "available", "unavailable", "authentication_required"}:
+            if candidate in canonical_tavily.TAVILY_RUNTIME_HEALTH:
                 health = candidate
         elif getattr(provider, "route_config", None) == route:
             candidate = str(getattr(provider, "runtime_health", "unknown") or "unknown")
-            if candidate in {"unknown", "available", "unavailable", "authentication_required"}:
+            if candidate in canonical_tavily.TAVILY_RUNTIME_HEALTH:
                 health = candidate
     return {
         "configured": configured,
@@ -961,7 +783,7 @@ def configured_search_provider_count(config: SearchConfig) -> int:
             route.name,
             (
                 _valid_tavily_endpoint(route.endpoint)
-                if route.name == TavilyProvider.name
+                if route.name == canonical_tavily.TAVILY_PROVIDER_NAME
                 else _valid_endpoint(
                     route.endpoint,
                     allow_loopback=route.name == SearxngProvider.name,
