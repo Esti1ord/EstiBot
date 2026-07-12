@@ -67,7 +67,7 @@ search-state migration.
 - [x] Documentation clearly distinguishes emergency flag rollback from previous
   artifact/config rollback and leaves no claim that v1 is the default.
 - [x] Independent `trellis-check` review passes and specs are updated.
-- [ ] The child is journaled and archived before legacy deletion begins.
+- [x] The child is journaled and archived before legacy deletion begins.
 
 ## Rollback and Failure Handling
 
