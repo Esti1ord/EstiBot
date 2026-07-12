@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 17
+- **Total Sessions**: 18
 - **Last Active**: 2026-07-12
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~587 | Active |
+| `journal-1.md` | ~620 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 18 | 2026-07-12 | Fix over-conservative live event search | `316f2b8` | `main` |
 | 17 | 2026-07-12 | Complete verified web search improvement | `4bde0a5` | `main` |
 | 16 | 2026-07-11 | Decouple runtime from Hermes | `b9b6837` | `main` |
 | 15 | 2026-07-11 | Migrate QQ group to 1079839771 | `e66cd3e` | `main` |

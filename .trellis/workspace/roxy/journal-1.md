@@ -585,3 +585,36 @@ Completed five staged search improvements: bounded multi-query planning, multi-p
 ### Next Steps
 
 - None - task complete
+
+
+## Session 18: Fix over-conservative live event search
+
+**Date**: 2026-07-12
+**Task**: Fix over-conservative live event search
+**Branch**: `main`
+
+### Summary
+
+Added event-aware multi-query planning, bounded candidate recall, safe same-user follow-up subject inheritance, target-date evidence/provenance handling, qualified natural answers, strict engine smoke, and verified repeated live two-turn search after independent review.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `316f2b8` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
