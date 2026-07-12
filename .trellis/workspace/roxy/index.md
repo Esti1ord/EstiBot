@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 20
+- **Total Sessions**: 21
 - **Last Active**: 2026-07-12
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~686 | Active |
+| `journal-1.md` | ~719 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 21 | 2026-07-12 | Plan search architecture refactor | `ad1fac6` | `main` |
 | 20 | 2026-07-12 | Add Tavily-primary tiered search | `26e3f3c` | `main` |
 | 19 | 2026-07-12 | Integrate Tavily search provider | `c931cff` | `main` |
 | 18 | 2026-07-12 | Fix over-conservative live event search | `316f2b8` | `main` |

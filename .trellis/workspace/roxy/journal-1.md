@@ -684,3 +684,36 @@ Added bridge-owned Tavily primary, bounded AnySearch assist, and SearXNG fallbac
 ### Next Steps
 
 - None - task complete
+
+
+## Session 21: Plan search architecture refactor
+
+**Date**: 2026-07-12
+**Task**: Plan search architecture refactor
+**Branch**: `main`
+
+### Summary
+
+Audited the current Tavily/AnySearch/SearXNG search path and wrote an implementation-ready strangler-style v2 architecture plan covering intent contracts, plan-level orchestration, budgets, provenance, caches, circuits, observability, testing, rollout, rollback, and legacy removal.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `ad1fac6` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
