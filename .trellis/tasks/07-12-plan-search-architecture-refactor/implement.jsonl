@@ -1,0 +1,6 @@
+{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `python3 .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Target module/package and runtime facade constraints"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Provider failure, deadline, credential, and fallback contracts"}
+{"file": ".trellis/spec/backend/logging-guidelines.md", "reason": "Content-safe observability constraints"}
+{"file": ".trellis/spec/backend/prompt-guidelines.md", "reason": "Existing search/evidence/reply contracts"}
+{"file": ".trellis/tasks/07-12-plan-search-architecture-refactor/research/current-search-architecture-audit.md", "reason": "Current architecture audit and selected approach"}
