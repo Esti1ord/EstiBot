@@ -13,14 +13,13 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from qq_hermes_bridge import search_service as v1
 
-from . import policy
+from . import planner, policy
 from .contracts import (
     Evidence,
     EvidenceAssessment,
     EvidenceProvenance,
     PageVerification,
     QueryVariant,
-    RetrievalBudget,
     RetrievalPlan,
     SearchExecutionSummary,
     SearchIntent,
@@ -257,32 +256,61 @@ def v1_plan_to_v2(
     source_requested: bool | None = None,
     raw_text: object = "",
 ) -> RetrievalPlan:
-    variants = tuple(
-        QueryVariant(
-            variant_id=f"q{index}",
-            text=query,
-            purpose=("primary" if index == 1 else "date" if target_date and target_date.isoformat() in query else "official"),
-            language="en" if query.isascii() else "zh",
-            target_date=target_date if target_date and target_date.isoformat() in query else None,
-        )
-        for index, query in enumerate(plan.queries[:4], start=1)
+    intent = v1_plan_to_intent(
+        plan,
+        target_date=target_date,
+        operational_date=operational_date,
+        timezone_name=timezone_name,
+        source_requested=source_requested,
+        raw_text=raw_text,
     )
+    canonical = planner.build_retrieval_plan(
+        intent,
+        options=planner.PlannerOptions(
+            max_results=plan.max_results,
+            candidate_results=plan.candidate_results,
+            total_budget_seconds=plan.total_budget_seconds,
+        ),
+        plan_id_factory=lambda: plan_id,
+    )
+    canonical_by_text = {variant.text: variant for variant in canonical.variants}
+    variants: list[QueryVariant] = []
+    for index, query in enumerate(plan.queries[:4], start=1):
+        text = query if isinstance(query, str) else ""
+        if not text or any(item.text.casefold() == text.casefold() for item in variants):
+            continue
+        metadata = canonical_by_text.get(text)
+        variants.append(QueryVariant(
+            variant_id=f"q{index}",
+            text=text,
+            purpose=metadata.purpose if metadata is not None else "primary",
+            language=metadata.language if metadata is not None else ("en" if text.isascii() else "zh"),
+            target_date=metadata.target_date if metadata is not None else None,
+            preferred_domains=metadata.preferred_domains if metadata is not None else (),
+        ))
     return RetrievalPlan(
-        plan_id=plan_id,
-        intent=v1_plan_to_intent(
-            plan,
-            target_date=target_date,
-            operational_date=operational_date,
-            timezone_name=timezone_name,
-            source_requested=source_requested,
-            raw_text=raw_text,
+        plan_id=canonical.plan_id,
+        intent=intent,
+        variants=tuple(variants),
+        budget=canonical.budget,
+        max_followups=canonical.max_followups,
+        category=plan.category,
+    )
+
+
+def v2_plan_to_v1(plan: RetrievalPlan) -> v1.SearchPlan:
+    """Losslessly project a canonical typed plan into the Phase 7 v1 shape."""
+    return v1.SearchPlan(
+        decision=v1.SearchDecision(
+            action=plan.intent.action,
+            reason=plan.intent.reason,
+            query=plan.intent.subject,
         ),
-        variants=variants,
-        budget=RetrievalBudget(
-            total_seconds=plan.total_budget_seconds,
-            max_candidates=plan.candidate_results,
-            max_prompt_evidence=plan.max_results,
-        ),
+        queries=tuple(variant.text for variant in plan.variants),
+        max_results=plan.budget.max_prompt_evidence,
+        candidate_results=plan.budget.max_candidates,
+        category=plan.category,
+        total_budget_seconds=plan.budget.total_seconds,
     )
 
 

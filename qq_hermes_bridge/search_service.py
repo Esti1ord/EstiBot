@@ -13,6 +13,7 @@ from email.utils import parsedate_to_datetime
 from typing import Callable, Iterable, Literal, Protocol, Sequence
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from qq_hermes_bridge.search import planner as search_planner
 from qq_hermes_bridge.search import policy as search_policy
 
 
@@ -563,7 +564,6 @@ _TRACKING_QUERY_KEYS = frozenset({
     "yclid",
 })
 _RELATIVE_DATE_OFFSETS = search_policy.RELATIVE_DATE_OFFSETS
-_IMPRECISE_RELATIVE_DATES = search_policy.IMPRECISE_RELATIVE_DATES
 _WORD_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9.+_-]{1,31}")
 _CJK_RUN_RE = re.compile(r"[\u3400-\u9fff]{2,}")
 _DATE_PREFIX_RE = re.compile(r"(?<!\d)((?:19|20|21)\d{2})[-/.年](\d{1,2})(?:[-/.月](\d{1,2}))?")
@@ -604,10 +604,6 @@ def normalize_search_category(value: object) -> str:
     return category if category in _SAFE_CATEGORIES else "general"
 
 
-_CURRENT = search_policy.CURRENT_MARKERS
-_VOLATILE = search_policy.VOLATILE_MARKERS
-_HIGH_RISK_METRIC = search_policy.HIGH_RISK_METRIC_MARKERS
-_AMBIGUOUS_ENTITY = search_policy.AMBIGUOUS_ENTITY_MARKERS
 _EVENT_SCHEDULE = search_policy.EVENT_SCHEDULE_MARKERS
 
 
@@ -633,27 +629,16 @@ def _append_complementary_query(queries: list[str], value: object, *, max_querie
 
 
 def _expanded_query(base: str, suffix: str) -> str:
-    clean_suffix = sanitize_search_query(suffix, max_chars=80)
-    if not clean_suffix:
-        return sanitize_search_query(base)
-    base_budget = max(1, 200 - len(clean_suffix) - 1)
-    return sanitize_search_query(f"{sanitize_search_query(base, max_chars=base_budget)} {clean_suffix}")
+    """Phase 7 compatibility wrapper around the canonical planner helper."""
+    return search_planner.expanded_query(base, suffix)
 
 
 def _bounded_plan_results(value: object) -> int:
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError):
-        parsed = 5
-    return max(1, min(10, parsed))
+    return search_planner.bounded_max_results(value)
 
 
 def _bounded_candidate_results(value: object) -> int:
-    try:
-        parsed = int(value)
-    except (TypeError, ValueError):
-        parsed = 20
-    return max(10, min(50, parsed))
+    return search_planner.bounded_candidate_results(value)
 
 
 def is_elliptical_search_followup(value: object) -> bool:
@@ -667,69 +652,15 @@ SearchSubjectMemory = search_policy.SearchSubjectMemory
 
 
 def _bounded_plan_budget(value: object) -> float:
-    try:
-        parsed = float(value)
-    except (TypeError, ValueError):
-        parsed = 8.0
-    if not math.isfinite(parsed):
-        parsed = 8.0
-    return max(0.1, min(60.0, parsed))
+    return search_planner.bounded_total_budget_seconds(value)
 
 
 def _latin_public_entity(query: str) -> str:
-    if "@" in query:
-        return ""
-    for match in _LATIN_ENTITY_RE.finditer(query):
-        candidate = match.group(1)
-        if candidate.casefold() not in _LATIN_ENTITY_STOPWORDS:
-            return candidate
-    return ""
-
-
-def _query_target_date_text(raw: str, base: str, *, current_date: date) -> str:
-    explicit = _EXPLICIT_DAY_DATE_RE.search(base) or _COMPACT_DAY_DATE_RE.search(base)
-    if explicit is not None:
-        try:
-            return date(*(int(part) for part in explicit.groups())).isoformat()
-        except ValueError:
-            return ""
-    month_day = _MONTH_DAY_RE.search(base)
-    if month_day is not None:
-        years = {int(value) for value in re.findall(r"(?<!\d)((?:19|20|21)\d{2})(?!\d)", base)}
-        year = next(iter(years)) if len(years) == 1 else current_date.year
-        try:
-            month = int(month_day.group(1) or month_day.group(3))
-            day = int(month_day.group(2) or month_day.group(4))
-            return date(year, month, day).isoformat()
-        except ValueError:
-            return ""
-    for marker, offset_days in _RELATIVE_DATE_OFFSETS:
-        if marker in raw:
-            return (current_date + timedelta(days=offset_days)).isoformat()
-    if _contains_any(raw, _IMPRECISE_RELATIVE_DATES):
-        return ""
-    return current_date.isoformat()
-
-
-def _current_query_suffix(raw: str, base: str, *, current_date: date) -> str:
-    if _EXPLICIT_DAY_DATE_RE.search(base) or _COMPACT_DAY_DATE_RE.search(base) or _MONTH_DAY_RE.search(base):
-        return "最新"
-    target_date = _query_target_date_text(raw, base, current_date=current_date)
-    return f"{target_date} 最新" if target_date else ""
-
-
-_ENGLISH_MONTH_NAMES = (
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December",
-)
+    return search_planner.latin_public_entity(query)
 
 
 def _english_event_date_text(value: object) -> str:
-    try:
-        parsed = date.fromisoformat(str(value or ""))
-    except ValueError:
-        return ""
-    return f"{_ENGLISH_MONTH_NAMES[parsed.month - 1]} {parsed.day} {parsed.year}"
+    return search_planner.english_event_date_text(value)
 
 
 def build_search_plan(
@@ -740,73 +671,33 @@ def build_search_plan(
     total_budget_seconds: float = 8.0,
     today: date | None = None,
 ) -> SearchPlan:
-    """Build one to four conservative recall queries without chat context.
-
-    Query expansion is intentionally deterministic. It never invents an entity or
-    forwards a prompt/context object, and every derived query passes through the
-    same privacy sanitizer as a direct provider request.
-    """
+    """Phase 7 v1 projection of the canonical typed retrieval planner."""
     decision = decide_search(text)
-    bounded_results = _bounded_plan_results(max_results)
-    bounded_candidates = _bounded_candidate_results(candidate_results)
-    budget = _bounded_plan_budget(total_budget_seconds)
-    if decision.action != "search" or not decision.query:
-        return SearchPlan(
-            decision=decision,
-            max_results=bounded_results,
-            candidate_results=bounded_candidates,
-            total_budget_seconds=budget,
-        )
-
-    base = sanitize_search_query(decision.query)
-    queries: list[str] = []
-    _append_complementary_query(queries, base, max_queries=4)
-    raw = str(text or "")
-    event_schedule = decision.reason == "event_schedule" or _contains_any(raw, _EVENT_SCHEDULE)
-    has_current_signal = _contains_any(raw, _CURRENT) or _contains_any(raw, _VOLATILE) or event_schedule
-    wants_official = decision.reason in {"external_fact", "high_risk_metric"} or _contains_any(
-        raw, ("官方", "官网", "官宣", "出处", "谁发布的")
+    compatibility_date = today or date.today()
+    intent = search_policy.intent_from_decision(
+        decision.action,
+        decision.reason,
+        decision.query,
+        raw_text=text,
+        operational_date=compatibility_date,
     )
-    if event_schedule:
-        current_date = today or date.today()
-        current_suffix = _current_query_suffix(raw, base, current_date=current_date)
-        if current_suffix:
-            _append_complementary_query(queries, _expanded_query(base, current_suffix), max_queries=4)
-        _append_complementary_query(queries, _expanded_query(base, "官方 赛程 对阵"), max_queries=4)
-    elif wants_official:
-        _append_complementary_query(queries, _expanded_query(base, "官方 原始来源"), max_queries=4)
-    if _contains_any(raw, _AMBIGUOUS_ENTITY):
-        _append_complementary_query(queries, _expanded_query(base, "全称 官方"), max_queries=4)
-    if has_current_signal and not event_schedule:
-        current_date = today or date.today()
-        current_suffix = _current_query_suffix(raw, base, current_date=current_date)
-        if current_suffix:
-            _append_complementary_query(queries, _expanded_query(base, current_suffix), max_queries=4)
-    if decision.reason == "high_risk_metric":
-        _append_complementary_query(queries, _expanded_query(base, "官方数据 统计口径"), max_queries=4)
-
-    latin_entity = _latin_public_entity(base)
-    if latin_entity and (has_current_signal or wants_official or decision.reason == "high_risk_metric"):
-        year = (today or date.today()).year
-        if event_schedule:
-            english_terms = "final matchup schedule official"
-        else:
-            english_terms = "official data methodology" if decision.reason == "high_risk_metric" else "official latest news"
-        if event_schedule:
-            target_date = _query_target_date_text(raw, base, current_date=today or date.today())
-            english_time = _english_event_date_text(target_date) or str(year)
-        else:
-            english_time = str(year)
-        _append_complementary_query(queries, f"{latin_entity} {english_terms} {english_time}", max_queries=4)
-
-    category = "news" if _contains_any(raw, ("新闻", "报道", "官宣", "发布会", "news")) else "general"
+    typed_plan = search_planner.build_retrieval_plan(
+        intent,
+        options=search_planner.PlannerOptions(
+            max_results=max_results,
+            candidate_results=candidate_results,
+            total_budget_seconds=total_budget_seconds,
+            date_less_event_today_compatibility=True,
+            compatibility_date=compatibility_date,
+        ),
+    )
     return SearchPlan(
-        decision=replace(decision, query=base),
-        queries=tuple(queries[:4]),
-        max_results=bounded_results,
-        candidate_results=bounded_candidates,
-        category=category,
-        total_budget_seconds=budget,
+        decision=replace(decision, query=intent.subject),
+        queries=tuple(variant.text for variant in typed_plan.variants),
+        max_results=typed_plan.budget.max_prompt_evidence,
+        candidate_results=typed_plan.budget.max_candidates,
+        category=typed_plan.category,
+        total_budget_seconds=typed_plan.budget.total_seconds,
     )
 
 

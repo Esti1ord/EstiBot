@@ -78,6 +78,15 @@ class SearchPlan:
     category: str = "general"
     total_budget_seconds: float = 8.0
 
+@dataclass(frozen=True, repr=False)
+class SearchIntent:
+    ...
+    planning_facets: frozenset[Literal[
+        "ambiguous_entity", "current_signal", "event_schedule",
+        "exact_date_literal", "imprecise_date", "news_category",
+        "official_source",
+    ]] = frozenset()
+
 def decide_search(text: object) -> SearchDecision: ...
 def build_search_plan(text: object, *, max_results: int = 5, candidate_results: int = 20, total_budget_seconds: float = 8.0, ...) -> SearchPlan: ...
 def execute_search_plan(search_fn, plan: SearchPlan) -> SearchPlanResult: ...
@@ -143,6 +152,44 @@ caller and never substitutes host-local today for an absent, invalid, or
 imprecise date. Historical names in `search_service.py` are Phase 7 wrappers or
 class-identity-preserving exports only; `search/compat.py` and the facade consume
 the canonical intent instead of reconstructing volatility/risk/answer-slot.
+
+As of Phase 3b, `search/planner.py` is the canonical pure owner of typed query
+expansion and budgeting:
+
+```python
+@dataclass(frozen=True)
+class PlannerOptions:
+    max_results: object = 5
+    candidate_results: object = 20
+    total_budget_seconds: object = 8.0
+    date_less_event_today_compatibility: bool = False
+    compatibility_date: date | None = None
+
+def build_retrieval_plan(
+    intent: SearchIntent,
+    *,
+    options: PlannerOptions | None = None,
+    plan_id_factory: Callable[[], object] = ...,
+) -> RetrievalPlan: ...
+```
+
+`SearchIntent.planning_facets` contains only allowlisted, content-free policy
+facts. Policy computes event/current/official/disambiguation/news and strict
+date-shape facets once; the planner must not re-scan query text with those
+classification dictionaries.
+
+Base/date/official/disambiguation/metric/English variants carry explicit
+`primary`/`date`/`official`/`corroboration` purposes, language, and canonical
+date metadata; later dispute follow-ups use `conflict_resolution`. Purpose is
+never reconstructed from query position/text. A legacy adapter maps exact
+canonical query text to recorded metadata and assigns unmatched custom legacy
+queries the fixed `primary` fallback. Canonical date-less events do not
+receive today or a natural-language date. Only the Phase 7 v1 wrapper enables
+the named compatibility option, and provider execution/call counts remain
+unchanged during extraction. Plan IDs and content-bearing plan fields stay
+outside repr/log/admin/metrics/prompt/reply surfaces.
+Preferred domains reject URLs, credentials, wildcards, IP literals/abbreviations,
+single-label/private hosts, and local/reserved suffixes before reaching a plan.
 
 Phase 1 facade signatures:
 

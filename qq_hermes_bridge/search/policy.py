@@ -392,6 +392,40 @@ def intent_from_decision(
         raw_text if isinstance(raw_text, str) and raw_text else clean_subject,
         operational_date=operational_date,
     )
+    planning_text = (
+        raw_text[:RAW_TURN_SCAN_CHARS]
+        if isinstance(raw_text, str) and raw_text
+        else clean_subject
+    )
+    event_schedule = normalized_reason == "event_schedule" or contains_any(
+        planning_text, EVENT_SCHEDULE_MARKERS
+    )
+    facets: set[str] = set()
+    if event_schedule:
+        facets.add("event_schedule")
+    if event_schedule or contains_any(planning_text, CURRENT_MARKERS) or contains_any(
+        planning_text, VOLATILE_MARKERS
+    ):
+        facets.add("current_signal")
+    if normalized_reason in {"external_fact", "high_risk_metric"} or contains_any(
+        planning_text, ("官方", "官网", "官宣", "出处", "谁发布的")
+    ):
+        facets.add("official_source")
+    if contains_any(planning_text, AMBIGUOUS_ENTITY_MARKERS):
+        facets.add("ambiguous_entity")
+    if contains_any(planning_text, ("新闻", "报道", "官宣", "发布会", "news")):
+        facets.add("news_category")
+    if contains_any(planning_text, IMPRECISE_RELATIVE_DATES):
+        facets.add("imprecise_date")
+    if target_date is not None and (
+        EXPLICIT_DAY_DATE_RE.search(clean_subject)
+        or COMPACT_DAY_DATE_RE.search(clean_subject)
+        or any(
+            match.group(1) or match.group(2)
+            for match in MONTH_DAY_RE.finditer(clean_subject)
+        )
+    ):
+        facets.add("exact_date_literal")
     return SearchIntent(
         action=normalized_action,
         reason=normalized_reason,
@@ -403,6 +437,7 @@ def intent_from_decision(
         date_range=date_range,
         source_requested=wants_source,
         timezone_name=normalize_timezone_name(timezone_name),
+        planning_facets=frozenset(facets),
     )
 
 

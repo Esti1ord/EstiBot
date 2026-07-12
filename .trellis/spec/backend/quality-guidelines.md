@@ -136,6 +136,25 @@ def level_for_score(results: dict[str, Any], score: int) -> dict[str, Any]:
 - A search-policy module purity test must inspect imports and reject runtime,
   provider transport, planner, ranking, assessment, cache, prompt, and legacy
   search-service dependencies.
+- Pure planner extraction must test exact v1 projection parity for decision,
+  queries, order/count, category, result/candidate/time bounds, sanitization,
+  official/disambiguation/metric/English expansion, and both exact and absent
+  event dates. Seeded randomized cases must compare the canonical compatibility
+  projection with `build_search_plan`.
+- Planner tests must assert explicit stable purposes for every variant, no
+  fabricated date in canonical date-less events, range retention, opaque-ID
+  repr safety, validated preferred domains, at-most-four unique queries, and
+  invalid/NaN/infinite budget bounds. An import-purity test must reject runtime,
+  provider, cache, ranking, assessment, prompt, and legacy service dependencies.
+- Planner parity must use a frozen digest or another independent pre-extraction
+  oracle over thousands of seeded combinations. Comparing a v1 wrapper with a
+  projection produced by the same planner is not independent evidence. Include
+  historical substring/month-day quirks and strict canonical version, score,
+  metric-range, imprecise-date, range, and event-date cases.
+- V1/v2 plan adapters must round-trip arbitrary valid legacy query tuples,
+  order, category, and bounds. Purpose metadata is copied by exact canonical
+  query identity; unmatched queries use one fixed fallback, never index/text
+  inference.
 
 ---
 

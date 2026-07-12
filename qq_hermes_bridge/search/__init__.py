@@ -21,6 +21,7 @@ from .contracts import (
     SearchTurn,
 )
 from .policy import SearchSubjectMemory, classify_search_intent, sanitize_search_query
+from .planner import PlannerOptions, build_retrieval_plan
 
 
 def __getattr__(name: str):
@@ -36,6 +37,7 @@ __all__ = (
     "EvidenceAssessment",
     "EvidenceProvenance",
     "PageVerification",
+    "PlannerOptions",
     "QueryVariant",
     "RetrievalBudget",
     "RetrievalPlan",
@@ -47,6 +49,7 @@ __all__ = (
     "SearchRuntime",
     "SearchSubjectMemory",
     "SearchTurn",
+    "build_retrieval_plan",
     "classify_search_intent",
     "sanitize_search_query",
 )

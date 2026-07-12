@@ -7,8 +7,8 @@ from zoneinfo import ZoneInfo
 
 from qq_hermes_bridge import search_service as v1
 
-from . import compat, policy
-from .contracts import SearchOutcome, SearchTurn
+from . import compat, planner, policy
+from .contracts import RetrievalPlan, SearchIntent, SearchOutcome, SearchTurn
 
 
 LegacySearch = Callable[[int, str, str], Awaitable[dict[str, object]]]
@@ -133,6 +133,19 @@ class SearchRuntime:
     def admin_status(self) -> dict[str, object]:
         status = self._admin_status_builder()
         return dict(status) if isinstance(status, dict) else {}
+
+    def build_plan(
+        self,
+        intent: SearchIntent,
+        *,
+        options: planner.PlannerOptions | None = None,
+    ) -> RetrievalPlan:
+        """Build a canonical typed plan without invoking legacy execution."""
+        return planner.build_retrieval_plan(
+            intent,
+            options=options,
+            plan_id_factory=self.new_plan_id,
+        )
 
     @staticmethod
     def new_plan_id() -> str:

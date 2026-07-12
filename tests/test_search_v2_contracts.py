@@ -56,7 +56,7 @@ def test_contracts_are_frozen_bounded_repr_hidden_and_runtime_independent():
         variant_id="opaque-plan-fragment",
         text="private-query-needle",
         purpose="date",
-        preferred_domains=tuple(f"site-{index}.example" for index in range(20)),
+        preferred_domains=tuple(f"site-{index}.org" for index in range(20)),
     )
     plan = contracts.RetrievalPlan(
         plan_id="opaque-plan-id",
@@ -93,7 +93,7 @@ def test_contracts_are_frozen_bounded_repr_hidden_and_runtime_independent():
     mutable_range[0] = date(2030, 1, 1)
     assert intent.date_range == (date(2026, 7, 12), date(2026, 7, 13))
     assert len(variant.preferred_domains) == 8
-    assert len(plan.variants) == 4
+    assert len(plan.variants) == 1
     assert plan.budget.total_seconds == 60.0
     assert plan.budget.max_prompt_evidence == 10
     assert plan.max_followups == 1

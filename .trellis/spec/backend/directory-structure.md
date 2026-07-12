@@ -28,6 +28,7 @@ qq-hermes/
 │   ├── search/               # Search Runtime v2 typed boundary and facade
 │   │   ├── contracts.py      # pure immutable intent/plan/evidence contracts
 │   │   ├── policy.py         # pure privacy, intent, date, and subject memory
+│   │   ├── planner.py        # pure typed intent -> bounded retrieval plan
 │   │   ├── compat.py         # explicit v1 adapters; removed in Phase 7
 │   │   ├── runtime.py        # v1-backed facade during migration
 │   │   └── providers/
@@ -239,6 +240,15 @@ WEB_SEARCH_RUNTIME: SearchRuntime
   7 compatibility projections/exports. The memory export preserves class
   identity; the root facade still resolves replacements through its late-bound
   getter.
+- `search/planner.py` is the canonical pure owner of intent-to-plan expansion,
+  query-purpose assignment, language/date metadata, category, plan budgets, and
+  opaque local plan IDs. It consumes `SearchIntent` and imports only stdlib,
+  contracts, and pure policy helpers; it never reads runtime/provider/cache/
+  ranking/assessment/prompt state.
+- `search_service.build_search_plan` is a Phase 7 projection. Its only legacy
+  semantic exception is the named date-less-event-today planner option, which
+  retains exact v1 query strings/order/call count and must be deleted with the
+  wrapper at cutover.
 - `qq_hermes_bridge.runtime.WEB_SEARCH_RUNTIME` is the one production facade
   global. Direct, proactive, subject-memory, evidence-formatting, and admin
   paths observe a root `bridge.WEB_SEARCH_RUNTIME` replacement.

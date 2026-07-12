@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date, datetime
+import ipaddress
+import re
 from typing import Literal
 
 
@@ -17,6 +19,10 @@ Volatility = Literal["stable", "current", "live"]
 RiskClass = Literal["ordinary", "external_fact", "high_risk_metric"]
 AnswerSlot = Literal[
     "general", "event_matchup", "metric", "announcement", "version", "source",
+]
+PlanningFacet = Literal[
+    "ambiguous_entity", "current_signal", "event_schedule", "exact_date_literal",
+    "imprecise_date", "news_category", "official_source",
 ]
 QueryPurpose = Literal[
     "primary", "date", "official", "corroboration", "conflict_resolution",
@@ -46,6 +52,10 @@ _INTENT_REASONS = frozenset({
 _VOLATILITY = frozenset({"stable", "current", "live"})
 _RISK = frozenset({"ordinary", "external_fact", "high_risk_metric"})
 _ANSWER_SLOTS = frozenset({"general", "event_matchup", "metric", "announcement", "version", "source"})
+_PLANNING_FACETS = frozenset({
+    "ambiguous_entity", "current_signal", "event_schedule", "exact_date_literal",
+    "imprecise_date", "news_category", "official_source",
+})
 _PURPOSES = frozenset({"primary", "date", "official", "corroboration", "conflict_resolution"})
 _ROLES = frozenset({"primary", "assist", "fallback"})
 _ASSESSMENTS = frozenset({"sufficient", "qualified", "insufficient", "conflicting"})
@@ -68,18 +78,21 @@ _STOP_REASONS = frozenset({
 
 
 def _text(value: object, maximum: int) -> str:
-    return str(value or "")[:maximum]
+    try:
+        return str(value or "")[:maximum]
+    except Exception:
+        return ""
 
 
 def _choice(value: object, allowed: frozenset[str], default: str) -> str:
-    normalized = str(value or "").strip().lower()
+    normalized = _text(value, 128).strip().lower()
     return normalized if normalized in allowed else default
 
 
 def _integer(value: object, *, default: int, minimum: int, maximum: int) -> int:
     try:
         parsed = int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         parsed = default
     return max(minimum, min(maximum, parsed))
 
@@ -94,6 +107,52 @@ def _number(value: object, *, default: float, minimum: float, maximum: float) ->
     return max(minimum, min(maximum, parsed))
 
 
+_DOMAIN_RE = re.compile(
+    r"(?=.{1,253}\Z)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+"
+    r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z"
+)
+_NON_PUBLIC_DOMAIN_SUFFIXES = (
+    ".example", ".home", ".home.arpa", ".internal", ".invalid", ".lan",
+    ".local", ".localhost", ".test",
+)
+_PLAN_ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,95}\Z")
+
+
+def _domain(value: object) -> str:
+    raw = _text(value, 1200).strip().rstrip(".")
+    if not raw or any(marker in raw for marker in ("://", "/", "@", "?", "#")):
+        return ""
+    try:
+        normalized = raw.encode("idna").decode("ascii").casefold()
+    except (UnicodeError, ValueError):
+        return ""
+    try:
+        ipaddress.ip_address(normalized)
+    except ValueError:
+        pass
+    else:
+        return ""
+    if all(label.isdigit() for label in normalized.split(".")):
+        return ""
+    if normalized.endswith(_NON_PUBLIC_DOMAIN_SUFFIXES):
+        return ""
+    return normalized if _DOMAIN_RE.fullmatch(normalized) else ""
+
+
+def _planning_facets(value: object) -> frozenset[str]:
+    if not isinstance(value, (tuple, list, set, frozenset)):
+        return frozenset()
+    return frozenset(
+        facet for item in value
+        if (facet := _text(item, 64).strip().lower()) in _PLANNING_FACETS
+    )
+
+
+def _plan_id(value: object) -> str:
+    normalized = _text(value, 96)
+    return normalized if _PLAN_ID_RE.fullmatch(normalized) else ""
+
+
 @dataclass(frozen=True, repr=False)
 class SearchIntent:
     action: SearchAction
@@ -106,6 +165,7 @@ class SearchIntent:
     date_range: tuple[date, date] | None = None
     source_requested: bool = False
     timezone_name: str = "Asia/Shanghai"
+    planning_facets: frozenset[PlanningFacet] = frozenset()
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "action", _choice(self.action, _ACTIONS, "answer"))
@@ -115,6 +175,7 @@ class SearchIntent:
         object.__setattr__(self, "risk", _choice(self.risk, _RISK, "ordinary"))
         object.__setattr__(self, "answer_slot", _choice(self.answer_slot, _ANSWER_SLOTS, "general"))
         object.__setattr__(self, "timezone_name", _text(self.timezone_name, 64) or "Asia/Shanghai")
+        object.__setattr__(self, "planning_facets", _planning_facets(self.planning_facets))
         if not isinstance(self.target_date, date):
             object.__setattr__(self, "target_date", None)
         normalized_range: tuple[date, date] | None = None
@@ -141,9 +202,15 @@ class QueryVariant:
         object.__setattr__(self, "language", _text(self.language, 16) or "und")
         if not isinstance(self.target_date, date):
             object.__setattr__(self, "target_date", None)
-        object.__setattr__(self, "preferred_domains", tuple(
-            _text(item, 253) for item in tuple(self.preferred_domains)[:8] if _text(item, 253)
-        ))
+        domains: list[str] = []
+        raw_domains = self.preferred_domains if isinstance(self.preferred_domains, (tuple, list)) else ()
+        for item in raw_domains:
+            normalized = _domain(item)
+            if normalized and normalized not in domains:
+                domains.append(normalized)
+            if len(domains) >= 8:
+                break
+        object.__setattr__(self, "preferred_domains", tuple(domains))
 
 
 @dataclass(frozen=True)
@@ -173,11 +240,30 @@ class RetrievalPlan:
     variants: tuple[QueryVariant, ...]
     budget: RetrievalBudget = field(default_factory=RetrievalBudget)
     max_followups: int = 1
+    category: str = "general"
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "plan_id", _text(self.plan_id, 96))
-        object.__setattr__(self, "variants", tuple(self.variants)[:4])
+        object.__setattr__(self, "plan_id", _plan_id(self.plan_id))
+        if not isinstance(self.intent, SearchIntent):
+            object.__setattr__(self, "intent", SearchIntent("clarify", "invalid_input", ""))
+        if not isinstance(self.budget, RetrievalBudget):
+            object.__setattr__(self, "budget", RetrievalBudget())
+        unique_variants: list[QueryVariant] = []
+        seen_text: set[str] = set()
+        raw_variants = self.variants if isinstance(self.variants, (tuple, list)) else ()
+        for item in raw_variants:
+            if not isinstance(item, QueryVariant) or not item.text:
+                continue
+            folded = item.text.casefold()
+            if folded in seen_text:
+                continue
+            seen_text.add(folded)
+            unique_variants.append(item)
+            if len(unique_variants) >= 4:
+                break
+        object.__setattr__(self, "variants", tuple(unique_variants))
         object.__setattr__(self, "max_followups", _integer(self.max_followups, default=1, minimum=0, maximum=1))
+        object.__setattr__(self, "category", _choice(self.category, frozenset({"general", "news"}), "general"))
 
 
 @dataclass(frozen=True, repr=False)

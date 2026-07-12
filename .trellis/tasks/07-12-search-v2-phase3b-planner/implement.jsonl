@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/backend/prompt-guidelines.md", "reason": "SearchPlan expansion, privacy, dates, bounds, and query-purpose contracts"}
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Pure planner ownership and Phase 7 compatibility seam"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Safe invalid bounds/date behavior and deterministic fallback"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Canonical-v1 parity, deterministic and boundary testing requirements"}
+{"file": ".trellis/tasks/archive/2026-07/07-12-plan-search-architecture-refactor/research/current-search-architecture-audit.md", "reason": "Approved planner coupling audit and extraction constraints"}

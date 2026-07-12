@@ -82,6 +82,14 @@ secret value is read only at call time. Canonical provider aliases are
   request-coalescing path rather than bypassing provider-neutral safeguards. The
   remaining common budget bounds both provider transport and coalesced waits, and
   plan-owned worker threads are reaped before the executor returns.
+- Canonical `search/planner.py` accepts only a typed `SearchIntent`. Invalid,
+  NaN, infinite, negative, and oversized result/candidate/time inputs normalize
+  to fixed defaults or documented bounds before entering `RetrievalBudget`.
+  Non-search or empty-subject intents produce a valid zero-variant plan.
+- A canonical date-less event plan keeps `target_date` and variant dates empty.
+  Only the v1 `build_search_plan` projection may enable the named Phase 7
+  date-less-event-today compatibility option; no provider/executor may infer a
+  missing date later.
 - Partial plan success is usable. If every query fails or misses the common
   deadline, return one fixed safe error type; never include a query, URL, plan,
   response body, or raw exception detail.
