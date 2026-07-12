@@ -915,3 +915,36 @@ Extracted pure typed search intent, privacy/date/source/follow-up and subject-me
 ### Next Steps
 
 - None - task complete
+
+
+## Session 28: Search Runtime v2 Phase 3b planner
+
+**Date**: 2026-07-12
+**Task**: Search Runtime v2 Phase 3b planner
+**Branch**: `main`
+
+### Summary
+
+Extracted pure typed planner with planning facets, explicit query purposes, budgets and strict canonical dates plus isolated v1 compatibility. Independent review added git-HEAD oracle parity, arbitrary plan roundtrips and hardened domain/budget/ID boundaries; 863 tests and 50,000 differentials pass.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `17455c6` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

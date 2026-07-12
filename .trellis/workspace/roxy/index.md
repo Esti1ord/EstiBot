@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 27
+- **Total Sessions**: 28
 - **Last Active**: 2026-07-12
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~917 | Active |
+| `journal-1.md` | ~950 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 28 | 2026-07-12 | Search Runtime v2 Phase 3b planner | `17455c6` | `main` |
 | 27 | 2026-07-12 | Search Runtime v2 Phase 3a intent policy | `39424ec` | `main` |
 | 26 | 2026-07-12 | Search Runtime v2 Phase 2c SearXNG adapter | `62e6260` | `main` |
 | 25 | 2026-07-12 | Search Runtime v2 Phase 2b AnySearch adapter | `8335fc0` | `main` |
