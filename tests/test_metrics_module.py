@@ -213,6 +213,19 @@ def test_metrics_expose_fixed_search_stage_stop_and_local_credit_attempts_only()
     assert "private.example" not in rendered
 
 
+def test_metrics_allow_default_v2_selector_state():
+    metrics.observe_runtime_stat(
+        "web_search_orchestration",
+        {
+            "orchestrator_mode": "v2", "orchestrator_status": "selected_v2",
+            "stop_reason": "sufficient", "basic_credit_equivalent_attempts": 1,
+        },
+    )
+    rendered = metrics.generate_latest()
+    assert 'orchestrator_mode="v2"' in rendered
+    assert 'orchestrator_status="selected_v2"' in rendered
+
+
 def test_metrics_reject_unapproved_search_stage_and_stop_values():
     metrics.observe_runtime_stat(
         "web_search_stage",

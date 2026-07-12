@@ -488,11 +488,15 @@ def _selector(case: Mapping[str, object]) -> search_config.SearchOrchestratorSel
     _only_fields(raw, _SELECTOR_FIELDS, "selector_fields")
     allowlisted = bool(raw.get("allowlisted"))
     group = int(raw.get("group") or 41)
+    mode = str(raw.get("mode") or "v2")
+    config_status = str(raw.get("config_status") or (
+        "selected_v1" if mode == "v1" else "v2_unavailable_fallback_v1"
+    ))
     config = search_config.SearchConfig(
         True, search_config.SearchProviderConfig("tavily", "https://api.invalid.example/search"),
         None, 1.0, 5, 0.0,
-        orchestrator=str(raw.get("mode") or "v1"),
-        orchestrator_config_status=str(raw.get("config_status") or "selected_v1"),
+        orchestrator=mode,
+        orchestrator_config_status=config_status,
         v2_canary_enabled=bool(raw.get("canary")),
         v2_canary_group_ids=frozenset({group}) if allowlisted else frozenset({99}),
     )

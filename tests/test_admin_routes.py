@@ -197,9 +197,9 @@ def test_admin_state_json_shape_includes_runtime_model_and_context_overview():
         "v2_canary_group_count", "provider_count", "primary", "secondary", "assist",
         "fallback", "page_fetch", "requested_mode", "available", "cache_policy_present",
     }
-    assert state["web_search"]["orchestrator_mode"] == "v1"
+    assert state["web_search"]["orchestrator_mode"] == "v2"
     assert state["web_search"]["orchestrator_status"] in {
-        "selected_v1", "v2_unavailable_fallback_v1", "invalid_mode_fallback_v1",
+        "selected_v2", "v2_unavailable_fallback_v1", "invalid_mode_fallback_v1",
     }
     assert isinstance(state["web_search"]["v2_canary_enabled"], bool)
     assert isinstance(state["web_search"]["v2_canary_group_count"], int)

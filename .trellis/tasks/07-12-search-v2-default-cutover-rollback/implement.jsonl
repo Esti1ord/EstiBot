@@ -1,0 +1,8 @@
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Preserve bridge deployment imports, exec/globals, BASE_DIR, and runtime facade boundaries during cutover."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Apply the complete v2 evaluator, canary, selector, cache/circuit, and deployment verification contracts."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Preserve fail-closed search selection, provider-neutral errors, rollback safety, and secret-free behavior."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Keep cutover, reports, health, admin, and metrics content-safe and identifier-free."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Preserve natural Chinese, evidence-use, and false-refusal behavior while changing the default engine."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"The default changes across config, runtime, deployment, tests, metrics, documentation, and rollback tooling."}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Search all selector defaults and reuse the existing safe canary/service validation machinery."}
+{"file":".trellis/tasks/archive/2026-07/07-12-plan-search-architecture-refactor/research/current-search-architecture-audit.md","reason":"Authoritative pre-refactor ownership and legacy-removal boundary audit."}

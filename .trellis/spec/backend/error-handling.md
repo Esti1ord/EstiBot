@@ -277,9 +277,17 @@ secret value is read only at call time. Canonical provider aliases are
 - Report writes require the exact regular target under `docs/`, reject symlink and
   parent-symlink traversal, write atomically or fail with a fixed report error, and
   never leave a partially trusted official report.
-- Startup rollback drills never edit `.env`: build explicit v2, explicit v1, and
-  unavailable v2 configs in memory, assert zero dispatch, then restart deployed
-  v1. Previous binary/config artifact rollback remains a separate release task.
+- Offline startup rollback checks never edit `.env`: build explicit v2, explicit
+  v1, and unavailable v2 configs in memory and assert zero dispatch. The live
+  cutover drill may change only the allowlisted non-secret selector/canary fields,
+  must restore them in `finally`, and must finish on healthy deployed v2.
+- Previous artifact/config rollback uses a pinned tracked-only Git artifact and a
+  fixed non-secret config contract. It runs from a disposable copy, never from
+  the immutable source and never from a copied live `.env`. Reject unsafe paths,
+  symlinks, malformed revisions/config, existing drop-ins, and partial setup
+  before service mutation. On any failure, remove overrides, reload the service
+  manager, restore the current deployment, verify health, and emit only a fixed
+  error category.
 - Required direct search failure yields an uncertainty/clarification response;
   required proactive search failure yields silence.
 - Direct insufficient/conflicting evidence yields one natural uncertainty or

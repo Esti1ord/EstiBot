@@ -1020,6 +1020,9 @@ async def wait_ocr_direct_tasks(group_id: int | None = None) -> None:
 ## Safe Fields to Log/Export
 
 - Counts, durations, statuses, route decisions, queue sizes, and component names.
+- Search release/cutover reports may contain only fixed stage/status/error names,
+  booleans, bounded counts, tool/schema versions, and complete validated Git
+  revisions. Dirty/clean state must be reported honestly.
 - Hashes only where explicitly designed for JSONL runtime stats; never expose
   hashes through Prometheus labels.
 - Safe exception type names, not raw exception messages when they may contain
@@ -1035,5 +1038,8 @@ Never log or export:
 - Search plans, fetched-page URLs/text/excerpts, evidence assessments containing
   content, targeted follow-up queries, or provider response bodies.
 - QQ passwords, QR codes, cookies, tokens, API keys, provider base URLs.
+- Live or rollback `.env` contents, credential environment-variable names,
+  systemd environment values, artifact file contents, local paths derived from
+  identities, release command stdout/stderr, and runtime directory listings.
 - Image URLs, full HTTP responses, stdout/stderr dumps in metrics.
 - Unbounded IDs as Prometheus labels.

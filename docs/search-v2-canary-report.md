@@ -51,14 +51,16 @@
 - Forced fallback primary/assist/local calls: 2/1/1
 - Local fallback route validated: yes
 - Service active and healthy: yes
-- Final v1 selected: yes
+- Phase 6c final v1 selection: yes
 - Final canary disabled: yes
 - Final roles ready: 3/3
 
 ## Rollback
 
 Startup selection was exercised without provider dispatch: explicit v2, explicit v1, and unavailable-v2 fallback.
-The deployed service must finish in v1 mode with group canary disabled.
+This Phase 6c canary deliberately finished on v1 before default cutover. The
+current v2 deployment and artifact rollback evidence is recorded separately in
+`search-v2-cutover-report.md`.
 
 ## Safety
 

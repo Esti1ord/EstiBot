@@ -416,6 +416,11 @@ def test_v1_direct_evidence_rendering_observes_root_facade_formatter(monkeypatch
     import asyncio
 
     bridge = load_bridge_module()
+    bridge.WEB_SEARCH_RUNTIME._config = dataclasses.replace(
+        bridge.WEB_SEARCH_RUNTIME._config,
+        orchestrator="v1",
+        orchestrator_config_status="selected_v1",
+    )
     bridge.WEB_SEARCH_ENABLED = True
 
     class ProviderService:

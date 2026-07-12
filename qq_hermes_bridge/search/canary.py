@@ -203,7 +203,11 @@ def offline_checks(*, evaluator_path: Path) -> list[dict[str, object]]:
     base_route = search_config.SearchProviderConfig("tavily", search_config.DEFAULT_TAVILY_ENDPOINT, existing_slot)
     assist_route = search_config.SearchProviderConfig("anysearch", search_config.DEFAULT_ANYSEARCH_ENDPOINT, existing_slot)
     fallback_route = search_config.SearchProviderConfig("searxng", "http://127.0.0.1:8080/search")
-    base = search_config.SearchConfig(True, base_route, assist_route, 8.0, 5, 600.0, fallback=fallback_route)
+    base = search_config.SearchConfig(
+        True, base_route, assist_route, 8.0, 5, 600.0,
+        fallback=fallback_route, orchestrator="v1",
+        orchestrator_config_status="selected_v1",
+    )
     allow = replace(base, v2_canary_enabled=True, v2_canary_group_ids=frozenset({41}))
     selected = search_config.select_search_orchestrator(allow, group_id=41, v2_available=True)
     rejected = search_config.select_search_orchestrator(allow, group_id=42, v2_available=True)
@@ -522,7 +526,7 @@ def live_service_check(*, timeout: float, base_dir: Path | None = None) -> list[
     active = False
     health_ok = False
     admin_ok = False
-    admin_v1 = False
+    admin_v2 = False
     admin_canary_off = False
     roles_ready = 0
     if restarted:
@@ -542,13 +546,13 @@ def live_service_check(*, timeout: float, base_dir: Path | None = None) -> list[
                     raw = admin.json() if admin.status_code == 200 else {}
                     web = raw.get("web_search") if type(raw) is dict else {}
                     web = web if type(web) is dict else {}
-                    admin_v1 = web.get("orchestrator_mode") == "v1"
+                    admin_v2 = web.get("orchestrator_mode") == "v2"
                     admin_canary_off = web.get("v2_canary_enabled") is False
                     roles_ready = sum(
                         type(web.get(role)) is dict and web[role].get("ready") is True
                         for role in ("primary", "assist", "fallback")
                     )
-                    admin_ok = admin_v1 and admin_canary_off and roles_ready == 3
+                    admin_ok = admin_v2 and admin_canary_off and roles_ready == 3
                     if health_ok and admin_ok:
                         break
             except BaseException:
@@ -575,7 +579,7 @@ def live_service_check(*, timeout: float, base_dir: Path | None = None) -> list[
     ))
     checks.append(_check(
         "service_admin", admin_ok, error="none" if admin_ok else "internal",
-        v1_selected=admin_v1, canary_off_ready=admin_canary_off, role_count=roles_ready,
+        v2_selected=admin_v2, canary_off_ready=admin_canary_off, role_count=roles_ready,
     ))
     return checks
 
@@ -637,12 +641,12 @@ def safe_report(result: Mapping[str, object], *, revision: str, tested_at: str) 
         f"- Forced fallback primary/assist/local calls: {_bounded(forced_fallback.get('primary_calls', 0))}/{_bounded(forced_fallback.get('assist_calls', 0))}/{_bounded(forced_fallback.get('fallback_calls', 0))}",
         f"- Local fallback route validated: {'yes' if forced_fallback.get('loopback_ready') is True else 'no'}",
         f"- Service active and healthy: {'yes' if service_health.get('pass') is True else 'no'}",
-        f"- Final v1 selected: {'yes' if service_admin.get('v1_selected') is True else 'no'}",
+        f"- Final v2 selected: {'yes' if service_admin.get('v2_selected') is True else 'no'}",
         f"- Final canary disabled: {'yes' if service_admin.get('canary_off_ready') is True else 'no'}",
         f"- Final roles ready: {_bounded(service_admin.get('role_count', 0))}/3",
         "", "## Rollback", "",
         "Startup selection was exercised without provider dispatch: explicit v2, explicit v1, and unavailable-v2 fallback.",
-        "The deployed service must finish in v1 mode with group canary disabled.", "",
+        "The deployed service must finish in v2 mode with group canary disabled.", "",
         "## Safety", "",
         "The canary made no model, OneBot, QQ, generation, or shadow requests. This report contains aggregate fixed fields only.",
     ])

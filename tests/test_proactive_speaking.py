@@ -1,4 +1,5 @@
 import asyncio
+import dataclasses
 import importlib.util
 from datetime import date
 from pathlib import Path
@@ -6,11 +7,17 @@ from pathlib import Path
 BRIDGE_PATH = Path(__file__).resolve().parents[1] / "bridge.py"
 
 
-def load_bridge_module():
+def load_bridge_module(*, search_mode=None):
     spec = importlib.util.spec_from_file_location("bridge_under_test", BRIDGE_PATH)
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(module)
+    if search_mode == "v1":
+        module.WEB_SEARCH_RUNTIME._config = dataclasses.replace(
+            module.WEB_SEARCH_RUNTIME._config,
+            orchestrator="v1",
+            orchestrator_config_status="selected_v1",
+        )
     return module
 
 
@@ -450,7 +457,7 @@ def test_proactive_realtime_topic_is_silent_when_required_search_is_disabled(mon
 
 
 def test_proactive_required_search_success_injects_sanitized_evidence_and_sends_once(monkeypatch):
-    bridge = load_bridge_module()
+    bridge = load_bridge_module(search_mode="v1")
     configure_proactive(bridge)
     bridge.PROACTIVE_TRIGGER_THRESHOLD = 1.0
     bridge.PROACTIVE_GROUP_COOLDOWN_SECONDS = 0.0
@@ -691,7 +698,7 @@ def test_proactive_search_evidence_cannot_forge_boundary_or_silent_control(monke
 
 
 def test_proactive_search_service_exception_is_silent_before_generation_and_send(monkeypatch):
-    bridge = load_bridge_module()
+    bridge = load_bridge_module(search_mode="v1")
     configure_proactive(bridge)
     bridge.WEB_SEARCH_ENABLED = True
     bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
@@ -732,7 +739,7 @@ def test_proactive_search_service_exception_is_silent_before_generation_and_send
 
 
 def test_proactive_anysearch_authentication_failure_is_silent(monkeypatch):
-    bridge = load_bridge_module()
+    bridge = load_bridge_module(search_mode="v1")
     configure_proactive(bridge)
     bridge.WEB_SEARCH_ENABLED = True
     bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
@@ -788,7 +795,7 @@ def test_proactive_anysearch_authentication_failure_is_silent(monkeypatch):
 
 
 def test_proactive_required_search_with_insufficient_evidence_is_silent(monkeypatch):
-    bridge = load_bridge_module()
+    bridge = load_bridge_module(search_mode="v1")
     configure_proactive(bridge)
     bridge.WEB_SEARCH_ENABLED = True
     bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0

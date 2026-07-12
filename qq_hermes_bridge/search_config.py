@@ -54,8 +54,8 @@ class SearchConfig:
     page_fetch_max_redirects: int = 3
     page_fetch_max_bytes: int = 512_000
     page_fetch_max_excerpt_chars: int = 1200
-    orchestrator: SearchOrchestratorMode = "v1"
-    orchestrator_config_status: SearchOrchestratorStatus = "selected_v1"
+    orchestrator: SearchOrchestratorMode = "v2"
+    orchestrator_config_status: SearchOrchestratorStatus = "v2_unavailable_fallback_v1"
     v2_canary_enabled: bool = False
     v2_canary_group_ids: frozenset[int] = field(default_factory=frozenset, repr=False)
 
@@ -97,7 +97,7 @@ def _bounded_float(value: object, *, default: float, minimum: float, maximum: fl
 
 
 def _orchestrator_config(value: object) -> tuple[SearchOrchestratorMode, SearchOrchestratorStatus]:
-    normalized = str(value or "v1").strip().casefold()
+    normalized = str(value or "v2").strip().casefold()
     if normalized == "v2":
         return "v2", "v2_unavailable_fallback_v1"
     if normalized == "v1":
@@ -161,7 +161,7 @@ def select_search_orchestrator(
 
 def load_search_config() -> SearchConfig:
     orchestrator, orchestrator_status = _orchestrator_config(
-        os.getenv("WEB_SEARCH_ORCHESTRATOR", "v1")
+        os.getenv("WEB_SEARCH_ORCHESTRATOR", "v2")
     )
     explicit_primary_name = os.getenv("WEB_SEARCH_PRIMARY_PROVIDER")
     legacy_primary_name = str(os.getenv("WEB_SEARCH_PROVIDER", "anysearch") or "anysearch").strip().lower()

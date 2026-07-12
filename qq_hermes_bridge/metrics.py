@@ -77,7 +77,8 @@ _SEARCH_STOP_REASONS = frozenset({
     "disabled", "no_search", "budget_exhausted", "unknown",
 })
 _SEARCH_ORCHESTRATOR_STATUSES = frozenset({
-    "selected_v1", "v2_unavailable_fallback_v1", "invalid_mode_fallback_v1", "unknown",
+    "selected_v1", "selected_v2", "selected_v2_canary",
+    "v2_unavailable_fallback_v1", "invalid_mode_fallback_v1", "unknown",
 })
 
 
@@ -443,14 +444,14 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
             attempts = 0
         _registry.counter(
             "web_search_stage_attempts_total",
-            "Content-safe v1 search stage attempts by fixed stage and outcome.",
+            "Content-safe search stage attempts by fixed stage and outcome.",
             attempts,
             stage=stage,
             outcome=outcome,
         )
         _registry.counter(
             "web_search_stage_observations_total",
-            "Content-safe v1 search stage observations by fixed stage and outcome.",
+            "Content-safe search stage observations by fixed stage and outcome.",
             1,
             stage=stage,
             outcome=outcome,
@@ -459,7 +460,9 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
 
     if stat_name == "web_search_orchestration":
         stop_reason = _enum_label(safe_fields.get("stop_reason"), _SEARCH_STOP_REASONS)
-        mode = _enum_label(safe_fields.get("orchestrator_mode"), frozenset({"v1", "unknown"}))
+        mode = _enum_label(
+            safe_fields.get("orchestrator_mode"), frozenset({"v1", "v2", "unknown"}),
+        )
         selection_status = _enum_label(
             safe_fields.get("orchestrator_status"),
             _SEARCH_ORCHESTRATOR_STATUSES,

@@ -478,11 +478,10 @@ def test_search_config_loads_safe_defaults_and_bounds(monkeypatch):
     assert default.candidate_results == 20
     assert default.page_fetch_enabled is False
     assert default.page_fetch_max_pages == 3
-    assert default.orchestrator == "v1"
-    assert default.orchestrator_config_status == "selected_v1"
+    assert default.orchestrator == "v2"
+    assert default.orchestrator_config_status == "v2_unavailable_fallback_v1"
     assert default.v2_canary_enabled is False
     assert default.v2_canary_group_ids == frozenset()
-
     monkeypatch.setenv("WEB_SEARCH_ENABLED", "true")
     monkeypatch.setenv("WEB_SEARCH_TIMEOUT_SECONDS", "999")
     monkeypatch.setenv("WEB_SEARCH_MAX_RESULTS", "99")
@@ -507,6 +506,21 @@ def test_search_config_loads_safe_defaults_and_bounds(monkeypatch):
 
     monkeypatch.setenv("WEB_SEARCH_TIMEOUT_SECONDS", "nan")
     assert search_config.load_search_config().timeout_seconds == 8.0
+
+
+def test_search_config_typed_defaults_match_loader_cutover_default():
+    config = search_config.SearchConfig(
+        enabled=False,
+        primary=search_config.SearchProviderConfig(
+            "tavily", search_config.DEFAULT_TAVILY_ENDPOINT, "TAVILY_API",
+        ),
+        secondary=None,
+        timeout_seconds=8.0,
+        max_results=5,
+        cache_ttl_seconds=600.0,
+    )
+    assert config.orchestrator == "v2"
+    assert config.orchestrator_config_status == "v2_unavailable_fallback_v1"
 
 
 def test_v2_selector_fails_closed_to_v1_and_canary_is_allowlisted(monkeypatch):

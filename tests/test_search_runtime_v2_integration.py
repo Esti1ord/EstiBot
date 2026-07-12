@@ -43,6 +43,9 @@ def _config(*, mode="v2", canary=False, groups=frozenset()):
         max_results=5,
         cache_ttl_seconds=600.0,
         orchestrator=mode,
+        orchestrator_config_status=(
+            "selected_v1" if mode == "v1" else "v2_unavailable_fallback_v1"
+        ),
         v2_canary_enabled=canary,
         v2_canary_group_ids=groups,
     )

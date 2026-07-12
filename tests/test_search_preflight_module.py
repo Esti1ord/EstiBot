@@ -33,7 +33,7 @@ def test_preflight_reports_only_boolean_count_role_and_selector_state(monkeypatc
     assert result["credential_ready_count"] == 2
     assert result["credential_duplicate_definition_count"] == 0
     assert result["orchestrator"] == {
-        "mode": "v1", "status": "selected_v1", "v2_canary_enabled": True,
+        "mode": "v2", "status": "selected_v2", "v2_canary_enabled": True,
         "v2_canary_group_count": 2,
     }
     assert set(result["roles"]) == {"primary", "assist", "fallback"}

@@ -243,10 +243,11 @@ def level_for_score(results: dict[str, Any], score: int) -> dict[str, Any]:
   and stale provider completions must assert epoch invalidation, bounded cooldown,
   zero unintended probe dispatch, and preservation of the caller's exact safe
   execution summary.
-- Runtime selector tests must cover default v1, explicit v2, allowlisted and
+- Runtime selector tests must cover default v2, explicit v1/v2, allowlisted and
   nonallowlisted canary, unavailable stack, invalid mode before canary, bool/
   numeric-string/container/conversion-hook group IDs, and zero-provider-call
-  startup rollback. Assert deployed final state v1/canary off.
+  startup rollback. Legacy-compatibility tests that require v1 must select it
+  explicitly. Assert deployed final state v2/canary off after cutover.
 - Stack tests must prove exact Tavily/AnySearch/loopback-SearXNG roles, duplicate
   identity rejection, structural availability, env-slot-only startup checks,
   cache/circuit composition, page fetch bounds, and no live startup request or
@@ -353,8 +354,43 @@ def level_for_score(results: dict[str, Any], score: int) -> dict[str, Any]:
 - Completion evidence includes bounded live unified pass, full suite, evaluator,
   compile/diff/Trellis, report leakage scan, service restart/health, preflight
   `3/3` roles + `2/2` credentials + zero duplicates, admin readiness, and final
-  deployed v1/canary-off. This startup rollback is not the later previous-artifact
-  deployment rollback drill.
+  deployed mode required by the active release phase. The Phase 6 report may
+  retain its historical v1/canary-off result; after default cutover the current
+  deployment must finish v2/canary-off. Startup rollback is not the later
+  previous-artifact deployment rollback drill.
+
+### Search v2 Default Cutover and Release Rollback
+
+- The canonical typed config, environment loader, examples, evaluator defaults,
+  metrics allowlists, operations guidance, and production deployment must agree
+  that v2 is the default. Explicit v1 remains only a bounded emergency selector
+  until legacy removal; tests must not inherit it implicitly.
+- The previous release manifest pins one complete immutable Git revision. Its
+  materialized artifact comes only from tracked files and must reject missing,
+  abbreviated, malformed, or mismatched revisions plus unsafe/symlink roots.
+- Never copy live `.env` into a release artifact. The compatible rollback config
+  is a small versioned allowlist with fixed safe values. Reject duplicate keys,
+  unknown keys, overlong input, extra lines, control bytes, shell expansion, and
+  symlinked config paths.
+- The immutable source artifact is never the service working directory. Each
+  drill creates a disposable runtime copy so logs, bytecode, caches, sockets, or
+  other runtime writes cannot mutate the artifact; cleanup removes every copy.
+- Service rollback installation must use exclusive creation and reject existing,
+  replaced, or symlinked systemd drop-ins. Every failure path restores the last
+  verified current service, reloads the manager, removes overrides and temporary
+  files, and verifies the final healthy v2 selection.
+- Startup selector `v2 -> v1 -> v2` and previous artifact/config
+  `v2 -> previous-v1 -> v2` are distinct drills. Selection-only rollback must
+  dispatch zero provider/model/OneBot/QQ calls. Both drills finish with canary
+  disabled and no residual override or temporary runtime directory.
+- Pre-commit evidence is not committed-artifact evidence. After the cutover
+  commit, rerun the full suite, strict evaluator, safe structural canary, service
+  health/preflight/admin checks, and both rollback drills from a clean worktree;
+  regenerate the aggregate report with the committed revision.
+- Release tests must cover path traversal, symlink parents/leaves, existing-file
+  races, partial writes, interrupted restoration, dirty artifact detection,
+  immutable-source mutation, cleanup idempotence, fixed report schema, and zero
+  sensitive/runtime content.
 
 ---
 

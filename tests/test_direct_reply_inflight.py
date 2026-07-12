@@ -1,15 +1,22 @@
 import asyncio
+import dataclasses
 import importlib.util
 from pathlib import Path
 
 BRIDGE_PATH = Path(__file__).resolve().parents[1] / "bridge.py"
 
 
-def load_bridge_module():
+def load_bridge_module(*, search_mode=None):
     spec = importlib.util.spec_from_file_location("bridge_under_test", BRIDGE_PATH)
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(module)
+    if search_mode == "v1":
+        module.WEB_SEARCH_RUNTIME._config = dataclasses.replace(
+            module.WEB_SEARCH_RUNTIME._config,
+            orchestrator="v1",
+            orchestrator_config_status="selected_v1",
+        )
     return module
 
 
@@ -296,7 +303,7 @@ def test_process_direct_reply_intent_can_run_without_queue_wrapper(monkeypatch):
 
 
 def test_direct_search_orchestration_sanitizes_query_and_emits_safe_metadata(monkeypatch):
-    bridge = load_bridge_module()
+    bridge = load_bridge_module(search_mode="v1")
     bridge.WEB_SEARCH_ENABLED = True
     bridge.WEB_SEARCH_MAX_RESULTS = 3
     bridge.WEB_SEARCH_CANDIDATE_RESULTS = 12
@@ -414,7 +421,7 @@ def test_direct_two_turn_event_followup_inherits_only_sanitized_subject(monkeypa
 
 
 def test_direct_search_unknown_failure_uses_fixed_fallback_error_type(monkeypatch):
-    bridge = load_bridge_module()
+    bridge = load_bridge_module(search_mode="v1")
     bridge.WEB_SEARCH_ENABLED = True
     logs = []
     stats = []
@@ -462,7 +469,7 @@ def test_direct_no_search_decision_does_not_execute_provider(monkeypatch):
 
 
 def test_direct_weak_high_risk_evidence_keeps_one_natural_uncertainty_context(monkeypatch):
-    bridge = load_bridge_module()
+    bridge = load_bridge_module(search_mode="v1")
     bridge.WEB_SEARCH_ENABLED = True
 
     class ProviderService:
@@ -490,7 +497,7 @@ def test_direct_weak_high_risk_evidence_keeps_one_natural_uncertainty_context(mo
 
 
 def test_direct_qualified_event_evidence_instructs_answer_with_one_natural_caveat(monkeypatch):
-    bridge = load_bridge_module()
+    bridge = load_bridge_module(search_mode="v1")
     bridge.WEB_SEARCH_ENABLED = True
 
     class ProviderService:
@@ -562,7 +569,7 @@ def test_required_search_failure_produces_one_final_direct_reply(monkeypatch):
 
 
 def test_anysearch_authentication_failure_is_content_safe_and_keeps_natural_direct_fallback(monkeypatch):
-    bridge = load_bridge_module()
+    bridge = load_bridge_module(search_mode="v1")
     configure_bridge(bridge)
     bridge.WEB_SEARCH_ENABLED = True
     logs = []
