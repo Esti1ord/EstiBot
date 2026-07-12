@@ -1278,3 +1278,36 @@ Changed the canonical and deployed search default to v2, added immutable tracked
 ### Next Steps
 
 - None - task complete
+
+
+## Session 39: Remove legacy search v1 runtime
+
+**Date**: 2026-07-13
+**Task**: Remove legacy search v1 runtime
+**Branch**: `main`
+
+### Summary
+
+Deleted the in-process v1 search service, provider adapters, compatibility layer, combined cache, selector and duplicate storage; preserved canonical v2 coverage, passed committed live canary and previous-artifact rollback, and left the service healthy on v2.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `37eedbd` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
