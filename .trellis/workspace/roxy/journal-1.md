@@ -882,3 +882,36 @@ Extracted canonical loopback-only SearXNG provider and completed concrete provid
 ### Next Steps
 
 - None - task complete
+
+
+## Session 27: Search Runtime v2 Phase 3a intent policy
+
+**Date**: 2026-07-12
+**Task**: Search Runtime v2 Phase 3a intent policy
+**Branch**: `main`
+
+### Summary
+
+Extracted pure typed search intent, privacy/date/source/follow-up and subject-memory policy with Phase 7 v1 projections. Independent review fixed date-range ambiguity, English relative days, duplicate facade classification, and CQ source spoofing; 830 tests and 5,000 randomized parity cases pass.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `39424ec` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
