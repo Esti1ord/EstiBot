@@ -170,6 +170,26 @@ def level_for_score(results: dict[str, Any], score: int) -> dict[str, Any]:
   result bounds, field/provenance bounds, repr privacy, import purity, reversal-
   stable provenance/page merge, and proof that private v1 metadata sentinels are
   type-tagged, collision-safe, repr-suppressed, and absent from public outputs.
+- Pure assessment extraction must test exact v1 equality for status, reason,
+  independent/recent/original counts, and follow-up text with an independent
+  pre-extraction oracle over at least 2,000 seeded cases. The canonical path must
+  separately test first-class `missing`, `next_action`, and follow-up purpose.
+- Assessment tests must cover no evidence, zero relevance, source requests,
+  freshness/target-date gaps, high-risk corroboration, qualified current events,
+  numeric and matchup conflicts, unrelated numbers, units/ranges/versions,
+  multi-metric pages, other match days, verified versus failed page excerpts,
+  deterministic >bound shuffles/reversals, and sanitized duplicate follow-ups.
+- Trust/privacy tests must forge malformed dataclass instances and hostile
+  containers for plan, intent, variants, evidence, provenance, page verification,
+  and assessment. Assert fail-closed results, fixed enums/count bounds, no host
+  calendar access, no provider/rank/arrival-order promotion, repr safety, import
+  purity, no recursive follow-up, and no query/URL/evidence/identifier leakage.
+- Compatibility tests must name and isolate the three Phase 7-only exceptions:
+  date-less event assessment uses today, nonempty zero-relevance evidence
+  preserves historical v1 output, and explicit-source requests retain the old
+  no-gate result. Canonical typed tests must prove none leaks into v2 behavior.
+  The lossy five-field v1 assessment may reconstruct historical follow-up policy
+  only inside compat; canonical callers must consume `missing`/`next_action`.
 
 ---
 

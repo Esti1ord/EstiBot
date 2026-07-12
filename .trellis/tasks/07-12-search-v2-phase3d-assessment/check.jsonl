@@ -1,0 +1,5 @@
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Verify pure module ownership and absence of forbidden legacy/runtime imports."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Audit fail-closed behavior, bounded enums/counts, and content-safe failures."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Audit assessment trust, privacy, evidence gates, and no private-context reparsing."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Require independent parity evidence, adversarial tests, and deterministic follow-up coverage."}
+{"file":"docs/search-architecture-refactor-plan.md","reason":"Check the extraction against the approved stopping and targeted follow-up contracts."}

@@ -30,6 +30,7 @@ qq-hermes/
 │   │   ├── policy.py         # pure privacy, intent, date, and subject memory
 │   │   ├── planner.py        # pure typed intent -> bounded retrieval plan
 │   │   ├── ranking.py        # pure typed normalize/dedupe/rank/provenance merge
+│   │   ├── assessment.py     # pure typed sufficiency/conflict/follow-up policy
 │   │   ├── compat.py         # explicit v1 adapters; removed in Phase 7
 │   │   ├── runtime.py        # v1-backed facade during migration
 │   │   └── providers/
@@ -271,6 +272,26 @@ WEB_SEARCH_RUNTIME: SearchRuntime
   preserves every `SearchEvidence` field, including hidden provider/page/date/
   original metadata and historical bounds; its old provider-rank duplicate tie
   is isolated to the Phase 7 compatibility seam.
+- `search/assessment.py` is the canonical pure owner of evidence sufficiency,
+  numeric/matchup conflict detection, missing dimensions, next action, and one
+  typed targeted follow-up. It imports only stdlib, contracts, and pure policy/
+  ranking helpers; it never imports runtime, providers, cache, prompts, or
+  `search_service`.
+- Canonical assessment consumes only a revalidated `RetrievalPlan` and bounded
+  typed `Evidence`. It uses the intent's resolved `target_date`; it never reparses
+  the subject or consults the host calendar. Only verified page excerpts may
+  affect sufficiency. Conflict candidates are selected by deterministic content
+  keys before the bound, never by provider arrival order.
+- `EvidenceAssessment.missing` and `.next_action` are authoritative. Follow-up
+  construction consumes those fields, returns at most one unique sanitized
+  `QueryVariant`, and never reconstructs policy from `reason` or invents a date.
+  `search_service.assess_search_evidence` and
+  `build_targeted_followup_query` are Phase 7 projections through `compat.py`.
+  Their named legacy exceptions are date-less event=today, the historical
+  treatment of nonempty zero-relevance evidence, and the absence of an explicit-
+  source answer-slot gate; all disappear with v1. Because the five-field v1
+  assessment has no `missing`/`next_action`, only this seam may reconstruct the
+  historical follow-up policy needed for exact text parity.
 - `qq_hermes_bridge.runtime.WEB_SEARCH_RUNTIME` is the one production facade
   global. Direct, proactive, subject-memory, evidence-formatting, and admin
   paths observe a root `bridge.WEB_SEARCH_RUNTIME` replacement.
@@ -294,6 +315,12 @@ WEB_SEARCH_RUNTIME: SearchRuntime
 | Provider result spoofs provenance/page flags | Adapter overwrites/discards them; only bridge-supplied metadata enters v2 contracts |
 | Whole-response adaptation omits an explicit trust decision | Fail closed and discard provider-authored provenance/page/original/date/rank flags |
 | Duplicate URL arrives through two routes | One evidence item retains both immutable provenance records |
+| Typed event intent has no `target_date` | Assessment leaves the date unresolved; it never substitutes host-local today |
+| Evidence is nonempty but none is relevant to the answer slot | Canonical result is `insufficient/answer_slot_mismatch`, missing `answer_slot`, next action `assist` |
+| Source answer slot has no bridge-computed original source | Canonical result is `insufficient/source_needs_original`, missing `original_source`, next action `assist` |
+| Page verification is failed/unattempted | Its excerpt cannot affect relevance, freshness, conflicts, or sufficiency |
+| More conflict candidates arrive than the inspection bound | Deterministic content-key selection produces the same result under reversal/shuffle |
+| Typed follow-up has no operational target date | It may request “official/latest” but must not fabricate a calendar date |
 | Contract is logged with `repr()` | Query, URL, evidence, provider key, plan ID, and caller keys are absent |
 | v1 response is round-tripped | Every public request/response/evidence/stage-summary field needed by v1 behavior is preserved |
 
@@ -303,11 +330,15 @@ WEB_SEARCH_RUNTIME: SearchRuntime
   direct, proactive, admin, subject-memory, and evidence-formatting paths.
 - Good: adapt a provider response without a trust override and discard all
   provider-authored rank/date/page/original/provenance flags.
+- Good: assess a typed current intent only from its injected date metadata and
+  create one follow-up from explicit missing dimensions.
 - Base: the default facade delegates to v1 with identical calls, cache results,
   assessments, prompt context, and visible reply behavior.
 - Bad: capture `_search_subject_memory` at facade construction, truncate raw turn
   text to the outbound-query limit before v1 policy, or default a response-level
   adapter to trusted metadata.
+- Bad: infer today inside assessment, use failed page text, inspect the first N
+  arrivals for conflicts, or derive follow-up behavior again from `reason`.
 
 ### 6. Tests Required
 
@@ -321,7 +352,10 @@ git diff --check
 Assertions must include a decisive search signal after character 200, root
 subject-memory reassignment, response-level fail-closed metadata adaptation,
 multi-query provenance retention, and root facade replacement across every
-runtime seam.
+runtime seam. Assessment assertions must include zero-relevance and source-slot
+gates, missing operational dates, verified-page-only influence, deterministic
+conflict bounds, sanitized follow-up dedupe, malformed typed objects, and both
+canonical/v1 behavior plus all three named Phase 7 compatibility exceptions.
 
 ### 7. Wrong vs Correct
 

@@ -60,11 +60,11 @@ _PURPOSES = frozenset({"primary", "date", "official", "corroboration", "conflict
 _ROLES = frozenset({"primary", "assist", "fallback"})
 _ASSESSMENTS = frozenset({"sufficient", "qualified", "insufficient", "conflicting"})
 _ASSESSMENT_REASONS = frozenset({
-    "adequate_evidence", "current_event_single_source",
+    "adequate_evidence", "answer_slot_mismatch", "current_event_single_source",
     "current_event_needs_strong_match", "current_event_needs_target_date",
     "current_needs_recent_evidence", "event_matchup_conflict",
     "high_risk_needs_corroboration", "no_evidence", "numeric_conflict",
-    "unknown",
+    "source_needs_original", "unknown",
 })
 _MISSING = frozenset({"answer_slot", "target_date", "original_source", "independent_source", "freshness", "claim_alignment"})
 _NEXT_ACTIONS = frozenset({"stop", "assist", "fallback", "fetch", "targeted_followup", "reply_uncertain"})
@@ -146,6 +146,15 @@ def _planning_facets(value: object) -> frozenset[str]:
         facet for item in value
         if (facet := _text(item, 64).strip().lower()) in _PLANNING_FACETS
     )
+
+
+def _missing_dimensions(value: object) -> frozenset[str]:
+    if not isinstance(value, (tuple, list, set, frozenset)):
+        return frozenset()
+    try:
+        return frozenset(item for item in value if item in _MISSING)
+    except Exception:
+        return frozenset()
 
 
 def _plan_id(value: object) -> str:
@@ -354,9 +363,7 @@ class EvidenceAssessment:
     def __post_init__(self) -> None:
         object.__setattr__(self, "status", _choice(self.status, _ASSESSMENTS, "insufficient"))
         object.__setattr__(self, "reason", _choice(self.reason, _ASSESSMENT_REASONS, "unknown"))
-        object.__setattr__(self, "missing", frozenset(
-            item for item in self.missing if item in _MISSING
-        ))
+        object.__setattr__(self, "missing", _missing_dimensions(self.missing))
         object.__setattr__(self, "next_action", _choice(self.next_action, _NEXT_ACTIONS, "reply_uncertain"))
         for name in ("independent_source_count", "recent_source_count", "original_source_count"):
             object.__setattr__(self, name, _integer(getattr(self, name), default=0, minimum=0, maximum=64))

@@ -7,7 +7,7 @@ import threading
 import time
 from concurrent.futures import Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from typing import Callable, Iterable, Literal, Protocol, Sequence
 
 from qq_hermes_bridge.search import planner as search_planner
@@ -778,240 +778,45 @@ def rank_search_evidence(
     return compat.rank_v1_evidence(evidence, plan, today=today)
 
 
-_NUMBER_WITH_UNIT_RE = re.compile(
-    r"(?<![\w.])(-?\d{1,3}(?:,\d{3})*(?:\.\d+)?|-?\d+(?:\.\d+)?)\s*"
-    r"(%|％|万美元|亿元|万元|人民币|美元|万|亿|元|人|户|次|台|套|家|名|位|倍)(?!\w)",
-    re.IGNORECASE,
-)
-_NUMERIC_CONTEXT_STOPWORDS = frozenset({"最新", "官方", "数据", "显示", "目前", "现在", "大约", "约为"})
-_NUMERIC_SCOPE_RE = re.compile(
-    r"\b(?:19|20|21)\d{2}\b|\bq[1-4]\b|(?:版本|version|v)\s*\d+(?:\.\d+){1,3}",
-    re.IGNORECASE,
-)
-_MATCHUP_RE = re.compile(
-    r"(?i)([A-Za-z0-9][A-Za-z0-9._-]{1,20})\s*(?:vs\.?|v\.?|对阵|迎战|打)\s*"
-    r"([A-Za-z0-9][A-Za-z0-9._-]{1,20})"
-)
-
-
-def _is_time_sensitive(plan: SearchPlan) -> bool:
-    from qq_hermes_bridge.search import compat
-
-    return search_ranking.is_time_sensitive(compat.v1_plan_to_ranking_plan(plan))
-
-
-def _is_original_evidence(item: SearchEvidence, plan: SearchPlan) -> bool:
-    from qq_hermes_bridge.search import compat
-
-    return search_ranking.is_original_evidence(
-        compat._v1_evidence_to_ranking_evidence(item),
-        compat.v1_plan_to_ranking_plan(plan),
-    )
-
-
-def _recent_evidence_count(evidence: Sequence[SearchEvidence], plan: SearchPlan, today: date) -> int:
-    max_age_days = 7 if plan.decision.reason == "volatile" or plan.category == "news" else 30
-    count = 0
-    for item in evidence:
-        published = _evidence_published_date(item, plan=plan, today=today)
-        if published is None:
-            continue
-        age = (today - published).days
-        if 0 <= age <= max_age_days:
-            count += 1
-    return count
-
-
-def _dates_in_text(text: object, plan: SearchPlan, today: date) -> tuple[date, ...]:
-    raw = str(text or "")[:6000]
-    found: list[tuple[int, date]] = []
-    occupied: list[tuple[int, int]] = []
-    for pattern in (_EXPLICIT_DAY_DATE_RE, _COMPACT_DAY_DATE_RE):
-        for match in pattern.finditer(raw):
-            try:
-                parsed = date(*(int(part) for part in match.groups()))
-            except ValueError:
-                continue
-            found.append((match.start(), parsed))
-            occupied.append(match.span())
-    year = _query_year_for_month_day(plan, today)
-    if year is not None:
-        for match in _MONTH_DAY_RE.finditer(raw):
-            if any(start <= match.start() < end for start, end in occupied):
-                continue
-            try:
-                month = int(match.group(1) or match.group(3))
-                day = int(match.group(2) or match.group(4))
-                parsed = date(year, month, day)
-            except ValueError:
-                continue
-            found.append((match.start(), parsed))
-    return tuple(value for _, value in sorted(found, key=lambda item: item[0]))
-
-
-def _event_target_date(plan: SearchPlan, today: date) -> date:
-    query_dates = _dates_in_text(plan.decision.query, plan, today)
-    if query_dates:
-        return query_dates[0]
-    raw = plan.decision.query
-    for marker, offset_days in _RELATIVE_DATE_OFFSETS:
-        if marker in raw:
-            return today + timedelta(days=offset_days)
-    return today
-
-
-def _event_evidence_matches_target(item: SearchEvidence, plan: SearchPlan, today: date) -> bool:
-    target = _event_target_date(plan, today)
-    claim_fields = tuple(str(value or "") for value in (item.title, item.snippet, item.page_excerpt))
-    text = " ".join(claim_fields)
-    matchup_claims = tuple(
-        (field_text, match)
-        for field_text in claim_fields
-        for match in _MATCHUP_RE.finditer(field_text)
-    )
-    if matchup_claims:
-        local_dates = tuple(
-            claim_date
-            for field_text, match in matchup_claims
-            for claim_date in _dates_in_text(
-                field_text[max(0, match.start() - 80):match.end() + 80],
-                plan,
-                today,
-            )
-        )
-        if local_dates:
-            return target in local_dates
-        published = _parse_published_date(item.published_at)
-        if published is not None:
-            return published == target
-        return bool(item.date_pinned_retrieval and _contains_any(text, _EVENT_SCHEDULE))
-    content_dates = _dates_in_text(text, plan, today)
-    if content_dates:
-        return target in content_dates
-    published = _parse_published_date(item.published_at)
-    if published is not None:
-        return published == target
-    if not item.date_pinned_retrieval:
-        return False
-    text = " ".join(str(value or "") for value in (item.title, item.snippet, item.page_excerpt))[:3000]
-    return bool(_contains_any(text, _EVENT_SCHEDULE) and _MATCHUP_RE.search(text))
-
-
-def _numeric_mentions(item: SearchEvidence) -> list[tuple[float, str, set[str], frozenset[str]]]:
-    text = " ".join(str(value or "") for value in (item.title, item.snippet, item.page_excerpt))[:6000]
-    mentions: list[tuple[float, str, set[str], frozenset[str]]] = []
-    for match in _NUMBER_WITH_UNIT_RE.finditer(text):
-        before = text[max(0, match.start() - 3):match.start()]
-        after = text[match.end():min(len(text), match.end() + 16)]
-        # A bounded range is not one asserted point value. Ignore either
-        # endpoint so ranges do not conflict with unrelated point estimates.
-        if re.search(r"(?:[-~～—–至到]\s*)$", before) or re.match(
-            r"\s*(?:[-~～—–至到])\s*-?\d", after,
-        ):
-            continue
-        try:
-            value = float(match.group(1).replace(",", ""))
-        except ValueError:
-            continue
-        unit = match.group(2).replace("％", "%").casefold()
-        start = max(0, match.start() - 60)
-        end = min(len(text), match.end() + 60)
-        context = _search_terms(text[start:end]) - _NUMERIC_CONTEXT_STOPWORDS
-        scope = frozenset(match.group(0).casefold() for match in _NUMERIC_SCOPE_RE.finditer(text[start:end]))
-        # Require enough shared semantic context later; bare price lists and
-        # unrelated figures must not produce a conflict state.
-        if len(context) >= 2:
-            mentions.append((value, unit, context, scope))
-    return mentions[:20]
-
-
-def _has_conservative_numeric_conflict(evidence: Sequence[SearchEvidence]) -> bool:
-    by_site: list[tuple[str, list[tuple[float, str, set[str], frozenset[str]]]]] = []
-    for item in evidence[:8]:
-        site = _site_key(item.url)
-        mentions = _numeric_mentions(item)
-        if site and mentions:
-            by_site.append((site, mentions))
-    for left_index, (left_site, left_mentions) in enumerate(by_site):
-        for right_site, right_mentions in by_site[left_index + 1:]:
-            if left_site == right_site:
-                continue
-            for left_value, left_unit, left_context, left_scope in left_mentions:
-                for right_value, right_unit, right_context, right_scope in right_mentions:
-                    if left_unit != right_unit or math.isclose(left_value, right_value, rel_tol=0.005, abs_tol=0.01):
-                        continue
-                    if left_scope != right_scope:
-                        continue
-                    shared = left_context & right_context
-                    similarity = len(shared) / max(1, len(left_context | right_context))
-                    if len(shared) >= 3 and similarity >= 0.65:
-                        return True
-    return False
-
-
-def _has_conservative_matchup_conflict(
-    evidence: Sequence[SearchEvidence],
-    plan: SearchPlan,
-    today: date,
-) -> bool:
-    if plan.decision.reason != "event_schedule":
-        return False
-    target = _event_target_date(plan, today)
-    pairs_by_site: dict[str, tuple[str, str]] = {}
-    for item in evidence[:8]:
-        site = _site_key(item.url)
-        if not site:
-            continue
-        text = " ".join(str(value or "") for value in (item.title, item.snippet, item.page_excerpt))[:3000]
-        if not _contains_any(text, _EVENT_SCHEDULE):
-            continue
-        for match in _MATCHUP_RE.finditer(text):
-            local_dates = _dates_in_text(text[max(0, match.start() - 80):match.end() + 80], plan, today)
-            if local_dates and target not in local_dates:
-                continue
-            if not local_dates and not _event_evidence_matches_target(item, plan, today):
-                continue
-            pair = tuple(sorted((match.group(1).casefold(), match.group(2).casefold())))
-            pairs_by_site.setdefault(site, pair)
-            break
-    return len(set(pairs_by_site.values())) >= 2
-
-
-def _is_strong_event_evidence(
+def _event_evidence_matches_target(
     item: SearchEvidence,
     plan: SearchPlan,
     today: date,
-    primary_terms: set[str],
 ) -> bool:
-    if _relevance_score(item, primary_terms, primary_terms) >= 0.28:
-        return True
-    if not _event_evidence_matches_target(item, plan, today):
-        return False
-    text = " ".join(str(value or "") for value in (item.title, item.snippet, item.page_excerpt))[:3000]
-    if _MATCHUP_RE.search(text) is None:
-        return False
-    # The collection-level relevance filter has already admitted this item. A
-    # bridge-computed exact-date retrieval plus an explicit matchup is therefore
-    # a strong structural signal even when a terse result omits the event name.
-    # Provider-supplied values are overwritten during SearchPlan execution.
-    if item.date_pinned_retrieval:
-        return True
-    query_entities = {
-        match.group(1).casefold()
-        for match in _LATIN_ENTITY_RE.finditer(plan.decision.query)
-        if match.group(1).casefold() not in _LATIN_ENTITY_STOPWORDS
-        and any(character.isalpha() for character in match.group(1))
-    }
-    evidence_entities = {
-        match.group(1).casefold()
-        for match in _LATIN_ENTITY_RE.finditer(text)
-        if any(character.isalpha() for character in match.group(1))
-    }
-    if query_entities:
-        return bool(query_entities & evidence_entities)
-    query_cjk = {term for term in primary_terms if re.search(r"[\u3400-\u9fff]", term)}
-    evidence_cjk = {term for term in _search_terms(text) if re.search(r"[\u3400-\u9fff]", term)}
-    return len(query_cjk & evidence_cjk) >= 2
+    """Phase 7 projection of the canonical target-date predicate."""
+    from qq_hermes_bridge.search import assessment as canonical_assessment
+    from qq_hermes_bridge.search import compat
+
+    return canonical_assessment.event_evidence_matches_target(
+        compat._v1_evidence_to_ranking_evidence(item),
+        compat.v1_plan_to_assessment_plan(plan, today=today),
+        today=today,
+        trust_bridge_metadata=True,
+    )
+
+
+def _dates_in_text(text: object, plan: SearchPlan, today: date) -> tuple[date, ...]:
+    """Phase 7 projection of canonical evidence-date parsing."""
+    from qq_hermes_bridge.search import assessment as canonical_assessment
+    from qq_hermes_bridge.search import compat
+
+    return canonical_assessment.dates_in_text(
+        text,
+        compat.v1_plan_to_assessment_plan(plan, today=today),
+        today=today,
+    )
+
+
+def _event_target_date(plan: SearchPlan, today: date) -> date:
+    """Phase 7 projection of the canonical typed event target date."""
+    from qq_hermes_bridge.search import assessment as canonical_assessment
+    from qq_hermes_bridge.search import compat
+
+    target = canonical_assessment.event_target_date(
+        compat.v1_plan_to_assessment_plan(plan, today=today),
+        today=today,
+    )
+    return target if target is not None else today
 
 
 def assess_search_evidence(
@@ -1020,56 +825,10 @@ def assess_search_evidence(
     *,
     today: date | None = None,
 ) -> EvidenceAssessment:
-    """Apply conservative, provider-neutral sufficiency rules."""
-    items = tuple(item for item in evidence if isinstance(item, SearchEvidence))
-    primary_terms = _search_terms(plan.decision.query)
-    relevant_items = tuple(
-        item for item in items
-        if _relevance_score(item, primary_terms, primary_terms) >= 0.12
-    )
-    current_date = today or date.today()
-    event_items = tuple(
-        item for item in relevant_items
-        if _event_evidence_matches_target(item, plan, current_date)
-    ) if plan.decision.reason == "event_schedule" else relevant_items
-    assessment_items = event_items if plan.decision.reason == "event_schedule" else relevant_items
-    assessment_sites = {_site_key(item.url) for item in assessment_items if _site_key(item.url)}
-    originals = sum(1 for item in assessment_items if _is_original_evidence(item, plan))
-    recent = (
-        len(event_items)
-        if plan.decision.reason == "event_schedule"
-        else _recent_evidence_count(assessment_items, plan, current_date)
-    )
-    strong_relevant = sum(
-        1 for item in assessment_items
-        if (
-            _is_strong_event_evidence(item, plan, current_date, primary_terms)
-            if plan.decision.reason == "event_schedule"
-            else _relevance_score(item, primary_terms, primary_terms) >= 0.28
-        )
-    )
-    common = {
-        "independent_source_count": len(assessment_sites),
-        "recent_source_count": recent,
-        "original_source_count": originals,
-    }
-    if not items:
-        return EvidenceAssessment("insufficient", "no_evidence", **common)
-    if _has_conservative_numeric_conflict(items):
-        return EvidenceAssessment("conflicting", "numeric_conflict", **common)
-    if _has_conservative_matchup_conflict(relevant_items, plan, current_date):
-        return EvidenceAssessment("conflicting", "event_matchup_conflict", **common)
-    if plan.decision.reason == "high_risk_metric" and originals < 1 and len(assessment_sites) < 2:
-        return EvidenceAssessment("insufficient", "high_risk_needs_corroboration", **common)
-    if plan.decision.reason == "event_schedule" and not event_items:
-        return EvidenceAssessment("insufficient", "current_event_needs_target_date", **common)
-    if plan.decision.reason == "event_schedule" and strong_relevant < 1:
-        return EvidenceAssessment("insufficient", "current_event_needs_strong_match", **common)
-    if _is_time_sensitive(plan) and recent < 1:
-        return EvidenceAssessment("insufficient", "current_needs_recent_evidence", **common)
-    if plan.decision.reason == "event_schedule" and strong_relevant >= 1 and originals < 1 and len(assessment_sites) < 2:
-        return EvidenceAssessment("qualified", "current_event_single_source", **common)
-    return EvidenceAssessment("sufficient", "adequate_evidence", **common)
+    """Phase 7 projection of canonical typed assessment."""
+    from qq_hermes_bridge.search import compat
+
+    return compat.assess_v1_evidence(evidence, plan, today=today)
 
 
 def build_targeted_followup_query(
@@ -1078,20 +837,10 @@ def build_targeted_followup_query(
     *,
     today: date | None = None,
 ) -> str:
-    base = sanitize_search_query(plan.decision.query)
-    if not base or assessment.status in {"sufficient", "qualified"}:
-        return ""
-    if assessment.status == "conflicting":
-        suffix = "官方 原始来源 核实 统计口径"
-    elif plan.decision.reason == "high_risk_metric":
-        suffix = "官方数据 原始来源 统计口径"
-    elif _is_time_sensitive(plan):
-        suffix = f"{(today or date.today()).isoformat()} 官方 最新"
-    else:
-        suffix = "官方 原始来源"
-    query = sanitize_search_query(_expanded_query(base, suffix))
-    existing = {item.casefold() for item in plan.queries}
-    return "" if not query or query.casefold() in existing else query
+    """Phase 7 projection of canonical targeted follow-up generation."""
+    from qq_hermes_bridge.search import compat
+
+    return compat.build_v1_targeted_followup_query(plan, assessment, today=today)
 
 
 EvidenceEnricher = Callable[[tuple[SearchEvidence, ...], object, float], tuple[SearchEvidence, ...]]

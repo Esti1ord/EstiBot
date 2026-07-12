@@ -184,8 +184,8 @@ WEB_SEARCH_PAGE_FETCH_MAX_EXCERPT_CHARS=1200
 4. AnySearch 匿名访问能力属于上游策略，可能随时变化。若上游返回注册/凭据引导而不是搜索结果，bridge 只记固定的 `authentication_required` 状态，不解析、保存、重试或使用其中任何值。生产环境可配置自己的 `ANYSEARCH_API_KEY`；没有 key 时匿名搜索可能可用，也可能安全失败，两种情况都不影响 Tavily 或 SearXNG。旧的 `WEB_SEARCH_PROVIDER/ENDPOINT/API_KEY_ENV` 仍作为 primary、`WEB_SEARCH_SECONDARY_*` 仍作为 assist 的迁移别名读取。
 5. 每条查询最多先召回 `WEB_SEARCH_CANDIDATE_RESULTS` 条候选，所有查询和 provider 的候选结果由纯 `search/ranking.py` 统一规范化 tracking URL、去重并合并桥接层验证过的多条 provenance；页面验证始终保持为独立记录。排序只看查询相关性、时效性、桥接层重算的原始来源权威性、来源独立性和内容完整度，再稳定做域名多样化，不给 provider 名称、角色、分数或到达顺序加成；最终只有 `WEB_SEARCH_MAX_RESULTS` 条证据能进入提示词。
 6. `WEB_SEARCH_PAGE_FETCH_ENABLED` 默认关闭。显式启用后只抓排名最高的 2～4 页，并与搜索、一次补搜共享原来的总时限。抓取仅允许公共 HTTP(S)：DNS 返回的全部地址都必须是 global，连接会 pin 到已验证地址；每次跳转重新校验，并限制跳转次数、HTML content type、下载字节和正文摘录长度。脚本、样式和页面里的指令不会执行，正文始终只是不可信证据。
-7. 即使页面抓取关闭，也会对 snippet 做保守证据评估。高风险数字需要一个原始/官方来源或两个独立域名；“最新/当前”问题需要带近期日期的证据。只有同单位、语境高度相似且来自独立域名的数值差异才标成冲突，避免把无关数字误判为冲突。
-8. 首轮证据不足或冲突时，bridge 最多生成一条再次脱敏的定向查询，在同一总 deadline 的预留时间里补搜一次，然后重新排序、抓取和评估；不会递归搜索。
+7. 即使页面抓取关闭，纯 `search/assessment.py` 也会根据 typed intent 和已排名 evidence 做保守评估，并输出固定的 `status/reason/missing/next_action`。高风险数字需要一个桥接层重算的原始来源或两个独立域名；“最新/当前”问题需要近期证据；当天赛程只接受目标日期附近的明确对阵。provider 名称、角色、分数、排名、返回顺序、重复检索路径和伪造的 original/page/date 标记都不能把弱证据提升为充分证据。
+8. 只有 `missing` 明确指出日期、原始来源、独立佐证或冲突对齐缺口时，`search/assessment.py` 才最多生成一条 typed 定向查询；purpose 固定为 `date/official/corroboration/conflict_resolution`，会拒绝已有查询和递归 follow-up。v1 兼容入口暂时保持旧补搜文本与调用次数，Phase 7 与旧编排一起删除。
 9. 内部 `[S1]` 等标签只帮助模型对齐事实。搜索成功后的最终输出还会经过独立的自然回复策略：删除内部编号/边界、搜索计划和 provider 话术、报告式开头、模型自行生成的 URL 与来源清单。普通 QQ 回复直接用一到三段短口语说结论，不显示“根据搜索结果”之类套话。
 10. 用户明确索要出处，或证据充分的高风险回答确实给出具体数字时，direct 最多追加一个由 bridge 从本次真实 evidence 中选择并重新验证的链接。优先原始来源、成功抓取过的页面和高排名结果，去除 fragment/tracking 参数；私网、带凭证、异常端口、secret query 或过长 URL 不会发送。证据不足/冲突时不为满足索源请求而硬附链接，proactive 永不附链接。最终字符上限同时计算 CQ reply、`REPLY_PREFIX`、正文和链接，截断不会留下半个 URL 或只有前缀的空答案。
 11. 模型只生成一条最终答案；required search 失败时 direct 回复简短说明不确定，proactive 保持沉默。主动发言所需证据不足或冲突时同样在模型调用前静默。

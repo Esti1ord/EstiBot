@@ -12,6 +12,7 @@ from typing import Iterable, Mapping
 
 from qq_hermes_bridge import search_service as v1
 
+from . import assessment as canonical_assessment
 from . import planner, policy, ranking
 from .contracts import (
     Evidence,
@@ -315,6 +316,122 @@ def v1_plan_to_ranking_plan(plan: v1.SearchPlan) -> RetrievalPlan:
     )
 
 
+def v1_plan_to_assessment_plan(
+    plan: v1.SearchPlan,
+    *,
+    today: date | None = None,
+) -> RetrievalPlan:
+    """Project an already-decided v1 plan into typed assessment semantics."""
+    current_date = today if type(today) is date else date.today()
+    intent = v1_plan_to_intent(
+        plan,
+        operational_date=current_date,
+        raw_text=plan.decision.query,
+    )
+    if intent.reason == "event_schedule" and intent.target_date is None:
+        # Named Phase 7 compatibility behavior: the old assessment treated a
+        # date-less event as today. Canonical typed assessment never does.
+        intent = replace(intent, target_date=current_date)
+    # The five-field v1 assessment never enforced an explicit-source answer
+    # slot. Keep that historical exception isolated to this Phase 7 wrapper.
+    if intent.source_requested or intent.answer_slot == "source":
+        intent = replace(intent, source_requested=False, answer_slot="general")
+    variants = tuple(
+        QueryVariant(
+            variant_id=f"q{index}",
+            text=query,
+            purpose="primary",
+            language="en" if query.isascii() else "zh",
+            target_date=intent.target_date if intent.reason == "event_schedule" else None,
+        )
+        for index, query in enumerate(plan.queries, start=1)
+        if isinstance(query, str) and query
+    )
+    return RetrievalPlan(
+        plan_id="v1-assessment",
+        intent=intent,
+        variants=variants,
+        budget=RetrievalBudget(
+            total_seconds=plan.total_budget_seconds,
+            max_candidates=plan.candidate_results,
+            max_prompt_evidence=plan.max_results,
+        ),
+        category=plan.category,
+    )
+
+
+def assess_v1_evidence(
+    evidence: Iterable[v1.SearchEvidence],
+    plan: v1.SearchPlan,
+    *,
+    today: date | None = None,
+) -> v1.EvidenceAssessment:
+    """Phase 7 lossless wrapper around canonical typed assessment."""
+    compatibility_today = today if type(today) is date else date.today()
+    typed_items: list[Evidence] = []
+    try:
+        for index, item in enumerate(evidence):
+            if index >= 200:
+                break
+            if isinstance(item, v1.SearchEvidence):
+                typed_items.append(_v1_evidence_to_ranking_evidence(item))
+    except Exception:
+        typed_items = []
+    assessed = canonical_assessment.assess_evidence(
+        tuple(typed_items),
+        v1_plan_to_assessment_plan(plan, today=compatibility_today),
+        today=compatibility_today,
+        trust_bridge_metadata=True,
+        legacy_empty_relevance_compatibility=True,
+    )
+    projected = v2_assessment_to_v1(assessed)
+    assert projected is not None
+    return projected
+
+
+def build_v1_targeted_followup_query(
+    plan: v1.SearchPlan,
+    assessment: v1.EvidenceAssessment,
+    *,
+    today: date | None = None,
+) -> str:
+    """Preserve exact historical text while delegating construction to v2."""
+    typed_plan = v1_plan_to_assessment_plan(plan, today=today)
+    typed_assessment = v1_assessment_to_v2(assessment)
+    if typed_assessment is None or assessment.status in {"sufficient", "qualified"}:
+        return ""
+    if assessment.status == "conflicting":
+        missing = frozenset({"claim_alignment", "independent_source"})
+    elif plan.decision.reason == "high_risk_metric":
+        missing = frozenset({"original_source", "independent_source"})
+    elif ranking.is_time_sensitive(typed_plan):
+        missing = frozenset({"freshness"})
+        compatibility_date = today if type(today) is date else date.today()
+        typed_plan = replace(
+            typed_plan,
+            intent=replace(typed_plan.intent, target_date=compatibility_date),
+        )
+    else:
+        missing = frozenset({"original_source"})
+    followup = canonical_assessment.build_targeted_followup(
+        typed_plan,
+        replace(
+            typed_assessment,
+            missing=missing,
+            next_action="targeted_followup",
+        ),
+        today=today,
+    )
+    if followup is None:
+        return ""
+    existing = {
+        query.casefold()
+        for query in plan.queries
+        if isinstance(query, str)
+    }
+    return "" if followup.text.casefold() in existing else followup.text
+
+
 _RANKING_PROJECTION_TIME = datetime(1970, 1, 1, tzinfo=timezone.utc)
 _RANKING_METADATA_PROVIDER = "__qq_hermes_v1_ranking_metadata__"
 
@@ -434,29 +551,21 @@ def rank_v1_evidence(
     )
 
 
-def _assessment_policy(status: str, reason: str) -> tuple[frozenset[str], str]:
-    if status in {"sufficient", "qualified"}:
-        return frozenset(), "stop"
-    if reason in {"current_event_needs_target_date", "current_needs_recent_evidence"}:
-        return frozenset({"target_date", "freshness"}), "targeted_followup"
-    if reason in {"high_risk_needs_corroboration"}:
-        return frozenset({"original_source", "independent_source"}), "assist"
-    if reason in {"numeric_conflict", "event_matchup_conflict"}:
-        return frozenset({"claim_alignment", "independent_source"}), "targeted_followup"
-    if reason == "current_event_needs_strong_match":
-        return frozenset({"answer_slot", "claim_alignment"}), "targeted_followup"
-    return frozenset({"answer_slot"}), "reply_uncertain"
-
-
 def v1_assessment_to_v2(assessment: v1.EvidenceAssessment | None) -> EvidenceAssessment | None:
+    """Lossy Phase 7 projection for callers that only retained the v1 shape.
+
+    Canonical assessment callers keep the authoritative missing dimensions and
+    next action directly.  This adapter cannot reconstruct them from a legacy
+    reason string, so it uses one fixed fail-closed policy.
+    """
     if assessment is None:
         return None
-    missing, next_action = _assessment_policy(assessment.status, assessment.reason)
+    stopped = assessment.status in {"sufficient", "qualified"}
     return EvidenceAssessment(
         status=assessment.status,
         reason=assessment.reason,
-        missing=missing,
-        next_action=next_action,
+        missing=frozenset() if stopped else frozenset({"answer_slot"}),
+        next_action="stop" if stopped else "reply_uncertain",
         independent_source_count=assessment.independent_source_count,
         recent_source_count=assessment.recent_source_count,
         original_source_count=assessment.original_source_count,

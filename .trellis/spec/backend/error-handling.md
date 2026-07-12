@@ -161,6 +161,18 @@ secret value is read only at call time. Canonical provider aliases are
 - Evidence sufficiency and one targeted follow-up share the original SearchPlan
   deadline. Follow-up is non-recursive; a timeout or failure preserves usable
   first-pass evidence and a fixed assessment state.
+- `search/assessment.py` revalidates every typed plan/intent/variant/evidence/
+  assessment field at entry. Forged dataclass instances, hostile containers,
+  missing attributes, invalid dates, and invalid enum values return a bounded
+  fail-closed assessment or no follow-up; they never raise or include content in
+  an error.
+- Assessment never falls back to `date.today()` or host-local time. Missing
+  operational dates remain missing. The temporary v1 projection may inject its
+  historical calendar behavior only inside `search/compat.py`.
+- A nonempty collection is not evidence by itself: no relevant answer-slot item
+  yields `answer_slot_mismatch`; a requested source without a bridge-computed
+  original yields `source_needs_original`. Failed/unattempted page excerpts are
+  ignored, and conflict bounding is deterministic rather than arrival-ordered.
 - Required direct search failure yields an uncertainty/clarification response;
   required proactive search failure yields silence.
 - Direct insufficient/conflicting evidence yields one natural uncertainty or

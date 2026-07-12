@@ -502,6 +502,22 @@ Environment keys:
   recent dated evidence. Numeric contradiction detection requires the same unit,
   highly similar context, different values, and independent domains, preferring
   false negatives over unrelated-number false positives.
+- Canonical assessment returns a typed `EvidenceAssessment` whose `missing` and
+  `next_action` are the routing contract. Fixed notable pairs include:
+  `answer_slot_mismatch` → `{answer_slot}`/`assist`,
+  `source_needs_original` → `{original_source}`/`assist`, date/freshness gaps →
+  `targeted_followup`, corroboration gaps → `assist`, and sufficient/qualified →
+  `stop`. Later orchestration must consume these fields directly rather than map
+  the reason string a second time.
+- Assessment uses only the `SearchIntent.target_date` resolved by policy. It
+  never reparses the sanitized subject and never defaults an absent date to the
+  host calendar. Only `PageVerification(status="verified")` excerpts may affect
+  assessment; search snippets remain ordinary untrusted bounded evidence.
+- Numeric conflicts are computed only among relevant evidence, skip ambiguous
+  same-unit multi-metric alignments, and require aligned scopes. Matchup dates
+  bind to the nearest punctuation-local claim; versions, years, and numeric
+  ranges are not teams. Candidate bounds use stable content keys so provider
+  arrival order cannot change a conflict outcome.
 - Event-date matching associates dates with the local matchup claim, not every
   unrelated calendar date on a fetched page. An explicit different date beside
   the matchup rejects the claim. When an engine omits dates, bridge-computed
@@ -511,6 +527,11 @@ Environment keys:
 - An insufficient/conflicting first pass may produce exactly one separately
   sanitized targeted follow-up query. Search, rerank, optional fetch, and
   reassessment remain inside the original deadline and never recurse.
+- The canonical follow-up is a typed `QueryVariant` built only from explicit
+  missing dimensions plus the already sanitized subject and optional typed
+  target date. It must reject duplicates after sanitization/case folding, never
+  invent today's date, and choose a fixed purpose (`date`, `official`,
+  `corroboration`, or `conflict_resolution`).
 - Sanitization should preserve plausible public `YYYYMMDD` dates and email
   addresses to avoid unnecessary semantic loss.
 - Evidence URLs must be public HTTP(S), contain no credentials, whitespace,
