@@ -36,7 +36,7 @@ def health_response(
         return {"ok": True}
     return {
         "ok": True,
-        "target_group_id": target_group_id,
+        "target_group_configured": bool(target_group_id),
         "allowed_group_count": len(allowed_group_ids),
         "bot_qq_configured": bool(bot_qq),
         "onebot_http_configured": bool(onebot_http_url),

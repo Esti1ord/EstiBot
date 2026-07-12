@@ -164,7 +164,10 @@ def test_admin_state_json_shape_includes_runtime_model_and_context_overview():
     assert state["ok"] is True
     assert state["runtime"]["status"] == "running"
     assert state["selected_group_id"] == group_id
-    assert state["runtime"]["target_group_id"] == group_id
+    assert state["runtime"]["target_group_configured"] is True
+    assert "target_group_id" not in state["runtime"]
+    assert "pid" not in state["runtime"]
+    assert "started_at" not in state["runtime"]
     assert state["model_routing"]["primary"]["model"] == "gpt-5.4"
     assert state["model_routing"]["primary"]["provider"] == "custom"
     assert state["model_routing"]["text_backend"] == "Direct HTTP API"

@@ -379,6 +379,12 @@ WEB_SEARCH_RUNTIME: SearchRuntime
 - `qq_hermes_bridge.runtime.WEB_SEARCH_RUNTIME` is the one production facade
   global. Direct, proactive, subject-memory, evidence-formatting, and admin
   paths observe a root `bridge.WEB_SEARCH_RUNTIME` replacement.
+- Passive runtime identity is removed at both source and sink. `bridge_start`
+  emits no PID/target group ID; `runtime.log` recursively strips identifier
+  aliases before ordinary journal output; runtime stats/search stats omit group
+  IDs; detailed health and the admin `runtime` block expose only configured/count/
+  uptime/feature state. Authenticated explicit group-selection/memory/config
+  controls remain group-scoped and are not passive observability.
 - `WEB_SEARCH_SERVICE`, `WEB_SEARCH_PROVIDER`, `WEB_SEARCH_PAGE_FETCHER`,
   `_search_subject_memory`, `orchestrate_search`,
   `orchestrate_direct_search`, and `format_search_evidence` remain explicit
@@ -442,6 +448,10 @@ WEB_SEARCH_RUNTIME: SearchRuntime
 | Page fetcher throws or returns malformed data | Convert to fixed failed `PageVerification`; no exception or content crosses the typed boundary |
 | Admin builder/stack status contains URLs, queries, timestamps, bodies, or hostile containers | Reconstruct only the fixed safe facade schema and discard everything else |
 | Evidence context cap is 240 characters | Retain exactly one bridge-owned start marker and one end marker |
+| Fresh runtime/root bridge import emits `bridge_start` | No PID or raw group identifier appears in fields or rendered log; configured/count fields remain |
+| Detailed authenticated health is requested | Return target configured boolean and allowed count, never target/allowed IDs or PID |
+| Passive admin runtime state is built | Omit PID, started-at process timestamp, and target group ID; retain status/uptime/count/features |
+| Authenticated operator explicitly selects a group for admin/memory control | Preserve the requested group-scoped control behavior; do not confuse it with passive summary logging |
 | Contract is logged with `repr()` | Query, URL, evidence, provider key, plan ID, and caller keys are absent |
 | v1 response is round-tripped | Every public request/response/evidence/stage-summary field needed by v1 behavior is preserved |
 

@@ -1,0 +1,5 @@
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Audit all passive identifier surfaces and default/opt-in metrics separation."}
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Verify bridge import/exec globals and passive admin/runtime ownership remain compatible."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Check public/detailed health and admin fail safely without identifiers."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Require adversarial sanitizer/import/admin/health/full regression evidence."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Review identifier flow across runtime, JSONL, metrics, health, and admin boundaries."}

@@ -17,6 +17,13 @@ Both outputs must avoid raw chat content, prompts, model outputs, OCR text,
 search plans/queries/evidence, URLs, tokens, cookies, user identifiers, and full
 provider responses.
 
+Passive runtime observability also forbids raw group/process/thread identity.
+`bridge_start`, ordinary bridge JSON/journal logs, runtime stats, search stats,
+detailed health, and the passive admin runtime summary may use booleans, counts,
+buckets, fixed enums, uptime, and module-minted safe hashes only; they must not
+emit group/target/selected/allowed IDs, PID/PPID/process/thread/native/worker IDs,
+handles, UUIDs, keys, or identifier values embedded in field names.
+
 ---
 
 ## Structured Logging
@@ -27,6 +34,11 @@ provider responses.
   filter unsafe fields.
 - Content analysis logs are separate and sensitive; do not mix them with runtime
   stats or Prometheus metrics.
+- Route ordinary bridge JSON/journal records through
+  `runtime_stats.sanitize_passive_identifiers()` at the shared `runtime.log`
+  boundary. This sanitizer is identifier-only so existing non-identifier log
+  semantics remain intact. The explicitly enabled sensitive content-analysis
+  append path is separate and must not be silently routed through it.
 - `direct_reply_result` may include direct fast/strong-lane booleans and
   low-cardinality labels such as `direct_model_profile=standard|strong` and
   `direct_model_override=true|false`. These fields must not include raw model
@@ -179,6 +191,13 @@ Metric contracts:
 | Provider returns a SearchResponse subclass/forged summary | Ignore its cost metadata |
 | Trusted cache/coalesced hit | Emit `cache_hit` with zero attempts/cost; do not expose key or hit kind beyond the fixed outcome |
 | Untrusted copied/pickled/forged cache response | Treat as an ordinary untrusted provider response, never a cache hit |
+| Startup record is emitted | Include `target_group_configured` and `allowed_group_count`; omit PID and all raw group IDs |
+| Runtime field key is `group_id`, `allowed_ids`, `group_uuid`, `threadNumber`, `tid`, `process_handle`, `workerId`, or a case/punctuation variant | Drop it recursively |
+| Field name embeds the raw identity such as `group_975688631` | Drop it |
+| Mapping key is a `str` subclass or non-string object | Do not invoke/coerce it; drop the field |
+| `interaction_id` or `user_hash` contains arbitrary text | Drop it; accept only the exact module-minted lowercase hex shape |
+| Ordinary passive nested log contains an identifier alias | Remove that field recursively before `logging_utils.log` |
+| Default Prometheus group-label setting is false | Omit `group_id`; explicit opt-in remains metrics-only and does not relax JSONL/admin rules |
 | Open/half-open circuit rejects admission | Record only fixed failure/outcome and zero attempt/cost; never emit route or cooldown timestamp |
 
 ### 5. Good/Base/Bad Cases
@@ -192,6 +211,9 @@ Metric contracts:
   image URLs, or unbounded IDs as labels.
 - Bad: place provider names, credential environment names, endpoint identities,
   arrays, or raw selector values in search telemetry.
+- Bad: pseudonymize an unnecessary passive group ID, trust a key's `__str__`,
+  allow `group_uuid` because it is nonnumeric, or clean runtime_stats while
+  leaving the ordinary bridge journal unsanitized.
 
 ### 6. Tests Required
 
@@ -203,6 +225,12 @@ Metric contracts:
   - search stages, stop reasons, selector states, and local credit-equivalent
     attempts accept only their explicit allowlists.
   - `/metrics` returns plaintext when enabled and 404 when disabled.
+- Runtime privacy tests must fresh-import both `qq_hermes_bridge.runtime` and the
+  root `bridge.py` exec/global module with sentinel PID/group values; capture
+  startup and rendered logs and assert no sentinel/identifier field survives.
+  Add nested/case/punctuation/field-name/hostile-key alias matrices, safe-hash
+  shape tests, detailed health/admin passive shapes, active group-control parity,
+  and default-off versus explicit metrics opt-in coverage.
 - Runtime validation:
   ```bash
   ./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py scripts/sync_people_from_qqdocs.py

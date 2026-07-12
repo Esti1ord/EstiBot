@@ -74,7 +74,8 @@ def test_health_is_minimal_without_auth_and_detailed_with_auth():
 
     assert public == {"ok": True}
     assert detailed["ok"] is True
-    assert detailed["target_group_id"] == bridge.TARGET_GROUP_ID
+    assert detailed["target_group_configured"] is True
     assert detailed["allowed_group_count"] == len(bridge.ALLOWED_GROUP_IDS)
+    assert "target_group_id" not in detailed
     assert "allowed_group_ids" not in detailed
     assert "onebot_http_url" not in detailed

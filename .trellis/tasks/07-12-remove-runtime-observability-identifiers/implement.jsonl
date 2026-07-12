@@ -1,0 +1,5 @@
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Passive runtime JSONL/Prometheus privacy, startup fields, and group-label opt-in contract."}
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Runtime/admin ownership and bridge exec/import compatibility."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Health/admin safe diagnostic failure behavior and content-safe fallbacks."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Import capture, sanitizer adversarial tests, admin/health compatibility, and full verification."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Cross-layer privacy checklist for identifiers moving from runtime into logs/admin/metrics."}

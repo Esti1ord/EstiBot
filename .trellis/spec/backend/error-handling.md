@@ -254,6 +254,14 @@ secret value is read only at call time. Canonical provider aliases are
 - Facade admin/status and observer inputs are rebuilt from allowlisted scalar
   fields. Hostile legacy builders, stack mappings, containers, endpoints, query/
   evidence/body text, absolute circuit times, and identifiers are discarded.
+- Public health remains exactly `{"ok": true}`. Authenticated detailed health
+  fails safely to configured/count/boolean diagnostics and never includes target
+  group ID, allowed IDs, PID, endpoint, or token. Passive admin runtime summary
+  follows the same identifier-free rule.
+- Runtime identifier sanitizers use exact built-in dict/string/scalar handling,
+  bounded depth/entry counts, and recursive alias rejection. Hostile key
+  subclasses, numeric keys, conversion hooks, nested objects, and malformed hash
+  values are dropped rather than coerced or logged.
 - Required direct search failure yields an uncertainty/clarification response;
   required proactive search failure yields silence.
 - Direct insufficient/conflicting evidence yields one natural uncertainty or

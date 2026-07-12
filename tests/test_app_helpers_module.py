@@ -19,7 +19,7 @@ def test_detailed_health_response_avoids_endpoint_and_group_list_details():
         detailed=True,
     ) == {
         "ok": True,
-        "target_group_id": 2,
+        "target_group_configured": True,
         "allowed_group_count": 3,
         "bot_qq_configured": True,
         "onebot_http_configured": True,

@@ -348,7 +348,7 @@ _text_http_client: httpx.Client | None = None
 
 
 def log(obj: Any) -> None:
-    logging_utils.log(obj, log_file=LOG_FILE)
+    logging_utils.log(runtime_stats.sanitize_passive_identifiers(obj), log_file=LOG_FILE)
 
 
 def observe_prometheus_stat(stat: str, fields: dict[str, Any]) -> None:
@@ -4151,9 +4151,8 @@ if CONTEXT_PERSIST_ENABLED:
     load_context_cache()
 runtime_stat(
     "bridge_start",
-    pid=os.getpid(),
     allowed_group_count=len(ALLOWED_GROUP_IDS),
-    target_group_id=TARGET_GROUP_ID,
+    target_group_configured=bool(TARGET_GROUP_ID),
     runtime_stats_enabled=RUNTIME_STATS_ENABLED,
     prometheus_enabled=PROMETHEUS_ENABLED,
     prometheus_group_id_label_enabled=PROMETHEUS_INCLUDE_GROUP_ID_LABEL,
@@ -4485,10 +4484,8 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         "selected_group_id": selected_group_id,
         "runtime": {
             "status": "running",
-            "pid": os.getpid(),
-            "started_at": datetime.fromtimestamp(_runtime_started_at).isoformat(timespec="seconds"),
             "uptime_seconds": max(0, int(now - _runtime_started_at)),
-            "target_group_id": TARGET_GROUP_ID,
+            "target_group_configured": bool(TARGET_GROUP_ID),
             "allowed_group_count": len(ALLOWED_GROUP_IDS),
             "context_persist_enabled": CONTEXT_PERSIST_ENABLED,
             "runtime_stats_enabled": RUNTIME_STATS_ENABLED,

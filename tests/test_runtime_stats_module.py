@@ -34,6 +34,7 @@ def test_safe_event_record_excludes_raw_message_and_sender_names():
     assert record["segment_types"] == {"reply": 1, "at": 1, "text": 1, "image": 1}
     assert record["has_non_text"] is True
     assert record["user_hash"] == runtime_stats.safe_user_hash(456, salt="salt")
+    assert "group_id" not in record
 
 
 def test_safe_user_hash_is_stable_and_salted():
@@ -91,7 +92,7 @@ def test_sanitize_stat_fields_drops_unsafe_keys_and_keeps_safe_scalars():
     rendered = repr(stat)
     assert stat["type"] == "runtime_stat"
     assert stat["stat"] == "route_decision"
-    assert stat["group_id"] == 123
+    assert "group_id" not in stat
     assert "secret" not in rendered
     assert "message" not in stat
     assert "reply_text" not in stat
@@ -106,11 +107,140 @@ def test_sanitize_stat_fields_drops_unsafe_keys_and_keeps_safe_scalars():
     assert stat["segment_types"] == {"text": 1, "image": 2}
 
 
+def test_sanitize_stat_fields_drops_identifier_aliases_at_every_nested_level():
+    stat = runtime_stats.sanitize_stat_fields(
+        "hostile_identifiers",
+        {
+            "GROUP_ID": 101,
+            "targetGroupId": 102,
+            "selected-group-identifier": 103,
+            "gid": 104,
+            "group": 105,
+            "PID": 201,
+            "processId": 202,
+            "thread_ident": 203,
+            "osPid": 204,
+            "allowed_ids": 205,
+            "selected.ids": 206,
+            "targetIds": 207,
+            "thread-no": 208,
+            "threadNumber": 209,
+            "tid": 210,
+            "process_handle": 211,
+            "workerId": 212,
+            "group_uuid": 213,
+            "group_214_count": 214,
+            "nested": {
+                "AllowedGroupIDs": [301, 302],
+                "allowed_groups": [304, 305],
+                "deeper": {"nativeThreadId": 303, "safe_count": 2},
+            },
+            "group_count": 4,
+            "target_group_configured": True,
+            "interaction_id": "0123456789abcdef0123",
+            "user_hash": "0123456789abcdef",
+        },
+    )
+
+    assert stat == {
+        "type": "runtime_stat",
+        "stat": "hostile_identifiers",
+        "nested": {"deeper": {"safe_count": 2}},
+        "group_count": 4,
+        "target_group_configured": True,
+        "interaction_id": "0123456789abcdef0123",
+        "user_hash": "0123456789abcdef",
+    }
+    rendered = repr(stat)
+    for raw_identifier in (
+        "101", "102", "103", "104", "105", "201", "202", "203", "204",
+        "205", "206", "207", "208", "209", "210", "211", "212", "213",
+        "214", "301", "302", "303", "304", "305",
+    ):
+        assert raw_identifier not in rendered
+
+
+def test_sanitize_stat_fields_fails_closed_for_hostile_mapping_subclasses():
+    class HostileDict(dict):
+        def items(self):
+            raise AssertionError("must not inspect hostile mapping")
+
+    assert runtime_stats.sanitize_stat_fields("hostile", HostileDict(group_id=123)) == {
+        "type": "runtime_stat",
+        "stat": "hostile",
+    }
+
+
+def test_sanitize_stat_fields_rejects_hostile_and_numeric_mapping_keys():
+    class HostileKey(str):
+        def __str__(self):
+            return "apparently_safe"
+
+    stat = runtime_stats.sanitize_stat_fields(
+        "hostile_keys",
+        {
+            HostileKey("group_id"): 701,
+            "nested": {HostileKey("pid"): 702, 703: 704, "safe_count": 2},
+            "worker_count": 3,
+        },
+    )
+
+    assert stat == {
+        "type": "runtime_stat",
+        "stat": "hostile_keys",
+        "nested": {"safe_count": 2},
+        "worker_count": 3,
+    }
+    assert not any(raw in repr(stat) for raw in ("701", "702", "703", "704"))
+
+
+def test_sanitize_stat_fields_accepts_only_minted_hash_shapes():
+    stat = runtime_stats.sanitize_stat_fields(
+        "hashes",
+        {
+            "interaction_id": 887766551,
+            "user_hash": "raw-user-887766552",
+            "nested": {
+                "interaction_id": "not-a-runtime-hash",
+                "user_hash": 887766553,
+            },
+        },
+    )
+
+    assert stat == {"type": "runtime_stat", "stat": "hashes", "nested": {}}
+    assert "88776655" not in repr(stat)
+
+
+def test_passive_log_sanitizer_removes_identifiers_without_stripping_content_fields():
+    record = runtime_stats.sanitize_passive_identifiers(
+        {
+            "type": "event",
+            "group_id": 801,
+            "message": "ordinary-log-content-contract",
+            "nested": {
+                "threadHandle": 802,
+                "selected.ids": [803, 804],
+                "safe_count": 2,
+            },
+            "items": [{"process_no": 805, "status": "ok"}],
+            "interaction_id": 806,
+        }
+    )
+
+    assert record == {
+        "type": "event",
+        "message": "ordinary-log-content-contract",
+        "nested": {"safe_count": 2},
+        "items": [{"status": "ok"}],
+    }
+    assert not any(raw in repr(record) for raw in ("801", "802", "803", "804", "805", "806"))
+
+
 def test_runtime_perf_fields_survive_without_content():
     stat = runtime_stats.sanitize_stat_fields(
         "interaction_finished",
         {
-            "interaction_id": "abc123",
+            "interaction_id": "abcdef0123456789abcd",
             "route": "direct",
             "kind": "direct",
             "phase": "send",
@@ -140,7 +270,7 @@ def test_runtime_perf_fields_survive_without_content():
         },
     )
 
-    assert stat["interaction_id"] == "abc123"
+    assert stat["interaction_id"] == "abcdef0123456789abcd"
     assert stat["route"] == "direct"
     assert stat["duration_ms"] == 1234
     assert stat["duration_bucket"] == "1-3s"
@@ -285,3 +415,28 @@ def test_search_stage_numeric_samples_are_bounded_before_jsonl_output():
 
     assert stage["attempt_count"] == 64
     assert orchestration["basic_credit_equivalent_attempts"] == 0
+
+
+def test_search_result_jsonl_drops_group_identifiers_but_keeps_quality_fields():
+    stat = runtime_stats.sanitize_stat_fields(
+        "web_search_result",
+        {
+            "group_id": 987654321,
+            "selectedGroupId": 876543210,
+            "route": "direct",
+            "status": "ok",
+            "result_count": 3,
+            "assessment_status": "sufficient",
+            "duration_ms": 120,
+        },
+    )
+
+    assert stat == {
+        "type": "runtime_stat",
+        "stat": "web_search_result",
+        "route": "direct",
+        "status": "ok",
+        "result_count": 3,
+        "assessment_status": "sufficient",
+        "duration_ms": 120,
+    }

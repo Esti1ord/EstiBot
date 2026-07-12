@@ -7,6 +7,7 @@ not enter the runtime analytics stream.
 from __future__ import annotations
 
 import hashlib
+import re
 import time
 from collections import Counter
 from typing import Any, Callable
@@ -106,10 +107,42 @@ SEARCH_ORCHESTRATION_ENUMS = {
     "basic_credit_equivalent_bucket": frozenset({"0", "1", "2", "3-4", "5-8", "9-16", "17+", "unknown"}),
 }
 SEARCH_RESULT_SAFE_FIELDS = frozenset({
-    "group_id", "route", "action", "reason", "status", "enabled", "ok",
+    "route", "action", "reason", "status", "enabled", "ok",
     "result_count", "error_type", "cached", "assessment_status",
     "followup_attempted", "source_count", "page_fetched_count", "duration_ms",
     "duration_bucket",
+})
+
+_IDENTIFIER_KEY_ALIASES = frozenset({
+    "gid", "group", "groups", "groupno", "groupnumber", "groupid",
+    "groupidentifier", "groupids", "groupidentifiers", "qqgroup", "qqgroups",
+    "qqgroupid", "qqgroupidentifier", "targetgroupid", "targetgroupidentifier",
+    "selectedgroupid", "selectedgroupidentifier", "requestedgroupid",
+    "requestedgroupidentifier", "allowedgroupids", "allowedgroupidentifiers",
+    "targetgroup", "selectedgroup", "requestedgroup", "allowedgroups",
+    "targetid", "targetidentifier", "selectedid", "selectedidentifier",
+    "pid", "ppid", "processid", "processidentifier", "processidentity",
+    "procid", "ospid", "parentprocessid", "childprocessid", "threadid",
+    "threadidentifier", "threadident", "nativeid", "nativethreadid",
+    "workerthreadid", "process", "processes", "thread", "threads",
+    "allowedids", "selectedids", "targetids", "requestedids",
+    "tid", "lwpid", "threadno", "threadnumber", "processno",
+    "processnumber", "grouphandle", "groupkey", "groupuuid", "groupguid",
+    "processhandle", "threadhandle", "workerid", "workeridentifier",
+})
+_EXPLICIT_SAFE_HASH_FIELDS = frozenset({"interaction_id", "user_hash"})
+_SAFE_HASH_PATTERNS = {
+    "interaction_id": re.compile(r"[0-9a-f]{20}\Z"),
+    "user_hash": re.compile(r"[0-9a-f]{16}\Z"),
+}
+_FIELD_TOKEN_RE = re.compile(r"[A-Z]+(?=[A-Z][a-z]|\d|$)|[A-Z]?[a-z]+|\d+")
+_IDENTITY_ROOT_TOKENS = frozenset({
+    "allowed", "child", "group", "native", "os", "parent", "process",
+    "proc", "requested", "selected", "target", "thread", "worker",
+})
+_IDENTITY_VALUE_TOKENS = frozenset({
+    "code", "guid", "handle", "id", "identifier", "identifiers", "ident",
+    "identity", "ids", "key", "no", "number", "pid", "ref", "tid", "uuid",
 })
 
 
@@ -219,7 +252,6 @@ def safe_event_record(
     return {
         "post_type": event.get("post_type"),
         "message_type": event.get("message_type"),
-        "group_id": event.get("group_id"),
         "user_hash": safe_user_hash(user_id, salt=user_hash_salt) if user_id not in (None, "") else "",
         "allowed_group": bool(is_allowed_group_fn(event)),
         "has_at_bot": bool(is_at_me_fn(event)),
@@ -240,34 +272,120 @@ def _field_is_unsafe(clean_key: str) -> bool:
     lowered = clean_key.lower()
     if clean_key in SAFE_FIELD_NAMES:
         return False
-    return any(fragment in lowered for fragment in UNSAFE_FIELD_FRAGMENTS)
+    return _field_is_identifier(clean_key) or any(fragment in lowered for fragment in UNSAFE_FIELD_FRAGMENTS)
+
+
+def _field_is_identifier(clean_key: str) -> bool:
+    """Reject raw process/thread/group identity aliases without blocking safe counts."""
+    lowered = clean_key.strip().lower()
+    if lowered in _EXPLICIT_SAFE_HASH_FIELDS:
+        return False
+    compact = "".join(ch for ch in lowered if ch.isalnum())
+    if compact in _IDENTIFIER_KEY_ALIASES or compact in {"id", "identifier"}:
+        return True
+    tokens = [token.lower() for token in _FIELD_TOKEN_RE.findall(clean_key.replace("-", " ").replace("_", " "))]
+    if not tokens:
+        tokens = re.findall(r"[a-z0-9]+", lowered)
+    token_set = set(tokens)
+    if token_set.intersection(_IDENTITY_ROOT_TOKENS) and token_set.intersection(_IDENTITY_VALUE_TOKENS):
+        return True
+    if token_set.intersection({"pid", "tid", "lwpid"}):
+        return True
+    if token_set.intersection(_IDENTITY_ROOT_TOKENS) and any(token.isdigit() for token in tokens):
+        return True
+    return False
+
+
+def _validated_safe_hash(clean_key: str, value: Any) -> str | None:
+    """Accept only hashes minted by this module, never arbitrary identifier text."""
+    if type(value) is not str:
+        return None
+    if value == "":
+        return ""
+    pattern = _SAFE_HASH_PATTERNS.get(clean_key)
+    return value if pattern is not None and pattern.fullmatch(value) else None
+
+
+def sanitize_passive_identifiers(value: Any, *, depth: int = 0) -> Any:
+    """Remove raw runtime identities without changing ordinary log semantics."""
+    if type(value) in SAFE_VALUE_TYPES:
+        return value
+    if depth >= 6:
+        return type(value).__name__
+    if type(value) in {list, tuple}:
+        return [sanitize_passive_identifiers(item, depth=depth + 1) for item in value[:200]]
+    if type(value) is dict:
+        safe: dict[str, Any] = {}
+        for key, item in list(value.items())[:200]:
+            if type(key) is not str:
+                continue
+            clean_key = key[:80]
+            if _field_is_identifier(clean_key):
+                continue
+            if clean_key in _EXPLICIT_SAFE_HASH_FIELDS:
+                hashed = _validated_safe_hash(clean_key, item)
+                if hashed is not None:
+                    safe[clean_key] = hashed
+                continue
+            safe[clean_key] = sanitize_passive_identifiers(item, depth=depth + 1)
+        return safe
+    return type(value).__name__
 
 
 def _sanitize_dict(value: dict[Any, Any]) -> dict[str, Any]:
     safe: dict[str, Any] = {}
-    for key, item in value.items():
+    if type(value) is not dict:
+        return safe
+    for key, item in list(value.items())[:40]:
+        if type(key) is not str:
+            continue
         clean_key = str(key or "")[:60]
         if _field_is_unsafe(clean_key):
             continue
-        if isinstance(item, SAFE_VALUE_TYPES):
-            safe[clean_key] = item
+        if clean_key in _EXPLICIT_SAFE_HASH_FIELDS:
+            hashed = _validated_safe_hash(clean_key, item)
+            if hashed is not None:
+                safe[clean_key] = hashed
+            continue
+        sanitized = _safe_scalar(item, depth=1)
+        if sanitized is not None or item is None:
+            safe[clean_key] = sanitized
     return safe
 
 
-def _safe_scalar(value: Any, *, trusted_dict_keys: bool = False) -> Any:
-    if isinstance(value, SAFE_VALUE_TYPES):
+def _safe_scalar(value: Any, *, trusted_dict_keys: bool = False, depth: int = 0) -> Any:
+    if type(value) in SAFE_VALUE_TYPES:
         return value
-    if isinstance(value, (list, tuple)):
-        return [x for x in value if isinstance(x, SAFE_VALUE_TYPES)][:20]
-    if isinstance(value, dict):
-        if trusted_dict_keys:
-            return {str(k)[:60]: v for k, v in value.items() if isinstance(v, SAFE_VALUE_TYPES)}
-        return _sanitize_dict(value)
+    if depth >= 4:
+        return type(value).__name__
+    if type(value) in {list, tuple}:
+        return [_safe_scalar(x, depth=depth + 1) for x in value[:20] if isinstance(x, SAFE_VALUE_TYPES)]
+    if type(value) is dict:
+        safe: dict[str, Any] = {}
+        for key, item in list(value.items())[:40]:
+            if type(key) is not str:
+                continue
+            clean_key = str(key or "")[:60]
+            if _field_is_identifier(clean_key):
+                continue
+            if not trusted_dict_keys and _field_is_unsafe(clean_key):
+                continue
+            if clean_key in _EXPLICIT_SAFE_HASH_FIELDS:
+                hashed = _validated_safe_hash(clean_key, item)
+                if hashed is not None:
+                    safe[clean_key] = hashed
+                continue
+            sanitized = _safe_scalar(item, depth=depth + 1)
+            if sanitized is not None or item is None:
+                safe[clean_key] = sanitized
+        return safe
     return str(type(value).__name__)
 
 
 def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
     safe: dict[str, Any] = {"type": "runtime_stat", "stat": str(stat or "unknown")[:80]}
+    if type(fields) is not dict:
+        return safe
     stat_allowlists = {
         "web_search_result": SEARCH_RESULT_SAFE_FIELDS,
         "web_search_reply_quality": SEARCH_REPLY_QUALITY_SAFE_FIELDS,
@@ -279,11 +397,18 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "web_search_stage": SEARCH_STAGE_ENUMS,
         "web_search_orchestration": SEARCH_ORCHESTRATION_ENUMS,
     }
-    for key, value in fields.items():
+    for key, value in list(fields.items())[:80]:
+        if type(key) is not str:
+            continue
         clean_key = str(key or "")[:80]
         if stat in stat_allowlists and clean_key not in stat_allowlists[stat]:
             continue
         if _field_is_unsafe(clean_key):
+            continue
+        if clean_key in _EXPLICIT_SAFE_HASH_FIELDS:
+            hashed = _validated_safe_hash(clean_key, value)
+            if hashed is not None:
+                safe[clean_key] = hashed
             continue
         if stat in enum_allowlists:
             if clean_key in enum_allowlists[stat]:

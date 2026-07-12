@@ -263,6 +263,17 @@ def level_for_score(results: dict[str, Any], score: int) -> dict[str, Any]:
   assert one safe v1/v2 telemetry stream and observer failure isolation, and
   verify only requested/effective/status/canary/count/readiness/health/circuit/
   page/cache/deprecation fields survive.
+- Passive observability privacy tests must cover startup, ordinary runtime log,
+  runtime_stats, safe event, search result, detailed/public health, and passive
+  admin runtime fields. Attack direct/nested/case/punctuation aliases, plural IDs,
+  UUID/key/handle/no/number/tid/worker forms, raw digits in field names, str
+  subclasses, non-string keys, arbitrary fake hashes, depth/count bounds, and
+  rendered sentinel values.
+- Fresh-import tests must isolate repo-local group configuration and capture both
+  package runtime and root bridge exec/global startup. Assert no PID/group
+  sentinel survives while `target_group_configured`/`allowed_group_count` do.
+  Active authenticated group admin/memory/config flows, sensitive content-analysis
+  isolation, and Prometheus default-off/explicit-opt-in behavior must remain green.
 
 ---
 
