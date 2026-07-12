@@ -717,3 +717,36 @@ Audited the current Tavily/AnySearch/SearXNG search path and wrote an implementa
 ### Next Steps
 
 - None - task complete
+
+
+## Session 22: Search Runtime v2 Phase 0 baseline
+
+**Date**: 2026-07-12
+**Task**: Search Runtime v2 Phase 0 baseline
+**Branch**: `main`
+
+### Summary
+
+Added safe v1 stage/cost/stop telemetry, v1/v2 rollback selection, disabled canary contract, no-search readiness preflight, executable specs, and verified 618 tests plus 15 evaluator categories.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `a8dbb02` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
