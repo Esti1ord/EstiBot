@@ -1014,3 +1014,36 @@ Extracted pure typed evidence assessment and targeted follow-up policy, isolated
 ### Next Steps
 
 - None - task complete
+
+
+## Session 31: Add plan-level search v2 orchestrator
+
+**Date**: 2026-07-12
+**Task**: Add plan-level search v2 orchestrator
+**Branch**: `main`
+
+### Summary
+
+Added cacheless bounded Tavily-first state machine with conditional AnySearch, fallback-only SearXNG, selective fetch, one follow-up, truthful provenance/cost accounting, exhaustive fault matrix, and production v1 preservation.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `cac8be8` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
