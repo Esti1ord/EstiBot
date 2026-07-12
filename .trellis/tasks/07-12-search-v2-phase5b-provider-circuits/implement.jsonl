@@ -1,0 +1,6 @@
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Canonical route wrapper ownership, cache/circuit/orchestrator layering, and future runtime integration."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Fixed provider errors, fail-closed clock/config/provider behavior, retries, and recovery semantics."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Safe circuit state/status/attempt telemetry and prohibition on route, credential, query, response, or timestamp data."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Provider-stage fallback, authentication safety, evidence independence, and cache/recovery behavior."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Fault matrix, backoff, half-open concurrency, credential rotation, composition, stress, and service checks."}
+{"file":"docs/search-architecture-refactor-plan.md","reason":"Approved negative/circuit state, cache ordering, recovery, rollout, and rollback architecture."}

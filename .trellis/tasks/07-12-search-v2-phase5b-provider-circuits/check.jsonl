@@ -1,0 +1,6 @@
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Audit provider-neutral per-route ownership and correct cache/circuit/orchestrator composition."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Verify classification, bounded backoff, single probe, fail-fast open state, and safe recovery."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Audit safe fixed status/metrics and no route/key/query/credential/response/timestamp leakage."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Verify outages/fallback/recovery cannot promote stale or untrusted evidence."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Require exhaustive fault/clock/jitter/concurrency/rotation/composition/stress tests and full verification."}
+{"file":"docs/search-architecture-refactor-plan.md","reason":"Check every circuit class, half-open, cache ordering, credential recovery, and rollback contract."}

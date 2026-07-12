@@ -206,6 +206,34 @@ secret value is read only at call time. Canonical provider aliases are
   distinct in-flight maps are bounded per route. Forced mutation via
   `object.__setattr__` cannot poison stored/shared/hit objects because each
   boundary performs an independent deep typed reconstruction.
+- The per-route circuit classifies only fixed provider errors: missing/configured
+  authentication as `authentication`, `rate_limited|rate_limit` as `rate_limit`,
+  `quota_exceeded` as `quota`, and timeout/HTTP/internal availability failures as
+  `transport`. JSON/shape/RPC/tool/empty/content/config failures do not open a
+  closed circuit. A half-open unclassified response cannot prove recovery, so it
+  reopens under the prior class without relabeling it as transport.
+- Default hard cooldown bounds are transport `2..30s`, rate limit `30..300s`,
+  quota `300..3600s`, and authentication `60..900s`. Matching consecutive
+  failures grow exponentially with bounded injected jitter; a class transition
+  resets its count to one. The wrapper never sleeps or retries.
+- Invalid/nonfinite/reversing circuit clocks fail closed. Open and concurrent
+  half-open rejection is immediate `circuit_open` with an all-zero execution
+  summary. Provider calls occur outside the state lock; same-thread recursion,
+  hostile response subclasses, copy/deepcopy/pickle, and provider exceptions
+  cannot deadlock or duplicate dispatch.
+- Circuit calls are epoch-tagged. A state change during a provider call or a
+  reentrant clock/status callback makes that admission stale; the caller keeps
+  its exact sanitized response/accounting, but cannot close or perturb a newer
+  open/half-open state. Callback-driven invalidation starts a bounded cooldown
+  from the last safe clock observation and never immediately probes.
+- Circuit and cache boundaries deep-reconstruct the full typed response tree,
+  including evidence provenance and page verification. Each waiter gets an
+  independent failure object. Mutating one returned frozen object through Python
+  escape hatches cannot affect stored state or another caller.
+- `CircuitPolicy` accepts customization only inside fixed class hard bounds:
+  transport `2..30`, rate `30..300`, quota `300..3600`, authentication `60..900`
+  seconds. Invalid, swapped, or oversized ranges are reconstructed/clamped before
+  state use.
 - Required direct search failure yields an uncertainty/clarification response;
   required proactive search failure yields silence.
 - Direct insufficient/conflicting evidence yields one natural uncertainty or

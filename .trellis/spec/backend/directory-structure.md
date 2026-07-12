@@ -33,6 +33,7 @@ qq-hermes/
 │   │   ├── assessment.py     # pure typed sufficiency/conflict/follow-up policy
 │   │   ├── orchestrator.py   # cacheless bounded plan-level v2 state machine
 │   │   ├── cache.py          # per-route intent TTL + deadline single-flight
+│   │   ├── circuit.py        # content-free per-route circuit/backoff/recovery
 │   │   ├── compat.py         # explicit v1 adapters; removed in Phase 7
 │   │   ├── runtime.py        # v1-backed facade during migration
 │   │   └── providers/
@@ -331,9 +332,27 @@ WEB_SEARCH_RUNTIME: SearchRuntime
   returns, and hits are independently reconstructed so forced mutation of one
   object cannot poison another.
 - Phase 5a adds no negative cache or stale-while-error. Failures always permit a
-  later provider recovery call. Phase 5b circuits wrap the network owner path;
-  Phase 6 constructs these wrappers for v2 runtime. V1 `SearchService` remains
-  unchanged until Phase 7.
+  later provider recovery call. `search/circuit.py` wraps exactly one raw route
+  inside that cache boundary and imports only stdlib, typed contracts, and the
+  provider protocol. The explicit Phase 5 composition is
+  `cache(single-flight(circuit(raw provider)))`: hits/coalesced waiters bypass
+  circuit admission, while distinct cache-miss owners share one route-wide
+  half-open probe. Phase 6 constructs these wrappers for v2 runtime. V1
+  `SearchService` remains unchanged until Phase 7.
+- Circuit response admission performs an exact deep rebuild of response,
+  execution summary, evidence, provenance, and page verification. Cache waiters
+  each receive another independent failure rebuild. Provider/circuit/cache
+  boundaries never share mutable nested objects even if frozen dataclasses are
+  later attacked with `object.__setattr__`.
+- Circuit policy reconstruction hard-clamps every configured class to its fixed
+  range: transport `2..30s`, rate `30..300s`, quota `300..3600s`, authentication
+  `60..900s`. A caller cannot expand a cooldown beyond its class by supplying a
+  hostile but structurally valid policy object.
+- Every network admission carries a circuit epoch. State changes caused by a
+  concurrent/older call or reentrant clock/status callback invalidate the stale
+  admission. A clock callback epoch change fails closed and anchors a fresh
+  cooldown to the last safely observed time; the outer call cannot immediately
+  turn that state into a half-open probe.
 - `qq_hermes_bridge.runtime.WEB_SEARCH_RUNTIME` is the one production facade
   global. Direct, proactive, subject-memory, evidence-formatting, and admin
   paths observe a root `bridge.WEB_SEARCH_RUNTIME` replacement.
@@ -379,6 +398,16 @@ WEB_SEARCH_RUNTIME: SearchRuntime
 | In-flight distinct-key count reaches the per-route bound | Reject additional owner election with a fixed busy failure |
 | Trusted hit is copied/replaced/pickled/subclassed | The derived object is not trusted and cannot set cached provenance |
 | Cache/coalesced hit is trusted but evidence is later inadmissible | It still consumes zero provider/follow-up attempts and reports `cache_hit`; evidence admission remains independently fail closed |
+| Circuit is open before cooldown | Return fixed `circuit_open` with zero results, provider attempts, and Tavily cost; do not dispatch or wait |
+| Cooldown boundary is reached by distinct cache keys | Exactly one route-wide half-open caller probes; all concurrent callers fail fast |
+| Half-open provider returns a valid nonempty success | Close and clear class/count; the outer cache may store that recovery result |
+| Failure class changes | Reset the consecutive count to one and use the new class range |
+| Rotated credential appears during auth cooldown | The eligible probe lets the provider read it at call time; no key value/hash is retained by the circuit |
+| Older provider call completes during a newer half-open epoch | Preserve its exact response/accounting for that caller but do not close, relabel, or perturb the active probe state |
+| Circuit response nested evidence is force-mutated after return | Stored/shared/other caller objects remain unchanged because every layer was rebuilt independently |
+| Two waiters receive the same provider failure | Each receives an equal but identity-distinct deep reconstruction |
+| Hostile policy asks for a 24-hour transport cooldown | Clamp to the transport hard maximum of 30 seconds |
+| Clock callback reenters status and changes the epoch | Fail the outer admission closed and keep a bounded cooldown; do not dispatch a probe |
 | Contract is logged with `repr()` | Query, URL, evidence, provider key, plan ID, and caller keys are absent |
 | v1 response is round-tripped | Every public request/response/evidence/stage-summary field needed by v1 behavior is preserved |
 
@@ -394,6 +423,8 @@ WEB_SEARCH_RUNTIME: SearchRuntime
   use one targeted AnySearch request only when a typed gap remains.
 - Good: wrap Tavily and AnySearch in separate cache instances so a Tavily hit
   cannot suppress an independently selected AnySearch stage.
+- Good: inspect only the immutable circuit status projection containing fixed
+  state/class, bounded count, probe boolean, and rounded remaining cooldown.
 - Base: the default facade delegates to v1 with identical calls, cache results,
   assessments, prompt context, and visible reply behavior.
 - Bad: capture `_search_subject_memory` at facade construction, truncate raw turn
@@ -407,6 +438,8 @@ WEB_SEARCH_RUNTIME: SearchRuntime
 - Bad: cache a whole plan, cache failures, key by case-folded raw input when the
   provider preserves case, reuse a finished failure flight, or trust a copied
   cache-marker response.
+- Bad: put the circuit outside cache, share one circuit across route wrappers,
+  retain credentials/endpoints/queries in state, or sleep/retry inside it.
 
 ### 6. Tests Required
 
@@ -432,6 +465,9 @@ Cache assertions must cover exact provider normalizer/key equality, policy TTL
 isolation, completion-time expiry, clock invalidation, bounded LRU/inflight,
 owner/waiter/reentry/late-join races, failure recovery, mutation isolation,
 trusted-marker copy/pickle attacks, zero hit attempts/cost, and repeated stress.
+Circuit assertions must additionally mutate nested evidence/provenance/page/
+summary objects, compare waiter response identity, attack each policy hard clamp,
+and reenter status from clock callbacks while asserting epoch-safe zero dispatch.
 
 ### 7. Wrong vs Correct
 

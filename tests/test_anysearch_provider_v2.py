@@ -589,6 +589,45 @@ def test_invalid_timeout_override_preserves_configured_timeout(monkeypatch, inva
     assert seen[0]["follow_redirects"] is False
 
 
+@pytest.mark.parametrize(("status", "error_type"), [
+    (401, "authentication_required"),
+    (429, "rate_limited"),
+    (432, "quota_exceeded"),
+    (433, "quota_exceeded"),
+    (503, "http_status"),
+])
+def test_http_statuses_preserve_circuit_failure_classes(monkeypatch, status, error_type):
+    monkeypatch.setenv("ANYSEARCH_V2_TEST_KEY", "fake-operator-key")
+    provider = anysearch.AnySearchProvider(
+        _config(),
+        transport=httpx.MockTransport(lambda _request: httpx.Response(status)),
+    )
+    assert provider.search(contracts.SearchRequest("public topic")).error_type == error_type
+
+
+def test_anonymous_http_auth_requirement_sets_only_content_free_latch(monkeypatch):
+    monkeypatch.delenv("ANYSEARCH_V2_TEST_KEY", raising=False)
+    requests = []
+    provider = anysearch.AnySearchProvider(
+        _config(),
+        transport=httpx.MockTransport(
+            lambda request: requests.append(request) or httpx.Response(401)
+        ),
+    )
+    assert provider.search(contracts.SearchRequest("public topic")).error_type == "authentication_required"
+    assert provider.search(contracts.SearchRequest("another topic")).error_type == "authentication_required"
+    assert provider.anonymous_authentication_required is True
+    assert len(requests) == 1
+
+
+def test_v1_adapter_preserves_historical_generic_http_status(monkeypatch):
+    monkeypatch.setenv("ANYSEARCH_V2_TEST_KEY", "fake-operator-key")
+    provider = search_provider.AnySearchProvider(
+        _config(), transport=httpx.MockTransport(lambda _request: httpx.Response(429)),
+    )
+    assert provider.search(search_service.SearchRequest("public topic")).error_type == "http_status"
+
+
 def test_internal_client_disables_environment_proxy_inheritance(monkeypatch):
     monkeypatch.setenv("ANYSEARCH_V2_TEST_KEY", "synthetic-key")
     constructed = []

@@ -256,11 +256,13 @@ class SearxngProvider:
         route: SearchProviderConfig | None = None,
         transport: httpx.BaseTransport | None = None,
         client: httpx.Client | None = None,
+        legacy_http_status_errors: bool = False,
     ) -> None:
         self._config = config
         self._route = route or config.primary
         self._transport = transport
         self._client = client
+        self._legacy_http_status_errors = legacy_http_status_errors is True
         self._runtime_health = "unknown"
 
     @property
@@ -352,6 +354,16 @@ class SearxngProvider:
             return self._runtime_failure("http_error")
         except Exception:
             return self._runtime_failure("internal_error")
+        if self._legacy_http_status_errors and (
+            response.status_code < 200 or response.status_code >= 300
+        ):
+            return self._runtime_failure("http_status")
+        if response.status_code == 401:
+            return self._runtime_failure("authentication_required")
+        if response.status_code == 429:
+            return self._runtime_failure("rate_limited")
+        if response.status_code in {432, 433}:
+            return self._runtime_failure("quota_exceeded")
         if response.status_code < 200 or response.status_code >= 300:
             return self._runtime_failure("http_status")
         try:

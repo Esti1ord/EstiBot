@@ -15,6 +15,7 @@ import time
 from typing import Callable
 import weakref
 
+from .circuit import CircuitPolicy, CircuitSearchProvider, CircuitStatus
 from .contracts import (
     Evidence,
     SearchExecutionSummary,
@@ -384,7 +385,10 @@ class CachedSearchProvider:
                 response = flight.response or SearchResponse(False, error_type="internal_error")
             if not completed:
                 return SearchResponse(False, error_type="timeout")
-            return _trusted_hit(response, kind="coalesced") if response.ok else response
+            if response.ok:
+                return _trusted_hit(response, kind="coalesced")
+            waiter_response, _ = _safe_owner_response(response)
+            return waiter_response
 
         try:
             try:
@@ -396,10 +400,7 @@ class CachedSearchProvider:
             except BaseException:
                 raw_response = SearchResponse(False, error_type="internal_error")
             response, cacheable = _safe_owner_response(raw_response)
-            shared_response, shared_ok = _safe_owner_response(response)
-            if not shared_ok:
-                shared_response = SearchResponse(False, error_type="internal_error")
-                cacheable = False
+            shared_response, _ = _safe_owner_response(response)
             with self._lock:
                 completed_at = self._read_clock_locked()
                 ttl = self._policy.ttl_for(normalized.cache_policy)
@@ -448,9 +449,58 @@ class CachedSearchProvider:
         )
 
 
+@dataclass(frozen=True, repr=False)
+class ProviderRouteStack:
+    """Explicit cache-outer/circuit-inner composition for one provider route."""
+
+    cache: CachedSearchProvider = field(repr=False)
+    circuit: CircuitSearchProvider = field(repr=False)
+
+    @property
+    def name(self) -> str:
+        return self.cache.name
+
+    def search(self, request: SearchRequest) -> SearchResponse:
+        return self.cache.search(request)
+
+    @property
+    def circuit_status(self) -> CircuitStatus:
+        return self.circuit.status
+
+
+def compose_provider_route(
+    provider: SearchProvider,
+    *,
+    provider_identity: object,
+    request_normalizer: Callable[[SearchRequest], SearchRequest],
+    cache_policy: SearchCachePolicy | None = None,
+    circuit_policy: CircuitPolicy | None = None,
+    cache_monotonic: Callable[[], float] = time.monotonic,
+    circuit_monotonic: Callable[[], float] = time.monotonic,
+    jitter: Callable[[], float] = lambda: 0.0,
+) -> ProviderRouteStack:
+    """Build cache(single-flight(circuit(raw provider))) without runtime wiring."""
+    circuit = CircuitSearchProvider(
+        provider,
+        policy=circuit_policy,
+        monotonic=circuit_monotonic,
+        jitter=jitter,
+    )
+    cache = CachedSearchProvider(
+        circuit,
+        provider_identity=provider_identity,
+        request_normalizer=request_normalizer,
+        policy=cache_policy,
+        monotonic=cache_monotonic,
+    )
+    return ProviderRouteStack(cache, circuit)
+
+
 __all__ = [
     "CACHE_POLICY_VERSION",
     "CachedSearchProvider",
+    "ProviderRouteStack",
     "SearchCachePolicy",
+    "compose_provider_route",
     "is_trusted_cache_response",
 ]

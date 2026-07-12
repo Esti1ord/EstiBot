@@ -226,6 +226,23 @@ def level_for_score(results: dict[str, Any], score: int) -> dict[str, Any]:
   summary mutation, and inadmissible trusted hits. Assert only the original minted
   identity is trusted; every hit is independently rebuilt and always refunds
   provider/follow-up attempts and Tavily cost while using fixed `cache_hit`.
+- Circuit tests must exhaust the fixed auth/rate/quota/transport matrix and all
+  non-opening protocol/content/config errors; class-specific initial delay,
+  exponential growth, jitter, cap, transition/reset; exact cooldown boundary;
+  one distinct-key half-open probe; fail-fast concurrency; success close/probe
+  reopen; call-time key appearance/rotation/revocation; independent routes;
+  cache-hit bypass/failure non-caching/recovery visibility; zero rejection cost;
+  hostile clocks/jitter/config/responses; reentry/copy/pickle/privacy; and repeated
+  high-contention bounded-state stress. Use fake credentials only.
+- Circuit mutation tests must force-change nested `Evidence`, provenance,
+  `PageVerification`, and `SearchExecutionSummary` after owner/waiter returns and
+  prove cache/circuit/other waiters remain unchanged. Equal waiter failures must
+  be identity-distinct.
+- Policy adversarial tests must request below/above/swapped/nonfinite ranges and
+  assert the immutable hard clamps for every class. Reentrant clock→status tests
+  and stale provider completions must assert epoch invalidation, bounded cooldown,
+  zero unintended probe dispatch, and preservation of the caller's exact safe
+  execution summary.
 
 ---
 

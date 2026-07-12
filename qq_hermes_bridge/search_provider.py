@@ -78,6 +78,7 @@ class AnySearchProvider:
             route=route,
             transport=transport,
             client=client,
+            legacy_http_status_errors=True,
         )
         # Phase 7 compatibility mirror for historical private-state assertions.
         # It is content-free and never drives behavior; the canonical adapter is
@@ -178,7 +179,11 @@ class SearxngProvider:
         client: httpx.Client | None = None,
     ) -> None:
         self._canonical = canonical_searxng.SearxngProvider(
-            config, route=route, transport=transport, client=client,
+            config,
+            route=route,
+            transport=transport,
+            client=client,
+            legacy_http_status_errors=True,
         )
 
     @property

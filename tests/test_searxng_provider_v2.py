@@ -406,6 +406,31 @@ def test_compat_adapter_preserves_config_timeout_for_invalid_overrides(invalid_t
     assert seen[0]["follow_redirects"] is False
 
 
+@pytest.mark.parametrize(("status", "error_type"), [
+    (401, "authentication_required"),
+    (429, "rate_limited"),
+    (432, "quota_exceeded"),
+    (433, "quota_exceeded"),
+    (503, "http_status"),
+])
+def test_http_statuses_preserve_circuit_failure_classes(monkeypatch, status, error_type):
+    monkeypatch.setenv("SEARXNG_V2_TEST_KEY", "fake-operator-key")
+    provider = searxng.SearxngProvider(
+        _config(api_key_env="SEARXNG_V2_TEST_KEY"),
+        transport=httpx.MockTransport(lambda _request: httpx.Response(status)),
+    )
+    assert provider.search(contracts.SearchRequest("public topic")).error_type == error_type
+
+
+def test_v1_adapter_preserves_historical_generic_http_status(monkeypatch):
+    monkeypatch.setenv("SEARXNG_V2_TEST_KEY", "fake-operator-key")
+    provider = search_provider.SearxngProvider(
+        _config(api_key_env="SEARXNG_V2_TEST_KEY"),
+        transport=httpx.MockTransport(lambda _request: httpx.Response(429)),
+    )
+    assert provider.search(search_service.SearchRequest("public topic")).error_type == "http_status"
+
+
 def test_legacy_exports_are_lossless_explicit_v2_adapters():
     payload = _payload()
     canonical = searxng.normalize_response(payload, max_results=7)

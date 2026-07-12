@@ -568,6 +568,10 @@ Environment keys:
 - Titles/snippets/source/date and total content inspected are bounded.
 - Concurrent identical requests are coalesced; TTL begins when the provider call
   completes; only successful responses are cached.
+- Provider circuit checks occur after cache miss and owner election. Cached and
+  coalesced successes bypass open state; one route-wide half-open probe spans
+  distinct keys. Authentication recovery relies on the provider's call-time
+  credential read and never stores or adopts a returned/onboarding credential.
 - Direct reply orchestration runs search only after reply-queue coalescing and
   the bounded OCR prompt wait. Provider calls run off the event loop.
 - Coalesced searches receive only ordered user-authored message text; the

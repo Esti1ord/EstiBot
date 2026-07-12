@@ -131,6 +131,12 @@ Metric contracts:
   aggregated stage/outcome/count data may leave the module. Never emit cache
   keys, route identities, policy versions/classes, queries, filters, expiry
   timestamps, waiter/owner thread IDs, or in-flight/cache contents.
+- Circuit observability may expose only fixed `closed|open|half_open`, fixed
+  failure class, bounded consecutive count, probe boolean, and rounded bounded
+  remaining cooldown. Never expose route/provider identity, absolute probe time,
+  query, URL/evidence, endpoint, credential env name/value/hash, response, caller,
+  plan, exception, or thread identity. A circuit rejection contributes zero
+  provider attempts and zero Tavily cost.
 - `web_search_reply_quality.false_refusal_proxy` is a boolean derived after
   visible-output cleanup. It is true only for sufficient/qualified evidence plus
   an approved deterministic refusal phrase; it never emits reply text and is not
@@ -160,6 +166,7 @@ Metric contracts:
 | Provider returns a SearchResponse subclass/forged summary | Ignore its cost metadata |
 | Trusted cache/coalesced hit | Emit `cache_hit` with zero attempts/cost; do not expose key or hit kind beyond the fixed outcome |
 | Untrusted copied/pickled/forged cache response | Treat as an ordinary untrusted provider response, never a cache hit |
+| Open/half-open circuit rejects admission | Record only fixed failure/outcome and zero attempt/cost; never emit route or cooldown timestamp |
 
 ### 5. Good/Base/Bad Cases
 
