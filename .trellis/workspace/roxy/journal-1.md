@@ -948,3 +948,36 @@ Extracted pure typed planner with planning facets, explicit query purposes, budg
 ### Next Steps
 
 - None - task complete
+
+
+## Session 29: Extract canonical search ranking
+
+**Date**: 2026-07-12
+**Task**: Extract canonical search ranking
+**Branch**: `main`
+
+### Summary
+
+Extracted pure typed ranking, deterministic provenance/page merge, v1 compatibility projection, trust-boundary hardening, specs, and independent parity/security verification.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `22f9bc1` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
