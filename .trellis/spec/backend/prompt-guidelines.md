@@ -191,6 +191,55 @@ outside repr/log/admin/metrics/prompt/reply surfaces.
 Preferred domains reject URLs, credentials, wildcards, IP literals/abbreviations,
 single-label/private hosts, and local/reserved suffixes before reaching a plan.
 
+As of Phase 3c, `search/ranking.py` is the canonical pure ranking owner:
+
+```python
+def rank_evidence(
+    evidence: Iterable[Evidence],
+    plan: RetrievalPlan,
+    *,
+    today: date | None = None,
+    trust_bridge_metadata: bool = False,
+) -> tuple[Evidence, ...]: ...
+
+def evidence_published_date(
+    item: Evidence,
+    *,
+    plan: RetrievalPlan | None = None,
+    today: date | None = None,
+) -> date | None: ...
+```
+
+It consumes the typed intent subject/reason, query variants, category, evidence,
+and already validated provenance only. It must not re-run intent/planning,
+inspect private turn/context identifiers, or import runtime/provider/cache/
+assessment/prompt/legacy service code. Historical weights remain exactly
+`0.36 relevance + 0.22 freshness + 0.20 authority + 0.12 independent-domain +
+0.10 completeness`, followed by the stable `0.04` repeated-domain selection
+penalty and the historical URL/content tie keys.
+
+Tracking URL deduplication merges all distinct validated provenance paths.
+`PageVerification` stays separate and the best record is selected independently
+with a deterministic status/content/date tie key; it is never converted into
+retrieval provenance. Provider role, display `source`, provider rank/score,
+arrival order, or duplicate path count add no canonical ranking bonus.
+Publication timestamps retain the publisher's calendar date, complete
+dates in bounded evidence retain the historical month/day inference, and
+original-source authority is recomputed from bridge-owned URL/query structure on
+every ranking pass.
+
+The default call is untrusted and clears provenance, provider rank/score,
+date-constraint, page verification, and original-source before scoring. Only a
+bridge-owned post-provider boundary may opt into `trust_bridge_metadata=True`.
+`search_service.rank_search_evidence` and historical ranking/date/source helper
+names are Phase 7 projections through `search/compat.py`; the v1 plan projection
+copies an already-decided action/reason/subject and query tuple directly, without
+calling policy classification or planner expansion again. It preserves exact
+legacy order, equality, bounds, and every visible/hidden `SearchEvidence` field.
+The historical provider-rank duplicate tie rule exists only in this v1 seam;
+provider-less legacy rank/date metadata uses a private repr-suppressed typed
+record that is removed by type before any v1/public projection.
+
 Phase 1 facade signatures:
 
 ```python

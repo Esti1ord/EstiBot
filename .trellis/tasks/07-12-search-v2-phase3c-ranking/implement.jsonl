@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/backend/prompt-guidelines.md", "reason": "Evidence ranking, freshness, authority, dedupe, provenance, privacy, and prompt-bound contracts"}
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Pure ranking ownership and Phase 7 compatibility seam"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Invalid evidence/date/URL/container safe behavior"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Independent parity, deterministic ties, boundary and adversarial test requirements"}
+{"file": ".trellis/tasks/archive/2026-07/07-12-plan-search-architecture-refactor/research/current-search-architecture-audit.md", "reason": "Approved ranking coupling audit and extraction constraints"}

@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/backend/prompt-guidelines.md", "reason": "Verify exact scoring/order/dedupe/provenance/trust/privacy parity"}
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Verify pure ranking independence and explicit compatibility ownership"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Verify adversarial evidence/date/URL/container failure behavior"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Verify independent oracle, stable ties and exhaustive ranking boundaries"}
+{"file": ".trellis/tasks/archive/2026-07/07-12-plan-search-architecture-refactor/research/current-search-architecture-audit.md", "reason": "Check extraction/no-behavior-change scope against approved audit"}

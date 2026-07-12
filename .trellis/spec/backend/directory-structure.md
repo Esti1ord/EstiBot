@@ -29,6 +29,7 @@ qq-hermes/
 │   │   ├── contracts.py      # pure immutable intent/plan/evidence contracts
 │   │   ├── policy.py         # pure privacy, intent, date, and subject memory
 │   │   ├── planner.py        # pure typed intent -> bounded retrieval plan
+│   │   ├── ranking.py        # pure typed normalize/dedupe/rank/provenance merge
 │   │   ├── compat.py         # explicit v1 adapters; removed in Phase 7
 │   │   ├── runtime.py        # v1-backed facade during migration
 │   │   └── providers/
@@ -249,6 +250,27 @@ WEB_SEARCH_RUNTIME: SearchRuntime
   semantic exception is the named date-less-event-today planner option, which
   retains exact v1 query strings/order/call count and must be deleted with the
   wrapper at cutover.
+- `search/ranking.py` is the canonical pure owner of tracking-URL normalization,
+  evidence deduplication, immutable provenance merge, publication-date parsing,
+  relevance/freshness/original-source authority/completeness scoring, stable
+  domain diversity, and deterministic ties. It imports only stdlib, typed
+  contracts, and pure policy date/marker constants; it never imports runtime,
+  providers, cache, assessment, prompt, or `search_service`.
+- Canonical ranking consumes `Evidence` plus `RetrievalPlan`; it never
+  reclassifies the subject or scans private chat/context. Provenance and page
+  verification fail closed by default. Only an explicit bridge-owned boundary
+  may set `trust_bridge_metadata=True`; provider adapters must not do so.
+- `search_service.rank_search_evidence` and its historical date/source/scoring
+  helpers are Phase 7 projections through `search/compat.py`. The ranking plan
+  projection copies the already-decided action/reason/subject/query strings
+  directly and must not call policy classification or planner expansion again.
+- Duplicate ranking candidates retain every distinct validated provenance path
+  while selecting `PageVerification` independently with a deterministic best-
+  record key. Provider role, display source, rank/score, arrival order, and
+  duplicate path count do not add canonical ranking bonuses. The v1 projection
+  preserves every `SearchEvidence` field, including hidden provider/page/date/
+  original metadata and historical bounds; its old provider-rank duplicate tie
+  is isolated to the Phase 7 compatibility seam.
 - `qq_hermes_bridge.runtime.WEB_SEARCH_RUNTIME` is the one production facade
   global. Direct, proactive, subject-memory, evidence-formatting, and admin
   paths observe a root `bridge.WEB_SEARCH_RUNTIME` replacement.

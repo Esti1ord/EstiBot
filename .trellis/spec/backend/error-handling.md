@@ -143,6 +143,15 @@ secret value is read only at call time. Canonical provider aliases are
 - Aggregated evidence from all queries/providers is deterministic, tracking-URL
   deduplicated, ranked for relevance/freshness/authority/independence/completeness,
   domain-diversified, and bounded before it crosses the prompt boundary.
+- `search/ranking.py` is the canonical typed ranking boundary. A normal call
+  discards provenance, page verification, date-constraint, provider rank/score,
+  and original-source flags before scoring. A caller may preserve them only with
+  the explicit bridge-owned `trust_bridge_metadata=True` capability after the
+  provider boundary has already validated/constructed those records.
+- Ranking accepts only typed `Evidence` and `RetrievalPlan`, admits at most 200
+  candidates, truncates fields/provenance through the contracts, returns an
+  empty tuple for invalid plans/containers or hostile iterables, and never puts
+  exception text or evidence content into errors/logs.
 - Optional top-page fetching is default-off and returns fixed errors only:
   `disabled`, `invalid_url`, `dns_error`, `unsafe_address`, `timeout`,
   `http_error`, `http_status`, `redirect_limit`, `too_large`,

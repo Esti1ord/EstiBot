@@ -5,16 +5,14 @@ import math
 import re
 import threading
 import time
-from collections import Counter
 from concurrent.futures import Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime, timedelta, timezone
-from email.utils import parsedate_to_datetime
+from datetime import date, datetime, timedelta
 from typing import Callable, Iterable, Literal, Protocol, Sequence
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from qq_hermes_bridge.search import planner as search_planner
 from qq_hermes_bridge.search import policy as search_policy
+from qq_hermes_bridge.search import ranking as search_ranking
 
 
 SearchAction = Literal["answer", "search", "clarify"]
@@ -549,33 +547,10 @@ _LATIN_ENTITY_RE = re.compile(
 _LATIN_ENTITY_STOPWORDS = frozenset({
     "and", "for", "from", "latest", "look", "news", "official", "search", "the", "today", "up",
 })
-_TRACKING_QUERY_KEYS = frozenset({
-    "dclid",
-    "fbclid",
-    "gclid",
-    "igshid",
-    "mc_cid",
-    "mc_eid",
-    "msclkid",
-    "ref",
-    "ref_src",
-    "spm",
-    "vero_id",
-    "yclid",
-})
 _RELATIVE_DATE_OFFSETS = search_policy.RELATIVE_DATE_OFFSETS
-_WORD_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9.+_-]{1,31}")
-_CJK_RUN_RE = re.compile(r"[\u3400-\u9fff]{2,}")
-_DATE_PREFIX_RE = re.compile(r"(?<!\d)((?:19|20|21)\d{2})[-/.年](\d{1,2})(?:[-/.月](\d{1,2}))?")
 _EXPLICIT_DAY_DATE_RE = search_policy.EXPLICIT_DAY_DATE_RE
 _COMPACT_DAY_DATE_RE = search_policy.COMPACT_DAY_DATE_RE
 _MONTH_DAY_RE = search_policy.MONTH_DAY_RE
-_ORIGINAL_PATH_MARKERS = (
-    "/announcement", "/blog/", "/docs/", "/news/", "/press/", "/release", "/report", "/statistics",
-)
-_AGGREGATION_MARKERS = (
-    "aggregator", "/amp/", "/search", "/tag/", "/topic/", "转载", "汇总", "聚合",
-)
 _PROVIDER_ID_RE = re.compile(r"^[a-z][a-z0-9_-]{0,31}$")
 
 
@@ -702,89 +677,33 @@ def build_search_plan(
 
 
 def _evidence_dedupe_key(item: SearchEvidence) -> tuple[str, ...]:
-    try:
-        parsed = urlsplit(str(item.url or "").strip())
-        hostname = (parsed.hostname or "").casefold()
-        if parsed.scheme.casefold() in {"http", "https"} and hostname:
-            port = parsed.port
-            netloc = hostname
-            if port and not ((parsed.scheme.casefold() == "http" and port == 80) or (parsed.scheme.casefold() == "https" and port == 443)):
-                netloc = f"{hostname}:{port}"
-            path = parsed.path.rstrip("/") or "/"
-            query = urlencode(sorted(
-                (key, value)
-                for key, value in parse_qsl(parsed.query, keep_blank_values=True)
-                if key.casefold() not in _TRACKING_QUERY_KEYS and not key.casefold().startswith("utm_")
-            ))
-            normalized = urlunsplit((parsed.scheme.casefold(), netloc, path, query, ""))
-            return ("url", normalized)
-    except (TypeError, ValueError):
-        pass
-    return (
-        "content",
-        " ".join(str(item.title or "").split()).casefold(),
-        " ".join(str(item.snippet or "").split()).casefold(),
+    from qq_hermes_bridge.search import compat
+
+    return search_ranking.evidence_dedupe_key(
+        compat._v1_evidence_to_ranking_evidence(item),
     )
 
 
 def _site_key(value: object) -> str:
-    try:
-        host = (urlsplit(str(value or "")).hostname or "").rstrip(".").casefold()
-    except ValueError:
-        return ""
-    if host.startswith("www."):
-        host = host[4:]
-    labels = [label for label in host.split(".") if label]
-    if len(labels) <= 2:
-        return host
-    common_second_level = {"ac", "co", "com", "edu", "gov", "net", "org"}
-    if len(labels[-1]) == 2 and labels[-2] in common_second_level and len(labels) >= 3:
-        return ".".join(labels[-3:])
-    return ".".join(labels[-2:])
+    return search_ranking.site_key(value)
 
 
 def _search_terms(value: object) -> set[str]:
-    text = str(value or "").casefold()
-    terms = {match.group(0) for match in _WORD_RE.finditer(text)}
-    for run in _CJK_RUN_RE.findall(text):
-        terms.update(run[index:index + 2] for index in range(len(run) - 1))
-    return {term for term in terms if term not in {"一下", "帮我", "搜索", "最新", "官方", "新闻"}}
+    return search_ranking.search_terms(value)
 
 
 def _parse_published_date(value: object) -> date | None:
-    raw = str(value or "").strip()[:80]
-    if not raw:
-        return None
-    normalized = raw.replace("Z", "+00:00")
-    try:
-        return datetime.fromisoformat(normalized).date()
-    except ValueError:
-        pass
-    try:
-        parsed = parsedate_to_datetime(raw)
-    except (TypeError, ValueError, OverflowError):
-        parsed = None
-    if parsed is not None:
-        if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=timezone.utc)
-        return parsed.date()
-    match = _DATE_PREFIX_RE.search(raw)
-    if match is None:
-        return None
-    try:
-        return date(int(match.group(1)), int(match.group(2)), int(match.group(3) or 1))
-    except ValueError:
-        return None
+    return search_ranking.parse_published_date(value)
 
 
 def _query_year_for_month_day(plan: SearchPlan | None, today: date) -> int | None:
     if plan is None:
         return None
-    years = {int(value) for value in re.findall(r"(?<!\d)((?:19|20|21)\d{2})(?!\d)", plan.decision.query)}
-    if len(years) == 1:
-        year = next(iter(years))
-        return year if abs(year - today.year) <= 1 else None
-    return today.year
+    from qq_hermes_bridge.search import compat
+
+    return search_ranking.query_year_for_month_day(
+        compat.v1_plan_to_ranking_plan(plan), today,
+    )
 
 
 def _evidence_published_date(
@@ -793,38 +712,13 @@ def _evidence_published_date(
     plan: SearchPlan | None = None,
     today: date | None = None,
 ) -> date | None:
-    explicit = _parse_published_date(item.published_at)
-    if explicit is not None:
-        return explicit
-    # AnySearch Markdown commonly has no dedicated date field. Accept only a
-    # complete calendar date from bounded evidence, never a bare year/version.
-    text = " ".join(
-        str(value or "") for value in (item.title, item.snippet, item.page_excerpt)
-    )[:6000]
-    match = _EXPLICIT_DAY_DATE_RE.search(text) or _COMPACT_DAY_DATE_RE.search(text)
-    if match is None:
-        current_date = today or date.today()
-        year = _query_year_for_month_day(plan, current_date)
-        month_day = _MONTH_DAY_RE.search(text)
-        if month_day is None or year is None:
-            return None
-        try:
-            month = month_day.group(1) or month_day.group(3)
-            day = month_day.group(2) or month_day.group(4)
-            inferred = date(year, int(month), int(day))
-        except ValueError:
-            return None
-        # Without an explicit query year, accept only a date close enough to the
-        # current question to avoid turning an archive month/day into fresh news.
-        if not re.search(r"(?<!\d)(?:19|20|21)\d{2}(?!\d)", plan.decision.query if plan else ""):
-            distance = (current_date - inferred).days
-            if not -2 <= distance <= 45:
-                return None
-        return inferred
-    try:
-        return date(*(int(part) for part in match.groups()))
-    except ValueError:
-        return None
+    from qq_hermes_bridge.search import compat
+
+    return search_ranking.evidence_published_date(
+        compat._v1_evidence_to_ranking_evidence(item),
+        plan=compat.v1_plan_to_ranking_plan(plan) if plan is not None else None,
+        today=today,
+    )
 
 
 def _relevance_score(
@@ -832,137 +726,44 @@ def _relevance_score(
     primary_terms: set[str],
     expansion_terms: set[str],
 ) -> float:
-    if not primary_terms and not expansion_terms:
-        return 0.5
-    title_terms = _search_terms(item.title)
-    snippet_terms = _search_terms(f"{item.snippet} {item.page_excerpt}")
-    source_terms = _search_terms(_site_key(item.url).replace(".", " "))
-    primary = primary_terms or expansion_terms
-    expansion_only = expansion_terms - primary
-    title_overlap = len(primary & title_terms) / len(primary)
-    snippet_overlap = len(primary & snippet_terms) / len(primary)
-    source_overlap = len(primary & source_terms) / len(primary)
-    expansion_bonus = 0.0
-    if expansion_only:
-        combined_terms = title_terms | snippet_terms | source_terms
-        expansion_bonus = 0.08 * len(expansion_only & combined_terms) / len(expansion_only)
-    return min(
-        1.0,
-        0.65 * title_overlap + 0.25 * snippet_overlap + 0.10 * source_overlap + expansion_bonus,
+    from qq_hermes_bridge.search import compat
+
+    return search_ranking.relevance_score(
+        compat._v1_evidence_to_ranking_evidence(item), primary_terms, expansion_terms,
     )
 
 
 def _freshness_score(item: SearchEvidence, *, time_sensitive: bool, today: date, plan: SearchPlan | None = None) -> float:
-    published = _evidence_published_date(item, plan=plan, today=today)
-    if published is None:
-        if plan is not None and plan.decision.reason == "event_schedule" and item.date_pinned_retrieval:
-            text = " ".join(str(value or "") for value in (item.title, item.snippet, item.page_excerpt))[:3000]
-            if _contains_any(text, _EVENT_SCHEDULE) and _MATCHUP_RE.search(text):
-                return 0.9
-        return 0.18 if time_sensitive else 0.55
-    age_days = (today - published).days
-    if age_days < -2:
-        return 0.0
-    age_days = max(0, age_days)
-    if time_sensitive:
-        if age_days <= 1:
-            return 1.0
-        if age_days <= 3:
-            return 0.9
-        if age_days <= 7:
-            return 0.75
-        if age_days <= 30:
-            return 0.45
-        if age_days <= 365:
-            return 0.15
-        return 0.05
-    if age_days <= 30:
-        return 1.0
-    if age_days <= 365:
-        return 0.85
-    if age_days <= 365 * 5:
-        return 0.65
-    return 0.4
+    from qq_hermes_bridge.search import compat
+
+    return search_ranking.freshness_score(
+        compat._v1_evidence_to_ranking_evidence(item),
+        time_sensitive=time_sensitive,
+        today=today,
+        plan=compat.v1_plan_to_ranking_plan(plan) if plan is not None else None,
+    )
 
 
 def _authority_score(item: SearchEvidence, query_terms: set[str]) -> float:
-    try:
-        parsed = urlsplit(item.url)
-    except ValueError:
-        return 0.0
-    host = (parsed.hostname or "").casefold()
-    if not host:
-        return 0.0
-    site = _site_key(item.url)
-    score = 0.35
-    if parsed.scheme.casefold() == "https":
-        score += 0.08
-    path = (parsed.path or "/").casefold()
-    if any(marker in path for marker in _ORIGINAL_PATH_MARKERS):
-        score += 0.20
-    # Only the registrable site identity may match an entity. A hostname such as
-    # openai.attacker.example must not gain authority from a spoofed subdomain.
-    domain_terms = _search_terms(site.replace(".", " ").replace("-", " "))
-    public_entity_terms = {term for term in query_terms if re.search(r"[a-z0-9]", term)}
-    if public_entity_terms and domain_terms & public_entity_terms:
-        score += 0.27
-    combined = f"{host}{path} {item.title}".casefold()
-    if any(marker in combined for marker in _AGGREGATION_MARKERS):
-        score -= 0.22
-    # Reserved institutional suffixes are a modest signal, never a shortcut
-    # that can overcome poor relevance or stale evidence.
-    if site.endswith(".gov") or site.endswith(".gov.cn") or site.endswith(".edu") or site.endswith(".edu.cn"):
-        score += 0.10
-    return max(0.0, min(1.0, score))
+    from qq_hermes_bridge.search import compat
+
+    return search_ranking.authority_score(
+        compat._v1_evidence_to_ranking_evidence(item), query_terms,
+    )
 
 
 def _completeness_score(item: SearchEvidence) -> float:
-    score = 0.0
-    title = str(item.title or "").strip()
-    snippet = f"{item.snippet or ''} {item.page_excerpt or ''}".strip()
-    title_terms = _search_terms(title)
-    snippet_terms = _search_terms(snippet)
-    if title:
-        score += 0.10
-    if len(title_terms) >= 2:
-        score += 0.15
-    if snippet:
-        score += 0.08
-    # Reward distinct factual content, not raw character count. Repeated filler
-    # therefore cannot look complete merely by being long.
-    if len(snippet_terms) >= 5:
-        score += 0.16
-    if len(snippet_terms) >= 12:
-        score += 0.16
-    if _evidence_published_date(item) is not None:
-        score += 0.20
-    if _site_key(item.url):
-        score += 0.15
-    return min(1.0, score)
+    from qq_hermes_bridge.search import compat
+
+    return search_ranking.completeness_score(
+        compat._v1_evidence_to_ranking_evidence(item),
+    )
 
 
 def _prefer_duplicate(left: SearchEvidence, right: SearchEvidence) -> SearchEvidence:
-    left_quality = (_completeness_score(left), -max(0, left.provider_rank))
-    right_quality = (_completeness_score(right), -max(0, right.provider_rank))
-    if right_quality != left_quality:
-        winner = right if right_quality > left_quality else left
-    else:
-        winner = min(
-            (left, right),
-            key=lambda item: (
-                item.title.casefold(),
-                item.snippet.casefold(),
-                item.url.casefold(),
-            ),
-        )
-    providers = tuple(dict.fromkeys((*left.provider_ids, *right.provider_ids)))
-    ranks = [rank for rank in (left.provider_rank, right.provider_rank) if rank > 0]
-    return replace(
-        winner,
-        provider_ids=providers,
-        provider_rank=min(ranks) if ranks else 0,
-        date_pinned_retrieval=left.date_pinned_retrieval or right.date_pinned_retrieval,
-    )
+    from qq_hermes_bridge.search import compat
+
+    return compat._prefer_v1_duplicate(left, right)
 
 
 def rank_search_evidence(
@@ -971,66 +772,10 @@ def rank_search_evidence(
     *,
     today: date | None = None,
 ) -> tuple[SearchEvidence, ...]:
-    """Deduplicate and rank all plan candidates with stable domain diversity."""
-    deduplicated: dict[tuple[str, ...], SearchEvidence] = {}
-    first_seen: dict[tuple[str, ...], int] = {}
-    for index, item in enumerate(evidence):
-        if not isinstance(item, SearchEvidence):
-            continue
-        key = _evidence_dedupe_key(item)
-        if key in deduplicated:
-            deduplicated[key] = _prefer_duplicate(deduplicated[key], item)
-        else:
-            deduplicated[key] = item
-            first_seen[key] = index
-    items = list(deduplicated.items())
-    if not items:
-        return ()
-    primary_terms = _search_terms(plan.decision.query)
-    expansion_terms: set[str] = set()
-    for query in plan.queries:
-        expansion_terms.update(_search_terms(query))
-    sites = [_site_key(item.url) for _, item in items]
-    site_counts = Counter(site for site in sites if site)
-    time_sensitive = _is_time_sensitive(plan)
-    current_date = today or date.today()
+    """Phase 7 projection of canonical typed ranking."""
+    from qq_hermes_bridge.search import compat
 
-    scored: list[tuple[float, str, int, SearchEvidence]] = []
-    for key, item in items:
-        site = _site_key(item.url)
-        independence = 1.0 if site_counts.get(site, 1) <= 1 else 0.75
-        score = (
-            0.36 * _relevance_score(item, primary_terms, expansion_terms)
-            + 0.22 * _freshness_score(item, time_sensitive=time_sensitive, today=current_date, plan=plan)
-            + 0.20 * _authority_score(item, primary_terms)
-            + 0.12 * independence
-            + 0.10 * _completeness_score(item)
-        )
-        scored.append((score, str(key), first_seen[key], item))
-    scored.sort(key=lambda row: (-row[0], row[1], row[2]))
-
-    # A small deterministic diversity penalty prevents one prolific domain from
-    # occupying every prompt slot while still allowing a clearly superior second
-    # page from the same original source.
-    selected: list[SearchEvidence] = []
-    remaining = list(scored)
-    selected_sites: Counter[str] = Counter()
-    while remaining:
-        best_index = min(
-            range(len(remaining)),
-            key=lambda index: (
-                -(remaining[index][0] - 0.04 * selected_sites[_site_key(remaining[index][3].url)]),
-                remaining[index][1],
-                remaining[index][2],
-            ),
-        )
-        _, _, _, item = remaining.pop(best_index)
-        selected.append(item)
-        selected_sites[_site_key(item.url)] += 1
-    return tuple(
-        replace(item, original_source=_is_original_evidence(item, plan))
-        for item in selected
-    )
+    return compat.rank_v1_evidence(evidence, plan, today=today)
 
 
 _NUMBER_WITH_UNIT_RE = re.compile(
@@ -1050,26 +795,18 @@ _MATCHUP_RE = re.compile(
 
 
 def _is_time_sensitive(plan: SearchPlan) -> bool:
-    return plan.category == "news" or plan.decision.reason in {"current", "volatile", "event_schedule"}
+    from qq_hermes_bridge.search import compat
+
+    return search_ranking.is_time_sensitive(compat.v1_plan_to_ranking_plan(plan))
 
 
 def _is_original_evidence(item: SearchEvidence, plan: SearchPlan) -> bool:
-    try:
-        parsed = urlsplit(item.url)
-    except ValueError:
-        return False
-    site = _site_key(item.url)
-    path = (parsed.path or "/").casefold()
-    query_terms = _search_terms(plan.decision.query)
-    site_terms = _search_terms(site.replace(".", " ").replace("-", " "))
-    entity_terms = {term for term in query_terms if re.search(r"[a-z0-9]", term)}
-    institutional = site.endswith((".gov", ".gov.cn", ".edu", ".edu.cn"))
-    original_path = any(marker in path for marker in _ORIGINAL_PATH_MARKERS)
-    entity_domain = bool(entity_terms and entity_terms & site_terms)
-    # A generic `/report` path alone is not proof of first-party ownership.
-    # Require either an institutional domain or an entity-matching domain with
-    # an original-content path; false negatives are safer for exact metrics.
-    return bool(site and (institutional or (entity_domain and original_path)))
+    from qq_hermes_bridge.search import compat
+
+    return search_ranking.is_original_evidence(
+        compat._v1_evidence_to_ranking_evidence(item),
+        compat.v1_plan_to_ranking_plan(plan),
+    )
 
 
 def _recent_evidence_count(evidence: Sequence[SearchEvidence], plan: SearchPlan, today: date) -> int:

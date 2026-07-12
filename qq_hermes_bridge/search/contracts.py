@@ -287,6 +287,8 @@ class EvidenceProvenance:
         object.__setattr__(self, "provider_rank", _integer(self.provider_rank, default=0, minimum=0, maximum=10_000))
         if self.provider_score is not None:
             object.__setattr__(self, "provider_score", _number(self.provider_score, default=0.0, minimum=-1_000_000.0, maximum=1_000_000.0))
+        if not isinstance(self.retrieved_at, datetime):
+            object.__setattr__(self, "retrieved_at", datetime(1970, 1, 1))
 
 
 @dataclass(frozen=True, repr=False)
@@ -302,6 +304,8 @@ class PageVerification:
         object.__setattr__(self, "excerpt", _text(self.excerpt, 2400))
         object.__setattr__(self, "published_at", _text(self.published_at, 80))
         object.__setattr__(self, "error_type", _text(self.error_type, 64))
+        if not isinstance(self.verified_at, datetime):
+            object.__setattr__(self, "verified_at", None)
 
 
 @dataclass(frozen=True, repr=False)
@@ -323,11 +327,18 @@ class Evidence:
         object.__setattr__(self, "published_at", _text(self.published_at, 80))
         unique: list[EvidenceProvenance] = []
         seen: set[EvidenceProvenance] = set()
-        for item in tuple(self.provenance)[:32]:
+        raw_provenance = self.provenance if isinstance(self.provenance, (tuple, list)) else ()
+        try:
+            candidates = tuple(raw_provenance)[:32]
+        except Exception:
+            candidates = ()
+        for item in candidates:
             if isinstance(item, EvidenceProvenance) and item not in seen:
                 seen.add(item)
                 unique.append(item)
         object.__setattr__(self, "provenance", tuple(unique))
+        if not isinstance(self.page_verification, PageVerification):
+            object.__setattr__(self, "page_verification", PageVerification())
 
 
 @dataclass(frozen=True)

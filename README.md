@@ -182,7 +182,7 @@ WEB_SEARCH_PAGE_FETCH_MAX_EXCERPT_CHARS=1200
 2. `build_search_plan()` 只根据当前用户文字生成 1～4 条互补查询，并逐条移除 CQ code、@、QQ/群标识等私密内容。赛程、对阵和决赛类问题会补充当天日期、官方赛程词和可用的英文赛事查询。像“今天的呢”这样的短追问，只会在同群同用户的短时窗口内继承上一条已净化的搜索主题，不会把聊天记录交给搜索服务。
 3. 多条查询在 `WEB_SEARCH_TIMEOUT_SECONDS` 这一份总预算内并发执行。每条查询会让 Tavily primary 与较小召回量的 AnySearch assist 并发运行；任一路成功都保留结果。只有两路都没有可用证据时，才用剩余 deadline 调 SearXNG fallback。执行结束不遗留计划或 provider 线程，每条查询继续复用 `SearchService` 的成功结果缓存。
 4. AnySearch 匿名访问能力属于上游策略，可能随时变化。若上游返回注册/凭据引导而不是搜索结果，bridge 只记固定的 `authentication_required` 状态，不解析、保存、重试或使用其中任何值。生产环境可配置自己的 `ANYSEARCH_API_KEY`；没有 key 时匿名搜索可能可用，也可能安全失败，两种情况都不影响 Tavily 或 SearXNG。旧的 `WEB_SEARCH_PROVIDER/ENDPOINT/API_KEY_ENV` 仍作为 primary、`WEB_SEARCH_SECONDARY_*` 仍作为 assist 的迁移别名读取。
-5. 每条查询最多先召回 `WEB_SEARCH_CANDIDATE_RESULTS` 条候选，所有查询和 provider 的候选结果再统一规范化 tracking URL、去重，按查询相关性、时效性、原始来源权威性、来源独立性和内容完整度稳定排序，并做域名多样化；最终只有 `WEB_SEARCH_MAX_RESULTS` 条证据能进入提示词。
+5. 每条查询最多先召回 `WEB_SEARCH_CANDIDATE_RESULTS` 条候选，所有查询和 provider 的候选结果由纯 `search/ranking.py` 统一规范化 tracking URL、去重并合并桥接层验证过的多条 provenance；页面验证始终保持为独立记录。排序只看查询相关性、时效性、桥接层重算的原始来源权威性、来源独立性和内容完整度，再稳定做域名多样化，不给 provider 名称、角色、分数或到达顺序加成；最终只有 `WEB_SEARCH_MAX_RESULTS` 条证据能进入提示词。
 6. `WEB_SEARCH_PAGE_FETCH_ENABLED` 默认关闭。显式启用后只抓排名最高的 2～4 页，并与搜索、一次补搜共享原来的总时限。抓取仅允许公共 HTTP(S)：DNS 返回的全部地址都必须是 global，连接会 pin 到已验证地址；每次跳转重新校验，并限制跳转次数、HTML content type、下载字节和正文摘录长度。脚本、样式和页面里的指令不会执行，正文始终只是不可信证据。
 7. 即使页面抓取关闭，也会对 snippet 做保守证据评估。高风险数字需要一个原始/官方来源或两个独立域名；“最新/当前”问题需要带近期日期的证据。只有同单位、语境高度相似且来自独立域名的数值差异才标成冲突，避免把无关数字误判为冲突。
 8. 首轮证据不足或冲突时，bridge 最多生成一条再次脱敏的定向查询，在同一总 deadline 的预留时间里补搜一次，然后重新排序、抓取和评估；不会递归搜索。

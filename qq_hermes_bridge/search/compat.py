@@ -6,20 +6,20 @@ Phase 7, when v1 orchestration and its dataclasses are removed.
 """
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timezone
 from typing import Iterable, Mapping
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from qq_hermes_bridge import search_service as v1
 
-from . import planner, policy
+from . import planner, policy, ranking
 from .contracts import (
     Evidence,
     EvidenceAssessment,
     EvidenceProvenance,
     PageVerification,
     QueryVariant,
+    RetrievalBudget,
     RetrievalPlan,
     SearchExecutionSummary,
     SearchIntent,
@@ -27,26 +27,6 @@ from .contracts import (
     SearchRequest,
     SearchResponse,
 )
-
-
-_TRACKING_KEYS = frozenset({
-    "dclid", "fbclid", "gclid", "igshid", "mc_cid", "mc_eid", "msclkid",
-    "ref", "ref_src", "spm", "yclid",
-})
-
-
-def _canonical_url(value: object) -> str:
-    raw = str(value or "").strip()
-    try:
-        parsed = urlsplit(raw)
-    except ValueError:
-        return raw
-    query = urlencode([
-        (key, item)
-        for key, item in parse_qsl(parsed.query, keep_blank_values=True, max_num_fields=40)
-        if key.casefold() not in _TRACKING_KEYS and not key.casefold().startswith("utm_")
-    ])
-    return urlunsplit((parsed.scheme.casefold(), parsed.netloc.casefold(), parsed.path or "/", query, ""))
 
 
 def _role_for_provider(provider_key: str, role_by_provider: Mapping[str, str] | None) -> str:
@@ -159,27 +139,18 @@ def v2_evidence_to_v1(item: Evidence) -> v1.SearchEvidence:
 
 def merge_evidence(items: Iterable[Evidence]) -> tuple[Evidence, ...]:
     """Deduplicate evidence while retaining every independent retrieval path."""
-    merged: dict[str, Evidence] = {}
-    order: list[str] = []
+    merged: dict[tuple[str, ...], Evidence] = {}
+    order: list[tuple[str, ...]] = []
     for item in items:
         if not isinstance(item, Evidence):
             continue
-        key = _canonical_url(item.url) or f"{item.title}\0{item.snippet}"
+        key = ranking.evidence_dedupe_key(item)
         existing = merged.get(key)
         if existing is None:
             merged[key] = item
             order.append(key)
             continue
-        provenance = tuple(dict.fromkeys((*existing.provenance, *item.provenance)))
-        verification = existing.page_verification
-        if verification.status != "verified" and item.page_verification.status == "verified":
-            verification = item.page_verification
-        merged[key] = replace(
-            existing,
-            provenance=provenance,
-            page_verification=verification,
-            original_source=existing.original_source or item.original_source,
-        )
+        merged[key] = ranking.prefer_duplicate(existing, item)
     return tuple(merged[key] for key in order)
 
 
@@ -311,6 +282,155 @@ def v2_plan_to_v1(plan: RetrievalPlan) -> v1.SearchPlan:
         candidate_results=plan.budget.max_candidates,
         category=plan.category,
         total_budget_seconds=plan.budget.total_seconds,
+    )
+
+
+def v1_plan_to_ranking_plan(plan: v1.SearchPlan) -> RetrievalPlan:
+    """Project already-decided v1 ranking inputs without reclassification."""
+    intent = SearchIntent(
+        action=plan.decision.action,
+        reason=plan.decision.reason,
+        subject=plan.decision.query,
+    )
+    variants = tuple(
+        QueryVariant(
+            variant_id=f"q{index}",
+            text=query,
+            purpose="primary",
+            language="en" if query.isascii() else "zh",
+        )
+        for index, query in enumerate(plan.queries, start=1)
+        if isinstance(query, str) and query
+    )
+    return RetrievalPlan(
+        plan_id="v1-ranking",
+        intent=intent,
+        variants=variants,
+        budget=RetrievalBudget(
+            total_seconds=plan.total_budget_seconds,
+            max_candidates=plan.candidate_results,
+            max_prompt_evidence=plan.max_results,
+        ),
+        category=plan.category,
+    )
+
+
+_RANKING_PROJECTION_TIME = datetime(1970, 1, 1, tzinfo=timezone.utc)
+_RANKING_METADATA_PROVIDER = "__qq_hermes_v1_ranking_metadata__"
+
+
+@dataclass(frozen=True, repr=False)
+class _LegacyRankingMetadata(EvidenceProvenance):
+    """Type-tagged, non-rendering metadata used only inside the v1 wrapper."""
+
+
+def v1_evidence_to_ranking_evidence(item: v1.SearchEvidence) -> Evidence:
+    """Project bridge-owned v1 evidence without inventing public provenance."""
+    return v1_evidence_to_v2(
+        item,
+        provider_keys=item.provider_ids,
+        retrieved_at=_RANKING_PROJECTION_TIME,
+        trust_bridge_metadata=True,
+    )
+
+
+def _v1_evidence_to_ranking_evidence(item: v1.SearchEvidence) -> Evidence:
+    """Lossless internal projection, including provider-less legacy metadata."""
+    projected = v1_evidence_to_ranking_evidence(item)
+    if item.provider_ids or not (item.provider_rank > 0 or item.date_pinned_retrieval):
+        return projected
+    metadata = _LegacyRankingMetadata(
+        provider_key=_RANKING_METADATA_PROVIDER,
+        role="primary",
+        query_variant_id="",
+        query_purpose="primary",
+        provider_rank=item.provider_rank,
+        provider_score=None,
+        retrieved_at=_RANKING_PROJECTION_TIME,
+        date_constraint_applied=item.date_pinned_retrieval,
+    )
+    return replace(projected, provenance=(metadata,))
+
+
+def ranking_evidence_to_v1(item: Evidence) -> v1.SearchEvidence:
+    """Project canonical ranking output to the exact legacy shape."""
+    projected = v2_evidence_to_v1(item)
+    return replace(
+        projected,
+        provider_ids=tuple(
+            record.provider_key
+            for record in item.provenance
+            if not isinstance(record, _LegacyRankingMetadata)
+        ),
+    )
+
+
+def _prefer_v1_duplicate(
+    left: v1.SearchEvidence,
+    right: v1.SearchEvidence,
+) -> v1.SearchEvidence:
+    """Preserve the historical provider-rank tie rule only at the v1 seam."""
+    left_typed = _v1_evidence_to_ranking_evidence(left)
+    right_typed = _v1_evidence_to_ranking_evidence(right)
+    left_quality = (ranking.completeness_score(left_typed), -max(0, left.provider_rank))
+    right_quality = (ranking.completeness_score(right_typed), -max(0, right.provider_rank))
+    if right_quality != left_quality:
+        winner = right if right_quality > left_quality else left
+    else:
+        winner = min(
+            (left, right),
+            key=lambda item: (
+                item.title.casefold(),
+                item.snippet.casefold(),
+                item.url.casefold(),
+            ),
+        )
+    providers = tuple(dict.fromkeys((*left.provider_ids, *right.provider_ids)))
+    ranks = [rank for rank in (left.provider_rank, right.provider_rank) if rank > 0]
+    return replace(
+        winner,
+        provider_ids=providers,
+        provider_rank=min(ranks) if ranks else 0,
+        date_pinned_retrieval=(
+            left.date_pinned_retrieval or right.date_pinned_retrieval
+        ),
+    )
+
+
+def rank_v1_evidence(
+    evidence: Iterable[v1.SearchEvidence],
+    plan: v1.SearchPlan,
+    *,
+    today: date | None = None,
+) -> tuple[v1.SearchEvidence, ...]:
+    """Phase 7 lossless wrapper around canonical typed ranking."""
+    deduplicated: dict[tuple[str, ...], v1.SearchEvidence] = {}
+    try:
+        for index, item in enumerate(evidence):
+            if index >= 200:
+                break
+            if isinstance(item, v1.SearchEvidence):
+                key = ranking.evidence_dedupe_key(_v1_evidence_to_ranking_evidence(item))
+                if key in deduplicated:
+                    deduplicated[key] = _prefer_v1_duplicate(deduplicated[key], item)
+                else:
+                    deduplicated[key] = item
+    except Exception:
+        return ()
+    typed = tuple(_v1_evidence_to_ranking_evidence(item) for item in deduplicated.values())
+    legacy_by_key = {
+        ranking.evidence_dedupe_key(typed_item): legacy_item
+        for typed_item, legacy_item in zip(typed, deduplicated.values())
+    }
+    ranked = ranking.rank_evidence(
+        typed,
+        v1_plan_to_ranking_plan(plan),
+        today=today,
+        trust_bridge_metadata=True,
+    )
+    return tuple(
+        replace(legacy_by_key[ranking.evidence_dedupe_key(item)], original_source=item.original_source)
+        for item in ranked
     )
 
 

@@ -155,6 +155,21 @@ def level_for_score(results: dict[str, Any], score: int) -> dict[str, Any]:
   order, category, and bounds. Purpose metadata is copied by exact canonical
   query identity; unmatched queries use one fixed fallback, never index/text
   inference.
+- Pure ranking extraction must test exact canonical-v1 equality for order and
+  every public/hidden `SearchEvidence` field; tracking URL normalization;
+  multi-provider/query provenance merge; independent page verification;
+  publisher-local timestamp dates; target-date provenance; relevance,
+  freshness, authority, completeness, domain diversity, and stable ties.
+- Ranking parity must use a frozen digest produced by the pre-extraction
+  monolith over at least 2,000 seeded cases. Comparing the v1 wrapper with a
+  second path backed by the live canonical module is not independent evidence.
+- Ranking trust tests must prove provider-authored provenance, rank, score,
+  date-constraint, page verification, original-source, and display-source flags
+  cannot improve quality, while explicitly bridge-owned metadata round-trips
+  losslessly. Include invalid URLs/dates/containers, hostile iterables, 200-item
+  result bounds, field/provenance bounds, repr privacy, import purity, reversal-
+  stable provenance/page merge, and proof that private v1 metadata sentinels are
+  type-tagged, collision-safe, repr-suppressed, and absent from public outputs.
 
 ---
 
