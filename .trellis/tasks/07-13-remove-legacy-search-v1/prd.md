@@ -79,12 +79,12 @@ already versioned previous artifact/config, not by retaining dead v1 code.
   at 1.0, including natural output and false-refusal gates.
 - [x] Full regression, focused architecture/privacy tests, compile, shell syntax,
   diff, static legacy-reference audit, and report leakage scans pass.
-- [ ] Service restart, health, v2 admin readiness, bounded live structural canary,
+- [x] Service restart, health, v2 admin readiness, bounded live structural canary,
   and previous artifact/config rollback pass on the committed deletion artifact;
   final service is healthy v2 with canary disabled and no residual drop-ins or
   temporary runtime copies.
-- [ ] Independent `trellis-check`, spec update, commit, journal, and archive pass
-  before the final parent audit.
+- [x] Independent `trellis-check`, spec update, and implementation commit pass.
+- [ ] Journal and archive pass before the final parent audit.
 
 ## Deletion Audit
 
@@ -138,4 +138,9 @@ passes, proves the previous service healthy, restores healthy current v2 in
 copy. No model, OneBot, QQ, or group-message traffic is used.
 
 These are honest working-tree results. The committed-deletion-artifact checkbox
-remains open until the main session commits and repeats the required final gates.
+was subsequently closed on commit `b1df2ce`: full regression passed `981`, the
+strict evaluator passed `64/64`, and the bounded live canary passed `20/20` with
+eight provider requests. The previous-artifact drill passed and restored healthy
+current v2; a final service-only run passed `11/11` with zero provider requests,
+three roles ready, two credentials ready, canary disabled, and no rollback
+residue. Journal and archive remain the atomic finish steps.
