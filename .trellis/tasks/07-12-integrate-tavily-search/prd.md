@@ -40,7 +40,7 @@ leaking private content, or making Tavily availability a single point of failure
 - [x] A live content-safe Tavily smoke reports only status/count/health metadata.
 - [x] A live ensemble search remains usable when either Tavily or SearXNG fails.
 - [x] Full tests, offline evaluator, compilation, and diff checks pass.
-- [ ] The restarted bridge reports both providers configured/ready and stays
+- [x] The restarted bridge reports both providers configured/ready and stays
   healthy.
 
 ## Definition of Done
