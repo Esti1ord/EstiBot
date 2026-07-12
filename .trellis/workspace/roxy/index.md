@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 34
+- **Total Sessions**: 35
 - **Last Active**: 2026-07-12
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~1148 | Active |
+| `journal-1.md` | ~1181 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 35 | 2026-07-12 | Remove passive runtime identifiers | `2586504` | `main` |
 | 34 | 2026-07-12 | Integrate SearchRuntime v2 facade | `8f94319` | `main` |
 | 33 | 2026-07-12 | Add provider circuits and recovery | `15aada0` | `main` |
 | 32 | 2026-07-12 | Add provider cache and coalescing | `01c1899` | `main` |

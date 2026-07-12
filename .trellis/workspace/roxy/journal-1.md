@@ -1146,3 +1146,36 @@ Made SearchRuntime the sole v1/v2 facade with structural stack construction, sel
 ### Next Steps
 
 - None - task complete
+
+
+## Session 35: Remove passive runtime identifiers
+
+**Date**: 2026-07-12
+**Task**: Remove passive runtime identifiers
+**Branch**: `main`
+
+### Summary
+
+Removed PID/group identifiers from startup, ordinary journal/runtime stats, detailed health and passive admin; hardened alias/nested/hostile-key sanitization while preserving active admin and metrics opt-in.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `2586504` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
