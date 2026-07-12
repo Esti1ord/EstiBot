@@ -227,7 +227,7 @@ WEB_SEARCH_FALLBACK_ENDPOINT=http://127.0.0.1:18888/search
 WEB_SEARCH_FALLBACK_API_KEY_ENV=
 ```
 
-可以用 `./venv/bin/python scripts/search-v2-canary.py --live` 做一次有界、内容安全的结构检查；输出只有固定状态、数量、延迟和 health，不包含 key、查询、endpoint、URL 或结果正文。
+最终发布检查使用 `./venv/bin/python scripts/search-v2-canary.py --live --mode all --runs 3 --timeout 8` 做一次有界、内容安全的完整结构检查；输出只有固定状态、数量、延迟和 health，不包含 key、查询、endpoint、URL 或结果正文。普通开发默认运行不带 `--live` 的离线检查。
 
 ### 本地 SearXNG fallback（可选）
 
@@ -378,7 +378,7 @@ GROUP_IDS=975805598,1079839771 ./venv/bin/python -m pytest tests -q
 ./venv/bin/python -m qq_hermes_bridge.search_eval tests/fixtures/search_quality_eval.json
 ```
 
-评测使用严格的版本化合成数据格式，固定要求至少 45 个不重复的有效类别；当前权威数据集覆盖 64 类。它直接调用 canonical v2 intent、planner、ranking、assessment、orchestrator、selector、evidence rendering 和自然回复清理，使用纯内存脚本 provider，不触网、不读取 live key。必需维度包括计划/隐私/时效/来源/冲突、精确调用与停止成本、边界渲染、自然中文、链接策略和 false-refusal；每个维度都必须由多个独立案例覆盖并得到 `1.0`，总分也必须为 `1.0`。`--min-score` 只供本地探索降低普通断言阈值，格式、覆盖深度和执行错误始终失败；提交门禁使用默认满分标准。
+评测使用严格的版本化合成数据格式，固定要求至少 64 个不重复的有效类别；当前权威数据集覆盖 64 类。它直接调用 canonical v2 intent、planner、ranking、assessment、orchestrator、运行时可用性、evidence rendering 和自然回复清理，使用纯内存脚本 provider，不触网、不读取 live key。必需维度包括计划/隐私/时效/来源/冲突、精确调用与停止成本、边界渲染、自然中文、链接策略和 false-refusal；每个维度都必须由多个独立案例覆盖并得到 `1.0`，总分也必须为 `1.0`。`--min-score` 只供本地探索降低普通断言阈值，格式、覆盖深度和执行错误始终失败；提交门禁使用默认满分标准。
 
 提交前检查：
 

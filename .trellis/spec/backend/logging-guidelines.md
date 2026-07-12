@@ -121,7 +121,7 @@ Metric contracts:
 - Search execution telemetry uses separate explicitly allowlisted
   `web_search_stage` and `web_search_orchestration` records. Stage is limited to
   `primary|assist|fallback|page_fetch|followup|final`; outcomes, stop reasons,
-  selector statuses, counts, and count buckets are fixed. Do not emit provider
+  v2 readiness statuses, counts, and count buckets are fixed. Do not emit provider
   names/topology, arrays, queries, URLs, evidence, endpoints, credential env
   names/values, prompts, IDs, or bodies.
 - The basic credit-equivalent counter is locally computed from dispatched Tavily
@@ -177,7 +177,7 @@ Metric contracts:
 | Unsafe label field like `token` or `url` | Field is not exported |
 | Unsafe label value like URL/token text | Value becomes `unknown` or is omitted |
 | Metrics observation raises internally | Runtime logs a safe `metrics_*_error`; main path continues |
-| Search stage/outcome/stop/selector value is outside its allowlist | Normalize to `unknown` or omit according to the field contract; never export the raw value |
+| Search stage/outcome/stop/v2-readiness value is outside its allowlist | Normalize to `unknown` or omit according to the field contract; never export the raw value |
 | Search attempt value is negative, non-numeric, or above the bound | Safely coerce and clamp to `0..64` |
 | Provider request fails before actual HTTP dispatch | Local basic credit-equivalent attempt count remains zero |
 | Provider request was dispatched and later times out | Preserve the content-free provider/query attempt count |
@@ -205,7 +205,7 @@ Metric contracts:
 - Bad: export message text, prompt text, query strings, user hashes, raw errors,
   image URLs, or unbounded IDs as labels.
 - Bad: place provider names, credential environment names, endpoint identities,
-  arrays, or raw selector values in search telemetry.
+  arrays, or raw readiness values in search telemetry.
 - Bad: pseudonymize an unnecessary passive group ID, trust a key's `__str__`,
   allow `group_uuid` because it is nonnumeric, or clean runtime_stats while
   leaving the ordinary bridge journal unsanitized.
@@ -230,7 +230,7 @@ Metric contracts:
   - `group_id` is omitted by default.
   - `group_id` appears only when explicitly enabled.
   - unsafe labels/values are not emitted.
-  - search stages, stop reasons, selector states, and local credit-equivalent
+  - search stages, stop reasons, v2 readiness states, and local credit-equivalent
     attempts accept only their explicit allowlists.
   - `/metrics` returns plaintext when enabled and 404 when disabled.
 - Runtime privacy tests must fresh-import both `qq_hermes_bridge.runtime` and the

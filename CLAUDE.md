@@ -2,8 +2,9 @@
 
 ## Validation
 
-- `./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py`
+- `./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py qq_hermes_bridge/search/*.py qq_hermes_bridge/search/providers/*.py`
 - `GROUP_IDS=975805598,1079839771 ./venv/bin/python -m pytest tests -q`
+- `./venv/bin/python -m qq_hermes_bridge.search_eval tests/fixtures/search_quality_eval.json --min-score 1.0`
 - `git diff --check`
 
 ## Runtime contracts

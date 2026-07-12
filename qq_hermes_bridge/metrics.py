@@ -468,7 +468,7 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
         )
         _registry.counter(
             "web_search_stops_total",
-            "Bridge-owned search final stops by fixed reason and safe selector state.",
+            "Bridge-owned search final stops by fixed reason and v2 readiness state.",
             1,
             stop_reason=stop_reason,
             orchestrator_mode=mode,

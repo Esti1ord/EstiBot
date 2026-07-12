@@ -92,22 +92,22 @@ rollback behavior.
 - [x] v2 canary can target allowlisted groups without full external shadow cost.
 - [x] Live structural canaries cover Tavily, authenticated AnySearch, auth circuit,
   SearXNG fallback, current-event replay, service restart, and admin readiness.
-- [ ] Startup v1 rollback and previous artifact/config rollback drill pass.
+- [x] Startup v1 rollback and previous artifact/config rollback drill pass.
 
 ### Phase 7 — Cutover and legacy removal
 
-- [ ] v2 becomes the default after canary evidence.
-- [ ] v1 provider orchestration, combined-response cache, legacy storage,
+- [x] v2 becomes the default after canary evidence.
+- [x] v1 provider orchestration, combined-response cache, legacy storage,
   duplicate admin fields, and temporary forwarding imports are removed.
-- [ ] Specs, README, scripts, diagrams, and operations guidance describe only the
+- [x] Specs, README, scripts, diagrams, and operations guidance describe only the
   final architecture (except documented env migration aliases, if still within
   the agreed release window).
 
 ### Final audit
 
-- [ ] Full regression, >=40-category evaluator, compile/diff checks pass.
-- [ ] Live canaries and service restart pass on the committed artifact.
-- [ ] Rollback drill is demonstrated and documented.
+- [x] Full regression, >=40-category evaluator, compile/diff checks pass.
+- [ ] Live canaries and service restart pass on the final committed artifact.
+- [x] Rollback drill is demonstrated and documented.
 - [ ] Worktree is clean, Trellis task is archived, and the Goal is stopped.
 
 ## Definition of Done
@@ -118,10 +118,9 @@ completion does not complete this task or Goal.
 
 ## Technical Approach
 
-Use a strangler migration with small commits and a v1/v2 selector. Extract and
-reuse proven security behavior before changing orchestration. Do not combine
-module extraction, behavior changes, runtime cutover, and legacy deletion into a
-single commit.
+The implementation used a strangler migration with small commits and a temporary
+v1/v2 selector. It extracted and reused proven security behavior before changing
+orchestration, then removed the selector and legacy runtime after cutover.
 
 ## Decision (ADR-lite)
 

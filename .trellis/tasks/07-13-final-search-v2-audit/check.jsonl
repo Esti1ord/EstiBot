@@ -1,0 +1,7 @@
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Independently confirm no current legacy search ownership remains."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Reproduce every final clean committed artifact gate without trusting prior claims."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Audit v2 failure paths and rollback cleanup/restoration."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Scan final report, service checks, admin, metrics, and docs for forbidden output."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Confirm concise natural Chinese and usable-evidence answer behavior."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Verify complete consistency among code, config, docs, service, rollback, and tasks."}
+{"file":".trellis/tasks/archive/2026-07/07-12-plan-search-architecture-refactor/research/current-search-architecture-audit.md","reason":"Use the original audit as an independent final deletion checklist."}

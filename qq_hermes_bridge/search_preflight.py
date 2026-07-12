@@ -76,7 +76,7 @@ def build_preflight(
     *,
     dotenv_path: Path | None = None,
 ) -> dict[str, Any]:
-    """Return booleans/counts/fixed selector state without network activity."""
+    """Return booleans/counts/fixed v2 readiness state without network activity."""
     roles = {
         "primary": _role_status(config, config.primary, role="primary"),
         "assist": _role_status(config, config.assist, role="assist"),

@@ -13,8 +13,8 @@ release directory contains repository-tracked files only. The associated
 loads the live deployment environment into the service process without copying
 `.env` into the artifact. It starts the previous service from a disposable
 runtime copy so logs and bytecode cannot mutate the immutable source artifact,
-verifies healthy v1, then restores and verifies the current v2 service in a
-`finally` path before deleting that runtime copy.
+verifies healthy v1, then restores and verifies the current selector-free v2
+service in a `finally` path before deleting that runtime copy.
 
 ```bash
 ./venv/bin/python scripts/search-release.py verify
@@ -25,7 +25,7 @@ verifies healthy v1, then restores and verifies the current v2 service in a
 The commands print fixed booleans and bounded counts only. They do not perform a
 search, contact a model or OneBot, send QQ traffic, or print configuration,
 paths, identifiers, provider responses, endpoints, or credentials. The drill
-finishes only after v2 is healthy again with canary disabled.
+finishes only after v2 is healthy again with no group selector storage.
 
 The release artifact excludes `.env`, local deployment secrets, caches, logs,
 group data, bytecode, Git metadata, and all other runtime state. Search cache,

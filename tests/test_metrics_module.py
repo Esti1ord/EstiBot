@@ -213,7 +213,7 @@ def test_metrics_expose_fixed_search_stage_stop_and_local_credit_attempts_only()
     assert "private.example" not in rendered
 
 
-def test_metrics_allow_default_v2_selector_state():
+def test_metrics_allow_fixed_v2_readiness_state():
     metrics.observe_runtime_stat(
         "web_search_orchestration",
         {
