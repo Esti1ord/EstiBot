@@ -82,6 +82,13 @@ def decide_search(text: object) -> SearchDecision: ...
 def build_search_plan(text: object, *, max_results: int = 5, candidate_results: int = 20, total_budget_seconds: float = 8.0, ...) -> SearchPlan: ...
 def execute_search_plan(search_fn, plan: SearchPlan) -> SearchPlanResult: ...
 def sanitize_search_query(value: object, *, max_chars: int = 200) -> str: ...
+def classify_search_intent(
+    text: object,
+    *,
+    operational_date: date | None = None,
+    timezone_name: object = "Asia/Shanghai",
+) -> SearchIntent: ...
+def resolve_safe_dates(value: object, *, operational_date: date | None) -> tuple[date | None, tuple[date, date] | None]: ...
 def build_tavily_request(request: SearchRequest) -> dict[str, object]: ...  # v1 compatibility
 def normalize_tavily_response(payload: object, *, max_results: int) -> SearchResponse: ...  # v1 compatibility
 def select_search_orchestrator(config: SearchConfig, *, group_id: object = None) -> SearchOrchestratorSelection: ...
@@ -121,8 +128,21 @@ explicit Phase 7 compatibility adapters only.
 During Search Runtime v2 migration, pure immutable target contracts live in
 `search/contracts.py`, the synchronous provider protocol lives in
 `search/providers/base.py`, and explicit v1 adapters live only in
-`search/compat.py`. `search_service.py` remains behaviorally authoritative until
-cutover; the temporary adapters and legacy exports are removed in Phase 7.
+`search/compat.py`. `search_service.py` remains behaviorally authoritative for
+v1 planning/execution until cutover, while intent policy is canonical in
+`search/policy.py`; the temporary adapters and legacy exports are removed in
+Phase 7.
+
+As of Phase 3a, `search/policy.py` is the canonical pure owner of raw-turn
+privacy sanitization, decision precedence, typed `SearchIntent` classification,
+exact safe date resolution, explicit-source recognition, elliptical follow-ups,
+and bounded subject memory. It scans at most 10,000 raw characters, removes
+private prefixes, then applies the independent 200-character outbound subject
+bound. Typed classification receives an operational date/timezone from its
+caller and never substitutes host-local today for an absent, invalid, or
+imprecise date. Historical names in `search_service.py` are Phase 7 wrappers or
+class-identity-preserving exports only; `search/compat.py` and the facade consume
+the canonical intent instead of reconstructing volatility/risk/answer-slot.
 
 Phase 1 facade signatures:
 
@@ -336,6 +356,22 @@ Environment keys:
 - Relative dates are resolved conservatively: exact forms such as today,
   tomorrow, and yesterday may receive the corresponding calendar date, while
   imprecise forms such as next week or last year must not be rewritten as today.
+- Explicit full/compact dates, operational-year month/day forms, and clearly
+  delimited two-date ranges may enter `SearchIntent`. Invalid dates, date-less
+  event questions, and imprecise relative periods keep both date fields empty.
+  The injected timezone determines the operational date at UTC/host day
+  boundaries; policy classification never calls the host calendar.
+- Hyphen month/day forms require date/event context: real `7-12`/`07-12` event
+  dates are accepted, while versions, scores, prices, percentages, high-risk
+  metric ranges, invalid dates/ranges, and multi-year ambiguity remain
+  unresolved. Exact English today/tomorrow/yesterday/day-before/day-after forms
+  use word boundaries; imprecise English periods stay unresolved.
+- Explicit-source detection runs on the same privacy-sanitized bounded public
+  text as intent policy. CQ metadata, mentions, or private identifiers cannot
+  forge `source_requested=True`.
+- Once v1 has produced its `SearchDecision`, the migration facade calls only
+  `intent_from_decision(...)` to project typed fields. It must not rerun the
+  complete classifier and risk a second, divergent decision.
 - Each plan query fans out concurrently to configured provider routes within that
   query's remaining common deadline. A partial provider or query success remains
   usable; all exceptions/failures normalize to fixed safe error types and all
@@ -486,6 +522,10 @@ Environment keys:
 | Provider supplies a preconstructed `Evidence` object with trust flags | Reject it as untrusted input; do not preserve provenance/page/original/date/rank metadata |
 | SearXNG endpoint has empty port, path params, malformed/decoded-unsafe percent escapes, or exceeds 1200 characters | `invalid_endpoint` before dispatch |
 | SearXNG route fails canonical endpoint validation | Factory does not construct it; configured/ready are false and provider count is unchanged |
+| Hyphen token is a version/score/price/percentage/metric range | Keep typed date fields unresolved |
+| Hyphen token is an event-context `7-12`/`07-12` date | Resolve against the injected operational year |
+| CQ/private metadata contains source/link wording | Remove it before source-request classification; it cannot set source mode |
+| Legacy orchestration already returned a decision | Project that decision once; do not call full intent classification again |
 | No usable evidence | `empty_results` |
 | Strong, target-date, non-conflicting event evidence lacks independent/official corroboration | `qualified` / `current_event_single_source` |
 | Event evidence has no admissible target-date claim | `insufficient` / `current_event_needs_target_date` |
@@ -508,6 +548,8 @@ Environment keys:
   role booleans, bounded counts, and fixed orchestrator state.
 - Good: factory, preflight, admin readiness, route identity, and configured count
   all reject the same invalid SearXNG route.
+- Good: convert a UTC timestamp across the Shanghai day boundary once, then pass
+  only the resulting operational date to deterministic policy.
 - Base: AnySearch returns its live Markdown result shape; the provider parses
   `### n. title`, `- **URL**:`, and bounded summary text.
 - Base: a rotated operator key is read for the next call without retaining the
@@ -529,6 +571,8 @@ Environment keys:
   anonymous-only circuit.
 - Bad: let URL parsing normalize an empty port/path param away and then dispatch,
   or count a route that the readiness validator has already rejected.
+- Bad: parse `10-20%`, `v1-20`, or a score as a date; trust CQ metadata as an
+  explicit source request; or reclassify after the legacy decision is known.
 
 ### 6. Tests Required
 

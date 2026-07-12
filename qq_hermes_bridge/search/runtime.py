@@ -1,14 +1,13 @@
 """V1-backed Search Runtime facade used during the staged migration."""
 from __future__ import annotations
 
-from datetime import date
 from typing import Awaitable, Callable, Mapping
 from uuid import uuid4
+from zoneinfo import ZoneInfo
 
 from qq_hermes_bridge import search_service as v1
-from qq_hermes_bridge import search_reply as v1_reply
 
-from . import compat
+from . import compat, policy
 from .contracts import SearchOutcome, SearchTurn
 
 
@@ -16,7 +15,7 @@ LegacySearch = Callable[[int, str, str], Awaitable[dict[str, object]]]
 LegacyFormatter = Callable[[v1.SearchResponse, int], str]
 AdminStatusBuilder = Callable[[], dict[str, object]]
 RoleMappingGetter = Callable[[], Mapping[str, str]]
-SubjectMemoryGetter = Callable[[], v1.SearchSubjectMemory]
+SubjectMemoryGetter = Callable[[], policy.SearchSubjectMemory]
 
 
 class SearchRuntime:
@@ -34,18 +33,18 @@ class SearchRuntime:
         legacy_formatter: LegacyFormatter,
         admin_status_builder: AdminStatusBuilder,
         role_mapping_getter: RoleMappingGetter | None = None,
-        subject_memory: v1.SearchSubjectMemory | None = None,
+        subject_memory: policy.SearchSubjectMemory | None = None,
         subject_memory_getter: SubjectMemoryGetter | None = None,
     ) -> None:
         self._legacy_search = legacy_search
         self._legacy_formatter = legacy_formatter
         self._admin_status_builder = admin_status_builder
         self._role_mapping_getter = role_mapping_getter or (lambda: {})
-        self._subject_memory = subject_memory or v1.SearchSubjectMemory(ttl_seconds=300.0)
+        self._subject_memory = subject_memory or policy.SearchSubjectMemory(ttl_seconds=300.0)
         self._subject_memory_getter = subject_memory_getter or (lambda: self._subject_memory)
 
     @property
-    def subject_memory(self) -> v1.SearchSubjectMemory:
+    def subject_memory(self) -> policy.SearchSubjectMemory:
         """Temporary Phase 7 compatibility alias for legacy tests/callers."""
         return self._subject_memory_getter()
 
@@ -70,25 +69,25 @@ class SearchRuntime:
         decision = legacy.get("decision")
         if not isinstance(decision, v1.SearchDecision):
             decision = v1.SearchDecision("answer", "not_required", "")
-        legacy_plan = v1.build_search_plan(turn.user_text)
-        target_date: date | None = None
-        if legacy_plan.decision.reason == "event_schedule":
-            # This private v1 helper is intentionally isolated in the Phase 7
-            # compatibility layer.  The resolved value enters SearchIntent once
-            # and no new contract reparses raw chat or runtime globals.
-            target_date = v1._event_target_date(legacy_plan, turn.current_time.date())
-        intent = compat.v1_plan_to_intent(
-            v1.SearchPlan(
-                decision=decision,
-                queries=legacy_plan.queries,
-                max_results=legacy_plan.max_results,
-                candidate_results=legacy_plan.candidate_results,
-                category=legacy_plan.category,
-                total_budget_seconds=legacy_plan.total_budget_seconds,
-            ),
-            target_date=target_date,
-            timezone_name=turn.timezone_name,
-            source_requested=v1_reply.explicit_trace_requested(turn.user_text),
+        timezone_name = policy.normalize_timezone_name(turn.timezone_name)
+        zone = ZoneInfo(timezone_name)
+        current_time = turn.current_time
+        operational_date = (
+            current_time.replace(tzinfo=zone).date()
+            if current_time.tzinfo is None
+            else current_time.astimezone(zone).date()
+        )
+        # The legacy orchestrator already made the canonical policy decision.
+        # Project that exact result into typed semantics instead of classifying
+        # the raw turn a second time (which could diverge under compatibility
+        # monkeypatches and would duplicate policy work on every search).
+        intent = policy.intent_from_decision(
+            decision.action,
+            decision.reason,
+            decision.query,
+            raw_text=turn.user_text,
+            operational_date=operational_date,
+            timezone_name=timezone_name,
         )
         legacy_response = legacy.get("response")
         response = (

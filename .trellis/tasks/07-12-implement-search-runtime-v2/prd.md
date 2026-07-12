@@ -61,7 +61,7 @@ rollback behavior.
 
 - [ ] Decision/follow-up policy, planning, ranking, and assessment are separated.
 - [ ] v1 deterministic behavior and full regression remain unchanged.
-- [ ] Search intent resolves timezone/date/risk/answer-slot semantics once.
+- [x] Search intent resolves timezone/date/risk/answer-slot semantics once.
 
 ### Phase 3 — Plan-level orchestrator v2
 

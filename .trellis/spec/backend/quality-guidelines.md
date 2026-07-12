@@ -122,6 +122,20 @@ def level_for_score(results: dict[str, Any], score: int) -> dict[str, Any]:
   no-runtime-data path and the valid-custom-override path.
 - Boundary-based grading/routing logic must test every range boundary, not just a
   representative midpoint.
+- Pure search-policy extraction must test canonical/legacy equality for every
+  fixed decision reason and adversarial precedence boundary; frozen typed
+  volatility/risk/answer-slot/source fields; exact, invalid, imprecise, and
+  timezone-boundary dates; version/score/metric-range versus real event-date
+  hyphen disambiguation; English exact relative-day word boundaries; CQ source
+  spoof rejection; sanitization after long private prefixes; and subject memory
+  TTL, bound, scalar isolation, inheritance, clearing, and late binding.
+- Run randomized canonical-v1 differential cases for action/reason/query and
+  sanitizer output, plus both policy-first and legacy-first import orders. The
+  facade must have a regression proving it projects a supplied decision without
+  invoking full classification again.
+- A search-policy module purity test must inspect imports and reject runtime,
+  provider transport, planner, ranking, assessment, cache, prompt, and legacy
+  search-service dependencies.
 
 ---
 

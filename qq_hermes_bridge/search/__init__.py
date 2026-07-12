@@ -20,7 +20,16 @@ from .contracts import (
     SearchResponse,
     SearchTurn,
 )
-from .runtime import SearchRuntime
+from .policy import SearchSubjectMemory, classify_search_intent, sanitize_search_query
+
+
+def __getattr__(name: str):
+    # Keep policy/contracts importable by the legacy compatibility module
+    # without eagerly importing the facade back through search_service.
+    if name == "SearchRuntime":
+        from .runtime import SearchRuntime
+        return SearchRuntime
+    raise AttributeError(name)
 
 __all__ = (
     "Evidence",
@@ -36,5 +45,8 @@ __all__ = (
     "SearchRequest",
     "SearchResponse",
     "SearchRuntime",
+    "SearchSubjectMemory",
     "SearchTurn",
+    "classify_search_intent",
+    "sanitize_search_query",
 )

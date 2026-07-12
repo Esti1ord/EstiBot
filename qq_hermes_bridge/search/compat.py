@@ -13,6 +13,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from qq_hermes_bridge import search_service as v1
 
+from . import policy
 from .contracts import (
     Evidence,
     EvidenceAssessment,
@@ -224,53 +225,26 @@ def v2_response_to_v1(
     )
 
 
-def _intent_classes(reason: str, subject: str, *, source_requested: bool) -> tuple[str, str, str]:
-    if source_requested:
-        answer_slot = "source"
-    elif reason == "event_schedule":
-        answer_slot = "event_matchup"
-    elif reason == "high_risk_metric":
-        answer_slot = "metric"
-    elif any(marker in subject.casefold() for marker in ("版本", "version", "release")):
-        answer_slot = "version"
-    elif any(marker in subject.casefold() for marker in ("官宣", "公告", "announcement")):
-        answer_slot = "announcement"
-    else:
-        answer_slot = "general"
-    if reason == "event_schedule":
-        return "live", "external_fact", answer_slot
-    if reason == "high_risk_metric":
-        return "current", "high_risk_metric", answer_slot
-    if reason in {"current", "volatile", "explicit_search"}:
-        return "current", "external_fact", answer_slot
-    if reason == "external_fact":
-        return "stable", "external_fact", answer_slot
-    return "stable", "ordinary", answer_slot
-
-
 def v1_plan_to_intent(
     plan: v1.SearchPlan,
     *,
     target_date: date | None = None,
+    operational_date: date | None = None,
     timezone_name: str = "Asia/Shanghai",
-    source_requested: bool = False,
+    source_requested: bool | None = None,
+    raw_text: object = "",
 ) -> SearchIntent:
-    volatility, risk, answer_slot = _intent_classes(
+    """Phase 7 projection through the canonical typed intent policy."""
+    intent = policy.intent_from_decision(
+        plan.decision.action,
         plan.decision.reason,
         plan.decision.query,
-        source_requested=source_requested,
-    )
-    return SearchIntent(
-        action=plan.decision.action,
-        reason=plan.decision.reason,
-        subject=plan.decision.query,
-        volatility=volatility,
-        risk=risk,
-        answer_slot=answer_slot,
-        target_date=target_date,
-        source_requested=source_requested,
+        raw_text=raw_text if isinstance(raw_text, str) and raw_text else plan.decision.query,
+        operational_date=operational_date,
         timezone_name=timezone_name,
+        source_requested=source_requested,
     )
+    return replace(intent, target_date=target_date, date_range=None) if target_date is not None else intent
 
 
 def v1_plan_to_v2(
@@ -278,8 +252,10 @@ def v1_plan_to_v2(
     *,
     plan_id: str,
     target_date: date | None = None,
+    operational_date: date | None = None,
     timezone_name: str = "Asia/Shanghai",
-    source_requested: bool = False,
+    source_requested: bool | None = None,
+    raw_text: object = "",
 ) -> RetrievalPlan:
     variants = tuple(
         QueryVariant(
@@ -296,8 +272,10 @@ def v1_plan_to_v2(
         intent=v1_plan_to_intent(
             plan,
             target_date=target_date,
+            operational_date=operational_date,
             timezone_name=timezone_name,
             source_requested=source_requested,
+            raw_text=raw_text,
         ),
         variants=variants,
         budget=RetrievalBudget(

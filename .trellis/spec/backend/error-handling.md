@@ -68,8 +68,15 @@ secret value is read only at call time. Canonical provider aliases are
 
 - Search policy runs before final generation and injects bounded, untrusted
   evidence into a dedicated prompt section.
+- `search/policy.py` is the pure typed intent boundary. Non-string turns become
+  fixed `clarify/invalid_input`; invalid timezones normalize to the configured
+  default; absent, invalid, or imprecise dates remain unresolved. Only an
+  injected operational date may resolve today/tomorrow/yesterday or supply the
+  year for an explicit month/day.
 - Query sanitization removes QQ identifiers, CQ codes, mentions, and unrelated
-  context before provider calls.
+  context before provider calls. It sanitizes the bounded raw turn before the
+  separate 200-character outbound cap so a long private prefix cannot hide a
+  later public search signal.
 - A SearchPlan contains at most four independently sanitized queries and executes
   them concurrently under one overall timeout. It reuses the per-query cache and
   request-coalescing path rather than bypassing provider-neutral safeguards. The

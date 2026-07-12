@@ -27,6 +27,7 @@ qq-hermes/
 │   ├── runtime_stats.py      # content-safe JSONL stat sanitization helpers
 │   ├── search/               # Search Runtime v2 typed boundary and facade
 │   │   ├── contracts.py      # pure immutable intent/plan/evidence contracts
+│   │   ├── policy.py         # pure privacy, intent, date, and subject memory
 │   │   ├── compat.py         # explicit v1 adapters; removed in Phase 7
 │   │   ├── runtime.py        # v1-backed facade during migration
 │   │   └── providers/
@@ -228,6 +229,16 @@ WEB_SEARCH_RUNTIME: SearchRuntime
   dataclasses. Provider-boundary adaptation discards provider-authored provenance,
   verification, date-pinned, rank, and original-source flags unless a caller
   explicitly identifies a bridge-owned post-orchestration boundary.
+- `search/policy.py` is the canonical pure owner of bounded raw-turn scanning,
+  privacy sanitization, search/no-search precedence, frozen `SearchIntent`
+  classification, safe injected-calendar resolution, elliptical follow-ups,
+  and bounded subject memory. It imports no runtime, provider, planner, ranking,
+  assessment, cache, prompt, or legacy search-service module.
+- `search_service.decide_search`, `sanitize_search_query`,
+  `is_elliptical_search_followup`, and `SearchSubjectMemory` are explicit Phase
+  7 compatibility projections/exports. The memory export preserves class
+  identity; the root facade still resolves replacements through its late-bound
+  getter.
 - `qq_hermes_bridge.runtime.WEB_SEARCH_RUNTIME` is the one production facade
   global. Direct, proactive, subject-memory, evidence-formatting, and admin
   paths observe a root `bridge.WEB_SEARCH_RUNTIME` replacement.
@@ -245,6 +256,9 @@ WEB_SEARCH_RUNTIME: SearchRuntime
 | Root `WEB_SEARCH_RUNTIME` is replaced | Direct/proactive orchestration, admin status, and evidence formatting observe the replacement |
 | Root `_search_subject_memory` is replaced during the compatibility window | Facade subject resolution and remembering observe the replacement through a late-bound getter |
 | Search intent signal occurs after character 200 of a bounded input | The facade preserves the bounded raw turn for v1 policy; only the outbound query sanitizer applies the historical 200-character limit |
+| Long CQ/mention/private-ID prefix precedes a late public signal | Sanitize the bounded 10,000-character raw turn before applying the separate 200-character outbound subject cap |
+| Operational time is near a host/UTC day boundary | Resolve exact dates from the injected operational date and timezone; never consult host-local time in typed classification |
+| Date is absent, invalid, or imprecise such as next week/last year | Leave `target_date`/`date_range` unresolved; never silently substitute today |
 | Provider result spoofs provenance/page flags | Adapter overwrites/discards them; only bridge-supplied metadata enters v2 contracts |
 | Whole-response adaptation omits an explicit trust decision | Fail closed and discard provider-authored provenance/page/original/date/rank flags |
 | Duplicate URL arrives through two routes | One evidence item retains both immutable provenance records |

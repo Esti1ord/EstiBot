@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/backend/prompt-guidelines.md", "reason": "Search decision, sanitization, date, subject memory, privacy, and typed intent contracts"}
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Pure policy module ownership and Phase 7 compatibility seam"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Invalid input and safe deterministic fallback behavior"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Deterministic boundary and regression test expectations"}
+{"file": ".trellis/tasks/archive/2026-07/07-12-plan-search-architecture-refactor/research/current-search-architecture-audit.md", "reason": "Approved search_service coupling audit and pure-policy extraction constraints"}

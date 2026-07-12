@@ -13,6 +13,8 @@ from email.utils import parsedate_to_datetime
 from typing import Callable, Iterable, Literal, Protocol, Sequence
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from qq_hermes_bridge.search import policy as search_policy
+
 
 SearchAction = Literal["answer", "search", "clarify"]
 SearchStageOutcome = Literal["skipped", "ok", "failed", "timeout", "cache_hit"]
@@ -538,12 +540,6 @@ class _InFlightSearch:
     response: SearchResponse | None = None
 
 
-_CQ_CODE_RE = re.compile(r"\[CQ:[^\]]*\]", re.IGNORECASE)
-_LABELED_ID_RE = re.compile(r"(?i)(?:qq|群号|群聊|group(?:\s*id)?)[：:=\s#-]*\d{5,12}")
-_LONG_ID_RE = re.compile(r"(?<!\d)\d{5,12}(?!\d)")
-_MENTION_RE = re.compile(r"(?<![\w.+-])[@＠][^\s，。！？,.!?;；:：]{1,32}")
-_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]+")
-_SPACE_RE = re.compile(r"\s+")
 _SAFE_CATEGORIES = frozenset({"general", "news"})
 _PUBLIC_DATE_RE = re.compile(r"(?<!\d)(?:19|20|21)\d{2}(?:[-/.年]\d{1,2}(?:[-/.月]\d{1,2}日?)?)?(?!\d)")
 _LATIN_ENTITY_RE = re.compile(
@@ -566,35 +562,14 @@ _TRACKING_QUERY_KEYS = frozenset({
     "vero_id",
     "yclid",
 })
-_RELATIVE_DATE_OFFSETS = (
-    ("大后天", 3),
-    ("后天", 2),
-    ("明天", 1),
-    ("今天", 0),
-    ("今日", 0),
-    ("昨天", -1),
-    ("前天", -2),
-)
-_IMPRECISE_RELATIVE_DATES = (
-    "上周",
-    "下周",
-    "上个月",
-    "下个月",
-    "去年",
-    "明年",
-)
+_RELATIVE_DATE_OFFSETS = search_policy.RELATIVE_DATE_OFFSETS
+_IMPRECISE_RELATIVE_DATES = search_policy.IMPRECISE_RELATIVE_DATES
 _WORD_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9.+_-]{1,31}")
 _CJK_RUN_RE = re.compile(r"[\u3400-\u9fff]{2,}")
 _DATE_PREFIX_RE = re.compile(r"(?<!\d)((?:19|20|21)\d{2})[-/.年](\d{1,2})(?:[-/.月](\d{1,2}))?")
-_EXPLICIT_DAY_DATE_RE = re.compile(
-    r"(?<!\d)((?:19|20|21)\d{2})[-/.年](0?[1-9]|1[0-2])[-/.月](0?[1-9]|[12]\d|3[01])日?(?!\d)"
-)
-_COMPACT_DAY_DATE_RE = re.compile(
-    r"(?<!\d)((?:19|20|21)\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?!\d)"
-)
-_MONTH_DAY_RE = re.compile(
-    r"(?<!\d)(?:(0?[1-9]|1[0-2])月(0?[1-9]|[12]\d|3[01])日?|(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01]))(?!\d)"
-)
+_EXPLICIT_DAY_DATE_RE = search_policy.EXPLICIT_DAY_DATE_RE
+_COMPACT_DAY_DATE_RE = search_policy.COMPACT_DAY_DATE_RE
+_MONTH_DAY_RE = search_policy.MONTH_DAY_RE
 _ORIGINAL_PATH_MARKERS = (
     "/announcement", "/blog/", "/docs/", "/news/", "/press/", "/release", "/report", "/statistics",
 )
@@ -619,32 +594,9 @@ def _bounded_request_timeout(value: object) -> float:
     return max(0.001, min(60.0, parsed))
 
 
-def _remove_probable_private_id(match: re.Match[str]) -> str:
-    value = match.group(0)
-    if len(value) == 8:
-        try:
-            year = int(value[:4])
-            month = int(value[4:6])
-            day = int(value[6:])
-        except ValueError:
-            pass
-        else:
-            if 1900 <= year <= 2100 and 1 <= month <= 12 and 1 <= day <= 31:
-                return value
-    return " "
-
-
 def sanitize_search_query(value: object, *, max_chars: int = 200) -> str:
-    if not isinstance(value, str):
-        return ""
-    text = value
-    text = _CQ_CODE_RE.sub(" ", text)
-    text = _LABELED_ID_RE.sub(" ", text)
-    text = _LONG_ID_RE.sub(_remove_probable_private_id, text)
-    text = _MENTION_RE.sub(" ", text)
-    text = _CONTROL_RE.sub(" ", text)
-    text = _SPACE_RE.sub(" ", text).strip(" ，。！？,.!?;；:：-")
-    return text[: max(1, int(max_chars))].rstrip()
+    """Phase 7 compatibility wrapper around canonical privacy policy."""
+    return search_policy.sanitize_search_query(value, max_chars=max_chars)
 
 
 def normalize_search_category(value: object) -> str:
@@ -652,77 +604,21 @@ def normalize_search_category(value: object) -> str:
     return category if category in _SAFE_CATEGORIES else "general"
 
 
-_EXPLICIT_SEARCH = ("搜一下", "搜索一下", "查一下", "查查", "帮我搜", "帮我查", "联网", "上网查", "look up", "search for")
-_EXPLICIT_SEARCH_PREFIX_RE = re.compile(
-    r"(?i)^\s*(?:(?:请|麻烦你?)\s*)?(?:帮我\s*)?"
-    r"(?:搜(?:索)?(?:一下)?|查(?:一下|查)?|联网(?:查(?:一下)?)?|上网查(?:一下)?|look\s+up|search\s+for)"
-    r"[\s，,:：-]*"
-)
-_CURRENT = ("最新", "现在", "目前", "今天", "今日", "刚刚", "实时", "最近", "current", "latest", "today", "right now")
-_VOLATILE = ("天气", "气温", "股价", "价格", "汇率", "比分", "赛果", "新闻", "政策", "法规", "版本", "航班", "库存", "票房", "选举", "发布会")
-_EXTERNAL_FACT = ("官宣", "官网", "官方消息", "有没有报道", "新闻报道", "资料来源", "出处", "是真的吗", "事实核查", "谁发布的", "哪家公司")
-_HIGH_RISK_METRIC = ("流水", "营收", "收入", "市值", "增长率", "排名", "规模", "用户数", "销量", "市场份额", "观看量", "下载量", "revenue", "market cap", "growth rate")
-_AMBIGUOUS_ENTITY = ("同名", "到底是哪个", "具体是哪个", "是哪家公司", "哪个版本", "全称", "是指哪个")
-_LOCAL_OR_TRANSFORM = ("刚才群里", "群聊里", "这段话", "上文", "根据上下文", "这张图", "总结", "改写", "润色", "翻译", "续写", "解释我发的")
-_SUBJECTIVE = ("你觉得", "你怎么看", "吐槽", "评价一下", "主观", "推荐个", "聊聊")
-_STABLE = ("怎么算", "证明", "定义", "什么是递归", "解释概念", "写代码", "函数", "语法", "1+1", "为什么天空")
-_EVENT_SCHEDULE = (
-    "赛程", "对阵", "谁打谁", "决赛", "半决赛", "总决赛", "比赛时间", "开赛时间",
-    "matchup", "schedule", "fixture", "final", "semifinal",
-)
-_ELLIPTICAL_FOLLOWUP_RE = re.compile(
-    r"(?i)^\s*(?:那|那么|所以)?\s*(?:今天|今日|明天|后天|昨天|现在|目前|最新|当晚|晚上|下午|上午)"
-    r"\s*(?:的|那场|比赛|赛程|对阵)?\s*(?:呢|呐|啊|呀|怎么样|是什么|谁打谁|有吗)?[？?。！!\s]*$"
-)
+_CURRENT = search_policy.CURRENT_MARKERS
+_VOLATILE = search_policy.VOLATILE_MARKERS
+_HIGH_RISK_METRIC = search_policy.HIGH_RISK_METRIC_MARKERS
+_AMBIGUOUS_ENTITY = search_policy.AMBIGUOUS_ENTITY_MARKERS
+_EVENT_SCHEDULE = search_policy.EVENT_SCHEDULE_MARKERS
 
 
 def _contains_any(text: str, markers: tuple[str, ...]) -> bool:
-    lowered = text.casefold()
-    return any(marker.casefold() in lowered for marker in markers)
-
-
-def _explicit_search_subject(query: str) -> str:
-    match = _EXPLICIT_SEARCH_PREFIX_RE.match(query)
-    if match is None:
-        return query
-    return sanitize_search_query(query[match.end():])
+    return search_policy.contains_any(text, markers)
 
 
 def decide_search(text: object) -> SearchDecision:
-    if not isinstance(text, str):
-        return SearchDecision(action="clarify", reason="invalid_input")
-    raw = text.strip()
-    query = sanitize_search_query(raw)
-    if not raw:
-        return SearchDecision(action="clarify", reason="empty_input")
-    if _contains_any(raw, _LOCAL_OR_TRANSFORM):
-        return SearchDecision(action="answer", reason="local_or_transform")
-    if _contains_any(raw, _EXPLICIT_SEARCH):
-        subject = _explicit_search_subject(query) if query else ""
-        if subject and _contains_any(subject, _HIGH_RISK_METRIC):
-            return SearchDecision(action="search", reason="high_risk_metric", query=subject)
-        return SearchDecision(
-            action="search" if subject else "clarify",
-            reason="event_schedule" if _contains_any(subject, _EVENT_SCHEDULE) else "explicit_search",
-            query=subject,
-        )
-    if _contains_any(raw, _SUBJECTIVE):
-        return SearchDecision(action="answer", reason="subjective")
-    # Exact changing metrics need the stricter corroboration gate even when
-    # the same question also says "latest" or "current".
-    if _contains_any(raw, _HIGH_RISK_METRIC):
-        return SearchDecision(action="search", reason="high_risk_metric", query=query)
-    if _contains_any(raw, _EVENT_SCHEDULE):
-        return SearchDecision(action="search", reason="event_schedule", query=query)
-    if _contains_any(raw, _CURRENT):
-        return SearchDecision(action="search", reason="current", query=query)
-    if _contains_any(raw, _VOLATILE):
-        return SearchDecision(action="search", reason="volatile", query=query)
-    if _contains_any(raw, _EXTERNAL_FACT):
-        return SearchDecision(action="search", reason="external_fact", query=query)
-    if _contains_any(raw, _STABLE):
-        return SearchDecision(action="answer", reason="stable_knowledge")
-    return SearchDecision(action="answer", reason="no_search_signal")
+    """Phase 7 compatibility projection preserving the legacy dataclass type."""
+    intent = search_policy.classify_search_intent(text)
+    return SearchDecision(action=intent.action, reason=intent.reason, query=intent.subject)
 
 
 def _append_complementary_query(queries: list[str], value: object, *, max_queries: int) -> None:
@@ -761,86 +657,13 @@ def _bounded_candidate_results(value: object) -> int:
 
 
 def is_elliptical_search_followup(value: object) -> bool:
-    query = sanitize_search_query(value, max_chars=80)
-    return bool(query and len(query) <= 24 and _ELLIPTICAL_FOLLOWUP_RE.fullmatch(query))
+    """Phase 7 compatibility wrapper around canonical follow-up policy."""
+    return search_policy.is_elliptical_search_followup(value)
 
 
-class SearchSubjectMemory:
-    """Short-lived, process-local sanitized subject memory scoped by caller key."""
-
-    def __init__(
-        self,
-        *,
-        ttl_seconds: float = 300.0,
-        max_entries: int = 512,
-        now_fn=time.monotonic,
-        today_fn=date.today,
-    ) -> None:
-        self._ttl_seconds = max(1.0, min(1800.0, float(ttl_seconds)))
-        self._max_entries = max(1, min(4096, int(max_entries)))
-        self._now_fn = now_fn
-        self._today_fn = today_fn
-        self._items: dict[tuple[object, object], tuple[float, str]] = {}
-        self._lock = threading.Lock()
-
-    @staticmethod
-    def _key(group_key: object, user_key: object) -> tuple[object, object] | None:
-        if group_key in (None, "") or user_key in (None, ""):
-            return None
-        if not isinstance(group_key, (int, str)) or not isinstance(user_key, (int, str)):
-            return None
-        return group_key, user_key
-
-    def _prune_locked(self, now: float) -> None:
-        expired = [key for key, (stored_at, _) in self._items.items() if now - stored_at > self._ttl_seconds]
-        for key in expired:
-            self._items.pop(key, None)
-
-    def resolve(self, group_key: object, user_key: object, text: object) -> tuple[str, bool]:
-        current = sanitize_search_query(text)
-        key = self._key(group_key, user_key)
-        if key is None:
-            return current, False
-        if not current or not is_elliptical_search_followup(current):
-            return current, False
-        now = float(self._now_fn())
-        with self._lock:
-            self._prune_locked(now)
-            stored = self._items.get(key)
-            if stored is None:
-                return current, False
-            stored_at, subject = stored
-        suffix = "最新"
-        current_date = self._today_fn()
-        for marker, offset_days in _RELATIVE_DATE_OFFSETS:
-            if marker in current:
-                suffix = (current_date + timedelta(days=offset_days)).isoformat()
-                break
-        time_of_day = next((marker for marker in ("当晚", "晚上", "下午", "上午") if marker in current), "")
-        if time_of_day:
-            suffix = sanitize_search_query(f"{suffix} {time_of_day}", max_chars=40)
-        resolved = sanitize_search_query(f"{subject} {suffix}")
-        return (resolved, True) if resolved else (current, False)
-
-    def remember(self, group_key: object, user_key: object, text: object) -> bool:
-        key = self._key(group_key, user_key)
-        if key is None:
-            return False
-        decision = decide_search(text)
-        subject = sanitize_search_query(decision.query, max_chars=160)
-        now = float(self._now_fn())
-        with self._lock:
-            self._prune_locked(now)
-            # A non-search turn breaks conversational continuity, preventing a
-            # later short phrase from inheriting a stale, unrelated subject.
-            if decision.action != "search" or not subject or is_elliptical_search_followup(subject):
-                self._items.pop(key, None)
-                return False
-            if key not in self._items and len(self._items) >= self._max_entries:
-                oldest_key = min(self._items, key=lambda item: self._items[item][0])
-                self._items.pop(oldest_key, None)
-            self._items[key] = (now, subject)
-        return True
+# Explicit Phase 7 compatibility export. Keeping the alias (rather than a
+# subclass) preserves historical class identity and monkeypatch/type behavior.
+SearchSubjectMemory = search_policy.SearchSubjectMemory
 
 
 def _bounded_plan_budget(value: object) -> float:

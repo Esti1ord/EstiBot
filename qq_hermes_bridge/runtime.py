@@ -313,7 +313,11 @@ _ocr_direct_tasks_by_group: dict[int, set[asyncio.Task]] = {}
 _ocr_semaphore: asyncio.Semaphore | None = None
 _context_compaction_pending_by_group: dict[int, deque[list[dict[str, Any]]]] = {}
 _context_compaction_tasks_by_group: dict[int, asyncio.Task] = {}
-_search_subject_memory = search_service.SearchSubjectMemory(ttl_seconds=300.0)
+_search_subject_memory = search_service.SearchSubjectMemory(
+    ttl_seconds=300.0,
+    today_fn=lambda: datetime.now(ZoneInfo("Asia/Shanghai")).date(),
+    timezone_name="Asia/Shanghai",
+)
 # Phase 7 removes the legacy callbacks and ``_search_subject_memory`` alias.
 # Until then, late-bound lambdas preserve bridge.py's exec/globals monkeypatch
 # contract for WEB_SEARCH_SERVICE, provider state, telemetry, and tests.

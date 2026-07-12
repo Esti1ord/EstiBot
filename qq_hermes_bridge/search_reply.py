@@ -13,6 +13,7 @@ import socket
 from dataclasses import dataclass
 from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit, urlunsplit
 
+from .search import policy as search_policy
 from .search_service import EvidenceAssessment, SearchEvidence
 
 
@@ -64,13 +65,6 @@ _INTERNAL_LINE_RE = re.compile(
     r"(?:anysearch|searxng)\s*(?:返回|结果|检索|搜索)|(?:搜索|检索)(?:服务|提供商|provider).*?(?:anysearch|searxng))",
     re.IGNORECASE,
 )
-_EXPLICIT_TRACE_RE = re.compile(
-    r"(?:出处|原文|官方原文|原始(?:出处|页面|链接)|(?:消息|信息|资料|说法|结论|数据)来源|"
-    r"来源(?:是(?:什么)?|在哪|呢|吗|链接)|(?:给|发|看|查|注明|标明).{0,5}(?:来源|出处)|"
-    r"官网链接|来源链接|给我链接|发(?:下|一下)?链接|哪(?:里|儿)看到|从哪(?:里|儿)?(?:查|看|找)到|"
-    r"有(?:没有)?链接|证据(?:呢|在哪|是什么)|source|original\s+(?:source|link)|link\s+please)",
-    re.IGNORECASE,
-)
 _HIGH_RISK_NUMBER_RE = re.compile(
     r"(?<![\w.])(?:¥|￥|\$)?-?\d+(?:,\d{3})*(?:\.\d+)?\s*"
     r"(?:%|％|美元|人民币|元|万元|亿元|万|亿|倍|人|户|家|台|套|名|位)(?!\w)",
@@ -101,7 +95,8 @@ class NaturalSearchReply:
 
 
 def explicit_trace_requested(user_text: object) -> bool:
-    return bool(_EXPLICIT_TRACE_RE.search(str(user_text or "")))
+    """Compatibility wrapper; source-request intent is owned by search policy."""
+    return search_policy.explicit_source_requested(user_text)
 
 
 def reply_contains_high_risk_number(reply: object) -> bool:
