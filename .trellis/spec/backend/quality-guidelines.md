@@ -317,6 +317,45 @@ def level_for_score(results: dict[str, Any], score: int) -> dict[str, Any]:
   AI/report artifacts, non-Chinese/empty/overlong output, trace excess, privacy/
   schema violations, duplicate padding, and network/environment side effects.
 
+### Search v2 Canary and Startup Rollback
+
+- `scripts/search-v2-canary.py` is default-offline. Provider modes require an
+  explicit `--live`; runs are bounded `1..5`, timeout `1..15s`, and the only
+  official report path is `docs/search-v2-canary-report.md`. Reject symlinks,
+  parent symlinks, directories, aliases/nonunique paths, partial live modes, and
+  hostile values. Unexpected exceptions return fixed safe JSON/exit codes.
+- Offline mode must build real structurally available/unavailable v2 stacks for
+  selector/startup rollback while proving zero provider/model/OneBot/QQ calls and
+  exact environment equality. It also exercises the 64-category evaluator,
+  trusted cache, fake auth open/pre-cooldown/half-open/revocation, invalid mode,
+  allowlisted/nonallowlisted selection, and v2→v1/unavailable rollback.
+- Live direct canaries use exact canonical primary, authenticated assist, and
+  literal-loopback fallback adapters. AnySearch missing credential is a fixed
+  not-ready result and must never make an anonymous request. Validate typed
+  nonempty results and exact canonical summaries without emitting content.
+- Forced fallback uses fixed fake external failures and real loopback fallback.
+  The current accepted contract is exactly two fake primary calls, one fake
+  assist call, one local fallback call, zero external Tavily cost, and sufficient
+  final assessment. Assertions come from observed calls, not expected labels.
+- Live cache wraps canonical Tavily with an independent delegate dispatch counter:
+  two logical calls must equal one actual network owner plus one trusted hit whose
+  execution summary/cost are all zero.
+- Replay default is three and maximum five. Every run must be usable and avoid
+  `no_evidence|answer_slot_mismatch`; at least two of three are qualified or
+  sufficient. Assert per-role/fetch/follow-up/cost bounds, no unbounded run,
+  Tavily median `<=1`/p95 `<=2`, and zero provider-thread leak. It runs no model,
+  reply generation, OneBot, QQ, or live shadow.
+- Official report generation is permitted only for full three-run live all-mode.
+  It records committed HEAD separately from honest dirty/clean tested state,
+  tool version, fixed aggregate rows, request/cost/reliability/rollback/final
+  service fields, and no content. Sanitize hostile stage/status/error/revision/
+  time fields and normalize write failure.
+- Completion evidence includes bounded live unified pass, full suite, evaluator,
+  compile/diff/Trellis, report leakage scan, service restart/health, preflight
+  `3/3` roles + `2/2` credentials + zero duplicates, admin readiness, and final
+  deployed v1/canary-off. This startup rollback is not the later previous-artifact
+  deployment rollback drill.
+
 ---
 
 ## Code Review Checklist

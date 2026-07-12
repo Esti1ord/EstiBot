@@ -595,6 +595,10 @@ Environment keys:
   event case must answer the matchup naturally with at most a short caveat; it
   must never pass by saying it cannot confirm the answer already present in the
   evidence.
+- Live replay canaries stop before model/prompt/reply generation. They validate
+  only retrieval/assessment structure for the current-event failure class and
+  never send a QQ message. Natural reply/false-refusal quality remains enforced
+  by the 64-category offline evaluator, not by exposing live evidence to a model.
 - Direct reply orchestration runs search only after reply-queue coalescing and
   the bounded OCR prompt wait. Provider calls run off the event loop.
 - Coalesced searches receive only ordered user-authored message text; the

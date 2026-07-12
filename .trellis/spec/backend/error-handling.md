@@ -270,6 +270,16 @@ secret value is read only at call time. Canonical provider aliases are
   as an actual zero-dispatch fixed response rather than provider absence. Timing
   is finite/bounded and cost/calls come from observed canonical results, not the
   expected label.
+- Canary offline/default modes install network/model/OneBot/QQ/env-mutation guards;
+  any attempted side effect becomes a fixed failed stage. Live mode checks bounded
+  readiness before construction and normalizes provider/config/report/service
+  exceptions to fixed content-free errors.
+- Report writes require the exact regular target under `docs/`, reject symlink and
+  parent-symlink traversal, write atomically or fail with a fixed report error, and
+  never leave a partially trusted official report.
+- Startup rollback drills never edit `.env`: build explicit v2, explicit v1, and
+  unavailable v2 configs in memory, assert zero dispatch, then restart deployed
+  v1. Previous binary/config artifact rollback remains a separate release task.
 - Required direct search failure yields an uncertainty/clarification response;
   required proactive search failure yields silence.
 - Direct insufficient/conflicting evidence yields one natural uncertainty or

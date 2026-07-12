@@ -33,7 +33,8 @@
     "07-12-search-v2-phase5b-provider-circuits",
     "07-12-search-v2-phase6a-runtime-integration",
     "07-12-remove-runtime-observability-identifiers",
-    "07-12-search-v2-phase6b-evaluator"
+    "07-12-search-v2-phase6b-evaluator",
+    "07-12-search-v2-phase6c-canary-rollback"
   ],
   "parent": null,
   "relatedFiles": [],

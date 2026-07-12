@@ -218,6 +218,15 @@ Metric contracts:
   per-dimension scores, overall, bounded median/p95 cost, and failure case ID plus
   dimension. Never print fixture user text, query, plan, evidence, URL, provider
   script/body, model reply, credentials, or raw validation exception.
+- Canary CLI/report output is a stricter fixed aggregate schema: tool version,
+  overall/stage/status/error enums, pass booleans, bounded request/result/source/
+  cost counts, assessment/stop enums, duration buckets, replay median/p95,
+  readiness/counts, and honest revision/dirty state. Never output internal query,
+  URL/evidence, provider name/body, endpoint, credential env/value/hash, group/
+  plan/caller IDs, prompt/model/QQ data, exception, or arbitrary injected fields.
+- Role labels `primary|assist|fallback` and fixed stage names are routing enums,
+  not provider identities. Official report leakage tests scan rendered markdown
+  and JSON, allowing only the ISO report date/revision shapes explicitly defined.
 
 ### 6. Tests Required
 

@@ -89,8 +89,8 @@ rollback behavior.
 ### Phase 6 — Evaluation and canary
 
 - [x] Offline evaluator contains at least 40 privacy-safe categories.
-- [ ] v2 canary can target allowlisted groups without full external shadow cost.
-- [ ] Live structural canaries cover Tavily, authenticated AnySearch, auth circuit,
+- [x] v2 canary can target allowlisted groups without full external shadow cost.
+- [x] Live structural canaries cover Tavily, authenticated AnySearch, auth circuit,
   SearXNG fallback, current-event replay, service restart, and admin readiness.
 - [ ] Startup v1 rollback and previous artifact/config rollback drill pass.
 
