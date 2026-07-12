@@ -516,7 +516,9 @@ def test_direct_qualified_event_evidence_instructs_answer_with_one_natural_cavea
     monkeypatch.setattr(bridge, "emit_perf_stat", lambda *_args, **_kwargs: None)
 
     result = asyncio.run(
-        bridge.orchestrate_direct_search(975688631, "搜一下2026英雄联盟MSI决赛对阵")
+        bridge.orchestrate_direct_search(
+            975688631, "搜一下2026年7月12日英雄联盟MSI决赛对阵",
+        )
     )
 
     assert result["assessment"].status == "qualified"
