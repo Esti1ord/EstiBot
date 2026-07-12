@@ -106,7 +106,7 @@ rollback behavior.
 ### Final audit
 
 - [x] Full regression, >=40-category evaluator, compile/diff checks pass.
-- [ ] Live canaries and service restart pass on the final committed artifact.
+- [x] Live canaries and service restart pass on the final committed artifact.
 - [x] Rollback drill is demonstrated and documented.
 - [ ] Worktree is clean, Trellis task is archived, and the Goal is stopped.
 

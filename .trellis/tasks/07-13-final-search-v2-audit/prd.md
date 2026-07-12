@@ -9,14 +9,14 @@ the parent Trellis task and active Goal may be closed.
 
 ## Acceptance Criteria
 
-- [ ] Parent PRD Phase 6 rollback, all Phase 7, and all final-audit checkboxes are
-  supported by committed evidence and checked.
-- [ ] Clean committed HEAD passes the full regression suite, strict 64-category
+- [x] Parent PRD Phase 6 rollback, all Phase 7, and every non-atomic final-audit
+  technical checkbox are supported by committed evidence and checked.
+- [x] Clean committed HEAD passes the full regression suite, strict 64-category
   evaluator with all 15 dimensions at 1.0, compile, shell syntax, diff, Trellis,
   privacy scan, and static v2-only architecture audit.
-- [ ] Bounded live canary passes on committed HEAD without QQ/OneBot/model/shadow
+- [x] Bounded live canary passes on committed HEAD without QQ/OneBot/model/shadow
   traffic; Tavily/AnySearch/SearXNG structural roles and cost bounds pass.
-- [ ] Service restart/public health/admin/preflight finish active on v2-only with
+- [x] Service restart/public health/admin/preflight finish active on v2-only with
   three roles ready, two credentials ready, zero duplicate/obsolete definitions,
   and no group selector/canary storage.
 - [x] Previous tracked artifact plus non-secret config rollback passes, restores
@@ -29,9 +29,10 @@ the parent Trellis task and active Goal may be closed.
   compatibility terms.
 - [x] Current README/specs/operations/development notes describe only the final
   typed v2 architecture and natural Chinese/false-refusal/privacy contracts.
-- [ ] Worktree is clean; the final audit report contains only fixed aggregate
-  evidence and immutable revisions; child and parent tasks are journaled and
-  archived; Goal is stopped only after all preceding checks pass.
+- [x] The final audit report contains only fixed aggregate evidence and immutable
+  revisions.
+- [ ] Child journal/archive and the parent clean-worktree/archive/Goal-stop atomic
+  finish run only after all preceding checks pass.
 
 ## Safety
 
@@ -48,7 +49,7 @@ must be bounded to one final committed-artifact canary.
 
 ## Implement audit evidence
 
-Committed runtime revision `584e882a2f1b4f246a41205cede596ecf2d9ba18`
+Committed runtime revision `70dc501fe1e6f0802ea6facb573167cfc4eff6e6`
 passes the full 981-test suite. The strict evaluator passes 64/64 categories and
 all 15 dimensions at 1.0 with median/p95 basic-equivalent attempts 1/2. Compile,
 shell syntax, diff, Trellis validation, focused architecture/release/canary tests,
@@ -76,7 +77,6 @@ the final executable-remnant count is zero.
 
 The final aggregate report is `docs/search-v2-final-audit-report.md`. README,
 `.env.example`, development/operations docs, and the last metrics-help
-selector-era wording found by this audit are corrected. Because that final
-wording fix touches executable source, the main session must commit it, update
-the report revision, and rerun the single bounded committed-artifact canary
-before journal/archive/clean-worktree/Goal-stop criteria may close.
+selector-era wording found by this audit are corrected in the audited commit.
+The clean committed artifact passes the full offline and live gates. Only the
+main session's journal/archive/clean-worktree/Goal-stop atomic finish remains.

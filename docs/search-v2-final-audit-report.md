@@ -1,11 +1,10 @@
 # Search Runtime v2 final audit
 
-- Audited runtime base revision: `584e882a2f1b4f246a41205cede596ecf2d9ba18`
+- Audited runtime revision: `70dc501fe1e6f0802ea6facb573167cfc4eff6e6`
 - Previous immutable rollback revision: `cc78b72755b199530534f4d6a5be1a767eb90be6`
-- Audited runtime source state: base committed; final terminology fix pending commit
-- Report delta scope: fixed v2-readiness terminology, documentation, tests, and
-  Trellis completion metadata
-- Overall technical gates: pending final commit/revision canary
+- Audited runtime source state: clean committed artifact
+- Report delta scope: aggregate evidence and Trellis completion metadata only
+- Overall technical gates: pass
 
 ## Offline quality gates
 
@@ -19,7 +18,7 @@
 - Residual obsolete bytecode caches: 0
 - Privacy scan failures: 0
 
-## Live structural gate on audited base revision
+## Live structural gate on audited committed revision
 
 - Aggregate checks: 20/20 passed
 - Provider requests: 8
@@ -73,9 +72,8 @@ the final typed v2 architecture: primary first, conditional assist, loopback
 fallback, provider-level cache/circuit boundaries, concise natural Chinese,
 qualified-evidence anti-refusal, and content-safe passive output.
 
-The audit sent no model, OneBot or QQ traffic. The independent final check ran
-exactly one bounded live gate against the committed runtime base. The checker
-then replaced the last selector-era wording in one metrics help string and its
-test/spec wording; this does not change routing or provider behavior. The final
-report revision must be updated and one bounded committed-artifact canary rerun
-after the main session commits this audit delta.
+The audit sent no model, OneBot or QQ traffic. The final committed artifact
+passed one bounded live provider gate. A subsequent independent service-only
+verification passed 11/11 with zero provider requests and confirmed the final
+v2 service, readiness counts, immutable rollback artifact, privacy scan, static
+classification, and zero residual overrides or temporary copies.
