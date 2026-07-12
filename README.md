@@ -182,6 +182,41 @@ WEB_SEARCH_PAGE_FETCH_MAX_EXCERPT_CHARS=1200
 
 搜索 query、URL、snippet、provider response 和 credentials 禁止进入日志、stats 或 metrics。
 
+### 本地 SearXNG fallback（可选）
+
+仓库提供一个显式 opt-in 的官方 SearXNG 容器，不会随 bridge 自动启动，也不会依赖随机公网实例。它只监听本机回环地址，配置位于 `deploy/searxng/`：
+
+```bash
+scripts/searxng-local.sh init
+scripts/searxng-local.sh up
+scripts/searxng-local.sh health
+scripts/searxng-local.sh smoke
+```
+
+`init` 会在部署目录生成 gitignored 的 `.env` 和 `settings.yml`，secret 使用本机 `openssl` 随机生成且不会打印；已有 `settings.yml` 不会被覆盖，方便运维按本地网络扩展引擎。需要重新套用仓库模板时，先停止容器并删除这个未跟踪文件，再运行 `init`。它还会复制宿主 `/etc/ssl/certs/ca-certificates.crt` 到一个 gitignored 文件并只读挂载，通过 `SSL_CERT_FILE` 和 SearXNG `outgoing.verify` 让容器继承当前机器的受信 CA；不会关闭 TLS 校验。默认启用本环境连续两轮实测有结果且无 unresponsive 的两条独立源 `naver` 与 `yandex`，避免已知不可达或易限流引擎拖慢整次搜索。容器启用 `no-new-privileges`、只挂载只读配置，并把临时目录放在受限 tmpfs；官方启动脚本需要初始化自身运行目录，因此不能把全部 Linux capabilities 一刀切删除。`health` 与 `smoke` 只输出固定状态、HTTP 状态和结果数量，不输出查询、结果 URL、响应正文或 secret；smoke 会连续执行两轮，两轮都至少有一条结果且没有 unresponsive engine 才成功。停止服务：
+
+```bash
+scripts/searxng-local.sh down
+```
+
+AnySearch 有自己的 operator-owned key 时，推荐保留它为 primary，并把本地实例设为 secondary：
+
+```dotenv
+WEB_SEARCH_SECONDARY_PROVIDER=searxng
+WEB_SEARCH_SECONDARY_ENDPOINT=http://127.0.0.1:18888/search
+WEB_SEARCH_SECONDARY_API_KEY_ENV=
+```
+
+如果 AnySearch 没有 key、匿名请求已返回 `authentication_required`，可直接把本地 SearXNG 设为 primary：
+
+```dotenv
+WEB_SEARCH_PRIMARY_PROVIDER=searxng
+WEB_SEARCH_PRIMARY_ENDPOINT=http://127.0.0.1:18888/search
+WEB_SEARCH_PRIMARY_API_KEY_ENV=
+```
+
+容器镜像默认固定为本阶段实机 smoke 验证过的官方 GHCR digest，避免 `latest` 漂移；升级时应显式替换 `.env.example`、脚本默认值和 Compose fallback，并重新执行结构化 smoke。生成的 secret 只用于渲染 gitignored 的只读 `settings.yml`，不会作为容器环境变量注入。admin 只显示 `unknown`、`available`、`unavailable`、`authentication_required` 四种低基数运行状态，不显示 endpoint、查询或凭据；实际认证失败、网络失败、非 2xx 或无效 JSON 后不会继续伪装成 ready。有效 JSON 即使暂时没有结果，仍说明 provider 可达。
+
 ## OCR / 图片理解
 
 OCR 默认关闭，启用外部识图需要两个开关：

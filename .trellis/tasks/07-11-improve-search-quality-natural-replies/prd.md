@@ -33,6 +33,8 @@ answer rather than a report full of citations and source labels.
 - Never log prompts, search plans/queries, chat content, URLs, page text,
   evidence, credentials, or final response bodies.
 - Make a commit after every substantial verified stage.
+- Provide an optional, reproducible local SearXNG deployment so real search does
+  not depend on changing anonymous AnySearch policy or an untrusted public instance.
 
 ## Natural Reply Contract
 
@@ -72,6 +74,10 @@ answer rather than a report full of citations and source labels.
 - [x] Explicit source requests and high-risk facts remain traceable.
 - [x] Logs, metrics, and admin state remain content-safe and low-cardinality.
 - [x] Full tests, Python compilation, and repository audits pass.
+- [x] Official local SearXNG starts on loopback with JSON output enabled, passes
+      a content-safe real smoke test, and no generated secret enters git.
+- [x] Admin readiness reflects known runtime `authentication_required` state
+      without exposing endpoints, queries, responses, or credentials.
 
 ## Implementation Stages and Commit Gates
 
@@ -81,6 +87,8 @@ answer rather than a report full of citations and source labels.
    bounded follow-up search.
 4. Natural attribution/citation policy, offline evaluation set, quality metrics,
    final documentation, and end-to-end audit.
+5. Optional local SearXNG runtime fallback, runtime provider health, and a real
+   structure-only deployment smoke test.
 
 ## Out of Scope
 

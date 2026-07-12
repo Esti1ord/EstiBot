@@ -81,8 +81,9 @@ WEB_SEARCH_ENABLED = WEB_SEARCH_CONFIG.enabled
 WEB_SEARCH_TIMEOUT_SECONDS = WEB_SEARCH_CONFIG.timeout_seconds
 WEB_SEARCH_MAX_RESULTS = WEB_SEARCH_CONFIG.max_results
 WEB_SEARCH_CACHE_TTL_SECONDS = WEB_SEARCH_CONFIG.cache_ttl_seconds
+WEB_SEARCH_PROVIDER = search_provider.build_search_provider(WEB_SEARCH_CONFIG)
 WEB_SEARCH_SERVICE = search_service.SearchService(
-    search_provider.build_search_provider(WEB_SEARCH_CONFIG),
+    WEB_SEARCH_PROVIDER,
     cache_ttl_seconds=WEB_SEARCH_CACHE_TTL_SECONDS,
 )
 WEB_SEARCH_PAGE_FETCHER = page_fetch.SafePageFetcher(page_fetch.PageFetchConfig(
@@ -1775,9 +1776,9 @@ async def orchestrate_search(group_id: int, user_text: str, *, route: str) -> di
             response = plan_result.response
             status = "ok" if response.ok and response.results else "failed"
     duration_ms = runtime_elapsed_ms(started)
-    error_type = search_service.safe_search_error_type(
-        response.error_type if response is not None else "",
-        default="search_failed" if response is not None else "",
+    error_type = "" if response is None or response.ok else search_service.safe_search_error_type(
+        response.error_type,
+        default="search_failed",
     )
     result_count = len(response.results) if response is not None else 0
     cached = bool(response.cached) if response is not None else False
@@ -4399,11 +4400,13 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "primary": search_provider.search_provider_route_status(
                 WEB_SEARCH_CONFIG,
                 WEB_SEARCH_CONFIG.primary,
+                provider=WEB_SEARCH_PROVIDER,
             ),
             "secondary": search_provider.search_provider_route_status(
                 WEB_SEARCH_CONFIG,
                 WEB_SEARCH_CONFIG.secondary,
                 is_secondary=True,
+                provider=WEB_SEARCH_PROVIDER,
             ),
             "page_fetch": {
                 "enabled": WEB_SEARCH_CONFIG.page_fetch_enabled,

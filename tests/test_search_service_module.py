@@ -30,6 +30,12 @@ def test_deterministic_search_policy(text, action, reason):
     assert decision.reason == reason
 
 
+def test_explicit_search_directive_is_not_sent_as_part_of_the_subject():
+    assert search_service.decide_search("帮我搜一下 OpenAI 最新消息").query == "OpenAI 最新消息"
+    assert search_service.decide_search("search for python programming language").query == "python programming language"
+    assert search_service.decide_search("查一下").action == "clarify"
+
+
 def test_search_query_sanitization_removes_private_chat_identifiers_and_bounds_length():
     query = search_service.sanitize_search_query(
         "[CQ:at,qq=3975680980] @群友A 查一下 QQ: 123456789 群号 975805598 " + "新闻" * 200,

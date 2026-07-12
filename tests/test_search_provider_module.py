@@ -476,6 +476,7 @@ def test_non_anysearch_primary_requires_its_own_endpoint_and_does_not_inherit_an
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("WEB_SEARCH_ENABLED", "true")
     monkeypatch.setenv("WEB_SEARCH_PRIMARY_PROVIDER", "searxng")
+    monkeypatch.setenv("WEB_SEARCH_PROVIDER", "anysearch")
     monkeypatch.setenv("WEB_SEARCH_ENDPOINT", "https://stale-anysearch.example.test/mcp")
     monkeypatch.setenv("WEB_SEARCH_API_KEY_ENV", "STALE_ANYSEARCH_KEY")
 
@@ -486,6 +487,7 @@ def test_non_anysearch_primary_requires_its_own_endpoint_and_does_not_inherit_an
     assert search_provider.search_provider_route_status(config, config.primary) == {
         "configured": False,
         "ready": False,
+        "health": "unknown",
     }
     assert search_provider.configured_search_provider_count(config) == 0
 
@@ -509,6 +511,122 @@ def test_duplicate_primary_and_secondary_route_is_not_reported_or_called_twice()
     ) == {
         "configured": False,
         "ready": False,
+        "health": "unknown",
+    }
+
+
+def test_local_searxng_loopback_is_supported_without_permitting_obscure_loopback_forms():
+    local = enabled_config(
+        provider="searxng",
+        endpoint="http://127.0.0.1:18888/search",
+        api_key_env="",
+    )
+    obscure = enabled_config(
+        provider="searxng",
+        endpoint="http://2130706433:18888/search",
+        api_key_env="",
+    )
+
+    assert search_provider.search_provider_route_status(local, local.primary) == {
+        "configured": True,
+        "ready": True,
+        "health": "unknown",
+    }
+    assert search_provider.search_provider_route_status(obscure, obscure.primary) == {
+        "configured": False,
+        "ready": False,
+        "health": "unknown",
+    }
+
+    provider = search_provider.SearxngProvider(
+        local,
+        transport=httpx.MockTransport(
+            lambda _request: httpx.Response(200, json={"results": [{
+                "title": "Local result",
+                "url": "https://result.example.test/item",
+                "content": "Local JSON result",
+            }]})
+        ),
+    )
+    assert provider.search(search_service.SearchRequest("latest")).ok is True
+    assert search_provider.search_provider_route_status(
+        local,
+        local.primary,
+        provider=provider,
+    ) == {
+        "configured": True,
+        "ready": True,
+        "health": "available",
+    }
+
+
+def test_runtime_authentication_health_makes_configured_anysearch_not_ready(monkeypatch):
+    monkeypatch.delenv("ANYSEARCH_TEST_KEY", raising=False)
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"result": {"content": [{
+            "type": "text",
+            "text": "registration_status: created\nAPI Key: fake\nUsername: fake\nPassword: fake",
+        }]}})
+
+    config = enabled_config()
+    provider = search_provider.AnySearchProvider(
+        config,
+        transport=httpx.MockTransport(handler),
+    )
+    assert provider.search(search_service.SearchRequest("latest")).error_type == "authentication_required"
+
+    assert search_provider.search_provider_route_status(
+        config,
+        config.primary,
+        provider=provider,
+    ) == {
+        "configured": True,
+        "ready": False,
+        "health": "authentication_required",
+    }
+
+
+def test_runtime_transport_failure_is_unavailable_but_valid_empty_json_is_available():
+    config = enabled_config(
+        provider="searxng",
+        endpoint="http://127.0.0.1:18888/search",
+        api_key_env="",
+    )
+
+    def timeout_handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("synthetic private detail", request=request)
+
+    failed = search_provider.SearxngProvider(
+        config,
+        transport=httpx.MockTransport(timeout_handler),
+    )
+    assert failed.search(search_service.SearchRequest("latest")).error_type == "timeout"
+    assert search_provider.search_provider_route_status(
+        config,
+        config.primary,
+        provider=failed,
+    ) == {
+        "configured": True,
+        "ready": False,
+        "health": "unavailable",
+    }
+
+    empty = search_provider.SearxngProvider(
+        config,
+        transport=httpx.MockTransport(
+            lambda _request: httpx.Response(200, json={"results": []})
+        ),
+    )
+    assert empty.search(search_service.SearchRequest("latest")).error_type == "empty_results"
+    assert search_provider.search_provider_route_status(
+        config,
+        config.primary,
+        provider=empty,
+    ) == {
+        "configured": True,
+        "ready": True,
+        "health": "available",
     }
 
 
@@ -554,7 +672,7 @@ def test_searxng_provider_uses_json_shape_sanitized_query_and_bounded_timeout(mo
     assert request.headers["authorization"] == "Bearer secret-key"
     assert request.url.params["q"] == "最新发布"
     assert request.url.params["format"] == "json"
-    assert request.url.params["categories"] == "news"
+    assert "categories" not in request.url.params
 
 
 def test_searxng_provider_errors_and_endpoint_validation_are_content_safe():

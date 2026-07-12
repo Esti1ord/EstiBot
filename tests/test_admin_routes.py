@@ -195,8 +195,11 @@ def test_admin_state_json_shape_includes_runtime_model_and_context_overview():
     assert set(state["web_search"]["page_fetch"]) == {
         "enabled", "configured", "ready", "max_page_count",
     }
-    assert set(state["web_search"]["primary"]) == {"configured", "ready"}
-    assert set(state["web_search"]["secondary"]) == {"configured", "ready"}
+    assert set(state["web_search"]["primary"]) == {"configured", "ready", "health"}
+    assert set(state["web_search"]["secondary"]) == {"configured", "ready", "health"}
+    assert state["web_search"]["primary"]["health"] in {
+        "unknown", "available", "unavailable", "authentication_required",
+    }
     assert state["web_search"]["provider_count"] in {1, 2}
     assert state["safety"]["raw_chat_hidden"] is True
     assert state["safety"]["prompt_text_hidden"] is True

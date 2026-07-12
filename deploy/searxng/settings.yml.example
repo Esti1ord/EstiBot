@@ -1,0 +1,34 @@
+use_default_settings:
+  engines:
+    keep_only:
+      - naver
+      - yandex
+
+general:
+  instance_name: "qq-hermes local search"
+
+search:
+  safe_search: 0
+  autocomplete: ""
+  formats:
+    - html
+    - json
+
+engines:
+  - name: naver
+    disabled: false
+  - name: yandex
+    disabled: false
+
+server:
+  port: 8080
+  bind_address: "0.0.0.0"
+  secret_key: "__SEARXNG_SECRET__"
+  limiter: false
+  image_proxy: false
+
+outgoing:
+  verify: /etc/ssl/certs/qq-hermes-host-ca.crt
+
+ui:
+  static_use_hash: true

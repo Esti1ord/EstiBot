@@ -161,6 +161,15 @@ class EnsembleSearchProvider:
     def provider_count(self) -> int:
         return len(self._providers)
 
+    def runtime_health_for_route(self, route: object) -> str:
+        for provider in self._providers:
+            if getattr(provider, "route_config", None) == route:
+                health = str(getattr(provider, "runtime_health", "unknown") or "unknown")
+                return health if health in {
+                    "unknown", "available", "unavailable", "authentication_required",
+                } else "unknown"
+        return "unknown"
+
     def search(self, request: SearchRequest) -> SearchResponse:
         if not self._providers:
             return SearchResponse(ok=False, error_type="unsupported_provider")
@@ -348,6 +357,11 @@ def normalize_search_category(value: object) -> str:
 
 
 _EXPLICIT_SEARCH = ("搜一下", "搜索一下", "查一下", "查查", "帮我搜", "帮我查", "联网", "上网查", "look up", "search for")
+_EXPLICIT_SEARCH_PREFIX_RE = re.compile(
+    r"(?i)^\s*(?:(?:请|麻烦你?)\s*)?(?:帮我\s*)?"
+    r"(?:搜(?:索)?(?:一下)?|查(?:一下|查)?|联网(?:查(?:一下)?)?|上网查(?:一下)?|look\s+up|search\s+for)"
+    r"[\s，,:：-]*"
+)
 _CURRENT = ("最新", "现在", "目前", "今天", "今日", "刚刚", "实时", "最近", "current", "latest", "today", "right now")
 _VOLATILE = ("天气", "气温", "股价", "价格", "汇率", "比分", "赛果", "新闻", "政策", "法规", "版本", "航班", "库存", "票房", "选举", "发布会")
 _EXTERNAL_FACT = ("官宣", "官网", "官方消息", "有没有报道", "新闻报道", "资料来源", "出处", "是真的吗", "事实核查", "谁发布的", "哪家公司")
@@ -363,6 +377,13 @@ def _contains_any(text: str, markers: tuple[str, ...]) -> bool:
     return any(marker.casefold() in lowered for marker in markers)
 
 
+def _explicit_search_subject(query: str) -> str:
+    match = _EXPLICIT_SEARCH_PREFIX_RE.match(query)
+    if match is None:
+        return query
+    return sanitize_search_query(query[match.end():])
+
+
 def decide_search(text: object) -> SearchDecision:
     if not isinstance(text, str):
         return SearchDecision(action="clarify", reason="invalid_input")
@@ -373,7 +394,12 @@ def decide_search(text: object) -> SearchDecision:
     if _contains_any(raw, _LOCAL_OR_TRANSFORM):
         return SearchDecision(action="answer", reason="local_or_transform")
     if _contains_any(raw, _EXPLICIT_SEARCH):
-        return SearchDecision(action="search" if query else "clarify", reason="explicit_search", query=query)
+        subject = _explicit_search_subject(query) if query else ""
+        return SearchDecision(
+            action="search" if subject else "clarify",
+            reason="explicit_search",
+            query=subject,
+        )
     if _contains_any(raw, _SUBJECTIVE):
         return SearchDecision(action="answer", reason="subjective")
     # Exact changing metrics need the stricter corroboration gate even when

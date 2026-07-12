@@ -84,9 +84,18 @@ Environment keys:
   primary provider is not selected. A non-AnySearch primary never inherits the
   AnySearch endpoint or API-key env defaults, and an exact duplicate secondary
   route is neither called twice nor reported as an additional ready provider.
+- A SearXNG route may explicitly use only the literal loopback endpoints
+  `127.0.0.1` or `::1` for the repository-provided local deployment. Obscure
+  numeric loopback forms, `localhost`, private LAN addresses, credentials, and
+  other non-global endpoints remain invalid. Local deployment is opt-in and never
+  silently falls back to an arbitrary public instance.
 - AnySearch calls use JSON-RPC `tools/call` directly and SearXNG calls its JSON
   search endpoint directly; no external model CLI, external model skill,
   or `external model home state` file is accessed.
+- The bridge's internal category is a ranking/planning hint, not a guaranteed
+  SearXNG capability. The SearXNG adapter omits the `categories` parameter so a
+  local engine set without a `news` category does not turn current-event searches
+  into an empty response; query expansion and bridge ranking still enforce intent.
 - Anonymous AnySearch capability is not assumed stable. A text response with the
   fixed multi-label account-onboarding/credential shape and no normal result
   structure maps to `authentication_required` before JSON or Markdown evidence
@@ -205,6 +214,11 @@ Environment keys:
   truncation never emits a partial URL or an empty/prefix-only reply.
 - Errors are fixed low-cardinality values and never include queries, response
   bodies, URLs, credentials, or exception class names.
+- Provider admin health is process-local and limited to `unknown`, `available`,
+  `unavailable`, or `authentication_required`. Static configuration alone must
+  not report ready after live authentication, timeout, HTTP, non-2xx, invalid JSON,
+  or normalized protocol failure. A valid provider JSON response with zero usable
+  results is still `available`; endpoint and credential details remain hidden.
 - `web_search_result` runtime stats and Prometheus metrics may include only
   action/reason/status, enabled/ok, result count, safe error type, cached flag,
   and duration. Queries, URLs, evidence bodies, and provider responses are

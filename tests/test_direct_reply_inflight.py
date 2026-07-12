@@ -332,7 +332,7 @@ def test_direct_search_orchestration_sanitizes_query_and_emits_safe_metadata(mon
     )
 
     assert result["status"] == "ok"
-    assert any(request.query == "查一下最新新闻" for request in calls)
+    assert any(request.query == "最新新闻" for request in calls)
     assert all(request.max_results == 3 for request in calls)
     assert 1 <= len(calls) <= 4
     assert "[S1] 标题：Official result" in result["context"]
@@ -346,6 +346,37 @@ def test_direct_search_orchestration_sanitizes_query_and_emits_safe_metadata(mon
     assert "123456789" not in metadata
     assert logs[0]["result_count"] == 1
     assert logs[0]["status"] == "ok"
+    assert logs[0]["error_type"] == ""
+    assert stats[0]["error_type"] == ""
+
+
+def test_direct_search_unknown_failure_uses_fixed_fallback_error_type(monkeypatch):
+    bridge = load_bridge_module()
+    bridge.WEB_SEARCH_ENABLED = True
+    logs = []
+    stats = []
+
+    class ProviderService:
+        def search(self, request):
+            return bridge.search_service.SearchResponse(
+                ok=False,
+                error_type="provider-specific-private-detail",
+            )
+
+    bridge.WEB_SEARCH_SERVICE = ProviderService()
+    monkeypatch.setattr(bridge, "log", lambda event: logs.append(event))
+    monkeypatch.setattr(
+        bridge,
+        "emit_perf_stat",
+        lambda stat, **fields: stats.append({"stat": stat, **fields}),
+    )
+
+    result = asyncio.run(bridge.orchestrate_direct_search(975688631, "查一下最新新闻"))
+
+    assert result["status"] == "failed"
+    assert logs[0]["error_type"] == "search_failed"
+    assert stats[0]["error_type"] == "search_failed"
+    assert "provider-specific-private-detail" not in repr(logs + stats)
 
 
 def test_direct_no_search_decision_does_not_execute_provider(monkeypatch):

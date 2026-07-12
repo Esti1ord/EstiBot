@@ -87,6 +87,14 @@ secret value is read only at call time. Canonical provider aliases are
   auto-register, retry with, or expose provider-returned credentials. Retain only
   a process-local boolean circuit state so later anonymous calls fail locally;
   no returned credential or response text becomes circuit state.
+- The optional local SearXNG route accepts only literal loopback addresses and is
+  deployed separately from bridge startup. Its generated secret/config remain
+  gitignored. Health/smoke commands report fixed status/count fields only and do
+  not print query text, result URLs, response bodies, or credentials.
+- Local SearXNG inherits a gitignored copy of the host CA bundle through a
+  read-only mount and `SSL_CERT_FILE`; never disable certificate verification to
+  work around environment-specific trust roots. A live smoke succeeds only with
+  valid JSON and at least one result.
 - Aggregated evidence from all queries/providers is deterministic, tracking-URL
   deduplicated, ranked for relevance/freshness/authority/independence/completeness,
   domain-diversified, and bounded before it crosses the prompt boundary.
@@ -112,7 +120,7 @@ secret value is read only at call time. Canonical provider aliases are
 - Admin state exposes only safe model/provider labels, booleans, counts, route
   readiness, and normalized backend kinds.
 - Search admin state exposes only enabled/configured/ready booleans and configured
-  provider/page counts; endpoints, API-key env names, queries, URLs, evidence, ranking
+  provider/page counts plus a fixed runtime health enum; endpoints, API-key env names, queries, URLs, evidence, ranking
   scores, and provider response bodies remain hidden.
 - Admin routing contains no process, CLI, or model-session controls.
 - Runtime counters use `model_calls` and `model_errors`.

@@ -3,6 +3,9 @@
 .env.*
 !.env.example
 *.local
+deploy/searxng/.runtime/
+deploy/searxng/settings.yml
+deploy/searxng/host-ca-certificates.crt
 
 # Private prompts / group profiles / local knowledge
 base_persona.md

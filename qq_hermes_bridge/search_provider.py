@@ -77,7 +77,7 @@ def _clip(value: object, limit: int) -> str:
     return str(value).strip()[:limit]
 
 
-def _safe_http_url(value: object) -> str:
+def _safe_http_url(value: object, *, allow_loopback: bool = False) -> str:
     url = _clip(value, 1200)
     if not url or any(char.isspace() or ord(char) < 32 for char in url):
         return ""
@@ -105,7 +105,12 @@ def _safe_http_url(value: object) -> str:
         if packed_v4 is not None:
             address = ipaddress.ip_address(packed_v4)
     if address is not None and not address.is_global:
-        return ""
+        if not (
+            allow_loopback
+            and address.is_loopback
+            and lowered_host.strip("[]") in {"127.0.0.1", "::1"}
+        ):
+            return ""
     netloc = lowered_host
     if ":" in lowered_host and not lowered_host.startswith("["):
         netloc = f"[{lowered_host}]"
@@ -114,8 +119,8 @@ def _safe_http_url(value: object) -> str:
     return urlunparse((parsed.scheme.lower(), netloc, parsed.path or "", parsed.params, parsed.query, ""))[:1200]
 
 
-def _valid_endpoint(value: object) -> str:
-    endpoint = _safe_http_url(value)
+def _valid_endpoint(value: object, *, allow_loopback: bool = False) -> str:
+    endpoint = _safe_http_url(value, allow_loopback=allow_loopback)
     if not endpoint:
         return ""
     return endpoint
@@ -364,10 +369,23 @@ class AnySearchProvider:
         # credential or response text is retained. Suppress repeated anonymous
         # attempts after this route has explicitly required authentication.
         self._anonymous_authentication_required = False
+        self._runtime_health = "unknown"
 
     @property
     def identity(self) -> tuple[str, str]:
         return (self.name, _valid_endpoint(self._route.endpoint).casefold())
+
+    @property
+    def runtime_health(self) -> str:
+        return self._runtime_health
+
+    @property
+    def route_config(self) -> SearchProviderConfig:
+        return self._route
+
+    def _runtime_failure(self, error_type: str) -> SearchResponse:
+        self._runtime_health = "unavailable"
+        return SearchResponse(ok=False, error_type=error_type)
 
     def search(self, request: SearchRequest) -> SearchResponse:
         if not self._config.enabled:
@@ -395,6 +413,7 @@ class AnySearchProvider:
         if api_key:
             headers["Authorization"] = f"Bearer {api_key}"
         elif self._anonymous_authentication_required:
+            self._runtime_health = "authentication_required"
             return SearchResponse(ok=False, error_type="authentication_required")
         timeout_seconds = self._config.timeout_seconds
         if clean_request.timeout_seconds is not None:
@@ -424,20 +443,25 @@ class AnySearchProvider:
                         follow_redirects=False,
                     )
         except httpx.TimeoutException:
-            return SearchResponse(ok=False, error_type="timeout")
+            return self._runtime_failure("timeout")
         except httpx.HTTPError:
-            return SearchResponse(ok=False, error_type="http_error")
+            return self._runtime_failure("http_error")
         except Exception:
-            return SearchResponse(ok=False, error_type="internal_error")
+            return self._runtime_failure("internal_error")
         if response.status_code < 200 or response.status_code >= 300:
-            return SearchResponse(ok=False, error_type="http_status")
+            return self._runtime_failure("http_status")
         try:
             payload = response.json()
         except ValueError:
-            return SearchResponse(ok=False, error_type="invalid_json")
+            return self._runtime_failure("invalid_json")
         normalized = normalize_anysearch_response(payload, max_results=clean_request.max_results)
         if not api_key and normalized.error_type == "authentication_required":
             self._anonymous_authentication_required = True
+            self._runtime_health = "authentication_required"
+        elif normalized.ok or normalized.error_type == "empty_results":
+            self._runtime_health = "available"
+        else:
+            self._runtime_health = "unavailable"
         return normalized
 
 
@@ -482,17 +506,33 @@ class SearxngProvider:
         self._route = route or config.primary
         self._transport = transport
         self._client = client
+        self._runtime_health = "unknown"
 
     @property
     def identity(self) -> tuple[str, str]:
-        return (self.name, _valid_endpoint(self._route.endpoint).casefold())
+        return (
+            self.name,
+            _valid_endpoint(self._route.endpoint, allow_loopback=True).casefold(),
+        )
+
+    @property
+    def runtime_health(self) -> str:
+        return self._runtime_health
+
+    @property
+    def route_config(self) -> SearchProviderConfig:
+        return self._route
+
+    def _runtime_failure(self, error_type: str) -> SearchResponse:
+        self._runtime_health = "unavailable"
+        return SearchResponse(ok=False, error_type=error_type)
 
     def search(self, request: SearchRequest) -> SearchResponse:
         if not self._config.enabled:
             return SearchResponse(ok=False, error_type="disabled")
         if not self._route.enabled or self._route.name != self.name:
             return SearchResponse(ok=False, error_type="unsupported_provider")
-        endpoint = _valid_endpoint(self._route.endpoint)
+        endpoint = _valid_endpoint(self._route.endpoint, allow_loopback=True)
         if not endpoint:
             error_type = "missing_endpoint" if not str(self._route.endpoint or "").strip() else "invalid_endpoint"
             return SearchResponse(ok=False, error_type=error_type)
@@ -524,7 +564,6 @@ class SearxngProvider:
         params = {
             "q": clean_request.query,
             "format": "json",
-            "categories": clean_request.category,
         }
         try:
             if self._client is not None:
@@ -545,18 +584,23 @@ class SearxngProvider:
                         follow_redirects=False,
                     )
         except httpx.TimeoutException:
-            return SearchResponse(ok=False, error_type="timeout")
+            return self._runtime_failure("timeout")
         except httpx.HTTPError:
-            return SearchResponse(ok=False, error_type="http_error")
+            return self._runtime_failure("http_error")
         except Exception:
-            return SearchResponse(ok=False, error_type="internal_error")
+            return self._runtime_failure("internal_error")
         if response.status_code < 200 or response.status_code >= 300:
-            return SearchResponse(ok=False, error_type="http_status")
+            return self._runtime_failure("http_status")
         try:
             payload = response.json()
         except ValueError:
-            return SearchResponse(ok=False, error_type="invalid_json")
-        return normalize_searxng_response(payload, max_results=clean_request.max_results)
+            return self._runtime_failure("invalid_json")
+        normalized = normalize_searxng_response(payload, max_results=clean_request.max_results)
+        if normalized.ok or normalized.error_type == "empty_results":
+            self._runtime_health = "available"
+        else:
+            self._runtime_health = "unavailable"
+        return normalized
 
 
 def build_search_provider(config: SearchConfig) -> SearchProvider:
@@ -577,20 +621,46 @@ def search_provider_route_status(
     route: SearchProviderConfig | None,
     *,
     is_secondary: bool = False,
+    provider: SearchProvider | None = None,
 ) -> dict[str, object]:
     if route is None:
-        return {"configured": False, "ready": False}
+        return {"configured": False, "ready": False, "health": "unknown"}
     supported = route.name in {AnySearchProvider.name, SearxngProvider.name}
     env_name_valid = not route.api_key_env or bool(_ENV_NAME_RE.fullmatch(route.api_key_env))
-    configured = bool(route.enabled and supported and _valid_endpoint(route.endpoint) and env_name_valid)
+    endpoint = _valid_endpoint(
+        route.endpoint,
+        allow_loopback=route.name == SearxngProvider.name,
+    )
+    configured = bool(route.enabled and supported and endpoint and env_name_valid)
     if configured and is_secondary:
-        primary_identity = (config.primary.name, _valid_endpoint(config.primary.endpoint).casefold())
-        route_identity = (route.name, _valid_endpoint(route.endpoint).casefold())
+        primary_identity = (
+            config.primary.name,
+            _valid_endpoint(
+                config.primary.endpoint,
+                allow_loopback=config.primary.name == SearxngProvider.name,
+            ).casefold(),
+        )
+        route_identity = (route.name, endpoint.casefold())
         if route_identity == primary_identity:
             configured = False
+    health = "unknown"
+    health_for_route = getattr(provider, "runtime_health_for_route", None)
+    if callable(health_for_route):
+        candidate = health_for_route(route)
+        if candidate in {"unknown", "available", "unavailable", "authentication_required"}:
+            health = candidate
+    elif getattr(provider, "route_config", None) == route:
+        candidate = str(getattr(provider, "runtime_health", "unknown") or "unknown")
+        if candidate in {"unknown", "available", "unavailable", "authentication_required"}:
+            health = candidate
     return {
         "configured": configured,
-        "ready": bool(config.enabled and configured),
+        "ready": bool(
+            config.enabled
+            and configured
+            and health not in {"authentication_required", "unavailable"}
+        ),
+        "health": health,
     }
 
 
@@ -602,5 +672,11 @@ def configured_search_provider_count(config: SearchConfig) -> int:
             or route is None
         ):
             continue
-        identities.add((route.name, _valid_endpoint(route.endpoint).casefold()))
+        identities.add((
+            route.name,
+            _valid_endpoint(
+                route.endpoint,
+                allow_loopback=route.name == SearxngProvider.name,
+            ).casefold(),
+        ))
     return len(identities)
