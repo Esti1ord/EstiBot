@@ -60,8 +60,9 @@ _DEFAULT_BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.
 _SEARCH_ERROR_TYPES = frozenset({
     "authentication_required", "disabled", "empty_results", "empty_sanitized_query",
     "http_error", "http_status", "internal_error", "invalid_api_key_env",
-    "invalid_endpoint", "invalid_json", "invalid_response", "missing_endpoint",
-    "rpc_error", "search_failed", "timeout", "tool_error", "unsupported_provider",
+    "invalid_endpoint", "invalid_json", "invalid_response", "missing_api_key",
+    "missing_endpoint", "quota_exceeded", "rate_limited", "rpc_error",
+    "search_failed", "timeout", "tool_error", "unsupported_provider",
 })
 
 

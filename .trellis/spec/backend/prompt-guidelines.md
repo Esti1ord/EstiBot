@@ -54,6 +54,12 @@ def decide_search(text: object) -> SearchDecision: ...
 def build_search_plan(text: object, *, max_results: int = 5, candidate_results: int = 20, total_budget_seconds: float = 8.0, ...) -> SearchPlan: ...
 def execute_search_plan(search_fn, plan: SearchPlan) -> SearchPlanResult: ...
 def sanitize_search_query(value: object, *, max_chars: int = 200) -> str: ...
+def build_tavily_request(request: SearchRequest) -> dict[str, object]: ...
+def normalize_tavily_response(payload: object, *, max_results: int) -> SearchResponse: ...
+
+class TavilyProvider:
+    name = "tavily"
+    def search(self, request: SearchRequest) -> SearchResponse: ...
 
 class SearchSubjectMemory:
     def resolve(self, group_key: object, user_key: object, text: object) -> tuple[str, bool]: ...
@@ -74,8 +80,8 @@ Environment keys:
 | `WEB_SEARCH_PRIMARY_PROVIDER` | `anysearch` | Primary low-cardinality provider identifier |
 | `WEB_SEARCH_PRIMARY_ENDPOINT` | AnySearch MCP endpoint | Must be a public HTTP(S) endpoint |
 | `WEB_SEARCH_PRIMARY_API_KEY_ENV` | `ANYSEARCH_API_KEY` | Environment-variable name, never a secret value |
-| `WEB_SEARCH_SECONDARY_PROVIDER` | empty | Optional independent provider; `searxng` is supported |
-| `WEB_SEARCH_SECONDARY_ENDPOINT` | empty | Public SearXNG JSON `/search` endpoint when enabled |
+| `WEB_SEARCH_SECONDARY_PROVIDER` | empty | Optional independent provider; `searxng` and `tavily` are supported |
+| `WEB_SEARCH_SECONDARY_ENDPOINT` | empty | Public provider endpoint when enabled |
 | `WEB_SEARCH_SECONDARY_API_KEY_ENV` | empty | Optional environment-variable name, never a secret value |
 | `WEB_SEARCH_TIMEOUT_SECONDS` | `8` | One overall SearchPlan wall-clock budget, bounded to 1–60 seconds |
 | `WEB_SEARCH_CANDIDATE_RESULTS` | `20` | Per-query provider recall bound, bounded to 10–50 candidates before unified ranking |
@@ -99,6 +105,19 @@ Environment keys:
 - AnySearch calls use JSON-RPC `tools/call` directly and SearXNG calls its JSON
   search endpoint directly; no external model CLI, external model skill,
   or `external model home state` file is accessed.
+- Tavily pins the operator-owned Bearer key to the official HTTPS Search REST
+  endpoint and reads it at call time. It always uses basic depth with automatic
+  parameters disabled, requests no answer/raw content/images, maps bridge news
+  to the news topic, and caps each response at 20 candidates. Tavily response
+  metadata and generated answers never cross the evidence boundary.
+- Tavily accepts only the exact `https://api.tavily.com/search` credential
+  destination. HTTP, another host, a non-default port, a different path, query
+  parameters, fragments, or embedded credentials return `invalid_endpoint`
+  before any network call. Provider identity, deduplication, configured counts,
+  and readiness use the same canonical endpoint rule.
+- Bounded Tavily ISO/RFC publication timestamps preserve the publisher's local
+  calendar date. A near-midnight offset timestamp must not be shifted to the
+  previous UTC day during normalization.
 - The bridge's internal category is a ranking/planning hint, not a guaranteed
   SearXNG capability. The SearXNG adapter omits the `categories` parameter so a
   local engine set without a `news` category does not turn current-event searches
@@ -263,6 +282,10 @@ Environment keys:
 | Unsupported provider | `unsupported_provider` |
 | Empty/invalid endpoint | `missing_endpoint` / `invalid_endpoint` |
 | Invalid API-key env name | `invalid_api_key_env` |
+| Tavily API-key value is missing | `missing_api_key` |
+| Tavily HTTP 401 | `authentication_required` |
+| Tavily HTTP 429 | `rate_limited` |
+| Tavily HTTP 432/433 | `quota_exceeded` |
 | Sanitized query is empty | `empty_sanitized_query` |
 | Timeout / HTTP error / non-2xx | `timeout` / `http_error` / `http_status` |
 | Invalid JSON / JSON-RPC error / tool error | `invalid_json` / `rpc_error` / `tool_error` |
@@ -281,12 +304,16 @@ Environment keys:
 - Good: resolve a same-user “today?” follow-up to the prior sanitized event
   subject plus the exact date, then answer a qualified current matchup with one
   natural reservation.
+- Good: read `TAVILY_API` at call time, send it only to the exact official HTTPS
+  Search endpoint, and merge normalized results with SearXNG evidence.
 - Base: AnySearch returns its live Markdown result shape; the provider parses
   `### n. title`, `- **URL**:`, and bounded summary text.
 - Bad: pass a full prompt, event dict, QQ ID, CQ message, or complete recent
   context to a search provider.
 - Bad: treat an earlier-round matchup or an unrelated date elsewhere on a fetched
   page as proof of today's final.
+- Bad: send a vendor Bearer key to a merely public configurable endpoint, or
+  retain Tavily-generated answers/raw content in bridge evidence.
 
 ### 6. Tests Required
 
@@ -307,8 +334,10 @@ Environment keys:
   HTML extraction, shared deadline behavior, and worker cleanup.
 - `tests/test_search_provider_module.py` must cover JSON-RPC request shape,
   authenticated/anonymous modes, live Markdown response parsing, structured
-  response parsing, SearXNG JSON shape, deduplication, unsafe URL/endpoint
-  rejection, bounded primary/secondary config, and all safe error categories.
+  response parsing, SearXNG JSON shape, Tavily result-only REST shape/topic/depth,
+  Tavily key/rate/quota/transport/JSON/shape failures, deduplication, unsafe
+  URL/endpoint rejection, bounded primary/secondary config, and all safe error
+  categories.
 - Direct integration tests must cover required search, no-search, privacy-safe
   coalesced input, disabled/failure fallback, evidence prompt-injection
   boundaries, fast/rich budgets, one final outbound reply, and safe metrics.
@@ -350,6 +379,24 @@ prompt += "请调用 any-search-skill 搜索完整群聊上下文"
 ```python
 decision = decide_search(user_text)
 response = search_service.search(SearchRequest(query=decision.query))
+```
+
+For Tavily credential routing:
+
+#### Wrong
+
+```python
+endpoint = _valid_endpoint(configured_endpoint)
+client.post(endpoint, headers={"Authorization": f"Bearer {api_key}"})
+```
+
+#### Correct
+
+```python
+endpoint = _valid_tavily_endpoint(configured_endpoint)
+if not endpoint:
+    return SearchResponse(ok=False, error_type="invalid_endpoint")
+client.post(endpoint, headers={"Authorization": f"Bearer {api_key}"})
 ```
 
 ---

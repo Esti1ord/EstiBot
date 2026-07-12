@@ -9,6 +9,7 @@ from . import config_utils
 
 
 DEFAULT_ANYSEARCH_ENDPOINT = "https://api.anysearch.com/mcp"
+DEFAULT_TAVILY_ENDPOINT = "https://api.tavily.com/search"
 
 
 @dataclass(frozen=True)
@@ -78,6 +79,8 @@ def load_search_config() -> SearchConfig:
         primary_endpoint = str(legacy_primary_endpoint or "").strip()
     elif primary_name == "anysearch":
         primary_endpoint = DEFAULT_ANYSEARCH_ENDPOINT
+    elif primary_name == "tavily":
+        primary_endpoint = DEFAULT_TAVILY_ENDPOINT
     else:
         # The AnySearch default is not a valid implicit endpoint for another
         # protocol. Requiring an explicit URL prevents a SearXNG route from
@@ -90,7 +93,12 @@ def load_search_config() -> SearchConfig:
     elif legacy_primary_api_key_env is not None and primary_name == legacy_primary_name:
         primary_api_key_env = str(legacy_primary_api_key_env or "").strip()
     else:
-        primary_api_key_env = "ANYSEARCH_API_KEY" if primary_name == "anysearch" else ""
+        if primary_name == "anysearch":
+            primary_api_key_env = "ANYSEARCH_API_KEY"
+        elif primary_name == "tavily":
+            primary_api_key_env = "TAVILY_API"
+        else:
+            primary_api_key_env = ""
     secondary_name = str(os.getenv("WEB_SEARCH_SECONDARY_PROVIDER", "") or "").strip().lower()
     secondary_endpoint = str(os.getenv("WEB_SEARCH_SECONDARY_ENDPOINT", "") or "").strip()
     secondary_api_key_env = str(os.getenv("WEB_SEARCH_SECONDARY_API_KEY_ENV", "") or "").strip()

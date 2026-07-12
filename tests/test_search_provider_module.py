@@ -494,7 +494,13 @@ def test_searxng_normalizer_preserves_deep_candidate_recall():
 
 
 def test_non_anysearch_primary_requires_its_own_endpoint_and_does_not_inherit_anysearch_credentials(monkeypatch):
-    for key in ("WEB_SEARCH_PRIMARY_ENDPOINT", "WEB_SEARCH_PRIMARY_API_KEY_ENV"):
+    for key in (
+        "WEB_SEARCH_PRIMARY_ENDPOINT",
+        "WEB_SEARCH_PRIMARY_API_KEY_ENV",
+        "WEB_SEARCH_SECONDARY_PROVIDER",
+        "WEB_SEARCH_SECONDARY_ENDPOINT",
+        "WEB_SEARCH_SECONDARY_API_KEY_ENV",
+    ):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("WEB_SEARCH_ENABLED", "true")
     monkeypatch.setenv("WEB_SEARCH_PRIMARY_PROVIDER", "searxng")
@@ -752,3 +758,299 @@ def test_searxng_provider_does_not_follow_redirects():
 
     assert response == search_service.SearchResponse(ok=False, error_type="http_status")
     assert len(requests) == 1
+
+
+def test_tavily_provider_posts_fixed_result_only_request_and_normalizes_news(monkeypatch):
+    monkeypatch.setenv("TAVILY_TEST_KEY", "synthetic-operator-key")
+    requests = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json={
+            "answer": "must be ignored",
+            "request_id": "must be ignored",
+            "results": [
+                {
+                    "title": "Fresh event",
+                    "url": "https://news.example.test/event#tracking",
+                    "content": "Current public event details",
+                    "score": 0.99,
+                    "published_date": "Sat, 11 Jul 2026 08:00:00 GMT",
+                    "raw_content": "must be ignored",
+                },
+                {
+                    "title": "Duplicate",
+                    "url": "https://news.example.test/event",
+                    "content": "Duplicate event details",
+                },
+            ],
+        })
+
+    config = enabled_config(
+        provider="tavily",
+        endpoint=search_config.DEFAULT_TAVILY_ENDPOINT,
+        api_key_env="TAVILY_TEST_KEY",
+        candidate_results=50,
+    )
+    provider = search_provider.TavilyProvider(
+        config,
+        transport=httpx.MockTransport(handler),
+    )
+    response = provider.search(search_service.SearchRequest(
+        "[CQ:at,qq=123456789] @群友 最新赛事",
+        max_results=50,
+        category="news",
+        timeout_seconds=0.25,
+    ))
+
+    assert response == search_service.SearchResponse(ok=True, results=(
+        search_service.SearchEvidence(
+            title="Fresh event",
+            url="https://news.example.test/event",
+            snippet="Current public event details",
+            source="news.example.test",
+            published_at="2026-07-11",
+        ),
+    ))
+    assert provider.runtime_health == "available"
+    assert len(requests) == 1
+    request = requests[0]
+    assert request.method == "POST"
+    assert request.headers["authorization"] == "Bearer synthetic-operator-key"
+    body = json.loads(request.content.decode("utf-8"))
+    assert body == {
+        "query": "最新赛事",
+        "search_depth": "basic",
+        "auto_parameters": False,
+        "topic": "news",
+        "max_results": 20,
+        "include_answer": False,
+        "include_raw_content": False,
+        "include_images": False,
+    }
+    assert "answer" not in repr(response)
+    assert "raw_content" not in repr(response)
+    assert "synthetic-operator-key" not in repr(provider.__dict__)
+    assert "最新赛事" not in repr(provider.__dict__)
+
+
+def test_tavily_general_topic_and_safe_publication_date_parsing(monkeypatch):
+    monkeypatch.setenv("TAVILY_TEST_KEY", "synthetic-key")
+
+    cases = [
+        ("2026-07-12", "2026-07-12"),
+        ("2026-07-12T10:30:00+08:00", "2026-07-12"),
+        ("2026-07-12T00:30:00+08:00", "2026-07-12"),
+        ("not a publication date", ""),
+        ("2026-99-99", ""),
+    ]
+    for raw_date, expected in cases:
+        bodies = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            bodies.append(json.loads(request.content.decode("utf-8")))
+            return httpx.Response(200, json={"results": [{
+                "title": "General result",
+                "url": "https://example.test/result",
+                "content": "General content",
+                "published_date": raw_date,
+            }]})
+
+        config = enabled_config(
+            provider="tavily",
+            endpoint=search_config.DEFAULT_TAVILY_ENDPOINT,
+            api_key_env="TAVILY_TEST_KEY",
+        )
+        response = search_provider.TavilyProvider(
+            config,
+            transport=httpx.MockTransport(handler),
+        ).search(search_service.SearchRequest("public topic", category="other"))
+
+        assert response.ok is True
+        assert response.results[0].published_at == expected
+        assert bodies[0]["topic"] == "general"
+
+
+def test_tavily_fixed_safe_error_mapping_and_runtime_health(monkeypatch):
+    config = enabled_config(
+        provider="tavily",
+        endpoint=search_config.DEFAULT_TAVILY_ENDPOINT,
+        api_key_env="TAVILY_TEST_KEY",
+    )
+    monkeypatch.delenv("TAVILY_TEST_KEY", raising=False)
+    missing = search_provider.TavilyProvider(config)
+    assert missing.search(search_service.SearchRequest("public topic")).error_type == "missing_api_key"
+    assert missing.runtime_health == "authentication_required"
+
+    monkeypatch.setenv("TAVILY_TEST_KEY", "synthetic-key")
+
+    def response_for(status_code=200, *, json_payload=None, content=b""):
+        def handler(_request):
+            if json_payload is not None:
+                return httpx.Response(status_code, json=json_payload)
+            return httpx.Response(status_code, content=content)
+
+        return httpx.MockTransport(handler)
+
+    cases = [
+        (response_for(401, content=b"private body"), "authentication_required", "authentication_required"),
+        (response_for(429, content=b"private body"), "rate_limited", "unavailable"),
+        (response_for(432, content=b"private body"), "quota_exceeded", "unavailable"),
+        (response_for(433, content=b"private body"), "quota_exceeded", "unavailable"),
+        (response_for(503, content=b"private body"), "http_status", "unavailable"),
+        (response_for(200, content=b"private invalid json"), "invalid_json", "unavailable"),
+        (response_for(200, json_payload={"unexpected": []}), "invalid_response", "unavailable"),
+        (response_for(200, json_payload={"results": ["bad shape"]}), "invalid_response", "unavailable"),
+    ]
+    for transport, expected_error, expected_health in cases:
+        provider = search_provider.TavilyProvider(config, transport=transport)
+        response = provider.search(search_service.SearchRequest("public topic"))
+        assert response.error_type == expected_error
+        assert provider.runtime_health == expected_health
+        assert "private" not in repr(response)
+
+    def timeout_handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("private detail", request=request)
+
+    timed_out = search_provider.TavilyProvider(
+        config,
+        transport=httpx.MockTransport(timeout_handler),
+    )
+    assert timed_out.search(search_service.SearchRequest("public topic")).error_type == "timeout"
+    assert timed_out.runtime_health == "unavailable"
+
+    class BrokenClient:
+        def post(self, *args, **kwargs):
+            raise RuntimeError("private detail")
+
+    broken = search_provider.TavilyProvider(config, client=BrokenClient())
+    assert broken.search(search_service.SearchRequest("public topic")).error_type == "internal_error"
+
+    def transport_handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("private detail", request=request)
+
+    transport_failed = search_provider.TavilyProvider(
+        config,
+        transport=httpx.MockTransport(transport_handler),
+    )
+    assert transport_failed.search(search_service.SearchRequest("public topic")).error_type == "http_error"
+
+    invalid_env = search_provider.TavilyProvider(
+        enabled_config(
+            provider="tavily",
+            endpoint=search_config.DEFAULT_TAVILY_ENDPOINT,
+            api_key_env="literal secret value",
+        )
+    )
+    assert invalid_env.search(search_service.SearchRequest("public topic")).error_type == "invalid_api_key_env"
+
+
+def test_tavily_rejects_non_official_or_ambiguous_endpoints_without_sending_key(monkeypatch):
+    monkeypatch.setenv("TAVILY_TEST_KEY", "synthetic-key")
+    network_calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        network_calls.append(request)
+        return httpx.Response(200, json={"results": []})
+
+    invalid_endpoints = (
+        "http://api.tavily.com/search",
+        "https://api.tavily.com.evil.test/search",
+        "https://api.tavily.com:443/search",
+        "https://api.tavily.com/other",
+        "https://api.tavily.com/search?redirect=https://evil.test",
+    )
+    for endpoint in invalid_endpoints:
+        provider = search_provider.TavilyProvider(
+            enabled_config(
+                provider="tavily",
+                endpoint=endpoint,
+                api_key_env="TAVILY_TEST_KEY",
+            ),
+            transport=httpx.MockTransport(handler),
+        )
+        assert provider.search(search_service.SearchRequest("public topic")) == (
+            search_service.SearchResponse(ok=False, error_type="invalid_endpoint")
+        )
+        assert provider.runtime_health == "unavailable"
+
+    assert network_calls == []
+
+
+def test_tavily_config_build_status_and_ensemble_partial_success(monkeypatch):
+    monkeypatch.setenv("TAVILY_TEST_KEY", "synthetic-key")
+    searxng_route = search_config.SearchProviderConfig(
+        name="searxng",
+        endpoint="http://127.0.0.1:18888/search",
+        api_key_env="",
+    )
+    tavily_route = search_config.SearchProviderConfig(
+        name="tavily",
+        endpoint=search_config.DEFAULT_TAVILY_ENDPOINT,
+        api_key_env="TAVILY_TEST_KEY",
+    )
+    config = enabled_config(primary=searxng_route, secondary=tavily_route)
+    built = search_provider.build_search_provider(config)
+
+    assert built.provider_count == 2
+    assert search_provider.configured_search_provider_count(config) == 2
+    assert search_provider.search_provider_route_status(
+        config,
+        tavily_route,
+        is_secondary=True,
+    ) == {"configured": True, "ready": True, "health": "unknown"}
+
+    class GoodProvider:
+        name = "searxng"
+        identity = ("searxng", "local")
+
+        def search(self, request):
+            return search_service.SearchResponse(ok=True, results=(
+                search_service.SearchEvidence(
+                    title="Fallback result",
+                    url="https://fallback.example.test/result",
+                    snippet="Usable fallback evidence",
+                ),
+            ))
+
+    class FailedProvider:
+        name = "tavily"
+        identity = ("tavily", "remote")
+
+        def search(self, request):
+            return search_service.SearchResponse(ok=False, error_type="rate_limited")
+
+    ensemble = search_service.EnsembleSearchProvider((GoodProvider(), FailedProvider()))
+    response = ensemble.search(search_service.SearchRequest("public topic"))
+    assert response.ok is True
+    assert [item.title for item in response.results] == ["Fallback result"]
+
+    GoodProvider.name = "tavily"
+    GoodProvider.identity = ("tavily", "remote")
+    FailedProvider.name = "searxng"
+    FailedProvider.identity = ("searxng", "local")
+    reverse = search_service.EnsembleSearchProvider((FailedProvider(), GoodProvider()))
+    reverse_response = reverse.search(search_service.SearchRequest("public topic"))
+    assert reverse_response.ok is True
+    assert [item.title for item in reverse_response.results] == ["Fallback result"]
+
+
+def test_tavily_primary_uses_official_safe_defaults(monkeypatch):
+    for key in (
+        "WEB_SEARCH_PRIMARY_ENDPOINT",
+        "WEB_SEARCH_PRIMARY_API_KEY_ENV",
+        "WEB_SEARCH_ENDPOINT",
+        "WEB_SEARCH_API_KEY_ENV",
+    ):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("WEB_SEARCH_PRIMARY_PROVIDER", "tavily")
+
+    config = search_config.load_search_config()
+
+    assert config.primary == search_config.SearchProviderConfig(
+        name="tavily",
+        endpoint=search_config.DEFAULT_TAVILY_ENDPOINT,
+        api_key_env="TAVILY_API",
+    )
+    assert search_config.DEFAULT_TAVILY_ENDPOINT not in repr(config)
+    assert "TAVILY_API" not in repr(config)

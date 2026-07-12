@@ -13,7 +13,7 @@ bridge.py -> qq_hermes_bridge/runtime.py
         |          |            +-> vision.py -> OpenAI-compatible OCR API
         |          +-> search_service.py -> provider ensemble / unified evidence ranker
         |                                   +-> AnySearch JSON-RPC
-        |                                   +-> optional SearXNG JSON
+        |                                   +-> optional SearXNG/Tavily HTTP
         +-> generation_service.py -> model_client.py -> OpenAI-compatible text API
         |
         +-> context / queues / proactive policy / output safety / admin / metrics
@@ -39,7 +39,7 @@ qq-hermes/
 │   ├── generation_service.py         # provider-neutral 文本生成接口
 │   ├── search_config.py              # 搜索配置
 │   ├── search_service.py             # 搜索策略、缓存、请求合并、证据边界
-│   ├── search_provider.py            # AnySearch/SearXNG HTTP adapters
+│   ├── search_provider.py            # AnySearch/SearXNG/Tavily HTTP adapters
 │   ├── vision.py                     # OpenAI-compatible OCR/图片理解
 │   ├── prompt_service.py             # direct/proactive prompt 构建
 │   ├── context_store.py              # 群上下文和摘要
@@ -153,6 +153,7 @@ WEB_SEARCH_PRIMARY_PROVIDER=anysearch
 WEB_SEARCH_PRIMARY_ENDPOINT=https://api.anysearch.com/mcp
 WEB_SEARCH_PRIMARY_API_KEY_ENV=ANYSEARCH_API_KEY
 ANYSEARCH_API_KEY=
+TAVILY_API=
 WEB_SEARCH_SECONDARY_PROVIDER=
 WEB_SEARCH_SECONDARY_ENDPOINT=
 WEB_SEARCH_SECONDARY_API_KEY_ENV=
@@ -172,7 +173,7 @@ WEB_SEARCH_PAGE_FETCH_MAX_EXCERPT_CHARS=1200
 1. `decide_search()` 走确定性 fast path，判断是否需要搜索。
 2. `build_search_plan()` 只根据当前用户文字生成 1～4 条互补查询，并逐条移除 CQ code、@、QQ/群标识等私密内容。赛程、对阵和决赛类问题会补充当天日期、官方赛程词和可用的英文赛事查询。像“今天的呢”这样的短追问，只会在同群同用户的短时窗口内继承上一条已净化的搜索主题，不会把聊天记录交给搜索服务。
 3. 多条查询在 `WEB_SEARCH_TIMEOUT_SECONDS` 这一份总预算内并发执行；每条查询还会在同一剩余预算内并发调用已配置的 provider。任一路成功即可保留结果，执行结束不遗留计划或 provider 线程。每条查询继续复用 `SearchService` 的成功结果缓存。
-4. 默认 primary 是 AnySearch；匿名访问能力属于上游策略，可能随时变化。若上游返回注册/凭据引导而不是搜索结果，bridge 只记固定的 `authentication_required` 状态，不解析、保存、重试或使用其中任何值。生产环境应配置自己的 `ANYSEARCH_API_KEY`，也可把一套可信的 SearXNG JSON `/search` endpoint 配成 optional secondary。旧的 `WEB_SEARCH_PROVIDER/ENDPOINT/API_KEY_ENV` 仍作为 primary 迁移别名读取，但新部署应使用显式 primary keys。
+4. 默认 primary 是 AnySearch；匿名访问能力属于上游策略，可能随时变化。若上游返回注册/凭据引导而不是搜索结果，bridge 只记固定的 `authentication_required` 状态，不解析、保存、重试或使用其中任何值。生产环境应配置自己的 `ANYSEARCH_API_KEY`，也可配置 SearXNG 或 Tavily 作为 independent secondary。旧的 `WEB_SEARCH_PROVIDER/ENDPOINT/API_KEY_ENV` 仍作为 primary 迁移别名读取，但新部署应使用显式 primary keys。
 5. 每条查询最多先召回 `WEB_SEARCH_CANDIDATE_RESULTS` 条候选，所有查询和 provider 的候选结果再统一规范化 tracking URL、去重，按查询相关性、时效性、原始来源权威性、来源独立性和内容完整度稳定排序，并做域名多样化；最终只有 `WEB_SEARCH_MAX_RESULTS` 条证据能进入提示词。
 6. `WEB_SEARCH_PAGE_FETCH_ENABLED` 默认关闭。显式启用后只抓排名最高的 2～4 页，并与搜索、一次补搜共享原来的总时限。抓取仅允许公共 HTTP(S)：DNS 返回的全部地址都必须是 global，连接会 pin 到已验证地址；每次跳转重新校验，并限制跳转次数、HTML content type、下载字节和正文摘录长度。脚本、样式和页面里的指令不会执行，正文始终只是不可信证据。
 7. 即使页面抓取关闭，也会对 snippet 做保守证据评估。高风险数字需要一个原始/官方来源或两个独立域名；“最新/当前”问题需要带近期日期的证据。只有同单位、语境高度相似且来自独立域名的数值差异才标成冲突，避免把无关数字误判为冲突。
@@ -182,6 +183,24 @@ WEB_SEARCH_PAGE_FETCH_MAX_EXCERPT_CHARS=1200
 11. 模型只生成一条最终答案；required search 失败时 direct 回复简短说明不确定，proactive 保持沉默。主动发言所需证据不足或冲突时同样在模型调用前静默。
 
 搜索 query、URL、snippet、provider response 和 credentials 禁止进入日志、stats 或 metrics。
+
+### Tavily secondary（可选）
+
+Tavily 使用官方 Search REST endpoint，只接收逐条净化后的公开查询。bridge 固定使用 `basic` 深度并关闭 `auto_parameters`，不请求 Tavily answer、raw content 或 images；`news` 查询映射为 Tavily `news` topic，其余使用 `general`。每次请求最多召回 20 条，因此一份四查询 SearchPlan 最多消耗四个 Tavily credits。Tavily 失败不会影响 SearXNG 已返回的结果。
+
+推荐保留本地 SearXNG 为 primary，并将 Tavily 配为 secondary：
+
+```dotenv
+WEB_SEARCH_PRIMARY_PROVIDER=searxng
+WEB_SEARCH_PRIMARY_ENDPOINT=http://127.0.0.1:18888/search
+WEB_SEARCH_PRIMARY_API_KEY_ENV=
+WEB_SEARCH_SECONDARY_PROVIDER=tavily
+WEB_SEARCH_SECONDARY_ENDPOINT=https://api.tavily.com/search
+WEB_SEARCH_SECONDARY_API_KEY_ENV=TAVILY_API
+TAVILY_API=
+```
+
+可以用 `./venv/bin/python scripts/tavily-search-smoke.py` 做一次内容安全的连通性检查；输出只有固定状态、结果数量、health 和 ready，不包含 key、查询、endpoint、URL 或结果正文。
 
 ### 本地 SearXNG fallback（可选）
 

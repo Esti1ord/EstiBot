@@ -78,9 +78,10 @@ secret value is read only at call time. Canonical provider aliases are
 - Partial plan success is usable. If every query fails or misses the common
   deadline, return one fixed safe error type; never include a query, URL, plan,
   response body, or raw exception detail.
-- Each query may fan out to an AnySearch primary and optional SearXNG secondary
-  under the same remaining deadline. Partial provider success is usable; provider
-  workers are reaped and do not multiply the overall SearchPlan budget.
+- Each query may fan out to independently configured AnySearch, SearXNG, or
+  Tavily routes under the same remaining deadline. Partial provider success is
+  usable; provider workers are reaped and do not multiply the overall SearchPlan
+  budget.
 - An AnySearch account-onboarding/credential response is not evidence. Recognize
   only its fixed multi-label structure when no normal results are present, discard
   every returned value, and map it to `authentication_required`. Never log, retain,
@@ -91,6 +92,12 @@ secret value is read only at call time. Canonical provider aliases are
   deployed separately from bridge startup. Its generated secret/config remain
   gitignored. Health/smoke commands report fixed status/count fields only and do
   not print query text, result URLs, response bodies, or credentials.
+- Tavily pins Bearer authentication to its official HTTPS Search REST endpoint,
+  reads the key at call time, uses fixed basic depth with automatic parameter
+  selection disabled, and requests result-only responses. Missing key,
+  authentication, rate-limit, quota,
+  transport, JSON, and response-shape failures map to fixed safe error types;
+  another provider's usable evidence survives every Tavily failure.
 - Local SearXNG inherits a gitignored copy of the host CA bundle through a
   read-only mount and `SSL_CERT_FILE`; never disable certificate verification to
   work around environment-specific trust roots. A live smoke succeeds only with
@@ -122,6 +129,10 @@ secret value is read only at call time. Canonical provider aliases are
 - Search admin state exposes only enabled/configured/ready booleans and configured
   provider/page counts plus a fixed runtime health enum; endpoints, API-key env names, queries, URLs, evidence, ranking
   scores, and provider response bodies remain hidden.
+- Tavily readiness requires a configured API-key environment-variable name and a
+  currently non-empty value. Runtime health remains one of `unknown`,
+  `available`, `unavailable`, or `authentication_required`; rate and quota
+  failures report their fixed error type while health becomes `unavailable`.
 - Admin routing contains no process, CLI, or model-session controls.
 - Runtime counters use `model_calls` and `model_errors`.
 - Runtime stats use `model_call`; Prometheus exports
