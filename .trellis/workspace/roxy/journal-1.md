@@ -1212,3 +1212,36 @@ Rebuilt evaluator as strict schema-v2 canonical gate with 64 meaningful categori
 ### Next Steps
 
 - None - task complete
+
+
+## Session 37: Add search v2 canary and rollback drills
+
+**Date**: 2026-07-12
+**Task**: Add search v2 canary and rollback drills
+**Branch**: `main`
+
+### Summary
+
+Added bounded offline/live structural canaries, safe aggregate reporting, startup flag rollback checks, service health verification, evaluator coverage, and supporting backend specifications.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `88e293d` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
