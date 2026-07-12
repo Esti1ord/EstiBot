@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from . import search_config, search_provider
+from .search import stack as search_v2_stack
 
 
 def _role_status(
@@ -77,7 +78,11 @@ def build_preflight(
         "assist": _role_status(config, config.assist, role="assist"),
         "fallback": _role_status(config, config.fallback, role="fallback"),
     }
-    selection = search_config.select_search_orchestrator(config)
+    v2_stack = search_v2_stack.build_v2_stack(config)
+    selection = search_config.select_search_orchestrator(
+        config,
+        v2_available=v2_stack.available,
+    )
     return {
         "enabled": bool(config.enabled),
         "configured_role_count": sum(item["configured"] for item in roles.values()),

@@ -94,9 +94,10 @@ SEARCH_ORCHESTRATION_SAFE_FIELDS = frozenset({
     "basic_credit_equivalent_bucket",
 })
 SEARCH_ORCHESTRATION_ENUMS = {
-    "orchestrator_mode": frozenset({"v1", "unknown"}),
+    "orchestrator_mode": frozenset({"v1", "v2", "unknown"}),
     "orchestrator_status": frozenset({
-        "selected_v1", "v2_unavailable_fallback_v1", "invalid_mode_fallback_v1", "unknown",
+        "selected_v1", "selected_v2", "selected_v2_canary",
+        "v2_unavailable_fallback_v1", "invalid_mode_fallback_v1", "unknown",
     }),
     "stop_reason": frozenset({
         "sufficient", "qualified", "insufficient", "conflicting", "failed",

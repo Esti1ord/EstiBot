@@ -62,9 +62,11 @@ class SearchStageSummary:
 @dataclass(frozen=True)
 class SearchOrchestratorSelection:
     requested_mode: Literal["v1", "v2"]
-    effective_mode: Literal["v1"]
+    effective_mode: Literal["v1", "v2"]
     status: Literal[
         "selected_v1",
+        "selected_v2",
+        "selected_v2_canary",
         "v2_unavailable_fallback_v1",
         "invalid_mode_fallback_v1",
     ]
@@ -100,7 +102,7 @@ def classify_search_intent(
 def resolve_safe_dates(value: object, *, operational_date: date | None) -> tuple[date | None, tuple[date, date] | None]: ...
 def build_tavily_request(request: SearchRequest) -> dict[str, object]: ...  # v1 compatibility
 def normalize_tavily_response(payload: object, *, max_results: int) -> SearchResponse: ...  # v1 compatibility
-def select_search_orchestrator(config: SearchConfig, *, group_id: object = None) -> SearchOrchestratorSelection: ...
+def select_search_orchestrator(config: SearchConfig, *, group_id: object = None, v2_available: bool = False) -> SearchOrchestratorSelection: ...
 def build_preflight(config: SearchConfig, *, dotenv_path: Path | None = None) -> dict[str, Any]: ...
 
 class TavilyProvider:
@@ -572,6 +574,17 @@ Environment keys:
   coalesced successes bypass open state; one route-wide half-open probe spans
   distinct keys. Authentication recovery relies on the provider's call-time
   credential read and never stores or adopts a returned/onboarding credential.
+- SearchRuntime resolves the operational calendar once, classifies one typed
+  intent, builds one plan, and runs only the selected engine. Explicit/canary v2
+  never shadows v1. The whole synchronous v2 plan runs off the event loop in one
+  worker handoff; normal reply generation continues to consume the same
+  compatibility-shaped outcome.
+- Typed evidence rendering exposes title/snippet/public URL/publication date and
+  verified page excerpt only. It never renders provider/provenance/rank/score/
+  cache/circuit/query/plan internals. Natural context states remain concise for
+  no-search, disabled, success, qualified, insufficient, conflicting, and failed;
+  usable evidence must not be replaced by a screenshot request or generic refusal
+  merely because one route failed.
 - Direct reply orchestration runs search only after reply-queue coalescing and
   the bounded OCR prompt wait. Provider calls run off the event loop.
 - Coalesced searches receive only ordered user-authored message text; the

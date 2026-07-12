@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import math
+import re
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -15,6 +16,8 @@ DEFAULT_TAVILY_ENDPOINT = "https://api.tavily.com/search"
 SearchOrchestratorMode = Literal["v1", "v2"]
 SearchOrchestratorStatus = Literal[
     "selected_v1",
+    "selected_v2",
+    "selected_v2_canary",
     "v2_unavailable_fallback_v1",
     "invalid_mode_fallback_v1",
 ]
@@ -23,7 +26,7 @@ SearchOrchestratorStatus = Literal[
 @dataclass(frozen=True)
 class SearchOrchestratorSelection:
     requested_mode: SearchOrchestratorMode
-    effective_mode: Literal["v1"]
+    effective_mode: SearchOrchestratorMode
     status: SearchOrchestratorStatus
 
 
@@ -118,15 +121,36 @@ def select_search_orchestrator(
     config: SearchConfig,
     *,
     group_id: object = None,
+    v2_available: bool = False,
 ) -> SearchOrchestratorSelection:
-    """Resolve v2 requests safely to v1 until the complete v2 engine exists."""
+    """Resolve one effective engine before any provider request is admitted."""
+    if type(config) is not SearchConfig:
+        return SearchOrchestratorSelection("v1", "v1", "invalid_mode_fallback_v1")
+    if config.orchestrator_config_status == "invalid_mode_fallback_v1":
+        return SearchOrchestratorSelection("v1", "v1", "invalid_mode_fallback_v1")
+    if config.orchestrator not in {"v1", "v2"}:
+        return SearchOrchestratorSelection("v1", "v1", "invalid_mode_fallback_v1")
     canary_requested = False
-    if config.v2_canary_enabled:
-        try:
-            canary_requested = int(group_id) in config.v2_canary_group_ids
-        except (TypeError, ValueError):
-            canary_requested = False
-    if config.orchestrator == "v2" or canary_requested:
+    if config.v2_canary_enabled is True:
+        normalized_group_id: int | None = None
+        if type(group_id) is int and group_id > 0:
+            normalized_group_id = group_id
+        elif type(group_id) is str and re.fullmatch(r"[1-9]\d{0,19}", group_id):
+            try:
+                normalized_group_id = int(group_id)
+            except ValueError:
+                normalized_group_id = None
+        canary_requested = (
+            type(config.v2_canary_group_ids) is frozenset
+            and normalized_group_id in config.v2_canary_group_ids
+        )
+    if config.orchestrator == "v2":
+        if v2_available is True:
+            return SearchOrchestratorSelection("v2", "v2", "selected_v2")
+        return SearchOrchestratorSelection("v2", "v1", "v2_unavailable_fallback_v1")
+    if canary_requested:
+        if v2_available is True:
+            return SearchOrchestratorSelection("v2", "v2", "selected_v2_canary")
         return SearchOrchestratorSelection("v2", "v1", "v2_unavailable_fallback_v1")
     return SearchOrchestratorSelection(
         "v1",

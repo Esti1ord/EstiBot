@@ -183,7 +183,7 @@ WEB_SEARCH_PAGE_FETCH_MAX_EXCERPT_CHARS=1200
 
 1. `decide_search()` 走确定性 fast path，判断是否需要搜索。
 2. `build_search_plan()` 只根据当前用户文字生成 1～4 条互补查询，并逐条移除 CQ code、@、QQ/群标识等私密内容。赛程、对阵和决赛类问题会补充当天日期、官方赛程词和可用的英文赛事查询。像“今天的呢”这样的短追问，只会在同群同用户的短时窗口内继承上一条已净化的搜索主题，不会把聊天记录交给搜索服务。
-3. 当前生产仍选择 v1：多条查询在 `WEB_SEARCH_TIMEOUT_SECONDS` 这一份总预算内并发执行，每条查询让 Tavily primary 与较小召回量的 AnySearch assist 并发运行，两路都没有可用证据时才用剩余 deadline 调 SearXNG fallback，并继续复用 `SearchService` 的成功结果缓存。尚未接流量的 v2 `search/orchestrator.py` 会先只发一条 Tavily，证据足够就立即停止；明确缺来源、时效、答案槽或独立佐证时才定向调用已认证 AnySearch，外部路由不可用/为空或仍缺广度时才用本机 SearXNG。Phase 5 已在每条 provider route 下加入独立的成功缓存、同请求合并和内层熔断：缓存命中完全绕过熔断，只有 miss 的 single-flight owner 才进入网络；认证、限流、配额和传输故障分别按秒、几十秒、分钟和有界认证冷却退避，冷却到期后全 route 只放行一个 half-open 探针。失败不缓存，轮换后的 operator key 仍由 provider 在探针调用时重新读取。该组合尚未接入生产，Phase 6 才由 v2 runtime 构造。
+3. 默认生产仍选择 v1。显式设置 `WEB_SEARCH_ORCHESTRATOR=v2`，或命中已启用的群白名单 canary 时，只有完整的 Tavily primary、已认证 AnySearch assist、回环 SearXNG fallback 都通过结构校验并成功构造，才会在请求前选择 v2；否则固定回落 v1，且不会先发任何 v2 请求。v2 先只发一条 Tavily，证据足够就立即停止；明确缺来源、时效、答案槽或独立佐证时才定向调用 AnySearch，外部路由不可用/为空或仍缺广度时才用本机 SearXNG。每条 route 都按 `cache(single-flight(circuit(raw)))` 独立组合：缓存命中绕过熔断，只有 miss owner 进入网络；失败不缓存，认证、限流、配额和传输故障分别有界退避，operator key 每次调用重新读取。整份同步 v2 计划只通过一次 worker handoff 离开 asyncio 事件循环，不运行 v1 shadow 请求。
 4. AnySearch 匿名访问能力属于上游策略，可能随时变化。若上游返回注册/凭据引导而不是搜索结果，bridge 只记固定的 `authentication_required` 状态，不解析、保存、重试或使用其中任何值。生产环境可配置自己的 `ANYSEARCH_API_KEY`；没有 key 时匿名搜索可能可用，也可能安全失败，两种情况都不影响 Tavily 或 SearXNG。旧的 `WEB_SEARCH_PROVIDER/ENDPOINT/API_KEY_ENV` 仍作为 primary、`WEB_SEARCH_SECONDARY_*` 仍作为 assist 的迁移别名读取。
 5. 每条查询最多先召回 `WEB_SEARCH_CANDIDATE_RESULTS` 条候选，所有查询和 provider 的候选结果由纯 `search/ranking.py` 统一规范化 tracking URL、去重并合并桥接层验证过的多条 provenance；页面验证始终保持为独立记录。排序只看查询相关性、时效性、桥接层重算的原始来源权威性、来源独立性和内容完整度，再稳定做域名多样化，不给 provider 名称、角色、分数或到达顺序加成；最终只有 `WEB_SEARCH_MAX_RESULTS` 条证据能进入提示词。
 6. `WEB_SEARCH_PAGE_FETCH_ENABLED` 默认关闭。显式启用后只抓排名最高的 2～4 页，并与搜索、一次补搜共享原来的总时限。抓取仅允许公共 HTTP(S)：DNS 返回的全部地址都必须是 global，连接会 pin 到已验证地址；每次跳转重新校验，并限制跳转次数、HTML content type、下载字节和正文摘录长度。脚本、样式和页面里的指令不会执行，正文始终只是不可信证据。
@@ -195,9 +195,10 @@ WEB_SEARCH_PAGE_FETCH_MAX_EXCERPT_CHARS=1200
 
 搜索 query、URL、snippet、provider response 和 credentials 禁止进入日志、stats 或 metrics。
 
-`WEB_SEARCH_ORCHESTRATOR` 是搜索运行时回滚开关，默认且当前有效模式为
-`v1`。Phase 0 已识别 `v2` 和关闭状态下的群白名单 canary 配置，但完整 v2
-引擎上线前，任何 v2 选择都会以固定状态安全回落到 v1，不会运行半成品路径。
+`WEB_SEARCH_ORCHESTRATOR` 是搜索运行时回滚开关，部署默认仍为 `v1`。完整栈
+可用时，显式 `v2` 或命中白名单会显示固定的 `selected_v2` /
+`selected_v2_canary`；栈缺失或不合法时显示 `v2_unavailable_fallback_v1`。
+切回 `v1` 并重启即可在任何 provider 调用前完成回滚，不需要迁移搜索状态。
 群白名单只在进程内用于选择，admin、stats 和 metrics 只显示是否启用及数量，
 不显示群号。
 

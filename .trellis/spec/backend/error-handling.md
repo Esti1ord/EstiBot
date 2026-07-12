@@ -234,6 +234,26 @@ secret value is read only at call time. Canonical provider aliases are
   transport `2..30`, rate `30..300`, quota `300..3600`, authentication `60..900`
   seconds. Invalid, swapped, or oversized ranges are reconstructed/clamped before
   state use.
+- Search engine selection is fail-closed and occurs before any call. Invalid
+  config/mode/group values remain v1; requested v2 with an unavailable structural
+  stack falls back to v1 with a fixed status. Canary cannot override invalid mode
+  and never performs live shadow execution.
+- V2 classify/plan/stack/orchestration uses one facade-owned exception boundary
+  and one `asyncio.to_thread` handoff. Cancellation, planner/stack exceptions,
+  malformed orchestration results, and observer exceptions produce fixed safe
+  outcomes without a v1 retry, shadow request, duplicate provider attempt, or raw
+  exception text.
+- Stack startup checks only a valid credential env-slot name/presence and never
+  reads its value. Provider call-time validation owns missing/rotated/revoked
+  values. A structural stack may be available while preflight separately reports
+  credential value readiness.
+- Typed page verification clamps deadline/timeout, sanitizes the plan query once,
+  delegates to the SSRF-safe fetcher, validates the result, and maps all thrown/
+  malformed outcomes to fixed `failed|timeout|rejected` records. No fetcher
+  exception or arbitrary error text crosses the boundary.
+- Facade admin/status and observer inputs are rebuilt from allowlisted scalar
+  fields. Hostile legacy builders, stack mappings, containers, endpoints, query/
+  evidence/body text, absolute circuit times, and identifiers are discarded.
 - Required direct search failure yields an uncertainty/clarification response;
   required proactive search failure yields silence.
 - Direct insufficient/conflicting evidence yields one natural uncertainty or

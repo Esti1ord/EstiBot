@@ -192,7 +192,7 @@ def test_admin_state_json_shape_includes_runtime_model_and_context_overview():
     assert set(state["web_search"]) == {
         "enabled", "orchestrator_mode", "orchestrator_status", "v2_canary_enabled",
         "v2_canary_group_count", "provider_count", "primary", "secondary", "assist",
-        "fallback", "page_fetch",
+        "fallback", "page_fetch", "requested_mode", "available", "cache_policy_present",
     }
     assert state["web_search"]["orchestrator_mode"] == "v1"
     assert state["web_search"]["orchestrator_status"] in {
@@ -203,10 +203,10 @@ def test_admin_state_json_shape_includes_runtime_model_and_context_overview():
     assert set(state["web_search"]["page_fetch"]) == {
         "enabled", "configured", "ready", "max_page_count",
     }
-    assert set(state["web_search"]["primary"]) == {"configured", "ready", "health"}
-    assert set(state["web_search"]["secondary"]) == {"configured", "ready", "health"}
-    assert set(state["web_search"]["assist"]) == {"configured", "ready", "health"}
-    assert set(state["web_search"]["fallback"]) == {"configured", "ready", "health"}
+    assert set(state["web_search"]["primary"]) == {"configured", "ready", "health", "circuit"}
+    assert set(state["web_search"]["secondary"]) == {"configured", "ready", "health", "circuit"}
+    assert set(state["web_search"]["assist"]) == {"configured", "ready", "health", "circuit"}
+    assert set(state["web_search"]["fallback"]) == {"configured", "ready", "health", "circuit"}
     assert state["web_search"]["primary"]["health"] in {
         "unknown", "available", "unavailable", "authentication_required",
     }

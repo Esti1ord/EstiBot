@@ -1,0 +1,6 @@
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Audit single facade ownership, no duplicate runtime decisions, root exec/global compatibility, and deletion seams."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Verify selector/stack/page/async failures, proactive silence, v1 fallback, and flag rollback."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Audit identical safe v1/v2 telemetry/admin allowlists and observer failure isolation."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Verify one intent/plan, bounded evidence rendering, natural context/reply, and no internal leakage."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Require comprehensive facade/selector/v1 parity/v2 integration/rollback/service tests."}
+{"file":"docs/search-architecture-refactor-plan.md","reason":"Check runtime ownership, canary-no-shadow, admin/metrics, rollout, and rollback against approved architecture."}

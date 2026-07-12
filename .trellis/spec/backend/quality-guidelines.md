@@ -243,6 +243,26 @@ def level_for_score(results: dict[str, Any], score: int) -> dict[str, Any]:
   and stale provider completions must assert epoch invalidation, bounded cooldown,
   zero unintended probe dispatch, and preservation of the caller's exact safe
   execution summary.
+- Runtime selector tests must cover default v1, explicit v2, allowlisted and
+  nonallowlisted canary, unavailable stack, invalid mode before canary, bool/
+  numeric-string/container/conversion-hook group IDs, and zero-provider-call
+  startup rollback. Assert deployed final state v1/canary off.
+- Stack tests must prove exact Tavily/AnySearch/loopback-SearXNG roles, duplicate
+  identity rejection, structural availability, env-slot-only startup checks,
+  cache/circuit composition, page fetch bounds, and no live startup request or
+  credential-value read/retention.
+- Runtime integration tests must prove classify and plan each occur once, one
+  `asyncio.to_thread` call, no v1 shadow/retry, fixed cancellation/planner/stack/
+  execution failures, direct one-result/proactive silence, v1 behavioral parity,
+  and root facade replacement under normal import and bridge exec/globals.
+- Rendering/page tests must cover SSRF/fixed fetch failures, sanitized query,
+  deadline clamp, malformed results, boundary/token injection, exact one start/
+  end marker at 240/normal/max caps, public-field-only rendering, and all natural
+  assessment context states.
+- Observer/admin tests must inject hostile builders/mappings/containers/content,
+  assert one safe v1/v2 telemetry stream and observer failure isolation, and
+  verify only requested/effective/status/canary/count/readiness/health/circuit/
+  page/cache/deprecation fields survive.
 
 ---
 

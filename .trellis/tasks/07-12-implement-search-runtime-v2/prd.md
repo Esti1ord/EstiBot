@@ -81,10 +81,10 @@ rollback behavior.
 
 ### Phase 5 — SearchRuntime facade and bridge integration
 
-- [ ] `runtime.py` depends on one SearchRuntime facade for search execution,
+- [x] `runtime.py` depends on one SearchRuntime facade for search execution,
   status, prompt evidence, metrics, and subject memory.
-- [ ] `bridge.py` namespace mutation tests and deployment import remain valid.
-- [ ] Duplicate secondary/assist admin behavior enters its removal window.
+- [x] `bridge.py` namespace mutation tests and deployment import remain valid.
+- [x] Duplicate secondary/assist admin behavior enters its removal window.
 
 ### Phase 6 — Evaluation and canary
 

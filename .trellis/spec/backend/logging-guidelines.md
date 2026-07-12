@@ -137,6 +137,19 @@ Metric contracts:
   query, URL/evidence, endpoint, credential env name/value/hash, response, caller,
   plan, exception, or thread identity. A circuit rejection contributes zero
   provider attempts and zero Tavily cost.
+- `SearchRuntime` is the sole observer for both v1 and v2. Legacy orchestration
+  returns behavior data but emits no parallel search log/stat stream. The facade
+  emits exactly one allowlisted result record, stage records, and orchestration
+  record per search outcome; observer exceptions never affect the reply path.
+- Orchestrator modes now allow `v1|v2`; selector status allowlists include
+  `selected_v1|selected_v2|selected_v2_canary|v2_unavailable_fallback_v1|
+  invalid_mode_fallback_v1`. Do not export requested group IDs, canary membership,
+  transition arrays, stack identities, credential slots/values, or shadow data.
+- Admin may show structural v2 availability, requested/effective mode, fixed
+  selector status, canary enabled/count, safe per-role readiness/health/circuit,
+  bounded page status, cache-policy presence, and deprecated-secondary boolean/
+  alias only. It never emits endpoint, credential env name/value, query/evidence,
+  response, absolute cooldown, thread, plan, or caller data.
 - `web_search_reply_quality.false_refusal_proxy` is a boolean derived after
   visible-output cleanup. It is true only for sufficient/qualified evidence plus
   an approved deterministic refusal phrase; it never emits reply text and is not

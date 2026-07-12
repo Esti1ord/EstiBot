@@ -34,8 +34,10 @@ qq-hermes/
 │   │   ├── orchestrator.py   # cacheless bounded plan-level v2 state machine
 │   │   ├── cache.py          # per-route intent TTL + deadline single-flight
 │   │   ├── circuit.py        # content-free per-route circuit/backoff/recovery
+│   │   ├── stack.py          # structural v2 route/cache/circuit/fetch construction
+│   │   ├── rendering.py      # typed bounded evidence/context rendering
 │   │   ├── compat.py         # explicit v1 adapters; removed in Phase 7
-│   │   ├── runtime.py        # v1-backed facade during migration
+│   │   ├── runtime.py        # sole v1/v2 production facade and selector owner
 │   │   └── providers/
 │   │       ├── base.py       # synchronous provider-neutral protocol
 │   │       ├── tavily.py     # canonical Tavily request/transport/normalization
@@ -353,6 +355,27 @@ WEB_SEARCH_RUNTIME: SearchRuntime
   admission. A clock callback epoch change fails closed and anchors a fresh
   cooldown to the last safely observed time; the outer call cannot immediately
   turn that state into a half-open probe.
+- `search/stack.py` is the structural v2 construction boundary. It requires
+  canonical Tavily primary, authenticated AnySearch assist, and loopback-only
+  SearXNG fallback with distinct route identities, wraps each as
+  `cache(single-flight(circuit(raw)))`, and creates the typed page verifier.
+  Startup validates only credential environment-slot presence; providers read
+  and validate values at call time. Construction never reads, compares, hashes,
+  retains, logs, or serializes key values and never sends a startup request.
+- `search/runtime.py` is the sole search-facing owner of v1/v2 selection, typed
+  v2 classify/plan, one `asyncio.to_thread` orchestration handoff, context/evidence
+  rendering, safe observation, subject memory, and admin status. V1 compatibility
+  callbacks remain injected until Phase 7 but no longer emit separate telemetry.
+- `search/rendering.py` owns typed external-evidence and natural state context.
+  It exposes only bounded public evidence fields, neutralizes forged markers/
+  `<SILENT>`, and preserves exactly one complete start/end evidence boundary even
+  at the 240-character minimum.
+- `select_search_orchestrator(config, group_id, v2_available)` resolves one engine
+  before provider dispatch. Fixed statuses are `selected_v1`, `selected_v2`,
+  `selected_v2_canary`, `v2_unavailable_fallback_v1`, and
+  `invalid_mode_fallback_v1`. Invalid mode is checked before canary; hostile
+  group/container values cannot enter v2. Canary runs the real v2 path only for
+  an allowlisted group and never starts a shadow request.
 - `qq_hermes_bridge.runtime.WEB_SEARCH_RUNTIME` is the one production facade
   global. Direct, proactive, subject-memory, evidence-formatting, and admin
   paths observe a root `bridge.WEB_SEARCH_RUNTIME` replacement.
@@ -408,6 +431,17 @@ WEB_SEARCH_RUNTIME: SearchRuntime
 | Two waiters receive the same provider failure | Each receives an equal but identity-distinct deep reconstruction |
 | Hostile policy asks for a 24-hour transport cooldown | Clamp to the transport hard maximum of 30 seconds |
 | Clock callback reenters status and changes the epoch | Fail the outer admission closed and keep a bounded cooldown; do not dispatch a probe |
+| Deployed mode is v1 and v2 stack is structurally available | Execute only legacy v1; admin/preflight may safely report stack availability without any v2 provider call |
+| Explicit v2 or allowlisted canary is requested with an available stack | Select effective v2 before the request; do not invoke v1 or shadow it |
+| V2 is requested but stack construction is unavailable | Select v1 with `v2_unavailable_fallback_v1` before any provider call |
+| Config mode is invalid and group is allowlisted for canary | Invalid-mode fallback wins; remain v1 |
+| Group selector is a bool/container/hostile conversion object | Treat it as nonallowlisted without invoking conversion hooks |
+| Stack constructs with credential env names present | Do not read credential values; raw providers read them only when called |
+| V2 synchronous plan executes | Perform one bounded `asyncio.to_thread` handoff; no v1 shadow or duplicate classify/plan |
+| V2 planning/stack/execution is cancelled, throws, or returns a hostile result | Return one fixed failed outcome and safe context; observer failure is isolated |
+| Page fetcher throws or returns malformed data | Convert to fixed failed `PageVerification`; no exception or content crosses the typed boundary |
+| Admin builder/stack status contains URLs, queries, timestamps, bodies, or hostile containers | Reconstruct only the fixed safe facade schema and discard everything else |
+| Evidence context cap is 240 characters | Retain exactly one bridge-owned start marker and one end marker |
 | Contract is logged with `repr()` | Query, URL, evidence, provider key, plan ID, and caller keys are absent |
 | v1 response is round-tripped | Every public request/response/evidence/stage-summary field needed by v1 behavior is preserved |
 
@@ -425,6 +459,8 @@ WEB_SEARCH_RUNTIME: SearchRuntime
   cannot suppress an independently selected AnySearch stage.
 - Good: inspect only the immutable circuit status projection containing fixed
   state/class, bounded count, probe boolean, and rounded remaining cooldown.
+- Good: set v2 in an isolated startup config, observe `selected_v2` without a
+  provider request, then restart with v1 and observe zero v2 calls/state migration.
 - Base: the default facade delegates to v1 with identical calls, cache results,
   assessments, prompt context, and visible reply behavior.
 - Bad: capture `_search_subject_memory` at facade construction, truncate raw turn
@@ -440,6 +476,9 @@ WEB_SEARCH_RUNTIME: SearchRuntime
   cache-marker response.
 - Bad: put the circuit outside cache, share one circuit across route wrappers,
   retain credentials/endpoints/queries in state, or sleep/retry inside it.
+- Bad: let canary override invalid mode, read key values during stack construction,
+  emit v1 telemetry in the legacy callback, run v1 and v2 as live shadows, or
+  serialize arbitrary stack/admin dictionaries.
 
 ### 6. Tests Required
 
@@ -468,6 +507,11 @@ trusted-marker copy/pickle attacks, zero hit attempts/cost, and repeated stress.
 Circuit assertions must additionally mutate nested evidence/provenance/page/
 summary objects, compare waiter response identity, attack each policy hard clamp,
 and reenter status from clock callbacks while asserting epoch-safe zero dispatch.
+Runtime integration assertions must replace only root `WEB_SEARCH_RUNTIME`, cover
+default/explicit/canary/unavailable/invalid selection, one classify/plan/thread
+handoff, page verifier failures, tight rendering, identical safe v1/v2 observer
+events, admin allowlists, bridge exec/global behavior, proactive silence, and a
+zero-request v2→v1 startup rollback drill.
 
 ### 7. Wrong vs Correct
 

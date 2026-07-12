@@ -31,6 +31,7 @@ from qq_hermes_bridge import admin_memory, admin_view, app_helpers, command_util
 from qq_hermes_bridge.search import compat as search_v2_compat
 from qq_hermes_bridge.search import contracts as search_v2_contracts
 from qq_hermes_bridge.search import runtime as search_v2_runtime
+from qq_hermes_bridge.search import stack as search_v2_stack
 
 _RUNTIME_SOURCE_PATH = globals().get("_RUNTIME_PATH")
 BASE_DIR = (
@@ -82,7 +83,11 @@ BRIDGE_INBOUND_TOKEN = os.getenv("BRIDGE_INBOUND_TOKEN", "").strip()
 MODEL_ROUTING_CONFIG = model_routing.load_model_routing_config()
 WEB_SEARCH_CONFIG = search_config.load_search_config()
 WEB_SEARCH_ENABLED = WEB_SEARCH_CONFIG.enabled
-WEB_SEARCH_ORCHESTRATOR_SELECTION = search_config.select_search_orchestrator(WEB_SEARCH_CONFIG)
+WEB_SEARCH_V2_STACK = search_v2_stack.build_v2_stack(WEB_SEARCH_CONFIG)
+WEB_SEARCH_ORCHESTRATOR_SELECTION = search_config.select_search_orchestrator(
+    WEB_SEARCH_CONFIG,
+    v2_available=WEB_SEARCH_V2_STACK.available,
+)
 WEB_SEARCH_ORCHESTRATOR = WEB_SEARCH_ORCHESTRATOR_SELECTION.effective_mode
 WEB_SEARCH_ORCHESTRATOR_STATUS = WEB_SEARCH_ORCHESTRATOR_SELECTION.status
 WEB_SEARCH_TIMEOUT_SECONDS = WEB_SEARCH_CONFIG.timeout_seconds
@@ -335,6 +340,9 @@ WEB_SEARCH_RUNTIME = search_v2_runtime.SearchRuntime(
         **({WEB_SEARCH_CONFIG.fallback.name: "fallback"} if WEB_SEARCH_CONFIG.fallback else {}),
     },
     subject_memory_getter=lambda: _search_subject_memory,
+    config=WEB_SEARCH_CONFIG,
+    v2_stack=WEB_SEARCH_V2_STACK,
+    observer=lambda stat, fields: _observe_search_runtime(stat, fields),
 )
 _text_http_client: httpx.Client | None = None
 
@@ -431,6 +439,31 @@ def emit_perf_stat(stat: str, **fields: Any) -> None:
         observe_prometheus_stat(stat, enriched)
         return
     runtime_stat(stat, **enriched)
+
+
+def _observe_search_runtime(stat: str, fields: dict[str, object]) -> None:
+    """Content-safe facade observer; failures never affect search execution."""
+    try:
+        safe = dict(fields) if isinstance(fields, dict) else {}
+        if stat == "web_search_stage":
+            attempts = safe.get("attempt_count", 0)
+            safe["attempt_count_bucket"] = runtime_stats.search_attempt_bucket(attempts)
+        elif stat == "web_search_orchestration":
+            attempts = safe.get("basic_credit_equivalent_attempts", 0)
+            safe["basic_credit_equivalent_bucket"] = runtime_stats.search_attempt_bucket(attempts)
+        if stat == "web_search_result":
+            sanitized = runtime_stats.sanitize_stat_fields(stat, safe)
+            log({
+                "type": "web_search_result",
+                **{
+                    key: value
+                    for key, value in sanitized.items()
+                    if key not in {"type", "stat", "group_id"}
+                },
+            })
+        emit_perf_stat(stat, **safe)
+    except Exception:
+        return
 
 
 def runtime_interaction_id(event: dict[str, Any]) -> str:
@@ -1783,10 +1816,6 @@ async def _orchestrate_search_v1(group_id: int, user_text: str, *, route: str) -
     response: search_service.SearchResponse | None = None
     plan_result: search_service.SearchPlanResult | None = None
     status = "not_required"
-    orchestrator_selection = search_config.select_search_orchestrator(
-        WEB_SEARCH_CONFIG,
-        group_id=group_id,
-    )
     stage_summary = search_service.SearchStageSummary(stop_reason="no_search")
     if decision.action == "search":
         if not WEB_SEARCH_ENABLED:
@@ -1826,70 +1855,8 @@ async def _orchestrate_search_v1(group_id: int, user_text: str, *, route: str) -
             status = "ok" if response.ok and response.results else "failed"
             stage_summary = plan_result.stage_summary
     duration_ms = runtime_elapsed_ms(started)
-    error_type = "" if response is None or response.ok else search_service.safe_search_error_type(
-        response.error_type,
-        default="search_failed",
-    )
-    result_count = len(response.results) if response is not None else 0
-    cached = bool(response.cached) if response is not None else False
     assessment = plan_result.assessment if plan_result is not None else None
     assessment_status = str(getattr(assessment, "status", "") or "")
-    fields = {
-        "group_id": group_id,
-        "route": route,
-        "action": decision.action,
-        "reason": decision.reason,
-        "status": status,
-        "enabled": WEB_SEARCH_ENABLED,
-        "ok": status == "ok",
-        "result_count": result_count,
-        "error_type": error_type,
-        "cached": cached,
-        "assessment_status": assessment_status,
-        "followup_attempted": bool(plan_result and plan_result.followup_attempted),
-        "source_count": result_count,
-        "page_fetched_count": sum(1 for item in (response.results if response else ()) if item.page_fetched),
-        "duration_ms": duration_ms,
-    }
-    log({"type": "web_search_result", **fields})
-    emit_perf_stat("web_search_result", **fields)
-    for stage, attempts, outcome in (
-        ("primary", stage_summary.primary_attempts, stage_summary.primary_outcome),
-        ("assist", stage_summary.assist_attempts, stage_summary.assist_outcome),
-        ("fallback", stage_summary.fallback_attempts, stage_summary.fallback_outcome),
-        ("page_fetch", stage_summary.page_fetch_attempts, stage_summary.page_fetch_outcome),
-        ("followup", stage_summary.followup_attempts, stage_summary.followup_outcome),
-    ):
-        emit_perf_stat(
-            "web_search_stage",
-            stage=stage,
-            outcome=outcome,
-            attempt_count=attempts,
-            attempt_count_bucket=runtime_stats.search_attempt_bucket(attempts),
-        )
-    final_outcome = (
-        "ok" if stage_summary.stop_reason in {"sufficient", "qualified", "no_search"}
-        else "timeout" if stage_summary.stop_reason == "budget_exhausted"
-        else "skipped" if stage_summary.stop_reason == "disabled"
-        else "failed"
-    )
-    emit_perf_stat(
-        "web_search_stage",
-        stage="final",
-        outcome=final_outcome,
-        attempt_count=1,
-        attempt_count_bucket="1",
-    )
-    emit_perf_stat(
-        "web_search_orchestration",
-        orchestrator_mode=orchestrator_selection.effective_mode,
-        orchestrator_status=orchestrator_selection.status,
-        stop_reason=stage_summary.stop_reason,
-        basic_credit_equivalent_attempts=stage_summary.tavily_basic_credit_equivalent_attempts,
-        basic_credit_equivalent_bucket=runtime_stats.search_attempt_bucket(
-            stage_summary.tavily_basic_credit_equivalent_attempts
-        ),
-    )
     if decision.action != "search":
         context = "状态：本次问题无需联网搜索。按本地上下文、用户已提供材料和稳定知识回答；不要声称搜索过。"
     elif status == "ok" and response is not None:
