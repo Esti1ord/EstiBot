@@ -783,3 +783,36 @@ Added immutable typed contracts, multi-provenance and separate page verification
 ### Next Steps
 
 - None - task complete
+
+
+## Session 24: Search Runtime v2 Phase 2a Tavily adapter
+
+**Date**: 2026-07-12
+**Task**: Search Runtime v2 Phase 2a Tavily adapter
+**Branch**: `main`
+
+### Summary
+
+Extracted canonical v2 Tavily provider with exact endpoint pinning, call-time credentials, safe errors/health, request parity, and dispatched-only basic attempts. Independent review fixed long-prefix sanitization order and invalid timeout parity; 662 tests and authenticated structural smoke pass.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `bd1da04` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
