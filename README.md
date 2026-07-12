@@ -40,7 +40,8 @@ qq-hermes/
 │   ├── search_config.py              # 搜索配置
 │   ├── search_service.py             # 搜索策略、缓存、请求合并、证据边界
 │   ├── search_provider.py            # Phase 7 v1 provider adapters/factory/tiered assembly
-│   ├── search/orchestrator.py         # cacheless v2 bounded plan state machine (not yet selected)
+│   ├── search/orchestrator.py         # bounded v2 plan state machine (not yet selected)
+│   ├── search/cache.py                # per-route intent TTL cache and single-flight
 │   ├── search/providers/tavily.py    # canonical v2 Tavily HTTP adapter
 │   ├── vision.py                     # OpenAI-compatible OCR/图片理解
 │   ├── prompt_service.py             # direct/proactive prompt 构建
@@ -181,7 +182,7 @@ WEB_SEARCH_PAGE_FETCH_MAX_EXCERPT_CHARS=1200
 
 1. `decide_search()` 走确定性 fast path，判断是否需要搜索。
 2. `build_search_plan()` 只根据当前用户文字生成 1～4 条互补查询，并逐条移除 CQ code、@、QQ/群标识等私密内容。赛程、对阵和决赛类问题会补充当天日期、官方赛程词和可用的英文赛事查询。像“今天的呢”这样的短追问，只会在同群同用户的短时窗口内继承上一条已净化的搜索主题，不会把聊天记录交给搜索服务。
-3. 当前生产仍选择 v1：多条查询在 `WEB_SEARCH_TIMEOUT_SECONDS` 这一份总预算内并发执行，每条查询让 Tavily primary 与较小召回量的 AnySearch assist 并发运行，两路都没有可用证据时才用剩余 deadline 调 SearXNG fallback，并继续复用 `SearchService` 的成功结果缓存。Phase 4 已新增但尚未接流量的纯 `search/orchestrator.py`：它先只发一条 Tavily，证据足够就立即停止；明确缺来源、时效、答案槽或独立佐证时才定向调用已认证 AnySearch，外部路由不可用/为空或仍缺广度时才用本机 SearXNG；页面验证和 typed follow-up 各自受同一个绝对 deadline 与先扣预算约束。这个 v2 核心不使用 v1 组合缓存，后续 Phase 5 才在 provider 边界加入缓存、熔断和请求合并。
+3. 当前生产仍选择 v1：多条查询在 `WEB_SEARCH_TIMEOUT_SECONDS` 这一份总预算内并发执行，每条查询让 Tavily primary 与较小召回量的 AnySearch assist 并发运行，两路都没有可用证据时才用剩余 deadline 调 SearXNG fallback，并继续复用 `SearchService` 的成功结果缓存。尚未接流量的 v2 `search/orchestrator.py` 会先只发一条 Tavily，证据足够就立即停止；明确缺来源、时效、答案槽或独立佐证时才定向调用已认证 AnySearch，外部路由不可用/为空或仍缺广度时才用本机 SearXNG。Phase 5a 已在每条 provider route 下加入独立的成功结果缓存和同请求合并：稳定、当前、直播与高风险事实使用不同 TTL，TTL 从 provider 完成时开始，等待者只用自己的剩余 deadline，失败和空结果不会缓存；命中只复用这一条 route，不会冻结整个检索计划或遮住其他 route 的恢复。熔断与恢复策略仍留给后续 Phase 5b。
 4. AnySearch 匿名访问能力属于上游策略，可能随时变化。若上游返回注册/凭据引导而不是搜索结果，bridge 只记固定的 `authentication_required` 状态，不解析、保存、重试或使用其中任何值。生产环境可配置自己的 `ANYSEARCH_API_KEY`；没有 key 时匿名搜索可能可用，也可能安全失败，两种情况都不影响 Tavily 或 SearXNG。旧的 `WEB_SEARCH_PROVIDER/ENDPOINT/API_KEY_ENV` 仍作为 primary、`WEB_SEARCH_SECONDARY_*` 仍作为 assist 的迁移别名读取。
 5. 每条查询最多先召回 `WEB_SEARCH_CANDIDATE_RESULTS` 条候选，所有查询和 provider 的候选结果由纯 `search/ranking.py` 统一规范化 tracking URL、去重并合并桥接层验证过的多条 provenance；页面验证始终保持为独立记录。排序只看查询相关性、时效性、桥接层重算的原始来源权威性、来源独立性和内容完整度，再稳定做域名多样化，不给 provider 名称、角色、分数或到达顺序加成；最终只有 `WEB_SEARCH_MAX_RESULTS` 条证据能进入提示词。
 6. `WEB_SEARCH_PAGE_FETCH_ENABLED` 默认关闭。显式启用后只抓排名最高的 2～4 页，并与搜索、一次补搜共享原来的总时限。抓取仅允许公共 HTTP(S)：DNS 返回的全部地址都必须是 global，连接会 pin 到已验证地址；每次跳转重新校验，并限制跳转次数、HTML content type、下载字节和正文摘录长度。脚本、样式和页面里的指令不会执行，正文始终只是不可信证据。

@@ -27,6 +27,7 @@ PlanningFacet = Literal[
 QueryPurpose = Literal[
     "primary", "date", "official", "corroboration", "conflict_resolution",
 ]
+CachePolicyClass = Literal["stable", "current", "live", "high_risk"]
 ProviderRole = Literal["primary", "assist", "fallback"]
 EvidenceStatus = Literal["sufficient", "qualified", "insufficient", "conflicting"]
 MissingDimension = Literal[
@@ -57,6 +58,7 @@ _PLANNING_FACETS = frozenset({
     "imprecise_date", "news_category", "official_source",
 })
 _PURPOSES = frozenset({"primary", "date", "official", "corroboration", "conflict_resolution"})
+_CACHE_POLICIES = frozenset({"stable", "current", "live", "high_risk"})
 _ROLES = frozenset({"primary", "assist", "fallback"})
 _ASSESSMENTS = frozenset({"sufficient", "qualified", "insufficient", "conflicting"})
 _ASSESSMENT_REASONS = frozenset({
@@ -377,6 +379,7 @@ class SearchRequest:
     timeout_seconds: float | None = None
     query_variant_id: str = ""
     query_purpose: QueryPurpose = "primary"
+    cache_policy: CachePolicyClass = "stable"
 
     def __post_init__(self) -> None:
         # Provider adapters must remove CQ codes, mentions, and identifiers
@@ -401,6 +404,7 @@ class SearchRequest:
                 object.__setattr__(self, "timeout_seconds", max(0.001, min(60.0, timeout_seconds)))
         object.__setattr__(self, "query_variant_id", _text(self.query_variant_id, 64))
         object.__setattr__(self, "query_purpose", _choice(self.query_purpose, _PURPOSES, "primary"))
+        object.__setattr__(self, "cache_policy", _choice(self.cache_policy, _CACHE_POLICIES, "stable"))
 
 
 @dataclass(frozen=True, repr=False)

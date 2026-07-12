@@ -549,6 +549,18 @@ Environment keys:
   rerank canonically, and reassess. Date/domain constraint provenance is true
   only when the actual outbound request applied that constraint; plan hints alone
   are insufficient.
+- Provider caches are independent and intent-aware. Initial deterministic success
+  TTLs are stable ordinary `2700s`, current/news/version `240s`, live event
+  `60s`, and high-risk metric `600s`, all bounded by the approved ranges and
+  versioned in the private key. TTL begins at provider completion, not request
+  start.
+- Cache only successful nonempty evidence. There is no negative cache or
+  stale-while-error in Phase 5a, so failures cannot hide route recovery and live/
+  current/high-risk answers cannot be supported by stale stable evidence.
+- A trusted cache/coalesced hit may set bridge-owned provenance `cached=True` but
+  receives zero provider/follow-up attempts and zero Tavily cost. Provider-
+  authored `cached` flags, subclasses, or copied private markers never affect
+  provenance, ranking, assessment, or routing.
 - Sanitization should preserve plausible public `YYYYMMDD` dates and email
   addresses to avoid unnecessary semantic loss.
 - Evidence URLs must be public HTTP(S), contain no credentials, whitespace,

@@ -190,6 +190,22 @@ secret value is read only at call time. Canonical provider aliases are
   alignment gaps that its contract can resolve. An original-source-only gap does
   not consume fetch budget because the current verification record cannot prove
   authorship.
+- Per-provider cache lookup and circuit-free single-flight occur below the
+  orchestrator. The request normalizer runs inside the caller's timeout; its
+  elapsed time is deducted before cache waiting or owner dispatch. Invalid/
+  hostile requests, normalizers, clocks, providers, summaries, responses, and
+  evidence fail closed with fixed errors.
+- Cache only an exact, independently reconstructed, nonempty successful
+  `SearchResponse`. Failures, empty/malformed/subclassed responses, exceptions,
+  raw `cached=True`, negative results, and stale results are never reusable.
+- A timed-out waiter never cancels or removes the owner. The owner publishes once,
+  wakes existing waiters, and removes its map entry immediately; a late caller
+  cannot reuse the completed failure. Same-thread same-key recursion returns a
+  fixed internal failure rather than deadlocking.
+- Invalid/decreasing cache clocks clear all age-dependent entries. Cache and
+  distinct in-flight maps are bounded per route. Forced mutation via
+  `object.__setattr__` cannot poison stored/shared/hit objects because each
+  boundary performs an independent deep typed reconstruction.
 - Required direct search failure yields an uncertainty/clarification response;
   required proactive search failure yields silence.
 - Direct insufficient/conflicting evidence yields one natural uncertainty or

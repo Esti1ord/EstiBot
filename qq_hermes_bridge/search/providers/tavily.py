@@ -267,6 +267,22 @@ class TavilyProvider:
     def route_config(self) -> SearchProviderConfig:
         return self._route
 
+    def normalize_request(self, request: SearchRequest) -> SearchRequest:
+        """Return the exact bounded request shape this route will dispatch."""
+        return SearchRequest(
+            query=sanitize_query(request.query),
+            max_results=min(
+                TAVILY_MAX_RESULTS,
+                self._config.candidate_results,
+                max(1, int(request.max_results or 1)),
+            ),
+            category=normalize_category(request.category),
+            timeout_seconds=request.timeout_seconds,
+            query_variant_id=request.query_variant_id,
+            query_purpose=request.query_purpose,
+            cache_policy=request.cache_policy,
+        )
+
     def _runtime_failure(self, error_type: str) -> SearchResponse:
         self._runtime_health = (
             "authentication_required"
@@ -297,8 +313,8 @@ class TavilyProvider:
         if not endpoint:
             error_type = "missing_endpoint" if not str(self._route.endpoint or "").strip() else "invalid_endpoint"
             return self._runtime_failure(error_type)
-        query = sanitize_query(request.query)
-        if not query:
+        clean_request = self.normalize_request(request)
+        if not clean_request.query:
             return SearchResponse(ok=False, error_type="empty_sanitized_query")
         api_key_env = str(self._route.api_key_env or "").strip()
         if api_key_env and not _ENV_NAME_RE.fullmatch(api_key_env):
@@ -306,18 +322,6 @@ class TavilyProvider:
         api_key = os.getenv(api_key_env, "").strip() if api_key_env else ""
         if not api_key:
             return self._runtime_failure("missing_api_key")
-        clean_request = SearchRequest(
-            query=query,
-            max_results=min(
-                TAVILY_MAX_RESULTS,
-                self._config.candidate_results,
-                max(1, int(request.max_results or 1)),
-            ),
-            category=normalize_category(request.category),
-            timeout_seconds=request.timeout_seconds,
-            query_variant_id=request.query_variant_id,
-            query_purpose=request.query_purpose,
-        )
         timeout_seconds = self._config.timeout_seconds
         if clean_request.timeout_seconds is not None:
             try:

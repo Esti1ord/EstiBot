@@ -1,0 +1,6 @@
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Audit one-provider ownership, clean orchestrator/circuit seams, and no forbidden imports."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Verify exact completion TTL, waiter deadline, owner survival, retry, and fail-closed races."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Audit fixed cache-hit/cost outputs and absence of fingerprints, route identity, or content."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Verify intent-aware freshness, independent route decisions, and trusted cached provenance only."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Require exhaustive key/TTL/concurrency/hostile/stress tests and full runtime evidence."}
+{"file":"docs/search-architecture-refactor-plan.md","reason":"Check cache/coalescing behavior against approved Phase 5 policy and rollback boundaries."}

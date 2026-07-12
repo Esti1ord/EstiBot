@@ -73,9 +73,9 @@ rollback behavior.
 
 ### Phase 4 — Provider cache and circuits
 
-- [ ] Provider-specific cache keys include normalized capability filters.
-- [ ] TTL is intent/risk aware and completes at provider-call completion.
-- [ ] Live/current/high-risk stale and negative-cache behavior is safe.
+- [x] Provider-specific cache keys include normalized capability filters.
+- [x] TTL is intent/risk aware and completes at provider-call completion.
+- [x] Live/current/high-risk stale and negative-cache behavior is safe.
 - [ ] Auth rotation/revocation, quota/rate/transport backoff, half-open recovery,
   and request coalescing pass.
 

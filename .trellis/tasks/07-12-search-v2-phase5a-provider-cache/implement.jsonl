@@ -1,0 +1,6 @@
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Canonical module ownership, provider/orchestrator boundaries, compatibility, and future runtime integration."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Deadline, provider failure, hostile input, fail-closed cache and waiter behavior."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Cache-hit/cost telemetry allowlists and prohibition on keys, identities, queries, URLs, or provider data."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Intent/risk freshness, provenance trust, provider-stage independence, and evidence safety."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Concurrency, TTL, key isolation, privacy, stress, full regression, and service verification."}
+{"file":"docs/search-architecture-refactor-plan.md","reason":"Approved per-provider cache, TTL, stale/negative policy, coalescing, rollout, and rollback architecture."}

@@ -210,6 +210,22 @@ def level_for_score(results: dict[str, Any], score: int) -> dict[str, Any]:
   `median <= 1` and `p95 <= 2`. Include import purity, repr/privacy, malformed
   plans/providers/fetchers/responses, v1 selector/canary non-change, full suite,
   evaluator, service restart, health, preflight, and admin readiness.
+- Per-provider cache tests must prove exact equality between the provider's own
+  `normalize_request()` output and the private fingerprint. Include case-
+  preserving queries, count/category/purpose, policy version/class, route
+  isolation, timeout/variant omission, and no repr/log/serialization disclosure.
+- TTL tests must cover all four policy values and bounds, completion-time start,
+  exact expiry, zero-disable, stable-to-live/current/high-risk isolation, invalid/
+  reversed clock cache clearing, LRU order, and bounded distinct inflight.
+- Single-flight stress must cover one owner/many waiters, caller-specific timeout,
+  timed-out waiter owner survival, late join while active, arrival after publish,
+  failure/uncacheable recovery, owner exception, same-thread reentry, many keys,
+  and repeated high-contention runs with no deadlock/thread leak.
+- Trust/mutation tests must attack copy, deepcopy, dataclass replace, pickle,
+  subclass, token/cached flag forgery, `object.__setattr__`, response/evidence/
+  summary mutation, and inadmissible trusted hits. Assert only the original minted
+  identity is trusted; every hit is independently rebuilt and always refunds
+  provider/follow-up attempts and Tavily cost while using fixed `cache_hit`.
 
 ---
 

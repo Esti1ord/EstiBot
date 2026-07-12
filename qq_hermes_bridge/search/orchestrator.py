@@ -1,9 +1,9 @@
-"""Bounded, cacheless plan-level execution for Search Runtime v2.
+"""Bounded plan-level execution for Search Runtime v2.
 
 The synchronous core deliberately owns only one retrieval plan.  Runtime
-selection, configuration, reusable caches, circuits, prompts, and telemetry
-export live outside this module so Phase 4 can be exercised without routing
-production traffic away from v1.
+selection, configuration, cache storage, circuits, prompts, and telemetry export
+live outside this module.  The core consumes only the Phase 5 bridge-owned cache
+marker and intent policy discriminator; production traffic remains on v1.
 """
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ from typing import Callable, Protocol
 from urllib.parse import unquote, urlsplit
 
 from . import assessment, ranking
+from .cache import is_trusted_cache_response
 from .contracts import (
     Evidence,
     EvidenceAssessment,
@@ -437,14 +438,19 @@ class SearchOrchestrator:
                     )
                     attempted.add((route, variant.variant_id))
                     attempted_purposes.add((route, variant.purpose))
+                    if call_state == "cache_hit":
+                        counters.followup_attempts = max(0, counters.followup_attempts - 1)
+                        counters.followup_outcome = "cache_hit"
                     if admitted:
-                        counters.followup_outcome = "ok"
+                        if call_state != "cache_hit":
+                            counters.followup_outcome = "ok"
                         transitions.append(SearchTransition.FOLLOWUP_ADMITTED)
                         evidence, current = self._reassess(
                             evidence + admitted, plan, operational_date, transitions,
                         )
                     else:
-                        counters.followup_outcome = "timeout" if call_state == "deadline" else "failed"
+                        if call_state != "cache_hit":
+                            counters.followup_outcome = "timeout" if call_state == "deadline" else "failed"
                         transitions.append(SearchTransition.FOLLOWUP_FAILED)
                         evidence, current = self._reassess(
                             evidence, plan, operational_date, transitions,
@@ -545,11 +551,15 @@ class SearchOrchestrator:
             timeout_seconds=remaining,
             query_variant_id=variant.variant_id,
             query_purpose=variant.purpose,
+            cache_policy=self._cache_policy(plan.intent),
         )
         try:
             response = provider.search(request)
         except Exception:
             response = None
+        trusted_cache_hit = is_trusted_cache_response(response)
+        if trusted_cache_hit:
+            self._refund_cache_hit(role, counters)
         counters.tavily_attempts += self._provider_tavily_attempt(response, role)
         finished = clock.read()
         if finished is None or finished > deadline:
@@ -564,16 +574,20 @@ class SearchOrchestrator:
         except Exception:
             admitted = ()
         if not admitted:
-            self._set_outcome(role, counters, self._response_outcome(response))
+            self._set_outcome(
+                role,
+                counters,
+                "cache_hit" if trusted_cache_hit else self._response_outcome(response),
+            )
             transitions.append(self._failure_transition(role))
-            return (), "failed"
-        self._set_outcome(role, counters, "ok")
+            return (), "cache_hit" if trusted_cache_hit else "failed"
+        self._set_outcome(role, counters, "cache_hit" if trusted_cache_hit else "ok")
         transitions.append({
             "primary": SearchTransition.PRIMARY_ADMITTED,
             "assist": SearchTransition.ASSIST_ADMITTED,
             "fallback": SearchTransition.FALLBACK_ADMITTED,
         }[role])
-        return admitted, "ok"
+        return admitted, "cache_hit" if trusted_cache_hit else "ok"
 
     def _admit_response(
         self,
@@ -586,7 +600,12 @@ class SearchOrchestrator:
         *,
         clock_origin: float,
     ) -> tuple[Evidence, ...]:
-        if not isinstance(response, SearchResponse) or type(response.ok) is not bool or not response.ok:
+        trusted_cache_hit = is_trusted_cache_response(response)
+        if (
+            (type(response) is not SearchResponse and not trusted_cache_hit)
+            or type(response.ok) is not bool
+            or not response.ok
+        ):
             return ()
         if type(response.results) is not tuple or type(response.cached) is not bool:
             return ()
@@ -626,10 +645,9 @@ class SearchOrchestrator:
                 # Do not claim a preferred-domain plan hint was applied by the
                 # provider until a later typed request compiler actually does it.
                 domain_constraint_applied=False,
-                # Phase 4 deliberately has no reusable cache.  A future
-                # provider-cache boundary may set this bridge-owned fact after
-                # it validates a cache hit; transport responses cannot forge it.
-                cached=False,
+                # Only the Phase 5 provider-cache boundary may mint this
+                # bridge-owned fact; transport responses cannot forge it.
+                cached=trusted_cache_hit,
             ),))
             for index, item in enumerate(raw, start=1)
         )
@@ -802,6 +820,16 @@ class SearchOrchestrator:
         return target.isoformat() in text or natural in text
 
     @staticmethod
+    def _cache_policy(intent: SearchIntent) -> str:
+        if intent.volatility == "live":
+            return "live"
+        if intent.volatility == "current":
+            return "current"
+        if intent.risk == "high_risk_metric":
+            return "high_risk"
+        return "stable"
+
+    @staticmethod
     def _response_outcome(response: object) -> str:
         try:
             if (
@@ -880,6 +908,11 @@ class SearchOrchestrator:
             counters.assist_attempts += 1
         else:
             counters.fallback_attempts += 1
+
+    @staticmethod
+    def _refund_cache_hit(role: str, counters: _Counters) -> None:
+        name = f"{role}_attempts"
+        setattr(counters, name, max(0, getattr(counters, name) - 1))
 
     @staticmethod
     def _set_outcome(role: str, counters: _Counters, outcome: str) -> None:

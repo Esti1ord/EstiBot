@@ -32,6 +32,7 @@ qq-hermes/
 │   │   ├── ranking.py        # pure typed normalize/dedupe/rank/provenance merge
 │   │   ├── assessment.py     # pure typed sufficiency/conflict/follow-up policy
 │   │   ├── orchestrator.py   # cacheless bounded plan-level v2 state machine
+│   │   ├── cache.py          # per-route intent TTL + deadline single-flight
 │   │   ├── compat.py         # explicit v1 adapters; removed in Phase 7
 │   │   ├── runtime.py        # v1-backed facade during migration
 │   │   └── providers/
@@ -311,6 +312,28 @@ WEB_SEARCH_RUNTIME: SearchRuntime
 - Production remains v1-selected until runtime/canary phases. Importing or
   testing the Phase 4 module must not make v2 available to the selector or alter
   root `bridge.py` monkeypatch behavior.
+- `search/cache.py` wraps exactly one canonical provider route. It owns a private
+  repr-hidden request fingerprint, intent/risk TTL policy, bounded success LRU,
+  and deadline-aware single-flight. It imports typed contracts/provider protocol
+  only; provider transports inject the exact `normalize_request()` they use.
+- Cache identity includes private route identity, policy version/class, and the
+  exact normalized dispatched query/count/category/purpose. Timeout, variant ID,
+  plan ID, caller IDs, and prompt/runtime data are excluded. Do not case-fold or
+  otherwise alter a normalized request unless the provider sends that alteration.
+- A provider flight is removed from the shared map at publication; existing
+  waiters retain the object directly. Thus late callers never reuse a completed
+  failure/uncacheable success, while waiters that already joined still finish.
+  Same-thread same-key reentry fails closed instead of waiting on itself.
+- Trusted cache/coalesced state requires an exact private response type, module
+  token, and process-local weak identity registration. Copies, deep copies,
+  `dataclasses.replace`, pickle round-trips, subclasses, and arbitrary
+  `cached=True` responses are untrusted. Cache entries, flight responses, owner
+  returns, and hits are independently reconstructed so forced mutation of one
+  object cannot poison another.
+- Phase 5a adds no negative cache or stale-while-error. Failures always permit a
+  later provider recovery call. Phase 5b circuits wrap the network owner path;
+  Phase 6 constructs these wrappers for v2 runtime. V1 `SearchService` remains
+  unchanged until Phase 7.
 - `qq_hermes_bridge.runtime.WEB_SEARCH_RUNTIME` is the one production facade
   global. Direct, proactive, subject-memory, evidence-formatting, and admin
   paths observe a root `bridge.WEB_SEARCH_RUNTIME` replacement.
@@ -348,6 +371,14 @@ WEB_SEARCH_RUNTIME: SearchRuntime
 | Variant target date is absent from the actual outbound query | Provenance records `date_constraint_applied=False` |
 | Evidence lacks only `original_source` | Do not fetch a page because current `PageVerification` cannot prove originality; choose an eligible search route |
 | Provider URL contains fragment, credentials, whitespace/control encoding, malformed port, invalid/non-public host | Reject the item before provenance/ranking |
+| Stable result is later requested under live/current/high-risk policy | Use the stricter policy key/TTL; never serve the older stable lifetime |
+| Owner completes while old waiters still unwind | Publish to existing waiters and remove the flight immediately so a late caller performs cache lookup/new recovery call |
+| Waiter timeout expires | Return timeout only to that waiter; owner remains registered and continues |
+| Same owner thread reenters the identical key | Fail closed immediately; never self-wait/deadlock |
+| Clock throws, is non-finite, or moves backward | Clear cached entries and do not admit an age-uncertain hit |
+| In-flight distinct-key count reaches the per-route bound | Reject additional owner election with a fixed busy failure |
+| Trusted hit is copied/replaced/pickled/subclassed | The derived object is not trusted and cannot set cached provenance |
+| Cache/coalesced hit is trusted but evidence is later inadmissible | It still consumes zero provider/follow-up attempts and reports `cache_hit`; evidence admission remains independently fail closed |
 | Contract is logged with `repr()` | Query, URL, evidence, provider key, plan ID, and caller keys are absent |
 | v1 response is round-tripped | Every public request/response/evidence/stage-summary field needed by v1 behavior is preserved |
 
@@ -361,6 +392,8 @@ WEB_SEARCH_RUNTIME: SearchRuntime
   create one follow-up from explicit missing dimensions.
 - Good: stop after one admitted Tavily request when assessment is sufficient;
   use one targeted AnySearch request only when a typed gap remains.
+- Good: wrap Tavily and AnySearch in separate cache instances so a Tavily hit
+  cannot suppress an independently selected AnySearch stage.
 - Base: the default facade delegates to v1 with identical calls, cache results,
   assessments, prompt context, and visible reply behavior.
 - Bad: capture `_search_subject_memory` at facade construction, truncate raw turn
@@ -371,6 +404,9 @@ WEB_SEARCH_RUNTIME: SearchRuntime
 - Bad: fan every variant to every provider, count a Tavily provider invocation as
   an HTTP dispatch, repeat `official` under another variant ID, or fetch a page
   merely because a URL exists.
+- Bad: cache a whole plan, cache failures, key by case-folded raw input when the
+  provider preserves case, reuse a finished failure flight, or trust a copied
+  cache-marker response.
 
 ### 6. Tests Required
 
@@ -392,6 +428,10 @@ Orchestrator assertions must cover every transition/fault permutation, exact
 timeouts and call counts, zero/one dispatched Tavily cost, role+purpose
 exhaustion, external-route exhaustion before fallback, provenance truthfulness,
 late-result discard, order invariance, and production v1 non-selection.
+Cache assertions must cover exact provider normalizer/key equality, policy TTL
+isolation, completion-time expiry, clock invalidation, bounded LRU/inflight,
+owner/waiter/reentry/late-join races, failure recovery, mutation isolation,
+trusted-marker copy/pickle attacks, zero hit attempts/cost, and repeated stress.
 
 ### 7. Wrong vs Correct
 

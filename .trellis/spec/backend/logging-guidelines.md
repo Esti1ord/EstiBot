@@ -126,6 +126,11 @@ Metric contracts:
   provider execution-summary count, clamped to one per call. This preserves zero
   for credential/config/query/endpoint failures before HTTP dispatch and one for
   dispatched success/failure/timeout/late responses.
+- A trusted per-provider cache/coalesced hit reports fixed `cache_hit`, zero
+  provider/follow-up attempts, and zero Tavily dispatch-equivalent cost. Only
+  aggregated stage/outcome/count data may leave the module. Never emit cache
+  keys, route identities, policy versions/classes, queries, filters, expiry
+  timestamps, waiter/owner thread IDs, or in-flight/cache contents.
 - `web_search_reply_quality.false_refusal_proxy` is a boolean derived after
   visible-output cleanup. It is true only for sufficient/qualified evidence plus
   an approved deterministic refusal phrase; it never emits reply text and is not
@@ -153,6 +158,8 @@ Metric contracts:
 | Orchestrator invokes Tavily adapter but adapter rejects before HTTP dispatch | Keep plan-level basic credit-equivalent count at zero |
 | Response is late after a dispatched Tavily request | Discard evidence but retain the bounded dispatch count |
 | Provider returns a SearchResponse subclass/forged summary | Ignore its cost metadata |
+| Trusted cache/coalesced hit | Emit `cache_hit` with zero attempts/cost; do not expose key or hit kind beyond the fixed outcome |
+| Untrusted copied/pickled/forged cache response | Treat as an ordinary untrusted provider response, never a cache hit |
 
 ### 5. Good/Base/Bad Cases
 

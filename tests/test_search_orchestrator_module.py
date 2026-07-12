@@ -127,14 +127,14 @@ def run(target, *, primary=None, assist=None, fallback=None, fetch=None, clock=N
     )
 
 
-def test_orchestrator_import_boundary_is_pure_and_cacheless():
+def test_orchestrator_import_boundary_is_pure_except_for_phase5_cache_trust():
     tree = ast.parse(Path(orchestrator.__file__).read_text(encoding="utf-8"))
     imported = " ".join(
         [alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names]
         + [node.module or "" for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)]
     )
     for forbidden in (
-        "runtime", "config", "search_service", "prompt", "cache", "subprocess",
+        "runtime", "config", "search_service", "prompt", "subprocess",
         "thread", "asyncio", "hermes", "session", "urllib.request", "httpx",
     ):
         assert forbidden not in imported

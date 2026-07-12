@@ -28,7 +28,8 @@
     "07-12-search-v2-phase3b-planner",
     "07-12-search-v2-phase3c-ranking",
     "07-12-search-v2-phase3d-assessment",
-    "07-12-search-v2-phase4-orchestrator"
+    "07-12-search-v2-phase4-orchestrator",
+    "07-12-search-v2-phase5a-provider-cache"
   ],
   "parent": null,
   "relatedFiles": [],
