@@ -816,3 +816,36 @@ Extracted canonical v2 Tavily provider with exact endpoint pinning, call-time cr
 ### Next Steps
 
 - None - task complete
+
+
+## Session 25: Search Runtime v2 Phase 2b AnySearch adapter
+
+**Date**: 2026-07-12
+**Task**: Search Runtime v2 Phase 2b AnySearch adapter
+**Branch**: `main`
+
+### Summary
+
+Extracted canonical AnySearch JSON-RPC/parser/auth-circuit provider with onboarding-first wholesale discard, call-time key rotation, zero credential retention, and v1 compatibility. Independent review fixed forged Evidence trust acceptance; 703 tests and authenticated structural smoke pass.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `8335fc0` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

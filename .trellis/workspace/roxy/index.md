@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 24
+- **Total Sessions**: 25
 - **Last Active**: 2026-07-12
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~818 | Active |
+| `journal-1.md` | ~851 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 25 | 2026-07-12 | Search Runtime v2 Phase 2b AnySearch adapter | `8335fc0` | `main` |
 | 24 | 2026-07-12 | Search Runtime v2 Phase 2a Tavily adapter | `bd1da04` | `main` |
 | 23 | 2026-07-12 | Search Runtime v2 Phase 1 contracts and facade | `24557ac` | `main` |
 | 22 | 2026-07-12 | Search Runtime v2 Phase 0 baseline | `a8dbb02` | `main` |
