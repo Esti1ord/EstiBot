@@ -1,0 +1,28 @@
+{
+  "id": "implement-search-runtime-v2",
+  "name": "implement-search-runtime-v2",
+  "title": "Implement Search Runtime v2",
+  "description": "",
+  "status": "planning",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "roxy",
+  "assignee": "roxy",
+  "createdAt": "2026-07-12",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "07-12-search-v2-phase0-baseline"
+  ],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {}
+}

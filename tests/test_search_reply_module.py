@@ -195,6 +195,13 @@ def test_insufficient_or_conflicting_evidence_never_forces_trace_or_conclusion()
         assert result.trace_attached is False
 
 
+def test_visible_false_refusal_proxy_requires_usable_evidence_and_fixed_refusal_phrase():
+    assert search_reply.visible_false_refusal_proxy("我这边目前没法可靠确认。", assessment("sufficient")) is True
+    assert search_reply.visible_false_refusal_proxy("暂时不确定。", assessment("qualified")) is True
+    assert search_reply.visible_false_refusal_proxy("目前对阵是 A 打 B。", assessment("sufficient")) is False
+    assert search_reply.visible_false_refusal_proxy("目前没法可靠确认。", assessment("insufficient")) is False
+
+
 def test_proactive_search_reply_is_natural_and_never_attaches_link():
     result = search_reply.render_natural_search_reply(
         "以下是详细分析：官宣了。[S1] https://invented.example/a",

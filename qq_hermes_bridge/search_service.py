@@ -15,6 +15,11 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 
 SearchAction = Literal["answer", "search", "clarify"]
+SearchStageOutcome = Literal["skipped", "ok", "failed", "timeout", "cache_hit"]
+SearchStopReason = Literal[
+    "sufficient", "qualified", "insufficient", "conflicting", "failed",
+    "disabled", "no_search", "budget_exhausted",
+]
 
 SAFE_SEARCH_ERROR_TYPES = frozenset({
     "authentication_required",
@@ -84,6 +89,92 @@ class SearchResponse:
     results: tuple[SearchEvidence, ...] = ()
     error_type: str = ""
     cached: bool = False
+    stage_summary: "SearchStageSummary" = field(
+        default_factory=lambda: SearchStageSummary(), repr=False, compare=False,
+    )
+
+
+@dataclass(frozen=True, repr=False)
+class SearchStageSummary:
+    """Content-free v1 execution counters; never render this into prompts/replies."""
+
+    primary_attempts: int = 0
+    primary_outcome: SearchStageOutcome = "skipped"
+    assist_attempts: int = 0
+    assist_outcome: SearchStageOutcome = "skipped"
+    fallback_attempts: int = 0
+    fallback_outcome: SearchStageOutcome = "skipped"
+    page_fetch_attempts: int = 0
+    page_fetch_outcome: SearchStageOutcome = "skipped"
+    followup_attempts: int = 0
+    followup_outcome: SearchStageOutcome = "skipped"
+    tavily_basic_credit_equivalent_attempts: int = 0
+    stop_reason: SearchStopReason = "failed"
+
+
+def _stage_outcome(response: SearchResponse | None) -> SearchStageOutcome:
+    if response is None:
+        return "timeout"
+    if response.cached:
+        return "cache_hit"
+    if response.ok and response.results:
+        return "ok"
+    if response.error_type == "timeout":
+        return "timeout"
+    return "failed"
+
+
+def _combined_outcome(
+    outcomes: Iterable[SearchStageOutcome],
+    *,
+    attempts: int,
+) -> SearchStageOutcome:
+    values = tuple(outcomes)
+    if attempts <= 0:
+        return "cache_hit" if "cache_hit" in values else "skipped"
+    if "ok" in values:
+        return "ok"
+    if "timeout" in values:
+        return "timeout"
+    return "failed"
+
+
+def merge_stage_summaries(summaries: Iterable[SearchStageSummary]) -> SearchStageSummary:
+    values = tuple(summary for summary in summaries if isinstance(summary, SearchStageSummary))
+    if not values:
+        return SearchStageSummary()
+    counts = {
+        "primary": sum(item.primary_attempts for item in values),
+        "assist": sum(item.assist_attempts for item in values),
+        "fallback": sum(item.fallback_attempts for item in values),
+        "page_fetch": sum(item.page_fetch_attempts for item in values),
+        "followup": sum(item.followup_attempts for item in values),
+    }
+    return SearchStageSummary(
+        primary_attempts=counts["primary"],
+        primary_outcome=_combined_outcome((item.primary_outcome for item in values), attempts=counts["primary"]),
+        assist_attempts=counts["assist"],
+        assist_outcome=_combined_outcome((item.assist_outcome for item in values), attempts=counts["assist"]),
+        fallback_attempts=counts["fallback"],
+        fallback_outcome=_combined_outcome((item.fallback_outcome for item in values), attempts=counts["fallback"]),
+        page_fetch_attempts=counts["page_fetch"],
+        page_fetch_outcome=_combined_outcome((item.page_fetch_outcome for item in values), attempts=counts["page_fetch"]),
+        followup_attempts=counts["followup"],
+        followup_outcome=_combined_outcome((item.followup_outcome for item in values), attempts=counts["followup"]),
+        tavily_basic_credit_equivalent_attempts=sum(
+            item.tavily_basic_credit_equivalent_attempts for item in values
+        ),
+        stop_reason=values[-1].stop_reason,
+    )
+
+
+def _cached_stage_summary(summary: SearchStageSummary) -> SearchStageSummary:
+    return SearchStageSummary(
+        primary_outcome="cache_hit" if summary.primary_attempts else "skipped",
+        assist_outcome="cache_hit" if summary.assist_attempts else "skipped",
+        fallback_outcome="cache_hit" if summary.fallback_attempts else "skipped",
+        stop_reason=summary.stop_reason,
+    )
 
 
 @dataclass(frozen=True)
@@ -114,6 +205,9 @@ class SearchPlanResult:
     timed_out: bool = False
     assessment: "EvidenceAssessment | None" = None
     followup_attempted: bool = False
+    stage_summary: SearchStageSummary = field(
+        default_factory=SearchStageSummary, repr=False, compare=False,
+    )
 
 
 EvidenceStatus = Literal["sufficient", "qualified", "insufficient", "conflicting"]
@@ -370,17 +464,43 @@ class TieredSearchProvider:
                 done, not_done = wait([future for _, future in futures], timeout=remaining)
                 for future in not_done:
                     future.cancel()
-                for provider, future in futures:
-                    if future not in done or future.cancelled():
-                        calls.append((provider, SearchResponse(ok=False, error_type="timeout")))
-                    else:
+            for provider, future in futures:
+                if future not in done or future.cancelled():
+                    late_summary = SearchStageSummary()
+                    if future.done() and not future.cancelled():
                         try:
-                            calls.append((provider, future.result()))
+                            late_response = future.result()
                         except Exception:
-                            calls.append((provider, SearchResponse(ok=False, error_type="internal_error")))
+                            late_response = None
+                        if isinstance(late_response, SearchResponse):
+                            late_summary = late_response.stage_summary
+                    calls.append((provider, SearchResponse(
+                        ok=False,
+                        error_type="timeout",
+                        stage_summary=late_summary,
+                    )))
+                else:
+                    try:
+                        calls.append((provider, future.result()))
+                    except Exception:
+                        calls.append((provider, SearchResponse(ok=False, error_type="internal_error")))
+        primary_response = next((response for provider, response in calls if provider is self._primary), None)
+        assist_response = next((response for provider, response in calls if provider is self._assist), None)
+        primary_attempts = 1 if self._primary is not None else 0
+        assist_attempts = 1 if self._assist is not None else 0
+        stage_summary = SearchStageSummary(
+            primary_attempts=primary_attempts,
+            primary_outcome=_stage_outcome(primary_response) if primary_attempts else "skipped",
+            assist_attempts=assist_attempts,
+            assist_outcome=_stage_outcome(assist_response) if assist_attempts else "skipped",
+            tavily_basic_credit_equivalent_attempts=sum(
+                response.stage_summary.tavily_basic_credit_equivalent_attempts
+                for _, response in calls
+            ),
+        )
         merged = self._merge(calls)
         if merged is not None:
-            return merged
+            return replace(merged, stage_summary=stage_summary)
         if self._fallback is not None and deadline > time.monotonic():
             fallback_response = self._call(
                 self._fallback,
@@ -388,9 +508,18 @@ class TieredSearchProvider:
                 deadline,
                 max(1, int(request.max_results or 1)),
             )
+            stage_summary = replace(
+                stage_summary,
+                fallback_attempts=1,
+                fallback_outcome=_stage_outcome(fallback_response),
+                tavily_basic_credit_equivalent_attempts=(
+                    stage_summary.tavily_basic_credit_equivalent_attempts
+                    + fallback_response.stage_summary.tavily_basic_credit_equivalent_attempts
+                ),
+            )
             merged = self._merge(((self._fallback, fallback_response),))
             if merged is not None:
-                return merged
+                return replace(merged, stage_summary=stage_summary)
             calls.append((self._fallback, fallback_response))
         timed_out = deadline <= time.monotonic() or any(
             response.error_type == "timeout" for _, response in calls
@@ -399,7 +528,7 @@ class TieredSearchProvider:
             (response.error_type for _, response in calls if response.error_type),
             "empty_results",
         )
-        return SearchResponse(ok=False, error_type=error_type)
+        return SearchResponse(ok=False, error_type=error_type, stage_summary=stage_summary)
 
 
 @dataclass
@@ -1535,14 +1664,24 @@ def execute_verified_search_plan(
     initial_deadline = min(overall_deadline, started + max(0.1, plan.total_budget_seconds * 0.65))
     initial = execute_search_plan(search_fn, plan, deadline=initial_deadline, now_fn=now_fn)
     response = initial.response
+    stage_summary = initial.stage_summary
     all_search_evidence_cached = bool(response.ok and response.cached)
     evidence = response.results if response.ok else ()
     if evidence and enrich_fn is not None and now_fn() < overall_deadline:
+        page_fetch_attempts = 1 if any(not item.page_fetched for item in evidence) else 0
         fetch_deadline = min(overall_deadline, now_fn() + max(0.05, (overall_deadline - now_fn()) * 0.45))
         try:
             evidence = enrich_fn(tuple(evidence), plan.decision.query, fetch_deadline)
         except Exception:
             evidence = tuple(evidence)
+        stage_summary = replace(
+            stage_summary,
+            page_fetch_attempts=page_fetch_attempts,
+            page_fetch_outcome=(
+                "ok" if any(item.page_fetched for item in evidence)
+                else "failed" if page_fetch_attempts else "skipped"
+            ),
+        )
     assessment = assess_search_evidence(evidence, plan, today=today)
     followup_query = build_targeted_followup_query(plan, assessment, today=today)
     followup_attempted = False
@@ -1568,6 +1707,14 @@ def execute_verified_search_plan(
             deadline=followup_search_deadline,
             now_fn=now_fn,
         )
+        stage_summary = merge_stage_summaries((
+            stage_summary,
+            replace(
+                followup.stage_summary,
+                followup_attempts=1,
+                followup_outcome=_stage_outcome(followup.response),
+            ),
+        ))
         completed += followup.completed_query_count
         successful += followup.successful_query_count
         timed_out = timed_out or followup.timed_out
@@ -1585,10 +1732,22 @@ def execute_verified_search_plan(
             today=today,
         )[:_bounded_plan_results(plan.max_results)]
         if evidence and enrich_fn is not None and now_fn() < overall_deadline:
+            fetched_before = sum(1 for item in evidence if item.page_fetched)
+            extra_attempts = 1 if any(not item.page_fetched for item in evidence) else 0
             try:
                 evidence = enrich_fn(tuple(evidence), plan.decision.query, overall_deadline)
             except Exception:
                 evidence = tuple(evidence)
+            stage_summary = replace(
+                stage_summary,
+                page_fetch_attempts=stage_summary.page_fetch_attempts + extra_attempts,
+                page_fetch_outcome=(
+                    "ok" if sum(1 for item in evidence if item.page_fetched) > fetched_before
+                    or stage_summary.page_fetch_outcome == "ok"
+                    else "failed" if stage_summary.page_fetch_attempts + extra_attempts
+                    else "skipped"
+                ),
+            )
         assessment = assess_search_evidence(evidence, plan, today=today)
 
     if evidence:
@@ -1596,7 +1755,15 @@ def execute_verified_search_plan(
             ok=True,
             results=tuple(evidence),
             cached=all_search_evidence_cached,
+            stage_summary=stage_summary,
         )
+    stop_reason: SearchStopReason = assessment.status
+    if (timed_out or now_fn() >= overall_deadline) and assessment.status == "insufficient":
+        stop_reason = "budget_exhausted"
+    elif not response.ok and assessment.status == "insufficient":
+        stop_reason = "failed"
+    stage_summary = replace(stage_summary, stop_reason=stop_reason)
+    response = replace(response, stage_summary=stage_summary)
     return SearchPlanResult(
         response=response,
         planned_query_count=initial.planned_query_count + (1 if followup_attempted else 0),
@@ -1605,6 +1772,7 @@ def execute_verified_search_plan(
         timed_out=timed_out or now_fn() >= overall_deadline,
         assessment=assessment,
         followup_attempted=followup_attempted,
+        stage_summary=stage_summary,
     )
 
 
@@ -1621,11 +1789,17 @@ def execute_search_plan(
         _append_complementary_query(clean_queries, query, max_queries=4)
     planned_count = len(clean_queries)
     if plan.decision.action != "search" or not clean_queries:
+        summary = SearchStageSummary(stop_reason="no_search")
         return SearchPlanResult(
-            response=SearchResponse(ok=False, error_type="empty_sanitized_query"),
+            response=SearchResponse(
+                ok=False,
+                error_type="empty_sanitized_query",
+                stage_summary=summary,
+            ),
             planned_query_count=planned_count,
             completed_query_count=0,
             successful_query_count=0,
+            stage_summary=summary,
         )
 
     budget = _bounded_plan_budget(plan.total_budget_seconds)
@@ -1652,11 +1826,22 @@ def execute_search_plan(
             future.cancel()
 
     responses: list[SearchResponse | None] = []
+    telemetry_summaries: list[SearchStageSummary] = []
     completed_count = 0
     successful_count = 0
     for future in futures:
         if future not in done or future.cancelled():
             responses.append(None)
+            # ThreadPoolExecutor waits for already-running work on context exit.
+            # Preserve its content-free dispatch counters without allowing a
+            # late result to change the established timeout/search behavior.
+            if future.done() and not future.cancelled():
+                try:
+                    late_response = future.result()
+                except Exception:
+                    late_response = None
+                if isinstance(late_response, SearchResponse):
+                    telemetry_summaries.append(late_response.stage_summary)
             continue
         completed_count += 1
         try:
@@ -1670,6 +1855,7 @@ def execute_search_plan(
         if response.ok:
             successful_count += 1
         responses.append(response)
+        telemetry_summaries.append(response.stage_summary)
 
     candidates: list[SearchEvidence] = []
     successful_responses = [response for response in responses if response is not None and response.ok]
@@ -1699,19 +1885,26 @@ def execute_search_plan(
             ok=True,
             results=tuple(merged),
             cached=bool(successful_responses) and all(response.cached for response in successful_responses),
+            stage_summary=merge_stage_summaries(telemetry_summaries),
         )
     else:
         error_type = "timeout" if timed_out else next(
             (response.error_type for response in responses if response is not None and response.error_type),
             "empty_results",
         )
-        aggregate = SearchResponse(ok=False, error_type=error_type)
+        aggregate = SearchResponse(
+            ok=False,
+            error_type=error_type,
+            stage_summary=merge_stage_summaries(telemetry_summaries),
+        )
+    summary = merge_stage_summaries(telemetry_summaries)
     return SearchPlanResult(
         response=aggregate,
         planned_query_count=planned_count,
         completed_query_count=completed_count,
         successful_query_count=successful_count,
         timed_out=timed_out,
+        stage_summary=summary,
     )
 
 
@@ -1751,7 +1944,11 @@ class SearchService:
             if cached is not None:
                 expires_at, response = cached
                 if now < expires_at:
-                    return replace(response, cached=True)
+                    return replace(
+                        response,
+                        cached=True,
+                        stage_summary=_cached_stage_summary(response.stage_summary),
+                    )
                 self._cache.pop(key, None)
             flight = self._inflight.get(key)
             if flight is None:
@@ -1779,7 +1976,14 @@ class SearchService:
                     self._inflight.pop(key, None)
             if not completed:
                 return SearchResponse(ok=False, error_type="timeout")
-            return replace(response, cached=response.ok)
+            return replace(
+                response,
+                cached=response.ok,
+                stage_summary=(
+                    _cached_stage_summary(response.stage_summary)
+                    if response.ok else response.stage_summary
+                ),
+            )
 
         try:
             response = self._provider.search(clean_request)

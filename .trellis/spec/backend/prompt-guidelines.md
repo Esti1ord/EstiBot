@@ -40,6 +40,34 @@ class SearchResponse:
     results: tuple[SearchEvidence, ...] = ()
     error_type: str = ""
     cached: bool = False
+    stage_summary: SearchStageSummary = field(
+        default_factory=SearchStageSummary, repr=False, compare=False
+    )
+
+@dataclass(frozen=True, repr=False)
+class SearchStageSummary:
+    primary_attempts: int = 0
+    primary_outcome: str = "skipped"
+    assist_attempts: int = 0
+    assist_outcome: str = "skipped"
+    fallback_attempts: int = 0
+    fallback_outcome: str = "skipped"
+    page_fetch_attempts: int = 0
+    page_fetch_outcome: str = "skipped"
+    followup_attempts: int = 0
+    followup_outcome: str = "skipped"
+    tavily_basic_credit_equivalent_attempts: int = 0
+    stop_reason: str = "failed"
+
+@dataclass(frozen=True)
+class SearchOrchestratorSelection:
+    requested_mode: Literal["v1", "v2"]
+    effective_mode: Literal["v1"]
+    status: Literal[
+        "selected_v1",
+        "v2_unavailable_fallback_v1",
+        "invalid_mode_fallback_v1",
+    ]
 
 @dataclass(frozen=True)
 class SearchPlan:
@@ -56,6 +84,8 @@ def execute_search_plan(search_fn, plan: SearchPlan) -> SearchPlanResult: ...
 def sanitize_search_query(value: object, *, max_chars: int = 200) -> str: ...
 def build_tavily_request(request: SearchRequest) -> dict[str, object]: ...
 def normalize_tavily_response(payload: object, *, max_results: int) -> SearchResponse: ...
+def select_search_orchestrator(config: SearchConfig, *, group_id: object = None) -> SearchOrchestratorSelection: ...
+def build_preflight(config: SearchConfig, *, dotenv_path: Path | None = None) -> dict[str, Any]: ...
 
 class TavilyProvider:
     name = "tavily"
@@ -81,6 +111,9 @@ Environment keys:
 | Key | Default | Contract |
 |---|---:|---|
 | `WEB_SEARCH_ENABLED` | `false` | Search remains off until explicitly enabled |
+| `WEB_SEARCH_ORCHESTRATOR` | `v1` | `v1|v2`; before complete v2 exists, `v2` resolves to effective `v1` with a fixed fallback status |
+| `WEB_SEARCH_V2_CANARY_ENABLED` | `false` | Enables only allowlisted selection; it must not expose identifiers or execute partial v2 code |
+| `WEB_SEARCH_V2_CANARY_GROUP_IDS` | empty | Comma-separated positive scalar IDs, capped at 256 parsed entries and never emitted by admin/stats/metrics |
 | `WEB_SEARCH_PRIMARY_PROVIDER` | `anysearch` | Full-recall primary provider identifier; new deployments use Tavily |
 | `WEB_SEARCH_PRIMARY_ENDPOINT` | provider default | Provider endpoint under its adapter validation rules |
 | `WEB_SEARCH_PRIMARY_API_KEY_ENV` | provider default | Environment-variable name, never a secret value |
@@ -287,12 +320,24 @@ Environment keys:
   action/reason/status, enabled/ok, result count, safe error type, cached flag,
   and duration. Queries, URLs, evidence bodies, and provider responses are
   forbidden.
+- Internal v1 `SearchStageSummary` metadata is `repr`/equality-safe and may cross
+  search execution layers only. It must not cross the evidence formatter,
+  prompt, visible reply, ordinary log, or admin content boundaries. Separate
+  stage/orchestration stats expose only fixed stages, outcomes, stop reasons,
+  selector state, bounded counts/buckets, and local basic credit-equivalent
+  attempts.
 
 ### 4. Validation & Error Matrix
 
 | Condition | Result |
 |---|---|
 | Search disabled | `disabled` |
+| Orchestrator is unset or `v1` | requested/effective `v1`, status `selected_v1` |
+| Orchestrator is `v2` before complete v2 exists | requested `v2`, effective `v1`, status `v2_unavailable_fallback_v1` |
+| Orchestrator contains another value | requested/effective `v1`, status `invalid_mode_fallback_v1` |
+| Canary is disabled, group value is invalid, or group is not allowlisted | no canary selection; identifiers are not emitted |
+| Preflight sees an explicitly named but empty credential | credential and route readiness are false; no provider call occurs |
+| Preflight sees repeated active credential definitions in `.env` | increment only `credential_duplicate_definition_count`; never reveal the name/value |
 | Unsupported provider | `unsupported_provider` |
 | Empty/invalid endpoint | `missing_endpoint` / `invalid_endpoint` |
 | Invalid API-key env name | `invalid_api_key_env` |
@@ -322,8 +367,12 @@ Environment keys:
   Search endpoint, and merge normalized results with SearXNG evidence.
 - Good: merge Tavily primary and bounded AnySearch assist evidence, while leaving
   SearXNG untouched; invoke SearXNG once only when both active roles miss.
+- Good: run preflight after a credential/configuration change and receive only
+  role booleans, bounded counts, and fixed orchestrator state.
 - Base: AnySearch returns its live Markdown result shape; the provider parses
   `### n. title`, `- **URL**:`, and bounded summary text.
+- Base: a cache hit records zero provider and local credit-equivalent attempts
+  while retaining the fixed `cache_hit` outcome.
 - Bad: pass a full prompt, event dict, QQ ID, CQ message, or complete recent
   context to a search provider.
 - Bad: treat an earlier-round matchup or an unrelated date elsewhere on a fetched
@@ -332,6 +381,8 @@ Environment keys:
   retain Tavily-generated answers/raw content in bridge evidence.
 - Bad: call the fallback on every query, give assist the full primary recall
   budget, or count a duplicate role as another configured/healthy provider.
+- Bad: claim Tavily billing from the local attempt counter, print a credential
+  environment name in preflight, or let a `v2` selector reach incomplete code.
 
 ### 6. Tests Required
 
@@ -357,6 +408,15 @@ Environment keys:
   URL/endpoint rejection, bounded primary/assist/fallback config, tier deadline,
   fallback-on-total-miss, route identity deduplication, and all safe error
   categories.
+- `tests/test_search_preflight_module.py` must prove that preflight never invokes
+  a provider search method; explicitly empty credentials are not ready; duplicate
+  active definitions are counted without names/values; and output contains only
+  role booleans, bounded counts, and fixed selector state.
+- Search config/service tests must prove default/invalid/unavailable-v2 selector
+  behavior, disabled-by-default canaries, identifier non-disclosure, content-free
+  stage summaries, zero attempts on cache hits, dispatched-only Tavily credit
+  attempts, retained attempt counts after timeout, and no summary leakage through
+  `repr`, equality, prompt rendering, admin, stats, or visible replies.
 - Direct integration tests must cover required search, no-search, privacy-safe
   coalesced input, disabled/failure fallback, evidence prompt-injection
   boundaries, fast/rich budgets, one final outbound reply, and safe metrics.
@@ -436,6 +496,24 @@ endpoint = _valid_tavily_endpoint(configured_endpoint)
 if not endpoint:
     return SearchResponse(ok=False, error_type="invalid_endpoint")
 client.post(endpoint, headers={"Authorization": f"Bearer {api_key}"})
+```
+
+For orchestrator rollout and preflight:
+
+#### Wrong
+
+```python
+if os.getenv("WEB_SEARCH_ORCHESTRATOR") == "v2":
+    return incomplete_v2_search(query)
+print({"credential_env": route.api_key_env, "ready": bool(api_key)})
+```
+
+#### Correct
+
+```python
+selection = select_search_orchestrator(config, group_id=group_id)
+assert selection.effective_mode == "v1"  # until the complete v2 cutover
+safe_status = build_preflight(config, dotenv_path=BASE_DIR / ".env")
 ```
 
 ---

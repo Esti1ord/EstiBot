@@ -78,6 +78,9 @@ BRIDGE_INBOUND_TOKEN = os.getenv("BRIDGE_INBOUND_TOKEN", "").strip()
 MODEL_ROUTING_CONFIG = model_routing.load_model_routing_config()
 WEB_SEARCH_CONFIG = search_config.load_search_config()
 WEB_SEARCH_ENABLED = WEB_SEARCH_CONFIG.enabled
+WEB_SEARCH_ORCHESTRATOR_SELECTION = search_config.select_search_orchestrator(WEB_SEARCH_CONFIG)
+WEB_SEARCH_ORCHESTRATOR = WEB_SEARCH_ORCHESTRATOR_SELECTION.effective_mode
+WEB_SEARCH_ORCHESTRATOR_STATUS = WEB_SEARCH_ORCHESTRATOR_SELECTION.status
 WEB_SEARCH_TIMEOUT_SECONDS = WEB_SEARCH_CONFIG.timeout_seconds
 WEB_SEARCH_MAX_RESULTS = WEB_SEARCH_CONFIG.max_results
 WEB_SEARCH_CANDIDATE_RESULTS = WEB_SEARCH_CONFIG.candidate_results
@@ -1747,20 +1750,30 @@ async def orchestrate_search(group_id: int, user_text: str, *, route: str) -> di
     response: search_service.SearchResponse | None = None
     plan_result: search_service.SearchPlanResult | None = None
     status = "not_required"
+    orchestrator_selection = search_config.select_search_orchestrator(
+        WEB_SEARCH_CONFIG,
+        group_id=group_id,
+    )
+    stage_summary = search_service.SearchStageSummary(stop_reason="no_search")
     if decision.action == "search":
         if not WEB_SEARCH_ENABLED:
             status = "disabled"
+            stage_summary = search_service.SearchStageSummary(stop_reason="disabled")
         else:
             try:
                 candidate = await asyncio.to_thread(
                     search_service.execute_verified_search_plan,
                     WEB_SEARCH_SERVICE.search,
                     plan,
-                    enrich_fn=lambda evidence, query, deadline: page_fetch.fetch_top_pages(
-                        evidence,
-                        WEB_SEARCH_PAGE_FETCHER,
-                        query,
-                        deadline=deadline,
+                    enrich_fn=(
+                        lambda evidence, query, deadline: page_fetch.fetch_top_pages(
+                            evidence,
+                            WEB_SEARCH_PAGE_FETCHER,
+                            query,
+                            deadline=deadline,
+                        )
+                        if WEB_SEARCH_CONFIG.page_fetch_enabled
+                        else None
                     ),
                 )
             except Exception:
@@ -1778,6 +1791,7 @@ async def orchestrate_search(group_id: int, user_text: str, *, route: str) -> di
             )
             response = plan_result.response
             status = "ok" if response.ok and response.results else "failed"
+            stage_summary = plan_result.stage_summary
     duration_ms = runtime_elapsed_ms(started)
     error_type = "" if response is None or response.ok else search_service.safe_search_error_type(
         response.error_type,
@@ -1806,6 +1820,43 @@ async def orchestrate_search(group_id: int, user_text: str, *, route: str) -> di
     }
     log({"type": "web_search_result", **fields})
     emit_perf_stat("web_search_result", **fields)
+    for stage, attempts, outcome in (
+        ("primary", stage_summary.primary_attempts, stage_summary.primary_outcome),
+        ("assist", stage_summary.assist_attempts, stage_summary.assist_outcome),
+        ("fallback", stage_summary.fallback_attempts, stage_summary.fallback_outcome),
+        ("page_fetch", stage_summary.page_fetch_attempts, stage_summary.page_fetch_outcome),
+        ("followup", stage_summary.followup_attempts, stage_summary.followup_outcome),
+    ):
+        emit_perf_stat(
+            "web_search_stage",
+            stage=stage,
+            outcome=outcome,
+            attempt_count=attempts,
+            attempt_count_bucket=runtime_stats.search_attempt_bucket(attempts),
+        )
+    final_outcome = (
+        "ok" if stage_summary.stop_reason in {"sufficient", "qualified", "no_search"}
+        else "timeout" if stage_summary.stop_reason == "budget_exhausted"
+        else "skipped" if stage_summary.stop_reason == "disabled"
+        else "failed"
+    )
+    emit_perf_stat(
+        "web_search_stage",
+        stage="final",
+        outcome=final_outcome,
+        attempt_count=1,
+        attempt_count_bucket="1",
+    )
+    emit_perf_stat(
+        "web_search_orchestration",
+        orchestrator_mode=orchestrator_selection.effective_mode,
+        orchestrator_status=orchestrator_selection.status,
+        stop_reason=stage_summary.stop_reason,
+        basic_credit_equivalent_attempts=stage_summary.tavily_basic_credit_equivalent_attempts,
+        basic_credit_equivalent_bucket=runtime_stats.search_attempt_bucket(
+            stage_summary.tavily_basic_credit_equivalent_attempts
+        ),
+    )
     if decision.action != "search":
         context = "状态：本次问题无需联网搜索。按本地上下文、用户已提供材料和稳定知识回答；不要声称搜索过。"
     elif status == "ok" and response is not None:
@@ -1891,6 +1942,10 @@ def naturalize_search_backed_reply(
         trace_mode=rendered.trace_mode,
         trace_attached=rendered.trace_attached,
         artifact_stripped=rendered.artifact_stripped,
+        false_refusal_proxy=search_reply.visible_false_refusal_proxy(
+            rendered.text,
+            search_result.get("assessment"),
+        ),
     )
     return rendered.text
 
@@ -4412,6 +4467,10 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         },
         "web_search": {
             "enabled": WEB_SEARCH_ENABLED,
+            "orchestrator_mode": WEB_SEARCH_ORCHESTRATOR_SELECTION.effective_mode,
+            "orchestrator_status": WEB_SEARCH_ORCHESTRATOR_SELECTION.status,
+            "v2_canary_enabled": WEB_SEARCH_CONFIG.v2_canary_enabled,
+            "v2_canary_group_count": len(WEB_SEARCH_CONFIG.v2_canary_group_ids),
             "provider_count": search_provider.configured_search_provider_count(WEB_SEARCH_CONFIG),
             "primary": search_provider.search_provider_route_status(
                 WEB_SEARCH_CONFIG,

@@ -60,6 +60,24 @@ provider responses.
   metrics.record_queue_size(group_id: Any, kind: str, size: int | float) -> None
   metrics.set_context_messages(group_id: Any, count: int | float) -> None
   ```
+- Search execution stat payloads:
+  ```python
+  runtime_stat(
+      "web_search_stage",
+      stage="primary|assist|fallback|page_fetch|followup|final",
+      outcome="ok|failed|timeout|cache_hit|skipped|unknown",
+      attempt_count=int,  # clamped to 0..64
+  )
+  runtime_stat(
+      "web_search_orchestration",
+      orchestrator_mode="v1",
+      orchestrator_status=(
+          "selected_v1|v2_unavailable_fallback_v1|invalid_mode_fallback_v1"
+      ),
+      stop_reason=str,  # fixed allowlist only
+      basic_credit_equivalent_attempts=int,  # clamped to 0..64
+  )
+  ```
 - Content type:
   ```text
   text/plain; version=0.0.4; charset=utf-8
@@ -85,6 +103,18 @@ Metric contracts:
 - Search quality observations never include a search query/plan, evidence text,
   URL, numeric rank/score, provider name/topology, model output, or final body.
   `web_search_reply_quality` records only the fixed low-cardinality fields above.
+- Search execution telemetry uses separate explicitly allowlisted
+  `web_search_stage` and `web_search_orchestration` records. Stage is limited to
+  `primary|assist|fallback|page_fetch|followup|final`; outcomes, stop reasons,
+  selector statuses, counts, and count buckets are fixed. Do not emit provider
+  names/topology, arrays, queries, URLs, evidence, endpoints, credential env
+  names/values, prompts, IDs, or bodies.
+- The basic credit-equivalent counter is locally computed from dispatched Tavily
+  `basic` request attempts. It is a bounded cost proxy, not provider billing.
+- `web_search_reply_quality.false_refusal_proxy` is a boolean derived after
+  visible-output cleanup. It is true only for sufficient/qualified evidence plus
+  an approved deterministic refusal phrase; it never emits reply text and is not
+  a substitute for the labeled evaluator.
 - Unsafe label names/values are dropped or normalized to `unknown`.
 - Metrics observation must be additive to JSONL stats; a metrics bug must not
   prevent JSONL logging or message processing.
@@ -101,14 +131,22 @@ Metric contracts:
 | Unsafe label field like `token` or `url` | Field is not exported |
 | Unsafe label value like URL/token text | Value becomes `unknown` or is omitted |
 | Metrics observation raises internally | Runtime logs a safe `metrics_*_error`; main path continues |
+| Search stage/outcome/stop/selector value is outside its allowlist | Normalize to `unknown` or omit according to the field contract; never export the raw value |
+| Search attempt value is negative, non-numeric, or above the bound | Safely coerce and clamp to `0..64` |
+| Provider request fails before actual HTTP dispatch | Local basic credit-equivalent attempt count remains zero |
+| Provider request was dispatched and later times out | Preserve the content-free provider/query attempt count |
 
 ### 5. Good/Base/Bad Cases
 
 - Good: map existing `runtime_stat("route_decision", ...)` to
   `qq_hermes_messages_total{route,result}`.
 - Base: add a new low-cardinality `status` label for a new component.
+- Base: export a dispatched Tavily basic attempt as a local cost proxy while
+  clearly avoiding any provider-billing claim.
 - Bad: export message text, prompt text, query strings, user hashes, raw errors,
   image URLs, or unbounded IDs as labels.
+- Bad: place provider names, credential environment names, endpoint identities,
+  arrays, or raw selector values in search telemetry.
 
 ### 6. Tests Required
 
@@ -117,6 +155,8 @@ Metric contracts:
   - `group_id` is omitted by default.
   - `group_id` appears only when explicitly enabled.
   - unsafe labels/values are not emitted.
+  - search stages, stop reasons, selector states, and local credit-equivalent
+    attempts accept only their explicit allowlists.
   - `/metrics` returns plaintext when enabled and 404 when disabled.
 - Runtime validation:
   ```bash

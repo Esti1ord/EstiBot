@@ -68,6 +68,7 @@ SEARCH_REPLY_QUALITY_SAFE_FIELDS = frozenset({
     "trace_mode",
     "trace_attached",
     "artifact_stripped",
+    "false_refusal_proxy",
 })
 SEARCH_REPLY_QUALITY_ENUMS = {
     "route": frozenset({"direct", "proactive", "unknown"}),
@@ -77,7 +78,62 @@ SEARCH_REPLY_QUALITY_ENUMS = {
 }
 SEARCH_REPLY_QUALITY_BOOLEANS = frozenset({
     "followup_attempted", "page_fetched", "trace_attached", "artifact_stripped",
+    "false_refusal_proxy",
 })
+SEARCH_STAGE_SAFE_FIELDS = frozenset({"stage", "outcome", "attempt_count", "attempt_count_bucket"})
+SEARCH_STAGE_ENUMS = {
+    "stage": frozenset({"primary", "assist", "fallback", "page_fetch", "followup", "final", "unknown"}),
+    "outcome": frozenset({"skipped", "ok", "failed", "timeout", "cache_hit", "unknown"}),
+    "attempt_count_bucket": frozenset({"0", "1", "2", "3-4", "5-8", "9-16", "17+", "unknown"}),
+}
+SEARCH_ORCHESTRATION_SAFE_FIELDS = frozenset({
+    "orchestrator_mode",
+    "orchestrator_status",
+    "stop_reason",
+    "basic_credit_equivalent_attempts",
+    "basic_credit_equivalent_bucket",
+})
+SEARCH_ORCHESTRATION_ENUMS = {
+    "orchestrator_mode": frozenset({"v1", "unknown"}),
+    "orchestrator_status": frozenset({
+        "selected_v1", "v2_unavailable_fallback_v1", "invalid_mode_fallback_v1", "unknown",
+    }),
+    "stop_reason": frozenset({
+        "sufficient", "qualified", "insufficient", "conflicting", "failed",
+        "disabled", "no_search", "budget_exhausted", "unknown",
+    }),
+    "basic_credit_equivalent_bucket": frozenset({"0", "1", "2", "3-4", "5-8", "9-16", "17+", "unknown"}),
+}
+SEARCH_RESULT_SAFE_FIELDS = frozenset({
+    "group_id", "route", "action", "reason", "status", "enabled", "ok",
+    "result_count", "error_type", "cached", "assessment_status",
+    "followup_attempted", "source_count", "page_fetched_count", "duration_ms",
+    "duration_bucket",
+})
+
+
+def search_attempt_bucket(value: Any) -> str:
+    try:
+        count = max(0, int(value or 0))
+    except (TypeError, ValueError):
+        count = 0
+    if count <= 2:
+        return str(count)
+    if count <= 4:
+        return "3-4"
+    if count <= 8:
+        return "5-8"
+    if count <= 16:
+        return "9-16"
+    return "17+"
+
+
+def _bounded_search_attempt_count(value: Any) -> int:
+    try:
+        parsed = int(value or 0)
+    except (TypeError, ValueError, OverflowError):
+        parsed = 0
+    return max(0, min(64, parsed))
 
 
 def enabled_from_env(value: str) -> bool:
@@ -211,24 +267,45 @@ def _safe_scalar(value: Any, *, trusted_dict_keys: bool = False) -> Any:
 
 def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
     safe: dict[str, Any] = {"type": "runtime_stat", "stat": str(stat or "unknown")[:80]}
+    stat_allowlists = {
+        "web_search_result": SEARCH_RESULT_SAFE_FIELDS,
+        "web_search_reply_quality": SEARCH_REPLY_QUALITY_SAFE_FIELDS,
+        "web_search_stage": SEARCH_STAGE_SAFE_FIELDS,
+        "web_search_orchestration": SEARCH_ORCHESTRATION_SAFE_FIELDS,
+    }
+    enum_allowlists = {
+        "web_search_reply_quality": SEARCH_REPLY_QUALITY_ENUMS,
+        "web_search_stage": SEARCH_STAGE_ENUMS,
+        "web_search_orchestration": SEARCH_ORCHESTRATION_ENUMS,
+    }
     for key, value in fields.items():
         clean_key = str(key or "")[:80]
-        if stat == "web_search_reply_quality" and clean_key not in SEARCH_REPLY_QUALITY_SAFE_FIELDS:
+        if stat in stat_allowlists and clean_key not in stat_allowlists[stat]:
             continue
         if _field_is_unsafe(clean_key):
             continue
-        if stat == "web_search_reply_quality":
-            if clean_key in SEARCH_REPLY_QUALITY_ENUMS:
+        if stat in enum_allowlists:
+            if clean_key in enum_allowlists[stat]:
                 normalized = str(value or "unknown").strip().casefold()
                 safe[clean_key] = (
                     normalized
-                    if normalized in SEARCH_REPLY_QUALITY_ENUMS[clean_key]
+                    if normalized in enum_allowlists[stat][clean_key]
                     else "unknown"
                 )
                 continue
+        if stat == "web_search_reply_quality":
             if clean_key in SEARCH_REPLY_QUALITY_BOOLEANS:
                 safe[clean_key] = value if isinstance(value, bool) else False
                 continue
+        if stat == "web_search_stage" and clean_key == "attempt_count":
+            safe[clean_key] = _bounded_search_attempt_count(value)
+            continue
+        if (
+            stat == "web_search_orchestration"
+            and clean_key == "basic_credit_equivalent_attempts"
+        ):
+            safe[clean_key] = _bounded_search_attempt_count(value)
+            continue
         safe[clean_key] = _safe_scalar(value, trusted_dict_keys=clean_key in SAFE_FIELD_NAMES)
     return safe
 

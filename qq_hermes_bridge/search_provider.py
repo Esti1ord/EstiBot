@@ -7,6 +7,7 @@ import math
 import os
 import re
 import socket
+from dataclasses import replace
 from datetime import date, datetime
 from email.utils import parsedate_to_datetime
 from typing import Any
@@ -613,6 +614,20 @@ class TavilyProvider:
         )
         return SearchResponse(ok=False, error_type=error_type)
 
+    @staticmethod
+    def _with_basic_credit_attempt(response: SearchResponse) -> SearchResponse:
+        """Mark one locally dispatched Tavily basic request, not provider billing."""
+        summary = response.stage_summary
+        return replace(
+            response,
+            stage_summary=replace(
+                summary,
+                tavily_basic_credit_equivalent_attempts=(
+                    summary.tavily_basic_credit_equivalent_attempts + 1
+                ),
+            ),
+        )
+
     def search(self, request: SearchRequest) -> SearchResponse:
         if not self._config.enabled:
             return SearchResponse(ok=False, error_type="disabled")
@@ -674,29 +689,31 @@ class TavilyProvider:
                         follow_redirects=False,
                     )
         except httpx.TimeoutException:
-            return self._runtime_failure("timeout")
+            return self._with_basic_credit_attempt(self._runtime_failure("timeout"))
         except httpx.HTTPError:
-            return self._runtime_failure("http_error")
+            return self._with_basic_credit_attempt(self._runtime_failure("http_error"))
         except Exception:
-            return self._runtime_failure("internal_error")
+            return self._with_basic_credit_attempt(self._runtime_failure("internal_error"))
         if response.status_code == 401:
-            return self._runtime_failure("authentication_required")
+            return self._with_basic_credit_attempt(
+                self._runtime_failure("authentication_required")
+            )
         if response.status_code == 429:
-            return self._runtime_failure("rate_limited")
+            return self._with_basic_credit_attempt(self._runtime_failure("rate_limited"))
         if response.status_code in {432, 433}:
-            return self._runtime_failure("quota_exceeded")
+            return self._with_basic_credit_attempt(self._runtime_failure("quota_exceeded"))
         if response.status_code < 200 or response.status_code >= 300:
-            return self._runtime_failure("http_status")
+            return self._with_basic_credit_attempt(self._runtime_failure("http_status"))
         try:
             payload = response.json()
         except ValueError:
-            return self._runtime_failure("invalid_json")
+            return self._with_basic_credit_attempt(self._runtime_failure("invalid_json"))
         normalized = normalize_tavily_response(payload, max_results=clean_request.max_results)
         if normalized.ok or normalized.error_type == "empty_results":
             self._runtime_health = "available"
         else:
             self._runtime_health = "unavailable"
-        return normalized
+        return self._with_basic_credit_attempt(normalized)
 
 
 def normalize_searxng_response(payload: object, *, max_results: int) -> SearchResponse:

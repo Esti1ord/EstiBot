@@ -4,12 +4,27 @@ from __future__ import annotations
 import os
 import math
 from dataclasses import dataclass, field
+from typing import Literal
 
 from . import config_utils
 
 
 DEFAULT_ANYSEARCH_ENDPOINT = "https://api.anysearch.com/mcp"
 DEFAULT_TAVILY_ENDPOINT = "https://api.tavily.com/search"
+
+SearchOrchestratorMode = Literal["v1", "v2"]
+SearchOrchestratorStatus = Literal[
+    "selected_v1",
+    "v2_unavailable_fallback_v1",
+    "invalid_mode_fallback_v1",
+]
+
+
+@dataclass(frozen=True)
+class SearchOrchestratorSelection:
+    requested_mode: SearchOrchestratorMode
+    effective_mode: Literal["v1"]
+    status: SearchOrchestratorStatus
 
 
 @dataclass(frozen=True)
@@ -36,6 +51,10 @@ class SearchConfig:
     page_fetch_max_redirects: int = 3
     page_fetch_max_bytes: int = 512_000
     page_fetch_max_excerpt_chars: int = 1200
+    orchestrator: SearchOrchestratorMode = "v1"
+    orchestrator_config_status: SearchOrchestratorStatus = "selected_v1"
+    v2_canary_enabled: bool = False
+    v2_canary_group_ids: frozenset[int] = field(default_factory=frozenset, repr=False)
 
     @property
     def provider(self) -> str:
@@ -74,7 +93,52 @@ def _bounded_float(value: object, *, default: float, minimum: float, maximum: fl
     return max(minimum, min(maximum, parsed))
 
 
+def _orchestrator_config(value: object) -> tuple[SearchOrchestratorMode, SearchOrchestratorStatus]:
+    normalized = str(value or "v1").strip().casefold()
+    if normalized == "v2":
+        return "v2", "v2_unavailable_fallback_v1"
+    if normalized == "v1":
+        return "v1", "selected_v1"
+    return "v1", "invalid_mode_fallback_v1"
+
+
+def _canary_group_ids(value: object) -> frozenset[int]:
+    group_ids: set[int] = set()
+    for item in str(value or "").split(",")[:256]:
+        try:
+            group_id = int(item.strip())
+        except (TypeError, ValueError):
+            continue
+        if group_id > 0:
+            group_ids.add(group_id)
+    return frozenset(group_ids)
+
+
+def select_search_orchestrator(
+    config: SearchConfig,
+    *,
+    group_id: object = None,
+) -> SearchOrchestratorSelection:
+    """Resolve v2 requests safely to v1 until the complete v2 engine exists."""
+    canary_requested = False
+    if config.v2_canary_enabled:
+        try:
+            canary_requested = int(group_id) in config.v2_canary_group_ids
+        except (TypeError, ValueError):
+            canary_requested = False
+    if config.orchestrator == "v2" or canary_requested:
+        return SearchOrchestratorSelection("v2", "v1", "v2_unavailable_fallback_v1")
+    return SearchOrchestratorSelection(
+        "v1",
+        "v1",
+        config.orchestrator_config_status,
+    )
+
+
 def load_search_config() -> SearchConfig:
+    orchestrator, orchestrator_status = _orchestrator_config(
+        os.getenv("WEB_SEARCH_ORCHESTRATOR", "v1")
+    )
     explicit_primary_name = os.getenv("WEB_SEARCH_PRIMARY_PROVIDER")
     legacy_primary_name = str(os.getenv("WEB_SEARCH_PROVIDER", "anysearch") or "anysearch").strip().lower()
     selected_primary_name = explicit_primary_name if explicit_primary_name is not None else legacy_primary_name
@@ -163,4 +227,8 @@ def load_search_config() -> SearchConfig:
         page_fetch_max_redirects=_bounded_int(os.getenv("WEB_SEARCH_PAGE_FETCH_MAX_REDIRECTS", "3"), default=3, minimum=0, maximum=5),
         page_fetch_max_bytes=_bounded_int(os.getenv("WEB_SEARCH_PAGE_FETCH_MAX_BYTES", "512000"), default=512_000, minimum=32_768, maximum=2_000_000),
         page_fetch_max_excerpt_chars=_bounded_int(os.getenv("WEB_SEARCH_PAGE_FETCH_MAX_EXCERPT_CHARS", "1200"), default=1200, minimum=240, maximum=2400),
+        orchestrator=orchestrator,
+        orchestrator_config_status=orchestrator_status,
+        v2_canary_enabled=config_utils.parse_bool(os.getenv("WEB_SEARCH_V2_CANARY_ENABLED", "false")),
+        v2_canary_group_ids=_canary_group_ids(os.getenv("WEB_SEARCH_V2_CANARY_GROUP_IDS", "")),
     )

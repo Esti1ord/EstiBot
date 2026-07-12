@@ -149,6 +149,9 @@ DIRECT_MAX_OUTPUT_CHARS=0
 
 ```dotenv
 WEB_SEARCH_ENABLED=false
+WEB_SEARCH_ORCHESTRATOR=v1
+WEB_SEARCH_V2_CANARY_ENABLED=false
+WEB_SEARCH_V2_CANARY_GROUP_IDS=
 WEB_SEARCH_PRIMARY_PROVIDER=tavily
 WEB_SEARCH_PRIMARY_ENDPOINT=https://api.tavily.com/search
 WEB_SEARCH_PRIMARY_API_KEY_ENV=TAVILY_API
@@ -187,6 +190,22 @@ WEB_SEARCH_PAGE_FETCH_MAX_EXCERPT_CHARS=1200
 11. 模型只生成一条最终答案；required search 失败时 direct 回复简短说明不确定，proactive 保持沉默。主动发言所需证据不足或冲突时同样在模型调用前静默。
 
 搜索 query、URL、snippet、provider response 和 credentials 禁止进入日志、stats 或 metrics。
+
+`WEB_SEARCH_ORCHESTRATOR` 是搜索运行时回滚开关，默认且当前有效模式为
+`v1`。Phase 0 已识别 `v2` 和关闭状态下的群白名单 canary 配置，但完整 v2
+引擎上线前，任何 v2 选择都会以固定状态安全回落到 v1，不会运行半成品路径。
+群白名单只在进程内用于选择，admin、stats 和 metrics 只显示是否启用及数量，
+不显示群号。
+
+不发起搜索的配置预检：
+
+```bash
+./venv/bin/python scripts/web-search-preflight.py
+```
+
+它只读取本地配置与凭据是否非空，输出角色 configured/ready 布尔值、计数和
+有效 orchestrator 模式；不会联网，也不会打印 provider 名称、endpoint、凭据
+变量名/值或群号。
 
 ### Tavily primary + AnySearch assist
 
@@ -311,10 +330,15 @@ Prometheus metric 保留 `qq_hermes_` 项目 namespace，例如：
 - `qq_hermes_model_call_duration_seconds`
 - `qq_hermes_web_search_duration_seconds`
 - `qq_hermes_web_search_reply_quality_total`
+- `qq_hermes_web_search_stage_attempts_total`
+- `qq_hermes_web_search_stops_total`
+- `qq_hermes_web_search_basic_credit_equivalent_attempts_total`
 - `qq_hermes_ocr_duration_seconds`
 - `qq_hermes_queue_size`
 
 默认不导出 `group_id` label。禁止把聊天、prompt、query、URL、token、OCR text、模型输出或原始错误正文放进 metric label。
+搜索 basic credit-equivalent 是 bridge 在实际发出 Tavily `basic` 请求前后按尝试
+次数本地计算的成本代理，不是供应商账单或账户用量。
 
 ## NapCat / OneBot
 

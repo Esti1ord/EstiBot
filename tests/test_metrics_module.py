@@ -187,6 +187,54 @@ def test_metrics_allow_only_fixed_search_error_types():
     assert "synthetic-high-cardinality-value" not in rendered
 
 
+def test_metrics_expose_fixed_search_stage_stop_and_local_credit_attempts_only():
+    metrics.observe_runtime_stat(
+        "web_search_stage",
+        {
+            "stage": "primary", "outcome": "ok", "attempt_count": 3,
+            "provider": "PRIVATE_PROVIDER", "query": "PRIVATE QUERY",
+        },
+    )
+    metrics.observe_runtime_stat(
+        "web_search_orchestration",
+        {
+            "orchestrator_mode": "v1", "orchestrator_status": "selected_v1",
+            "stop_reason": "sufficient", "basic_credit_equivalent_attempts": 3,
+            "url": "https://private.example/item", "key": "PRIVATE_KEY",
+        },
+    )
+
+    rendered = metrics.generate_latest()
+
+    assert 'qq_hermes_web_search_stage_attempts_total{outcome="ok",stage="primary"} 3' in rendered
+    assert 'qq_hermes_web_search_stops_total{orchestrator_mode="v1",orchestrator_status="selected_v1",stop_reason="sufficient"} 1' in rendered
+    assert "qq_hermes_web_search_basic_credit_equivalent_attempts_total 3" in rendered
+    assert "PRIVATE" not in rendered
+    assert "private.example" not in rendered
+
+
+def test_metrics_reject_unapproved_search_stage_and_stop_values():
+    metrics.observe_runtime_stat(
+        "web_search_stage",
+        {"stage": "private-provider", "outcome": "private-outcome", "attempt_count": 1},
+    )
+    metrics.observe_runtime_stat(
+        "web_search_orchestration",
+        {
+            "orchestrator_mode": "v9", "orchestrator_status": "private-selector",
+            "stop_reason": "private-stop", "basic_credit_equivalent_attempts": 0,
+        },
+    )
+
+    rendered = metrics.generate_latest()
+
+    assert 'stage="unknown"' in rendered
+    assert 'outcome="unknown"' in rendered
+    assert 'stop_reason="unknown"' in rendered
+    assert "private-provider" not in rendered
+    assert "private-selector" not in rendered
+
+
 def test_metrics_expose_only_low_cardinality_search_reply_quality():
     metrics.observe_runtime_stat(
         "web_search_reply_quality",
@@ -199,6 +247,7 @@ def test_metrics_expose_only_low_cardinality_search_reply_quality():
             "trace_mode": "requested",
             "trace_attached": True,
             "artifact_stripped": True,
+            "false_refusal_proxy": True,
             "query": "PRIVATE QUERY",
             "url": "https://private.example/item",
             "provider": "private-topology",
@@ -214,6 +263,7 @@ def test_metrics_expose_only_low_cardinality_search_reply_quality():
     assert 'trace_mode="requested"' in rendered
     assert 'trace_attached="yes"' in rendered
     assert 'artifact_stripped="yes"' in rendered
+    assert 'false_refusal="yes"' in rendered
     assert "PRIVATE QUERY" not in rendered
     assert "private.example" not in rendered
     assert "private-topology" not in rendered

@@ -76,6 +76,11 @@ _HIGH_RISK_NUMBER_RE = re.compile(
     r"(?:%|％|美元|人民币|元|万元|亿元|万|亿|倍|人|户|家|台|套|名|位)(?!\w)",
     re.IGNORECASE,
 )
+_FALSE_REFUSAL_PROXY_RE = re.compile(
+    r"(?:没(?:有)?查到|查不到|无法|没法|不能|不敢).{0,12}(?:确认|确定|回答|判断|核实)|"
+    r"(?:暂时|目前|现在).{0,8}(?:不确定|不知道|说不准)",
+    re.IGNORECASE,
+)
 _TRACKING_KEYS = frozenset({
     "dclid", "fbclid", "gclid", "igshid", "mc_cid", "mc_eid", "msclkid",
     "ref", "ref_src", "spm", "vero_id", "yclid", "campaign", "campaign_id",
@@ -101,6 +106,12 @@ def explicit_trace_requested(user_text: object) -> bool:
 
 def reply_contains_high_risk_number(reply: object) -> bool:
     return bool(_HIGH_RISK_NUMBER_RE.search(str(reply or "")))
+
+
+def visible_false_refusal_proxy(reply: object, assessment: EvidenceAssessment | None) -> bool:
+    """Content-safe proxy: usable evidence followed by a deterministic refusal phrase."""
+    status = str(getattr(assessment, "status", "") or "")
+    return bool(status in {"sufficient", "qualified"} and _FALSE_REFUSAL_PROXY_RE.search(str(reply or "")))
 
 
 def _clean_public_trace_url(value: object) -> str:

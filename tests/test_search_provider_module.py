@@ -461,6 +461,9 @@ def test_search_config_loads_safe_defaults_and_bounds(monkeypatch):
         "WEB_SEARCH_PAGE_FETCH_MAX_REDIRECTS",
         "WEB_SEARCH_PAGE_FETCH_MAX_BYTES",
         "WEB_SEARCH_PAGE_FETCH_MAX_EXCERPT_CHARS",
+        "WEB_SEARCH_ORCHESTRATOR",
+        "WEB_SEARCH_V2_CANARY_ENABLED",
+        "WEB_SEARCH_V2_CANARY_GROUP_IDS",
     ):
         monkeypatch.delenv(name, raising=False)
 
@@ -475,6 +478,10 @@ def test_search_config_loads_safe_defaults_and_bounds(monkeypatch):
     assert default.candidate_results == 20
     assert default.page_fetch_enabled is False
     assert default.page_fetch_max_pages == 3
+    assert default.orchestrator == "v1"
+    assert default.orchestrator_config_status == "selected_v1"
+    assert default.v2_canary_enabled is False
+    assert default.v2_canary_group_ids == frozenset()
 
     monkeypatch.setenv("WEB_SEARCH_ENABLED", "true")
     monkeypatch.setenv("WEB_SEARCH_TIMEOUT_SECONDS", "999")
@@ -500,6 +507,35 @@ def test_search_config_loads_safe_defaults_and_bounds(monkeypatch):
 
     monkeypatch.setenv("WEB_SEARCH_TIMEOUT_SECONDS", "nan")
     assert search_config.load_search_config().timeout_seconds == 8.0
+
+
+def test_v2_selector_fails_closed_to_v1_and_canary_is_allowlisted(monkeypatch):
+    monkeypatch.setenv("WEB_SEARCH_ORCHESTRATOR", "v2")
+    config = search_config.load_search_config()
+    selection = search_config.select_search_orchestrator(config, group_id=123)
+
+    assert selection.requested_mode == "v2"
+    assert selection.effective_mode == "v1"
+    assert selection.status == "v2_unavailable_fallback_v1"
+
+    monkeypatch.setenv("WEB_SEARCH_ORCHESTRATOR", "v1")
+    monkeypatch.setenv("WEB_SEARCH_V2_CANARY_ENABLED", "true")
+    monkeypatch.setenv("WEB_SEARCH_V2_CANARY_GROUP_IDS", "123,invalid,-1,456")
+    config = search_config.load_search_config()
+    assert search_config.select_search_orchestrator(config, group_id=123).status == "v2_unavailable_fallback_v1"
+    assert search_config.select_search_orchestrator(config, group_id=999).status == "selected_v1"
+    assert config.v2_canary_group_ids == frozenset({123, 456})
+
+
+def test_invalid_orchestrator_value_resolves_to_safe_v1_status(monkeypatch):
+    monkeypatch.setenv("WEB_SEARCH_ORCHESTRATOR", "experimental-private-value")
+
+    config = search_config.load_search_config()
+    selection = search_config.select_search_orchestrator(config)
+
+    assert selection.effective_mode == "v1"
+    assert selection.status == "invalid_mode_fallback_v1"
+    assert "experimental-private-value" not in repr(config)
 
 
 def test_search_config_supports_explicit_primary_and_optional_secondary(monkeypatch):
@@ -952,6 +988,7 @@ def test_tavily_provider_posts_fixed_result_only_request_and_normalizes_news(mon
             published_at="2026-07-11",
         ),
     ))
+    assert response.stage_summary.tavily_basic_credit_equivalent_attempts == 1
     assert provider.runtime_health == "available"
     assert len(requests) == 1
     request = requests[0]
@@ -1019,7 +1056,9 @@ def test_tavily_fixed_safe_error_mapping_and_runtime_health(monkeypatch):
     )
     monkeypatch.delenv("TAVILY_TEST_KEY", raising=False)
     missing = search_provider.TavilyProvider(config)
-    assert missing.search(search_service.SearchRequest("public topic")).error_type == "missing_api_key"
+    missing_response = missing.search(search_service.SearchRequest("public topic"))
+    assert missing_response.error_type == "missing_api_key"
+    assert missing_response.stage_summary.tavily_basic_credit_equivalent_attempts == 0
     assert missing.runtime_health == "authentication_required"
 
     monkeypatch.setenv("TAVILY_TEST_KEY", "synthetic-key")
@@ -1046,6 +1085,7 @@ def test_tavily_fixed_safe_error_mapping_and_runtime_health(monkeypatch):
         provider = search_provider.TavilyProvider(config, transport=transport)
         response = provider.search(search_service.SearchRequest("public topic"))
         assert response.error_type == expected_error
+        assert response.stage_summary.tavily_basic_credit_equivalent_attempts == 1
         assert provider.runtime_health == expected_health
         assert "private" not in repr(response)
 
@@ -1082,7 +1122,9 @@ def test_tavily_fixed_safe_error_mapping_and_runtime_health(monkeypatch):
             api_key_env="literal secret value",
         )
     )
-    assert invalid_env.search(search_service.SearchRequest("public topic")).error_type == "invalid_api_key_env"
+    invalid_env_response = invalid_env.search(search_service.SearchRequest("public topic"))
+    assert invalid_env_response.error_type == "invalid_api_key_env"
+    assert invalid_env_response.stage_summary.tavily_basic_credit_equivalent_attempts == 0
 
 
 def test_tavily_rejects_non_official_or_ambiguous_endpoints_without_sending_key(monkeypatch):

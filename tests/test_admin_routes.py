@@ -190,8 +190,16 @@ def test_admin_state_json_shape_includes_runtime_model_and_context_overview():
     assert state["model_routing"]["direct_strong"]["triggered_by"] == ["reply_to_bot", "media_context"]
     assert state["model_routing"]["selected_group"]["model"] == "deepseekv4flash"
     assert set(state["web_search"]) == {
-        "enabled", "provider_count", "primary", "secondary", "assist", "fallback", "page_fetch",
+        "enabled", "orchestrator_mode", "orchestrator_status", "v2_canary_enabled",
+        "v2_canary_group_count", "provider_count", "primary", "secondary", "assist",
+        "fallback", "page_fetch",
     }
+    assert state["web_search"]["orchestrator_mode"] == "v1"
+    assert state["web_search"]["orchestrator_status"] in {
+        "selected_v1", "v2_unavailable_fallback_v1", "invalid_mode_fallback_v1",
+    }
+    assert isinstance(state["web_search"]["v2_canary_enabled"], bool)
+    assert isinstance(state["web_search"]["v2_canary_group_count"], int)
     assert set(state["web_search"]["page_fetch"]) == {
         "enabled", "configured", "ready", "max_page_count",
     }

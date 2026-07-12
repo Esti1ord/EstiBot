@@ -54,6 +54,12 @@ _LOW_CARDINALITY_LABELS = {
     "trace_mode",
     "trace_attached",
     "artifact_stripped",
+    "stage",
+    "outcome",
+    "stop_reason",
+    "orchestrator_mode",
+    "orchestrator_status",
+    "false_refusal",
 }
 
 _DEFAULT_BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0)
@@ -63,6 +69,15 @@ _SEARCH_ERROR_TYPES = frozenset({
     "invalid_endpoint", "invalid_json", "invalid_response", "missing_api_key",
     "missing_endpoint", "quota_exceeded", "rate_limited", "rpc_error",
     "search_failed", "timeout", "tool_error", "unsupported_provider",
+})
+_SEARCH_STAGES = frozenset({"primary", "assist", "fallback", "page_fetch", "followup", "final", "unknown"})
+_SEARCH_STAGE_OUTCOMES = frozenset({"skipped", "ok", "failed", "timeout", "cache_hit", "unknown"})
+_SEARCH_STOP_REASONS = frozenset({
+    "sufficient", "qualified", "insufficient", "conflicting", "failed",
+    "disabled", "no_search", "budget_exhausted", "unknown",
+})
+_SEARCH_ORCHESTRATOR_STATUSES = frozenset({
+    "selected_v1", "v2_unavailable_fallback_v1", "invalid_mode_fallback_v1", "unknown",
 })
 
 
@@ -415,6 +430,56 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
             ),
             trace_attached="yes" if safe_fields.get("trace_attached") is True else "no",
             artifact_stripped="yes" if safe_fields.get("artifact_stripped") is True else "no",
+            false_refusal="yes" if safe_fields.get("false_refusal_proxy") is True else "no",
+        )
+        return
+
+    if stat_name == "web_search_stage":
+        stage = _enum_label(safe_fields.get("stage"), _SEARCH_STAGES)
+        outcome = _enum_label(safe_fields.get("outcome"), _SEARCH_STAGE_OUTCOMES)
+        try:
+            attempts = max(0, min(64, int(safe_fields.get("attempt_count") or 0)))
+        except (TypeError, ValueError):
+            attempts = 0
+        _registry.counter(
+            "web_search_stage_attempts_total",
+            "Content-safe v1 search stage attempts by fixed stage and outcome.",
+            attempts,
+            stage=stage,
+            outcome=outcome,
+        )
+        _registry.counter(
+            "web_search_stage_observations_total",
+            "Content-safe v1 search stage observations by fixed stage and outcome.",
+            1,
+            stage=stage,
+            outcome=outcome,
+        )
+        return
+
+    if stat_name == "web_search_orchestration":
+        stop_reason = _enum_label(safe_fields.get("stop_reason"), _SEARCH_STOP_REASONS)
+        mode = _enum_label(safe_fields.get("orchestrator_mode"), frozenset({"v1", "unknown"}))
+        selection_status = _enum_label(
+            safe_fields.get("orchestrator_status"),
+            _SEARCH_ORCHESTRATOR_STATUSES,
+        )
+        _registry.counter(
+            "web_search_stops_total",
+            "Bridge-owned search final stops by fixed reason and safe selector state.",
+            1,
+            stop_reason=stop_reason,
+            orchestrator_mode=mode,
+            orchestrator_status=selection_status,
+        )
+        try:
+            credit_attempts = max(0, min(64, int(safe_fields.get("basic_credit_equivalent_attempts") or 0)))
+        except (TypeError, ValueError):
+            credit_attempts = 0
+        _registry.counter(
+            "web_search_basic_credit_equivalent_attempts_total",
+            "Locally computed basic-search credit-equivalent attempts; not provider billing.",
+            credit_attempts,
         )
         return
 

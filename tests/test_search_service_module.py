@@ -47,7 +47,13 @@ def test_tiered_provider_runs_primary_and_assist_with_distinct_bounds_and_skips_
     evidence = lambda title: search_service.SearchEvidence(
         title=title, url=f"https://{title}.example.test/item", snippet="usable",
     )
-    primary = Provider("tavily", search_service.SearchResponse(ok=True, results=(evidence("primary"),)))
+    primary = Provider("tavily", search_service.SearchResponse(
+        ok=True,
+        results=(evidence("primary"),),
+        stage_summary=search_service.SearchStageSummary(
+            tavily_basic_credit_equivalent_attempts=1,
+        ),
+    ))
     assist = Provider("anysearch", search_service.SearchResponse(ok=True, results=(evidence("assist"),)))
     fallback = Provider("searxng", search_service.SearchResponse(ok=True, results=(evidence("fallback"),)))
     provider = search_service.TieredSearchProvider(
@@ -62,6 +68,13 @@ def test_tiered_provider_runs_primary_and_assist_with_distinct_bounds_and_skips_
         ("anysearch", 6), ("tavily", 20),
     ]
     assert all(0 < timeout <= 1 for _, _, timeout in calls)
+    assert response.stage_summary.primary_attempts == 1
+    assert response.stage_summary.assist_attempts == 1
+    assert response.stage_summary.fallback_attempts == 0
+    assert response.stage_summary.primary_outcome == "ok"
+    assert response.stage_summary.assist_outcome == "ok"
+    assert response.stage_summary.tavily_basic_credit_equivalent_attempts == 1
+    assert "tavily" not in repr(response)
 
 
 def test_tiered_provider_uses_fallback_only_after_primary_and_assist_have_no_evidence():
@@ -84,7 +97,13 @@ def test_tiered_provider_uses_fallback_only_after_primary_and_assist_have_no_evi
         ),
     ))
     provider = search_service.TieredSearchProvider(
-        Provider("tavily", search_service.SearchResponse(ok=False, error_type="http_error")),
+        Provider("tavily", search_service.SearchResponse(
+            ok=False,
+            error_type="http_error",
+            stage_summary=search_service.SearchStageSummary(
+                tavily_basic_credit_equivalent_attempts=1,
+            ),
+        )),
         Provider("anysearch", failed),
         Provider("searxng", fallback_result),
     )
@@ -94,6 +113,58 @@ def test_tiered_provider_uses_fallback_only_after_primary_and_assist_have_no_evi
     assert response.ok is True
     assert [item.title for item in response.results] == ["local"]
     assert calls.count("tavily") == calls.count("anysearch") == calls.count("searxng") == 1
+    assert response.stage_summary.primary_attempts == 1
+    assert response.stage_summary.assist_attempts == 1
+    assert response.stage_summary.fallback_attempts == 1
+    assert response.stage_summary.fallback_outcome == "ok"
+    assert response.stage_summary.tavily_basic_credit_equivalent_attempts == 1
+
+
+def test_tiered_provider_keeps_late_tavily_credit_attempt_while_returning_timeout():
+    class Provider:
+        def __init__(self, name, credit_attempts=0):
+            self.name = name
+            self.identity = (name, name)
+            self.credit_attempts = credit_attempts
+
+        def search(self, request):
+            time.sleep(float(request.timeout_seconds or 0) + 0.01)
+            return search_service.SearchResponse(
+                ok=False,
+                error_type="timeout",
+                stage_summary=search_service.SearchStageSummary(
+                    tavily_basic_credit_equivalent_attempts=self.credit_attempts,
+                ),
+            )
+
+    provider = search_service.TieredSearchProvider(
+        Provider("tavily", 1),
+        Provider("anysearch"),
+    )
+
+    response = provider.search(search_service.SearchRequest("topic", timeout_seconds=0.05))
+
+    assert response.error_type == "timeout"
+    assert response.stage_summary.primary_outcome == "timeout"
+    assert response.stage_summary.assist_outcome == "timeout"
+    assert response.stage_summary.tavily_basic_credit_equivalent_attempts == 1
+
+
+def test_search_response_stage_summary_is_repr_and_equality_safe():
+    baseline = search_service.SearchResponse(ok=False, error_type="timeout")
+    instrumented = search_service.SearchResponse(
+        ok=False,
+        error_type="timeout",
+        stage_summary=search_service.SearchStageSummary(
+            primary_attempts=4,
+            tavily_basic_credit_equivalent_attempts=4,
+            stop_reason="budget_exhausted",
+        ),
+    )
+
+    assert baseline == instrumented
+    assert "primary_attempts" not in repr(instrumented)
+    assert "credit" not in repr(instrumented)
 
 
 @pytest.mark.parametrize("successful_role", ["tavily", "anysearch"])
@@ -357,6 +428,11 @@ def test_search_service_sanitizes_and_caches_success_until_ttl():
             return search_service.SearchResponse(
                 ok=True,
                 results=(search_service.SearchEvidence("Title", "https://example.test/a", "Snippet"),),
+                stage_summary=search_service.SearchStageSummary(
+                    primary_attempts=1,
+                    primary_outcome="ok",
+                    tavily_basic_credit_equivalent_attempts=1,
+                ),
             )
 
     service = search_service.SearchService(
@@ -374,6 +450,10 @@ def test_search_service_sanitizes_and_caches_success_until_ttl():
     assert third.ok is True and third.cached is False
     assert len(calls) == 2
     assert calls[0].query == "最新新闻"
+    assert first.stage_summary.primary_attempts == 1
+    assert second.stage_summary.primary_attempts == 0
+    assert second.stage_summary.primary_outcome == "cache_hit"
+    assert second.stage_summary.tavily_basic_credit_equivalent_attempts == 0
 
 
 def test_search_service_does_not_cache_failures_or_empty_sanitized_queries():
@@ -474,7 +554,15 @@ def test_search_plan_enforces_one_overall_budget_normalizes_timeout_and_reaps_wo
     def search(request):
         completed = release.wait(timeout=request.timeout_seconds)
         if not completed:
-            return search_service.SearchResponse(ok=False, error_type="timeout")
+            return search_service.SearchResponse(
+                ok=False,
+                error_type="timeout",
+                stage_summary=search_service.SearchStageSummary(
+                    primary_attempts=1,
+                    primary_outcome="timeout",
+                    tavily_basic_credit_equivalent_attempts=1,
+                ),
+            )
         return search_service.SearchResponse(ok=True, results=(
             search_service.SearchEvidence("Late", "https://example.test/late", "late"),
         ))
@@ -493,6 +581,8 @@ def test_search_plan_enforces_one_overall_budget_normalizes_timeout_and_reaps_wo
     assert result.response == search_service.SearchResponse(ok=False, error_type="timeout")
     assert result.timed_out is True
     assert result.completed_query_count <= 2
+    assert result.stage_summary.primary_attempts == 2
+    assert result.stage_summary.tavily_basic_credit_equivalent_attempts == 2
     assert not any(thread.name.startswith("web-search-plan") for thread in threading.enumerate())
 
 

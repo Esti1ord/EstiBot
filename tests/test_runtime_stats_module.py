@@ -166,6 +166,7 @@ def test_search_reply_quality_stat_keeps_only_safe_low_cardinality_fields():
             "trace_mode": "requested",
             "trace_attached": True,
             "artifact_stripped": True,
+            "false_refusal_proxy": True,
             "query": "PRIVATE QUERY",
             "url": "https://private.example/item",
             "provider_topology": "private-provider",
@@ -181,6 +182,7 @@ def test_search_reply_quality_stat_keeps_only_safe_low_cardinality_fields():
     assert stat["trace_mode"] == "requested"
     assert stat["trace_attached"] is True
     assert stat["artifact_stripped"] is True
+    assert stat["false_refusal_proxy"] is True
     rendered = repr(stat)
     assert "PRIVATE" not in rendered
     assert "private.example" not in rendered
@@ -200,6 +202,7 @@ def test_search_reply_quality_stat_normalizes_enum_values_and_requires_real_bool
             "page_fetched": 1,
             "trace_attached": True,
             "artifact_stripped": False,
+            "false_refusal_proxy": "yes",
         },
     )
 
@@ -214,6 +217,7 @@ def test_search_reply_quality_stat_normalizes_enum_values_and_requires_real_bool
         "page_fetched": False,
         "trace_attached": True,
         "artifact_stripped": False,
+        "false_refusal_proxy": False,
     }
 
 
@@ -221,3 +225,63 @@ def test_runtime_summary_contains_only_counters_and_uptime():
     summary = runtime_stats.runtime_summary({"events_total": 2, "send_errors": 1}, started_at=100.0, now=130.0)
 
     assert summary == {"uptime_s": 30, "counters": {"events_total": 2, "send_errors": 1}}
+
+
+def test_search_stage_and_orchestration_stats_use_explicit_safe_allowlists():
+    stage = runtime_stats.sanitize_stat_fields(
+        "web_search_stage",
+        {
+            "stage": "primary",
+            "outcome": "ok",
+            "attempt_count": 4,
+            "attempt_count_bucket": "3-4",
+            "provider": "PRIVATE_PROVIDER",
+            "query": "PRIVATE QUERY",
+            "url": "https://private.example/item",
+            "body": "PRIVATE BODY",
+        },
+    )
+    orchestration = runtime_stats.sanitize_stat_fields(
+        "web_search_orchestration",
+        {
+            "orchestrator_mode": "v1",
+            "orchestrator_status": "selected_v1",
+            "stop_reason": "sufficient",
+            "basic_credit_equivalent_attempts": 4,
+            "basic_credit_equivalent_bucket": "3-4",
+            "api_key_env": "PRIVATE_ENV",
+            "evidence": ["PRIVATE EVIDENCE"],
+        },
+    )
+
+    assert stage == {
+        "type": "runtime_stat", "stat": "web_search_stage", "stage": "primary",
+        "outcome": "ok", "attempt_count": 4, "attempt_count_bucket": "3-4",
+    }
+    assert orchestration == {
+        "type": "runtime_stat", "stat": "web_search_orchestration",
+        "orchestrator_mode": "v1", "orchestrator_status": "selected_v1",
+        "stop_reason": "sufficient", "basic_credit_equivalent_attempts": 4,
+        "basic_credit_equivalent_bucket": "3-4",
+    }
+    assert "PRIVATE" not in repr((stage, orchestration))
+
+
+def test_search_attempt_bucket_is_bounded():
+    assert [runtime_stats.search_attempt_bucket(value) for value in (0, 1, 2, 3, 8, 16, 999)] == [
+        "0", "1", "2", "3-4", "5-8", "9-16", "17+",
+    ]
+
+
+def test_search_stage_numeric_samples_are_bounded_before_jsonl_output():
+    stage = runtime_stats.sanitize_stat_fields(
+        "web_search_stage",
+        {"stage": "primary", "outcome": "ok", "attempt_count": 10**9},
+    )
+    orchestration = runtime_stats.sanitize_stat_fields(
+        "web_search_orchestration",
+        {"basic_credit_equivalent_attempts": -5},
+    )
+
+    assert stage["attempt_count"] == 64
+    assert orchestration["basic_credit_equivalent_attempts"] == 0
