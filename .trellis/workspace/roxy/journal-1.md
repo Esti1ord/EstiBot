@@ -552,3 +552,36 @@ Extracted provider-neutral text generation, added bridge-owned web search, migra
 ### Next Steps
 
 - None - task complete
+
+
+## Session 17: Complete verified web search improvement
+
+**Date**: 2026-07-12
+**Task**: Complete verified web search improvement
+**Branch**: `main`
+
+### Summary
+
+Completed five staged search improvements: bounded multi-query planning, multi-provider ranking, safe page verification, natural traceable replies, and a verified loopback-only local SearXNG fallback. Real bridge smoke returned sufficient evidence; 567 tests and all offline quality dimensions passed.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `4bde0a5` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
