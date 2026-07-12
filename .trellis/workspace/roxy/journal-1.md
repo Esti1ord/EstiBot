@@ -1344,3 +1344,36 @@ Reproduced the complete clean committed v2-only runtime audit, including 981 tes
 ### Next Steps
 
 - None - task complete
+
+
+## Session 41: Complete Search Runtime v2 architecture refactor
+
+**Date**: 2026-07-13
+**Task**: Complete Search Runtime v2 architecture refactor
+**Branch**: `main`
+
+### Summary
+
+Completed the approved search architecture plan: Tavily-primary typed v2 runtime, conditional authenticated AnySearch, loopback fallback, canonical ranking/assessment, provider caches/circuits, natural output gates, v2 default cutover, physical v1 removal, committed live audits, and previous-artifact rollback.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `c0a8c00` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
