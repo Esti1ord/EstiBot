@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 37
-- **Last Active**: 2026-07-12
+- **Total Sessions**: 38
+- **Last Active**: 2026-07-13
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~1247 | Active |
+| `journal-1.md` | ~1280 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 38 | 2026-07-13 | Make Search Runtime v2 the default | `ddf4b95` | `main` |
 | 37 | 2026-07-12 | Add search v2 canary and rollback drills | `88e293d` | `main` |
 | 36 | 2026-07-12 | Expand search v2 evaluator | `c2d2993` | `main` |
 | 35 | 2026-07-12 | Remove passive runtime identifiers | `2586504` | `main` |

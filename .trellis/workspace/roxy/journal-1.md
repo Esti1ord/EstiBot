@@ -1245,3 +1245,36 @@ Added bounded offline/live structural canaries, safe aggregate reporting, startu
 ### Next Steps
 
 - None - task complete
+
+
+## Session 38: Make Search Runtime v2 the default
+
+**Date**: 2026-07-13
+**Task**: Make Search Runtime v2 the default
+**Branch**: `main`
+
+### Summary
+
+Changed the canonical and deployed search default to v2, added immutable tracked-only previous release rollback with a non-secret config contract, exercised startup and artifact rollback, passed committed live canary and independent audit, and left the service healthy on v2.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `ddf4b95` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
