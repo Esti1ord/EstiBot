@@ -849,3 +849,36 @@ Extracted canonical AnySearch JSON-RPC/parser/auth-circuit provider with onboard
 ### Next Steps
 
 - None - task complete
+
+
+## Session 26: Search Runtime v2 Phase 2c SearXNG adapter
+
+**Date**: 2026-07-12
+**Task**: Search Runtime v2 Phase 2c SearXNG adapter
+**Branch**: `main`
+
+### Summary
+
+Extracted canonical loopback-only SearXNG provider and completed concrete provider module split. Independent review fixed empty-port/path-param/percent/length endpoint bypasses and invalid-route factory inconsistency; 769 tests and full local structural smoke pass.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `62e6260` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
