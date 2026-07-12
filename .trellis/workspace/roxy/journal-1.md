@@ -1047,3 +1047,36 @@ Added cacheless bounded Tavily-first state machine with conditional AnySearch, f
 ### Next Steps
 
 - None - task complete
+
+
+## Session 32: Add provider cache and coalescing
+
+**Date**: 2026-07-12
+**Task**: Add provider cache and coalescing
+**Branch**: `main`
+
+### Summary
+
+Added per-route intent-aware success caches, exact provider request normalization, bounded deadline-aware single-flight, unforgeable trusted cache provenance, concurrency hardening, and preserved production v1 behavior.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `01c1899` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

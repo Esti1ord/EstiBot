@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 31
+- **Total Sessions**: 32
 - **Last Active**: 2026-07-12
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~1049 | Active |
+| `journal-1.md` | ~1082 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 32 | 2026-07-12 | Add provider cache and coalescing | `01c1899` | `main` |
 | 31 | 2026-07-12 | Add plan-level search v2 orchestrator | `cac8be8` | `main` |
 | 30 | 2026-07-12 | Extract canonical search assessment | `1c4735b` | `main` |
 | 29 | 2026-07-12 | Extract canonical search ranking | `22f9bc1` | `main` |
