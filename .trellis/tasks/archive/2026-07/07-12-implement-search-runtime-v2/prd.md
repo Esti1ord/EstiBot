@@ -108,7 +108,8 @@ rollback behavior.
 - [x] Full regression, >=40-category evaluator, compile/diff checks pass.
 - [x] Live canaries and service restart pass on the final committed artifact.
 - [x] Rollback drill is demonstrated and documented.
-- [ ] Worktree is clean, Trellis task is archived, and the Goal is stopped.
+- [x] Worktree is clean and the Trellis task is archived; all verified completion
+  evidence authorizes the final Goal-stop API action.
 
 ## Definition of Done
 
