@@ -750,3 +750,36 @@ Added safe v1 stage/cost/stop telemetry, v1/v2 rollback selection, disabled cana
 ### Next Steps
 
 - None - task complete
+
+
+## Session 23: Search Runtime v2 Phase 1 contracts and facade
+
+**Date**: 2026-07-12
+**Task**: Search Runtime v2 Phase 1 contracts and facade
+**Branch**: `main`
+
+### Summary
+
+Added immutable typed contracts, multi-provenance and separate page verification, fail-closed v1 adapters, provider-neutral protocol, and a monkeypatchable v1-backed SearchRuntime facade. Independent review fixed long-text parity, late-bound subject memory, and response trust defaults; 627 tests and 15 evaluator categories pass.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `24557ac` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
