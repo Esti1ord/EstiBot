@@ -651,3 +651,36 @@ Added official-endpoint-pinned Tavily basic-depth result-only search as SearXNG 
 ### Next Steps
 
 - None - task complete
+
+
+## Session 20: Add Tavily-primary tiered search
+
+**Date**: 2026-07-12
+**Task**: Add Tavily-primary tiered search
+**Branch**: `main`
+
+### Summary
+
+Added bridge-owned Tavily primary, bounded AnySearch assist, and SearXNG fallback roles with shared deadlines, route dedupe, legacy secondary compatibility, safe admin status, live partial/fallback verification, and no Hermes dependency.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `26e3f3c` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
