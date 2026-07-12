@@ -100,8 +100,7 @@ class SearchSubjectMemory:
     def remember(self, group_key: object, user_key: object, text: object) -> bool: ...
 ```
 
-Provider-neutral v1 contracts and caching live in `search_service.py`; direct
-SearXNG transport lives in `search_provider.py`;
+Provider-neutral v1 contracts and caching live in `search_service.py`;
 environment parsing lives in `search_config.py`. The canonical Tavily v2
 transport, request compiler, exact endpoint validator, response normalizer,
 health state, and dispatched-basic attempt accounting live in
@@ -113,6 +112,11 @@ onboarding discard, Markdown/structured normalizer, health, and anonymous
 authentication circuit live in `search/providers/anysearch.py`. Historical
 AnySearch names in `search_provider.py` are explicit Phase 7 compatibility
 adapters only.
+
+The canonical SearXNG v2 literal-loopback validator, direct JSON GET transport,
+response normalizer, health, and bounds live in `search/providers/searxng.py`.
+Historical SearXNG names and the endpoint helper in `search_provider.py` are
+explicit Phase 7 compatibility adapters only.
 
 During Search Runtime v2 migration, pure immutable target contracts live in
 `search/contracts.py`, the synchronous provider protocol lives in
@@ -205,6 +209,31 @@ Provider-boundary normalization must also reject preconstructed public
 parsed Markdown evidence between internal parser steps. External objects never
 bring provenance, page-verification, original-source, rank, or date trust flags
 across the transport boundary.
+
+Canonical SearXNG Phase 2c signatures:
+
+```python
+def valid_endpoint(value: object) -> str: ...
+def build_request(request: search.contracts.SearchRequest) -> dict[str, str]: ...
+def normalize_response(payload: object, *, max_results: int) -> search.contracts.SearchResponse: ...
+
+class search.providers.searxng.SearxngProvider:
+    name = "searxng"
+    def search(
+        self, request: search.contracts.SearchRequest
+    ) -> search.contracts.SearchResponse: ...
+```
+
+The canonical adapter imports no bridge runtime globals or legacy provider
+module. It accepts only literal `127.0.0.1`/`::1` endpoints and rejects endpoint
+credentials, params/query, fragments, whitespace/control characters, malformed
+ports, hostname aliases, obscure loopback spellings, and every other address
+before dispatch. This includes empty ports, semicolon params in any path segment,
+malformed percent escapes, percent-decoded whitespace/control characters, and
+endpoints longer than 1200 characters. Provider-authored provenance,
+verification, original-source, rank, and date trust flags are discarded at
+normalization. Factory construction, route identity, readiness, and configured
+provider counts must all use this same canonical validation result.
 
 ### 3. Contracts
 
@@ -455,6 +484,8 @@ Environment keys:
 | AnySearch receives mixed normal evidence and onboarding fields | Keep only validated normal evidence; discard all onboarding values |
 | Authenticated AnySearch call returns an auth-required payload | Do not poison the anonymous-only circuit; after key removal, perform one real anonymous attempt |
 | Provider supplies a preconstructed `Evidence` object with trust flags | Reject it as untrusted input; do not preserve provenance/page/original/date/rank metadata |
+| SearXNG endpoint has empty port, path params, malformed/decoded-unsafe percent escapes, or exceeds 1200 characters | `invalid_endpoint` before dispatch |
+| SearXNG route fails canonical endpoint validation | Factory does not construct it; configured/ready are false and provider count is unchanged |
 | No usable evidence | `empty_results` |
 | Strong, target-date, non-conflicting event evidence lacks independent/official corroboration | `qualified` / `current_event_single_source` |
 | Event evidence has no admissible target-date claim | `insufficient` / `current_event_needs_target_date` |
@@ -475,6 +506,8 @@ Environment keys:
   SearXNG untouched; invoke SearXNG once only when both active roles miss.
 - Good: run preflight after a credential/configuration change and receive only
   role booleans, bounded counts, and fixed orchestrator state.
+- Good: factory, preflight, admin readiness, route identity, and configured count
+  all reject the same invalid SearXNG route.
 - Base: AnySearch returns its live Markdown result shape; the provider parses
   `### n. title`, `- **URL**:`, and bounded summary text.
 - Base: a rotated operator key is read for the next call without retaining the
@@ -494,6 +527,8 @@ Environment keys:
 - Bad: accept a provider-created `Evidence` object as trusted merely because it
   already has the target dataclass type, or let an authenticated failure set the
   anonymous-only circuit.
+- Bad: let URL parsing normalize an empty port/path param away and then dispatch,
+  or count a route that the readiness validator has already rejected.
 
 ### 6. Tests Required
 
@@ -526,6 +561,13 @@ Environment keys:
   call-time key appearance/rotation/removal; authenticated failure isolation;
   preconstructed-Evidence trust rejection; endpoint/query/URL/result bounds;
   and the late-bound Phase 7 factory seam.
+- `tests/test_searxng_provider_v2.py` must cover canonical/legacy request,
+  header, timeout, redirect/proxy, normalization, error, and health parity;
+  literal IPv4/IPv6 loopback acceptance; pre-dispatch rejection of every other
+  endpoint class including empty ports/path params/percent escapes/length;
+  factory-status-count consistency; no `categories` parameter; call-time
+  optional-key appearance/rotation/removal; first-50/result/content bounds;
+  provider trust-flag rejection; and the late-bound Phase 7 factory seam.
 - `tests/test_search_preflight_module.py` must prove that preflight never invokes
   a provider search method; explicitly empty credentials are not ready; duplicate
   active definitions are counted without names/values; and output contains only

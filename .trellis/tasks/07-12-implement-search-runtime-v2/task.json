@@ -22,7 +22,8 @@
     "07-12-search-v2-phase0-baseline",
     "07-12-search-v2-phase1-contracts-providers",
     "07-12-search-v2-phase2a-tavily-adapter",
-    "07-12-search-v2-phase2b-anysearch-adapter"
+    "07-12-search-v2-phase2b-anysearch-adapter",
+    "07-12-search-v2-phase2c-searxng-adapter"
   ],
   "parent": null,
   "relatedFiles": [],

@@ -99,6 +99,17 @@ secret value is read only at call time. Canonical provider aliases are
   deployed separately from bridge startup. Its generated secret/config remain
   gitignored. Health/smoke commands report fixed status/count fields only and do
   not print query text, result URLs, response bodies, or credentials.
+- `search/providers/searxng.py` is the canonical SearXNG implementation and uses
+  v2 `SearchRequest`/`SearchResponse`/`Evidence` contracts. Only exact
+  `127.0.0.1` and `::1` HTTP(S) endpoints without credentials, endpoint query,
+  fragment, whitespace, or control characters are accepted. Historical
+  SearXNG names in `search_provider.py` are lossless Phase 7 adapters; factory
+  construction remains late-bound while identity/readiness use canonical helpers.
+- Validation rejects empty or malformed ports, semicolon params in any path
+  segment, malformed percent escapes, percent-decoded whitespace/control bytes,
+  and endpoints longer than 1200 characters before dispatch. A route rejected
+  by canonical validation must not be constructed by the factory and must report
+  configured/ready false and contribute zero to provider counts.
 - Tavily pins Bearer authentication to its official HTTPS Search REST endpoint,
   reads the key at call time, uses fixed basic depth with automatic parameter
   selection disabled, and requests result-only responses. Missing key,

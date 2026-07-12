@@ -39,7 +39,7 @@ qq-hermes/
 │   ├── generation_service.py         # provider-neutral 文本生成接口
 │   ├── search_config.py              # 搜索配置
 │   ├── search_service.py             # 搜索策略、缓存、请求合并、证据边界
-│   ├── search_provider.py            # AnySearch/SearXNG + temporary v1 Tavily adapter
+│   ├── search_provider.py            # Phase 7 v1 provider adapters/factory/tiered assembly
 │   ├── search/providers/tavily.py    # canonical v2 Tavily HTTP adapter
 │   ├── vision.py                     # OpenAI-compatible OCR/图片理解
 │   ├── prompt_service.py             # direct/proactive prompt 构建
@@ -234,6 +234,14 @@ WEB_SEARCH_FALLBACK_API_KEY_ENV=
 ### 本地 SearXNG fallback（可选）
 
 仓库提供一个显式 opt-in 的官方 SearXNG 容器，不会随 bridge 自动启动，也不会依赖随机公网实例。它只监听本机回环地址，配置位于 `deploy/searxng/`：
+
+bridge 侧的 SearXNG 请求、校验和 JSON 解析由
+`qq_hermes_bridge/search/providers/searxng.py` 独立负责，与 Tavily、AnySearch
+一样使用 Search Runtime v2 的 provider contract。只接受字面量
+`127.0.0.1` 或 `::1`；`localhost`、缩写/十六进制/整数形式的回环地址、局域网或
+公网地址、带凭据/fragment/endpoint query 的 URL 都会在联网前拒绝。旧
+`search_provider.SearxngProvider` 只是迁移期 v1 转换与 factory monkeypatch
+兼容层，将在 Phase 7 与其他临时 provider 包装一起删除。
 
 ```bash
 scripts/searxng-local.sh init

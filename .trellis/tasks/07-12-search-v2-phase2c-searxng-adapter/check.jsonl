@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/backend/prompt-guidelines.md", "reason": "Verify loopback endpoint and canonical/legacy request/evidence parity"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Verify full safe error/health matrix and fallback isolation"}
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Verify all concrete providers are canonical and legacy file is only compatibility/factory"}
+{"file": ".trellis/spec/backend/logging-guidelines.md", "reason": "Verify smoke/preflight/admin output contains no sensitive content"}
+{"file": ".trellis/tasks/archive/2026-07/07-12-plan-search-architecture-refactor/research/current-search-architecture-audit.md", "reason": "Check final provider extraction against approved audit and migration scope"}

@@ -548,7 +548,7 @@ def test_search_config_supports_explicit_primary_and_optional_secondary(monkeypa
     monkeypatch.setenv("WEB_SEARCH_PRIMARY_ENDPOINT", "https://primary.example.test/mcp")
     monkeypatch.setenv("WEB_SEARCH_PRIMARY_API_KEY_ENV", "PRIMARY_SEARCH_KEY")
     monkeypatch.setenv("WEB_SEARCH_SECONDARY_PROVIDER", "searxng")
-    monkeypatch.setenv("WEB_SEARCH_SECONDARY_ENDPOINT", "https://secondary.example.test/search")
+    monkeypatch.setenv("WEB_SEARCH_SECONDARY_ENDPOINT", "http://127.0.0.1:18888/search")
     monkeypatch.setenv("WEB_SEARCH_SECONDARY_API_KEY_ENV", "SECONDARY_SEARCH_KEY")
 
     config = search_config.load_search_config()
@@ -560,7 +560,7 @@ def test_search_config_supports_explicit_primary_and_optional_secondary(monkeypa
     )
     assert config.secondary == search_config.SearchProviderConfig(
         name="searxng",
-        endpoint="https://secondary.example.test/search",
+        endpoint="http://127.0.0.1:18888/search",
         api_key_env="SECONDARY_SEARCH_KEY",
     )
     assert search_provider.configured_search_provider_count(config) == 2
@@ -861,7 +861,7 @@ def test_searxng_provider_uses_json_shape_sanitized_query_and_bounded_timeout(mo
 
     config = enabled_config(
         provider="searxng",
-        endpoint="https://search.example.test/search",
+        endpoint="http://127.0.0.1:18888/search",
         api_key_env="SEARXNG_TEST_KEY",
     )
     response = search_provider.SearxngProvider(
@@ -885,7 +885,11 @@ def test_searxng_provider_errors_and_endpoint_validation_are_content_safe():
         enabled_config(provider="searxng", endpoint="http://2130706433/search", api_key_env="")
     ).search(request)
     invalid_env = search_provider.SearxngProvider(
-        enabled_config(provider="searxng", api_key_env="literal secret")
+        enabled_config(
+            provider="searxng",
+            endpoint="http://127.0.0.1:18888/search",
+            api_key_env="literal secret",
+        )
     ).search(request)
 
     def invalid_json_handler(_request: httpx.Request) -> httpx.Response:
@@ -898,15 +902,21 @@ def test_searxng_provider_errors_and_endpoint_validation_are_content_safe():
         return httpx.Response(503, content=b"private response")
 
     invalid_json = search_provider.SearxngProvider(
-        enabled_config(provider="searxng", api_key_env=""),
+        enabled_config(
+            provider="searxng", endpoint="http://127.0.0.1:18888/search", api_key_env="",
+        ),
         transport=httpx.MockTransport(invalid_json_handler),
     ).search(request)
     timeout = search_provider.SearxngProvider(
-        enabled_config(provider="searxng", api_key_env=""),
+        enabled_config(
+            provider="searxng", endpoint="http://127.0.0.1:18888/search", api_key_env="",
+        ),
         transport=httpx.MockTransport(timeout_handler),
     ).search(request)
     status = search_provider.SearxngProvider(
-        enabled_config(provider="searxng", api_key_env=""),
+        enabled_config(
+            provider="searxng", endpoint="http://127.0.0.1:18888/search", api_key_env="",
+        ),
         transport=httpx.MockTransport(status_handler),
     ).search(request)
 
@@ -928,7 +938,9 @@ def test_searxng_provider_does_not_follow_redirects():
         return httpx.Response(200, json={"results": []})
 
     response = search_provider.SearxngProvider(
-        enabled_config(provider="searxng", endpoint="https://search.example.test/search", api_key_env=""),
+        enabled_config(
+            provider="searxng", endpoint="http://127.0.0.1:18888/search", api_key_env="",
+        ),
         transport=httpx.MockTransport(handler),
     ).search(search_service.SearchRequest("latest release"))
 

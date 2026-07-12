@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/backend/prompt-guidelines.md", "reason": "Loopback-only SearXNG endpoint, JSON request, evidence, and fallback contracts"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Fixed errors/health and local deployment isolation behavior"}
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Complete canonical provider layout and Phase 7 compatibility ownership"}
+{"file": ".trellis/spec/backend/logging-guidelines.md", "reason": "Content-safe live smoke/admin/preflight output constraints"}
+{"file": ".trellis/tasks/archive/2026-07/07-12-plan-search-architecture-refactor/research/current-search-architecture-audit.md", "reason": "Approved provider split and local SearXNG architecture constraints"}

@@ -52,7 +52,7 @@ rollback behavior.
 ### Phase 1 — Contracts and provider module extraction
 
 - [x] Typed intent/plan/budget/provenance/assessment contracts exist.
-- [ ] Provider adapters are split into focused modules with unchanged behavior.
+- [x] Provider adapters are split into focused modules with unchanged behavior.
 - [x] Provenance supports multiple retrieval sources and separate page
   verification state.
 - [x] Temporary compatibility imports have explicit removal coverage.
