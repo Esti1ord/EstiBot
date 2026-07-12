@@ -104,6 +104,52 @@ Provider-neutral contracts and caching live in `search_service.py`; direct
 AnySearch JSON-RPC transport lives in `search_provider.py`; environment parsing
 lives in `search_config.py`.
 
+During Search Runtime v2 migration, pure immutable target contracts live in
+`search/contracts.py`, the synchronous provider protocol lives in
+`search/providers/base.py`, and explicit v1 adapters live only in
+`search/compat.py`. `search_service.py` remains behaviorally authoritative until
+cutover; the temporary adapters and legacy exports are removed in Phase 7.
+
+Phase 1 facade signatures:
+
+```python
+@dataclass(frozen=True, repr=False)
+class EvidenceProvenance:
+    provider_key: str
+    role: Literal["primary", "assist", "fallback"]
+    query_variant_id: str
+    query_purpose: Literal["primary", "date", "official", "corroboration", "conflict_resolution"]
+    provider_rank: int
+    provider_score: float | None
+    retrieved_at: datetime
+    date_constraint_applied: bool
+    domain_constraint_applied: bool
+    cached: bool
+
+@dataclass(frozen=True, repr=False)
+class Evidence:
+    title: str
+    url: str
+    snippet: str
+    source: str = ""
+    published_at: str = ""
+    provenance: tuple[EvidenceProvenance, ...] = ()
+    page_verification: PageVerification = field(default_factory=PageVerification)
+    original_source: bool = False
+
+class SearchRuntime:
+    async def search_direct(self, turn: SearchTurn) -> SearchOutcome: ...
+    async def search_proactive(self, turn: SearchTurn) -> SearchOutcome: ...
+    def admin_status(self) -> dict[str, object]: ...
+```
+
+All content-bearing v2 contracts suppress repr. Ordinary serializers, admin,
+stats, metrics, and prompt formatters must use explicit allowlists; they must not
+emit provenance, plan IDs, provider keys, queries, URLs/evidence, endpoint or
+credential identity, scalar caller keys, prompts, or bodies. Page verification
+is bridge-computed and separate from retrieval provenance. Provider-boundary
+adapters discard provider-authored provenance/verification flags.
+
 ### 3. Contracts
 
 Environment keys:

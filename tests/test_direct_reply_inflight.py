@@ -355,6 +355,21 @@ def test_direct_two_turn_event_followup_inherits_only_sanitized_subject(monkeypa
     bridge = load_bridge_module()
     configure_bridge(bridge)
     searched = []
+    subject_calls = []
+    subject_memory = bridge.search_service.SearchSubjectMemory(
+        today_fn=lambda: bridge.datetime(2026, 7, 12).date(),
+    )
+
+    class SubjectRuntime:
+        def resolve_subject(self, group_key, user_key, text):
+            subject_calls.append(("resolve", group_key, user_key))
+            return subject_memory.resolve(group_key, user_key, text)
+
+        def remember_subject(self, group_key, user_key, text):
+            subject_calls.append(("remember", group_key, user_key))
+            return subject_memory.remember(group_key, user_key, text)
+
+    bridge.WEB_SEARCH_RUNTIME = SubjectRuntime()
 
     async def fake_search(group_id, user_text):
         searched.append((group_id, user_text))
@@ -389,6 +404,13 @@ def test_direct_two_turn_event_followup_inherits_only_sanitized_subject(monkeypa
     assert searched[1][1].startswith("2026英雄联盟MSI决赛对阵 ")
     assert searched[1][1].endswith("-07-12")
     assert searched[2][1] == "今天的呢"
+    assert subject_calls == [
+        ("resolve", 975688631, 7),
+        ("remember", 975688631, 7),
+        ("resolve", 975688631, 7),
+        ("resolve", 975688631, 8),
+        ("remember", 975688631, 8),
+    ]
 
 
 def test_direct_search_unknown_failure_uses_fixed_fallback_error_type(monkeypatch):

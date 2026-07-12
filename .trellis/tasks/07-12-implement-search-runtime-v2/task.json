@@ -3,7 +3,7 @@
   "name": "implement-search-runtime-v2",
   "title": "Implement Search Runtime v2",
   "description": "",
-  "status": "planning",
+  "status": "in_progress",
   "dev_type": null,
   "scope": null,
   "package": null,
@@ -19,7 +19,8 @@
   "pr_url": null,
   "subtasks": [],
   "children": [
-    "07-12-search-v2-phase0-baseline"
+    "07-12-search-v2-phase0-baseline",
+    "07-12-search-v2-phase1-contracts-providers"
   ],
   "parent": null,
   "relatedFiles": [],

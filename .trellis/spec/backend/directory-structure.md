@@ -25,6 +25,11 @@ qq-hermes/
 │   ├── handlers.py           # routing decisions
 │   ├── commands.py           # /context, jrrp command helpers
 │   ├── runtime_stats.py      # content-safe JSONL stat sanitization helpers
+│   ├── search/               # Search Runtime v2 typed boundary and facade
+│   │   ├── contracts.py      # pure immutable intent/plan/evidence contracts
+│   │   ├── compat.py         # explicit v1 adapters; removed in Phase 7
+│   │   ├── runtime.py        # v1-backed facade during migration
+│   │   └── providers/base.py # synchronous provider-neutral protocol
 │   └── ...                   # focused business modules
 ├── tests/                    # pytest tests, many import bridge.py directly by path
 └── scripts/                  # operational scripts
@@ -160,3 +165,110 @@ source file lives under `qq_hermes_bridge/runtime.py`.
 - `qq_hermes_bridge/metrics.py` - standalone helper module with no external
   dependency.
 - `qq_hermes_bridge/runtime_stats.py` - content-safe stat sanitization helpers.
+
+---
+
+## Scenario: Search Runtime v2 Phase 1 compatibility seam
+
+### 1. Scope / Trigger
+
+- Trigger: changing `qq_hermes_bridge/search/`, search call sites in
+  `runtime.py`, or the temporary v1/v2 adapters.
+- Why: Phase 1 introduces a typed strangler boundary without changing provider
+  traffic, v1 decisions, ranking, assessment, prompt evidence, or replies.
+
+### 2. Signatures
+
+```python
+class SearchRuntime:
+    async def search_direct(self, turn: SearchTurn) -> SearchOutcome: ...
+    async def search_proactive(self, turn: SearchTurn) -> SearchOutcome: ...
+    def resolve_subject(self, group_key: object, user_key: object, text: object) -> tuple[str, bool]: ...
+    def remember_subject(self, group_key: object, user_key: object, text: object) -> bool: ...
+    def format_evidence(self, response: search_service.SearchResponse, *, max_chars: int = 2200) -> str: ...
+    def admin_status(self) -> dict[str, object]: ...
+
+WEB_SEARCH_RUNTIME: SearchRuntime
+```
+
+### 3. Contracts
+
+- `search/contracts.py` imports neither `qq_hermes_bridge.runtime` nor provider
+  transports. Content-bearing intent/query/evidence/turn/outcome contracts and
+  opaque provenance/plan records are frozen, bounded, and `repr=False`.
+- `Evidence` owns a tuple of bridge-computed `EvidenceProvenance` records.
+  Deduplication merges independent paths. `PageVerification` remains separate
+  and never replaces retrieval provenance.
+- `search/providers/base.py` preserves the synchronous
+  `search(SearchRequest) -> SearchResponse` boundary. Provider transports stay
+  in `search_provider.py` until Phase 2.
+- `search/compat.py` is the sole conversion boundary between v1 and v2
+  dataclasses. Provider-boundary adaptation discards provider-authored provenance,
+  verification, date-pinned, rank, and original-source flags unless a caller
+  explicitly identifies a bridge-owned post-orchestration boundary.
+- `qq_hermes_bridge.runtime.WEB_SEARCH_RUNTIME` is the one production facade
+  global. Direct, proactive, subject-memory, evidence-formatting, and admin
+  paths observe a root `bridge.WEB_SEARCH_RUNTIME` replacement.
+- `WEB_SEARCH_SERVICE`, `WEB_SEARCH_PROVIDER`, `WEB_SEARCH_PAGE_FETCHER`,
+  `_search_subject_memory`, `orchestrate_search`,
+  `orchestrate_direct_search`, and `format_search_evidence` remain explicit
+  compatibility seams only until Phase 7. Late-bound callbacks preserve tests
+  that monkeypatch the historical root namespace.
+
+### 4. Validation & Error Matrix
+
+| Condition | Expected behavior |
+|---|---|
+| Default facade runs | Existing v1 provider calls, cache, stage summaries, assessment, context, and reply behavior are unchanged |
+| Root `WEB_SEARCH_RUNTIME` is replaced | Direct/proactive orchestration, admin status, and evidence formatting observe the replacement |
+| Root `_search_subject_memory` is replaced during the compatibility window | Facade subject resolution and remembering observe the replacement through a late-bound getter |
+| Search intent signal occurs after character 200 of a bounded input | The facade preserves the bounded raw turn for v1 policy; only the outbound query sanitizer applies the historical 200-character limit |
+| Provider result spoofs provenance/page flags | Adapter overwrites/discards them; only bridge-supplied metadata enters v2 contracts |
+| Whole-response adaptation omits an explicit trust decision | Fail closed and discard provider-authored provenance/page/original/date/rank flags |
+| Duplicate URL arrives through two routes | One evidence item retains both immutable provenance records |
+| Contract is logged with `repr()` | Query, URL, evidence, provider key, plan ID, and caller keys are absent |
+| v1 response is round-tripped | Every public request/response/evidence/stage-summary field needed by v1 behavior is preserved |
+
+### 5. Good/Base/Bad Cases
+
+- Good: replace root `bridge.WEB_SEARCH_RUNTIME` and observe the replacement in
+  direct, proactive, admin, subject-memory, and evidence-formatting paths.
+- Good: adapt a provider response without a trust override and discard all
+  provider-authored rank/date/page/original/provenance flags.
+- Base: the default facade delegates to v1 with identical calls, cache results,
+  assessments, prompt context, and visible reply behavior.
+- Bad: capture `_search_subject_memory` at facade construction, truncate raw turn
+  text to the outbound-query limit before v1 policy, or default a response-level
+  adapter to trusted metadata.
+
+### 6. Tests Required
+
+```bash
+./venv/bin/python -m pytest tests/test_search_v2_contracts.py -q
+GROUP_IDS=975805598,1079839771 ./venv/bin/python -m pytest tests -q
+./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py qq_hermes_bridge/search/*.py qq_hermes_bridge/search/providers/*.py
+git diff --check
+```
+
+Assertions must include a decisive search signal after character 200, root
+subject-memory reassignment, response-level fail-closed metadata adaptation,
+multi-query provenance retention, and root facade replacement across every
+runtime seam.
+
+### 7. Wrong vs Correct
+
+#### Wrong
+
+```python
+turn.user_text = raw_text[:200]
+self._subject_memory = subject_memory
+v1_response_to_v2(response, trust_bridge_metadata=True)
+```
+
+#### Correct
+
+```python
+turn.user_text = raw_text[:10_000]  # v1 still sanitizes outbound queries
+self._subject_memory_getter = lambda: bridge_globals["_search_subject_memory"]
+v1_response_to_v2(response)  # fail closed by default
+```
