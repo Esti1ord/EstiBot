@@ -214,6 +214,10 @@ Metric contracts:
 - Bad: pseudonymize an unnecessary passive group ID, trust a key's `__str__`,
   allow `group_uuid` because it is nonnumeric, or clean runtime_stats while
   leaving the ordinary bridge journal unsanitized.
+- Offline evaluator output is aggregate-only JSON: schema/case/category counts,
+  per-dimension scores, overall, bounded median/p95 cost, and failure case ID plus
+  dimension. Never print fixture user text, query, plan, evidence, URL, provider
+  script/body, model reply, credentials, or raw validation exception.
 
 ### 6. Tests Required
 

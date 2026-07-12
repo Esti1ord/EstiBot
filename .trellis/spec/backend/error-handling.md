@@ -262,6 +262,14 @@ secret value is read only at call time. Canonical provider aliases are
   bounded depth/entry counts, and recursive alias rejection. Hostile key
   subclasses, numeric keys, conversion hooks, nested objects, and malformed hash
   values are dropped rather than coerced or logged.
+- Evaluator dataset failures normalize to content-free `schema:<fixed-code>`,
+  `coverage:<dimension>`, `execution`, or a case ID/dimension pair. Do not include
+  user text, query, evidence, URL, provider scripts, reply, or exception text.
+  Malformed cases never execute canonical search code.
+- Scripted evaluator outcomes are bounded fixed enums; `circuit_open` is modeled
+  as an actual zero-dispatch fixed response rather than provider absence. Timing
+  is finite/bounded and cost/calls come from observed canonical results, not the
+  expected label.
 - Required direct search failure yields an uncertainty/clarification response;
   required proactive search failure yields silence.
 - Direct insufficient/conflicting evidence yields one natural uncertainty or

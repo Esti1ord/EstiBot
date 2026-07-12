@@ -275,6 +275,48 @@ def level_for_score(results: dict[str, Any], score: int) -> dict[str, Any]:
   Active authenticated group admin/memory/config flows, sensitive content-analysis
   isolation, and Prometheus default-off/explicit-opt-in behavior must remain green.
 
+### Authoritative Search v2 Offline Evaluator
+
+- `qq_hermes_bridge/search_eval.py` schema version 2 is the required pre-canary
+  quality gate. The authoritative fixture must contain at least 45 unique case IDs
+  and 45 unique meaningful categories (the current committed set has 64), with no
+  renamed exact behavioral duplicates, padding/filler categories, or zero-
+  assertion cases.
+- Required dimensions are: `intent`, `plan`, `privacy`, `freshness`,
+  `source_quality`, `conflict`, `assessment`, `orchestrator_calls`,
+  `orchestrator_stop`, `cost`, `selector`, `boundary_render`, `natural_output`,
+  `trace_policy`, and `false_refusal`. Each dimension needs passing assertions
+  from at least two distinct case IDs; repeated assertion rows in one case do not
+  satisfy depth.
+- The evaluator calls canonical policy/planner/ranking/assessment/orchestrator/
+  selector/rendering/reply code. Script providers are exact in-memory typed
+  responses with fixed 2026-07-12 time; evaluation must not open network sockets,
+  mutate environment variables, read live keys, start threads, or shadow runtime.
+- Dataset schema rejects unknown root/case/mode/assertion/script/selector/render
+  fields, incompatible mode fields/assertions, wrong assertion types/enums/bounds,
+  duplicate IDs/categories, exact duplicate behaviors under new names, real/bare
+  public domains, QQ/user/group identifiers, UUIDs, credential/env markers,
+  prompt/chat/provider dumps, unbounded text/cases/timing, and model-reply privacy
+  violations. Only reserved `.example` hosts are allowed.
+- Authoritative CLI completion requires category floor, coverage, schema and
+  execution integrity, all 15 scores `1.0`, overall `1.0`, zero failures, Tavily
+  median `<=1`, and p95 `<=2`. `--min-score` may lower ordinary assertion scoring
+  for local exploration, but schema, coverage, execution, category, and cost gates
+  remain hard failures.
+- Quality cases must include current/sports short-follow-up behavior (`今天的呢`),
+  exact/date-less event semantics, qualified direct answer without false refusal,
+  corroborated sufficient answer, old-match exclusion, matchup conflict,
+  unrelated/equivalent-unit/version/range numeric cases, source gates, verified/
+  failed page evidence, all-provider-empty, unauthenticated assist skip, early
+  stop/assist/fallback/fetch/follow-up/deadline, trusted cache and circuit-open
+  zero-cost behavior, selectors, tight evidence boundaries, natural Chinese,
+  one direct trace and proactive no-trace.
+- Mutation tests must alter observed inputs/behavior rather than simply changing
+  expected labels. They must independently catch false freshness, missing assist/
+  fallback, excess Tavily cost, source spoofing, conflicts, false refusal,
+  AI/report artifacts, non-Chinese/empty/overlong output, trace excess, privacy/
+  schema violations, duplicate padding, and network/environment side effects.
+
 ---
 
 ## Code Review Checklist

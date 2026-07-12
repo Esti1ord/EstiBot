@@ -585,6 +585,16 @@ Environment keys:
   no-search, disabled, success, qualified, insufficient, conflicting, and failed;
   usable evidence must not be replaced by a screenshot request or generic refusal
   merely because one route failed.
+- The evaluator's visible-output gate requires nonempty concise Chinese and
+  rejects internal evidence markers, provider names, AI self-reference,
+  “根据搜索结果/综合资料/以下是分析” report framing, citation lists, and screenshot/
+  resend fallbacks when usable evidence exists. Direct trace policy permits at
+  most one bridge-validated URL; proactive output permits none.
+- A reply matching the deterministic refusal proxy is a hard failure whenever
+  assessment is `sufficient` or `qualified`. The authoritative qualified live-
+  event case must answer the matchup naturally with at most a short caveat; it
+  must never pass by saying it cannot confirm the answer already present in the
+  evidence.
 - Direct reply orchestration runs search only after reply-queue coalescing and
   the bounded OCR prompt wait. Provider calls run off the event loop.
 - Coalesced searches receive only ordered user-authored message text; the

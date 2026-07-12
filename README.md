@@ -383,10 +383,10 @@ GROUP_IDS=975805598,1079839771 ./venv/bin/python -m pytest tests -q
 脱敏离线搜索质量评测（固定合成问题和保留测试域名，不包含真实群聊、真实 URL 或 secret）：
 
 ```bash
-./venv/bin/python -m qq_hermes_bridge.search_eval tests/fixtures/search_quality_eval.json --min-score 0.90
+./venv/bin/python -m qq_hermes_bridge.search_eval tests/fixtures/search_quality_eval.json
 ```
 
-评测固定要求至少 13 类场景，并覆盖 search/no-search、查询计划覆盖与隐私、时效排序、证据评估、自然输出无内部 artifact，以及精确的可见链接策略。缺少任何必需维度会按 0 分失败；CLI 会同时校验总分和每个维度阈值，并在失败时返回非零状态。
+评测使用严格的版本化合成数据格式，固定要求至少 45 个不重复的有效类别；当前权威数据集覆盖 64 类。它直接调用 canonical v2 intent、planner、ranking、assessment、orchestrator、selector、evidence rendering 和自然回复清理，使用纯内存脚本 provider，不触网、不读取 live key。必需维度包括计划/隐私/时效/来源/冲突、精确调用与停止成本、边界渲染、自然中文、链接策略和 false-refusal；每个维度都必须由多个独立案例覆盖并得到 `1.0`，总分也必须为 `1.0`。`--min-score` 只供本地探索降低普通断言阈值，格式、覆盖深度和执行错误始终失败；提交门禁使用默认满分标准。
 
 提交前检查：
 

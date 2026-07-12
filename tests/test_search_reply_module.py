@@ -280,22 +280,23 @@ def test_plain_chinese_is_preserved_and_total_cap_includes_trace():
 def test_sanitized_offline_evaluation_meets_fixed_quality_thresholds():
     result = search_eval.evaluate_file(FIXTURE)
 
-    assert result["case_count"] >= 8
-    assert result["category_count"] >= 13
+    assert result["schema_version"] == 2
+    assert result["case_count"] >= 45
+    assert result["category_count"] >= 45
     assert result["failures"] == []
-    assert result["overall"] >= 0.95
-    assert all(score >= 0.90 for score in result["scores"].values())
+    assert result["overall"] == 1.0
+    assert all(score == 1.0 for score in result["scores"].values())
+    assert result["cost"] == {"median": 1.0, "p95": 2}
 
 
 def test_offline_evaluator_fails_closed_when_required_dimensions_are_missing():
     result = search_eval.evaluate_cases([
-        {"id": "only_decision", "category": "one", "user_text": "随便聊聊", "expected_action": "answer"},
+        {
+            "id": "only_decision", "category": "one_decision", "mode": "intent",
+            "user_text": "随便聊聊", "assertions": {"action": "answer"},
+        },
     ])
 
-    assert result["scores"]["search_decision"] == 1.0
+    assert result["scores"]["intent"] == 0.0
     assert result["scores"]["assessment"] == 0.0
-    assert {item["dimension"] for item in result["failures"]} >= {
-        "case_categories",
-        "missing:assessment",
-        "missing:trace_policy",
-    }
+    assert result["failures"] == [{"case": "dataset", "dimension": "schema:case_count"}]
