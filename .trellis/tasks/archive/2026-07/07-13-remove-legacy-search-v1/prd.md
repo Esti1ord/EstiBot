@@ -84,7 +84,7 @@ already versioned previous artifact/config, not by retaining dead v1 code.
   final service is healthy v2 with canary disabled and no residual drop-ins or
   temporary runtime copies.
 - [x] Independent `trellis-check`, spec update, and implementation commit pass.
-- [ ] Journal and archive pass before the final parent audit.
+- [x] Journal and archive pass before the final parent audit.
 
 ## Deletion Audit
 
