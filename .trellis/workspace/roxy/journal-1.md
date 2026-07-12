@@ -1113,3 +1113,36 @@ Added per-route classed circuits with bounded backoff, route-wide half-open prob
 ### Next Steps
 
 - None - task complete
+
+
+## Session 34: Integrate SearchRuntime v2 facade
+
+**Date**: 2026-07-12
+**Task**: Integrate SearchRuntime v2 facade
+**Branch**: `main`
+
+### Summary
+
+Made SearchRuntime the sole v1/v2 facade with structural stack construction, selector/canary support, off-loop v2 execution, typed page/rendering, unified safe telemetry/admin, root-global compatibility, and startup rollback.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `8f94319` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
