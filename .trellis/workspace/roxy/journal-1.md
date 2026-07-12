@@ -1080,3 +1080,36 @@ Added per-route intent-aware success caches, exact provider request normalizatio
 ### Next Steps
 
 - None - task complete
+
+
+## Session 33: Add provider circuits and recovery
+
+**Date**: 2026-07-12
+**Task**: Add provider circuits and recovery
+**Branch**: `main`
+
+### Summary
+
+Added per-route classed circuits with bounded backoff, route-wide half-open probes, epoch-safe recovery, cache composition, v2 HTTP failure classification, deep response isolation, and preserved v1 behavior.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `15aada0` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
