@@ -1,0 +1,6 @@
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Audit pure ownership, no forbidden runtime/legacy/cache imports, and future runtime integration seam."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Verify budget-before-dispatch, safe terminal behavior, fault normalization, and no detail leakage."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Audit fixed allowlisted transition/cost/stop telemetry and forbidden content."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Verify adaptive provider/fetch/follow-up policy follows typed evidence gaps and privacy boundaries."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Require exhaustive fault/call/deadline/order/privacy tests and full runtime verification."}
+{"file":"docs/search-architecture-refactor-plan.md","reason":"Check every state, budget, stop, rollout, and no-cache Phase 4 contract against the approved architecture."}

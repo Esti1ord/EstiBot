@@ -78,6 +78,11 @@ provider responses.
       basic_credit_equivalent_attempts=int,  # clamped to 0..64
   )
   ```
+- Phase 4 internal `SearchTransition` values are fixed content-free enums only:
+  start; role/fetch/follow-up dispatch/admitted/failed; assessed; and fixed stop
+  states. Transition tuples are test/debug contracts, not permission to emit
+  arrays. Production telemetry continues to aggregate them into the existing
+  allowlisted stage/outcome/count/stop fields.
 - Content type:
   ```text
   text/plain; version=0.0.4; charset=utf-8
@@ -116,6 +121,11 @@ Metric contracts:
   failures before HTTP dispatch remain zero; timeout, transport, HTTP, JSON,
   shape, empty, and successful outcomes after dispatch retain one attempt. The
   v1 adapter must preserve the execution summary losslessly.
+- The plan-level orchestrator must not increment cost merely because it invoked
+  the primary provider boundary. It may aggregate only the exact canonical
+  provider execution-summary count, clamped to one per call. This preserves zero
+  for credential/config/query/endpoint failures before HTTP dispatch and one for
+  dispatched success/failure/timeout/late responses.
 - `web_search_reply_quality.false_refusal_proxy` is a boolean derived after
   visible-output cleanup. It is true only for sufficient/qualified evidence plus
   an approved deterministic refusal phrase; it never emits reply text and is not
@@ -140,6 +150,9 @@ Metric contracts:
 | Search attempt value is negative, non-numeric, or above the bound | Safely coerce and clamp to `0..64` |
 | Provider request fails before actual HTTP dispatch | Local basic credit-equivalent attempt count remains zero |
 | Provider request was dispatched and later times out | Preserve the content-free provider/query attempt count |
+| Orchestrator invokes Tavily adapter but adapter rejects before HTTP dispatch | Keep plan-level basic credit-equivalent count at zero |
+| Response is late after a dispatched Tavily request | Discard evidence but retain the bounded dispatch count |
+| Provider returns a SearchResponse subclass/forged summary | Ignore its cost metadata |
 
 ### 5. Good/Base/Bad Cases
 

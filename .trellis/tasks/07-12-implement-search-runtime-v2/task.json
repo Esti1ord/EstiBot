@@ -27,7 +27,8 @@
     "07-12-search-v2-phase3a-intent-policy",
     "07-12-search-v2-phase3b-planner",
     "07-12-search-v2-phase3c-ranking",
-    "07-12-search-v2-phase3d-assessment"
+    "07-12-search-v2-phase3d-assessment",
+    "07-12-search-v2-phase4-orchestrator"
   ],
   "parent": null,
   "relatedFiles": [],

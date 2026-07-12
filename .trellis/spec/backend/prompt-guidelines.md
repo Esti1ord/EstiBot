@@ -532,6 +532,23 @@ Environment keys:
   target date. It must reject duplicates after sanitization/case folding, never
   invent today's date, and choose a fixed purpose (`date`, `official`,
   `corroboration`, or `conflict_resolution`).
+- Phase 4 plan execution begins with one best Tavily variant. Sufficient evidence
+  stops immediately. AnySearch is authenticated and conditional: primary empty/
+  unavailable, explicit answer/source/independence gap, high-risk corroboration,
+  or qualified live evidence still eligible for corroboration. A second assist
+  call is restricted to conflict/high-risk policy.
+- The same provider role cannot consume the same query purpose twice even when
+  variant IDs differ. Extra Tavily work must match an explicit missing dimension;
+  SearXNG is used only after external routes cannot resolve the remaining gap or
+  assessment requests fallback/breadth.
+- Page verification is selective, not automatic. It may target answer-slot,
+  target-date, freshness, or claim-alignment gaps under the shared deadline. A
+  plain original-source gap goes to search assistance because the current page
+  verification record cannot establish authorship.
+- After every admitted provider/fetch stage, merge bridge-owned provenance,
+  rerank canonically, and reassess. Date/domain constraint provenance is true
+  only when the actual outbound request applied that constraint; plan hints alone
+  are insufficient.
 - Sanitization should preserve plausible public `YYYYMMDD` dates and email
   addresses to avoid unnecessary semantic loss.
 - Evidence URLs must be public HTTP(S), contain no credentials, whitespace,

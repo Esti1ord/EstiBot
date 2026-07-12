@@ -173,6 +173,23 @@ secret value is read only at call time. Canonical provider aliases are
   yields `answer_slot_mismatch`; a requested source without a bridge-computed
   original yields `source_needs_original`. Failed/unattempted page excerpts are
   ignored, and conflict bounding is deterministic rather than arrival-ordered.
+- The Phase 4 orchestrator reserves role/purpose/fetch/follow-up budget before
+  dispatch and then rechecks its guarded monotonic clock. A missing, decreasing,
+  non-finite, throwing, or deadline-exhausted clock terminates safely; no late
+  provider/page result crosses the evidence boundary.
+- Provider absence, exceptions, malformed/subclassed responses, unsafe evidence
+  URLs, empty results, and fixed provider failures preserve previously admitted
+  evidence and normalize to fixed outcomes. Exact provider timeout remains
+  `timeout`; no exception text or response content becomes a transition/error.
+- Tavily dispatch-equivalent cost is read only from an exact canonical
+  `SearchResponse`/`SearchExecutionSummary`, clamped to `0..1` per primary call,
+  and aggregated before a late response is discarded. Pre-HTTP failures stay
+  zero; arbitrary provider response subclasses and non-primary summaries cannot
+  forge cost.
+- Page verification is attempted only for answer-slot/date/freshness/claim-
+  alignment gaps that its contract can resolve. An original-source-only gap does
+  not consume fetch budget because the current verification record cannot prove
+  authorship.
 - Required direct search failure yields an uncertainty/clarification response;
   required proactive search failure yields silence.
 - Direct insufficient/conflicting evidence yields one natural uncertainty or

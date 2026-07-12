@@ -30,6 +30,12 @@ def __getattr__(name: str):
     if name == "SearchRuntime":
         from .runtime import SearchRuntime
         return SearchRuntime
+    if name in {
+        "OrchestrationResult", "PageVerifier", "SearchOrchestrator",
+        "SearchTransition", "execute_plan",
+    }:
+        from . import orchestrator
+        return getattr(orchestrator, name)
     raise AttributeError(name)
 
 __all__ = (
@@ -44,12 +50,17 @@ __all__ = (
     "SearchIntent",
     "SearchExecutionSummary",
     "SearchOutcome",
+    "OrchestrationResult",
+    "PageVerifier",
+    "SearchOrchestrator",
     "SearchRequest",
     "SearchResponse",
     "SearchRuntime",
     "SearchSubjectMemory",
     "SearchTurn",
+    "SearchTransition",
     "build_retrieval_plan",
     "classify_search_intent",
+    "execute_plan",
     "sanitize_search_query",
 )

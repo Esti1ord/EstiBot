@@ -59,17 +59,17 @@ rollback behavior.
 
 ### Phase 2 — Policy/planner/ranking/assessment extraction
 
-- [ ] Decision/follow-up policy, planning, ranking, and assessment are separated.
-- [ ] v1 deterministic behavior and full regression remain unchanged.
+- [x] Decision/follow-up policy, planning, ranking, and assessment are separated.
+- [x] v1 deterministic behavior and full regression remain unchanged.
 - [x] Search intent resolves timezone/date/risk/answer-slot semantics once.
 
 ### Phase 3 — Plan-level orchestrator v2
 
-- [ ] Bounded state machine implements Tavily-first early stopping, conditional
+- [x] Bounded state machine implements Tavily-first early stopping, conditional
   AnySearch, fallback-only SearXNG, targeted fetch, and one follow-up.
-- [ ] Budgets are consumed before dispatch and every transition terminates.
-- [ ] Tavily basic credit-equivalent median/p95 targets are testable.
-- [ ] Full provider fault matrix and call-count/deadline assertions pass.
+- [x] Budgets are consumed before dispatch and every transition terminates.
+- [x] Tavily basic credit-equivalent median/p95 targets are testable.
+- [x] Full provider fault matrix and call-count/deadline assertions pass.
 
 ### Phase 4 — Provider cache and circuits
 

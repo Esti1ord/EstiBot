@@ -31,6 +31,7 @@ qq-hermes/
 │   │   ├── planner.py        # pure typed intent -> bounded retrieval plan
 │   │   ├── ranking.py        # pure typed normalize/dedupe/rank/provenance merge
 │   │   ├── assessment.py     # pure typed sufficiency/conflict/follow-up policy
+│   │   ├── orchestrator.py   # cacheless bounded plan-level v2 state machine
 │   │   ├── compat.py         # explicit v1 adapters; removed in Phase 7
 │   │   ├── runtime.py        # v1-backed facade during migration
 │   │   └── providers/
@@ -292,6 +293,24 @@ WEB_SEARCH_RUNTIME: SearchRuntime
   source answer-slot gate; all disappear with v1. Because the five-field v1
   assessment has no `missing`/`next_action`, only this seam may reconstruct the
   historical follow-up policy needed for exact text parity.
+- `search/orchestrator.py` is the Phase 4 cacheless synchronous owner of one
+  `RetrievalPlan`: absolute deadline, budget reservation before dispatch,
+  Tavily-first early stop, conditional authenticated AnySearch, fallback-only
+  SearXNG, selective page verification, one follow-up, bridge provenance,
+  canonical rerank/reassessment, fixed transitions, and execution summary. It
+  imports no runtime/config globals, cache, prompt, legacy service, Hermes/tool/
+  skill/subprocess, or caller/session state.
+- Every `(provider role, query purpose)` is consumable at most once. A different
+  variant ID cannot repeat an exhausted purpose. SearXNG becomes eligible only
+  after external routes are empty/unavailable/exhausted or typed assessment still
+  requests fallback/breadth; provider role never changes ranking authority.
+- `SearchOrchestrator` accepts injected typed providers, monotonic clock,
+  operational date, and optional `PageVerifier`. Its repr-suppressed result may
+  contain only final typed response/assessment plus fixed `SearchTransition`
+  enums. The core has no reusable cache; Phase 5 owns cache/circuit/coalescing.
+- Production remains v1-selected until runtime/canary phases. Importing or
+  testing the Phase 4 module must not make v2 available to the selector or alter
+  root `bridge.py` monkeypatch behavior.
 - `qq_hermes_bridge.runtime.WEB_SEARCH_RUNTIME` is the one production facade
   global. Direct, proactive, subject-memory, evidence-formatting, and admin
   paths observe a root `bridge.WEB_SEARCH_RUNTIME` replacement.
@@ -321,6 +340,14 @@ WEB_SEARCH_RUNTIME: SearchRuntime
 | Page verification is failed/unattempted | Its excerpt cannot affect relevance, freshness, conflicts, or sufficiency |
 | More conflict candidates arrive than the inspection bound | Deterministic content-key selection produces the same result under reversal/shuffle |
 | Typed follow-up has no operational target date | It may request “official/latest” but must not fabricate a calendar date |
+| Deadline expires before provider dispatch | Reserve the route token, make zero provider calls, record timeout, and add zero Tavily dispatch cost |
+| Canonical Tavily fails before HTTP dispatch | Preserve its exact execution-summary cost of zero |
+| Canonical Tavily dispatched and later failed/timed out/returned late | Preserve one bounded dispatch-equivalent attempt even when evidence is discarded |
+| Same role has another variant with an already-used purpose | Do not dispatch it |
+| Preferred domains were only plan hints and not compiled into the request | Provenance records `domain_constraint_applied=False` |
+| Variant target date is absent from the actual outbound query | Provenance records `date_constraint_applied=False` |
+| Evidence lacks only `original_source` | Do not fetch a page because current `PageVerification` cannot prove originality; choose an eligible search route |
+| Provider URL contains fragment, credentials, whitespace/control encoding, malformed port, invalid/non-public host | Reject the item before provenance/ranking |
 | Contract is logged with `repr()` | Query, URL, evidence, provider key, plan ID, and caller keys are absent |
 | v1 response is round-tripped | Every public request/response/evidence/stage-summary field needed by v1 behavior is preserved |
 
@@ -332,6 +359,8 @@ WEB_SEARCH_RUNTIME: SearchRuntime
   provider-authored rank/date/page/original/provenance flags.
 - Good: assess a typed current intent only from its injected date metadata and
   create one follow-up from explicit missing dimensions.
+- Good: stop after one admitted Tavily request when assessment is sufficient;
+  use one targeted AnySearch request only when a typed gap remains.
 - Base: the default facade delegates to v1 with identical calls, cache results,
   assessments, prompt context, and visible reply behavior.
 - Bad: capture `_search_subject_memory` at facade construction, truncate raw turn
@@ -339,6 +368,9 @@ WEB_SEARCH_RUNTIME: SearchRuntime
   adapter to trusted metadata.
 - Bad: infer today inside assessment, use failed page text, inspect the first N
   arrivals for conflicts, or derive follow-up behavior again from `reason`.
+- Bad: fan every variant to every provider, count a Tavily provider invocation as
+  an HTTP dispatch, repeat `official` under another variant ID, or fetch a page
+  merely because a URL exists.
 
 ### 6. Tests Required
 
@@ -356,6 +388,10 @@ runtime seam. Assessment assertions must include zero-relevance and source-slot
 gates, missing operational dates, verified-page-only influence, deterministic
 conflict bounds, sanitized follow-up dedupe, malformed typed objects, and both
 canonical/v1 behavior plus all three named Phase 7 compatibility exceptions.
+Orchestrator assertions must cover every transition/fault permutation, exact
+timeouts and call counts, zero/one dispatched Tavily cost, role+purpose
+exhaustion, external-route exhaustion before fallback, provenance truthfulness,
+late-result discard, order invariance, and production v1 non-selection.
 
 ### 7. Wrong vs Correct
 

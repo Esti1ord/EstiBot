@@ -190,6 +190,26 @@ def level_for_score(results: dict[str, Any], score: int) -> dict[str, Any]:
   no-gate result. Canonical typed tests must prove none leaks into v2 behavior.
   The lossy five-field v1 assessment may reconstruct historical follow-up policy
   only inside compat; canonical callers must consume `missing`/`next_action`.
+- Phase 4 orchestrator tests must enumerate named state scenarios rather than
+  synthesize a desired cost ratio. Cover sufficient early stop, conditional and
+  second-assist rules, qualified corroboration, external exhaustion, fallback,
+  targeted fetch, one follow-up, partial evidence, every provider failure class,
+  exact timeout propagation, deadline races, decreasing/nonfinite clocks, and
+  terminal stop states with exact calls/transitions/counts.
+- Assert budget reservation occurs before dispatch, but Tavily cost comes only
+  from the exact canonical provider summary after actual HTTP dispatch. Required
+  cases: deadline-before-call=0, missing key/invalid endpoint/empty query=0,
+  dispatched timeout/HTTP/JSON/shape/late result=1, forged subclass summary=0.
+- Purpose exhaustion tests must prove `(role, purpose)` uniqueness across
+  different IDs and permutations. Provenance tests must reject unsafe URLs and
+  forged cache/page/rank/score/date/domain flags, prove actual query-date matching,
+  domain=false until a request compiler applies it, and retain deterministic
+  multi-route evidence under reversal/shuffle.
+- The cost fixture must contain at least 40 named stage/fault scenarios, assert
+  every scenario's actual call/cost first, then assert Tavily basic-equivalent
+  `median <= 1` and `p95 <= 2`. Include import purity, repr/privacy, malformed
+  plans/providers/fetchers/responses, v1 selector/canary non-change, full suite,
+  evaluator, service restart, health, preflight, and admin readiness.
 
 ---
 
