@@ -31,8 +31,8 @@ the parent Trellis task and active Goal may be closed.
   typed v2 architecture and natural Chinese/false-refusal/privacy contracts.
 - [x] The final audit report contains only fixed aggregate evidence and immutable
   revisions.
-- [ ] Child journal/archive and the parent clean-worktree/archive/Goal-stop atomic
-  finish run only after all preceding checks pass.
+- [x] Child journal/archive completed after all technical checks passed; the
+  parent clean-worktree/archive/Goal-stop atomic finish is now authorized.
 
 ## Safety
 
