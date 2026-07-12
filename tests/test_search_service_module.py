@@ -31,6 +31,150 @@ def test_deterministic_search_policy(text, action, reason):
     assert decision.reason == reason
 
 
+def test_tiered_provider_runs_primary_and_assist_with_distinct_bounds_and_skips_fallback():
+    calls = []
+
+    class Provider:
+        def __init__(self, name, result):
+            self.name = name
+            self.identity = (name, name)
+            self.result = result
+
+        def search(self, request):
+            calls.append((self.name, request.max_results, request.timeout_seconds))
+            return self.result
+
+    evidence = lambda title: search_service.SearchEvidence(
+        title=title, url=f"https://{title}.example.test/item", snippet="usable",
+    )
+    primary = Provider("tavily", search_service.SearchResponse(ok=True, results=(evidence("primary"),)))
+    assist = Provider("anysearch", search_service.SearchResponse(ok=True, results=(evidence("assist"),)))
+    fallback = Provider("searxng", search_service.SearchResponse(ok=True, results=(evidence("fallback"),)))
+    provider = search_service.TieredSearchProvider(
+        primary, assist, fallback, assist_max_results=6,
+    )
+
+    response = provider.search(search_service.SearchRequest("topic", max_results=20, timeout_seconds=1))
+
+    assert response.ok is True
+    assert {item.title for item in response.results} == {"primary", "assist"}
+    assert sorted((name, count) for name, count, _ in calls) == [
+        ("anysearch", 6), ("tavily", 20),
+    ]
+    assert all(0 < timeout <= 1 for _, _, timeout in calls)
+
+
+def test_tiered_provider_uses_fallback_only_after_primary_and_assist_have_no_evidence():
+    calls = []
+
+    class Provider:
+        def __init__(self, name, response):
+            self.name = name
+            self.identity = (name, name)
+            self.response = response
+
+        def search(self, request):
+            calls.append(self.name)
+            return self.response
+
+    failed = search_service.SearchResponse(ok=False, error_type="authentication_required")
+    fallback_result = search_service.SearchResponse(ok=True, results=(
+        search_service.SearchEvidence(
+            title="local", url="https://local.example.test/item", snippet="usable",
+        ),
+    ))
+    provider = search_service.TieredSearchProvider(
+        Provider("tavily", search_service.SearchResponse(ok=False, error_type="http_error")),
+        Provider("anysearch", failed),
+        Provider("searxng", fallback_result),
+    )
+
+    response = provider.search(search_service.SearchRequest("topic", timeout_seconds=1))
+
+    assert response.ok is True
+    assert [item.title for item in response.results] == ["local"]
+    assert calls.count("tavily") == calls.count("anysearch") == calls.count("searxng") == 1
+
+
+@pytest.mark.parametrize("successful_role", ["tavily", "anysearch"])
+def test_tiered_provider_keeps_partial_success_in_both_directions(successful_role):
+    calls = []
+
+    class Provider:
+        def __init__(self, name):
+            self.name = name
+            self.identity = (name, name)
+
+        def search(self, request):
+            calls.append(self.name)
+            if self.name != successful_role:
+                return search_service.SearchResponse(ok=False, error_type="http_error")
+            return search_service.SearchResponse(ok=True, results=(
+                search_service.SearchEvidence(
+                    title=self.name,
+                    url=f"https://{self.name}.example.test/item",
+                    snippet="usable",
+                ),
+            ))
+
+    class Fallback:
+        name = "searxng"
+        identity = ("searxng", "local")
+
+        def search(self, request):
+            raise AssertionError("fallback must not run after either active role succeeds")
+
+    provider = search_service.TieredSearchProvider(
+        Provider("tavily"), Provider("anysearch"), Fallback(),
+    )
+
+    response = provider.search(search_service.SearchRequest("topic", timeout_seconds=1))
+
+    assert response.ok is True
+    assert [item.title for item in response.results] == [successful_role]
+    assert sorted(calls) == ["anysearch", "tavily"]
+
+
+def test_tiered_provider_shares_deadline_and_reaps_role_threads():
+    seen_timeouts = []
+
+    class SlowProvider:
+        def __init__(self, name):
+            self.name = name
+            self.identity = (name, name)
+
+        def search(self, request):
+            seen_timeouts.append(request.timeout_seconds)
+            time.sleep(request.timeout_seconds)
+            return search_service.SearchResponse(ok=False, error_type="timeout")
+
+    provider = search_service.TieredSearchProvider(
+        SlowProvider("tavily"), SlowProvider("anysearch"),
+    )
+    started = time.monotonic()
+    response = provider.search(search_service.SearchRequest("topic", timeout_seconds=0.08))
+    elapsed = time.monotonic() - started
+
+    assert response == search_service.SearchResponse(ok=False, error_type="timeout")
+    assert 0.06 <= elapsed < 0.2
+    assert len(seen_timeouts) == 2
+    assert all(0 < timeout <= 0.08 for timeout in seen_timeouts)
+    assert not any(thread.name.startswith("web-search-tier") for thread in threading.enumerate())
+
+
+def test_tiered_provider_deduplicates_route_identity_across_roles():
+    class Provider:
+        name = "same"
+        identity = ("same", "route")
+
+        def search(self, request):
+            raise AssertionError("not needed")
+
+    provider = search_service.TieredSearchProvider(Provider(), Provider(), Provider())
+
+    assert provider.provider_count == 1
+
+
 def test_explicit_search_directive_is_not_sent_as_part_of_the_subject():
     assert search_service.decide_search("帮我搜一下 OpenAI 最新消息").query == "OpenAI 最新消息"
     assert search_service.decide_search("search for python programming language").query == "python programming language"

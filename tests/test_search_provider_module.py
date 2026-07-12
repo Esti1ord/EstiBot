@@ -278,6 +278,47 @@ def test_anysearch_operator_key_bypasses_anonymous_authentication_circuit(monkey
     assert "ak_PROVIDER_VALUE_MUST_NOT_BE_USED" not in repr(provider.__dict__)
 
 
+def test_tiered_route_does_not_retry_anysearch_after_authentication_circuit(monkeypatch):
+    monkeypatch.delenv("ANYSEARCH_TEST_KEY", raising=False)
+    requests = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(request)
+        return httpx.Response(200, json={"result": {"content": [{
+            "type": "text",
+            "text": "registration_status: created\nAPI Key: discarded\nUsername: discarded\nPassword: discarded",
+        }]}})
+
+    assist = search_provider.AnySearchProvider(
+        enabled_config(), transport=httpx.MockTransport(handler),
+    )
+
+    class FailedPrimary:
+        name = "tavily"
+        identity = ("tavily", "failed")
+
+        def search(self, request):
+            return search_service.SearchResponse(ok=False, error_type="http_error")
+
+    class Fallback:
+        name = "searxng"
+        identity = ("searxng", "local")
+
+        def search(self, request):
+            return search_service.SearchResponse(ok=True, results=(
+                search_service.SearchEvidence(
+                    title="local", url="https://local.example.test/item", snippet="usable",
+                ),
+            ))
+
+    tiered = search_service.TieredSearchProvider(FailedPrimary(), assist, Fallback())
+
+    assert tiered.search(search_service.SearchRequest("first public topic")).ok is True
+    assert tiered.search(search_service.SearchRequest("second public topic")).ok is True
+    assert len(requests) == 1
+    assert assist.runtime_health == "authentication_required"
+
+
 def test_anysearch_authentication_detection_requires_multiple_markers_and_no_results():
     normal_markdown = """## Search Results
 
@@ -404,6 +445,13 @@ def test_search_config_loads_safe_defaults_and_bounds(monkeypatch):
         "WEB_SEARCH_SECONDARY_PROVIDER",
         "WEB_SEARCH_SECONDARY_ENDPOINT",
         "WEB_SEARCH_SECONDARY_API_KEY_ENV",
+        "WEB_SEARCH_ASSIST_PROVIDER",
+        "WEB_SEARCH_ASSIST_ENDPOINT",
+        "WEB_SEARCH_ASSIST_API_KEY_ENV",
+        "WEB_SEARCH_ASSIST_CANDIDATE_RESULTS",
+        "WEB_SEARCH_FALLBACK_PROVIDER",
+        "WEB_SEARCH_FALLBACK_ENDPOINT",
+        "WEB_SEARCH_FALLBACK_API_KEY_ENV",
         "WEB_SEARCH_TIMEOUT_SECONDS",
         "WEB_SEARCH_MAX_RESULTS",
         "WEB_SEARCH_CANDIDATE_RESULTS",
@@ -422,6 +470,8 @@ def test_search_config_loads_safe_defaults_and_bounds(monkeypatch):
     assert default.endpoint == "https://api.anysearch.com/mcp"
     assert default.api_key_env == "ANYSEARCH_API_KEY"
     assert default.secondary is None
+    assert default.fallback is None
+    assert default.assist_candidate_results == 8
     assert default.candidate_results == 20
     assert default.page_fetch_enabled is False
     assert default.page_fetch_max_pages == 3
@@ -453,6 +503,11 @@ def test_search_config_loads_safe_defaults_and_bounds(monkeypatch):
 
 
 def test_search_config_supports_explicit_primary_and_optional_secondary(monkeypatch):
+    for key in (
+        "WEB_SEARCH_ASSIST_PROVIDER", "WEB_SEARCH_ASSIST_ENDPOINT", "WEB_SEARCH_ASSIST_API_KEY_ENV",
+        "WEB_SEARCH_FALLBACK_PROVIDER", "WEB_SEARCH_FALLBACK_ENDPOINT", "WEB_SEARCH_FALLBACK_API_KEY_ENV",
+    ):
+        monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("WEB_SEARCH_PRIMARY_PROVIDER", "anysearch")
     monkeypatch.setenv("WEB_SEARCH_PRIMARY_ENDPOINT", "https://primary.example.test/mcp")
     monkeypatch.setenv("WEB_SEARCH_PRIMARY_API_KEY_ENV", "PRIMARY_SEARCH_KEY")
@@ -473,6 +528,85 @@ def test_search_config_supports_explicit_primary_and_optional_secondary(monkeypa
         api_key_env="SECONDARY_SEARCH_KEY",
     )
     assert search_provider.configured_search_provider_count(config) == 2
+
+
+def test_search_config_supports_explicit_assist_and_fallback_roles(monkeypatch):
+    monkeypatch.setenv("WEB_SEARCH_PRIMARY_PROVIDER", "tavily")
+    monkeypatch.delenv("WEB_SEARCH_PRIMARY_ENDPOINT", raising=False)
+    monkeypatch.delenv("WEB_SEARCH_PRIMARY_API_KEY_ENV", raising=False)
+    monkeypatch.setenv("WEB_SEARCH_ASSIST_PROVIDER", "anysearch")
+    monkeypatch.setenv("WEB_SEARCH_ASSIST_ENDPOINT", "https://assist.example.test/mcp")
+    monkeypatch.setenv("WEB_SEARCH_ASSIST_API_KEY_ENV", "ANYSEARCH_API_KEY")
+    monkeypatch.setenv("WEB_SEARCH_FALLBACK_PROVIDER", "searxng")
+    monkeypatch.setenv("WEB_SEARCH_FALLBACK_ENDPOINT", "http://127.0.0.1:18888/search")
+    monkeypatch.setenv("WEB_SEARCH_FALLBACK_API_KEY_ENV", "")
+    monkeypatch.setenv("WEB_SEARCH_ASSIST_CANDIDATE_RESULTS", "7")
+
+    config = search_config.load_search_config()
+
+    assert config.primary.name == "tavily"
+    assert config.assist == search_config.SearchProviderConfig(
+        name="anysearch", endpoint="https://assist.example.test/mcp", api_key_env="ANYSEARCH_API_KEY",
+    )
+    assert config.secondary == config.assist
+    assert config.fallback == search_config.SearchProviderConfig(
+        name="searxng", endpoint="http://127.0.0.1:18888/search", api_key_env="",
+    )
+    assert config.assist_candidate_results == 7
+    assert search_provider.configured_search_provider_count(config) == 3
+
+
+def test_explicit_assist_keys_take_precedence_over_legacy_secondary(monkeypatch):
+    monkeypatch.setenv("WEB_SEARCH_ASSIST_PROVIDER", "anysearch")
+    monkeypatch.setenv("WEB_SEARCH_ASSIST_ENDPOINT", "https://assist.example.test/mcp")
+    monkeypatch.setenv("WEB_SEARCH_SECONDARY_PROVIDER", "searxng")
+    monkeypatch.setenv("WEB_SEARCH_SECONDARY_ENDPOINT", "http://127.0.0.1:18888/search")
+
+    config = search_config.load_search_config()
+
+    assert config.assist is not None
+    assert config.assist.name == "anysearch"
+
+
+def test_duplicate_fallback_route_is_not_counted_or_built_twice():
+    route = search_config.SearchProviderConfig(
+        name="searxng", endpoint="http://127.0.0.1:18888/search", api_key_env="",
+    )
+    config = enabled_config(primary=route, fallback=route)
+
+    provider = search_provider.build_search_provider(config)
+
+    assert provider.provider_count == 1
+    assert search_provider.configured_search_provider_count(config) == 1
+    assert search_provider.search_provider_route_status(
+        config, config.fallback, role="fallback",
+    ) == {"configured": False, "ready": False, "health": "unknown"}
+
+
+def test_duplicate_fallback_status_does_not_inherit_primary_runtime_health(monkeypatch):
+    route = search_config.SearchProviderConfig(
+        name="searxng", endpoint="http://127.0.0.1:18888/search", api_key_env="",
+    )
+    config = enabled_config(primary=route, fallback=route)
+    provider = search_provider.build_search_provider(config)
+
+    monkeypatch.setattr(
+        provider._primary,
+        "search",
+        lambda request: search_service.SearchResponse(ok=True, results=(
+            search_service.SearchEvidence(
+                title="local", url="https://local.example.test/item", snippet="usable",
+            ),
+        )),
+    )
+    provider._primary._runtime_health = "available"
+
+    assert search_provider.search_provider_route_status(
+        config, config.primary, role="primary", provider=provider,
+    )["health"] == "available"
+    assert search_provider.search_provider_route_status(
+        config, config.fallback, role="fallback", provider=provider,
+    ) == {"configured": False, "ready": False, "health": "unknown"}
 
 
 def test_searxng_normalizer_preserves_deep_candidate_recall():
@@ -500,6 +634,12 @@ def test_non_anysearch_primary_requires_its_own_endpoint_and_does_not_inherit_an
         "WEB_SEARCH_SECONDARY_PROVIDER",
         "WEB_SEARCH_SECONDARY_ENDPOINT",
         "WEB_SEARCH_SECONDARY_API_KEY_ENV",
+        "WEB_SEARCH_ASSIST_PROVIDER",
+        "WEB_SEARCH_ASSIST_ENDPOINT",
+        "WEB_SEARCH_ASSIST_API_KEY_ENV",
+        "WEB_SEARCH_FALLBACK_PROVIDER",
+        "WEB_SEARCH_FALLBACK_ENDPOINT",
+        "WEB_SEARCH_FALLBACK_API_KEY_ENV",
     ):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv("WEB_SEARCH_ENABLED", "true")

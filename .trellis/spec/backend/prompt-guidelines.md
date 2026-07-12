@@ -61,6 +61,10 @@ class TavilyProvider:
     name = "tavily"
     def search(self, request: SearchRequest) -> SearchResponse: ...
 
+class TieredSearchProvider:
+    def __init__(self, primary, assist=None, fallback=None, *, assist_max_results: int = 8): ...
+    def search(self, request: SearchRequest) -> SearchResponse: ...
+
 class SearchSubjectMemory:
     def resolve(self, group_key: object, user_key: object, text: object) -> tuple[str, bool]: ...
     def remember(self, group_key: object, user_key: object, text: object) -> bool: ...
@@ -77,12 +81,17 @@ Environment keys:
 | Key | Default | Contract |
 |---|---:|---|
 | `WEB_SEARCH_ENABLED` | `false` | Search remains off until explicitly enabled |
-| `WEB_SEARCH_PRIMARY_PROVIDER` | `anysearch` | Primary low-cardinality provider identifier |
-| `WEB_SEARCH_PRIMARY_ENDPOINT` | AnySearch MCP endpoint | Must be a public HTTP(S) endpoint |
-| `WEB_SEARCH_PRIMARY_API_KEY_ENV` | `ANYSEARCH_API_KEY` | Environment-variable name, never a secret value |
-| `WEB_SEARCH_SECONDARY_PROVIDER` | empty | Optional independent provider; `searxng` and `tavily` are supported |
-| `WEB_SEARCH_SECONDARY_ENDPOINT` | empty | Public provider endpoint when enabled |
-| `WEB_SEARCH_SECONDARY_API_KEY_ENV` | empty | Optional environment-variable name, never a secret value |
+| `WEB_SEARCH_PRIMARY_PROVIDER` | `anysearch` | Full-recall primary provider identifier; new deployments use Tavily |
+| `WEB_SEARCH_PRIMARY_ENDPOINT` | provider default | Provider endpoint under its adapter validation rules |
+| `WEB_SEARCH_PRIMARY_API_KEY_ENV` | provider default | Environment-variable name, never a secret value |
+| `WEB_SEARCH_ASSIST_PROVIDER` | empty | Concurrent smaller-recall auxiliary provider |
+| `WEB_SEARCH_ASSIST_ENDPOINT` | empty | Assist endpoint under provider validation rules |
+| `WEB_SEARCH_ASSIST_API_KEY_ENV` | empty | Optional environment-variable name, never a secret value |
+| `WEB_SEARCH_ASSIST_CANDIDATE_RESULTS` | `8` | Assist recall bound, bounded to 1–20 |
+| `WEB_SEARCH_FALLBACK_PROVIDER` | empty | Route called only after primary and assist both miss |
+| `WEB_SEARCH_FALLBACK_ENDPOINT` | empty | Fallback endpoint under provider validation rules |
+| `WEB_SEARCH_FALLBACK_API_KEY_ENV` | empty | Optional environment-variable name, never a secret value |
+| `WEB_SEARCH_SECONDARY_*` | empty | Compatibility aliases for the assist route |
 | `WEB_SEARCH_TIMEOUT_SECONDS` | `8` | One overall SearchPlan wall-clock budget, bounded to 1–60 seconds |
 | `WEB_SEARCH_CANDIDATE_RESULTS` | `20` | Per-query provider recall bound, bounded to 10–50 candidates before unified ranking |
 | `WEB_SEARCH_MAX_RESULTS` | `5` | Final prompt evidence bound, bounded to 1–10 results |
@@ -94,9 +103,14 @@ Environment keys:
 | `WEB_SEARCH_PAGE_FETCH_MAX_EXCERPT_CHARS` | `1200` | Bounded query-relevant plain-text excerpt |
 
 - Legacy single-route keys may populate the primary route only when an explicit
-  primary provider is not selected. A non-AnySearch primary never inherits the
-  AnySearch endpoint or API-key env defaults, and an exact duplicate secondary
-  route is neither called twice nor reported as an additional ready provider.
+  primary provider is not selected; legacy secondary keys populate assist only
+  when no explicit assist key is present. A non-AnySearch primary never inherits
+  AnySearch defaults. Exact route identities are deduplicated across all roles.
+- Primary and assist run concurrently under one per-request remaining deadline.
+  Primary receives the full candidate request and assist receives the smaller
+  assist bound. Either partial success is usable. Fallback runs only if neither
+  returns usable evidence and receives only the remaining deadline. Candidates
+  from every successful role enter the same provider-neutral ranking pipeline.
 - A SearXNG route may explicitly use only the literal loopback endpoints
   `127.0.0.1` or `::1` for the repository-provided local deployment. Obscure
   numeric loopback forms, `localhost`, private LAN addresses, credentials, and
@@ -306,6 +320,8 @@ Environment keys:
   natural reservation.
 - Good: read `TAVILY_API` at call time, send it only to the exact official HTTPS
   Search endpoint, and merge normalized results with SearXNG evidence.
+- Good: merge Tavily primary and bounded AnySearch assist evidence, while leaving
+  SearXNG untouched; invoke SearXNG once only when both active roles miss.
 - Base: AnySearch returns its live Markdown result shape; the provider parses
   `### n. title`, `- **URL**:`, and bounded summary text.
 - Bad: pass a full prompt, event dict, QQ ID, CQ message, or complete recent
@@ -314,6 +330,8 @@ Environment keys:
   page as proof of today's final.
 - Bad: send a vendor Bearer key to a merely public configurable endpoint, or
   retain Tavily-generated answers/raw content in bridge evidence.
+- Bad: call the fallback on every query, give assist the full primary recall
+  budget, or count a duplicate role as another configured/healthy provider.
 
 ### 6. Tests Required
 
@@ -336,7 +354,8 @@ Environment keys:
   authenticated/anonymous modes, live Markdown response parsing, structured
   response parsing, SearXNG JSON shape, Tavily result-only REST shape/topic/depth,
   Tavily key/rate/quota/transport/JSON/shape failures, deduplication, unsafe
-  URL/endpoint rejection, bounded primary/secondary config, and all safe error
+  URL/endpoint rejection, bounded primary/assist/fallback config, tier deadline,
+  fallback-on-total-miss, route identity deduplication, and all safe error
   categories.
 - Direct integration tests must cover required search, no-search, privacy-safe
   coalesced input, disabled/failure fallback, evidence prompt-injection
@@ -388,6 +407,26 @@ For Tavily credential routing:
 ```python
 endpoint = _valid_endpoint(configured_endpoint)
 client.post(endpoint, headers={"Authorization": f"Bearer {api_key}"})
+```
+
+For provider roles:
+
+#### Wrong
+
+```python
+# Three unordered peers make fallback traffic mandatory and erase role intent.
+provider = EnsembleSearchProvider((tavily, anysearch, searxng))
+```
+
+#### Correct
+
+```python
+provider = TieredSearchProvider(
+    tavily,
+    anysearch,
+    searxng,
+    assist_max_results=8,
+)
 ```
 
 #### Correct

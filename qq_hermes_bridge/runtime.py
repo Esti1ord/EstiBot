@@ -4424,6 +4424,18 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
                 is_secondary=True,
                 provider=WEB_SEARCH_PROVIDER,
             ),
+            "assist": search_provider.search_provider_route_status(
+                WEB_SEARCH_CONFIG,
+                WEB_SEARCH_CONFIG.assist,
+                role="assist",
+                provider=WEB_SEARCH_PROVIDER,
+            ),
+            "fallback": search_provider.search_provider_route_status(
+                WEB_SEARCH_CONFIG,
+                WEB_SEARCH_CONFIG.fallback,
+                role="fallback",
+                provider=WEB_SEARCH_PROVIDER,
+            ),
             "page_fetch": {
                 "enabled": WEB_SEARCH_CONFIG.page_fetch_enabled,
                 "configured": True,

@@ -78,10 +78,11 @@ secret value is read only at call time. Canonical provider aliases are
 - Partial plan success is usable. If every query fails or misses the common
   deadline, return one fixed safe error type; never include a query, URL, plan,
   response body, or raw exception detail.
-- Each query may fan out to independently configured AnySearch, SearXNG, or
-  Tavily routes under the same remaining deadline. Partial provider success is
-  usable; provider workers are reaped and do not multiply the overall SearchPlan
-  budget.
+- Each query runs its primary and smaller-recall assist routes concurrently under
+  the same remaining deadline. Partial success is usable. The fallback route is
+  called only when both return no usable evidence and only with the remaining
+  deadline. Route identities are deduplicated across roles; provider workers are
+  reaped and do not multiply the overall SearchPlan budget.
 - An AnySearch account-onboarding/credential response is not evidence. Recognize
   only its fixed multi-label structure when no normal results are present, discard
   every returned value, and map it to `authentication_required`. Never log, retain,

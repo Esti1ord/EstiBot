@@ -29,6 +29,8 @@ class SearchConfig:
     max_results: int
     cache_ttl_seconds: float
     candidate_results: int = 20
+    assist_candidate_results: int = 8
+    fallback: SearchProviderConfig | None = None
     page_fetch_enabled: bool = False
     page_fetch_max_pages: int = 3
     page_fetch_max_redirects: int = 3
@@ -47,6 +49,12 @@ class SearchConfig:
     @property
     def api_key_env(self) -> str:
         return self.primary.api_key_env
+
+    @property
+    def assist(self) -> SearchProviderConfig | None:
+        """Explicit role view; ``secondary`` remains the compatibility name."""
+        return self.secondary
+
 
 def _bounded_int(value: object, *, default: int, minimum: int, maximum: int) -> int:
     try:
@@ -99,15 +107,30 @@ def load_search_config() -> SearchConfig:
             primary_api_key_env = "TAVILY_API"
         else:
             primary_api_key_env = ""
-    secondary_name = str(os.getenv("WEB_SEARCH_SECONDARY_PROVIDER", "") or "").strip().lower()
-    secondary_endpoint = str(os.getenv("WEB_SEARCH_SECONDARY_ENDPOINT", "") or "").strip()
-    secondary_api_key_env = str(os.getenv("WEB_SEARCH_SECONDARY_API_KEY_ENV", "") or "").strip()
+    assist_explicit = any(os.getenv(key) is not None for key in (
+        "WEB_SEARCH_ASSIST_PROVIDER", "WEB_SEARCH_ASSIST_ENDPOINT", "WEB_SEARCH_ASSIST_API_KEY_ENV",
+    ))
+    assist_prefix = "WEB_SEARCH_ASSIST" if assist_explicit else "WEB_SEARCH_SECONDARY"
+    secondary_name = str(os.getenv(f"{assist_prefix}_PROVIDER", "") or "").strip().lower()
+    secondary_endpoint = str(os.getenv(f"{assist_prefix}_ENDPOINT", "") or "").strip()
+    secondary_api_key_env = str(os.getenv(f"{assist_prefix}_API_KEY_ENV", "") or "").strip()
     secondary = None
     if secondary_name or secondary_endpoint:
         secondary = SearchProviderConfig(
             name=secondary_name,
             endpoint=secondary_endpoint,
             api_key_env=secondary_api_key_env,
+            enabled=True,
+        )
+    fallback_name = str(os.getenv("WEB_SEARCH_FALLBACK_PROVIDER", "") or "").strip().lower()
+    fallback_endpoint = str(os.getenv("WEB_SEARCH_FALLBACK_ENDPOINT", "") or "").strip()
+    fallback_api_key_env = str(os.getenv("WEB_SEARCH_FALLBACK_API_KEY_ENV", "") or "").strip()
+    fallback = None
+    if fallback_name or fallback_endpoint:
+        fallback = SearchProviderConfig(
+            name=fallback_name,
+            endpoint=fallback_endpoint,
+            api_key_env=fallback_api_key_env,
             enabled=True,
         )
     return SearchConfig(
@@ -128,6 +151,13 @@ def load_search_config() -> SearchConfig:
             minimum=10,
             maximum=50,
         ),
+        assist_candidate_results=_bounded_int(
+            os.getenv("WEB_SEARCH_ASSIST_CANDIDATE_RESULTS", "8"),
+            default=8,
+            minimum=1,
+            maximum=20,
+        ),
+        fallback=fallback,
         page_fetch_enabled=config_utils.parse_bool(os.getenv("WEB_SEARCH_PAGE_FETCH_ENABLED", "false")),
         page_fetch_max_pages=_bounded_int(os.getenv("WEB_SEARCH_PAGE_FETCH_MAX_PAGES", "3"), default=3, minimum=2, maximum=4),
         page_fetch_max_redirects=_bounded_int(os.getenv("WEB_SEARCH_PAGE_FETCH_MAX_REDIRECTS", "3"), default=3, minimum=0, maximum=5),

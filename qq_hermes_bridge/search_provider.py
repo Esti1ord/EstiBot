@@ -16,11 +16,11 @@ import httpx
 
 from .search_config import DEFAULT_TAVILY_ENDPOINT, SearchConfig, SearchProviderConfig
 from .search_service import (
-    EnsembleSearchProvider,
     SearchEvidence,
     SearchProvider,
     SearchRequest,
     SearchResponse,
+    TieredSearchProvider,
     normalize_search_category,
     sanitize_search_query,
 )
@@ -838,18 +838,24 @@ class SearxngProvider:
 
 
 def build_search_provider(config: SearchConfig) -> SearchProvider:
-    """Build a provider-neutral ensemble from configured public HTTP routes."""
-    providers: list[SearchProvider] = []
-    for route in (config.primary, config.secondary):
+    """Build bridge-owned primary/assist/fallback search routing."""
+    def build(route: SearchProviderConfig | None) -> SearchProvider | None:
         if route is None or not route.enabled:
-            continue
+            return None
         if route.name == AnySearchProvider.name:
-            providers.append(AnySearchProvider(config, route=route))
-        elif route.name == TavilyProvider.name:
-            providers.append(TavilyProvider(config, route=route))
-        elif route.name == SearxngProvider.name:
-            providers.append(SearxngProvider(config, route=route))
-    return EnsembleSearchProvider(providers)
+            return AnySearchProvider(config, route=route)
+        if route.name == TavilyProvider.name:
+            return TavilyProvider(config, route=route)
+        if route.name == SearxngProvider.name:
+            return SearxngProvider(config, route=route)
+        return None
+
+    return TieredSearchProvider(
+        build(config.primary),
+        build(config.assist),
+        build(config.fallback),
+        assist_max_results=config.assist_candidate_results,
+    )
 
 
 def search_provider_route_status(
@@ -857,6 +863,7 @@ def search_provider_route_status(
     route: SearchProviderConfig | None,
     *,
     is_secondary: bool = False,
+    role: str = "",
     provider: SearchProvider | None = None,
 ) -> dict[str, object]:
     if route is None:
@@ -879,31 +886,37 @@ def search_provider_route_status(
         and env_name_valid
         and (not requires_api_key or route.api_key_env)
     )
-    if configured and is_secondary:
-        primary_identity = (
-            config.primary.name,
-            (
-                _valid_tavily_endpoint(config.primary.endpoint)
-                if config.primary.name == TavilyProvider.name
-                else _valid_endpoint(
-                    config.primary.endpoint,
-                    allow_loopback=config.primary.name == SearxngProvider.name,
-                )
-            ).casefold(),
-        )
+    if configured and (is_secondary or role in {"assist", "fallback"}):
+        earlier_routes = (config.primary,) if role != "fallback" else (config.primary, config.assist)
         route_identity = (route.name, endpoint.casefold())
-        if route_identity == primary_identity:
-            configured = False
+        for earlier in earlier_routes:
+            if earlier is None:
+                continue
+            earlier_endpoint = (
+                _valid_tavily_endpoint(earlier.endpoint)
+                if earlier.name == TavilyProvider.name
+                else _valid_endpoint(
+                    earlier.endpoint,
+                    allow_loopback=earlier.name == SearxngProvider.name,
+                )
+            )
+            if earlier_endpoint and route_identity == (earlier.name, earlier_endpoint.casefold()):
+                configured = False
+                break
     health = "unknown"
-    health_for_route = getattr(provider, "runtime_health_for_route", None)
-    if callable(health_for_route):
-        candidate = health_for_route(route)
-        if candidate in {"unknown", "available", "unavailable", "authentication_required"}:
-            health = candidate
-    elif getattr(provider, "route_config", None) == route:
-        candidate = str(getattr(provider, "runtime_health", "unknown") or "unknown")
-        if candidate in {"unknown", "available", "unavailable", "authentication_required"}:
-            health = candidate
+    # A duplicate or otherwise invalid role is not an active route. Do not let
+    # dataclass equality make it inherit the health of an earlier role that was
+    # actually built and called.
+    if configured:
+        health_for_route = getattr(provider, "runtime_health_for_route", None)
+        if callable(health_for_route):
+            candidate = health_for_route(route)
+            if candidate in {"unknown", "available", "unavailable", "authentication_required"}:
+                health = candidate
+        elif getattr(provider, "route_config", None) == route:
+            candidate = str(getattr(provider, "runtime_health", "unknown") or "unknown")
+            if candidate in {"unknown", "available", "unavailable", "authentication_required"}:
+                health = candidate
     return {
         "configured": configured,
         "ready": bool(
@@ -921,9 +934,9 @@ def search_provider_route_status(
 
 def configured_search_provider_count(config: SearchConfig) -> int:
     identities: set[tuple[str, str]] = set()
-    for index, route in enumerate((config.primary, config.secondary)):
+    for role, route in (("primary", config.primary), ("assist", config.assist), ("fallback", config.fallback)):
         if (
-            not search_provider_route_status(config, route, is_secondary=index == 1)["configured"]
+            not search_provider_route_status(config, route, role=role)["configured"]
             or route is None
         ):
             continue

@@ -190,17 +190,19 @@ def test_admin_state_json_shape_includes_runtime_model_and_context_overview():
     assert state["model_routing"]["direct_strong"]["triggered_by"] == ["reply_to_bot", "media_context"]
     assert state["model_routing"]["selected_group"]["model"] == "deepseekv4flash"
     assert set(state["web_search"]) == {
-        "enabled", "provider_count", "primary", "secondary", "page_fetch",
+        "enabled", "provider_count", "primary", "secondary", "assist", "fallback", "page_fetch",
     }
     assert set(state["web_search"]["page_fetch"]) == {
         "enabled", "configured", "ready", "max_page_count",
     }
     assert set(state["web_search"]["primary"]) == {"configured", "ready", "health"}
     assert set(state["web_search"]["secondary"]) == {"configured", "ready", "health"}
+    assert set(state["web_search"]["assist"]) == {"configured", "ready", "health"}
+    assert set(state["web_search"]["fallback"]) == {"configured", "ready", "health"}
     assert state["web_search"]["primary"]["health"] in {
         "unknown", "available", "unavailable", "authentication_required",
     }
-    assert state["web_search"]["provider_count"] in {1, 2}
+    assert state["web_search"]["provider_count"] in {1, 2, 3}
     assert state["safety"]["raw_chat_hidden"] is True
     assert state["safety"]["prompt_text_hidden"] is True
     assert state["prompt_composition"] == state["context_composition"]

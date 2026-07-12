@@ -1,0 +1,5 @@
+{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `python3 .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Provider tier failures, credential handling, and partial success"}
+{"file": ".trellis/spec/backend/logging-guidelines.md", "reason": "Content-safe multi-provider observability"}
+{"file": ".trellis/spec/backend/prompt-guidelines.md", "reason": "Search configuration, provider, and evidence-boundary contracts"}
+{"file": ".trellis/tasks/07-12-tavily-primary-anysearch-assist/research/anysearch-skill-vs-provider.md", "reason": "Selected independent direct-provider architecture"}

@@ -248,6 +248,160 @@ class EnsembleSearchProvider:
         return SearchResponse(ok=False, error_type=error_type)
 
 
+class TieredSearchProvider:
+    """Run primary and assist together, reserving fallback for total misses."""
+
+    name = "tiered"
+
+    def __init__(
+        self,
+        primary: SearchProvider | None,
+        assist: SearchProvider | None = None,
+        fallback: SearchProvider | None = None,
+        *,
+        assist_max_results: int = 8,
+    ) -> None:
+        seen: set[object] = set()
+
+        def unique(provider: SearchProvider | None) -> SearchProvider | None:
+            if provider is None:
+                return None
+            identity = getattr(provider, "identity", None)
+            try:
+                if identity is not None and identity in seen:
+                    return None
+                if identity is not None:
+                    seen.add(identity)
+            except TypeError:
+                pass
+            return provider
+
+        self._primary = unique(primary)
+        self._assist = unique(assist)
+        self._fallback = unique(fallback)
+        self._assist_max_results = max(1, min(20, int(assist_max_results or 1)))
+
+    @property
+    def provider_count(self) -> int:
+        return sum(provider is not None for provider in (
+            self._primary, self._assist, self._fallback,
+        ))
+
+    def runtime_health_for_route(self, route: object) -> str:
+        for provider in (self._primary, self._assist, self._fallback):
+            if provider is not None and getattr(provider, "route_config", None) == route:
+                health = str(getattr(provider, "runtime_health", "unknown") or "unknown")
+                return health if health in {
+                    "unknown", "available", "unavailable", "authentication_required",
+                } else "unknown"
+        return "unknown"
+
+    @staticmethod
+    def _call(
+        provider: SearchProvider,
+        request: SearchRequest,
+        deadline: float,
+        max_results: int,
+    ) -> SearchResponse:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return SearchResponse(ok=False, error_type="timeout")
+        bounded = replace(
+            request,
+            timeout_seconds=max(0.001, remaining),
+            max_results=max(1, max_results),
+        )
+        try:
+            response = provider.search(bounded)
+        except Exception:
+            return SearchResponse(ok=False, error_type="internal_error")
+        if not isinstance(response, SearchResponse):
+            return SearchResponse(ok=False, error_type="internal_error")
+        if response.ok and not response.results:
+            return SearchResponse(ok=False, error_type="empty_results")
+        return response
+
+    @staticmethod
+    def _merge(
+        calls: Sequence[tuple[SearchProvider, SearchResponse]],
+    ) -> SearchResponse | None:
+        merged: list[SearchEvidence] = []
+        all_cached = True
+        for provider, response in calls:
+            if not response.ok:
+                continue
+            all_cached = all_cached and response.cached
+            provider_id = _safe_provider_id(getattr(provider, "name", "unknown"))
+            for rank, item in enumerate(response.results, start=1):
+                if not isinstance(item, SearchEvidence):
+                    continue
+                merged.append(replace(
+                    item,
+                    provider_ids=tuple(dict.fromkeys((*item.provider_ids, provider_id))),
+                    provider_rank=item.provider_rank or rank,
+                ))
+        if not merged:
+            return None
+        return SearchResponse(ok=True, results=tuple(merged), cached=all_cached)
+
+    def search(self, request: SearchRequest) -> SearchResponse:
+        active = tuple(provider for provider in (self._primary, self._assist) if provider is not None)
+        if not active and self._fallback is None:
+            return SearchResponse(ok=False, error_type="unsupported_provider")
+        budget = _bounded_request_timeout(request.timeout_seconds)
+        deadline = time.monotonic() + budget
+        calls: list[tuple[SearchProvider, SearchResponse]] = []
+        if active:
+            with ThreadPoolExecutor(
+                max_workers=len(active), thread_name_prefix="web-search-tier",
+            ) as executor:
+                futures: list[tuple[SearchProvider, Future[SearchResponse]]] = []
+                for provider in active:
+                    max_results = (
+                        self._assist_max_results
+                        if provider is self._assist
+                        else max(1, int(request.max_results or 1))
+                    )
+                    futures.append((
+                        provider,
+                        executor.submit(self._call, provider, request, deadline, max_results),
+                    ))
+                remaining = max(0.0, deadline - time.monotonic())
+                done, not_done = wait([future for _, future in futures], timeout=remaining)
+                for future in not_done:
+                    future.cancel()
+                for provider, future in futures:
+                    if future not in done or future.cancelled():
+                        calls.append((provider, SearchResponse(ok=False, error_type="timeout")))
+                    else:
+                        try:
+                            calls.append((provider, future.result()))
+                        except Exception:
+                            calls.append((provider, SearchResponse(ok=False, error_type="internal_error")))
+        merged = self._merge(calls)
+        if merged is not None:
+            return merged
+        if self._fallback is not None and deadline > time.monotonic():
+            fallback_response = self._call(
+                self._fallback,
+                request,
+                deadline,
+                max(1, int(request.max_results or 1)),
+            )
+            merged = self._merge(((self._fallback, fallback_response),))
+            if merged is not None:
+                return merged
+            calls.append((self._fallback, fallback_response))
+        timed_out = deadline <= time.monotonic() or any(
+            response.error_type == "timeout" for _, response in calls
+        )
+        error_type = "timeout" if timed_out else next(
+            (response.error_type for _, response in calls if response.error_type),
+            "empty_results",
+        )
+        return SearchResponse(ok=False, error_type=error_type)
+
+
 @dataclass
 class _InFlightSearch:
     event: threading.Event

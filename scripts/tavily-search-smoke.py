@@ -20,7 +20,7 @@ def main() -> int:
     route = next(
         (
             candidate
-            for candidate in (config.primary, config.secondary)
+            for candidate in (config.primary, config.assist, config.fallback)
             if candidate is not None and candidate.name == search_provider.TavilyProvider.name
         ),
         None,
@@ -47,6 +47,11 @@ def main() -> int:
         config,
         route,
         is_secondary=route == config.secondary,
+        role=(
+            "fallback" if route == config.fallback
+            else "assist" if route == config.assist
+            else "primary"
+        ),
         provider=provider,
     )
     output = {
