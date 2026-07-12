@@ -89,6 +89,12 @@ secret value is read only at call time. Canonical provider aliases are
   auto-register, retry with, or expose provider-returned credentials. Retain only
   a process-local boolean circuit state so later anonymous calls fail locally;
   no returned credential or response text becomes circuit state.
+- `search/providers/anysearch.py` is the canonical AnySearch implementation and
+  uses v2 `SearchRequest`/`SearchResponse`/`Evidence` contracts. It reads the
+  optional operator key at call time; an appearing or rotated key bypasses the
+  anonymous-only circuit without retaining current or previous values. Historical
+  AnySearch names in `search_provider.py` are lossless Phase 7 adapters, and the
+  provider factory keeps its late-bound monkeypatch seam.
 - The optional local SearXNG route accepts only literal loopback addresses and is
   deployed separately from bridge startup. Its generated secret/config remain
   gitignored. Health/smoke commands report fixed status/count fields only and do

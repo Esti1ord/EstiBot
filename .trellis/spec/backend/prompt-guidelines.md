@@ -101,12 +101,18 @@ class SearchSubjectMemory:
 ```
 
 Provider-neutral v1 contracts and caching live in `search_service.py`; direct
-AnySearch JSON-RPC and SearXNG transports live in `search_provider.py`;
+SearXNG transport lives in `search_provider.py`;
 environment parsing lives in `search_config.py`. The canonical Tavily v2
 transport, request compiler, exact endpoint validator, response normalizer,
 health state, and dispatched-basic attempt accounting live in
 `search/providers/tavily.py`. Historical Tavily names in `search_provider.py`
 are explicit Phase 7 compatibility adapters only.
+
+The canonical AnySearch v2 JSON-RPC transport, public endpoint/query safety,
+onboarding discard, Markdown/structured normalizer, health, and anonymous
+authentication circuit live in `search/providers/anysearch.py`. Historical
+AnySearch names in `search_provider.py` are explicit Phase 7 compatibility
+adapters only.
 
 During Search Runtime v2 migration, pure immutable target contracts live in
 `search/contracts.py`, the synchronous provider protocol lives in
@@ -174,6 +180,31 @@ and date-constraint metadata remain bridge-computed outside the transport. A
 v2 `SearchRequest` retains at most 10,000 characters at the typed boundary so
 the provider can remove long CQ/mention/identifier prefixes before applying the
 historical 200-character outbound query limit.
+
+Canonical AnySearch Phase 2b signatures:
+
+```python
+def valid_endpoint(value: object) -> str: ...
+def build_request(request: search.contracts.SearchRequest) -> dict[str, object]: ...
+def normalize_response(payload: object, *, max_results: int) -> search.contracts.SearchResponse: ...
+
+class search.providers.anysearch.AnySearchProvider:
+    name = "anysearch"
+    def search(
+        self, request: search.contracts.SearchRequest
+    ) -> search.contracts.SearchResponse: ...
+```
+
+The canonical adapter imports no bridge runtime globals or legacy provider
+module. Onboarding classification runs before every evidence parser and retains
+no returned value. Its process-local circuit contains only a boolean; the
+optional operator key is read at every call so appearance and rotation bypass
+the anonymous circuit without retaining current or prior keys.
+Provider-boundary normalization must also reject preconstructed public
+`Evidence` objects: only a private adapter-created marker may carry already
+parsed Markdown evidence between internal parser steps. External objects never
+bring provenance, page-verification, original-source, rank, or date trust flags
+across the transport boundary.
 
 ### 3. Contracts
 
@@ -421,6 +452,9 @@ Environment keys:
 | Timeout / HTTP error / non-2xx | `timeout` / `http_error` / `http_status` |
 | Invalid JSON / JSON-RPC error / tool error | `invalid_json` / `rpc_error` / `tool_error` |
 | AnySearch account-onboarding response instead of results | `authentication_required` |
+| AnySearch receives mixed normal evidence and onboarding fields | Keep only validated normal evidence; discard all onboarding values |
+| Authenticated AnySearch call returns an auth-required payload | Do not poison the anonymous-only circuit; after key removal, perform one real anonymous attempt |
+| Provider supplies a preconstructed `Evidence` object with trust flags | Reject it as untrusted input; do not preserve provenance/page/original/date/rank metadata |
 | No usable evidence | `empty_results` |
 | Strong, target-date, non-conflicting event evidence lacks independent/official corroboration | `qualified` / `current_event_single_source` |
 | Event evidence has no admissible target-date claim | `insufficient` / `current_event_needs_target_date` |
@@ -443,6 +477,8 @@ Environment keys:
   role booleans, bounded counts, and fixed orchestrator state.
 - Base: AnySearch returns its live Markdown result shape; the provider parses
   `### n. title`, `- **URL**:`, and bounded summary text.
+- Base: a rotated operator key is read for the next call without retaining the
+  current or previous value on the provider instance.
 - Base: a cache hit records zero provider and local credit-equivalent attempts
   while retaining the fixed `cache_hit` outcome.
 - Bad: pass a full prompt, event dict, QQ ID, CQ message, or complete recent
@@ -455,6 +491,9 @@ Environment keys:
   budget, or count a duplicate role as another configured/healthy provider.
 - Bad: claim Tavily billing from the local attempt counter, print a credential
   environment name in preflight, or let a `v2` selector reach incomplete code.
+- Bad: accept a provider-created `Evidence` object as trusted merely because it
+  already has the target dataclass type, or let an authenticated failure set the
+  anonymous-only circuit.
 
 ### 6. Tests Required
 
@@ -480,6 +519,13 @@ Environment keys:
   URL/endpoint rejection, bounded primary/assist/fallback config, tier deadline,
   fallback-on-total-miss, route identity deduplication, and all safe error
   categories.
+- `tests/test_anysearch_provider_v2.py` must cover canonical/legacy request-byte,
+  header, timeout, redirect/proxy, normalization, error, health, and circuit
+  parity; onboarding-before-parser wholesale discard and zero retention; normal
+  evidence mentioning credential labels; mixed normal/onboarding responses;
+  call-time key appearance/rotation/removal; authenticated failure isolation;
+  preconstructed-Evidence trust rejection; endpoint/query/URL/result bounds;
+  and the late-bound Phase 7 factory seam.
 - `tests/test_search_preflight_module.py` must prove that preflight never invokes
   a provider search method; explicitly empty credentials are not ready; duplicate
   active definitions are counted without names/values; and output contains only
@@ -586,6 +632,24 @@ print({"credential_env": route.api_key_env, "ready": bool(api_key)})
 selection = select_search_orchestrator(config, group_id=group_id)
 assert selection.effective_mode == "v1"  # until the complete v2 cutover
 safe_status = build_preflight(config, dotenv_path=BASE_DIR / ".env")
+```
+
+For AnySearch provider trust:
+
+#### Wrong
+
+```python
+if isinstance(provider_item, Evidence):
+    normalized = provider_item  # trusts provider-authored provenance/page flags
+```
+
+#### Correct
+
+```python
+if isinstance(provider_item, _ParsedMarkdownEvidence):
+    normalized = provider_item.item  # private adapter-created marker only
+else:
+    normalized = parse_untrusted_structured_item(provider_item)
 ```
 
 ---

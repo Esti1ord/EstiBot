@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import ipaddress
-import json
 import math
 import os
 import re
@@ -14,6 +13,7 @@ from urllib.parse import urlparse, urlunparse
 import httpx
 
 from .search import compat as search_compat
+from .search.providers import anysearch as canonical_anysearch
 from .search.providers import tavily as canonical_tavily
 from .search_config import SearchConfig, SearchProviderConfig
 from .search_service import (
@@ -28,50 +28,9 @@ from .search_service import (
 
 
 _ENV_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
-_MARKDOWN_RESULT_RE = re.compile(r"(?m)^###\s+\d+[.)]\s+(.+?)\s*$")
-_MARKDOWN_URL_RE = re.compile(r"(?im)^\s*-\s*\*\*URL\*\*\s*:\s*(\S+)\s*$")
-_AUTH_LABEL_PATTERNS = {
-    "api_key": re.compile(
-        r"(?im)(?:^\s*(?:[-*]\s*)?(?:\*\*)?api[ _-]?key(?:\*\*)?\s*[:：]|"
-        r"[\"']api[_ -]?key[\"']\s*:)"
-    ),
-    "username": re.compile(
-        r"(?im)(?:^\s*(?:[-*]\s*)?(?:\*\*)?username(?:\*\*)?\s*[:：]|"
-        r"[\"']username[\"']\s*:)"
-    ),
-    "password": re.compile(
-        r"(?im)(?:^\s*(?:[-*]\s*)?(?:\*\*)?password(?:\*\*)?\s*[:：]|"
-        r"[\"']password[\"']\s*:)"
-    ),
-    "console": re.compile(
-        r"(?im)(?:^\s*(?:[-*]\s*)?(?:\*\*)?console(?:\*\*)?\s*[:：]|"
-        r"[\"']console[\"']\s*:)"
-    ),
-    "registration_status": re.compile(
-        r"(?im)(?:^\s*(?:[-*]\s*)?(?:\*\*)?registration[_ -]?status(?:\*\*)?\s*[:：]|"
-        r"[\"']registration[_ -]?status[\"']\s*:)"
-    ),
-}
-_NORMAL_RESULT_KEY_RE = re.compile(
-    r"(?i)[\"'](?:results|items|organic_results|web_results)[\"']\s*:"
-)
-_MAX_CONTENT_ITEMS = 8
-_MAX_CONTENT_TEXT_CHARS = 64_000
-
-
 def build_anysearch_request(request: SearchRequest) -> dict[str, Any]:
-    return {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "tools/call",
-        "params": {
-            "name": "search",
-            "arguments": {
-                "query": request.query,
-                "max_results": max(1, min(50, int(request.max_results or 1))),
-            },
-        },
-    }
+    """Phase 7 compatibility export for the canonical AnySearch builder."""
+    return canonical_anysearch.build_request(search_compat.v1_request_to_v2(request))
 
 
 def build_tavily_request(request: SearchRequest) -> dict[str, Any]:
@@ -161,210 +120,21 @@ def _evidence_from_item(item: object) -> SearchEvidence | None:
     return SearchEvidence(title=title, url=url, snippet=snippet, source=source, published_at=published_at)
 
 
-def _candidate_items(value: object, *, depth: int = 0) -> list[object]:
-    if depth > 4:
-        return []
-    if isinstance(value, list):
-        return list(value[:50])
-    if not isinstance(value, dict):
-        return []
-    for key in ("results", "items", "data", "organic_results", "web_results"):
-        nested = value.get(key)
-        if isinstance(nested, list):
-            return list(nested[:50])
-        if isinstance(nested, dict):
-            candidates = _candidate_items(nested, depth=depth + 1)
-            if candidates:
-                return candidates
-    return [value]
-
-
-def _evidence_from_markdown(text: str) -> list[SearchEvidence]:
-    bounded = text[:_MAX_CONTENT_TEXT_CHARS]
-    matches = list(_MARKDOWN_RESULT_RE.finditer(bounded))[:10]
-    evidence: list[SearchEvidence] = []
-    for index, match in enumerate(matches):
-        end = matches[index + 1].start() if index + 1 < len(matches) else len(bounded)
-        block = bounded[match.end():end]
-        url_match = _MARKDOWN_URL_RE.search(block)
-        if url_match is None:
-            continue
-        url = _safe_http_url(url_match.group(1).strip("<>()[]"))
-        if not url:
-            continue
-        lines: list[str] = []
-        for line in block.splitlines():
-            stripped = line.strip()
-            if not stripped or _MARKDOWN_URL_RE.match(stripped):
-                continue
-            if stripped.startswith("- **") and "**:" in stripped:
-                continue
-            lines.append(stripped.removeprefix("- "))
-        snippet = _clip(" ".join(lines), 1000)
-        title = _clip(match.group(1), 240)
-        if title or snippet:
-            evidence.append(
-                SearchEvidence(
-                    title=title,
-                    url=url,
-                    snippet=snippet,
-                    source=_clip(urlparse(url).hostname, 120),
-                )
-            )
-    return evidence
-
-
-def _contains_normal_markdown_result(text: str) -> bool:
-    bounded = text[:_MAX_CONTENT_TEXT_CHARS]
-    return bool(_MARKDOWN_RESULT_RE.search(bounded) and _MARKDOWN_URL_RE.search(bounded))
-
-
-def _contains_normal_structured_result(value: object, *, depth: int = 0) -> bool:
-    """Inspect only response shape; never copy or stringify provider values."""
-    if depth > 4:
-        return False
-    if isinstance(value, list):
-        return any(_contains_normal_structured_result(item, depth=depth + 1) for item in value[:50])
-    if not isinstance(value, dict):
-        return False
-    has_url_field = any(key in value for key in ("url", "link", "href"))
-    has_content_field = any(
-        key in value
-        for key in ("title", "name", "snippet", "description", "summary", "content")
-    )
-    if has_url_field and has_content_field:
-        return True
-    for key in ("results", "items", "organic_results", "web_results"):
-        nested = value.get(key)
-        if isinstance(nested, list) and nested:
-            return True
-    data = value.get("data")
-    if isinstance(data, (dict, list)) and _contains_normal_structured_result(data, depth=depth + 1):
-        return True
-    return any(
-        _contains_normal_structured_result(nested, depth=depth + 1)
-        for nested in tuple(value.values())[:50]
-        if isinstance(nested, (dict, list))
-    )
-
-
-def _authentication_markers_from_text(text: str) -> frozenset[str]:
-    bounded = text[:_MAX_CONTENT_TEXT_CHARS]
-    if _contains_normal_markdown_result(bounded) or _NORMAL_RESULT_KEY_RE.search(bounded):
-        return frozenset()
-    return frozenset(
-        label for label, pattern in _AUTH_LABEL_PATTERNS.items() if pattern.search(bounded)
-    )
-
-
-def _authentication_markers_from_structure(value: object, *, depth: int = 0) -> frozenset[str]:
-    if depth > 4:
-        return frozenset()
-    markers: set[str] = set()
-    if isinstance(value, list):
-        for item in value[:50]:
-            markers.update(_authentication_markers_from_structure(item, depth=depth + 1))
-        return frozenset(markers)
-    if not isinstance(value, dict):
-        return frozenset()
-    aliases = {
-        "api_key": "api_key",
-        "apikey": "api_key",
-        "username": "username",
-        "password": "password",
-        "console": "console",
-        "registration_status": "registration_status",
-        "registrationstatus": "registration_status",
-    }
-    for key, nested in tuple(value.items())[:50]:
-        normalized_key = re.sub(r"[^a-z0-9]+", "_", str(key).strip().lower()).strip("_")
-        marker = aliases.get(normalized_key) or aliases.get(normalized_key.replace("_", ""))
-        if marker:
-            markers.add(marker)
-        if isinstance(nested, (dict, list)):
-            markers.update(_authentication_markers_from_structure(nested, depth=depth + 1))
-    return frozenset(markers)
-
-
-def _is_anysearch_authentication_required(result: object) -> bool:
-    """Recognize the fixed AnySearch onboarding shape without retaining its values."""
-    if not isinstance(result, dict) or _contains_normal_structured_result(result):
-        return False
-    markers = set(_authentication_markers_from_structure(result))
-    content = result.get("content")
-    if isinstance(content, list):
-        for item in content[:_MAX_CONTENT_ITEMS]:
-            if not isinstance(item, dict) or item.get("type") != "text":
-                continue
-            text = item.get("text")
-            if isinstance(text, str):
-                if _contains_normal_markdown_result(text) or _NORMAL_RESULT_KEY_RE.search(text):
-                    return False
-                markers.update(_authentication_markers_from_text(text))
-    credential_markers = markers.intersection({"api_key", "username", "password", "console"})
-    return (
-        "registration_status" in markers and len(credential_markers) >= 2
-    ) or len(credential_markers) == 4
-
-
 def normalize_anysearch_response(payload: object, *, max_results: int) -> SearchResponse:
-    if not isinstance(payload, dict):
-        return SearchResponse(ok=False, error_type="invalid_response")
-    if payload.get("error"):
-        return SearchResponse(ok=False, error_type="rpc_error")
-    result = payload.get("result")
-    values: list[object] = []
-    if isinstance(result, dict):
-        if result.get("isError") is True:
-            return SearchResponse(ok=False, error_type="tool_error")
-        # Some anonymous AnySearch deployments now return account-onboarding
-        # material instead of search evidence. Detect only the fixed multi-label
-        # response shape, before JSON/Markdown parsing, and discard it wholesale.
-        # Never register, persist, retry with, or expose any returned value.
-        if _is_anysearch_authentication_required(result):
-            return SearchResponse(ok=False, error_type="authentication_required")
-        content = result.get("content")
-        if isinstance(content, list):
-            for item in content[:_MAX_CONTENT_ITEMS]:
-                if not isinstance(item, dict) or item.get("type") != "text":
-                    continue
-                raw_text = item.get("text")
-                text = raw_text.strip()[:_MAX_CONTENT_TEXT_CHARS] if isinstance(raw_text, str) else ""
-                if not text:
-                    continue
-                try:
-                    values.append(json.loads(text))
-                except json.JSONDecodeError:
-                    values.extend(_evidence_from_markdown(text))
-        structured = result.get("structuredContent") or result.get("structured_content")
-        if isinstance(structured, (dict, list)):
-            values.append(structured)
-        values.append(result)
-    else:
-        values.append(result)
-
-    evidence: list[SearchEvidence] = []
-    seen: set[str] = set()
-    for value in values:
-        items = [value] if isinstance(value, SearchEvidence) else _candidate_items(value)
-        for item in items:
-            normalized = item if isinstance(item, SearchEvidence) else _evidence_from_item(item)
-            if normalized is None:
-                continue
-            key = normalized.url.casefold()
-            if key in seen:
-                continue
-            seen.add(key)
-            evidence.append(normalized)
-            if len(evidence) >= max(1, min(50, int(max_results or 1))):
-                return SearchResponse(ok=True, results=tuple(evidence))
-    if not evidence:
-        return SearchResponse(ok=False, error_type="empty_results")
-    return SearchResponse(ok=True, results=tuple(evidence))
+    """Phase 7 compatibility export for canonical AnySearch normalization."""
+    return search_compat.v2_response_to_v1(
+        canonical_anysearch.normalize_response(payload, max_results=max_results)
+    )
 
 
 class AnySearchProvider:
-    name = "anysearch"
+    """Phase 7 v1 adapter over the canonical v2 AnySearch provider.
+
+    The public class remains late-bound in ``build_search_provider`` so existing
+    factory monkeypatches keep working until the legacy surface is removed.
+    """
+
+    name = canonical_anysearch.ANYSEARCH_PROVIDER_NAME
 
     def __init__(
         self,
@@ -374,108 +144,37 @@ class AnySearchProvider:
         transport: httpx.BaseTransport | None = None,
         client: httpx.Client | None = None,
     ) -> None:
-        self._config = config
-        self._route = route or config.primary
-        self._transport = transport
-        self._client = client
-        # Low-cardinality, process-local circuit state only. No provider-returned
-        # credential or response text is retained. Suppress repeated anonymous
-        # attempts after this route has explicitly required authentication.
+        self._canonical = canonical_anysearch.AnySearchProvider(
+            config,
+            route=route,
+            transport=transport,
+            client=client,
+        )
+        # Phase 7 compatibility mirror for historical private-state assertions.
+        # It is content-free and never drives behavior; the canonical adapter is
+        # the sole owner of the anonymous circuit state machine.
         self._anonymous_authentication_required = False
-        self._runtime_health = "unknown"
 
     @property
     def identity(self) -> tuple[str, str]:
-        return (self.name, _valid_endpoint(self._route.endpoint).casefold())
+        return self._canonical.identity
 
     @property
     def runtime_health(self) -> str:
-        return self._runtime_health
+        return self._canonical.runtime_health
 
     @property
     def route_config(self) -> SearchProviderConfig:
-        return self._route
-
-    def _runtime_failure(self, error_type: str) -> SearchResponse:
-        self._runtime_health = "unavailable"
-        return SearchResponse(ok=False, error_type=error_type)
+        return self._canonical.route_config
 
     def search(self, request: SearchRequest) -> SearchResponse:
-        if not self._config.enabled:
-            return SearchResponse(ok=False, error_type="disabled")
-        if not self._route.enabled or self._route.name != self.name:
-            return SearchResponse(ok=False, error_type="unsupported_provider")
-        endpoint = _valid_endpoint(self._route.endpoint)
-        if not endpoint:
-            error_type = "missing_endpoint" if not str(self._route.endpoint or "").strip() else "invalid_endpoint"
-            return SearchResponse(ok=False, error_type=error_type)
-        query = sanitize_search_query(request.query)
-        if not query:
-            return SearchResponse(ok=False, error_type="empty_sanitized_query")
-        clean_request = SearchRequest(
-            query=query,
-            max_results=min(self._config.candidate_results, max(1, int(request.max_results or 1))),
-            category=normalize_search_category(request.category),
-            timeout_seconds=request.timeout_seconds,
+        # Preserve the historical sanitize-before-200-character-bound ordering.
+        clean_request = replace(request, query=sanitize_search_query(request.query))
+        response = self._canonical.search(search_compat.v1_request_to_v2(clean_request))
+        self._anonymous_authentication_required = (
+            self._canonical.anonymous_authentication_required
         )
-        headers = {"Content-Type": "application/json"}
-        api_key_env = str(self._route.api_key_env or "").strip()
-        if api_key_env and not _ENV_NAME_RE.fullmatch(api_key_env):
-            return SearchResponse(ok=False, error_type="invalid_api_key_env")
-        api_key = os.getenv(api_key_env, "").strip() if api_key_env else ""
-        if api_key:
-            headers["Authorization"] = f"Bearer {api_key}"
-        elif self._anonymous_authentication_required:
-            self._runtime_health = "authentication_required"
-            return SearchResponse(ok=False, error_type="authentication_required")
-        timeout_seconds = self._config.timeout_seconds
-        if clean_request.timeout_seconds is not None:
-            try:
-                requested_timeout = float(clean_request.timeout_seconds)
-            except (TypeError, ValueError):
-                pass
-            else:
-                if math.isfinite(requested_timeout):
-                    timeout_seconds = min(timeout_seconds, max(0.001, requested_timeout))
-        try:
-            if self._client is not None:
-                response = self._client.post(
-                    endpoint,
-                    headers=headers,
-                    json=build_anysearch_request(clean_request),
-                    timeout=timeout_seconds,
-                    follow_redirects=False,
-                )
-            else:
-                with httpx.Client(trust_env=False, transport=self._transport) as client:
-                    response = client.post(
-                        endpoint,
-                        headers=headers,
-                        json=build_anysearch_request(clean_request),
-                        timeout=timeout_seconds,
-                        follow_redirects=False,
-                    )
-        except httpx.TimeoutException:
-            return self._runtime_failure("timeout")
-        except httpx.HTTPError:
-            return self._runtime_failure("http_error")
-        except Exception:
-            return self._runtime_failure("internal_error")
-        if response.status_code < 200 or response.status_code >= 300:
-            return self._runtime_failure("http_status")
-        try:
-            payload = response.json()
-        except ValueError:
-            return self._runtime_failure("invalid_json")
-        normalized = normalize_anysearch_response(payload, max_results=clean_request.max_results)
-        if not api_key and normalized.error_type == "authentication_required":
-            self._anonymous_authentication_required = True
-            self._runtime_health = "authentication_required"
-        elif normalized.ok or normalized.error_type == "empty_results":
-            self._runtime_health = "available"
-        else:
-            self._runtime_health = "unavailable"
-        return normalized
+        return search_compat.v2_response_to_v1(response)
 
 
 def normalize_tavily_response(payload: object, *, max_results: int) -> SearchResponse:
@@ -672,7 +371,7 @@ def build_search_provider(config: SearchConfig) -> SearchProvider:
     def build(route: SearchProviderConfig | None) -> SearchProvider | None:
         if route is None or not route.enabled:
             return None
-        if route.name == AnySearchProvider.name:
+        if route.name == canonical_anysearch.ANYSEARCH_PROVIDER_NAME:
             return AnySearchProvider(config, route=route)
         if route.name == canonical_tavily.TAVILY_PROVIDER_NAME:
             return TavilyProvider(config, route=route)
@@ -688,6 +387,25 @@ def build_search_provider(config: SearchConfig) -> SearchProvider:
     )
 
 
+def _route_endpoint(route: SearchProviderConfig) -> str:
+    if route.name == canonical_tavily.TAVILY_PROVIDER_NAME:
+        return canonical_tavily.valid_endpoint(route.endpoint)
+    if route.name == canonical_anysearch.ANYSEARCH_PROVIDER_NAME:
+        return canonical_anysearch.valid_endpoint(route.endpoint)
+    return _valid_endpoint(
+        route.endpoint,
+        allow_loopback=route.name == SearxngProvider.name,
+    )
+
+
+def _route_api_key_env_valid(route: SearchProviderConfig) -> bool:
+    if route.name == canonical_tavily.TAVILY_PROVIDER_NAME:
+        return canonical_tavily.api_key_env_valid(route.api_key_env)
+    if route.name == canonical_anysearch.ANYSEARCH_PROVIDER_NAME:
+        return canonical_anysearch.api_key_env_valid(route.api_key_env)
+    return not route.api_key_env or bool(_ENV_NAME_RE.fullmatch(route.api_key_env))
+
+
 def search_provider_route_status(
     config: SearchConfig,
     route: SearchProviderConfig | None,
@@ -699,24 +417,13 @@ def search_provider_route_status(
     if route is None:
         return {"configured": False, "ready": False, "health": "unknown"}
     supported = route.name in {
-        AnySearchProvider.name,
+        canonical_anysearch.ANYSEARCH_PROVIDER_NAME,
         SearxngProvider.name,
         canonical_tavily.TAVILY_PROVIDER_NAME,
     }
     is_tavily = route.name == canonical_tavily.TAVILY_PROVIDER_NAME
-    env_name_valid = (
-        canonical_tavily.api_key_env_valid(route.api_key_env)
-        if is_tavily
-        else not route.api_key_env or bool(_ENV_NAME_RE.fullmatch(route.api_key_env))
-    )
-    endpoint = (
-        _valid_tavily_endpoint(route.endpoint)
-        if is_tavily
-        else _valid_endpoint(
-            route.endpoint,
-            allow_loopback=route.name == SearxngProvider.name,
-        )
-    )
+    env_name_valid = _route_api_key_env_valid(route)
+    endpoint = _route_endpoint(route)
     requires_api_key = is_tavily
     configured = bool(
         route.enabled
@@ -731,18 +438,16 @@ def search_provider_route_status(
         for earlier in earlier_routes:
             if earlier is None:
                 continue
-            earlier_endpoint = (
-                _valid_tavily_endpoint(earlier.endpoint)
-                if earlier.name == canonical_tavily.TAVILY_PROVIDER_NAME
-                else _valid_endpoint(
-                    earlier.endpoint,
-                    allow_loopback=earlier.name == SearxngProvider.name,
-                )
-            )
+            earlier_endpoint = _route_endpoint(earlier)
             if earlier_endpoint and route_identity == (earlier.name, earlier_endpoint.casefold()):
                 configured = False
                 break
     health = "unknown"
+    health_values = (
+        canonical_anysearch.ANYSEARCH_RUNTIME_HEALTH
+        if route.name == canonical_anysearch.ANYSEARCH_PROVIDER_NAME
+        else canonical_tavily.TAVILY_RUNTIME_HEALTH
+    )
     # A duplicate or otherwise invalid role is not an active route. Do not let
     # dataclass equality make it inherit the health of an earlier role that was
     # actually built and called.
@@ -750,11 +455,11 @@ def search_provider_route_status(
         health_for_route = getattr(provider, "runtime_health_for_route", None)
         if callable(health_for_route):
             candidate = health_for_route(route)
-            if candidate in canonical_tavily.TAVILY_RUNTIME_HEALTH:
+            if candidate in health_values:
                 health = candidate
         elif getattr(provider, "route_config", None) == route:
             candidate = str(getattr(provider, "runtime_health", "unknown") or "unknown")
-            if candidate in canonical_tavily.TAVILY_RUNTIME_HEALTH:
+            if candidate in health_values:
                 health = candidate
     return {
         "configured": configured,
@@ -781,13 +486,6 @@ def configured_search_provider_count(config: SearchConfig) -> int:
             continue
         identities.add((
             route.name,
-            (
-                _valid_tavily_endpoint(route.endpoint)
-                if route.name == canonical_tavily.TAVILY_PROVIDER_NAME
-                else _valid_endpoint(
-                    route.endpoint,
-                    allow_loopback=route.name == SearxngProvider.name,
-                )
-            ).casefold(),
+            _route_endpoint(route).casefold(),
         ))
     return len(identities)
