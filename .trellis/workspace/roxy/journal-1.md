@@ -981,3 +981,36 @@ Extracted pure typed ranking, deterministic provenance/page merge, v1 compatibil
 ### Next Steps
 
 - None - task complete
+
+
+## Session 30: Extract canonical search assessment
+
+**Date**: 2026-07-12
+**Task**: Extract canonical search assessment
+**Branch**: `main`
+
+### Summary
+
+Extracted pure typed evidence assessment and targeted follow-up policy, isolated exact v1 compatibility, fixed deterministic conflict/date/source/verified-page and hostile-input gaps, and verified independent parity plus service readiness.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `1c4735b` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
