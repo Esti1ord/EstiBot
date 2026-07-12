@@ -1179,3 +1179,36 @@ Removed PID/group identifiers from startup, ordinary journal/runtime stats, deta
 ### Next Steps
 
 - None - task complete
+
+
+## Session 36: Expand search v2 evaluator
+
+**Date**: 2026-07-12
+**Task**: Expand search v2 evaluator
+**Branch**: `main`
+
+### Summary
+
+Rebuilt evaluator as strict schema-v2 canonical gate with 64 meaningful categories, 15 full-score dimensions, scripted orchestration/cost checks, natural false-refusal protection, privacy gates, and mutation sensitivity.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `c2d2993` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
