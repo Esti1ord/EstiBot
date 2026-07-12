@@ -15,6 +15,7 @@ from qq_hermes_bridge import search_service
         ("明天上海天气怎么样", "search", "volatile"),
         ("这家公司去年营收和增长率多少", "search", "high_risk_metric"),
         ("这个官宣是真的吗", "search", "external_fact"),
+        ("2026 英雄联盟 MSI 决赛谁打谁", "search", "event_schedule"),
         ("总结一下刚才群里的讨论", "answer", "local_or_transform"),
         ("你觉得这个梗好笑吗", "answer", "subjective"),
         ("帮我搜一下刚才群里谁说了这句话", "answer", "local_or_transform"),
@@ -107,6 +108,59 @@ def test_search_plan_fast_path_has_no_queries_when_search_is_not_required():
 
     assert plan.decision.action == "answer"
     assert plan.queries == ()
+
+
+def test_event_schedule_plan_adds_date_official_and_english_complements():
+    plan = search_service.build_search_plan(
+        "搜一下2026英雄联盟MSI决赛对阵",
+        max_results=5,
+        candidate_results=20,
+        today=date(2026, 7, 12),
+    )
+
+    rendered = "\n".join(plan.queries)
+    assert plan.decision.reason == "event_schedule"
+    assert len(plan.queries) == 4
+    assert "2026-07-12" in rendered
+    assert "官方 赛程 对阵" in rendered
+    assert "MSI final matchup schedule official July 12 2026" in rendered
+    assert plan.max_results == 5
+    assert plan.candidate_results == 20
+
+
+def test_short_lived_subject_memory_resolves_only_same_group_and_user_followups():
+    clock = [100.0]
+    memory = search_service.SearchSubjectMemory(
+        ttl_seconds=60,
+        now_fn=lambda: clock[0],
+        today_fn=lambda: date(2026, 7, 12),
+    )
+    subject = "搜一下2026英雄联盟MSI决赛对阵 QQ: 123456789"
+
+    assert memory.remember(1, 2, subject) is True
+    resolved, inherited = memory.resolve(1, 2, "今天的呢")
+    assert inherited is True
+    assert resolved == "2026英雄联盟MSI决赛对阵 2026-07-12"
+    assert "123456789" not in resolved
+    assert memory.resolve(1, 3, "今天的呢") == ("今天的呢", False)
+    assert memory.resolve(9, 2, "今天的呢") == ("今天的呢", False)
+    clock[0] = 161.0
+    assert memory.resolve(1, 2, "今天的呢") == ("今天的呢", False)
+
+
+def test_subject_memory_is_bounded_and_non_search_turn_breaks_continuity():
+    memory = search_service.SearchSubjectMemory(ttl_seconds=60, max_entries=1, now_fn=lambda: 100.0)
+    assert memory.remember(1, 2, "2026 MSI 决赛对阵") is True
+    assert memory.remember(1, 3, "2026 LPL 决赛对阵") is True
+    assert memory.resolve(1, 2, "今天的呢") == ("今天的呢", False)
+    assert memory.remember(1, 3, "哈哈") is False
+    assert memory.resolve(1, 3, "今天的呢") == ("今天的呢", False)
+
+
+def test_explicit_high_risk_search_keeps_strict_reason():
+    decision = search_service.decide_search("搜一下这家公司2026年营收")
+    assert decision.action == "search"
+    assert decision.reason == "high_risk_metric"
 
 
 def test_search_plan_does_not_force_today_onto_imprecise_relative_dates():
@@ -342,7 +396,7 @@ def test_search_plan_coalesced_wait_obeys_remaining_budget_without_evicting_owne
 
     provider = Provider()
     service = search_service.SearchService(provider, cache_ttl_seconds=60)
-    owner_request = search_service.SearchRequest("same query")
+    owner_request = search_service.SearchRequest("same query", max_results=20)
     with ThreadPoolExecutor(max_workers=1) as executor:
         owner = executor.submit(service.search, owner_request)
         assert entered.wait(timeout=1)
@@ -382,6 +436,90 @@ def test_search_plan_keeps_successful_evidence_when_another_query_fails_safely()
     assert result.response.ok is True
     assert [item.title for item in result.response.results] == ["Good"]
     assert result.successful_query_count == 1
+
+
+def test_candidate_recall_is_deeper_than_final_prompt_evidence_limit():
+    seen_limits = []
+
+    def search(request):
+        seen_limits.append(request.max_results)
+        return search_service.SearchResponse(
+            ok=True,
+            results=tuple(
+                search_service.SearchEvidence(
+                    f"Project event result {index}",
+                    f"https://source-{index}.example/item",
+                    "Project event current schedule details",
+                    published_at="2026-07-12",
+                )
+                for index in range(12)
+            ),
+        )
+
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision("search", "event_schedule", "Project event final"),
+        queries=("Project event final",),
+        max_results=3,
+        candidate_results=12,
+    )
+    result = search_service.execute_search_plan(search, plan)
+
+    assert seen_limits == [12]
+    assert result.response.ok is True
+    assert len(result.response.results) == 3
+
+
+def test_date_pinned_undated_matchup_survives_event_final_ranking():
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision(
+            "search", "event_schedule", "2026 MSI 决赛对阵 2026-07-12",
+        ),
+        queries=("MSI final matchup schedule official 2026-07-12",),
+        max_results=3,
+    )
+    target = search_service.SearchEvidence(
+        "MSI final matchup",
+        "https://target.example/item",
+        "The final matchup is TeamAlpha vs TeamBeta.",
+        date_pinned_retrieval=True,
+    )
+    generic = tuple(
+        search_service.SearchEvidence(
+            f"2026 MSI 决赛赛程新闻 {index}",
+            f"https://generic-{index}.example/item",
+            "2026 MSI 决赛赛程已经公布，更多赛事新闻和介绍。",
+        )
+        for index in range(5)
+    )
+
+    ranked = search_service.rank_search_evidence((*generic, target), plan, today=date(2026, 7, 12))
+
+    assert target in ranked[:3]
+
+
+def test_english_event_month_name_query_retains_target_date_provenance():
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision(
+            "search", "event_schedule", "2026 MSI 决赛对阵 2026-07-12",
+        ),
+        queries=("MSI final matchup schedule official July 12 2026",),
+        max_results=3,
+    )
+
+    def search(_request):
+        return search_service.SearchResponse(
+            ok=True,
+            results=(search_service.SearchEvidence(
+                "2026 MSI final matchup",
+                "https://example.test/item",
+                "The final matchup is TeamAlpha vs TeamBeta.",
+            ),),
+        )
+
+    result = search_service.execute_search_plan(search, plan)
+
+    assert result.response.ok is True
+    assert result.response.results[0].date_pinned_retrieval is True
 
 
 def test_provider_ensemble_runs_concurrently_and_keeps_partial_success():
@@ -803,6 +941,187 @@ def test_current_assessment_accepts_complete_date_in_bounded_evidence_but_not_ye
     assert search_service.assess_search_evidence(
         (bare_year,), plan, today=date(2026, 7, 12),
     ).status == "insufficient"
+
+
+def test_event_assessment_infers_safe_month_day_and_allows_qualified_current_answer():
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision(
+            "search", "event_schedule", "2026 英雄联盟 MSI 决赛对阵",
+        ),
+        queries=("2026 英雄联盟 MSI 决赛对阵", "MSI final matchup schedule official 2026"),
+    )
+    current_matchup = search_service.SearchEvidence(
+        "2026 MSI 决赛对阵",
+        "https://esports-news.example/item",
+        "7月12日的决赛由 Team Alpha 对阵 Team Beta。",
+    )
+
+    assessment = search_service.assess_search_evidence(
+        (current_matchup,), plan, today=date(2026, 7, 12),
+    )
+
+    assert assessment.status == "qualified"
+    assert assessment.reason == "current_event_single_source"
+    assert assessment.recent_source_count == 1
+
+
+def test_event_assessment_accepts_strong_matchup_from_date_pinned_retrieval_only():
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision(
+            "search", "event_schedule", "2026 MSI 决赛对阵 2026-07-12",
+        ),
+        queries=("MSI final matchup schedule official 2026-07-12",),
+    )
+    undated_matchup = search_service.SearchEvidence(
+        "2026 MSI 决赛对阵",
+        "https://esports-news.example/item",
+        "MSI final matchup is TeamAlpha vs TeamBeta.",
+        date_pinned_retrieval=True,
+    )
+
+    assessment = search_service.assess_search_evidence(
+        (undated_matchup,), plan, today=date(2026, 7, 12),
+    )
+
+    assert assessment.status == "qualified"
+    assert assessment.reason == "current_event_single_source"
+
+
+def test_unrelated_page_dates_do_not_poison_date_pinned_matchup_claim():
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision(
+            "search", "event_schedule", "2026 MSI 决赛对阵 2026-07-12",
+        ),
+        queries=("MSI final matchup schedule official 2026-07-12",),
+    )
+    enriched = search_service.SearchEvidence(
+        "2026 MSI final matchup",
+        "https://example.test/item",
+        "The final matchup is TeamAlpha vs TeamBeta.",
+        page_excerpt="An older semifinal article was updated on 2026-07-09.",
+        date_pinned_retrieval=True,
+    )
+
+    assert search_service._event_evidence_matches_target(
+        enriched, plan, date(2026, 7, 12),
+    ) is True
+
+
+def test_date_pinned_matchup_without_event_identity_remains_insufficient():
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision(
+            "search", "event_schedule", "2026 MSI 决赛对阵 2026-07-12",
+        ),
+        queries=("MSI final matchup schedule official 2026-07-12",),
+    )
+    unrelated = search_service.SearchEvidence(
+        "Another tournament final",
+        "https://unrelated.example/item",
+        "The final matchup is TeamAlpha vs TeamBeta.",
+        date_pinned_retrieval=True,
+    )
+
+    assessment = search_service.assess_search_evidence(
+        (unrelated,), plan, today=date(2026, 7, 12),
+    )
+
+    assert assessment.status == "insufficient"
+    assert assessment.reason == "current_event_needs_target_date"
+
+
+def test_provider_cannot_spoof_date_pinned_retrieval_provenance():
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision(
+            "search", "event_schedule", "2026 MSI 决赛对阵 2026-07-12",
+        ),
+        queries=("MSI final matchup",),
+        max_results=3,
+    )
+
+    def search(_request):
+        return search_service.SearchResponse(
+            ok=True,
+            results=(search_service.SearchEvidence(
+                "2026 MSI 决赛对阵",
+                "https://untrusted.example/item",
+                "MSI final matchup is TeamAlpha vs TeamBeta.",
+                date_pinned_retrieval=True,
+            ),),
+        )
+
+    result = search_service.execute_search_plan(search, plan)
+    assessment = search_service.assess_search_evidence(
+        result.response.results, plan, today=date(2026, 7, 12),
+    )
+
+    assert result.response.results[0].date_pinned_retrieval is False
+    assert assessment.status == "insufficient"
+    assert assessment.reason == "current_event_needs_target_date"
+
+
+def test_event_assessment_keeps_material_matchup_conflicts_strict():
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision(
+            "search", "event_schedule", "2026 MSI 决赛对阵",
+        ),
+        queries=("2026 MSI 决赛对阵",),
+    )
+    first = search_service.SearchEvidence(
+        "2026 MSI 决赛对阵", "https://one.example/item", "7月12日决赛是 HLE vs BLG。",
+    )
+    second = search_service.SearchEvidence(
+        "2026 MSI 决赛对阵", "https://two.example/item", "7月12日决赛是 T1 vs G2。",
+    )
+
+    assessment = search_service.assess_search_evidence(
+        (first, second), plan, today=date(2026, 7, 12),
+    )
+
+    assert assessment.status == "conflicting"
+    assert assessment.reason == "event_matchup_conflict"
+
+
+def test_event_assessment_does_not_treat_other_match_days_as_today_or_as_conflict():
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision(
+            "search", "event_schedule", "2026 MSI 决赛对阵 今天的呢",
+        ),
+        queries=("2026 MSI 决赛对阵 2026-07-12",),
+    )
+    earlier = search_service.SearchEvidence(
+        "2026 MSI 赛程", "https://one.example/item", "7月9日 HLE 打 BLG。",
+    )
+    today_match = search_service.SearchEvidence(
+        "2026 MSI 决赛对阵", "https://two.example/item", "7月12日 T1 vs G2。",
+    )
+
+    earlier_only = search_service.assess_search_evidence(
+        (earlier,), plan, today=date(2026, 7, 12),
+    )
+    mixed = search_service.assess_search_evidence(
+        (earlier, today_match), plan, today=date(2026, 7, 12),
+    )
+
+    assert earlier_only.status == "insufficient"
+    assert earlier_only.reason == "current_event_needs_target_date"
+    assert mixed.status == "qualified"
+    assert mixed.reason == "current_event_single_source"
+
+
+def test_month_day_inference_rejects_stale_or_version_shaped_text():
+    plan = search_service.SearchPlan(
+        decision=search_service.SearchDecision("search", "event_schedule", "Project 决赛对阵"),
+        queries=("Project 决赛对阵",),
+    )
+    stale = search_service.SearchEvidence(
+        "Project 决赛对阵", "https://one.example/item", "1月2日公布过旧赛程。",
+    )
+    version = search_service.SearchEvidence(
+        "Project 决赛对阵", "https://two.example/item", "Project version 7.11 is available.",
+    )
+
+    assert search_service.assess_search_evidence((stale,), plan, today=date(2026, 7, 12)).status == "insufficient"
+    assert search_service.assess_search_evidence((version,), plan, today=date(2026, 7, 12)).status == "insufficient"
 
 
 def test_numeric_conflict_requires_same_unit_similar_context_and_independent_domains():

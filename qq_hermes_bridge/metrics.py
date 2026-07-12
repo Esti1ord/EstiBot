@@ -399,7 +399,7 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
             ),
             assessment=_enum_label(
                 safe_fields.get("assessment_status"),
-                frozenset({"sufficient", "insufficient", "conflicting", "unknown"}),
+                frozenset({"sufficient", "qualified", "insufficient", "conflicting", "unknown"}),
             ),
             followup="yes" if safe_fields.get("followup_attempted") is True else "no",
             page_fetched="yes" if safe_fields.get("page_fetched") is True else "no",

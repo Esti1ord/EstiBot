@@ -1,4 +1,5 @@
 import subprocess
+import re
 from pathlib import Path
 
 
@@ -52,16 +53,26 @@ def test_local_searxng_operator_script_has_valid_shell_and_content_safe_output_c
     subprocess.run(["bash", "-n", str(script)], check=True)
     source = script.read_text(encoding="utf-8")
 
-    assert "status=ok rounds=2 min_result_count=" in source
+    assert "status=ok rounds=2 query_shape_count=2 min_result_count=" in source
+    assert "verified_engine_count=2" in source
+    assert "min_engine_result_count=" in source
     assert "--output \"$output\"" in source
+    assert "trap \"rm -f -- '$output'\" EXIT" in source
+    assert "--show-error" not in source
+    assert source.count("2>/dev/null || fail smoke_http_failed") == 2
+    assert source.count(">/dev/null 2>&1 || fail smoke_invalid_shape") == 2
     assert "cat \"$output\"" not in source
     assert "smoke_empty_results" in source
+    assert "smoke_engine_empty_results" in source
     assert "smoke_unresponsive_engine" in source
     assert "SSL_NO_VERIFY" not in source
     assert "SEARXNG_SECRET=%s" in source
     assert "searxng:latest" not in source
     assert "@sha256:" in source
     assert "umask 077" in source
+    selected = re.search(r"for engine in ([^;]+); do", source)
+    assert selected is not None
+    assert selected.group(1).split() == ["naver", "yandex"]
     assert "printf 'SEARXNG_SECRET=%s" not in source.replace(
         "printf 'SEARXNG_SECRET=%s\\n' \"$secret\"", ""
     )

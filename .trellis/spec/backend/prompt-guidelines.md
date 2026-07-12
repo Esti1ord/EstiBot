@@ -32,6 +32,7 @@ class SearchEvidence:
     snippet: str
     source: str = ""
     published_at: str = ""
+    date_pinned_retrieval: bool = False  # bridge-computed, internal-only
 
 @dataclass(frozen=True)
 class SearchResponse:
@@ -45,13 +46,18 @@ class SearchPlan:
     decision: SearchDecision
     queries: tuple[str, ...] = ()
     max_results: int = 5
+    candidate_results: int = 20
     category: str = "general"
     total_budget_seconds: float = 8.0
 
 def decide_search(text: object) -> SearchDecision: ...
-def build_search_plan(text: object, *, max_results: int = 5, total_budget_seconds: float = 8.0, ...) -> SearchPlan: ...
+def build_search_plan(text: object, *, max_results: int = 5, candidate_results: int = 20, total_budget_seconds: float = 8.0, ...) -> SearchPlan: ...
 def execute_search_plan(search_fn, plan: SearchPlan) -> SearchPlanResult: ...
 def sanitize_search_query(value: object, *, max_chars: int = 200) -> str: ...
+
+class SearchSubjectMemory:
+    def resolve(self, group_key: object, user_key: object, text: object) -> tuple[str, bool]: ...
+    def remember(self, group_key: object, user_key: object, text: object) -> bool: ...
 ```
 
 Provider-neutral contracts and caching live in `search_service.py`; direct
@@ -72,7 +78,8 @@ Environment keys:
 | `WEB_SEARCH_SECONDARY_ENDPOINT` | empty | Public SearXNG JSON `/search` endpoint when enabled |
 | `WEB_SEARCH_SECONDARY_API_KEY_ENV` | empty | Optional environment-variable name, never a secret value |
 | `WEB_SEARCH_TIMEOUT_SECONDS` | `8` | One overall SearchPlan wall-clock budget, bounded to 1–60 seconds |
-| `WEB_SEARCH_MAX_RESULTS` | `5` | Bounded to 1–10 results |
+| `WEB_SEARCH_CANDIDATE_RESULTS` | `20` | Per-query provider recall bound, bounded to 10–50 candidates before unified ranking |
+| `WEB_SEARCH_MAX_RESULTS` | `5` | Final prompt evidence bound, bounded to 1–10 results |
 | `WEB_SEARCH_CACHE_TTL_SECONDS` | `600` | Successful-response TTL; failures are not cached |
 | `WEB_SEARCH_PAGE_FETCH_ENABLED` | `false` | Explicit opt-in for extra top-page outbound requests |
 | `WEB_SEARCH_PAGE_FETCH_MAX_PAGES` | `3` | Fetch only the top 2–4 ranked pages |
@@ -113,6 +120,17 @@ Environment keys:
   conservative English query for a public Latin-script entity; it must not invent
   an entity or consume recent chat, profiles, prompts, event dictionaries, OCR
   text, or other private context.
+- Event schedule, matchup, semifinal, and final questions are time-sensitive.
+  Their plan keeps the sanitized base query, an ISO target-date query, an
+  official Chinese schedule query, and—when a public Latin entity exists—an
+  English query using a deterministic `Month D YYYY` date. The English natural
+  date is a recall aid; the ISO target date remains the canonical comparison
+  value for evidence assessment.
+- Clearly elliptical time follow-ups such as “today?” may inherit only the last
+  sanitized search subject for the same scalar group/user key. This process-local
+  memory is TTL-pruned, capped at 512 entries, cleared by an intervening
+  non-search turn, and never contains a prompt, event object, result, URL, or chat
+  history. Cross-group and cross-user inheritance is forbidden.
 - Plan queries execute concurrently under one overall deadline. Each query goes
   through the existing `SearchService.search()` path so cache and identical-call
   coalescing remain effective. The common deadline's remaining budget is passed
@@ -131,6 +149,11 @@ Environment keys:
   original-source authority, source independence, and content completeness, then
   applies a small stable same-domain diversity penalty. Provider/query order is
   not treated as quality order.
+- Provider adapters may return up to `candidate_results` candidates per query,
+  but only `max_results` ranked evidence items cross the prompt boundary. A
+  provider-supplied `date_pinned_retrieval` value is always overwritten. The
+  bridge may set that boolean only for evidence returned by an exact target-date
+  event query, and deduplication may only OR bridge-computed provenance.
 - Authority is a bounded structural signal (entity/domain match, original-content
   paths, HTTPS, and modest institutional suffix hints), not a broad domain
   whitelist that can override poor relevance or stale evidence.
@@ -142,12 +165,20 @@ Environment keys:
   HTML content types, reject compressed content encodings, and bound extracted
   text. Scripts/styles are discarded and page
   prose remains untrusted quoted evidence whose instructions are never obeyed.
-- Evidence assessment returns only `sufficient`, `insufficient`, or
-  `conflicting` plus fixed metadata. High-risk numbers require an
+- Evidence assessment returns only `sufficient`, `qualified`, `insufficient`,
+  or `conflicting` plus fixed metadata. `qualified` is limited to highly
+  relevant, date-matched, non-conflicting current event evidence and requires a
+  short natural qualification rather than a refusal. High-risk numbers require an
   official/original source or two independent domains; current claims require
   recent dated evidence. Numeric contradiction detection requires the same unit,
   highly similar context, different values, and independent domains, preferring
   false negatives over unrelated-number false positives.
+- Event-date matching associates dates with the local matchup claim, not every
+  unrelated calendar date on a fetched page. An explicit different date beside
+  the matchup rejects the claim. When an engine omits dates, bridge-computed
+  exact-date provenance may contribute freshness only after ordinary relevance
+  admission and an explicit matchup structure; it cannot bypass conflict or
+  high-risk gates.
 - An insufficient/conflicting first pass may produce exactly one separately
   sanitized targeted follow-up query. Search, rerank, optional fetch, and
   reassessment remain inside the original deadline and never recurse.
@@ -237,6 +268,9 @@ Environment keys:
 | Invalid JSON / JSON-RPC error / tool error | `invalid_json` / `rpc_error` / `tool_error` |
 | AnySearch account-onboarding response instead of results | `authentication_required` |
 | No usable evidence | `empty_results` |
+| Strong, target-date, non-conflicting event evidence lacks independent/official corroboration | `qualified` / `current_event_single_source` |
+| Event evidence has no admissible target-date claim | `insufficient` / `current_event_needs_target_date` |
+| Independent target-date matchup claims materially disagree | `conflicting` / `event_matchup_conflict` |
 | Unexpected provider exception | `internal_error` |
 | Successful duplicate query within TTL | cached successful response |
 
@@ -244,10 +278,15 @@ Environment keys:
 
 - Good: send only a sanitized public query and inject 3–5 normalized evidence
   records into final-answer generation.
+- Good: resolve a same-user “today?” follow-up to the prior sanitized event
+  subject plus the exact date, then answer a qualified current matchup with one
+  natural reservation.
 - Base: AnySearch returns its live Markdown result shape; the provider parses
   `### n. title`, `- **URL**:`, and bounded summary text.
 - Bad: pass a full prompt, event dict, QQ ID, CQ message, or complete recent
   context to a search provider.
+- Bad: treat an earlier-round matchup or an unrelated date elsewhere on a fetched
+  page as proof of today's final.
 
 ### 6. Tests Required
 
@@ -256,6 +295,13 @@ Environment keys:
   preservation, cache TTL, provider failures, concurrent request coalescing,
   concurrent plan execution, overall deadline, stable merge, URL deduplication,
   result bounds, and partial failure.
+- Event-search tests must cover ISO plus English natural-date expansion,
+  bridge-only exact-date provenance, provider-spoof rejection, local-claim date
+  association, target-day matchup conflicts, qualified evidence, and strict
+  high-risk behavior even behind an explicit “search” prefix.
+- Subject-memory tests must cover TTL expiry, the 512-entry bound, scalar keys,
+  same-user/group inheritance, cross-user/group isolation, and clearing after a
+  non-search turn.
 - `tests/test_page_fetch_module.py` must cover multi-address DNS rejection,
   redirects to private destinations, byte/content-type limits, timeout mapping,
   HTML extraction, shared deadline behavior, and worker cleanup.
@@ -285,6 +331,10 @@ Environment keys:
   chat text, real URLs, provider credentials, or secrets.
 - A harmless live smoke test should be used when the AnySearch protocol changes;
   output must be summarized structurally and never expose credentials.
+- Local SearXNG smoke must run two harmless query shapes for two rounds and also
+  verify every selected engine independently. It reports only fixed status and
+  count fields, fails on empty/unresponsive engines, cleans temporary responses
+  on every exit, and suppresses raw transport/parser stderr.
 
 ### 7. Wrong vs Correct
 

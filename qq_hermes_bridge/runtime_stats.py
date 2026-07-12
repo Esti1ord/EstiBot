@@ -71,7 +71,7 @@ SEARCH_REPLY_QUALITY_SAFE_FIELDS = frozenset({
 })
 SEARCH_REPLY_QUALITY_ENUMS = {
     "route": frozenset({"direct", "proactive", "unknown"}),
-    "assessment_status": frozenset({"sufficient", "insufficient", "conflicting", "unknown"}),
+    "assessment_status": frozenset({"sufficient", "qualified", "insufficient", "conflicting", "unknown"}),
     "source_count_bucket": frozenset({"0", "1", "2", "3-5", "6-10", "unknown"}),
     "trace_mode": frozenset({"none", "requested", "high_risk", "unknown"}),
 }

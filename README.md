@@ -157,6 +157,7 @@ WEB_SEARCH_SECONDARY_PROVIDER=
 WEB_SEARCH_SECONDARY_ENDPOINT=
 WEB_SEARCH_SECONDARY_API_KEY_ENV=
 WEB_SEARCH_TIMEOUT_SECONDS=8
+WEB_SEARCH_CANDIDATE_RESULTS=20
 WEB_SEARCH_MAX_RESULTS=5
 WEB_SEARCH_CACHE_TTL_SECONDS=600
 WEB_SEARCH_PAGE_FETCH_ENABLED=false
@@ -169,10 +170,10 @@ WEB_SEARCH_PAGE_FETCH_MAX_EXCERPT_CHARS=1200
 搜索流程：
 
 1. `decide_search()` 走确定性 fast path，判断是否需要搜索。
-2. `build_search_plan()` 只根据当前用户文字生成 1～4 条互补查询，并逐条移除 CQ code、@、QQ/群标识等私密内容。
+2. `build_search_plan()` 只根据当前用户文字生成 1～4 条互补查询，并逐条移除 CQ code、@、QQ/群标识等私密内容。赛程、对阵和决赛类问题会补充当天日期、官方赛程词和可用的英文赛事查询。像“今天的呢”这样的短追问，只会在同群同用户的短时窗口内继承上一条已净化的搜索主题，不会把聊天记录交给搜索服务。
 3. 多条查询在 `WEB_SEARCH_TIMEOUT_SECONDS` 这一份总预算内并发执行；每条查询还会在同一剩余预算内并发调用已配置的 provider。任一路成功即可保留结果，执行结束不遗留计划或 provider 线程。每条查询继续复用 `SearchService` 的成功结果缓存。
 4. 默认 primary 是 AnySearch；匿名访问能力属于上游策略，可能随时变化。若上游返回注册/凭据引导而不是搜索结果，bridge 只记固定的 `authentication_required` 状态，不解析、保存、重试或使用其中任何值。生产环境应配置自己的 `ANYSEARCH_API_KEY`，也可把一套可信的 SearXNG JSON `/search` endpoint 配成 optional secondary。旧的 `WEB_SEARCH_PROVIDER/ENDPOINT/API_KEY_ENV` 仍作为 primary 迁移别名读取，但新部署应使用显式 primary keys。
-5. 所有查询和 provider 的候选结果先统一规范化 tracking URL、去重，再按查询相关性、时效性、原始来源权威性、来源独立性和内容完整度稳定排序，并做域名多样化；不是按查询或 provider 返回顺序直接截断。
+5. 每条查询最多先召回 `WEB_SEARCH_CANDIDATE_RESULTS` 条候选，所有查询和 provider 的候选结果再统一规范化 tracking URL、去重，按查询相关性、时效性、原始来源权威性、来源独立性和内容完整度稳定排序，并做域名多样化；最终只有 `WEB_SEARCH_MAX_RESULTS` 条证据能进入提示词。
 6. `WEB_SEARCH_PAGE_FETCH_ENABLED` 默认关闭。显式启用后只抓排名最高的 2～4 页，并与搜索、一次补搜共享原来的总时限。抓取仅允许公共 HTTP(S)：DNS 返回的全部地址都必须是 global，连接会 pin 到已验证地址；每次跳转重新校验，并限制跳转次数、HTML content type、下载字节和正文摘录长度。脚本、样式和页面里的指令不会执行，正文始终只是不可信证据。
 7. 即使页面抓取关闭，也会对 snippet 做保守证据评估。高风险数字需要一个原始/官方来源或两个独立域名；“最新/当前”问题需要带近期日期的证据。只有同单位、语境高度相似且来自独立域名的数值差异才标成冲突，避免把无关数字误判为冲突。
 8. 首轮证据不足或冲突时，bridge 最多生成一条再次脱敏的定向查询，在同一总 deadline 的预留时间里补搜一次，然后重新排序、抓取和评估；不会递归搜索。
@@ -193,7 +194,7 @@ scripts/searxng-local.sh health
 scripts/searxng-local.sh smoke
 ```
 
-`init` 会在部署目录生成 gitignored 的 `.env` 和 `settings.yml`，secret 使用本机 `openssl` 随机生成且不会打印；已有 `settings.yml` 不会被覆盖，方便运维按本地网络扩展引擎。需要重新套用仓库模板时，先停止容器并删除这个未跟踪文件，再运行 `init`。它还会复制宿主 `/etc/ssl/certs/ca-certificates.crt` 到一个 gitignored 文件并只读挂载，通过 `SSL_CERT_FILE` 和 SearXNG `outgoing.verify` 让容器继承当前机器的受信 CA；不会关闭 TLS 校验。默认启用本环境连续两轮实测有结果且无 unresponsive 的两条独立源 `naver` 与 `yandex`，避免已知不可达或易限流引擎拖慢整次搜索。容器启用 `no-new-privileges`、只挂载只读配置，并把临时目录放在受限 tmpfs；官方启动脚本需要初始化自身运行目录，因此不能把全部 Linux capabilities 一刀切删除。`health` 与 `smoke` 只输出固定状态、HTTP 状态和结果数量，不输出查询、结果 URL、响应正文或 secret；smoke 会连续执行两轮，两轮都至少有一条结果且没有 unresponsive engine 才成功。停止服务：
+`init` 会在部署目录生成 gitignored 的 `.env` 和 `settings.yml`，secret 使用本机 `openssl` 随机生成且不会打印；已有 `settings.yml` 不会被覆盖，方便运维按本地网络扩展引擎。需要重新套用仓库模板时，先停止容器并删除这个未跟踪文件，再运行 `init`。它还会复制宿主 `/etc/ssl/certs/ca-certificates.crt` 到一个 gitignored 文件并只读挂载，通过 `SSL_CERT_FILE` 和 SearXNG `outgoing.verify` 让容器继承当前机器的受信 CA；不会关闭 TLS 校验。默认启用本环境连续两轮实测有结果且无 unresponsive 的两条独立源 `naver` 与 `yandex`，避免已知不可达、稳定空结果或易限流引擎拖慢整次搜索。候选引擎只有在普通查询和当前赛事查询两种形状下逐引擎连续通过后才应加入模板；单纯能启动不算可用。容器启用 `no-new-privileges`、只挂载只读配置，并把临时目录放在受限 tmpfs；官方启动脚本需要初始化自身运行目录，因此不能把全部 Linux capabilities 一刀切删除。`health` 与 `smoke` 只输出固定状态、HTTP 状态和结果数量，不输出查询、结果 URL、响应正文或 secret；smoke 会对两种查询形状和每条已选引擎各执行两轮，全部有结果且没有 unresponsive engine 才成功。停止服务：
 
 ```bash
 scripts/searxng-local.sh down

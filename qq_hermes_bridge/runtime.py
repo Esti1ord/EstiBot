@@ -80,6 +80,7 @@ WEB_SEARCH_CONFIG = search_config.load_search_config()
 WEB_SEARCH_ENABLED = WEB_SEARCH_CONFIG.enabled
 WEB_SEARCH_TIMEOUT_SECONDS = WEB_SEARCH_CONFIG.timeout_seconds
 WEB_SEARCH_MAX_RESULTS = WEB_SEARCH_CONFIG.max_results
+WEB_SEARCH_CANDIDATE_RESULTS = WEB_SEARCH_CONFIG.candidate_results
 WEB_SEARCH_CACHE_TTL_SECONDS = WEB_SEARCH_CONFIG.cache_ttl_seconds
 WEB_SEARCH_PROVIDER = search_provider.build_search_provider(WEB_SEARCH_CONFIG)
 WEB_SEARCH_SERVICE = search_service.SearchService(
@@ -303,6 +304,7 @@ _ocr_direct_tasks_by_group: dict[int, set[asyncio.Task]] = {}
 _ocr_semaphore: asyncio.Semaphore | None = None
 _context_compaction_pending_by_group: dict[int, deque[list[dict[str, Any]]]] = {}
 _context_compaction_tasks_by_group: dict[int, asyncio.Task] = {}
+_search_subject_memory = search_service.SearchSubjectMemory(ttl_seconds=300.0)
 _text_http_client: httpx.Client | None = None
 
 
@@ -1737,6 +1739,7 @@ async def orchestrate_search(group_id: int, user_text: str, *, route: str) -> di
     plan = search_service.build_search_plan(
         user_text,
         max_results=WEB_SEARCH_MAX_RESULTS,
+        candidate_results=WEB_SEARCH_CANDIDATE_RESULTS,
         total_budget_seconds=WEB_SEARCH_TIMEOUT_SECONDS,
     )
     decision = plan.decision
@@ -1811,6 +1814,12 @@ async def orchestrate_search(group_id: int, user_text: str, *, route: str) -> di
             context = (
                 "状态：外部资料存在实质冲突，不能硬选一个结论。请像正常聊天一样直接说明几种说法哪里不一致、"
                 "目前能确认到哪一步；不要写成资料汇编，也不要暴露内部证据编号。\n" + evidence_context
+            )
+        elif assessment_status == "qualified":
+            context = (
+                "状态：当前资料与问题和日期高度吻合，可以直接给出目前最可信的答案；但来源还不够权威或独立，"
+                "结论后最多补一句自然的保留说明。不要用‘无法确认’回避已有答案，不要写成引用报告，"
+                "也不要暴露内部证据编号。\n" + evidence_context
             )
         elif assessment_status == "insufficient":
             context = (
@@ -3423,7 +3432,14 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
             prompt_media_context = media_context
         else:
             prompt_media_context = "（当前消息没有图片识别结果）"
+        search_user_text, inherited_search_subject = _search_subject_memory.resolve(
+            group_id,
+            event.get("user_id"),
+            search_user_text,
+        )
         search_result = await orchestrate_direct_search(group_id, search_user_text)
+        if not inherited_search_subject:
+            _search_subject_memory.remember(group_id, event.get("user_id"), search_user_text)
         search_ms = int(search_result.get("duration_ms") or 0)
         prompt = build_prompt(
             event,

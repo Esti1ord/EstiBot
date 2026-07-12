@@ -63,7 +63,7 @@ local_port() {
 health() {
   require_command curl
   local code
-  code="$(curl --silent --show-error --output /dev/null --max-time 5 --write-out '%{http_code}' "http://127.0.0.1:$(local_port)/healthz" || true)"
+  code="$(curl --silent --output /dev/null --max-time 5 --write-out '%{http_code}' "http://127.0.0.1:$(local_port)/healthz" 2>/dev/null || true)"
   if [ "$code" = "200" ]; then
     printf 'status=ok http_status=200\n'
   else
@@ -75,27 +75,62 @@ health() {
 smoke() {
   require_command curl
   require_command jq
-  local output count unresponsive round min_count=""
+  local output count unresponsive round shape query engine min_count="" min_engine_count=""
   output="$(mktemp)"
-  trap 'rm -f "$output"' RETURN
-  for round in 1 2; do
-    curl --silent --show-error --fail --max-time 20 \
-      --get "http://127.0.0.1:$(local_port)/search" \
-      --data-urlencode 'q=python programming language' \
-      --data 'format=json' \
-      --output "$output" || fail smoke_http_failed
-    jq -e '.results | type == "array"' "$output" >/dev/null || fail smoke_invalid_shape
-    count="$(jq '.results | length' "$output")"
-    unresponsive="$(jq '(.unresponsive_engines // []) | length' "$output")"
-    [[ "$count" =~ ^[0-9]+$ ]] || fail smoke_invalid_count
-    [[ "$unresponsive" =~ ^[0-9]+$ ]] || fail smoke_invalid_shape
-    [ "$count" -gt 0 ] || fail smoke_empty_results
-    [ "$unresponsive" -eq 0 ] || fail smoke_unresponsive_engine
-    if [ -z "$min_count" ] || [ "$count" -lt "$min_count" ]; then
-      min_count="$count"
+  trap "rm -f -- '$output'" EXIT
+  for shape in general current_event; do
+    if [ "$shape" = "general" ]; then
+      query='python programming language'
+    else
+      query='2026 League of Legends MSI final matchup schedule'
     fi
+    for round in 1 2; do
+      curl --silent --fail --max-time 20 \
+        --get "http://127.0.0.1:$(local_port)/search" \
+        --data-urlencode "q=$query" \
+        --data 'format=json' \
+        --output "$output" 2>/dev/null || fail smoke_http_failed
+      jq -e '.results | type == "array"' "$output" >/dev/null 2>&1 || fail smoke_invalid_shape
+      count="$(jq -r '.results | length' "$output" 2>/dev/null)" || fail smoke_invalid_count
+      unresponsive="$(jq -r '(.unresponsive_engines // []) | length' "$output" 2>/dev/null)" || fail smoke_invalid_shape
+      [[ "$count" =~ ^[0-9]+$ ]] || fail smoke_invalid_count
+      [[ "$unresponsive" =~ ^[0-9]+$ ]] || fail smoke_invalid_shape
+      [ "$count" -gt 0 ] || fail smoke_empty_results
+      [ "$unresponsive" -eq 0 ] || fail smoke_unresponsive_engine
+      if [ -z "$min_count" ] || [ "$count" -lt "$min_count" ]; then
+        min_count="$count"
+      fi
+    done
   done
-  printf 'status=ok rounds=2 min_result_count=%s unresponsive_engine_count=0\n' "$min_count"
+  for engine in naver yandex; do
+    for shape in general current_event; do
+      if [ "$shape" = "general" ]; then
+        query='python programming language'
+      else
+        query='2026 League of Legends MSI final matchup schedule'
+      fi
+      for round in 1 2; do
+        curl --silent --fail --max-time 20 \
+          --get "http://127.0.0.1:$(local_port)/search" \
+          --data-urlencode "q=$query" \
+          --data 'format=json' \
+          --data-urlencode "engines=$engine" \
+          --output "$output" 2>/dev/null || fail smoke_http_failed
+        jq -e '.results | type == "array"' "$output" >/dev/null 2>&1 || fail smoke_invalid_shape
+        count="$(jq -r '.results | length' "$output" 2>/dev/null)" || fail smoke_invalid_count
+        unresponsive="$(jq -r '(.unresponsive_engines // []) | length' "$output" 2>/dev/null)" || fail smoke_invalid_shape
+        [[ "$count" =~ ^[0-9]+$ ]] || fail smoke_invalid_count
+        [[ "$unresponsive" =~ ^[0-9]+$ ]] || fail smoke_invalid_shape
+        [ "$count" -gt 0 ] || fail smoke_engine_empty_results
+        [ "$unresponsive" -eq 0 ] || fail smoke_unresponsive_engine
+        if [ -z "$min_engine_count" ] || [ "$count" -lt "$min_engine_count" ]; then
+          min_engine_count="$count"
+        fi
+      done
+    done
+  done
+  printf 'status=ok rounds=2 query_shape_count=2 min_result_count=%s verified_engine_count=2 min_engine_result_count=%s unresponsive_engine_count=0\n' \
+    "$min_count" "$min_engine_count"
 }
 
 command_name="${1:-status}"

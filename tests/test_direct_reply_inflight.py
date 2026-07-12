@@ -299,6 +299,7 @@ def test_direct_search_orchestration_sanitizes_query_and_emits_safe_metadata(mon
     bridge = load_bridge_module()
     bridge.WEB_SEARCH_ENABLED = True
     bridge.WEB_SEARCH_MAX_RESULTS = 3
+    bridge.WEB_SEARCH_CANDIDATE_RESULTS = 12
     calls = []
     logs = []
     stats = []
@@ -333,7 +334,7 @@ def test_direct_search_orchestration_sanitizes_query_and_emits_safe_metadata(mon
 
     assert result["status"] == "ok"
     assert any(request.query == "最新新闻" for request in calls)
-    assert all(request.max_results == 3 for request in calls)
+    assert all(request.max_results == 12 for request in calls)
     assert 1 <= len(calls) <= 4
     assert "[S1] 标题：Official result" in result["context"]
     assert "https://secret.example.test/item" in result["context"]
@@ -348,6 +349,46 @@ def test_direct_search_orchestration_sanitizes_query_and_emits_safe_metadata(mon
     assert logs[0]["status"] == "ok"
     assert logs[0]["error_type"] == ""
     assert stats[0]["error_type"] == ""
+
+
+def test_direct_two_turn_event_followup_inherits_only_sanitized_subject(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    searched = []
+
+    async def fake_search(group_id, user_text):
+        searched.append((group_id, user_text))
+        return {"status": "not_required", "duration_ms": 0, "context": "无需外部资料。"}
+
+    async def fake_send(_group_id, _message):
+        return {"ok": True}
+
+    monkeypatch.setattr(bridge, "orchestrate_direct_search", fake_search)
+    monkeypatch.setattr(bridge, "build_prompt", lambda *_args, **_kwargs: "prompt")
+    monkeypatch.setattr(
+        bridge,
+        "generate_direct_reply",
+        lambda *_args, **_kwargs: {"ok": True, "generation_failed": False, "reply": "知道了"},
+    )
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+
+    first = make_at_event(text="搜一下2026英雄联盟MSI决赛对阵", user_id=7, message_id=601)
+    second = make_at_event(text="今天的呢", user_id=7, message_id=602)
+    third = make_at_event(text="今天的呢", user_id=8, message_id=603)
+    for event, text in (
+        (first, "搜一下2026英雄联盟MSI决赛对阵"),
+        (second, "今天的呢"),
+        (third, "今天的呢"),
+    ):
+        asyncio.run(bridge.process_direct_reply_intent(
+            975688631,
+            {"kind": "direct", "event": event, "user_text": text, "trigger": "at"},
+        ))
+
+    assert searched[0][1] == "搜一下2026英雄联盟MSI决赛对阵"
+    assert searched[1][1].startswith("2026英雄联盟MSI决赛对阵 ")
+    assert searched[1][1].endswith("-07-12")
+    assert searched[2][1] == "今天的呢"
 
 
 def test_direct_search_unknown_failure_uses_fixed_fallback_error_type(monkeypatch):
@@ -424,6 +465,35 @@ def test_direct_weak_high_risk_evidence_keeps_one_natural_uncertainty_context(mo
     assert "证据还不足" in result["context"]
     assert "不能硬" not in result["context"]
     assert "根据搜索结果" not in result["context"]
+
+
+def test_direct_qualified_event_evidence_instructs_answer_with_one_natural_caveat(monkeypatch):
+    bridge = load_bridge_module()
+    bridge.WEB_SEARCH_ENABLED = True
+
+    class ProviderService:
+        def search(self, request):
+            return bridge.search_service.SearchResponse(
+                ok=True,
+                results=(bridge.search_service.SearchEvidence(
+                    "2026 MSI 决赛对阵",
+                    "https://esports-news.example/item",
+                    "7月12日的决赛由 Team Alpha 对阵 Team Beta。",
+                ),),
+            )
+
+    bridge.WEB_SEARCH_SERVICE = ProviderService()
+    monkeypatch.setattr(bridge, "log", lambda _event: None)
+    monkeypatch.setattr(bridge, "emit_perf_stat", lambda *_args, **_kwargs: None)
+
+    result = asyncio.run(
+        bridge.orchestrate_direct_search(975688631, "搜一下2026英雄联盟MSI决赛对阵")
+    )
+
+    assert result["assessment"].status == "qualified"
+    assert "可以直接给出目前最可信的答案" in result["context"]
+    assert "不要用‘无法确认’回避已有答案" in result["context"]
+    assert "来源还不够权威" in result["context"]
 
 
 def test_required_search_failure_produces_one_final_direct_reply(monkeypatch):

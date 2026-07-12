@@ -65,7 +65,7 @@ def test_anysearch_provider_posts_jsonrpc_request_and_normalizes_results(monkeyp
         )
 
     provider = search_provider.AnySearchProvider(
-        enabled_config(max_results=2), transport=httpx.MockTransport(handler)
+        enabled_config(max_results=2, candidate_results=2), transport=httpx.MockTransport(handler)
     )
     response = provider.search(
         search_service.SearchRequest("[CQ:at,qq=123456789] @群友 最新新闻", max_results=4)
@@ -406,6 +406,7 @@ def test_search_config_loads_safe_defaults_and_bounds(monkeypatch):
         "WEB_SEARCH_SECONDARY_API_KEY_ENV",
         "WEB_SEARCH_TIMEOUT_SECONDS",
         "WEB_SEARCH_MAX_RESULTS",
+        "WEB_SEARCH_CANDIDATE_RESULTS",
         "WEB_SEARCH_CACHE_TTL_SECONDS",
         "WEB_SEARCH_PAGE_FETCH_ENABLED",
         "WEB_SEARCH_PAGE_FETCH_MAX_PAGES",
@@ -421,12 +422,14 @@ def test_search_config_loads_safe_defaults_and_bounds(monkeypatch):
     assert default.endpoint == "https://api.anysearch.com/mcp"
     assert default.api_key_env == "ANYSEARCH_API_KEY"
     assert default.secondary is None
+    assert default.candidate_results == 20
     assert default.page_fetch_enabled is False
     assert default.page_fetch_max_pages == 3
 
     monkeypatch.setenv("WEB_SEARCH_ENABLED", "true")
     monkeypatch.setenv("WEB_SEARCH_TIMEOUT_SECONDS", "999")
     monkeypatch.setenv("WEB_SEARCH_MAX_RESULTS", "99")
+    monkeypatch.setenv("WEB_SEARCH_CANDIDATE_RESULTS", "99")
     monkeypatch.setenv("WEB_SEARCH_CACHE_TTL_SECONDS", "-1")
     monkeypatch.setenv("WEB_SEARCH_PAGE_FETCH_ENABLED", "true")
     monkeypatch.setenv("WEB_SEARCH_PAGE_FETCH_MAX_PAGES", "99")
@@ -437,6 +440,7 @@ def test_search_config_loads_safe_defaults_and_bounds(monkeypatch):
     assert bounded.enabled is True
     assert bounded.timeout_seconds == 60.0
     assert bounded.max_results == 10
+    assert bounded.candidate_results == 50
     assert bounded.cache_ttl_seconds == 0.0
     assert bounded.page_fetch_enabled is True
     assert bounded.page_fetch_max_pages == 4
@@ -469,6 +473,24 @@ def test_search_config_supports_explicit_primary_and_optional_secondary(monkeypa
         api_key_env="SECONDARY_SEARCH_KEY",
     )
     assert search_provider.configured_search_provider_count(config) == 2
+
+
+def test_searxng_normalizer_preserves_deep_candidate_recall():
+    payload = {
+        "results": [
+            {
+                "title": f"Current event candidate {index}",
+                "url": f"https://source-{index}.example/item",
+                "content": "Current event schedule details",
+            }
+            for index in range(15)
+        ]
+    }
+
+    response = search_provider.normalize_searxng_response(payload, max_results=12)
+
+    assert response.ok is True
+    assert len(response.results) == 12
 
 
 def test_non_anysearch_primary_requires_its_own_endpoint_and_does_not_inherit_anysearch_credentials(monkeypatch):

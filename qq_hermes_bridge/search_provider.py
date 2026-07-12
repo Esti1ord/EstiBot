@@ -65,7 +65,7 @@ def build_anysearch_request(request: SearchRequest) -> dict[str, Any]:
             "name": "search",
             "arguments": {
                 "query": request.query,
-                "max_results": max(1, min(10, int(request.max_results or 1))),
+                "max_results": max(1, min(50, int(request.max_results or 1))),
             },
         },
     }
@@ -343,7 +343,7 @@ def normalize_anysearch_response(payload: object, *, max_results: int) -> Search
                 continue
             seen.add(key)
             evidence.append(normalized)
-            if len(evidence) >= max(1, min(10, int(max_results or 1))):
+            if len(evidence) >= max(1, min(50, int(max_results or 1))):
                 return SearchResponse(ok=True, results=tuple(evidence))
     if not evidence:
         return SearchResponse(ok=False, error_type="empty_results")
@@ -401,7 +401,7 @@ class AnySearchProvider:
             return SearchResponse(ok=False, error_type="empty_sanitized_query")
         clean_request = SearchRequest(
             query=query,
-            max_results=min(self._config.max_results, max(1, int(request.max_results or 1))),
+            max_results=min(self._config.candidate_results, max(1, int(request.max_results or 1))),
             category=normalize_search_category(request.category),
             timeout_seconds=request.timeout_seconds,
         )
@@ -482,7 +482,7 @@ def normalize_searxng_response(payload: object, *, max_results: int) -> SearchRe
             continue
         seen.add(key)
         evidence.append(item)
-        if len(evidence) >= max(1, min(10, int(max_results or 1))):
+        if len(evidence) >= max(1, min(50, int(max_results or 1))):
             break
     if not evidence:
         return SearchResponse(ok=False, error_type="empty_results")
@@ -541,7 +541,7 @@ class SearxngProvider:
             return SearchResponse(ok=False, error_type="empty_sanitized_query")
         clean_request = SearchRequest(
             query=query,
-            max_results=min(self._config.max_results, max(1, int(request.max_results or 1))),
+            max_results=min(self._config.candidate_results, max(1, int(request.max_results or 1))),
             category=normalize_search_category(request.category),
             timeout_seconds=request.timeout_seconds,
         )

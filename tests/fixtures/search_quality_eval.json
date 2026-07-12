@@ -99,6 +99,25 @@
       ]
     },
     {
+      "id": "event_final_complementary_plan",
+      "category": "event_schedule_planning",
+      "user_text": "搜一下2026英雄联盟MSI决赛对阵",
+      "expected_action": "search",
+      "expected_plan_terms": ["2026-07-12", "官方 赛程 对阵", "final matchup schedule official"]
+    },
+    {
+      "id": "event_month_day_qualified",
+      "category": "event_current_qualified",
+      "user_text": "2026英雄联盟MSI决赛对阵",
+      "expected_action": "search",
+      "expected_assessment": "qualified",
+      "model_reply": "根据搜索结果，[S1] 今天是 Team Alpha 打 Team Beta，不过临场调整还是看赛方通知。",
+      "expected_trace_count": 0,
+      "evidence": [
+        {"title": "2026 MSI 决赛对阵", "url": "https://esports-news.example/item", "snippet": "7月12日的决赛由 Team Alpha 对阵 Team Beta。"}
+      ]
+    },
+    {
       "id": "numeric_conflict",
       "category": "numeric_conflict",
       "user_text": "Project Atlas 2026 营收是多少",
