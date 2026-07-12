@@ -1,8 +1,8 @@
 # Search v2 canary report
 
-- Tested at: 2026-07-12T23:08:29+08:00
-- Committed revision: 95afe133b625dd51673a25341a27cba5345f4230
-- Tested state: working-tree-with-uncommitted-changes
+- Tested at: 2026-07-13T00:05:24+08:00
+- Committed revision: 05c2712e36a0d3791a3c1643c6b1d50594685a2a
+- Tested state: committed
 - Tool version: 2
 - Overall: pass
 
@@ -22,7 +22,7 @@
 | preflight | pass | none | 0 | 0 | 0 |
 | primary | pass | none | 1 | 8 | 1 |
 | assist | pass | none | 1 | 8 | 0 |
-| fallback | pass | none | 1 | 3 | 0 |
+| fallback | pass | none | 1 | 8 | 0 |
 | forced_fallback | pass | none | 1 | 5 | 0 |
 | live_cache | pass | none | 2 | 8 | 1 |
 | replay_run | pass | none | 1 | 5 | 1 |
@@ -51,16 +51,14 @@
 - Forced fallback primary/assist/local calls: 2/1/1
 - Local fallback route validated: yes
 - Service active and healthy: yes
-- Phase 6c final v1 selection: yes
+- Final v2 selected: yes
 - Final canary disabled: yes
 - Final roles ready: 3/3
 
 ## Rollback
 
 Startup selection was exercised without provider dispatch: explicit v2, explicit v1, and unavailable-v2 fallback.
-This Phase 6c canary deliberately finished on v1 before default cutover. The
-current v2 deployment and artifact rollback evidence is recorded separately in
-`search-v2-cutover-report.md`.
+The deployed service must finish in v2 mode with group canary disabled.
 
 ## Safety
 
