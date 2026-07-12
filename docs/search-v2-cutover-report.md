@@ -1,8 +1,10 @@
 # Search v2 default cutover report
 
 - Base committed revision before cutover commit: `cc78b72755b199530534f4d6a5be1a767eb90be6`
-- Tested state: working tree with cutover changes
-- Overall implementation evidence: pass
+- Final audited revision: `2bd9a96f7cee6865b19342996ea35e5370b6f5da`
+- Live canary code revision: `05c2712e36a0d3791a3c1643c6b1d50594685a2a`
+- Tested state: committed
+- Overall implementation and independent review evidence: pass
 
 ## Deployment state
 
@@ -26,22 +28,22 @@
 
 ## Quality evidence
 
-- Final focused release/config/canary/runtime/metrics tests: 129 passed
-- Full regression before the final metrics allowlist correction: 1192 passed
+- Final focused release/config/canary/runtime/metrics tests: 236 passed
+- Full regression: 1193 passed
 - Strict evaluator: 64/64 categories, overall 1.0
-- Phase 6c bounded live provider and replay canary remains valid
+- Committed-artifact bounded live provider and replay canary: pass
 - Cutover service-only structural check: pass with zero provider requests
 - Compile, shell syntax, diff and report privacy scans: pass
 
 The drill did not send model, OneBot or QQ traffic, and did not perform shadow
-search. This report contains only a revision, fixed status names, booleans and
-bounded counts. A clean committed-artifact rerun is required immediately after
-the cutover commit; its result replaces the tested-state line above.
+search. The final audited revision differs from the live-canary code revision
+only by the committed aggregate canary report. This report contains only
+revisions, fixed status names, booleans and bounded counts.
 
 ## Independent review
 
-- Review status before committed-artifact rerun: pending
-- Remaining committed-artifact gates: 1
+- Review status: pass
+- Remaining committed-artifact gates: 0
 - Defect classes fixed during review: 6
 - Immutable source artifact clean after drill: yes
 - Disposable runtime copies remaining: 0

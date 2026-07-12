@@ -52,22 +52,22 @@ search-state migration.
 - [x] The real deployment restarts with v2 selected, canary disabled, health OK,
   three search roles ready, both external credentials ready, and zero duplicate
   credential definitions.
-- [ ] A committed, versioned previous v1 artifact/config manifest exists and a
+- [x] A committed, versioned previous v1 artifact/config manifest exists and a
   test proves it excludes gitignored/local/sensitive paths and resolves to an
   immutable revision.
 - [x] Startup v2 -> v1 -> v2 rollback is exercised with zero provider/model/QQ
   calls during selection and returns to healthy v2.
-- [ ] Previous artifact/config rollback is exercised against the actual service,
+- [x] Previous artifact/config rollback is exercised against the actual service,
   proves healthy v1 selection, then restores the committed v2 artifact/config
   and proves healthy v2 selection.
-- [ ] Bounded committed-artifact live structural canary passes without QQ,
+- [x] Bounded committed-artifact live structural canary passes without QQ,
   OneBot, generation, shadow traffic, or sensitive output.
 - [x] Full regression, strict 64-category evaluator, compile, diff, privacy scan,
   service restart, health, preflight, and admin checks pass.
 - [x] Documentation clearly distinguishes emergency flag rollback from previous
   artifact/config rollback and leaves no claim that v1 is the default.
-- [ ] Independent `trellis-check` review passes; specs are updated; the child is
-  committed, journaled, and archived before legacy deletion begins.
+- [x] Independent `trellis-check` review passes and specs are updated.
+- [ ] The child is journaled and archived before legacy deletion begins.
 
 ## Rollback and Failure Handling
 
@@ -88,9 +88,8 @@ circuit, and subject state is process-local.
 
 ## Implementation Evidence
 
-- Final focused release/config/canary/runtime/metrics tests: 129 passed.
-- Full regression before the final metrics allowlist correction: 1192 passed;
-  the clean committed-artifact rerun remains required.
+- Final focused release/config/canary/runtime/metrics tests: 236 passed.
+- Full regression: 1193 passed on the exact committed code/test tree.
 - Strict evaluator: 64 categories, 64 passed, all 15 dimensions at 1.0.
 - Real deployment preflight: 3/3 roles, 2/2 external credentials, zero duplicate
   definitions; service health and admin selection both passed on v2 with canary
@@ -102,9 +101,11 @@ circuit, and subject state is process-local.
   allowlisted non-secret contract, then restored healthy v2 and removed the copy
   in the cleanup path. Independent review corrected the original implementation,
   which had allowed logs and bytecode to mutate the source artifact.
-- Clean committed-artifact canary, independent review, commit, journal and
-  archive remain finish-phase evidence and are intentionally not claimed by the
-  implementation agent.
+- The bounded live canary passed on committed revision
+  `05c2712e36a0d3791a3c1643c6b1d50594685a2a`; the final audited revision changes
+  only the committed aggregate canary report. Independent review repeated both
+  actual rollback drills, found no residual runtime copy/drop-in/selector
+  override, and passed. Journal and archive remain finish-phase steps.
 
 ## References
 
