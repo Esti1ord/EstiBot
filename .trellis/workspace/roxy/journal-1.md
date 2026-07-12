@@ -618,3 +618,36 @@ Added event-aware multi-query planning, bounded candidate recall, safe same-user
 ### Next Steps
 
 - None - task complete
+
+
+## Session 19: Integrate Tavily search provider
+
+**Date**: 2026-07-12
+**Task**: Integrate Tavily search provider
+**Branch**: `main`
+
+### Summary
+
+Added official-endpoint-pinned Tavily basic-depth result-only search as SearXNG secondary, safe error/health handling, live smoke, ensemble partial success, tests, docs, specs, and restarted runtime verification.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `c931cff` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
