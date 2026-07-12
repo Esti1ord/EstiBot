@@ -2,8 +2,8 @@
 
 The synchronous core deliberately owns only one retrieval plan.  Runtime
 selection, configuration, cache storage, circuits, prompts, and telemetry export
-live outside this module.  The core consumes only the Phase 5 bridge-owned cache
-marker and intent policy discriminator; production traffic remains on v1.
+live outside this module. The core consumes only the bridge-owned trusted-cache
+marker and typed intent policy discriminator.
 """
 from __future__ import annotations
 

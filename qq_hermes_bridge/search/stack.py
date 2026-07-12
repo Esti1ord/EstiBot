@@ -118,10 +118,11 @@ def _key_ready(route: SearchProviderConfig, *, required: bool) -> bool:
     name = route.api_key_env.strip() if type(route.api_key_env) is str else ""
     if not name:
         return not required
-    # Startup validates only that an operator-owned credential slot exists.
-    # The provider reads and validates the value at call time so construction
-    # never retains, compares, hashes, logs, or serializes credential material.
-    return name in os.environ
+    # Readiness requires a currently non-empty operator-owned value.  The value
+    # is inspected only for this boolean and is never retained, compared,
+    # hashed, logged, or serialized; providers still reread it at call time so
+    # rotation and revocation remain observable.
+    return bool(os.getenv(name, "").strip())
 
 
 def build_v2_stack(

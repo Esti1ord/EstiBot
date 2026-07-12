@@ -5,36 +5,10 @@ from pathlib import Path
 
 import pytest
 
-from qq_hermes_bridge import search_service
-from qq_hermes_bridge.search import compat, contracts, policy
+from qq_hermes_bridge.search import contracts, policy
 from qq_hermes_bridge.search.runtime import SearchRuntime
 
 
-@pytest.mark.parametrize(
-    ("text", "action", "reason", "subject"),
-    [
-        ("帮我搜一下 OpenAI 最新消息", "search", "explicit_search", "OpenAI 最新消息"),
-        ("这个软件现在最新版本是什么", "search", "current", "这个软件现在最新版本是什么"),
-        ("明天上海天气怎么样", "search", "volatile", "明天上海天气怎么样"),
-        ("这家公司去年营收和增长率多少", "search", "high_risk_metric", "这家公司去年营收和增长率多少"),
-        ("这个官宣是真的吗", "search", "external_fact", "这个官宣是真的吗"),
-        ("2026 英雄联盟 MSI 决赛谁打谁", "search", "event_schedule", "2026 英雄联盟 MSI 决赛谁打谁"),
-        ("总结一下刚才群里的讨论", "answer", "local_or_transform", ""),
-        ("你觉得这个梗好笑吗", "answer", "subjective", ""),
-        ("解释概念：什么是递归", "answer", "stable_knowledge", ""),
-        ("随便聊一句", "answer", "no_search_signal", ""),
-        ("", "clarify", "empty_input", ""),
-        ({"message": "帮我搜最新消息"}, "clarify", "invalid_input", ""),
-    ],
-)
-def test_canonical_and_phase7_decision_entry_points_have_exact_v1_parity(
-    text, action, reason, subject,
-):
-    intent = policy.classify_search_intent(text)
-    legacy = search_service.decide_search(text)
-
-    assert (intent.action, intent.reason, intent.subject) == (action, reason, subject)
-    assert legacy == search_service.SearchDecision(action, reason, subject)
 
 
 @pytest.mark.parametrize(
@@ -88,20 +62,6 @@ def test_policy_module_is_pure_and_intents_are_frozen_and_repr_safe():
         intent.subject = "changed"
 
 
-def test_privacy_sanitization_preserves_dates_and_email_and_removes_chat_identity():
-    raw = (
-        "[CQ:at,qq=3975680980] @群友A 查 foo@example.com 在 20260711 和 20260231 的发布会 "
-        "QQ: 123456789 群号 975805598\x00"
-    )
-    canonical = policy.sanitize_search_query(raw)
-
-    assert canonical == search_service.sanitize_search_query(raw)
-    assert "foo@example.com" in canonical
-    assert "20260711" in canonical
-    assert "20260231" in canonical
-    assert all(value not in canonical for value in (
-        "CQ:", "@群友A", "3975680980", "123456789", "975805598", "\x00",
-    ))
 
 
 def test_private_prefix_is_removed_before_outbound_bound_and_late_signal_survives():
@@ -229,128 +189,37 @@ def test_numeric_versions_scores_and_metric_ranges_are_not_calendar_dates(text):
     assert intent.date_range is None
 
 
-def test_compat_adapter_consumes_canonical_intent_semantics_without_reason_inference():
-    plan = search_service.SearchPlan(
-        decision=search_service.SearchDecision("search", "explicit_search", "Project 官宣"),
-        queries=("Project 官宣",),
-    )
-    adapted = compat.v1_plan_to_intent(
-        plan,
-        operational_date=date(2026, 7, 12),
-        timezone_name="Asia/Shanghai",
-        raw_text="搜一下Project官宣，给我来源链接",
-    )
-
-    assert adapted == policy.intent_from_decision(
-        "search",
-        "explicit_search",
-        "Project 官宣",
-        raw_text="搜一下Project官宣，给我来源链接",
-        operational_date=date(2026, 7, 12),
-        timezone_name="Asia/Shanghai",
-    )
-    assert adapted.answer_slot == "source"
-
-
-def test_subject_memory_alias_preserves_class_identity_and_all_memory_contracts():
-    assert search_service.SearchSubjectMemory is policy.SearchSubjectMemory
-    clock = [100.0]
-    calendar_calls = []
-
-    def today_fn():
-        calendar_calls.append(True)
-        return date(2026, 7, 12)
-
-    memory = search_service.SearchSubjectMemory(
-        ttl_seconds=60,
+def test_subject_memory_isolated_bounded_and_uses_injected_operational_calendar():
+    now = [10.0]
+    memory = policy.SearchSubjectMemory(
+        ttl_seconds=5.0,
         max_entries=2,
-        now_fn=lambda: clock[0],
-        today_fn=today_fn,
+        now_fn=lambda: now[0],
+        today_fn=lambda: date(2026, 7, 13),
     )
-    private = "搜一下2026 MSI决赛对阵 [CQ:at,qq=3975680980] QQ: 123456789"
 
-    assert memory.remember(1, 2, private) is True
-    assert calendar_calls == []
+    assert memory.remember(1, 2, "搜一下2026英雄联盟MSI决赛对阵") is True
+    assert memory.resolve(1, 2, "今天的呢") == (
+        "2026英雄联盟MSI决赛对阵 2026-07-13", True,
+    )
     assert memory.resolve(1, 3, "今天的呢") == ("今天的呢", False)
-    assert memory.resolve(9, 2, "今天的呢") == ("今天的呢", False)
-    assert memory.resolve([], 2, "今天的呢") == ("今天的呢", False)
-    assert memory.resolve(1, 2, "晚上呢") == ("2026 MSI决赛对阵 最新 晚上", True)
-    assert calendar_calls == [True]
-    assert memory.remember(1, 3, "2026 LPL决赛对阵") is True
-    assert memory.remember(1, 4, "2026 LCK决赛对阵") is True
+    assert memory.resolve(2, 2, "今天的呢") == ("今天的呢", False)
+
+    assert memory.remember(1, 3, "搜一下Project最新官宣") is True
+    assert memory.remember(1, 4, "搜一下Python最新版本") is True
     assert memory.resolve(1, 2, "今天的呢") == ("今天的呢", False)
-    assert memory.remember(1, 4, "哈哈") is False
+
+    now[0] = 20.0
     assert memory.resolve(1, 4, "今天的呢") == ("今天的呢", False)
-    clock[0] = 161.0
-    assert memory.resolve(1, 3, "今天的呢") == ("今天的呢", False)
 
 
-def test_facade_uses_injected_timezone_calendar_at_utc_day_boundary():
-    import asyncio
-
-    async def legacy_search(_group_id, text, _route):
-        return {
-            "decision": search_service.decide_search(text),
-            "response": None,
-            "status": "failed",
-            "assessment": None,
-            "context": "",
-            "duration_ms": 1,
-        }
-
-    runtime = SearchRuntime(
-        legacy_search=legacy_search,
-        legacy_formatter=lambda _response, _max_chars: "",
-        admin_status_builder=dict,
+def test_subject_memory_calendar_failure_never_falls_back_to_host_date():
+    memory = policy.SearchSubjectMemory(
+        today_fn=lambda: (_ for _ in ()).throw(RuntimeError("host detail")),
     )
-    turn = contracts.SearchTurn(
-        user_text="查一下今天的MSI决赛对阵",
-        route="direct",
-        current_time=datetime(2026, 7, 12, 16, 30, tzinfo=timezone.utc),
-        timezone_name="Asia/Shanghai",
-        group_key=1,
-    )
+    assert memory.remember(1, 2, "搜一下2026英雄联盟MSI决赛对阵") is True
 
-    outcome = asyncio.run(runtime.search_direct(turn))
+    resolved, inherited = memory.resolve(1, 2, "今天的呢")
 
-    assert outcome.intent.target_date == date(2026, 7, 13)
-    assert outcome.intent.timezone_name == "Asia/Shanghai"
-
-
-def test_facade_projects_the_legacy_decision_without_duplicate_classification(monkeypatch):
-    import asyncio
-
-    decision = search_service.SearchDecision("search", "event_schedule", "2026 MSI决赛对阵")
-
-    async def legacy_search(_group_id, _text, _route):
-        return {
-            "decision": decision,
-            "response": None,
-            "status": "failed",
-            "assessment": None,
-            "context": "",
-            "duration_ms": 1,
-        }
-
-    monkeypatch.setattr(
-        policy,
-        "classify_search_intent",
-        lambda *_args, **_kwargs: pytest.fail("facade must not classify an already-decided turn"),
-    )
-    runtime = SearchRuntime(
-        legacy_search=legacy_search,
-        legacy_formatter=lambda _response, _max_chars: "",
-        admin_status_builder=dict,
-    )
-    turn = contracts.SearchTurn(
-        user_text="查一下今天的2026 MSI决赛对阵",
-        route="direct",
-        current_time=datetime(2026, 7, 12, 12, 0, tzinfo=timezone.utc),
-        timezone_name="Asia/Shanghai",
-        group_key=1,
-    )
-
-    outcome = asyncio.run(runtime.search_direct(turn))
-
-    assert outcome.intent.subject == decision.query
-    assert outcome.intent.target_date == date(2026, 7, 12)
+    assert inherited is True
+    assert resolved == "2026英雄联盟MSI决赛对阵 最新"

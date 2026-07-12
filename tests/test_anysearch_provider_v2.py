@@ -4,8 +4,8 @@ from pathlib import Path
 import httpx
 import pytest
 
-from qq_hermes_bridge import search_config, search_provider, search_service
-from qq_hermes_bridge.search import compat, contracts
+from qq_hermes_bridge import search_config
+from qq_hermes_bridge.search import contracts
 from qq_hermes_bridge.search.providers import SearchProvider
 from qq_hermes_bridge.search.providers import anysearch
 
@@ -25,10 +25,9 @@ def _config(
             endpoint=endpoint,
             api_key_env=api_key_env,
         ),
-        secondary=None,
+        assist=None,
         timeout_seconds=timeout_seconds,
         max_results=5,
-        cache_ttl_seconds=600.0,
         candidate_results=candidate_results,
     )
 
@@ -82,85 +81,8 @@ def test_canonical_anysearch_module_has_no_runtime_or_legacy_transport_dependenc
     assert "search_provider" not in source
 
 
-@pytest.mark.parametrize("key", (None, "synthetic-operator-key"))
-def test_canonical_and_legacy_request_bytes_headers_timeout_and_redirect_policy_match(
-    monkeypatch, key
-):
-    if key is None:
-        monkeypatch.delenv("ANYSEARCH_V2_TEST_KEY", raising=False)
-    else:
-        monkeypatch.setenv("ANYSEARCH_V2_TEST_KEY", key)
-    canonical_requests = []
-    legacy_requests = []
-
-    canonical = anysearch.AnySearchProvider(
-        _config(candidate_results=8),
-        transport=httpx.MockTransport(
-            lambda request: canonical_requests.append(request)
-            or httpx.Response(200, json={"result": {"content": []}})
-        ),
-    )
-    legacy = search_provider.AnySearchProvider(
-        _config(candidate_results=8),
-        transport=httpx.MockTransport(
-            lambda request: legacy_requests.append(request)
-            or httpx.Response(200, json={"result": {"content": []}})
-        ),
-    )
-    canonical_response = canonical.search(contracts.SearchRequest(
-        "[CQ:at,qq=123456789] @群友 最新赛事",
-        max_results=20,
-        category="news",
-        timeout_seconds=0.25,
-        query_variant_id="corroboration-1",
-        query_purpose="corroboration",
-    ))
-    legacy_response = legacy.search(search_service.SearchRequest(
-        "[CQ:at,qq=123456789] @群友 最新赛事",
-        max_results=20,
-        category="news",
-        timeout_seconds=0.25,
-    ))
-
-    canonical_request = canonical_requests[0]
-    legacy_request = legacy_requests[0]
-    expected = {
-        "jsonrpc": "2.0",
-        "id": 1,
-        "method": "tools/call",
-        "params": {
-            "name": "search",
-            "arguments": {"query": "最新赛事", "max_results": 8},
-        },
-    }
-    assert canonical_request.content == legacy_request.content
-    assert canonical_request.content == json.dumps(
-        expected, ensure_ascii=False, separators=(",", ":")
-    ).encode("utf-8")
-    assert canonical_request.headers["content-type"] == legacy_request.headers["content-type"]
-    assert canonical_request.headers.get("authorization") == legacy_request.headers.get("authorization")
-    assert canonical_request.extensions["timeout"] == legacy_request.extensions["timeout"] == {
-        "connect": 0.25,
-        "read": 0.25,
-        "write": 0.25,
-        "pool": 0.25,
-    }
-    assert canonical_response.error_type == "empty_results"
-    assert legacy_response == compat.v2_response_to_v1(canonical_response)
 
 
-def test_legacy_anysearch_exports_are_lossless_explicit_v2_adapters():
-    request = search_service.SearchRequest(
-        "public topic", max_results=7, category="news", timeout_seconds=0.5
-    )
-    assert search_provider.build_anysearch_request(request) == anysearch.build_request(
-        compat.v1_request_to_v2(request)
-    )
-    payload = _result_payload()
-    canonical = anysearch.normalize_response(payload, max_results=7)
-    legacy = search_provider.normalize_anysearch_response(payload, max_results=7)
-    assert legacy == compat.v2_response_to_v1(canonical)
-    assert legacy.stage_summary == search_service.SearchStageSummary()
 
 
 def test_onboarding_is_discarded_before_parsing_and_never_retained(monkeypatch):
@@ -463,85 +385,10 @@ def test_response_bounds_deduplication_url_safety_dates_and_partial_success():
     assert all(item.page_verification.status == "not_attempted" for item in response.results)
 
 
-def test_provider_boundary_rejects_preconstructed_evidence_with_trust_flags():
-    provider_authored = contracts.Evidence(
-        title="Untrusted object",
-        url="https://example.test/untrusted",
-        snippet="Must not cross the provider boundary",
-        original_source=True,
-        page_verification=contracts.PageVerification(
-            status="verified",
-            excerpt="provider-authored verification",
-        ),
-    )
-
-    canonical = anysearch.normalize_response(
-        {"result": provider_authored}, max_results=5
-    )
-    legacy = search_provider.normalize_anysearch_response(
-        {"result": provider_authored}, max_results=5
-    )
-
-    assert canonical.error_type == "empty_results"
-    assert canonical.results == ()
-    assert legacy == compat.v2_response_to_v1(canonical)
 
 
-def test_canonical_and_legacy_keep_identical_fifty_candidate_inspection_bound():
-    payload = {
-        "result": {"results": [
-            {
-                "title": f"Title {index}",
-                "url": (
-                    "http://127.0.0.1/private"
-                    if index == 0
-                    else f"https://example{index}.test/item"
-                ),
-                "snippet": "bounded",
-            }
-            for index in range(55)
-        ]},
-    }
-    canonical = anysearch.normalize_response(payload, max_results=50)
-    legacy = search_provider.normalize_anysearch_response(payload, max_results=50)
-
-    assert legacy == compat.v2_response_to_v1(canonical)
-    assert len(canonical.results) == 49
-    assert canonical.results[-1].url == "https://example49.test/item"
 
 
-def test_markdown_content_item_text_and_structure_depth_bounds_are_legacy_exact():
-    ignored_items = [{"type": "text", "text": "not evidence"} for _ in range(8)]
-    ninth_item = {
-        "type": "text",
-        "text": "### 1. Too late\n- **URL**: https://late.example.test/item\n- ignored",
-    }
-    bounded_content = {"result": {"content": [*ignored_items, ninth_item]}}
-    canonical_content = anysearch.normalize_response(bounded_content, max_results=50)
-    legacy_content = search_provider.normalize_anysearch_response(
-        bounded_content, max_results=50
-    )
-    assert legacy_content == compat.v2_response_to_v1(canonical_content)
-    assert canonical_content.error_type == "empty_results"
-
-    accepted = {
-        "result": {"data": {"data": {"data": {"data": {"results": [{
-            "title": "Accepted depth",
-            "url": "https://depth.example.test/four",
-            "snippet": "bounded",
-        }]}}}}},
-    }
-    rejected = {
-        "result": {"data": {"data": {"data": {"data": {"data": {
-            "results": [{
-                "title": "Rejected depth",
-                "url": "https://depth.example.test/five",
-                "snippet": "bounded",
-            }],
-        }}}}}},
-    }
-    assert anysearch.normalize_response(accepted, max_results=50).ok is True
-    assert anysearch.normalize_response(rejected, max_results=50).error_type == "empty_results"
 
 
 def test_query_privacy_preserves_public_date_and_email_while_bounding_transport(monkeypatch):
@@ -620,12 +467,6 @@ def test_anonymous_http_auth_requirement_sets_only_content_free_latch(monkeypatc
     assert len(requests) == 1
 
 
-def test_v1_adapter_preserves_historical_generic_http_status(monkeypatch):
-    monkeypatch.setenv("ANYSEARCH_V2_TEST_KEY", "fake-operator-key")
-    provider = search_provider.AnySearchProvider(
-        _config(), transport=httpx.MockTransport(lambda _request: httpx.Response(429)),
-    )
-    assert provider.search(search_service.SearchRequest("public topic")).error_type == "http_status"
 
 
 def test_internal_client_disables_environment_proxy_inheritance(monkeypatch):
@@ -654,47 +495,3 @@ def test_internal_client_disables_environment_proxy_inheritance(monkeypatch):
     assert response.error_type == "empty_results"
     assert constructed == [{"trust_env": False, "transport": None}]
     assert posted[0][1]["follow_redirects"] is False
-
-
-def test_factory_keeps_late_bound_legacy_anysearch_monkeypatch_seam(monkeypatch):
-    built_routes = []
-
-    class PatchedAnySearch:
-        name = "anysearch"
-
-        def __init__(self, config, *, route):
-            built_routes.append(route)
-            self.identity = anysearch.route_identity(route)
-            self.route_config = route
-            self.runtime_health = "unknown"
-
-        def search(self, request):
-            return search_service.SearchResponse(ok=False, error_type="empty_results")
-
-    monkeypatch.setattr(search_provider, "AnySearchProvider", PatchedAnySearch)
-    provider = search_provider.build_search_provider(_config())
-    assert provider.provider_count == 1
-    assert built_routes == [_config().primary]
-    assert isinstance(anysearch.AnySearchProvider(_config()), SearchProvider)
-
-
-def test_legacy_and_canonical_preserve_sanitize_then_bound_order(monkeypatch):
-    monkeypatch.setenv("ANYSEARCH_V2_TEST_KEY", "synthetic-key")
-    canonical_bodies = []
-    legacy_bodies = []
-
-    def transport(target):
-        return httpx.MockTransport(
-            lambda request: target.append(json.loads(request.content))
-            or httpx.Response(200, json={"result": {"content": []}})
-        )
-
-    private_prefix = "[CQ:at," + ("x" * 230) + "]"
-    anysearch.AnySearchProvider(
-        _config(), transport=transport(canonical_bodies)
-    ).search(contracts.SearchRequest(private_prefix + " public topic"))
-    search_provider.AnySearchProvider(
-        _config(), transport=transport(legacy_bodies)
-    ).search(search_service.SearchRequest(private_prefix + " public topic"))
-    assert canonical_bodies[0]["params"]["arguments"]["query"] == "public topic"
-    assert legacy_bodies == canonical_bodies

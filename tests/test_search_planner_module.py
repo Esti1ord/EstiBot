@@ -12,8 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from qq_hermes_bridge import search_service
-from qq_hermes_bridge.search import compat, planner, policy
+from qq_hermes_bridge.search import planner, policy
 from qq_hermes_bridge.search.contracts import QueryVariant, RetrievalPlan, SearchIntent
 from qq_hermes_bridge.search.runtime import SearchRuntime
 
@@ -21,108 +20,6 @@ from qq_hermes_bridge.search.runtime import SearchRuntime
 TODAY = date(2026, 7, 12)
 
 
-@pytest.mark.parametrize(
-    ("text", "queries", "category"),
-    [
-        (
-            "帮我搜一下 OpenAI 最新消息",
-            (
-                "OpenAI 最新消息",
-                "OpenAI 最新消息 2026-07-12 最新",
-                "OpenAI official latest news 2026",
-            ),
-            "general",
-        ),
-        (
-            "明天上海天气怎么样",
-            ("明天上海天气怎么样", "明天上海天气怎么样 2026-07-13 最新"),
-            "general",
-        ),
-        (
-            "这个官宣是真的吗",
-            ("这个官宣是真的吗", "这个官宣是真的吗 官方 原始来源"),
-            "news",
-        ),
-        (
-            "帮我查一下 Arc 是哪家公司",
-            ("Arc 是哪家公司", "Arc 是哪家公司 全称 官方"),
-            "general",
-        ),
-        (
-            "这家公司去年营收和增长率多少",
-            (
-                "这家公司去年营收和增长率多少",
-                "这家公司去年营收和增长率多少 官方 原始来源",
-                "这家公司去年营收和增长率多少 官方数据 统计口径",
-            ),
-            "general",
-        ),
-        (
-            "搜一下2026英雄联盟MSI决赛对阵",
-            (
-                "2026英雄联盟MSI决赛对阵",
-                "2026英雄联盟MSI决赛对阵 2026-07-12 最新",
-                "2026英雄联盟MSI决赛对阵 官方 赛程 对阵",
-                "MSI final matchup schedule official July 12 2026",
-            ),
-            "general",
-        ),
-        (
-            "搜一下2026-07-13英雄联盟MSI决赛对阵",
-            (
-                "2026-07-13英雄联盟MSI决赛对阵",
-                "2026-07-13英雄联盟MSI决赛对阵 最新",
-                "2026-07-13英雄联盟MSI决赛对阵 官方 赛程 对阵",
-                "MSI final matchup schedule official July 13 2026",
-            ),
-            "general",
-        ),
-        (
-            "搜一下 对阵 MSI 普通话题 下周",
-            (
-                "对阵 MSI 普通话题 下周",
-                "对阵 MSI 普通话题 下周 官方 赛程 对阵",
-                "MSI final matchup schedule official 2026",
-            ),
-            "general",
-        ),
-        (
-            "搜一下 决赛 发布会 现在 v1-20",
-            (
-                "决赛 发布会 现在 v1-20",
-                "决赛 发布会 现在 v1-20 最新",
-                "决赛 发布会 现在 v1-20 官方 赛程 对阵",
-                "v1-20 final matchup schedule official January 20 2026",
-            ),
-            "news",
-        ),
-        (
-            "帮我搜一下 tomorrowland 增长率 营收 todayish 普通话题",
-            (
-                "tomorrowland 增长率 营收 todayish 普通话题",
-                "tomorrowland 增长率 营收 todayish 普通话题 官方 原始来源",
-                "tomorrowland 增长率 营收 todayish 普通话题 2026-07-13 最新",
-                "tomorrowland 增长率 营收 todayish 普通话题 官方数据 统计口径",
-            ),
-            "general",
-        ),
-        ("你觉得这个梗好笑吗", (), "general"),
-    ],
-)
-def test_v1_wrapper_keeps_exact_query_order_count_and_category(text, queries, category):
-    plan = search_service.build_search_plan(
-        text,
-        max_results=7,
-        candidate_results=31,
-        total_budget_seconds=4.5,
-        today=TODAY,
-    )
-
-    assert plan.queries == queries
-    assert plan.category == category
-    assert plan.max_results == 7
-    assert plan.candidate_results == 31
-    assert plan.total_budget_seconds == 4.5
 
 
 def test_canonical_event_plan_has_explicit_purposes_and_no_fabricated_date():
@@ -144,27 +41,6 @@ def test_canonical_event_plan_has_explicit_purposes_and_no_fabricated_date():
     assert "opaque-id" not in repr(plan)
 
 
-def test_named_phase7_option_alone_retains_date_less_event_today_behavior():
-    intent = policy.classify_search_intent(
-        "搜一下2026英雄联盟MSI决赛对阵",
-        operational_date=TODAY,
-    )
-    plan = planner.build_retrieval_plan(
-        intent,
-        options=planner.PlannerOptions(
-            date_less_event_today_compatibility=True,
-            compatibility_date=TODAY,
-        ),
-        plan_id_factory=lambda: "test-plan",
-    )
-
-    assert tuple(item.purpose for item in plan.variants) == (
-        "primary", "date", "official", "corroboration",
-    )
-    assert plan.variants[1].target_date == TODAY
-    assert plan.variants[3].target_date == TODAY
-    assert TODAY.isoformat() in plan.variants[1].text
-    assert "July 12 2026" in plan.variants[3].text
 
 
 def test_exact_date_and_range_metadata_come_only_from_search_intent():
@@ -328,93 +204,10 @@ def test_retrieval_plan_contract_rejects_nonvariants_and_duplicate_query_text():
     assert plan.variants == (first, second)
 
 
-def test_v1_v2_plan_adapters_preserve_canonical_legacy_fields_and_purposes():
-    legacy = search_service.build_search_plan(
-        "搜一下2026英雄联盟MSI决赛对阵",
-        max_results=6,
-        candidate_results=33,
-        total_budget_seconds=5.25,
-        today=TODAY,
-    )
-    typed = compat.v1_plan_to_v2(
-        legacy,
-        plan_id="opaque",
-        operational_date=TODAY,
-        raw_text="搜一下2026英雄联盟MSI决赛对阵",
-    )
-
-    assert compat.v2_plan_to_v1(typed) == legacy
-    assert tuple(item.purpose for item in typed.variants) == (
-        "primary", "primary", "official", "primary",
-    )
 
 
-def test_arbitrary_valid_legacy_plan_roundtrip_preserves_fields_without_positional_guessing():
-    legacy = search_service.SearchPlan(
-        decision=search_service.SearchDecision("search", "explicit_search", "custom subject"),
-        queries=("custom beta", "custom alpha official", "custom gamma"),
-        max_results=9,
-        candidate_results=47,
-        category="news",
-        total_budget_seconds=12.75,
-    )
-
-    typed = compat.v1_plan_to_v2(
-        legacy,
-        plan_id="opaque_custom_plan",
-        operational_date=TODAY,
-        raw_text="custom subject",
-    )
-
-    assert compat.v2_plan_to_v1(typed) == legacy
-    assert tuple(item.text for item in typed.variants) == legacy.queries
-    assert tuple(item.purpose for item in typed.variants) == ("primary",) * 3
 
 
-def test_seeded_randomized_wrapper_matches_frozen_pre_extraction_plan_digest():
-    rng = random.Random(20260712)
-    prefixes = ("搜一下 ", "查一下 ", "", "帮我搜一下 ", "联网查一下 ")
-    parts = (
-        "OpenAI", "MSI", "Arc", "上海", "天气", "最新", "现在", "今天", "明天",
-        "后天", "下周", "去年", "官网", "官方", "官宣", "出处", "哪家公司",
-        "哪个版本", "营收", "增长率", "比分", "赛程", "对阵", "决赛", "发布会",
-        "news", "today", "tomorrow", "tomorrowland", "todayish", "v1-20", "7-12",
-        "2026-07-13", "20260713", "7月13日", "普通话题",
-    )
-    values = (-999, 0, 1, 5, 10, 20, 50, 999, "invalid", None)
-    rows: list[list[object]] = []
-
-    for _ in range(5000):
-        text = f"{rng.choice(prefixes)}{' '.join(rng.sample(parts, rng.randint(1, 7)))}"
-        max_results = rng.choice(values)
-        candidates = rng.choice(values)
-        total = rng.choice(values)
-        legacy = search_service.build_search_plan(
-            text,
-            max_results=max_results,
-            candidate_results=candidates,
-            total_budget_seconds=total,
-            today=TODAY,
-        )
-        rows.append([
-            legacy.decision.action,
-            legacy.decision.reason,
-            legacy.decision.query,
-            list(legacy.queries),
-            legacy.max_results,
-            legacy.candidate_results,
-            legacy.category,
-            legacy.total_budget_seconds,
-        ])
-        assert len(legacy.queries) <= 4
-        assert len(set(item.casefold() for item in legacy.queries)) == len(legacy.queries)
-        assert all(len(item) <= 200 for item in legacy.queries)
-        assert math.isfinite(legacy.total_budget_seconds)
-
-    digest = hashlib.sha256(
-        json.dumps(rows, ensure_ascii=False, separators=(",", ":")).encode()
-    ).hexdigest()
-    assert digest == "e7cf3923a49c8c655c3107c5d51dbf4af2f79990d9ac0bf08cc04f0b93ff8fc7"
 
 
 def test_canonical_date_semantics_reject_legacy_version_and_metric_hyphen_quirks():
@@ -440,42 +233,8 @@ def test_canonical_date_semantics_reject_legacy_version_and_metric_hyphen_quirks
     assert all(item.target_date is None for item in metric_plan.variants)
 
 
-def test_facade_build_plan_uses_canonical_planner_without_legacy_execution(monkeypatch):
-    async def forbidden_legacy(*_args):
-        raise AssertionError("legacy execution must not run while building a plan")
-
-    runtime = SearchRuntime(
-        legacy_search=forbidden_legacy,
-        legacy_formatter=lambda _response, _max_chars: "",
-        admin_status_builder=dict,
-    )
-    monkeypatch.setattr(SearchRuntime, "new_plan_id", staticmethod(lambda: "facade_plan"))
-    intent = policy.classify_search_intent("搜一下 OpenAI 最新消息", operational_date=TODAY)
-
-    plan = runtime.build_plan(intent)
-
-    assert plan.intent == intent
-    assert plan.plan_id == "facade_plan"
-    assert plan.variants[0].text == "OpenAI 最新消息"
-    assert "facade_plan" not in repr(plan)
 
 
-@pytest.mark.parametrize(
-    "statement",
-    (
-        "from qq_hermes_bridge import search_service; from qq_hermes_bridge.search import planner",
-        "from qq_hermes_bridge.search import planner; from qq_hermes_bridge import search_service",
-    ),
-)
-def test_planner_and_legacy_import_orders_are_independent(statement):
-    completed = subprocess.run(
-        [sys.executable, "-c", statement],
-        cwd=Path(__file__).parents[1],
-        text=True,
-        capture_output=True,
-        check=False,
-    )
-    assert completed.returncode == 0, completed.stderr
 
 
 def test_planner_module_has_only_pure_allowed_imports_and_no_forbidden_state_access():

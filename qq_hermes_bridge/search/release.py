@@ -274,10 +274,15 @@ def _service_state(expected_mode: str, *, timeout: float = 20.0) -> Mapping[str,
                 type(web.get(role)) is dict and web[role].get("ready") is True
                 for role in ("primary", "assist", "fallback")
             )
+            selector_absent_or_disabled = (
+                web.get("v2_canary_enabled") is False
+                if expected_mode == "v1"
+                else "v2_canary_enabled" not in web
+            )
             if (
                 active and health.status_code == 200 and health.json() == {"ok": True}
                 and web.get("orchestrator_mode") == expected_mode
-                and web.get("v2_canary_enabled") is False and roles == 3
+                and selector_absent_or_disabled and roles == 3
             ):
                 return {"healthy": True, "canary_disabled": True, "role_count": roles}
         except BaseException:

@@ -5,7 +5,7 @@ import gzip
 
 import httpx
 
-from qq_hermes_bridge import page_fetch, search_service
+from qq_hermes_bridge import page_fetch
 
 
 def public_resolver(host, port, **kwargs):
@@ -201,44 +201,3 @@ def test_normalized_url_preserves_nondefault_ports_and_ipv6_literal_shape():
         "2606:4700:4700::1111",
         8443,
     )
-
-
-def test_fetch_top_pages_bounds_count_shares_deadline_and_reaps_threads():
-    calls = []
-
-    def handler(request):
-        calls.append(str(request.url))
-        time.sleep(0.01)
-        return httpx.Response(
-            200,
-            headers={"content-type": "text/html"},
-            text="<p>Project release details are available in this sufficiently long paragraph.</p>",
-        )
-
-    subject = fetcher(handler, max_pages=2)
-    evidence = tuple(
-        search_service.SearchEvidence(f"Title {index}", f"https://public.example/{index}", "snippet")
-        for index in range(4)
-    )
-    enriched = page_fetch.fetch_top_pages(
-        evidence,
-        subject,
-        "Project release",
-        deadline=time.monotonic() + 1,
-    )
-
-    assert len(calls) == 2
-    assert sum(item.page_fetched for item in enriched) == 2
-    assert not any(thread.name.startswith("web-page-fetch") for thread in threading.enumerate())
-
-
-def test_page_excerpt_is_internal_only_in_repr():
-    evidence = search_service.SearchEvidence(
-        "Title",
-        "https://public.example/item",
-        "snippet",
-        page_excerpt="PRIVATE FETCHED PAGE BODY",
-        page_fetched=True,
-    )
-
-    assert "PRIVATE FETCHED PAGE BODY" not in repr(evidence)

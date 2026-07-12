@@ -5,8 +5,8 @@ from pathlib import Path
 import httpx
 import pytest
 
-from qq_hermes_bridge import search_config, search_provider, search_service
-from qq_hermes_bridge.search import compat, contracts
+from qq_hermes_bridge import search_config
+from qq_hermes_bridge.search import contracts
 from qq_hermes_bridge.search.providers import SearchProvider
 from qq_hermes_bridge.search.providers import searxng
 
@@ -24,10 +24,9 @@ def _config(
         primary=search_config.SearchProviderConfig(
             name="searxng", endpoint=endpoint, api_key_env=api_key_env,
         ),
-        secondary=None,
+        assist=None,
         timeout_seconds=timeout_seconds,
         max_results=5,
-        cache_ttl_seconds=600.0,
         candidate_results=candidate_results,
     )
 
@@ -109,54 +108,6 @@ def test_every_nonliteral_or_unsafe_endpoint_is_rejected_before_dispatch(endpoin
     assert calls == []
 
 
-@pytest.mark.parametrize("key", (None, "synthetic-operator-key"))
-def test_canonical_and_legacy_request_headers_timeout_and_normalization_match(monkeypatch, key):
-    if key is None:
-        monkeypatch.delenv("SEARXNG_V2_TEST_KEY", raising=False)
-    else:
-        monkeypatch.setenv("SEARXNG_V2_TEST_KEY", key)
-    canonical_requests = []
-    legacy_requests = []
-    canonical = searxng.SearxngProvider(
-        _config(candidate_results=8),
-        transport=httpx.MockTransport(
-            lambda request: canonical_requests.append(request)
-            or httpx.Response(200, json=_payload())
-        ),
-    )
-    legacy = search_provider.SearxngProvider(
-        _config(candidate_results=8),
-        transport=httpx.MockTransport(
-            lambda request: legacy_requests.append(request)
-            or httpx.Response(200, json=_payload())
-        ),
-    )
-    canonical_response = canonical.search(contracts.SearchRequest(
-        "[CQ:at,qq=123456789] @群友 最新赛事",
-        max_results=20,
-        category="news",
-        timeout_seconds=0.25,
-        query_variant_id="fallback-1",
-        query_purpose="corroboration",
-    ))
-    legacy_response = legacy.search(search_service.SearchRequest(
-        "[CQ:at,qq=123456789] @群友 最新赛事",
-        max_results=20,
-        category="news",
-        timeout_seconds=0.25,
-    ))
-
-    canonical_request = canonical_requests[0]
-    legacy_request = legacy_requests[0]
-    assert canonical_request.url == legacy_request.url
-    assert dict(canonical_request.url.params) == {"q": "最新赛事", "format": "json"}
-    assert "categories" not in canonical_request.url.params
-    assert canonical_request.headers.get("authorization") == legacy_request.headers.get("authorization")
-    assert canonical_request.headers["accept"] == legacy_request.headers["accept"] == "application/json"
-    assert canonical_request.extensions["timeout"] == legacy_request.extensions["timeout"] == {
-        "connect": 0.25, "read": 0.25, "write": 0.25, "pool": 0.25,
-    }
-    assert legacy_response == compat.v2_response_to_v1(canonical_response)
 
 
 def test_general_and_news_request_shapes_never_send_categories():
@@ -192,28 +143,6 @@ def test_call_time_optional_key_appearance_and_rotation_are_observed(monkeypatch
     assert not hasattr(provider, "_api_key")
 
 
-def test_canonical_and_legacy_preserve_sanitize_before_outbound_bound_order():
-    canonical_requests = []
-    legacy_requests = []
-    private_prefix = "[CQ:at," + ("x" * 230) + "]"
-    canonical = searxng.SearxngProvider(
-        _config(api_key_env=""),
-        transport=httpx.MockTransport(
-            lambda request: canonical_requests.append(request)
-            or httpx.Response(200, json={"results": []})
-        ),
-    )
-    legacy = search_provider.SearxngProvider(
-        _config(api_key_env=""),
-        transport=httpx.MockTransport(
-            lambda request: legacy_requests.append(request)
-            or httpx.Response(200, json={"results": []})
-        ),
-    )
-    canonical.search(contracts.SearchRequest(private_prefix + " public topic"))
-    legacy.search(search_service.SearchRequest(private_prefix + " public topic"))
-    assert canonical_requests[0].url.params["q"] == "public topic"
-    assert legacy_requests[0].url.params["q"] == "public topic"
 
 
 def test_normalizer_bounds_first_fifty_deduplicates_and_discards_provider_trust_flags():
@@ -389,21 +318,6 @@ def test_default_client_disables_proxy_inheritance_and_redirects(monkeypatch):
     assert requests[0][1]["follow_redirects"] is False
 
 
-@pytest.mark.parametrize("invalid_timeout", (float("nan"), float("inf"), float("-inf"), "invalid"))
-def test_compat_adapter_preserves_config_timeout_for_invalid_overrides(invalid_timeout):
-    seen = []
-
-    class RecordingClient:
-        def get(self, endpoint, **kwargs):
-            seen.append(kwargs)
-            return httpx.Response(200, json={"results": []})
-
-    provider = search_provider.SearxngProvider(
-        _config(timeout_seconds=30.0, api_key_env=""), client=RecordingClient(),
-    )
-    provider.search(search_service.SearchRequest("public topic", timeout_seconds=invalid_timeout))
-    assert seen[0]["timeout"] == 30.0
-    assert seen[0]["follow_redirects"] is False
 
 
 @pytest.mark.parametrize(("status", "error_type"), [
@@ -420,83 +334,3 @@ def test_http_statuses_preserve_circuit_failure_classes(monkeypatch, status, err
         transport=httpx.MockTransport(lambda _request: httpx.Response(status)),
     )
     assert provider.search(contracts.SearchRequest("public topic")).error_type == error_type
-
-
-def test_v1_adapter_preserves_historical_generic_http_status(monkeypatch):
-    monkeypatch.setenv("SEARXNG_V2_TEST_KEY", "fake-operator-key")
-    provider = search_provider.SearxngProvider(
-        _config(api_key_env="SEARXNG_V2_TEST_KEY"),
-        transport=httpx.MockTransport(lambda _request: httpx.Response(429)),
-    )
-    assert provider.search(search_service.SearchRequest("public topic")).error_type == "http_status"
-
-
-def test_legacy_exports_are_lossless_explicit_v2_adapters():
-    payload = _payload()
-    canonical = searxng.normalize_response(payload, max_results=7)
-    legacy = search_provider.normalize_searxng_response(payload, max_results=7)
-    assert legacy == compat.v2_response_to_v1(canonical)
-    assert legacy.stage_summary == search_service.SearchStageSummary()
-    assert search_provider._valid_endpoint(
-        "http://[::1]:18888/search", allow_loopback=True,
-    ) == searxng.valid_endpoint("http://[::1]:18888/search")
-
-
-def test_factory_keeps_late_bound_legacy_seam_and_status_uses_canonical_identity(monkeypatch):
-    built_routes = []
-
-    class PatchedSearxng:
-        name = "searxng"
-
-        def __init__(self, config, *, route):
-            built_routes.append(route)
-            self.identity = searxng.route_identity(route)
-            self.route_config = route
-            self.runtime_health = "unknown"
-
-        def search(self, request):
-            return search_service.SearchResponse(ok=False, error_type="empty_results")
-
-    monkeypatch.setattr(search_provider, "SearxngProvider", PatchedSearxng)
-    provider = search_provider.build_search_provider(_config(api_key_env=""))
-    assert provider.provider_count == 1
-    assert built_routes == [_config(api_key_env="").primary]
-
-    public_route = search_config.SearchProviderConfig(
-        name="searxng", endpoint="https://search.example.test/search", api_key_env="",
-    )
-    assert search_provider.search_provider_route_status(
-        _config(api_key_env=""), public_route,
-    ) == {"configured": False, "ready": False, "health": "unknown"}
-
-
-@pytest.mark.parametrize(
-    ("endpoint", "api_key_env"),
-    (
-        ("https://search.example.test/search", ""),
-        ("http://127.0.0.1:/search", ""),
-        ("http://127.0.0.1:18888/search", "literal secret"),
-    ),
-)
-def test_invalid_searxng_routes_are_consistently_unconfigured_and_not_built(
-    endpoint, api_key_env,
-):
-    config = _config(endpoint=endpoint, api_key_env=api_key_env)
-    provider = search_provider.build_search_provider(config)
-    assert provider.provider_count == 0
-    assert search_provider.configured_search_provider_count(config) == 0
-    assert search_provider.search_provider_route_status(config, config.primary) == {
-        "configured": False, "ready": False, "health": "unknown",
-    }
-
-
-def test_legacy_provider_module_contains_no_provider_transport_or_parser_implementation():
-    source = Path(search_provider.__file__).read_text(encoding="utf-8")
-    assert "httpx.Client(" not in source
-    assert "response.json()" not in source
-    assert "client.get(" not in source
-    assert "client.post(" not in source
-    assert "urlparse(" not in source
-    assert "ipaddress" not in source
-    assert "socket" not in source
-    assert "raw_results" not in source

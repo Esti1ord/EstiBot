@@ -10,7 +10,6 @@ from pathlib import Path
 import subprocess
 import sys
 
-from qq_hermes_bridge import search_service
 from qq_hermes_bridge.search import assessment, contracts
 
 
@@ -610,98 +609,8 @@ def test_assessment_and_followup_repr_do_not_expose_content_or_provider_identity
     assert "provider-secret-label" not in repr(result)
 
 
-def _legacy_oracle_rows():
-    reasons = (
-        "event_schedule", "high_risk_metric", "current", "volatile",
-        "external_fact", "explicit_search",
-    )
-    rows = []
-    for number in range(2048):
-        reason = reasons[number % len(reasons)]
-        scenario = (number // len(reasons)) % 16
-        nonce = (number // (len(reasons) * 16)) % 4
-        query = {
-            "event_schedule": "2026英雄联盟MSI决赛对阵 2026-07-12",
-            "high_risk_metric": "Acme 2026 收入",
-            "current": "Acme 最新版本",
-            "volatile": "Acme 最新消息",
-            "external_fact": "Acme 成立时间",
-            "explicit_search": "搜索 Acme 资料",
-        }[reason]
-        legacy_plan = search_service.SearchPlan(
-            search_service.SearchDecision("search", reason, query),
-            (query, f"{query} 官方"),
-            category="news" if number & 1 else "general",
-        )
-
-        def item(domain, title, snippet, published="2026-07-12", path="/article", pinned=False, original=False):
-            return search_service.SearchEvidence(
-                title,
-                f"https://{domain}{path}/{nonce}",
-                snippet,
-                published_at=published,
-                date_pinned_retrieval=pinned,
-                original_source=original,
-                provider_ids=("forged",),
-                provider_rank=1,
-            )
-
-        def generic(domain="alpha.cn", published="2026-07-12", path="/article", original=False):
-            return item(domain, f"Acme {query}", f"Acme {query} 公开资料详细说明", published, path, original=original)
-
-        def event(domain, pair, day="2026-07-12", pinned=False):
-            return item(
-                domain, f"MSI 决赛 {pair} {day}",
-                f"英雄联盟 MSI 决赛赛程 {pair} {day}", day,
-                path="/schedule", pinned=pinned,
-            )
-
-        def metric(domain, value, scope="2026"):
-            return item(
-                domain, f"Acme {scope} 收入 {value}",
-                f"Acme {scope} 年度收入统计口径 净收入 {value}", path="/report",
-            )
-
-        scenarios = {
-            0: (),
-            1: (generic(),),
-            2: (generic("acme.com", path="/news/announcement"),),
-            3: (generic("alpha.cn"), generic("beta.org")),
-            4: (generic(published="2024-01-01"),),
-            5: (event("alpha.cn", "HLE vs BLG", "2026-07-09"),),
-            6: (event("alpha.cn", "HLE vs BLG"),),
-            7: (event("alpha.cn", "HLE vs BLG"), event("beta.org", "T1 vs GEN")),
-            8: (metric("alpha.cn", "100万元"), metric("beta.org", "180万元")),
-            9: (metric("alpha.cn", "100-180万元"), metric("beta.org", "150万元")),
-            10: (metric("alpha.cn", "100万元"), metric("beta.org", "180人")),
-            11: (metric("alpha.cn", "100万元", "2025"), metric("beta.org", "180万元")),
-            12: (generic(original=True),),
-            13: (event("alpha.cn", "HLE vs BLG", day="", pinned=True),),
-            14: (generic("bad url"),),
-            15: (generic("www.alpha.cn"), generic("news.alpha.cn")),
-        }
-        assessed = search_service.assess_search_evidence(
-            scenarios[scenario], legacy_plan, today=TODAY,
-        )
-        rows.append((
-            assessed.status,
-            assessed.reason,
-            assessed.independent_source_count,
-            assessed.recent_source_count,
-            assessed.original_source_count,
-            search_service.build_targeted_followup_query(
-                legacy_plan, assessed, today=TODAY,
-            ),
-        ))
-    return rows
 
 
-def test_detached_pre_extraction_legacy_oracle_digest_is_exact():
-    assert len(ORACLE_SOURCE_COMMIT) == 40
-    payload = json.dumps(
-        _legacy_oracle_rows(), ensure_ascii=False, separators=(",", ":"),
-    ).encode()
-    assert sha256(payload).hexdigest() == ORACLE_DIGEST
 
 
 def test_module_import_is_deterministic_and_side_effect_free():

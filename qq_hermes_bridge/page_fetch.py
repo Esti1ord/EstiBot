@@ -8,16 +8,14 @@ import socket
 import time
 from datetime import date, datetime
 from email.utils import parsedate_to_datetime
-from concurrent.futures import Future, ThreadPoolExecutor, wait
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from html.parser import HTMLParser
-from typing import Callable, Iterable, Sequence
+from typing import Callable, Sequence
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import httpx
 import httpcore
 
-from .search_service import SearchEvidence
 
 
 _ALLOWED_CONTENT_TYPES = frozenset({"text/html", "application/xhtml+xml"})
@@ -457,52 +455,3 @@ class SafePageFetcher:
         except Exception:
             return PageFetchResult(ok=False, error_type="internal_error")
         return PageFetchResult(ok=False, error_type="redirect_limit")
-
-
-def fetch_top_pages(
-    evidence: Iterable[SearchEvidence],
-    fetcher: SafePageFetcher,
-    query: object,
-    *,
-    deadline: float,
-) -> tuple[SearchEvidence, ...]:
-    items = tuple(item for item in evidence if isinstance(item, SearchEvidence))
-    if not fetcher.config.enabled or not items:
-        return items
-    candidate_indexes = [
-        index for index, item in enumerate(items)
-        if not item.page_fetched
-    ][:fetcher.config.max_pages]
-    count = len(candidate_indexes)
-    if count <= 0:
-        return items
-    remaining = deadline - time.monotonic()
-    if remaining <= 0:
-        return items
-
-    futures: list[Future[PageFetchResult]] = []
-    with ThreadPoolExecutor(max_workers=count, thread_name_prefix="web-page-fetch") as executor:
-        futures = [
-            executor.submit(fetcher.fetch, items[index].url, query, deadline=deadline)
-            for index in candidate_indexes
-        ]
-        done, not_done = wait(futures, timeout=remaining)
-        for future in not_done:
-            future.cancel()
-
-    enriched = list(items)
-    for item_index, future in zip(candidate_indexes, futures):
-        if future not in done or future.cancelled():
-            continue
-        try:
-            result = future.result()
-        except Exception:
-            continue
-        if result.ok and result.excerpt:
-            enriched[item_index] = replace(
-                enriched[item_index],
-                page_excerpt=result.excerpt,
-                page_fetched=True,
-                published_at=enriched[item_index].published_at or result.published_at,
-            )
-    return tuple(enriched)

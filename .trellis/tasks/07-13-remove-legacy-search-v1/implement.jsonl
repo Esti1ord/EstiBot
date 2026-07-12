@@ -1,0 +1,8 @@
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Preserve bridge exec/globals, BASE_DIR, deployment import, and final runtime ownership while deleting temporary seams."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Apply complete v2 runtime, evaluator, cache/circuit, cutover, deletion, and committed-artifact gates."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Preserve fail-closed v2 behavior and previous-artifact rollback after source-level v1 removal."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Keep final admin, metrics, reports, static audits, and deployment output content-safe."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Retain natural Chinese, evidence-use, trace, and false-refusal behavior after compatibility deletion."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Deletion spans config, providers, facade, runtime, bridge, tests, docs, deployment, metrics, and rollback."}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Find every current legacy consumer and avoid replacing removed wrappers with new forwarding layers."}
+{"file":".trellis/tasks/archive/2026-07/07-12-plan-search-architecture-refactor/research/current-search-architecture-audit.md","reason":"Original ownership map and explicit legacy deletion inventory."}

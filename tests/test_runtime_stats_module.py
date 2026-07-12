@@ -374,8 +374,8 @@ def test_search_stage_and_orchestration_stats_use_explicit_safe_allowlists():
     orchestration = runtime_stats.sanitize_stat_fields(
         "web_search_orchestration",
         {
-            "orchestrator_mode": "v1",
-            "orchestrator_status": "selected_v1",
+            "orchestrator_mode": "v2",
+            "orchestrator_status": "selected_v2",
             "stop_reason": "sufficient",
             "basic_credit_equivalent_attempts": 4,
             "basic_credit_equivalent_bucket": "3-4",
@@ -390,7 +390,7 @@ def test_search_stage_and_orchestration_stats_use_explicit_safe_allowlists():
     }
     assert orchestration == {
         "type": "runtime_stat", "stat": "web_search_orchestration",
-        "orchestrator_mode": "v1", "orchestrator_status": "selected_v1",
+            "orchestrator_mode": "v2", "orchestrator_status": "selected_v2",
         "stop_reason": "sufficient", "basic_credit_equivalent_attempts": 4,
         "basic_credit_equivalent_bucket": "3-4",
     }

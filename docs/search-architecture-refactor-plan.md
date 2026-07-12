@@ -1,9 +1,15 @@
 # Web Search Architecture Refactor Plan
 
-- Status: proposed
+- Status: implemented; migration history below is retained for audit
 - Date: 2026-07-12
 - Owner: qq-hermes bridge
 - Implementation style: incremental strangler migration
+
+The final Phase 7 state is now authoritative: Search Runtime v2 is the only
+in-process search engine, former provider/service/conversion modules and selector
+storage are deleted, and rollback uses the versioned previous artifact/config.
+Earlier sections describe the historical migration sequence, not selectable
+current behavior.
 
 ## 1. Objective
 

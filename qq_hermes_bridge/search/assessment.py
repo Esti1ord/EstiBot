@@ -2,7 +2,7 @@
 
 The module consumes only typed search contracts plus pure policy, planner, and
 ranking helpers.  Provider transports, runtime globals, caches, prompts, chat
-context, and the legacy search service are deliberately outside this boundary.
+context and bridge runtime state are deliberately outside this boundary.
 """
 from __future__ import annotations
 
@@ -415,7 +415,7 @@ def event_evidence_matches_target(
     today: date | None = None,
     trust_bridge_metadata: bool = False,
 ) -> bool:
-    """Expose the target-date admission predicate for the Phase 7 v1 seam."""
+    """Expose the canonical target-date admission predicate."""
     safe_plan = _safe_plan(plan)
     if not isinstance(item, Evidence) or safe_plan is None:
         return False
@@ -570,7 +570,6 @@ def assess_evidence(
     *,
     today: date | None = None,
     trust_bridge_metadata: bool = False,
-    legacy_empty_relevance_compatibility: bool = False,
 ) -> EvidenceAssessment:
     """Return a bounded, deterministic sufficiency decision for typed evidence."""
     safe_plan = _safe_plan(plan)
@@ -618,7 +617,7 @@ def assess_evidence(
         return EvidenceAssessment(
             "insufficient", "no_evidence", frozenset({"answer_slot"}), "fallback", **common,
         )
-    conflict_pool = items if legacy_empty_relevance_compatibility is True else relevant_items
+    conflict_pool = relevant_items
     conflict_items = tuple(sorted(
         conflict_pool,
         key=lambda item: (
@@ -645,7 +644,7 @@ def assess_evidence(
             frozenset({"claim_alignment", "independent_source"}),
             "targeted_followup", **common,
         )
-    if not relevant_items and legacy_empty_relevance_compatibility is not True:
+    if not relevant_items:
         return EvidenceAssessment(
             "insufficient", "answer_slot_mismatch",
             frozenset({"answer_slot"}), "assist", **common,

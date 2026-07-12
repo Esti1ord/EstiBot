@@ -2,14 +2,14 @@
 
 This module owns the user-authored-text boundary for Search Runtime v2.  It has
 no dependency on bridge runtime globals, provider transports, planning,
-ranking, assessment, prompts, or the legacy search-service module.
+ranking, assessment, prompts, or bridge runtime state.
 """
 from __future__ import annotations
 
 import re
 import threading
 import time
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Callable
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -368,7 +368,7 @@ def _has_invalid_explicit_date(text: str, *, operational_date: date | None) -> b
     return False
 
 
-def intent_from_decision(
+def _build_intent(
     action: object,
     reason: object,
     subject: object,
@@ -378,7 +378,7 @@ def intent_from_decision(
     timezone_name: object = DEFAULT_TIMEZONE_NAME,
     source_requested: bool | None = None,
 ) -> SearchIntent:
-    """Build canonical typed semantics from a legacy decision projection."""
+    """Build canonical typed semantics from classified decision fields."""
     normalized_action = str(action or "answer").strip().lower()
     normalized_reason = str(reason or "unknown").strip().lower()
     clean_subject = sanitize_search_query(subject)
@@ -449,7 +449,7 @@ def classify_search_intent(
 ) -> SearchIntent:
     """Classify one bounded raw user turn into the canonical frozen intent."""
     action, reason, subject = _decision_fields(text)
-    return intent_from_decision(
+    return _build_intent(
         action,
         reason,
         subject,
@@ -473,14 +473,16 @@ class SearchSubjectMemory:
         ttl_seconds: float = 300.0,
         max_entries: int = 512,
         now_fn: Callable[[], float] = time.monotonic,
-        today_fn: Callable[[], date] = date.today,
+        today_fn: Callable[[], date] | None = None,
         timezone_name: object = DEFAULT_TIMEZONE_NAME,
     ) -> None:
         self._ttl_seconds = max(1.0, min(1800.0, float(ttl_seconds)))
         self._max_entries = max(1, min(4096, int(max_entries)))
         self._now_fn = now_fn
-        self._today_fn = today_fn
         self._timezone_name = normalize_timezone_name(timezone_name)
+        self._today_fn = today_fn or (
+            lambda: datetime.now(ZoneInfo(self._timezone_name)).date()
+        )
         self._items: dict[tuple[object, object], tuple[float, str]] = {}
         self._lock = threading.Lock()
 
@@ -510,11 +512,15 @@ class SearchSubjectMemory:
                 return current, False
             _, subject = stored
         suffix = "最新"
-        current_date = self._today_fn()
+        try:
+            current_date = self._today_fn()
+        except Exception:
+            current_date = None
         folded = current.casefold()
         for marker, offset_days in RELATIVE_DATE_OFFSETS:
             if (marker in current) if not marker.isascii() else bool(re.search(rf"\b{re.escape(marker)}\b", folded)):
-                suffix = (current_date + timedelta(days=offset_days)).isoformat()
+                if isinstance(current_date, date):
+                    suffix = (current_date + timedelta(days=offset_days)).isoformat()
                 break
         time_of_day = next((marker for marker in ("当晚", "晚上", "下午", "上午") if marker in current), "")
         if time_of_day:
@@ -528,7 +534,7 @@ class SearchSubjectMemory:
             return False
         intent = classify_search_intent(
             text,
-            # Remembering depends only on action/subject. Preserve the legacy
+            # Remembering depends only on action/subject. Preserve the existing
             # contract that the injected calendar is consulted on resolve,
             # never on an ordinary remembered turn.
             operational_date=None,

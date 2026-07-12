@@ -77,49 +77,42 @@ secret value is read only at call time. Canonical provider aliases are
   context before provider calls. It sanitizes the bounded raw turn before the
   separate 200-character outbound cap so a long private prefix cannot hide a
   later public search signal.
-- A SearchPlan contains at most four independently sanitized queries and executes
-  them concurrently under one overall timeout. It reuses the per-query cache and
-  request-coalescing path rather than bypassing provider-neutral safeguards. The
-  remaining common budget bounds both provider transport and coalesced waits, and
-  plan-owned worker threads are reaped before the executor returns.
+- A retrieval plan contains at most four independently sanitized variants, but
+  the plan-level orchestrator dispatches only the variant required by the current
+  typed action. One overall deadline and budget bounds provider transport,
+  coalesced waits, page verification, and the optional follow-up.
 - Canonical `search/planner.py` accepts only a typed `SearchIntent`. Invalid,
   NaN, infinite, negative, and oversized result/candidate/time inputs normalize
   to fixed defaults or documented bounds before entering `RetrievalBudget`.
   Non-search or empty-subject intents produce a valid zero-variant plan.
-- A canonical date-less event plan keeps `target_date` and variant dates empty.
-  Only the v1 `build_search_plan` projection may enable the named Phase 7
-  date-less-event-today compatibility option; no provider/executor may infer a
-  missing date later.
+- A canonical date-less event plan keeps `target_date` and variant dates empty;
+  no provider, executor, assessment, or memory path may infer a missing date from
+  host-local time later.
 - Partial plan success is usable. If every query fails or misses the common
   deadline, return one fixed safe error type; never include a query, URL, plan,
   response body, or raw exception detail.
-- Each query runs its primary and smaller-recall assist routes concurrently under
-  the same remaining deadline. Partial success is usable. The fallback route is
-  called only when both return no usable evidence and only with the remaining
-  deadline. Route identities are deduplicated across roles; provider workers are
-  reaped and do not multiply the overall SearchPlan budget.
+- Tavily primary runs first. AnySearch assist is conditional on an explicit typed
+  evidence gap; SearXNG runs only on an explicit fallback action after external
+  routes miss/fail. Partial success remains usable and no route multiplies the
+  plan deadline or dispatches merely because another query variant exists.
 - An AnySearch account-onboarding/credential response is not evidence. Recognize
   only its fixed multi-label structure when no normal results are present, discard
   every returned value, and map it to `authentication_required`. Never log, retain,
   auto-register, retry with, or expose provider-returned credentials. Retain only
   a process-local boolean circuit state so later anonymous calls fail locally;
   no returned credential or response text becomes circuit state.
-- `search/providers/anysearch.py` is the canonical AnySearch implementation and
-  uses v2 `SearchRequest`/`SearchResponse`/`Evidence` contracts. It reads the
-  optional operator key at call time; an appearing or rotated key bypasses the
-  anonymous-only circuit without retaining current or previous values. Historical
-  AnySearch names in `search_provider.py` are lossless Phase 7 adapters, and the
-  provider factory keeps its late-bound monkeypatch seam.
+- `search/providers/anysearch.py` is the only AnySearch implementation and uses
+  canonical `SearchRequest`/`SearchResponse`/`Evidence` contracts. It reads the
+  required operator key at call time; an appearing or rotated key bypasses the
+  anonymous-only circuit without retaining current or previous values.
 - The optional local SearXNG route accepts only literal loopback addresses and is
   deployed separately from bridge startup. Its generated secret/config remain
   gitignored. Health/smoke commands report fixed status/count fields only and do
   not print query text, result URLs, response bodies, or credentials.
-- `search/providers/searxng.py` is the canonical SearXNG implementation and uses
-  v2 `SearchRequest`/`SearchResponse`/`Evidence` contracts. Only exact
+- `search/providers/searxng.py` is the only SearXNG implementation and uses
+  canonical `SearchRequest`/`SearchResponse`/`Evidence` contracts. Only exact
   `127.0.0.1` and `::1` HTTP(S) endpoints without credentials, endpoint query,
-  fragment, whitespace, or control characters are accepted. Historical
-  SearXNG names in `search_provider.py` are lossless Phase 7 adapters; factory
-  construction remains late-bound while identity/readiness use canonical helpers.
+  fragment, whitespace, or control characters are accepted.
 - Validation rejects empty or malformed ports, semicolon params in any path
   segment, malformed percent escapes, percent-decoded whitespace/control bytes,
   and endpoints longer than 1200 characters before dispatch. A route rejected
@@ -131,11 +124,8 @@ secret value is read only at call time. Canonical provider aliases are
   authentication, rate-limit, quota,
   transport, JSON, and response-shape failures map to fixed safe error types;
   another provider's usable evidence survives every Tavily failure.
-- `search/providers/tavily.py` is the canonical Tavily implementation and uses
-  v2 `SearchRequest`/`SearchResponse`/`Evidence` contracts. Historical Tavily
-  names in `search_provider.py` are lossless v1 compatibility adapters until
-  Phase 7; factory construction remains late-bound there for monkeypatch and
-  bridge compatibility, while route identity/readiness use canonical helpers.
+- `search/providers/tavily.py` is the only Tavily implementation and uses
+  canonical `SearchRequest`/`SearchResponse`/`Evidence` contracts.
 - Local SearXNG inherits a gitignored copy of the host CA bundle through a
   read-only mount and `SSL_CERT_FILE`; never disable certificate verification to
   work around environment-specific trust roots. A live smoke succeeds only with
@@ -166,9 +156,9 @@ secret value is read only at call time. Canonical provider aliases are
   missing attributes, invalid dates, and invalid enum values return a bounded
   fail-closed assessment or no follow-up; they never raise or include content in
   an error.
-- Assessment never falls back to `date.today()` or host-local time. Missing
-  operational dates remain missing. The temporary v1 projection may inject its
-  historical calendar behavior only inside `search/compat.py`.
+- Assessment and subject follow-up resolution never fall back to host-local
+  calendar semantics. Missing operational dates remain missing; relative
+  follow-ups use the configured operational timezone.
 - A nonempty collection is not evidence by itself: no relevant answer-slot item
   yields `answer_slot_mismatch`; a requested source without a bridge-computed
   original yields `source_needs_original`. Failed/unattempted page excerpts are
@@ -234,19 +224,16 @@ secret value is read only at call time. Canonical provider aliases are
   transport `2..30`, rate `30..300`, quota `300..3600`, authentication `60..900`
   seconds. Invalid, swapped, or oversized ranges are reconstructed/clamped before
   state use.
-- Search engine selection is fail-closed and occurs before any call. Invalid
-  config/mode/group values remain v1; requested v2 with an unavailable structural
-  stack falls back to v1 with a fixed status. Canary cannot override invalid mode
-  and never performs live shadow execution.
-- V2 classify/plan/stack/orchestration uses one facade-owned exception boundary
+- Search stack admission is fail-closed before any call. Invalid routes or empty
+  required credentials produce fixed `v2_unavailable` and zero provider dispatch.
+- Classification/planning/stack/orchestration uses one facade-owned exception boundary
   and one `asyncio.to_thread` handoff. Cancellation, planner/stack exceptions,
   malformed orchestration results, and observer exceptions produce fixed safe
-  outcomes without a v1 retry, shadow request, duplicate provider attempt, or raw
+  outcomes without an alternate-engine retry, shadow request, duplicate provider attempt, or raw
   exception text.
-- Stack startup checks only a valid credential env-slot name/presence and never
-  reads its value. Provider call-time validation owns missing/rotated/revoked
-  values. A structural stack may be available while preflight separately reports
-  credential value readiness.
+- Stack readiness checks valid credential identity plus a currently non-empty
+  value without retaining or exposing it. Provider call-time validation still
+  rereads the value so missing/rotated/revoked credentials remain observable.
 - Typed page verification clamps deadline/timeout, sanitizes the plan query once,
   delegates to the SSRF-safe fetcher, validates the result, and maps all thrown/
   malformed outcomes to fixed `failed|timeout|rejected` records. No fetcher
@@ -277,10 +264,8 @@ secret value is read only at call time. Canonical provider aliases are
 - Report writes require the exact regular target under `docs/`, reject symlink and
   parent-symlink traversal, write atomically or fail with a fixed report error, and
   never leave a partially trusted official report.
-- Offline startup rollback checks never edit `.env`: build explicit v2, explicit
-  v1, and unavailable v2 configs in memory and assert zero dispatch. The live
-  cutover drill may change only the allowlisted non-secret selector/canary fields,
-  must restore them in `finally`, and must finish on healthy deployed v2.
+- Offline fail-closed checks never edit `.env` and assert zero dispatch for an
+  unavailable canonical stack. Source-level engine selection no longer exists.
 - Previous artifact/config rollback uses a pinned tracked-only Git artifact and a
   fixed non-secret config contract. It runs from a disposable copy, never from
   the immutable source and never from a copied live `.env`. Reject unsafe paths,

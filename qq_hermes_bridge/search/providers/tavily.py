@@ -3,7 +3,7 @@
 The adapter owns every Tavily-specific decision: credential destination
 validation, request compilation, transport, response normalization, health,
 and the local dispatched-basic-attempt counter.  It deliberately depends on
-neither bridge runtime globals nor legacy search dataclasses.
+neither bridge runtime globals nor unrelated search layers.
 """
 from __future__ import annotations
 

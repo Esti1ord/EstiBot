@@ -35,7 +35,8 @@
     "07-12-remove-runtime-observability-identifiers",
     "07-12-search-v2-phase6b-evaluator",
     "07-12-search-v2-phase6c-canary-rollback",
-    "07-12-search-v2-default-cutover-rollback"
+    "07-12-search-v2-default-cutover-rollback",
+    "07-13-remove-legacy-search-v1"
   ],
   "parent": null,
   "relatedFiles": [],

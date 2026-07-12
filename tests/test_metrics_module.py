@@ -198,7 +198,7 @@ def test_metrics_expose_fixed_search_stage_stop_and_local_credit_attempts_only()
     metrics.observe_runtime_stat(
         "web_search_orchestration",
         {
-            "orchestrator_mode": "v1", "orchestrator_status": "selected_v1",
+            "orchestrator_mode": "v2", "orchestrator_status": "selected_v2",
             "stop_reason": "sufficient", "basic_credit_equivalent_attempts": 3,
             "url": "https://private.example/item", "key": "PRIVATE_KEY",
         },
@@ -207,7 +207,7 @@ def test_metrics_expose_fixed_search_stage_stop_and_local_credit_attempts_only()
     rendered = metrics.generate_latest()
 
     assert 'qq_hermes_web_search_stage_attempts_total{outcome="ok",stage="primary"} 3' in rendered
-    assert 'qq_hermes_web_search_stops_total{orchestrator_mode="v1",orchestrator_status="selected_v1",stop_reason="sufficient"} 1' in rendered
+    assert 'qq_hermes_web_search_stops_total{orchestrator_mode="v2",orchestrator_status="selected_v2",stop_reason="sufficient"} 1' in rendered
     assert "qq_hermes_web_search_basic_credit_equivalent_attempts_total 3" in rendered
     assert "PRIVATE" not in rendered
     assert "private.example" not in rendered

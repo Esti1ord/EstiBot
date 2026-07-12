@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from . import search_config, search_reply
-from .search import assessment, compat, contracts, orchestrator, planner, policy, ranking, rendering
+from .search import assessment, contracts, orchestrator, planner, policy, ranking, rendering
 
 
 SCHEMA_VERSION = 2
@@ -51,7 +51,7 @@ _EVIDENCE_FIELDS = frozenset({
     "page_published_at", "original_source",
 })
 _SCRIPT_FIELDS = frozenset({"outcome", "evidence", "advance_seconds"})
-_SELECTOR_FIELDS = frozenset({"mode", "config_status", "canary", "allowlisted", "group", "available"})
+_SELECTOR_FIELDS = frozenset({"available", "scenario"})
 _RENDER_FIELDS = frozenset({"status", "assessment_status", "assessment_reason", "max_chars"})
 _PLAN_OVERRIDE_FIELDS = frozenset({"primary_only"})
 _ASSERTIONS_BY_MODE = {
@@ -112,12 +112,9 @@ _ENUM_ASSERTIONS = {
     "assessment_reason": contracts._ASSESSMENT_REASONS,
     "next_action": contracts._NEXT_ACTIONS,
     "stop_reason": contracts._STOP_REASONS,
-    "selector_requested": frozenset({"v1", "v2"}),
-    "selector_effective": frozenset({"v1", "v2"}),
-    "selector_status": frozenset({
-        "selected_v1", "selected_v2", "selected_v2_canary",
-        "v2_unavailable_fallback_v1", "invalid_mode_fallback_v1",
-    }),
+    "selector_requested": frozenset({"v2"}),
+    "selector_effective": frozenset({"v2"}),
+    "selector_status": frozenset({"selected_v2", "v2_unavailable"}),
 }
 _VISIBLE_ARTIFACT_RE = re.compile(
     r"(?:\[S\d+\]|外部搜索证据|searchplan|搜索计划|provider|tavily|anysearch|searxng|"
@@ -346,13 +343,9 @@ def validate_dataset(payload: object) -> tuple[Mapping[str, object], ...]:
         if "selector" in case:
             selector = _mapping(case["selector"], "selector")
             _only_fields(selector, _SELECTOR_FIELDS, "selector_fields")
-            if selector.get("mode") not in {"v1", "v2", "invalid"}:
-                raise _error("selector_enum")
-            if selector.get("config_status") not in _ENUM_ASSERTIONS["selector_status"]:
-                raise _error("selector_enum")
-            for key in ("canary", "allowlisted", "available"):
-                if key in selector and type(selector[key]) is not bool:
-                    raise _error("selector_type")
+            if type(selector.get("available")) is not bool:
+                raise _error("selector_type")
+            _bounded_text(selector.get("scenario"), "selector_scenario")
             if "group" in selector and (type(selector["group"]) is not int or not (1 <= selector["group"] <= 999)):
                 raise _error("selector_group")
         if "render" in case:
@@ -483,25 +476,18 @@ def _assessment_for(items: tuple[contracts.Evidence, ...], plan: contracts.Retri
     return assessment.assess_evidence(items, plan, today=FIXED_TODAY, trust_bridge_metadata=True)
 
 
-def _selector(case: Mapping[str, object]) -> search_config.SearchOrchestratorSelection:
+@dataclass(frozen=True)
+class _RuntimeReadiness:
+    requested_mode: str
+    effective_mode: str
+    status: str
+
+
+def _selector(case: Mapping[str, object]) -> _RuntimeReadiness:
     raw = _mapping(case.get("selector"), "selector")
     _only_fields(raw, _SELECTOR_FIELDS, "selector_fields")
-    allowlisted = bool(raw.get("allowlisted"))
-    group = int(raw.get("group") or 41)
-    mode = str(raw.get("mode") or "v2")
-    config_status = str(raw.get("config_status") or (
-        "selected_v1" if mode == "v1" else "v2_unavailable_fallback_v1"
-    ))
-    config = search_config.SearchConfig(
-        True, search_config.SearchProviderConfig("tavily", "https://api.invalid.example/search"),
-        None, 1.0, 5, 0.0,
-        orchestrator=mode,
-        orchestrator_config_status=config_status,
-        v2_canary_enabled=bool(raw.get("canary")),
-        v2_canary_group_ids=frozenset({group}) if allowlisted else frozenset({99}),
-    )
-    return search_config.select_search_orchestrator(
-        config, group_id=group, v2_available=bool(raw.get("available")),
+    return _RuntimeReadiness(
+        "v2", "v2", "selected_v2" if bool(raw.get("available")) else "v2_unavailable",
     )
 
 
@@ -659,8 +645,7 @@ def _evaluate_case(case: Mapping[str, object], check: Any) -> int | None:
         natural = search_reply.render_natural_search_reply(
             case.get("model_reply"), user_text=user_text, decision_reason=plan.intent.reason,
             assessment=assessed,
-            evidence=tuple(compat.v2_evidence_to_v1(item) for item in ranked),
-            trace_candidate_indices=tuple(range(len(ranked))),
+            evidence=ranked,
             route=str(case.get("route") or "direct"), max_chars=max_chars,
         )
         observed.update({
@@ -741,7 +726,7 @@ def evaluate_payload(payload: object) -> dict[str, Any]:
 
 
 def evaluate_cases(cases: object) -> dict[str, Any]:
-    """Compatibility entry point; strict callers should pass a versioned payload."""
+    """Convenience entry point; strict callers should pass a versioned payload."""
     return evaluate_payload({
         "schema_version": SCHEMA_VERSION,
         "description": "Synthetic privacy safe offline evaluator dataset.",

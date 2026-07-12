@@ -1,20 +1,23 @@
 from pathlib import Path
 
-from qq_hermes_bridge import search_eval, search_reply, search_service
+from qq_hermes_bridge import search_eval, search_reply
+from qq_hermes_bridge.search import contracts
 
 
 FIXTURE = Path(__file__).parent / "fixtures" / "search_quality_eval.json"
 
 
 def assessment(status="sufficient"):
-    return search_service.EvidenceAssessment(status, "test")
+    return contracts.EvidenceAssessment(status, "adequate_evidence")
 
 
 def evidence(url="https://project.example/news/item?utm_source=test#section", **kwargs):
-    return search_service.SearchEvidence(
+    page_fetched = bool(kwargs.pop("page_fetched", False))
+    return contracts.Evidence(
         "官方页面",
         url,
         "Project 的公开说明。",
+        page_verification=contracts.PageVerification(status="verified") if page_fetched else contracts.PageVerification(),
         **kwargs,
     )
 
@@ -86,7 +89,6 @@ def test_explicit_source_request_attaches_only_one_revalidated_evidence_url():
         decision_reason="external_fact",
         assessment=assessment(),
         evidence=(evidence(), evidence("https://other.example/item")),
-        trace_candidate_indices=(0, 1),
         route="direct",
         max_chars=450,
     )
@@ -97,13 +99,6 @@ def test_explicit_source_request_attaches_only_one_revalidated_evidence_url():
     assert "原文在这里" in result.text
 
 
-def test_trace_request_language_covers_information_source_without_matching_income_source():
-    assert search_reply.explicit_trace_requested("这个消息的信息来源是什么？") is True
-    assert search_reply.explicit_trace_requested("你这是从哪查到的？") is True
-    assert search_reply.explicit_trace_requested("证据呢？") is True
-    assert search_reply.explicit_trace_requested("这家公司的收入来源有哪些？") is False
-
-
 def test_trace_selection_skips_unsafe_or_overlong_candidate_and_uses_next():
     long_url = "https://project.example/" + ("x" * 400)
     item, url = search_reply.select_trace_evidence(
@@ -112,7 +107,6 @@ def test_trace_selection_skips_unsafe_or_overlong_candidate_and_uses_next():
             evidence(long_url),
             evidence("https://safe.example/page?fbclid=secret#fragment"),
         ),
-        (0, 1, 2),
     )
 
     assert item is not None
@@ -121,14 +115,14 @@ def test_trace_selection_skips_unsafe_or_overlong_candidate_and_uses_next():
 
 def test_trace_selection_ignores_forged_candidate_order_and_source_label():
     fetched = evidence("https://ranked.example/page", page_fetched=True)
-    spoofed = search_service.SearchEvidence(
+    spoofed = contracts.Evidence(
         "转载",
         "https://spoofed.example/page",
         "转述内容",
         source="官方来源",
     )
 
-    item, url = search_reply.select_trace_evidence((fetched, spoofed), (1, 0, 999))
+    item, url = search_reply.select_trace_evidence((fetched, spoofed))
 
     assert item is fetched
     assert url == "https://ranked.example/page"

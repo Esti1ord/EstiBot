@@ -1,17 +1,12 @@
 # Search v2 default cutover and rollback
 
-Search Runtime v2 is the production default. The old allowlisted canary remains
-disabled. A structurally unavailable v2 stack fails closed before dispatch; the
-temporary explicit v1 selector remains only for emergency rollback until legacy
-removal.
+Search Runtime v2 is the only in-process search engine. A structurally unavailable
+stack fails closed before dispatch. There is no startup selector or source-level
+fallback to the previous engine.
 
-## Two rollback levels
+## Previous-artifact rollback
 
-The startup-flag rollback sets `WEB_SEARCH_ORCHESTRATOR=v1` and restarts the
-current service. It changes selection before any search call, but still runs the
-current code artifact.
-
-The previous-artifact rollback uses `deploy/search-release/previous-v1.json`.
+Rollback uses `deploy/search-release/previous-v1.json`.
 Its full immutable Git revision is reconstructed with `git archive`, so the
 release directory contains repository-tracked files only. The associated
 `v1-rollback.env` is an allowlisted, non-secret selector contract. The drill

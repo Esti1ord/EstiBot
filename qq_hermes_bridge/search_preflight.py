@@ -5,8 +5,9 @@ import os
 from pathlib import Path
 from typing import Any
 
-from . import search_config, search_provider
+from . import search_config
 from .search import stack as search_v2_stack
+from .search.providers import anysearch, searxng, tavily
 
 
 def _role_status(
@@ -15,12 +16,15 @@ def _role_status(
     *,
     role: str,
 ) -> dict[str, bool]:
-    status = search_provider.search_provider_route_status(
-        config,
-        route,
-        is_secondary=role == "assist",
-        role=role,
-        provider=None,
+    validators = {
+        "primary": ("tavily", tavily.valid_endpoint, tavily.api_key_env_valid),
+        "assist": ("anysearch", anysearch.valid_endpoint, anysearch.api_key_env_valid),
+        "fallback": ("searxng", searxng.valid_endpoint, searxng.api_key_env_valid),
+    }
+    expected, endpoint_valid, key_valid = validators[role]
+    configured = bool(
+        route is not None and route.enabled is True and route.name == expected
+        and endpoint_valid(route.endpoint) and key_valid(route.api_key_env)
     )
     credential_configured = bool(route is not None and route.api_key_env)
     credential_ready = bool(
@@ -31,13 +35,13 @@ def _role_status(
         )
     )
     return {
-        "configured": bool(status["configured"]),
+        "configured": configured,
         "credential_configured": credential_configured,
         "credential_ready": credential_ready,
         # If an operator explicitly configured a credential identity, an empty
         # value is not a ready authenticated route even when the protocol also
         # happens to permit anonymous requests.
-        "route_ready": bool(status["ready"] and credential_ready),
+        "route_ready": bool(config.enabled and configured and credential_ready),
     }
 
 
@@ -79,10 +83,6 @@ def build_preflight(
         "fallback": _role_status(config, config.fallback, role="fallback"),
     }
     v2_stack = search_v2_stack.build_v2_stack(config)
-    selection = search_config.select_search_orchestrator(
-        config,
-        v2_available=v2_stack.available,
-    )
     return {
         "enabled": bool(config.enabled),
         "configured_role_count": sum(item["configured"] for item in roles.values()),
@@ -97,9 +97,7 @@ def build_preflight(
         ),
         "roles": roles,
         "orchestrator": {
-            "mode": selection.effective_mode,
-            "status": selection.status,
-            "v2_canary_enabled": bool(config.v2_canary_enabled),
-            "v2_canary_group_count": len(config.v2_canary_group_ids),
+            "mode": "v2",
+            "status": "selected_v2" if v2_stack.available else "v2_unavailable",
         },
     }

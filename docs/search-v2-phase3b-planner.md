@@ -33,7 +33,7 @@ hosts, and local/reserved private suffixes are rejected.
 
 ## Budget contract
 
-`PlannerOptions` bounds compatibility inputs before they enter the typed budget:
+`PlannerOptions` bounds runtime inputs before they enter the typed budget:
 
 - prompt evidence: `1..10`, default `5`;
 - candidates: `10..50`, default `20`;
@@ -41,33 +41,22 @@ hosts, and local/reserved private suffixes are rejected.
 - follow-ups: at most one.
 
 Stable, current/live, and high-risk metric intents receive increasingly capable
-but bounded provider/page limits. These are planning metadata in Phase 3b; v1
-provider scheduling and execution are unchanged.
+but bounded provider/page limits. The plan-level orchestrator consumes these
+budgets directly and dispatches only the variant required by the current typed
+action.
 
-## V1 compatibility and Phase 7 removal
-
-Canonical v2 planning never turns a date-less event into today. The temporary
-`PlannerOptions.date_less_event_today_compatibility` switch is enabled only by
-`search_service.build_search_plan`, preserving existing v1 query strings, order,
-category, bounds, and call count. For v1 parity it also retains the historical
-first-day projection used by a date range's English recall query.
-
-Phase 7 removes the v1 `SearchPlan` projection and this option. No v2 runtime,
-provider, or future orchestrator may enable it.
-
-The generic v1-to-v2 adapter preserves every valid legacy query, its order, and
-category. It copies purpose metadata only on an exact canonical query match; an
-unmatched custom legacy query receives the fixed safe `primary` fallback, never
-a purpose guessed from its position or words.
+Canonical planning never turns a date-less event into today. No provider,
+assessment, runtime, or subject-memory path may invent a missing target date from
+host-local time.
 
 Opaque plan IDs are generated locally through an injectable factory. Plan and
 variant contracts suppress `repr`; IDs and query content do not enter logs,
-admin, metrics, prompts, or visible replies through this phase.
+admin, metrics, or visible replies.
 
 ## Verification
 
 ```bash
-./venv/bin/python -m pytest tests/test_search_planner_module.py tests/test_search_service_module.py tests/test_search_v2_contracts.py tests/test_search_policy_module.py -q
+./venv/bin/python -m pytest tests/test_search_planner_module.py tests/test_search_v2_contracts.py tests/test_search_policy_module.py -q
 GROUP_IDS=975805598,1079839771 ./venv/bin/python -m pytest tests -q
 ./venv/bin/python -m qq_hermes_bridge.search_eval
 ./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py qq_hermes_bridge/search/*.py qq_hermes_bridge/search/providers/*.py

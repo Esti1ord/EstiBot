@@ -1,7 +1,7 @@
 """Pure, immutable contracts for Search Runtime v2.
 
 This module deliberately has no dependency on bridge runtime globals, provider
-transports, or the legacy search implementation.  Content-bearing and routing
+transports, or bridge runtime state. Content-bearing and routing
 objects suppress ``repr`` so a debugging statement cannot expose queries, URLs,
 evidence, provenance, opaque plan identifiers, or scalar caller keys.
 """
@@ -396,7 +396,7 @@ class SearchRequest:
                 timeout_seconds = None
             if timeout_seconds is None or timeout_seconds != timeout_seconds or timeout_seconds in {float("inf"), float("-inf")}:
                 # ``None`` means "use the configured provider timeout". This
-                # preserves the v1 behavior for malformed/non-finite overrides
+                # preserves fail-safe behavior for malformed/non-finite overrides
                 # instead of silently replacing a longer configured timeout
                 # with the generic v2 numeric default.
                 object.__setattr__(self, "timeout_seconds", None)
@@ -430,9 +430,9 @@ class SearchTurn:
     user_key: int | str | None = None
 
     def __post_init__(self) -> None:
-        # V1 scans the raw turn for policy signals before bounding the outbound
-        # query to 200 characters. Clipping here would change whether a long
-        # message searches at all, so retain the complete bounded inbound turn.
+        # Policy scans the bounded raw turn before applying the separate
+        # 200-character outbound-query cap. Clipping here would let a long
+        # private prefix hide a later public search signal.
         object.__setattr__(self, "user_text", _text(self.user_text, 10_000))
         object.__setattr__(self, "route", "proactive" if self.route == "proactive" else "direct")
         object.__setattr__(self, "timezone_name", _text(self.timezone_name, 64) or "Asia/Shanghai")

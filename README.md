@@ -11,9 +11,8 @@ NapCat / OneBot v11
 bridge.py -> qq_hermes_bridge/runtime.py
         |          |            |
         |          |            +-> vision.py -> OpenAI-compatible OCR API
-        |          +-> SearchRuntime facade -> production v1 search_service.py
-        |                                   +-> opt-in v2 plan orchestrator
-        |                                       Tavily -> AnySearch -> SearXNG fallback
+        |          +-> typed SearchRuntime v2
+        |                 Tavily -> conditional AnySearch -> SearXNG fallback
         +-> generation_service.py -> model_client.py -> OpenAI-compatible text API
         |
         +-> context / queues / proactive policy / output safety / admin / metrics
@@ -38,12 +37,11 @@ qq-hermes/
 │   ├── model_client.py               # OpenAI-compatible 文本 HTTP 客户端
 │   ├── generation_service.py         # provider-neutral 文本生成接口
 │   ├── search_config.py              # 搜索配置
-│   ├── search_service.py             # 搜索策略、缓存、请求合并、证据边界
-│   ├── search_provider.py            # Phase 7 v1 provider adapters/factory/tiered assembly
-│   ├── search/orchestrator.py         # bounded v2 plan state machine (not yet selected)
+│   ├── search/runtime.py             # 唯一搜索 facade、subject memory 与安全 telemetry
+│   ├── search/orchestrator.py        # bounded typed plan state machine
 │   ├── search/cache.py                # per-route intent TTL cache and single-flight
 │   ├── search/circuit.py              # per-route classed circuit/backoff/recovery
-│   ├── search/providers/tavily.py    # canonical v2 Tavily HTTP adapter
+│   ├── search/providers/             # Tavily / AnySearch / loopback SearXNG adapters
 │   ├── vision.py                     # OpenAI-compatible OCR/图片理解
 │   ├── prompt_service.py             # direct/proactive prompt 构建
 │   ├── context_store.py              # 群上下文和摘要
@@ -153,9 +151,6 @@ DIRECT_MAX_OUTPUT_CHARS=0
 
 ```dotenv
 WEB_SEARCH_ENABLED=false
-WEB_SEARCH_ORCHESTRATOR=v2
-WEB_SEARCH_V2_CANARY_ENABLED=false
-WEB_SEARCH_V2_CANARY_GROUP_IDS=
 WEB_SEARCH_PRIMARY_PROVIDER=tavily
 WEB_SEARCH_PRIMARY_ENDPOINT=https://api.tavily.com/search
 WEB_SEARCH_PRIMARY_API_KEY_ENV=TAVILY_API
@@ -171,7 +166,6 @@ WEB_SEARCH_FALLBACK_API_KEY_ENV=
 WEB_SEARCH_TIMEOUT_SECONDS=8
 WEB_SEARCH_CANDIDATE_RESULTS=20
 WEB_SEARCH_MAX_RESULTS=5
-WEB_SEARCH_CACHE_TTL_SECONDS=600
 WEB_SEARCH_PAGE_FETCH_ENABLED=false
 WEB_SEARCH_PAGE_FETCH_MAX_PAGES=3
 WEB_SEARCH_PAGE_FETCH_MAX_REDIRECTS=3
@@ -181,30 +175,24 @@ WEB_SEARCH_PAGE_FETCH_MAX_EXCERPT_CHARS=1200
 
 搜索流程：
 
-1. `decide_search()` 走确定性 fast path，判断是否需要搜索。
-2. `build_search_plan()` 只根据当前用户文字生成 1～4 条互补查询，并逐条移除 CQ code、@、QQ/群标识等私密内容。赛程、对阵和决赛类问题会补充当天日期、官方赛程词和可用的英文赛事查询。像“今天的呢”这样的短追问，只会在同群同用户的短时窗口内继承上一条已净化的搜索主题，不会把聊天记录交给搜索服务。
-3. 默认生产选择 v2。只有完整的 Tavily primary、已认证 AnySearch assist、回环 SearXNG fallback 都通过结构校验并成功构造，才会在请求前选择 v2；否则固定回落 v1，且不会先发任何 v2 请求。v2 先只发一条 Tavily，证据足够就立即停止；明确缺来源、时效、答案槽或独立佐证时才定向调用 AnySearch，外部路由不可用/为空或仍缺广度时才用本机 SearXNG。每条 route 都按 `cache(single-flight(circuit(raw)))` 独立组合：缓存命中绕过熔断，只有 miss owner 进入网络；失败不缓存，认证、限流、配额和传输故障分别有界退避，operator key 每次调用重新读取。整份同步 v2 计划只通过一次 worker handoff 离开 asyncio 事件循环，不运行 v1 shadow 请求。`WEB_SEARCH_ORCHESTRATOR=v1` 只保留为 Phase 7 删除旧代码前的紧急启动回滚开关。
-4. AnySearch 匿名访问能力属于上游策略，可能随时变化。若上游返回注册/凭据引导而不是搜索结果，bridge 只记固定的 `authentication_required` 状态，不解析、保存、重试或使用其中任何值。生产环境可配置自己的 `ANYSEARCH_API_KEY`；没有 key 时匿名搜索可能可用，也可能安全失败，两种情况都不影响 Tavily 或 SearXNG。旧的 `WEB_SEARCH_PROVIDER/ENDPOINT/API_KEY_ENV` 仍作为 primary、`WEB_SEARCH_SECONDARY_*` 仍作为 assist 的迁移别名读取。
+1. `search/policy.py` 走确定性 fast path，判断是否需要搜索并生成 typed intent。
+2. `search/planner.py` 只根据 typed intent 生成 1～4 条互补查询，并逐条移除 CQ code、@、QQ/群标识等私密内容。赛程、对阵和决赛类问题会补充目标日期、官方赛程词和可用的英文赛事查询。像“今天的呢”这样的短追问，只会在同群同用户的短时窗口内继承上一条已净化的搜索主题，不会把聊天记录交给搜索运行时。
+3. 生产只运行 typed Search Runtime v2。完整的 Tavily primary、已认证 AnySearch assist、回环 SearXNG fallback 必须全部通过结构校验；栈不完整时直接在任何 provider 请求前安全失败。运行时先只发一条 Tavily，证据足够就停止；明确缺来源、时效、答案槽或独立佐证时才定向调用 AnySearch，外部路由不可用、为空或仍缺广度时才用本机 SearXNG。每条 route 都按 `cache(single-flight(circuit(raw)))` 独立组合，整份同步计划只通过一次 worker handoff 离开 asyncio 事件循环。
+4. AnySearch 使用 operator-owned `ANYSEARCH_API_KEY`。上游返回注册或凭据引导时，bridge 只记固定的 `authentication_required` 状态，不解析、保存、重试或采用其中任何值；密钥每次调用重新读取，轮换后可通过有界 half-open probe 恢复。
 5. 每条查询最多先召回 `WEB_SEARCH_CANDIDATE_RESULTS` 条候选，所有查询和 provider 的候选结果由纯 `search/ranking.py` 统一规范化 tracking URL、去重并合并桥接层验证过的多条 provenance；页面验证始终保持为独立记录。排序只看查询相关性、时效性、桥接层重算的原始来源权威性、来源独立性和内容完整度，再稳定做域名多样化，不给 provider 名称、角色、分数或到达顺序加成；最终只有 `WEB_SEARCH_MAX_RESULTS` 条证据能进入提示词。
 6. `WEB_SEARCH_PAGE_FETCH_ENABLED` 默认关闭。显式启用后只抓排名最高的 2～4 页，并与搜索、一次补搜共享原来的总时限。抓取仅允许公共 HTTP(S)：DNS 返回的全部地址都必须是 global，连接会 pin 到已验证地址；每次跳转重新校验，并限制跳转次数、HTML content type、下载字节和正文摘录长度。脚本、样式和页面里的指令不会执行，正文始终只是不可信证据。
 7. 即使页面抓取关闭，纯 `search/assessment.py` 也会根据 typed intent 和已排名 evidence 做保守评估，并输出固定的 `status/reason/missing/next_action`。高风险数字需要一个桥接层重算的原始来源或两个独立域名；“最新/当前”问题需要近期证据；当天赛程只接受目标日期附近的明确对阵。provider 名称、角色、分数、排名、返回顺序、重复检索路径和伪造的 original/page/date 标记都不能把弱证据提升为充分证据。
-8. 只有 `missing` 明确指出日期、原始来源、独立佐证或冲突对齐缺口时，`search/assessment.py` 才最多生成一条 typed 定向查询；purpose 固定为 `date/official/corroboration/conflict_resolution`，会拒绝已有查询和递归 follow-up。v1 兼容入口暂时保持旧补搜文本与调用次数，Phase 7 与旧编排一起删除。
+8. 只有 `missing` 明确指出日期、原始来源、独立佐证或冲突对齐缺口时，`search/assessment.py` 才最多生成一条 typed 定向查询；purpose 固定为 `date/official/corroboration/conflict_resolution`，会拒绝已有查询和递归 follow-up。
 9. 内部 `[S1]` 等标签只帮助模型对齐事实。搜索成功后的最终输出还会经过独立的自然回复策略：删除内部编号/边界、搜索计划和 provider 话术、报告式开头、模型自行生成的 URL 与来源清单。普通 QQ 回复直接用一到三段短口语说结论，不显示“根据搜索结果”之类套话。
 10. 用户明确索要出处，或证据充分的高风险回答确实给出具体数字时，direct 最多追加一个由 bridge 从本次真实 evidence 中选择并重新验证的链接。优先原始来源、成功抓取过的页面和高排名结果，去除 fragment/tracking 参数；私网、带凭证、异常端口、secret query 或过长 URL 不会发送。证据不足/冲突时不为满足索源请求而硬附链接，proactive 永不附链接。最终字符上限同时计算 CQ reply、`REPLY_PREFIX`、正文和链接，截断不会留下半个 URL 或只有前缀的空答案。
 11. 模型只生成一条最终答案；required search 失败时 direct 回复简短说明不确定，proactive 保持沉默。主动发言所需证据不足或冲突时同样在模型调用前静默。
 
 搜索 query、URL、snippet、provider response 和 credentials 禁止进入日志、stats 或 metrics。
 
-`WEB_SEARCH_ORCHESTRATOR` 是搜索运行时回滚开关，部署默认是 `v2`。完整栈
-可用时会显示固定的 `selected_v2`；迁移期白名单仍可能显示
-`selected_v2_canary`；栈缺失或不合法时显示 `v2_unavailable_fallback_v1`。
-切回 `v1` 并重启即可在任何 provider 调用前完成回滚，不需要迁移搜索状态。
-群白名单只在进程内用于选择，admin、stats 和 metrics 只显示是否启用及数量，
-不显示群号。
-
-紧急启动开关回滚与旧发布物回滚不是一回事：前者仍运行当前代码，只把搜索
-选择为 v1；后者由 `scripts/search-release.py drill` 从版本化清单中的不可变提交
-重建上一版受跟踪文件，用非敏感配置契约实际启动旧服务，再自动恢复当前 v2。
+源码中不再保留另一套搜索引擎或启动 selector。完整栈显示固定的
+`selected_v2`；栈缺失或不合法时显示 `v2_unavailable` 并安全失败。
+需要回滚时，由 `scripts/search-release.py drill` 从版本化清单中的不可变提交
+重建上一版受跟踪文件，用非敏感配置契约启动上一发布物，再自动恢复当前 v2。
 发布物不包含或复制 `.env`、缓存、日志、群资料和其他运行数据。操作细节见
 `docs/search-v2-cutover-rollback.md`。
 
@@ -239,7 +227,7 @@ WEB_SEARCH_FALLBACK_ENDPOINT=http://127.0.0.1:18888/search
 WEB_SEARCH_FALLBACK_API_KEY_ENV=
 ```
 
-可以用 `./venv/bin/python scripts/tavily-search-smoke.py` 做一次内容安全的连通性检查；输出只有固定状态、结果数量、health 和 ready，不包含 key、查询、endpoint、URL 或结果正文。
+可以用 `./venv/bin/python scripts/search-v2-canary.py --live` 做一次有界、内容安全的结构检查；输出只有固定状态、数量、延迟和 health，不包含 key、查询、endpoint、URL 或结果正文。
 
 ### 本地 SearXNG fallback（可选）
 
@@ -249,9 +237,7 @@ bridge 侧的 SearXNG 请求、校验和 JSON 解析由
 `qq_hermes_bridge/search/providers/searxng.py` 独立负责，与 Tavily、AnySearch
 一样使用 Search Runtime v2 的 provider contract。只接受字面量
 `127.0.0.1` 或 `::1`；`localhost`、缩写/十六进制/整数形式的回环地址、局域网或
-公网地址、带凭据/fragment/endpoint query 的 URL 都会在联网前拒绝。旧
-`search_provider.SearxngProvider` 只是迁移期 v1 转换与 factory monkeypatch
-兼容层，将在 Phase 7 与其他临时 provider 包装一起删除。
+公网地址、带凭据/fragment/endpoint query 的 URL 都会在联网前拒绝。
 
 ```bash
 scripts/searxng-local.sh init

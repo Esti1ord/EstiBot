@@ -5,8 +5,8 @@ from pathlib import Path
 import httpx
 import pytest
 
-from qq_hermes_bridge import search_config, search_provider, search_service
-from qq_hermes_bridge.search import compat, contracts
+from qq_hermes_bridge import search_config
+from qq_hermes_bridge.search import contracts
 from qq_hermes_bridge.search.providers import SearchProvider
 from qq_hermes_bridge.search.providers import tavily
 
@@ -24,10 +24,9 @@ def _config(
             endpoint=endpoint,
             api_key_env=api_key_env,
         ),
-        secondary=None,
+        assist=None,
         timeout_seconds=timeout_seconds,
         max_results=5,
-        cache_ttl_seconds=600.0,
         candidate_results=50,
     )
 
@@ -64,50 +63,6 @@ def _capture_request(monkeypatch, *, category):
     return captured[0]
 
 
-@pytest.mark.parametrize("category,topic", [("general", "general"), ("news", "news")])
-def test_canonical_tavily_request_bytes_headers_and_timeout_match_legacy(monkeypatch, category, topic):
-    canonical_request = _capture_request(monkeypatch, category=category)
-    legacy_captured = []
-
-    def legacy_handler(request):
-        legacy_captured.append(request)
-        return httpx.Response(200, json={"results": []})
-
-    legacy = search_provider.TavilyProvider(
-        _config(), transport=httpx.MockTransport(legacy_handler)
-    )
-    legacy.search(search_service.SearchRequest(
-        "[CQ:at,qq=123456789] @群友 最新赛事",
-        max_results=50,
-        category=category,
-        timeout_seconds=0.25,
-    ))
-    legacy_request = legacy_captured[0]
-
-    expected_body = {
-        "query": "最新赛事",
-        "search_depth": "basic",
-        "auto_parameters": False,
-        "topic": topic,
-        "max_results": 20,
-        "include_answer": False,
-        "include_raw_content": False,
-        "include_images": False,
-    }
-    assert canonical_request.content == legacy_request.content
-    assert canonical_request.content == json.dumps(
-        expected_body, ensure_ascii=False, separators=(",", ":")
-    ).encode("utf-8")
-    assert json.loads(canonical_request.content) == expected_body
-    assert canonical_request.headers["accept"] == legacy_request.headers["accept"] == "application/json"
-    assert canonical_request.headers["authorization"] == legacy_request.headers["authorization"]
-    assert canonical_request.headers["content-type"] == legacy_request.headers["content-type"]
-    assert canonical_request.extensions["timeout"] == legacy_request.extensions["timeout"] == {
-        "connect": 0.25,
-        "read": 0.25,
-        "write": 0.25,
-        "pool": 0.25,
-    }
 
 
 def test_canonical_tavily_reads_key_at_call_time_and_normalizes_without_trusting_flags(monkeypatch):
@@ -299,47 +254,8 @@ def test_canonical_tavily_internal_client_disables_environment_proxy_inheritance
     assert posted[0][1]["follow_redirects"] is False
 
 
-def test_legacy_tavily_exports_are_lossless_explicit_v2_adapters(monkeypatch):
-    request = search_service.SearchRequest(
-        "public topic", max_results=7, category="news", timeout_seconds=0.5
-    )
-    assert search_provider.build_tavily_request(request) == tavily.build_request(
-        compat.v1_request_to_v2(request)
-    )
-    payload = {"results": [{
-        "title": "Title",
-        "url": "https://example.test/result",
-        "content": "Snippet",
-        "published_date": "2026-07-12",
-    }]}
-    canonical = tavily.normalize_response(payload, max_results=7)
-    legacy = search_provider.normalize_tavily_response(payload, max_results=7)
-    assert legacy == compat.v2_response_to_v1(canonical)
-    assert legacy.stage_summary == search_service.SearchStageSummary()
-
-    monkeypatch.setenv("TAVILY_TEST_KEY", "synthetic-key")
-    provider = search_provider.TavilyProvider(
-        _config(), transport=httpx.MockTransport(lambda request: httpx.Response(200, json=payload))
-    )
-    response = provider.search(request)
-    assert response.stage_summary.tavily_basic_credit_equivalent_attempts == 1
-    assert provider.identity == tavily.route_identity(_config().primary)
 
 
-def test_legacy_adapter_preserves_sanitize_then_bound_order(monkeypatch):
-    monkeypatch.setenv("TAVILY_TEST_KEY", "synthetic-key")
-    captured = []
-
-    def handler(request):
-        captured.append(json.loads(request.content))
-        return httpx.Response(200, json={"results": []})
-
-    private_prefix = "[CQ:at," + ("x" * 230) + "]"
-    provider = search_provider.TavilyProvider(
-        _config(), transport=httpx.MockTransport(handler)
-    )
-    provider.search(search_service.SearchRequest(private_prefix + " public topic"))
-    assert captured[0]["query"] == "public topic"
 
 
 def test_canonical_adapter_preserves_sanitize_then_bound_order(monkeypatch):
@@ -356,53 +272,3 @@ def test_canonical_adapter_preserves_sanitize_then_bound_order(monkeypatch):
     )
     provider.search(contracts.SearchRequest(private_prefix + " public topic"))
     assert captured[0]["query"] == "public topic"
-
-
-@pytest.mark.parametrize("invalid_timeout", (float("nan"), float("inf"), float("-inf"), "invalid"))
-def test_compat_adapter_preserves_config_timeout_for_invalid_overrides(monkeypatch, invalid_timeout):
-    monkeypatch.setenv("TAVILY_TEST_KEY", "synthetic-key")
-    seen = []
-
-    class RecordingClient:
-        def post(self, endpoint, **kwargs):
-            seen.append(kwargs)
-            return httpx.Response(200, json={"results": []})
-
-    provider = search_provider.TavilyProvider(
-        _config(timeout_seconds=30.0), client=RecordingClient()
-    )
-    provider.search(search_service.SearchRequest(
-        "public topic", timeout_seconds=invalid_timeout
-    ))
-    assert seen[0]["timeout"] == 30.0
-    assert seen[0]["follow_redirects"] is False
-
-
-def test_factory_keeps_legacy_monkeypatch_seam_but_status_uses_canonical_identity(monkeypatch):
-    built_routes = []
-
-    class PatchedTavily:
-        name = "tavily"
-
-        def __init__(self, config, *, route):
-            built_routes.append(route)
-            self.identity = tavily.route_identity(route)
-            self.route_config = route
-            self.runtime_health = "unknown"
-
-        def search(self, request):
-            return search_service.SearchResponse(ok=False, error_type="empty_results")
-
-    monkeypatch.setattr(search_provider, "TavilyProvider", PatchedTavily)
-    provider = search_provider.build_search_provider(_config())
-    assert provider.provider_count == 1
-    assert built_routes == [_config().primary]
-
-    fragment_route = search_config.SearchProviderConfig(
-        name="tavily",
-        endpoint=search_config.DEFAULT_TAVILY_ENDPOINT + "#fragment",
-        api_key_env="TAVILY_TEST_KEY",
-    )
-    assert search_provider.search_provider_route_status(
-        _config(), fragment_route
-    ) == {"configured": False, "ready": False, "health": "unknown"}

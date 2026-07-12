@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit, urlunsplit
 
 from .search import policy as search_policy
-from .search_service import EvidenceAssessment, SearchEvidence
+from .search.contracts import Evidence, EvidenceAssessment
 
 
 _EVIDENCE_ID_RE = re.compile(r"(?:\[\s*S\d+\s*\]|【\s*S\d+\s*】)", re.IGNORECASE)
@@ -92,11 +92,6 @@ class NaturalSearchReply:
     trace_mode: str = "none"
     trace_attached: bool = False
     artifact_stripped: bool = False
-
-
-def explicit_trace_requested(user_text: object) -> bool:
-    """Compatibility wrapper; source-request intent is owned by search policy."""
-    return search_policy.explicit_source_requested(user_text)
 
 
 def reply_contains_high_risk_number(reply: object) -> bool:
@@ -234,19 +229,13 @@ def _strip_artifacts(value: object) -> tuple[str, bool]:
 
 def select_trace_evidence(
     evidence: object,
-    candidate_indices: object = (),
-) -> tuple[SearchEvidence | None, str]:
+) -> tuple[Evidence | None, str]:
     items = tuple(evidence if isinstance(evidence, (tuple, list)) else ())
-    # Candidate indices are retained as an API-compatibility hint only.  They
-    # never control precedence: a forged index or provider ``source`` label
-    # cannot outrank a bridge-computed original-source flag, a successfully
-    # fetched page, or the actual ranked order.
-    del candidate_indices
     order = tuple(sorted(
         range(len(items)),
         key=lambda index: (
             not bool(getattr(items[index], "original_source", False)),
-            not bool(getattr(items[index], "page_fetched", False)),
+            getattr(getattr(items[index], "page_verification", None), "status", "") != "verified",
             index,
         ),
     ))
@@ -254,7 +243,7 @@ def select_trace_evidence(
         if index < 0 or index >= len(items):
             continue
         item = items[index]
-        if not isinstance(item, SearchEvidence):
+        if not isinstance(item, Evidence):
             continue
         url = _clean_public_trace_url(item.url)
         if url:
@@ -288,7 +277,6 @@ def render_natural_search_reply(
     decision_reason: str,
     assessment: EvidenceAssessment | None,
     evidence: object,
-    trace_candidate_indices: object = (),
     route: str,
     max_chars: int,
 ) -> NaturalSearchReply:
@@ -302,7 +290,7 @@ def render_natural_search_reply(
         stripped = True
 
     assessment_status = str(getattr(assessment, "status", "") or "")
-    explicit = explicit_trace_requested(user_text)
+    explicit = search_policy.explicit_source_requested(user_text)
     high_risk = bool(
         decision_reason == "high_risk_metric"
         and reply_contains_high_risk_number(clean)
@@ -315,7 +303,7 @@ def render_natural_search_reply(
         and trace_mode != "none"
         and assessment_status == "sufficient"
     ):
-        _, trace_url = select_trace_evidence(evidence, trace_candidate_indices)
+        _, trace_url = select_trace_evidence(evidence)
 
     cap = max(1, int(max_chars or 1))
     if trace_url and trace_mode == "requested":

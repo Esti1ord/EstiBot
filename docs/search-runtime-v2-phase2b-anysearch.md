@@ -22,13 +22,7 @@ appears or rotates bypasses the anonymous circuit because the environment value
 is read fresh for every call; neither current nor previous keys become provider
 state.
 
-`qq_hermes_bridge/search_provider.py` still exports the historical AnySearch
-class, builder, and normalizer as explicit Phase 7 compatibility adapters.
-Legacy requests retain sanitize-before-bound behavior, conversions go through
-`search/compat.py`, and the provider factory deliberately keeps its late-bound
-historical class lookup for existing monkeypatches. A content-free private
-boolean mirror remains only for historical compatibility introspection and does
-not control the canonical circuit.
-
-Tavily, SearXNG, provider ordering, fan-out, fallback, caching, ranking,
-assessment, telemetry, prompts, and visible replies are unchanged in this phase.
+This adapter is now the only AnySearch implementation. Production requires the
+operator-owned credential to be non-empty before the canonical stack is ready;
+the provider still rereads it at call time for rotation and revocation. There is
+no forwarding provider module, conversion layer, or duplicate assist storage.

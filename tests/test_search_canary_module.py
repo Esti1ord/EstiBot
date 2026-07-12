@@ -399,8 +399,8 @@ def test_service_check_verifies_restart_health_preflight_and_final_admin(monkeyp
         httpx,
         "get",
         lambda url, **_kwargs: Response({"ok": True}) if url.endswith("/health") else Response({
-            "web_search": {
-                "orchestrator_mode": "v2", "v2_canary_enabled": False,
+                "web_search": {
+                    "orchestrator_mode": "v2",
                 "primary": {"ready": True}, "assist": {"ready": True},
                 "fallback": {"ready": True},
             },

@@ -82,10 +82,8 @@ handles, UUIDs, keys, or identifier values embedded in field names.
   )
   runtime_stat(
       "web_search_orchestration",
-      orchestrator_mode="v1",
-      orchestrator_status=(
-          "selected_v1|v2_unavailable_fallback_v1|invalid_mode_fallback_v1"
-      ),
+      orchestrator_mode="v2",
+      orchestrator_status="selected_v2|v2_unavailable",
       stop_reason=str,  # fixed allowlist only
       basic_credit_equivalent_attempts=int,  # clamped to 0..64
   )
@@ -131,8 +129,8 @@ Metric contracts:
 - Canonical ownership of that counter is
   `search/providers/tavily.py`: configuration, credential, query, and endpoint
   failures before HTTP dispatch remain zero; timeout, transport, HTTP, JSON,
-  shape, empty, and successful outcomes after dispatch retain one attempt. The
-  v1 adapter must preserve the execution summary losslessly.
+  shape, empty, and successful outcomes after dispatch retain one attempt. Every
+  cache/circuit/orchestrator boundary preserves the canonical summary safely.
 - The plan-level orchestrator must not increment cost merely because it invoked
   the primary provider boundary. It may aggregate only the exact canonical
   provider execution-summary count, clamped to one per call. This preserves zero
@@ -149,19 +147,16 @@ Metric contracts:
   query, URL/evidence, endpoint, credential env name/value/hash, response, caller,
   plan, exception, or thread identity. A circuit rejection contributes zero
   provider attempts and zero Tavily cost.
-- `SearchRuntime` is the sole observer for both v1 and v2. Legacy orchestration
-  returns behavior data but emits no parallel search log/stat stream. The facade
-  emits exactly one allowlisted result record, stage records, and orchestration
-  record per search outcome; observer exceptions never affect the reply path.
-- Orchestrator modes now allow `v1|v2`; selector status allowlists include
-  `selected_v1|selected_v2|selected_v2_canary|v2_unavailable_fallback_v1|
-  invalid_mode_fallback_v1`. Do not export requested group IDs, canary membership,
-  transition arrays, stack identities, credential slots/values, or shadow data.
-- Admin may show structural v2 availability, requested/effective mode, fixed
-  selector status, canary enabled/count, safe per-role readiness/health/circuit,
-  bounded page status, cache-policy presence, and deprecated-secondary boolean/
-  alias only. It never emits endpoint, credential env name/value, query/evidence,
-  response, absolute cooldown, thread, plan, or caller data.
+- `SearchRuntime` is the sole search observer. It emits exactly one allowlisted
+  result record, fixed stage records, and one orchestration record per outcome;
+  observer exceptions never affect the reply path.
+- Orchestrator mode is fixed `v2`; status is `selected_v2|v2_unavailable`.
+  Do not export transition arrays, stack identities, credential slots/values,
+  runtime artifact data, identifiers, or any shadow/alternate-engine state.
+- Admin may show only fixed v2 status, safe canonical per-role readiness/health/
+  circuit, bounded page status, and cache-policy presence. It never emits role
+  aliases, endpoint, credential identity/value, query/evidence, response,
+  absolute cooldown, thread, plan, caller, or artifact data.
 - `web_search_reply_quality.false_refusal_proxy` is a boolean derived after
   visible-output cleanup. It is true only for sufficient/qualified evidence plus
   an approved deterministic refusal phrase; it never emits reply text and is not

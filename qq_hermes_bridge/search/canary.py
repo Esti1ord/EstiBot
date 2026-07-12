@@ -35,7 +35,7 @@ EXIT_LIVE_FAILED = 4
 _QUERY = "2026 英雄联盟 MSI 决赛 对阵 7月12日 官方赛程"
 _ALLOWED_MODES = frozenset({"offline", "providers", "fallback", "cache", "replay", "service", "all"})
 _ALLOWED_STAGES = frozenset({
-    "evaluator", "selector", "cache", "auth_circuit", "rollback", "environment",
+    "evaluator", "runtime_mode", "cache", "auth_circuit", "fail_closed", "environment",
     "preflight", "primary", "assist", "fallback", "forced_fallback", "live_cache",
     "replay_run", "replay", "service_restart", "service_health", "service_preflight",
     "service_admin", "report",
@@ -64,9 +64,9 @@ _SAFE_STRING_FIELDS: dict[str, frozenset[str]] = {
     "health_status": frozenset({"available", "unavailable", "authentication_required", "unknown"}),
 }
 _SAFE_BOOL_FIELDS = frozenset({
-    "active_ready", "allowlisted_selected", "cache_hit", "canary_off_ready",
-    "health_ready", "invalid_selected", "loopback_ready", "nonallowlisted_selected",
-    "qualified_ready", "v1_selected", "v2_selected",
+    "active_ready", "cache_hit", "canary_off_ready",
+    "health_ready", "loopback_ready",
+    "qualified_ready", "v2_selected",
 })
 _SAFE_COUNT_FIELDS = frozenset({
     "assist_calls", "basic_attempts", "basic_median", "basic_p95", "category_count",
@@ -204,22 +204,11 @@ def offline_checks(*, evaluator_path: Path) -> list[dict[str, object]]:
     assist_route = search_config.SearchProviderConfig("anysearch", search_config.DEFAULT_ANYSEARCH_ENDPOINT, existing_slot)
     fallback_route = search_config.SearchProviderConfig("searxng", "http://127.0.0.1:8080/search")
     base = search_config.SearchConfig(
-        True, base_route, assist_route, 8.0, 5, 600.0,
-        fallback=fallback_route, orchestrator="v1",
-        orchestrator_config_status="selected_v1",
+        True, base_route, assist_route, 8.0, 5, fallback=fallback_route,
     )
-    allow = replace(base, v2_canary_enabled=True, v2_canary_group_ids=frozenset({41}))
-    selected = search_config.select_search_orchestrator(allow, group_id=41, v2_available=True)
-    rejected = search_config.select_search_orchestrator(allow, group_id=42, v2_available=True)
-    invalid = replace(base, orchestrator_config_status="invalid_mode_fallback_v1")
-    invalid_selected = search_config.select_search_orchestrator(invalid, group_id=41, v2_available=True)
     checks.append(_check(
-        "selector",
-        selected.status == "selected_v2_canary" and rejected.effective_mode == "v1"
-        and invalid_selected.effective_mode == "v1",
-        allowlisted_selected=selected.effective_mode == "v2",
-        nonallowlisted_selected=rejected.effective_mode == "v2",
-        invalid_selected=invalid_selected.effective_mode == "v2",
+        "runtime_mode", stack.build_v2_stack(base).available,
+        v2_selected=True, provider_calls=0,
     ))
 
     counter = _FakeProvider((_fake_success(),))
@@ -271,23 +260,16 @@ def offline_checks(*, evaluator_path: Path) -> list[dict[str, object]]:
         circuit_state=guarded.status.state,
     ))
 
-    explicit = replace(base, orchestrator="v2", orchestrator_config_status="v2_unavailable_fallback_v1")
-    built = stack.build_v2_stack(explicit)
+    built = stack.build_v2_stack(base)
     unavailable_config = replace(
-        explicit,
+        base,
         fallback=search_config.SearchProviderConfig("searxng", "https://invalid.example.com/search"),
     )
     unavailable_stack = stack.build_v2_stack(unavailable_config)
-    v2 = search_config.select_search_orchestrator(explicit, v2_available=built.available)
-    v1 = search_config.select_search_orchestrator(base, v2_available=built.available)
-    unavailable = search_config.select_search_orchestrator(explicit, v2_available=unavailable_stack.available)
     checks.append(_check(
-        "rollback",
+        "fail_closed",
         bool(existing_slot) and built.available and not unavailable_stack.available
-        and v2.effective_mode == "v2" and v1.effective_mode == "v1"
-        and unavailable.effective_mode == "v1",
-        provider_calls=0, v2_selected=v2.effective_mode == "v2",
-        v1_selected=v1.effective_mode == "v1",
+        , provider_calls=0, v2_selected=built.available,
     ))
     checks.append(_check("environment", os.environ == env_before, mutation_count=0 if os.environ == env_before else 1))
     return checks
@@ -444,14 +426,12 @@ def live_fallback_check(config: search_config.SearchConfig, *, timeout: float) -
 
 
 async def _replay_once(config: search_config.SearchConfig, *, timeout: float) -> dict[str, object]:
-    forced = replace(config, orchestrator="v2", orchestrator_config_status="v2_unavailable_fallback_v1", timeout_seconds=timeout)
+    forced = replace(config, timeout_seconds=timeout)
     built = stack.build_v2_stack(forced)
     if not built.available:
         return _check("replay_run", False, error="not_ready", request_count=0)
     from .runtime import SearchRuntime
     runtime = SearchRuntime(
-        legacy_search=lambda *_: (_ for _ in ()).throw(AssertionError()),
-        legacy_formatter=lambda *_: "", admin_status_builder=dict,
         config=forced, v2_stack=built,
     )
     outcome = await runtime.search_direct(contracts.SearchTurn(
@@ -547,7 +527,7 @@ def live_service_check(*, timeout: float, base_dir: Path | None = None) -> list[
                     web = raw.get("web_search") if type(raw) is dict else {}
                     web = web if type(web) is dict else {}
                     admin_v2 = web.get("orchestrator_mode") == "v2"
-                    admin_canary_off = web.get("v2_canary_enabled") is False
+                    admin_canary_off = "v2_canary_enabled" not in web
                     roles_ready = sum(
                         type(web.get(role)) is dict and web[role].get("ready") is True
                         for role in ("primary", "assist", "fallback")
@@ -645,8 +625,8 @@ def safe_report(result: Mapping[str, object], *, revision: str, tested_at: str) 
         f"- Final canary disabled: {'yes' if service_admin.get('canary_off_ready') is True else 'no'}",
         f"- Final roles ready: {_bounded(service_admin.get('role_count', 0))}/3",
         "", "## Rollback", "",
-        "Startup selection was exercised without provider dispatch: explicit v2, explicit v1, and unavailable-v2 fallback.",
-        "The deployed service must finish in v2 mode with group canary disabled.", "",
+        "The current runtime and unavailable-stack fail-closed path were exercised without provider dispatch.",
+        "The deployed service must finish in v2 mode without a group selector.", "",
         "## Safety", "",
         "The canary made no model, OneBot, QQ, generation, or shadow requests. This report contains aggregate fixed fields only.",
     ])

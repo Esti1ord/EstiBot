@@ -4,7 +4,7 @@ This module owns the complete AnySearch protocol boundary: public endpoint and
 query validation, call-time operator authentication, JSON-RPC transport,
 onboarding-response disposal, evidence normalization, runtime health, and the
 process-local anonymous-authentication circuit.  It deliberately imports no
-bridge runtime globals or legacy search implementation.
+bridge runtime globals or unrelated search layers.
 """
 from __future__ import annotations
 
@@ -448,13 +448,11 @@ class AnySearchProvider:
         route: SearchProviderConfig | None = None,
         transport: httpx.BaseTransport | None = None,
         client: httpx.Client | None = None,
-        legacy_http_status_errors: bool = False,
     ) -> None:
         self._config = config
         self._route = route or config.primary
         self._transport = transport
         self._client = client
-        self._legacy_http_status_errors = legacy_http_status_errors is True
         # Only a boolean is retained. No payload, returned credential, query,
         # current operator key, prior operator key, or response text is state.
         self._anonymous_authentication_required = False
@@ -490,7 +488,7 @@ class AnySearchProvider:
 
     @property
     def anonymous_authentication_required(self) -> bool:
-        """Content-free circuit state for the temporary v1 adapter."""
+        """Return the content-free anonymous authentication state."""
         return self._anonymous_authentication_required
 
     def _runtime_failure(self, error_type: str) -> SearchResponse:
@@ -559,10 +557,6 @@ class AnySearchProvider:
             return self._runtime_failure("http_error")
         except Exception:
             return self._runtime_failure("internal_error")
-        if self._legacy_http_status_errors and (
-            response.status_code < 200 or response.status_code >= 300
-        ):
-            return self._runtime_failure("http_status")
         if response.status_code == 401:
             if not api_key:
                 self._anonymous_authentication_required = True
