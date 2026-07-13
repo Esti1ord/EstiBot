@@ -1,0 +1,28 @@
+{
+  "id": "implement-group-chat-prompt-evolution",
+  "name": "implement-group-chat-prompt-evolution",
+  "title": "Implement the complete group-chat prompt evolution program",
+  "description": "",
+  "status": "planning",
+  "dev_type": null,
+  "scope": null,
+  "package": null,
+  "priority": "P2",
+  "creator": "roxy",
+  "assignee": "roxy",
+  "createdAt": "2026-07-13",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "07-13-prompt-phase0-naturalness-baseline"
+  ],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {}
+}

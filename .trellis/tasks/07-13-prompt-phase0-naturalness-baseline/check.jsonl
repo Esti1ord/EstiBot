@@ -1,0 +1,3 @@
+{"file":"docs/group-chat-prompt-evolution-plan.md","reason":"Verify every Phase 0 metric, case family, gate, and rollback/non-mutation condition."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Check that scoring matches existing natural reply, evidence, uncertainty, and privacy contracts."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Check offline isolation, evaluator rigor, deterministic output, and full regression coverage."}

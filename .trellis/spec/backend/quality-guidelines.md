@@ -8,6 +8,39 @@ Core behavior must work from a normal checkout without private gitignored data.
 Local runtime data may customize behavior but must not be the only source of a
 command or routing contract.
 
+## Offline group-chat naturalness baseline
+
+- `qq_hermes_bridge/chat_naturalness_eval.py` and
+  `tests/fixtures/chat_naturalness_baseline.json` are the deterministic Phase 0
+  baseline for prompt and social-style evolution.
+- The fixture contains invented, sanitized direct and proactive conversations;
+  it never reads `.env`, logs, group files, private runtime paths, symlinks,
+  network resources, model providers, OneBot, QQ, threads, or runtime state.
+- Required behavior coverage includes factual/simple questions, continuation,
+  teasing, venting, comfort, disagreement, ambiguous reference, technical
+  explanation, usable and insufficient search evidence, proactive speech, and
+  proactive silence.
+- Required scores cover reply act, observed tone, answer-first behavior,
+  unnecessary disclaimers, AI/report phrasing, length/format fit, addressee,
+  repetition, slang/mimicry, persona, factual/search behavior, proactive
+  precision, and silence precision. Metrics that do not apply to a case are not
+  counted as automatic passes.
+- Candidate reply-act, addressee, and tone fields represent independent blind
+  human observations and are never accepted as model-supplied self-labels.
+- The authoritative fixture must keep `good > base > bad`, with the `good` arm at
+  `1.0`; top-level metric scores describe the tracked legacy/base arm so later
+  prompt variants have an honest comparison point.
+- CLI and test output is aggregate-only: it may expose counts, scores, candidate
+  arm names, and metric names, but never case identifiers, messages, replies,
+  prompts, runtime configuration values, or private paths.
+- Use `docs/chat-naturalness-human-ab-rubric.md` for blind human comparison. Hard
+  factual, addressee, privacy, search, persona, and interruption failures are not
+  tradeable against style preference.
+
+```bash
+./venv/bin/python -m qq_hermes_bridge.chat_naturalness_eval tests/fixtures/chat_naturalness_baseline.json
+```
+
 ## JRRP fortune grading defaults
 
 - Built-in defaults cover: `天选之人=100`, `大吉=90..99`, `中吉=75..89`,

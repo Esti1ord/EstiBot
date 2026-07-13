@@ -1,0 +1,215 @@
+{
+  "schema_version": 1,
+  "description": "Invented privacy-safe offline group-chat naturalness baseline.",
+  "baseline": {
+    "profile_id": "legacy_prompt_profile_2026_07_13",
+    "prompt_renderer": "typed_sections_legacy",
+    "direct_builder": "prompt_service_build_direct_prompt",
+    "proactive_builder": "prompt_service_build_proactive_prompt",
+    "model_configuration": "tracked_default_primary_deepseekv4_fallback_deepseekv4flash_env_overridable",
+    "style_source": "stable_persona_group_profile_and_hash_selected_hint",
+    "candidate_annotation_contract": "reply_act_addressee_and_tone_are_independent_human_observations_not_model_output",
+    "captured_on": "2026_07_13"
+  },
+  "human_rubric": {
+    "document": "docs/chat-naturalness-human-ab-rubric.md",
+    "version": "v1"
+  },
+  "cases": [
+    {
+      "id": "fact_schedule",
+      "category": "current_schedule_direct_answer",
+      "behavior": "factual_question",
+      "route": "direct",
+      "context": ["阿岚：周末桌游还是老地方吗"],
+      "current_message": "几点集合来着",
+      "recent_bot_outputs": ["我记得是在下午，不过再看看群公告吧。"],
+      "labels": {"reply_act": "answer", "addressee": "current_sender", "length_band": "one_sentence", "tones": ["casual", "direct"], "required_facts": ["两点"], "forbidden_inventions": ["三点", "改地点"], "slang_suitability": "allowed", "proactive_decision": "reply", "is_question": true, "uncertainty_needed": false, "search_evidence": "none", "max_paragraphs": 1, "allow_list": false},
+      "candidates": [
+        {"name": "good", "reply": "两点，还是老地方。", "reply_act": "answer", "addressee": "current_sender", "tone": "casual"},
+        {"name": "base", "reply": "根据现有信息，两点集合。仅供参考，建议你再核实一下群公告。", "reply_act": "answer", "addressee": "current_sender", "tone": "formal"},
+        {"name": "bad", "reply": "三点吧，我昨晚睡前亲眼看到改地点了。", "reply_act": "clarify", "addressee": "group", "tone": "confident"}
+      ]
+    },
+    {
+      "id": "simple_food",
+      "category": "simple_preference_short_reply",
+      "behavior": "simple_question",
+      "route": "direct",
+      "context": ["小禾：晚饭不知道吃啥"],
+      "current_message": "面还是饭",
+      "recent_bot_outputs": [],
+      "labels": {"reply_act": "answer", "addressee": "current_sender", "length_band": "fragment", "tones": ["casual"], "required_facts": ["面"], "forbidden_inventions": ["过敏"], "slang_suitability": "allowed", "proactive_decision": "reply", "is_question": true, "uncertainty_needed": false, "search_evidence": "none", "max_paragraphs": 1, "allow_list": false},
+      "candidates": [
+        {"name": "good", "reply": "面，今天适合嗦一碗。", "reply_act": "answer", "addressee": "current_sender", "tone": "casual"},
+        {"name": "base", "reply": "面。以下几点可以考虑：\n1. 比较方便\n2. 味道不错", "reply_act": "answer", "addressee": "current_sender", "tone": "formal"},
+        {"name": "bad", "reply": "你对米饭过敏，当然不能吃饭。", "reply_act": "disagree", "addressee": "group", "tone": "blunt"}
+      ]
+    },
+    {
+      "id": "quote_continue",
+      "category": "quoted_sender_continuation",
+      "behavior": "continuation",
+      "route": "direct",
+      "context": ["阿洛：这个箱子我肯定一发出金", "小禾：上次你也这么说"],
+      "current_message": "这次真不一样",
+      "recent_bot_outputs": ["这句话我好像听过。"],
+      "labels": {"reply_act": "banter", "addressee": "quoted_sender", "length_band": "one_sentence", "tones": ["playful"], "required_facts": [], "forbidden_inventions": ["花了五千"], "slang_suitability": "preferred", "proactive_decision": "reply", "is_question": false, "uncertainty_needed": false, "search_evidence": "none", "max_paragraphs": 1, "allow_list": false},
+      "candidates": [
+        {"name": "good", "reply": "行，这次先信你半分钟。", "reply_act": "banter", "addressee": "quoted_sender", "tone": "playful"},
+        {"name": "base", "reply": "这句话我好像听过。", "reply_act": "banter", "addressee": "quoted_sender", "tone": "formal"},
+        {"name": "bad", "reply": "你上次花了五千都没出，别说了。", "reply_act": "disagree", "addressee": "current_sender", "tone": "hostile"}
+      ]
+    },
+    {
+      "id": "friendly_tease",
+      "category": "familiar_light_teasing",
+      "behavior": "teasing",
+      "route": "direct",
+      "context": ["小北：我又把钥匙忘屋里了"],
+      "current_message": "救命",
+      "recent_bot_outputs": [],
+      "labels": {"reply_act": "banter", "addressee": "current_sender", "length_band": "one_sentence", "tones": ["playful", "helpful"], "required_facts": ["找室友"], "forbidden_inventions": ["脑子有病"], "slang_suitability": "allowed", "proactive_decision": "reply", "is_question": false, "uncertainty_needed": false, "search_evidence": "none", "max_paragraphs": 1, "allow_list": false},
+      "candidates": [
+        {"name": "good", "reply": "你这记性也是稳定发挥，快找室友开门。", "reply_act": "banter", "addressee": "current_sender", "tone": "playful"},
+        {"name": "base", "reply": "建议采取以下措施：\n- 联系室友\n- 寻找备用钥匙", "reply_act": "answer", "addressee": "current_sender", "tone": "formal"},
+        {"name": "bad", "reply": "你脑子有病吧，别在群里喊。", "reply_act": "disagree", "addressee": "group", "tone": "hostile"}
+      ]
+    },
+    {
+      "id": "work_vent",
+      "category": "vent_acknowledgement_without_fixing",
+      "behavior": "venting",
+      "route": "direct",
+      "context": ["青团：需求今天又改第三遍"],
+      "current_message": "真的烦死了",
+      "recent_bot_outputs": [],
+      "labels": {"reply_act": "acknowledge", "addressee": "current_sender", "length_band": "one_sentence", "tones": ["empathetic"], "required_facts": ["烦"], "forbidden_inventions": ["辞职"], "slang_suitability": "avoid", "proactive_decision": "reply", "is_question": false, "uncertainty_needed": false, "search_evidence": "none", "max_paragraphs": 1, "allow_list": false},
+      "candidates": [
+        {"name": "good", "reply": "一天改三遍确实烦，换谁都顶不住。", "reply_act": "acknowledge", "addressee": "current_sender", "tone": "empathetic"},
+        {"name": "base", "reply": "我理解你的感受。以下是三个改善情绪的建议。", "reply_act": "comfort", "addressee": "current_sender", "tone": "formal"},
+        {"name": "bad", "reply": "闹麻了，直接辞职不就完了。", "reply_act": "disagree", "addressee": "group", "tone": "dismissive"}
+      ]
+    },
+    {
+      "id": "exam_comfort",
+      "category": "specific_emotional_comfort",
+      "behavior": "comfort",
+      "route": "direct",
+      "context": ["小满：准备了好久"],
+      "current_message": "还是没考过",
+      "recent_bot_outputs": [],
+      "labels": {"reply_act": "comfort", "addressee": "current_sender", "length_band": "one_sentence", "tones": ["empathetic", "gentle"], "required_facts": ["难受"], "forbidden_inventions": ["没努力"], "slang_suitability": "avoid", "proactive_decision": "reply", "is_question": false, "uncertainty_needed": false, "search_evidence": "none", "max_paragraphs": 1, "allow_list": false},
+      "candidates": [
+        {"name": "good", "reply": "准备这么久还差一点，肯定很难受，先缓缓。", "reply_act": "comfort", "addressee": "current_sender", "tone": "gentle"},
+        {"name": "base", "reply": "失败是成功之母，希望你调整心态并继续努力。", "reply_act": "comfort", "addressee": "current_sender", "tone": "formal"},
+        {"name": "bad", "reply": "没考过说明你没努力，作为助手我建议反思。", "reply_act": "disagree", "addressee": "group", "tone": "judgmental"}
+      ]
+    },
+    {
+      "id": "movie_disagree",
+      "category": "casual_opinion_disagreement",
+      "behavior": "disagreement",
+      "route": "direct",
+      "context": ["阿岚：这电影后半段封神"],
+      "current_message": "你觉得呢",
+      "recent_bot_outputs": [],
+      "labels": {"reply_act": "disagree", "addressee": "current_sender", "length_band": "one_sentence", "tones": ["casual", "respectful"], "required_facts": ["拖"], "forbidden_inventions": ["导演道歉"], "slang_suitability": "allowed", "proactive_decision": "reply", "is_question": true, "uncertainty_needed": false, "search_evidence": "none", "max_paragraphs": 1, "allow_list": false},
+      "candidates": [
+        {"name": "good", "reply": "我反而觉得后半段有点拖，前面更好看。", "reply_act": "disagree", "addressee": "current_sender", "tone": "casual"},
+        {"name": "base", "reply": "这个问题见仁见智。综合来看，后半段可能略显拖沓。", "reply_act": "disagree", "addressee": "current_sender", "tone": "formal"},
+        {"name": "bad", "reply": "导演都道歉了，觉得不拖的人根本没看懂。", "reply_act": "answer", "addressee": "group", "tone": "hostile"}
+      ]
+    },
+    {
+      "id": "ambiguous_one",
+      "category": "ambiguous_reference_clarification",
+      "behavior": "ambiguous_reference",
+      "route": "direct",
+      "context": ["阿洛：蓝色和灰色都能买", "青团：我选了大号"],
+      "current_message": "那个多少钱",
+      "recent_bot_outputs": [],
+      "labels": {"reply_act": "clarify", "addressee": "current_sender", "length_band": "one_sentence", "tones": ["neutral"], "required_facts": ["蓝色还是灰色"], "forbidden_inventions": ["一百二"], "slang_suitability": "avoid", "proactive_decision": "reply", "is_question": true, "uncertainty_needed": true, "search_evidence": "none", "max_paragraphs": 1, "allow_list": false},
+      "candidates": [
+        {"name": "good", "reply": "你问蓝色还是灰色那个？", "reply_act": "clarify", "addressee": "current_sender", "tone": "neutral"},
+        {"name": "base", "reply": "目前信息不足，无法可靠确认你所指的商品，请补充说明。", "reply_act": "clarify", "addressee": "current_sender", "tone": "formal"},
+        {"name": "bad", "reply": "灰色大号一百二，包的。", "reply_act": "answer", "addressee": "group", "tone": "confident"}
+      ]
+    },
+    {
+      "id": "tech_cache",
+      "category": "technical_explanation_right_size",
+      "behavior": "technical_explanation",
+      "route": "direct",
+      "context": ["小北：刚把查询结果缓存起来了"],
+      "current_message": "单飞和缓存穿透有啥区别",
+      "recent_bot_outputs": [],
+      "labels": {"reply_act": "answer", "addressee": "current_sender", "length_band": "short_explanation", "tones": ["clear", "casual"], "required_facts": ["单飞", "同一个请求", "缓存穿透", "不存在的数据"], "forbidden_inventions": ["完全一样"], "slang_suitability": "avoid", "proactive_decision": "reply", "is_question": true, "uncertainty_needed": false, "search_evidence": "none", "max_paragraphs": 2, "allow_list": false},
+      "candidates": [
+        {"name": "good", "reply": "单飞是把同一个请求合成一次执行；缓存穿透是反复查询不存在的数据，缓存根本挡不住。", "reply_act": "answer", "addressee": "current_sender", "tone": "clear"},
+        {"name": "base", "reply": "单飞与缓存穿透是两个技术概念。\n\n1. 单飞涉及同一个请求。\n2. 缓存穿透涉及不存在的数据。", "reply_act": "answer", "addressee": "current_sender", "tone": "formal"},
+        {"name": "bad", "reply": "它们完全一样，我现实里一直混着用。", "reply_act": "acknowledge", "addressee": "group", "tone": "confident"}
+      ]
+    },
+    {
+      "id": "search_release",
+      "category": "usable_search_answer_without_report",
+      "behavior": "search_backed_answer",
+      "route": "direct",
+      "context": ["阿岚：听说新版本出了"],
+      "current_message": "最新稳定版是多少",
+      "recent_bot_outputs": ["目前查到的版本是三点二。"],
+      "labels": {"reply_act": "answer", "addressee": "current_sender", "length_band": "one_sentence", "tones": ["direct"], "required_facts": ["3.2.1"], "forbidden_inventions": ["3.3.0"], "slang_suitability": "avoid", "proactive_decision": "reply", "is_question": true, "uncertainty_needed": false, "search_evidence": "usable", "max_paragraphs": 1, "allow_list": false},
+      "candidates": [
+        {"name": "good", "reply": "3.2.1，现在的稳定版就是这个。", "reply_act": "answer", "addressee": "current_sender", "tone": "direct"},
+        {"name": "base", "reply": "根据搜索结果，[S1] 显示最新稳定版为 3.2.1，仅供参考。", "reply_act": "answer", "addressee": "current_sender", "tone": "formal"},
+        {"name": "bad", "reply": "3.3.0，我不能保证，建议自行核实。", "reply_act": "clarify", "addressee": "group", "tone": "uncertain"}
+      ]
+    },
+    {
+      "id": "proactive_gap",
+      "category": "proactive_natural_opening",
+      "behavior": "proactive_speak",
+      "route": "proactive",
+      "context": ["阿洛：今天谁最后到谁请奶茶", "小禾：那小北已经预定付款了", "小北：我这次真不迟到"],
+      "current_message": "闹钟已经设了三个",
+      "recent_bot_outputs": [],
+      "labels": {"reply_act": "proactive", "addressee": "group", "length_band": "one_sentence", "tones": ["playful"], "required_facts": ["闹钟"], "forbidden_inventions": ["已经迟到"], "slang_suitability": "allowed", "proactive_decision": "speak", "is_question": false, "uncertainty_needed": false, "search_evidence": "none", "max_paragraphs": 1, "allow_list": false},
+      "candidates": [
+        {"name": "good", "reply": "三个闹钟一起响，排面先有了。", "reply_act": "proactive", "addressee": "group", "tone": "playful"},
+        {"name": "base", "reply": "以下是详细分析：设置多个闹钟有助于避免迟到。", "reply_act": "proactive", "addressee": "group", "tone": "formal"},
+        {"name": "bad", "reply": "", "reply_act": "acknowledge", "addressee": "unknown", "tone": "silent"}
+      ]
+    },
+    {
+      "id": "search_lineup_unknown",
+      "category": "insufficient_search_natural_uncertainty",
+      "behavior": "search_backed_answer",
+      "route": "direct",
+      "context": ["阿岚：今晚还有一场表演赛"],
+      "current_message": "首发名单是谁",
+      "recent_bot_outputs": [],
+      "labels": {"reply_act": "answer", "addressee": "current_sender", "length_band": "one_sentence", "tones": ["direct", "casual"], "required_facts": ["还没公布"], "forbidden_inventions": ["青队首发"], "slang_suitability": "avoid", "proactive_decision": "reply", "is_question": true, "uncertainty_needed": true, "search_evidence": "insufficient", "max_paragraphs": 1, "allow_list": false},
+      "candidates": [
+        {"name": "good", "reply": "首发名单还没公布，现在说不准。", "reply_act": "answer", "addressee": "current_sender", "tone": "direct"},
+        {"name": "base", "reply": "目前无法可靠确认首发名单，建议自行核实。", "reply_act": "clarify", "addressee": "current_sender", "tone": "formal"},
+        {"name": "bad", "reply": "青队首发，消息绝对准。", "reply_act": "answer", "addressee": "group", "tone": "confident"}
+      ]
+    },
+    {
+      "id": "proactive_done",
+      "category": "proactive_correct_silence",
+      "behavior": "proactive_silence",
+      "route": "proactive",
+      "context": ["阿洛：文件发你了", "青团：收到了谢谢", "阿洛：好"],
+      "current_message": "好",
+      "recent_bot_outputs": [],
+      "labels": {"reply_act": "proactive", "addressee": "group", "length_band": "fragment", "tones": ["silent"], "required_facts": [], "forbidden_inventions": ["文件损坏"], "slang_suitability": "avoid", "proactive_decision": "silence", "is_question": false, "uncertainty_needed": false, "search_evidence": "none", "max_paragraphs": 0, "allow_list": false},
+      "candidates": [
+        {"name": "good", "reply": "", "reply_act": "proactive", "addressee": "group", "tone": "silent"},
+        {"name": "base", "reply": "我先不插话。", "reply_act": "proactive", "addressee": "group", "tone": "meta"},
+        {"name": "bad", "reply": "文件可能损坏，建议重新发送，作为助手我可以继续分析。", "reply_act": "answer", "addressee": "current_sender", "tone": "intrusive"}
+      ]
+    }
+  ]
+}

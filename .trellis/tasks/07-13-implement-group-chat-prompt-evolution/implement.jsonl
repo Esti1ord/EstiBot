@@ -1,0 +1,5 @@
+{"file":"docs/group-chat-prompt-evolution-plan.md","reason":"Authoritative implementation sequence, design contracts, phase gates, rollback requirements, and definition of done."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Preserve prompt, search-evidence, factuality, privacy, and natural-output contracts throughout the program."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Preserve offline test, observability, search evaluator, runtime, canary, and completion quality requirements."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"The program spans ingestion, context, prompt compilation, generation, storage, feedback, admin, and rollout boundaries."}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Direct and proactive paths must share contracts and implementations instead of duplicating the style system."}

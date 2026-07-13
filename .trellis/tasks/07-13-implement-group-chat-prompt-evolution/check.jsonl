@@ -1,0 +1,5 @@
+{"file":"docs/group-chat-prompt-evolution-plan.md","reason":"Audit every named phase, gate, rollback, final acceptance condition, and definition-of-done item."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Reject regressions in search, factuality, privacy, and natural visible-output behavior."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Require full-scope verification rather than narrow green tests."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Verify ownership and contracts at every cross-layer boundary."}
+
