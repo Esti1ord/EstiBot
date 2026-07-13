@@ -54,6 +54,7 @@ class PromptRequest:
     total_budget_chars: int | None = None
     reply_brief: conversation_state.ReplyBrief | None = None
     group_style_card: str = field(default="", repr=False)
+    user_style_card: str = field(default="", repr=False)
 
 
 @dataclass(frozen=True)
@@ -489,6 +490,8 @@ def _validate_envelope_request(request: object) -> PromptRequest:
         raise TypeError("prompt request reply brief must be ReplyBrief")
     if type(request.group_style_card) is not str or len(request.group_style_card) > 500:
         raise TypeError("prompt request group style card must be bounded text")
+    if type(request.user_style_card) is not str or len(request.user_style_card) > 300:
+        raise TypeError("prompt request user style card must be bounded text")
     return request
 
 
@@ -718,6 +721,7 @@ _SOCIAL_PART_TITLES = {
     "factual_policy": "事实边界",
     "persona": "管理员设定",
     "style_card": "表达方式",
+    "user_preference": "和当前群友的互动方式",
 }
 
 
@@ -905,6 +909,14 @@ def build_social_prompt_envelope(request: PromptRequest) -> prompt_envelope.Prom
         ),
     ]
 
+    if request.kind == "direct" and request.user_style_card.strip():
+        parts.append(_social_part(
+            key="user_preference",
+            layer="user_preference",
+            trust="untrusted",
+            content=request.user_style_card.strip(),
+        ))
+
     current = sections.get("current_message")
     if current is not None:
         parts.append(_social_part(
@@ -1007,7 +1019,7 @@ def build_social_prompt_envelope(request: PromptRequest) -> prompt_envelope.Prom
     # invariants, and the sendable-output contract remain intact.
     mutable = list(envelope.parts)
     shrink_order = (
-        "related_profiles", "sender_profile", "mentioned_profiles", "style_card",
+        "related_profiles", "sender_profile", "mentioned_profiles", "style_card", "user_preference",
         "persona", "recent_context", "quoted_context", "media_context", "runtime_date",
         # Search evidence is part of the current factual task. It is reduced only
         # after every optional social/context part and is never the first source
@@ -1190,6 +1202,7 @@ def build_direct_prompt_request(
     reply_brief: conversation_state.ReplyBrief | None = None,
     reply_strategy: str = "legacy",
     group_style_card: str = "",
+    user_style_card: str = "",
 ) -> PromptRequest:
     clipped = str(user_text or "")[:max_prompt_chars]
     profile = resolve_direct_prompt_profile(direct_prompt_profile, user_text=clipped)
@@ -1341,6 +1354,7 @@ def build_direct_prompt_request(
         total_budget_chars=total_budget_chars,
         reply_brief=active_brief,
         group_style_card=group_style_card if type(group_style_card) is str else "",
+        user_style_card=user_style_card if type(user_style_card) is str else "",
     )
 
 
@@ -1370,6 +1384,7 @@ def build_rendered_chat_prompt(
     reply_brief: conversation_state.ReplyBrief | None = None,
     reply_strategy: str = "legacy",
     group_style_card: str = "",
+    user_style_card: str = "",
 ) -> RenderedPrompt:
     request = build_direct_prompt_request(
         group_id=group_id,
@@ -1396,6 +1411,7 @@ def build_rendered_chat_prompt(
         reply_brief=reply_brief,
         reply_strategy=reply_strategy,
         group_style_card=group_style_card,
+        user_style_card=user_style_card,
     )
     return _replace_render_intro(render_prompt(request), DIRECT_RENDER_INTRO)
 

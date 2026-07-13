@@ -58,6 +58,21 @@ command or routing contract.
   migration rollback, corruption, symlink/hardlink/path safety, cache expiry,
   bounded shutdown, and content-safe admin/metrics output.
 
+## Offline per-user style replay
+
+- `tests/fixtures/user_style_learning_replay.json` contains invented repeated
+  direct interactions only. It proves qualified repeated-user preferences improve
+  declared direct-output style while a new user remains identical to the group/
+  neutral path and proactive prompts remain user-profile-free.
+- Shared test setup disables both `STYLE_LEARNING_MODE` and `USER_STYLE_MODE`
+  before bridge imports. Every active observe/inject user-profile test replaces
+  repositories/caches with `tmp_path` state.
+- Required adversarial coverage includes reported/quoted third-party preferences,
+  first-person nickname grammar, same-field current conflicts, direct eligibility,
+  event/group mismatch, expired-history reset, pinned-control persistence/cap
+  protection, exact v1→v2 schema migration, and absence of sensitive fields/raw
+  IDs/passive values.
+
 ## JRRP fortune grading defaults
 
 - Built-in defaults cover: `天选之人=100`, `大吉=90..99`, `中吉=75..89`,

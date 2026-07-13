@@ -317,6 +317,51 @@ replay tests, bridge runtime/admin/metrics tests, migration corruption and
 concurrency matrices, no-raw-content SQLite scans, group isolation, observe prompt
 identity, inject prompt precedence, naturalness, strict search, and full suite.
 
+## Per-user interaction profiles
+
+- Per-user profiles are group-scoped interaction preferences, not personal
+  biographies. The exact allowed fields are answer detail, directness, mild
+  teasing, emoji density, code switching, and one explicitly requested safe
+  nickname. Contracts and SQLite reject every other field/value and any partial or
+  prepopulated schema that could hold sensitive traits.
+- Store profiles under the existing per-group SQLite boundary keyed only by the
+  group-scoped HMAC digest. Raw IDs never enter storage or passive output, and the
+  same account remains unlinkable across groups.
+- Learn only from an allowed-group direct interaction with Esti: direct mention/
+  question or reply-to-bot whose event group matches the target group. Ordinary,
+  proactive, bot/self, command, relayed/quoted third-party, sensitive, private,
+  secret, URL/CQ/identifier, and hostile messages cannot update a profile.
+- Explicit current requests apply to the current direct prompt immediately, but
+  automatic persistence requires repeated observations across the configured time
+  span, confidence, and freshness. Expired automatic history is cleared; one new
+  turn cannot revive an old qualified profile.
+- Nickname requests use deterministic first-person grammar and strict CJK/letter,
+  length, reserved identity, secret, identifier, private, harassment, and
+  third-party filters. The private nickname value may exist only in the per-group
+  SQLite row and the direct user-style card; never in repr/log/admin/metrics.
+- Conflict order is current task, current explicit request, administrator override,
+  qualified user profile, qualified group profile, then neutral default. Same-
+  field current explicit conflicts use the final request in message order.
+- Enabled pinned administrator controls survive learned-profile expiry and profile
+  capacity eviction; explicit disable wins. Per-user and whole-group reset/disable
+  are transactional and content-safe.
+- User style modes are independently `disabled|observe|inject`, default `observe`.
+  A direct-only `user_preference` part is emitted only for an active resolved card.
+  New/infrequent users are byte-identical to the group/default path. Proactive
+  prompts never contain a user card.
+- SQLite schema v1→v2 migration validates the exact source and target shape inside
+  one explicit transaction. Malformed/partial or prepopulated user schemas remain
+  v1 and fail closed without partial tables/version advancement.
+- Admin/metrics expose only fixed modes/statuses, booleans, counts, qualification/
+  freshness bands, and reset outcomes. They never expose IDs, HMAC digests,
+  preference/nickname values, cards, messages, SQL, or paths.
+
+Required coverage includes user-style extraction/repository/service/runtime tests,
+direct-only social compiler tests, replay/new-user identity, migration/adversarial
+schema tests, expiry/pin/cap/concurrency/reset matrices, group/event isolation,
+test private-data isolation, naturalness/group-style/search evaluators, and full
+suite.
+
 ## Review checklist
 
 - [ ] Does the bridge decide and execute search without model tool/skill state?

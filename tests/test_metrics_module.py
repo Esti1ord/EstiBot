@@ -49,6 +49,19 @@ def test_metrics_include_group_id_only_when_enabled():
     assert 'result="not_at_me"' in rendered
 
 
+def test_group_and_user_style_learning_metrics_are_independent_and_content_safe():
+    metrics.record_style_learning("stored", "observe")
+    first = metrics.generate_latest()
+    assert 'qq_hermes_style_learning_events_total{mode="observe",status="stored"} 1' in first
+    assert "qq_hermes_user_style_learning_events_total" not in first
+
+    metrics.record_user_style_learning("queued", "inject")
+    rendered = metrics.generate_latest()
+    assert 'qq_hermes_style_learning_events_total{mode="observe",status="stored"} 1' in rendered
+    assert 'qq_hermes_user_style_learning_events_total{mode="inject",status="queued"} 1' in rendered
+    assert "nickname" not in rendered and "speaker_key" not in rendered
+
+
 def test_metrics_expose_latency_breakdowns_with_safe_labels():
     metrics.observe_runtime_stat(
         "direct_reply_result",

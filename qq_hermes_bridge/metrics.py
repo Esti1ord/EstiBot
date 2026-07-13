@@ -686,6 +686,26 @@ def record_style_learning(status: Any, mode: Any) -> None:
     )
 
 
+def record_user_style_learning(status: Any, mode: Any) -> None:
+    """Record bounded per-user preference activity without any user label."""
+    safe_status = _enum_label(
+        status,
+        frozenset({"stored", "filtered", "disabled", "busy", "error", "queued"}),
+    )
+    safe_mode = _enum_label(
+        mode,
+        frozenset({"disabled", "observe", "inject"}),
+        default="observe",
+    )
+    _registry.counter(
+        "user_style_learning_events_total",
+        "Bounded interaction-preference learning events by fixed status and mode.",
+        1,
+        status=safe_status,
+        mode=safe_mode,
+    )
+
+
 def _set_queue_gauges_from_fields(fields: dict[str, Any]) -> None:
     group_id = fields.get("group_id")
     if "direct_queue_size" in fields:

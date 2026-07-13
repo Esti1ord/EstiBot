@@ -8,3 +8,4 @@ import os
 # repositories.  Phase-4 tests explicitly replace the service with tmp_path
 # repositories when they exercise observe/inject behavior.
 os.environ["STYLE_LEARNING_MODE"] = "disabled"
+os.environ["USER_STYLE_MODE"] = "disabled"

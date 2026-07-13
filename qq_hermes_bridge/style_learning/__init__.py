@@ -12,8 +12,20 @@ from .contracts import (
     StyleLearningPolicy,
     StyleProfile,
     TokenControl,
+    USER_PREFERENCE_NAMES,
+    USER_PREFERENCE_VALUES,
+    UserInteractionProfile,
+    UserPreferenceControl,
+    UserPreferenceObservation,
+    UserPreferenceSignal,
+    UserStyleCard,
+    is_safe_user_nickname,
 )
-from .extraction import extract_style_observation
+from .extraction import (
+    extract_explicit_user_preferences,
+    extract_style_observation,
+    extract_user_preference_observation,
+)
 from .repository import SQLiteStyleProfileRepository, StyleProfileRepository
 from .service import GroupStyleLearningService
 
@@ -32,5 +44,15 @@ __all__ = [
     "StyleProfile",
     "StyleProfileRepository",
     "TokenControl",
+    "USER_PREFERENCE_NAMES",
+    "USER_PREFERENCE_VALUES",
+    "UserInteractionProfile",
+    "UserPreferenceControl",
+    "UserPreferenceObservation",
+    "UserPreferenceSignal",
+    "UserStyleCard",
+    "is_safe_user_nickname",
+    "extract_explicit_user_preferences",
     "extract_style_observation",
+    "extract_user_preference_observation",
 ]

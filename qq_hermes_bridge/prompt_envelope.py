@@ -32,8 +32,8 @@ PROMPT_PRECEDENCE: dict[EnvelopeLayer, int] = {
     "current_task": 10,
     "conversation_state": 20,
     "stable_identity": 30,
-    "group_style": 40,
-    "user_preference": 50,
+    "user_preference": 40,
+    "group_style": 50,
     "old_summary": 60,
 }
 _SAFE_PART_KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")

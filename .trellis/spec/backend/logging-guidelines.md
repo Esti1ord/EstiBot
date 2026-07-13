@@ -52,6 +52,10 @@ handles, UUIDs, keys, or identifier values embedded in field names.
 - Style-learning Prometheus labels are fixed low-cardinality `mode` and `status`
   values only. Storage/migration/task failures normalize to fixed counters and
   remain additive/non-blocking.
+- Per-user style observability follows the same rule and uses separate counters:
+  fixed mode/status plus bounded profile/qualified/cache/task counts only. Never
+  export raw user/group IDs, HMAC digests, nickname/preference/card values,
+  interaction messages, expiry timestamps, database paths, or admin action input.
 
 ---
 

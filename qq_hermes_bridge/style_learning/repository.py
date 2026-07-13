@@ -25,13 +25,44 @@ from .contracts import (
     StyleLearningPolicy,
     StyleProfile,
     TokenControl,
+    USER_PREFERENCE_NAMES,
+    USER_PREFERENCE_VALUES,
+    UserInteractionProfile,
+    UserPreferenceControl,
+    UserPreferenceObservation,
+    UserPreferenceSignal,
+    is_safe_user_nickname,
 )
 from .extraction import extract_style_observation
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 DATABASE_FILENAME = "style_profile.sqlite3"
 LEGACY_BACKUP_FILENAME = "self_learning.v1.json.bak"
+_V1_TABLE_COLUMNS = {
+    "schema_meta": ("key", "value"),
+    "aggregate_signals": (
+        "feature_name", "feature_value", "sample_count", "legacy_sample_count",
+        "first_seen", "last_seen", "source", "enabled", "pinned",
+    ),
+    "signal_speakers": (
+        "feature_name", "feature_value", "speaker_key", "observation_count", "last_seen",
+    ),
+    "token_controls": (
+        "token_kind", "token_value", "enabled", "pinned", "source", "first_seen", "last_seen",
+    ),
+}
+_V2_USER_TABLE_COLUMNS = {
+    "user_profiles": ("speaker_key", "first_seen", "last_seen", "interaction_count", "enabled"),
+    "user_preference_signals": (
+        "speaker_key", "preference_name", "preference_value", "sample_count", "explicit_count",
+        "first_seen", "last_seen", "source", "enabled", "pinned",
+    ),
+    "user_preference_controls": (
+        "speaker_key", "preference_name", "preference_value", "enabled", "pinned",
+        "first_seen", "last_seen",
+    ),
+}
 
 
 class StyleProfileRepository(ABC):
@@ -55,6 +86,21 @@ class StyleProfileRepository(ABC):
 
     @abstractmethod
     def reset(self, *, keep_controls: bool = True) -> bool: ...
+
+    @abstractmethod
+    def observe_user(self, observation: UserPreferenceObservation, *, speaker_key: str, now: float | None = None) -> IngestionResult: ...
+
+    @abstractmethod
+    def load_user_profile(self, *, speaker_key: str, now: float | None = None) -> UserInteractionProfile: ...
+
+    @abstractmethod
+    def set_user_preference_control(self, speaker_key: str, control: UserPreferenceControl, *, now: float | None = None) -> bool: ...
+
+    @abstractmethod
+    def set_user_enabled(self, speaker_key: str, enabled: bool, *, now: float | None = None) -> bool: ...
+
+    @abstractmethod
+    def reset_user(self, speaker_key: str, *, keep_controls: bool = False) -> bool: ...
 
 
 class SQLiteStyleProfileRepository(StyleProfileRepository):
@@ -99,6 +145,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
         existing = connection.execute(
             "SELECT name FROM sqlite_master WHERE type='table' AND name='schema_meta'"
         ).fetchone()
+        version = 0
         if existing:
             row = connection.execute(
                 "SELECT value FROM schema_meta WHERE key='schema_version'"
@@ -110,8 +157,23 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
                     raise sqlite3.DatabaseError("invalid schema") from exc
                 if version > SCHEMA_VERSION:
                     raise sqlite3.DatabaseError("unsupported schema")
-        connection.executescript(
-            """
+        table_names = {
+            str(row[0])
+            for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+        }
+        business_tables = (set(_V1_TABLE_COLUMNS) | set(_V2_USER_TABLE_COLUMNS)) - {"schema_meta"}
+        if version == 0 and table_names & business_tables:
+            raise sqlite3.DatabaseError("invalid schema")
+        if version == 1:
+            _require_exact_table_columns(connection, _V1_TABLE_COLUMNS)
+            if table_names & set(_V2_USER_TABLE_COLUMNS):
+                raise sqlite3.DatabaseError("invalid schema")
+        elif version == SCHEMA_VERSION:
+            _require_exact_table_columns(connection, {**_V1_TABLE_COLUMNS, **_V2_USER_TABLE_COLUMNS})
+        try:
+            connection.executescript(
+                f"""
+            BEGIN IMMEDIATE;
             CREATE TABLE IF NOT EXISTS schema_meta (
                 key TEXT PRIMARY KEY,
                 value TEXT NOT NULL
@@ -151,14 +213,53 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
             );
             CREATE INDEX IF NOT EXISTS signal_speakers_last_seen
                 ON signal_speakers(feature_name, feature_value, last_seen);
+            CREATE TABLE IF NOT EXISTS user_profiles (
+                speaker_key TEXT PRIMARY KEY,
+                first_seen REAL NOT NULL,
+                last_seen REAL NOT NULL,
+                interaction_count INTEGER NOT NULL DEFAULT 0,
+                enabled INTEGER NOT NULL DEFAULT 1
+            );
+            CREATE TABLE IF NOT EXISTS user_preference_signals (
+                speaker_key TEXT NOT NULL,
+                preference_name TEXT NOT NULL,
+                preference_value TEXT NOT NULL,
+                sample_count INTEGER NOT NULL DEFAULT 0,
+                explicit_count INTEGER NOT NULL DEFAULT 0,
+                first_seen REAL NOT NULL,
+                last_seen REAL NOT NULL,
+                source TEXT NOT NULL DEFAULT 'auto',
+                enabled INTEGER NOT NULL DEFAULT 1,
+                pinned INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY(speaker_key, preference_name, preference_value),
+                FOREIGN KEY(speaker_key) REFERENCES user_profiles(speaker_key) ON DELETE CASCADE
+            );
+            CREATE TABLE IF NOT EXISTS user_preference_controls (
+                speaker_key TEXT NOT NULL,
+                preference_name TEXT NOT NULL,
+                preference_value TEXT NOT NULL,
+                enabled INTEGER NOT NULL DEFAULT 1,
+                pinned INTEGER NOT NULL DEFAULT 1,
+                first_seen REAL NOT NULL,
+                last_seen REAL NOT NULL,
+                PRIMARY KEY(speaker_key, preference_name),
+                FOREIGN KEY(speaker_key) REFERENCES user_profiles(speaker_key) ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS user_profiles_last_seen
+                ON user_profiles(last_seen);
+            CREATE INDEX IF NOT EXISTS user_preference_signals_last_seen
+                ON user_preference_signals(last_seen);
+            INSERT INTO schema_meta(key, value) VALUES('schema_version', '{SCHEMA_VERSION}')
+                ON CONFLICT(key) DO UPDATE SET value=excluded.value;
+            PRAGMA user_version={SCHEMA_VERSION};
+            COMMIT;
             """
-        )
-        connection.execute(
-            "INSERT INTO schema_meta(key, value) VALUES('schema_version', ?) "
-            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-            (str(SCHEMA_VERSION),),
-        )
-        connection.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
+            )
+        except Exception:
+            if connection.in_transaction:
+                connection.execute("ROLLBACK")
+            raise
+        _require_exact_table_columns(connection, {**_V1_TABLE_COLUMNS, **_V2_USER_TABLE_COLUMNS})
 
     def observe(self, observation: FeatureObservation, *, speaker_key: str, now: float | None = None, source: str = "auto") -> IngestionResult:
         if type(observation) is not FeatureObservation:
@@ -342,6 +443,404 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
             qualified_count=sum(1 for signal in selected if signal.qualified),
             observed_count=len(selected),
         )
+
+    def observe_user(
+        self,
+        observation: UserPreferenceObservation,
+        *,
+        speaker_key: str,
+        now: float | None = None,
+    ) -> IngestionResult:
+        if type(observation) is not UserPreferenceObservation or not _valid_speaker_key(speaker_key):
+            return IngestionResult("filtered")
+        entries = [
+            (name, value, explicit)
+            for name, value, explicit in observation.preferences[: len(USER_PREFERENCE_NAMES)]
+            if _valid_user_preference(name, value)
+        ]
+        if not entries:
+            return IngestionResult("filtered")
+        current = _safe_time(now)
+        if not self._write_lock.acquire(timeout=3.5):
+            return IngestionResult("busy")
+        try:
+            with self._connect() as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                prior = connection.execute(
+                    "SELECT last_seen FROM user_profiles WHERE speaker_key=?",
+                    (speaker_key,),
+                ).fetchone()
+                if prior is not None:
+                    prior_last_seen = min(current, _safe_time(prior[0], fallback=current))
+                    if current - prior_last_seen > self._policy.user_expiry_days * 86400.0:
+                        # Expiry resets automatic history. Administrator controls
+                        # live separately and remain available until disabled/reset.
+                        connection.execute(
+                            "DELETE FROM user_preference_signals WHERE speaker_key=?",
+                            (speaker_key,),
+                        )
+                        connection.execute(
+                            "UPDATE user_profiles SET first_seen=?, interaction_count=0 WHERE speaker_key=?",
+                            (current, speaker_key),
+                        )
+                connection.execute(
+                    """
+                    INSERT INTO user_profiles(speaker_key, first_seen, last_seen, interaction_count, enabled)
+                    VALUES(?, ?, ?, 1, 1)
+                    ON CONFLICT(speaker_key) DO UPDATE SET
+                        first_seen=MIN(user_profiles.first_seen, excluded.first_seen),
+                        last_seen=MAX(user_profiles.last_seen, excluded.last_seen),
+                        interaction_count=MIN(?, user_profiles.interaction_count + 1)
+                    """,
+                    (speaker_key, current, current, self._policy.max_sample_count),
+                )
+                for name, value, explicit in entries:
+                    connection.execute(
+                        """
+                        INSERT INTO user_preference_signals(
+                            speaker_key, preference_name, preference_value, sample_count,
+                            explicit_count, first_seen, last_seen, source, enabled, pinned
+                        ) VALUES(?, ?, ?, 1, ?, ?, ?, 'auto', 1, 0)
+                        ON CONFLICT(speaker_key, preference_name, preference_value) DO UPDATE SET
+                            sample_count=MIN(?, user_preference_signals.sample_count + 1),
+                            explicit_count=MIN(?, user_preference_signals.explicit_count + excluded.explicit_count),
+                            first_seen=MIN(user_preference_signals.first_seen, excluded.first_seen),
+                            last_seen=MAX(user_preference_signals.last_seen, excluded.last_seen)
+                        """,
+                        (
+                            speaker_key, name, value, int(explicit), current, current,
+                            self._policy.max_sample_count, self._policy.max_sample_count,
+                        ),
+                    )
+                self._enforce_user_signal_cap(connection, speaker_key)
+                self._enforce_user_profile_cap(connection)
+                retained = connection.execute(
+                    "SELECT 1 FROM user_profiles WHERE speaker_key=?",
+                    (speaker_key,),
+                ).fetchone() is not None
+                connection.execute("COMMIT")
+            return IngestionResult(
+                "stored" if retained else "filtered",
+                feature_count=len(entries) if retained else 0,
+                token_count=0,
+            )
+        except sqlite3.OperationalError as exc:
+            if "locked" in str(exc).lower() or "busy" in str(exc).lower():
+                return IngestionResult("busy")
+            return IngestionResult("error")
+        except Exception:
+            return IngestionResult("error")
+        finally:
+            self._write_lock.release()
+
+    def _enforce_user_signal_cap(self, connection: sqlite3.Connection, speaker_key: str) -> None:
+        hard_cap = self._policy.max_user_signals * 3
+        count = int(connection.execute(
+            "SELECT COUNT(*) FROM user_preference_signals WHERE speaker_key=?",
+            (speaker_key,),
+        ).fetchone()[0])
+        overflow = max(0, count - hard_cap)
+        if overflow:
+            connection.execute(
+                """
+                DELETE FROM user_preference_signals WHERE rowid IN (
+                    SELECT rowid FROM user_preference_signals
+                    WHERE speaker_key=? AND pinned=0
+                    ORDER BY last_seen ASC, preference_name ASC, preference_value ASC LIMIT ?
+                )
+                """,
+                (speaker_key, overflow),
+            )
+
+    def _enforce_user_profile_cap(
+        self,
+        connection: sqlite3.Connection,
+        *,
+        protected_key: str = "",
+    ) -> bool:
+        count = int(connection.execute("SELECT COUNT(*) FROM user_profiles").fetchone()[0])
+        overflow = max(0, count - self._policy.max_user_profiles)
+        if not overflow:
+            return True
+        candidates = connection.execute(
+            """
+            SELECT p.speaker_key FROM user_profiles p
+            LEFT JOIN user_preference_controls c
+              ON c.speaker_key=p.speaker_key AND c.enabled=1 AND c.pinned=1
+            WHERE p.speaker_key<>?
+            GROUP BY p.speaker_key
+            HAVING COUNT(c.preference_name)=0
+            ORDER BY p.last_seen ASC, p.speaker_key ASC
+            LIMIT ?
+            """,
+            (protected_key, overflow),
+        ).fetchall()
+        if len(candidates) < overflow:
+            return False
+        connection.executemany(
+            "DELETE FROM user_profiles WHERE speaker_key=?",
+            [(str(row[0]),) for row in candidates],
+        )
+        return True
+
+    def load_user_profile(
+        self,
+        *,
+        speaker_key: str,
+        now: float | None = None,
+    ) -> UserInteractionProfile:
+        if not _valid_speaker_key(speaker_key):
+            return UserInteractionProfile()
+        current = _safe_time(now)
+        try:
+            with self._connect() as connection:
+                profile_row = connection.execute(
+                    "SELECT last_seen, enabled FROM user_profiles WHERE speaker_key=?",
+                    (speaker_key,),
+                ).fetchone()
+                if profile_row is None:
+                    return UserInteractionProfile()
+                rows = connection.execute(
+                    """
+                    SELECT preference_name, preference_value, sample_count, explicit_count,
+                           first_seen, last_seen, source, enabled, pinned
+                    FROM user_preference_signals
+                    WHERE speaker_key=?
+                    ORDER BY preference_name ASC, preference_value ASC
+                    LIMIT ?
+                    """,
+                    (speaker_key, self._policy.max_user_signals * 3),
+                ).fetchall()
+                controls = connection.execute(
+                    """
+                    SELECT preference_name, preference_value, enabled, pinned, first_seen, last_seen
+                    FROM user_preference_controls WHERE speaker_key=?
+                    ORDER BY preference_name ASC
+                    """,
+                    (speaker_key,),
+                ).fetchall()
+        except Exception:
+            return UserInteractionProfile(enabled=False)
+
+        last_seen = min(current, _safe_time(profile_row[0], fallback=current))
+        profile_enabled = bool(profile_row[1])
+        expired = current - last_seen > self._policy.user_expiry_days * 86400.0
+        candidates: list[UserPreferenceSignal] = []
+        controlled_names: set[str] = set()
+        active_admin_control = False
+        for row in controls:
+            name, value = str(row[0]), str(row[1])
+            if not _valid_user_preference(name, value):
+                continue
+            controlled_names.add(name)
+            enabled = bool(row[2]) and profile_enabled
+            pinned = bool(row[3])
+            active_admin_control = active_admin_control or bool(enabled and pinned)
+            candidates.append(UserPreferenceSignal(
+                name=name,
+                value=value,
+                sample_count=0,
+                explicit_count=0,
+                confidence=1.0 if enabled and pinned else 0.0,
+                first_seen=_safe_time(row[4], fallback=last_seen),
+                last_seen=min(current, _safe_time(row[5], fallback=last_seen)),
+                decay=1.0,
+                source="admin",
+                enabled=enabled,
+                pinned=pinned,
+                qualified=bool(enabled and pinned),
+            ))
+        for row in rows:
+            name, value = str(row[0]), str(row[1])
+            if name in controlled_names or not _valid_user_preference(name, value):
+                continue
+            sample_count = max(0, min(self._policy.max_sample_count, int(row[2] or 0)))
+            explicit_count = max(0, min(sample_count, int(row[3] or 0)))
+            first_seen = min(current, _safe_time(row[4], fallback=current))
+            signal_last_seen = min(current, _safe_time(row[5], fallback=current))
+            age_days = max(0.0, (current - signal_last_seen) / 86400.0)
+            decay = math.exp(-math.log(2.0) * age_days / self._policy.user_half_life_days)
+            span = max(0.0, signal_last_seen - first_seen)
+            sample_score = min(1.0, sample_count * decay / self._policy.user_min_samples)
+            span_score = min(1.0, span / self._policy.user_min_span_seconds)
+            confidence = round(max(0.0, min(1.0, sample_score * span_score)), 4)
+            enabled = bool(row[7]) and profile_enabled and not expired
+            pinned = bool(row[8])
+            qualified = bool(
+                enabled
+                and (
+                    pinned
+                    or (
+                        sample_count >= self._policy.user_min_samples
+                        and span >= self._policy.user_min_span_seconds
+                        and confidence >= self._policy.user_confidence_threshold
+                    )
+                )
+            )
+            source = str(row[6] or "auto")
+            candidates.append(UserPreferenceSignal(
+                name=name,
+                value=value,
+                sample_count=sample_count,
+                explicit_count=explicit_count,
+                confidence=confidence,
+                first_seen=first_seen,
+                last_seen=signal_last_seen,
+                decay=round(decay, 4),
+                source=source if source in {"auto", "admin", "mixed"} else "auto",
+                enabled=enabled,
+                pinned=pinned,
+                qualified=qualified,
+            ))
+        best_by_name: dict[str, UserPreferenceSignal] = {}
+        for signal in candidates:
+            current_best = best_by_name.get(signal.name)
+            score = (
+                signal.source == "admin",
+                signal.qualified,
+                signal.pinned,
+                signal.confidence,
+                signal.explicit_count,
+                signal.sample_count,
+                signal.last_seen,
+                signal.value,
+            )
+            if current_best is None or score > (
+                current_best.source == "admin",
+                current_best.qualified,
+                current_best.pinned,
+                current_best.confidence,
+                current_best.explicit_count,
+                current_best.sample_count,
+                current_best.last_seen,
+                current_best.value,
+            ):
+                best_by_name[signal.name] = signal
+        selected = tuple(
+            sorted(
+                best_by_name.values(),
+                key=lambda item: (not item.qualified, item.name, item.value),
+            )[: self._policy.max_user_signals]
+        )
+        return UserInteractionProfile(
+            signals=selected,
+            qualified_count=sum(1 for signal in selected if signal.qualified),
+            observed_count=len(selected),
+            enabled=profile_enabled and (not expired or active_admin_control),
+            last_seen=last_seen,
+        )
+
+    def load_qualified_user_profiles(
+        self,
+        *,
+        now: float | None = None,
+        limit: int | None = None,
+    ) -> tuple[tuple[str, UserInteractionProfile], ...]:
+        current = _safe_time(now)
+        bounded_limit = max(1, min(self._policy.max_user_profiles, limit if type(limit) is int else self._policy.max_user_profiles))
+        try:
+            with self._connect() as connection:
+                keys = [
+                    str(row[0])
+                    for row in connection.execute(
+                        "SELECT speaker_key FROM user_profiles WHERE enabled=1 ORDER BY last_seen DESC LIMIT ?",
+                        (bounded_limit,),
+                    ).fetchall()
+                    if _valid_speaker_key(row[0])
+                ]
+        except Exception:
+            return ()
+        loaded = []
+        for key in keys:
+            profile = self.load_user_profile(speaker_key=key, now=current)
+            if profile.enabled and profile.qualified_count:
+                loaded.append((key, profile))
+        return tuple(loaded)
+
+    def set_user_preference_control(
+        self,
+        speaker_key: str,
+        control: UserPreferenceControl,
+        *,
+        now: float | None = None,
+    ) -> bool:
+        if not _valid_speaker_key(speaker_key) or type(control) is not UserPreferenceControl:
+            return False
+        current = _safe_time(now)
+        try:
+            with self._connect() as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                connection.execute(
+                    """
+                    INSERT INTO user_profiles(speaker_key, first_seen, last_seen, interaction_count, enabled)
+                    VALUES(?, ?, ?, 0, 1)
+                    ON CONFLICT(speaker_key) DO UPDATE SET last_seen=MAX(user_profiles.last_seen, excluded.last_seen)
+                    """,
+                    (speaker_key, current, current),
+                )
+                connection.execute(
+                    """
+                    INSERT INTO user_preference_controls(
+                        speaker_key, preference_name, preference_value, enabled, pinned, first_seen, last_seen
+                    ) VALUES(?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(speaker_key, preference_name) DO UPDATE SET
+                        preference_value=excluded.preference_value,
+                        enabled=excluded.enabled,
+                        pinned=excluded.pinned,
+                        last_seen=excluded.last_seen
+                    """,
+                    (
+                        speaker_key, control.name, control.value, int(control.enabled), int(control.pinned),
+                        current, current,
+                    ),
+                )
+                if not self._enforce_user_profile_cap(connection, protected_key=speaker_key):
+                    connection.execute("ROLLBACK")
+                    return False
+                connection.execute("COMMIT")
+            return True
+        except Exception:
+            return False
+
+    def set_user_enabled(self, speaker_key: str, enabled: bool, *, now: float | None = None) -> bool:
+        if not _valid_speaker_key(speaker_key) or type(enabled) is not bool:
+            return False
+        current = _safe_time(now)
+        try:
+            with self._connect() as connection:
+                cursor = connection.execute(
+                    "UPDATE user_profiles SET enabled=?, last_seen=MAX(last_seen, ?) WHERE speaker_key=?",
+                    (int(enabled), current, speaker_key),
+                )
+            return cursor.rowcount == 1
+        except Exception:
+            return False
+
+    def reset_user(self, speaker_key: str, *, keep_controls: bool = False) -> bool:
+        if not _valid_speaker_key(speaker_key) or type(keep_controls) is not bool:
+            return False
+        try:
+            with self._connect() as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                connection.execute("DELETE FROM user_preference_signals WHERE speaker_key=?", (speaker_key,))
+                if keep_controls:
+                    has_controls = connection.execute(
+                        "SELECT 1 FROM user_preference_controls WHERE speaker_key=? LIMIT 1",
+                        (speaker_key,),
+                    ).fetchone()
+                    if has_controls:
+                        connection.execute(
+                            "UPDATE user_profiles SET interaction_count=0 WHERE speaker_key=?",
+                            (speaker_key,),
+                        )
+                    else:
+                        connection.execute("DELETE FROM user_profiles WHERE speaker_key=?", (speaker_key,))
+                else:
+                    connection.execute("DELETE FROM user_profiles WHERE speaker_key=?", (speaker_key,))
+                connection.execute("COMMIT")
+            return True
+        except Exception:
+            return False
 
     def set_token_control(self, control: TokenControl, *, now: float | None = None) -> bool:
         return self._set_token_control(control, now=now, source="manual")
@@ -548,14 +1047,75 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
 
     def diagnostics(self, *, now: float | None = None) -> RepositoryDiagnostics:
         profile = self.load_profile(now=now)
+        current = _safe_time(now)
         try:
             with self._connect() as connection:
                 speaker_count = int(connection.execute("SELECT COUNT(DISTINCT speaker_key) FROM signal_speakers").fetchone()[0])
                 control_count = int(connection.execute("SELECT COUNT(*) FROM token_controls").fetchone()[0])
+                user_rows = connection.execute(
+                    "SELECT speaker_key, last_seen, enabled FROM user_profiles"
+                ).fetchall()
+                user_control_count = int(connection.execute(
+                    "SELECT COUNT(*) FROM user_preference_controls"
+                ).fetchone()[0])
+                qualified_control_keys = {
+                    str(row[0])
+                    for row in connection.execute(
+                        "SELECT DISTINCT speaker_key FROM user_preference_controls WHERE enabled=1 AND pinned=1"
+                    ).fetchall()
+                }
+                user_signal_rows = connection.execute(
+                    """
+                    SELECT speaker_key, sample_count, first_seen, last_seen, enabled, pinned
+                    FROM user_preference_signals
+                    ORDER BY speaker_key ASC
+                    LIMIT ?
+                    """,
+                    (self._policy.max_user_profiles * self._policy.max_user_signals * 3,),
+                ).fetchall()
                 row = connection.execute(
                     "SELECT value FROM schema_meta WHERE key='legacy_migration_status'"
                 ).fetchone()
                 migration_status = str(row[0]) if row else "missing"
+            user_qualified_count = 0
+            user_fresh_count = 0
+            user_stale_count = 0
+            user_expired_count = 0
+            enabled_profiles: dict[str, bool] = {}
+            fresh_profiles: dict[str, bool] = {}
+            for speaker_key, raw_last_seen, raw_enabled in user_rows[: self._policy.max_user_profiles]:
+                age_days = max(0.0, (current - min(current, _safe_time(raw_last_seen, fallback=current))) / 86400.0)
+                if age_days > self._policy.user_expiry_days:
+                    user_expired_count += 1
+                elif age_days > self._policy.user_half_life_days:
+                    user_stale_count += 1
+                else:
+                    user_fresh_count += 1
+                enabled_profiles[str(speaker_key)] = bool(raw_enabled)
+                fresh_profiles[str(speaker_key)] = bool(raw_enabled) and age_days <= self._policy.user_expiry_days
+            qualified_keys = {
+                key for key in qualified_control_keys if enabled_profiles.get(key, False)
+            }
+            for raw_key, raw_count, raw_first_seen, raw_last_seen, raw_enabled, raw_pinned in user_signal_rows:
+                key = str(raw_key)
+                if key in qualified_keys or not fresh_profiles.get(key, False) or not bool(raw_enabled):
+                    continue
+                sample_count = max(0, min(self._policy.max_sample_count, int(raw_count or 0)))
+                first_seen = min(current, _safe_time(raw_first_seen, fallback=current))
+                signal_last_seen = min(current, _safe_time(raw_last_seen, fallback=current))
+                span = max(0.0, signal_last_seen - first_seen)
+                age_days = max(0.0, (current - signal_last_seen) / 86400.0)
+                decay = math.exp(-math.log(2.0) * age_days / self._policy.user_half_life_days)
+                confidence = min(1.0, sample_count * decay / self._policy.user_min_samples) * min(
+                    1.0, span / self._policy.user_min_span_seconds
+                )
+                if bool(raw_pinned) or (
+                    sample_count >= self._policy.user_min_samples
+                    and span >= self._policy.user_min_span_seconds
+                    and confidence >= self._policy.user_confidence_threshold
+                ):
+                    qualified_keys.add(key)
+            user_qualified_count = len(qualified_keys)
             return RepositoryDiagnostics(
                 schema_version=SCHEMA_VERSION,
                 signal_count=profile.observed_count,
@@ -564,6 +1124,12 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
                 token_control_count=control_count,
                 migration_status=migration_status if migration_status in {"missing", "migrated", "corrupt"} else "error",
                 healthy=True,
+                user_profile_count=len(user_rows),
+                user_qualified_count=user_qualified_count,
+                user_control_count=user_control_count,
+                user_fresh_count=user_fresh_count,
+                user_stale_count=user_stale_count,
+                user_expired_count=user_expired_count,
             )
         except Exception:
             return RepositoryDiagnostics(SCHEMA_VERSION, 0, 0, 0, 0, "error", False)
@@ -587,8 +1153,16 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
                 connection.execute("BEGIN IMMEDIATE")
                 connection.execute("DELETE FROM signal_speakers")
                 connection.execute("DELETE FROM aggregate_signals")
+                connection.execute("DELETE FROM user_preference_signals")
                 if not keep_controls:
                     connection.execute("DELETE FROM token_controls")
+                    connection.execute("DELETE FROM user_profiles")
+                else:
+                    connection.execute(
+                        "DELETE FROM user_profiles WHERE speaker_key NOT IN "
+                        "(SELECT DISTINCT speaker_key FROM user_preference_controls)"
+                    )
+                    connection.execute("UPDATE user_profiles SET interaction_count=0")
                 connection.execute("COMMIT")
             return True
         except Exception:
@@ -605,6 +1179,16 @@ def _safe_time(value: object, *, fallback: float | None = None) -> float:
     return result
 
 
+def _require_exact_table_columns(
+    connection: sqlite3.Connection,
+    expected: dict[str, tuple[str, ...]],
+) -> None:
+    for table, columns in expected.items():
+        rows = connection.execute(f'PRAGMA table_info("{table}")').fetchall()
+        if tuple(str(row[1]) for row in rows) != columns:
+            raise sqlite3.DatabaseError("invalid schema")
+
+
 def _valid_speaker_key(value: object) -> bool:
     return type(value) is str and len(value) == 32 and all(char in "0123456789abcdef" for char in value)
 
@@ -619,6 +1203,14 @@ def _valid_signal(name: object, value: object) -> bool:
     if name == "discourse_token":
         return value in APPROVED_DISCOURSE_TOKENS
     return False
+
+
+def _valid_user_preference(name: object, value: object) -> bool:
+    if type(name) is not str or type(value) is not str or name not in USER_PREFERENCE_NAMES:
+        return False
+    if name == "nickname":
+        return is_safe_user_nickname(value)
+    return value in USER_PREFERENCE_VALUES[name]
 
 
 def _legacy_disabled(item: dict[str, Any]) -> bool:

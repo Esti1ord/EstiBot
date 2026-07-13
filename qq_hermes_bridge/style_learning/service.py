@@ -12,8 +12,15 @@ from .contracts import (
     RepositoryDiagnostics,
     StyleCard,
     StyleLearningPolicy,
+    UserInteractionProfile,
+    UserPreferenceControl,
+    UserStyleCard,
 )
-from .extraction import extract_style_observation
+from .extraction import (
+    extract_explicit_user_preferences,
+    extract_style_observation,
+    extract_user_preference_observation,
+)
 from .repository import SQLiteStyleProfileRepository
 
 
@@ -40,6 +47,23 @@ _FEATURE_PHRASES = {
     ("technical_detail", "deep"): "技术问题可以多给一点关键细节",
 }
 
+_USER_PREFERENCE_PHRASES = {
+    ("answer_detail", "fragment"): "尽量用很短的接话",
+    ("answer_detail", "one_sentence"): "通常一句话说完",
+    ("answer_detail", "short_explanation"): "需要时给一小段解释",
+    ("directness", "soft"): "语气柔和一点",
+    ("directness", "neutral"): "语气自然",
+    ("directness", "direct"): "直接说重点",
+    ("mild_teasing", "disabled"): "不要拿对方开玩笑",
+    ("mild_teasing", "neutral"): "调侃保持克制",
+    ("mild_teasing", "familiar"): "熟悉时可以轻轻调侃",
+    ("emoji_density", "none"): "不用表情",
+    ("emoji_density", "low"): "表情少一点",
+    ("emoji_density", "normal"): "表情自然用",
+    ("code_switching", "rare"): "尽量用中文",
+    ("code_switching", "familiar"): "术语可以自然夹英文",
+}
+
 
 class GroupStyleLearningService:
     """Repository cache and deterministic abstract-card compiler."""
@@ -51,6 +75,8 @@ class GroupStyleLearningService:
         policy: StyleLearningPolicy | None = None,
         default_mode: LearningMode = LearningMode.OBSERVE,
         group_modes: dict[int, LearningMode] | None = None,
+        default_user_mode: LearningMode = LearningMode.OBSERVE,
+        group_user_modes: dict[int, LearningMode] | None = None,
     ) -> None:
         if not isinstance(base_directory, Path):
             raise TypeError("base_directory must be Path")
@@ -62,6 +88,12 @@ class GroupStyleLearningService:
             for group_id, mode in (group_modes.items() if type(group_modes) is dict and len(group_modes) <= 256 else ())
             if _valid_group_id(group_id) and type(mode) is LearningMode
         }
+        self._default_user_mode = default_user_mode if type(default_user_mode) is LearningMode else LearningMode.OBSERVE
+        self._group_user_modes = {
+            group_id: mode
+            for group_id, mode in (group_user_modes.items() if type(group_user_modes) is dict and len(group_user_modes) <= 256 else ())
+            if _valid_group_id(group_id) and type(mode) is LearningMode
+        }
         self._repositories: dict[int, SQLiteStyleProfileRepository] = {}
         self._write_locks: dict[int, threading.Lock] = {}
         self._lock = threading.RLock()
@@ -70,6 +102,12 @@ class GroupStyleLearningService:
         if not _valid_group_id(group_id):
             return LearningMode.DISABLED
         mode = self._group_modes.get(group_id, self._default_mode)
+        return mode if type(mode) is LearningMode else LearningMode.DISABLED
+
+    def user_mode_for_group(self, group_id: object) -> LearningMode:
+        if not _valid_group_id(group_id):
+            return LearningMode.DISABLED
+        mode = self._group_user_modes.get(group_id, self._default_user_mode)
         return mode if type(mode) is LearningMode else LearningMode.DISABLED
 
     def repository_for_group(self, group_id: int) -> SQLiteStyleProfileRepository:
@@ -145,15 +183,124 @@ class GroupStyleLearningService:
             text = text[: self._policy.max_card_chars - 1].rstrip("，、。；") + "。"
         return StyleCard(text, active=True, qualified_signal_count=len(qualified))
 
+    def observe_user(
+        self,
+        group_id: object,
+        *,
+        speaker_key: object,
+        message: object,
+        eligible: bool,
+        now: float | None = None,
+    ) -> IngestionResult:
+        if self.user_mode_for_group(group_id) is LearningMode.DISABLED:
+            return IngestionResult("disabled")
+        if not _valid_group_id(group_id) or type(speaker_key) is not str or type(eligible) is not bool or not eligible:
+            return IngestionResult("filtered")
+        observation = extract_user_preference_observation(
+            message,
+            eligible=True,
+            policy=self._policy,
+        )
+        if observation is None:
+            return IngestionResult("filtered")
+        with self._write_lock_for_group(group_id):
+            return self.repository_for_group(group_id).observe_user(
+                observation,
+                speaker_key=speaker_key,
+                now=now,
+            )
+
+    def user_style_card(
+        self,
+        group_id: object,
+        *,
+        speaker_key: object,
+        current_message: object = "",
+        eligible: bool,
+        now: float | None = None,
+        persistent_profile: UserInteractionProfile | None = None,
+        persistent_card: UserStyleCard | None = None,
+        load_persistent: bool = True,
+    ) -> UserStyleCard:
+        if (
+            not _valid_group_id(group_id)
+            or type(speaker_key) is not str
+            or type(eligible) is not bool
+            or not eligible
+            or type(load_persistent) is not bool
+        ):
+            return UserStyleCard()
+        explicit = extract_explicit_user_preferences(
+            current_message,
+            eligible=True,
+            policy=self._policy,
+        )
+        mode = self.user_mode_for_group(group_id)
+        profile = persistent_profile if type(persistent_profile) is UserInteractionProfile else None
+        base_card = persistent_card if type(persistent_card) is UserStyleCard else None
+        if mode is LearningMode.INJECT and profile is None and base_card is None and load_persistent:
+            profile = self.repository_for_group(group_id).load_user_profile(speaker_key=speaker_key, now=now)
+        if mode is not LearningMode.INJECT:
+            profile = None
+            base_card = None
+        resolved: dict[str, str] = {}
+        qualified_count = 0
+        if base_card is not None and base_card.active:
+            resolved.update(base_card.preferences)
+            qualified_count = base_card.qualified_signal_count
+        if profile is not None and profile.enabled:
+            for signal in profile.signals:
+                if signal.qualified and signal.enabled and signal.name not in resolved:
+                    resolved[signal.name] = signal.value
+                    qualified_count += 1
+        # A current first-person request is a transient top layer.  It changes
+        # this card immediately but does not bypass repository qualification.
+        resolved.update(explicit)
+        if not resolved:
+            return UserStyleCard()
+        return _render_user_style_card(
+            resolved,
+            max_chars=self._policy.max_user_card_chars,
+            qualified_count=qualified_count,
+            current_override_count=len(explicit),
+        )
+
+    def warm_user_style_cards(
+        self,
+        group_id: object,
+        *,
+        now: float | None = None,
+    ) -> tuple[tuple[str, UserStyleCard], ...]:
+        if self.user_mode_for_group(group_id) is not LearningMode.INJECT or not _valid_group_id(group_id):
+            return ()
+        warmed = []
+        for speaker_key, profile in self.repository_for_group(group_id).load_qualified_user_profiles(now=now):
+            card = self.user_style_card(
+                group_id,
+                speaker_key=speaker_key,
+                eligible=True,
+                now=now,
+                persistent_profile=profile,
+            )
+            if card.active:
+                warmed.append((speaker_key, card))
+        return tuple(warmed)
+
     def diagnostics(self, group_id: object, *, now: float | None = None) -> dict[str, object]:
         mode = self.mode_for_group(group_id)
+        user_mode = self.user_mode_for_group(group_id)
         base: dict[str, object] = {
             "mode": mode.value,
             "collection_enabled": mode is not LearningMode.DISABLED,
             "injection_enabled": mode is LearningMode.INJECT,
             "content_hidden": True,
+            "user_mode": user_mode.value,
+            "user_collection_enabled": user_mode is not LearningMode.DISABLED,
+            "user_injection_enabled": user_mode is LearningMode.INJECT,
         }
-        if type(group_id) is not int or mode is LearningMode.DISABLED:
+        if type(group_id) is not int or (
+            mode is LearningMode.DISABLED and user_mode is LearningMode.DISABLED
+        ):
             return {
                 **base,
                 "schema_version": 1,
@@ -163,6 +310,12 @@ class GroupStyleLearningService:
                 "distinct_key_count": 0,
                 "control_count": 0,
                 "migration_status": "missing",
+                "user_profile_count": 0,
+                "user_qualified_count": 0,
+                "user_control_count": 0,
+                "user_fresh_count": 0,
+                "user_stale_count": 0,
+                "user_expired_count": 0,
             }
         diagnostics: RepositoryDiagnostics = self.repository_for_group(group_id).diagnostics(now=now)
         return {
@@ -174,6 +327,12 @@ class GroupStyleLearningService:
             "distinct_key_count": diagnostics.speaker_key_count,
             "control_count": diagnostics.token_control_count,
             "migration_status": diagnostics.migration_status,
+            "user_profile_count": diagnostics.user_profile_count,
+            "user_qualified_count": diagnostics.user_qualified_count,
+            "user_control_count": diagnostics.user_control_count,
+            "user_fresh_count": diagnostics.user_fresh_count,
+            "user_stale_count": diagnostics.user_stale_count,
+            "user_expired_count": diagnostics.user_expired_count,
         }
 
     def backup_group(self, group_id: int) -> bool:
@@ -187,6 +346,30 @@ class GroupStyleLearningService:
             return False
         with self._write_lock_for_group(group_id):
             return self.repository_for_group(group_id).reset(keep_controls=keep_controls)
+
+    def reset_user(self, group_id: int, *, speaker_key: str, keep_controls: bool = False) -> bool:
+        if not _valid_group_id(group_id) or type(speaker_key) is not str or type(keep_controls) is not bool:
+            return False
+        with self._write_lock_for_group(group_id):
+            return self.repository_for_group(group_id).reset_user(speaker_key, keep_controls=keep_controls)
+
+    def set_user_enabled(self, group_id: int, *, speaker_key: str, enabled: bool) -> bool:
+        if not _valid_group_id(group_id) or type(speaker_key) is not str or type(enabled) is not bool:
+            return False
+        with self._write_lock_for_group(group_id):
+            return self.repository_for_group(group_id).set_user_enabled(speaker_key, enabled)
+
+    def set_user_preference_control(
+        self,
+        group_id: int,
+        *,
+        speaker_key: str,
+        control: UserPreferenceControl,
+    ) -> bool:
+        if not _valid_group_id(group_id) or type(speaker_key) is not str or type(control) is not UserPreferenceControl:
+            return False
+        with self._write_lock_for_group(group_id):
+            return self.repository_for_group(group_id).set_user_preference_control(speaker_key, control)
 
     def migrate_group_legacy(self, group_id: int, path: Path) -> MigrationResult:
         if not _valid_group_id(group_id) or not isinstance(path, Path):
@@ -203,3 +386,30 @@ def _qualified_tokens(signals, name: str, limit: int) -> list[str]:
 
 def _valid_group_id(value: object) -> bool:
     return type(value) is int and 0 < value < 10**32
+
+
+def _render_user_style_card(
+    preferences: dict[str, str],
+    *,
+    max_chars: int,
+    qualified_count: int,
+    current_override_count: int,
+) -> UserStyleCard:
+    phrases: list[str] = []
+    nickname = preferences.get("nickname")
+    if nickname:
+        phrases.append(f"称呼对方为“{nickname}”")
+    for name in ("answer_detail", "directness", "mild_teasing", "emoji_density", "code_switching"):
+        phrase = _USER_PREFERENCE_PHRASES.get((name, preferences.get(name, "")))
+        if phrase and phrase not in phrases:
+            phrases.append(phrase)
+    text = "和这位群友说话时，" + "、".join(phrases) + "；当前消息和这次回复目的优先。"
+    if len(text) > max_chars:
+        text = text[: max_chars - 1].rstrip("，、；。") + "。"
+    return UserStyleCard(
+        text=text,
+        preferences=tuple(sorted(preferences.items())),
+        active=True,
+        qualified_signal_count=qualified_count,
+        current_override_count=current_override_count,
+    )
