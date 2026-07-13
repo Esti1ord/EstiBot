@@ -30,7 +30,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse
 from pydantic import BaseModel
 
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, proactive, profiles, prompt_envelope, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, search_config, search_reply, self_learning, style_learning, text_utils, user_controls, vision
+from qq_hermes_bridge import admin_memory, admin_view, app_helpers, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, proactive, profiles, prompt_envelope, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, search_config, search_reply, self_learning, session_rhythm, style_learning, text_utils, user_controls, vision
 from qq_hermes_bridge.search import contracts as search_v2_contracts
 from qq_hermes_bridge.search import runtime as search_v2_runtime
 from qq_hermes_bridge.search import stack as search_v2_stack
@@ -207,6 +207,42 @@ USER_STYLE_MODE_BY_GROUP = {
     group_id: style_learning.LearningMode.normalize(value, default=USER_STYLE_MODE)
     for group_id, value in config_utils.parse_group_str_map(os.getenv("USER_STYLE_MODE_BY_GROUP", "")).items()
 }
+SESSION_RHYTHM_ENABLED = config_utils.parse_bool(os.getenv("SESSION_RHYTHM_ENABLED", "true"))
+SESSION_RHYTHM_ENABLED_BY_GROUP = {
+    group_id: config_utils.parse_bool(value)
+    for group_id, value in config_utils.parse_group_str_map(
+        os.getenv("SESSION_RHYTHM_ENABLED_BY_GROUP", "")
+    ).items()
+}
+_SESSION_RHYTHM_RAPID_SECONDS = max(
+    0.1, min(120.0, _style_learning_env_float("SESSION_RHYTHM_RAPID_SECONDS", 12.0))
+)
+SESSION_RHYTHM_POLICY = session_rhythm.SessionRhythmPolicy(
+    max_groups=max(1, min(4096, _style_learning_env_int("SESSION_RHYTHM_MAX_GROUPS", 128))),
+    max_observations=max(2, min(64, _style_learning_env_int("SESSION_RHYTHM_MAX_OBSERVATIONS", 12))),
+    ttl_seconds=max(1.0, min(86400.0, _style_learning_env_float("SESSION_RHYTHM_TTL_SECONDS", 900.0))),
+    rapid_delta_seconds=_SESSION_RHYTHM_RAPID_SECONDS,
+    steady_delta_seconds=max(
+        _SESSION_RHYTHM_RAPID_SECONDS,
+        min(3600.0, _style_learning_env_float("SESSION_RHYTHM_STEADY_SECONDS", 90.0)),
+    ),
+    topic_switch_distance=max(
+        1, min(64, _style_learning_env_int("SESSION_RHYTHM_TOPIC_SWITCH_DISTANCE", 24))
+    ),
+    recent_bot_window=max(
+        1,
+        min(
+            max(2, min(64, _style_learning_env_int("SESSION_RHYTHM_MAX_OBSERVATIONS", 12))),
+            _style_learning_env_int("SESSION_RHYTHM_RECENT_BOT_WINDOW", 3),
+        ),
+    ),
+)
+SESSION_RHYTHM_TRACKER = session_rhythm.SessionRhythmTracker(
+    SESSION_RHYTHM_POLICY,
+    monotonic=time.monotonic,
+)
+_SESSION_RHYTHM_GROUP_SECRET = os.urandom(32)
+_SESSION_RHYTHM_TOPIC_SECRET = os.urandom(32)
 STYLE_LEARNING_POLICY = style_learning.StyleLearningPolicy(
     min_samples=_style_learning_env_int("STYLE_LEARNING_MIN_SAMPLES", 12),
     min_distinct_speakers=_style_learning_env_int("STYLE_LEARNING_MIN_DISTINCT_SPEAKERS", 3),
@@ -1108,6 +1144,257 @@ def conversation_turn_signals(text: object, *, is_bot_turn: bool = False) -> con
     )
 
 
+_SESSION_RHYTHM_TOPIC_TEXT_RE = re.compile(r"[a-z0-9+#.]{2,}|[\u3400-\u9fff]{2,}", re.IGNORECASE)
+_SESSION_RHYTHM_PUNCTUATION = frozenset("!?！？。，,.、:：;；~～…")
+_SESSION_RHYTHM_FOLLOWUP_RE = re.compile(
+    r"^(?:(?:这|那|这个|那个|哪一个|谁|多少|然后|接着|刚才|今天|昨天|明天|咋办|怎么办)"
+    r"(?:的)?(?:呢|啊|呀|吗|么)?|真的吗|真的假的|怎么说|啥意思|然后呢|还有呢|你呢|我呢|"
+    r"行吧|好吧|确实|也是|懂了|笑死|哈{2,}|(?:这|那)个怎么修|怎么修)[?？!！~～。]?$"
+)
+_SESSION_RHYTHM_SERIOUS_DISAGREEMENT_RE = re.compile(
+    r"(?:不同意|不认同|扯淡|(?:^|[，,。；;：:\s])不对(?:$|[，,。；;！!？?：:\s])|"
+    r"说错了|更正|准确说|应该改成)"
+)
+
+
+def session_rhythm_enabled_for_group(group_id: object) -> bool:
+    if type(group_id) is not int or group_id <= 0:
+        return False
+    return SESSION_RHYTHM_ENABLED_BY_GROUP.get(group_id, SESSION_RHYTHM_ENABLED)
+
+
+def session_rhythm_group_key(group_id: object) -> str:
+    """Return a process-local opaque slot; raw group IDs never enter the tracker."""
+    if type(group_id) is not int or group_id <= 0:
+        return ""
+    return hmac.new(
+        _SESSION_RHYTHM_GROUP_SECRET,
+        str(group_id).encode("ascii"),
+        hashlib.sha256,
+    ).hexdigest()[:32]
+
+
+def _session_rhythm_topic_features(text: object) -> tuple[str, ...]:
+    if type(text) is not str:
+        return ()
+    clean = re.sub(r"\s+", "", text.replace("\x00", "").casefold())[:300]
+    if not clean or _SESSION_RHYTHM_FOLLOWUP_RE.fullmatch(clean):
+        return ()
+    features: set[str] = set()
+    for token in _SESSION_RHYTHM_TOPIC_TEXT_RE.findall(clean):
+        if re.fullmatch(r"[a-z0-9+#.]{2,}", token, re.IGNORECASE):
+            anchor = token[:24]
+            features.add(anchor)
+            # Repeated keyed projections give explicit entity/version tokens
+            # more weight than generic shared wording such as “决赛/怎么”.
+            # The variants are transient and only the final keyed hash survives.
+            features.update(f"anchor{index}:{anchor}" for index in range(4))
+            continue
+        clipped = token[:48]
+        if len(clipped) <= 3:
+            features.add(clipped)
+        else:
+            features.update(clipped[index:index + 2] for index in range(len(clipped) - 1))
+    return tuple(sorted(features)[:64])
+
+
+def session_rhythm_topic_fingerprint(text: object) -> str:
+    """Build a keyed 64-bit SimHash; it is comparable but not content-bearing."""
+    features = _session_rhythm_topic_features(text)
+    if not features:
+        return ""
+    weights = [0] * 64
+    for feature in features:
+        digest = hashlib.blake2b(
+            feature.encode("utf-8"),
+            key=_SESSION_RHYTHM_TOPIC_SECRET,
+            digest_size=8,
+        ).digest()
+        value = int.from_bytes(digest, "big")
+        for bit in range(64):
+            weights[bit] += 1 if value & (1 << bit) else -1
+    result = 0
+    for bit, weight in enumerate(weights):
+        if weight >= 0:
+            result |= 1 << bit
+    return f"{result:016x}"
+
+
+def _session_rhythm_emoji_count(text: str) -> int:
+    return min(128, sum(
+        1
+        for char in text
+        if 0x1F000 <= ord(char) <= 0x1FAFF or 0x2600 <= ord(char) <= 0x27BF
+    ))
+
+
+def _session_rhythm_active_speaker_count(group_id: int, current_user: object = None) -> int:
+    speakers: set[tuple[str, int | str]] = set()
+    for item in list(recent_messages_for_group(group_id))[-6:]:
+        if type(item) is not dict:
+            continue
+        role = item.get("role")
+        if type(role) is str and "机器人" in role:
+            continue
+        user_id = item.get("user_id")
+        if type(user_id) is int and user_id > 0:
+            speakers.add(("int", user_id))
+        elif type(user_id) is str and 0 < len(user_id) <= 64:
+            speakers.add(("str", user_id))
+    if type(current_user) is int and current_user > 0:
+        speakers.add(("int", current_user))
+    elif type(current_user) is str and 0 < len(current_user) <= 64:
+        speakers.add(("str", current_user))
+    return min(32, len(speakers))
+
+
+def session_rhythm_signals_for_event(
+    group_id: int,
+    event: dict[str, Any],
+    text: object,
+    *,
+    bot_participation: bool = False,
+) -> session_rhythm.SessionSignals:
+    clean = text.replace("\x00", "")[:2000] if type(text) is str else ""
+    turn = conversation_turn_signals(clean, is_bot_turn=bot_participation)
+    if turn.is_hostile or turn.is_sensitive:
+        emotional = session_rhythm.EmotionalTemperature.HEATED
+    elif turn.is_joke or turn.is_vent:
+        emotional = session_rhythm.EmotionalTemperature.WARM
+    else:
+        emotional = session_rhythm.EmotionalTemperature.COOL
+    return session_rhythm.SessionSignals(
+        message_length=session_rhythm.classify_message_length(len(clean)),
+        expressiveness=session_rhythm.classify_expressiveness(
+            min(512, sum(char in _SESSION_RHYTHM_PUNCTUATION for char in clean)),
+            _session_rhythm_emoji_count(clean),
+            char_count=len(clean),
+        ),
+        active_speaker_count=_session_rhythm_active_speaker_count(
+            group_id,
+            None if bot_participation else event.get("user_id"),
+        ),
+        emotional_temperature=emotional,
+        topic_fingerprint="" if bot_participation else session_rhythm_topic_fingerprint(clean),
+        serious=bool(
+            not turn.is_joke
+            and _SESSION_RHYTHM_SERIOUS_DISAGREEMENT_RE.search(clean)
+        ),
+        sensitive=turn.is_sensitive,
+        hostile=turn.is_hostile,
+        bot_participation=bot_participation,
+    )
+
+
+def _observe_session_rhythm(
+    group_id: int,
+    event: dict[str, Any],
+    text: object,
+    *,
+    bot_participation: bool = False,
+    now: object | None = None,
+) -> session_rhythm.SessionRhythmState:
+    if not session_rhythm_enabled_for_group(group_id):
+        return session_rhythm.SessionRhythmState()
+    group_key = session_rhythm_group_key(group_id)
+    if not group_key:
+        return session_rhythm.SessionRhythmState()
+    try:
+        state = SESSION_RHYTHM_TRACKER.observe(
+            group_key,
+            session_rhythm_signals_for_event(
+                group_id,
+                event,
+                text,
+                bot_participation=bot_participation,
+            ),
+            now=now,
+        )
+        tracker_data = SESSION_RHYTHM_TRACKER.diagnostics(now=now)
+        if tracker_data.get("healthy") is not True:
+            state = session_rhythm.SessionRhythmState()
+        metrics.set_session_rhythm_summary(
+            enabled=True,
+            state=session_rhythm.state_diagnostics(state),
+            tracker=tracker_data,
+        )
+        metrics.record_session_rhythm("observed")
+        return state
+    except Exception:
+        metrics.record_session_rhythm("error")
+        return session_rhythm.SessionRhythmState()
+
+
+def observe_session_rhythm_event(
+    group_id: int,
+    event: dict[str, Any],
+    text: object,
+    *,
+    now: object | None = None,
+) -> session_rhythm.SessionRhythmState:
+    return _observe_session_rhythm(group_id, event, text, now=now)
+
+
+def session_rhythm_state_for_group(
+    group_id: int | None,
+    *,
+    now: object | None = None,
+) -> session_rhythm.SessionRhythmState:
+    if group_id is None or not session_rhythm_enabled_for_group(group_id):
+        return session_rhythm.SessionRhythmState()
+    group_key = session_rhythm_group_key(group_id)
+    if not group_key:
+        return session_rhythm.SessionRhythmState()
+    try:
+        return SESSION_RHYTHM_TRACKER.snapshot(
+            group_key,
+            now=now,
+        )
+    except Exception:
+        return session_rhythm.SessionRhythmState()
+
+
+def session_rhythm_resolution_for_group(
+    group_id: int | None,
+    brief: conversation_state.ReplyBrief,
+    *,
+    current_text: object = "",
+) -> session_rhythm.SessionResolution:
+    # Exact rollback means more than omitting the card: disabled Phase 6 must
+    # not rewrite the Phase-5 ReplyBrief either.
+    if group_id is None or not session_rhythm_enabled_for_group(group_id):
+        return session_rhythm.resolve_session_style(
+            session_rhythm.SessionRhythmState(),
+            brief,
+        )
+    explicit_detail = None
+    if type(current_text) is str and current_text:
+        try:
+            preferences = dict(style_learning.extract_explicit_user_preferences(
+                current_text,
+                eligible=True,
+                policy=STYLE_LEARNING_POLICY,
+            ))
+            explicit_detail = {
+                "fragment": conversation_state.DetailLevel.FRAGMENT,
+                "one_sentence": conversation_state.DetailLevel.ONE_SENTENCE,
+                "short_explanation": conversation_state.DetailLevel.SHORT_EXPLANATION,
+            }.get(preferences.get("answer_detail"))
+        except Exception:
+            explicit_detail = None
+    return session_rhythm.resolve_session_style(
+        session_rhythm_state_for_group(group_id),
+        brief,
+        explicit_detail=explicit_detail,
+    )
+
+
+def session_rhythm_proactive_block_for_group(
+    group_id: int | None,
+) -> session_rhythm.ProactiveBlockReason:
+    return session_rhythm.proactive_block_for_state(session_rhythm_state_for_group(group_id))
+
+
 _AMBIGUOUS_FOLLOWUP_RE = re.compile(
     r"^(?:这个|那个|哪个|哪一个|谁|多少|然后|接着|今天|昨天|明天|咋办|怎么办)"
     r"(?:的)?(?:呢|啊|呀|吗|么)?[?？]?$"
@@ -1480,6 +1767,12 @@ def remember_bot_reply(group_id: int | None, text: str, self_id: Any = None) -> 
     if group_id is None or not text:
         return
     bot_id = str(self_id or BOT_QQ or "3975680980")
+    _observe_session_rhythm(
+        group_id,
+        {"user_id": bot_id, "self_id": bot_id},
+        text,
+        bot_participation=True,
+    )
     remember_message_item(
         group_id,
         context_store.make_bot_reply_item(text, bot_id=bot_id, max_chars=CONTEXT_MAX_CHARS_PER_MESSAGE),
@@ -2188,6 +2481,24 @@ def proactive_block_reason(state: dict[str, Any], now: float, group_id: int | No
     )
 
 
+def apply_session_rhythm_proactive_clamp(
+    group_id: int,
+    result: dict[str, Any],
+) -> dict[str, Any]:
+    """Session rhythm may suppress a candidate but can never raise its score."""
+    if not result.get("should_trigger") or not session_rhythm_enabled_for_group(group_id):
+        return result
+    reason = session_rhythm_proactive_block_for_group(group_id)
+    if reason is session_rhythm.ProactiveBlockReason.NONE:
+        return result
+    clamped = dict(result)
+    clamped["should_trigger"] = False
+    clamped["blocked"] = "session_rhythm"
+    clamped["session_rhythm_blocked"] = True
+    metrics.record_session_rhythm("blocked")
+    return clamped
+
+
 def update_proactive_score(event: dict[str, Any], now: float | None = None, group_id: int | None = None) -> dict[str, Any]:
     now = time.time() if now is None else now
     if group_id is None:
@@ -2206,7 +2517,7 @@ def update_proactive_score(event: dict[str, Any], now: float | None = None, grou
 
     activity = proactive_add_recent_activity(group_id, event, text, now)
     add, reasons = proactive_message_score(text)
-    return proactive.update_score_core(
+    result = proactive.update_score_core(
         state,
         activity=activity,
         base_add=add,
@@ -2223,6 +2534,7 @@ def update_proactive_score(event: dict[str, Any], now: float | None = None, grou
         topic_keywords=PROACTIVE_TOPIC_KEYWORDS,
         light_keywords=PROACTIVE_LIGHT_KEYWORDS,
     )
+    return apply_session_rhythm_proactive_clamp(group_id, result)
 
 
 def proactive_revalidation_reasons(reasons: list[Any] | None) -> list[str]:
@@ -2240,7 +2552,7 @@ def revalidate_proactive_score(group_id: int, proactive_data: dict[str, Any], no
     now = time.time() if now is None else now
     state = proactive_state_for_group(group_id)
     blocked = proactive_block_reason(state, now, group_id)
-    return proactive.update_score_core(
+    result = proactive.update_score_core(
         state,
         activity=proactive_current_activity(group_id, now),
         base_add=0.0,
@@ -2257,6 +2569,7 @@ def revalidate_proactive_score(group_id: int, proactive_data: dict[str, Any], no
         topic_keywords=PROACTIVE_TOPIC_KEYWORDS,
         light_keywords=PROACTIVE_LIGHT_KEYWORDS,
     )
+    return apply_session_rhythm_proactive_clamp(group_id, result)
 
 
 def mark_proactive_replied(group_id: int, now: float | None = None) -> None:
@@ -2384,6 +2697,12 @@ def build_prompt(
         fact_mode=fact_mode,
     )
     reply_brief = reply_decision.brief
+    session_resolution = session_rhythm_resolution_for_group(
+        group_id,
+        reply_brief,
+        current_text=clipped,
+    )
+    reply_brief = session_resolution.brief
     prompt_kwargs = dict(
         group_id=group_id,
         date_context=current_date_context(),
@@ -2418,6 +2737,9 @@ def build_prompt(
             **prompt_kwargs,
             group_style_card=style_learning_card_for_prompt(group_id),
             user_style_card=user_style_card_for_prompt(group_id, user_id, clipped),
+            session_style_card=(
+                session_resolution.card.text if session_resolution.card.active else ""
+            ),
         )
     elif PROMPT_RENDERER == "envelope":
         rendered = prompt_service.build_rendered_chat_envelope(**prompt_kwargs)
@@ -2564,6 +2886,11 @@ def build_proactive_prompt(
         )
     if type(reply_decision) is not conversation_state.ReplyDecision:
         reply_decision = None
+    session_resolution = (
+        session_rhythm_resolution_for_group(group_id, reply_decision.brief)
+        if reply_decision is not None and reply_decision.brief is not None
+        else None
+    )
     prompt_kwargs = dict(
         group_id=group_id,
         date_context=current_date_context(),
@@ -2572,13 +2899,22 @@ def build_proactive_prompt(
         persona=normal_chat_persona_bundle_for_prompt(group_id),
         reasons=reasons,
         external_search_context=external_search_context,
-        reply_brief=reply_decision.brief if reply_decision is not None else None,
+        reply_brief=(
+            session_resolution.brief
+            if session_resolution is not None
+            else (reply_decision.brief if reply_decision is not None else None)
+        ),
         reply_strategy=REPLY_STRATEGY,
     )
     if PROMPT_RENDERER == "social_v2":
         rendered = prompt_service.build_rendered_proactive_social_v2(
             **prompt_kwargs,
             group_style_card=style_learning_card_for_prompt(group_id),
+            session_style_card=(
+                session_resolution.card.text
+                if session_resolution is not None and session_resolution.card.active
+                else ""
+            ),
         )
     elif PROMPT_RENDERER == "envelope":
         rendered = prompt_service.build_rendered_proactive_envelope(**prompt_kwargs)
@@ -5078,6 +5414,78 @@ def _admin_style_learning_summary_for_group(group_id: int) -> dict[str, Any]:
         }
 
 
+def _admin_session_rhythm_summary_for_group(group_id: int) -> dict[str, Any]:
+    enabled = session_rhythm_enabled_for_group(group_id)
+    try:
+        state = session_rhythm_state_for_group(group_id)
+        tracker_data = SESSION_RHYTHM_TRACKER.diagnostics()
+        if tracker_data.get("healthy") is not True:
+            state = session_rhythm.SessionRhythmState()
+        state_data = session_rhythm.state_diagnostics(state)
+        metrics.set_session_rhythm_summary(
+            enabled=enabled,
+            state=state_data,
+            tracker=tracker_data,
+        )
+        return {
+            "enabled": enabled,
+            "global_enabled": SESSION_RHYTHM_ENABLED,
+            "group_override_configured": group_id in SESSION_RHYTHM_ENABLED_BY_GROUP,
+            "active": bool(state_data.get("active")),
+            "tempo": state_data.get("tempo") if state_data.get("tempo") in {"quiet", "steady", "rapid"} else "quiet",
+            "participation": state_data.get("participation") if state_data.get("participation") in {"solo", "small", "crowded"} else "solo",
+            "message_length": state_data.get("message_length") if state_data.get("message_length") in {"short", "normal", "long"} else "normal",
+            "expressiveness": state_data.get("expressiveness") if state_data.get("expressiveness") in {"sparse", "normal", "high"} else "normal",
+            "topic_heat": state_data.get("topic_heat") if state_data.get("topic_heat") in {"cool", "warm", "hot"} else "cool",
+            "emotional_temperature": state_data.get("emotional_temperature") if state_data.get("emotional_temperature") in {"cool", "warm", "heated"} else "cool",
+            "freshness": state_data.get("freshness") if state_data.get("freshness") in {"fresh", "expiring", "expired"} else "expired",
+            "confidence": state_data.get("confidence") if state_data.get("confidence") in {"low", "medium", "high"} else "low",
+            "serious_sensitive_clamp": bool(state_data.get("serious_sensitive_clamp")),
+            "recent_bot_participation": bool(state_data.get("recent_bot_participation")),
+            "observation_count_bucket": state_data.get("observation_count_bucket") if state_data.get("observation_count_bucket") in {"0", "1-4", "5-8", "9+"} else "0",
+            "group_state_count": max(0, _admin_int(tracker_data.get("group_state_count"), 0)),
+            "tracker_observation_count_bucket": tracker_data.get("observation_count_bucket") if tracker_data.get("observation_count_bucket") in {"0", "1-4", "5-8", "9+"} else "0",
+            "expired_count": max(0, _admin_int(tracker_data.get("expired_count"), 0)),
+            "topic_reset_count": max(0, _admin_int(tracker_data.get("topic_reset_count"), 0)),
+            "bounded": True,
+            "persistent": False,
+            "content_hidden": True,
+            "identifiers_hidden": True,
+            "topic_hidden": True,
+            "timestamps_hidden": True,
+            "card_hidden": True,
+        }
+    except Exception:
+        return {
+            "enabled": enabled,
+            "global_enabled": SESSION_RHYTHM_ENABLED,
+            "group_override_configured": group_id in SESSION_RHYTHM_ENABLED_BY_GROUP,
+            "active": False,
+            "tempo": "quiet",
+            "participation": "solo",
+            "message_length": "normal",
+            "expressiveness": "normal",
+            "topic_heat": "cool",
+            "emotional_temperature": "cool",
+            "freshness": "expired",
+            "confidence": "low",
+            "serious_sensitive_clamp": False,
+            "recent_bot_participation": False,
+            "observation_count_bucket": "0",
+            "group_state_count": 0,
+            "tracker_observation_count_bucket": "0",
+            "expired_count": 0,
+            "topic_reset_count": 0,
+            "bounded": True,
+            "persistent": False,
+            "content_hidden": True,
+            "identifiers_hidden": True,
+            "topic_hidden": True,
+            "timestamps_hidden": True,
+            "card_hidden": True,
+        }
+
+
 def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
     selected_group_id = group_id if group_id is not None else TARGET_GROUP_ID
     now = time.time()
@@ -5223,6 +5631,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         "reply_errors": reply_errors,
         "memory_management": _admin_memory_summary_for_group(selected_group_id),
         "style_learning": _admin_style_learning_summary_for_group(selected_group_id),
+        "session_rhythm": _admin_session_rhythm_summary_for_group(selected_group_id),
         "context_composition": prompt_composition,
         "prompt_composition": prompt_composition,
         "safety": {
@@ -5691,6 +6100,7 @@ async def onebot_event(req: Request) -> dict[str, Any]:
         return result
 
     if not should_trigger_direct_reply(event):
+        observe_session_rhythm_event(group_id, event, user_text)
         remember_message_and_schedule_context_ocr(event)
         action = select_proactive_route_action(event, group_id)
         proactive_score = action.get("proactive_score") or (action.get("intent") or {}).get("proactive", {}).get("score")
@@ -5709,6 +6119,7 @@ async def onebot_event(req: Request) -> dict[str, Any]:
     user_text = handlers.prepare_direct_user_text(message_to_text(event.get("message")))
     base_context_text = message_to_text(event.get("message"), include_at=False) or "（非文本消息）"
     message_identity = message_identity_from_event(event)
+    observe_session_rhythm_event(group_id, event, base_context_text)
     remember_message(event, base_context_text)
     schedule_user_style_learning_for_event(group_id, event, user_text)
     ocr_task = schedule_direct_ocr_for_event(event, base_text=base_context_text, identity=message_identity)

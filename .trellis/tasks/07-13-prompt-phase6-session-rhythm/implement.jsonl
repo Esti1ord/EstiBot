@@ -1,0 +1,7 @@
+{"file":"docs/group-chat-prompt-evolution-plan.md","reason":"Authoritative Phase 6 session fields, precedence, direct/proactive use, tests, gate, and rollback."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Preserve social_v2/ReplyBrief/group/user precedence, privacy, proactive silence, and factuality contracts."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Require all offline replays, evaluators, test isolation, and full regression gates."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Keep topic/time/content/cards/IDs out of passive rhythm observability."}
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Place pure session rhythm outside runtime and keep runtime wiring thin."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Trace event timing/signals through tracker, style resolution, prompt, proactive decision, diagnostics, and rollback."}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Reuse ConversationState/ReplyBrief and one shared direct/proactive rhythm tracker/card."}

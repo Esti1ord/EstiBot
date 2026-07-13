@@ -55,6 +55,7 @@ class PromptRequest:
     reply_brief: conversation_state.ReplyBrief | None = None
     group_style_card: str = field(default="", repr=False)
     user_style_card: str = field(default="", repr=False)
+    session_style_card: str = field(default="", repr=False)
 
 
 @dataclass(frozen=True)
@@ -492,6 +493,8 @@ def _validate_envelope_request(request: object) -> PromptRequest:
         raise TypeError("prompt request group style card must be bounded text")
     if type(request.user_style_card) is not str or len(request.user_style_card) > 300:
         raise TypeError("prompt request user style card must be bounded text")
+    if type(request.session_style_card) is not str or len(request.session_style_card) > 180:
+        raise TypeError("prompt request session style card must be bounded text")
     return request
 
 
@@ -722,6 +725,7 @@ _SOCIAL_PART_TITLES = {
     "persona": "管理员设定",
     "style_card": "表达方式",
     "user_preference": "和当前群友的互动方式",
+    "session_style": "这轮聊天节奏",
 }
 
 
@@ -909,6 +913,14 @@ def build_social_prompt_envelope(request: PromptRequest) -> prompt_envelope.Prom
         ),
     ]
 
+    if request.session_style_card.strip():
+        parts.append(_social_part(
+            key="session_style",
+            layer="conversation_state",
+            trust="trusted",
+            content=request.session_style_card.strip(),
+        ))
+
     if request.kind == "direct" and request.user_style_card.strip():
         parts.append(_social_part(
             key="user_preference",
@@ -1020,6 +1032,7 @@ def build_social_prompt_envelope(request: PromptRequest) -> prompt_envelope.Prom
     mutable = list(envelope.parts)
     shrink_order = (
         "related_profiles", "sender_profile", "mentioned_profiles", "style_card", "user_preference",
+        "session_style",
         "persona", "recent_context", "quoted_context", "media_context", "runtime_date",
         # Search evidence is part of the current factual task. It is reduced only
         # after every optional social/context part and is never the first source
@@ -1203,6 +1216,7 @@ def build_direct_prompt_request(
     reply_strategy: str = "legacy",
     group_style_card: str = "",
     user_style_card: str = "",
+    session_style_card: str = "",
 ) -> PromptRequest:
     clipped = str(user_text or "")[:max_prompt_chars]
     profile = resolve_direct_prompt_profile(direct_prompt_profile, user_text=clipped)
@@ -1355,6 +1369,7 @@ def build_direct_prompt_request(
         reply_brief=active_brief,
         group_style_card=group_style_card if type(group_style_card) is str else "",
         user_style_card=user_style_card if type(user_style_card) is str else "",
+        session_style_card=session_style_card if type(session_style_card) is str else "",
     )
 
 
@@ -1385,6 +1400,7 @@ def build_rendered_chat_prompt(
     reply_strategy: str = "legacy",
     group_style_card: str = "",
     user_style_card: str = "",
+    session_style_card: str = "",
 ) -> RenderedPrompt:
     request = build_direct_prompt_request(
         group_id=group_id,
@@ -1412,6 +1428,7 @@ def build_rendered_chat_prompt(
         reply_strategy=reply_strategy,
         group_style_card=group_style_card,
         user_style_card=user_style_card,
+        session_style_card=session_style_card,
     )
     return _replace_render_intro(render_prompt(request), DIRECT_RENDER_INTRO)
 
@@ -1459,6 +1476,7 @@ def build_proactive_prompt_request(
     reply_brief: conversation_state.ReplyBrief | None = None,
     reply_strategy: str = "legacy",
     group_style_card: str = "",
+    session_style_card: str = "",
 ) -> PromptRequest:
     strategy = normalize_reply_strategy(reply_strategy)
     active_brief = reply_brief if strategy == "reply_brief" else None
@@ -1554,6 +1572,7 @@ def build_proactive_prompt_request(
         output_contract="只输出要发到群里的内容；如果不发言，只输出 <SILENT> 这个标记。",
         reply_brief=active_brief,
         group_style_card=group_style_card if type(group_style_card) is str else "",
+        session_style_card=session_style_card if type(session_style_card) is str else "",
     )
 
 
@@ -1569,6 +1588,7 @@ def build_rendered_proactive_prompt(
     reply_brief: conversation_state.ReplyBrief | None = None,
     reply_strategy: str = "legacy",
     group_style_card: str = "",
+    session_style_card: str = "",
 ) -> RenderedPrompt:
     request = build_proactive_prompt_request(
         group_id=group_id,
@@ -1581,6 +1601,7 @@ def build_rendered_proactive_prompt(
         reply_brief=reply_brief,
         reply_strategy=reply_strategy,
         group_style_card=group_style_card,
+        session_style_card=session_style_card,
     )
     return _replace_render_intro(render_prompt(request), PROACTIVE_RENDER_INTRO)
 

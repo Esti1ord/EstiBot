@@ -1,0 +1,6 @@
+{"file":"docs/group-chat-prompt-evolution-plan.md","reason":"Audit every Phase 6 field, clamp, lifecycle, test, gate, and rollback requirement."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Reject precedence, proactive, factuality, privacy, and prompt regressions."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Require honest replay/evaluator/full-suite evidence and no persistence."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Verify no topic/time/content/card/ID passive leakage."}
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Verify pure canonical ownership and thin runtime integration."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Check all timing/state/prompt/proactive/lifecycle boundaries end to end."}

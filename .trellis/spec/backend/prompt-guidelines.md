@@ -362,6 +362,46 @@ schema tests, expiry/pin/cap/concurrency/reset matrices, group/event isolation,
 test private-data isolation, naturalness/group-style/search evaluators, and full
 suite.
 
+## Ephemeral session rhythm
+
+- `qq_hermes_bridge.session_rhythm` owns pure immutable aggregate signals/state/
+  cards, bounded LRU tracking, TTL/topic reset, style resolution, proactive
+  suppress-only clamps, and content-safe diagnostics. It imports only stdlib and
+  never persists state or imports runtime/storage/provider/model/OneBot/QQ/Hermes.
+- Tracker state contains fixed length/expressiveness/participation/tempo/heat/
+  emotion bands, booleans/counts, monotonic observations, and process-keyed opaque
+  group/topic values only. It contains no message, name, ID, nickname, preference,
+  reply, raw topic, prompt, or durable key.
+- Human inbound messages are observed once after canonical precheck/command
+  exclusion. Prompt building snapshots only. Bot replies contribute recent-bot/
+  timing participation but never human length, expressiveness, emotion, topic, or
+  confidence, preventing self-reinforcing style loops.
+- Topic fingerprints use a process-random keyed feature hash. Common continuation
+  phrases produce no new topic; short real topics remain distinguishable; topic
+  switch requires bounded distance/confirmation and resets prior rhythm. TTL,
+  restart, invalid/decreasing clock, and capacity eviction return neutral state.
+- Session style may temporarily shorten rapid light banter, allow one short
+  explanation in quiet/technical turns, or suppress teasing/emoji in serious/
+  heated/sensitive turns. It cannot alter factual confidence, reduce stable/
+  searched/uncertain required explanation to a fragment, override current explicit
+  safe length request, or weaken ReplyBrief social risk/privacy/safety.
+- Soft disagreement/correction alone is not a sticky serious clamp. Hostility,
+  sensitivity, and genuinely heated state are.
+- Direct and proactive use one tracker/resolver/card. Rhythm never increases
+  proactive heat or creates an insertion point; it adds suppress-only gates before
+  search/model and preserves direct-pending/pre-model silence behavior.
+- `SESSION_RHYTHM_ENABLED` and per-group overrides default on after offline gates.
+  Disabled global/group paths bypass observation and resolution completely and
+  produce a byte-identical Phase-5 prompt, including explicit detail requests.
+- The social_v2 `session_style` part is a short positive conversation-state card.
+  It contains no counts, topics, times, hashes, provenance, or learning language.
+  Admin/metrics expose fixed bands/counts/booleans only.
+
+Required coverage includes pure tracker/clock/topic/capacity tests, bridge direct/
+proactive observation tests, social compiler rollback/precedence, admin/metrics,
+session replay against a real neutral resolver, all prior replays/evaluators, no-
+persistence/static-import scans, and full suite.
+
 ## Review checklist
 
 - [ ] Does the bridge decide and execute search without model tool/skill state?

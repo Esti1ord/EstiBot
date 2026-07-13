@@ -674,3 +674,37 @@ def test_admin_ocr_backend_labels_do_not_misreport_non_http_providers():
     assert state["ocr"]["fallback"]["backend"] == "Unsupported"
     assert state["ocr"]["fallback"]["backend_kind"] == "unsupported"
     assert state["ocr"]["fallback"]["available"] is False
+
+
+def test_admin_state_session_rhythm_is_aggregate_only_without_topic_time_or_card():
+    bridge = load_bridge_module()
+    bridge.SESSION_RHYTHM_ENABLED = True
+    bridge.SESSION_RHYTHM_ENABLED_BY_GROUP = {}
+    group_id = bridge.TARGET_GROUP_ID
+    bridge.SESSION_RHYTHM_TRACKER.observe(
+        bridge.session_rhythm_group_key(group_id),
+        bridge.session_rhythm.SessionSignals(
+            message_length=bridge.session_rhythm.MessageLength.SHORT,
+            expressiveness=bridge.session_rhythm.Expressiveness.HIGH,
+            active_speaker_count=3,
+            emotional_temperature=bridge.session_rhythm.EmotionalTemperature.WARM,
+            topic_fingerprint="f" * 16,
+        ),
+    )
+    state = bridge.build_admin_state(group_id)
+    rhythm = state["session_rhythm"]
+    rendered = json.dumps(rhythm, ensure_ascii=False, sort_keys=True)
+    assert rhythm["enabled"] is True
+    assert rhythm["persistent"] is False
+    assert rhythm["content_hidden"] is True
+    assert rhythm["identifiers_hidden"] is True
+    assert rhythm["topic_hidden"] is True
+    assert rhythm["timestamps_hidden"] is True
+    assert rhythm["card_hidden"] is True
+    assert str(group_id) not in rendered
+    assert "ffffffffffffffff" not in rendered
+    assert "topic_fingerprint" not in rendered
+    assert "last_observed" not in rendered
+    assert "expires_at" not in rendered
+    assert "capacity_eviction" not in rendered
+    assert "invalid_clock" not in rendered

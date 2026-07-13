@@ -56,6 +56,10 @@ handles, UUIDs, keys, or identifier values embedded in field names.
   fixed mode/status plus bounded profile/qualified/cache/task counts only. Never
   export raw user/group IDs, HMAC digests, nickname/preference/card values,
   interaction messages, expiry timestamps, database paths, or admin action input.
+- Session-rhythm observability may expose enabled/state-count and fixed tempo/
+  participation/length/expressiveness/heat/emotion bands plus bounded reset/expiry/
+  suppress counters only. Never emit group/topic opaque keys, topics, messages,
+  names/IDs, timestamps/deltas, cards, preferences, prompts, or replies.
 
 ---
 

@@ -73,6 +73,21 @@ command or routing contract.
   protection, exact v1→v2 schema migration, and absence of sensitive fields/raw
   IDs/passive values.
 
+## Offline session-rhythm replay
+
+- `tests/fixtures/session_rhythm_replay.json` contains invented aggregate-only
+  situations for rapid banter, quiet technical talk, heated/serious context,
+  expressive chat, long factual detail, topic reset, recent bot participation,
+  and overnight expiry.
+- Compare the session resolver with the real neutral Phase-5 resolver, not an empty
+  string or missing-marker strawman. Situational cards must improve declared tone/
+  length dimensions while factual detail, current explicit preference, proactive
+  suppression, group/user/new-user replays, and naturalness/search gates remain
+  unchanged.
+- Tests set `SESSION_RHYTHM_ENABLED=false` globally before bridge imports. Active
+  tracker tests install isolated in-memory trackers/clocks explicitly and assert
+  no SQLite/context/group-file writes.
+
 ## JRRP fortune grading defaults
 
 - Built-in defaults cover: `天选之人=100`, `大吉=90..99`, `中吉=75..89`,

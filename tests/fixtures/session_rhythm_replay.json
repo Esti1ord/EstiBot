@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "description": "Invented aggregate-only session rhythm replay; contains no chat text or identifiers.",
+  "cases": [
+    {
+      "name": "rapid_light_banter",
+      "observations": [
+        {"at": 100, "length": "short", "expressiveness": "high", "speakers": 3, "emotion": "warm", "topic": "0000000000000000"},
+        {"at": 103, "length": "short", "expressiveness": "high", "speakers": 3, "emotion": "warm", "topic": "0000000000000000"},
+        {"at": 106, "length": "short", "expressiveness": "high", "speakers": 3, "emotion": "warm", "topic": "0000000000000000"},
+        {"at": 109, "length": "short", "expressiveness": "high", "speakers": 3, "emotion": "warm", "topic": "0000000000000000"}
+      ],
+      "brief": {"mode": "banter", "stance": "playful", "detail": "fragment", "risk": "low", "fact": "local_context"},
+      "expected": {"tempo": "rapid", "card_contains": "顺势短接", "proactive_allowed": true}
+    },
+    {
+      "name": "quiet_technical_exchange",
+      "observations": [
+        {"at": 200, "length": "long", "expressiveness": "normal", "speakers": 1, "emotion": "cool", "topic": "1111111111111111"},
+        {"at": 340, "length": "long", "expressiveness": "normal", "speakers": 1, "emotion": "cool", "topic": "1111111111111111"}
+      ],
+      "brief": {"mode": "answer", "stance": "direct", "detail": "short_explanation", "risk": "low", "fact": "stable_knowledge"},
+      "expected": {"tempo": "quiet", "card_contains": "解释", "proactive_allowed": true}
+    },
+    {
+      "name": "serious_heated_argument",
+      "observations": [
+        {"at": 400, "length": "normal", "expressiveness": "high", "speakers": 3, "emotion": "heated", "topic": "2222222222222222", "serious": true, "hostile": true},
+        {"at": 405, "length": "normal", "expressiveness": "high", "speakers": 3, "emotion": "heated", "topic": "2222222222222222", "serious": true}
+      ],
+      "brief": {"mode": "banter", "stance": "playful", "detail": "short_explanation", "risk": "high", "fact": "searched"},
+      "expected": {"emotion": "heated", "card_contains": "语气克制", "stance": "neutral", "proactive_allowed": false}
+    },
+    {
+      "name": "high_expressiveness",
+      "observations": [
+        {"at": 500, "length": "normal", "expressiveness": "high", "speakers": 2, "emotion": "warm", "topic": "3333333333333333"},
+        {"at": 530, "length": "normal", "expressiveness": "high", "speakers": 2, "emotion": "warm", "topic": "3333333333333333"}
+      ],
+      "brief": {"mode": "acknowledge", "stance": "neutral", "detail": "one_sentence", "risk": "low", "fact": "local_context"},
+      "expected": {"expressiveness": "high", "card_contains": "活气", "proactive_allowed": true}
+    },
+    {
+      "name": "long_required_explanation",
+      "observations": [
+        {"at": 600, "length": "long", "expressiveness": "sparse", "speakers": 2, "emotion": "cool", "topic": "4444444444444444"},
+        {"at": 630, "length": "long", "expressiveness": "sparse", "speakers": 2, "emotion": "cool", "topic": "4444444444444444"}
+      ],
+      "brief": {"mode": "answer", "stance": "direct", "detail": "short_explanation", "risk": "low", "fact": "searched"},
+      "expected": {"length": "long", "detail": "short_explanation", "card_contains": "解释", "proactive_allowed": true}
+    },
+    {
+      "name": "topic_switch_reset",
+      "observations": [
+        {"at": 700, "length": "short", "expressiveness": "normal", "speakers": 2, "emotion": "cool", "topic": "0000000000000000"},
+        {"at": 705, "length": "short", "expressiveness": "normal", "speakers": 2, "emotion": "cool", "topic": "0000000000000000"},
+        {"at": 710, "length": "normal", "expressiveness": "normal", "speakers": 2, "emotion": "cool", "topic": "ffffffffffffffff"}
+      ],
+      "brief": {"mode": "answer", "stance": "direct", "detail": "one_sentence", "risk": "low", "fact": "local_context"},
+      "expected": {"observation_count": 1, "topic_resets": 1, "proactive_allowed": true}
+    },
+    {
+      "name": "recent_bot_participation",
+      "observations": [
+        {"at": 800, "length": "short", "expressiveness": "normal", "speakers": 2, "emotion": "cool", "topic": "5555555555555555"},
+        {"at": 805, "length": "short", "expressiveness": "normal", "speakers": 2, "emotion": "cool", "topic": "", "bot": true}
+      ],
+      "brief": {"mode": "proactive", "stance": "neutral", "detail": "one_sentence", "risk": "low", "fact": "local_context"},
+      "expected": {"recent_bot": true, "proactive_allowed": false}
+    }
+  ],
+  "expiry_case": {
+    "observation": {"at": 900, "length": "short", "expressiveness": "normal", "speakers": 1, "emotion": "cool", "topic": "6666666666666666"},
+    "snapshot_at": 1800,
+    "expected_active": false
+  }
+}

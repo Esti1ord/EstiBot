@@ -706,6 +706,100 @@ def record_user_style_learning(status: Any, mode: Any) -> None:
     )
 
 
+def record_session_rhythm(status: Any) -> None:
+    """Record one content-free ephemeral-rhythm runtime outcome."""
+    safe_status = _enum_label(
+        status,
+        frozenset({"observed", "blocked", "disabled", "error"}),
+    )
+    _registry.counter(
+        "session_rhythm_events_total",
+        "Aggregate ephemeral session-rhythm events by fixed status.",
+        1,
+        status=safe_status,
+    )
+
+
+def _set_session_band(name: str, value: Any, allowed: frozenset[str]) -> None:
+    normalized = _enum_label(value, allowed)
+    for band in sorted(allowed):
+        _registry.gauge(
+            "session_rhythm_state",
+            "Current aggregate session-rhythm state by fixed band.",
+            1.0 if band == normalized else 0.0,
+            type=name,
+            status=band,
+        )
+
+
+def set_session_rhythm_summary(
+    *,
+    enabled: Any,
+    state: dict[str, Any],
+    tracker: dict[str, Any],
+) -> None:
+    """Publish bounded count/band/boolean gauges without group or content labels."""
+    safe_state = state if type(state) is dict else {}
+    safe_tracker = tracker if type(tracker) is dict else {}
+    _registry.gauge(
+        "session_rhythm_enabled",
+        "Whether ephemeral session rhythm is enabled for the observed path.",
+        1.0 if enabled is True else 0.0,
+    )
+    for key in ("group_state_count", "expired_count", "topic_reset_count"):
+        try:
+            count = max(0, min(2**31 - 1, int(safe_tracker.get(key) or 0)))
+        except (TypeError, ValueError):
+            count = 0
+        _registry.gauge(
+            f"session_rhythm_{key}",
+            "Content-free bounded session-rhythm tracker count.",
+            float(count),
+        )
+    _set_session_band("tempo", safe_state.get("tempo"), frozenset({"quiet", "steady", "rapid"}))
+    _set_session_band(
+        "participation", safe_state.get("participation"),
+        frozenset({"solo", "small", "crowded"}),
+    )
+    _set_session_band(
+        "message_length", safe_state.get("message_length"),
+        frozenset({"short", "normal", "long"}),
+    )
+    _set_session_band(
+        "expressiveness", safe_state.get("expressiveness"),
+        frozenset({"sparse", "normal", "high"}),
+    )
+    _set_session_band(
+        "topic_heat", safe_state.get("topic_heat"),
+        frozenset({"cool", "warm", "hot"}),
+    )
+    _set_session_band(
+        "emotional_temperature", safe_state.get("emotional_temperature"),
+        frozenset({"cool", "warm", "heated"}),
+    )
+    _set_session_band(
+        "freshness", safe_state.get("freshness"),
+        frozenset({"fresh", "expiring", "expired"}),
+    )
+    _set_session_band(
+        "confidence", safe_state.get("confidence"),
+        frozenset({"low", "medium", "high"}),
+    )
+    observation_bucket = safe_state.get("observation_count_bucket")
+    if observation_bucket == "9+":
+        observation_bucket = "9_plus"
+    _set_session_band(
+        "observation_count", observation_bucket,
+        frozenset({"0", "1-4", "5-8", "9_plus"}),
+    )
+    for key in ("active", "serious_sensitive_clamp", "recent_bot_participation"):
+        _registry.gauge(
+            f"session_rhythm_{key}",
+            "Content-free session-rhythm boolean.",
+            1.0 if safe_state.get(key) is True else 0.0,
+        )
+
+
 def _set_queue_gauges_from_fields(fields: dict[str, Any]) -> None:
     group_id = fields.get("group_id")
     if "direct_queue_size" in fields:

@@ -9,3 +9,4 @@ import os
 # repositories when they exercise observe/inject behavior.
 os.environ["STYLE_LEARNING_MODE"] = "disabled"
 os.environ["USER_STYLE_MODE"] = "disabled"
+os.environ["SESSION_RHYTHM_ENABLED"] = "false"

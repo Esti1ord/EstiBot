@@ -62,6 +62,47 @@ def test_group_and_user_style_learning_metrics_are_independent_and_content_safe(
     assert "nickname" not in rendered and "speaker_key" not in rendered
 
 
+def test_session_rhythm_metrics_are_fixed_aggregate_bands_without_identifiers_or_content():
+    metrics.record_session_rhythm("observed")
+    metrics.set_session_rhythm_summary(
+        enabled=True,
+        state={
+            "active": True,
+            "tempo": "rapid",
+            "participation": "crowded",
+            "message_length": "short",
+            "expressiveness": "high",
+            "topic_heat": "hot",
+            "emotional_temperature": "warm",
+            "freshness": "fresh",
+            "confidence": "high",
+            "observation_count_bucket": "9+",
+            "serious_sensitive_clamp": False,
+            "recent_bot_participation": True,
+            "private_topic": "must-not-render",
+        },
+        tracker={
+            "group_state_count": 3,
+            "expired_count": 2,
+            "topic_reset_count": 1,
+            "capacity_eviction_count": 0,
+            "invalid_clock_count": 0,
+            "group_id": 975688631,
+        },
+    )
+    rendered = metrics.generate_latest()
+    assert 'qq_hermes_session_rhythm_events_total{status="observed"} 1' in rendered
+    assert "qq_hermes_session_rhythm_enabled 1" in rendered
+    assert "qq_hermes_session_rhythm_group_state_count 3" in rendered
+    assert 'qq_hermes_session_rhythm_state{status="rapid",type="tempo"} 1' in rendered
+    assert 'qq_hermes_session_rhythm_state{status="9_plus",type="observation_count"} 1' in rendered
+    assert "session_rhythm_capacity_eviction_count" not in rendered
+    assert "session_rhythm_invalid_clock_count" not in rendered
+    assert "975688631" not in rendered
+    assert "must-not-render" not in rendered
+    assert "private_topic" not in rendered
+
+
 def test_metrics_expose_latency_breakdowns_with_safe_labels():
     metrics.observe_runtime_stat(
         "direct_reply_result",
