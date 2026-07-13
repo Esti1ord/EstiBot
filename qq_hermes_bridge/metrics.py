@@ -61,6 +61,8 @@ _LOW_CARDINALITY_LABELS = {
     "orchestrator_status",
     "false_refusal",
     "mode",
+    "reason",
+    "action",
 }
 
 _DEFAULT_BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0)
@@ -80,6 +82,14 @@ _SEARCH_STOP_REASONS = frozenset({
 _SEARCH_ORCHESTRATOR_STATUSES = frozenset({
     "selected_v2", "v2_unavailable", "unknown",
 })
+_NATURALNESS_REASONS = frozenset({
+    "accepted", "empty", "report_framing", "assistant_meta", "excessive_list",
+    "excessive_paragraphs", "stacked_disclaimer", "silence_contract",
+    "recent_repetition", "detail_violation", "stance_violation", "guard_error", "unknown",
+})
+_NATURALNESS_ACTIONS = frozenset({"accept", "retry", "suppress", "unknown"})
+_NATURALNESS_STAGES = frozenset({"first", "retry", "proactive", "unknown"})
+_NATURALNESS_REPAIR_BUCKETS = frozenset({"none", "low", "moderate", "high", "unknown"})
 
 
 def parse_bool(value: Any, default: bool = False) -> bool:
@@ -503,6 +513,30 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
                 1,
                 component="model",
                 error_type=_sanitize_label_value(safe_fields.get("error") or "nonzero_returncode"),
+            )
+        return
+
+    if stat_name == "naturalness_guard":
+        _registry.counter(
+            "naturalness_guard_total",
+            "Deterministic naturalness outcomes by fixed reason and action.",
+            1,
+            reason=_enum_label(safe_fields.get("reason"), _NATURALNESS_REASONS),
+            action=_enum_label(safe_fields.get("action"), _NATURALNESS_ACTIONS),
+            stage=_enum_label(safe_fields.get("stage"), _NATURALNESS_STAGES),
+            status="accepted" if safe_fields.get("acceptable") is True else "flagged",
+        )
+        repair_bucket = _enum_label(
+            safe_fields.get("repair_rate_bucket"),
+            _NATURALNESS_REPAIR_BUCKETS,
+            default="none",
+        )
+        for bucket in sorted(_NATURALNESS_REPAIR_BUCKETS - {"unknown"}):
+            _registry.gauge(
+                "naturalness_repair_rate_bucket",
+                "Current naturalness repair-rate regression bucket.",
+                1.0 if repair_bucket == bucket else 0.0,
+                status=bucket,
             )
         return
 

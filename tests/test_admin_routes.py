@@ -708,3 +708,44 @@ def test_admin_state_session_rhythm_is_aggregate_only_without_topic_time_or_card
     assert "expires_at" not in rendered
     assert "capacity_eviction" not in rendered
     assert "invalid_clock" not in rendered
+
+
+def test_admin_state_naturalness_guard_is_aggregate_only():
+    bridge = load_bridge_module()
+    bridge._runtime_counters.update({
+        "naturalness_first_pass_accepted": 20,
+        "naturalness_retry": 2,
+        "naturalness_retry_success": 1,
+        "naturalness_retry_failure": 1,
+        "naturalness_proactive_suppressed": 3,
+    })
+    bridge._naturalness_guard_state.update({
+        "last_reason": "report_framing",
+        "last_action": "retry",
+    })
+    summary = bridge.build_admin_state()["naturalness_guard"]
+
+    assert summary["enabled"] is True
+    assert summary["last_reason"] == "report_framing"
+    assert summary["last_action"] == "retry"
+    assert summary["first_pass_accepted_count"] == 20
+    assert summary["retry_count"] == 2
+    assert summary["retry_success_count"] == 1
+    assert summary["retry_failure_count"] == 1
+    assert summary["proactive_suppressed_count"] == 3
+    assert summary["repair_rate_bucket"] == "moderate"
+    assert summary["content_hidden"] is True
+    assert summary["prompt_hidden"] is True
+    assert summary["reply_hidden"] is True
+
+
+def test_naturalness_repair_bucket_counts_every_first_pass_repair_not_only_successes():
+    bridge = load_bridge_module()
+    bridge._runtime_counters.update({
+        "naturalness_first_pass_accepted": 90,
+        "naturalness_retry": 10,
+        "naturalness_retry_success": 0,
+        "naturalness_retry_failure": 10,
+    })
+
+    assert bridge._naturalness_repair_rate_bucket() == "high"

@@ -432,3 +432,25 @@ def test_bridge_metrics_endpoint_can_be_disabled():
         asyncio.run(bridge.prometheus_metrics())
 
     assert exc.value.status_code == 404
+
+
+def test_naturalness_metrics_expose_only_fixed_reason_action_and_repair_bucket():
+    metrics.observe_runtime_stat(
+        "naturalness_guard",
+        {
+            "reason": "report_framing",
+            "action": "retry",
+            "stage": "first",
+            "acceptable": False,
+            "repair_rate_bucket": "low",
+            "prompt": "PRIVATE PROMPT",
+            "reply": "PRIVATE REPLY",
+        },
+    )
+    rendered = metrics.generate_latest()
+    assert "qq_hermes_naturalness_guard_total" in rendered
+    assert 'reason="report_framing"' in rendered
+    assert 'action="retry"' in rendered
+    assert 'stage="first"' in rendered
+    assert 'qq_hermes_naturalness_repair_rate_bucket{status="low"} 1' in rendered
+    assert "PRIVATE" not in rendered

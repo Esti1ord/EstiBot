@@ -20,6 +20,7 @@ import time
 import threading
 from collections import deque
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -107,6 +108,7 @@ MAX_PROMPT_CHARS = int(os.getenv("MAX_PROMPT_CHARS", "3500"))
 DIRECT_PROMPT_PROFILE = prompt_service.normalize_direct_prompt_profile(os.getenv("DIRECT_PROMPT_PROFILE", "fast"))
 PROMPT_RENDERER = prompt_service.normalize_prompt_renderer(os.getenv("PROMPT_RENDERER", "social_v2"))
 REPLY_STRATEGY = prompt_service.normalize_reply_strategy(os.getenv("REPLY_STRATEGY", "reply_brief"))
+NATURALNESS_GUARD_ENABLED = config_utils.parse_bool(os.getenv("NATURALNESS_GUARD_ENABLED", "true"))
 DIRECT_PROMPT_TOTAL_BUDGET_CHARS = max(0, int(os.getenv("DIRECT_PROMPT_TOTAL_BUDGET_CHARS", "6500")))
 MODEL_TIMEOUT_SECONDS = int(os.getenv("MODEL_TIMEOUT_SECONDS", "180"))
 DIRECT_MODEL_TIMEOUT_SECONDS = MODEL_ROUTING_CONFIG.direct_timeout_seconds
@@ -412,6 +414,14 @@ _outbound_inflight_by_group: dict[int, set[str]] = {}
 _runtime_started_at = time.time()
 _last_runtime_summary_at = _runtime_started_at
 _runtime_counters: dict[str, int] = {}
+_naturalness_guard_state: dict[str, str] = {
+    "last_reason": "accepted",
+    "last_action": "accept",
+}
+_direct_provider_attempts_remaining: ContextVar[int | None] = ContextVar(
+    "direct_provider_attempts_remaining",
+    default=None,
+)
 _interaction_started_at: dict[str, float] = {}
 _interaction_order: deque[str] = deque(maxlen=max(1, PERF_OBS_MAX_INTERACTIONS))
 _ocr_result_cache: dict[str, tuple[float, media.MediaRecognition]] = {}
@@ -2746,9 +2756,24 @@ def build_prompt(
     else:
         rendered = commands.build_rendered_chat_prompt(**prompt_kwargs)
     log_prompt_render("direct", group_id, rendered)
+    if not NATURALNESS_GUARD_ENABLED:
+        if isinstance(rendered, prompt_envelope.RenderedPromptEnvelope):
+            return generation_service.StructuredPromptText(rendered.compatibility_text, rendered.messages)
+        return rendered.text
+    naturalness_context = naturalness_context_for_reply(
+        route="direct",
+        brief=reply_brief,
+        group_id=group_id,
+        current_text=clipped,
+        serious_clamp=session_resolution.serious_clamp,
+    )
     if isinstance(rendered, prompt_envelope.RenderedPromptEnvelope):
-        return generation_service.StructuredPromptText(rendered.compatibility_text, rendered.messages)
-    return rendered.text
+        return attach_naturalness_context(
+            rendered.compatibility_text,
+            messages=rendered.messages,
+            context=naturalness_context,
+        )
+    return attach_naturalness_context(rendered.text, context=naturalness_context)
 
 
 async def orchestrate_search(group_id: int, user_text: str, *, route: str) -> dict[str, Any]:
@@ -2921,9 +2946,31 @@ def build_proactive_prompt(
     else:
         rendered = commands.build_rendered_proactive_prompt(**prompt_kwargs)
     log_prompt_render("proactive", group_id, rendered)
+    if not NATURALNESS_GUARD_ENABLED:
+        if isinstance(rendered, prompt_envelope.RenderedPromptEnvelope):
+            return generation_service.StructuredPromptText(rendered.compatibility_text, rendered.messages)
+        return rendered.text
+    effective_brief = (
+        session_resolution.brief
+        if session_resolution is not None
+        else (reply_decision.brief if reply_decision is not None else None)
+    )
+    if effective_brief is None:
+        return ""
+    naturalness_context = naturalness_context_for_reply(
+        route="proactive",
+        brief=effective_brief,
+        group_id=group_id,
+        current_text=message_to_text(event.get("message"), include_at=False),
+        serious_clamp=session_resolution.serious_clamp if session_resolution is not None else False,
+    )
     if isinstance(rendered, prompt_envelope.RenderedPromptEnvelope):
-        return generation_service.StructuredPromptText(rendered.compatibility_text, rendered.messages)
-    return rendered.text
+        return attach_naturalness_context(
+            rendered.compatibility_text,
+            messages=rendered.messages,
+            context=naturalness_context,
+        )
+    return attach_naturalness_context(rendered.text, context=naturalness_context)
 
 
 def ocr_enabled_for_route(route: str) -> bool:
@@ -3623,6 +3670,56 @@ def recent_bot_reply_texts_for_group(group_id: int | None, limit: int = 8) -> li
     return texts
 
 
+_NATURALNESS_LIST_REQUEST_RE = re.compile(
+    r"(?:列(?:出|一下)|列表|清单|分点|分条|步骤|几点|有哪些|逐条|一二三)",
+    re.IGNORECASE,
+)
+_NATURALNESS_REPEAT_REQUEST_RE = re.compile(
+    r"(?:再说(?:一遍|一下)?|重复(?:一遍|一下)?|复述|刚才那句|原话再来)",
+    re.IGNORECASE,
+)
+
+
+def naturalness_context_for_reply(
+    *,
+    route: str,
+    brief: conversation_state.ReplyBrief,
+    group_id: int | None,
+    current_text: str = "",
+    serious_clamp: bool = False,
+) -> model_output.NaturalnessContext:
+    if type(brief) is not conversation_state.ReplyBrief:
+        raise TypeError("naturalness context requires ReplyBrief")
+    max_paragraphs = 3 if brief.detail is conversation_state.DetailLevel.SHORT_EXPLANATION else 1
+    if brief.fact_mode is conversation_state.FactMode.SEARCHED:
+        max_paragraphs = max(max_paragraphs, 2)
+    return model_output.NaturalnessContext(
+        route="proactive" if route == "proactive" else "direct",
+        mode=brief.mode.value,
+        detail=brief.detail.value,
+        stance=brief.stance.value,
+        fact_mode=brief.fact_mode.value,
+        list_allowed=bool(_NATURALNESS_LIST_REQUEST_RE.search(current_text[:300])),
+        max_paragraphs=max_paragraphs,
+        serious_clamp=bool(
+            serious_clamp
+            or brief.social_risk is conversation_state.SocialRisk.HIGH
+            or brief.stance is conversation_state.Stance.EMPATHETIC
+        ),
+        repetition_allowed=bool(_NATURALNESS_REPEAT_REQUEST_RE.search(current_text[:300])),
+        recent_bot_outputs=tuple(recent_bot_reply_texts_for_group(group_id, limit=5)),
+    )
+
+
+def attach_naturalness_context(
+    rendered_text: str,
+    *,
+    messages: tuple[prompt_envelope.PromptMessage, ...] = (),
+    context: model_output.NaturalnessContext,
+) -> generation_service.StructuredPromptText:
+    return generation_service.StructuredPromptText(rendered_text, messages, context)
+
+
 def _proactive_output_repeats_recent_bot_wording(group_id: int | None, output: str) -> bool:
     return model_output.proactive_output_repeats_recent_bot_wording(
         output,
@@ -3652,12 +3749,27 @@ def run_proactive_reply(
         if not decision.should_send:
             return ""
         prompt_event["_conversation_reply_decision"] = decision
+    prompt = build_proactive_prompt(prompt_event, reasons, external_search_context=external_search_context)
     raw = generate_text_raw(
-        build_proactive_prompt(prompt_event, reasons, external_search_context=external_search_context),
+        prompt,
         group_id=group_id,
         use_context=False,
         purpose="proactive_reply",
     )
+    naturalness_context = (
+        naturalness_context_from_prompt(prompt, expected_route="proactive")
+        if NATURALNESS_GUARD_ENABLED
+        else None
+    )
+    if naturalness_context is not None:
+        assessment = assess_naturalness_safely(raw, naturalness_context)
+        if assessment is None:
+            increment_runtime_counter("naturalness_proactive_suppressed")
+            return ""
+        record_naturalness_guard(assessment, stage="proactive")
+        if not assessment.acceptable:
+            increment_runtime_counter("naturalness_proactive_suppressed")
+            return ""
     # 先检测是否需要沉默，再 finalize_reply，避免 finalize_reply 把空输出变成默认回复
     if _proactive_output_should_suppress(raw):
         return ""
@@ -3794,6 +3906,11 @@ def run_text_http_result(
     timeout_s: int | None = None,
     max_reply_chars: int | None = None,
 ) -> dict[str, Any]:
+    remaining_attempts = _direct_provider_attempts_remaining.get()
+    if remaining_attempts is not None:
+        if type(remaining_attempts) is not int or remaining_attempts <= 0:
+            return {"ok": False, "text": "", "reason": "attempt_budget_exhausted"}
+        _direct_provider_attempts_remaining.set(remaining_attempts - 1)
     effective_timeout_s = MODEL_TIMEOUT_SECONDS if timeout_s is None else max(1, int(timeout_s or MODEL_TIMEOUT_SECONDS))
     effective_max_reply_chars = MAX_REPLY_CHARS if max_reply_chars is None else max(1, int(max_reply_chars or MAX_REPLY_CHARS))
     start = time.monotonic()
@@ -4138,16 +4255,236 @@ def direct_retry_prompt(prompt: str) -> str:
     )
 
 
+def naturalness_context_from_prompt(
+    prompt: object,
+    *,
+    expected_route: str,
+) -> model_output.NaturalnessContext | None:
+    if type(prompt) is not generation_service.StructuredPromptText:
+        return None
+    context = prompt.naturalness_context
+    if context is None:
+        return None
+    fallback_route = "proactive" if expected_route == "proactive" else "direct"
+    if type(context) is not model_output.NaturalnessContext:
+        return model_output.NaturalnessContext(
+            route=fallback_route,
+            mode="proactive" if fallback_route == "proactive" else "answer",
+            detail="fragment" if fallback_route == "proactive" else "one_sentence",
+            stance="neutral",
+            fact_mode="local_context",
+        )
+    try:
+        copied = model_output.NaturalnessContext(
+            route=context.route,
+            mode=context.mode,
+            detail=context.detail,
+            stance=context.stance,
+            fact_mode=context.fact_mode,
+            list_allowed=context.list_allowed,
+            max_paragraphs=context.max_paragraphs,
+            serious_clamp=context.serious_clamp,
+            repetition_allowed=context.repetition_allowed,
+            recent_bot_outputs=context.recent_bot_outputs,
+        )
+    except (AttributeError, TypeError, ValueError):
+        return model_output.NaturalnessContext(
+            route=fallback_route,
+            mode="proactive" if fallback_route == "proactive" else "answer",
+            detail="fragment" if fallback_route == "proactive" else "one_sentence",
+            stance="neutral",
+            fact_mode="local_context",
+        )
+    if copied.route != fallback_route:
+        return model_output.NaturalnessContext(
+            route=fallback_route,
+            mode="proactive" if fallback_route == "proactive" else "answer",
+            detail="fragment" if fallback_route == "proactive" else "one_sentence",
+            stance="neutral",
+            fact_mode="local_context",
+        )
+    return copied
+
+
+def targeted_direct_retry_prompt(
+    prompt: str,
+    reason: model_output.NaturalnessReason,
+) -> str:
+    instruction = model_output.naturalness_retry_instruction(reason)
+    compatibility = f"{prompt}\n\n补充要求：{instruction}"
+    if type(prompt) is not generation_service.StructuredPromptText:
+        return compatibility
+    messages = prompt.messages
+    if messages:
+        user_index = next(
+            (index for index in range(len(messages) - 1, -1, -1) if messages[index].role == "user"),
+            None,
+        )
+        if user_index is not None:
+            current = messages[user_index]
+            replacement = prompt_envelope.PromptMessage("user", f"{current.content}\n\n补充要求：{instruction}")
+            messages = (*messages[:user_index], replacement, *messages[user_index + 1:])
+        elif len(messages) < 8:
+            messages = (*messages, prompt_envelope.PromptMessage("user", f"补充要求：{instruction}"))
+    return generation_service.StructuredPromptText(
+        compatibility,
+        messages,
+        prompt.naturalness_context,
+    )
+
+
+def _naturalness_repair_rate_bucket() -> str:
+    accepted = max(0, int(_runtime_counters.get("naturalness_first_pass_accepted", 0)))
+    repairs = max(0, int(_runtime_counters.get("naturalness_retry", 0)))
+    assessed = accepted + repairs
+    if assessed <= 0 or repairs <= 0:
+        return "none"
+    rate = repairs / assessed
+    if rate < 0.03:
+        return "low"
+    if rate < 0.10:
+        return "moderate"
+    return "high"
+
+
+def record_naturalness_guard(
+    assessment: model_output.NaturalnessAssessment,
+    *,
+    stage: str,
+) -> None:
+    _naturalness_guard_state["last_reason"] = assessment.reason.value
+    _naturalness_guard_state["last_action"] = assessment.action.value
+    emit_perf_stat(
+        "naturalness_guard",
+        reason=assessment.reason.value,
+        action=assessment.action.value,
+        stage=stage if stage in {"first", "retry", "proactive"} else "first",
+        acceptable=assessment.acceptable,
+        safe_to_finalize=assessment.safe_to_finalize,
+        repair_rate_bucket=_naturalness_repair_rate_bucket(),
+    )
+
+
+def assess_naturalness_safely(
+    output: object,
+    context: model_output.NaturalnessContext,
+) -> model_output.NaturalnessAssessment | None:
+    try:
+        return model_output.assess_naturalness(output, context)
+    except Exception:
+        increment_runtime_counter("naturalness_guard_error")
+        emit_perf_stat(
+            "naturalness_guard",
+            reason="guard_error",
+            action="suppress" if context.route == "proactive" else "accept",
+            stage="proactive" if context.route == "proactive" else "first",
+            acceptable=False,
+            safe_to_finalize=context.route == "direct",
+            repair_rate_bucket=_naturalness_repair_rate_bucket(),
+        )
+        return None
+
+
+def _failed_direct_generation(group_id: int | None, reason: str) -> dict[str, Any]:
+    fixed_reason = reason if reason in {"direct_model_empty", "direct_naturalness_failed"} else "direct_naturalness_failed"
+    reply = pick_template("model_error", str(group_id or ""))
+    log({"type": "direct_reply_generation_failed", "group_id": group_id, "reason": fixed_reason})
+    return {"ok": False, "generation_failed": True, "reason": fixed_reason, "reply": reply}
+
+
+def _finalized_candidate_passes_guard(
+    output: object,
+    context: model_output.NaturalnessContext,
+) -> str:
+    if type(output) is not str or not output.strip():
+        return ""
+    finalized = finalize_direct_reply(output)
+    if not finalized:
+        return ""
+    try:
+        assessment = model_output.assess_naturalness(finalized, context)
+    except Exception:
+        return ""
+    return finalized if assessment.acceptable else ""
+
+
 def generate_direct_reply(prompt: str, group_id: int | None = None, *, strong: bool = False) -> dict[str, Any]:
-    raw = generate_direct_text_raw(prompt, group_id, purpose="direct_reply", strong=strong)
-    if not raw:
-        log({"type": "direct_reply_empty_retry", "group_id": group_id, "retry_use_context": False})
-        raw = generate_direct_text_raw(direct_retry_prompt(prompt), group_id, use_context=False, purpose="direct_reply_retry", strong=strong)
-    if not raw:
-        reply = pick_template("model_error", str(group_id or ""))
-        log({"type": "direct_reply_generation_failed", "group_id": group_id, "reason": "direct_model_empty"})
-        return {"ok": False, "generation_failed": True, "reason": "direct_model_empty", "reply": reply}
-    return {"ok": True, "generation_failed": False, "reply": finalize_direct_reply(raw)}
+    naturalness_context = (
+        naturalness_context_from_prompt(prompt, expected_route="direct")
+        if NATURALNESS_GUARD_ENABLED
+        else None
+    )
+    if naturalness_context is None:
+        raw = generate_direct_text_raw(prompt, group_id, purpose="direct_reply", strong=strong)
+        if not raw:
+            log({"type": "direct_reply_empty_retry", "group_id": group_id, "retry_use_context": False})
+            raw = generate_direct_text_raw(direct_retry_prompt(prompt), group_id, use_context=False, purpose="direct_reply_retry", strong=strong)
+        if not raw:
+            return _failed_direct_generation(group_id, "direct_model_empty")
+        return {"ok": True, "generation_failed": False, "reply": finalize_direct_reply(raw)}
+
+    budget_token = _direct_provider_attempts_remaining.set(2)
+    try:
+        raw = generate_direct_text_raw(prompt, group_id, purpose="direct_reply", strong=strong)
+        first = assess_naturalness_safely(raw, naturalness_context)
+        if first is None:
+            if model_output.output_safe_when_guard_unavailable(raw):
+                return {"ok": True, "generation_failed": False, "reply": finalize_direct_reply(raw)}
+            return _failed_direct_generation(
+                group_id,
+                "direct_model_empty" if not raw else "direct_naturalness_failed",
+            )
+        if first.acceptable:
+            increment_runtime_counter("naturalness_first_pass_accepted")
+            record_naturalness_guard(first, stage="first")
+            return {"ok": True, "generation_failed": False, "reply": finalize_direct_reply(raw)}
+
+        increment_runtime_counter("naturalness_retry")
+        record_naturalness_guard(first, stage="first")
+        log({
+            "type": "direct_reply_naturalness_retry",
+            "group_id": group_id,
+            "reason": first.reason.value,
+            "retry_use_context": False,
+        })
+        retry_prompt = targeted_direct_retry_prompt(prompt, first.reason)
+        retry_raw = generate_direct_text_raw(
+            retry_prompt,
+            group_id,
+            use_context=False,
+            purpose="direct_reply_retry",
+            strong=strong,
+        )
+        second = assess_naturalness_safely(retry_raw, naturalness_context)
+        if second is None:
+            increment_runtime_counter("naturalness_retry_failure")
+            if model_output.output_safe_when_guard_unavailable(retry_raw):
+                return {"ok": True, "generation_failed": False, "reply": finalize_direct_reply(retry_raw)}
+            return _failed_direct_generation(
+                group_id,
+                "direct_model_empty"
+                if first.reason is model_output.NaturalnessReason.EMPTY and not retry_raw
+                else "direct_naturalness_failed",
+            )
+        if second.acceptable:
+            increment_runtime_counter("naturalness_retry_success")
+            record_naturalness_guard(second, stage="retry")
+            return {"ok": True, "generation_failed": False, "reply": finalize_direct_reply(retry_raw)}
+
+        increment_runtime_counter("naturalness_retry_failure")
+        record_naturalness_guard(second, stage="retry")
+        if second.safe_to_finalize:
+            finalized = _finalized_candidate_passes_guard(retry_raw, naturalness_context)
+            if finalized:
+                return {"ok": True, "generation_failed": False, "reply": finalized}
+        return _failed_direct_generation(
+            group_id,
+            "direct_model_empty"
+            if first.reason is model_output.NaturalnessReason.EMPTY and not retry_raw
+            else "direct_naturalness_failed",
+        )
+    finally:
+        _direct_provider_attempts_remaining.reset(budget_token)
 
 
 def direct_failure_notice_for_event(event: dict[str, Any]) -> str:
@@ -5486,6 +5823,28 @@ def _admin_session_rhythm_summary_for_group(group_id: int) -> dict[str, Any]:
         }
 
 
+def _admin_naturalness_guard_summary() -> dict[str, Any]:
+    reasons = {item.value for item in model_output.NaturalnessReason}
+    actions = {item.value for item in model_output.NaturalnessAction}
+    last_reason = _naturalness_guard_state.get("last_reason")
+    last_action = _naturalness_guard_state.get("last_action")
+    return {
+        "enabled": NATURALNESS_GUARD_ENABLED,
+        "last_reason": last_reason if last_reason in reasons else "guard_error",
+        "last_action": last_action if last_action in actions else "suppress",
+        "first_pass_accepted_count": max(0, int(_runtime_counters.get("naturalness_first_pass_accepted", 0))),
+        "retry_count": max(0, int(_runtime_counters.get("naturalness_retry", 0))),
+        "retry_success_count": max(0, int(_runtime_counters.get("naturalness_retry_success", 0))),
+        "retry_failure_count": max(0, int(_runtime_counters.get("naturalness_retry_failure", 0))),
+        "proactive_suppressed_count": max(0, int(_runtime_counters.get("naturalness_proactive_suppressed", 0))),
+        "guard_error_count": max(0, int(_runtime_counters.get("naturalness_guard_error", 0))),
+        "repair_rate_bucket": _naturalness_repair_rate_bucket(),
+        "content_hidden": True,
+        "prompt_hidden": True,
+        "reply_hidden": True,
+    }
+
+
 def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
     selected_group_id = group_id if group_id is not None else TARGET_GROUP_ID
     now = time.time()
@@ -5632,6 +5991,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         "memory_management": _admin_memory_summary_for_group(selected_group_id),
         "style_learning": _admin_style_learning_summary_for_group(selected_group_id),
         "session_rhythm": _admin_session_rhythm_summary_for_group(selected_group_id),
+        "naturalness_guard": _admin_naturalness_guard_summary(),
         "context_composition": prompt_composition,
         "prompt_composition": prompt_composition,
         "safety": {

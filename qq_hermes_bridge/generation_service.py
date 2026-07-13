@@ -5,6 +5,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Literal
 
+from . import model_output
 from .prompt_envelope import PromptMessage
 
 
@@ -16,8 +17,14 @@ class StructuredPromptText(str):
     """String-compatible prompt carrying optional structured provider roles."""
 
     messages: tuple[PromptMessage, ...]
+    naturalness_context: model_output.NaturalnessContext | None
 
-    def __new__(cls, compatibility_prompt: str, messages: tuple[PromptMessage, ...]):
+    def __new__(
+        cls,
+        compatibility_prompt: str,
+        messages: tuple[PromptMessage, ...],
+        naturalness_context: model_output.NaturalnessContext | None = None,
+    ):
         if type(compatibility_prompt) is not str:
             raise TypeError("structured compatibility prompt must be text")
         if type(messages) not in {tuple, list}:
@@ -25,18 +32,25 @@ class StructuredPromptText(str):
         copied = tuple(messages)
         if len(copied) > 8 or not all(type(message) is PromptMessage for message in copied):
             raise TypeError("structured messages contain invalid values")
+        if naturalness_context is not None and type(naturalness_context) is not model_output.NaturalnessContext:
+            raise TypeError("invalid structured prompt naturalness context")
         value = str.__new__(cls, compatibility_prompt)
         object.__setattr__(value, "messages", copied)
+        object.__setattr__(value, "naturalness_context", naturalness_context)
         return value
 
     def __setattr__(self, name: str, value: object) -> None:
         raise AttributeError("structured prompt is immutable")
 
-    def __reduce_ex__(self, protocol: int) -> tuple[object, tuple[str, tuple[PromptMessage, ...]]]:
-        return type(self), (str(self), self.messages)
+    def __reduce_ex__(self, protocol: int) -> tuple[object, tuple[str, tuple[PromptMessage, ...], model_output.NaturalnessContext | None]]:
+        return type(self), (str(self), self.messages, self.naturalness_context)
 
     def __repr__(self) -> str:
-        return f"StructuredPromptText(char_count={len(self)}, message_count={len(self.messages)})"
+        return (
+            "StructuredPromptText("
+            f"char_count={len(self)}, message_count={len(self.messages)}, "
+            f"naturalness_context={self.naturalness_context is not None})"
+        )
 
 
 @dataclass(frozen=True)

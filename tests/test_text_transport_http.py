@@ -288,6 +288,37 @@ def test_strict_http_direct_empty_output_retry_stays_on_http(monkeypatch):
     assert "上一轮直接回复生成了空内容" in prompts[1]
 
 
+def test_naturalness_direct_budget_caps_primary_fallback_and_retry_at_two_provider_calls(monkeypatch):
+    bridge = load_bridge_module()
+    configure_http_routes(bridge)
+    monkeypatch.setenv("PRIMARY_TEST_KEY", "configured")
+    monkeypatch.setenv("FALLBACK_TEST_KEY", "configured")
+    calls = []
+
+    def fake_client(_prompt, **kwargs):
+        calls.append(kwargs["model"])
+        if kwargs["model"] == "primary-model":
+            return {"ok": False, "text": "", "reason": "empty_output"}
+        return {"ok": True, "text": "根据搜索结果，以下是详细分析", "reason": ""}
+
+    monkeypatch.setattr(bridge.model_client, "run_openai_compatible_chat_completion", fake_client)
+    context = bridge.model_output.NaturalnessContext(
+        route="direct",
+        mode="answer",
+        detail="one_sentence",
+        stance="direct",
+        fact_mode="searched",
+        max_paragraphs=2,
+    )
+    prompt = bridge.generation_service.StructuredPromptText("safe prompt", (), context)
+
+    result = bridge.generate_direct_reply(prompt, group_id=1079839771)
+
+    assert calls == ["primary-model", "fallback-model"]
+    assert result["generation_failed"] is True
+    assert result["reason"] == "direct_naturalness_failed"
+
+
 def test_missing_http_config_does_not_enable_another_transport(monkeypatch):
     bridge = load_bridge_module()
     configure_http_routes(bridge)

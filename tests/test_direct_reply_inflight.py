@@ -671,6 +671,184 @@ def test_direct_reply_empty_first_output_retries_without_context(monkeypatch):
     assert sent == [(975688631, "[CQ:reply,id=304]重试后回答")]
 
 
+def test_naturalness_guard_retries_report_once_with_targeted_instruction(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    calls = []
+    outputs = iter(["根据搜索结果，结论如下：今天照常上课", "今天照常上课"])
+
+    prompt = bridge.build_prompt(make_at_event(text="Esti 今天上课吗"), "今天上课吗")
+
+    def fake_generate(prompt_value, group_id=None, **kwargs):
+        calls.append((prompt_value, kwargs))
+        return next(outputs)
+
+    monkeypatch.setattr(bridge, "generate_direct_text_raw", fake_generate)
+    result = bridge.generate_direct_reply(prompt, 975688631)
+
+    assert result["reply"] == "今天照常上课"
+    assert len(calls) == 2
+    assert str(prompt) in str(calls[1][0])
+    assert "不要标题、来源汇报或报告式开场" in str(calls[1][0])
+    assert calls[1][1]["purpose"] == "direct_reply_retry"
+    assert calls[1][1]["use_context"] is False
+
+
+def test_naturalness_guard_combines_empty_and_soft_retry_budget(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    outputs = iter(["", "根据搜索结果，今天照常上课"])
+    calls = []
+    prompt = bridge.build_prompt(make_at_event(text="Esti 今天上课吗"), "今天上课吗")
+
+    def fake_generate(*args, **kwargs):
+        calls.append((args, kwargs))
+        return next(outputs)
+
+    monkeypatch.setattr(bridge, "generate_direct_text_raw", fake_generate)
+    result = bridge.generate_direct_reply(prompt, 975688631)
+
+    assert len(calls) == 2
+    assert result["generation_failed"] is True
+    assert result["reason"] == "direct_naturalness_failed"
+    assert "根据搜索结果" not in result["reply"]
+
+
+def test_second_soft_failure_is_sent_only_if_hard_cleanup_resolves_it(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    outputs = iter(["以下是详细分析：先重启", "先重启。\n\n再看日志。"])
+    prompt = bridge.build_prompt(make_at_event(text="Esti 回一句"), "回一句")
+
+    monkeypatch.setattr(bridge, "generate_direct_text_raw", lambda *args, **kwargs: next(outputs))
+    result = bridge.generate_direct_reply(prompt, 975688631)
+
+    assert result["generation_failed"] is False
+    assert result["reply"] == "先重启。 再看日志。"
+
+
+def test_second_assistant_meta_output_is_never_returned(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    calls = []
+    outputs = iter(["作为一个 AI，我先说明一下", "我的回答如下：作为语言模型我不能判断"])
+    prompt = bridge.build_prompt(make_at_event(text="Esti 回一句"), "回一句")
+
+    monkeypatch.setattr(
+        bridge,
+        "generate_direct_text_raw",
+        lambda *args, **kwargs: calls.append((args, kwargs)) or next(outputs),
+    )
+    result = bridge.generate_direct_reply(prompt, 975688631)
+
+    assert len(calls) == 2
+    assert result["generation_failed"] is True
+    assert result["reason"] == "direct_naturalness_failed"
+    assert "语言模型" not in result["reply"]
+    assert "作为一个 AI" not in result["reply"]
+
+
+def test_naturalness_guard_exception_keeps_bounded_direct_answer(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    prompt = bridge.build_prompt(make_at_event(text="Esti 回一句"), "回一句")
+    calls = []
+    monkeypatch.setattr(bridge, "generate_direct_text_raw", lambda *args, **kwargs: calls.append(1) or "正常回答")
+    monkeypatch.setattr(bridge.model_output, "assess_naturalness", lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("PRIVATE")))
+
+    result = bridge.generate_direct_reply(prompt, 975688631)
+
+    assert result["reply"] == "正常回答"
+    assert calls == [1]
+
+
+def test_naturalness_guard_off_is_exact_phase6_call_behavior(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.NATURALNESS_GUARD_ENABLED = False
+    prompt = bridge.build_prompt(make_at_event(text="Esti 今天上课吗"), "今天上课吗")
+    calls = []
+    outputs = iter(["", "根据搜索结果，结论如下：今天照常上课"])
+
+    def fake_generate(prompt_value, group_id=None, **kwargs):
+        calls.append((prompt_value, kwargs))
+        return next(outputs)
+
+    monkeypatch.setattr(bridge, "generate_direct_text_raw", fake_generate)
+    result = bridge.generate_direct_reply(prompt, 975688631)
+
+    assert len(calls) == 2
+    assert calls[1][1]["purpose"] == "direct_reply_retry"
+    assert calls[1][1]["use_context"] is False
+    assert str(calls[1][0]) == bridge.direct_retry_prompt(str(prompt))
+    assert result["reply"] == "根据搜索结果，结论如下：今天照常上课"
+
+
+def test_naturalness_guard_off_restores_phase6_prompt_transport_shapes():
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.NATURALNESS_GUARD_ENABLED = False
+    event = make_at_event(text="Esti 回一句")
+
+    bridge.PROMPT_RENDERER = "legacy"
+    legacy = bridge.build_prompt(event, "回一句")
+    assert type(legacy) is str
+
+    bridge.PROMPT_RENDERER = "social_v2"
+    structured = bridge.build_prompt(event, "回一句")
+    assert type(structured) is bridge.generation_service.StructuredPromptText
+    assert structured.naturalness_context is None
+
+
+def test_all_renderers_attach_context_without_rendering_guard_diagnostics():
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    event = make_at_event(text="Esti 请列出三个步骤")
+
+    for renderer in ("legacy", "envelope", "social_v2"):
+        bridge.PROMPT_RENDERER = renderer
+        prompt = bridge.build_prompt(event, "请列出三个步骤")
+        assert type(prompt) is bridge.generation_service.StructuredPromptText
+        assert prompt.naturalness_context.route == "direct"
+        assert prompt.naturalness_context.list_allowed is True
+        assert "recent_bot_output_count" not in str(prompt)
+
+
+def test_targeted_retry_preserves_transport_and_adds_one_fixed_instruction_per_shape():
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.PROMPT_RENDERER = "social_v2"
+    prompt = bridge.build_prompt(make_at_event(text="Esti 回一句"), "回一句")
+    original_messages = prompt.messages
+    instruction = bridge.model_output.naturalness_retry_instruction(
+        bridge.model_output.NaturalnessReason.REPORT_FRAMING,
+    )
+
+    retry = bridge.targeted_direct_retry_prompt(
+        prompt,
+        bridge.model_output.NaturalnessReason.REPORT_FRAMING,
+    )
+
+    assert str(retry).count(instruction) == 1
+    assert sum(message.content.count(instruction) for message in retry.messages) == 1
+    assert prompt.messages == original_messages
+    assert retry.naturalness_context == prompt.naturalness_context
+    assert "分数" not in str(retry)
+    assert "自我审查" not in str(retry)
+
+
+def test_hostile_transport_context_is_reconstructed_to_fixed_direct_context():
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    prompt = bridge.build_prompt(make_at_event(text="Esti 回一句"), "回一句")
+    object.__setattr__(prompt.naturalness_context, "route", "proactive")
+    copied = bridge.naturalness_context_from_prompt(prompt, expected_route="direct")
+
+    assert copied.route == "direct"
+    assert copied.mode == "answer"
+    assert copied.recent_bot_outputs == ()
+
+
 def test_direct_reply_fallback_like_successful_output_is_not_suppressed(monkeypatch):
     bridge = load_bridge_module()
     configure_bridge(bridge)

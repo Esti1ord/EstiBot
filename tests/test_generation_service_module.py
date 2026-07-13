@@ -1,4 +1,4 @@
-from qq_hermes_bridge import generation_service
+from qq_hermes_bridge import generation_service, model_output
 from qq_hermes_bridge.prompt_envelope import PromptMessage
 
 
@@ -96,6 +96,33 @@ def test_structured_prompt_text_remains_string_compatible_without_repr_leakage()
         assert str(copied) == str(prompt)
         assert copied.messages == prompt.messages
         assert copied is not prompt
+
+
+def test_structured_prompt_carries_private_naturalness_context_safely():
+    import copy
+    import pickle
+
+    private = "PRIVATE_RECENT_OUTPUT"
+    context = model_output.NaturalnessContext(
+        route="direct",
+        mode="answer",
+        detail="one_sentence",
+        stance="direct",
+        fact_mode="local_context",
+        recent_bot_outputs=(private,),
+    )
+    prompt = generation_service.StructuredPromptText("same bytes", (), context)
+
+    assert str(prompt) == "same bytes"
+    assert prompt.naturalness_context == context
+    assert private not in repr(prompt)
+    for copied in (copy.copy(prompt), copy.deepcopy(prompt), pickle.loads(pickle.dumps(prompt))):
+        assert str(copied) == "same bytes"
+        assert copied.naturalness_context == context
+
+    import pytest
+    with pytest.raises(TypeError, match="naturalness context"):
+        generation_service.StructuredPromptText("safe", (), {"route": "direct"})
 
 
 def test_structured_generation_contract_rejects_hostile_or_untyped_message_containers():

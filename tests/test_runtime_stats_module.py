@@ -440,3 +440,39 @@ def test_search_result_jsonl_drops_group_identifiers_but_keeps_quality_fields():
         "assessment_status": "sufficient",
         "duration_ms": 120,
     }
+
+
+def test_naturalness_guard_stats_keep_only_fixed_content_safe_fields():
+    stat = runtime_stats.sanitize_stat_fields(
+        "naturalness_guard",
+        {
+            "reason": "report_framing",
+            "action": "retry",
+            "stage": "first",
+            "acceptable": False,
+            "safe_to_finalize": True,
+            "repair_rate_bucket": "low",
+            "prompt": "PRIVATE PROMPT",
+            "reply": "PRIVATE REPLY",
+            "error": "PRIVATE ERROR",
+        },
+    )
+    assert stat == {
+        "type": "runtime_stat",
+        "stat": "naturalness_guard",
+        "reason": "report_framing",
+        "action": "retry",
+        "stage": "first",
+        "acceptable": False,
+        "safe_to_finalize": True,
+        "repair_rate_bucket": "low",
+    }
+    assert "PRIVATE" not in repr(stat)
+
+    hostile = runtime_stats.sanitize_stat_fields(
+        "naturalness_guard",
+        {"reason": "PRIVATE OUTPUT", "action": "https://private.test", "stage": object()},
+    )
+    assert hostile["reason"] == "unknown"
+    assert hostile["action"] == "unknown"
+    assert hostile["stage"] == "unknown"

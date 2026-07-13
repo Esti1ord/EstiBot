@@ -707,6 +707,39 @@ def test_proactive_reply_treats_silence_rationale_as_silent(monkeypatch):
     assert reply == ""
 
 
+def test_proactive_naturalness_failure_is_suppressed_without_retry(monkeypatch):
+    bridge = load_bridge_module()
+    configure_proactive(bridge)
+    calls = []
+    monkeypatch.setattr(
+        bridge,
+        "generate_text_raw",
+        lambda *args, **kwargs: calls.append((args, kwargs)) or "根据搜索结果，以下是详细分析",
+    )
+
+    reply = bridge.run_proactive_reply(make_event(text="普通热闹消息"), ["burst"])
+
+    assert reply == ""
+    assert len(calls) == 1
+
+
+def test_proactive_naturalness_guard_off_restores_phase6_output(monkeypatch):
+    bridge = load_bridge_module()
+    configure_proactive(bridge)
+    bridge.NATURALNESS_GUARD_ENABLED = False
+    calls = []
+    monkeypatch.setattr(
+        bridge,
+        "generate_text_raw",
+        lambda *args, **kwargs: calls.append((args, kwargs)) or "根据搜索结果，以下是详细分析",
+    )
+
+    reply = bridge.run_proactive_reply(make_event(text="普通热闹消息"), ["burst"])
+
+    assert reply == "根据搜索结果，以下是详细分析"
+    assert len(calls) == 1
+
+
 def test_proactive_reply_repeated_recent_bot_wording_is_silent(monkeypatch):
     bridge = load_bridge_module()
     configure_proactive(bridge)

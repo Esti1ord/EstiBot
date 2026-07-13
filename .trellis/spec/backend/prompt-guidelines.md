@@ -402,6 +402,45 @@ proactive observation tests, social compiler rollback/precedence, admin/metrics,
 session replay against a real neutral resolver, all prior replays/evaluators, no-
 persistence/static-import scans, and full suite.
 
+## Deterministic naturalness guard
+
+- `NaturalnessContext`/assessment contracts are immutable, repr-safe fixed route/
+  ReplyBrief/detail/stance/fact/list/paragraph plus bounded private recent-bot data.
+  Structured and legacy-compatible prompt transports carry the typed context
+  without parsing prompt prose or changing provider message/compatibility bytes.
+- Hard CQ/search artifact/trace/URL/cap/finalization remains owned by existing
+  deterministic output code. The soft guard detects fixed report/source/provider
+  narration, assistant/system/meta language, unrequested lists/paragraphs, stacked
+  disclaimers, silence-contract explanations, repetition, detail, and serious/
+  empathetic stance violations. It does not template-rewrite accepted normal text.
+- Contextual false-positive boundaries allow normal technical discussion of
+  prompts/providers, legitimate refusal to reveal system secrets, ordinary
+  “不需要回复” advice, requested lists, searched factual answers, URLs/code,
+  single natural uncertainty, normal punctuation, and mild medium-risk disagreement.
+- Direct generation has one real provider-attempt budget of two across primary,
+  fallback, first pass, empty retry, and naturalness retry. A primary failure plus
+  fallback consumes the budget; a soft-bad primary success leaves at most one
+  targeted retry. Phase-6 guard-off behavior is unchanged.
+- Retry instructions are fixed per reason and ask for sendable wording only; they
+  expose no score, rule list, self-critique, prompt/output content, or internal
+  machinery. There is never a third provider request.
+- A second failed output is deterministically hard-finalized and re-assessed. Send
+  it only when cleanup resolves the violation; otherwise use the existing direct
+  visible failure. Unsafe empty/meta/silence/control output is never returned.
+- Proactive uses at most one generation and suppresses naturalness/meta/repetition
+  failures. It never retries and preserves all pre-search/pre-model silence.
+- Guard exceptions reconstruct a fixed route-safe context. Direct retains only a
+  bounded candidate passing narrow hard-safe control/meta checks; proactive
+  suppresses. No exception/output text enters diagnostics.
+- `NATURALNESS_GUARD_ENABLED=false` restores exact Phase-6 prompt type/bytes,
+  purpose/use-context, empty retry, provider fallback, proactive, and failure
+  behavior.
+
+Required coverage includes pure guard/transport/copy/pickle/hostile tests, real
+provider-budget/fallback matrices, direct second-output policy, proactive no-retry,
+off rollback, search/trace/CQ/cap integration, admin/metrics/privacy, guard replay
+schema/action/mutations, all prior replays/evaluators, and full suite.
+
 ## Review checklist
 
 - [ ] Does the bridge decide and execute search without model tool/skill state?

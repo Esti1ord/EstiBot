@@ -284,6 +284,7 @@ class SessionResolution:
     brief: conversation_state.ReplyBrief
     card: SessionStyleCard
     proactive_block_reason: ProactiveBlockReason
+    serious_clamp: bool = False
 
     def __post_init__(self) -> None:
         if type(self.brief) is not conversation_state.ReplyBrief:
@@ -291,6 +292,7 @@ class SessionResolution:
         if type(self.card) is not SessionStyleCard:
             raise TypeError("session resolution card must be SessionStyleCard")
         _require_enum(self.proactive_block_reason, ProactiveBlockReason, "proactive block reason")
+        _require_bool(self.serious_clamp, "session resolution serious clamp")
 
     @property
     def proactive_allowed(self) -> bool:
@@ -692,17 +694,18 @@ def resolve_session_style(
     if explicit_detail is not None and type(explicit_detail) is not conversation_state.DetailLevel:
         raise TypeError("explicit detail must be DetailLevel")
     effective_brief = _adjust_brief_for_clamp(brief, state, explicit_detail)
+    serious = (
+        state.serious_sensitive_clamp
+        or state.emotional_temperature is EmotionalTemperature.HEATED
+        or brief.social_risk is conversation_state.SocialRisk.HIGH
+    )
     if not state.active:
         return SessionResolution(
             brief=effective_brief,
             card=SessionStyleCard(),
             proactive_block_reason=ProactiveBlockReason.NONE,
+            serious_clamp=serious,
         )
-    serious = (
-        state.serious_sensitive_clamp
-        or state.emotional_temperature is EmotionalTemperature.HEATED
-        or brief.social_risk is not conversation_state.SocialRisk.LOW
-    )
     block_reason = proactive_block_for_state(state)
     required_detail = (
         effective_brief.detail is conversation_state.DetailLevel.SHORT_EXPLANATION
@@ -748,6 +751,7 @@ def resolve_session_style(
         brief=effective_brief,
         card=card,
         proactive_block_reason=block_reason,
+        serious_clamp=serious,
     )
 
 

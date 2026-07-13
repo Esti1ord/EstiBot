@@ -111,6 +111,19 @@ SEARCH_RESULT_SAFE_FIELDS = frozenset({
     "followup_attempted", "source_count", "page_fetched_count", "duration_ms",
     "duration_bucket",
 })
+NATURALNESS_GUARD_SAFE_FIELDS = frozenset({
+    "reason", "action", "stage", "acceptable", "safe_to_finalize", "repair_rate_bucket",
+})
+NATURALNESS_GUARD_ENUMS = {
+    "reason": frozenset({
+        "accepted", "empty", "report_framing", "assistant_meta", "excessive_list",
+        "excessive_paragraphs", "stacked_disclaimer", "silence_contract",
+        "recent_repetition", "detail_violation", "stance_violation", "guard_error", "unknown",
+    }),
+    "action": frozenset({"accept", "retry", "suppress", "unknown"}),
+    "stage": frozenset({"first", "retry", "proactive", "unknown"}),
+    "repair_rate_bucket": frozenset({"none", "low", "moderate", "high", "unknown"}),
+}
 
 _IDENTIFIER_KEY_ALIASES = frozenset({
     "gid", "group", "groups", "groupno", "groupnumber", "groupid",
@@ -390,11 +403,13 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "web_search_reply_quality": SEARCH_REPLY_QUALITY_SAFE_FIELDS,
         "web_search_stage": SEARCH_STAGE_SAFE_FIELDS,
         "web_search_orchestration": SEARCH_ORCHESTRATION_SAFE_FIELDS,
+        "naturalness_guard": NATURALNESS_GUARD_SAFE_FIELDS,
     }
     enum_allowlists = {
         "web_search_reply_quality": SEARCH_REPLY_QUALITY_ENUMS,
         "web_search_stage": SEARCH_STAGE_ENUMS,
         "web_search_orchestration": SEARCH_ORCHESTRATION_ENUMS,
+        "naturalness_guard": NATURALNESS_GUARD_ENUMS,
     }
     for key, value in list(fields.items())[:80]:
         if type(key) is not str:
@@ -422,6 +437,9 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
             if clean_key in SEARCH_REPLY_QUALITY_BOOLEANS:
                 safe[clean_key] = value if isinstance(value, bool) else False
                 continue
+        if stat == "naturalness_guard" and clean_key in {"acceptable", "safe_to_finalize"}:
+            safe[clean_key] = value if type(value) is bool else False
+            continue
         if stat == "web_search_stage" and clean_key == "attempt_count":
             safe[clean_key] = _bounded_search_attempt_count(value)
             continue

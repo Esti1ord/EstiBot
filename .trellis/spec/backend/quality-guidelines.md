@@ -88,6 +88,19 @@ command or routing contract.
   tracker tests install isolated in-memory trackers/clocks explicitly and assert
   no SQLite/context/group-file writes.
 
+## Offline naturalness-guard replay
+
+- `tests/fixtures/naturalness_guard_replay.json` covers normal chat/technical/
+  searched/uncertain/list/code/URL/refusal cases and fixed failure families. Normal
+  acceptance and failure detection must both be `1.0`; normal-sample repair rate
+  must be `0`.
+- The evaluator validates fixed expected action/reason and rejects schema/action/
+  output mutations. Do not weight traffic to hide false positives or compute a
+  strawman repair rate.
+- Repair-rate telemetry is first-pass retries divided by all first-pass assessments
+  (`accepted + retry`), independent of retry success. Failed repairs must increase,
+  not decrease, the compiler-regression signal.
+
 ## JRRP fortune grading defaults
 
 - Built-in defaults cover: `天选之人=100`, `大吉=90..99`, `中吉=75..89`,

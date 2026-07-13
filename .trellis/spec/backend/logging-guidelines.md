@@ -60,6 +60,11 @@ handles, UUIDs, keys, or identifier values embedded in field names.
   participation/length/expressiveness/heat/emotion bands plus bounded reset/expiry/
   suppress counters only. Never emit group/topic opaque keys, topics, messages,
   names/IDs, timestamps/deltas, cards, preferences, prompts, or replies.
+- Naturalness-guard observability may expose fixed reason/action/stage, first-pass
+  accepted/retry/success/failure/proactive-suppress counts, provider-budget
+  exhaustion count, and repair-rate bucket only. Never emit prompt, draft/retry/
+  final reply, recent-bot text, targeted instruction text, model/provider identity,
+  exception, score, or context content.
 
 ---
 
