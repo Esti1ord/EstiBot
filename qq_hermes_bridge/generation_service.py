@@ -1,20 +1,93 @@
 """Provider-neutral text generation service contracts."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
 from typing import Any, Callable, Literal
+
+from .prompt_envelope import PromptMessage
 
 
 GenerationProfile = Literal["standard", "direct", "direct_strong"]
+_SAFE_PURPOSE_RE = re.compile(r"^[a-z][a-z0-9_]{0,79}$")
+
+
+class StructuredPromptText(str):
+    """String-compatible prompt carrying optional structured provider roles."""
+
+    messages: tuple[PromptMessage, ...]
+
+    def __new__(cls, compatibility_prompt: str, messages: tuple[PromptMessage, ...]):
+        if type(compatibility_prompt) is not str:
+            raise TypeError("structured compatibility prompt must be text")
+        if type(messages) not in {tuple, list}:
+            raise TypeError("structured messages must be a tuple or list")
+        copied = tuple(messages)
+        if len(copied) > 8 or not all(type(message) is PromptMessage for message in copied):
+            raise TypeError("structured messages contain invalid values")
+        value = str.__new__(cls, compatibility_prompt)
+        object.__setattr__(value, "messages", copied)
+        return value
+
+    def __setattr__(self, name: str, value: object) -> None:
+        raise AttributeError("structured prompt is immutable")
+
+    def __reduce_ex__(self, protocol: int) -> tuple[object, tuple[str, tuple[PromptMessage, ...]]]:
+        return type(self), (str(self), self.messages)
+
+    def __repr__(self) -> str:
+        return f"StructuredPromptText(char_count={len(self)}, message_count={len(self.messages)})"
 
 
 @dataclass(frozen=True)
 class GenerationRequest:
-    prompt: str
+    prompt: str = field(default="", repr=False)
+    messages: tuple[PromptMessage, ...] = ()
+    compatibility_prompt: str = field(default="", repr=False)
     group_id: int | None = None
     purpose: str = "unknown"
     use_context: bool = True
     profile: GenerationProfile = "standard"
+
+    def __post_init__(self) -> None:
+        if type(self.prompt) is not str or type(self.compatibility_prompt) is not str:
+            raise TypeError("generation prompts must be text")
+        if type(self.messages) not in {tuple, list}:
+            raise TypeError("generation messages must be a tuple or list")
+        messages = tuple(self.messages)
+        if len(messages) > 8 or not all(type(message) is PromptMessage for message in messages):
+            raise TypeError("generation messages must be PromptMessage values")
+        object.__setattr__(self, "messages", messages)
+        if not self.prompt and not self.messages and not self.compatibility_prompt:
+            raise ValueError("generation request requires prompt content")
+        if self.group_id is not None and type(self.group_id) is not int:
+            raise TypeError("generation group scope must be an integer")
+        if type(self.purpose) is not str or not _SAFE_PURPOSE_RE.fullmatch(self.purpose):
+            raise ValueError("invalid generation purpose")
+        if type(self.use_context) is not bool:
+            raise TypeError("generation context flag must be boolean")
+        if type(self.profile) is not str or self.profile not in {"standard", "direct", "direct_strong"}:
+            raise ValueError("invalid generation profile")
+
+    def legacy_prompt(self) -> str:
+        """Return the explicit safe single-message fallback for old adapters."""
+        if self.compatibility_prompt:
+            return self.compatibility_prompt
+        if self.prompt:
+            return self.prompt
+        return "\n\n".join(
+            f"## {message.role.upper()}\n{message.content}"
+            for message in self.messages
+        )
+
+    def __repr__(self) -> str:
+        return (
+            "GenerationRequest("
+            f"prompt_chars={len(self.prompt)}, message_count={len(self.messages)}, "
+            f"compatibility_prompt_chars={len(self.compatibility_prompt)}, "
+            f"group_id_set={self.group_id is not None}, purpose={self.purpose!r}, "
+            f"use_context={self.use_context!r}, profile={self.profile!r})"
+        )
 
 
 @dataclass(frozen=True)

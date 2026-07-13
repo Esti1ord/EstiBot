@@ -44,6 +44,13 @@ secret value is read only at call time. Canonical provider aliases are
 - `model_fallback_available()` suppresses fallback when the normalized model,
   provider, endpoint, and key-env identity equal the active route.
 - `run_model_fallback_result()` runs only after primary failure or empty output.
+- Provider-neutral structured `system`/`user` prompt messages must survive the
+  primary-to-fallback path unchanged. Providers/adapters without structured-role
+  support receive the immutable compatibility prompt; an empty message tuple
+  preserves the historical single-user-message request shape.
+- Structured prompt/message containers use exact typed immutable values. Reject
+  hostile or untyped containers without iterating conversion hooks, and keep
+  prompt contents out of repr, exceptions, logs, and model-call diagnostics.
 - Business code calls `generate_text*` or `generate_direct_text*`; do not add
   forwarding wrappers for removed historical call names.
 - Empty direct output receives one retry with `use_context=False`; a second

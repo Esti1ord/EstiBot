@@ -1,0 +1,7 @@
+{"file":"docs/group-chat-prompt-evolution-plan.md","reason":"Authoritative Phase 1 envelope, role, trust, equivalence, and rollback requirements."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Preserve search evidence, prompt trust, natural output, factuality, and metadata-only diagnostics contracts."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Preserve full offline evaluator, runtime, privacy, and regression gates."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Preserve provider compatibility and model fallback behavior when extending generation request contracts."}
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Place provider-neutral prompt and model contracts in canonical modules without growing runtime business logic."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Trace prompt data through runtime, prompt compiler, generation service, model client, diagnostics, and admin boundaries."}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Extend existing prompt/model request contracts instead of adding parallel direct/proactive implementations."}

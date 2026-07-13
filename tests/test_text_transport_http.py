@@ -191,6 +191,53 @@ def test_generate_text_result_routes_neutral_profiles(monkeypatch):
     ]
 
 
+def test_generate_text_result_uses_structured_roles_from_string_compatible_prompt(monkeypatch):
+    bridge = load_bridge_module()
+    calls = []
+    messages = (
+        bridge.prompt_envelope.PromptMessage(role="system", content="policy"),
+        bridge.prompt_envelope.PromptMessage(role="user", content="task"),
+    )
+    prompt = bridge.generation_service.StructuredPromptText("compatibility", messages)
+
+    monkeypatch.setattr(
+        bridge,
+        "_generate_standard_text_result",
+        lambda raw, group_id=None, **kwargs: calls.append((raw, group_id, kwargs))
+        or {"ok": True, "text": "ok", "reason": ""},
+    )
+
+    result = bridge.generate_text_result(prompt, 1)
+
+    assert result["ok"] is True
+    assert calls == [("compatibility", 1, {"messages": messages, "use_context": True, "purpose": "unknown"})]
+
+
+def test_structured_roles_and_compatibility_shape_survive_primary_fallback(monkeypatch):
+    bridge = load_bridge_module()
+    calls = []
+    messages = (
+        bridge.prompt_envelope.PromptMessage(role="system", content="policy"),
+        bridge.prompt_envelope.PromptMessage(role="user", content="task"),
+    )
+    prompt = bridge.generation_service.StructuredPromptText("single-message fallback", messages)
+    monkeypatch.setattr(bridge, "primary_text_http_config_for_group", lambda group_id: {"base_url": "primary"})
+    monkeypatch.setattr(
+        bridge,
+        "run_text_http_result",
+        lambda raw, **kwargs: calls.append((raw, kwargs))
+        or ({"ok": False, "text": "", "reason": "timeout"} if len(calls) == 1 else {"ok": True, "text": "ok", "reason": ""}),
+    )
+    monkeypatch.setattr(bridge, "fallback_text_http_config", lambda **kwargs: {"base_url": "fallback"})
+
+    result = bridge.generate_text_result(prompt, 1)
+
+    assert result["ok"] is True
+    assert len(calls) == 2
+    assert all(raw == "single-message fallback" for raw, _kwargs in calls)
+    assert all(call_kwargs["messages"] == messages for _raw, call_kwargs in calls)
+
+
 def test_neutral_apis_forward_profiles_and_context(monkeypatch):
     bridge = load_bridge_module()
     calls = []

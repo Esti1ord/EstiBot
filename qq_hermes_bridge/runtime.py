@@ -27,7 +27,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse
 from pydantic import BaseModel
 
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, events, generation_service, group_files, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, proactive, profiles, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, search_config, search_reply, self_learning, text_utils, user_controls, vision
+from qq_hermes_bridge import admin_memory, admin_view, app_helpers, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, events, generation_service, group_files, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, proactive, profiles, prompt_envelope, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, search_config, search_reply, self_learning, text_utils, user_controls, vision
 from qq_hermes_bridge.search import contracts as search_v2_contracts
 from qq_hermes_bridge.search import runtime as search_v2_runtime
 from qq_hermes_bridge.search import stack as search_v2_stack
@@ -102,6 +102,7 @@ PRIMARY_MODEL_PROVIDER_BY_GROUP = MODEL_ROUTING_CONFIG.provider_by_group
 REPLY_PREFIX = os.getenv("REPLY_PREFIX", "").strip()
 MAX_PROMPT_CHARS = int(os.getenv("MAX_PROMPT_CHARS", "3500"))
 DIRECT_PROMPT_PROFILE = prompt_service.normalize_direct_prompt_profile(os.getenv("DIRECT_PROMPT_PROFILE", "fast"))
+PROMPT_RENDERER = prompt_service.normalize_prompt_renderer(os.getenv("PROMPT_RENDERER", "legacy"))
 DIRECT_PROMPT_TOTAL_BUDGET_CHARS = max(0, int(os.getenv("DIRECT_PROMPT_TOTAL_BUDGET_CHARS", "6500")))
 MODEL_TIMEOUT_SECONDS = int(os.getenv("MODEL_TIMEOUT_SECONDS", "180"))
 DIRECT_MODEL_TIMEOUT_SECONDS = MODEL_ROUTING_CONFIG.direct_timeout_seconds
@@ -1634,11 +1635,28 @@ def prompt_render_diagnostics(kind: str, group_id: int | None, rendered: Any) ->
         sections.append(item)
         if section.truncated:
             truncated_sections.append(section.key)
+    if not sections:
+        for section in getattr(rendered, "diagnostics", ()):
+            item = {
+                "key": section.key,
+                "source": section.layer,
+                "priority": section.precedence,
+                "original_char_count": section.original_char_count,
+                "rendered_char_count": section.rendered_char_count,
+                "budget_chars": None,
+                "truncated": section.truncated,
+            }
+            sections.append(item)
+            if section.truncated:
+                truncated_sections.append(section.key)
+    rendered_text = getattr(rendered, "text", None)
+    if rendered_text is None:
+        rendered_text = getattr(rendered, "compatibility_text", "")
     return {
         "type": "prompt_rendered",
         "kind": kind,
         "group_id": group_id,
-        "char_count": getattr(rendered, "char_count", len(getattr(rendered, "text", ""))),
+        "char_count": getattr(rendered, "char_count", len(rendered_text)),
         "section_count": len(sections),
         "truncated_sections": truncated_sections,
         "profile": runtime_stats.normalize_label(getattr(rendered, "profile", "") or kind),
@@ -1675,7 +1693,7 @@ def build_prompt(
     group_id = group_id_from_event(event)
     clipped = user_text[:MAX_PROMPT_CHARS]
     people_file = group_people_file_for_prompt(group_id)
-    rendered = commands.build_rendered_chat_prompt(
+    prompt_kwargs = dict(
         group_id=group_id,
         date_context=current_date_context(),
         context_summaries=format_context_summaries(group_id),
@@ -1698,7 +1716,14 @@ def build_prompt(
         direct_prompt_profile=DIRECT_PROMPT_PROFILE,
         total_budget_chars=DIRECT_PROMPT_TOTAL_BUDGET_CHARS,
     )
+    rendered = (
+        prompt_service.build_rendered_chat_envelope(**prompt_kwargs)
+        if PROMPT_RENDERER == "envelope"
+        else commands.build_rendered_chat_prompt(**prompt_kwargs)
+    )
     log_prompt_render("direct", group_id, rendered)
+    if isinstance(rendered, prompt_envelope.RenderedPromptEnvelope):
+        return generation_service.StructuredPromptText(rendered.compatibility_text, rendered.messages)
     return rendered.text
 
 
@@ -1822,7 +1847,7 @@ def build_proactive_prompt(
     external_search_context: str = "状态：本次主动候选无需联网搜索。不要声称搜索过。",
 ) -> str:
     group_id = group_id_from_event(event)
-    rendered = commands.build_rendered_proactive_prompt(
+    prompt_kwargs = dict(
         group_id=group_id,
         date_context=current_date_context(),
         context_summaries=format_context_summaries(group_id),
@@ -1831,7 +1856,14 @@ def build_proactive_prompt(
         reasons=reasons,
         external_search_context=external_search_context,
     )
+    rendered = (
+        prompt_service.build_rendered_proactive_envelope(**prompt_kwargs)
+        if PROMPT_RENDERER == "envelope"
+        else commands.build_rendered_proactive_prompt(**prompt_kwargs)
+    )
     log_prompt_render("proactive", group_id, rendered)
+    if isinstance(rendered, prompt_envelope.RenderedPromptEnvelope):
+        return generation_service.StructuredPromptText(rendered.compatibility_text, rendered.messages)
     return rendered.text
 
 
@@ -2679,6 +2711,7 @@ def close_text_http_client() -> None:
 def run_text_http_result(
     prompt: str,
     *,
+    messages: tuple[prompt_envelope.PromptMessage, ...] = (),
     config: dict[str, str],
     group_id: int | None = None,
     purpose: str = "unknown",
@@ -2703,6 +2736,7 @@ def run_text_http_result(
     })
     result = model_client.run_openai_compatible_chat_completion(
         prompt,
+        messages=messages,
         base_url=config.get("base_url", ""),
         model=config.get("model", ""),
         api_key_env=config.get("api_key_env", ""),
@@ -2719,7 +2753,7 @@ def run_text_http_result(
         duration_ms=duration,
         ok=ok,
         error="" if ok else str(result.get("reason") or "unknown"),
-        input_chars=len(prompt),
+        input_chars=sum(len(item.content) for item in messages) if messages else len(prompt),
         output_len=len(str(result.get("text") or "")),
         timeout_s=effective_timeout_s,
         output_cap_chars=effective_max_reply_chars,
@@ -2774,6 +2808,7 @@ def run_model_fallback_result(
     prompt: str,
     group_id: int | None = None,
     *,
+    messages: tuple[prompt_envelope.PromptMessage, ...] = (),
     purpose: str = "unknown",
     primary_reason: str = "",
     active_model: str | None = None,
@@ -2797,6 +2832,7 @@ def run_model_fallback_result(
     if http_config is not None:
         result = run_text_http_result(
             prompt,
+            messages=messages,
             config=http_config,
             group_id=group_id,
             purpose=fallback_purpose,
@@ -2817,11 +2853,18 @@ def run_model_fallback_result(
     return result
 
 
-def _generate_standard_text_result(prompt: str, group_id: int | None = None, use_context: bool = True, purpose: str = "unknown") -> dict[str, Any]:
+def _generate_standard_text_result(
+    prompt: str,
+    group_id: int | None = None,
+    use_context: bool = True,
+    purpose: str = "unknown",
+    messages: tuple[prompt_envelope.PromptMessage, ...] = (),
+) -> dict[str, Any]:
     http_config = primary_text_http_config_for_group(group_id)
     if http_config is not None:
         primary = run_text_http_result(
             prompt,
+            messages=messages,
             config=http_config,
             group_id=group_id,
             purpose=purpose,
@@ -2830,7 +2873,13 @@ def _generate_standard_text_result(prompt: str, group_id: int | None = None, use
     else:
         primary = missing_text_http_config_result()
     if _model_result_needs_fallback(primary):
-        fallback = run_model_fallback_result(prompt, group_id, purpose=purpose, primary_reason=str(primary.get("reason") or "unknown"))
+        fallback = run_model_fallback_result(
+            prompt,
+            group_id,
+            messages=messages,
+            purpose=purpose,
+            primary_reason=str(primary.get("reason") or "unknown"),
+        )
         if fallback is not None:
             return fallback
     return primary
@@ -2840,6 +2889,7 @@ def _generate_direct_text_result(
     prompt: str,
     group_id: int | None = None,
     *,
+    messages: tuple[prompt_envelope.PromptMessage, ...] = (),
     use_context: bool = True,
     purpose: str = "direct_reply",
     strong: bool = False,
@@ -2850,6 +2900,7 @@ def _generate_direct_text_result(
     if http_config is not None:
         primary = run_text_http_result(
             prompt,
+            messages=messages,
             config=http_config,
             group_id=group_id,
             purpose=purpose,
@@ -2871,6 +2922,7 @@ def _generate_direct_text_result(
         fallback = run_model_fallback_result(
             prompt,
             group_id,
+            messages=messages,
             purpose=purpose,
             primary_reason=str(primary.get("reason") or "unknown"),
             active_model=active_model,
@@ -2886,17 +2938,21 @@ def _generate_direct_text_result(
 
 
 def _runtime_generation_adapter(request: generation_service.GenerationRequest) -> dict[str, Any]:
+    prompt = request.legacy_prompt()
+    message_kwargs = {"messages": request.messages} if request.messages else {}
     if request.profile in {"direct", "direct_strong"}:
         return _generate_direct_text_result(
-            request.prompt,
+            prompt,
             request.group_id,
+            **message_kwargs,
             use_context=request.use_context,
             purpose=request.purpose,
             strong=request.profile == "direct_strong",
         )
     return _generate_standard_text_result(
-        request.prompt,
+        prompt,
         request.group_id,
+        **message_kwargs,
         use_context=request.use_context,
         purpose=request.purpose,
     )
@@ -2909,12 +2965,20 @@ def generate_text_result(
     prompt: str,
     group_id: int | None = None,
     *,
+    messages: tuple[prompt_envelope.PromptMessage, ...] = (),
+    compatibility_prompt: str = "",
     use_context: bool = True,
     purpose: str = "unknown",
     profile: generation_service.GenerationProfile = "standard",
 ) -> dict[str, Any]:
+    if not messages and isinstance(prompt, generation_service.StructuredPromptText):
+        messages = prompt.messages
+        compatibility_prompt = compatibility_prompt or str(prompt)
+        prompt = ""
     request = generation_service.GenerationRequest(
         prompt=prompt,
+        messages=messages,
+        compatibility_prompt=compatibility_prompt,
         group_id=group_id,
         purpose=purpose,
         use_context=use_context,

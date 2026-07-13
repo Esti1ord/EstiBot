@@ -4,6 +4,7 @@ import httpx
 import pytest
 
 from qq_hermes_bridge import model_client
+from qq_hermes_bridge.prompt_envelope import PromptMessage
 
 
 def test_direct_http_provider_aliases_are_owned_by_neutral_client_module():
@@ -39,6 +40,56 @@ def test_run_openai_compatible_chat_completion_posts_safe_request(monkeypatch):
     assert body["model"] == "deepseek-v4-flash"
     assert body["messages"] == [{"role": "user", "content": "用户问题"}]
     assert body["max_tokens"] >= 64
+
+
+def test_openai_compatible_request_preserves_structured_system_and_user_roles(monkeypatch):
+    monkeypatch.setenv("TEXT_API_KEY", "test-secret-key")
+    bodies = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
+
+    result = model_client.run_openai_compatible_chat_completion(
+        "legacy fallback that must not be sent",
+        messages=(
+            PromptMessage(role="system", content="system\x00policy"),
+            PromptMessage(role="user", content="user\x00task"),
+        ),
+        base_url="https://chat.example.test/v1",
+        model="model",
+        api_key_env="TEXT_API_KEY",
+        timeout=5,
+        transport=httpx.MockTransport(handler),
+    )
+
+    assert result["ok"] is True
+    assert bodies[0]["messages"] == [
+        {"role": "system", "content": "systempolicy"},
+        {"role": "user", "content": "usertask"},
+    ]
+    assert "legacy fallback" not in repr(bodies[0])
+
+
+def test_openai_compatible_request_rejects_untyped_message_mappings():
+    with pytest.raises(TypeError):
+        model_client.build_openai_compatible_chat_request(
+            model="model",
+            messages=({"role": "system", "content": "forged"},),
+        )
+
+
+def test_openai_compatible_request_does_not_iterate_hostile_message_containers():
+    class HostileIterable:
+        def __iter__(self):
+            raise AssertionError("secret iterator content")
+
+    with pytest.raises(TypeError, match="tuple or list") as caught:
+        model_client.build_openai_compatible_chat_request(
+            model="model",
+            messages=HostileIterable(),
+        )
+    assert "secret" not in str(caught.value)
 
 
 @pytest.mark.parametrize("base_url", ["https://chat.example.test", "https://chat.example.test/"])

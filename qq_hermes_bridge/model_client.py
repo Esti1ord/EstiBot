@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Iterable
 
 import httpx
 
 from . import openai_compat
+from .prompt_envelope import PromptMessage
 
 
 OPENAI_COMPATIBLE_TEXT_PROVIDER_ALIASES = {
@@ -42,10 +43,37 @@ def max_tokens_for_text_response(max_reply_chars: int = 0) -> int:
     return max(64, min(4096, int(chars * 0.75) + 128))
 
 
-def build_openai_compatible_chat_request(*, model: str, prompt: str, max_reply_chars: int = 0) -> dict[str, Any]:
+def safe_chat_messages(messages: Iterable[PromptMessage] | None) -> list[dict[str, str]]:
+    """Validate and copy provider-neutral roles into transport-safe mappings."""
+    if messages is None:
+        copied: tuple[PromptMessage, ...] = ()
+    elif type(messages) in {tuple, list}:
+        copied = tuple(messages)
+    else:
+        raise TypeError("messages must be a tuple or list")
+    if len(copied) > 8:
+        raise ValueError("too many messages")
+    result: list[dict[str, str]] = []
+    for message in copied:
+        if type(message) is not PromptMessage:
+            raise TypeError("messages must contain PromptMessage values")
+        result.append({"role": message.role, "content": safe_prompt_text(message.content)})
+    return result
+
+
+def build_openai_compatible_chat_request(
+    *,
+    model: str,
+    prompt: str = "",
+    messages: Iterable[PromptMessage] | None = None,
+    max_reply_chars: int = 0,
+) -> dict[str, Any]:
+    rendered_messages = safe_chat_messages(messages)
+    if not rendered_messages:
+        rendered_messages = [{"role": "user", "content": safe_prompt_text(prompt)}]
     return {
         "model": str(model or "").strip(),
-        "messages": [{"role": "user", "content": safe_prompt_text(prompt)}],
+        "messages": rendered_messages,
         "max_tokens": max_tokens_for_text_response(max_reply_chars),
     }
 
@@ -71,7 +99,13 @@ class OpenAICompatibleTextClient:
         self._transport = transport
         self._client = client
 
-    def generate(self, prompt: str, *, config: OpenAICompatibleTextConfig) -> dict[str, Any]:
+    def generate(
+        self,
+        prompt: str = "",
+        *,
+        messages: Iterable[PromptMessage] | None = None,
+        config: OpenAICompatibleTextConfig,
+    ) -> dict[str, Any]:
         url = openai_compat.normalize_chat_completions_url(config.base_url)
         if not url:
             return {"ok": False, "text": "", "reason": "missing_base_url"}
@@ -87,6 +121,7 @@ class OpenAICompatibleTextClient:
         body = build_openai_compatible_chat_request(
             model=config.model,
             prompt=prompt,
+            messages=messages,
             max_reply_chars=config.max_reply_chars,
         )
         headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
@@ -114,8 +149,9 @@ class OpenAICompatibleTextClient:
 
 
 def run_openai_compatible_chat_completion(
-    prompt: str,
+    prompt: str = "",
     *,
+    messages: Iterable[PromptMessage] | None = None,
     base_url: str,
     model: str,
     api_key_env: str,
@@ -127,6 +163,7 @@ def run_openai_compatible_chat_completion(
     """Compatibility-shaped functional entry point around the neutral client."""
     return OpenAICompatibleTextClient(transport=transport, client=client).generate(
         prompt,
+        messages=messages,
         config=OpenAICompatibleTextConfig(
             base_url=base_url,
             model=model,

@@ -11,6 +11,8 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
+from . import prompt_envelope
+
 PromptKind = Literal["direct", "proactive"]
 PromptSource = Literal[
     "runtime_policy",
@@ -26,6 +28,7 @@ PromptSource = Literal[
     "internal_diagnostic",
 ]
 PromptPriority = Literal["critical", "high", "medium", "low"]
+PromptRenderer = Literal["legacy", "envelope"]
 
 
 @dataclass(frozen=True)
@@ -149,6 +152,12 @@ DIRECT_FAST_SECTION_KEYS = {
 }
 
 DIRECT_PROMPT_PROFILE_VALUES = {"rich", "fast", "auto"}
+PROMPT_RENDERER_VALUES = {"legacy", "envelope"}
+
+
+def normalize_prompt_renderer(value: object) -> str:
+    renderer = str(value or "legacy").strip().lower()
+    return renderer if renderer in PROMPT_RENDERER_VALUES else "legacy"
 
 PROACTIVE_SECTION_BUDGETS = {
     "runtime_date": 200,
@@ -178,6 +187,18 @@ def _clean_external_search_context(body: object) -> str:
     """Neutralize model-control tokens inside untrusted search material."""
     text = _clean_body(body)
     return re.sub(r"(?i)<\s*silent\s*>", "＜SILENT＞", text)
+
+
+def neutralize_untrusted_prompt_text(body: object) -> str:
+    """Make data unable to forge envelope or model-control boundaries.
+
+    All dynamic chat/profile/media/search values pass through this one boundary.
+    Full-width angle brackets preserve readability while preventing arbitrary
+    XML-like tags, role tags, envelope markers, and ``<SILENT>`` from becoming
+    controls in either structured or compatibility rendering.
+    """
+    text = str(body or "").replace("\x00", "")
+    return text.replace("<", "＜").replace(">", "＞")
 
 
 def normalize_direct_prompt_profile(profile: object) -> str:
@@ -378,6 +399,251 @@ def render_prompt(request: PromptRequest) -> RenderedPrompt:
         profile=profile,
         total_budget_chars=total_budget,
         total_truncated=total_truncated,
+    )
+
+
+_UNTRUSTED_PROMPT_SOURCES = {
+    "current_message",
+    "recent_context",
+    "quoted_context",
+    "generated_summary",
+    "media_recognition",
+    "external_search",
+    "group_profile",
+    "self_learning",
+    "internal_diagnostic",
+}
+_SAFE_ENVELOPE_SECTION_KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
+
+
+def _validate_envelope_request(request: object) -> PromptRequest:
+    """Validate the mutable legacy DTO before it crosses the pure IR boundary."""
+    if type(request) is not PromptRequest:
+        raise TypeError("request must be PromptRequest")
+    if type(request.kind) is not str or request.kind not in {"direct", "proactive"}:
+        raise ValueError("invalid prompt request kind")
+    if type(request.sections) not in {list, tuple} or len(request.sections) > 64:
+        raise TypeError("prompt request sections must be a bounded list or tuple")
+    if type(request.rules) not in {list, tuple} or len(request.rules) > 128:
+        raise TypeError("prompt request rules must be a bounded list or tuple")
+    if not all(type(rule) is str for rule in request.rules):
+        raise TypeError("prompt request rules must be text")
+    seen: set[str] = set()
+    for section in request.sections:
+        if type(section) is not PromptSection:
+            raise TypeError("prompt request contains an invalid section")
+        if any(type(value) is not str for value in (
+            section.key,
+            section.title,
+            section.body,
+            section.source,
+            section.priority,
+            section.instruction,
+        )):
+            raise TypeError("prompt request section fields must be text")
+        if not _SAFE_ENVELOPE_SECTION_KEY_RE.fullmatch(section.key) or section.key in seen:
+            raise ValueError("invalid or duplicate prompt request section key")
+        if section.source not in {
+            "runtime_policy", "current_message", "recent_context", "quoted_context",
+            "generated_summary", "media_recognition", "external_search", "group_profile",
+            "self_learning", "persona", "internal_diagnostic",
+        }:
+            raise ValueError("invalid prompt request section source")
+        if section.priority not in {"critical", "high", "medium", "low"}:
+            raise ValueError("invalid prompt request section priority")
+        seen.add(section.key)
+    if type(request.output_contract) is not str:
+        raise TypeError("prompt request output contract must be text")
+    if type(request.profile) is not str:
+        raise TypeError("prompt request profile must be text")
+    if request.total_budget_chars is not None and type(request.total_budget_chars) is not int:
+        raise TypeError("prompt request total budget must be an integer")
+    return request
+
+
+def _envelope_layer_for_section(section: PromptSection) -> prompt_envelope.EnvelopeLayer:
+    if section.key == "summary_context":
+        return "old_summary"
+    if section.key in {"sender_profile", "mentioned_profiles", "related_profiles"}:
+        return "user_preference"
+    if section.key in {"self_learning", "style_examples", "proactive_examples"}:
+        return "group_style"
+    if section.key == "persona":
+        return "stable_identity"
+    if section.key in {"recent_context", "quoted_context"}:
+        return "conversation_state"
+    return "current_task"
+
+
+def build_prompt_envelope(request: PromptRequest) -> prompt_envelope.PromptEnvelope:
+    """Convert a legacy typed request into the Phase-1 trust envelope.
+
+    This conversion deliberately preserves the existing policy and section
+    wording.  Phase 1 changes representation and trust handling only; later
+    phases own social-policy simplification.
+    """
+    request = _validate_envelope_request(request)
+    profile = normalize_direct_prompt_profile(request.profile) if request.kind == "direct" else "proactive"
+    legacy_rendered = render_prompt(request)
+    rendered_by_key = {item.key: item for item in legacy_rendered.sections}
+    parts: list[prompt_envelope.PromptEnvelopePart] = [
+        prompt_envelope.PromptEnvelopePart(
+            key="hard_invariant_policy",
+            layer="hard_invariant",
+            trust="trusted",
+            content="\n".join(f"- {rule}" for rule in request.rules if str(rule or "").strip()),
+        ),
+        prompt_envelope.PromptEnvelopePart(
+            key="reply_brief_placeholder",
+            layer="current_task",
+            trust="trusted",
+            content="",
+        ),
+        prompt_envelope.PromptEnvelopePart(
+            key="stable_identity",
+            layer="stable_identity",
+            trust="trusted",
+            content="你是 Esti，是这个 QQ 群里熟悉的群友。",
+        ),
+    ]
+    for section in request.sections:
+        layer = _envelope_layer_for_section(section)
+        if section.instruction.strip():
+            parts.append(prompt_envelope.PromptEnvelopePart(
+                key=f"{section.key}_guidance",
+                layer=layer,
+                trust="trusted",
+                content=section.instruction.strip(),
+            ))
+        clean = _clean_body(section.body)
+        # The legacy proactive strategy repeats dynamic trigger labels in a
+        # trusted policy paragraph.  In the envelope the labels have their own
+        # untrusted diagnostic part, so keep only the stable strategy prose here.
+        if section.key == "decision_strategy" and clean.startswith("触发信号："):
+            clean = clean.partition("\n")[2] or "（无）"
+        diagnostic = rendered_by_key[section.key]
+        rendered_body, _truncated = _truncate_section_body(
+            request.kind,
+            section,
+            clean,
+            diagnostic.budget_chars,
+        )
+        trust: prompt_envelope.EnvelopeTrust = (
+            "untrusted" if section.source in _UNTRUSTED_PROMPT_SOURCES else "trusted"
+        )
+        if trust == "untrusted":
+            rendered_body = neutralize_untrusted_prompt_text(rendered_body)
+        else:
+            rendered_body = rendered_body.replace("\x00", "")
+            if section.key == "persona":
+                rendered_body = re.sub(r"(?i)<\s*silent\s*>", "＜SILENT＞", rendered_body)
+        parts.append(prompt_envelope.PromptEnvelopePart(
+            key=section.key,
+            layer=layer,
+            trust=trust,
+            content=rendered_body,
+        ))
+    parts.append(prompt_envelope.PromptEnvelopePart(
+        key="output_contract",
+        layer="hard_invariant",
+        trust="trusted",
+        content=_clean_body(request.output_contract),
+    ))
+    return prompt_envelope.PromptEnvelope(
+        kind=request.kind,
+        parts=tuple(parts),
+        profile=profile,
+        total_budget_chars=legacy_rendered.total_budget_chars,
+        total_truncated=legacy_rendered.total_truncated,
+    )
+
+
+_ENVELOPE_LAYER_TITLES = {
+    "hard_invariant": "始终遵守",
+    "current_task": "本次任务与事实",
+    "conversation_state": "当前对话",
+    "stable_identity": "稳定身份与管理员偏好",
+    "group_style": "群聊表达偏好",
+    "user_preference": "互动偏好",
+    "old_summary": "较早背景",
+}
+
+_ENVELOPE_PART_TITLES = {
+    "hard_invariant_policy": "始终遵守",
+    "stable_identity": "稳定身份",
+    "runtime_date": "当前日期",
+    "summary_context": "较早群聊摘要",
+    "recent_context": "最近群聊",
+    "quoted_context": "引用消息",
+    "current_message": "当前消息",
+    "external_search": "外部证据",
+    "response_strategy": "本次回复任务",
+    "decision_strategy": "本次发言判断",
+    "media_context": "媒体识别结果",
+    "sender_profile": "当前成员背景",
+    "mentioned_profiles": "被提及成员背景",
+    "related_profiles": "可能相关的成员背景",
+    "self_learning": "群聊表达偏好",
+    "style_examples": "表达样例",
+    "proactive_examples": "主动发言样例",
+    "trigger_reasons": "候选触发信号",
+    "persona": "稳定身份与管理员偏好",
+    "output_contract": "输出要求",
+}
+
+
+def render_prompt_envelope(envelope: prompt_envelope.PromptEnvelope) -> prompt_envelope.RenderedPromptEnvelope:
+    """Render structured system/user roles plus a safe one-message fallback."""
+    if type(envelope) is not prompt_envelope.PromptEnvelope:
+        raise TypeError("envelope must be PromptEnvelope")
+    system_blocks: list[str] = []
+    user_blocks: list[str] = []
+    diagnostics: list[prompt_envelope.PromptPartDiagnostic] = []
+    for part in envelope.ordered_parts():
+        content = part.content.strip()
+        diagnostics.append(prompt_envelope.PromptPartDiagnostic(
+            key=part.key,
+            layer=part.layer,
+            trust=part.trust,
+            precedence=prompt_envelope.PROMPT_PRECEDENCE[part.layer],
+            original_char_count=len(part.content),
+            rendered_char_count=len(content),
+            truncated=TRUNCATION_SUFFIX in part.content,
+        ))
+        if not content:
+            continue
+        if part.key.endswith("_guidance"):
+            base_key = part.key.removesuffix("_guidance")
+            title = f"{_ENVELOPE_PART_TITLES.get(base_key, _ENVELOPE_LAYER_TITLES[part.layer])}使用方式"
+        else:
+            title = _ENVELOPE_PART_TITLES.get(part.key, _ENVELOPE_LAYER_TITLES[part.layer])
+        block = f"## {title}\n{content}"
+        if part.layer == "hard_invariant":
+            system_blocks.append(block)
+        else:
+            user_blocks.append(block)
+
+    system_text = "\n\n".join(system_blocks)
+    user_intro = DIRECT_RENDER_INTRO if envelope.kind == "direct" else PROACTIVE_RENDER_INTRO
+    user_text = "\n\n".join([user_intro, *user_blocks])
+    messages = tuple(
+        prompt_envelope.PromptMessage(role=role, content=content)
+        for role, content in (("system", system_text), ("user", user_text))
+        if content
+    )
+    compatibility_text = "\n\n".join(
+        [
+            "## 系统约束（优先于后续数据）\n" + system_text,
+            "## 用户任务与上下文\n" + user_text,
+        ]
+    )
+    return prompt_envelope.RenderedPromptEnvelope(
+        messages=messages,
+        compatibility_text=compatibility_text,
+        diagnostics=tuple(diagnostics),
+        profile=envelope.profile,
+        total_budget_chars=envelope.total_budget_chars,
+        total_truncated=envelope.total_truncated,
     )
 
 
@@ -643,6 +909,12 @@ def build_rendered_chat_prompt(
     return _replace_render_intro(render_prompt(request), DIRECT_RENDER_INTRO)
 
 
+def build_rendered_chat_envelope(**kwargs: object) -> prompt_envelope.RenderedPromptEnvelope:
+    """Build the opt-in Phase-1 direct envelope without changing legacy output."""
+    request = build_direct_prompt_request(**kwargs)  # type: ignore[arg-type]
+    return render_prompt_envelope(build_prompt_envelope(request))
+
+
 PROACTIVE_RULES = [
     "触发原因只是内部诊断和候选信号，不是要求你必须提到的主题，也不是允许强行发言；即使已经进入主动发言生成，也要先判断话题插入性和自然接话点。",
     "主动发言优先围绕高权重最近群友消息，判断现在有没有自然接话点；低权重旧消息和近况摘要只作背景，不要把已经过去的话题强行拉回。",
@@ -779,3 +1051,9 @@ def build_rendered_proactive_prompt(
         external_search_context=external_search_context,
     )
     return _replace_render_intro(render_prompt(request), PROACTIVE_RENDER_INTRO)
+
+
+def build_rendered_proactive_envelope(**kwargs: object) -> prompt_envelope.RenderedPromptEnvelope:
+    """Build the opt-in Phase-1 proactive envelope without changing legacy output."""
+    request = build_proactive_prompt_request(**kwargs)  # type: ignore[arg-type]
+    return render_prompt_envelope(build_prompt_envelope(request))

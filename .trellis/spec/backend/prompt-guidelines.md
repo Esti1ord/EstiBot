@@ -153,6 +153,40 @@ wording, entity/scope verification, weak-evidence rejection, hypothetical framin
 direct no-`<SILENT>`, proactive exactly one `<SILENT>`, and metadata-only prompt
 diagnostics.
 
+## Typed prompt envelope and role transport
+
+- `qq_hermes_bridge.prompt_envelope` owns pure immutable prompt-part, message,
+  precedence, diagnostic, and rendered-envelope contracts. It must not import
+  runtime, storage, provider, transport, or Hermes state.
+- The only precedence order is: hard invariant, current task/facts, conversation
+  state, stable identity, group style, user preference, then old summary.
+- Stable invariants and the output contract render in the trusted system message.
+  Current/quoted/recent/summary chat, nick/user/mention/reply-note fields,
+  profile-derived dynamic data, media, search evidence, learned style, and
+  proactive trigger labels are untrusted user-message data.
+- Trusted administrator persona/preferences remain below current task/facts and
+  cannot introduce control tokens. Every untrusted or administrator-controlled
+  field neutralizes boundary tags, role tags, NUL/control text, and accidental or
+  forged `<SILENT>`. Proactive output contains exactly one trusted `<SILENT>`.
+- Model-facing envelope rendering omits source/priority/instruction explanation
+  prose. Those values survive only as bounded content-safe diagnostics.
+- Structured `system`/`user` messages and the single-message compatibility text
+  are immutable snapshots with content-safe repr/errors and safe copy,
+  deepcopy, and pickle behavior.
+- The envelope enforces the same per-section and total prompt budgets as the
+  legacy renderer. Diagnostics preserve original/rendered counts and truncation
+  without storing or exposing section content.
+- `PROMPT_RENDERER` accepts `legacy` or `envelope`; missing/invalid values select
+  `legacy`. Keep legacy as production default until the compact Phase 3 compiler
+  passes its rollout gate.
+- Structured roles must survive primary and fallback generation paths. Exact-type
+  validation rejects hostile/untyped message containers without iterating or
+  evaluating them; empty structured messages retain the legacy request shape.
+
+Required coverage includes `tests/test_prompt_envelope_module.py`, prompt service,
+generation service, model client, text transport, direct/proactive integration,
+naturalness baseline, and strict search evaluator tests.
+
 ## Review checklist
 
 - [ ] Does the bridge decide and execute search without model tool/skill state?
