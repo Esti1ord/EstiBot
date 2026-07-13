@@ -1,0 +1,6 @@
+{"file":"docs/group-chat-prompt-evolution-plan.md","reason":"Audit every Phase 3 work item, quantitative gate, test, rollback, and non-goal."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Reject trust, search, factuality, silence, natural-output, and prompt-content leakage regressions."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Require honest structural/naturalness evidence and complete regressions."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Verify social_v2 roles survive provider fallback and failures."}
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Verify canonical compiler ownership and thin runtime selection."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Check branch selection and output semantics end to end."}

@@ -73,6 +73,6 @@ def test_test_endpoint_can_target_new_group_prompt(tmp_path):
 
     prompt = bridge.build_prompt(make_event(1079839771, "测试"), "测试")
 
-    assert "群号：1079839771" in prompt
+    assert "群号：1079839771" not in prompt
     assert "新群人格" in prompt
     assert "旧群人格" not in prompt

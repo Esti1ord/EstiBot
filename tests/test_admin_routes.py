@@ -251,16 +251,23 @@ def test_admin_state_json_shape_includes_runtime_model_and_context_overview():
 
     composition = state["context_composition"]
     assert composition["selected_group_id"] == group_id
-    assert composition["direct"]["profile"] == "fast"
+    assert composition["direct"]["profile"] == "social_v2_direct_casual"
+    assert composition["direct"]["renderer"] == "social_v2"
+    assert composition["direct"]["compiler_version"] == "social_v2"
+    assert composition["proactive"]["profile"] == "social_v2_proactive_casual"
     assert composition["direct"]["total_budget_chars"] == 6500
     direct_sections = composition["direct"]["sections"]
     proactive_sections = composition["proactive"]["sections"]
     direct_section_keys = {section["key"] for section in direct_sections}
     assert direct_section_keys >= {"current_message", "recent_context", "persona"}
     assert "style_examples" not in direct_section_keys
-    assert {section["key"] for section in proactive_sections} >= {"recent_context", "decision_strategy", "persona"}
-    allowed_section_keys = {"key", "title", "source", "priority", "budget_chars", "summary", "metrics", "content_hidden"}
+    assert {section["key"] for section in proactive_sections} >= {"recent_context", "reply_brief", "persona", "style_card"}
+    allowed_section_keys = {
+        "key", "title", "source", "priority", "budget_chars", "char_count",
+        "truncated", "summary", "metrics", "content_hidden",
+    }
     assert all(set(section) <= allowed_section_keys for section in direct_sections + proactive_sections)
+    assert all(section.get("char_count", 0) >= 0 for section in direct_sections + proactive_sections)
     assert all(section["content_hidden"] is True for section in direct_sections + proactive_sections)
     assert all("body" not in section for section in direct_sections + proactive_sections)
     assert all("text" not in section for section in direct_sections + proactive_sections)

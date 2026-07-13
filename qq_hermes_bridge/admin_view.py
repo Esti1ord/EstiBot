@@ -370,6 +370,7 @@ def _prompt_kind_overview(
     self_learning_enabled: bool,
     direct_prompt_profile: str = "rich",
     direct_prompt_total_budget_chars: int | None = None,
+    prompt_renderer: str = "social_v2",
 ) -> dict[str, Any]:
     request = _request_for_kind(
         kind,
@@ -378,30 +379,59 @@ def _prompt_kind_overview(
         direct_prompt_profile=direct_prompt_profile,
         direct_prompt_total_budget_chars=direct_prompt_total_budget_chars,
     )
+    renderer = prompt_service.normalize_prompt_renderer(prompt_renderer)
     sections: list[dict[str, Any]] = []
-    for section in request.sections:
-        budget = prompt_service._budget_for_section(request.kind, section, profile=request.profile)  # noqa: SLF001 - prompt metadata only; no body exposed.
-        sections.append({
-            "key": section.key,
-            "title": section.title,
-            "source": section.source,
-            "priority": section.priority,
-            "budget_chars": budget,
-            "summary": _SECTION_SUMMARIES.get(section.key, "该组成部分会进入模型上下文；管理员视图不展示原文。"),
-            "metrics": _section_metrics(
-                section.key,
-                context_stats=context_stats,
-                ocr_enabled=ocr_enabled,
-                self_learning_enabled=self_learning_enabled,
-            ),
-            "content_hidden": True,
-        })
+    profile = request.profile
+    if renderer == "social_v2":
+        envelope = prompt_service.build_social_prompt_envelope(request)
+        rendered = prompt_service.render_social_prompt_envelope(envelope)
+        profile = rendered.profile
+        diagnostics = {item.key: item for item in rendered.diagnostics}
+        for part in envelope.ordered_parts():
+            diagnostic = diagnostics[part.key]
+            sections.append({
+                "key": part.key,
+                "title": part.key.replace("_", " "),
+                "source": part.layer,
+                "priority": prompt_service.prompt_envelope.PROMPT_PRECEDENCE[part.layer],
+                "budget_chars": None,
+                "char_count": diagnostic.rendered_char_count,
+                "truncated": diagnostic.truncated,
+                "summary": _SECTION_SUMMARIES.get(part.key, "该组成部分会进入模型上下文；管理员视图不展示原文。"),
+                "metrics": _section_metrics(
+                    part.key,
+                    context_stats=context_stats,
+                    ocr_enabled=ocr_enabled,
+                    self_learning_enabled=self_learning_enabled,
+                ),
+                "content_hidden": True,
+            })
+    else:
+        for section in request.sections:
+            budget = prompt_service._budget_for_section(request.kind, section, profile=request.profile)  # noqa: SLF001 - prompt metadata only; no body exposed.
+            sections.append({
+                "key": section.key,
+                "title": section.title,
+                "source": section.source,
+                "priority": section.priority,
+                "budget_chars": budget,
+                "summary": _SECTION_SUMMARIES.get(section.key, "该组成部分会进入模型上下文；管理员视图不展示原文。"),
+                "metrics": _section_metrics(
+                    section.key,
+                    context_stats=context_stats,
+                    ocr_enabled=ocr_enabled,
+                    self_learning_enabled=self_learning_enabled,
+                ),
+                "content_hidden": True,
+            })
     return {
         "kind": request.kind,
+        "renderer": renderer,
+        "compiler_version": "social_v2" if renderer == "social_v2" else "compatibility_v1",
         "section_count": len(sections),
-        "rules_count": len(request.rules),
+        "rules_count": 1 if renderer == "social_v2" else len(request.rules),
         "max_prompt_chars": max_prompt_chars if request.kind == "direct" else None,
-        "profile": request.profile,
+        "profile": profile,
         "total_budget_chars": request.total_budget_chars if request.kind == "direct" else None,
         "output_contract": "group_text_only" if request.kind == "direct" else "group_text_or_silent_marker",
         "sections": sections,
@@ -417,6 +447,7 @@ def build_context_composition_overview(
     self_learning_enabled: bool,
     direct_prompt_profile: str = "rich",
     direct_prompt_total_budget_chars: int | None = None,
+    prompt_renderer: str = "social_v2",
 ) -> dict[str, Any]:
     """Return prompt composition metadata without prompt/body content."""
     return {
@@ -431,6 +462,7 @@ def build_context_composition_overview(
             self_learning_enabled=self_learning_enabled,
             direct_prompt_profile=direct_prompt_profile,
             direct_prompt_total_budget_chars=direct_prompt_total_budget_chars,
+            prompt_renderer=prompt_renderer,
         ),
         "proactive": _prompt_kind_overview(
             "proactive",
@@ -441,6 +473,7 @@ def build_context_composition_overview(
             self_learning_enabled=self_learning_enabled,
             direct_prompt_profile=direct_prompt_profile,
             direct_prompt_total_budget_chars=direct_prompt_total_budget_chars,
+            prompt_renderer=prompt_renderer,
         ),
     }
 

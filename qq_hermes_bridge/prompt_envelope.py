@@ -65,6 +65,7 @@ class PromptEnvelopePart:
     layer: EnvelopeLayer
     trust: EnvelopeTrust
     content: str = field(repr=False)
+    original_char_count: int | None = None
 
     def __post_init__(self) -> None:
         if type(self.key) is not str or not _SAFE_PART_KEY_RE.fullmatch(self.key):
@@ -75,12 +76,16 @@ class PromptEnvelopePart:
             raise ValueError("invalid prompt envelope trust")
         if type(self.content) is not str:
             raise TypeError("prompt envelope content must be text")
+        if self.original_char_count is not None and (
+            type(self.original_char_count) is not int or self.original_char_count < len(self.content)
+        ):
+            raise ValueError("invalid prompt envelope original count")
 
     def __repr__(self) -> str:
         return (
             "PromptEnvelopePart("
             f"key={self.key!r}, layer={self.layer!r}, trust={self.trust!r}, "
-            f"char_count={len(self.content)})"
+            f"char_count={len(self.content)}, original_char_count={self.original_char_count!r})"
         )
 
 
@@ -156,7 +161,7 @@ class PromptEnvelope:
 
     @property
     def dynamic_style_card(self) -> tuple[PromptEnvelopePart, ...]:
-        return self.parts_named("self_learning", "style_examples", "proactive_examples")
+        return self.parts_named("style_card", "self_learning", "style_examples", "proactive_examples")
 
     @property
     def output_contract(self) -> tuple[PromptEnvelopePart, ...]:

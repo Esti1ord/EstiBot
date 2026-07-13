@@ -40,7 +40,7 @@ def test_prompt_includes_related_people_when_query_mentions_background_keyword(t
     event = make_event("武汉读研体验怎么样")
     prompt = bridge.build_prompt(event, bridge.message_to_text(event["message"]))
 
-    assert "相关群友资料" in prompt
+    assert "可能相关的成员背景" in prompt
     assert "在武汉上学" in prompt
     assert "在青岛工作" not in prompt
 

@@ -67,7 +67,7 @@ def test_prompt_prioritizes_user_reply_to_bot_answer():
 
     assert "用户正在回复机器人上一条发言" in prompt
     assert "把它视作连续对话" in prompt
-    assert prompt.index("被回复/引用的消息") < prompt.index("当前被 @ 的消息")
+    assert prompt.index("当前消息") < prompt.index("引用与连续对话")
 
 
 def test_onebot_replies_when_user_replies_to_bot_without_at(monkeypatch):

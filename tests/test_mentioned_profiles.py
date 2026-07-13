@@ -43,7 +43,7 @@ def test_prompt_includes_profile_for_mentioned_qq(tmp_path):
     event = make_event()
     prompt = bridge.build_prompt(event, bridge.message_to_text(event["message"]))
 
-    assert "被提及的人资料" in prompt
+    assert "被提及成员背景" in prompt
     assert "河海大学学生" in prompt
     assert "不应该出现" not in prompt
 

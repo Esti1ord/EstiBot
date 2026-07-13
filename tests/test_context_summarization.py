@@ -39,10 +39,9 @@ def test_build_prompt_puts_context_before_persona_and_marks_persona_as_soft(tmp_
     event = make_event(text="那你怎么看")
     prompt = bridge.build_prompt(event, "那你怎么看")
 
-    assert prompt.index("群聊近况摘要") < prompt.index("群聊近二十条上下文") < prompt.index("预设提示词")
-    assert "预设提示词是弱约束" in prompt
+    assert prompt.index("最近群聊") < prompt.index("管理员设定")
     assert "最近话题是实习 offer" in prompt
-    assert "前情摘要：大家在聊秋招选择。" in prompt
+    assert "前情摘要：大家在聊秋招选择。" not in prompt
 
 
 def test_remember_message_compresses_older_messages_into_group_summaries(monkeypatch):

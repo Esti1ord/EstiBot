@@ -135,7 +135,7 @@ def test_direct_image_message_adds_ocr_to_prompt_and_context(monkeypatch):
 
     assert result["queued"] is True
     assert sent == [(975688631, "[CQ:reply,id=901]识图回复")]
-    assert "当前消息或被回复/引用消息的图片识别结果" in prompts[0]
+    assert "图片内容" in prompts[0]
     assert "午饭米饭250g" in prompts[0]
     recent = list(bridge.recent_messages_for_group(975688631))
     human = recent[0]

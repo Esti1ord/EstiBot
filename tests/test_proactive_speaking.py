@@ -167,13 +167,12 @@ def test_proactive_prompt_is_separate_and_context_first():
 
     prompt = bridge.build_proactive_prompt(event, ["topic:精神状态", "open_question"])
 
-    assert "主动接一句话" in prompt
-    assert "这不是被 @ 回复" in prompt
-    assert prompt.index("群聊近况摘要") < prompt.index("群聊上下文") < prompt.index("基础人设与群聊提示词")
+    assert "像群友一样自然补一句" in prompt
+    assert prompt.index("最近群聊") < prompt.index("管理员设定")
     assert "今天群里全员低电量" in prompt
-    assert "没有自然插入点时也按输出要求保持沉默" in prompt
-    assert "不要因为已经触发热度阈值而硬说" in prompt
-    assert "如果不发言，只输出 <SILENT>" in prompt
+    assert "大家刚才在聊精神状态和吃什么" not in prompt
+    assert "有自然接话就只输出群聊正文" in prompt
+    assert "<SILENT>" in prompt
 
 
 def test_proactive_prompt_logs_section_diagnostics(monkeypatch):
@@ -193,12 +192,11 @@ def test_proactive_prompt_logs_section_diagnostics(monkeypatch):
     assert record["kind"] == "proactive"
     assert record["group_id"] == 975688631
     assert record["char_count"] == len(prompt)
-    assert record["truncated_sections"] == ["summary_context"]
-    summary = next(section for section in record["sections"] if section["key"] == "summary_context")
+    assert record["truncated_sections"] == []
+    assert record["compiler_version"] == "social_v2"
+    assert all(section["key"] != "summary_context" for section in record["sections"])
     recent = next(section for section in record["sections"] if section["key"] == "recent_context")
-    assert summary["budget_chars"] == 350
-    assert summary["truncated"] is True
-    assert recent["priority"] == "critical"
+    assert recent["priority"] == 20
     assert recent["truncated"] is False
     assert "prompt" not in record
 
@@ -224,14 +222,10 @@ def test_proactive_context_decay_prioritizes_recent_human_messages():
     assert "精神状态这个梗我刚才接过了" not in context
     assert context.index("高权重：最近群友消息") < context.index("低权重：较早上下文")
     assert "高权重最近群友消息" in prompt
-    assert "触发原因只是内部诊断和候选信号" in prompt
-    assert "已经进入主动发言生成" in prompt
-    assert "主体不确定就用“当事人/楼上/这波”泛称" in prompt
-    assert "低权重旧消息和近况摘要只作背景" in prompt
-    assert "只能重复旧关键词、旧梗或 Esti 之前的说法" in prompt
-    assert "内部 skill/工具" in prompt
-    assert "## 外部搜索状态与证据" in prompt
-    assert "主动插话二次评分" in prompt
+    assert "候选信号" not in prompt
+    assert "内部 skill/工具" not in prompt
+    assert "\n外部证据\n" not in prompt
+    assert "像群友一样自然补一句" in prompt
     assert "<SILENT>" in prompt
 
 
@@ -965,12 +959,10 @@ def test_proactive_prompt_allows_silence_or_natural_new_topic_not_fallback():
     assert "<SILENT>" in prompt
     assert prompt.count("<SILENT>") == 1
     assert "空输出是正确的" not in prompt
-    assert "不要解释沉默原因或输出规则" in prompt
-    assert "可以自然开一个很轻的小话题" in prompt
-    assert "触发信号只代表候选热度" in prompt
-    assert "主动判断话题插入性" in prompt
-    assert "工具不可用、失败或结果不足" in prompt
-    assert "否则保持沉默" in prompt
+    assert "解释沉默原因" not in prompt
+    assert "触发信号" not in prompt
+    assert "工具不可用" not in prompt
+    assert "有自然接话就只输出群聊正文" in prompt
 
 def test_group_specific_proactive_threshold_overrides_global_threshold():
     bridge = load_bridge_module()

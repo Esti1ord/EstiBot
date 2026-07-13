@@ -281,10 +281,11 @@ def test_envelope_compatibility_preserves_required_legacy_semantics(builder, kwa
         assert candidate.count("<SILENT>") == 1
 
 
-def test_renderer_selection_defaults_and_falls_back_to_legacy():
-    assert prompt_service.normalize_prompt_renderer(None) == "legacy"
-    assert prompt_service.normalize_prompt_renderer("unexpected") == "legacy"
+def test_renderer_selection_defaults_and_falls_back_to_social_v2():
+    assert prompt_service.normalize_prompt_renderer(None) == "social_v2"
+    assert prompt_service.normalize_prompt_renderer("unexpected") == "social_v2"
     assert prompt_service.normalize_prompt_renderer(" envelope ") == "envelope"
+    assert prompt_service.normalize_prompt_renderer(" legacy ") == "legacy"
 
 
 def test_typed_reply_brief_occupies_conversation_state_layer():

@@ -72,7 +72,7 @@ def load_group_ids() -> set[int]:
 
 ALLOWED_GROUP_IDS = load_group_ids()
 DEFAULT_GROUP_CONFIG_DIR = GROUP_CONFIG_DIR
-BASE_PERSONA_FILE = Path(os.getenv("BASE_PERSONA_FILE", str(BASE_DIR / "base_persona.md")))
+BASE_PERSONA_FILE = Path(os.getenv("BASE_PERSONA_FILE", str(BASE_DIR / "qq_hermes_bridge" / "base_persona.md")))
 DEFAULT_PERSONA_FILE = GROUP_CONFIG_DIR / str(TARGET_GROUP_ID) / "persona.md"
 DEFAULT_PEOPLE_FILE = GROUP_CONFIG_DIR / str(TARGET_GROUP_ID) / "people.md"
 BOT_QQ = os.getenv("BOT_QQ", "").strip()
@@ -102,7 +102,7 @@ PRIMARY_MODEL_PROVIDER_BY_GROUP = MODEL_ROUTING_CONFIG.provider_by_group
 REPLY_PREFIX = os.getenv("REPLY_PREFIX", "").strip()
 MAX_PROMPT_CHARS = int(os.getenv("MAX_PROMPT_CHARS", "3500"))
 DIRECT_PROMPT_PROFILE = prompt_service.normalize_direct_prompt_profile(os.getenv("DIRECT_PROMPT_PROFILE", "fast"))
-PROMPT_RENDERER = prompt_service.normalize_prompt_renderer(os.getenv("PROMPT_RENDERER", "legacy"))
+PROMPT_RENDERER = prompt_service.normalize_prompt_renderer(os.getenv("PROMPT_RENDERER", "social_v2"))
 REPLY_STRATEGY = prompt_service.normalize_reply_strategy(os.getenv("REPLY_STRATEGY", "reply_brief"))
 DIRECT_PROMPT_TOTAL_BUDGET_CHARS = max(0, int(os.getenv("DIRECT_PROMPT_TOTAL_BUDGET_CHARS", "6500")))
 MODEL_TIMEOUT_SECONDS = int(os.getenv("MODEL_TIMEOUT_SECONDS", "180"))
@@ -1781,6 +1781,7 @@ def prompt_render_diagnostics(kind: str, group_id: int | None, rendered: Any) ->
     rendered_text = getattr(rendered, "text", None)
     if rendered_text is None:
         rendered_text = getattr(rendered, "compatibility_text", "")
+    profile = runtime_stats.normalize_label(getattr(rendered, "profile", "") or kind)
     return {
         "type": "prompt_rendered",
         "kind": kind,
@@ -1788,7 +1789,8 @@ def prompt_render_diagnostics(kind: str, group_id: int | None, rendered: Any) ->
         "char_count": getattr(rendered, "char_count", len(rendered_text)),
         "section_count": len(sections),
         "truncated_sections": truncated_sections,
-        "profile": runtime_stats.normalize_label(getattr(rendered, "profile", "") or kind),
+        "profile": profile,
+        "compiler_version": "social_v2" if profile.startswith("social_v2_") else "compatibility_v1",
         "total_budget_chars": getattr(rendered, "total_budget_chars", None),
         "total_truncated": bool(getattr(rendered, "total_truncated", False)),
         "sections": sections,
@@ -1861,11 +1863,12 @@ def build_prompt(
         reply_brief=reply_brief,
         reply_strategy=REPLY_STRATEGY,
     )
-    rendered = (
-        prompt_service.build_rendered_chat_envelope(**prompt_kwargs)
-        if PROMPT_RENDERER == "envelope"
-        else commands.build_rendered_chat_prompt(**prompt_kwargs)
-    )
+    if PROMPT_RENDERER == "social_v2":
+        rendered = prompt_service.build_rendered_chat_social_v2(**prompt_kwargs)
+    elif PROMPT_RENDERER == "envelope":
+        rendered = prompt_service.build_rendered_chat_envelope(**prompt_kwargs)
+    else:
+        rendered = commands.build_rendered_chat_prompt(**prompt_kwargs)
     log_prompt_render("direct", group_id, rendered)
     if isinstance(rendered, prompt_envelope.RenderedPromptEnvelope):
         return generation_service.StructuredPromptText(rendered.compatibility_text, rendered.messages)
@@ -2018,11 +2021,12 @@ def build_proactive_prompt(
         reply_brief=reply_decision.brief if reply_decision is not None else None,
         reply_strategy=REPLY_STRATEGY,
     )
-    rendered = (
-        prompt_service.build_rendered_proactive_envelope(**prompt_kwargs)
-        if PROMPT_RENDERER == "envelope"
-        else commands.build_rendered_proactive_prompt(**prompt_kwargs)
-    )
+    if PROMPT_RENDERER == "social_v2":
+        rendered = prompt_service.build_rendered_proactive_social_v2(**prompt_kwargs)
+    elif PROMPT_RENDERER == "envelope":
+        rendered = prompt_service.build_rendered_proactive_envelope(**prompt_kwargs)
+    else:
+        rendered = commands.build_rendered_proactive_prompt(**prompt_kwargs)
     log_prompt_render("proactive", group_id, rendered)
     if isinstance(rendered, prompt_envelope.RenderedPromptEnvelope):
         return generation_service.StructuredPromptText(rendered.compatibility_text, rendered.messages)
@@ -4482,6 +4486,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         self_learning_enabled=SELF_LEARNING_ENABLED and SELF_LEARNING_INJECT_ENABLED,
         direct_prompt_profile=DIRECT_PROMPT_PROFILE,
         direct_prompt_total_budget_chars=DIRECT_PROMPT_TOTAL_BUDGET_CHARS,
+        prompt_renderer=PROMPT_RENDERER,
     )
     active_ocr_inflight_count = sum(1 for task in _ocr_inflight.values() if task is not None and not task.done())
     active_ocr_context_tasks = sum(1 for task in _ocr_context_tasks if task is not None and not task.done())

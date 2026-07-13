@@ -9,6 +9,7 @@ deploy/searxng/host-ca-certificates.crt
 
 # Private prompts / group profiles / local knowledge
 base_persona.md
+!qq_hermes_bridge/base_persona.md
 groups/
 !groups/_templates/
 

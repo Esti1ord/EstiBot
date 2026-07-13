@@ -113,14 +113,11 @@ def test_build_prompt_includes_group_self_learning_context(monkeypatch, tmp_path
 
     prompt = bridge.build_prompt(make_group_event("Esti 怎么看", user_id=222, message_id=2003), "Esti 怎么看")
 
-    learning_section = prompt.split("## 群内用语与说话风格学习提示", 1)[1].split("\n## ", 1)[0]
-    assert "群内用语与说话风格学习提示" in prompt
-    assert "低权重理解线索" in learning_section
-    assert "Esti 原始语气优先" in learning_section
-    assert "不得主动复刻群友话术/梗" in learning_section
-    assert "常见表达" not in learning_section
-    assert "笑死" not in learning_section
-    assert "离谱" not in learning_section
+    assert "表达方式" in prompt
+    assert "群内用语与说话风格学习提示" not in prompt
+    assert "常见表达" not in prompt
+    assert "笑死" not in prompt
+    assert "离谱" not in prompt
 
 
 def test_build_prompt_logs_section_diagnostics_without_prompt_text(monkeypatch, tmp_path):
@@ -145,16 +142,13 @@ def test_build_prompt_logs_section_diagnostics_without_prompt_text(monkeypatch, 
     assert record["kind"] == "direct"
     assert record["group_id"] == 975688631
     assert record["char_count"] == len(prompt)
-    assert record["truncated_sections"] == ["summary_context"]
-    summary = next(section for section in record["sections"] if section["key"] == "summary_context")
+    assert record["truncated_sections"] == []
+    assert record["compiler_version"] == "social_v2"
+    assert all(section["key"] != "summary_context" for section in record["sections"])
     current = next(section for section in record["sections"] if section["key"] == "current_message")
-    assert summary["source"] == "generated_summary"
-    assert summary["priority"] == "low"
-    assert summary["budget_chars"] == 600
-    assert summary["truncated"] is True
-    assert current["priority"] == "critical"
+    assert current["priority"] == 10
     assert current["budget_chars"] is None
-    assert "text" not in summary
+    assert all("text" not in section for section in record["sections"])
     assert "prompt" not in record
 
 

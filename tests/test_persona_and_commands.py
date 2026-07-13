@@ -53,9 +53,9 @@ def test_build_prompt_labels_base_and_group_persona(tmp_path):
     prompt = bridge.build_prompt(make_event(text="怎么看这个"), "怎么看这个")
 
     assert "基础人设" in prompt
-    assert "群聊提示词" in prompt
     assert "基础人设：Esti。" in prompt
     assert "本群提示：技术群。" in prompt
+    assert prompt.count("基础人设：Esti。") == 1
 
 
 def test_group_knowledge_is_not_in_normal_prompts(tmp_path):
@@ -91,11 +91,9 @@ def test_reply_prompts_require_low_bot_feeling_without_fake_human_claims():
     ]
 
     for prompt in prompts:
-        assert "尽量别让人一眼看出你是机器人" in prompt
-        assert "不要主动自称 AI、机器人、助手或模型" in prompt
-        assert "不要编造真人经历" in prompt
-        assert "标点按自然表达保留" in prompt
-        assert "强行删除句号、逗号、引号或网址里的点号" in prompt
+        assert "群里熟悉的聊天伙伴" in prompt
+        assert "自然" in prompt
+        assert "不冒充真人经历" in prompt
         assert "标点风格强约束" not in prompt
         assert "少用句号和逗号" not in prompt
         assert "不要使用句号和引号" not in prompt
@@ -124,7 +122,7 @@ def test_current_date_context_is_injected_into_reply_prompts():
     proactive_prompt = bridge.build_proactive_prompt(make_event(text="昨晚欧冠谁赢了"), ["topic:足球"])
 
     for text in [direct_prompt, proactive_prompt]:
-        assert "当前日期" in text
+        assert "当前时间" in text
         assert "今天=" in text
         assert "昨天=" in text
         assert "联网搜索结果" not in text
@@ -156,20 +154,11 @@ def test_direct_and_proactive_prompts_use_bridge_owned_search_sections():
     direct_prompt = bridge.build_prompt(make_event(text="这条最新比赛延期消息是真的吗"), "这条最新比赛延期消息是真的吗")
     proactive_prompt = bridge.build_proactive_prompt(make_event(text="这个最新转会瓜好像很真"), ["topic:足球"])
 
-    assert "内部 skill/工具" in direct_prompt
-    assert "## 外部搜索状态与证据" in direct_prompt
-    assert "状态：本次问题无需联网搜索" in direct_prompt
-    assert "桥接服务在本次生成前完成" in direct_prompt
-    assert "普通聊天不要声称自己正在联网搜索" not in direct_prompt
-    assert "不要声称已搜索或编造" not in direct_prompt
-
-    assert "内部 skill/工具" in proactive_prompt
-    assert "## 外部搜索状态与证据" in proactive_prompt
-    assert "触发信号只代表候选热度，不代表必须发言" in proactive_prompt
-    assert "没有自然插入点、没有值得补的一句" in proactive_prompt
-    assert "主动插话二次评分" in proactive_prompt
-    assert "搜索能力不能提高插话积极性" in proactive_prompt
-    assert "不要声称已联网、已实时查询或已查官方结果" not in proactive_prompt
+    assert "\n外部证据\n" not in direct_prompt
+    assert "\n外部证据\n" not in proactive_prompt
+    assert "skill/工具" not in direct_prompt
+    assert "skill/工具" not in proactive_prompt
+    assert "触发信号" not in proactive_prompt
 
     for prompt in [direct_prompt, proactive_prompt]:
         assert "联网搜索结果" not in prompt

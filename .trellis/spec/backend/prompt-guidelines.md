@@ -228,6 +228,52 @@ proactive runtime tests, prompt envelope/service tests, legacy rollback, strict
 naturalness/search evaluators, hostile exact-type containers, and copy/deepcopy/
 pickle/repr safety.
 
+## Compact social_v2 compiler
+
+- `social_v2` is the production-default prompt compiler. `legacy` and `envelope`
+  remain explicit rollback/comparison renderers; missing or invalid renderer
+  values select the production default.
+- The tracked `qq_hermes_bridge/base_persona.md` is the canonical default stable
+  identity. Render stable identity once. Per-group persona is a neutralized
+  administrator preference below current task/facts, never a second identity or
+  a way to override hard invariants.
+- The social compiler emits one concise system identity/invariant block, one
+  positive `ReplyBrief` instruction, bounded current/quote/recent/profile/media/
+  evidence data when relevant, one compact style-card placeholder, and one output
+  contract. It never emits source/priority/instruction scaffolding, global rule
+  lists, good/bad examples, raw learning samples, or irrelevant summary/trigger
+  diagnostics.
+- Preserve current sender and extra-mention labels plus multiline current content,
+  but remove numeric QQ identifiers. Preserve quote, recent-speaker separation,
+  sender/mentioned/related profile, media, and current-task semantics under their
+  bounded sections.
+- Casual/local/stable turns contain no search failure/source/report/metric policy.
+  Searched turns contain bounded evidence and one fact-alignment instruction.
+  Uncertain direct turns contain one natural uncertainty instruction; uncertain
+  proactive turns are silent before generation. High-risk metric policy appears
+  only for searched/uncertain numeric/ranking/amount/growth turns.
+- Date context is included only when the current direct task needs relative time;
+  unrelated old recent text cannot activate it. Proactive may use its recent focus
+  because that focus is the task being considered for insertion.
+- Direct and proactive share identity, brief, branch, style, trust, and budgeting
+  helpers. Proactive contains exactly one trusted `<SILENT>`.
+- Per-section and total budgets are calculated from actual selected social_v2
+  parts, not legacy diagnostics. Shrink style/profiles/admin preference/old recent/
+  quote/media/date before external evidence. Preserve hard invariant, current
+  task, brief, identity, and output contract as the irreducible core.
+- A duplicate-clause detector covers social_v2 policy parts. Representative casual
+  prompts must remain at most 70% of legacy size, searched prompts must be smaller,
+  and neither reduction may drop sender/mention/quote/recent/profile/evidence/
+  identity/output semantics.
+- Prompt/admin diagnostics expose compiler/profile, keys, precedence/trust,
+  original/rendered counts, truncation, budgets, and total counts only; no content
+  is exposed.
+
+Required coverage includes `tests/test_social_prompt_compiler.py`, prompt envelope,
+persona/group/profile/context/OCR/direct/proactive/admin tests, naturalness and
+strict search evaluators, total-budget edges, duplicate-policy checks, and every
+dynamic untrusted/admin injection path.
+
 ## Review checklist
 
 - [ ] Does the bridge decide and execute search without model tool/skill state?

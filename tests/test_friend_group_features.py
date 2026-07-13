@@ -74,7 +74,7 @@ def test_reply_segment_context_is_preserved_in_prompt():
 
     prompt = bridge.build_prompt(event, bridge.message_to_text(event["message"]))
 
-    assert "被回复/引用的消息" in prompt
+    assert "引用与连续对话" in prompt
     assert "原话内容" in prompt
 
 
@@ -254,7 +254,7 @@ def test_social_reply_strategy_does_not_call_or_vary_with_hash_style(monkeypatch
     first = bridge.build_prompt(make_event("怎么配置 Python 环境？", user_id=1), "怎么配置 Python 环境？")
     second = bridge.build_prompt(make_event("怎么配置 Python 环境？", user_id=2), "怎么配置 Python 环境？")
 
-    expected = "先直接回答；先给结论，再补一句必要理由；语气自然，不写成报告。"
+    expected = "对当前发言者直接回答；先给结论，再补一句必要理由；语气直接。"
     assert expected in first
     assert expected in second
 
@@ -262,6 +262,7 @@ def test_social_reply_strategy_does_not_call_or_vary_with_hash_style(monkeypatch
 def test_legacy_reply_strategy_is_the_explicit_hash_style_rollback(monkeypatch):
     bridge = load_bridge_module()
     bridge.REPLY_STRATEGY = "legacy"
+    bridge.PROMPT_RENDERER = "legacy"
     monkeypatch.setattr(bridge, "style_hint_for", lambda _event: "legacy rollback hint")
 
     prompt = bridge.build_prompt(make_event("普通问题", user_id=1), "普通问题")

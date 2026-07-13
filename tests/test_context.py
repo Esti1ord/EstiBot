@@ -60,11 +60,11 @@ def test_prompt_includes_recent_context_before_current_message():
 
     prompt = bridge.build_prompt(event, "当前问题")
 
-    assert "群聊近二十条上下文" in prompt
+    assert "最近群聊" in prompt
     assert "甲" in prompt and "前文A" in prompt
     assert "乙" in prompt and "前文B" in prompt
-    assert "当前被 @ 的消息" in prompt
-    assert prompt.index("前文A") < prompt.index("当前问题")
+    assert "当前消息" in prompt
+    assert prompt.index("当前问题") < prompt.index("前文A")
 
 
 def test_recent_context_labels_each_message_with_sequence_and_speaker_identity():
@@ -134,10 +134,9 @@ def test_prompt_warns_not_to_merge_adjacent_speakers():
 
     prompt = bridge.build_prompt(make_event(user_id=3003, nickname="C", text="刚才谁笑了"), "刚才谁笑了")
 
-    assert "不要把相邻两条消息当作同一个人说的" in prompt
-    assert "如果 A 发一句话，B 接一句“笑死我了”，要明确这是 B 在笑 A/前一句，而不是 A 自己说笑死。" in prompt
-    assert "最近突然出现的昵称或一句短吐槽，除非明确说明其参与事件，否则不要自动替换原事件主体" in prompt
-    assert "宁可用“当事人/楼上/这波/这人”这类泛称" in prompt
+    assert "按发言人逐条理解最近消息" in prompt
+    assert "A" in prompt and "我刚跑完步" in prompt
+    assert "B" in prompt and "笑死我了" in prompt
 
 def test_recent_context_marks_human_repeats_of_recent_bot_reply():
     bridge = load_bridge_module()
