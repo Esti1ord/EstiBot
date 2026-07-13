@@ -441,6 +441,35 @@ provider-budget/fallback matrices, direct second-output policy, proactive no-ret
 off rollback, search/trace/CQ/cap integration, admin/metrics/privacy, guard replay
 schema/action/mutations, all prior replays/evaluators, and full suite.
 
+## Bounded feedback learning
+
+- Feedback is an internal post-send confidence adjustment, never a new prompt
+  instruction source. The applied-style trace contains only allowlisted group
+  feature/value pairs, user preference/value pairs, session bands, guard reason/
+  action, route, and one group-scoped HMAC user key.
+- Trace construction must not change prompt text, structured messages, provider
+  request bytes, visible output, search evidence, or precedence. `disabled` must
+  also remove stale trace from a reused event and remain byte-identical to Phase 7.
+- Current task/facts and an explicit current request still override session, user,
+  and group style. Positive or ambiguous feedback cannot establish a feature or
+  bypass sample, distinct-speaker, time-span, safety, or enable gates.
+- Register pending feedback only after a successful direct/proactive send. Record
+  a guard repair only after the repaired direct reply was successfully sent; one
+  repair is diagnostic, while repeated repairs may decay the exact applied feature.
+- Explicit approval/correction/rejection, tied continuation/reply/deletion, and
+  admin actions are deterministic inputs. Laughter, immediate follow-up,
+  acknowledgement, silence, topic change, and continued activity stay weak.
+- Bot output is never a style sample. Recently emitted approved tokens stay held
+  until the origin window passes and multiple independent humans adopt them.
+- Feedback may change abstract style confidence only. It must not introduce report
+  framing, citation narration, source lists, prompt/meta language, or a more
+  encyclopedic tone; visible replies remain concise natural QQ-style language.
+
+Required coverage includes pure classification/tracker/echo tests, SQLite v3
+migration and update matrices, direct/proactive successful-send registration,
+guard/delete/OneBot wiring, observe/apply/disabled prompt identity, async caps and
+shutdown, privacy scans, feedback replay, all prior evaluators, and the full suite.
+
 ## Review checklist
 
 - [ ] Does the bridge decide and execute search without model tool/skill state?

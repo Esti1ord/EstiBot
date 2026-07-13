@@ -65,6 +65,15 @@ handles, UUIDs, keys, or identifier values embedded in field names.
   exhaustion count, and repair-rate bucket only. Never emit prompt, draft/retry/
   final reply, recent-bot text, targeted instruction text, model/provider identity,
   exception, score, or context content.
+- Feedback-learning observability may expose only fixed mode/signal/status enums,
+  bounded event/aggregate/pending/expired/drop/task counts, booleans, and repair
+  streak buckets. Never emit messages, replies, trace pairs, feature/preference
+  names or values, HMAC/opaque keys, IDs, nicknames, topics, URLs, prompt/output,
+  provider/model identity, SQLite paths, SQL, exact timestamps, or exception text.
+- `/admin/feedback` returns only queued/disabled/busy/error, action, target, and
+  `content_hidden`; it never echoes submitted feature/value or user/group identity.
+  Runtime stats use the strict `feedback_learning` allowlist, while Prometheus
+  labels use only fixed mode/signal/status/bucket values.
 
 ---
 

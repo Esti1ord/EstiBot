@@ -232,6 +232,23 @@ def extract_explicit_user_preferences(
     return observation.explicit_preferences if observation is not None else ()
 
 
+def approved_tokens_in_text(value: object) -> tuple[tuple[str, str], ...]:
+    """Return bounded approved group tokens for transient echo handling only."""
+    if type(value) is not str or not value or len(value) > 2000:
+        return ()
+    found: list[tuple[str, str]] = []
+    for kind, approved in (
+        ("address", APPROVED_ADDRESS_TOKENS),
+        ("discourse", APPROVED_DISCOURSE_TOKENS),
+    ):
+        for token in sorted(approved, key=lambda item: (-len(item), item)):
+            if token in value:
+                found.append((kind, token))
+            if len(found) >= 8:
+                return tuple(found)
+    return tuple(found)
+
+
 def _length_band(length: int) -> str:
     if length <= 8:
         return "very_short"

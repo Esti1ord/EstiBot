@@ -59,6 +59,20 @@ def test_group_and_user_style_learning_metrics_are_independent_and_content_safe(
     rendered = metrics.generate_latest()
     assert 'qq_hermes_style_learning_events_total{mode="observe",status="stored"} 1' in rendered
     assert 'qq_hermes_user_style_learning_events_total{mode="inject",status="queued"} 1' in rendered
+
+
+def test_feedback_learning_metrics_are_fixed_and_content_safe():
+    metrics.record_feedback_learning("applied", "apply", "preference_rejection")
+    metrics.set_feedback_learning_summary(pending=2, expired=3, dropped=4, tasks=1)
+    metrics.record_feedback_repair_bucket("repeated")
+    metrics.record_feedback_learning("PRIVATE STATUS", "https://private.example", "PRIVATE SIGNAL")
+    rendered = metrics.generate_latest()
+    assert 'qq_hermes_feedback_learning_events_total{mode="apply",signal="preference_rejection",status="applied"} 1' in rendered
+    assert "PRIVATE" not in rendered
+    assert "private.example" not in rendered
+    assert "qq_hermes_feedback_learning_pending 2" in rendered
+    assert "qq_hermes_feedback_learning_expired_total 3" in rendered
+    assert 'qq_hermes_feedback_learning_repair_streak_bucket{status="repeated"} 1' in rendered
     assert "nickname" not in rendered and "speaker_key" not in rendered
 
 

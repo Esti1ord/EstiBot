@@ -63,6 +63,7 @@ _LOW_CARDINALITY_LABELS = {
     "mode",
     "reason",
     "action",
+    "signal",
 }
 
 _DEFAULT_BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0)
@@ -737,6 +738,63 @@ def record_user_style_learning(status: Any, mode: Any) -> None:
         1,
         status=safe_status,
         mode=safe_mode,
+    )
+
+
+def record_feedback_learning(status: Any, mode: Any, signal: Any = "none") -> None:
+    """Record one bounded feedback outcome without content or identities."""
+    safe_status = _enum_label(
+        status,
+        frozenset({
+            "disabled", "unrelated", "ignored", "observed", "applied",
+            "repair_tracked", "busy", "error", "queued", "expired", "dropped",
+            "echo_held", "echo_adopted",
+        }),
+    )
+    safe_mode = _enum_label(mode, frozenset({"disabled", "observe", "apply"}), default="observe")
+    safe_signal = _enum_label(
+        signal,
+        frozenset({
+            "none", "explicit_approval", "positive_continuation", "positive_quote",
+            "admin_reinforce", "explicit_correction", "preference_rejection",
+            "admin_disable", "message_deletion", "naturalness_repair",
+            "ambiguous_laughter", "ambiguous_followup", "ambiguous_silence",
+            "ambiguous_topic_change", "ambiguous_acknowledgement", "ambiguous_activity",
+        }),
+        default="none",
+    )
+    _registry.counter(
+        "feedback_learning_events_total",
+        "Bounded style-feedback outcomes by fixed mode, signal, and status.",
+        1,
+        mode=safe_mode,
+        signal=safe_signal,
+        status=safe_status,
+    )
+
+
+def set_feedback_learning_summary(*, pending: Any, expired: Any, dropped: Any, tasks: Any) -> None:
+    """Publish bounded aggregate feedback state without labels or identifiers."""
+    for name, value in (
+        ("feedback_learning_pending", pending),
+        ("feedback_learning_expired_total", expired),
+        ("feedback_learning_dropped_total", dropped),
+        ("feedback_learning_tasks", tasks),
+    ):
+        try:
+            bounded = max(0, min(1_000_000, int(value or 0)))
+        except (TypeError, ValueError):
+            bounded = 0
+        _registry.gauge(name, "Bounded aggregate feedback-learning runtime state.", bounded)
+
+
+def record_feedback_repair_bucket(bucket: Any) -> None:
+    safe = _enum_label(bucket, frozenset({"none", "one", "repeated", "high"}), default="none")
+    _registry.counter(
+        "feedback_learning_repair_streak_bucket",
+        "Observed bounded feedback repair-streak bucket.",
+        1,
+        status=safe,
     )
 
 

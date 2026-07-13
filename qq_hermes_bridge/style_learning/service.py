@@ -15,6 +15,7 @@ from .contracts import (
     UserInteractionProfile,
     UserPreferenceControl,
     UserStyleCard,
+    FeatureObservation,
 )
 from .extraction import (
     extract_explicit_user_preferences,
@@ -22,6 +23,15 @@ from .extraction import (
     extract_user_preference_observation,
 )
 from .repository import SQLiteStyleProfileRepository
+from .feedback_classifier import aggregate_updates
+from .feedback_contracts import (
+    FeedbackMode,
+    FeedbackPolicy,
+    FeedbackResult,
+    FeedbackResultStatus,
+    FeedbackSignal,
+    StyleApplicationTrace,
+)
 
 
 _FEATURE_PHRASES = {
@@ -77,6 +87,9 @@ class GroupStyleLearningService:
         group_modes: dict[int, LearningMode] | None = None,
         default_user_mode: LearningMode = LearningMode.OBSERVE,
         group_user_modes: dict[int, LearningMode] | None = None,
+        default_feedback_mode: FeedbackMode = FeedbackMode.OBSERVE,
+        group_feedback_modes: dict[int, FeedbackMode] | None = None,
+        feedback_policy: FeedbackPolicy | None = None,
     ) -> None:
         if not isinstance(base_directory, Path):
             raise TypeError("base_directory must be Path")
@@ -94,6 +107,19 @@ class GroupStyleLearningService:
             for group_id, mode in (group_user_modes.items() if type(group_user_modes) is dict and len(group_user_modes) <= 256 else ())
             if _valid_group_id(group_id) and type(mode) is LearningMode
         }
+        self._default_feedback_mode = (
+            default_feedback_mode if type(default_feedback_mode) is FeedbackMode else FeedbackMode.OBSERVE
+        )
+        self._group_feedback_modes = {
+            group_id: mode
+            for group_id, mode in (
+                group_feedback_modes.items()
+                if type(group_feedback_modes) is dict and len(group_feedback_modes) <= 256
+                else ()
+            )
+            if _valid_group_id(group_id) and type(mode) is FeedbackMode
+        }
+        self._feedback_policy = feedback_policy if type(feedback_policy) is FeedbackPolicy else FeedbackPolicy()
         self._repositories: dict[int, SQLiteStyleProfileRepository] = {}
         self._write_locks: dict[int, threading.Lock] = {}
         self._lock = threading.RLock()
@@ -109,6 +135,48 @@ class GroupStyleLearningService:
             return LearningMode.DISABLED
         mode = self._group_user_modes.get(group_id, self._default_user_mode)
         return mode if type(mode) is LearningMode else LearningMode.DISABLED
+
+    def feedback_mode_for_group(self, group_id: object) -> FeedbackMode:
+        if not _valid_group_id(group_id):
+            return FeedbackMode.DISABLED
+        mode = self._group_feedback_modes.get(group_id, self._default_feedback_mode)
+        return mode if type(mode) is FeedbackMode else FeedbackMode.DISABLED
+
+    def process_feedback(
+        self,
+        group_id: object,
+        *,
+        event_key: object,
+        speaker_key: object,
+        signal: object,
+        trace: object,
+        now: float | None = None,
+    ) -> FeedbackResult:
+        mode = self.feedback_mode_for_group(group_id)
+        if mode is FeedbackMode.DISABLED:
+            return FeedbackResult(FeedbackResultStatus.DISABLED)
+        if (
+            not _valid_group_id(group_id)
+            or type(event_key) is not str
+            or type(speaker_key) is not str
+            or type(signal) is not FeedbackSignal
+            or type(trace) is not StyleApplicationTrace
+        ):
+            return FeedbackResult(FeedbackResultStatus.ERROR)
+        updates = aggregate_updates(signal, trace)
+        if not updates:
+            return FeedbackResult(FeedbackResultStatus.IGNORED, signal.kind)
+        with self._write_lock_for_group(group_id):
+            return self.repository_for_group(group_id).record_feedback(
+                event_key=event_key,
+                speaker_key=speaker_key,
+                user_key=trace.user_key,
+                signal=signal,
+                updates=updates,
+                mode=mode,
+                policy=self._feedback_policy,
+                now=now,
+            )
 
     def repository_for_group(self, group_id: int) -> SQLiteStyleProfileRepository:
         if not _valid_group_id(group_id):
@@ -137,6 +205,20 @@ class GroupStyleLearningService:
             return IngestionResult("filtered")
         observation = extract_style_observation(message, policy=self._policy)
         if observation is None:
+            return IngestionResult("filtered")
+        return self.observe_observation(group_id, speaker_key=speaker_key, observation=observation, now=now)
+
+    def observe_observation(
+        self,
+        group_id: object,
+        *,
+        speaker_key: object,
+        observation: object,
+        now: float | None = None,
+    ) -> IngestionResult:
+        if self.mode_for_group(group_id) is LearningMode.DISABLED:
+            return IngestionResult("disabled")
+        if not _valid_group_id(group_id) or type(speaker_key) is not str or type(observation) is not FeatureObservation:
             return IngestionResult("filtered")
         with self._write_lock_for_group(group_id):
             return self.repository_for_group(group_id).observe(observation, speaker_key=speaker_key, now=now)
@@ -181,7 +263,20 @@ class GroupStyleLearningService:
         text = "".join(parts)
         if len(text) > self._policy.max_card_chars:
             text = text[: self._policy.max_card_chars - 1].rstrip("，、。；") + "。"
-        return StyleCard(text, active=True, qualified_signal_count=len(qualified))
+        applied_features = tuple(
+            (name, signal.value)
+            for name in (
+                "message_length", "formality", "directness", "technical_detail", "humor",
+                "mild_teasing", "code_switching", "punctuation_density", "emoji_density",
+            )
+            if (signal := best_by_name.get(name)) is not None and (name, signal.value) in _FEATURE_PHRASES
+        )
+        return StyleCard(
+            text,
+            active=True,
+            qualified_signal_count=len(qualified),
+            applied_features=applied_features,
+        )
 
     def observe_user(
         self,
@@ -297,9 +392,14 @@ class GroupStyleLearningService:
             "user_mode": user_mode.value,
             "user_collection_enabled": user_mode is not LearningMode.DISABLED,
             "user_injection_enabled": user_mode is LearningMode.INJECT,
+            "feedback_mode": self.feedback_mode_for_group(group_id).value,
+            "feedback_apply_enabled": self.feedback_mode_for_group(group_id) is FeedbackMode.APPLY,
         }
+        feedback_mode = self.feedback_mode_for_group(group_id)
         if type(group_id) is not int or (
-            mode is LearningMode.DISABLED and user_mode is LearningMode.DISABLED
+            mode is LearningMode.DISABLED
+            and user_mode is LearningMode.DISABLED
+            and feedback_mode is FeedbackMode.DISABLED
         ):
             return {
                 **base,
@@ -316,8 +416,17 @@ class GroupStyleLearningService:
                 "user_fresh_count": 0,
                 "user_stale_count": 0,
                 "user_expired_count": 0,
+                "feedback_healthy": True,
+                "feedback_aggregate_count": 0,
+                "feedback_positive_count": 0,
+                "feedback_negative_count": 0,
+                "feedback_ambiguous_count": 0,
+                "feedback_event_count": 0,
+                "feedback_repair_streak_bucket": "none",
             }
-        diagnostics: RepositoryDiagnostics = self.repository_for_group(group_id).diagnostics(now=now)
+        repository = self.repository_for_group(group_id)
+        diagnostics: RepositoryDiagnostics = repository.diagnostics(now=now)
+        feedback = repository.feedback_diagnostics()
         return {
             **base,
             "schema_version": diagnostics.schema_version,
@@ -333,6 +442,13 @@ class GroupStyleLearningService:
             "user_fresh_count": diagnostics.user_fresh_count,
             "user_stale_count": diagnostics.user_stale_count,
             "user_expired_count": diagnostics.user_expired_count,
+            "feedback_healthy": bool(feedback.get("healthy")),
+            "feedback_aggregate_count": int(feedback.get("aggregate_count") or 0),
+            "feedback_positive_count": int(feedback.get("positive_count") or 0),
+            "feedback_negative_count": int(feedback.get("negative_count") or 0),
+            "feedback_ambiguous_count": int(feedback.get("ambiguous_count") or 0),
+            "feedback_event_count": int(feedback.get("event_count") or 0),
+            "feedback_repair_streak_bucket": str(feedback.get("repair_streak_bucket") or "none"),
         }
 
     def backup_group(self, group_id: int) -> bool:

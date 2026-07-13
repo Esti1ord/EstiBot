@@ -22,6 +22,15 @@ qq-hermes/
 │   ├── search_config.py              # one canonical field per search role
 │   ├── search_preflight.py           # no-request readiness/count summary
 │   ├── search_reply.py               # natural visible reply and trace policy
+│   ├── feedback_learning_eval.py      # offline aggregate-only recovery replay
+│   ├── style_learning/
+│   │   ├── contracts.py              # group/user aggregate style contracts
+│   │   ├── extraction.py             # bounded allowlisted feature extraction
+│   │   ├── repository.py             # per-group SQLite schema and updates
+│   │   ├── service.py                # modes, serialization, card compilation
+│   │   ├── feedback_contracts.py     # immutable content-safe feedback contracts
+│   │   ├── feedback_classifier.py    # deterministic feedback classification
+│   │   └── feedback_tracker.py       # bounded pending and bot-origin state
 │   └── search/
 │       ├── contracts.py              # frozen typed intent/plan/evidence contracts
 │       ├── policy.py                 # pure intent, date, privacy, subject memory
@@ -60,6 +69,14 @@ versioned previous tracked artifact/config contract.
   storage. There is no duplicate role alias or runtime engine selector.
 - `SearchRuntime` owns search classification, planning, stack execution,
   rendering, subject memory, admin status, and observer telemetry directly.
+- `style_learning/` owns all feedback contracts, deterministic classification,
+  pending/echo state, SQLite aggregation, and profile mutation. `runtime.py` may
+  only mint opaque keys, build the applied trace, wire canonical send/event/admin/
+  guard boundaries, schedule bounded tasks, and refresh caches. Do not add a
+  second feedback store, runtime SQL, raw-chat ledger, or model sentiment judge.
+- `feedback_learning_eval.py` is offline-only and emits aggregate fixed results.
+  It must not import runtime, read private group databases, or trigger network,
+  model, OneBot, QQ, or environment mutation.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.

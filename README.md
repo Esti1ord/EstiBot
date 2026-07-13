@@ -313,6 +313,28 @@ groups/<group_id>/self_learning.json
 
 主动发言由 bridge 内部的评分、队列、冷却和重验证控制。只有候选已经通过队列策略和 score/opening 重验证后才可能联网搜索或调用模型。
 
+### 有界反馈学习
+
+机器人发送成功后会保存一份短期内部 trace，只记录这次实际用了哪些抽象群风格、用户偏好、会话节奏档位，以及自然度 guard 是否重试；不会保存聊天、回复、昵称、话题、URL、prompt、QQ 号或搜索内容。后续只有明确关联到这条回复的赞同、纠正、偏好拒绝、撤回、管理员操作，或同一特征反复触发自然度修复，才会形成反馈。笑声、简单追问、沉默和群里继续聊天都只算弱信号，不能单独把某种风格学进去。
+
+```dotenv
+FEEDBACK_LEARNING_MODE=observe
+FEEDBACK_LEARNING_MODE_BY_GROUP=
+FEEDBACK_PENDING_TTL_SECONDS=900
+FEEDBACK_MAX_PENDING=512
+FEEDBACK_MAX_PENDING_TASKS=32
+FEEDBACK_OPERATION_TIMEOUT_SECONDS=3
+FEEDBACK_BOT_ORIGIN_WINDOW_SECONDS=900
+FEEDBACK_ECHO_ADOPTION_TTL_SECONDS=86400
+FEEDBACK_ECHO_MIN_DISTINCT_SPEAKERS=2
+FEEDBACK_REPAIR_THRESHOLD=3
+FEEDBACK_AMBIGUOUS_MIN_DISTINCT_SPEAKERS=4
+```
+
+`observe` 是默认值：只写入脱敏聚合诊断，不改变 profile、style card 或 prompt。`apply` 才允许有界调整已经满足基础样本、人数和时间跨度门槛的特征；弱互动不能绕过这些门槛。`disabled` 会停止 trace、pending 和机器人用词回声跟踪，立即回到 Phase 7 行为。可以先按群灰度 `apply`，发现异常时把该群切回 `observe`，需要完全回滚时切到 `disabled`。
+
+反馈写入使用独立的有界异步任务和超时，不阻塞发消息。每群私有 SQLite 当前 schema 为 v3，只保存固定枚举、计数、权重、修复 streak 和不可逆的群内 opaque key。机器人刚说过的受控口头词不会立刻反向学成“群风格”；必须过回声窗口后由多位不同真人独立使用才会放行。这个机制只调节抽象风格置信度，不会把引用、来源说明或“根据搜索结果”之类报告腔加入回复。
+
 ## 管理页与可观测性
 
 本地管理页：
@@ -340,6 +362,12 @@ Prometheus metric 保留 `qq_hermes_` 项目 namespace，例如：
 - `qq_hermes_web_search_basic_credit_equivalent_attempts_total`
 - `qq_hermes_ocr_duration_seconds`
 - `qq_hermes_queue_size`
+- `qq_hermes_feedback_learning_events_total`
+- `qq_hermes_feedback_learning_pending`
+- `qq_hermes_feedback_learning_expired_total`
+- `qq_hermes_feedback_learning_dropped_total`
+- `qq_hermes_feedback_learning_tasks`
+- `qq_hermes_feedback_learning_repair_streak_bucket`
 
 默认不导出 `group_id` label。禁止把聊天、prompt、query、URL、token、OCR text、模型输出或原始错误正文放进 metric label。
 搜索 basic credit-equivalent 是 bridge 在实际发出 Tavily `basic` 请求前后按尝试
@@ -376,6 +404,12 @@ GROUP_IDS=975805598,1079839771 ./venv/bin/python -m pytest tests -q
 
 ```bash
 ./venv/bin/python -m qq_hermes_bridge.search_eval tests/fixtures/search_quality_eval.json
+```
+
+反馈学习回放同样完全离线，只输出固定 case、计数和分数：
+
+```bash
+./venv/bin/python -m qq_hermes_bridge.feedback_learning_eval tests/fixtures/feedback_learning_replay.json
 ```
 
 评测使用严格的版本化合成数据格式，固定要求至少 64 个不重复的有效类别；当前权威数据集覆盖 64 类。它直接调用 canonical v2 intent、planner、ranking、assessment、orchestrator、运行时可用性、evidence rendering 和自然回复清理，使用纯内存脚本 provider，不触网、不读取 live key。必需维度包括计划/隐私/时效/来源/冲突、精确调用与停止成本、边界渲染、自然中文、链接策略和 false-refusal；每个维度都必须由多个独立案例覆盖并得到 `1.0`，总分也必须为 `1.0`。`--min-score` 只供本地探索降低普通断言阈值，格式、覆盖深度和执行错误始终失败；提交门禁使用默认满分标准。

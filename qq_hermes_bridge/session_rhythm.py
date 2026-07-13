@@ -258,6 +258,7 @@ class SessionStyleCard:
     freshness: Freshness = Freshness.EXPIRED
     teasing_allowed: bool = False
     emoji_allowed: bool = False
+    bands: tuple[tuple[str, str], ...] = field(default=(), repr=False)
 
     def __post_init__(self) -> None:
         if type(self.text) is not str or len(self.text) > 180:
@@ -267,6 +268,34 @@ class SessionStyleCard:
         _require_enum(self.freshness, Freshness, "style card freshness")
         _require_bool(self.teasing_allowed, "teasing allowed")
         _require_bool(self.emoji_allowed, "emoji allowed")
+        allowed = {
+            "tempo": {item.value for item in Tempo},
+            "participation": {item.value for item in Participation},
+            "message_length": {item.value for item in MessageLength},
+            "expressiveness": {item.value for item in Expressiveness},
+            "topic_heat": {item.value for item in TopicHeat},
+            "emotional_temperature": {item.value for item in EmotionalTemperature},
+            "freshness": {item.value for item in Freshness},
+            "confidence": {item.value for item in ConfidenceBand},
+            "serious_clamp": {"yes", "no"},
+            "teasing_allowed": {"yes", "no"},
+            "emoji_allowed": {"yes", "no"},
+        }
+        if (
+            type(self.bands) is not tuple
+            or len(self.bands) > len(allowed)
+            or any(
+                type(item) is not tuple
+                or len(item) != 2
+                or type(item[0]) is not str
+                or type(item[1]) is not str
+                or item[0] not in allowed
+                or item[1] not in allowed[item[0]]
+                for item in self.bands
+            )
+            or len({item[0] for item in self.bands}) != len(self.bands)
+        ):
+            raise TypeError("invalid session style bands")
         if not self.active and self.text:
             raise ValueError("inactive session style card must be empty")
 
@@ -746,6 +775,19 @@ def resolve_session_style(
             freshness=state.freshness,
             teasing_allowed=teasing_allowed,
             emoji_allowed=emoji_allowed,
+            bands=(
+                ("tempo", state.tempo.value),
+                ("participation", state.participation.value),
+                ("message_length", state.message_length.value),
+                ("expressiveness", state.expressiveness.value),
+                ("topic_heat", state.topic_heat.value),
+                ("emotional_temperature", state.emotional_temperature.value),
+                ("freshness", state.freshness.value),
+                ("confidence", state.confidence.value),
+                ("serious_clamp", "yes" if serious else "no"),
+                ("teasing_allowed", "yes" if teasing_allowed else "no"),
+                ("emoji_allowed", "yes" if emoji_allowed else "no"),
+            ),
         )
     return SessionResolution(
         brief=effective_brief,

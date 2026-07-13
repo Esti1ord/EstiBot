@@ -101,6 +101,28 @@ command or routing contract.
   (`accepted + retry`), independent of retry success. Failed repairs must increase,
   not decrease, the compiler-regression signal.
 
+## Offline feedback-learning replay
+
+- `qq_hermes_bridge/feedback_learning_eval.py` and
+  `tests/fixtures/feedback_learning_replay.json` are the deterministic Phase-8
+  recovery gate. The fixture is synthetic and contains no real chat, IDs, URLs,
+  prompts, replies, nicknames, or private paths.
+- The replay proves four outcomes: an injected bad automatic preference can be
+  unqualified, a good qualified preference is reinforced, ambiguous engagement
+  alone cannot game qualification, and explicit rejection disables only the exact
+  unpinned automatic preference.
+- Output is aggregate-only and bounded. Schema/execution failures use fixed codes;
+  never print fixture content, event/speaker keys, feature values, SQL, database
+  paths, prompts, replies, or exception text.
+- Runtime/repository tests cover tied direct/reply/delete/admin/guard events,
+  prompt byte identity, observe no-mutation, apply exact-feature mutation, task
+  caps/timeouts/shutdown, isolation, echo adoption, idempotence, v2-to-v3 migration,
+  corruption/path safety, reset, and passive privacy.
+
+```bash
+./venv/bin/python -m qq_hermes_bridge.feedback_learning_eval tests/fixtures/feedback_learning_replay.json
+```
+
 ## JRRP fortune grading defaults
 
 - Built-in defaults cover: `天选之人=100`, `大吉=90..99`, `中吉=75..89`,
@@ -237,6 +259,7 @@ bash -n start-bridge.sh scripts/*.sh
 ./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py qq_hermes_bridge/search/*.py qq_hermes_bridge/search/providers/*.py
 GROUP_IDS=975805598,1079839771 ./venv/bin/python -m pytest tests -q
 ./venv/bin/python -m qq_hermes_bridge.search_eval tests/fixtures/search_quality_eval.json --min-score 1.0
+./venv/bin/python -m qq_hermes_bridge.feedback_learning_eval tests/fixtures/feedback_learning_replay.json
 ```
 
 ## Code review checklist

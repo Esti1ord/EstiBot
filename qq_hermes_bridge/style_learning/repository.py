@@ -34,9 +34,19 @@ from .contracts import (
     is_safe_user_nickname,
 )
 from .extraction import extract_style_observation
+from .feedback_contracts import (
+    AggregateFeedbackUpdate,
+    FeedbackMode,
+    FeedbackPolicy,
+    FeedbackResult,
+    FeedbackResultStatus,
+    FeedbackSignal,
+    FeedbackSignalKind,
+    FeedbackTarget,
+)
 
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 DATABASE_FILENAME = "style_profile.sqlite3"
 LEGACY_BACKUP_FILENAME = "self_learning.v1.json.bak"
 _V1_TABLE_COLUMNS = {
@@ -61,6 +71,19 @@ _V2_USER_TABLE_COLUMNS = {
     "user_preference_controls": (
         "speaker_key", "preference_name", "preference_value", "enabled", "pinned",
         "first_seen", "last_seen",
+    ),
+}
+_V3_FEEDBACK_TABLE_COLUMNS = {
+    "feedback_events": ("event_key", "signal_kind", "recorded_at"),
+    "feedback_aggregates": (
+        "target", "owner_key", "feature_name", "feature_value",
+        "positive_count", "negative_count", "ambiguous_count",
+        "positive_weight", "negative_weight", "ambiguous_weight",
+        "repair_streak", "last_signal_kind", "last_observed_at",
+    ),
+    "feedback_speakers": (
+        "target", "owner_key", "feature_name", "feature_value", "speaker_key",
+        "observation_count", "last_observed_at",
     ),
 }
 
@@ -101,6 +124,20 @@ class StyleProfileRepository(ABC):
 
     @abstractmethod
     def reset_user(self, speaker_key: str, *, keep_controls: bool = False) -> bool: ...
+
+    @abstractmethod
+    def record_feedback(
+        self,
+        *,
+        event_key: str,
+        speaker_key: str,
+        user_key: str,
+        signal: FeedbackSignal,
+        updates: tuple[AggregateFeedbackUpdate, ...],
+        mode: FeedbackMode,
+        policy: FeedbackPolicy,
+        now: float | None = None,
+    ) -> FeedbackResult: ...
 
 
 class SQLiteStyleProfileRepository(StyleProfileRepository):
@@ -146,30 +183,47 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
             "SELECT name FROM sqlite_master WHERE type='table' AND name='schema_meta'"
         ).fetchone()
         version = 0
+        pragma_version = int(connection.execute("PRAGMA user_version").fetchone()[0])
         if existing:
             row = connection.execute(
                 "SELECT value FROM schema_meta WHERE key='schema_version'"
             ).fetchone()
-            if row:
-                try:
-                    version = int(row[0])
-                except (TypeError, ValueError) as exc:
-                    raise sqlite3.DatabaseError("invalid schema") from exc
-                if version > SCHEMA_VERSION:
-                    raise sqlite3.DatabaseError("unsupported schema")
+            if row is None:
+                raise sqlite3.DatabaseError("invalid schema")
+            try:
+                version = int(row[0])
+            except (TypeError, ValueError) as exc:
+                raise sqlite3.DatabaseError("invalid schema") from exc
+            if version > SCHEMA_VERSION:
+                raise sqlite3.DatabaseError("unsupported schema")
+        if version not in {0, 1, 2, SCHEMA_VERSION} or pragma_version != version:
+            raise sqlite3.DatabaseError("invalid schema")
         table_names = {
             str(row[0])
             for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+            if not str(row[0]).startswith("sqlite_")
         }
-        business_tables = (set(_V1_TABLE_COLUMNS) | set(_V2_USER_TABLE_COLUMNS)) - {"schema_meta"}
-        if version == 0 and table_names & business_tables:
+        expected_tables: set[str]
+        if version == 0:
+            expected_tables = {"schema_meta"} if existing else set()
+        elif version == 1:
+            expected_tables = set(_V1_TABLE_COLUMNS)
+        elif version == 2:
+            expected_tables = set(_V1_TABLE_COLUMNS) | set(_V2_USER_TABLE_COLUMNS)
+        else:
+            expected_tables = set(_V1_TABLE_COLUMNS) | set(_V2_USER_TABLE_COLUMNS) | set(_V3_FEEDBACK_TABLE_COLUMNS)
+        if table_names != expected_tables:
             raise sqlite3.DatabaseError("invalid schema")
+        if existing:
+            _require_safe_schema_meta(connection)
         if version == 1:
             _require_exact_table_columns(connection, _V1_TABLE_COLUMNS)
-            if table_names & set(_V2_USER_TABLE_COLUMNS):
-                raise sqlite3.DatabaseError("invalid schema")
-        elif version == SCHEMA_VERSION:
+        elif version == 2:
             _require_exact_table_columns(connection, {**_V1_TABLE_COLUMNS, **_V2_USER_TABLE_COLUMNS})
+        elif version == SCHEMA_VERSION:
+            _require_exact_table_columns(connection, {
+                **_V1_TABLE_COLUMNS, **_V2_USER_TABLE_COLUMNS, **_V3_FEEDBACK_TABLE_COLUMNS,
+            })
         try:
             connection.executescript(
                 f"""
@@ -249,6 +303,44 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
                 ON user_profiles(last_seen);
             CREATE INDEX IF NOT EXISTS user_preference_signals_last_seen
                 ON user_preference_signals(last_seen);
+            CREATE TABLE IF NOT EXISTS feedback_events (
+                event_key TEXT PRIMARY KEY,
+                signal_kind TEXT NOT NULL,
+                recorded_at REAL NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS feedback_aggregates (
+                target TEXT NOT NULL,
+                owner_key TEXT NOT NULL,
+                feature_name TEXT NOT NULL,
+                feature_value TEXT NOT NULL,
+                positive_count INTEGER NOT NULL DEFAULT 0,
+                negative_count INTEGER NOT NULL DEFAULT 0,
+                ambiguous_count INTEGER NOT NULL DEFAULT 0,
+                positive_weight REAL NOT NULL DEFAULT 0,
+                negative_weight REAL NOT NULL DEFAULT 0,
+                ambiguous_weight REAL NOT NULL DEFAULT 0,
+                repair_streak INTEGER NOT NULL DEFAULT 0,
+                last_signal_kind TEXT NOT NULL,
+                last_observed_at REAL NOT NULL,
+                PRIMARY KEY(target, owner_key, feature_name, feature_value)
+            );
+            CREATE TABLE IF NOT EXISTS feedback_speakers (
+                target TEXT NOT NULL,
+                owner_key TEXT NOT NULL,
+                feature_name TEXT NOT NULL,
+                feature_value TEXT NOT NULL,
+                speaker_key TEXT NOT NULL,
+                observation_count INTEGER NOT NULL DEFAULT 0,
+                last_observed_at REAL NOT NULL,
+                PRIMARY KEY(target, owner_key, feature_name, feature_value, speaker_key),
+                FOREIGN KEY(target, owner_key, feature_name, feature_value)
+                    REFERENCES feedback_aggregates(target, owner_key, feature_name, feature_value)
+                    ON DELETE CASCADE
+            );
+            CREATE INDEX IF NOT EXISTS feedback_events_recorded_at
+                ON feedback_events(recorded_at);
+            CREATE INDEX IF NOT EXISTS feedback_speakers_last_observed
+                ON feedback_speakers(last_observed_at);
             INSERT INTO schema_meta(key, value) VALUES('schema_version', '{SCHEMA_VERSION}')
                 ON CONFLICT(key) DO UPDATE SET value=excluded.value;
             PRAGMA user_version={SCHEMA_VERSION};
@@ -259,7 +351,17 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
             if connection.in_transaction:
                 connection.execute("ROLLBACK")
             raise
-        _require_exact_table_columns(connection, {**_V1_TABLE_COLUMNS, **_V2_USER_TABLE_COLUMNS})
+        _require_exact_table_columns(connection, {
+            **_V1_TABLE_COLUMNS, **_V2_USER_TABLE_COLUMNS, **_V3_FEEDBACK_TABLE_COLUMNS,
+        })
+        if int(connection.execute("PRAGMA user_version").fetchone()[0]) != SCHEMA_VERSION:
+            raise sqlite3.DatabaseError("invalid schema")
+        schema_row = connection.execute(
+            "SELECT value FROM schema_meta WHERE key='schema_version'"
+        ).fetchone()
+        if schema_row is None or str(schema_row[0]) != str(SCHEMA_VERSION):
+            raise sqlite3.DatabaseError("invalid schema")
+        _require_safe_schema_meta(connection)
 
     def observe(self, observation: FeatureObservation, *, speaker_key: str, now: float | None = None, source: str = "auto") -> IngestionResult:
         if type(observation) is not FeatureObservation:
@@ -822,6 +924,10 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
         try:
             with self._connect() as connection:
                 connection.execute("BEGIN IMMEDIATE")
+                connection.execute(
+                    "DELETE FROM feedback_aggregates WHERE target='user' AND owner_key=?",
+                    (speaker_key,),
+                )
                 connection.execute("DELETE FROM user_preference_signals WHERE speaker_key=?", (speaker_key,))
                 if keep_controls:
                     has_controls = connection.execute(
@@ -841,6 +947,429 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
             return True
         except Exception:
             return False
+
+    def record_feedback(
+        self,
+        *,
+        event_key: str,
+        speaker_key: str,
+        user_key: str,
+        signal: FeedbackSignal,
+        updates: tuple[AggregateFeedbackUpdate, ...],
+        mode: FeedbackMode,
+        policy: FeedbackPolicy,
+        now: float | None = None,
+    ) -> FeedbackResult:
+        """Persist aggregate feedback and optionally apply bounded profile effects."""
+        if (
+            not _valid_speaker_key(event_key)
+            or type(speaker_key) is not str
+            or (speaker_key and not _valid_speaker_key(speaker_key))
+            or (user_key and not _valid_speaker_key(user_key))
+            or type(signal) is not FeedbackSignal
+            or type(updates) is not tuple
+            or len(updates) > 64
+            or any(type(update) is not AggregateFeedbackUpdate for update in updates)
+            or type(mode) is not FeedbackMode
+            or type(policy) is not FeedbackPolicy
+        ):
+            return FeedbackResult(FeedbackResultStatus.ERROR)
+        try:
+            signal = FeedbackSignal(
+                kind=signal.kind,
+                polarity=signal.polarity,
+                strength=signal.strength,
+                rejected_preferences=signal.rejected_preferences,
+            )
+            updates = tuple(
+                AggregateFeedbackUpdate(
+                    target=update.target,
+                    feature_name=update.feature_name,
+                    feature_value=update.feature_value,
+                    positive_weight=update.positive_weight,
+                    negative_weight=update.negative_weight,
+                    ambiguous_weight=update.ambiguous_weight,
+                    repair_increment=update.repair_increment,
+                )
+                for update in updates
+            )
+        except (AttributeError, TypeError, ValueError):
+            return FeedbackResult(FeedbackResultStatus.ERROR)
+        if not _feedback_updates_match_signal(signal, updates, user_key=user_key):
+            return FeedbackResult(FeedbackResultStatus.ERROR, signal.kind)
+        if mode is FeedbackMode.DISABLED:
+            return FeedbackResult(FeedbackResultStatus.DISABLED, signal.kind)
+        if not updates:
+            return FeedbackResult(FeedbackResultStatus.IGNORED, signal.kind)
+        current = _safe_time(now)
+        if not self._write_lock.acquire(timeout=3.5):
+            return FeedbackResult(FeedbackResultStatus.BUSY, signal.kind)
+        try:
+            with self._connect() as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                inserted = connection.execute(
+                    "INSERT OR IGNORE INTO feedback_events(event_key, signal_kind, recorded_at) VALUES(?, ?, ?)",
+                    (event_key, signal.kind.value, current),
+                )
+                if inserted.rowcount != 1:
+                    connection.execute("ROLLBACK")
+                    return FeedbackResult(FeedbackResultStatus.IGNORED, signal.kind)
+                applied_count = 0
+                maximum_streak = 0
+                for update in updates:
+                    owner_key = user_key if update.target is FeedbackTarget.USER else ""
+                    prior = connection.execute(
+                        """
+                        SELECT repair_streak FROM feedback_aggregates
+                        WHERE target=? AND owner_key=? AND feature_name=? AND feature_value=?
+                        """,
+                        (update.target.value, owner_key, update.feature_name, update.feature_value),
+                    ).fetchone()
+                    prior_streak = max(0, min(policy.max_feedback_count, int(prior[0] or 0))) if prior else 0
+                    repair_streak = min(
+                        policy.max_feedback_count,
+                        prior_streak + 1 if update.repair_increment else 0,
+                    )
+                    maximum_streak = max(maximum_streak, repair_streak)
+                    connection.execute(
+                        """
+                        INSERT INTO feedback_aggregates(
+                            target, owner_key, feature_name, feature_value,
+                            positive_count, negative_count, ambiguous_count,
+                            positive_weight, negative_weight, ambiguous_weight,
+                            repair_streak, last_signal_kind, last_observed_at
+                        ) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(target, owner_key, feature_name, feature_value) DO UPDATE SET
+                            positive_count=MIN(?, feedback_aggregates.positive_count + excluded.positive_count),
+                            negative_count=MIN(?, feedback_aggregates.negative_count + excluded.negative_count),
+                            ambiguous_count=MIN(?, feedback_aggregates.ambiguous_count + excluded.ambiguous_count),
+                            positive_weight=MIN(?, feedback_aggregates.positive_weight + excluded.positive_weight),
+                            negative_weight=MIN(?, feedback_aggregates.negative_weight + excluded.negative_weight),
+                            ambiguous_weight=MIN(?, feedback_aggregates.ambiguous_weight + excluded.ambiguous_weight),
+                            repair_streak=excluded.repair_streak,
+                            last_signal_kind=excluded.last_signal_kind,
+                            last_observed_at=MAX(feedback_aggregates.last_observed_at, excluded.last_observed_at)
+                        """,
+                        (
+                            update.target.value, owner_key, update.feature_name, update.feature_value,
+                            1 if update.positive_weight else 0,
+                            1 if update.negative_weight or update.repair_increment else 0,
+                            1 if update.ambiguous_weight else 0,
+                            update.positive_weight, update.negative_weight, update.ambiguous_weight,
+                            repair_streak, signal.kind.value, current,
+                            policy.max_feedback_count, policy.max_feedback_count, policy.max_feedback_count,
+                            float(policy.max_feedback_count), float(policy.max_feedback_count), float(policy.max_feedback_count),
+                        ),
+                    )
+                    distinct_speakers = 0
+                    if update.ambiguous_weight and speaker_key:
+                        connection.execute(
+                            """
+                            INSERT INTO feedback_speakers(
+                                target, owner_key, feature_name, feature_value, speaker_key,
+                                observation_count, last_observed_at
+                            ) VALUES(?, ?, ?, ?, ?, 1, ?)
+                            ON CONFLICT(target, owner_key, feature_name, feature_value, speaker_key) DO UPDATE SET
+                                observation_count=MIN(?, feedback_speakers.observation_count + 1),
+                                last_observed_at=MAX(feedback_speakers.last_observed_at, excluded.last_observed_at)
+                            """,
+                            (
+                                update.target.value, owner_key, update.feature_name, update.feature_value,
+                                speaker_key, current, policy.max_feedback_count,
+                            ),
+                        )
+                        distinct_speakers = int(connection.execute(
+                            """
+                            SELECT COUNT(*) FROM feedback_speakers
+                            WHERE target=? AND owner_key=? AND feature_name=? AND feature_value=?
+                            """,
+                            (update.target.value, owner_key, update.feature_name, update.feature_value),
+                        ).fetchone()[0])
+                    if mode is FeedbackMode.APPLY:
+                        applied_count += self._apply_feedback_effect(
+                            connection,
+                            update=update,
+                            signal=signal,
+                            speaker_key=owner_key,
+                            repair_streak=repair_streak,
+                            ambiguous_distinct_speakers=distinct_speakers,
+                            policy=policy,
+                            now=current,
+                        )
+                connection.execute(
+                    """
+                    DELETE FROM feedback_events WHERE event_key IN (
+                        SELECT event_key FROM feedback_events
+                        ORDER BY recorded_at DESC, event_key DESC LIMIT -1 OFFSET ?
+                    )
+                    """,
+                    (policy.max_feedback_count,),
+                )
+                connection.execute("COMMIT")
+            status = FeedbackResultStatus.OBSERVED
+            if mode is FeedbackMode.APPLY and applied_count:
+                status = FeedbackResultStatus.APPLIED
+            elif signal.kind is FeedbackSignalKind.NATURALNESS_REPAIR:
+                status = FeedbackResultStatus.REPAIR_TRACKED
+            return FeedbackResult(
+                status,
+                signal.kind,
+                update_count=len(updates),
+                applied_count=min(128, applied_count),
+                repair_streak_bucket=_repair_bucket(maximum_streak),
+            )
+        except sqlite3.OperationalError as exc:
+            status = FeedbackResultStatus.BUSY if "locked" in str(exc).lower() or "busy" in str(exc).lower() else FeedbackResultStatus.ERROR
+            return FeedbackResult(status, signal.kind)
+        except Exception:
+            return FeedbackResult(FeedbackResultStatus.ERROR, signal.kind)
+        finally:
+            self._write_lock.release()
+
+    def _apply_feedback_effect(
+        self,
+        connection: sqlite3.Connection,
+        *,
+        update: AggregateFeedbackUpdate,
+        signal: FeedbackSignal,
+        speaker_key: str,
+        repair_streak: int,
+        ambiguous_distinct_speakers: int,
+        policy: FeedbackPolicy,
+        now: float,
+    ) -> int:
+        if update.target is FeedbackTarget.SESSION:
+            return 0
+        is_repair = bool(update.repair_increment)
+        if is_repair and repair_streak < policy.repair_threshold:
+            return 0
+        if update.ambiguous_weight and ambiguous_distinct_speakers < policy.ambiguous_min_distinct_speakers:
+            return 0
+        positive = bool(update.positive_weight or update.ambiguous_weight)
+        negative = bool(update.negative_weight or is_repair)
+        if update.target is FeedbackTarget.GROUP:
+            if signal.kind is FeedbackSignalKind.ADMIN_DISABLE:
+                cursor = connection.execute(
+                    "UPDATE aggregate_signals SET enabled=0, pinned=0 WHERE feature_name=? AND feature_value=?",
+                    (update.feature_name, update.feature_value),
+                )
+                return max(0, cursor.rowcount)
+            if positive:
+                if not self._group_feedback_target_qualified(
+                    connection,
+                    update.feature_name,
+                    update.feature_value,
+                    now,
+                ):
+                    return 0
+                cursor = connection.execute(
+                    """
+                    UPDATE aggregate_signals
+                    SET sample_count=MIN(?, sample_count + 1), last_seen=MAX(last_seen, ?)
+                    WHERE feature_name=? AND feature_value=? AND enabled=1
+                    """,
+                    (self._policy.max_sample_count, now, update.feature_name, update.feature_value),
+                )
+                return max(0, cursor.rowcount)
+            if negative:
+                cursor = connection.execute(
+                    """
+                    UPDATE aggregate_signals
+                    SET sample_count=MAX(0, sample_count - ?)
+                    WHERE feature_name=? AND feature_value=? AND pinned=0
+                    """,
+                    (2 if signal.strength.value == "high" else 1, update.feature_name, update.feature_value),
+                )
+                return max(0, cursor.rowcount)
+            return 0
+        if not speaker_key:
+            return 0
+        if (
+            update.feature_name == "nickname"
+            and signal.kind not in {FeedbackSignalKind.ADMIN_DISABLE, FeedbackSignalKind.PREFERENCE_REJECTION}
+        ):
+            return 0
+        value_clause = "" if update.feature_name == "nickname" else " AND preference_value=?"
+        parameters: tuple[object, ...] = (speaker_key, update.feature_name)
+        if value_clause:
+            parameters = (*parameters, update.feature_value)
+        if signal.kind is FeedbackSignalKind.ADMIN_DISABLE:
+            signal_cursor = connection.execute(
+                f"UPDATE user_preference_signals SET enabled=0, pinned=0 WHERE speaker_key=? AND preference_name=?{value_clause}",
+                parameters,
+            )
+            control_cursor = connection.execute(
+                "UPDATE user_preference_controls SET enabled=0, pinned=0 WHERE speaker_key=? AND preference_name=?",
+                (speaker_key, update.feature_name),
+            )
+            return max(0, signal_cursor.rowcount) + max(0, control_cursor.rowcount)
+        if signal.kind is FeedbackSignalKind.PREFERENCE_REJECTION:
+            cursor = connection.execute(
+                f"UPDATE user_preference_signals SET enabled=0, pinned=0 WHERE speaker_key=? AND preference_name=?{value_clause} AND pinned=0",
+                parameters,
+            )
+            return max(0, cursor.rowcount)
+        if positive:
+            rows = connection.execute(
+                f"""
+                SELECT preference_value, sample_count, first_seen, last_seen
+                FROM user_preference_signals
+                WHERE speaker_key=? AND preference_name=?{value_clause} AND enabled=1
+                """,
+                parameters,
+            ).fetchall()
+            applied = 0
+            for preference_value, _sample_count, _first_seen, _last_seen in rows:
+                if not self._user_feedback_target_qualified(
+                    connection,
+                    speaker_key,
+                    update.feature_name,
+                    str(preference_value),
+                    now,
+                ):
+                    continue
+                applied += max(0, connection.execute(
+                    """
+                    UPDATE user_preference_signals
+                    SET sample_count=MIN(?, sample_count + 1), last_seen=MAX(last_seen, ?)
+                    WHERE speaker_key=? AND preference_name=? AND preference_value=? AND enabled=1
+                    """,
+                    (
+                        self._policy.max_sample_count,
+                        now,
+                        speaker_key,
+                        update.feature_name,
+                        str(preference_value),
+                    ),
+                ).rowcount)
+                break
+            return applied
+        if negative:
+            cursor = connection.execute(
+                f"""
+                UPDATE user_preference_signals SET sample_count=MAX(0, sample_count - ?)
+                WHERE speaker_key=? AND preference_name=?{value_clause} AND pinned=0
+                """,
+                (2 if signal.strength.value == "high" else 1, *parameters),
+            )
+            return max(0, cursor.rowcount)
+        return 0
+
+    def _group_feedback_target_qualified(
+        self,
+        connection: sqlite3.Connection,
+        feature_name: str,
+        feature_value: str,
+        now: float,
+    ) -> bool:
+        row = connection.execute(
+            """
+            SELECT s.sample_count, s.legacy_sample_count, s.last_seen, s.source,
+                   s.enabled, s.pinned, COUNT(sp.speaker_key),
+                   COALESCE(SUM(MIN(sp.observation_count, ?)), 0)
+            FROM aggregate_signals s
+            LEFT JOIN signal_speakers sp
+              ON sp.feature_name=s.feature_name AND sp.feature_value=s.feature_value
+            WHERE s.feature_name=? AND s.feature_value=?
+            GROUP BY s.feature_name, s.feature_value
+            """,
+            (
+                max(1, math.ceil(self._policy.min_samples / self._policy.min_distinct_speakers)),
+                feature_name,
+                feature_value,
+            ),
+        ).fetchone()
+        if row is None or not bool(row[4]):
+            return False
+        if bool(row[5]) or str(row[3] or "") == "manual":
+            return True
+        sample_count = max(0, min(self._policy.max_sample_count, int(row[0] or 0)))
+        legacy_count = max(0, min(sample_count, int(row[1] or 0)))
+        last_seen = min(now, _safe_time(row[2], fallback=now))
+        decay = math.exp(
+            -math.log(2.0) * max(0.0, (now - last_seen) / 86400.0) / self._policy.half_life_days
+        )
+        speakers = max(0, min(self._policy.max_speakers_per_signal, int(row[6] or 0)))
+        balanced_samples = max(0, min(self._policy.max_sample_count, int(row[7] or 0)))
+        effective_samples = (min(max(0, sample_count - legacy_count), balanced_samples) + legacy_count * 0.15) * decay
+        confidence = min(1.0, effective_samples / self._policy.min_samples) * min(
+            1.0,
+            speakers / self._policy.min_distinct_speakers,
+        )
+        return bool(
+            balanced_samples >= self._policy.min_samples
+            and speakers >= self._policy.min_distinct_speakers
+            and confidence >= self._policy.confidence_threshold
+        )
+
+    def _user_feedback_target_qualified(
+        self,
+        connection: sqlite3.Connection,
+        speaker_key: str,
+        preference_name: str,
+        preference_value: str,
+        now: float,
+    ) -> bool:
+        row = connection.execute(
+            """
+            SELECT s.sample_count, s.first_seen, s.last_seen, s.enabled, s.pinned,
+                   p.enabled, p.last_seen
+            FROM user_preference_signals s
+            JOIN user_profiles p ON p.speaker_key=s.speaker_key
+            WHERE s.speaker_key=? AND s.preference_name=? AND s.preference_value=?
+            """,
+            (speaker_key, preference_name, preference_value),
+        ).fetchone()
+        if row is None or not bool(row[3]) or not bool(row[5]):
+            return False
+        if bool(row[4]):
+            return True
+        profile_last_seen = min(now, _safe_time(row[6], fallback=now))
+        if now - profile_last_seen > self._policy.user_expiry_days * 86400.0:
+            return False
+        sample_count = max(0, min(self._policy.max_sample_count, int(row[0] or 0)))
+        first_seen = min(now, _safe_time(row[1], fallback=now))
+        last_seen = min(now, _safe_time(row[2], fallback=now))
+        span = max(0.0, last_seen - first_seen)
+        age_days = max(0.0, (now - last_seen) / 86400.0)
+        decay = math.exp(-math.log(2.0) * age_days / self._policy.user_half_life_days)
+        confidence = min(1.0, sample_count * decay / self._policy.user_min_samples) * min(
+            1.0,
+            span / self._policy.user_min_span_seconds,
+        )
+        return bool(
+            sample_count >= self._policy.user_min_samples
+            and span >= self._policy.user_min_span_seconds
+            and confidence >= self._policy.user_confidence_threshold
+        )
+
+    def feedback_diagnostics(self) -> dict[str, int | str | bool]:
+        try:
+            with self._connect() as connection:
+                row = connection.execute(
+                    """
+                    SELECT COUNT(*), COALESCE(SUM(positive_count), 0),
+                           COALESCE(SUM(negative_count), 0), COALESCE(SUM(ambiguous_count), 0),
+                           COALESCE(MAX(repair_streak), 0)
+                    FROM feedback_aggregates
+                    """
+                ).fetchone()
+                event_count = int(connection.execute("SELECT COUNT(*) FROM feedback_events").fetchone()[0])
+            return {
+                "healthy": True,
+                "aggregate_count": max(0, int(row[0] or 0)),
+                "positive_count": max(0, int(row[1] or 0)),
+                "negative_count": max(0, int(row[2] or 0)),
+                "ambiguous_count": max(0, int(row[3] or 0)),
+                "repair_streak_bucket": _repair_bucket(max(0, int(row[4] or 0))),
+                "event_count": max(0, event_count),
+            }
+        except Exception:
+            return {
+                "healthy": False, "aggregate_count": 0, "positive_count": 0,
+                "negative_count": 0, "ambiguous_count": 0,
+                "repair_streak_bucket": "none", "event_count": 0,
+            }
 
     def set_token_control(self, control: TokenControl, *, now: float | None = None) -> bool:
         return self._set_token_control(control, now=now, source="manual")
@@ -1154,6 +1683,9 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
                 connection.execute("DELETE FROM signal_speakers")
                 connection.execute("DELETE FROM aggregate_signals")
                 connection.execute("DELETE FROM user_preference_signals")
+                connection.execute("DELETE FROM feedback_speakers")
+                connection.execute("DELETE FROM feedback_aggregates")
+                connection.execute("DELETE FROM feedback_events")
                 if not keep_controls:
                     connection.execute("DELETE FROM token_controls")
                     connection.execute("DELETE FROM user_profiles")
@@ -1179,6 +1711,16 @@ def _safe_time(value: object, *, fallback: float | None = None) -> float:
     return result
 
 
+def _repair_bucket(value: int) -> str:
+    if value <= 0:
+        return "none"
+    if value == 1:
+        return "one"
+    if value <= 3:
+        return "repeated"
+    return "high"
+
+
 def _require_exact_table_columns(
     connection: sqlite3.Connection,
     expected: dict[str, tuple[str, ...]],
@@ -1187,6 +1729,24 @@ def _require_exact_table_columns(
         rows = connection.execute(f'PRAGMA table_info("{table}")').fetchall()
         if tuple(str(row[1]) for row in rows) != columns:
             raise sqlite3.DatabaseError("invalid schema")
+
+
+def _require_safe_schema_meta(connection: sqlite3.Connection) -> None:
+    rows = connection.execute("SELECT key, value FROM schema_meta").fetchall()
+    if len(rows) > 4:
+        raise sqlite3.DatabaseError("invalid schema")
+    for raw_key, raw_value in rows:
+        if type(raw_key) is not str or type(raw_value) is not str:
+            raise sqlite3.DatabaseError("invalid schema")
+        if raw_key == "schema_version" and raw_value in {"0", "1", "2", "3"}:
+            continue
+        if raw_key == "legacy_v1_digest" and len(raw_value) == 64 and all(char in "0123456789abcdef" for char in raw_value):
+            continue
+        if raw_key == "legacy_samples_imported" and raw_value in {"0", "1"}:
+            continue
+        if raw_key == "legacy_migration_status" and raw_value in {"missing", "migrated", "corrupt", "error"}:
+            continue
+        raise sqlite3.DatabaseError("invalid schema")
 
 
 def _valid_speaker_key(value: object) -> bool:
@@ -1211,6 +1771,48 @@ def _valid_user_preference(name: object, value: object) -> bool:
     if name == "nickname":
         return is_safe_user_nickname(value)
     return value in USER_PREFERENCE_VALUES[name]
+
+
+def _feedback_updates_match_signal(
+    signal: FeedbackSignal,
+    updates: tuple[AggregateFeedbackUpdate, ...],
+    *,
+    user_key: str,
+) -> bool:
+    keys = [(item.target, item.feature_name, item.feature_value) for item in updates]
+    if len(set(keys)) != len(keys):
+        return False
+    for update in updates:
+        if update.target is FeedbackTarget.USER and not _valid_speaker_key(user_key):
+            return False
+        if signal.kind is FeedbackSignalKind.NATURALNESS_REPAIR:
+            if (
+                update.repair_increment != 1
+                or update.positive_weight
+                or update.negative_weight
+                or update.ambiguous_weight
+            ):
+                return False
+            continue
+        if signal.polarity.value == "positive":
+            if update.positive_weight != 1.0 or update.negative_weight or update.ambiguous_weight or update.repair_increment:
+                return False
+            continue
+        if signal.polarity.value == "negative":
+            if update.negative_weight != 1.0 or update.positive_weight or update.ambiguous_weight or update.repair_increment:
+                return False
+            if signal.kind is FeedbackSignalKind.PREFERENCE_REJECTION and (
+                update.target is not FeedbackTarget.USER
+                or update.feature_name not in signal.rejected_preferences
+            ):
+                return False
+            continue
+        if signal.polarity.value == "ambiguous":
+            if update.ambiguous_weight != 0.1 or update.positive_weight or update.negative_weight or update.repair_increment:
+                return False
+            continue
+        return False
+    return True
 
 
 def _legacy_disabled(item: dict[str, Any]) -> bool:

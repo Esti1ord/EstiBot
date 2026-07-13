@@ -197,7 +197,7 @@ def test_explicit_preference_rejects_third_party_sensitive_hostile_secret_and_id
     assert style_learning.extract_user_preference_observation(text, eligible=False) is None
 
 
-def test_schema_v1_migrates_to_v2_without_losing_group_aggregates(tmp_path):
+def test_schema_v1_migrates_to_current_without_losing_group_aggregates(tmp_path):
     group_dir = tmp_path / "g"
     group_dir.mkdir()
     database = group_dir / "style_profile.sqlite3"
@@ -206,6 +206,7 @@ def test_schema_v1_migrates_to_v2_without_losing_group_aggregates(tmp_path):
             """
             CREATE TABLE schema_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
             INSERT INTO schema_meta(key, value) VALUES('schema_version', '1');
+            PRAGMA user_version=1;
             CREATE TABLE aggregate_signals (
                 feature_name TEXT NOT NULL, feature_value TEXT NOT NULL,
                 sample_count INTEGER NOT NULL, legacy_sample_count INTEGER NOT NULL,
@@ -229,8 +230,8 @@ def test_schema_v1_migrates_to_v2_without_losing_group_aggregates(tmp_path):
     repository = style_learning.SQLiteStyleProfileRepository(group_dir, policy=_policy())
     assert repository.load_profile(now=2).observed_count == 1
     with sqlite3.connect(database) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 2
-        assert connection.execute("SELECT value FROM schema_meta WHERE key='schema_version'").fetchone()[0] == "2"
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert connection.execute("SELECT value FROM schema_meta WHERE key='schema_version'").fetchone()[0] == "3"
         tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert {"user_profiles", "user_preference_signals", "user_preference_controls"} <= tables
         assert connection.execute("SELECT COUNT(*) FROM aggregate_signals").fetchone()[0] == 1

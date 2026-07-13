@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "bad-group-preference-recovers",
+      "seed": {"target": "group", "feature_name": "mild_teasing", "feature_value": "present", "count": 2},
+      "feedback": [{"kind": "negative", "speaker": 301}],
+      "expect": "unqualified"
+    },
+    {
+      "id": "good-group-preference-is-reinforced",
+      "seed": {"target": "group", "feature_name": "message_length", "feature_value": "short", "count": 2},
+      "feedback": [{"kind": "positive", "speaker": 302}],
+      "expect": "reinforced"
+    },
+    {
+      "id": "engagement-alone-does-not-game-qualification",
+      "seed": {"target": "group", "feature_name": "humor", "feature_value": "present", "count": 1},
+      "feedback": [
+        {"kind": "ambiguous", "speaker": 303},
+        {"kind": "ambiguous", "speaker": 304},
+        {"kind": "ambiguous", "speaker": 305}
+      ],
+      "expect": "unchanged"
+    },
+    {
+      "id": "explicit-user-rejection-removes-bad-preference",
+      "seed": {"target": "user", "feature_name": "directness", "feature_value": "direct", "count": 2},
+      "feedback": [{"kind": "rejection", "speaker": 306}],
+      "expect": "user_disabled"
+    }
+  ]
+}

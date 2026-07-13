@@ -352,6 +352,7 @@ class StyleCard:
     text: str = field(default=DEFAULT_STYLE_CARD, repr=False)
     active: bool = False
     qualified_signal_count: int = 0
+    applied_features: tuple[tuple[str, str], ...] = field(default=(), repr=False)
 
     def __post_init__(self) -> None:
         if type(self.text) is not str or not self.text or len(self.text) > 500:
@@ -360,6 +361,21 @@ class StyleCard:
             raise TypeError("active must be bool")
         if type(self.qualified_signal_count) is not int or self.qualified_signal_count < 0:
             raise ValueError("invalid qualified signal count")
+        if (
+            type(self.applied_features) is not tuple
+            or len(self.applied_features) > len(FEATURE_VALUES)
+            or any(
+                type(item) is not tuple
+                or len(item) != 2
+                or type(item[0]) is not str
+                or type(item[1]) is not str
+                or item[0] not in FEATURE_VALUES
+                or item[1] not in FEATURE_VALUES[item[0]]
+                for item in self.applied_features
+            )
+            or len({item[0] for item in self.applied_features}) != len(self.applied_features)
+        ):
+            raise TypeError("invalid applied style features")
 
 
 @dataclass(frozen=True)

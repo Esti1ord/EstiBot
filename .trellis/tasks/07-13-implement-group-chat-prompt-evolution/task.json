@@ -26,7 +26,8 @@
     "07-13-prompt-phase4-group-style",
     "07-13-prompt-phase5-user-style",
     "07-13-prompt-phase6-session-rhythm",
-    "07-13-prompt-phase7-naturalness-guard"
+    "07-13-prompt-phase7-naturalness-guard",
+    "07-13-prompt-phase8-feedback-learning"
   ],
   "parent": null,
   "relatedFiles": [],

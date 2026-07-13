@@ -1,0 +1,8 @@
+{"file":"docs/group-chat-prompt-evolution-plan.md","reason":"Authoritative Phase 8 feedback signals, echo prevention, async, tests, gate, and rollback."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Preserve group/user/session/guard precedence, prompt privacy, proactive/search/natural output contracts."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Require honest feedback replay, all prior replays/evaluators, isolation, and full gates."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Keep feedback content/keys/preferences/cards/paths/timestamps out of passive output."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Feedback persistence/classification/task failures must be fixed, content-safe, and non-blocking."}
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Extend canonical style-learning package and keep runtime feedback wiring thin."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Trace style application, send, future event, classifier, tracker, DB, profile update, metrics, and rollback."}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Reuse Phase4/5 repository/service/HMAC/tasks and Phase7 guard metadata without parallel stores."}

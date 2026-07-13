@@ -65,6 +65,25 @@ secret value is read only at call time. Canonical provider aliases are
   assistant-meta/silence-control output. Proactive guard failure is silent and
   never regenerated.
 
+## Feedback-learning failure contract
+
+- Feedback classification, pending matching, echo tracking, and persistence never
+  block prompt construction or reply sending. Register state only after successful
+  sends, and schedule persistence through a separate bounded task set.
+- Apply per-operation timeouts, a fixed pending-task cap, per-group repository
+  serialization, and bounded shutdown cancellation. Busy, timeout, cancellation,
+  SQLite failure, malformed contracts, and callback failure map to fixed statuses/
+  counters without raw exception messages.
+- `disabled` fails closed: do not create trace/pending/echo state and remove stale
+  trace from reused event mappings. `observe` may record aggregate diagnostics but
+  must not mutate profiles/cards/prompts. An apply failure leaves the previous card
+  usable and marks its cache dirty only after a successful exact update.
+- Invalid/decreasing clocks clear age-dependent in-memory feedback state. Restart
+  begins with empty pending/echo state; no raw interaction is reconstructed.
+- SQLite schema migration is transactional and exact. Corrupt, unsafe, partial, or
+  future schemas fail content-safely without destructive recreation or version
+  advancement.
+
 ## OCR contract
 
 - `OpenAICompatibleVisionProvider` is the canonical external OCR adapter.

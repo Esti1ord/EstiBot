@@ -81,6 +81,21 @@ SEARCH_REPLY_QUALITY_BOOLEANS = frozenset({
     "followup_attempted", "page_fetched", "trace_attached", "artifact_stripped",
     "false_refusal_proxy",
 })
+FEEDBACK_LEARNING_SAFE_FIELDS = frozenset({"status", "mode", "signal"})
+FEEDBACK_LEARNING_ENUMS = {
+    "status": frozenset({
+        "disabled", "unrelated", "ignored", "observed", "applied", "repair_tracked",
+        "busy", "error", "queued", "expired", "dropped", "echo_held", "echo_adopted", "unknown",
+    }),
+    "mode": frozenset({"disabled", "observe", "apply", "unknown"}),
+    "signal": frozenset({
+        "none", "explicit_approval", "positive_continuation", "positive_quote",
+        "admin_reinforce", "explicit_correction", "preference_rejection", "admin_disable",
+        "message_deletion", "naturalness_repair", "ambiguous_laughter", "ambiguous_followup",
+        "ambiguous_silence", "ambiguous_topic_change", "ambiguous_acknowledgement",
+        "ambiguous_activity", "unknown",
+    }),
+}
 SEARCH_STAGE_SAFE_FIELDS = frozenset({"stage", "outcome", "attempt_count", "attempt_count_bucket"})
 SEARCH_STAGE_ENUMS = {
     "stage": frozenset({"primary", "assist", "fallback", "page_fetch", "followup", "final", "unknown"}),
@@ -404,12 +419,14 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "web_search_stage": SEARCH_STAGE_SAFE_FIELDS,
         "web_search_orchestration": SEARCH_ORCHESTRATION_SAFE_FIELDS,
         "naturalness_guard": NATURALNESS_GUARD_SAFE_FIELDS,
+        "feedback_learning": FEEDBACK_LEARNING_SAFE_FIELDS,
     }
     enum_allowlists = {
         "web_search_reply_quality": SEARCH_REPLY_QUALITY_ENUMS,
         "web_search_stage": SEARCH_STAGE_ENUMS,
         "web_search_orchestration": SEARCH_ORCHESTRATION_ENUMS,
         "naturalness_guard": NATURALNESS_GUARD_ENUMS,
+        "feedback_learning": FEEDBACK_LEARNING_ENUMS,
     }
     for key, value in list(fields.items())[:80]:
         if type(key) is not str:

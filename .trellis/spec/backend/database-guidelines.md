@@ -1,47 +1,68 @@
 # Database Guidelines
 
-> Database patterns and conventions for this project.
-
----
+> Contracts for the private per-group aggregate style database.
 
 ## Overview
 
-Not applicable at this time. The QQ Hermes bridge does not use an ORM,
-relational database migrations, or a database-backed persistence layer.
+The bridge uses one stdlib SQLite database per configured group for aggregate
+group style, per-user interaction preferences, controls, and bounded feedback.
+The canonical owner is `qq_hermes_bridge/style_learning/repository.py`.
 
-Project state is currently stored in Python runtime memory and local files such
-as JSON/JSONL logs, group configuration, context caches, and gitignored runtime
-data. File-backed runtime behavior belongs in backend runtime, logging, error
-handling, or quality specs depending on the feature.
+SQLite is not a chat archive. It must never store raw messages, bot replies,
+prompts, nicknames outside the explicitly allowed private user preference field,
+topics, URLs, search evidence, QQ/group IDs, provider/model identity, or private
+speaker secrets. Group/user ownership uses group-scoped one-way HMAC keys.
 
----
+## Schema and query patterns
 
-## Query Patterns
-
-No database query patterns exist. Do not add SQL/ORM abstractions for current
-backend tasks unless a future PRD explicitly introduces a database.
-
----
+- Current schema version is v3. v1 owns aggregate group signals/tokens; v2 adds
+  bounded per-user profiles/preferences/controls; v3 adds exact feedback event,
+  aggregate, and distinct-speaker tables.
+- Every table has an exact allowlisted column shape. A partial, prepopulated,
+  extra-column, missing-column, future, or malformed schema fails closed.
+- Use parameterized SQL only. Repository methods own transactions, validation,
+  bounds, decay, idempotence, pruning, reset, backup, and diagnostics.
+- Runtime and route modules must not execute SQL or construct a parallel store.
+- Feedback tables contain only opaque keys, fixed target/feature/value/signal
+  enums, bounded counts/weights, repair streaks, and aggregate times.
 
 ## Migrations
 
-No migration framework is configured. Changes to local JSON/JSONL file formats
-must include backward-compatible readers or safe fallback behavior and should be
-documented in the relevant backend spec.
+- Migrations run inside one explicit transaction and advance both `schema_meta`
+  and `PRAGMA user_version` only after exact source and target validation succeeds.
+- v2-to-v3 migration rejects any pre-existing feedback table, including a partial
+  table created by an interrupted or hostile setup. Failure leaves v2 unchanged.
+- Legacy JSON migration remains bounded, private, symlink-safe, transactional,
+  idempotent, and backed up without copying raw automatic text into SQLite.
+- Physical corruption, unsafe paths, symlinks, hardlinks, bad ownership/modes, and
+  non-regular files degrade to neutral/unhealthy. Do not destructively recreate a
+  database automatically.
 
----
+## Concurrency and lifecycle
 
-## Naming Conventions
+- The service serializes writes per group; SQLite also uses a bounded busy timeout,
+  WAL mode, foreign keys, and explicit transactions.
+- Feedback event keys are idempotent and retained with a bounded cap. Aggregate
+  counts/weights and speaker observations clamp to policy bounds.
+- Reset removes learned feedback aggregates/events together with the relevant
+  learned profile while respecting the documented control-preservation option.
+- Database work runs off the event loop with operation timeouts. Failure never
+  blocks reply sending or prompt generation.
 
-No table, column, or index naming conventions exist because there are no database
-schemas.
+## Required tests
 
----
+- Exact v1-to-v2 and v2-to-v3 transactional migrations.
+- Partial/prepopulated/future/corrupt schemas with no version advancement.
+- Parameter bounds, idempotence, concurrent updates, repair thresholds, ambiguous
+  distinct-speaker gates, explicit rejection, admin precedence, reset, and path
+  safety.
+- SQLite schema/dump/byte scans proving no raw fixture chat, reply, nickname, ID,
+  URL, prompt, key material, or private path is stored.
 
-## Common Mistakes
+## Common mistakes
 
-- Do not assume local JSON/JSONL runtime files are database tables.
-- Do not make core command behavior depend solely on gitignored local data files;
-  see `quality-guidelines.md` for the clean-checkout command contract.
-- Do not commit private runtime data from `groups/`, `logs/`, external model home state, or local
-  secret/config paths while documenting persistence behavior.
+- Storing a raw event/reply “temporarily” for easier feedback classification.
+- Treating positive engagement as permission to bypass qualification gates.
+- Adding SQL to `runtime.py`, admin routes, evaluators, or metrics code.
+- Advancing schema version after only some v3 tables were created.
+- Logging SQL, database paths, opaque keys, feature values, or exception messages.

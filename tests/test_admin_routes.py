@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from fastapi import HTTPException
+from qq_hermes_bridge import style_learning
 
 BRIDGE_PATH = Path(__file__).resolve().parents[1] / "bridge.py"
 
@@ -50,6 +51,7 @@ def test_admin_html_endpoint_renders_local_page():
     assert "/admin/memory/add" in route_paths
     assert "/admin/memory/delete" in route_paths
     assert "/admin/memory/strengthen" in route_paths
+    assert "/admin/feedback" in route_paths
     assert response.media_type == "text/html"
     assert "QQ 机器人本地数据查看" in body
     assert "文本模型 / Direct HTTP API" in body
@@ -749,3 +751,44 @@ def test_naturalness_repair_bucket_counts_every_first_pass_repair_not_only_succe
     })
 
     assert bridge._naturalness_repair_rate_bucket() == "high"
+
+
+def test_feedback_admin_summary_and_control_are_aggregate_only(tmp_path):
+    bridge = load_bridge_module()
+    group_id = bridge.TARGET_GROUP_ID
+    bridge._STYLE_LEARNING_SPEAKER_SECRET = b"admin-feedback-test-secret-32bytes"
+    bridge.STYLE_LEARNING_SERVICE = style_learning.GroupStyleLearningService(
+        tmp_path,
+        default_mode=style_learning.LearningMode.DISABLED,
+        default_user_mode=style_learning.LearningMode.DISABLED,
+        default_feedback_mode=style_learning.FeedbackMode.OBSERVE,
+    )
+    bridge.PENDING_FEEDBACK_TRACKER = style_learning.PendingFeedbackTracker()
+    bridge.BOT_ORIGIN_LEDGER = style_learning.BotOriginLedger()
+    bridge._feedback_learning_tasks.clear()
+
+    async def scenario():
+        response = await bridge.admin_feedback(
+            FakeRequest(),
+            bridge.AdminFeedbackRequest(
+                group_id=group_id,
+                action="reinforce",
+                target="group",
+                feature_name="message_length",
+                feature_value="short",
+            ),
+        )
+        await bridge.wait_feedback_learning_tasks(timeout_seconds=2)
+        return response
+
+    response = asyncio.run(scenario())
+    summary = bridge.build_admin_state(group_id)["style_learning"]["feedback"]
+    rendered = json.dumps({"response": response, "summary": summary}, ensure_ascii=False, sort_keys=True)
+    assert response["status"] == "queued"
+    assert summary["mode"] == "observe"
+    assert summary["positive_count"] >= 1
+    assert summary["content_hidden"] is True
+    assert "message_length" not in rendered
+    assert '"short"' not in rendered
+    assert str(group_id) not in rendered
+    assert "style_profile.sqlite3" not in rendered

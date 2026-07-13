@@ -23,11 +23,31 @@ from .contracts import (
 )
 from .extraction import (
     extract_explicit_user_preferences,
+    approved_tokens_in_text,
     extract_style_observation,
     extract_user_preference_observation,
 )
 from .repository import SQLiteStyleProfileRepository, StyleProfileRepository
 from .service import GroupStyleLearningService
+from .feedback_contracts import (
+    AggregateFeedbackUpdate,
+    CanonicalFeedbackEvent,
+    FeedbackEventKind,
+    FeedbackMode,
+    FeedbackPolarity,
+    FeedbackPolicy,
+    FeedbackResult,
+    FeedbackResultStatus,
+    FeedbackSignal,
+    FeedbackSignalKind,
+    FeedbackStrength,
+    FeedbackTarget,
+    PendingInteraction,
+    StyleApplicationTrace,
+    trace_user_value,
+)
+from .feedback_classifier import aggregate_updates, classify_feedback, text_feedback_flags
+from .feedback_tracker import BotOriginLedger, PendingFeedbackTracker
 
 __all__ = [
     "DEFAULT_STYLE_CARD",
@@ -53,6 +73,27 @@ __all__ = [
     "UserStyleCard",
     "is_safe_user_nickname",
     "extract_explicit_user_preferences",
+    "approved_tokens_in_text",
     "extract_style_observation",
     "extract_user_preference_observation",
+    "AggregateFeedbackUpdate",
+    "BotOriginLedger",
+    "CanonicalFeedbackEvent",
+    "FeedbackEventKind",
+    "FeedbackMode",
+    "FeedbackPolarity",
+    "FeedbackPolicy",
+    "FeedbackResult",
+    "FeedbackResultStatus",
+    "FeedbackSignal",
+    "FeedbackSignalKind",
+    "FeedbackStrength",
+    "FeedbackTarget",
+    "PendingFeedbackTracker",
+    "PendingInteraction",
+    "StyleApplicationTrace",
+    "aggregate_updates",
+    "classify_feedback",
+    "text_feedback_flags",
+    "trace_user_value",
 ]

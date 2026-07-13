@@ -22,6 +22,7 @@ from collections import deque
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from datetime import datetime
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -209,6 +210,11 @@ USER_STYLE_MODE_BY_GROUP = {
     group_id: style_learning.LearningMode.normalize(value, default=USER_STYLE_MODE)
     for group_id, value in config_utils.parse_group_str_map(os.getenv("USER_STYLE_MODE_BY_GROUP", "")).items()
 }
+FEEDBACK_LEARNING_MODE = style_learning.FeedbackMode.normalize(os.getenv("FEEDBACK_LEARNING_MODE", "observe"))
+FEEDBACK_LEARNING_MODE_BY_GROUP = {
+    group_id: style_learning.FeedbackMode.normalize(value, default=FEEDBACK_LEARNING_MODE)
+    for group_id, value in config_utils.parse_group_str_map(os.getenv("FEEDBACK_LEARNING_MODE_BY_GROUP", "")).items()
+}
 SESSION_RHYTHM_ENABLED = config_utils.parse_bool(os.getenv("SESSION_RHYTHM_ENABLED", "true"))
 SESSION_RHYTHM_ENABLED_BY_GROUP = {
     group_id: config_utils.parse_bool(value)
@@ -266,6 +272,17 @@ STYLE_LEARNING_POLICY = style_learning.StyleLearningPolicy(
     max_user_card_chars=_style_learning_env_int("USER_STYLE_MAX_CARD_CHARS", 160),
     max_nickname_chars=_style_learning_env_int("USER_STYLE_MAX_NICKNAME_CHARS", 12),
 )
+FEEDBACK_LEARNING_POLICY = style_learning.FeedbackPolicy(
+    pending_ttl_seconds=_style_learning_env_float("FEEDBACK_PENDING_TTL_SECONDS", 900.0),
+    max_pending=_style_learning_env_int("FEEDBACK_MAX_PENDING", 512),
+    bot_origin_window_seconds=_style_learning_env_float("FEEDBACK_BOT_ORIGIN_WINDOW_SECONDS", 900.0),
+    echo_adoption_ttl_seconds=_style_learning_env_float("FEEDBACK_ECHO_ADOPTION_TTL_SECONDS", 86400.0),
+    max_bot_origin_entries=_style_learning_env_int("FEEDBACK_MAX_BOT_ORIGIN_ENTRIES", 512),
+    echo_min_distinct_speakers=_style_learning_env_int("FEEDBACK_ECHO_MIN_DISTINCT_SPEAKERS", 2),
+    repair_threshold=_style_learning_env_int("FEEDBACK_REPAIR_THRESHOLD", 3),
+    ambiguous_min_distinct_speakers=_style_learning_env_int("FEEDBACK_AMBIGUOUS_MIN_DISTINCT_SPEAKERS", 4),
+    max_feedback_count=_style_learning_env_int("FEEDBACK_MAX_COUNT", 100000),
+)
 STYLE_LEARNING_SERVICE = style_learning.GroupStyleLearningService(
     GROUP_CONFIG_DIR,
     policy=STYLE_LEARNING_POLICY,
@@ -273,6 +290,9 @@ STYLE_LEARNING_SERVICE = style_learning.GroupStyleLearningService(
     group_modes=STYLE_LEARNING_MODE_BY_GROUP,
     default_user_mode=USER_STYLE_MODE,
     group_user_modes=USER_STYLE_MODE_BY_GROUP,
+    default_feedback_mode=FEEDBACK_LEARNING_MODE,
+    group_feedback_modes=FEEDBACK_LEARNING_MODE_BY_GROUP,
+    feedback_policy=FEEDBACK_LEARNING_POLICY,
 )
 STYLE_LEARNING_MAX_PENDING_TASKS = max(1, min(256, _style_learning_env_int("STYLE_LEARNING_MAX_PENDING_TASKS", 32)))
 STYLE_LEARNING_OPERATION_TIMEOUT_SECONDS = max(
@@ -292,6 +312,23 @@ _style_learning_dirty_groups: set[int] = set()
 _user_style_card_cache: dict[tuple[int, str], style_learning.UserStyleCard] = {}
 _user_style_card_cached_at: dict[tuple[int, str], float] = {}
 _user_style_dirty_keys: set[tuple[int, str]] = set()
+FEEDBACK_LEARNING_MAX_PENDING_TASKS = max(1, min(256, _style_learning_env_int("FEEDBACK_MAX_PENDING_TASKS", 32)))
+FEEDBACK_LEARNING_OPERATION_TIMEOUT_SECONDS = max(
+    0.1,
+    min(15.0, _style_learning_env_float("FEEDBACK_OPERATION_TIMEOUT_SECONDS", 3.0)),
+)
+PENDING_FEEDBACK_TRACKER = style_learning.PendingFeedbackTracker(FEEDBACK_LEARNING_POLICY, monotonic=time.monotonic)
+BOT_ORIGIN_LEDGER = style_learning.BotOriginLedger(FEEDBACK_LEARNING_POLICY, monotonic=time.monotonic)
+_feedback_learning_tasks: set[asyncio.Task] = set()
+_feedback_learning_workers: set[asyncio.Task] = set()
+_feedback_counters: dict[str, int] = {
+    **{status.value: 0 for status in style_learning.FeedbackResultStatus},
+    "queued": 0,
+    "expired": 0,
+    "dropped": 0,
+    "echo_held": 0,
+    "echo_adopted": 0,
+}
 _style_learning_counters: dict[str, int] = {
     "stored": 0,
     "filtered": 0,
@@ -1952,6 +1989,394 @@ def style_learning_speaker_key(group_id: object, user_id: object) -> str:
     return hmac.new(secret, payload, hashlib.sha256).hexdigest()[:32]
 
 
+def feedback_opaque_key(group_id: object, namespace: str, value: object = "") -> str:
+    """Mint one group-scoped opaque feedback key without retaining its input."""
+    if type(group_id) is not int or group_id <= 0 or namespace not in {
+        "group", "event", "reply", "delete", "token", "fallback_reply", "guard",
+    }:
+        return ""
+    if type(value) is int and 0 <= value < 10**64:
+        scalar = str(value)
+    elif type(value) is str and len(value) <= 128 and not re.search(r"[\x00-\x1f\x7f]", value):
+        scalar = value
+    else:
+        return ""
+    secret = _style_learning_secret()
+    if len(secret) < 16:
+        return ""
+    payload = f"qq-hermes-feedback-v1\0{group_id}\0{namespace}\0{scalar}".encode("utf-8")
+    return hmac.new(secret, payload, hashlib.sha256).hexdigest()[:32]
+
+
+def feedback_mode_for_group(group_id: object) -> style_learning.FeedbackMode:
+    try:
+        mode = STYLE_LEARNING_SERVICE.feedback_mode_for_group(group_id)
+    except Exception:
+        return style_learning.FeedbackMode.DISABLED
+    return mode if type(mode) is style_learning.FeedbackMode else style_learning.FeedbackMode.DISABLED
+
+
+def style_application_trace(
+    *,
+    group_card: object,
+    user_card: object,
+    session_card: object,
+    route: str,
+    user_key: str,
+    guard_reason: str = "none",
+    guard_action: str = "none",
+) -> style_learning.StyleApplicationTrace:
+    group_features = (
+        group_card.applied_features
+        if type(group_card) is style_learning.StyleCard and group_card.active
+        else ()
+    )
+    user_preferences = ()
+    if (
+        type(user_card) is style_learning.UserStyleCard
+        and user_card.active
+        and user_card.current_override_count == 0
+    ):
+        user_preferences = tuple(
+            (name, style_learning.trace_user_value(name, value))
+            for name, value in user_card.preferences
+        )
+    session_bands = (
+        session_card.bands
+        if type(session_card) is session_rhythm.SessionStyleCard and session_card.active
+        else ()
+    )
+    try:
+        return style_learning.StyleApplicationTrace(
+            group_features=group_features,
+            user_preferences=user_preferences,
+            session_bands=session_bands,
+            guard_reason=guard_reason,
+            guard_action=guard_action,
+            route="proactive" if route == "proactive" else "direct",
+            user_key=user_key if route != "proactive" else "",
+        )
+    except Exception:
+        return style_learning.StyleApplicationTrace(
+            route="proactive" if route == "proactive" else "direct",
+            user_key=user_key if route != "proactive" and len(user_key) == 32 else ("0" * 32 if route != "proactive" else ""),
+        )
+
+
+def _record_feedback_status(
+    status: object,
+    mode: style_learning.FeedbackMode,
+    signal: style_learning.FeedbackSignalKind = style_learning.FeedbackSignalKind.NONE,
+) -> None:
+    normalized = status if type(status) is str and status in _feedback_counters else "error"
+    _feedback_counters[normalized] = min(2**31 - 1, _feedback_counters.get(normalized, 0) + 1)
+    runtime_stat(
+        "feedback_learning",
+        status=normalized,
+        mode=mode.value if type(mode) is style_learning.FeedbackMode else "observe",
+        signal=signal.value if type(signal) is style_learning.FeedbackSignalKind else "none",
+    )
+    try:
+        metrics.record_feedback_learning(normalized, mode.value, signal.value)
+        pending = PENDING_FEEDBACK_TRACKER.diagnostics()
+        metrics.set_feedback_learning_summary(
+            pending=pending.get("pending_count", 0),
+            expired=pending.get("expired_count", 0),
+            dropped=max(
+                int(pending.get("capacity_drop_count") or 0),
+                int(_feedback_counters.get("dropped") or 0),
+            ),
+            tasks=len(_feedback_learning_workers),
+        )
+    except Exception:
+        return
+
+
+def schedule_feedback_update(
+    group_id: int,
+    *,
+    event_key: str,
+    speaker_key: str,
+    signal: style_learning.FeedbackSignal,
+    trace: style_learning.StyleApplicationTrace,
+) -> str:
+    mode = feedback_mode_for_group(group_id)
+    if mode is style_learning.FeedbackMode.DISABLED:
+        _record_feedback_status("disabled", mode, signal.kind)
+        return "disabled"
+    if (
+        type(event_key) is not str
+        or len(event_key) != 32
+        or type(signal) is not style_learning.FeedbackSignal
+        or type(trace) is not style_learning.StyleApplicationTrace
+    ):
+        _record_feedback_status("error", mode)
+        return "error"
+    if len(_feedback_learning_workers) >= FEEDBACK_LEARNING_MAX_PENDING_TASKS:
+        _record_feedback_status("busy", mode, signal.kind)
+        return "busy"
+
+    try:
+        worker = asyncio.create_task(
+            asyncio.to_thread(
+                STYLE_LEARNING_SERVICE.process_feedback,
+                group_id,
+                event_key=event_key,
+                speaker_key=speaker_key,
+                signal=signal,
+                trace=trace,
+            )
+        )
+    except Exception:
+        _record_feedback_status("error", mode, signal.kind)
+        return "error"
+    _feedback_learning_workers.add(worker)
+
+    def worker_done(done: asyncio.Task) -> None:
+        _feedback_learning_workers.discard(done)
+        try:
+            result = done.result()
+        except BaseException:
+            _record_feedback_status("error", mode, signal.kind)
+            return
+        status = result.status.value if type(result) is style_learning.FeedbackResult else "error"
+        _record_feedback_status(status, mode, signal.kind)
+        if type(result) is style_learning.FeedbackResult:
+            try:
+                metrics.record_feedback_repair_bucket(result.repair_streak_bucket)
+            except Exception:
+                pass
+        if type(result) is style_learning.FeedbackResult and result.applied_count:
+            _style_learning_dirty_groups.add(group_id)
+            _style_learning_card_cache.pop(group_id, None)
+            _style_learning_card_cached_at.pop(group_id, None)
+            if trace.user_key:
+                _user_style_dirty_keys.add((group_id, trace.user_key))
+                cache_key = (group_id, trace.user_key)
+                _user_style_card_cache.pop(cache_key, None)
+                _user_style_card_cached_at.pop(cache_key, None)
+
+    worker.add_done_callback(worker_done)
+
+    async def watch_timeout() -> None:
+        try:
+            await asyncio.wait_for(
+                asyncio.shield(worker),
+                timeout=FEEDBACK_LEARNING_OPERATION_TIMEOUT_SECONDS,
+            )
+        except asyncio.TimeoutError:
+            _record_feedback_status("error", mode, signal.kind)
+        except BaseException:
+            return
+
+    try:
+        watcher = asyncio.create_task(watch_timeout())
+    except Exception:
+        worker.cancel()
+        _record_feedback_status("error", mode, signal.kind)
+        return "error"
+    _feedback_learning_tasks.add(watcher)
+    watcher.add_done_callback(lambda done: _feedback_learning_tasks.discard(done))
+    _record_feedback_status("queued", mode, signal.kind)
+    return "queued"
+
+
+async def wait_feedback_learning_tasks(*, timeout_seconds: float | None = None) -> None:
+    tasks = list(_feedback_learning_tasks | _feedback_learning_workers)
+    if not tasks:
+        return
+    timeout = FEEDBACK_LEARNING_OPERATION_TIMEOUT_SECONDS if timeout_seconds is None else max(0.01, float(timeout_seconds))
+    gathered = asyncio.gather(*tasks, return_exceptions=True)
+    try:
+        await asyncio.wait_for(asyncio.shield(gathered), timeout=timeout)
+    except asyncio.TimeoutError:
+        for task in list(_feedback_learning_tasks):
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(*list(_feedback_learning_tasks), return_exceptions=True)
+
+
+def feedback_reply_id_from_send_result(data: object) -> str:
+    if type(data) is not dict:
+        return ""
+    nested = data.get("data")
+    candidates = (nested.get("message_id"), nested.get("id")) if type(nested) is dict else ()
+    for value in (*candidates, data.get("message_id")):
+        if type(value) is int and 0 <= value < 10**64:
+            return str(value)
+        if type(value) is str and value.isascii() and value.isdigit() and 1 <= len(value) <= 64:
+            return value
+    return ""
+
+
+def register_sent_feedback_interaction(
+    group_id: int,
+    *,
+    user_id: object,
+    data: object,
+    trace: object,
+    outbound_text: object,
+) -> bool:
+    mode = feedback_mode_for_group(group_id)
+    if mode is style_learning.FeedbackMode.DISABLED or type(trace) is not style_learning.StyleApplicationTrace:
+        return False
+    group_key = feedback_opaque_key(group_id, "group")
+    raw_reply_id = feedback_reply_id_from_send_result(data)
+    reply_key = feedback_opaque_key(group_id, "reply", raw_reply_id) if raw_reply_id else feedback_opaque_key(
+        group_id, "fallback_reply", os.urandom(16).hex(),
+    )
+    user_key = style_learning_speaker_key(group_id, user_id) if trace.route == "direct" else ""
+    if not group_key or not reply_key or (trace.route == "direct" and not user_key):
+        _record_feedback_status("dropped", mode)
+        return False
+    if trace.route == "direct" and trace.user_key != user_key:
+        trace = replace(trace, user_key=user_key)
+    current = time.monotonic()
+    try:
+        pending = style_learning.PendingInteraction(group_key, reply_key, trace, current)
+    except Exception:
+        _record_feedback_status("dropped", mode)
+        return False
+    if not PENDING_FEEDBACK_TRACKER.add(pending, now=current):
+        _record_feedback_status("dropped", mode)
+        return False
+    token_keys = tuple(
+        feedback_opaque_key(group_id, "token", f"{kind}:{token}")
+        for kind, token in style_learning.approved_tokens_in_text(outbound_text)
+    )
+    BOT_ORIGIN_LEDGER.mark_bot_origin(group_key, tuple(key for key in token_keys if key), now=current)
+    return True
+
+
+_FEEDBACK_TOPIC_CHANGE_RE = re.compile(r"(?:换个话题|说别的|另外一件事|题外话|不说这个了)")
+
+
+def feedback_reply_id_from_event(event: object) -> str:
+    if type(event) is not dict:
+        return ""
+    message = event.get("message")
+    if type(message) is not list:
+        return ""
+    for segment in message[:32]:
+        if type(segment) is not dict or segment.get("type") != "reply":
+            continue
+        data = segment.get("data")
+        if type(data) is not dict:
+            continue
+        value = onebot.reply_segment_message_id(data)
+        if type(value) is str and value:
+            return value[:128]
+    return ""
+
+
+def schedule_feedback_for_inbound_event(
+    group_id: int,
+    event: dict[str, Any],
+    user_text: str,
+    *,
+    direct_to_bot: bool,
+) -> str:
+    mode = feedback_mode_for_group(group_id)
+    if mode is style_learning.FeedbackMode.DISABLED:
+        return "disabled"
+    if type(event) is not dict or type(user_text) is not str or type(direct_to_bot) is not bool:
+        _record_feedback_status("unrelated", mode)
+        return "unrelated"
+    group_key = feedback_opaque_key(group_id, "group")
+    speaker_key = style_learning_speaker_key(group_id, event.get("user_id"))
+    raw_reply_id = feedback_reply_id_from_event(event)
+    reply_key = feedback_opaque_key(group_id, "reply", raw_reply_id) if raw_reply_id else ""
+    raw_event_id = message_id_from_event(event)
+    event_key = feedback_opaque_key(group_id, "event", raw_event_id) if raw_event_id not in (None, "") else ""
+    if not group_key or not speaker_key or not event_key or (not reply_key and not direct_to_bot):
+        _record_feedback_status("unrelated", mode)
+        return "unrelated"
+    pending = PENDING_FEEDBACK_TRACKER.match(
+        group_key=group_key,
+        speaker_key=speaker_key,
+        reply_key=reply_key,
+    )
+    if type(pending) is not style_learning.PendingInteraction:
+        _record_feedback_status("unrelated", mode)
+        return "unrelated"
+    trace = pending.trace
+    if trace.route == "direct" and trace.user_key and trace.user_key != speaker_key:
+        try:
+            trace = replace(trace, user_preferences=())
+        except Exception:
+            _record_feedback_status("error", mode)
+            return "error"
+    flags = style_learning.text_feedback_flags(user_text)
+    topic_change = bool(type(user_text) is str and _FEEDBACK_TOPIC_CHANGE_RE.search(user_text[:320]))
+    try:
+        canonical = style_learning.CanonicalFeedbackEvent(
+            kind=style_learning.FeedbackEventKind.REPLY if reply_key else style_learning.FeedbackEventKind.DIRECT,
+            group_key=group_key,
+            speaker_key=speaker_key,
+            reply_key=reply_key,
+            direct_to_bot=bool(direct_to_bot),
+            reply_to_bot=bool(reply_key),
+            same_topic=bool(reply_key and not topic_change),
+            explicit_approval=bool(flags.get("explicit_approval")),
+            positive_continuation=bool(flags.get("positive_continuation")),
+            positive_quote=bool(reply_key and flags.get("explicit_approval")),
+            explicit_correction=bool(flags.get("explicit_correction")),
+            rejected_preferences=flags.get("rejected_preferences") if type(flags.get("rejected_preferences")) is tuple else (),
+            laughter=bool(flags.get("laughter")),
+            acknowledgement=bool(flags.get("acknowledgement")),
+            immediate_followup=True,
+            topic_change=topic_change,
+            continued_activity=not direct_to_bot and not reply_key,
+        )
+    except Exception:
+        _record_feedback_status("error", mode)
+        return "error"
+    signal = style_learning.classify_feedback(canonical)
+    if signal.kind is style_learning.FeedbackSignalKind.NONE:
+        _record_feedback_status("ignored", mode)
+        return "ignored"
+    return schedule_feedback_update(
+        group_id,
+        event_key=event_key,
+        speaker_key=speaker_key,
+        signal=signal,
+        trace=trace,
+    )
+
+
+def schedule_feedback_for_delete_notice(event: dict[str, Any]) -> str:
+    group_id = required_group_id_from_event(event)
+    if group_id is None or group_id not in ALLOWED_GROUP_IDS:
+        return "unrelated"
+    mode = feedback_mode_for_group(group_id)
+    if mode is style_learning.FeedbackMode.DISABLED:
+        return "disabled"
+    raw_reply_id = event.get("message_id")
+    group_key = feedback_opaque_key(group_id, "group")
+    reply_key = feedback_opaque_key(group_id, "reply", raw_reply_id)
+    event_key = feedback_opaque_key(group_id, "delete", raw_reply_id)
+    if not group_key or not reply_key or not event_key:
+        return "unrelated"
+    pending = PENDING_FEEDBACK_TRACKER.match(group_key=group_key, reply_key=reply_key)
+    if type(pending) is not style_learning.PendingInteraction:
+        _record_feedback_status("unrelated", mode)
+        return "unrelated"
+    canonical = style_learning.CanonicalFeedbackEvent(
+        kind=style_learning.FeedbackEventKind.DELETE,
+        group_key=group_key,
+        reply_key=reply_key,
+        deleted=True,
+    )
+    signal = style_learning.classify_feedback(canonical)
+    return schedule_feedback_update(
+        group_id,
+        event_key=event_key,
+        speaker_key="",
+        signal=signal,
+        trace=pending.trace,
+    )
+
+
 def _record_style_learning_status(status: object, mode: style_learning.LearningMode) -> None:
     normalized = status if type(status) is str and status in _style_learning_counters else "error"
     _style_learning_counters[normalized] = min(2**31 - 1, _style_learning_counters.get(normalized, 0) + 1)
@@ -1976,7 +2401,13 @@ def _record_user_style_status(status: object, mode: style_learning.LearningMode)
         return
 
 
-def schedule_style_learning_for_item(group_id: int, item: dict[str, Any], *, is_bot: bool = False) -> str:
+def schedule_style_learning_for_item(
+    group_id: int,
+    item: dict[str, Any],
+    *,
+    is_bot: bool = False,
+    observation: style_learning.FeatureObservation | None = None,
+) -> str:
     """Queue bounded aggregate learning without delaying the message path."""
     try:
         mode = STYLE_LEARNING_SERVICE.mode_for_group(group_id)
@@ -2012,12 +2443,14 @@ def schedule_style_learning_for_item(group_id: int, item: dict[str, Any], *, is_
         return "busy"
 
     async def run_observation() -> tuple[style_learning.IngestionResult, style_learning.StyleCard | None]:
+        function = STYLE_LEARNING_SERVICE.observe_observation if type(observation) is style_learning.FeatureObservation else STYLE_LEARNING_SERVICE.observe
+        keyword = {"observation": observation} if type(observation) is style_learning.FeatureObservation else {"message": message}
         result = await asyncio.wait_for(
             asyncio.to_thread(
-                STYLE_LEARNING_SERVICE.observe,
+                function,
                 group_id,
                 speaker_key=speaker_key,
-                message=message,
+                **keyword,
             ),
             timeout=STYLE_LEARNING_OPERATION_TIMEOUT_SECONDS,
         )
@@ -2056,6 +2489,49 @@ def schedule_style_learning_for_item(group_id: int, item: dict[str, Any], *, is_
     task.add_done_callback(finished)
     _record_style_learning_status("queued", mode)
     return "queued"
+
+
+def style_observation_without_bot_echo(
+    group_id: int,
+    user_id: object,
+    message: object,
+) -> style_learning.FeatureObservation | None:
+    try:
+        observation = style_learning.extract_style_observation(message, policy=STYLE_LEARNING_POLICY)
+    except Exception:
+        return None
+    if type(observation) is not style_learning.FeatureObservation:
+        return None
+    feedback_mode = feedback_mode_for_group(group_id)
+    if feedback_mode is style_learning.FeedbackMode.DISABLED:
+        return observation
+    group_key = feedback_opaque_key(group_id, "group")
+    speaker_key = style_learning_speaker_key(group_id, user_id)
+    if not group_key or not speaker_key:
+        return observation
+    held_address: set[str] = set()
+    held_discourse: set[str] = set()
+    for kind, token in (
+        *(('address', item) for item in observation.address_tokens),
+        *(('discourse', item) for item in observation.discourse_tokens),
+    ):
+        token_key = feedback_opaque_key(group_id, "token", f"{kind}:{token}")
+        status = BOT_ORIGIN_LEDGER.observe_human(group_key, speaker_key, token_key)
+        if status == "held":
+            (held_address if kind == "address" else held_discourse).add(token)
+            _record_feedback_status("echo_held", feedback_mode)
+        elif status == "adopted":
+            _record_feedback_status("echo_adopted", feedback_mode)
+    if feedback_mode is style_learning.FeedbackMode.OBSERVE:
+        return observation
+    try:
+        return style_learning.FeatureObservation(
+            features=observation.features,
+            address_tokens=tuple(token for token in observation.address_tokens if token not in held_address),
+            discourse_tokens=tuple(token for token in observation.discourse_tokens if token not in held_discourse),
+        )
+    except Exception:
+        return None
 
 
 def schedule_user_style_learning_for_event(
@@ -2213,32 +2689,41 @@ async def wait_style_learning_tasks(*, timeout_seconds: float | None = None) -> 
         _user_style_dirty_keys.discard((group_id, speaker_key))
 
 
-def style_learning_card_for_prompt(group_id: int | None) -> str:
+def style_learning_card_object_for_prompt(group_id: int | None) -> style_learning.StyleCard:
     if type(group_id) is not int:
-        return ""
+        return style_learning.StyleCard()
     try:
         mode = STYLE_LEARNING_SERVICE.mode_for_group(group_id)
     except Exception:
         _record_style_learning_status("error", style_learning.LearningMode.OBSERVE)
-        return ""
+        return style_learning.StyleCard()
     if mode is not style_learning.LearningMode.INJECT:
-        return ""
+        return style_learning.StyleCard()
     card = _style_learning_card_cache.get(group_id)
     cached_at = _style_learning_card_cached_at.get(group_id)
     if type(cached_at) not in {int, float} or time.monotonic() - float(cached_at) > STYLE_LEARNING_CARD_CACHE_SECONDS:
         _style_learning_card_cache.pop(group_id, None)
         _style_learning_card_cached_at.pop(group_id, None)
-        return ""
-    return card.text if type(card) is style_learning.StyleCard and card.active else ""
+        return style_learning.StyleCard()
+    return card if type(card) is style_learning.StyleCard and card.active else style_learning.StyleCard()
 
 
-def user_style_card_for_prompt(group_id: int | None, user_id: object, message: object) -> str:
+def style_learning_card_for_prompt(group_id: int | None) -> str:
+    card = style_learning_card_object_for_prompt(group_id)
+    return card.text if card.active else ""
+
+
+def user_style_card_object_for_prompt(
+    group_id: int | None,
+    user_id: object,
+    message: object,
+) -> style_learning.UserStyleCard:
     """Resolve cached persistent preferences plus transient explicit requests."""
     if type(group_id) is not int:
-        return ""
+        return style_learning.UserStyleCard()
     speaker_key = style_learning_speaker_key(group_id, user_id)
     if not speaker_key:
-        return ""
+        return style_learning.UserStyleCard()
     cache_key = (group_id, speaker_key)
     base_card = None
     try:
@@ -2266,8 +2751,13 @@ def user_style_card_for_prompt(group_id: int | None, user_id: object, message: o
         )
     except Exception:
         _record_user_style_status("error", mode)
-        return ""
-    return card.text if type(card) is style_learning.UserStyleCard and card.active else ""
+        return style_learning.UserStyleCard()
+    return card if type(card) is style_learning.UserStyleCard and card.active else style_learning.UserStyleCard()
+
+
+def user_style_card_for_prompt(group_id: int | None, user_id: object, message: object) -> str:
+    card = user_style_card_object_for_prompt(group_id, user_id, message)
+    return card.text if card.active else ""
 
 
 async def warm_style_learning_cards() -> None:
@@ -2330,7 +2820,8 @@ def remember_message(event: dict[str, Any], text_override: str | None = None, *,
     remember_message_item(group_id, item)
     collect_self_learning_sample_for_item(group_id, item)
     is_bot_message = str(event.get("user_id") or "") == str(event.get("self_id") or BOT_QQ or "")
-    schedule_style_learning_for_item(group_id, item, is_bot=is_bot_message)
+    observation = None if is_bot_message else style_observation_without_bot_echo(group_id, event.get("user_id"), item.get("text_without_ocr") or item.get("text"))
+    schedule_style_learning_for_item(group_id, item, is_bot=is_bot_message, observation=observation)
     return item
 
 
@@ -2742,11 +3233,15 @@ def build_prompt(
         reply_brief=reply_brief,
         reply_strategy=REPLY_STRATEGY,
     )
+    group_style_card = style_learning.StyleCard()
+    user_style_card = style_learning.UserStyleCard()
     if PROMPT_RENDERER == "social_v2":
+        group_style_card = style_learning_card_object_for_prompt(group_id)
+        user_style_card = user_style_card_object_for_prompt(group_id, user_id, clipped)
         rendered = prompt_service.build_rendered_chat_social_v2(
             **prompt_kwargs,
-            group_style_card=style_learning_card_for_prompt(group_id),
-            user_style_card=user_style_card_for_prompt(group_id, user_id, clipped),
+            group_style_card=group_style_card.text if group_style_card.active else "",
+            user_style_card=user_style_card.text if user_style_card.active else "",
             session_style_card=(
                 session_resolution.card.text if session_resolution.card.active else ""
             ),
@@ -2755,6 +3250,15 @@ def build_prompt(
         rendered = prompt_service.build_rendered_chat_envelope(**prompt_kwargs)
     else:
         rendered = commands.build_rendered_chat_prompt(**prompt_kwargs)
+    event.pop("_style_application_trace", None)
+    if feedback_mode_for_group(group_id) is not style_learning.FeedbackMode.DISABLED:
+        event["_style_application_trace"] = style_application_trace(
+            group_card=group_style_card,
+            user_card=user_style_card,
+            session_card=session_resolution.card,
+            route="direct",
+            user_key=style_learning_speaker_key(group_id, user_id),
+        )
     log_prompt_render("direct", group_id, rendered)
     if not NATURALNESS_GUARD_ENABLED:
         if isinstance(rendered, prompt_envelope.RenderedPromptEnvelope):
@@ -2931,10 +3435,12 @@ def build_proactive_prompt(
         ),
         reply_strategy=REPLY_STRATEGY,
     )
+    group_style_card = style_learning.StyleCard()
     if PROMPT_RENDERER == "social_v2":
+        group_style_card = style_learning_card_object_for_prompt(group_id)
         rendered = prompt_service.build_rendered_proactive_social_v2(
             **prompt_kwargs,
-            group_style_card=style_learning_card_for_prompt(group_id),
+            group_style_card=group_style_card.text if group_style_card.active else "",
             session_style_card=(
                 session_resolution.card.text
                 if session_resolution is not None and session_resolution.card.active
@@ -2945,6 +3451,15 @@ def build_proactive_prompt(
         rendered = prompt_service.build_rendered_proactive_envelope(**prompt_kwargs)
     else:
         rendered = commands.build_rendered_proactive_prompt(**prompt_kwargs)
+    event.pop("_style_application_trace", None)
+    if feedback_mode_for_group(group_id) is not style_learning.FeedbackMode.DISABLED:
+        event["_style_application_trace"] = style_application_trace(
+            group_card=group_style_card,
+            user_card=style_learning.UserStyleCard(),
+            session_card=(session_resolution.card if session_resolution is not None else session_rhythm.SessionStyleCard()),
+            route="proactive",
+            user_key="",
+        )
     log_prompt_render("proactive", group_id, rendered)
     if not NATURALNESS_GUARD_ENABLED:
         if isinstance(rendered, prompt_envelope.RenderedPromptEnvelope):
@@ -3750,6 +4265,9 @@ def run_proactive_reply(
             return ""
         prompt_event["_conversation_reply_decision"] = decision
     prompt = build_proactive_prompt(prompt_event, reasons, external_search_context=external_search_context)
+    trace_candidate = prompt_event.get("_style_application_trace")
+    if type(trace_candidate) is style_learning.StyleApplicationTrace:
+        event["_style_application_trace"] = trace_candidate
     raw = generate_text_raw(
         prompt,
         group_id=group_id,
@@ -4421,7 +4939,10 @@ def generate_direct_reply(prompt: str, group_id: int | None = None, *, strong: b
             raw = generate_direct_text_raw(direct_retry_prompt(prompt), group_id, use_context=False, purpose="direct_reply_retry", strong=strong)
         if not raw:
             return _failed_direct_generation(group_id, "direct_model_empty")
-        return {"ok": True, "generation_failed": False, "reply": finalize_direct_reply(raw)}
+        return {
+            "ok": True, "generation_failed": False, "reply": finalize_direct_reply(raw),
+            "guard_reason": "none", "guard_action": "none",
+        }
 
     budget_token = _direct_provider_attempts_remaining.set(2)
     try:
@@ -4429,7 +4950,10 @@ def generate_direct_reply(prompt: str, group_id: int | None = None, *, strong: b
         first = assess_naturalness_safely(raw, naturalness_context)
         if first is None:
             if model_output.output_safe_when_guard_unavailable(raw):
-                return {"ok": True, "generation_failed": False, "reply": finalize_direct_reply(raw)}
+                return {
+                    "ok": True, "generation_failed": False, "reply": finalize_direct_reply(raw),
+                    "guard_reason": "guard_error", "guard_action": "accept",
+                }
             return _failed_direct_generation(
                 group_id,
                 "direct_model_empty" if not raw else "direct_naturalness_failed",
@@ -4437,7 +4961,10 @@ def generate_direct_reply(prompt: str, group_id: int | None = None, *, strong: b
         if first.acceptable:
             increment_runtime_counter("naturalness_first_pass_accepted")
             record_naturalness_guard(first, stage="first")
-            return {"ok": True, "generation_failed": False, "reply": finalize_direct_reply(raw)}
+            return {
+                "ok": True, "generation_failed": False, "reply": finalize_direct_reply(raw),
+                "guard_reason": first.reason.value, "guard_action": first.action.value,
+            }
 
         increment_runtime_counter("naturalness_retry")
         record_naturalness_guard(first, stage="first")
@@ -4459,7 +4986,10 @@ def generate_direct_reply(prompt: str, group_id: int | None = None, *, strong: b
         if second is None:
             increment_runtime_counter("naturalness_retry_failure")
             if model_output.output_safe_when_guard_unavailable(retry_raw):
-                return {"ok": True, "generation_failed": False, "reply": finalize_direct_reply(retry_raw)}
+                return {
+                    "ok": True, "generation_failed": False, "reply": finalize_direct_reply(retry_raw),
+                    "guard_reason": first.reason.value, "guard_action": "retry",
+                }
             return _failed_direct_generation(
                 group_id,
                 "direct_model_empty"
@@ -4469,14 +4999,20 @@ def generate_direct_reply(prompt: str, group_id: int | None = None, *, strong: b
         if second.acceptable:
             increment_runtime_counter("naturalness_retry_success")
             record_naturalness_guard(second, stage="retry")
-            return {"ok": True, "generation_failed": False, "reply": finalize_direct_reply(retry_raw)}
+            return {
+                "ok": True, "generation_failed": False, "reply": finalize_direct_reply(retry_raw),
+                "guard_reason": first.reason.value, "guard_action": "retry",
+            }
 
         increment_runtime_counter("naturalness_retry_failure")
         record_naturalness_guard(second, stage="retry")
         if second.safe_to_finalize:
             finalized = _finalized_candidate_passes_guard(retry_raw, naturalness_context)
             if finalized:
-                return {"ok": True, "generation_failed": False, "reply": finalized}
+                return {
+                    "ok": True, "generation_failed": False, "reply": finalized,
+                    "guard_reason": first.reason.value, "guard_action": "retry",
+                }
         return _failed_direct_generation(
             group_id,
             "direct_model_empty"
@@ -4778,6 +5314,7 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
         "coalesce_window_ms": int(queued_intent.get("_coalesced_window_ms") or 0),
     }
     search_result: dict[str, Any] = {}
+    application_trace: style_learning.StyleApplicationTrace | None = None
     try:
         remember_bot_pending_reply(group_id, user_text, event.get("self_id"))
         content_analysis_log(
@@ -4813,6 +5350,9 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
             prompt_media_context,
             external_search_context=str(search_result.get("context") or ""),
         )
+        trace_candidate = prompt_event.get("_style_application_trace")
+        if type(trace_candidate) is style_learning.StyleApplicationTrace:
+            application_trace = trace_candidate
         # Keep search latency separately observable instead of double-counting it
         # inside prompt construction (OCR wait remains part of prompt_build_ms).
         prompt_build_ms = max(0, runtime_elapsed_ms(prompt_start) - search_ms)
@@ -4838,6 +5378,17 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
     reply = str(generated.get("reply") or "")
     reason = str(generated.get("reason") or "")
     generation_failed = bool(generated.get("generation_failed"))
+    if application_trace is not None:
+        guard_reason = str(generated.get("guard_reason") or "none")
+        guard_action = str(generated.get("guard_action") or "none")
+        try:
+            application_trace = replace(
+                application_trace,
+                guard_reason=guard_reason,
+                guard_action=guard_action,
+            )
+        except Exception:
+            pass
     if not reply:
         reply = pick_template("model_error", str(group_id or ""))
         reason = reason or "direct_model_empty"
@@ -4948,6 +5499,36 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
         )
         record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result, output_len=len(reply), duration_start=start, perf=perf)
         return result
+    if application_trace is not None:
+        register_sent_feedback_interaction(
+            group_id,
+            user_id=event.get("user_id"),
+            data=data,
+            trace=application_trace,
+            outbound_text=outbound_reply,
+        )
+        if application_trace.guard_action == "retry":
+            group_key = feedback_opaque_key(group_id, "group")
+            guard_event_key = feedback_opaque_key(group_id, "guard", message_id_from_event(event))
+            try:
+                guard_event = style_learning.CanonicalFeedbackEvent(
+                    kind=style_learning.FeedbackEventKind.GUARD,
+                    group_key=group_key,
+                    reply_key=feedback_opaque_key(group_id, "reply", feedback_reply_id_from_send_result(data)),
+                    guard_reason=application_trace.guard_reason,
+                    guard_action="retry",
+                )
+                guard_signal = style_learning.classify_feedback(guard_event)
+            except Exception:
+                guard_signal = style_learning.FeedbackSignal()
+            if guard_event_key and guard_signal.kind is style_learning.FeedbackSignalKind.NATURALNESS_REPAIR:
+                schedule_feedback_update(
+                    group_id,
+                    event_key=guard_event_key,
+                    speaker_key=application_trace.user_key,
+                    signal=guard_signal,
+                    trace=application_trace,
+                )
     mark_user_replied(group_id, event.get("user_id"))
     result = reply_processing.direct_reply_success_result(
         trigger=trigger,
@@ -5239,6 +5820,15 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
             record_proactive_runtime_result(group_id, event, proactive, result=result, output_len=len(reply), suppressed_duplicate=False, duration_start=start, perf=perf)
             return result
         remember_bot_reply(group_id, reply, event.get("self_id"))
+        trace_candidate = generation_event.get("_style_application_trace")
+        if type(trace_candidate) is style_learning.StyleApplicationTrace:
+            register_sent_feedback_interaction(
+                group_id,
+                user_id="",
+                data=data,
+                trace=trace_candidate,
+                outbound_text=reply,
+            )
         mark_proactive_replied(group_id)
         log({"type": "proactive_reply_sent", "group_id": group_id, "score": proactive.get("score"), "reasons": proactive.get("reasons", []), "direct_name_trigger": proactive.get("direct_name_trigger", False), "queue_remaining": reply_queue_size(group_id)})
         result = reply_processing.proactive_sent_result(
@@ -5430,6 +6020,7 @@ async def app_lifespan(app: FastAPI):
         await warm_style_learning_cards()
         yield
     finally:
+        await wait_feedback_learning_tasks()
         await wait_style_learning_tasks()
         close_text_http_client()
 
@@ -5692,6 +6283,8 @@ def _admin_memory_summary_for_group(group_id: int) -> dict[str, Any]:
 def _admin_style_learning_summary_for_group(group_id: int) -> dict[str, Any]:
     try:
         state = STYLE_LEARNING_SERVICE.diagnostics(group_id)
+        pending = PENDING_FEEDBACK_TRACKER.diagnostics()
+        echo = BOT_ORIGIN_LEDGER.diagnostics()
         return {
             "mode": state.get("mode") if state.get("mode") in {"disabled", "observe", "inject"} else "observe",
             "collection_enabled": bool(state.get("collection_enabled")),
@@ -5718,6 +6311,26 @@ def _admin_style_learning_summary_for_group(group_id: int) -> dict[str, Any]:
             },
             "user_cache_count": len(_user_style_card_cache),
             "user_counters": dict(_user_style_counters),
+            "feedback": {
+                "mode": state.get("feedback_mode") if state.get("feedback_mode") in {"disabled", "observe", "apply"} else "observe",
+                "apply_enabled": bool(state.get("feedback_apply_enabled")),
+                "healthy": bool(state.get("feedback_healthy", True)) and bool(pending.get("healthy")) and bool(echo.get("healthy")),
+                "aggregate_count": max(0, _admin_int(state.get("feedback_aggregate_count"), 0)),
+                "positive_count": max(0, _admin_int(state.get("feedback_positive_count"), 0)),
+                "negative_count": max(0, _admin_int(state.get("feedback_negative_count"), 0)),
+                "ambiguous_count": max(0, _admin_int(state.get("feedback_ambiguous_count"), 0)),
+                "event_count": max(0, _admin_int(state.get("feedback_event_count"), 0)),
+                "repair_streak_bucket": state.get("feedback_repair_streak_bucket") if state.get("feedback_repair_streak_bucket") in {"none", "one", "repeated", "high"} else "none",
+                "pending_count": max(0, _admin_int(pending.get("pending_count"), 0)),
+                "expired_count": max(0, _admin_int(pending.get("expired_count"), 0)),
+                "drop_count": max(0, _admin_int(pending.get("capacity_drop_count"), 0)),
+                "echo_entry_count": max(0, _admin_int(echo.get("entry_count"), 0)),
+                "echo_held_count": max(0, _admin_int(echo.get("held_count"), 0)),
+                "echo_adopted_count": max(0, _admin_int(echo.get("adopted_count"), 0)),
+                "task_count": len(_feedback_learning_workers),
+                "counters": dict(_feedback_counters),
+                "content_hidden": True,
+            },
             "content_hidden": True,
             "speaker_keys_hidden": True,
             "storage_path_hidden": True,
@@ -5745,6 +6358,14 @@ def _admin_style_learning_summary_for_group(group_id: int) -> dict[str, Any]:
             "user_freshness": {"fresh": 0, "stale": 0, "expired": 0},
             "user_cache_count": 0,
             "user_counters": dict(_user_style_counters),
+            "feedback": {
+                "mode": "observe", "apply_enabled": False, "healthy": False,
+                "aggregate_count": 0, "positive_count": 0, "negative_count": 0,
+                "ambiguous_count": 0, "event_count": 0, "repair_streak_bucket": "none",
+                "pending_count": 0, "expired_count": 0, "drop_count": 0,
+                "echo_entry_count": 0, "echo_held_count": 0, "echo_adopted_count": 0,
+                "task_count": 0, "counters": dict(_feedback_counters), "content_hidden": True,
+            },
             "content_hidden": True,
             "speaker_keys_hidden": True,
             "storage_path_hidden": True,
@@ -6063,6 +6684,15 @@ class AdminUserStyleOverrideRequest(BaseModel):
     pinned: bool = True
 
 
+class AdminFeedbackRequest(BaseModel):
+    group_id: int | None = None
+    action: str
+    target: str = "group"
+    feature_name: str
+    feature_value: str
+    user_id: int | None = None
+
+
 def _admin_memory_group_id(group_id: int | None) -> int:
     return admin_memory.group_id_or_default(group_id, target_group_id=TARGET_GROUP_ID)
 
@@ -6090,6 +6720,56 @@ def _sync_style_learning_legacy_controls(group_id: int) -> None:
                 _style_learning_card_cached_at[group_id] = time.monotonic()
     except Exception:
         return
+
+
+@app.post("/admin/feedback")
+async def admin_feedback(req: Request, payload: AdminFeedbackRequest) -> dict[str, Any]:
+    require_admin_access(req)
+    gid = _admin_memory_group_id(payload.group_id)
+    if payload.action not in {"reinforce", "disable"} or payload.target not in {"group", "user"}:
+        raise HTTPException(status_code=400, detail="invalid feedback action")
+    user_key = style_learning_speaker_key(gid, payload.user_id) if payload.target == "user" else ""
+    try:
+        if payload.target == "group":
+            trace = style_learning.StyleApplicationTrace(
+                group_features=((payload.feature_name, payload.feature_value),),
+                route="direct",
+                user_key="0" * 32,
+            )
+        else:
+            if not user_key:
+                raise ValueError("invalid user")
+            trace = style_learning.StyleApplicationTrace(
+                user_preferences=((payload.feature_name, payload.feature_value),),
+                route="direct",
+                user_key=user_key,
+            )
+        canonical = style_learning.CanonicalFeedbackEvent(
+            kind=style_learning.FeedbackEventKind.ADMIN,
+            group_key=feedback_opaque_key(gid, "group"),
+            speaker_key=user_key or ("0" * 32),
+            reply_key="",
+            administrator=True,
+            admin_reinforce=payload.action == "reinforce",
+            admin_disable=payload.action == "disable",
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="invalid feedback feature") from exc
+    signal = style_learning.classify_feedback(canonical)
+    status = schedule_feedback_update(
+        gid,
+        event_key=feedback_opaque_key(gid, "event", os.urandom(16).hex()),
+        speaker_key=user_key or "",
+        signal=signal,
+        trace=trace,
+    )
+    return {
+        "ok": status == "queued",
+        "status": status if status in {"queued", "disabled", "busy", "error"} else "error",
+        "action": payload.action,
+        "target": payload.target,
+        "content_hidden": True,
+    }
 
 
 @app.get("/admin/memory")
@@ -6406,6 +7086,14 @@ async def onebot_event(req: Request) -> dict[str, Any]:
     request_start = runtime_now()
     require_inbound_auth(req)
     event = await req.json()
+    if (
+        type(event) is dict
+        and event.get("post_type") == "notice"
+        and event.get("notice_type") in {"group_recall", "message_recall"}
+        and feedback_mode_for_group(required_group_id_from_event(event)) is not style_learning.FeedbackMode.DISABLED
+    ):
+        status = schedule_feedback_for_delete_notice(event)
+        return {"ok": True, "feedback": status if status in {"queued", "disabled"} else "ignored"}
     interaction_id = runtime_interaction_id(event)
     remember_interaction_start(interaction_id, request_start)
     event_record = runtime_event_record(event)
@@ -6459,7 +7147,14 @@ async def onebot_event(req: Request) -> dict[str, Any]:
         maybe_log_runtime_summary()
         return result
 
-    if not should_trigger_direct_reply(event):
+    direct_trigger = should_trigger_direct_reply(event)
+    schedule_feedback_for_inbound_event(
+        group_id,
+        event,
+        message_to_text(event.get("message"), include_at=False),
+        direct_to_bot=direct_trigger,
+    )
+    if not direct_trigger:
         observe_session_rhythm_event(group_id, event, user_text)
         remember_message_and_schedule_context_ocr(event)
         action = select_proactive_route_action(event, group_id)
