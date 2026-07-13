@@ -1,0 +1,3 @@
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Preserve prompt, search-evidence, factuality, privacy, and natural visible-output contracts while designing the evolution plan."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"The proposed learning loop spans event ingestion, storage, prompt composition, generation, output filtering, feedback, and admin controls."}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Keep direct and proactive prompt composition on shared contracts instead of introducing divergent style systems."}
