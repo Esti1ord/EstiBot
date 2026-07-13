@@ -44,6 +44,14 @@ handles, UUIDs, keys, or identifier values embedded in field names.
   `direct_model_override=true|false`. These fields must not include raw model
   aliases, provider URLs, API-key env names, prompt/chat/OCR text, image URLs, or
   model output.
+- Group-style learning observability may include only fixed mode/status/health
+  enums, enabled/active booleans, bounded signal/speaker/token/task counts, schema
+  version, and qualification/cache counters. Never emit source messages, learned
+  card text, token text, HMAC speaker digests/secrets, group/user IDs, database or
+  backup paths, migration content, SQL, prompt/reply text, or exception details.
+- Style-learning Prometheus labels are fixed low-cardinality `mode` and `status`
+  values only. Storage/migration/task failures normalize to fixed counters and
+  remain additive/non-blocking.
 
 ---
 

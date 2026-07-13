@@ -10,11 +10,14 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import hmac
 import ipaddress
 import json
 import os
 import re
+import stat
 import time
+import threading
 from collections import deque
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -27,7 +30,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse
 from pydantic import BaseModel
 
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, proactive, profiles, prompt_envelope, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, search_config, search_reply, self_learning, text_utils, user_controls, vision
+from qq_hermes_bridge import admin_memory, admin_view, app_helpers, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, proactive, profiles, prompt_envelope, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, search_config, search_reply, self_learning, style_learning, text_utils, user_controls, vision
 from qq_hermes_bridge.search import contracts as search_v2_contracts
 from qq_hermes_bridge.search import runtime as search_v2_runtime
 from qq_hermes_bridge.search import stack as search_v2_stack
@@ -178,6 +181,68 @@ SELF_LEARNING_CONFIG = self_learning.SelfLearningConfig(
     max_prompt_chars=SELF_LEARNING_MAX_PROMPT_CHARS,
     data_filename=SELF_LEARNING_DATA_FILENAME,
 )
+
+
+def _style_learning_env_int(name: str, default: int) -> int:
+    try:
+        return int(os.getenv(name, str(default)))
+    except (TypeError, ValueError):
+        return default
+
+
+def _style_learning_env_float(name: str, default: float) -> float:
+    try:
+        return float(os.getenv(name, str(default)))
+    except (TypeError, ValueError):
+        return default
+
+
+STYLE_LEARNING_MODE = style_learning.LearningMode.normalize(os.getenv("STYLE_LEARNING_MODE", "observe"))
+STYLE_LEARNING_MODE_BY_GROUP = {
+    group_id: style_learning.LearningMode.normalize(value, default=STYLE_LEARNING_MODE)
+    for group_id, value in config_utils.parse_group_str_map(os.getenv("STYLE_LEARNING_MODE_BY_GROUP", "")).items()
+}
+STYLE_LEARNING_POLICY = style_learning.StyleLearningPolicy(
+    min_samples=_style_learning_env_int("STYLE_LEARNING_MIN_SAMPLES", 12),
+    min_distinct_speakers=_style_learning_env_int("STYLE_LEARNING_MIN_DISTINCT_SPEAKERS", 3),
+    confidence_threshold=_style_learning_env_float("STYLE_LEARNING_CONFIDENCE_THRESHOLD", 0.58),
+    half_life_days=_style_learning_env_float("STYLE_LEARNING_HALF_LIFE_DAYS", 45.0),
+    max_sample_count=_style_learning_env_int("STYLE_LEARNING_MAX_SAMPLE_COUNT", 10000),
+    max_speakers_per_signal=_style_learning_env_int("STYLE_LEARNING_MAX_SPEAKERS_PER_SIGNAL", 256),
+    max_profile_signals=_style_learning_env_int("STYLE_LEARNING_MAX_PROFILE_SIGNALS", 24),
+    max_card_chars=_style_learning_env_int("STYLE_LEARNING_MAX_CARD_CHARS", 220),
+    max_input_chars=_style_learning_env_int("STYLE_LEARNING_MAX_INPUT_CHARS", 320),
+    max_tokens_per_kind=_style_learning_env_int("STYLE_LEARNING_MAX_TOKENS_PER_KIND", 4),
+)
+STYLE_LEARNING_SERVICE = style_learning.GroupStyleLearningService(
+    GROUP_CONFIG_DIR,
+    policy=STYLE_LEARNING_POLICY,
+    default_mode=STYLE_LEARNING_MODE,
+    group_modes=STYLE_LEARNING_MODE_BY_GROUP,
+)
+STYLE_LEARNING_MAX_PENDING_TASKS = max(1, min(256, _style_learning_env_int("STYLE_LEARNING_MAX_PENDING_TASKS", 32)))
+STYLE_LEARNING_OPERATION_TIMEOUT_SECONDS = max(
+    0.25,
+    min(15.0, _style_learning_env_float("STYLE_LEARNING_OPERATION_TIMEOUT_SECONDS", 5.0)),
+)
+STYLE_LEARNING_CARD_CACHE_SECONDS = max(
+    60.0,
+    min(86400.0, _style_learning_env_float("STYLE_LEARNING_CARD_CACHE_SECONDS", 3600.0)),
+)
+_STYLE_LEARNING_SPEAKER_SECRET: bytes | None = None
+_STYLE_LEARNING_SPEAKER_SECRET_LOCK = threading.Lock()
+_style_learning_tasks: set[asyncio.Task] = set()
+_style_learning_card_cache: dict[int, style_learning.StyleCard] = {}
+_style_learning_card_cached_at: dict[int, float] = {}
+_style_learning_dirty_groups: set[int] = set()
+_style_learning_counters: dict[str, int] = {
+    "stored": 0,
+    "filtered": 0,
+    "disabled": 0,
+    "busy": 0,
+    "error": 0,
+    "queued": 0,
+}
 CONTENT_ANALYSIS_LOG_ENABLED = analysis_log_utils.enabled_from_env(os.getenv("CONTENT_ANALYSIS_LOG_ENABLED", "false"))
 CONTENT_ANALYSIS_LOG_FILE = Path(os.getenv("CONTENT_ANALYSIS_LOG_FILE", str(LOG_DIR / "content_analysis.jsonl")))
 CONTENT_ANALYSIS_ALLOWED_GROUP_IDS = analysis_log_utils.parse_group_ids(os.getenv("CONTENT_ANALYSIS_ALLOWED_GROUP_IDS", ""))
@@ -1448,6 +1513,281 @@ def collect_self_learning_sample_for_item(group_id: int, item: dict[str, Any]) -
     )
 
 
+def _style_learning_private_directory_safe(path: Path) -> bool:
+    try:
+        absolute = path.absolute()
+        current = Path(absolute.anchor)
+        for part in absolute.parts[1:]:
+            current /= part
+            try:
+                metadata = current.lstat()
+            except FileNotFoundError:
+                continue
+            if stat.S_ISLNK(metadata.st_mode):
+                return False
+        return True
+    except OSError:
+        return False
+
+
+def _style_learning_secret() -> bytes:
+    """Load or create one private local HMAC key without exposing its path/value."""
+    global _STYLE_LEARNING_SPEAKER_SECRET
+    if _STYLE_LEARNING_SPEAKER_SECRET is not None:
+        return _STYLE_LEARNING_SPEAKER_SECRET
+    with _STYLE_LEARNING_SPEAKER_SECRET_LOCK:
+        if _STYLE_LEARNING_SPEAKER_SECRET is not None:
+            return _STYLE_LEARNING_SPEAKER_SECRET
+        configured = os.getenv("STYLE_LEARNING_SPEAKER_SECRET", "").encode("utf-8")
+        if len(configured) >= 16:
+            _STYLE_LEARNING_SPEAKER_SECRET = hashlib.sha256(configured).digest()
+            return _STYLE_LEARNING_SPEAKER_SECRET
+        filename = ".style_learning_speaker_key"
+        try:
+            if not _style_learning_private_directory_safe(GROUP_CONFIG_DIR):
+                raise OSError("unsafe storage")
+            GROUP_CONFIG_DIR.mkdir(parents=True, exist_ok=True)
+            directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+            directory_fd = os.open(GROUP_CONFIG_DIR, directory_flags)
+            try:
+                directory_metadata = os.fstat(directory_fd)
+                if not stat.S_ISDIR(directory_metadata.st_mode):
+                    raise OSError("unsafe storage")
+                if directory_metadata.st_mode & 0o077:
+                    os.fchmod(directory_fd, 0o700)
+                read_flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                try:
+                    descriptor = os.open(filename, read_flags, dir_fd=directory_fd)
+                except FileNotFoundError:
+                    generated = os.urandom(32)
+                    create_flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+                    descriptor = os.open(filename, create_flags, 0o600, dir_fd=directory_fd)
+                    try:
+                        view = memoryview(generated)
+                        while view:
+                            written = os.write(descriptor, view)
+                            if written <= 0:
+                                raise OSError("secret write failed")
+                            view = view[written:]
+                        os.fsync(descriptor)
+                    finally:
+                        os.close(descriptor)
+                    os.fsync(directory_fd)
+                    stored = generated
+                else:
+                    try:
+                        metadata = os.fstat(descriptor)
+                        if (
+                            not stat.S_ISREG(metadata.st_mode)
+                            or metadata.st_nlink != 1
+                            or metadata.st_uid != os.geteuid()
+                        ):
+                            stored = b""
+                        else:
+                            if metadata.st_mode & 0o077:
+                                os.fchmod(descriptor, 0o600)
+                            stored = os.read(descriptor, 129)
+                            if len(stored) > 128:
+                                stored = b""
+                    finally:
+                        os.close(descriptor)
+            finally:
+                os.close(directory_fd)
+            _STYLE_LEARNING_SPEAKER_SECRET = hashlib.sha256(stored[:128]).digest() if len(stored) >= 16 else b""
+        except Exception:
+            _STYLE_LEARNING_SPEAKER_SECRET = b""
+        return _STYLE_LEARNING_SPEAKER_SECRET
+
+
+def style_learning_speaker_key(group_id: object, user_id: object) -> str:
+    """Create a one-way, per-group unlinkable speaker key."""
+    if type(group_id) is not int or group_id <= 0:
+        return ""
+    if type(user_id) is int and 0 < user_id < 10**32:
+        user_scalar = str(user_id)
+    elif (
+        type(user_id) is str
+        and user_id.isascii()
+        and user_id.isdigit()
+        and 1 <= len(user_id) <= 32
+        and not user_id.startswith("0")
+    ):
+        user_scalar = user_id
+    else:
+        return ""
+    secret = _style_learning_secret()
+    if len(secret) < 16:
+        return ""
+    payload = f"qq-hermes-style-v1\0{group_id}\0{user_scalar}".encode("ascii")
+    return hmac.new(secret, payload, hashlib.sha256).hexdigest()[:32]
+
+
+def _record_style_learning_status(status: object, mode: style_learning.LearningMode) -> None:
+    normalized = status if type(status) is str and status in _style_learning_counters else "error"
+    _style_learning_counters[normalized] = min(2**31 - 1, _style_learning_counters.get(normalized, 0) + 1)
+    try:
+        metrics.record_style_learning(
+            normalized,
+            mode.value if type(mode) is style_learning.LearningMode else style_learning.LearningMode.OBSERVE.value,
+        )
+    except Exception:
+        return
+
+
+def schedule_style_learning_for_item(group_id: int, item: dict[str, Any], *, is_bot: bool = False) -> str:
+    """Queue bounded aggregate learning without delaying the message path."""
+    try:
+        mode = STYLE_LEARNING_SERVICE.mode_for_group(group_id)
+        if type(mode) is not style_learning.LearningMode:
+            raise TypeError("invalid learning mode")
+    except Exception:
+        _record_style_learning_status("error", style_learning.LearningMode.OBSERVE)
+        return "error"
+    if mode is style_learning.LearningMode.DISABLED:
+        _record_style_learning_status("disabled", mode)
+        return "disabled"
+    if type(is_bot) is not bool or is_bot or type(item) is not dict:
+        _record_style_learning_status("filtered", mode)
+        return "filtered"
+    message = item.get("text_without_ocr") or item.get("text")
+    if type(message) is not str:
+        _record_style_learning_status("filtered", mode)
+        return "filtered"
+    if is_context_command(message) or is_jrrp_command(message):
+        _record_style_learning_status("filtered", mode)
+        return "filtered"
+    speaker_key = style_learning_speaker_key(group_id, item.get("user_id"))
+    if not speaker_key:
+        _record_style_learning_status("filtered", mode)
+        return "filtered"
+    if len(_style_learning_tasks) >= STYLE_LEARNING_MAX_PENDING_TASKS:
+        _record_style_learning_status("busy", mode)
+        return "busy"
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        _record_style_learning_status("busy", mode)
+        return "busy"
+
+    async def run_observation() -> tuple[style_learning.IngestionResult, style_learning.StyleCard | None]:
+        result = await asyncio.wait_for(
+            asyncio.to_thread(
+                STYLE_LEARNING_SERVICE.observe,
+                group_id,
+                speaker_key=speaker_key,
+                message=message,
+            ),
+            timeout=STYLE_LEARNING_OPERATION_TIMEOUT_SECONDS,
+        )
+        card = None
+        if result.status == "stored" and mode is style_learning.LearningMode.INJECT:
+            card = await asyncio.wait_for(
+                asyncio.to_thread(STYLE_LEARNING_SERVICE.style_card, group_id),
+                timeout=STYLE_LEARNING_OPERATION_TIMEOUT_SECONDS,
+            )
+        return result, card
+
+    try:
+        task = loop.create_task(run_observation())
+    except Exception:
+        _record_style_learning_status("error", mode)
+        return "error"
+    _style_learning_tasks.add(task)
+
+    def finished(done: asyncio.Task) -> None:
+        _style_learning_tasks.discard(done)
+        try:
+            result, card = done.result()
+            _record_style_learning_status(result.status, mode)
+            if result.status == "stored":
+                _style_learning_dirty_groups.add(group_id)
+            if type(card) is style_learning.StyleCard:
+                if card.active:
+                    _style_learning_card_cache[group_id] = card
+                    _style_learning_card_cached_at[group_id] = time.monotonic()
+                else:
+                    _style_learning_card_cache.pop(group_id, None)
+                    _style_learning_card_cached_at.pop(group_id, None)
+        except BaseException:
+            _record_style_learning_status("error", mode)
+
+    task.add_done_callback(finished)
+    _record_style_learning_status("queued", mode)
+    return "queued"
+
+
+async def wait_style_learning_tasks(*, timeout_seconds: float | None = None) -> None:
+    tasks = list(_style_learning_tasks)
+    if tasks:
+        timeout = (
+            STYLE_LEARNING_OPERATION_TIMEOUT_SECONDS + 0.5
+            if timeout_seconds is None
+            else max(0.0, min(30.0, float(timeout_seconds)))
+        )
+        done, pending = await asyncio.wait(tasks, timeout=timeout)
+        for task in pending:
+            task.cancel()
+        if pending:
+            await asyncio.gather(*pending, return_exceptions=True)
+        if done:
+            await asyncio.gather(*done, return_exceptions=True)
+        await asyncio.sleep(0)
+    dirty_groups = list(_style_learning_dirty_groups)
+    for group_id in dirty_groups:
+        try:
+            if STYLE_LEARNING_SERVICE.mode_for_group(group_id) is style_learning.LearningMode.INJECT:
+                card = await asyncio.wait_for(
+                    asyncio.to_thread(STYLE_LEARNING_SERVICE.style_card, group_id),
+                    timeout=STYLE_LEARNING_OPERATION_TIMEOUT_SECONDS,
+                )
+                if type(card) is style_learning.StyleCard:
+                    if card.active:
+                        _style_learning_card_cache[group_id] = card
+                        _style_learning_card_cached_at[group_id] = time.monotonic()
+                    else:
+                        _style_learning_card_cache.pop(group_id, None)
+                        _style_learning_card_cached_at.pop(group_id, None)
+        except Exception:
+            _record_style_learning_status("error", style_learning.LearningMode.INJECT)
+        _style_learning_dirty_groups.discard(group_id)
+
+
+def style_learning_card_for_prompt(group_id: int | None) -> str:
+    if type(group_id) is not int:
+        return ""
+    try:
+        mode = STYLE_LEARNING_SERVICE.mode_for_group(group_id)
+    except Exception:
+        _record_style_learning_status("error", style_learning.LearningMode.OBSERVE)
+        return ""
+    if mode is not style_learning.LearningMode.INJECT:
+        return ""
+    card = _style_learning_card_cache.get(group_id)
+    cached_at = _style_learning_card_cached_at.get(group_id)
+    if type(cached_at) not in {int, float} or time.monotonic() - float(cached_at) > STYLE_LEARNING_CARD_CACHE_SECONDS:
+        _style_learning_card_cache.pop(group_id, None)
+        _style_learning_card_cached_at.pop(group_id, None)
+        return ""
+    return card.text if type(card) is style_learning.StyleCard and card.active else ""
+
+
+async def warm_style_learning_cards() -> None:
+    """Warm qualified inject-mode cards before accepting traffic."""
+    for group_id in sorted(ALLOWED_GROUP_IDS):
+        try:
+            if STYLE_LEARNING_SERVICE.mode_for_group(group_id) is not style_learning.LearningMode.INJECT:
+                continue
+            card = await asyncio.wait_for(
+                asyncio.to_thread(STYLE_LEARNING_SERVICE.style_card, group_id),
+                timeout=STYLE_LEARNING_OPERATION_TIMEOUT_SECONDS,
+            )
+            if type(card) is style_learning.StyleCard and card.active:
+                _style_learning_card_cache[group_id] = card
+                _style_learning_card_cached_at[group_id] = time.monotonic()
+        except Exception:
+            _record_style_learning_status("error", style_learning.LearningMode.INJECT)
+
+
 def remember_message(event: dict[str, Any], text_override: str | None = None, *, text_without_ocr: str | None = None, ocr_text_nonpersistent: bool = False) -> dict[str, Any] | None:
     """记录允许群最近消息，供被 @ 时作为上下文。"""
     if event.get("post_type") != "message" or event.get("message_type") != "group":
@@ -1478,6 +1818,8 @@ def remember_message(event: dict[str, Any], text_override: str | None = None, *,
     mark_repeated_bot_wording_for_human_message(group_id, item)
     remember_message_item(group_id, item)
     collect_self_learning_sample_for_item(group_id, item)
+    is_bot_message = str(event.get("user_id") or "") == str(event.get("self_id") or BOT_QQ or "")
+    schedule_style_learning_for_item(group_id, item, is_bot=is_bot_message)
     return item
 
 
@@ -1864,7 +2206,10 @@ def build_prompt(
         reply_strategy=REPLY_STRATEGY,
     )
     if PROMPT_RENDERER == "social_v2":
-        rendered = prompt_service.build_rendered_chat_social_v2(**prompt_kwargs)
+        rendered = prompt_service.build_rendered_chat_social_v2(
+            **prompt_kwargs,
+            group_style_card=style_learning_card_for_prompt(group_id),
+        )
     elif PROMPT_RENDERER == "envelope":
         rendered = prompt_service.build_rendered_chat_envelope(**prompt_kwargs)
     else:
@@ -2022,7 +2367,10 @@ def build_proactive_prompt(
         reply_strategy=REPLY_STRATEGY,
     )
     if PROMPT_RENDERER == "social_v2":
-        rendered = prompt_service.build_rendered_proactive_social_v2(**prompt_kwargs)
+        rendered = prompt_service.build_rendered_proactive_social_v2(
+            **prompt_kwargs,
+            group_style_card=style_learning_card_for_prompt(group_id),
+        )
     elif PROMPT_RENDERER == "envelope":
         rendered = prompt_service.build_rendered_proactive_envelope(**prompt_kwargs)
     else:
@@ -4197,8 +4545,10 @@ async def wait_ocr_context_tasks(group_id: int | None = None) -> None:
 @asynccontextmanager
 async def app_lifespan(app: FastAPI):
     try:
+        await warm_style_learning_cards()
         yield
     finally:
+        await wait_style_learning_tasks()
         close_text_http_client()
 
 
@@ -4457,6 +4807,46 @@ def _admin_memory_summary_for_group(group_id: int) -> dict[str, Any]:
         }
 
 
+def _admin_style_learning_summary_for_group(group_id: int) -> dict[str, Any]:
+    try:
+        state = STYLE_LEARNING_SERVICE.diagnostics(group_id)
+        return {
+            "mode": state.get("mode") if state.get("mode") in {"disabled", "observe", "inject"} else "observe",
+            "collection_enabled": bool(state.get("collection_enabled")),
+            "injection_enabled": bool(state.get("injection_enabled")),
+            "schema_version": max(0, _admin_int(state.get("schema_version"), 0)),
+            "healthy": bool(state.get("healthy")),
+            "signal_count": max(0, _admin_int(state.get("signal_count"), 0)),
+            "qualified_count": max(0, _admin_int(state.get("qualified_count"), 0)),
+            "distinct_key_count": max(0, _admin_int(state.get("distinct_key_count"), 0)),
+            "control_count": max(0, _admin_int(state.get("control_count"), 0)),
+            "migration_status": state.get("migration_status") if state.get("migration_status") in {"missing", "migrated", "corrupt", "error"} else "error",
+            "pending_count": len(_style_learning_tasks),
+            "counters": dict(_style_learning_counters),
+            "content_hidden": True,
+            "speaker_keys_hidden": True,
+            "storage_path_hidden": True,
+        }
+    except Exception:
+        return {
+            "mode": "observe",
+            "collection_enabled": False,
+            "injection_enabled": False,
+            "schema_version": 0,
+            "healthy": False,
+            "signal_count": 0,
+            "qualified_count": 0,
+            "distinct_key_count": 0,
+            "control_count": 0,
+            "migration_status": "error",
+            "pending_count": 0,
+            "counters": dict(_style_learning_counters),
+            "content_hidden": True,
+            "speaker_keys_hidden": True,
+            "storage_path_hidden": True,
+        }
+
+
 def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
     selected_group_id = group_id if group_id is not None else TARGET_GROUP_ID
     now = time.time()
@@ -4601,6 +4991,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         "groups": group_states,
         "reply_errors": reply_errors,
         "memory_management": _admin_memory_summary_for_group(selected_group_id),
+        "style_learning": _admin_style_learning_summary_for_group(selected_group_id),
         "context_composition": prompt_composition,
         "prompt_composition": prompt_composition,
         "safety": {
@@ -4646,6 +5037,11 @@ class AdminMemoryStrengthenRequest(BaseModel):
     amount: int = 1
 
 
+class AdminStyleLearningResetRequest(BaseModel):
+    group_id: int | None = None
+    keep_controls: bool = True
+
+
 def _admin_memory_group_id(group_id: int | None) -> int:
     return admin_memory.group_id_or_default(group_id, target_group_id=TARGET_GROUP_ID)
 
@@ -4656,6 +5052,23 @@ def _raise_admin_memory_error(exc: Exception) -> None:
     if isinstance(exc, admin_memory.AdminMemoryError):
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     raise HTTPException(status_code=500, detail="admin memory operation failed") from exc
+
+
+def _sync_style_learning_legacy_controls(group_id: int) -> None:
+    try:
+        STYLE_LEARNING_SERVICE.migrate_group_legacy(
+            group_id,
+            GROUP_CONFIG_DIR / str(group_id) / SELF_LEARNING_DATA_FILENAME,
+        )
+        _style_learning_card_cache.pop(group_id, None)
+        _style_learning_card_cached_at.pop(group_id, None)
+        if STYLE_LEARNING_SERVICE.mode_for_group(group_id) is style_learning.LearningMode.INJECT:
+            card = STYLE_LEARNING_SERVICE.style_card(group_id)
+            if type(card) is style_learning.StyleCard and card.active:
+                _style_learning_card_cache[group_id] = card
+                _style_learning_card_cached_at[group_id] = time.monotonic()
+    except Exception:
+        return
 
 
 @app.get("/admin/memory")
@@ -4678,7 +5091,7 @@ async def admin_memory_add(req: Request, payload: AdminMemoryAddRequest) -> dict
     require_admin_access(req)
     try:
         gid = _admin_memory_group_id(payload.group_id)
-        return admin_memory.add_manual_entry(
+        result = admin_memory.add_manual_entry(
             gid,
             entry_type=payload.entry_type,
             text=payload.text,
@@ -4686,6 +5099,8 @@ async def admin_memory_add(req: Request, payload: AdminMemoryAddRequest) -> dict
             group_config_dir=GROUP_CONFIG_DIR,
             config=SELF_LEARNING_CONFIG,
         )
+        _sync_style_learning_legacy_controls(gid)
+        return result
     except Exception as exc:
         _raise_admin_memory_error(exc)
         return {"ok": False}
@@ -4696,13 +5111,15 @@ async def admin_memory_delete(req: Request, payload: AdminMemoryDeleteRequest) -
     require_admin_access(req)
     try:
         gid = _admin_memory_group_id(payload.group_id)
-        return admin_memory.delete_or_disable_entry(
+        result = admin_memory.delete_or_disable_entry(
             gid,
             entry_id=payload.entry_id,
             mode=payload.mode,
             group_config_dir=GROUP_CONFIG_DIR,
             config=SELF_LEARNING_CONFIG,
         )
+        _sync_style_learning_legacy_controls(gid)
+        return result
     except Exception as exc:
         _raise_admin_memory_error(exc)
         return {"ok": False}
@@ -4713,16 +5130,42 @@ async def admin_memory_strengthen(req: Request, payload: AdminMemoryStrengthenRe
     require_admin_access(req)
     try:
         gid = _admin_memory_group_id(payload.group_id)
-        return admin_memory.strengthen_entry(
+        result = admin_memory.strengthen_entry(
             gid,
             entry_id=payload.entry_id,
             amount=payload.amount,
             group_config_dir=GROUP_CONFIG_DIR,
             config=SELF_LEARNING_CONFIG,
         )
+        _sync_style_learning_legacy_controls(gid)
+        return result
     except Exception as exc:
         _raise_admin_memory_error(exc)
         return {"ok": False}
+
+
+@app.post("/admin/style-learning/backup")
+async def admin_style_learning_backup(req: Request, payload: AdminStyleLearningResetRequest) -> dict[str, Any]:
+    require_admin_access(req)
+    gid = _admin_memory_group_id(payload.group_id)
+    try:
+        ok = STYLE_LEARNING_SERVICE.backup_group(gid)
+    except Exception:
+        ok = False
+    return {"ok": bool(ok), "content_hidden": True}
+
+
+@app.post("/admin/style-learning/reset")
+async def admin_style_learning_reset(req: Request, payload: AdminStyleLearningResetRequest) -> dict[str, Any]:
+    require_admin_access(req)
+    gid = _admin_memory_group_id(payload.group_id)
+    try:
+        ok = STYLE_LEARNING_SERVICE.reset_group(gid, keep_controls=bool(payload.keep_controls))
+    except Exception:
+        ok = False
+    _style_learning_card_cache.pop(gid, None)
+    _style_learning_card_cached_at.pop(gid, None)
+    return {"ok": bool(ok), "controls_preserved": bool(payload.keep_controls), "content_hidden": True}
 
 
 @app.get("/health")

@@ -1,0 +1,8 @@
+{"file":"docs/group-chat-prompt-evolution-plan.md","reason":"Authoritative Phase 4 repository, features, confidence, decay, observe gate, migration, and rollback requirements."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Preserve social_v2 style-card precedence, trust, privacy, search/factuality, and natural output contracts."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Require private-data independence, naturalness/search evaluator, and full regression gates."}
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Place pure style-learning contracts/repository outside runtime and keep runtime wiring thin."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Learning/storage failures must be fixed, content-safe, and non-blocking."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Keep learned content, identifiers, database paths, samples, and prompts out of logs/metrics/admin outputs."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Trace ingestion, feature extraction, repository, migration, style resolution, prompt, admin, and rollback boundaries."}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Integrate existing self-learning/admin controls and one shared direct/proactive style card."}

@@ -8,7 +8,7 @@ source and priority stay testable.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 from . import conversation_state, prompt_envelope
@@ -53,6 +53,7 @@ class PromptRequest:
     profile: str = "rich"
     total_budget_chars: int | None = None
     reply_brief: conversation_state.ReplyBrief | None = None
+    group_style_card: str = field(default="", repr=False)
 
 
 @dataclass(frozen=True)
@@ -486,6 +487,8 @@ def _validate_envelope_request(request: object) -> PromptRequest:
         raise TypeError("prompt request total budget must be an integer")
     if request.reply_brief is not None and type(request.reply_brief) is not conversation_state.ReplyBrief:
         raise TypeError("prompt request reply brief must be ReplyBrief")
+    if type(request.group_style_card) is not str or len(request.group_style_card) > 500:
+        raise TypeError("prompt request group style card must be bounded text")
     return request
 
 
@@ -883,6 +886,8 @@ def build_social_prompt_envelope(request: PromptRequest) -> prompt_envelope.Prom
         if request.kind == "direct"
         else "有自然接话就只输出群聊正文；不该发言时只输出 <SILENT>。"
     )
+    style_card = request.group_style_card if type(request.group_style_card) is str else ""
+    style_card = style_card.strip() or _SOCIAL_STYLE_CARD
     parts: list[prompt_envelope.PromptEnvelopePart] = [
         _social_part(
             key="hard_invariant_policy", layer="hard_invariant", trust="trusted",
@@ -896,7 +901,7 @@ def build_social_prompt_envelope(request: PromptRequest) -> prompt_envelope.Prom
             content=render_social_reply_brief(request.reply_brief, kind=request.kind),
         ),
         _social_part(
-            key="style_card", layer="group_style", trust="trusted", content=_SOCIAL_STYLE_CARD,
+            key="style_card", layer="group_style", trust="untrusted", content=style_card,
         ),
     ]
 
@@ -1184,6 +1189,7 @@ def build_direct_prompt_request(
     total_budget_chars: int | None = None,
     reply_brief: conversation_state.ReplyBrief | None = None,
     reply_strategy: str = "legacy",
+    group_style_card: str = "",
 ) -> PromptRequest:
     clipped = str(user_text or "")[:max_prompt_chars]
     profile = resolve_direct_prompt_profile(direct_prompt_profile, user_text=clipped)
@@ -1334,6 +1340,7 @@ def build_direct_prompt_request(
         profile=profile,
         total_budget_chars=total_budget_chars,
         reply_brief=active_brief,
+        group_style_card=group_style_card if type(group_style_card) is str else "",
     )
 
 
@@ -1362,6 +1369,7 @@ def build_rendered_chat_prompt(
     total_budget_chars: int | None = None,
     reply_brief: conversation_state.ReplyBrief | None = None,
     reply_strategy: str = "legacy",
+    group_style_card: str = "",
 ) -> RenderedPrompt:
     request = build_direct_prompt_request(
         group_id=group_id,
@@ -1387,6 +1395,7 @@ def build_rendered_chat_prompt(
         total_budget_chars=total_budget_chars,
         reply_brief=reply_brief,
         reply_strategy=reply_strategy,
+        group_style_card=group_style_card,
     )
     return _replace_render_intro(render_prompt(request), DIRECT_RENDER_INTRO)
 
@@ -1433,6 +1442,7 @@ def build_proactive_prompt_request(
     external_search_context: str = "状态：本次主动候选无需联网搜索。不要声称搜索过。",
     reply_brief: conversation_state.ReplyBrief | None = None,
     reply_strategy: str = "legacy",
+    group_style_card: str = "",
 ) -> PromptRequest:
     strategy = normalize_reply_strategy(reply_strategy)
     active_brief = reply_brief if strategy == "reply_brief" else None
@@ -1527,6 +1537,7 @@ def build_proactive_prompt_request(
         rules=list(PROACTIVE_RULES),
         output_contract="只输出要发到群里的内容；如果不发言，只输出 <SILENT> 这个标记。",
         reply_brief=active_brief,
+        group_style_card=group_style_card if type(group_style_card) is str else "",
     )
 
 
@@ -1541,6 +1552,7 @@ def build_rendered_proactive_prompt(
     external_search_context: str = "状态：本次主动候选无需联网搜索。不要声称搜索过。",
     reply_brief: conversation_state.ReplyBrief | None = None,
     reply_strategy: str = "legacy",
+    group_style_card: str = "",
 ) -> RenderedPrompt:
     request = build_proactive_prompt_request(
         group_id=group_id,
@@ -1552,6 +1564,7 @@ def build_rendered_proactive_prompt(
         external_search_context=external_search_context,
         reply_brief=reply_brief,
         reply_strategy=reply_strategy,
+        group_style_card=group_style_card,
     )
     return _replace_render_intro(render_prompt(request), PROACTIVE_RENDER_INTRO)
 

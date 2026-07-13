@@ -60,6 +60,7 @@ _LOW_CARDINALITY_LABELS = {
     "orchestrator_mode",
     "orchestrator_status",
     "false_refusal",
+    "mode",
 }
 
 _DEFAULT_BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0)
@@ -662,6 +663,26 @@ def set_context_messages(group_id: Any, count: int | float) -> None:
         "Current recent-context message count.",
         float(count or 0),
         group_id=group_id,
+    )
+
+
+def record_style_learning(status: Any, mode: Any) -> None:
+    """Record aggregate-only style-learning activity without identifiers."""
+    safe_status = _enum_label(
+        status,
+        frozenset({"stored", "filtered", "disabled", "busy", "error", "queued"}),
+    )
+    safe_mode = _enum_label(
+        mode,
+        frozenset({"disabled", "observe", "inject"}),
+        default="observe",
+    )
+    _registry.counter(
+        "style_learning_events_total",
+        "Aggregate group-style learning events by fixed status and mode.",
+        1,
+        status=safe_status,
+        mode=safe_mode,
     )
 
 

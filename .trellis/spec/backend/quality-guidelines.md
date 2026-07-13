@@ -41,6 +41,23 @@ command or routing contract.
 ./venv/bin/python -m qq_hermes_bridge.chat_naturalness_eval tests/fixtures/chat_naturalness_baseline.json
 ```
 
+## Offline group-style replay
+
+- `tests/fixtures/group_style_learning_replay.json` contains invented, sanitized
+  multi-speaker messages only. It proves qualified learned cards fit declared
+  group attributes better than the neutral card without reproducing source text.
+- Replay and repository tests run with private runtime style learning disabled
+  globally; tests that exercise observe/inject replace the service with `tmp_path`
+  repositories explicitly.
+- The suite must not create or modify `groups/**/style_profile.sqlite3`, sidecars,
+  or `groups/.style_learning_speaker_key`. Use the public
+  `STYLE_LEARNING_MODE=disabled` switch in shared test configuration, never a
+  production `PYTEST_CURRENT_TEST` branch.
+- Full verification scans SQLite schema/dump/bytes for absence of fixture source
+  text, identifiers, and unapproved manual content, and covers concurrent updates,
+  migration rollback, corruption, symlink/hardlink/path safety, cache expiry,
+  bounded shutdown, and content-safe admin/metrics output.
+
 ## JRRP fortune grading defaults
 
 - Built-in defaults cover: `天选之人=100`, `大吉=90..99`, `中吉=75..89`,

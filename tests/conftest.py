@@ -1,1 +1,10 @@
 """Shared pytest configuration for the QQ bot bridge tests."""
+
+import os
+
+
+# Collection imports bridge.py in many test modules.  Use the real public kill
+# switch before those imports so synthetic tests never touch private group-style
+# repositories.  Phase-4 tests explicitly replace the service with tmp_path
+# repositories when they exercise observe/inject behavior.
+os.environ["STYLE_LEARNING_MODE"] = "disabled"

@@ -274,6 +274,49 @@ persona/group/profile/context/OCR/direct/proactive/admin tests, naturalness and
 strict search evaluators, total-budget edges, duplicate-policy checks, and every
 dynamic untrusted/admin injection path.
 
+## Group culture style learning
+
+- `qq_hermes_bridge.style_learning` owns pure immutable contracts, sanitized
+  aggregate extraction, repository/service policy, qualification, decay, approved
+  tokens, and abstract style-card rendering. Pure modules do not import runtime,
+  provider, model, OneBot, QQ, network, or Hermes state.
+- Use one private SQLite database per group. The schema contains only exact
+  aggregate signal enums/counters, HMAC speaker digests, approved token controls,
+  and schema metadata. It has no raw-message/sample-text field or table.
+- Runtime creates a one-way per-group speaker digest; the group namespace is part
+  of the HMAC so the same user cannot be correlated across groups. Raw IDs and the
+  private speaker secret never enter SQLite, prompt, logs, metrics, or admin data.
+- Automatic messages are filtered for bot/self, command, CQ, URL, ID/email/IP,
+  secret, sensitive/private, harassment, oversized, malformed, and hostile inputs
+  before extraction. Store only allowlisted feature enums and approved tokens.
+- Qualification requires bounded samples, balanced contribution from multiple
+  distinct speakers, confidence, freshness/decay, and enabled state. One frequent
+  speaker cannot establish group culture. Disabled controls override pin/allow.
+- `self_learning.json` v1 migration is bounded, symlink-safe, transactional,
+  idempotent, and backed up privately. Automatic legacy text is transiently
+  converted to low-confidence aggregate signals with unknown diversity; manual/
+  strengthened/disabled intent becomes abstract pinned/disabled features or exact
+  approved tokens without copying raw text into SQLite.
+- Learning modes are `disabled`, `observe`, and `inject`; production default is
+  `observe`. Observe may collect but never changes the prompt. Inject uses only an
+  active qualified in-memory card; cold start warms it, cache entries expire, and
+  failures fall back to the neutral social_v2 card.
+- The generated group style card is short, positive, abstract, and content-free:
+  no statistics, confidence, provenance, source text, file names, or learning
+  explanation. Current message/ReplyBrief and stable identity override the card.
+- Runtime work is bounded by pending-task caps, per-operation timeouts, per-group
+  serialization, SQLite busy timeout, and bounded shutdown. Busy/failure drops an
+  observation with a fixed counter and never blocks ingestion or generation.
+- Database/key/backup operations reject unsafe parents, symlinks, hardlinks,
+  non-regular files, bad ownership/modes, short writes, and corruption. Physical
+  database corruption degrades to neutral/unhealthy and is not destructively
+  recreated automatically.
+
+Required coverage includes style-learning contract/extraction/repository/service/
+replay tests, bridge runtime/admin/metrics tests, migration corruption and
+concurrency matrices, no-raw-content SQLite scans, group isolation, observe prompt
+identity, inject prompt precedence, naturalness, strict search, and full suite.
+
 ## Review checklist
 
 - [ ] Does the bridge decide and execute search without model tool/skill state?
