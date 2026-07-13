@@ -78,6 +78,130 @@ def test_reply_segment_context_is_preserved_in_prompt():
     assert "原话内容" in prompt
 
 
+def test_reply_segment_itself_supplies_quoted_addressee_signal():
+    bridge = load_bridge_module()
+    event = make_event(
+        "这句怎么接",
+        extra=[{"type": "reply", "data": {"text": "原话", "message_id": "quoted-1"}}],
+    )
+
+    value = bridge.conversation_input_for_event(
+        event,
+        "这句怎么接",
+        route=bridge.conversation_state.ReplyRoute.DIRECT,
+    )
+
+    assert value.quoted_sender_present is True
+    assert value.quote_is_target is True
+    assert bridge.conversation_state.resolve_reply(value).brief.addressee is bridge.conversation_state.Addressee.QUOTED_SENDER
+
+
+def test_reply_to_bot_remains_addressed_to_current_sender():
+    bridge = load_bridge_module()
+    event = make_event(
+        "那然后呢",
+        extra=[{"type": "reply", "data": {"text": "机器人原话", "user_id": "3975680980"}}],
+    )
+
+    value = bridge.conversation_input_for_event(
+        event,
+        "那然后呢",
+        route=bridge.conversation_state.ReplyRoute.DIRECT,
+    )
+
+    assert value.reply_to_bot is True
+    assert value.quote_is_target is False
+    assert bridge.conversation_state.resolve_reply(value).brief.addressee is bridge.conversation_state.Addressee.CURRENT_SENDER
+
+
+def test_cached_reply_segment_without_sender_still_recognizes_bot_target():
+    bridge = load_bridge_module()
+    bridge._recent_messages_by_group.clear()
+    bridge.recent_messages_for_group(975688631).append({
+        "message_id": "bot-quoted-1",
+        "user_id": 3975680980,
+        "role": "机器人",
+        "text": "机器人原话",
+    })
+    event = make_event(
+        "那然后呢",
+        extra=[{"type": "reply", "data": {"message_id": "bot-quoted-1"}}],
+    )
+
+    value = bridge.conversation_input_for_event(
+        event,
+        "那然后呢",
+        route=bridge.conversation_state.ReplyRoute.DIRECT,
+    )
+
+    assert value.reply_to_bot is True
+    assert value.quote_is_target is False
+
+
+def test_prior_same_speaker_turn_is_removed_only_when_it_is_the_current_message():
+    bridge = load_bridge_module()
+    bridge._recent_messages_by_group.clear()
+    bridge.recent_messages_for_group(975688631).append({
+        "user_id": 111,
+        "role": "群友",
+        "text": "上一句不同内容",
+    })
+
+    prior = bridge.conversation_input_for_event(
+        make_event("新问题"),
+        "新问题",
+        route=bridge.conversation_state.ReplyRoute.DIRECT,
+    )
+    bridge.recent_messages_for_group(975688631).append({
+        "user_id": 111,
+        "role": "群友",
+        "text": "当前消息",
+    })
+    current = bridge.conversation_input_for_event(
+        make_event("当前消息"),
+        "当前消息",
+        route=bridge.conversation_state.ReplyRoute.DIRECT,
+    )
+
+    assert len(prior.recent) == 1
+    assert len(current.recent) == 1
+
+
+def test_short_self_contained_question_is_not_misclassified_as_ambiguous():
+    bridge = load_bridge_module()
+    bridge._recent_messages_by_group.clear()
+    value = bridge.conversation_input_for_event(
+        make_event("你是谁？"),
+        "你是谁？",
+        route=bridge.conversation_state.ReplyRoute.DIRECT,
+    )
+    vague = bridge.conversation_input_for_event(
+        make_event("这个呢？"),
+        "这个呢？",
+        route=bridge.conversation_state.ReplyRoute.DIRECT,
+    )
+
+    assert value.ambiguous_intent is False
+    assert bridge.conversation_state.resolve_reply(value).brief.mode is bridge.conversation_state.ReplyMode.ANSWER
+    assert vague.ambiguous_intent is True
+    assert bridge.conversation_state.resolve_reply(vague).brief.mode is bridge.conversation_state.ReplyMode.CLARIFY
+
+
+def test_search_fact_mode_accepts_only_the_canonical_typed_decision():
+    bridge = load_bridge_module()
+
+    class HostileDecision:
+        def __getattribute__(self, _name):
+            raise AssertionError("must not inspect an untyped decision")
+
+    stable = bridge.search_v2_contracts.SearchIntent("answer", "stable_knowledge", "bounded")
+    searching = bridge.search_v2_contracts.SearchIntent("search", "current", "bounded")
+
+    assert bridge.search_fact_mode_for_result({"status": "not_required", "decision": stable}) is bridge.conversation_state.FactMode.STABLE_KNOWLEDGE
+    assert bridge.search_fact_mode_for_result({"status": "failed", "decision": searching}) is bridge.conversation_state.FactMode.UNCERTAIN
+    assert bridge.search_fact_mode_for_result({"status": "not_required", "decision": HostileDecision()}) is bridge.conversation_state.FactMode.LOCAL_CONTEXT
+
+
 def test_tags_in_people_md_are_prioritized_for_related_profiles(tmp_path):
     bridge = load_bridge_module()
     bridge.PEOPLE_FILE = tmp_path / "people.md"
@@ -116,3 +240,30 @@ def test_style_hint_varies_by_user_and_message_without_random_module():
     assert b
     assert a in bridge.STYLE_HINTS
     assert b in bridge.STYLE_HINTS
+
+
+def test_social_reply_strategy_does_not_call_or_vary_with_hash_style(monkeypatch):
+    bridge = load_bridge_module()
+    bridge.REPLY_STRATEGY = "reply_brief"
+    monkeypatch.setattr(
+        bridge,
+        "style_hint_for",
+        lambda _event: (_ for _ in ()).throw(AssertionError("hash style is rollback-only")),
+    )
+
+    first = bridge.build_prompt(make_event("怎么配置 Python 环境？", user_id=1), "怎么配置 Python 环境？")
+    second = bridge.build_prompt(make_event("怎么配置 Python 环境？", user_id=2), "怎么配置 Python 环境？")
+
+    expected = "先直接回答；先给结论，再补一句必要理由；语气自然，不写成报告。"
+    assert expected in first
+    assert expected in second
+
+
+def test_legacy_reply_strategy_is_the_explicit_hash_style_rollback(monkeypatch):
+    bridge = load_bridge_module()
+    bridge.REPLY_STRATEGY = "legacy"
+    monkeypatch.setattr(bridge, "style_hint_for", lambda _event: "legacy rollback hint")
+
+    prompt = bridge.build_prompt(make_event("普通问题", user_id=1), "普通问题")
+
+    assert "legacy rollback hint" in prompt

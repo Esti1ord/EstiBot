@@ -783,6 +783,55 @@ def test_distinct_proactive_reply_after_bot_history_still_sends(monkeypatch):
     assert sent == [(975688631, "那还是先看晚上吃什么")]
 
 
+def test_reply_brief_silences_repeated_recent_bot_participation_before_model(monkeypatch):
+    bridge = load_bridge_module()
+    configure_proactive(bridge)
+    bridge.REPLY_STRATEGY = "reply_brief"
+    bridge._recent_messages_by_group.clear()
+    bridge.remember_bot_reply(975688631, "第一句", 3975680980)
+    bridge.remember_bot_reply(975688631, "第二句", 3975680980)
+    monkeypatch.setattr(
+        bridge,
+        "generate_text_raw",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(AssertionError("silence must precede the model call")),
+    )
+
+    reply = bridge.run_proactive_reply(make_event(text="普通候选消息"), ["heat:activity"])
+
+    assert reply == ""
+
+
+def test_reply_brief_silences_uncertain_fact_mode_before_model(monkeypatch):
+    bridge = load_bridge_module()
+    configure_proactive(bridge)
+    bridge.REPLY_STRATEGY = "reply_brief"
+    event = make_event(text="今天谁赢了")
+    event["_conversation_fact_mode"] = bridge.conversation_state.FactMode.UNCERTAIN
+    monkeypatch.setattr(
+        bridge,
+        "generate_text_raw",
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(AssertionError("uncertain fact must be silent before model")),
+    )
+
+    assert bridge.run_proactive_reply(event, ["opening:open_question"]) == ""
+
+
+def test_legacy_strategy_bypasses_reply_brief_pre_model_silence(monkeypatch):
+    bridge = load_bridge_module()
+    configure_proactive(bridge)
+    bridge.REPLY_STRATEGY = "legacy"
+    bridge._recent_messages_by_group.clear()
+    bridge.remember_bot_reply(975688631, "第一句", 3975680980)
+    bridge.remember_bot_reply(975688631, "第二句", 3975680980)
+    calls = []
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda *_args, **_kwargs: calls.append(True) or "还能接一句")
+
+    reply = bridge.run_proactive_reply(make_event(text="普通候选消息"), ["heat:activity"])
+
+    assert reply == "还能接一句"
+    assert calls == [True]
+
+
 def test_other_group_direct_backlog_does_not_skip_proactive_as_direct_pending(monkeypatch):
     bridge = load_bridge_module()
     configure_proactive(bridge)

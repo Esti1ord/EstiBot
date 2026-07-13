@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
-from . import prompt_envelope
+from . import conversation_state, prompt_envelope
 
 PromptKind = Literal["direct", "proactive"]
 PromptSource = Literal[
@@ -52,6 +52,7 @@ class PromptRequest:
     max_prompt_chars: int | None = None
     profile: str = "rich"
     total_budget_chars: int | None = None
+    reply_brief: conversation_state.ReplyBrief | None = None
 
 
 @dataclass(frozen=True)
@@ -153,11 +154,34 @@ DIRECT_FAST_SECTION_KEYS = {
 
 DIRECT_PROMPT_PROFILE_VALUES = {"rich", "fast", "auto"}
 PROMPT_RENDERER_VALUES = {"legacy", "envelope"}
+REPLY_STRATEGY_VALUES = {"legacy", "reply_brief"}
 
 
 def normalize_prompt_renderer(value: object) -> str:
     renderer = str(value or "legacy").strip().lower()
     return renderer if renderer in PROMPT_RENDERER_VALUES else "legacy"
+
+
+def normalize_reply_strategy(value: object) -> str:
+    strategy = str(value or "reply_brief").strip().lower()
+    return strategy if strategy in REPLY_STRATEGY_VALUES else "legacy"
+
+
+def render_reply_brief(brief: conversation_state.ReplyBrief) -> str:
+    """Render the typed social decision without exposing diagnostic reasons."""
+    if type(brief) is not conversation_state.ReplyBrief:
+        raise TypeError("brief must be ReplyBrief")
+    return "\n".join((
+        f"mode: {brief.mode.value}",
+        f"addressee: {brief.addressee.value}",
+        f"topic: {brief.topic}",
+        f"stance: {brief.stance.value}",
+        f"detail: {brief.detail.value}",
+        f"social_risk: {brief.social_risk.value}",
+        f"fact_mode: {brief.fact_mode.value}",
+        f"continuity: {brief.continuity.value}",
+        f"style: {conversation_state.style_guidance_for(brief)}",
+    ))
 
 PROACTIVE_SECTION_BUDGETS = {
     "runtime_date": 200,
@@ -309,7 +333,6 @@ def _render_prompt_text_and_sections(
         f"群号：{request.group_id}",
         f"当前日期：{request.date_context}",
     ]
-
     for section in request.sections:
         clean_body = _clean_body(section.body)
         budget = _budget_for_section(request.kind, section, profile=profile, budget_overrides=budget_overrides)
@@ -332,6 +355,9 @@ def _render_prompt_text_and_sections(
         if section.instruction:
             lines.append(f"使用说明：{section.instruction}")
         lines.append(rendered_body)
+
+    if request.reply_brief is not None:
+        lines.extend(["", "## 本次回复决定", render_reply_brief(request.reply_brief)])
 
     if request.rules:
         lines.extend(["", "## 规则"])
@@ -458,6 +484,8 @@ def _validate_envelope_request(request: object) -> PromptRequest:
         raise TypeError("prompt request profile must be text")
     if request.total_budget_chars is not None and type(request.total_budget_chars) is not int:
         raise TypeError("prompt request total budget must be an integer")
+    if request.reply_brief is not None and type(request.reply_brief) is not conversation_state.ReplyBrief:
+        raise TypeError("prompt request reply brief must be ReplyBrief")
     return request
 
 
@@ -494,10 +522,10 @@ def build_prompt_envelope(request: PromptRequest) -> prompt_envelope.PromptEnvel
             content="\n".join(f"- {rule}" for rule in request.rules if str(rule or "").strip()),
         ),
         prompt_envelope.PromptEnvelopePart(
-            key="reply_brief_placeholder",
-            layer="current_task",
+            key="reply_brief" if request.reply_brief is not None else "reply_brief_placeholder",
+            layer="conversation_state" if request.reply_brief is not None else "current_task",
             trust="trusted",
-            content="",
+            content=render_reply_brief(request.reply_brief) if request.reply_brief is not None else "",
         ),
         prompt_envelope.PromptEnvelopePart(
             key="stable_identity",
@@ -571,6 +599,7 @@ _ENVELOPE_LAYER_TITLES = {
 _ENVELOPE_PART_TITLES = {
     "hard_invariant_policy": "始终遵守",
     "stable_identity": "稳定身份",
+    "reply_brief": "本次回复决定",
     "runtime_date": "当前日期",
     "summary_context": "较早群聊摘要",
     "recent_context": "最近群聊",
@@ -716,9 +745,20 @@ def build_direct_prompt_request(
     external_search_context: str = "状态：本次问题无需联网搜索。不要声称搜索过。",
     direct_prompt_profile: str = "rich",
     total_budget_chars: int | None = None,
+    reply_brief: conversation_state.ReplyBrief | None = None,
+    reply_strategy: str = "legacy",
 ) -> PromptRequest:
     clipped = str(user_text or "")[:max_prompt_chars]
     profile = resolve_direct_prompt_profile(direct_prompt_profile, user_text=clipped)
+    strategy = normalize_reply_strategy(reply_strategy)
+    active_brief = reply_brief if strategy == "reply_brief" else None
+    if active_brief is not None and type(active_brief) is not conversation_state.ReplyBrief:
+        raise TypeError("reply brief must be ReplyBrief")
+    resolved_style_hint = (
+        conversation_state.style_guidance_for(active_brief)
+        if active_brief is not None
+        else style_hint
+    )
     rules = list(DIRECT_RULES)
     sections = [
         PromptSection(
@@ -773,7 +813,7 @@ def build_direct_prompt_request(
             key="response_strategy",
             title="本次回复策略",
             body=(
-                f"本次风格：{style_hint}\n"
+                f"本次风格：{resolved_style_hint}\n"
                 "先判断当前消息是在提问、吐槽、接梗还是回复上一条；只回答这一次需要接的话。\n"
                 + "\n".join(DIRECT_SEARCH_EVIDENCE_RULES)
                 + "\n"
@@ -856,6 +896,7 @@ def build_direct_prompt_request(
         max_prompt_chars=max_prompt_chars,
         profile=profile,
         total_budget_chars=total_budget_chars,
+        reply_brief=active_brief,
     )
 
 
@@ -882,6 +923,8 @@ def build_rendered_chat_prompt(
     external_search_context: str = "状态：本次问题无需联网搜索。不要声称搜索过。",
     direct_prompt_profile: str = "rich",
     total_budget_chars: int | None = None,
+    reply_brief: conversation_state.ReplyBrief | None = None,
+    reply_strategy: str = "legacy",
 ) -> RenderedPrompt:
     request = build_direct_prompt_request(
         group_id=group_id,
@@ -905,6 +948,8 @@ def build_rendered_chat_prompt(
         external_search_context=external_search_context,
         direct_prompt_profile=direct_prompt_profile,
         total_budget_chars=total_budget_chars,
+        reply_brief=reply_brief,
+        reply_strategy=reply_strategy,
     )
     return _replace_render_intro(render_prompt(request), DIRECT_RENDER_INTRO)
 
@@ -944,8 +989,19 @@ def build_proactive_prompt_request(
     persona: str,
     reasons: list[str],
     external_search_context: str = "状态：本次主动候选无需联网搜索。不要声称搜索过。",
+    reply_brief: conversation_state.ReplyBrief | None = None,
+    reply_strategy: str = "legacy",
 ) -> PromptRequest:
+    strategy = normalize_reply_strategy(reply_strategy)
+    active_brief = reply_brief if strategy == "reply_brief" else None
+    if active_brief is not None and type(active_brief) is not conversation_state.ReplyBrief:
+        raise TypeError("reply brief must be ReplyBrief")
     trigger_reasons = "、".join(reasons) if reasons else "群聊气氛达到主动发言阈值"
+    style_guidance = (
+        conversation_state.style_guidance_for(active_brief)
+        if active_brief is not None
+        else "只有有自然接话点时才输出一句群友式短句"
+    )
     sections = [
         PromptSection(
             key="runtime_date",
@@ -990,7 +1046,7 @@ def build_proactive_prompt_request(
                 "只依据外部搜索状态与证据 section，不要调用或描述内部 skill/工具；无需搜索时不要声称查过，已有证据时不要扩展成结果未证明的事实。\n"
                 "若准备接外部具体数值/排名/规模/金额/流水/收入/增长率等指标估算，先核实实体、用户指定场景/范围和指标依据；弱证据或相邻场景不足时不要硬估，优先沉默或只自然说明不能可靠估。\n"
                 "搜索成功后基于结果简短接一句；工具不可用、失败或结果不足时，不要假装查过或凭印象编造。只有这句不确定/无法核查本身也是自然接话时才可简短说明，否则保持沉默。\n"
-                "只有有自然接话点时才输出一句群友式短句；如果只能解释规则、复读旧话题/旧梗，或无法自然说明不确定，就按输出要求保持沉默。"
+                f"{style_guidance}；如果只能解释规则、复读旧话题/旧梗，或无法自然说明不确定，就按输出要求保持沉默。"
             ),
             source="runtime_policy",
             priority="high",
@@ -1028,6 +1084,7 @@ def build_proactive_prompt_request(
         sections=sections,
         rules=list(PROACTIVE_RULES),
         output_contract="只输出要发到群里的内容；如果不发言，只输出 <SILENT> 这个标记。",
+        reply_brief=active_brief,
     )
 
 
@@ -1040,6 +1097,8 @@ def build_rendered_proactive_prompt(
     persona: str,
     reasons: list[str],
     external_search_context: str = "状态：本次主动候选无需联网搜索。不要声称搜索过。",
+    reply_brief: conversation_state.ReplyBrief | None = None,
+    reply_strategy: str = "legacy",
 ) -> RenderedPrompt:
     request = build_proactive_prompt_request(
         group_id=group_id,
@@ -1049,6 +1108,8 @@ def build_rendered_proactive_prompt(
         persona=persona,
         reasons=reasons,
         external_search_context=external_search_context,
+        reply_brief=reply_brief,
+        reply_strategy=reply_strategy,
     )
     return _replace_render_intro(render_prompt(request), PROACTIVE_RENDER_INTRO)
 

@@ -20,7 +20,8 @@
   "subtasks": [],
   "children": [
     "07-13-prompt-phase0-naturalness-baseline",
-    "07-13-prompt-phase1-envelope"
+    "07-13-prompt-phase1-envelope",
+    "07-13-prompt-phase2-reply-brief"
   ],
   "parent": null,
   "relatedFiles": [],

@@ -1,0 +1,5 @@
+{"file":"docs/group-chat-prompt-evolution-plan.md","reason":"Audit every Phase 2 field, behavior, gate, rollback, and non-goal."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Reject envelope, trust, search, factuality, silence, and privacy regressions."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Require honest naturalness metrics and complete regression evidence."}
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Verify pure canonical module ownership and thin runtime wiring."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Check signal ownership and typed boundaries end to end."}

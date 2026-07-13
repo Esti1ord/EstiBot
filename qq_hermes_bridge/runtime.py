@@ -27,7 +27,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse
 from pydantic import BaseModel
 
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, events, generation_service, group_files, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, proactive, profiles, prompt_envelope, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, search_config, search_reply, self_learning, text_utils, user_controls, vision
+from qq_hermes_bridge import admin_memory, admin_view, app_helpers, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, proactive, profiles, prompt_envelope, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, search_config, search_reply, self_learning, text_utils, user_controls, vision
 from qq_hermes_bridge.search import contracts as search_v2_contracts
 from qq_hermes_bridge.search import runtime as search_v2_runtime
 from qq_hermes_bridge.search import stack as search_v2_stack
@@ -103,6 +103,7 @@ REPLY_PREFIX = os.getenv("REPLY_PREFIX", "").strip()
 MAX_PROMPT_CHARS = int(os.getenv("MAX_PROMPT_CHARS", "3500"))
 DIRECT_PROMPT_PROFILE = prompt_service.normalize_direct_prompt_profile(os.getenv("DIRECT_PROMPT_PROFILE", "fast"))
 PROMPT_RENDERER = prompt_service.normalize_prompt_renderer(os.getenv("PROMPT_RENDERER", "legacy"))
+REPLY_STRATEGY = prompt_service.normalize_reply_strategy(os.getenv("REPLY_STRATEGY", "reply_brief"))
 DIRECT_PROMPT_TOTAL_BUDGET_CHARS = max(0, int(os.getenv("DIRECT_PROMPT_TOTAL_BUDGET_CHARS", "6500")))
 MODEL_TIMEOUT_SECONDS = int(os.getenv("MODEL_TIMEOUT_SECONDS", "180"))
 DIRECT_MODEL_TIMEOUT_SECONDS = MODEL_ROUTING_CONFIG.direct_timeout_seconds
@@ -1006,6 +1007,134 @@ def style_hint_for(event: dict[str, Any]) -> str:
     return user_controls.style_hint_for(event, style_hints=STYLE_HINTS, message_to_text_fn=message_to_text)
 
 
+def conversation_turn_signals(text: object, *, is_bot_turn: bool = False) -> conversation_state.TurnSignals:
+    clean = str(text or "")[:300]
+    return conversation_state.classify_turn_signals(
+        clean,
+        is_bot_turn=is_bot_turn,
+        is_sensitive=matching.contains_any_phrase(clean, PROACTIVE_SENSITIVE_KEYWORDS),
+    )
+
+
+_AMBIGUOUS_FOLLOWUP_RE = re.compile(
+    r"^(?:这个|那个|哪个|哪一个|谁|多少|然后|接着|今天|昨天|明天|咋办|怎么办)"
+    r"(?:的)?(?:呢|啊|呀|吗|么)?[?？]?$"
+)
+
+
+def search_fact_mode_for_result(search_result: object) -> conversation_state.FactMode:
+    if type(search_result) is not dict:
+        return conversation_state.FactMode.LOCAL_CONTEXT
+    explicit = search_result.get("_conversation_fact_mode")
+    if type(explicit) is conversation_state.FactMode:
+        return explicit
+    decision = search_result.get("decision")
+    status = str(search_result.get("status") or "")
+    if status == "ok" and search_result_has_usable_evidence(search_result):
+        return conversation_state.FactMode.SEARCHED
+    if (
+        type(decision) is search_v2_contracts.SearchIntent
+        and decision.action == "search"
+    ) or status in {"failed", "disabled"}:
+        return conversation_state.FactMode.UNCERTAIN
+    if type(decision) is search_v2_contracts.SearchIntent and decision.reason == "stable_knowledge":
+        return conversation_state.FactMode.STABLE_KNOWLEDGE
+    return conversation_state.FactMode.LOCAL_CONTEXT
+
+
+def conversation_input_for_event(
+    event: dict[str, Any],
+    text: str,
+    *,
+    route: conversation_state.ReplyRoute,
+    fact_mode: conversation_state.FactMode = conversation_state.FactMode.LOCAL_CONTEXT,
+    proactive_candidate: bool = False,
+    insertion_point: bool = False,
+) -> conversation_state.ConversationInput:
+    group_id = group_id_from_event(event)
+    recent_items = list(recent_messages_for_group(group_id)) if group_id is not None else []
+    current_user = event.get("user_id")
+    if (
+        recent_items
+        and str(recent_items[-1].get("user_id")) == str(current_user)
+        and str(recent_items[-1].get("text") or "").strip() == str(text or "").strip()
+    ):
+        recent_items = recent_items[:-1]
+    recent_items = recent_items[-8:]
+    recent = tuple(
+        conversation_turn_signals(
+            item.get("text"),
+            is_bot_turn="机器人" in str(item.get("role") or ""),
+        )
+        for item in recent_items
+    )
+    recent_people = {
+        str(item.get("user_id"))
+        for item in recent_items[-6:]
+        if item.get("user_id") not in (None, "") and "机器人" not in str(item.get("role") or "")
+    }
+    recent_bot_count = sum(1 for item in recent_items[-3:] if "机器人" in str(item.get("role") or ""))
+    quoted_segments = reply_segments(event)
+    quote_present = bool(quoted_segments)
+    reply_to_bot = is_reply_to_me(event)
+    if not reply_to_bot and group_id is not None:
+        for segment in quoted_segments:
+            message_id = reply_segment_message_id(segment.get("data") or {})
+            cached = recent_message_by_id(group_id, message_id) if message_id else None
+            if cached and (
+                "机器人" in str(cached.get("role") or "")
+                or str(cached.get("user_id") or "") == str(event.get("self_id") or BOT_QQ or "")
+            ):
+                reply_to_bot = True
+                break
+    current = conversation_turn_signals(text)
+    compact_current = re.sub(r"\s+", "", str(text or ""))[:80]
+    ambiguous = bool(
+        current.is_question
+        and current.is_short_followup
+        and not quote_present
+        and not recent_items
+        and _AMBIGUOUS_FOLLOWUP_RE.fullmatch(compact_current)
+    )
+    return conversation_state.ConversationInput(
+        route=route,
+        current=current,
+        recent=recent,
+        fact_mode=fact_mode,
+        quoted_sender_present=quote_present,
+        quote_is_target=quote_present and not reply_to_bot,
+        reply_to_bot=reply_to_bot,
+        explicit_group_address=matching.contains_any_phrase(text, ("大家", "你们", "群里")),
+        ambiguous_intent=ambiguous,
+        callback_signal=matching.contains_any_phrase(text, ("刚才", "上次", "之前", "还记得")),
+        proactive_candidate=proactive_candidate,
+        insertion_point=insertion_point,
+        active_speaker_count=min(32, max(1, len(recent_people | ({str(current_user)} if current_user is not None else set())))),
+        recent_bot_turn_count=min(16, recent_bot_count),
+    )
+
+
+def resolve_conversation_reply(
+    event: dict[str, Any],
+    text: str,
+    *,
+    route: conversation_state.ReplyRoute,
+    fact_mode: conversation_state.FactMode = conversation_state.FactMode.LOCAL_CONTEXT,
+    proactive_candidate: bool = False,
+    insertion_point: bool = False,
+) -> conversation_state.ReplyDecision:
+    decision = conversation_state.resolve_reply(conversation_input_for_event(
+        event,
+        text,
+        route=route,
+        fact_mode=fact_mode,
+        proactive_candidate=proactive_candidate,
+        insertion_point=insertion_point,
+    ))
+    log({"type": "conversation_state", **conversation_state.brief_diagnostics(decision)})
+    return decision
+
+
 def current_date_context(now: datetime | None = None) -> str:
     return prompt_time.current_date_context(now)
 
@@ -1693,6 +1822,16 @@ def build_prompt(
     group_id = group_id_from_event(event)
     clipped = user_text[:MAX_PROMPT_CHARS]
     people_file = group_people_file_for_prompt(group_id)
+    fact_mode = event.get("_conversation_fact_mode")
+    if type(fact_mode) is not conversation_state.FactMode:
+        fact_mode = conversation_state.FactMode.LOCAL_CONTEXT
+    reply_decision = resolve_conversation_reply(
+        event,
+        clipped,
+        route=conversation_state.ReplyRoute.DIRECT,
+        fact_mode=fact_mode,
+    )
+    reply_brief = reply_decision.brief
     prompt_kwargs = dict(
         group_id=group_id,
         date_context=current_date_context(),
@@ -1709,12 +1848,18 @@ def build_prompt(
         related_profiles=keyword_related_profiles(clipped, people_file) if people_file else "（本群没有配置相关群友资料）",
         persona=normal_chat_persona_bundle_for_prompt(group_id),
         max_prompt_chars=MAX_PROMPT_CHARS,
-        style_hint=style_hint_for(event),
+        style_hint=(
+            style_hint_for(event)
+            if REPLY_STRATEGY == "legacy"
+            else conversation_state.style_guidance_for(reply_brief)
+        ),
         media_context=media_context,
         learning_context=self_learning_context_for_prompt(group_id),
         external_search_context=external_search_context,
         direct_prompt_profile=DIRECT_PROMPT_PROFILE,
         total_budget_chars=DIRECT_PROMPT_TOTAL_BUDGET_CHARS,
+        reply_brief=reply_brief,
+        reply_strategy=REPLY_STRATEGY,
     )
     rendered = (
         prompt_service.build_rendered_chat_envelope(**prompt_kwargs)
@@ -1847,6 +1992,21 @@ def build_proactive_prompt(
     external_search_context: str = "状态：本次主动候选无需联网搜索。不要声称搜索过。",
 ) -> str:
     group_id = group_id_from_event(event)
+    fact_mode = event.get("_conversation_fact_mode")
+    if type(fact_mode) is not conversation_state.FactMode:
+        fact_mode = conversation_state.FactMode.LOCAL_CONTEXT
+    reply_decision = event.get("_conversation_reply_decision")
+    if REPLY_STRATEGY == "reply_brief" and type(reply_decision) is not conversation_state.ReplyDecision:
+        reply_decision = resolve_conversation_reply(
+            event,
+            message_to_text(event.get("message"), include_at=False),
+            route=conversation_state.ReplyRoute.PROACTIVE,
+            fact_mode=fact_mode,
+            proactive_candidate=bool(reasons),
+            insertion_point=bool(reasons),
+        )
+    if type(reply_decision) is not conversation_state.ReplyDecision:
+        reply_decision = None
     prompt_kwargs = dict(
         group_id=group_id,
         date_context=current_date_context(),
@@ -1855,6 +2015,8 @@ def build_proactive_prompt(
         persona=normal_chat_persona_bundle_for_prompt(group_id),
         reasons=reasons,
         external_search_context=external_search_context,
+        reply_brief=reply_decision.brief if reply_decision is not None else None,
+        reply_strategy=REPLY_STRATEGY,
     )
     rendered = (
         prompt_service.build_rendered_proactive_envelope(**prompt_kwargs)
@@ -2577,8 +2739,24 @@ def run_proactive_reply(
     external_search_context: str = "状态：本次主动候选无需联网搜索。不要声称搜索过。",
 ) -> str:
     group_id = group_id_from_event(event)
+    fact_mode = event.get("_conversation_fact_mode")
+    if type(fact_mode) is not conversation_state.FactMode:
+        fact_mode = conversation_state.FactMode.LOCAL_CONTEXT
+    prompt_event = dict(event)
+    if REPLY_STRATEGY == "reply_brief":
+        decision = resolve_conversation_reply(
+            event,
+            message_to_text(event.get("message"), include_at=False),
+            route=conversation_state.ReplyRoute.PROACTIVE,
+            fact_mode=fact_mode,
+            proactive_candidate=bool(reasons),
+            insertion_point=bool(reasons),
+        )
+        if not decision.should_send:
+            return ""
+        prompt_event["_conversation_reply_decision"] = decision
     raw = generate_text_raw(
-        build_proactive_prompt(event, reasons, external_search_context=external_search_context),
+        build_proactive_prompt(prompt_event, reasons, external_search_context=external_search_context),
         group_id=group_id,
         use_context=False,
         purpose="proactive_reply",
@@ -3393,8 +3571,10 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
         if not inherited_search_subject:
             WEB_SEARCH_RUNTIME.remember_subject(group_id, event.get("user_id"), search_user_text)
         search_ms = int(search_result.get("duration_ms") or 0)
+        prompt_event = dict(event)
+        prompt_event["_conversation_fact_mode"] = search_fact_mode_for_result(search_result)
         prompt = build_prompt(
-            event,
+            prompt_event,
             prompt_user_text,
             prompt_media_context,
             external_search_context=str(search_result.get("context") or ""),
@@ -3751,9 +3931,11 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
         queue_size=reply_queue_size(group_id),
     )
     generation_start = runtime_now()
+    generation_event = dict(event)
+    generation_event["_conversation_fact_mode"] = search_fact_mode_for_result(search_result)
     reply = await asyncio.to_thread(
         run_proactive_reply,
-        event,
+        generation_event,
         proactive.get("reasons", []),
         str(search_result.get("context") or ""),
     )

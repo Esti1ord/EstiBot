@@ -187,6 +187,47 @@ Required coverage includes `tests/test_prompt_envelope_module.py`, prompt servic
 generation service, model client, text transport, direct/proactive integration,
 naturalness baseline, and strict search evaluator tests.
 
+## Conversation state and ReplyBrief
+
+- `qq_hermes_bridge.conversation_state` is the pure deterministic owner for
+  bounded turn signals, conversation state, `ReplyBrief`, proactive silence, and
+  reply-act-aware style guidance. It imports only the standard library and never
+  reads runtime, provider, storage, model, network, OneBot, QQ, or Hermes state.
+- Callers own author/mention/reply parsing and search policy. The resolver accepts
+  exact typed booleans/enums/counts plus a bounded topic label; it does not parse
+  OneBot or perform search.
+- `ReplyBrief` covers mode, addressee, topic, stance, detail, social risk, fact
+  mode, continuity, confidence, and fixed decision reasons. Direct always returns
+  a sendable brief; proactive returns either a brief or one typed pre-model
+  silence decision.
+- Addressee precedence is explicit group address, quoted sender for a real reply
+  segment, current sender for direct/reply-to-bot, group for multi-speaker
+  proactive context, then unknown. Quote targeting must not depend on unrelated
+  mention labels.
+- Short-turn continuation requires actual prior/reply context. Ordinary substring
+  collisions such as `那么`, `快乐`, `滚动`, `不是吧`, and `应该是吧` must not
+  become question/joke/hostility/correction signals merely because they contain
+  a shorter marker.
+- Search fact mode accepts only canonical typed search intent/outcome signals.
+  Hostile objects and untyped mappings fail to local/uncertain fixed states without
+  attribute hooks or content-bearing errors. Uncertain proactive facts are silent
+  before generation.
+- `REPLY_STRATEGY=reply_brief` is the default. Only explicit `legacy` selects the
+  prior hash-based style hint and bypasses all new ReplyBrief behavior, including
+  proactive pre-model silence, so rollback is exact.
+- Style guidance is positive and act-aware: comfort cannot receive teasing,
+  banter may receive mild teasing, simple answers stay short, technical answers
+  may use a short explanation, hostile/sensitive turns do not receive casual
+  acknowledgement guidance.
+- Passive diagnostics contain only fixed enums, counts, booleans, confidence,
+  and reason counts. Topic/chat/name/ID/reply text never enters logs, metrics, or
+  admin state.
+
+Required coverage includes `tests/test_conversation_state_module.py`, direct and
+proactive runtime tests, prompt envelope/service tests, legacy rollback, strict
+naturalness/search evaluators, hostile exact-type containers, and copy/deepcopy/
+pickle/repr safety.
+
 ## Review checklist
 
 - [ ] Does the bridge decide and execute search without model tool/skill state?

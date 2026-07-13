@@ -1,0 +1,6 @@
+{"file":"docs/group-chat-prompt-evolution-plan.md","reason":"Authoritative Phase 2 ReplyBrief fields, deterministic state, style selection, tests, gate, and rollback."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Preserve typed envelope, trust, search, factuality, natural output, proactive silence, and metadata-only diagnostics."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Use the naturalness and search evaluators plus broad offline verification."}
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Place pure conversation state outside runtime and keep runtime composition thin."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Trace event/context/search signals into state, brief, prompt envelope, diagnostics, and direct/proactive generation."}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Reuse current attribution/context/search signals and one shared direct/proactive brief resolver."}

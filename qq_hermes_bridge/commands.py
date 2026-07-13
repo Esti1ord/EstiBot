@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from typing import Any, Callable
 
-from . import prompt_service
+from . import conversation_state, prompt_service
 
 
 def is_context_command_bot_output(item: dict[str, Any], *, reply_prefix: str = "") -> bool:
@@ -55,6 +55,8 @@ def build_rendered_chat_prompt(
     external_search_context: str = "状态：本次问题无需联网搜索。不要声称搜索过。",
     direct_prompt_profile: str = "rich",
     total_budget_chars: int | None = None,
+    reply_brief: conversation_state.ReplyBrief | None = None,
+    reply_strategy: str = "legacy",
 ) -> prompt_service.RenderedPrompt:
     return prompt_service.build_rendered_chat_prompt(
         group_id=group_id,
@@ -78,6 +80,8 @@ def build_rendered_chat_prompt(
         external_search_context=external_search_context,
         direct_prompt_profile=direct_prompt_profile,
         total_budget_chars=total_budget_chars,
+        reply_brief=reply_brief,
+        reply_strategy=reply_strategy,
     )
 
 
@@ -90,6 +94,8 @@ def build_rendered_proactive_prompt(
     persona: str,
     reasons: list[str],
     external_search_context: str = "状态：本次主动候选无需联网搜索。不要声称搜索过。",
+    reply_brief: conversation_state.ReplyBrief | None = None,
+    reply_strategy: str = "legacy",
 ) -> prompt_service.RenderedPrompt:
     return prompt_service.build_rendered_proactive_prompt(
         group_id=group_id,
@@ -99,6 +105,8 @@ def build_rendered_proactive_prompt(
         persona=persona,
         reasons=reasons,
         external_search_context=external_search_context,
+        reply_brief=reply_brief,
+        reply_strategy=reply_strategy,
     )
 
 

@@ -140,7 +140,7 @@ class PromptEnvelope:
 
     @property
     def reply_brief(self) -> tuple[PromptEnvelopePart, ...]:
-        return self.parts_named("reply_brief_placeholder")
+        return self.parts_named("reply_brief", "reply_brief_placeholder")
 
     @property
     def administrator_preferences(self) -> tuple[PromptEnvelopePart, ...]:
