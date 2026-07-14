@@ -223,6 +223,26 @@ therefore require explicit operator authorization:
 Until those steps are authorized and evidenced, the correct release-gate status is
 `insufficient_evidence`, not success.
 
+## Deployment preflight (read-only, 2026-07-14)
+
+- The tracked checkout is at commit `d1819f4`; tracked and staged diffs are clean.
+- The active `qq-hermes-bridge.service` is healthy, but its process started on
+  2026-07-13 before the Phase 8–10 commits and therefore has not loaded the new
+  rollout/admin implementation.
+- The service is managed by the user systemd unit
+  `qq-hermes-bridge.service`, with `WorkingDirectory=/home/roxy/qq-hermes` and
+  `ExecStart=/home/roxy/qq-hermes/start-bridge.sh`.
+- The current process health endpoint returns success. Its admin state lacks the
+  new rollout section, which independently confirms that deployment/restart has
+  not occurred.
+- Repository-only synthetic deployment configuration passed offline validate,
+  shadow-readiness, rollback-drill, next-stage, and sticky-distribution commands
+  with zero network calls. No live configuration file was read or changed.
+
+The first authorized operational step is therefore a service restart with rollout
+left disabled and no enrolled group, followed by health/admin/disabled-identity
+checks. Enrollment and shadow activation are separate later approvals.
+
 ## Rollback readiness
 
 - `PROMPT_ROLLOUT_ENABLED=false` preserves the exact current configured behavior.
