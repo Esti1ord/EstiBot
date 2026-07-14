@@ -80,6 +80,36 @@ def test_ai_report_leadin_and_internal_machinery_are_removed():
     )
 
     assert result.text == "已经确认了。"
+    assert result.privacy_stripped is True
+
+
+def test_secret_bearing_model_url_is_marked_as_privacy_stripped():
+    result = search_reply.render_natural_search_reply(
+        "结果在 https://invented.example/a?api_key=private-token",
+        user_text="最新结果",
+        decision_reason="external_fact",
+        assessment=assessment(),
+        evidence=(evidence(),),
+        route="direct",
+        max_chars=450,
+    )
+    assert "private-token" not in result.text
+    assert result.artifact_stripped is True
+    assert result.privacy_stripped is True
+
+
+def test_benign_query_key_substring_does_not_count_as_privacy_material():
+    result = search_reply.render_natural_search_reply(
+        "结果在 https://invented.example/a?monkey=banana",
+        user_text="最新结果",
+        decision_reason="external_fact",
+        assessment=assessment(),
+        evidence=(evidence(),),
+        route="direct",
+        max_chars=450,
+    )
+    assert result.artifact_stripped is True
+    assert result.privacy_stripped is False
 
 
 def test_explicit_source_request_attaches_only_one_revalidated_evidence_url():

@@ -21,6 +21,7 @@ def preview_style(
     style_service: GroupStyleLearningService,
     speaker_key: str = "",
     compiler: str = "social_v2",
+    reply_strategy: str | None = None,
     session_state: session_rhythm.SessionRhythmState | None = None,
     group_style_card: StyleCard | None = None,
     user_style_card: UserStyleCard | None = None,
@@ -30,6 +31,11 @@ def preview_style(
     if type(preview) is not SyntheticPreviewInput or type(style_service) is not GroupStyleLearningService:
         raise TypeError("invalid preview request")
     selected_compiler = compiler if compiler in {"social_v2", "envelope", "legacy"} else "social_v2"
+    selected_reply_strategy = (
+        reply_strategy
+        if reply_strategy in {"legacy", "reply_brief"}
+        else "legacy" if selected_compiler == "legacy" else "reply_brief"
+    )
     fact_mode = (
         conversation_state.FactMode.SEARCHED if preview.searched
         else conversation_state.FactMode.UNCERTAIN if preview.uncertain
@@ -60,7 +66,7 @@ def preview_style(
     state = session_state if type(session_state) is session_rhythm.SessionRhythmState else session_rhythm.SessionRhythmState()
     resolution = session_rhythm.resolve_session_style(state, brief)
     brief = resolution.brief
-    legacy = selected_compiler == "legacy"
+    legacy = selected_reply_strategy == "legacy"
     group_card = (
         group_style_card
         if type(group_style_card) is StyleCard
@@ -89,7 +95,7 @@ def preview_style(
             else "状态：合成预览无需搜索。"
         ),
         "reply_brief": brief,
-        "reply_strategy": "legacy" if legacy else "reply_brief",
+        "reply_strategy": selected_reply_strategy,
         "group_style_card": group_card.text if group_card.active else "",
         "session_style_card": resolution.card.text if resolution.card.active and not legacy else "",
     }
@@ -115,7 +121,11 @@ def preview_style(
             "mentioned_profiles": "（无）",
             "related_profiles": "（无）",
             "max_prompt_chars": 1200,
-            "style_hint": conversation_state.style_guidance_for(brief),
+            "style_hint": (
+                prompt_service.PINNED_LEGACY_STYLE_HINT
+                if legacy
+                else conversation_state.style_guidance_for(brief)
+            ),
             "learning_context": "（合成预览不读取旧学习文本）",
             "direct_prompt_profile": "rich",
             "total_budget_chars": 6000,

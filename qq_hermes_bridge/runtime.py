@@ -34,7 +34,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, persona_service, proactive, profiles, prompt_envelope, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, search_config, search_reply, self_learning, session_rhythm, style_learning, style_preview, text_utils, user_controls, vision
+from qq_hermes_bridge import admin_memory, admin_view, app_helpers, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, search_config, search_reply, self_learning, session_rhythm, style_learning, style_preview, text_utils, user_controls, vision
 from qq_hermes_bridge.search import contracts as search_v2_contracts
 from qq_hermes_bridge.search import runtime as search_v2_runtime
 from qq_hermes_bridge.search import stack as search_v2_stack
@@ -111,6 +111,12 @@ MAX_PROMPT_CHARS = int(os.getenv("MAX_PROMPT_CHARS", "3500"))
 DIRECT_PROMPT_PROFILE = prompt_service.normalize_direct_prompt_profile(os.getenv("DIRECT_PROMPT_PROFILE", "fast"))
 PROMPT_RENDERER = prompt_service.normalize_prompt_renderer(os.getenv("PROMPT_RENDERER", "social_v2"))
 REPLY_STRATEGY = prompt_service.normalize_reply_strategy(os.getenv("REPLY_STRATEGY", "reply_brief"))
+PROMPT_ROLLOUT_SETTINGS = prompt_rollout_runtime.load_rollout_settings({
+    key: os.environ[key]
+    for key in prompt_rollout_runtime.ROLLOUT_ENV_KEYS
+    if key in os.environ
+}, allowed_group_ids=ALLOWED_GROUP_IDS)
+ROLLOUT_OBSERVER = prompt_rollout_runtime.RolloutObserver()
 NATURALNESS_GUARD_ENABLED = config_utils.parse_bool(os.getenv("NATURALNESS_GUARD_ENABLED", "true"))
 DIRECT_PROMPT_TOTAL_BUDGET_CHARS = max(0, int(os.getenv("DIRECT_PROMPT_TOTAL_BUDGET_CHARS", "6500")))
 MODEL_TIMEOUT_SECONDS = int(os.getenv("MODEL_TIMEOUT_SECONDS", "180"))
@@ -410,14 +416,6 @@ PROACTIVE_NIGHT_END = os.getenv("PROACTIVE_NIGHT_END", "08:30")
 PROACTIVE_NIGHT_SCORE_MULTIPLIER = float(os.getenv("PROACTIVE_NIGHT_SCORE_MULTIPLIER", "0.2"))
 PROACTIVE_SENSITIVE_KEYWORDS = env_list("PROACTIVE_SENSITIVE_KEYWORDS", "密码,验证码,账号,诈骗,开盒,身份证,裸照")
 PROACTIVE_QUEUE_MAX_AGE_SECONDS = float(os.getenv("PROACTIVE_QUEUE_MAX_AGE_SECONDS", "45"))
-STYLE_HINTS = [
-    "像群友随口接话，短一点，不要端着。",
-    "可以轻微吐槽，但别攻击人，也别拱火。",
-    "先给结论，再补一句理由；别写成长文。",
-    "不要把短回复拆成多段或空行，QQ 闲聊尽量一段发完。",
-    "语气自然一点，少用 AI/客服腔。",
-]
-
 REPLY_TEMPLATES = {
     "empty_reply": [
         "我看到了 不过暂时没想好怎么回",
@@ -754,6 +752,233 @@ def required_group_id_from_event(event: dict[str, Any]) -> int | None:
 
 def is_allowed_group(event: dict[str, Any]) -> bool:
     return onebot.is_allowed_group(event, allowed_group_ids=ALLOWED_GROUP_IDS)
+
+
+def rollout_plan_for_event(
+    event: object,
+    *,
+    route: prompt_rollout.RolloutRoute,
+) -> prompt_rollout.RolloutPlan:
+    """Resolve one immutable plan without observing, composing, or mutating state."""
+    if type(event) is not dict or type(route) is not prompt_rollout.RolloutRoute:
+        return prompt_rollout.resolve_rollout(
+            prompt_rollout.RolloutConfig(valid=False),
+            enrolled=False,
+            route=prompt_rollout.RolloutRoute.DIRECT,
+        )
+    group_id = group_id_from_event(event, default=None)
+    allowed = type(group_id) is int and group_id in ALLOWED_GROUP_IDS
+    enrolled = bool(allowed and PROMPT_ROLLOUT_SETTINGS.enrolled(group_id))
+    policy = PROMPT_ROLLOUT_SETTINGS.policy_for_group(
+        group_id,
+        allowed_group_ids=ALLOWED_GROUP_IDS,
+    )
+    kills = None
+    if policy.enabled and policy.valid and enrolled:
+        kills = _rollout_kills_for_group(group_id)
+    user_id = event.get("user_id")
+    user_key = str(user_id) if type(user_id) is int and 0 < user_id < 10**32 else ""
+    return prompt_rollout.resolve_rollout(
+        policy,
+        enrolled=enrolled,
+        route=route,
+        secret=PROMPT_ROLLOUT_SETTINGS.secret,
+        group_key=str(group_id) if type(group_id) is int and 0 < group_id < 10**32 else "",
+        user_key=user_key,
+        kills=kills,
+    )
+
+
+def _rollout_kills_for_group(group_id: int) -> prompt_rollout.LayerKillSwitches:
+    group_mode = STYLE_LEARNING_MODE_BY_GROUP.get(group_id, STYLE_LEARNING_MODE)
+    user_mode = USER_STYLE_MODE_BY_GROUP.get(group_id, USER_STYLE_MODE)
+    feedback_mode = FEEDBACK_LEARNING_MODE_BY_GROUP.get(group_id, FEEDBACK_LEARNING_MODE)
+    return prompt_rollout.LayerKillSwitches(
+        group_style=group_mode is style_learning.LearningMode.INJECT,
+        session_rhythm=session_rhythm_enabled_for_group(group_id),
+        user_style=user_mode is style_learning.LearningMode.INJECT,
+        feedback_apply=feedback_mode is style_learning.FeedbackMode.APPLY,
+    )
+
+
+def _rollout_features_for_live(plan: prompt_rollout.RolloutPlan) -> prompt_rollout.FeatureFlags:
+    if plan.use_current_configuration:
+        return prompt_rollout.FeatureFlags(True, True, True, True)
+    if plan.live_variant is prompt_rollout.RolloutVariant.CONTROL:
+        return plan.control_features
+    return plan.features
+
+
+def _rollout_reply_strategy_for_live(plan: prompt_rollout.RolloutPlan) -> str:
+    return REPLY_STRATEGY if plan.use_current_configuration else plan.live_reply_strategy.value
+
+
+def _preview_session_rhythm_resolution_for_group(
+    group_id: int | None,
+    brief: conversation_state.ReplyBrief,
+    *,
+    current_text: object = "",
+) -> session_rhythm.SessionResolution:
+    state = session_rhythm.SessionRhythmState()
+    group_key = session_rhythm_group_key(group_id) if type(group_id) is int else ""
+    if group_key:
+        try:
+            state = SESSION_RHYTHM_TRACKER.preview_snapshot(group_key)
+        except Exception:
+            state = session_rhythm.SessionRhythmState()
+    explicit_detail = None
+    if type(current_text) is str and current_text:
+        try:
+            preferences = dict(style_learning.extract_explicit_user_preferences(
+                current_text,
+                eligible=True,
+                policy=STYLE_LEARNING_POLICY,
+            ))
+            explicit_detail = {
+                "fragment": conversation_state.DetailLevel.FRAGMENT,
+                "one_sentence": conversation_state.DetailLevel.ONE_SENTENCE,
+                "short_explanation": conversation_state.DetailLevel.SHORT_EXPLANATION,
+            }.get(preferences.get("answer_detail"))
+        except Exception:
+            explicit_detail = None
+    return session_rhythm.resolve_session_style(state, brief, explicit_detail=explicit_detail)
+
+
+def _preview_rollout_style_cards(
+    group_id: int | None,
+    user_id: object,
+    current_text: object,
+    *,
+    features: prompt_rollout.FeatureFlags,
+) -> tuple[style_learning.StyleCard, style_learning.UserStyleCard]:
+    if type(group_id) is not int:
+        return style_learning.StyleCard(), style_learning.UserStyleCard()
+    speaker_key = style_learning_speaker_key(group_id, user_id)
+    cached_group, cached_user = _phase9_preview_cached_cards(group_id, speaker_key)
+    group_card = (
+        cached_group
+        if features.group_style and type(cached_group) is style_learning.StyleCard and cached_group.active
+        else style_learning.StyleCard()
+    )
+    user_card = style_learning.UserStyleCard()
+    if features.user_style and speaker_key:
+        try:
+            candidate = STYLE_LEARNING_SERVICE.preview_user_style_card(
+                group_id,
+                speaker_key=speaker_key,
+                current_message=current_text,
+                eligible=True,
+                persistent_card=cached_user,
+            )
+        except Exception:
+            candidate = style_learning.UserStyleCard()
+        if type(candidate) is style_learning.UserStyleCard and candidate.active:
+            user_card = candidate
+    return group_card, user_card
+
+
+def _rendered_prompt_size(rendered: object) -> int:
+    count = getattr(rendered, "char_count", None)
+    if type(count) is int and count >= 0:
+        return count
+    text = getattr(rendered, "text", None)
+    if type(text) is not str:
+        text = getattr(rendered, "compatibility_text", "")
+    return len(text) if type(text) is str else 0
+
+
+def _shadow_prompt_metadata(
+    live_rendered: object,
+    candidate_rendered: object,
+    *,
+    brief: conversation_state.ReplyBrief | None,
+    features: prompt_rollout.FeatureFlags,
+) -> prompt_rollout_runtime.ShadowPromptMetadata:
+    live_size = _rendered_prompt_size(live_rendered)
+    candidate_size = _rendered_prompt_size(candidate_rendered)
+    sections = getattr(candidate_rendered, "sections", None)
+    if type(sections) is not tuple:
+        sections = getattr(candidate_rendered, "diagnostics", ())
+    section_count = min(64, len(sections) if type(sections) in {tuple, list} else 0)
+    truncated = bool(getattr(candidate_rendered, "total_truncated", False)) or any(
+        bool(getattr(item, "truncated", False))
+        for item in sections
+    )
+    return prompt_rollout_runtime.ShadowPromptMetadata(
+        outcome=prompt_rollout_runtime.CompilerOutcome.SUCCESS,
+        live_size=prompt_rollout_runtime.prompt_size_bucket(live_size),
+        candidate_size=prompt_rollout_runtime.prompt_size_bucket(candidate_size),
+        delta=prompt_rollout_runtime.prompt_delta_bucket(live_size, candidate_size),
+        section_count=section_count,
+        truncated=truncated,
+        reply_mode=brief.mode if brief is not None else None,
+        addressee=brief.addressee if brief is not None else conversation_state.Addressee.UNKNOWN,
+        group_style=features.group_style,
+        session_rhythm=features.session_rhythm,
+        user_style=features.user_style,
+    )
+
+
+def _observe_shadow_failure(
+    plan: prompt_rollout.RolloutPlan,
+    *,
+    route: prompt_rollout.RolloutRoute,
+    live_rendered: object,
+) -> None:
+    metadata = prompt_rollout_runtime.ShadowPromptMetadata(
+        outcome=prompt_rollout_runtime.CompilerOutcome.FAILURE,
+        live_size=prompt_rollout_runtime.prompt_size_bucket(_rendered_prompt_size(live_rendered)),
+        candidate_size=prompt_rollout_runtime.PromptSizeBucket.EMPTY,
+        delta=prompt_rollout_runtime.PromptDeltaBucket.SIMILAR,
+        failure_reason=prompt_rollout_runtime.ShadowFailureReason.COMPILE_ERROR,
+    )
+    ROLLOUT_OBSERVER.observe_shadow(metadata, stage=plan.stage, route=route)
+
+
+def _observe_live_prompt(
+    plan: prompt_rollout.RolloutPlan,
+    *,
+    route: prompt_rollout.RolloutRoute,
+    rendered: object,
+) -> None:
+    if plan.use_current_configuration:
+        return
+    for outcome in (
+        prompt_rollout_runtime.RolloutOutcome.RESOLVED,
+        prompt_rollout_runtime.RolloutOutcome.COMPILER_SUCCESS,
+    ):
+        ROLLOUT_OBSERVER.observe(prompt_rollout_runtime.RolloutObservation(
+            variant=plan.live_variant,
+            stage=plan.stage,
+            route=route,
+            outcome=outcome,
+            size_bucket=prompt_rollout_runtime.prompt_size_bucket(_rendered_prompt_size(rendered)),
+        ))
+
+
+def _observe_rollout_runtime_outcome(
+    event: object,
+    *,
+    route: prompt_rollout.RolloutRoute,
+    outcome: prompt_rollout_runtime.RolloutOutcome,
+    size: object = 0,
+    latency_ms: object = None,
+) -> bool:
+    if type(event) is not dict:
+        return False
+    plan = rollout_plan_for_event(event, route=route)
+    if plan.use_current_configuration:
+        return False
+    return ROLLOUT_OBSERVER.observe(prompt_rollout_runtime.RolloutObservation(
+        variant=plan.live_variant,
+        stage=plan.stage,
+        route=route,
+        outcome=outcome,
+        size_bucket=prompt_rollout_runtime.prompt_size_bucket(
+            size if type(size) is int and size >= 0 else 0
+        ),
+        latency_bucket=prompt_rollout_runtime.latency_bucket(latency_ms),
+    ))
 
 
 def ocr_context_enabled_for_group(group_id: int | None) -> bool:
@@ -1185,10 +1410,6 @@ def finalize_direct_reply(text: str) -> str:
 def prepare_reply_text(text: str) -> str:
     """清理回复文本但不做长度截断；需要硬限制的调用方自行压缩。"""
     return text_utils.prepare_reply_text(text, punctuation_style_enabled=PUNCTUATION_STYLE_ENABLED)
-
-
-def style_hint_for(event: dict[str, Any]) -> str:
-    return user_controls.style_hint_for(event, style_hints=STYLE_HINTS, message_to_text_fn=message_to_text)
 
 
 def conversation_turn_signals(text: object, *, is_bot_turn: bool = False) -> conversation_state.TurnSignals:
@@ -3192,6 +3413,17 @@ def build_prompt(
     media_context: str = "（当前消息没有图片识别结果）",
     external_search_context: str = "状态：本次问题无需联网搜索。不要声称搜索过。",
 ) -> str:
+    rollout_plan = rollout_plan_for_event(event, route=prompt_rollout.RolloutRoute.DIRECT)
+    use_current_prompt_config = rollout_plan.use_current_configuration
+    live_features = _rollout_features_for_live(rollout_plan)
+    shadow_features = rollout_plan.features if rollout_plan.shadow_enabled else prompt_rollout.FeatureFlags()
+    live_renderer = PROMPT_RENDERER if use_current_prompt_config else rollout_plan.live_renderer.value
+    live_reply_strategy = _rollout_reply_strategy_for_live(rollout_plan)
+    shadow_reply_strategy = (
+        rollout_plan.shadow_reply_strategy.value
+        if rollout_plan.shadow_reply_strategy is not None
+        else live_reply_strategy
+    )
     nick = _sender_name(event)
     user_id = event.get("user_id")
     group_id = group_id_from_event(event)
@@ -3207,11 +3439,22 @@ def build_prompt(
         fact_mode=fact_mode,
     )
     reply_brief = reply_decision.brief
-    session_resolution = session_rhythm_resolution_for_group(
-        group_id,
-        reply_brief,
-        current_text=clipped,
+    session_resolution = (
+        session_rhythm_resolution_for_group(
+            group_id,
+            reply_brief,
+            current_text=clipped,
+        )
+        if live_features.session_rhythm
+        else session_rhythm.resolve_session_style(session_rhythm.SessionRhythmState(), reply_brief)
     )
+    shadow_session_resolution = session_resolution
+    if rollout_plan.shadow_enabled:
+        shadow_session_resolution = (
+            _preview_session_rhythm_resolution_for_group(group_id, reply_decision.brief, current_text=clipped)
+            if shadow_features.session_rhythm
+            else session_rhythm.resolve_session_style(session_rhythm.SessionRhythmState(), reply_decision.brief)
+        )
     reply_brief = session_resolution.brief
     prompt_kwargs = dict(
         group_id=group_id,
@@ -3230,8 +3473,8 @@ def build_prompt(
         persona=normal_chat_persona_bundle_for_prompt(group_id),
         max_prompt_chars=MAX_PROMPT_CHARS,
         style_hint=(
-            style_hint_for(event)
-            if REPLY_STRATEGY == "legacy"
+            prompt_service.PINNED_LEGACY_STYLE_HINT
+            if live_reply_strategy == "legacy"
             else conversation_state.style_guidance_for(reply_brief)
         ),
         media_context=media_context,
@@ -3240,13 +3483,36 @@ def build_prompt(
         direct_prompt_profile=DIRECT_PROMPT_PROFILE,
         total_budget_chars=DIRECT_PROMPT_TOTAL_BUDGET_CHARS,
         reply_brief=reply_brief,
-        reply_strategy=REPLY_STRATEGY,
+        reply_strategy=live_reply_strategy,
     )
     group_style_card = style_learning.StyleCard()
     user_style_card = style_learning.UserStyleCard()
-    if PROMPT_RENDERER == "social_v2":
-        group_style_card = style_learning_card_object_for_prompt(group_id)
-        user_style_card = user_style_card_object_for_prompt(group_id, user_id, clipped)
+    needs_group_style = bool(
+        (live_renderer == "social_v2" and live_features.group_style)
+        or (rollout_plan.shadow_renderer is prompt_rollout.RolloutRenderer.SOCIAL_V2 and shadow_features.group_style)
+    )
+    needs_user_style = bool(
+        (live_renderer == "social_v2" and live_features.user_style)
+        or (rollout_plan.shadow_renderer is prompt_rollout.RolloutRenderer.SOCIAL_V2 and shadow_features.user_style)
+    )
+    if rollout_plan.shadow_enabled:
+        if shadow_features.group_style or shadow_features.user_style:
+            group_style_card, user_style_card = _preview_rollout_style_cards(
+                group_id,
+                user_id,
+                clipped,
+                features=shadow_features,
+            )
+    else:
+        if needs_group_style:
+            group_style_card = style_learning_card_object_for_prompt(group_id)
+        if needs_user_style:
+            user_style_card = user_style_card_object_for_prompt(group_id, user_id, clipped)
+    if live_renderer == "social_v2":
+        if not live_features.group_style:
+            group_style_card = style_learning.StyleCard()
+        if not live_features.user_style:
+            user_style_card = style_learning.UserStyleCard()
         rendered = prompt_service.build_rendered_chat_social_v2(
             **prompt_kwargs,
             group_style_card=group_style_card.text if group_style_card.active else "",
@@ -3255,12 +3521,60 @@ def build_prompt(
                 session_resolution.card.text if session_resolution.card.active else ""
             ),
         )
-    elif PROMPT_RENDERER == "envelope":
+    elif live_renderer == "envelope":
         rendered = prompt_service.build_rendered_chat_envelope(**prompt_kwargs)
     else:
         rendered = commands.build_rendered_chat_prompt(**prompt_kwargs)
+    _observe_live_prompt(
+        rollout_plan,
+        route=prompt_rollout.RolloutRoute.DIRECT,
+        rendered=rendered,
+    )
+    if rollout_plan.shadow_enabled:
+        try:
+            shadow_kwargs = dict(prompt_kwargs)
+            shadow_kwargs["reply_brief"] = shadow_session_resolution.brief
+            shadow_kwargs["reply_strategy"] = shadow_reply_strategy
+            shadow_kwargs["style_hint"] = (
+                prompt_service.PINNED_LEGACY_STYLE_HINT
+                if shadow_reply_strategy == "legacy"
+                else conversation_state.style_guidance_for(shadow_session_resolution.brief)
+            )
+            if rollout_plan.shadow_renderer is prompt_rollout.RolloutRenderer.SOCIAL_V2:
+                candidate_rendered = prompt_service.build_rendered_chat_social_v2(
+                    **shadow_kwargs,
+                    group_style_card=group_style_card.text if shadow_features.group_style and group_style_card.active else "",
+                    user_style_card=user_style_card.text if shadow_features.user_style and user_style_card.active else "",
+                    session_style_card=(
+                        shadow_session_resolution.card.text
+                        if shadow_features.session_rhythm and shadow_session_resolution.card.active
+                        else ""
+                    ),
+                )
+            elif rollout_plan.shadow_renderer is prompt_rollout.RolloutRenderer.ENVELOPE:
+                candidate_rendered = prompt_service.build_rendered_chat_envelope(**shadow_kwargs)
+            else:
+                candidate_rendered = commands.build_rendered_chat_prompt(**shadow_kwargs)
+            metadata = _shadow_prompt_metadata(
+                rendered,
+                candidate_rendered,
+                brief=shadow_session_resolution.brief,
+                features=shadow_features,
+            )
+            ROLLOUT_OBSERVER.observe_shadow(
+                metadata,
+                stage=rollout_plan.stage,
+                route=prompt_rollout.RolloutRoute.DIRECT,
+            )
+            del candidate_rendered
+        except Exception:
+            _observe_shadow_failure(
+                rollout_plan,
+                route=prompt_rollout.RolloutRoute.DIRECT,
+                live_rendered=rendered,
+            )
     event.pop("_style_application_trace", None)
-    if feedback_mode_for_group(group_id) is not style_learning.FeedbackMode.DISABLED:
+    if live_features.feedback_apply and feedback_mode_for_group(group_id) is not style_learning.FeedbackMode.DISABLED:
         event["_style_application_trace"] = style_application_trace(
             group_card=group_style_card,
             user_card=user_style_card,
@@ -3303,7 +3617,7 @@ async def orchestrate_search(group_id: int, user_text: str, *, route: str) -> di
         if route == "proactive"
         else await WEB_SEARCH_RUNTIME.search_direct(turn)
     )
-    return {
+    result = {
         "decision": outcome.intent,
         "response": outcome.response,
         "status": outcome.status,
@@ -3312,10 +3626,41 @@ async def orchestrate_search(group_id: int, user_text: str, *, route: str) -> di
         "context": outcome.rendered_context,
         "duration_ms": outcome.duration_ms,
     }
+    return result
 
 
 async def orchestrate_direct_search(group_id: int, user_text: str) -> dict[str, Any]:
     return await orchestrate_search(group_id, user_text, route="direct")
+
+
+def _observe_rollout_search_result(
+    event: object,
+    search_result: object,
+    *,
+    route: prompt_rollout.RolloutRoute,
+) -> None:
+    if type(search_result) is not dict:
+        return
+    decision = search_result.get("decision")
+    if getattr(decision, "action", "answer") != "search":
+        return
+    response = search_result.get("response")
+    assessment_status = str(getattr(search_result.get("assessment"), "status", "") or "")
+    sufficient = bool(
+        search_result.get("status") == "ok"
+        and getattr(response, "results", ())
+        and assessment_status in {"sufficient", "qualified"}
+    )
+    _observe_rollout_runtime_outcome(
+        event,
+        route=route,
+        outcome=(
+            prompt_rollout_runtime.RolloutOutcome.SEARCH_SUFFICIENT
+            if sufficient
+            else prompt_rollout_runtime.RolloutOutcome.SEARCH_FAILED
+        ),
+        latency_ms=search_result.get("duration_ms"),
+    )
 
 
 def naturalize_search_backed_reply(
@@ -3325,6 +3670,7 @@ def naturalize_search_backed_reply(
     search_result: dict[str, Any],
     route: str,
     max_chars: int,
+    rollout_event: dict[str, Any] | None = None,
 ) -> str:
     """Apply visible-output policy only when this turn has usable evidence."""
     response = search_result.get("response")
@@ -3352,6 +3698,10 @@ def naturalize_search_backed_reply(
         "3-5" if source_count <= 5 else
         "6-10"
     )
+    false_refusal = search_reply.visible_false_refusal_proxy(
+        rendered.text,
+        search_result.get("assessment"),
+    )
     emit_perf_stat(
         "web_search_reply_quality",
         route=route,
@@ -3362,11 +3712,34 @@ def naturalize_search_backed_reply(
         trace_mode=rendered.trace_mode,
         trace_attached=rendered.trace_attached,
         artifact_stripped=rendered.artifact_stripped,
-        false_refusal_proxy=search_reply.visible_false_refusal_proxy(
-            rendered.text,
-            search_result.get("assessment"),
-        ),
+        false_refusal_proxy=false_refusal,
     )
+    rollout_route = (
+        prompt_rollout.RolloutRoute.PROACTIVE
+        if route == "proactive"
+        else prompt_rollout.RolloutRoute.DIRECT
+    )
+    if false_refusal:
+        _observe_rollout_runtime_outcome(
+            rollout_event,
+            route=rollout_route,
+            outcome=prompt_rollout_runtime.RolloutOutcome.SEARCH_FALSE_REFUSAL,
+            size=len(rendered.text),
+        )
+    if rendered.artifact_stripped:
+        _observe_rollout_runtime_outcome(
+            rollout_event,
+            route=rollout_route,
+            outcome=prompt_rollout_runtime.RolloutOutcome.ARTIFACT_FAILURE,
+            size=len(rendered.text),
+        )
+    if rendered.privacy_stripped:
+        _observe_rollout_runtime_outcome(
+            rollout_event,
+            route=rollout_route,
+            outcome=prompt_rollout_runtime.RolloutOutcome.PRIVACY_FAILURE,
+            size=len(rendered.text),
+        )
     return rendered.text
 
 
@@ -3408,12 +3781,26 @@ def build_proactive_prompt(
     reasons: list[str],
     external_search_context: str = "状态：本次主动候选无需联网搜索。不要声称搜索过。",
 ) -> str:
+    rollout_plan = rollout_plan_for_event(event, route=prompt_rollout.RolloutRoute.PROACTIVE)
+    use_current_prompt_config = rollout_plan.use_current_configuration
+    live_features = _rollout_features_for_live(rollout_plan)
+    shadow_features = rollout_plan.features if rollout_plan.shadow_enabled else prompt_rollout.FeatureFlags()
+    live_renderer = PROMPT_RENDERER if use_current_prompt_config else rollout_plan.live_renderer.value
+    live_reply_strategy = _rollout_reply_strategy_for_live(rollout_plan)
+    shadow_reply_strategy = (
+        rollout_plan.shadow_reply_strategy.value
+        if rollout_plan.shadow_reply_strategy is not None
+        else live_reply_strategy
+    )
     group_id = group_id_from_event(event)
     fact_mode = event.get("_conversation_fact_mode")
     if type(fact_mode) is not conversation_state.FactMode:
         fact_mode = conversation_state.FactMode.LOCAL_CONTEXT
     reply_decision = event.get("_conversation_reply_decision")
-    if REPLY_STRATEGY == "reply_brief" and type(reply_decision) is not conversation_state.ReplyDecision:
+    if (
+        "reply_brief" in {live_reply_strategy, shadow_reply_strategy}
+        and type(reply_decision) is not conversation_state.ReplyDecision
+    ):
         reply_decision = resolve_conversation_reply(
             event,
             message_to_text(event.get("message"), include_at=False),
@@ -3426,9 +3813,27 @@ def build_proactive_prompt(
         reply_decision = None
     session_resolution = (
         session_rhythm_resolution_for_group(group_id, reply_decision.brief)
+        if live_features.session_rhythm and reply_decision is not None and reply_decision.brief is not None
+        else session_rhythm.resolve_session_style(
+            session_rhythm.SessionRhythmState(),
+            reply_decision.brief,
+        )
         if reply_decision is not None and reply_decision.brief is not None
         else None
     )
+    shadow_session_resolution = session_resolution
+    if rollout_plan.shadow_enabled:
+        shadow_session_resolution = (
+            _preview_session_rhythm_resolution_for_group(group_id, reply_decision.brief)
+            if shadow_features.session_rhythm
+            and reply_decision is not None and reply_decision.brief is not None
+            else session_rhythm.resolve_session_style(
+                session_rhythm.SessionRhythmState(),
+                reply_decision.brief,
+            )
+            if reply_decision is not None and reply_decision.brief is not None
+            else None
+        )
     prompt_kwargs = dict(
         group_id=group_id,
         date_context=current_date_context(),
@@ -3442,11 +3847,26 @@ def build_proactive_prompt(
             if session_resolution is not None
             else (reply_decision.brief if reply_decision is not None else None)
         ),
-        reply_strategy=REPLY_STRATEGY,
+        reply_strategy=live_reply_strategy,
     )
     group_style_card = style_learning.StyleCard()
-    if PROMPT_RENDERER == "social_v2":
+    needs_group_style = bool(
+        (live_renderer == "social_v2" and live_features.group_style)
+        or (rollout_plan.shadow_renderer is prompt_rollout.RolloutRenderer.SOCIAL_V2 and shadow_features.group_style)
+    )
+    if rollout_plan.shadow_enabled:
+        if shadow_features.group_style:
+            group_style_card, _unused_user_card = _preview_rollout_style_cards(
+                group_id,
+                None,
+                "",
+                features=shadow_features,
+            )
+    elif needs_group_style:
         group_style_card = style_learning_card_object_for_prompt(group_id)
+    if live_renderer == "social_v2":
+        if not live_features.group_style:
+            group_style_card = style_learning.StyleCard()
         rendered = prompt_service.build_rendered_proactive_social_v2(
             **prompt_kwargs,
             group_style_card=group_style_card.text if group_style_card.active else "",
@@ -3456,12 +3876,54 @@ def build_proactive_prompt(
                 else ""
             ),
         )
-    elif PROMPT_RENDERER == "envelope":
+    elif live_renderer == "envelope":
         rendered = prompt_service.build_rendered_proactive_envelope(**prompt_kwargs)
     else:
         rendered = commands.build_rendered_proactive_prompt(**prompt_kwargs)
+    _observe_live_prompt(
+        rollout_plan,
+        route=prompt_rollout.RolloutRoute.PROACTIVE,
+        rendered=rendered,
+    )
+    if rollout_plan.shadow_enabled and shadow_session_resolution is not None:
+        try:
+            shadow_kwargs = dict(prompt_kwargs)
+            shadow_kwargs["reply_brief"] = shadow_session_resolution.brief
+            shadow_kwargs["reply_strategy"] = shadow_reply_strategy
+            if rollout_plan.shadow_renderer is prompt_rollout.RolloutRenderer.SOCIAL_V2:
+                candidate_rendered = prompt_service.build_rendered_proactive_social_v2(
+                    **shadow_kwargs,
+                    group_style_card=group_style_card.text if shadow_features.group_style and group_style_card.active else "",
+                    session_style_card=(
+                        shadow_session_resolution.card.text
+                        if shadow_features.session_rhythm and shadow_session_resolution.card.active
+                        else ""
+                    ),
+                )
+            elif rollout_plan.shadow_renderer is prompt_rollout.RolloutRenderer.ENVELOPE:
+                candidate_rendered = prompt_service.build_rendered_proactive_envelope(**shadow_kwargs)
+            else:
+                candidate_rendered = commands.build_rendered_proactive_prompt(**shadow_kwargs)
+            metadata = _shadow_prompt_metadata(
+                rendered,
+                candidate_rendered,
+                brief=shadow_session_resolution.brief,
+                features=shadow_features,
+            )
+            ROLLOUT_OBSERVER.observe_shadow(
+                metadata,
+                stage=rollout_plan.stage,
+                route=prompt_rollout.RolloutRoute.PROACTIVE,
+            )
+            del candidate_rendered
+        except Exception:
+            _observe_shadow_failure(
+                rollout_plan,
+                route=prompt_rollout.RolloutRoute.PROACTIVE,
+                live_rendered=rendered,
+            )
     event.pop("_style_application_trace", None)
-    if feedback_mode_for_group(group_id) is not style_learning.FeedbackMode.DISABLED:
+    if live_features.feedback_apply and feedback_mode_for_group(group_id) is not style_learning.FeedbackMode.DISABLED:
         event["_style_application_trace"] = style_application_trace(
             group_card=group_style_card,
             user_card=style_learning.UserStyleCard(),
@@ -4261,7 +4723,8 @@ def run_proactive_reply(
     if type(fact_mode) is not conversation_state.FactMode:
         fact_mode = conversation_state.FactMode.LOCAL_CONTEXT
     prompt_event = dict(event)
-    if REPLY_STRATEGY == "reply_brief":
+    rollout_plan = rollout_plan_for_event(event, route=prompt_rollout.RolloutRoute.PROACTIVE)
+    if _rollout_reply_strategy_for_live(rollout_plan) == "reply_brief":
         decision = resolve_conversation_reply(
             event,
             message_to_text(event.get("message"), include_at=False),
@@ -4292,10 +4755,12 @@ def run_proactive_reply(
         assessment = assess_naturalness_safely(raw, naturalness_context)
         if assessment is None:
             increment_runtime_counter("naturalness_proactive_suppressed")
+            event["_rollout_safety_failure"] = True
             return ""
         record_naturalness_guard(assessment, stage="proactive")
         if not assessment.acceptable:
             increment_runtime_counter("naturalness_proactive_suppressed")
+            event["_rollout_safety_failure"] = True
             return ""
     # 先检测是否需要沉默，再 finalize_reply，避免 finalize_reply 把空输出变成默认回复
     if _proactive_output_should_suppress(raw):
@@ -5235,6 +5700,35 @@ def record_direct_reply_runtime_result(group_id: int, event: dict[str, Any], *, 
         increment_runtime_counter("direct_generation_failures")
     if result.get("error") == "send_failed":
         increment_runtime_counter("direct_send_errors")
+    direct_outcome = (
+        prompt_rollout_runtime.RolloutOutcome.DIRECT_FAILURE
+        if result.get("generation_failed")
+        else prompt_rollout_runtime.RolloutOutcome.DIRECT_RETRY
+        if perf.get("guard_action") == "retry"
+        else prompt_rollout_runtime.RolloutOutcome.DIRECT_ACCEPT
+    )
+    _observe_rollout_runtime_outcome(
+        event,
+        route=prompt_rollout.RolloutRoute.DIRECT,
+        outcome=direct_outcome,
+        size=output_len,
+        latency_ms=perf.get("e2e_ms"),
+    )
+    if result.get("error") == "send_failed":
+        _observe_rollout_runtime_outcome(
+            event,
+            route=prompt_rollout.RolloutRoute.DIRECT,
+            outcome=prompt_rollout_runtime.RolloutOutcome.TRANSPORT_FAILURE,
+            size=output_len,
+            latency_ms=perf.get("e2e_ms"),
+        )
+    if result.get("reason") == "direct_naturalness_failed":
+        _observe_rollout_runtime_outcome(
+            event,
+            route=prompt_rollout.RolloutRoute.DIRECT,
+            outcome=prompt_rollout_runtime.RolloutOutcome.SAFETY_FAILURE,
+            size=output_len,
+        )
     emit_perf_stat(
         "direct_reply_result",
         interaction_id=interaction_id,
@@ -5348,6 +5842,11 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
             search_user_text,
         )
         search_result = await orchestrate_direct_search(group_id, search_user_text)
+        _observe_rollout_search_result(
+            event,
+            search_result,
+            route=prompt_rollout.RolloutRoute.DIRECT,
+        )
         if not inherited_search_subject:
             WEB_SEARCH_RUNTIME.remember_subject(group_id, event.get("user_id"), search_user_text)
         search_ms = int(search_result.get("duration_ms") or 0)
@@ -5384,6 +5883,8 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
     perf["generation_ms"] = generation_ms
     perf["search_ms"] = search_ms
     perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
+    perf["guard_action"] = str(generated.get("guard_action") or "none")
+    perf["guard_reason"] = str(generated.get("guard_reason") or "none")
     reply = str(generated.get("reply") or "")
     reason = str(generated.get("reason") or "")
     generation_failed = bool(generated.get("generation_failed"))
@@ -5417,6 +5918,7 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
             search_result=search_result,
             route="direct",
             max_chars=visible_body_budget,
+            rollout_event=event,
         )
     else:
         search_backed = False
@@ -5566,6 +6068,29 @@ def record_proactive_runtime_result(group_id: int, event: dict[str, Any], proact
         increment_runtime_counter("proactive_skipped")
     if suppressed_duplicate:
         pass
+    if perf.get("rollout_candidate"):
+        proactive_outcome = (
+            prompt_rollout_runtime.RolloutOutcome.PROACTIVE_SEND
+            if result.get("proactive_replied")
+            else prompt_rollout_runtime.RolloutOutcome.PROACTIVE_SILENCE
+            if result.get("ignored") == "proactive_model_skipped"
+            else prompt_rollout_runtime.RolloutOutcome.PROACTIVE_SUPPRESS
+        )
+        _observe_rollout_runtime_outcome(
+            event,
+            route=prompt_rollout.RolloutRoute.PROACTIVE,
+            outcome=proactive_outcome,
+            size=output_len,
+            latency_ms=perf.get("e2e_ms"),
+        )
+        if result.get("error") == "send_failed":
+            _observe_rollout_runtime_outcome(
+                event,
+                route=prompt_rollout.RolloutRoute.PROACTIVE,
+                outcome=prompt_rollout_runtime.RolloutOutcome.TRANSPORT_FAILURE,
+                size=output_len,
+                latency_ms=perf.get("e2e_ms"),
+            )
     emit_perf_stat(
         "proactive_reply_result",
         interaction_id=interaction_id,
@@ -5720,7 +6245,18 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
         )
     proactive = revalidated
     proactive_user_text = message_to_text(event.get("message"), include_at=False)
+    perf["rollout_candidate"] = True
+    _observe_rollout_runtime_outcome(
+        event,
+        route=prompt_rollout.RolloutRoute.PROACTIVE,
+        outcome=prompt_rollout_runtime.RolloutOutcome.PROACTIVE_CANDIDATE,
+    )
     search_result = await orchestrate_search(group_id, proactive_user_text, route="proactive")
+    _observe_rollout_search_result(
+        event,
+        search_result,
+        route=prompt_rollout.RolloutRoute.PROACTIVE,
+    )
     search_ms = int(search_result.get("duration_ms") or 0)
     perf["search_ms"] = search_ms
     search_decision = search_result.get("decision")
@@ -5764,6 +6300,13 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
         str(search_result.get("context") or ""),
     )
     generation_ms = runtime_elapsed_ms(generation_start)
+    if generation_event.pop("_rollout_safety_failure", False):
+        _observe_rollout_runtime_outcome(
+            event,
+            route=prompt_rollout.RolloutRoute.PROACTIVE,
+            outcome=prompt_rollout_runtime.RolloutOutcome.SAFETY_FAILURE,
+            latency_ms=generation_ms,
+        )
     perf["generation_ms"] = generation_ms
     perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
     if reply:
@@ -5779,6 +6322,7 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
             search_result=search_result,
             route="proactive",
             max_chars=visible_body_budget,
+            rollout_event=event,
         )
     else:
         search_backed = False
@@ -6688,6 +7232,47 @@ def _admin_naturalness_guard_summary() -> dict[str, Any]:
     }
 
 
+def _admin_rollout_summary() -> dict[str, Any]:
+    configuration_valid = PROMPT_ROLLOUT_SETTINGS.valid_for_allowed_groups(ALLOWED_GROUP_IDS)
+    policy = PROMPT_ROLLOUT_SETTINGS.policy
+    enrolled_allowed_count = sum(
+        1 for group_id in PROMPT_ROLLOUT_SETTINGS.enrolled_groups
+        if group_id in ALLOWED_GROUP_IDS
+    )
+    return {
+        "enabled": policy.enabled,
+        "valid": bool(policy.valid and configuration_valid),
+        "mode": policy.mode.value,
+        "default_stage": int(policy.stage),
+        "stage_override_count": len(PROMPT_ROLLOUT_SETTINGS.group_stages),
+        "enrolled_count": len(PROMPT_ROLLOUT_SETTINGS.enrolled_groups),
+        "eligible_count": enrolled_allowed_count,
+        "percent": policy.percent,
+        "assignment_scope": policy.assignment_scope.value,
+        "secret_configured": policy.secret_configured,
+        "renderers": {
+            "current": policy.current_renderer.value,
+            "control": policy.control_renderer.value,
+            "treatment": policy.treatment_renderer.value,
+            "rollback": policy.rollback_renderer.value,
+        },
+        "generations": {
+            "current": policy.config_generation,
+            "control": policy.control_generation,
+            "rollback": policy.rollback_generation,
+        },
+        "observations": ROLLOUT_OBSERVER.snapshot(),
+        "release_gate": "insufficient_evidence",
+        "rollback_ready": bool(
+            policy.valid and configuration_valid and PROMPT_ROLLOUT_SETTINGS.rollback_configured
+        ),
+        "content_hidden": True,
+        "enrolled_ids_hidden": True,
+        "assignments_hidden": True,
+        "secret_hidden": True,
+    }
+
+
 def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
     selected_group_id = group_id if group_id is not None else TARGET_GROUP_ID
     now = time.time()
@@ -6835,6 +7420,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         "style_learning": _admin_style_learning_summary_for_group(selected_group_id),
         "session_rhythm": _admin_session_rhythm_summary_for_group(selected_group_id),
         "naturalness_guard": _admin_naturalness_guard_summary(),
+        "prompt_rollout": _admin_rollout_summary(),
         "context_composition": prompt_composition,
         "prompt_composition": prompt_composition,
         "safety": {
@@ -7004,6 +7590,11 @@ class AdminPreviewRequest(_StrictAdminModel):
     sensitive: bool = False
     user_id: int | None = None
     compiler: Literal["social_v2", "envelope", "legacy"] = "social_v2"
+    rollout_scenario: Literal[
+        "current", "stable", "shadow", "experiment_control",
+        "experiment_treatment", "rollback",
+    ] = "current"
+    rollout_stage: int = Field(default=0, ge=0, le=4)
 
 
 for _phase9_model in (
@@ -7626,19 +8217,100 @@ async def admin_style_preview(req: Request, payload: AdminPreviewRequest) -> dic
     except Exception as exc:
         raise HTTPException(status_code=400, detail="invalid_preview") from exc
     speaker_key = style_learning_speaker_key(gid, payload.user_id) if payload.user_id is not None else ""
-    state = SESSION_RHYTHM_TRACKER.preview_snapshot(session_rhythm_group_key(gid))
-    group_card, user_card = _phase9_preview_cached_cards(gid, speaker_key)
+    scenario = payload.rollout_scenario
+    stage = prompt_rollout.FeatureStage(payload.rollout_stage)
+    kills = _rollout_kills_for_group(gid)
+    compiler = payload.compiler
+    reply_strategy = REPLY_STRATEGY
+    features = prompt_rollout.FeatureFlags()
+    preview_target = "current"
+    if scenario == "current":
+        plan = rollout_plan_for_event(
+            {"message_type": "group", "group_id": gid, "user_id": payload.user_id},
+            route=(
+                prompt_rollout.RolloutRoute.PROACTIVE
+                if payload.proactive
+                else prompt_rollout.RolloutRoute.DIRECT
+            ),
+        )
+        compiler = PROMPT_RENDERER if plan.use_current_configuration else plan.live_renderer.value
+        reply_strategy = _rollout_reply_strategy_for_live(plan)
+        stage = plan.stage
+        features = (
+            prompt_rollout.flags_for_stage(prompt_rollout.FeatureStage.FEEDBACK_APPLY, kills)
+            if plan.use_current_configuration
+            else _rollout_features_for_live(plan)
+        )
+    elif scenario == "shadow":
+        compiler = PROMPT_ROLLOUT_SETTINGS.policy.treatment_renderer.value
+        reply_strategy = PROMPT_ROLLOUT_SETTINGS.policy.treatment_reply_strategy.value
+        features = prompt_rollout.flags_for_stage(stage, kills)
+        preview_target = "shadow_candidate"
+    elif scenario in {"stable", "experiment_treatment"}:
+        compiler = PROMPT_ROLLOUT_SETTINGS.policy.treatment_renderer.value
+        reply_strategy = PROMPT_ROLLOUT_SETTINGS.policy.treatment_reply_strategy.value
+        features = prompt_rollout.flags_for_stage(stage, kills)
+        preview_target = "live_treatment"
+    elif scenario == "experiment_control":
+        compiler = PROMPT_ROLLOUT_SETTINGS.policy.control_renderer.value
+        reply_strategy = PROMPT_ROLLOUT_SETTINGS.policy.control_reply_strategy.value
+        preview_target = "live_control"
+    elif scenario == "rollback":
+        compiler = PROMPT_ROLLOUT_SETTINGS.policy.rollback_renderer.value
+        reply_strategy = PROMPT_ROLLOUT_SETTINGS.policy.rollback_reply_strategy.value
+        preview_target = "live_control"
+    if reply_strategy == "legacy":
+        features = prompt_rollout.FeatureFlags()
+    state = (
+        SESSION_RHYTHM_TRACKER.preview_snapshot(session_rhythm_group_key(gid))
+        if features.session_rhythm
+        else session_rhythm.SessionRhythmState()
+    )
+    cached_group, cached_user = (
+        _phase9_preview_cached_cards(gid, speaker_key)
+        if features.group_style or features.user_style
+        else (None, None)
+    )
+    group_card = (
+        cached_group
+        if features.group_style and type(cached_group) is style_learning.StyleCard
+        else style_learning.StyleCard()
+    )
+    user_card = (
+        cached_user
+        if features.user_style and type(cached_user) is style_learning.UserStyleCard
+        else style_learning.UserStyleCard()
+    )
+    effective_speaker_key = speaker_key if features.user_style else ""
     status, result = await _run_phase9_operation(
         gid,
         lambda: style_preview.preview_style(
-            gid, preview, style_service=STYLE_LEARNING_SERVICE, speaker_key=speaker_key,
-            compiler=payload.compiler, session_state=state,
+            gid, preview, style_service=STYLE_LEARNING_SERVICE, speaker_key=effective_speaker_key,
+            compiler=compiler, reply_strategy=reply_strategy, session_state=state,
             group_style_card=group_card, user_style_card=user_card,
         ),
     )
     if status != "ok" or type(result) is not style_learning.SyntheticPreviewResult:
         raise HTTPException(status_code=503, detail=f"preview_{status}")
-    return {"ok": True, **result.to_public()}
+    return {
+        "ok": True,
+        **result.to_public(),
+        "rollout": {
+            "scenario": scenario,
+            "preview_target": preview_target,
+            "renderer": compiler,
+            "stage": int(stage),
+            "features": {
+                "group_style": features.group_style,
+                "session_rhythm": features.session_rhythm,
+                "user_style": features.user_style,
+                "feedback_apply": features.feedback_apply,
+            },
+            "side_effect_free": True,
+            "assignment_hidden": True,
+            "content_hidden": True,
+        },
+    }
 
 
 @app.get("/health")

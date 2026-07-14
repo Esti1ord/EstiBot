@@ -92,6 +92,33 @@ class NaturalSearchReply:
     trace_mode: str = "none"
     trace_attached: bool = False
     artifact_stripped: bool = False
+    privacy_stripped: bool = False
+
+
+def _contains_private_artifact(value: object) -> bool:
+    text = str(value or "")
+    if _INTERNAL_LINE_RE.search(text):
+        return True
+    for raw_url in _URL_RE.findall(text):
+        try:
+            parsed = urlsplit(raw_url)
+            if parsed.username or parsed.password:
+                return True
+            if any(
+                (
+                    (normalized := re.sub(r"[^a-z0-9]+", "_", key.casefold()).strip("_"))
+                    in _SECRET_QUERY_KEY_PARTS
+                    or any(
+                        normalized.startswith(f"{part}_") or normalized.endswith(f"_{part}")
+                        for part in _SECRET_QUERY_KEY_PARTS
+                    )
+                )
+                for key, _value in parse_qsl(parsed.query, keep_blank_values=True)
+            ):
+                return True
+        except (TypeError, ValueError):
+            return True
+    return False
 
 
 def reply_contains_high_risk_number(reply: object) -> bool:
@@ -281,10 +308,11 @@ def render_natural_search_reply(
     max_chars: int,
 ) -> NaturalSearchReply:
     """Remove retrieval artifacts and optionally attach one verified trace URL."""
+    privacy_stripped = _contains_private_artifact(reply)
     clean, stripped = _strip_artifacts(reply)
     artifact_only = not clean
     if not clean and route == "proactive":
-        return NaturalSearchReply(text="", artifact_stripped=True)
+        return NaturalSearchReply(text="", artifact_stripped=True, privacy_stripped=privacy_stripped)
     if not clean:
         clean = "这件事我目前还没法可靠确认。"
         stripped = True
@@ -324,4 +352,5 @@ def render_natural_search_reply(
         trace_mode=trace_mode,
         trace_attached=bool(trace_url),
         artifact_stripped=stripped,
+        privacy_stripped=privacy_stripped,
     )

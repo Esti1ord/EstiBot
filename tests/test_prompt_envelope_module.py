@@ -309,25 +309,25 @@ def test_typed_reply_brief_occupies_conversation_state_layer():
     assert "必要理由" in rendered.compatibility_text
 
 
-def test_legacy_reply_strategy_keeps_placeholder_and_hash_hint_rollback():
+def test_legacy_reply_strategy_keeps_placeholder_and_pinned_hint_rollback():
     brief = conversation_state.resolve_reply(conversation_state.ConversationInput(
         route=conversation_state.ReplyRoute.DIRECT,
         current=conversation_state.TurnSignals(topic="joke", is_joke=True),
     )).brief
     values = dict(DIRECT)
-    values.update(reply_brief=brief, reply_strategy="legacy", style_hint="legacy hash hint")
+    values.update(reply_brief=brief, reply_strategy="legacy", style_hint="pinned compatibility hint")
     request = prompt_service.build_direct_prompt_request(**values)
     envelope = prompt_service.build_prompt_envelope(request)
     rendered = prompt_service.render_prompt(request)
 
     assert request.reply_brief is None
     assert envelope.reply_brief[0].key == "reply_brief_placeholder"
-    assert "legacy hash hint" in rendered.text
+    assert "pinned compatibility hint" in rendered.text
     assert "mode: banter" not in rendered.text
 
 
-def test_reply_brief_strategy_default_and_invalid_rollback_are_explicit():
+def test_reply_brief_strategy_is_default_and_invalid_values_do_not_restore_legacy():
     assert prompt_service.normalize_reply_strategy(None) == "reply_brief"
     assert prompt_service.normalize_reply_strategy("reply_brief") == "reply_brief"
     assert prompt_service.normalize_reply_strategy("legacy") == "legacy"
-    assert prompt_service.normalize_reply_strategy("invalid") == "legacy"
+    assert prompt_service.normalize_reply_strategy("invalid") == "reply_brief"

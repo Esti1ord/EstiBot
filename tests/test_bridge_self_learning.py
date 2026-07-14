@@ -109,8 +109,6 @@ def test_build_prompt_includes_group_self_learning_context(monkeypatch, tmp_path
     monkeypatch.setattr(bridge, "mentioned_people_labels", lambda event: [])
     monkeypatch.setattr(bridge, "group_people_file_for_prompt", lambda group_id: None)
     monkeypatch.setattr(bridge, "normal_chat_persona_bundle_for_prompt", lambda group_id: "人设")
-    monkeypatch.setattr(bridge, "style_hint_for", lambda event: "短句")
-
     prompt = bridge.build_prompt(make_group_event("Esti 怎么看", user_id=222, message_id=2003), "Esti 怎么看")
 
     assert "表达方式" in prompt
@@ -134,8 +132,6 @@ def test_build_prompt_logs_section_diagnostics_without_prompt_text(monkeypatch, 
     monkeypatch.setattr(bridge, "mentioned_people_labels", lambda event: [])
     monkeypatch.setattr(bridge, "group_people_file_for_prompt", lambda group_id: None)
     monkeypatch.setattr(bridge, "normal_chat_persona_bundle_for_prompt", lambda group_id: "人设")
-    monkeypatch.setattr(bridge, "style_hint_for", lambda event: "短句")
-
     prompt = bridge.build_prompt(make_group_event("Esti 怎么看", user_id=222, message_id=2003), "Esti 怎么看")
 
     record = next(item for item in logs if item["type"] == "prompt_rendered")

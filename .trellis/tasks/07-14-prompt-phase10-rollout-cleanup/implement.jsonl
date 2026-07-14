@@ -1,0 +1,9 @@
+{"file":"docs/group-chat-prompt-evolution-plan.md","reason":"Authoritative Phase 10 staged rollout, shadow, sticky experiment, hard gates, cleanup, and final acceptance requirements."}
+{"file":"docs/group-chat-style-admin-controls.md","reason":"Reuse Phase 9 safe admin, preview, persona, export/restore, audit, and rollback operations without content leakage."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Preserve social_v2, pinned rollback renderer, reply brief, style/feedback, naturalness, proactive, search, and prompt privacy contracts."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Rollout telemetry/admin/release artifacts must remain fixed aggregate-only with bounded cardinality and no IDs/content/assignments."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Shadow/experiment/config/release failures must fail closed, preserve one live path, and never block or corrupt replies."}
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Add one canonical rollout owner, keep runtime wiring thin, and remove obsolete random-style wrappers without recreating duplicate selectors."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Require mutation-resistant release/A-B evaluators, historical replays, strict search gates, rollback drill, full suite, and static audits."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Trace config→assignment→stage→prompt/shadow→model/guard/feedback→metrics/admin→release gate→rollback across every boundary."}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Reuse existing prompt compilers, style snapshots, admin contracts, metrics sanitizers, evaluator patterns, and search release tooling."}

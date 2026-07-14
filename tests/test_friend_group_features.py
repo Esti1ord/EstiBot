@@ -231,25 +231,9 @@ def test_context_can_be_saved_and_loaded_from_disk(tmp_path):
     assert list(bridge._recent_messages)[0]["text"] == "缓存消息"
 
 
-def test_style_hint_varies_by_user_and_message_without_random_module():
-    bridge = load_bridge_module()
-    a = bridge.style_hint_for(make_event("同一句", user_id=1))
-    b = bridge.style_hint_for(make_event("同一句", user_id=2))
-
-    assert a
-    assert b
-    assert a in bridge.STYLE_HINTS
-    assert b in bridge.STYLE_HINTS
-
-
-def test_social_reply_strategy_does_not_call_or_vary_with_hash_style(monkeypatch):
+def test_social_reply_strategy_does_not_vary_by_sender():
     bridge = load_bridge_module()
     bridge.REPLY_STRATEGY = "reply_brief"
-    monkeypatch.setattr(
-        bridge,
-        "style_hint_for",
-        lambda _event: (_ for _ in ()).throw(AssertionError("hash style is rollback-only")),
-    )
 
     first = bridge.build_prompt(make_event("怎么配置 Python 环境？", user_id=1), "怎么配置 Python 环境？")
     second = bridge.build_prompt(make_event("怎么配置 Python 环境？", user_id=2), "怎么配置 Python 环境？")
@@ -259,12 +243,13 @@ def test_social_reply_strategy_does_not_call_or_vary_with_hash_style(monkeypatch
     assert expected in second
 
 
-def test_legacy_reply_strategy_is_the_explicit_hash_style_rollback(monkeypatch):
+def test_legacy_reply_strategy_uses_frozen_deterministic_rollback_hint():
     bridge = load_bridge_module()
     bridge.REPLY_STRATEGY = "legacy"
     bridge.PROMPT_RENDERER = "legacy"
-    monkeypatch.setattr(bridge, "style_hint_for", lambda _event: "legacy rollback hint")
 
-    prompt = bridge.build_prompt(make_event("普通问题", user_id=1), "普通问题")
+    first = bridge.build_prompt(make_event("普通问题", user_id=1), "普通问题")
+    second = bridge.build_prompt(make_event("普通问题", user_id=2), "普通问题")
 
-    assert "legacy rollback hint" in prompt
+    assert bridge.prompt_service.PINNED_LEGACY_STYLE_HINT in first
+    assert bridge.prompt_service.PINNED_LEGACY_STYLE_HINT in second

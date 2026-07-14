@@ -1,0 +1,8 @@
+{"file":"docs/group-chat-prompt-evolution-plan.md","reason":"Audit every Phase 10 rollout stage, shadow/A-B rule, gate, cleanup, final acceptance, and rollback item."}
+{"file":"docs/group-chat-style-admin-controls.md","reason":"Reject regressions in Phase 9 authorization, preview zero-side-effect, content-safe operations, cache, and rollback semantics."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Attack prompt selection, one-path shadow, legacy/social rollback, style/feedback precedence, naturalness, proactive, search, and privacy."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Verify assignment/IDs/content/prompts/replies/query/evidence/latency/timestamps cannot leak through rollout telemetry or artifacts."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Verify fail-closed config, shadow isolation, bounded tasks, exact current behavior when disabled, and reliable rollback."}
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Reject duplicate rollout selectors, shadow model/search paths, obsolete wrappers, runtime business logic, and stale legacy references."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Require honest insufficient-evidence states, anti-mutation evaluators, full historical gates, rollback drills, compile/shell/diff/static scans."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Check config, assignment, feature-stage, prompt, guard, feedback, metrics, admin, evaluator, cleanup, and rollback end to end."}

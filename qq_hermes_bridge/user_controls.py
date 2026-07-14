@@ -1,10 +1,9 @@
-"""User-facing control helpers: cooldowns, unclear mentions, style selection."""
+"""User-facing control helpers: cooldowns and unclear mentions."""
 from __future__ import annotations
 
-import hashlib
 import re
 import time
-from typing import Any, Callable
+from typing import Any
 
 
 def cooldown_key(group_id: Any, user_id: Any) -> str:
@@ -42,14 +41,3 @@ def should_skip_unclear_mention(user_text: str) -> bool:
     text = re.sub(r"@\S+", "", user_text).strip()
     text = re.sub(r"[\s?？!！。.,，~～…]+", "", text)
     return not text
-
-
-def style_hint_for(
-    event: dict[str, Any],
-    *,
-    style_hints: list[str],
-    message_to_text_fn: Callable[[Any], str],
-) -> str:
-    seed = f"{event.get('user_id')}|{message_to_text_fn(event.get('message'))}"
-    idx = int(hashlib.sha1(seed.encode("utf-8")).hexdigest(), 16) % len(style_hints)
-    return style_hints[idx]

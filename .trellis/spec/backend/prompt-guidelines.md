@@ -213,8 +213,9 @@ naturalness baseline, and strict search evaluator tests.
   attribute hooks or content-bearing errors. Uncertain proactive facts are silent
   before generation.
 - `REPLY_STRATEGY=reply_brief` is the default. Only explicit `legacy` selects the
-  prior hash-based style hint and bypasses all new ReplyBrief behavior, including
-  proactive pre-model silence, so rollback is exact.
+  frozen deterministic compatibility hint and bypasses all new ReplyBrief
+  behavior, including proactive pre-model silence, so rollback is exact without
+  restoring the deleted hash selector.
 - Style guidance is positive and act-aware: comfort cannot receive teasing,
   banter may receive mild teasing, simple answers stay short, technical answers
   may use a short explanation, hostile/sensitive turns do not receive casual
@@ -500,6 +501,33 @@ Required coverage includes exact v3-to-v4 migration, admin precedence/reset/
 export/restore/audit retention, persona filesystem attacks, all route authorization
 and group isolation, no-side-effect synthetic previews for direct/proactive and all
 compiler rollbacks, passive privacy scans, prior replays/evaluators, and full suite.
+
+## Staged prompt rollout and frozen rollback
+
+- `prompt_rollout.py` is the pure immutable owner for mode, explicit enrollment,
+  sticky assignment, feature stage, renderer generation, precedence, and rollback.
+  Runtime call sites must not reimplement assignment or stage decisions.
+- `PROMPT_ROLLOUT_ENABLED=false`, invalid configuration, and unenrolled groups use
+  the current configured prompt path exactly. Enrollment never expands the normal
+  allowed-group boundary. Rollback applies only inside the intersection of normal
+  allowed groups and explicit rollout enrollment; global emergency restoration is
+  performed by disabling rollout, not by changing unregistered groups. Per-group
+  stage overrides outside enrollment invalidate the whole rollout configuration.
+- Shadow uses control live and composes the treatment candidate locally from the
+  same bounded conversation/search/style/session snapshot. Candidate prompt text
+  is discarded after fixed metadata extraction and never reaches a model, search,
+  send, log, admin response, cache, feedback tracker, or persistent store.
+- Feature stages are monotonic: compiler-only, group style, session rhythm, user
+  style, then feedback apply. Global and per-group disable/observe settings remain
+  hard kills, and control/rollback use their pinned renderer, legacy reply
+  strategy, zero learned features, and pinned generation.
+- Experiment assignment is dedicated-HMAC sticky and defaults to group scope.
+  Proactive always uses group scope. Raw keys, digest, and bucket never leave the
+  resolver boundary.
+- The former sender/message hash-selected style hint is deleted. The one-release
+  compatibility window keeps only `PINNED_LEGACY_STYLE_HINT` plus the canonical
+  legacy compiler; invalid reply strategies fall back to `reply_brief` and cannot
+  resurrect random selection.
 
 ## Review checklist
 

@@ -158,6 +158,7 @@ DIRECT_FAST_SECTION_KEYS = {
 DIRECT_PROMPT_PROFILE_VALUES = {"rich", "fast", "auto"}
 PROMPT_RENDERER_VALUES = {"legacy", "envelope", "social_v2"}
 REPLY_STRATEGY_VALUES = {"legacy", "reply_brief"}
+PINNED_LEGACY_STYLE_HINT = "像群友随口接话，简短、自然、先说重点；不端着，也不刻意模仿任何人。"
 
 
 def normalize_prompt_renderer(value: object) -> str:
@@ -167,7 +168,7 @@ def normalize_prompt_renderer(value: object) -> str:
 
 def normalize_reply_strategy(value: object) -> str:
     strategy = str(value or "reply_brief").strip().lower()
-    return strategy if strategy in REPLY_STRATEGY_VALUES else "legacy"
+    return strategy if strategy in REPLY_STRATEGY_VALUES else "reply_brief"
 
 
 def render_reply_brief(brief: conversation_state.ReplyBrief) -> str:

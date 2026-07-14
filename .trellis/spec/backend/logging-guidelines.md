@@ -1068,3 +1068,15 @@ Never log or export:
   identities, release command stdout/stderr, and runtime directory listings.
 - Image URLs, full HTTP responses, stdout/stderr dumps in metrics.
 - Unbounded IDs as Prometheus labels.
+
+## Prompt rollout telemetry
+
+- Rollout observation is process-local and keyed only by fixed variant, stage,
+  route, outcome, prompt-size, prompt-delta, latency, and compiler enums.
+- Admin and offline reports may expose aggregate counts, renderer/generation
+  names, configured enrollment counts, gate status, and rollback readiness.
+- Never expose enrolled ID lists, selected-group enrollment, assignment digest or
+  bucket, HMAC material, prompt/reply text, search evidence, URLs, exact latency,
+  timestamps, provider/model identity, or exception text.
+- Shadow compiler failure is a fixed aggregate failure reason. Candidate content
+  is neither logged nor retained for diagnostics.

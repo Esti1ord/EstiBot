@@ -262,6 +262,26 @@ GROUP_IDS=975805598,1079839771 ./venv/bin/python -m pytest tests -q
 ./venv/bin/python -m qq_hermes_bridge.feedback_learning_eval tests/fixtures/feedback_learning_replay.json
 ```
 
+## Prompt rollout release evidence
+
+- `prompt_rollout_release.py` accepts versioned aggregate counters only and uses
+  the tracked `prompt-rollout-v1` thresholds. Unknown fields, duplicate variant/
+  stage categories, impossible counters, symlinks, oversized files, and threshold
+  mutation fail closed.
+- `prompt_rollout_blind_ab.py` accepts opaque synthetic case/rater keys, fixed
+  left/right/tie choices, hidden balanced order, and fixed rubric flags only.
+- Repository fixtures are synthetic and must always report
+  `insufficient_evidence`; only an explicitly approved aggregate live artifact can
+  pass. The evidence label alone is not approval: release and blind-rating CLIs
+  require an explicit operator approval flag. Tests must never describe synthetic
+  results as human or production proof.
+- The cleanup gate requires pinned rollback resolution, direct/proactive legacy
+  compatibility tests, search evaluator `1.0`, naturalness target/ordering gates,
+  selector static scans, compile/shell/diff/task validation, and the full suite.
+- `prompt_rollout_canary.py` and `scripts/prompt-rollout.py` are offline by
+  default. Validate, shadow-readiness, stage transition, synthetic distribution,
+  release-gate, and rollback-drill commands make zero model/search/OneBot/QQ calls.
+
 ## Code review checklist
 
 - [ ] Does core behavior work without private runtime data?

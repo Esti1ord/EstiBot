@@ -170,6 +170,18 @@ current turn
 - Preserve `WEB_SEARCH_RUNTIME` as the one root replacement seam. Do not add
   search service/provider/page-fetch globals or legacy callbacks around it.
 
+## Prompt rollout ownership
+
+- `prompt_rollout.py`: pure policy, immutable plan, feature stages, sticky HMAC.
+- `prompt_rollout_runtime.py`: bounded environment parsing, shadow metadata, and
+  aggregate in-memory observation.
+- `prompt_rollout_release.py`: aggregate release gate.
+- `prompt_rollout_blind_ab.py`: offline blind judgment importer.
+- `prompt_rollout_canary.py` plus `scripts/prompt-rollout.py`: offline operations.
+- `runtime.py` may wire these owners into prompt composition/admin, but must not
+  own a second assignment table, random style selector, release threshold set, or
+  content-bearing shadow store.
+
 ### Privacy and output
 
 - Never expose query, URL, evidence, endpoint, credential identity/value,
