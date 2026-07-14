@@ -55,3 +55,20 @@ dependencies and previous phase gates are complete.
   proven.
 - A final audit document maps every plan requirement to authoritative evidence.
 
+## Audit status (2026-07-14)
+
+- [x] All Phase 0–10 child implementation tasks are checked, committed, and
+  archived.
+- [x] Current committed-code full suite passed (`1532 passed`); strict search,
+  chat naturalness, naturalness guard, feedback recovery, compile, shell, diff,
+  static privacy/import/network/runtime-SQL, and offline rollback/canary gates
+  passed.
+- [x] Superseded random style-hint behavior was removed after pinned rollback
+  drill coverage.
+- [x] Requirement mapping is recorded in
+  `docs/group-chat-prompt-evolution-implementation-audit.md`.
+- [ ] Original Phase 10 production acceptance remains pending explicit authority:
+  live service deployment/restart, one real group shadow enrollment, sequential
+  stage 0→4 rollout, meaningful aggregate telemetry, approved blind human A/B,
+  and real p95/mimicry/proactive thresholds. Synthetic evidence correctly reports
+  `insufficient_evidence` and is not counted as live completion.
