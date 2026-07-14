@@ -272,6 +272,15 @@ class BotOriginLedger(_ClockedBoundedState):
             self._held_count = min(2**31 - 1, self._held_count + 1)
             return "held"
 
+    def reset_group(self, group_key: object) -> int:
+        if not _is_opaque(group_key):
+            return 0
+        with self._lock:
+            keys = [key for key, item in self._entries.items() if item.group_key == group_key]
+            for key in keys:
+                self._entries.pop(key, None)
+            return len(keys)
+
     def diagnostics(self, *, now: object | None = None) -> dict[str, int | bool]:
         with self._lock:
             current = self._clock(now)

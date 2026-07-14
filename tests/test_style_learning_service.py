@@ -1,3 +1,4 @@
+from qq_hermes_bridge import style_learning
 from qq_hermes_bridge.style_learning import (
     DEFAULT_STYLE_CARD,
     GroupStyleLearningService,
@@ -68,3 +69,17 @@ def test_card_rendering_is_deterministic_bounded_and_current_turn_first(tmp_path
     assert first == second
     assert len(first.text) <= 120
     assert "当前消息和这次回复目的优先" in first.text
+
+
+def test_global_disabled_is_a_hard_kill_switch_over_durable_group_mode(tmp_path):
+    active = GroupStyleLearningService(tmp_path, default_mode=LearningMode.OBSERVE)
+    result = active.set_mode(
+        1,
+        target=style_learning.AdminTarget.GROUP_MODE,
+        mode=LearningMode.INJECT,
+        authorization_source=style_learning.AuthorizationSource.LOCAL,
+    )
+    assert result is style_learning.AdminResult.SUCCESS
+    killed = GroupStyleLearningService(tmp_path, default_mode=LearningMode.DISABLED)
+    assert killed.mode_for_group(1) is LearningMode.DISABLED
+    assert killed.style_card(1).active is False

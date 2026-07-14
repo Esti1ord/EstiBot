@@ -11,3 +11,7 @@ os.environ["STYLE_LEARNING_MODE"] = "disabled"
 os.environ["USER_STYLE_MODE"] = "disabled"
 os.environ["FEEDBACK_LEARNING_MODE"] = "disabled"
 os.environ["SESSION_RHYTHM_ENABLED"] = "false"
+# Synthetic tests must not load a live service's persisted recent conversation.
+# Apart from making results order-dependent, that would expose private runtime
+# state to prompt/proactive fixtures and can suppress expected synthetic turns.
+os.environ["CONTEXT_PERSIST_ENABLED"] = "false"

@@ -12,6 +12,7 @@ import stat
 import threading
 import time
 from typing import Any
+from urllib.parse import quote
 
 from .contracts import (
     APPROVED_ADDRESS_TOKENS,
@@ -19,6 +20,7 @@ from .contracts import (
     FEATURE_VALUES,
     FeatureObservation,
     IngestionResult,
+    LearningMode,
     MigrationResult,
     ProfileSignal,
     RepositoryDiagnostics,
@@ -44,9 +46,23 @@ from .feedback_contracts import (
     FeedbackSignalKind,
     FeedbackTarget,
 )
+from .admin_contracts import (
+    AdminAction,
+    AdminResult,
+    AdminTarget,
+    AuditEvent,
+    AuthorizationSource,
+    ExportFeature,
+    ExportUserPreference,
+    MAX_AUDIT_EVENTS,
+    MigrationState,
+    NonContentExport,
+    PersonaSizeBand,
+    WeightBand,
+)
 
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 DATABASE_FILENAME = "style_profile.sqlite3"
 LEGACY_BACKUP_FILENAME = "self_learning.v1.json.bak"
 _V1_TABLE_COLUMNS = {
@@ -84,6 +100,36 @@ _V3_FEEDBACK_TABLE_COLUMNS = {
     "feedback_speakers": (
         "target", "owner_key", "feature_name", "feature_value", "speaker_key",
         "observation_count", "last_observed_at",
+    ),
+}
+_V4_ADMIN_TABLE_COLUMNS = {
+    "admin_modes": ("target", "mode"),
+    "admin_audit": (
+        "sequence", "action", "target", "result", "authorization_source",
+        "changed", "delta_count", "day_bucket",
+    ),
+    "admin_snapshots": ("snapshot_id", "digest", "payload", "day_bucket"),
+}
+_V4_ADMIN_TABLE_SHAPES = {
+    "admin_modes": (
+        ("target", "TEXT", 0, 1),
+        ("mode", "TEXT", 1, 0),
+    ),
+    "admin_audit": (
+        ("sequence", "INTEGER", 0, 1),
+        ("action", "TEXT", 1, 0),
+        ("target", "TEXT", 1, 0),
+        ("result", "TEXT", 1, 0),
+        ("authorization_source", "TEXT", 1, 0),
+        ("changed", "INTEGER", 1, 0),
+        ("delta_count", "INTEGER", 1, 0),
+        ("day_bucket", "INTEGER", 1, 0),
+    ),
+    "admin_snapshots": (
+        ("snapshot_id", "TEXT", 0, 1),
+        ("digest", "TEXT", 1, 0),
+        ("payload", "TEXT", 1, 0),
+        ("day_bucket", "INTEGER", 1, 0),
     ),
 }
 
@@ -177,6 +223,55 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
         self._ensure_schema(connection)
         return connection
 
+    def _connect_readonly(self) -> sqlite3.Connection:
+        """Open an existing current-schema database without creating or migrating it."""
+        if (
+            not _safe_storage_path(self._directory)
+            or not _safe_database_target(self._path)
+            or not self._path.is_file()
+        ):
+            raise sqlite3.OperationalError("unsafe storage")
+        metadata = self._path.stat()
+        if not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1:
+            raise sqlite3.OperationalError("unsafe storage")
+        uri = f"file:{quote(self._path.resolve().as_posix(), safe='/')}?mode=ro&immutable=1"
+        connection = sqlite3.connect(uri, uri=True, timeout=3.0, isolation_level=None)
+        try:
+            connection.execute("PRAGMA query_only=ON")
+            connection.execute("PRAGMA busy_timeout=3000")
+            connection.execute("PRAGMA foreign_keys=ON")
+            self._require_current_schema(connection)
+        except Exception:
+            connection.close()
+            raise
+        return connection
+
+    @staticmethod
+    def _require_current_schema(connection: sqlite3.Connection) -> None:
+        version = int(connection.execute("PRAGMA user_version").fetchone()[0])
+        row = connection.execute(
+            "SELECT value FROM schema_meta WHERE key='schema_version'"
+        ).fetchone()
+        if version != SCHEMA_VERSION or row is None or str(row[0]) != str(SCHEMA_VERSION):
+            raise sqlite3.DatabaseError("invalid schema")
+        table_names = {
+            str(item[0])
+            for item in connection.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+            if not str(item[0]).startswith("sqlite_")
+        }
+        expected = {
+            **_V1_TABLE_COLUMNS,
+            **_V2_USER_TABLE_COLUMNS,
+            **_V3_FEEDBACK_TABLE_COLUMNS,
+            **_V4_ADMIN_TABLE_COLUMNS,
+        }
+        if table_names != set(expected):
+            raise sqlite3.DatabaseError("invalid schema")
+        _require_no_views_or_triggers(connection)
+        _require_exact_table_columns(connection, expected)
+        _require_exact_table_shapes(connection, _V4_ADMIN_TABLE_SHAPES)
+        _require_safe_schema_meta(connection)
+
     @staticmethod
     def _ensure_schema(connection: sqlite3.Connection) -> None:
         existing = connection.execute(
@@ -196,7 +291,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
                 raise sqlite3.DatabaseError("invalid schema") from exc
             if version > SCHEMA_VERSION:
                 raise sqlite3.DatabaseError("unsupported schema")
-        if version not in {0, 1, 2, SCHEMA_VERSION} or pragma_version != version:
+        if version not in {0, 1, 2, 3, SCHEMA_VERSION} or pragma_version != version:
             raise sqlite3.DatabaseError("invalid schema")
         table_names = {
             str(row[0])
@@ -210,20 +305,29 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
             expected_tables = set(_V1_TABLE_COLUMNS)
         elif version == 2:
             expected_tables = set(_V1_TABLE_COLUMNS) | set(_V2_USER_TABLE_COLUMNS)
-        else:
+        elif version == 3:
             expected_tables = set(_V1_TABLE_COLUMNS) | set(_V2_USER_TABLE_COLUMNS) | set(_V3_FEEDBACK_TABLE_COLUMNS)
+        else:
+            expected_tables = set(_V1_TABLE_COLUMNS) | set(_V2_USER_TABLE_COLUMNS) | set(_V3_FEEDBACK_TABLE_COLUMNS) | set(_V4_ADMIN_TABLE_COLUMNS)
         if table_names != expected_tables:
             raise sqlite3.DatabaseError("invalid schema")
+        _require_no_views_or_triggers(connection)
         if existing:
             _require_safe_schema_meta(connection)
         if version == 1:
             _require_exact_table_columns(connection, _V1_TABLE_COLUMNS)
         elif version == 2:
             _require_exact_table_columns(connection, {**_V1_TABLE_COLUMNS, **_V2_USER_TABLE_COLUMNS})
-        elif version == SCHEMA_VERSION:
+        elif version == 3:
             _require_exact_table_columns(connection, {
                 **_V1_TABLE_COLUMNS, **_V2_USER_TABLE_COLUMNS, **_V3_FEEDBACK_TABLE_COLUMNS,
             })
+        elif version == SCHEMA_VERSION:
+            _require_exact_table_columns(connection, {
+                **_V1_TABLE_COLUMNS, **_V2_USER_TABLE_COLUMNS, **_V3_FEEDBACK_TABLE_COLUMNS,
+                **_V4_ADMIN_TABLE_COLUMNS,
+            })
+            _require_exact_table_shapes(connection, _V4_ADMIN_TABLE_SHAPES)
         try:
             connection.executescript(
                 f"""
@@ -341,6 +445,26 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
                 ON feedback_events(recorded_at);
             CREATE INDEX IF NOT EXISTS feedback_speakers_last_observed
                 ON feedback_speakers(last_observed_at);
+            CREATE TABLE IF NOT EXISTS admin_modes (
+                target TEXT PRIMARY KEY,
+                mode TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS admin_audit (
+                sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                action TEXT NOT NULL,
+                target TEXT NOT NULL,
+                result TEXT NOT NULL,
+                authorization_source TEXT NOT NULL,
+                changed INTEGER NOT NULL,
+                delta_count INTEGER NOT NULL,
+                day_bucket INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS admin_snapshots (
+                snapshot_id TEXT PRIMARY KEY,
+                digest TEXT NOT NULL,
+                payload TEXT NOT NULL,
+                day_bucket INTEGER NOT NULL
+            );
             INSERT INTO schema_meta(key, value) VALUES('schema_version', '{SCHEMA_VERSION}')
                 ON CONFLICT(key) DO UPDATE SET value=excluded.value;
             PRAGMA user_version={SCHEMA_VERSION};
@@ -353,7 +477,9 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
             raise
         _require_exact_table_columns(connection, {
             **_V1_TABLE_COLUMNS, **_V2_USER_TABLE_COLUMNS, **_V3_FEEDBACK_TABLE_COLUMNS,
+            **_V4_ADMIN_TABLE_COLUMNS,
         })
+        _require_exact_table_shapes(connection, _V4_ADMIN_TABLE_SHAPES)
         if int(connection.execute("PRAGMA user_version").fetchone()[0]) != SCHEMA_VERSION:
             raise sqlite3.DatabaseError("invalid schema")
         schema_row = connection.execute(
@@ -455,9 +581,16 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
             )
 
     def load_profile(self, *, now: float | None = None) -> StyleProfile:
+        return self._load_profile(now=now, readonly=False)
+
+    def load_profile_read_only(self, *, now: float | None = None) -> StyleProfile:
+        return self._load_profile(now=now, readonly=True)
+
+    def _load_profile(self, *, now: float | None, readonly: bool) -> StyleProfile:
         current = _safe_time(now)
         try:
-            with self._connect() as connection:
+            connect = self._connect_readonly if readonly else self._connect
+            with connect() as connection:
                 rows = connection.execute(
                     """
                     SELECT s.feature_name, s.feature_value, s.sample_count,
@@ -691,11 +824,29 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
         speaker_key: str,
         now: float | None = None,
     ) -> UserInteractionProfile:
+        return self._load_user_profile(speaker_key=speaker_key, now=now, readonly=False)
+
+    def load_user_profile_read_only(
+        self,
+        *,
+        speaker_key: str,
+        now: float | None = None,
+    ) -> UserInteractionProfile:
+        return self._load_user_profile(speaker_key=speaker_key, now=now, readonly=True)
+
+    def _load_user_profile(
+        self,
+        *,
+        speaker_key: str,
+        now: float | None,
+        readonly: bool,
+    ) -> UserInteractionProfile:
         if not _valid_speaker_key(speaker_key):
             return UserInteractionProfile()
         current = _safe_time(now)
         try:
-            with self._connect() as connection:
+            connect = self._connect_readonly if readonly else self._connect
+            with connect() as connection:
                 profile_row = connection.execute(
                     "SELECT last_seen, enabled FROM user_profiles WHERE speaker_key=?",
                     (speaker_key,),
@@ -1371,6 +1522,588 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
                 "repair_streak_bucket": "none", "event_count": 0,
             }
 
+    def admin_mode(self, target: AdminTarget, *, default: LearningMode | FeedbackMode) -> LearningMode | FeedbackMode:
+        return self._admin_mode(target, default=default, readonly=False)
+
+    def admin_mode_read_only(
+        self,
+        target: AdminTarget,
+        *,
+        default: LearningMode | FeedbackMode,
+    ) -> LearningMode | FeedbackMode:
+        return self._admin_mode(target, default=default, readonly=True)
+
+    def _admin_mode(
+        self,
+        target: AdminTarget,
+        *,
+        default: LearningMode | FeedbackMode,
+        readonly: bool,
+    ) -> LearningMode | FeedbackMode:
+        if target not in {AdminTarget.GROUP_MODE, AdminTarget.USER_MODE, AdminTarget.FEEDBACK_MODE}:
+            return default
+        try:
+            connect = self._connect_readonly if readonly else self._connect
+            with connect() as connection:
+                row = connection.execute("SELECT mode FROM admin_modes WHERE target=?", (target.value,)).fetchone()
+            if row is None:
+                return default
+            return FeedbackMode.normalize(row[0], default=default) if target is AdminTarget.FEEDBACK_MODE else LearningMode.normalize(row[0], default=default)
+        except Exception:
+            return default
+
+    def set_admin_mode(
+        self,
+        target: AdminTarget,
+        mode: LearningMode | FeedbackMode,
+        *,
+        authorization_source: AuthorizationSource,
+        now: float | None = None,
+    ) -> AdminResult:
+        valid = (
+            (target in {AdminTarget.GROUP_MODE, AdminTarget.USER_MODE} and type(mode) is LearningMode)
+            or (target is AdminTarget.FEEDBACK_MODE and type(mode) is FeedbackMode)
+        )
+        if not valid or type(authorization_source) is not AuthorizationSource:
+            return AdminResult.REJECTED
+        try:
+            with self._connect() as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                prior = connection.execute("SELECT mode FROM admin_modes WHERE target=?", (target.value,)).fetchone()
+                connection.execute(
+                    "INSERT INTO admin_modes(target, mode) VALUES(?, ?) ON CONFLICT(target) DO UPDATE SET mode=excluded.mode",
+                    (target.value, mode.value),
+                )
+                changed = prior is None or str(prior[0]) != mode.value
+                self._append_audit(connection, AdminAction.SET_MODE, target, AdminResult.SUCCESS, authorization_source, changed, 1 if changed else 0, now)
+                connection.execute("COMMIT")
+            return AdminResult.SUCCESS
+        except Exception:
+            return AdminResult.ERROR
+
+    def mutate_group_feature(
+        self,
+        action: AdminAction,
+        name: str,
+        value: str,
+        *,
+        step: int = 1,
+        authorization_source: AuthorizationSource,
+        now: float | None = None,
+    ) -> AdminResult:
+        if (
+            action not in {AdminAction.PIN, AdminAction.WEAKEN, AdminAction.DISABLE}
+            or not _valid_signal(name, value)
+            or name not in FEATURE_VALUES
+            or type(step) is not int or not 1 <= step <= 10
+            or type(authorization_source) is not AuthorizationSource
+        ):
+            if type(action) is AdminAction and action in {AdminAction.PIN, AdminAction.WEAKEN, AdminAction.DISABLE} and type(authorization_source) is AuthorizationSource:
+                self.record_admin_audit(action, AdminTarget.GROUP_FEATURE, AdminResult.REJECTED, authorization_source)
+            return AdminResult.REJECTED
+        try:
+            with self._connect() as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                row = connection.execute(
+                    "SELECT sample_count, enabled, pinned, source FROM aggregate_signals WHERE feature_name=? AND feature_value=?",
+                    (name, value),
+                ).fetchone()
+                if row is None:
+                    result = AdminResult.NOT_FOUND
+                    changed = False
+                    delta = 0
+                elif action is AdminAction.PIN:
+                    if not bool(row[1]):
+                        result, changed, delta = AdminResult.CONFLICT, False, 0
+                    else:
+                        changed = not bool(row[2])
+                        connection.execute(
+                            "UPDATE aggregate_signals SET pinned=1 WHERE feature_name=? AND feature_value=? AND enabled=1",
+                            (name, value),
+                        )
+                        result, delta = AdminResult.SUCCESS, 1 if changed else 0
+                elif action is AdminAction.DISABLE:
+                    changed = bool(row[1]) or bool(row[2])
+                    connection.execute(
+                        "UPDATE aggregate_signals SET enabled=0, pinned=0 WHERE feature_name=? AND feature_value=?",
+                        (name, value),
+                    )
+                    result, delta = AdminResult.SUCCESS, -1 if changed else 0
+                elif bool(row[2]) or str(row[3]) == "manual":
+                    result, changed, delta = AdminResult.CONFLICT, False, 0
+                else:
+                    before = max(0, int(row[0] or 0))
+                    after = max(0, before - step)
+                    changed = after != before
+                    connection.execute(
+                        "UPDATE aggregate_signals SET sample_count=? WHERE feature_name=? AND feature_value=?",
+                        (after, name, value),
+                    )
+                    result, delta = AdminResult.SUCCESS, after - before
+                self._append_audit(connection, action, AdminTarget.GROUP_FEATURE, result, authorization_source, changed, delta, now)
+                connection.execute("COMMIT")
+            return result
+        except Exception:
+            return AdminResult.ERROR
+
+    def mutate_user_preference(
+        self,
+        action: AdminAction,
+        speaker_key: str,
+        name: str,
+        value: str,
+        *,
+        authorization_source: AuthorizationSource,
+        now: float | None = None,
+    ) -> AdminResult:
+        if (
+            action not in {AdminAction.REINFORCE_USER, AdminAction.DISABLE_USER}
+            or not _valid_speaker_key(speaker_key)
+            or not _valid_user_preference(name, value)
+            or name == "nickname"
+            or type(authorization_source) is not AuthorizationSource
+        ):
+            if type(action) is AdminAction and action in {AdminAction.REINFORCE_USER, AdminAction.DISABLE_USER} and type(authorization_source) is AuthorizationSource:
+                self.record_admin_audit(action, AdminTarget.USER_PREFERENCE, AdminResult.REJECTED, authorization_source)
+            return AdminResult.REJECTED
+        current = _safe_time(now)
+        try:
+            with self._connect() as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                row = connection.execute(
+                    "SELECT enabled, pinned FROM user_preference_signals "
+                    "WHERE speaker_key=? AND preference_name=? AND preference_value=?",
+                    (speaker_key, name, value),
+                ).fetchone()
+                if row is None:
+                    result, changed = AdminResult.NOT_FOUND, False
+                else:
+                    enabled = action is AdminAction.REINFORCE_USER
+                    prior_control = connection.execute(
+                        "SELECT preference_value, enabled, pinned FROM user_preference_controls "
+                        "WHERE speaker_key=? AND preference_name=?",
+                        (speaker_key, name),
+                    ).fetchone()
+                    desired = (value, int(enabled), int(enabled))
+                    changed = (
+                        prior_control is None
+                        or (str(prior_control[0]), int(prior_control[1]), int(prior_control[2])) != desired
+                        or (int(row[0]), int(row[1])) != (int(enabled), int(enabled))
+                    )
+                    connection.execute(
+                        "INSERT INTO user_preference_controls(speaker_key, preference_name, preference_value, enabled, pinned, first_seen, last_seen) "
+                        "VALUES(?, ?, ?, ?, ?, ?, ?) ON CONFLICT(speaker_key, preference_name) DO UPDATE SET "
+                        "preference_value=excluded.preference_value, enabled=excluded.enabled, pinned=excluded.pinned, last_seen=excluded.last_seen",
+                        (speaker_key, name, value, int(enabled), int(enabled), current, current),
+                    )
+                    connection.execute(
+                        "UPDATE user_preference_signals SET enabled=?, pinned=? WHERE speaker_key=? AND preference_name=? AND preference_value=?",
+                        (int(enabled), int(enabled), speaker_key, name, value),
+                    )
+                    result = AdminResult.SUCCESS
+                self._append_audit(connection, action, AdminTarget.USER_PREFERENCE, result, authorization_source, changed, 1 if changed else 0, now)
+                connection.execute("COMMIT")
+            return result
+        except Exception:
+            return AdminResult.ERROR
+
+    def audit_events(self, *, limit: int = 32) -> tuple[AuditEvent, ...]:
+        return self._audit_events(limit=limit, readonly=False)
+
+    def audit_events_read_only(self, *, limit: int = 32) -> tuple[AuditEvent, ...]:
+        return self._audit_events(limit=limit, readonly=True)
+
+    def _audit_events(self, *, limit: int, readonly: bool) -> tuple[AuditEvent, ...]:
+        bounded = max(0, min(64, limit if type(limit) is int else 32))
+        try:
+            connect = self._connect_readonly if readonly else self._connect
+            with connect() as connection:
+                rows = connection.execute(
+                    "SELECT sequence, action, target, result, authorization_source, changed, delta_count, day_bucket "
+                    "FROM admin_audit ORDER BY sequence DESC LIMIT ?", (bounded,),
+                ).fetchall()
+            return tuple(AuditEvent(int(row[0]), AdminAction(row[1]), AdminTarget(row[2]), AdminResult(row[3]),
+                                    AuthorizationSource(row[4]), bool(row[5]), int(row[6]), int(row[7])) for row in rows)
+        except Exception:
+            return ()
+
+    def user_admin_counts_read_only(self, *, now: float | None = None) -> dict[str, int]:
+        current = _safe_time(now)
+        try:
+            with self._connect_readonly() as connection:
+                rows = connection.execute(
+                    "SELECT speaker_key, last_seen FROM user_profiles ORDER BY speaker_key LIMIT ?",
+                    (self._policy.max_user_profiles,),
+                ).fetchall()
+        except Exception:
+            return {"count": 0, "qualified": 0, "fresh": 0, "stale": 0, "expired": 0}
+        fresh = stale = expired = qualified = 0
+        for raw_key, raw_last_seen in rows:
+            age_days = max(
+                0.0,
+                (current - min(current, _safe_time(raw_last_seen, fallback=current))) / 86400.0,
+            )
+            if age_days > self._policy.user_expiry_days:
+                expired += 1
+            elif age_days > self._policy.user_half_life_days:
+                stale += 1
+            else:
+                fresh += 1
+            profile = self.load_user_profile_read_only(speaker_key=str(raw_key), now=current)
+            if profile.qualified_count:
+                qualified += 1
+        return {
+            "count": len(rows),
+            "qualified": qualified,
+            "fresh": fresh,
+            "stale": stale,
+            "expired": expired,
+        }
+
+    def record_admin_audit(
+        self,
+        action: AdminAction,
+        target: AdminTarget,
+        result: AdminResult,
+        authorization_source: AuthorizationSource,
+        *,
+        changed: bool = False,
+        delta_count: int = 0,
+        now: float | None = None,
+    ) -> bool:
+        if any((type(action) is not AdminAction, type(target) is not AdminTarget,
+                type(result) is not AdminResult, type(authorization_source) is not AuthorizationSource,
+                type(changed) is not bool, type(delta_count) is not int)):
+            return False
+        try:
+            with self._connect() as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                self._append_audit(connection, action, target, result, authorization_source, changed, delta_count, now)
+                connection.execute("COMMIT")
+            return True
+        except Exception:
+            return False
+
+    @staticmethod
+    def _append_audit(
+        connection: sqlite3.Connection,
+        action: AdminAction,
+        target: AdminTarget,
+        result: AdminResult,
+        authorization_source: AuthorizationSource,
+        changed: bool,
+        delta_count: int,
+        now: float | None,
+    ) -> None:
+        day = int(_safe_time(now) // 86400)
+        connection.execute(
+            "INSERT INTO admin_audit(action, target, result, authorization_source, changed, delta_count, day_bucket) VALUES(?, ?, ?, ?, ?, ?, ?)",
+            (action.value, target.value, result.value, authorization_source.value, int(changed), max(-10000, min(10000, delta_count)), day),
+        )
+        connection.execute(
+            "DELETE FROM admin_audit WHERE sequence NOT IN (SELECT sequence FROM admin_audit ORDER BY sequence DESC LIMIT ?)",
+            (MAX_AUDIT_EVENTS,),
+        )
+
+    def export_configuration(
+        self,
+        *,
+        group_mode: LearningMode,
+        user_mode: LearningMode,
+        feedback_mode: FeedbackMode,
+        authorization_source: AuthorizationSource,
+        persona_configured: bool = False,
+        persona_size: PersonaSizeBand = PersonaSizeBand.EMPTY,
+        now: float | None = None,
+    ) -> NonContentExport | None:
+        if (type(group_mode) is not LearningMode or type(user_mode) is not LearningMode
+                or type(feedback_mode) is not FeedbackMode or type(authorization_source) is not AuthorizationSource):
+            return None
+        try:
+            with self._connect() as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                features_rows = connection.execute(
+                    "SELECT feature_name, feature_value, enabled, pinned, sample_count FROM aggregate_signals "
+                    "WHERE (pinned=1 OR enabled=0) ORDER BY feature_name, feature_value LIMIT 64"
+                ).fetchall()
+                user_rows = connection.execute(
+                    "SELECT speaker_key, preference_name, preference_value, enabled, pinned FROM user_preference_controls "
+                    "WHERE preference_name!='nickname' ORDER BY speaker_key, preference_name LIMIT 256"
+                ).fetchall()
+                owners = {owner: f"u{index + 1}" for index, owner in enumerate(sorted({str(row[0]) for row in user_rows}))}
+                features = tuple(
+                    ExportFeature(str(row[0]), str(row[1]), pinned=bool(row[3]), disabled=not bool(row[2]),
+                                  weight=(
+                                      WeightBand.WEAK
+                                      if int(row[4] or 0) < self._policy.min_samples
+                                      else WeightBand.STRONG
+                                      if int(row[4] or 0) >= self._policy.min_samples * 2
+                                      else WeightBand.NORMAL
+                                  ))
+                    for row in features_rows if str(row[0]) in FEATURE_VALUES and str(row[1]) in FEATURE_VALUES[str(row[0])]
+                )
+                users = tuple(
+                    ExportUserPreference(owners[str(row[0])], str(row[1]), str(row[2]), pinned=bool(row[4]), disabled=not bool(row[3]))
+                    for row in user_rows if str(row[1]) in USER_PREFERENCE_VALUES and str(row[2]) in USER_PREFERENCE_VALUES[str(row[1])]
+                )
+                payload = json.dumps({
+                    "version": 1,
+                    "owners": [[slot, owner] for owner, slot in sorted(owners.items())],
+                    "features": [[item.name, item.value, item.pinned, item.disabled, item.weight.value] for item in features],
+                    "users": [[item.slot, item.name, item.value, item.pinned, item.disabled] for item in users],
+                    "modes": [group_mode.value, user_mode.value, feedback_mode.value],
+                }, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
+                identity_payload = json.dumps({
+                    "configuration": json.loads(payload),
+                    "persona_configured": bool(persona_configured),
+                    "persona_size": (
+                        persona_size.value
+                        if type(persona_size) is PersonaSizeBand
+                        else PersonaSizeBand.EMPTY.value
+                    ),
+                }, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
+                snapshot_id = hashlib.sha256(
+                    os.fspath(self._path.absolute()).encode("utf-8", "surrogatepass")
+                    + b"\0"
+                    + identity_payload.encode("ascii")
+                ).hexdigest()[:32]
+                export = NonContentExport(
+                    group_mode=group_mode, user_mode=user_mode, feedback_mode=feedback_mode,
+                    features=features, users=users, persona_configured=bool(persona_configured),
+                    persona_size=persona_size if type(persona_size) is PersonaSizeBand else PersonaSizeBand.EMPTY,
+                    snapshot_id=snapshot_id,
+                )
+                connection.execute("DELETE FROM admin_snapshots WHERE snapshot_id=?", (snapshot_id,))
+                connection.execute(
+                    "INSERT INTO admin_snapshots(snapshot_id, digest, payload, day_bucket) VALUES(?, ?, ?, ?)",
+                    (snapshot_id, export.digest(), payload, int(_safe_time(now) // 86400)),
+                )
+                connection.execute(
+                    "DELETE FROM admin_snapshots WHERE rowid NOT IN "
+                    "(SELECT rowid FROM admin_snapshots ORDER BY rowid DESC LIMIT 8)"
+                )
+                self._append_audit(connection, AdminAction.EXPORT, AdminTarget.CONFIGURATION,
+                                   AdminResult.SUCCESS, authorization_source, True,
+                                   len(features) + len(users), now)
+                connection.execute("COMMIT")
+            return export
+        except Exception:
+            return None
+
+    def restore_configuration(
+        self,
+        export: NonContentExport,
+        *,
+        authorization_source: AuthorizationSource,
+        now: float | None = None,
+    ) -> AdminResult:
+        if type(export) is not NonContentExport or not export.snapshot_id or type(authorization_source) is not AuthorizationSource:
+            if type(authorization_source) is AuthorizationSource:
+                self.record_admin_audit(AdminAction.RESTORE, AdminTarget.CONFIGURATION, AdminResult.REJECTED, authorization_source)
+            return AdminResult.REJECTED
+        try:
+            with self._connect() as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                row = connection.execute(
+                    "SELECT digest, payload FROM admin_snapshots WHERE snapshot_id=?", (export.snapshot_id,),
+                ).fetchone()
+                if row is None or str(row[0]) != export.digest():
+                    self._append_audit(connection, AdminAction.RESTORE, AdminTarget.CONFIGURATION,
+                                       AdminResult.NOT_FOUND, authorization_source, False, 0, now)
+                    connection.execute("COMMIT")
+                    return AdminResult.NOT_FOUND
+                raw_payload = str(row[1])
+                if len(raw_payload) > 128_000:
+                    connection.execute("ROLLBACK")
+                    return AdminResult.REJECTED
+                payload = json.loads(raw_payload)
+                if type(payload) is not dict or set(payload) != {"version", "owners", "features", "users", "modes"} or payload.get("version") != 1:
+                    connection.execute("ROLLBACK")
+                    return AdminResult.REJECTED
+                expected_features = [
+                    [item.name, item.value, item.pinned, item.disabled, item.weight.value]
+                    for item in export.features
+                ]
+                expected_users = [
+                    [item.slot, item.name, item.value, item.pinned, item.disabled]
+                    for item in export.users
+                ]
+                expected_modes = [export.group_mode.value, export.user_mode.value, export.feedback_mode.value]
+                if (
+                    payload.get("features") != expected_features
+                    or payload.get("users") != expected_users
+                    or payload.get("modes") != expected_modes
+                    or type(payload.get("owners")) is not list
+                    or len(payload["owners"]) > 256
+                ):
+                    connection.execute("ROLLBACK")
+                    return AdminResult.REJECTED
+                owners: dict[str, str] = {}
+                for item in payload["owners"]:
+                    if (
+                        type(item) is not list
+                        or len(item) != 2
+                        or type(item[0]) is not str
+                        or item[0] in owners
+                        or not _valid_speaker_key(item[1])
+                    ):
+                        connection.execute("ROLLBACK")
+                        return AdminResult.REJECTED
+                    owners[item[0]] = item[1]
+                self._store_pre_restore_snapshot(connection, now)
+                for target, mode in ((AdminTarget.GROUP_MODE, export.group_mode), (AdminTarget.USER_MODE, export.user_mode), (AdminTarget.FEEDBACK_MODE, export.feedback_mode)):
+                    connection.execute(
+                        "INSERT INTO admin_modes(target, mode) VALUES(?, ?) ON CONFLICT(target) DO UPDATE SET mode=excluded.mode",
+                        (target.value, mode.value),
+                    )
+                connection.execute(
+                    "UPDATE aggregate_signals SET enabled=1, pinned=0 WHERE feature_name IN (%s)"
+                    % ",".join("?" for _ in FEATURE_VALUES),
+                    tuple(FEATURE_VALUES),
+                )
+                for item in export.features:
+                    current = _safe_time(now)
+                    sample_count = _sample_count_for_weight(item.weight, self._policy)
+                    connection.execute(
+                        """
+                        INSERT INTO aggregate_signals(
+                            feature_name, feature_value, sample_count, legacy_sample_count,
+                            first_seen, last_seen, source, enabled, pinned
+                        ) VALUES(?, ?, ?, 0, ?, ?, 'manual', ?, ?)
+                        ON CONFLICT(feature_name, feature_value) DO UPDATE SET
+                            sample_count=excluded.sample_count,
+                            enabled=excluded.enabled,
+                            pinned=excluded.pinned
+                        """,
+                        (
+                            item.name,
+                            item.value,
+                            sample_count,
+                            current,
+                            current,
+                            int(not item.disabled),
+                            int(item.pinned and not item.disabled),
+                        ),
+                    )
+                connection.execute("DELETE FROM user_preference_controls WHERE preference_name!='nickname'")
+                for item in export.users:
+                    key = owners.get(item.slot)
+                    if not key:
+                        raise ValueError("invalid snapshot binding")
+                    connection.execute(
+                        "INSERT INTO user_preference_controls(speaker_key, preference_name, preference_value, enabled, pinned, first_seen, last_seen) "
+                        "VALUES(?, ?, ?, ?, ?, ?, ?)",
+                        (key, item.name, item.value, int(not item.disabled), int(item.pinned and not item.disabled), _safe_time(now), _safe_time(now)),
+                    )
+                self._append_audit(connection, AdminAction.RESTORE, AdminTarget.CONFIGURATION, AdminResult.SUCCESS,
+                                   authorization_source, True, len(export.features) + len(export.users), now)
+                connection.execute("COMMIT")
+            return AdminResult.SUCCESS
+        except Exception:
+            return AdminResult.ERROR
+
+    def _store_pre_restore_snapshot(self, connection: sqlite3.Connection, now: float | None) -> None:
+        mode_rows = connection.execute("SELECT target, mode FROM admin_modes ORDER BY target").fetchall()
+        feature_rows = connection.execute(
+            "SELECT feature_name, feature_value, enabled, pinned FROM aggregate_signals "
+            "WHERE pinned=1 OR enabled=0 ORDER BY feature_name, feature_value LIMIT 64"
+        ).fetchall()
+        user_rows = connection.execute(
+            "SELECT speaker_key, preference_name, preference_value, enabled, pinned FROM user_preference_controls "
+            "WHERE preference_name!='nickname' ORDER BY speaker_key, preference_name LIMIT 256"
+        ).fetchall()
+        payload = json.dumps({
+            "version": 1,
+            "kind": "pre_restore",
+            "modes": [[str(row[0]), str(row[1])] for row in mode_rows],
+            "features": [[str(row[0]), str(row[1]), bool(row[2]), bool(row[3])] for row in feature_rows],
+            "users": [[str(row[0]), str(row[1]), str(row[2]), bool(row[3]), bool(row[4])] for row in user_rows],
+        }, ensure_ascii=True, sort_keys=True, separators=(",", ":"))
+        snapshot_id = os.urandom(16).hex()
+        digest = hashlib.sha256(payload.encode("ascii")).hexdigest()
+        connection.execute(
+            "INSERT INTO admin_snapshots(snapshot_id, digest, payload, day_bucket) VALUES(?, ?, ?, ?)",
+            (snapshot_id, digest, payload, int(_safe_time(now) // 86400)),
+        )
+        connection.execute(
+            "DELETE FROM admin_snapshots WHERE snapshot_id NOT IN "
+            "(SELECT snapshot_id FROM admin_snapshots ORDER BY rowid DESC LIMIT 8)"
+        )
+
+    def reset_admin_scope(
+        self,
+        target: AdminTarget,
+        *,
+        speaker_key: str = "",
+        authorization_source: AuthorizationSource,
+        now: float | None = None,
+    ) -> AdminResult:
+        if target not in {AdminTarget.GROUP_AUTOMATIC, AdminTarget.USER_PROFILE, AdminTarget.FEEDBACK, AdminTarget.ALL_LEARNED}:
+            return AdminResult.REJECTED
+        if target is AdminTarget.USER_PROFILE and not _valid_speaker_key(speaker_key):
+            if type(authorization_source) is AuthorizationSource:
+                self.record_admin_audit(AdminAction.RESET, target, AdminResult.REJECTED, authorization_source)
+            return AdminResult.REJECTED
+        try:
+            with self._connect() as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                before = connection.total_changes
+                if target in {AdminTarget.GROUP_AUTOMATIC, AdminTarget.ALL_LEARNED}:
+                    connection.execute("DELETE FROM signal_speakers")
+                    connection.execute("DELETE FROM aggregate_signals WHERE pinned=0 AND source!='manual'")
+                if target is AdminTarget.USER_PROFILE:
+                    connection.execute("DELETE FROM user_profiles WHERE speaker_key=?", (speaker_key,))
+                    connection.execute("DELETE FROM feedback_aggregates WHERE target='user' AND owner_key=?", (speaker_key,))
+                elif target is AdminTarget.ALL_LEARNED:
+                    connection.execute("DELETE FROM user_preference_signals")
+                    connection.execute("DELETE FROM user_profiles WHERE speaker_key NOT IN (SELECT speaker_key FROM user_preference_controls)")
+                if target in {AdminTarget.FEEDBACK, AdminTarget.ALL_LEARNED}:
+                    connection.execute("DELETE FROM feedback_speakers")
+                    connection.execute("DELETE FROM feedback_aggregates")
+                    connection.execute("DELETE FROM feedback_events")
+                delta = max(0, connection.total_changes - before)
+                self._append_audit(connection, AdminAction.RESET, target, AdminResult.SUCCESS, authorization_source, bool(delta), -min(10000, delta), now)
+                connection.execute("COMMIT")
+            return AdminResult.SUCCESS
+        except Exception:
+            return AdminResult.ERROR
+
+    def migration_state(self) -> MigrationState:
+        try:
+            with self._connect() as connection:
+                version = int(connection.execute("PRAGMA user_version").fetchone()[0])
+            return MigrationState.READY if version == SCHEMA_VERSION else MigrationState.NEEDS_RETRY
+        except sqlite3.DatabaseError:
+            return MigrationState.CORRUPT
+        except Exception:
+            return MigrationState.NEEDS_RETRY
+
+    def migration_state_read_only(self) -> MigrationState:
+        try:
+            if not self._path.exists() and not self._path.is_symlink():
+                return MigrationState.MISSING
+            with self._connect_readonly():
+                return MigrationState.READY
+        except sqlite3.DatabaseError:
+            try:
+                if not _safe_storage_path(self._directory) or not _safe_database_target(self._path):
+                    return MigrationState.CORRUPT
+                connection = sqlite3.connect(
+                    f"file:{quote(self._path.resolve().as_posix(), safe='/')}?mode=ro&immutable=1",
+                    uri=True,
+                    timeout=3.0,
+                    isolation_level=None,
+                )
+                try:
+                    version = int(connection.execute("PRAGMA user_version").fetchone()[0])
+                finally:
+                    connection.close()
+                return MigrationState.FUTURE if version > SCHEMA_VERSION else MigrationState.NEEDS_RETRY
+            except Exception:
+                return MigrationState.CORRUPT
+        except Exception:
+            return MigrationState.NEEDS_RETRY
+
     def set_token_control(self, control: TokenControl, *, now: float | None = None) -> bool:
         return self._set_token_control(control, now=now, source="manual")
 
@@ -1721,6 +2454,14 @@ def _repair_bucket(value: int) -> str:
     return "high"
 
 
+def _sample_count_for_weight(weight: WeightBand, policy: StyleLearningPolicy) -> int:
+    if weight is WeightBand.WEAK:
+        return max(0, policy.min_samples - 1)
+    if weight is WeightBand.STRONG:
+        return min(policy.max_sample_count, max(policy.min_samples, policy.min_samples * 2))
+    return min(policy.max_sample_count, policy.min_samples)
+
+
 def _require_exact_table_columns(
     connection: sqlite3.Connection,
     expected: dict[str, tuple[str, ...]],
@@ -1731,6 +2472,28 @@ def _require_exact_table_columns(
             raise sqlite3.DatabaseError("invalid schema")
 
 
+def _require_no_views_or_triggers(connection: sqlite3.Connection) -> None:
+    row = connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type IN ('view', 'trigger') LIMIT 1"
+    ).fetchone()
+    if row is not None:
+        raise sqlite3.DatabaseError("invalid schema")
+
+
+def _require_exact_table_shapes(
+    connection: sqlite3.Connection,
+    expected: dict[str, tuple[tuple[str, str, int, int], ...]],
+) -> None:
+    for table, shape in expected.items():
+        rows = connection.execute(f'PRAGMA table_info("{table}")').fetchall()
+        actual = tuple(
+            (str(row[1]), str(row[2]).upper(), int(row[3]), int(row[5]))
+            for row in rows
+        )
+        if actual != shape:
+            raise sqlite3.DatabaseError("invalid schema")
+
+
 def _require_safe_schema_meta(connection: sqlite3.Connection) -> None:
     rows = connection.execute("SELECT key, value FROM schema_meta").fetchall()
     if len(rows) > 4:
@@ -1738,7 +2501,7 @@ def _require_safe_schema_meta(connection: sqlite3.Connection) -> None:
     for raw_key, raw_value in rows:
         if type(raw_key) is not str or type(raw_value) is not str:
             raise sqlite3.DatabaseError("invalid schema")
-        if raw_key == "schema_version" and raw_value in {"0", "1", "2", "3"}:
+        if raw_key == "schema_version" and raw_value in {"0", "1", "2", "3", "4"}:
             continue
         if raw_key == "legacy_v1_digest" and len(raw_value) == 64 and all(char in "0123456789abcdef" for char in raw_value):
             continue

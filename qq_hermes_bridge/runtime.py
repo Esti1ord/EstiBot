@@ -24,15 +24,17 @@ from contextvars import ContextVar
 from datetime import datetime
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse
-from pydantic import BaseModel
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
+from pydantic import BaseModel, ConfigDict, Field
 
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, proactive, profiles, prompt_envelope, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, search_config, search_reply, self_learning, session_rhythm, style_learning, text_utils, user_controls, vision
+from qq_hermes_bridge import admin_memory, admin_view, app_helpers, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, persona_service, proactive, profiles, prompt_envelope, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, search_config, search_reply, self_learning, session_rhythm, style_learning, style_preview, text_utils, user_controls, vision
 from qq_hermes_bridge.search import contracts as search_v2_contracts
 from qq_hermes_bridge.search import runtime as search_v2_runtime
 from qq_hermes_bridge.search import stack as search_v2_stack
@@ -294,6 +296,13 @@ STYLE_LEARNING_SERVICE = style_learning.GroupStyleLearningService(
     group_feedback_modes=FEEDBACK_LEARNING_MODE_BY_GROUP,
     feedback_policy=FEEDBACK_LEARNING_POLICY,
 )
+PERSONA_ADMIN_SERVICE = persona_service.PersonaService(
+    GROUP_CONFIG_DIR,
+    path_overrides={TARGET_GROUP_ID: PERSONA_FILE},
+)
+ADMIN_OPERATION_TIMEOUT_SECONDS = 5.0
+ADMIN_OPERATION_MAX_TASKS = 8
+_admin_operation_tasks: set[asyncio.Task] = set()
 STYLE_LEARNING_MAX_PENDING_TASKS = max(1, min(256, _style_learning_env_int("STYLE_LEARNING_MAX_PENDING_TASKS", 32)))
 STYLE_LEARNING_OPERATION_TIMEOUT_SECONDS = max(
     0.25,
@@ -6022,10 +6031,59 @@ async def app_lifespan(app: FastAPI):
     finally:
         await wait_feedback_learning_tasks()
         await wait_style_learning_tasks()
+        if _admin_operation_tasks:
+            done, pending = await asyncio.wait(tuple(_admin_operation_tasks), timeout=ADMIN_OPERATION_TIMEOUT_SECONDS)
+            for task in pending:
+                task.cancel()
         close_text_http_client()
 
 
 app = FastAPI(title="QQ Bot Bridge", lifespan=app_lifespan)
+
+
+class _DuplicateAdminField(ValueError):
+    pass
+
+
+def _reject_duplicate_admin_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        if type(key) is not str or key in result:
+            raise _DuplicateAdminField("invalid admin request")
+        result[key] = value
+    return result
+
+
+@app.middleware("http")
+async def content_safe_admin_body_guard(req: Request, call_next):
+    path = str(getattr(getattr(req, "url", None), "path", "") or "")
+    guarded = (
+        path.startswith("/admin/style-learning/")
+        or path == "/admin/persona"
+        or path.startswith("/admin/persona/")
+    )
+    if guarded:
+        try:
+            require_admin_access(req)
+        except HTTPException:
+            return JSONResponse(status_code=403, content={"detail": "admin endpoint is local-only"})
+    if guarded and str(getattr(req, "method", "")).upper() in {"POST", "PUT", "PATCH"}:
+        try:
+            body = await req.body()
+            if len(body) > 128_000:
+                raise _DuplicateAdminField("invalid admin request")
+            json.loads(body, object_pairs_hook=_reject_duplicate_admin_fields)
+        except Exception:
+            return JSONResponse(status_code=422, content={"detail": "invalid_admin_request"})
+    return await call_next(req)
+
+
+@app.exception_handler(RequestValidationError)
+async def content_safe_validation_error(req: Request, exc: RequestValidationError):
+    path = str(getattr(getattr(req, "url", None), "path", "") or "")
+    if path.startswith("/admin/"):
+        return JSONResponse(status_code=422, content={"detail": "invalid_admin_request"})
+    return await request_validation_exception_handler(req, exc)
 
 
 _last_reply_at = 0.0
@@ -6070,6 +6128,170 @@ def admin_request_is_allowed(req: Request) -> bool:
 def require_admin_access(req: Request) -> None:
     if not admin_request_is_allowed(req):
         raise HTTPException(status_code=403, detail="admin endpoint is local-only")
+
+
+_admin_group_thread_locks: dict[int, threading.Lock] = {}
+_admin_group_thread_locks_guard = threading.Lock()
+
+
+def _admin_authorization_source(req: Request) -> style_learning.AuthorizationSource:
+    headers = getattr(req, "headers", {})
+    if bool(BRIDGE_INBOUND_TOKEN) and app_helpers.request_is_authorized(headers, BRIDGE_INBOUND_TOKEN):
+        return style_learning.AuthorizationSource.TOKEN
+    return style_learning.AuthorizationSource.LOCAL
+
+
+def _phase9_group_id(value: object) -> int:
+    if type(value) is not int or value not in ALLOWED_GROUP_IDS:
+        raise HTTPException(status_code=404, detail="unsupported_group")
+    return value
+
+
+def _admin_thread_lock(group_id: int) -> threading.Lock:
+    with _admin_group_thread_locks_guard:
+        lock = _admin_group_thread_locks.get(group_id)
+        if lock is None:
+            lock = threading.Lock()
+            _admin_group_thread_locks[group_id] = lock
+        return lock
+
+
+async def _run_phase9_operation(group_id: int, callback, *, on_complete=None) -> tuple[str, Any]:
+    if len(_admin_operation_tasks) >= ADMIN_OPERATION_MAX_TASKS:
+        return "busy", None
+    lock = _admin_thread_lock(group_id)
+
+    def guarded():
+        with lock:
+            return callback()
+
+    task = asyncio.create_task(asyncio.to_thread(guarded))
+    _admin_operation_tasks.add(task)
+    completion_applied = False
+
+    def apply_completion(value: object) -> None:
+        nonlocal completion_applied
+        if completion_applied or on_complete is None:
+            return
+        completion_applied = True
+        on_complete(value)
+
+    def completed(done: asyncio.Task) -> None:
+        _admin_operation_tasks.discard(done)
+        if on_complete is None or done.cancelled():
+            return
+        try:
+            value = done.result()
+            apply_completion(value)
+        except BaseException:
+            return
+
+    task.add_done_callback(completed)
+    try:
+        value = await asyncio.wait_for(asyncio.shield(task), timeout=ADMIN_OPERATION_TIMEOUT_SECONDS)
+        try:
+            apply_completion(value)
+        except BaseException:
+            pass
+        return "ok", value
+    except asyncio.TimeoutError:
+        return "timeout", None
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        return "error", None
+
+
+def _invalidate_group_style_caches(group_id: int) -> None:
+    _invalidate_group_style_card_cache(group_id)
+    _invalidate_group_user_style_caches(group_id)
+
+
+def _invalidate_group_user_style_caches(group_id: int) -> None:
+    for cache_key in tuple(key for key in _user_style_card_cache if key[0] == group_id):
+        _invalidate_user_style_cache(group_id, cache_key[1])
+
+
+def _invalidate_group_style_card_cache(group_id: int) -> None:
+    _style_learning_card_cache.pop(group_id, None)
+    _style_learning_card_cached_at.pop(group_id, None)
+    _style_learning_dirty_groups.discard(group_id)
+
+
+def _phase9_group_mutation_completed(group_id: int, value: object) -> None:
+    if value is style_learning.AdminResult.SUCCESS:
+        _invalidate_group_style_caches(group_id)
+
+
+def _phase9_mode_completed(
+    group_id: int,
+    target: style_learning.AdminTarget,
+    value: object,
+) -> None:
+    if value is not style_learning.AdminResult.SUCCESS:
+        return
+    if target is style_learning.AdminTarget.GROUP_MODE:
+        _invalidate_group_style_card_cache(group_id)
+    elif target is style_learning.AdminTarget.USER_MODE:
+        _invalidate_group_user_style_caches(group_id)
+
+
+def _phase9_user_mutation_completed(group_id: int, speaker_key: str, value: object) -> None:
+    if value is style_learning.AdminResult.SUCCESS:
+        _invalidate_user_style_cache(group_id, speaker_key)
+
+
+def _phase9_reset_completed(
+    group_id: int,
+    target: style_learning.AdminTarget,
+    value: object,
+    *,
+    speaker_key: str = "",
+) -> None:
+    if value is not style_learning.AdminResult.SUCCESS:
+        return
+    if target in {style_learning.AdminTarget.FEEDBACK, style_learning.AdminTarget.ALL_LEARNED}:
+        group_key = feedback_opaque_key(group_id, "group")
+        PENDING_FEEDBACK_TRACKER.reset_group(group_key)
+        BOT_ORIGIN_LEDGER.reset_group(group_key)
+    if target is style_learning.AdminTarget.ALL_LEARNED:
+        SESSION_RHYTHM_TRACKER.reset(session_rhythm_group_key(group_id))
+    if target is style_learning.AdminTarget.GROUP_AUTOMATIC:
+        _invalidate_group_style_card_cache(group_id)
+    elif target is style_learning.AdminTarget.USER_PROFILE:
+        _invalidate_user_style_cache(group_id, speaker_key)
+    elif target in {style_learning.AdminTarget.FEEDBACK, style_learning.AdminTarget.ALL_LEARNED}:
+        _invalidate_group_style_caches(group_id)
+
+
+def _phase9_preview_cached_cards(
+    group_id: int,
+    speaker_key: str,
+) -> tuple[style_learning.StyleCard | None, style_learning.UserStyleCard | None]:
+    current = time.monotonic()
+    group_card = None
+    cached_at = _style_learning_card_cached_at.get(group_id)
+    candidate = _style_learning_card_cache.get(group_id)
+    if (
+        type(cached_at) in {int, float}
+        and current - float(cached_at) <= STYLE_LEARNING_CARD_CACHE_SECONDS
+        and type(candidate) is style_learning.StyleCard
+        and candidate.active
+    ):
+        group_card = candidate
+    user_card = None
+    cache_key = (group_id, speaker_key)
+    user_cached_at = _user_style_card_cached_at.get(cache_key)
+    user_candidate = _user_style_card_cache.get(cache_key)
+    if (
+        speaker_key
+        and type(user_cached_at) in {int, float}
+        and current - float(user_cached_at) <= STYLE_LEARNING_CARD_CACHE_SECONDS
+        and type(user_candidate) is style_learning.UserStyleCard
+        and user_candidate.active
+    ):
+        user_card = user_candidate
+    return group_card, user_card
 
 
 def _admin_reply_queue_size_raw(group_id: int, kind: str) -> int:
@@ -6693,6 +6915,106 @@ class AdminFeedbackRequest(BaseModel):
     user_id: int | None = None
 
 
+class _StrictAdminModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}(content_hidden=True)"
+
+    def __str__(self) -> str:
+        return self.__repr__()
+
+
+class AdminModeRequest(_StrictAdminModel):
+    group_id: int
+    target: Literal["group_mode", "user_mode", "feedback_mode"]
+    mode: Literal["disabled", "observe", "inject", "apply"]
+
+
+class AdminFeatureRequest(_StrictAdminModel):
+    group_id: int
+    action: Literal["pin", "weaken", "disable"]
+    name: str = Field(min_length=1, max_length=40)
+    value: str = Field(min_length=1, max_length=40)
+    step: int = Field(default=1, ge=1, le=10)
+
+
+class AdminUserPreferenceRequest(_StrictAdminModel):
+    group_id: int
+    action: Literal["reinforce_user", "disable_user"]
+    user_id: int
+    name: str = Field(min_length=1, max_length=40)
+    value: str = Field(min_length=1, max_length=40)
+
+
+class AdminLearnedResetRequest(_StrictAdminModel):
+    group_id: int
+    scope: Literal["group_automatic", "user_profile", "feedback", "session", "all_learned"]
+    user_id: int | None = None
+
+
+class AdminExportFeatureModel(_StrictAdminModel):
+    name: str = Field(min_length=1, max_length=40)
+    value: str = Field(min_length=1, max_length=40)
+    pinned: bool
+    disabled: bool
+    weight: Literal["weak", "normal", "strong"]
+
+
+class AdminExportUserModel(_StrictAdminModel):
+    slot: str = Field(pattern=r"^u[1-9][0-9]{0,5}$", max_length=7)
+    name: str = Field(min_length=1, max_length=40)
+    value: str = Field(min_length=1, max_length=40)
+    pinned: bool
+    disabled: bool
+
+
+class AdminRestoreRequest(_StrictAdminModel):
+    group_id: int
+    version: Literal[1]
+    group_mode: Literal["disabled", "observe", "inject"]
+    user_mode: Literal["disabled", "observe", "inject"]
+    feedback_mode: Literal["disabled", "observe", "apply"]
+    features: list[AdminExportFeatureModel] = Field(max_length=64)
+    users: list[AdminExportUserModel] = Field(max_length=256)
+    persona_configured: bool
+    persona_size: Literal["empty", "short", "medium", "long"]
+    snapshot_id: str = Field(pattern=r"^[0-9a-f]{32}$", min_length=32, max_length=32)
+
+
+class AdminPersonaReplaceRequest(_StrictAdminModel):
+    group_id: int
+    text: str = Field(min_length=1, max_length=4000)
+
+
+class AdminPersonaResetRequest(_StrictAdminModel):
+    group_id: int
+
+
+class AdminPreviewRequest(_StrictAdminModel):
+    group_id: int
+    current_text: str = Field(min_length=1, max_length=600)
+    quoted: bool = False
+    reply_to_bot: bool = False
+    explicit_group_address: bool = False
+    searched: bool = False
+    uncertain: bool = False
+    proactive: bool = False
+    insertion_point: bool = True
+    sensitive: bool = False
+    user_id: int | None = None
+    compiler: Literal["social_v2", "envelope", "legacy"] = "social_v2"
+
+
+for _phase9_model in (
+    AdminModeRequest, AdminFeatureRequest, AdminUserPreferenceRequest,
+    AdminLearnedResetRequest, AdminExportFeatureModel, AdminExportUserModel,
+    AdminRestoreRequest, AdminPersonaReplaceRequest, AdminPersonaResetRequest,
+    AdminPreviewRequest,
+):
+    _phase9_model.model_rebuild(_types_namespace=globals())
+
+
 def _admin_memory_group_id(group_id: int | None) -> int:
     return admin_memory.group_id_or_default(group_id, target_group_id=TARGET_GROUP_ID)
 
@@ -6964,6 +7286,359 @@ async def admin_user_style_override(req: Request, payload: AdminUserStyleOverrid
         "pinned": bool(payload.pinned),
         "content_hidden": True,
     }
+
+
+@app.get("/admin/style-learning/summary")
+async def admin_style_summary(req: Request, group_id: int) -> dict[str, Any]:
+    require_admin_access(req)
+    gid = _phase9_group_id(group_id)
+    status, value = await _run_phase9_operation(
+        gid,
+        lambda: (
+            STYLE_LEARNING_SERVICE.admin_summary(gid),
+            PERSONA_ADMIN_SERVICE.summary(gid).to_public(),
+        ),
+    )
+    if (
+        status != "ok"
+        or type(value) is not tuple
+        or len(value) != 2
+        or type(value[0]) is not dict
+        or type(value[1]) is not dict
+    ):
+        raise HTTPException(status_code=503, detail=f"admin_{status}")
+    summary, persona = value
+    return {"ok": True, **summary, "persona": persona}
+
+
+@app.post("/admin/style-learning/mode")
+async def admin_style_mode(req: Request, payload: AdminModeRequest) -> dict[str, Any]:
+    require_admin_access(req)
+    gid = _phase9_group_id(payload.group_id)
+    source = _admin_authorization_source(req)
+    target = style_learning.AdminTarget(payload.target)
+    try:
+        mode = style_learning.FeedbackMode(payload.mode) if target is style_learning.AdminTarget.FEEDBACK_MODE else style_learning.LearningMode(payload.mode)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="invalid_mode") from exc
+    status, result = await _run_phase9_operation(
+        gid, lambda: STYLE_LEARNING_SERVICE.set_mode(gid, target=target, mode=mode, authorization_source=source),
+        on_complete=lambda value: _phase9_mode_completed(gid, target, value),
+    )
+    if status != "ok":
+        raise HTTPException(status_code=503, detail=f"admin_{status}")
+    if result is not style_learning.AdminResult.SUCCESS:
+        raise HTTPException(status_code=400, detail="mode_rejected")
+    return {"ok": True, "action": "set_mode", "target": target.value, "result": result.value, "content_hidden": True}
+
+
+@app.post("/admin/style-learning/feature")
+async def admin_style_feature(req: Request, payload: AdminFeatureRequest) -> dict[str, Any]:
+    require_admin_access(req)
+    gid = _phase9_group_id(payload.group_id)
+    action = style_learning.AdminAction(payload.action)
+    source = _admin_authorization_source(req)
+    status, result = await _run_phase9_operation(
+        gid,
+        lambda: STYLE_LEARNING_SERVICE.mutate_group_feature(
+            gid, action=action, name=payload.name, value=payload.value, step=payload.step,
+            authorization_source=source,
+        ),
+        on_complete=lambda value: (
+            _invalidate_group_style_card_cache(gid)
+            if value is style_learning.AdminResult.SUCCESS
+            else None
+        ),
+    )
+    if status != "ok":
+        raise HTTPException(status_code=503, detail=f"admin_{status}")
+    if result not in {style_learning.AdminResult.SUCCESS, style_learning.AdminResult.NOT_FOUND, style_learning.AdminResult.CONFLICT}:
+        raise HTTPException(status_code=400, detail="feature_rejected")
+    return {"ok": result is style_learning.AdminResult.SUCCESS, "action": action.value,
+            "target": "group_feature", "result": result.value, "content_hidden": True}
+
+
+@app.post("/admin/style-learning/user")
+async def admin_style_user(req: Request, payload: AdminUserPreferenceRequest) -> dict[str, Any]:
+    require_admin_access(req)
+    gid = _phase9_group_id(payload.group_id)
+    speaker_key = style_learning_speaker_key(gid, payload.user_id)
+    if not speaker_key:
+        raise HTTPException(status_code=400, detail="invalid_user")
+    action = style_learning.AdminAction(payload.action)
+    source = _admin_authorization_source(req)
+    status, result = await _run_phase9_operation(
+        gid,
+        lambda: STYLE_LEARNING_SERVICE.mutate_user_preference(
+            gid, action=action, speaker_key=speaker_key, name=payload.name, value=payload.value,
+            authorization_source=source,
+        ),
+        on_complete=lambda value: _phase9_user_mutation_completed(gid, speaker_key, value),
+    )
+    if status != "ok":
+        raise HTTPException(status_code=503, detail=f"admin_{status}")
+    return {"ok": result is style_learning.AdminResult.SUCCESS, "action": action.value,
+            "target": "user_preference", "result": result.value, "content_hidden": True}
+
+
+@app.post("/admin/style-learning/reset-v2")
+async def admin_style_reset_v2(req: Request, payload: AdminLearnedResetRequest) -> dict[str, Any]:
+    require_admin_access(req)
+    gid = _phase9_group_id(payload.group_id)
+    target = style_learning.AdminTarget(payload.scope)
+    source = _admin_authorization_source(req)
+    speaker_key = ""
+    if target is style_learning.AdminTarget.USER_PROFILE:
+        speaker_key = style_learning_speaker_key(gid, payload.user_id)
+        if not speaker_key:
+            raise HTTPException(status_code=400, detail="invalid_user")
+    if target is style_learning.AdminTarget.SESSION:
+        def reset_session() -> style_learning.AdminResult:
+            group_key = session_rhythm_group_key(gid)
+            state = SESSION_RHYTHM_TRACKER.preview_snapshot(group_key)
+            changed = bool(
+                type(state) is session_rhythm.SessionRhythmState
+                and state.observation_count
+            )
+            audited = STYLE_LEARNING_SERVICE.record_admin_audit(
+                gid, action=style_learning.AdminAction.RESET, target=target,
+                result=style_learning.AdminResult.SUCCESS,
+                authorization_source=source, changed=changed,
+                delta_count=-1 if changed else 0,
+            )
+            if not audited:
+                return style_learning.AdminResult.ERROR
+            SESSION_RHYTHM_TRACKER.reset(group_key)
+            return style_learning.AdminResult.SUCCESS
+
+        status, result = await _run_phase9_operation(
+            gid,
+            reset_session,
+            on_complete=lambda value: _phase9_reset_completed(gid, target, value),
+        )
+        if status != "ok":
+            raise HTTPException(status_code=503, detail=f"admin_{status}")
+    else:
+        status, result = await _run_phase9_operation(
+            gid,
+            lambda: STYLE_LEARNING_SERVICE.reset_admin_scope(
+                gid, target=target, speaker_key=speaker_key,
+                authorization_source=source,
+            ),
+            on_complete=lambda value: _phase9_reset_completed(
+                gid, target, value, speaker_key=speaker_key,
+            ),
+        )
+        if status != "ok":
+            raise HTTPException(status_code=503, detail=f"admin_{status}")
+    return {"ok": result is style_learning.AdminResult.SUCCESS, "action": "reset",
+            "target": target.value, "result": result.value, "content_hidden": True}
+
+
+@app.get("/admin/style-learning/export")
+async def admin_style_export(req: Request, group_id: int) -> dict[str, Any]:
+    require_admin_access(req)
+    gid = _phase9_group_id(group_id)
+    source = _admin_authorization_source(req)
+    status, export = await _run_phase9_operation(
+        gid,
+        lambda: (
+            lambda persona: STYLE_LEARNING_SERVICE.export_configuration(
+                gid, persona_configured=persona.configured, persona_size=persona.size,
+                authorization_source=source,
+            )
+        )(PERSONA_ADMIN_SERVICE.summary(gid)),
+    )
+    if status != "ok" or type(export) is not style_learning.NonContentExport:
+        raise HTTPException(status_code=503, detail=f"admin_{status}")
+    return {"ok": True, "export": export.to_public(), "content_hidden": True}
+
+
+@app.post("/admin/style-learning/restore")
+async def admin_style_restore(req: Request, payload: AdminRestoreRequest) -> dict[str, Any]:
+    require_admin_access(req)
+    gid = _phase9_group_id(payload.group_id)
+    source = _admin_authorization_source(req)
+    try:
+        export = style_learning.NonContentExport(
+            version=payload.version,
+            group_mode=style_learning.LearningMode(payload.group_mode),
+            user_mode=style_learning.LearningMode(payload.user_mode),
+            feedback_mode=style_learning.FeedbackMode(payload.feedback_mode),
+            features=tuple(style_learning.ExportFeature(
+                item.name, item.value, pinned=item.pinned, disabled=item.disabled,
+                weight=style_learning.WeightBand(item.weight),
+            ) for item in payload.features),
+            users=tuple(style_learning.ExportUserPreference(
+                item.slot, item.name, item.value, pinned=item.pinned, disabled=item.disabled,
+            ) for item in payload.users),
+            persona_configured=payload.persona_configured,
+            persona_size=style_learning.PersonaSizeBand(payload.persona_size),
+            snapshot_id=payload.snapshot_id,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="invalid_export") from exc
+    status, result = await _run_phase9_operation(
+        gid,
+        lambda: STYLE_LEARNING_SERVICE.restore_configuration(
+            gid, export, authorization_source=source,
+        ),
+        on_complete=lambda value: _phase9_group_mutation_completed(gid, value),
+    )
+    if status != "ok":
+        raise HTTPException(status_code=503, detail=f"admin_{status}")
+    if result is not style_learning.AdminResult.SUCCESS:
+        raise HTTPException(status_code=400, detail="restore_rejected")
+    return {"ok": True, "action": "restore", "target": "configuration", "result": result.value, "content_hidden": True}
+
+
+@app.post("/admin/style-learning/retry-migration")
+async def admin_style_retry_migration(req: Request, payload: AdminPersonaResetRequest) -> dict[str, Any]:
+    require_admin_access(req)
+    gid = _phase9_group_id(payload.group_id)
+    source = _admin_authorization_source(req)
+    def retry_migration():
+        state = STYLE_LEARNING_SERVICE.repository_for_group(gid).migration_state()
+        result = (
+            style_learning.AdminResult.SUCCESS
+            if state is style_learning.MigrationState.READY
+            else style_learning.AdminResult.ERROR
+        )
+        audited = STYLE_LEARNING_SERVICE.record_admin_audit(
+            gid, action=style_learning.AdminAction.RETRY_MIGRATION,
+            target=style_learning.AdminTarget.MIGRATION,
+            result=result, authorization_source=source, changed=False,
+        )
+        return state, result if audited else style_learning.AdminResult.ERROR
+
+    status, outcome = await _run_phase9_operation(gid, retry_migration)
+    if status != "ok":
+        raise HTTPException(status_code=503, detail=f"admin_{status}")
+    if type(outcome) is not tuple or len(outcome) != 2:
+        raise HTTPException(status_code=503, detail="admin_error")
+    state, result = outcome
+    return {"ok": result is style_learning.AdminResult.SUCCESS, "migration_state": state.value,
+            "result": result.value, "content_hidden": True}
+
+
+@app.get("/admin/persona")
+async def admin_persona_summary(req: Request, group_id: int) -> dict[str, Any]:
+    require_admin_access(req)
+    gid = _phase9_group_id(group_id)
+    status, summary = await _run_phase9_operation(
+        gid, lambda: PERSONA_ADMIN_SERVICE.summary(gid),
+    )
+    if status != "ok" or type(summary) is not style_learning.PersonaSummary:
+        raise HTTPException(status_code=503, detail=f"admin_{status}")
+    return {"ok": True, **summary.to_public()}
+
+
+@app.post("/admin/persona/replace")
+async def admin_persona_replace(req: Request, payload: AdminPersonaReplaceRequest) -> dict[str, Any]:
+    require_admin_access(req)
+    gid = _phase9_group_id(payload.group_id)
+    source = _admin_authorization_source(req)
+    def replace_persona():
+        def audit_success() -> bool:
+            return STYLE_LEARNING_SERVICE.record_admin_audit(
+                gid, action=style_learning.AdminAction.PERSONA_REPLACE,
+                target=style_learning.AdminTarget.PERSONA,
+                result=style_learning.AdminResult.SUCCESS,
+                authorization_source=source, changed=True, delta_count=1,
+            )
+
+        changed = PERSONA_ADMIN_SERVICE.replace(gid, payload.text, commit=audit_success)
+        if changed:
+            final_result = style_learning.AdminResult.SUCCESS
+        else:
+            audited = STYLE_LEARNING_SERVICE.record_admin_audit(
+                gid, action=style_learning.AdminAction.PERSONA_REPLACE,
+                target=style_learning.AdminTarget.PERSONA,
+                result=style_learning.AdminResult.REJECTED,
+                authorization_source=source, changed=False, delta_count=0,
+            )
+            final_result = (
+                style_learning.AdminResult.REJECTED
+                if audited
+                else style_learning.AdminResult.ERROR
+            )
+        return final_result, PERSONA_ADMIN_SERVICE.summary(gid)
+
+    status, outcome = await _run_phase9_operation(gid, replace_persona)
+    if status != "ok":
+        raise HTTPException(status_code=503, detail=f"admin_{status}")
+    if type(outcome) is not tuple or len(outcome) != 2 or type(outcome[1]) is not style_learning.PersonaSummary:
+        raise HTTPException(status_code=503, detail="admin_error")
+    result, summary = outcome
+    if result is style_learning.AdminResult.REJECTED:
+        raise HTTPException(status_code=400, detail="persona_rejected")
+    if result is not style_learning.AdminResult.SUCCESS:
+        raise HTTPException(status_code=503, detail="admin_error")
+    return {"ok": True, "action": "persona_replace", "result": result.value, **summary.to_public()}
+
+
+@app.post("/admin/persona/reset")
+async def admin_persona_reset(req: Request, payload: AdminPersonaResetRequest) -> dict[str, Any]:
+    require_admin_access(req)
+    gid = _phase9_group_id(payload.group_id)
+    source = _admin_authorization_source(req)
+    def reset_persona():
+        configured = PERSONA_ADMIN_SERVICE.summary(gid).configured
+
+        def audit_success() -> bool:
+            return STYLE_LEARNING_SERVICE.record_admin_audit(
+                gid, action=style_learning.AdminAction.PERSONA_RESET,
+                target=style_learning.AdminTarget.PERSONA,
+                result=style_learning.AdminResult.SUCCESS,
+                authorization_source=source, changed=configured,
+                delta_count=-1 if configured else 0,
+            )
+
+        changed = PERSONA_ADMIN_SERVICE.reset(gid, commit=audit_success)
+        final_result = (
+            style_learning.AdminResult.SUCCESS
+            if changed
+            else style_learning.AdminResult.ERROR
+        )
+        return final_result, PERSONA_ADMIN_SERVICE.summary(gid)
+
+    status, outcome = await _run_phase9_operation(gid, reset_persona)
+    if status != "ok":
+        raise HTTPException(status_code=503, detail=f"admin_{status}")
+    if type(outcome) is not tuple or len(outcome) != 2 or type(outcome[1]) is not style_learning.PersonaSummary:
+        raise HTTPException(status_code=503, detail="admin_error")
+    result, summary = outcome
+    return {"ok": result is style_learning.AdminResult.SUCCESS, "action": "persona_reset", "result": result.value, **summary.to_public()}
+
+
+@app.post("/admin/style-learning/preview")
+async def admin_style_preview(req: Request, payload: AdminPreviewRequest) -> dict[str, Any]:
+    require_admin_access(req)
+    gid = _phase9_group_id(payload.group_id)
+    try:
+        preview = style_learning.SyntheticPreviewInput(
+            payload.current_text, quoted=payload.quoted, reply_to_bot=payload.reply_to_bot,
+            explicit_group_address=payload.explicit_group_address, searched=payload.searched,
+            uncertain=payload.uncertain, proactive=payload.proactive,
+            insertion_point=payload.insertion_point, sensitive=payload.sensitive,
+            user_identifier=payload.user_id,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail="invalid_preview") from exc
+    speaker_key = style_learning_speaker_key(gid, payload.user_id) if payload.user_id is not None else ""
+    state = SESSION_RHYTHM_TRACKER.preview_snapshot(session_rhythm_group_key(gid))
+    group_card, user_card = _phase9_preview_cached_cards(gid, speaker_key)
+    status, result = await _run_phase9_operation(
+        gid,
+        lambda: style_preview.preview_style(
+            gid, preview, style_service=STYLE_LEARNING_SERVICE, speaker_key=speaker_key,
+            compiler=payload.compiler, session_state=state,
+            group_style_card=group_card, user_style_card=user_card,
+        ),
+    )
+    if status != "ok" or type(result) is not style_learning.SyntheticPreviewResult:
+        raise HTTPException(status_code=503, detail=f"preview_{status}")
+    return {"ok": True, **result.to_public()}
 
 
 @app.get("/health")

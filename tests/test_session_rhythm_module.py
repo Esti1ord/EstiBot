@@ -415,3 +415,15 @@ def test_diagnostics_are_fixed_content_free_bands_only():
     assert "expires_at" not in combined
     assert state_data["observation_count_bucket"] == "1-4"
     assert tracker_data["persistent"] is False
+
+
+def test_preview_snapshot_does_not_mutate_clock_lru_expiry_or_counters():
+    value = tracker()
+    expected = value.observe(GROUP_A, signals(topic=TOPIC_B), now=100.0)
+    before = value.diagnostics(now=100.0)
+    preview = value.preview_snapshot(GROUP_A, now=100.0)
+    after = value.diagnostics(now=100.0)
+    assert preview == expected
+    assert after == before
+    assert value.preview_snapshot(GROUP_A, now=10_000.0) == sr.SessionRhythmState()
+    assert value.diagnostics(now=100.0) == before

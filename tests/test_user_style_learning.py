@@ -230,8 +230,8 @@ def test_schema_v1_migrates_to_current_without_losing_group_aggregates(tmp_path)
     repository = style_learning.SQLiteStyleProfileRepository(group_dir, policy=_policy())
     assert repository.load_profile(now=2).observed_count == 1
     with sqlite3.connect(database) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 3
-        assert connection.execute("SELECT value FROM schema_meta WHERE key='schema_version'").fetchone()[0] == "3"
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert connection.execute("SELECT value FROM schema_meta WHERE key='schema_version'").fetchone()[0] == "4"
         tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert {"user_profiles", "user_preference_signals", "user_preference_controls"} <= tables
         assert connection.execute("SELECT COUNT(*) FROM aggregate_signals").fetchone()[0] == 1

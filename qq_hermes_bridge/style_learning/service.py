@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 from pathlib import Path
+import math
 import threading
+import time
 
 from .contracts import (
     DEFAULT_STYLE_CARD,
@@ -12,6 +14,7 @@ from .contracts import (
     RepositoryDiagnostics,
     StyleCard,
     StyleLearningPolicy,
+    StyleProfile,
     UserInteractionProfile,
     UserPreferenceControl,
     UserStyleCard,
@@ -31,6 +34,19 @@ from .feedback_contracts import (
     FeedbackResultStatus,
     FeedbackSignal,
     StyleApplicationTrace,
+)
+from .admin_contracts import (
+    AdminAction,
+    AdminResult,
+    AdminTarget,
+    AuthorizationSource,
+    FeatureAdminSummary,
+    FreshnessBand,
+    MigrationState,
+    NonContentExport,
+    PersonaSizeBand,
+    confidence_band,
+    freshness_band,
 )
 
 
@@ -122,24 +138,40 @@ class GroupStyleLearningService:
         self._feedback_policy = feedback_policy if type(feedback_policy) is FeedbackPolicy else FeedbackPolicy()
         self._repositories: dict[int, SQLiteStyleProfileRepository] = {}
         self._write_locks: dict[int, threading.Lock] = {}
+        self._durable_group_modes: dict[int, LearningMode] = {}
+        self._durable_user_modes: dict[int, LearningMode] = {}
+        self._durable_feedback_modes: dict[int, FeedbackMode] = {}
+        self._admin_modes_loaded: set[int] = set()
         self._lock = threading.RLock()
 
     def mode_for_group(self, group_id: object) -> LearningMode:
         if not _valid_group_id(group_id):
             return LearningMode.DISABLED
         mode = self._group_modes.get(group_id, self._default_mode)
+        if mode is LearningMode.DISABLED:
+            return LearningMode.DISABLED
+        self._load_admin_modes_if_present(group_id)
+        mode = self._durable_group_modes.get(group_id, mode)
         return mode if type(mode) is LearningMode else LearningMode.DISABLED
 
     def user_mode_for_group(self, group_id: object) -> LearningMode:
         if not _valid_group_id(group_id):
             return LearningMode.DISABLED
         mode = self._group_user_modes.get(group_id, self._default_user_mode)
+        if mode is LearningMode.DISABLED:
+            return LearningMode.DISABLED
+        self._load_admin_modes_if_present(group_id)
+        mode = self._durable_user_modes.get(group_id, mode)
         return mode if type(mode) is LearningMode else LearningMode.DISABLED
 
     def feedback_mode_for_group(self, group_id: object) -> FeedbackMode:
         if not _valid_group_id(group_id):
             return FeedbackMode.DISABLED
         mode = self._group_feedback_modes.get(group_id, self._default_feedback_mode)
+        if mode is FeedbackMode.DISABLED:
+            return FeedbackMode.DISABLED
+        self._load_admin_modes_if_present(group_id)
+        mode = self._durable_feedback_modes.get(group_id, mode)
         return mode if type(mode) is FeedbackMode else FeedbackMode.DISABLED
 
     def process_feedback(
@@ -188,7 +220,34 @@ class GroupStyleLearningService:
                 repository = SQLiteStyleProfileRepository(group_directory, policy=self._policy)
                 repository.migrate_legacy_json(group_directory / "self_learning.json")
                 self._repositories[group_id] = repository
+                self._load_admin_modes_locked(group_id, repository)
             return repository
+
+    def _load_admin_modes_if_present(self, group_id: int) -> None:
+        with self._lock:
+            if group_id in self._admin_modes_loaded:
+                return
+            repository = self._repositories.get(group_id)
+            if repository is None:
+                database = self._base / str(group_id) / "style_profile.sqlite3"
+                if not database.is_file():
+                    return
+                group_directory = self._base / str(group_id)
+                repository = SQLiteStyleProfileRepository(group_directory, policy=self._policy)
+                repository.migrate_legacy_json(group_directory / "self_learning.json")
+                self._repositories[group_id] = repository
+            self._load_admin_modes_locked(group_id, repository)
+
+    def _load_admin_modes_locked(self, group_id: int, repository: SQLiteStyleProfileRepository) -> None:
+        if group_id in self._admin_modes_loaded:
+            return
+        group_default = self._group_modes.get(group_id, self._default_mode)
+        user_default = self._group_user_modes.get(group_id, self._default_user_mode)
+        feedback_default = self._group_feedback_modes.get(group_id, self._default_feedback_mode)
+        self._durable_group_modes[group_id] = repository.admin_mode(AdminTarget.GROUP_MODE, default=group_default)
+        self._durable_user_modes[group_id] = repository.admin_mode(AdminTarget.USER_MODE, default=user_default)
+        self._durable_feedback_modes[group_id] = repository.admin_mode(AdminTarget.FEEDBACK_MODE, default=feedback_default)
+        self._admin_modes_loaded.add(group_id)
 
     def _write_lock_for_group(self, group_id: int) -> threading.Lock:
         with self._lock:
@@ -227,6 +286,23 @@ class GroupStyleLearningService:
         if self.mode_for_group(group_id) is not LearningMode.INJECT or not _valid_group_id(group_id):
             return StyleCard(DEFAULT_STYLE_CARD, active=False, qualified_signal_count=0)
         profile = self.repository_for_group(group_id).load_profile(now=now)
+        return self._style_card_from_profile(profile)
+
+    def preview_style_card(self, group_id: object, *, now: float | None = None) -> StyleCard:
+        """Resolve an existing profile without creating storage or changing service caches."""
+        if not _valid_group_id(group_id):
+            return StyleCard(DEFAULT_STYLE_CARD, active=False, qualified_signal_count=0)
+        group_directory = self._base / str(group_id)
+        repository = SQLiteStyleProfileRepository(group_directory, policy=self._policy)
+        base_mode = self._group_modes.get(group_id, self._default_mode)
+        if base_mode is LearningMode.DISABLED:
+            return StyleCard(DEFAULT_STYLE_CARD, active=False, qualified_signal_count=0)
+        mode = repository.admin_mode_read_only(AdminTarget.GROUP_MODE, default=base_mode)
+        if mode is not LearningMode.INJECT:
+            return StyleCard(DEFAULT_STYLE_CARD, active=False, qualified_signal_count=0)
+        return self._style_card_from_profile(repository.load_profile_read_only(now=now))
+
+    def _style_card_from_profile(self, profile: StyleProfile) -> StyleCard:
         qualified = [signal for signal in profile.signals if signal.qualified]
         if not qualified:
             return StyleCard(DEFAULT_STYLE_CARD, active=False, qualified_signal_count=0)
@@ -276,6 +352,57 @@ class GroupStyleLearningService:
             active=True,
             qualified_signal_count=len(qualified),
             applied_features=applied_features,
+        )
+
+    def preview_user_style_card(
+        self,
+        group_id: object,
+        *,
+        speaker_key: object,
+        current_message: object = "",
+        eligible: bool,
+        now: float | None = None,
+        persistent_card: UserStyleCard | None = None,
+    ) -> UserStyleCard:
+        """Resolve persistent/current user preferences through read-only storage."""
+        if (
+            not _valid_group_id(group_id)
+            or type(speaker_key) is not str
+            or type(eligible) is not bool
+            or not eligible
+        ):
+            return UserStyleCard()
+        explicit = extract_explicit_user_preferences(
+            current_message,
+            eligible=True,
+            policy=self._policy,
+        )
+        base_mode = self._group_user_modes.get(group_id, self._default_user_mode)
+        profile = None
+        base_card = persistent_card if type(persistent_card) is UserStyleCard else None
+        if base_card is None and base_mode is not LearningMode.DISABLED:
+            repository = SQLiteStyleProfileRepository(self._base / str(group_id), policy=self._policy)
+            mode = repository.admin_mode_read_only(AdminTarget.USER_MODE, default=base_mode)
+            if mode is LearningMode.INJECT:
+                profile = repository.load_user_profile_read_only(speaker_key=speaker_key, now=now)
+        resolved: dict[str, str] = {}
+        qualified_count = 0
+        if base_card is not None and base_card.active:
+            resolved.update(base_card.preferences)
+            qualified_count = base_card.qualified_signal_count
+        if type(profile) is UserInteractionProfile and profile.enabled:
+            for signal in profile.signals:
+                if signal.qualified and signal.enabled and signal.name not in resolved:
+                    resolved[signal.name] = signal.value
+                    qualified_count += 1
+        resolved.update(explicit)
+        if not resolved:
+            return UserStyleCard()
+        return _render_user_style_card(
+            resolved,
+            max_chars=self._policy.max_user_card_chars,
+            qualified_count=qualified_count,
+            current_override_count=len(explicit),
         )
 
     def observe_user(
@@ -403,7 +530,7 @@ class GroupStyleLearningService:
         ):
             return {
                 **base,
-                "schema_version": 1,
+                "schema_version": 4,
                 "healthy": True,
                 "signal_count": 0,
                 "qualified_count": 0,
@@ -492,6 +619,259 @@ class GroupStyleLearningService:
             return MigrationResult("error")
         with self._write_lock_for_group(group_id):
             return self.repository_for_group(group_id).migrate_legacy_json(path)
+
+    def set_mode(
+        self,
+        group_id: int,
+        *,
+        target: AdminTarget,
+        mode: LearningMode | FeedbackMode,
+        authorization_source: AuthorizationSource,
+    ) -> AdminResult:
+        if not _valid_group_id(group_id):
+            return AdminResult.REJECTED
+        with self._write_lock_for_group(group_id):
+            result = self.repository_for_group(group_id).set_admin_mode(
+                target, mode, authorization_source=authorization_source,
+            )
+            if result is AdminResult.SUCCESS:
+                with self._lock:
+                    if target is AdminTarget.GROUP_MODE:
+                        self._durable_group_modes[group_id] = mode
+                    elif target is AdminTarget.USER_MODE:
+                        self._durable_user_modes[group_id] = mode
+                    elif target is AdminTarget.FEEDBACK_MODE:
+                        self._durable_feedback_modes[group_id] = mode
+                    self._admin_modes_loaded.add(group_id)
+            return result
+
+    def mutate_group_feature(
+        self,
+        group_id: int,
+        *,
+        action: AdminAction,
+        name: str,
+        value: str,
+        step: int,
+        authorization_source: AuthorizationSource,
+    ) -> AdminResult:
+        if not _valid_group_id(group_id):
+            return AdminResult.REJECTED
+        with self._write_lock_for_group(group_id):
+            return self.repository_for_group(group_id).mutate_group_feature(
+                action, name, value, step=step, authorization_source=authorization_source,
+            )
+
+    def mutate_user_preference(
+        self,
+        group_id: int,
+        *,
+        action: AdminAction,
+        speaker_key: str,
+        name: str,
+        value: str,
+        authorization_source: AuthorizationSource,
+    ) -> AdminResult:
+        if not _valid_group_id(group_id):
+            return AdminResult.REJECTED
+        with self._write_lock_for_group(group_id):
+            return self.repository_for_group(group_id).mutate_user_preference(
+                action, speaker_key, name, value, authorization_source=authorization_source,
+            )
+
+    def reset_admin_scope(
+        self,
+        group_id: int,
+        *,
+        target: AdminTarget,
+        speaker_key: str = "",
+        authorization_source: AuthorizationSource,
+    ) -> AdminResult:
+        if not _valid_group_id(group_id):
+            return AdminResult.REJECTED
+        with self._write_lock_for_group(group_id):
+            return self.repository_for_group(group_id).reset_admin_scope(
+                target, speaker_key=speaker_key, authorization_source=authorization_source,
+            )
+
+    def export_configuration(
+        self,
+        group_id: int,
+        *,
+        authorization_source: AuthorizationSource,
+        persona_configured: bool = False,
+        persona_size: PersonaSizeBand = PersonaSizeBand.EMPTY,
+    ) -> NonContentExport | None:
+        if not _valid_group_id(group_id):
+            return None
+        with self._write_lock_for_group(group_id):
+            return self.repository_for_group(group_id).export_configuration(
+                group_mode=self.mode_for_group(group_id),
+                user_mode=self.user_mode_for_group(group_id),
+                feedback_mode=self.feedback_mode_for_group(group_id),
+                authorization_source=authorization_source,
+                persona_configured=persona_configured,
+                persona_size=persona_size,
+            )
+
+    def restore_configuration(
+        self,
+        group_id: int,
+        export: NonContentExport,
+        *,
+        authorization_source: AuthorizationSource,
+    ) -> AdminResult:
+        if not _valid_group_id(group_id):
+            return AdminResult.REJECTED
+        with self._write_lock_for_group(group_id):
+            result = self.repository_for_group(group_id).restore_configuration(
+                export, authorization_source=authorization_source,
+            )
+            if result is AdminResult.SUCCESS:
+                with self._lock:
+                    self._durable_group_modes[group_id] = export.group_mode
+                    self._durable_user_modes[group_id] = export.user_mode
+                    self._durable_feedback_modes[group_id] = export.feedback_mode
+                    self._admin_modes_loaded.add(group_id)
+            return result
+
+    def admin_summary(self, group_id: int, *, now: float | None = None) -> dict[str, object]:
+        if not _valid_group_id(group_id):
+            return {"healthy": False, "content_hidden": True}
+        current = time.time() if type(now) not in {int, float} else float(now)
+        if not math.isfinite(current) or current < 0:
+            current = time.time()
+        with self._lock:
+            cached_repository = self._repositories.get(group_id)
+        repository = cached_repository or SQLiteStyleProfileRepository(
+            self._base / str(group_id), policy=self._policy,
+        )
+        migration_state = (
+            repository.migration_state()
+            if cached_repository is not None
+            else repository.migration_state_read_only()
+        )
+        ready = migration_state is MigrationState.READY
+        profile = (
+            repository.load_profile(now=current)
+            if ready and cached_repository is not None
+            else repository.load_profile_read_only(now=current)
+            if ready
+            else StyleProfile(signals=(), qualified_count=0, observed_count=0)
+        )
+        base_group_mode = self._group_modes.get(group_id, self._default_mode)
+        base_user_mode = self._group_user_modes.get(group_id, self._default_user_mode)
+        base_feedback_mode = self._group_feedback_modes.get(group_id, self._default_feedback_mode)
+        group_mode = (
+            LearningMode.DISABLED
+            if base_group_mode is LearningMode.DISABLED
+            else repository.admin_mode(AdminTarget.GROUP_MODE, default=base_group_mode)
+            if ready and cached_repository is not None
+            else repository.admin_mode_read_only(AdminTarget.GROUP_MODE, default=base_group_mode)
+            if ready
+            else base_group_mode
+        )
+        user_mode = (
+            LearningMode.DISABLED
+            if base_user_mode is LearningMode.DISABLED
+            else repository.admin_mode(AdminTarget.USER_MODE, default=base_user_mode)
+            if ready and cached_repository is not None
+            else repository.admin_mode_read_only(AdminTarget.USER_MODE, default=base_user_mode)
+            if ready
+            else base_user_mode
+        )
+        feedback_mode = (
+            FeedbackMode.DISABLED
+            if base_feedback_mode is FeedbackMode.DISABLED
+            else repository.admin_mode(AdminTarget.FEEDBACK_MODE, default=base_feedback_mode)
+            if ready and cached_repository is not None
+            else repository.admin_mode_read_only(AdminTarget.FEEDBACK_MODE, default=base_feedback_mode)
+            if ready
+            else base_feedback_mode
+        )
+        features = tuple(
+            FeatureAdminSummary(
+                signal.name,
+                signal.value,
+                confidence=confidence_band(signal.confidence),
+                freshness=freshness_band(max(0.0, current - signal.last_seen)),
+                pinned=signal.pinned,
+                disabled=not signal.enabled,
+                qualified=signal.qualified,
+            )
+            for signal in profile.signals
+            if (signal.name, signal.value) in _FEATURE_PHRASES
+        )
+        diagnostics = self.diagnostics(group_id, now=current) if ready and cached_repository is not None else None
+        user_counts = ({
+            "count": diagnostics.get("user_profile_count", 0),
+            "qualified": diagnostics.get("user_qualified_count", 0),
+            "fresh": diagnostics.get("user_fresh_count", 0),
+            "stale": diagnostics.get("user_stale_count", 0),
+            "expired": diagnostics.get("user_expired_count", 0),
+        } if type(diagnostics) is dict else repository.user_admin_counts_read_only(now=current)) if ready else {
+            "count": 0, "qualified": 0, "fresh": 0, "stale": 0, "expired": 0,
+        }
+        audits = (
+            repository.audit_events()
+            if ready and cached_repository is not None
+            else repository.audit_events_read_only()
+            if ready
+            else ()
+        )
+        latest_freshness = (
+            freshness_band(max(0.0, current - max(signal.last_seen for signal in profile.signals))).value
+            if profile.signals else FreshnessBand.UNKNOWN.value
+        )
+        return {
+            "schema_version": 4 if ready else 0,
+            "migration_state": migration_state.value,
+            "modes": {
+                "group": group_mode.value,
+                "user": user_mode.value,
+                "feedback": feedback_mode.value,
+            },
+            "global_modes": {
+                "group": self._default_mode.value,
+                "user": self._default_user_mode.value,
+                "feedback": self._default_feedback_mode.value,
+            },
+            "features": [item.to_public() for item in features],
+            "feature_counts": {
+                "observed": profile.observed_count,
+                "qualified": profile.qualified_count,
+                "pinned": sum(item.pinned for item in features),
+                "disabled": sum(item.disabled for item in features),
+            },
+            "user_profiles": {
+                **user_counts,
+            },
+            "aggregation_success": ready,
+            "aggregation_freshness": latest_freshness,
+            "audit_counts": {result.value: sum(event.result is result for event in audits) for result in AdminResult},
+            "recent_audit": [event.to_public() for event in audits[:16]],
+            "content_hidden": True,
+            "identifiers_hidden": True,
+        }
+
+    def record_admin_audit(
+        self,
+        group_id: int,
+        *,
+        action: AdminAction,
+        target: AdminTarget,
+        result: AdminResult,
+        authorization_source: AuthorizationSource,
+        changed: bool = False,
+        delta_count: int = 0,
+    ) -> bool:
+        if not _valid_group_id(group_id):
+            return False
+        with self._write_lock_for_group(group_id):
+            return self.repository_for_group(group_id).record_admin_audit(
+                action, target, result, authorization_source,
+                changed=changed, delta_count=delta_count,
+            )
 
 
 def _qualified_tokens(signals, name: str, limit: int) -> list[str]:

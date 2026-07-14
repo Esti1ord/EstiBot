@@ -23,7 +23,10 @@ qq-hermes/
 │   ├── search_preflight.py           # no-request readiness/count summary
 │   ├── search_reply.py               # natural visible reply and trace policy
 │   ├── feedback_learning_eval.py      # offline aggregate-only recovery replay
+│   ├── persona_service.py              # private atomic stable persona controls
+│   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
+│   │   ├── admin_contracts.py          # safe admin/export/audit/preview contracts
 │   │   ├── contracts.py              # group/user aggregate style contracts
 │   │   ├── extraction.py             # bounded allowlisted feature extraction
 │   │   ├── repository.py             # per-group SQLite schema and updates
@@ -74,6 +77,12 @@ versioned previous tracked artifact/config contract.
   only mint opaque keys, build the applied trace, wire canonical send/event/admin/
   guard boundaries, schedule bounded tasks, and refresh caches. Do not add a
   second feedback store, runtime SQL, raw-chat ledger, or model sentiment judge.
+- `persona_service.py` owns stable per-group persona replacement/reset and never
+  writes learned-style storage. `style_preview.py` is offline composition only:
+  it may read safe aggregate state and invoke pure conversation/style/compiler
+  code, but must never call model/search/OneBot/QQ/OCR or mutate learning/session.
+- `admin_view.py` renders only safe route contracts with DOM text APIs. It must not
+  read group storage, persona text, snapshots, prompts, or chat content directly.
 - `feedback_learning_eval.py` is offline-only and emits aggregate fixed results.
   It must not import runtime, read private group databases, or trigger network,
   model, OneBot, QQ, or environment mutation.

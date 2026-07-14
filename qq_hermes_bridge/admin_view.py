@@ -587,6 +587,47 @@ def build_admin_html() -> str:
       <div id="memory-status" class="muted" aria-live="polite"></div>
       <div id="memory"></div>
     </section>
+    <section class="full">
+      <h2>群聊风格控制与合成预览</h2>
+      <p class="muted">这里只展示抽象类别和固定状态；不展示聊天、回复、prompt、用户标识或 persona 正文。</p>
+      <div class="toolbar">
+        <button id="style-admin-refresh" type="button">刷新安全摘要</button>
+        <select id="style-admin-target"><option value="group_mode">群风格</option><option value="user_mode">用户风格</option><option value="feedback_mode">反馈学习</option></select>
+        <select id="style-admin-mode"><option value="disabled">disabled</option><option value="observe">observe</option><option value="inject">inject</option><option value="apply">apply</option></select>
+        <button id="style-admin-set-mode" type="button">保存模式</button>
+        <select id="style-admin-reset-scope"><option value="group_automatic">重置群自动学习</option><option value="feedback">重置反馈</option><option value="session">重置 session</option><option value="all_learned">重置全部 learned</option></select>
+        <button id="style-admin-reset" type="button">执行重置</button>
+        <button id="style-admin-export" type="button">保存非内容快照</button>
+        <button id="style-admin-restore" type="button">恢复本页最近快照</button>
+        <button id="style-admin-migration" type="button">重试 migration</button>
+      </div>
+      <form id="style-feature-form" class="admin-memory-form">
+        <label>抽象特征名<input id="style-feature-name" maxlength="40" placeholder="message_length"></label>
+        <label>枚举值<input id="style-feature-value" maxlength="40" placeholder="short"></label>
+        <label>操作<select id="style-feature-action"><option value="pin">固定</option><option value="weaken">减弱</option><option value="disable">停用</option></select></label>
+        <button type="submit">执行特征操作</button>
+      </form>
+      <form id="style-user-form" class="admin-memory-form">
+        <label>临时用户标识<input id="style-user-id" type="number" min="1" step="1"></label>
+        <label>偏好名<input id="style-user-name" maxlength="40" placeholder="directness"></label>
+        <label>枚举值<input id="style-user-value" maxlength="40" placeholder="direct"></label>
+        <label>操作<select id="style-user-action"><option value="reinforce_user">固定偏好</option><option value="disable_user">停用偏好</option></select></label>
+        <button type="submit">执行用户偏好操作</button>
+      </form>
+      <form id="style-preview-form" class="admin-memory-form">
+        <label>合成文本<textarea id="style-preview-text" maxlength="600" placeholder="只填为预览而编写的合成文本；不会保存或发送。"></textarea></label>
+        <label>编译器<select id="style-preview-compiler"><option value="social_v2">social_v2</option><option value="envelope">envelope</option><option value="legacy">legacy</option></select></label>
+        <button type="submit">离线预览</button>
+      </form>
+      <form id="persona-admin-form" class="admin-memory-form">
+        <label>稳定 persona 替换文本<textarea id="persona-admin-text" maxlength="4000" placeholder="正文不会回显；不能包含 URL、凭据、标识符或边界注入。"></textarea></label>
+        <button type="submit">原子替换</button>
+        <button id="persona-admin-reset" type="button">恢复默认 persona</button>
+      </form>
+      <div id="style-admin-status" class="muted" aria-live="polite"></div>
+      <div id="style-admin-summary"></div>
+      <div id="style-admin-preview"></div>
+    </section>
     <section class="full"><h2>输入给机器人的提示词组成概览</h2><div id="composition"></div></section>
     <section class="full"><h2>当前 /admin/state JSON（只读）</h2><pre id="state-json" aria-label="content-safe admin state json">等待首次刷新…</pre></section>
   </main>
@@ -599,6 +640,7 @@ let successRefreshCount = 0;
 let connectionState = '初始化';
 let lastErrorDetail = '';
 let previousMetricValues = null;
+let lastStyleExport = null;
 
 function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
 function text(value) { return value === null || value === undefined || value === '' ? '（空）' : String(value); }
@@ -1069,6 +1111,92 @@ async function memoryAction(url, payload, okText) {
     status.className = 'warn';
   }
 }
+function phase9Group() {
+  return selectedGroupId === null || selectedGroupId === undefined ? null : Number(selectedGroupId);
+}
+async function phase9Request(url, payload) {
+  const response = await fetch(url, {
+    method: payload === undefined ? 'GET' : 'POST',
+    headers: payload === undefined ? {} : { 'Content-Type': 'application/json' },
+    body: payload === undefined ? undefined : JSON.stringify(payload),
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error(await errorFromResponse(response));
+  return response.json();
+}
+function renderStyleAdminSummary(state) {
+  const target = $('style-admin-summary');
+  clear(target);
+  const modes = state.modes || {};
+  const counts = state.feature_counts || {};
+  const users = state.user_profiles || {};
+  const persona = state.persona || {};
+  const dl = document.createElement('dl');
+  [
+    ['schema', state.schema_version], ['migration', state.migration_state],
+    ['群 / 用户 / 反馈模式', `${text(modes.group)} / ${text(modes.user)} / ${text(modes.feedback)}`],
+    ['特征 observed / qualified', `${counts.observed || 0} / ${counts.qualified || 0}`],
+    ['固定 / 停用', `${counts.pinned || 0} / ${counts.disabled || 0}`],
+    ['用户 profile / qualified', `${users.count || 0} / ${users.qualified || 0}`],
+    ['persona', persona.configured ? `configured / ${text(persona.size)}` : 'default'],
+  ].forEach(([key, value]) => addKV(dl, key, value));
+  target.appendChild(dl);
+  const features = Array.isArray(state.features) ? state.features : [];
+  if (!features.length) return;
+  const table = document.createElement('table');
+  const head = document.createElement('tr');
+  ['类别', '枚举值', '置信 / 新鲜度', '固定 / 停用 / 生效'].forEach((label) => {
+    const th = document.createElement('th'); th.textContent = label; head.appendChild(th);
+  });
+  table.appendChild(head);
+  features.forEach((feature) => {
+    const tr = document.createElement('tr');
+    [feature.name, feature.value, `${text(feature.confidence)} / ${text(feature.freshness)}`,
+      `${Boolean(feature.pinned)} / ${Boolean(feature.disabled)} / ${Boolean(feature.qualified)}`].forEach((value) => {
+      const td = document.createElement('td'); td.textContent = text(value); tr.appendChild(td);
+    });
+    table.appendChild(tr);
+  });
+  target.appendChild(table);
+}
+function renderStylePreview(state) {
+  const target = $('style-admin-preview');
+  clear(target);
+  const dl = document.createElement('dl');
+  const brief = state.reply_brief || {};
+  Object.keys(brief).sort().forEach((key) => addKV(dl, `brief.${key}`, brief[key]));
+  addKV(dl, 'compiler', state.compiler);
+  addKV(dl, 'profile', state.profile);
+  addKV(dl, 'selected_categories', Array.isArray(state.selected_categories) ? state.selected_categories.join(', ') : '');
+  addKV(dl, 'silent', Boolean(state.silent));
+  target.appendChild(dl);
+}
+async function loadStyleAdmin() {
+  const status = $('style-admin-status');
+  const group = phase9Group();
+  if (!group) return;
+  try {
+    const state = await phase9Request(`/admin/style-learning/summary?group_id=${encodeURIComponent(String(group))}`);
+    renderStyleAdminSummary(state);
+    status.textContent = '风格安全摘要已更新';
+    status.className = 'ok';
+  } catch (error) {
+    status.textContent = `风格摘要加载失败：${error && error.message ? error.message : error}`;
+    status.className = 'warn';
+  }
+}
+async function phase9Action(url, payload, okText) {
+  const status = $('style-admin-status');
+  try {
+    await phase9Request(url, Object.assign({ group_id: phase9Group() }, payload || {}));
+    status.textContent = okText;
+    status.className = 'ok';
+    await loadStyleAdmin();
+  } catch (error) {
+    status.textContent = `操作失败：${error && error.message ? error.message : error}`;
+    status.className = 'warn';
+  }
+}
 function renderJson(state) {
   $('state-json').textContent = JSON.stringify(state, null, 2);
 }
@@ -1104,6 +1232,7 @@ async function loadState() {
     renderComposition(state);
     renderJson(state);
     await loadMemory();
+    await loadStyleAdmin();
     lastSuccessfulRefreshAt = new Date();
     successRefreshCount += 1;
     connectionState = '已连接';
@@ -1128,8 +1257,81 @@ $('memory-add-form').addEventListener('submit', async (event) => {
   }, '已添加');
   if (textValue.trim()) $('memory-entry-text').value = '';
 });
+$('style-admin-refresh').addEventListener('click', loadStyleAdmin);
+$('style-admin-set-mode').addEventListener('click', () => phase9Action('/admin/style-learning/mode', {
+  target: $('style-admin-target').value,
+  mode: $('style-admin-mode').value,
+}, '学习模式已保存'));
+$('style-feature-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  await phase9Action('/admin/style-learning/feature', {
+    action: $('style-feature-action').value,
+    name: $('style-feature-name').value,
+    value: $('style-feature-value').value,
+    step: 1,
+  }, '抽象特征操作已完成');
+});
+$('style-user-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  await phase9Action('/admin/style-learning/user', {
+    action: $('style-user-action').value,
+    user_id: Number($('style-user-id').value || 0),
+    name: $('style-user-name').value,
+    value: $('style-user-value').value,
+  }, '用户偏好操作已完成；标识不会回显');
+});
+$('style-admin-reset').addEventListener('click', () => phase9Action('/admin/style-learning/reset-v2', {
+  scope: $('style-admin-reset-scope').value,
+}, '所选 learned scope 已重置'));
+$('style-admin-export').addEventListener('click', async () => {
+  const status = $('style-admin-status');
+  try {
+    const result = await phase9Request(`/admin/style-learning/export?group_id=${encodeURIComponent(String(phase9Group()))}`);
+    lastStyleExport = result.export || null;
+    status.textContent = lastStyleExport ? '非内容快照已保存到本页临时状态' : '快照不可用';
+    status.className = lastStyleExport ? 'ok' : 'warn';
+  } catch (error) {
+    status.textContent = `快照导出失败：${error && error.message ? error.message : error}`;
+    status.className = 'warn';
+  }
+});
+$('style-admin-restore').addEventListener('click', async () => {
+  const status = $('style-admin-status');
+  if (!lastStyleExport) {
+    status.textContent = '请先在当前群保存非内容快照';
+    status.className = 'warn';
+    return;
+  }
+  await phase9Action('/admin/style-learning/restore', lastStyleExport, '已恢复本页最近的非内容快照');
+});
+$('style-admin-migration').addEventListener('click', () => phase9Action('/admin/style-learning/retry-migration', {}, 'migration 检查完成'));
+$('style-preview-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const status = $('style-admin-status');
+  try {
+    const result = await phase9Request('/admin/style-learning/preview', {
+      group_id: phase9Group(),
+      current_text: $('style-preview-text').value,
+      compiler: $('style-preview-compiler').value,
+    });
+    renderStylePreview(result);
+    status.textContent = '合成预览完成；输入未保存、未发送';
+    status.className = 'ok';
+  } catch (error) {
+    status.textContent = `合成预览失败：${error && error.message ? error.message : error}`;
+    status.className = 'warn';
+  }
+});
+$('persona-admin-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const value = $('persona-admin-text').value;
+  await phase9Action('/admin/persona/replace', { text: value }, '稳定 persona 已原子替换');
+  if (value.trim()) $('persona-admin-text').value = '';
+});
+$('persona-admin-reset').addEventListener('click', () => phase9Action('/admin/persona/reset', {}, '稳定 persona 已恢复默认'));
 $('group-select').addEventListener('change', (event) => {
   selectedGroupId = event.target.value ? Number(event.target.value) : null;
+  lastStyleExport = null;
   loadState();
 });
 updateConnectionDisplays();

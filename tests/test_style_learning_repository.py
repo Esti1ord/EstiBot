@@ -244,7 +244,7 @@ def test_schema_version_and_symlink_storage_fail_closed(tmp_path):
     repository.load_profile()
     database = group_dir / "style_profile.sqlite3"
     with sqlite3.connect(database) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 4
         connection.execute("UPDATE schema_meta SET value='999' WHERE key='schema_version'")
     assert repository.observe(_observation(), speaker_key=_key(1)).status == "error"
 
@@ -274,8 +274,8 @@ def test_empty_schema_version_zero_is_migrated_to_current(tmp_path):
     repository = SQLiteStyleProfileRepository(group_dir, policy=_policy())
     assert repository.observe(_observation(), speaker_key=_key(1), now=1000).status == "stored"
     with sqlite3.connect(database) as connection:
-        assert connection.execute("SELECT value FROM schema_meta WHERE key='schema_version'").fetchone()[0] == "3"
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 3
+        assert connection.execute("SELECT value FROM schema_meta WHERE key='schema_version'").fetchone()[0] == "4"
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 4
 
 
 def test_database_sidecar_symlink_and_backup_source_alias_fail_closed(tmp_path):

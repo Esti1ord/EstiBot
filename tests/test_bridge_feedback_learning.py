@@ -632,8 +632,12 @@ def test_onebot_reply_event_classifies_tied_feedback_before_routing(tmp_path, mo
     monkeypatch.setattr(bridge, "schedule_direct_ocr_for_event", lambda *_args, **_kwargs: None)
     monkeypatch.setattr(bridge, "select_direct_route_action", lambda *_args, **_kwargs: {"ok": True, "ignored": "test"})
 
-    response = asyncio.run(bridge.onebot_event(FakeRequest()))
-    asyncio.run(bridge.wait_feedback_learning_tasks(timeout_seconds=2))
+    async def scenario():
+        response = await bridge.onebot_event(FakeRequest())
+        await bridge.wait_feedback_learning_tasks(timeout_seconds=2)
+        return response
+
+    response = asyncio.run(scenario())
 
     assert response["ignored"] == "test"
     diagnostics = bridge.STYLE_LEARNING_SERVICE.repository_for_group(group_id).feedback_diagnostics()

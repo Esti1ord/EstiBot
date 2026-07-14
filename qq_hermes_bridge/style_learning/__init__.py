@@ -48,6 +48,26 @@ from .feedback_contracts import (
 )
 from .feedback_classifier import aggregate_updates, classify_feedback, text_feedback_flags
 from .feedback_tracker import BotOriginLedger, PendingFeedbackTracker
+from .admin_contracts import (
+    AdminAction,
+    AdminResult,
+    AdminTarget,
+    AuditEvent,
+    AuthorizationSource,
+    ConfidenceBand as AdminConfidenceBand,
+    ExportFeature,
+    ExportUserPreference,
+    FeatureAdminSummary,
+    FreshnessBand,
+    MigrationState,
+    NonContentExport,
+    PersonaSizeBand,
+    PersonaSummary,
+    SyntheticPreviewInput,
+    SyntheticPreviewResult,
+    WeightBand,
+    persona_size_band,
+)
 
 __all__ = [
     "DEFAULT_STYLE_CARD",
@@ -96,4 +116,22 @@ __all__ = [
     "classify_feedback",
     "text_feedback_flags",
     "trace_user_value",
+    "AdminAction",
+    "AdminResult",
+    "AdminTarget",
+    "AuditEvent",
+    "AuthorizationSource",
+    "AdminConfidenceBand",
+    "ExportFeature",
+    "ExportUserPreference",
+    "FeatureAdminSummary",
+    "FreshnessBand",
+    "MigrationState",
+    "NonContentExport",
+    "PersonaSizeBand",
+    "PersonaSummary",
+    "SyntheticPreviewInput",
+    "SyntheticPreviewResult",
+    "WeightBand",
+    "persona_size_band",
 ]

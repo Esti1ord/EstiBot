@@ -184,6 +184,7 @@ def test_proactive_prompt_logs_section_diagnostics(monkeypatch):
 
     monkeypatch.setattr(bridge, "log", lambda obj: logs.append(obj))
     monkeypatch.setattr(bridge, "format_context_summaries", lambda group_id=None: "摘" * 1000)
+    monkeypatch.setattr(bridge, "format_proactive_recent_context", lambda group_id=None: "[1] 合成群友：有没有人救一下")
     monkeypatch.setattr(bridge, "normal_chat_persona_bundle_for_prompt", lambda group_id: "人设")
 
     prompt = bridge.build_proactive_prompt(make_event(text="有没有人救一下"), ["burst"])

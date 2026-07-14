@@ -470,6 +470,37 @@ migration and update matrices, direct/proactive successful-send registration,
 guard/delete/OneBot wiring, observe/apply/disabled prompt identity, async caps and
 shutdown, privacy scans, feedback replay, all prior evaluators, and the full suite.
 
+## Administrator controls and synthetic preview
+
+- `style_learning.admin_contracts` owns immutable repr-safe summary/export/audit/
+  preview contracts and fixed enums. `style_learning.repository` remains the only
+  durable control owner; schema v4 adds mode overrides, bounded audit rows, and
+  bounded non-content snapshots without adding raw content fields.
+- Group feature pin/weaken/disable, eligible user preference reinforce/disable,
+  exact reset scopes, export/restore, and migration retry serialize through the
+  canonical per-group service lock. Disable wins over pin; weaken never creates a
+  feature; failed durability never invalidates a cache.
+- Stable persona operations are owned by `persona_service.py`, use the canonical
+  per-group persona path, private atomic writes, and reject unsafe paths, links,
+  control tokens, boundary injection, secrets, identifiers, URLs, and oversize.
+  Persona text never enters SQLite, audit, export, summary, metrics, or preview.
+- `style_preview.py` reuses deterministic conversation state, the style service,
+  non-mutating session preview snapshots, precedence, and the selected canonical
+  compiler. It returns only fixed ReplyBrief fields, allowlisted abstract style
+  pairs, categories, compiler/profile metadata, and booleans—never topic, input,
+  prompt, persona, history, evidence, generated reply, or user details.
+- Every Phase-9 route uses the existing local-or-token authorization boundary,
+  exact Pydantic contracts, allowed-group scope, per-group worker serialization,
+  bounded task capacity/timeouts, fixed errors, and success-only exact cache
+  invalidation. A timed-out real worker remains counted until it actually exits.
+- The admin page renders returned fields only through DOM node creation and
+  `textContent`; dynamic HTML injection APIs are forbidden.
+
+Required coverage includes exact v3-to-v4 migration, admin precedence/reset/
+export/restore/audit retention, persona filesystem attacks, all route authorization
+and group isolation, no-side-effect synthetic previews for direct/proactive and all
+compiler rollbacks, passive privacy scans, prior replays/evaluators, and full suite.
+
 ## Review checklist
 
 - [ ] Does the bridge decide and execute search without model tool/skill state?

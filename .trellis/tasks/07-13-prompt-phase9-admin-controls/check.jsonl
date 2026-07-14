@@ -1,0 +1,8 @@
+{"file":"docs/group-chat-prompt-evolution-plan.md","reason":"Audit every Phase 9 operation, safe summary, preview, audit, test, gate, and rollback item."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Reject precedence, style privacy, prompt content, naturalness, proactive, search, feedback, or exact rollback regressions."}
+{"file":".trellis/spec/backend/database-guidelines.md","reason":"Attack schema migration, transactions, concurrency, reset/restore, path safety, physical privacy, and cross-group isolation."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Verify fixed safe errors, bounded real workers, no partial mutation, and no reply-path blocking."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Verify all admin, UI, export, preview, audit, metrics, errors, and logs remain content-safe."}
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Reject duplicate stores/compilers, runtime SQL, root-shim logic, or admin-view storage access."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Require mutation-resistant tests, honest replay/evaluator evidence, full suite, compile, shell, diff, and privacy gates."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Check authorization-to-storage-to-cache-to-prompt and synthetic-preview boundaries end to end."}

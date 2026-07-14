@@ -539,6 +539,26 @@ class SessionRhythmTracker:
             self._windows.move_to_end(key)
             return self._state_locked(window, timestamp)
 
+    def preview_snapshot(self, group_key: object, *, now: object | None = None) -> SessionRhythmState:
+        """Read one state without expiry, LRU, clock, counter, or window mutation."""
+        key = _opaque_key(group_key, "group key")
+        with self._lock:
+            try:
+                raw = self._monotonic() if now is None else now
+                timestamp = _finite_number(raw, "monotonic time")
+            except BaseException:
+                return SessionRhythmState()
+            if self._last_clock is not None and timestamp < self._last_clock:
+                return SessionRhythmState()
+            window = self._windows.get(key)
+            if (
+                window is None
+                or not window.observations
+                or timestamp - window.observations[-1].observed_at >= self._policy.ttl_seconds
+            ):
+                return SessionRhythmState()
+            return self._state_locked(window, timestamp)
+
     def reset(self, group_key: object) -> bool:
         key = _opaque_key(group_key, "group key")
         with self._lock:

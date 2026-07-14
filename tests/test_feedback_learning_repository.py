@@ -133,8 +133,8 @@ def test_exact_v2_to_v3_migration_is_transactional_and_preserves_aggregates(tmp_
     profile = repository.load_profile(now=200)
     assert profile.observed_count == 1
     with sqlite3.connect(database) as connection:
-        assert connection.execute("PRAGMA user_version").fetchone()[0] == 3
-        assert connection.execute("SELECT value FROM schema_meta WHERE key='schema_version'").fetchone()[0] == "3"
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 4
+        assert connection.execute("SELECT value FROM schema_meta WHERE key='schema_version'").fetchone()[0] == "4"
         tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert {"feedback_events", "feedback_aggregates", "feedback_speakers"} <= tables
         assert connection.execute("SELECT sample_count FROM aggregate_signals").fetchone()[0] == 2
