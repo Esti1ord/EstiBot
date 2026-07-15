@@ -144,9 +144,17 @@ participation.decide(
     *,
     snapshot: ParticipationSnapshot | None = None,
     heuristic_config: FrozenHeuristicConfig = FrozenHeuristicConfig(),
+    risk_config: RiskPolicyConfig = RiskPolicyConfig(),
 ) -> ParticipationDecision
+participation_eval.aggregate_binary_metrics(
+    observations: Iterable[BinaryObservation],
+) -> dict[str, object]
 participation_eval.evaluate_payload(payload: object) -> dict[str, object]
 participation_eval.evaluate_file(path: str | Path) -> dict[str, object]
+participation_study.evaluate_files(
+    dataset_path: str | Path,
+    manifest_path: str | Path,
+) -> dict[str, object]
 ```
 
 CLI:
@@ -154,6 +162,10 @@ CLI:
 ```bash
 ./venv/bin/python -m qq_hermes_bridge.participation_eval \
   tests/fixtures/participation_ablation_baseline.json
+
+./venv/bin/python -m qq_hermes_bridge.participation_study \
+  tests/fixtures/participation_ablation_baseline.json \
+  tests/fixtures/participation_study_assignments.json
 ```
 
 ### 3. Contracts
@@ -172,6 +184,14 @@ CLI:
 - `ParticipationDecision` uses component `score`/`penalty`/`utility` fields only.
   Do not add probability, ECE, Brier, NLL, or calibration claims until an
   independent calibration split and a real probabilistic model exist.
+- `RiskPolicyConfig` is immutable, finite, bounded to `0..100`, and defaults to
+  the frozen A4 threshold `28.0`. Threshold sweeps pass this config through the
+  canonical `participation.decide()` owner; they do not mutate module constants
+  or duplicate the A4 policy.
+- `BinaryObservation` and `aggregate_binary_metrics()` are the one shared owner
+  for precision, recall, F0.5, coverage, high-risk false speak, ambiguous
+  abstention, useful miss, and confusion. Schema-v1 evaluator output remains
+  backward-compatible when the helper changes.
 - The tracked fixture is invented and contains 30..64 unique cases, local
   `p1..p8|bot` labels, at least five speak/silence/ambiguous cases each, and all
   required behavioral strata. It is diagnostic, not human, production, natural-
@@ -180,6 +200,25 @@ CLI:
   coverage, high-risk false speak, ambiguous abstention, useful miss, action/
   addressee accuracy, fixed failure counts, latency bucket, external-call count,
   and `calibration_metrics_available=false`.
+- The study manifest is separately versioned and pinned to the exact tracked
+  diagnostic-fixture SHA-256. Every case appears exactly once with a local
+  synthetic group, nested session, and one `train|calibration|test` split. A
+  group or `(group, session)` cluster never crosses splits; calibration and test
+  each contain multiple clusters and all three decision labels.
+- A4 threshold selection uses calibration cases only. The endpoint is highest
+  precision subject to the declared recall floor, then lower high-risk false
+  speak, higher recall, and higher threshold. Test metrics and test risk-coverage
+  must not feed the selection function.
+- The selected threshold is evaluated on held-out test cases. Deterministic 95%
+  percentile intervals resample complete test groups or complete nested sessions,
+  never individual messages. Seed, sample count, confidence level, threshold grid,
+  endpoint, and tie-break order are manifest contracts.
+- Study output contains aggregate split/cluster counts, risk-coverage points,
+  selected calibration metrics, held-out test metrics, and bounded intervals
+  only. It emits no case/group/session labels, messages, paths, fixture values, or
+  raw errors and states `probability_calibration_available=false`. Threshold
+  selection is not ECE, Brier, NLL, reliability calibration, significance, or a
+  calibrated probability model.
 - Runtime must not import or invoke the participation research modules until a
   separately approved shadow task defines its own side-effect and privacy gates.
 
@@ -196,6 +235,13 @@ CLI:
 | A later-arm-only field changes | Earlier-arm decision is unchanged |
 | Dataset path is missing, unsafe, symlinked, oversized, or unreadable | Fixed `schema:read|root` style failure |
 | Evaluator runs | `external_calls=0`; no environment, private data, search, model, OneBot, QQ, OCR, or runtime mutation |
+| Study fixture bytes differ from the pinned SHA-256 | Fixed `study:dataset_hash_mismatch`; no evaluation |
+| Manifest changes the authoritative hash, arm, endpoint, tie-break, confidence level, or schema | Fixed content-free `study:<code>` failure |
+| Assignment is missing, duplicated, unknown, unsafe, or crosses a group/session split | Fixed content-free `study:<code>` failure |
+| Split lacks minimum cases, clusters, label classes, or high-risk coverage | Fixed content-free `study:<code>` failure |
+| Threshold/recall/bootstrap setting is wrong-type, nonfinite, unbounded, unordered, or duplicated | Fixed content-free `study:<code>` failure |
+| No calibration threshold satisfies the recall floor | Fixed `study:selection_no_candidate`; test is not consulted |
+| Study succeeds | Byte-deterministic aggregate output, bounded group/session intervals, `external_calls=0` |
 
 ### 5. Good/Base/Bad Cases
 
@@ -203,11 +249,17 @@ CLI:
   suppresses a stale or bot-dominant window that A3 cannot observe.
 - Good: Report A4 synthetic precision/recall next to B2 with an explicit warning
   that the fixture is diagnostic and uncalibrated.
+- Good: select threshold `t` from calibration aggregates, freeze `t`, then report
+  held-out test aggregates and cluster intervals without exposing assignments.
 - Base: Add a new invented window with one unique category and an existing fixed
   stratum, then run all arms through the same evaluator.
+- Base: change the declared calibration recall floor or threshold grid in a new
+  versioned research phase, repin the manifest, and rerun all leakage/privacy gates.
 - Bad: Capture only messages that crossed the live threshold, read real logs or
   group files, add an extra model/search judge, emit case text/participants, or
   call a deterministic utility score a calibrated probability.
+- Bad: choose the threshold that looks best on test, ordinary-bootstrap individual
+  windows, or describe a degenerate synthetic CI as real cross-group evidence.
 
 ### 6. Tests Required
 
@@ -218,6 +270,11 @@ CLI:
 - `tests/test_participation_eval.py` must cover authoritative fixture execution,
   all eight arms, B0/B1 controls, required strata/label coverage, aggregate-only
   output, schema/privacy mutations, and forbidden side effects/imports.
+- `tests/test_participation_study.py` must cover the exact fixture hash, complete
+  non-leaking assignments, calibration-only selection, recall-floor failure,
+  held-out aggregates, deterministic bounded group/session bootstrap, unsafe/
+  nonfinite manifests, aggregate-only output, unavailable probability calibration,
+  schema-v1 evaluator compatibility, and forbidden imports/side effects.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 
@@ -243,6 +300,22 @@ decision = participation.decide(
     snapshot=snapshot,
 )
 aggregate[decision.reason.value] += 1
+```
+
+#### Wrong threshold study
+
+```python
+# Test labels choose the threshold and message-level bootstrap breaks clustering.
+selected = max(thresholds, key=lambda value: score(test_cases, value))
+interval = bootstrap(list(test_cases), unit="message")
+```
+
+#### Correct threshold study
+
+```python
+selected = select_threshold(calibration_cases, thresholds, minimum_recall)
+test_metrics = aggregate_binary_metrics(run_a4(test_cases, selected))
+group_interval = cluster_bootstrap(test_cases, cluster="group")
 ```
 
 ## JRRP fortune grading defaults
@@ -382,6 +455,7 @@ bash -n start-bridge.sh scripts/*.sh
 ./venv/bin/python -m pytest tests -q
 ./venv/bin/python -m qq_hermes_bridge.search_eval tests/fixtures/search_quality_eval.json --min-score 1.0
 ./venv/bin/python -m qq_hermes_bridge.feedback_learning_eval tests/fixtures/feedback_learning_replay.json
+./venv/bin/python -m qq_hermes_bridge.participation_study tests/fixtures/participation_ablation_baseline.json tests/fixtures/participation_study_assignments.json
 ```
 
 ## Prompt rollout release evidence

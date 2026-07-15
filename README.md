@@ -75,6 +75,7 @@ qq-hermes/
 │   ├── conversation_state.py         # ReplyBrief 与 direct/proactive social state
 │   ├── participation.py              # offline candidate/features/ablation contracts
 │   ├── participation_eval.py         # aggregate-only synthetic participation evaluator
+│   ├── participation_study.py        # calibration split / held-out / cluster-bootstrap study
 │   ├── prompt_envelope.py            # typed provider-neutral prompt/message IR
 │   ├── prompt_service.py             # legacy/envelope/social_v2 prompt compiler
 │   ├── prompt_rollout.py             # immutable rollout policy/stage/sticky assignment
@@ -382,9 +383,12 @@ groups/<group_id>/self_learning.json
 
 主动参与研究另有一条完全离线的旁路：`participation.py` 定义候选资格、
 A0–A4 typed feature snapshot、B0/B1/B2 和风险敏感消融策略；
-`participation_eval.py` 只读取版本化合成 fixture 并输出聚合指标。当前
-runtime 不导入或调用这两个模块，因此它们不会采集真实群聊、改变主动发言、
-触发搜索/模型/QQ 请求或影响现有 prompt rollout。
+`participation_eval.py` 只读取版本化合成 fixture 并输出聚合指标；
+`participation_study.py` 再用哈希绑定的独立 manifest 固定 train/calibration/test
+群组与 session，只在 calibration split 选择 A4 阈值，并在 held-out test 上报告
+risk–coverage 与 group/session cluster bootstrap。当前 runtime 不导入或调用这些
+模块，因此它们不会采集真实群聊、改变主动发言、触发搜索/模型/QQ 请求或影响
+现有 prompt rollout。
 
 ### 有界反馈学习
 
@@ -520,11 +524,23 @@ NapCat 将 OneBot v11 群事件 POST 到 bridge 的 `/onebot`。bridge 通过 On
 ./venv/bin/python -m qq_hermes_bridge.participation_eval tests/fixtures/participation_ablation_baseline.json
 ```
 
+校准切分、留出测试和聚类 bootstrap 研究也只使用同一份哈希绑定的合成 fixture：
+
+```bash
+./venv/bin/python -m qq_hermes_bridge.participation_study \
+  tests/fixtures/participation_ablation_baseline.json \
+  tests/fixtures/participation_study_assignments.json
+```
+
 当前 fixture 包含 43 个虚构多人窗口，比较 Always Silent、Always Speak、
 冻结的 current heuristic 和 A0–A4。输出只有 aggregate precision/recall/F0.5、
 高风险误发、ambiguous abstention、coverage、动作/对象准确率、失败类型和延迟
-桶，不含消息、参与者标签或私有配置。该结果是诊断证据，不是人类标注、真实
-群聊效果、自然 prevalence 或概率校准证明。
+桶；study 输出另外包含 split 数量、校准阈值、留出指标和确定性 95% 聚类区间。
+两者都不含消息、case/group/session 标签或私有配置。阈值选择不是概率校准，
+这些结果仍只是诊断证据，不是人类标注、真实群聊效果、自然 prevalence、统计
+显著性或跨群泛化证明。当前 split 也是从已检查过的 43 个案例中冻结出来的，
+所以 held-out 只证明实现上没有用 test 选阈值；下一阶段仍需用全新、预先冻结的
+独立合成群重新挑战所选阈值。
 
 评测使用严格的版本化合成数据格式，固定要求至少 64 个不重复的有效类别；当前权威数据集覆盖 64 类。它直接调用 canonical v2 intent、planner、ranking、assessment、orchestrator、运行时可用性、evidence rendering 和自然回复清理，使用纯内存脚本 provider，不触网、不读取 live key。必需维度包括计划/隐私/时效/来源/冲突、精确调用与停止成本、边界渲染、自然中文、链接策略和 false-refusal；每个维度都必须由多个独立案例覆盖并得到 `1.0`，总分也必须为 `1.0`。`--min-score` 只供本地探索降低普通断言阈值，格式、覆盖深度和执行错误始终失败；提交门禁使用默认满分标准。
 

@@ -333,3 +333,49 @@ def test_decision_output_is_content_safe_and_not_misnamed_as_probability():
     assert "private-person" not in rendered
     assert "私密问题内容" not in rendered
     assert not any("prob" in key or "calibr" in key for key in diagnostics)
+
+
+def test_risk_policy_default_preserves_existing_a4_decision():
+    value = candidate(
+        turn("p3", "大家觉得怎么选", 3),
+        [turn("p1", "A", 1), turn("p2", "B", 2)],
+    )
+
+    implicit = p.decide(p.AblationArm.A4_AGENT_STATE, value)
+    explicit = p.decide(
+        p.AblationArm.A4_AGENT_STATE,
+        value,
+        risk_config=p.RiskPolicyConfig(threshold=28),
+    )
+
+    assert implicit == explicit
+
+
+def test_risk_policy_threshold_changes_only_threshold_admission():
+    value = candidate(
+        turn("p3", "大家觉得怎么选", 3),
+        [turn("p1", "A", 1), turn("p2", "B", 2)],
+    )
+
+    permissive = p.decide(
+        p.AblationArm.A4_AGENT_STATE,
+        value,
+        risk_config=p.RiskPolicyConfig(threshold=20),
+    )
+    strict = p.decide(
+        p.AblationArm.A4_AGENT_STATE,
+        value,
+        risk_config=p.RiskPolicyConfig(threshold=80),
+    )
+
+    assert permissive.utility == strict.utility
+    assert permissive.speak is True
+    assert strict.speak is False
+    assert permissive.threshold == 20
+    assert strict.threshold == 80
+
+
+@pytest.mark.parametrize("value", [-1, float("nan"), float("inf"), 101, "28"])
+def test_risk_policy_threshold_rejects_invalid_values(value):
+    with pytest.raises((TypeError, ValueError)):
+        p.RiskPolicyConfig(threshold=value)

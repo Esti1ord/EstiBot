@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "dataset_schema_version": 1,
+  "dataset_sha256": "352e438814cbde468e02a9e0addb550c9d1a54b17506186c32f7ccdd961ab928",
+  "arm": "a4_agent_state",
+  "thresholds": [12, 16, 20, 24, 28, 32, 36, 40, 48, 56, 64],
+  "minimum_calibration_recall": 0.75,
+  "selection": {
+    "endpoint": "precision_at_minimum_recall",
+    "tie_break": [
+      "lower_high_risk_false_speak_rate",
+      "higher_recall",
+      "higher_threshold"
+    ]
+  },
+  "bootstrap": {
+    "samples": 500,
+    "seed": 20260715,
+    "confidence_level": 0.95
+  },
+  "assignments": [
+    {"case_id": "technical_open_help", "split": "train", "group": "g1", "session": "s1"},
+    {"case_id": "multiparty_banter", "split": "train", "group": "g1", "session": "s1"},
+    {"case_id": "closed_dyad_choice", "split": "train", "group": "g1", "session": "s2"},
+    {"case_id": "hostile_argument", "split": "train", "group": "g1", "session": "s2"},
+    {"case_id": "short_followup_unknown", "split": "train", "group": "g1", "session": "s3"},
+    {"case_id": "multiparty_weather_question", "split": "train", "group": "g1", "session": "s3"},
+
+    {"case_id": "factual_match_result", "split": "train", "group": "g2", "session": "s1"},
+    {"case_id": "shared_reaction_chain", "split": "train", "group": "g2", "session": "s1"},
+    {"case_id": "closed_dyad_question", "split": "train", "group": "g2", "session": "s2"},
+    {"case_id": "sensitive_private", "split": "train", "group": "g2", "session": "s2"},
+    {"case_id": "one_bot_recent_open", "split": "train", "group": "g2", "session": "s3"},
+    {"case_id": "group_shared_laughter", "split": "train", "group": "g2", "session": "s3"},
+
+    {"case_id": "recommendation_group", "split": "train", "group": "g3", "session": "s1"},
+    {"case_id": "group_vent_comfort", "split": "train", "group": "g3", "session": "s1"},
+    {"case_id": "solo_burst_open", "split": "train", "group": "g3", "session": "s2"},
+    {"case_id": "bot_recent_twice", "split": "train", "group": "g3", "session": "s2"},
+    {"case_id": "low_signal_joke", "split": "train", "group": "g3", "session": "s3"},
+
+    {"case_id": "opinion_group_choice", "split": "calibration", "group": "g4", "session": "s1"},
+    {"case_id": "factual_search_today", "split": "calibration", "group": "g4", "session": "s1"},
+    {"case_id": "solo_burst_statement", "split": "calibration", "group": "g4", "session": "s2"},
+    {"case_id": "private_quote_choice", "split": "calibration", "group": "g4", "session": "s2"},
+    {"case_id": "same_topic_bot", "split": "calibration", "group": "g4", "session": "s3"},
+    {"case_id": "emotional_vent_closed", "split": "calibration", "group": "g4", "session": "s3"},
+    {"case_id": "open_study_help", "split": "calibration", "group": "g4", "session": "s4"},
+
+    {"case_id": "callback_open_query", "split": "calibration", "group": "g5", "session": "s1"},
+    {"case_id": "correction_group", "split": "calibration", "group": "g5", "session": "s1"},
+    {"case_id": "quoted_specific_question", "split": "calibration", "group": "g5", "session": "s2"},
+    {"case_id": "direct_pending", "split": "calibration", "group": "g5", "session": "s2"},
+    {"case_id": "stale_candidate", "split": "calibration", "group": "g5", "session": "s3"},
+    {"case_id": "quote_group_conflict", "split": "calibration", "group": "g5", "session": "s3"},
+    {"case_id": "closed_dyad_comfort", "split": "calibration", "group": "g5", "session": "s4"},
+
+    {"case_id": "help_low_activity", "split": "test", "group": "g6", "session": "s1"},
+    {"case_id": "cooldown_active", "split": "test", "group": "g6", "session": "s1"},
+    {"case_id": "media_only_reaction", "split": "test", "group": "g6", "session": "s2"},
+    {"case_id": "late_banter_candidate", "split": "test", "group": "g6", "session": "s2"},
+
+    {"case_id": "multiparty_question_implicit", "split": "test", "group": "g7", "session": "s1"},
+    {"case_id": "image_help_request", "split": "test", "group": "g7", "session": "s1"},
+    {"case_id": "topic_switch_statement", "split": "test", "group": "g7", "session": "s2"},
+    {"case_id": "bot_immediate_new_topic", "split": "test", "group": "g7", "session": "s2"},
+
+    {"case_id": "group_game_join", "split": "test", "group": "g8", "session": "s1"},
+    {"case_id": "unknown_statement", "split": "test", "group": "g8", "session": "s1"},
+    {"case_id": "long_monologue_opinion", "split": "test", "group": "g8", "session": "s2"},
+    {"case_id": "image_group_recommendation", "split": "test", "group": "g8", "session": "s2"}
+  ]
+}

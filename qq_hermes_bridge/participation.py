@@ -491,6 +491,18 @@ class FrozenHeuristicConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class RiskPolicyConfig:
+    threshold: float = 28.0
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self,
+            "threshold",
+            _finite_number(self.threshold, "risk policy threshold", maximum=100.0),
+        )
+
+
+@dataclass(frozen=True, slots=True)
 class ParticipationDecision:
     arm: AblationArm
     speak: bool
@@ -867,12 +879,13 @@ def _baseline_decision(
 def _risk_sensitive_decision(
     arm: AblationArm,
     snapshot: ParticipationSnapshot,
+    config: RiskPolicyConfig,
 ) -> ParticipationDecision:
     helpful = 0.0
     interruption = 0.0
     ambiguity = 0.0
     cost = 0.0
-    threshold = 28.0
+    threshold = config.threshold
     message = snapshot.message
 
     if message.open_question:
@@ -1007,6 +1020,7 @@ def decide(
     *,
     snapshot: ParticipationSnapshot | None = None,
     heuristic_config: FrozenHeuristicConfig = FrozenHeuristicConfig(),
+    risk_config: RiskPolicyConfig = RiskPolicyConfig(),
 ) -> ParticipationDecision:
     """Evaluate one named baseline/ablation arm without side effects."""
     _require_enum(arm, AblationArm, "ablation arm")
@@ -1018,13 +1032,15 @@ def decide(
         raise TypeError("snapshot must be typed")
     if type(heuristic_config) is not FrozenHeuristicConfig:
         raise TypeError("heuristic config must be typed")
+    if type(risk_config) is not RiskPolicyConfig:
+        raise TypeError("risk config must be typed")
     if arm in {
         AblationArm.B0_ALWAYS_SILENT,
         AblationArm.B1_ALWAYS_SPEAK,
         AblationArm.B2_CURRENT_HEURISTIC,
     }:
         return _baseline_decision(arm, value, snapshot, heuristic_config)
-    return _risk_sensitive_decision(arm, snapshot)
+    return _risk_sensitive_decision(arm, snapshot, risk_config)
 
 
 def decision_diagnostics(value: ParticipationDecision) -> dict[str, object]:

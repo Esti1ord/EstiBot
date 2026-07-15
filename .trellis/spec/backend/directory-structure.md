@@ -23,6 +23,9 @@ qq-hermes/
 │   ├── search_preflight.py           # no-request readiness/count summary
 │   ├── search_reply.py               # natural visible reply and trace policy
 │   ├── feedback_learning_eval.py      # offline aggregate-only recovery replay
+│   ├── participation.py               # pure offline participation policy/contracts
+│   ├── participation_eval.py          # schema-v1 aggregate synthetic evaluator
+│   ├── participation_study.py         # hash-pinned split/threshold/bootstrap study
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
@@ -86,6 +89,12 @@ versioned previous tracked artifact/config contract.
 - `feedback_learning_eval.py` is offline-only and emits aggregate fixed results.
   It must not import runtime, read private group databases, or trigger network,
   model, OneBot, QQ, or environment mutation.
+- `participation.py`, `participation_eval.py`, and `participation_study.py` form an
+  offline-only research lane. The policy owns typed threshold injection, the
+  evaluator owns schema-v1 validation/shared binary metrics, and the study owns
+  the hash-pinned split manifest, calibration-only selection, held-out test, and
+  clustered intervals. None may be imported by runtime before a separately
+  approved shadow phase.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.

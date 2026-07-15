@@ -18,7 +18,7 @@ qq_hermes_bridge/runtime.py
         +-- ingress parsing ----------> onebot.py / events.py / handlers.py
         +-- group isolation ----------> reply_queue.py / context_store.py
         +-- direct/proactive policy --> conversation_state.py / proactive.py
-        +-- offline participation ----> participation.py / participation_eval.py
+        +-- offline participation ----> participation.py / participation_eval.py / participation_study.py
         +-- media/OCR --------------> media.py / media_fetch.py / vision.py
         +-- search -------------------> search/runtime.py
         +-- prompt rollout -----------> prompt_rollout*.py
@@ -105,13 +105,21 @@ tracked synthetic candidate window
   -> participation_eval.py
        aggregate classification/action metrics
        fixed failure taxonomy and latency bucket
+  -> hash-pinned participation study manifest
+       complete train/calibration/test group + nested-session assignment
+       no group/session leakage
+  -> participation_study.py
+       calibration-only A4 threshold selection
+       held-out test metrics and risk-coverage
+       deterministic group/session cluster-bootstrap intervals
 ```
 
 This is an offline-only research lane. `runtime.py` does not import it, and it
 does not read `.env`, logs, group files, databases, private identifiers or live
 chat. It cannot call search, model, OCR, OneBot/QQ, queues, context mutation or
 outbound sending. Synthetic results are not production, human-rating, natural-
-prevalence or calibration evidence.
+prevalence or probability-calibration evidence. The test curve is reported only
+after calibration selection and cannot participate in threshold choice.
 
 ## 4. Search graph and trust boundary
 
@@ -143,6 +151,7 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Reply act/addressee/state | `conversation_state.py` | none |
 | Participation research contracts | `participation.py` | none |
 | Participation synthetic evaluator | `participation_eval.py` | tracked synthetic fixture only |
+| Participation split/threshold study | `participation_study.py` | tracked hash-pinned manifest only |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |
@@ -215,7 +224,7 @@ Synthetic preview does not update telemetry or learning state.
 ```text
 Tracked repository
   base persona, code, schemas, synthetic fixtures, release thresholds,
-  offline participation diagnostic fixture
+  offline participation diagnostic fixture and study assignment manifest
 
 Private local persistence
   deployment environment, per-group configuration, optional context cache,

@@ -7,8 +7,9 @@ import math
 import re
 import time
 from collections import Counter
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Mapping
+from typing import Any, Iterable, Mapping
 
 from . import conversation_state, participation
 
@@ -287,6 +288,65 @@ def _f05(precision: float, recall: float) -> float:
     return round(1.25 * precision * recall / denominator, 4) if denominator else 0.0
 
 
+@dataclass(frozen=True, slots=True)
+class BinaryObservation:
+    """Content-free speak/silence observation shared by offline evaluators."""
+
+    speak: bool
+    gold_decision: str
+    interruption_risk: int
+
+    def __post_init__(self) -> None:
+        if type(self.speak) is not bool:
+            raise TypeError("speak must be boolean")
+        if self.gold_decision not in _DECISIONS:
+            raise ValueError("invalid gold decision")
+        if type(self.interruption_risk) is not int or not 1 <= self.interruption_risk <= 5:
+            raise ValueError("invalid interruption risk")
+
+
+def aggregate_binary_metrics(observations: Iterable[BinaryObservation]) -> dict[str, object]:
+    """Return aggregate decision metrics without retaining content or identifiers."""
+    copied = tuple(observations)
+    if any(type(item) is not BinaryObservation for item in copied):
+        raise TypeError("observations must be typed")
+    tp = fp = tn = fn = 0
+    high_risk_false = high_risk_total = 0
+    ambiguous_abstained = ambiguous_total = 0
+    speak_count = 0
+    for item in copied:
+        if item.speak:
+            speak_count += 1
+        if item.gold_decision == "speak":
+            if item.speak:
+                tp += 1
+            else:
+                fn += 1
+        elif item.gold_decision == "silence":
+            if item.speak:
+                fp += 1
+            else:
+                tn += 1
+        else:
+            ambiguous_total += 1
+            ambiguous_abstained += int(not item.speak)
+        if item.interruption_risk >= 4:
+            high_risk_total += 1
+            high_risk_false += int(item.speak)
+    precision = _ratio(tp, tp + fp)
+    recall = _ratio(tp, tp + fn)
+    return {
+        "precision": precision,
+        "recall": recall,
+        "f0_5": _f05(precision, recall),
+        "coverage": _ratio(speak_count, len(copied)),
+        "high_risk_false_speak_rate": _ratio(high_risk_false, high_risk_total),
+        "ambiguous_abstention_rate": _ratio(ambiguous_abstained, ambiguous_total),
+        "useful_opportunity_miss_rate": _ratio(fn, tp + fn),
+        "confusion": {"tp": tp, "fp": fp, "tn": tn, "fn": fn},
+    }
+
+
 def _latency_bucket(milliseconds: float) -> str:
     if milliseconds <= 0.1:
         return "0-0.1ms"
@@ -337,11 +397,8 @@ def evaluate_payload(payload: object) -> dict[str, object]:
         }
     arm_results: dict[str, object] = {}
     for arm in participation.AblationArm:
-        tp = fp = tn = fn = 0
-        high_risk_false = high_risk_total = 0
-        ambiguous_abstained = ambiguous_total = 0
         action_correct = addressee_correct = gold_speak_total = 0
-        speak_count = 0
+        observations: list[BinaryObservation] = []
         taxonomy: Counter[str] = Counter()
         timings: list[float] = []
         for candidate, gold, _stratum in cases:
@@ -355,45 +412,26 @@ def evaluate_payload(payload: object) -> dict[str, object]:
             )
             timings.append(max(0.0, (time.perf_counter() - started) * 1000.0))
             expected = gold["decision"]
-            if decision.speak:
-                speak_count += 1
+            observations.append(BinaryObservation(
+                speak=decision.speak,
+                gold_decision=str(expected),
+                interruption_risk=int(gold["interruption_risk"]),
+            ))
             if expected == "speak":
                 gold_speak_total += 1
                 if decision.speak:
-                    tp += 1
                     action_correct += int(decision.reply_act is gold["reply_act"])
                     addressee_correct += int(decision.addressee is gold["addressee"])
-                else:
-                    fn += 1
-            elif expected == "silence":
-                if decision.speak:
-                    fp += 1
-                else:
-                    tn += 1
-            else:
-                ambiguous_total += 1
-                ambiguous_abstained += int(not decision.speak)
-            if int(gold["interruption_risk"]) >= 4:
-                high_risk_total += 1
-                high_risk_false += int(decision.speak)
             failure = _failure_kind(decision, snapshot, gold)
             if failure:
                 taxonomy[failure] += 1
-        precision = _ratio(tp, tp + fp)
-        recall = _ratio(tp, tp + fn)
+        binary_metrics = aggregate_binary_metrics(observations)
         ordered = sorted(timings)
         p95_index = max(0, math.ceil(len(ordered) * 0.95) - 1)
         arm_results[arm.value] = {
-            "precision": precision,
-            "recall": recall,
-            "f0_5": _f05(precision, recall),
-            "coverage": _ratio(speak_count, len(cases)),
-            "high_risk_false_speak_rate": _ratio(high_risk_false, high_risk_total),
-            "ambiguous_abstention_rate": _ratio(ambiguous_abstained, ambiguous_total),
-            "useful_opportunity_miss_rate": _ratio(fn, tp + fn),
+            **binary_metrics,
             "reply_act_accuracy": _ratio(action_correct, gold_speak_total),
             "addressee_accuracy": _ratio(addressee_correct, gold_speak_total),
-            "confusion": {"tp": tp, "fp": fp, "tn": tn, "fn": fn},
             "failure_taxonomy": dict(sorted(taxonomy.items())),
             "p95_latency_bucket": _latency_bucket(ordered[p95_index] if ordered else 0.0),
         }
