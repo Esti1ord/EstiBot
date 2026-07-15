@@ -1377,3 +1377,36 @@ Completed the approved search architecture plan: Tavily-primary typed v2 runtime
 ### Next Steps
 
 - None - task complete
+
+
+## Session 42: Offline calibrated participation ablations
+
+**Date**: 2026-07-15
+**Task**: Offline calibrated participation ablations
+**Branch**: `main`
+
+### Summary
+
+Backed up the current platform, added AGENTS research-record rules, implemented offline candidate/features B0-B2 and A0-A4 ablations, created a 43-case aggregate evaluator, documented four phases, and passed full verification.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `a34c0be` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
