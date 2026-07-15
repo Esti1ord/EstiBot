@@ -79,3 +79,9 @@ The feature builder may reuse pure classification/constants from
 
 Phase 02 may begin only after the pure module tests and static import/privacy
 checks pass. Phase 02 will create a separate research document.
+
+## Commit and rollback point
+
+- Implementation commit: `1471614`.
+- Code rollback: revert `1471614`, or restore the pre-experiment snapshot
+  recorded in the task PRD.

@@ -68,3 +68,10 @@ or deployment change is authorized in this phase.
 
 Any opt-in real-data capture, offline model fitting, calibration, or runtime
 shadow phase requires a new standalone research document and explicit approval.
+
+## Commit and rollback point
+
+- Verified implementation and documentation commit: `1471614`.
+- Research planning/AGENTS commit: `43645f8`.
+- No deployment rollback is required because the service never loaded the new
+  offline modules.

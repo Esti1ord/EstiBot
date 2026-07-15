@@ -80,3 +80,9 @@ weights are research scaffolding, not a trained or publishable final model.
 
 Phase 03 may begin after policy tests prove named-arm isolation and deterministic
 output. Phase 03 will create a separate evaluator/fixture research document.
+
+## Commit and rollback point
+
+- Implementation commit: `1471614`.
+- Policy rollback: revert `1471614`; no runtime configuration or migration is
+  involved.

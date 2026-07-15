@@ -83,3 +83,9 @@ until an independent calibration split and probabilistic model exist.
 After results are recorded, the next research phase must be a new standalone
 document. Real opt-in capture or runtime shadow requires separate user approval
 and the ethics/data-governance prerequisites from the protocol.
+
+## Commit and rollback point
+
+- Evaluator/fixture implementation commit: `1471614`.
+- Evaluator rollback: revert `1471614`; the fixture has no private or runtime
+  persistence.
