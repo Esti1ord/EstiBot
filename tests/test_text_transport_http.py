@@ -315,8 +315,9 @@ def test_naturalness_direct_budget_caps_primary_fallback_and_retry_at_two_provid
     result = bridge.generate_direct_reply(prompt, group_id=1079839771)
 
     assert calls == ["primary-model", "fallback-model"]
-    assert result["generation_failed"] is True
-    assert result["reason"] == "direct_naturalness_failed"
+    assert result["generation_failed"] is False
+    assert result["reply"] == "根据搜索结果，以下是详细分析"
+    assert result["guard_action"] == "retry"
 
 
 def test_missing_http_config_does_not_enable_another_transport(monkeypatch):

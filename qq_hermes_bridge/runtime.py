@@ -5384,20 +5384,46 @@ def _failed_direct_generation(group_id: int | None, reason: str) -> dict[str, An
     return {"ok": False, "generation_failed": True, "reason": fixed_reason, "reply": reply}
 
 
-def _finalized_candidate_passes_guard(
+def _direct_output_is_failure_notice(output: object) -> bool:
+    if type(output) is not str:
+        return False
+    return matching.compact_text_key(output) == matching.compact_text_key(
+        DIRECT_GENERATION_FAILURE_NOTICE
+    )
+
+
+def _direct_naturalness_assessment(
+    output: object,
+    context: model_output.NaturalnessContext,
+) -> model_output.NaturalnessAssessment | None:
+    if _direct_output_is_failure_notice(output):
+        return model_output.NaturalnessAssessment(
+            False,
+            model_output.NaturalnessReason.RECENT_REPETITION,
+            model_output.NaturalnessAction.RETRY,
+            False,
+        )
+    return assess_naturalness_safely(output, context)
+
+
+def _finalized_candidate_safe_to_send(
     output: object,
     context: model_output.NaturalnessContext,
 ) -> str:
-    if type(output) is not str or not output.strip():
+    if type(output) is not str or not output.strip() or _direct_output_is_failure_notice(output):
         return ""
     finalized = finalize_direct_reply(output)
-    if not finalized:
+    if (
+        not finalized
+        or _direct_output_is_failure_notice(finalized)
+        or not model_output.output_safe_when_guard_unavailable(finalized)
+    ):
         return ""
     try:
         assessment = model_output.assess_naturalness(finalized, context)
     except Exception:
         return ""
-    return finalized if assessment.acceptable else ""
+    return finalized if assessment.acceptable or assessment.safe_to_finalize else ""
 
 
 def generate_direct_reply(prompt: str, group_id: int | None = None, *, strong: bool = False) -> dict[str, Any]:
@@ -5408,10 +5434,10 @@ def generate_direct_reply(prompt: str, group_id: int | None = None, *, strong: b
     )
     if naturalness_context is None:
         raw = generate_direct_text_raw(prompt, group_id, purpose="direct_reply", strong=strong)
-        if not raw:
+        if not raw or _direct_output_is_failure_notice(raw):
             log({"type": "direct_reply_empty_retry", "group_id": group_id, "retry_use_context": False})
             raw = generate_direct_text_raw(direct_retry_prompt(prompt), group_id, use_context=False, purpose="direct_reply_retry", strong=strong)
-        if not raw:
+        if not raw or _direct_output_is_failure_notice(raw):
             return _failed_direct_generation(group_id, "direct_model_empty")
         return {
             "ok": True, "generation_failed": False, "reply": finalize_direct_reply(raw),
@@ -5421,9 +5447,9 @@ def generate_direct_reply(prompt: str, group_id: int | None = None, *, strong: b
     budget_token = _direct_provider_attempts_remaining.set(2)
     try:
         raw = generate_direct_text_raw(prompt, group_id, purpose="direct_reply", strong=strong)
-        first = assess_naturalness_safely(raw, naturalness_context)
+        first = _direct_naturalness_assessment(raw, naturalness_context)
         if first is None:
-            if model_output.output_safe_when_guard_unavailable(raw):
+            if not _direct_output_is_failure_notice(raw) and model_output.output_safe_when_guard_unavailable(raw):
                 return {
                     "ok": True, "generation_failed": False, "reply": finalize_direct_reply(raw),
                     "guard_reason": "guard_error", "guard_action": "accept",
@@ -5456,14 +5482,22 @@ def generate_direct_reply(prompt: str, group_id: int | None = None, *, strong: b
             purpose="direct_reply_retry",
             strong=strong,
         )
-        second = assess_naturalness_safely(retry_raw, naturalness_context)
+        second = _direct_naturalness_assessment(retry_raw, naturalness_context)
         if second is None:
-            increment_runtime_counter("naturalness_retry_failure")
-            if model_output.output_safe_when_guard_unavailable(retry_raw):
+            if not _direct_output_is_failure_notice(retry_raw) and model_output.output_safe_when_guard_unavailable(retry_raw):
+                increment_runtime_counter("naturalness_retry_success")
                 return {
                     "ok": True, "generation_failed": False, "reply": finalize_direct_reply(retry_raw),
                     "guard_reason": first.reason.value, "guard_action": "retry",
                 }
+            finalized = _finalized_candidate_safe_to_send(raw, naturalness_context) if first.safe_to_finalize else ""
+            if finalized:
+                increment_runtime_counter("naturalness_retry_success")
+                return {
+                    "ok": True, "generation_failed": False, "reply": finalized,
+                    "guard_reason": first.reason.value, "guard_action": "retry",
+                }
+            increment_runtime_counter("naturalness_retry_failure")
             return _failed_direct_generation(
                 group_id,
                 "direct_model_empty"
@@ -5478,15 +5512,19 @@ def generate_direct_reply(prompt: str, group_id: int | None = None, *, strong: b
                 "guard_reason": first.reason.value, "guard_action": "retry",
             }
 
-        increment_runtime_counter("naturalness_retry_failure")
         record_naturalness_guard(second, stage="retry")
-        if second.safe_to_finalize:
-            finalized = _finalized_candidate_passes_guard(retry_raw, naturalness_context)
-            if finalized:
-                return {
-                    "ok": True, "generation_failed": False, "reply": finalized,
-                    "guard_reason": first.reason.value, "guard_action": "retry",
-                }
+        for candidate, assessment in ((retry_raw, second), (raw, first)):
+            if not assessment.safe_to_finalize:
+                continue
+            finalized = _finalized_candidate_safe_to_send(candidate, naturalness_context)
+            if not finalized:
+                continue
+            increment_runtime_counter("naturalness_retry_success")
+            return {
+                "ok": True, "generation_failed": False, "reply": finalized,
+                "guard_reason": first.reason.value, "guard_action": "retry",
+            }
+        increment_runtime_counter("naturalness_retry_failure")
         return _failed_direct_generation(
             group_id,
             "direct_model_empty"
@@ -5987,8 +6025,8 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
         )
         record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result, output_len=len(reply), duration_start=start, perf=perf)
         return result
-    replace_last_bot_pending_reply(group_id, reply, event.get("self_id"))
     if generation_failed:
+        drop_last_bot_pending_reply(group_id)
         log({"type": "direct_generation_failed_notice_sent", "group_id": group_id, "user_id": event.get("user_id"), "reason": reason})
         result = reply_processing.direct_reply_generation_failed_result(
             trigger=trigger,
@@ -6010,6 +6048,7 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
         )
         record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result, output_len=len(reply), duration_start=start, perf=perf)
         return result
+    replace_last_bot_pending_reply(group_id, reply, event.get("self_id"))
     if application_trace is not None:
         register_sent_feedback_interaction(
             group_id,

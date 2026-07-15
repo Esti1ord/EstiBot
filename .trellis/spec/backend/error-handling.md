@@ -53,17 +53,20 @@ secret value is read only at call time. Canonical provider aliases are
   prompt contents out of repr, exceptions, logs, and model-call diagnostics.
 - Business code calls `generate_text*` or `generate_direct_text*`; do not add
   forwarding wrappers for removed historical call names.
-- Empty direct output receives one retry with `use_context=False`; a second
-  empty output produces the configured visible failure notice.
+- Empty direct output or an exact model echo of the configured direct failure
+  notice receives one retry with `use_context=False`; a second unusable output
+  produces the configured visible failure notice.
 - With the naturalness guard enabled, direct generation reserves at most two
   actual provider HTTP attempts across primary, fallback, empty retry, and
   naturalness retry. Provider admission consumes the shared scoped budget before
   dispatch; exhaustion returns a fixed failure and never silently adds another
   fallback/retry. Guard disabled preserves the historical Phase-6 flow.
-- A second unsafe or unresolved naturalness failure maps to the existing visible
-  direct failure after deterministic cleanup/reassessment; never return known
-  assistant-meta/silence-control output. Proactive guard failure is silent and
-  never regenerated.
+- After one naturalness retry, prefer a safe finalized retry candidate and then
+  the safe first candidate before mapping an unresolved failure to the visible
+  direct failure. Never recover known assistant-meta/silence-control output or
+  the configured failure notice itself. A sent failure notice removes the
+  pending placeholder and is not stored as ordinary bot conversation. Proactive
+  guard failure is silent and never regenerated.
 
 ## Feedback-learning failure contract
 

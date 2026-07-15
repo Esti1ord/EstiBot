@@ -636,7 +636,9 @@ def test_direct_reply_empty_model_output_sends_visible_failure_notice(monkeypatc
     assert result["failure_notice_sent"] is True
     assert result["error"] == "direct_model_empty"
     assert sent == [(975688631, "[CQ:reply,id=301][CQ:at,qq=1] 没有油烧了谁给我加加油")]
-    assert "机器人，正在生成回复" not in bridge.format_recent_context(975688631)
+    recent_context = bridge.format_recent_context(975688631)
+    assert "机器人，正在生成回复" not in recent_context
+    assert bridge.DIRECT_GENERATION_FAILURE_NOTICE not in recent_context
 
 
 def test_direct_reply_empty_first_output_retries_without_context(monkeypatch):
@@ -694,7 +696,7 @@ def test_naturalness_guard_retries_report_once_with_targeted_instruction(monkeyp
     assert calls[1][1]["use_context"] is False
 
 
-def test_naturalness_guard_combines_empty_and_soft_retry_budget(monkeypatch):
+def test_naturalness_guard_recovers_safe_nonempty_soft_retry(monkeypatch):
     bridge = load_bridge_module()
     configure_bridge(bridge)
     outputs = iter(["", "根据搜索结果，今天照常上课"])
@@ -709,9 +711,77 @@ def test_naturalness_guard_combines_empty_and_soft_retry_budget(monkeypatch):
     result = bridge.generate_direct_reply(prompt, 975688631)
 
     assert len(calls) == 2
+    assert result["generation_failed"] is False
+    assert result["reply"] == "根据搜索结果，今天照常上课"
+    assert result["guard_action"] == "retry"
+
+
+def test_naturalness_guard_salvages_first_safe_candidate_when_retry_is_empty(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    outputs = iter(["根据搜索结果，今天照常上课", ""])
+    prompt = bridge.build_prompt(make_at_event(text="Esti 今天上课吗"), "今天上课吗")
+
+    monkeypatch.setattr(bridge, "generate_direct_text_raw", lambda *args, **kwargs: next(outputs))
+    result = bridge.generate_direct_reply(prompt, 975688631)
+
+    assert result["generation_failed"] is False
+    assert result["reply"] == "根据搜索结果，今天照常上课"
+    assert result["guard_action"] == "retry"
+
+
+def test_exact_failure_notice_model_echo_retries_once_and_sends_safe_output(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    calls = []
+    outputs = iter([bridge.DIRECT_GENERATION_FAILURE_NOTICE + "。", "这次能正常回答了"])
+    prompt = bridge.build_prompt(make_at_event(text="Esti 固定问题"), "固定问题")
+
+    def fake_generate(prompt_value, group_id=None, **kwargs):
+        calls.append((prompt_value, kwargs))
+        return next(outputs)
+
+    monkeypatch.setattr(bridge, "generate_direct_text_raw", fake_generate)
+    result = bridge.generate_direct_reply(prompt, 975688631)
+
+    assert len(calls) == 2
+    assert calls[1][1]["purpose"] == "direct_reply_retry"
+    assert calls[1][1]["use_context"] is False
+    assert "不要复用你最近说过的整句" in str(calls[1][0])
+    assert result["generation_failed"] is False
+    assert result["reply"] == "这次能正常回答了"
+
+
+def test_repeated_failure_notice_model_echo_uses_bounded_visible_failure(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    calls = []
+    sent = []
+
+    def fake_generate(*args, **kwargs):
+        calls.append((args, kwargs))
+        return bridge.DIRECT_GENERATION_FAILURE_NOTICE
+
+    async def fake_send(group_id, message):
+        sent.append((group_id, message))
+        return {"ok": True}
+
+    monkeypatch.setattr(bridge, "generate_direct_text_raw", fake_generate)
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+    event = make_at_event(text="Esti 固定问题", user_id=1, message_id=305)
+
+    result = asyncio.run(
+        bridge.process_direct_reply_intent(
+            975688631,
+            {"kind": "direct", "event": event, "user_text": "Esti 固定问题", "trigger": "at"},
+        )
+    )
+
+    assert len(calls) == 2
     assert result["generation_failed"] is True
-    assert result["reason"] == "direct_naturalness_failed"
-    assert "根据搜索结果" not in result["reply"]
+    assert result["failure_notice_sent"] is True
+    assert sent == [(975688631, "[CQ:reply,id=305][CQ:at,qq=1] 没有油烧了谁给我加加油")]
+    assert bridge.DIRECT_GENERATION_FAILURE_NOTICE not in bridge.format_recent_context(975688631)
 
 
 def test_second_soft_failure_is_sent_only_if_hard_cleanup_resolves_it(monkeypatch):
