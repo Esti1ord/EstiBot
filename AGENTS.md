@@ -19,3 +19,25 @@ If you're using Codex or another agent-capable tool, additional project-scoped h
 Managed by Trellis. Edits outside this block are preserved; edits inside may be overwritten by a future `trellis update`.
 
 <!-- TRELLIS:END -->
+
+## Research Implementation Records
+
+For this research program and future research-oriented implementation work,
+every implementation phase or materially distinct experiment must create a new,
+standalone research document. Do not record multiple phases only by appending to
+an earlier document.
+
+Each document must describe, in enough detail to reproduce and audit the work:
+
+- the phase goal, hypothesis, and scope;
+- the baseline, variables, feature groups, and experimental conditions;
+- the implementation changes and important design decisions;
+- privacy, safety, observability, and rollback boundaries;
+- tests, commands, datasets or fixtures, results, and known limitations;
+- the exact commit or rollback point once available;
+- follow-up questions and the gate for the next phase.
+
+Store these documents with the active Trellis task under its `research/`
+directory unless the task defines a stricter location. Never include secrets,
+private identifiers, raw chat content, prompts, search evidence, URLs, or other
+sensitive runtime data in them.

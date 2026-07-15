@@ -1,0 +1,10 @@
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Module placement and runtime import contracts"}
+{"file": ".trellis/spec/backend/logging-guidelines.md", "reason": "Content-safe observability and privacy boundaries"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Implementation and testing quality requirements"}
+{"file": ".trellis/spec/backend/prompt-guidelines.md", "reason": "Direct/proactive and factuality boundaries must remain unchanged"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Fail-safe behavior and fallback contracts"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "Reuse existing proactive and conversation-state patterns"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Candidate, policy, evaluation, and runtime seams span layers"}
+{"file": "docs/calibrated-group-chat-participation-research-protocol.md", "reason": "Authoritative local research protocol"}
+{"file": ".trellis/tasks/07-15-calibrated-participation-ablation-research/research/current-platform-mapping.md", "reason": "Current architecture and safe extension seams"}
+{"file": ".trellis/tasks/07-15-calibrated-participation-ablation-research/research/initial-ablation-design.md", "reason": "Approved A0-A4 ablation design"}

@@ -1,0 +1,6 @@
+{"file": ".trellis/spec/backend/logging-guidelines.md", "reason": "Review privacy and observability contracts"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Review test and quality requirements"}
+{"file": ".trellis/spec/backend/prompt-guidelines.md", "reason": "Verify proactive/search/prompt behavior does not regress"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Review boundary consistency"}
+{"file": "docs/calibrated-group-chat-participation-research-protocol.md", "reason": "Review against research protocol"}
+{"file": ".trellis/tasks/07-15-calibrated-participation-ablation-research/research/initial-ablation-design.md", "reason": "Review approved variables and gates"}
