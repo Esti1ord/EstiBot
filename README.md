@@ -73,6 +73,8 @@ qq-hermes/
 │   ├── search/providers/             # Tavily / AnySearch / loopback SearXNG adapters
 │   ├── vision.py                     # OpenAI-compatible OCR/图片理解
 │   ├── conversation_state.py         # ReplyBrief 与 direct/proactive social state
+│   ├── participation.py              # offline candidate/features/ablation contracts
+│   ├── participation_eval.py         # aggregate-only synthetic participation evaluator
 │   ├── prompt_envelope.py            # typed provider-neutral prompt/message IR
 │   ├── prompt_service.py             # legacy/envelope/social_v2 prompt compiler
 │   ├── prompt_rollout.py             # immutable rollout policy/stage/sticky assignment
@@ -378,6 +380,12 @@ groups/<group_id>/self_learning.json
 
 主动发言由 bridge 内部的评分、队列、冷却和重验证控制。只有候选已经通过队列策略和 score/opening 重验证后才可能联网搜索或调用模型。
 
+主动参与研究另有一条完全离线的旁路：`participation.py` 定义候选资格、
+A0–A4 typed feature snapshot、B0/B1/B2 和风险敏感消融策略；
+`participation_eval.py` 只读取版本化合成 fixture 并输出聚合指标。当前
+runtime 不导入或调用这两个模块，因此它们不会采集真实群聊、改变主动发言、
+触发搜索/模型/QQ 请求或影响现有 prompt rollout。
+
 ### 有界反馈学习
 
 机器人发送成功后会保存一份短期内部 trace，只记录这次实际用了哪些抽象群风格、用户偏好、会话节奏档位，以及自然度 guard 是否重试；不会保存聊天、回复、昵称、话题、URL、prompt、QQ 号或搜索内容。后续只有明确关联到这条回复的赞同、纠正、偏好拒绝、撤回、管理员操作，或同一特征反复触发自然度修复，才会形成反馈。笑声、简单追问、沉默和群里继续聊天都只算弱信号，不能单独把某种风格学进去。
@@ -505,6 +513,18 @@ NapCat 将 OneBot v11 群事件 POST 到 bridge 的 `/onebot`。bridge 通过 On
 ```bash
 ./venv/bin/python -m qq_hermes_bridge.feedback_learning_eval tests/fixtures/feedback_learning_replay.json
 ```
+
+主动参与 A0–A4 合成消融同样完全离线：
+
+```bash
+./venv/bin/python -m qq_hermes_bridge.participation_eval tests/fixtures/participation_ablation_baseline.json
+```
+
+当前 fixture 包含 43 个虚构多人窗口，比较 Always Silent、Always Speak、
+冻结的 current heuristic 和 A0–A4。输出只有 aggregate precision/recall/F0.5、
+高风险误发、ambiguous abstention、coverage、动作/对象准确率、失败类型和延迟
+桶，不含消息、参与者标签或私有配置。该结果是诊断证据，不是人类标注、真实
+群聊效果、自然 prevalence 或概率校准证明。
 
 评测使用严格的版本化合成数据格式，固定要求至少 64 个不重复的有效类别；当前权威数据集覆盖 64 类。它直接调用 canonical v2 intent、planner、ranking、assessment、orchestrator、运行时可用性、evidence rendering 和自然回复清理，使用纯内存脚本 provider，不触网、不读取 live key。必需维度包括计划/隐私/时效/来源/冲突、精确调用与停止成本、边界渲染、自然中文、链接策略和 false-refusal；每个维度都必须由多个独立案例覆盖并得到 `1.0`，总分也必须为 `1.0`。`--min-score` 只供本地探索降低普通断言阈值，格式、覆盖深度和执行错误始终失败；提交门禁使用默认满分标准。
 

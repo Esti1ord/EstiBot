@@ -168,19 +168,19 @@ needed for later calibrated classifiers and governed shadow deployment.
 ## Acceptance Criteria
 
 - [x] A verified pre-experiment rollback snapshot exists outside the repository.
-- [ ] The baseline manifest records the code/config/schema versions without
+- [x] The baseline manifest records the code/config/schema versions without
       secrets or private IDs.
-- [ ] Eligibility covers every synthetic non-direct candidate and excludes
+- [x] Eligibility covers every synthetic non-direct candidate and excludes
       direct, command, duplicate, system, unsafe, and disallowed cases.
-- [ ] Typed feature extraction is deterministic, bounded, group-isolated, and
+- [x] Typed feature extraction is deterministic, bounded, group-isolated, and
       content-safe in repr/diagnostics.
-- [ ] A0-A4 feature-group ablations can run from one deterministic fixture set.
-- [ ] B0/B1/B2 baselines run through the same evaluation contract.
-- [ ] Metrics include precision/recall/F0.5, high-risk false speak,
+- [x] A0-A4 feature-group ablations can run from one deterministic fixture set.
+- [x] B0/B1/B2 baselines run through the same evaluation contract.
+- [x] Metrics include precision/recall/F0.5, high-risk false speak,
       ambiguous abstention, coverage, latency, and failure reason counts.
-- [ ] No new runtime mode changes live search/model/send behavior.
-- [ ] Default/off mode adds no candidate content log and no network call.
-- [ ] Existing proactive, search, prompt, privacy, group-isolation, and full
+- [x] No new runtime mode changes live search/model/send behavior.
+- [x] Default/off mode adds no candidate content log and no network call.
+- [x] Existing proactive, search, prompt, privacy, group-isolation, and full
       project tests pass.
 - [x] The private snapshot records the Python runtime/dependency manifest, and a
       temporary clone restored the exact baseline commit without touching the

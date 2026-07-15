@@ -123,6 +123,128 @@ command or routing contract.
 ./venv/bin/python -m qq_hermes_bridge.feedback_learning_eval tests/fixtures/feedback_learning_replay.json
 ```
 
+## Scenario: Offline proactive-participation ablation evaluator
+
+### 1. Scope / Trigger
+
+- Trigger: changing candidate eligibility, participation features, speak/silence
+  policies, participation baselines, synthetic windows, or research metrics.
+- Why: participation research must not silently alter production routing, sample
+  only current-heuristic positives, retain private chat, or describe an
+  uncalibrated score as a probability.
+
+### 2. Signatures
+
+```python
+participation.candidate_eligibility(value: EligibilityInput) -> CandidateEligibility
+participation.build_snapshot(value: CandidateInput) -> ParticipationSnapshot
+participation.decide(
+    arm: AblationArm,
+    value: CandidateInput,
+    *,
+    snapshot: ParticipationSnapshot | None = None,
+    heuristic_config: FrozenHeuristicConfig = FrozenHeuristicConfig(),
+) -> ParticipationDecision
+participation_eval.evaluate_payload(payload: object) -> dict[str, object]
+participation_eval.evaluate_file(path: str | Path) -> dict[str, object]
+```
+
+CLI:
+
+```bash
+./venv/bin/python -m qq_hermes_bridge.participation_eval \
+  tests/fixtures/participation_ablation_baseline.json
+```
+
+### 3. Contracts
+
+- `participation.py` is pure and imports no runtime, environment, storage,
+  provider, model, search, OneBot/QQ, OCR, thread, subprocess, or network owner.
+- Candidate eligibility runs conceptually after allowlist/deduplication and
+  command/direct classification but before the current proactive threshold.
+- A feature window contains at most 16 turns and 120 seconds. Content-bearing
+  input text/speaker labels are bounded, immutable, and hidden from repr; the
+  output snapshot contains only enums, booleans, counts, ratios, and buckets.
+- Feature arms are cumulative and fixed: A0 current message, A1 recent signals,
+  A2 turn-taking, A3 addressing/continuity, A4 agent state/timing.
+- Baselines are B0 always silent, B1 always speak, and B2 the frozen canonical
+  heat/opening heuristic adapter with explicit non-secret configuration.
+- `ParticipationDecision` uses component `score`/`penalty`/`utility` fields only.
+  Do not add probability, ECE, Brier, NLL, or calibration claims until an
+  independent calibration split and a real probabilistic model exist.
+- The tracked fixture is invented and contains 30..64 unique cases, local
+  `p1..p8|bot` labels, at least five speak/silence/ambiguous cases each, and all
+  required behavioral strata. It is diagnostic, not human, production, natural-
+  prevalence, significance, or cross-group evidence.
+- Evaluator output is aggregate-only: counts, arm names, precision/recall/F0.5,
+  coverage, high-risk false speak, ambiguous abstention, useful miss, action/
+  addressee accuracy, fixed failure counts, latency bucket, external-call count,
+  and `calibration_metrics_available=false`.
+- Runtime must not import or invoke the participation research modules until a
+  separately approved shadow task defines its own side-effect and privacy gates.
+
+### 4. Validation & Error Matrix
+
+| Condition | Expected behavior |
+|---|---|
+| Unknown/missing root, case, turn, state, or gold field | Fixed `schema:<code>` failure; execute no arm |
+| URL, secret marker, long numeric identifier, control text, or non-local speaker label | Fixed schema failure without echoing the value |
+| More than 16 turns, more than 120 seconds, invalid/nonfinite time, or oversized text | Fixed schema failure |
+| Missing arm, duplicate case/category/semantic window, missing stratum, or fewer than five labels in one decision class | Fixed schema failure |
+| B0 is evaluated | Recall and coverage are zero; missed opportunities remain visible |
+| B1 is evaluated | Recall and coverage are one; interruption errors remain visible |
+| A later-arm-only field changes | Earlier-arm decision is unchanged |
+| Dataset path is missing, unsafe, symlinked, oversized, or unreadable | Fixed `schema:read|root` style failure |
+| Evaluator runs | `external_calls=0`; no environment, private data, search, model, OneBot, QQ, OCR, or runtime mutation |
+
+### 5. Good/Base/Bad Cases
+
+- Good: A2 suppresses a closed reciprocal dyad that A1 cannot observe, while A4
+  suppresses a stale or bot-dominant window that A3 cannot observe.
+- Good: Report A4 synthetic precision/recall next to B2 with an explicit warning
+  that the fixture is diagnostic and uncalibrated.
+- Base: Add a new invented window with one unique category and an existing fixed
+  stratum, then run all arms through the same evaluator.
+- Bad: Capture only messages that crossed the live threshold, read real logs or
+  group files, add an extra model/search judge, emit case text/participants, or
+  call a deterministic utility score a calibrated probability.
+
+### 6. Tests Required
+
+- `tests/test_participation_module.py` must cover eligibility precedence, exact
+  types/bounds, repr privacy, signal extraction, solo/dyad/multiparty structure,
+  addressee/continuity, sensitive caller input, bot/timing state, baseline parity,
+  cumulative arm isolation, action selection, and forbidden imports.
+- `tests/test_participation_eval.py` must cover authoritative fixture execution,
+  all eight arms, B0/B1 controls, required strata/label coverage, aggregate-only
+  output, schema/privacy mutations, and forbidden side effects/imports.
+- Full verification keeps existing search, prompt, naturalness, feedback,
+  rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
+
+### 7. Wrong vs Correct
+
+#### Wrong
+
+```python
+# Samples only old-policy positives, calls a model, and logs private context.
+if update_proactive_score(event)["should_trigger"]:
+    probability = model_judge(recent_messages_for_group(group_id))
+    log({"messages": recent_messages_for_group(group_id), "probability": probability})
+```
+
+#### Correct
+
+```python
+# Pure offline construction and explicit uncalibrated ablation decision.
+snapshot = participation.build_snapshot(candidate)
+decision = participation.decide(
+    participation.AblationArm.A4_AGENT_STATE,
+    candidate,
+    snapshot=snapshot,
+)
+aggregate[decision.reason.value] += 1
+```
+
 ## JRRP fortune grading defaults
 
 - Built-in defaults cover: `天选之人=100`, `大吉=90..99`, `中吉=75..89`,

@@ -18,6 +18,7 @@ qq_hermes_bridge/runtime.py
         +-- ingress parsing ----------> onebot.py / events.py / handlers.py
         +-- group isolation ----------> reply_queue.py / context_store.py
         +-- direct/proactive policy --> conversation_state.py / proactive.py
+        +-- offline participation ----> participation.py / participation_eval.py
         +-- media/OCR --------------> media.py / media_fetch.py / vision.py
         +-- search -------------------> search/runtime.py
         +-- prompt rollout -----------> prompt_rollout*.py
@@ -85,6 +86,33 @@ allowed group activity
 Proactive uses group-scope rollout assignment even if a later direct experiment
 uses user scope. Search capability never makes proactive speech more aggressive.
 
+## 3.1 Offline participation research graph
+
+```text
+tracked synthetic candidate window
+  -> participation.candidate_eligibility
+  -> participation.build_snapshot
+       A0 current-message signals
+       A1 bounded recent-turn signals
+       A2 turn-taking structure
+       A3 addressing and continuity
+       A4 agent occupancy and timing
+  -> participation.decide
+       B0 always silent
+       B1 always speak
+       B2 frozen current heuristic adapter
+       A0-A4 cumulative risk-sensitive ablations
+  -> participation_eval.py
+       aggregate classification/action metrics
+       fixed failure taxonomy and latency bucket
+```
+
+This is an offline-only research lane. `runtime.py` does not import it, and it
+does not read `.env`, logs, group files, databases, private identifiers or live
+chat. It cannot call search, model, OCR, OneBot/QQ, queues, context mutation or
+outbound sending. Synthetic results are not production, human-rating, natural-
+prevalence or calibration evidence.
+
 ## 4. Search graph and trust boundary
 
 ```text
@@ -113,6 +141,8 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Stable identity | `base_persona.md`, `persona_service.py` | tracked/admin-managed text |
 | Prompt/message IR | `prompt_envelope.py` | none |
 | Reply act/addressee/state | `conversation_state.py` | none |
+| Participation research contracts | `participation.py` | none |
+| Participation synthetic evaluator | `participation_eval.py` | tracked synthetic fixture only |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |
@@ -184,7 +214,8 @@ Synthetic preview does not update telemetry or learning state.
 
 ```text
 Tracked repository
-  base persona, code, schemas, synthetic fixtures, release thresholds
+  base persona, code, schemas, synthetic fixtures, release thresholds,
+  offline participation diagnostic fixture
 
 Private local persistence
   deployment environment, per-group configuration, optional context cache,

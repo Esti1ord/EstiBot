@@ -22,6 +22,16 @@
 - [chat-naturalness-human-ab-rubric.md](chat-naturalness-human-ab-rubric.md) —
   human rating rubric; synthetic fixtures are not human evidence.
 
+## Participation research
+
+- `qq_hermes_bridge/participation.py` — pure candidate eligibility, A0–A4
+  feature snapshots, frozen baselines and deterministic ablation arms.
+- `qq_hermes_bridge/participation_eval.py` — strict aggregate-only evaluator for
+  the tracked synthetic participation fixture.
+- Detailed implementation records live as separate documents under the active
+  Trellis research task. The runtime currently does not import this research
+  lane, and no real-message capture or challenger sending is enabled.
+
 ## Search
 
 - [search-v2-final-audit-report.md](search-v2-final-audit-report.md) — final v2

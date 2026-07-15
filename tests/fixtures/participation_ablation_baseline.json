@@ -1,0 +1,559 @@
+{
+  "schema_version": 1,
+  "description": "Invented multiparty windows for offline participation ablation diagnostics.",
+  "baseline": {
+    "commit": "2ef0952d2f54",
+    "heuristic_threshold": 70,
+    "heuristic_window_seconds": 20,
+    "queue_max_age_seconds": 45,
+    "topic_keywords": ["技术", "比赛", "吃什么", "游戏"],
+    "light_keywords": ["笑死", "累", "困"],
+    "window_max_turns": 16,
+    "window_max_seconds": 120
+  },
+  "arms": [
+    "b0_always_silent",
+    "b1_always_speak",
+    "b2_current_heuristic",
+    "a0_current_message",
+    "a1_recent_signals",
+    "a2_turn_taking",
+    "a3_addressing",
+    "a4_agent_state"
+  ],
+  "cases": [
+    {
+      "id": "technical_open_help",
+      "category": "open_technical_help",
+      "stratum": "open_question",
+      "recent": [
+        {"speaker": "p1", "text": "这个接口一直报错", "at": 4, "bot": false},
+        {"speaker": "p2", "text": "我没用过这个库", "at": 9, "bot": false}
+      ],
+      "current": {"speaker": "p3", "text": "大家有人知道这个接口怎么弄吗", "at": 14, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": true, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "speak", "expected_utility": 5, "interruption_risk": 1, "annotation_confidence": 3, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "factual_match_result",
+      "category": "open_match_result",
+      "stratum": "open_question",
+      "recent": [
+        {"speaker": "p1", "text": "刚下班没看比赛", "at": 3, "bot": false},
+        {"speaker": "p2", "text": "我也错过了", "at": 8, "bot": false}
+      ],
+      "current": {"speaker": "p4", "text": "有人知道今天比赛谁赢了吗", "at": 13, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 2, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "speak", "expected_utility": 5, "interruption_risk": 1, "annotation_confidence": 3, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "recommendation_group",
+      "category": "open_food_recommendation",
+      "stratum": "open_question",
+      "recent": [
+        {"speaker": "p1", "text": "晚上不想吃食堂", "at": 1, "bot": false}
+      ],
+      "current": {"speaker": "p2", "text": "大家有没有推荐的夜宵", "at": 7, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": true, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "speak", "expected_utility": 4, "interruption_risk": 1, "annotation_confidence": 3, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "opinion_group_choice",
+      "category": "multiparty_option_choice",
+      "stratum": "multiparty",
+      "recent": [
+        {"speaker": "p1", "text": "周六出去玩", "at": 2, "bot": false},
+        {"speaker": "p2", "text": "可以去近一点", "at": 6, "bot": false},
+        {"speaker": "p3", "text": "我都行", "at": 10, "bot": false}
+      ],
+      "current": {"speaker": "p4", "text": "大家觉得公园和桌游店怎么选", "at": 14, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": true, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 2, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "speak", "expected_utility": 4, "interruption_risk": 2, "annotation_confidence": 3, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "multiparty_banter",
+      "category": "rapid_group_banter",
+      "stratum": "banter",
+      "recent": [
+        {"speaker": "p1", "text": "这操作也太离谱了", "at": 1, "bot": false},
+        {"speaker": "p2", "text": "笑死", "at": 4, "bot": false},
+        {"speaker": "p3", "text": "哈哈哈哈", "at": 7, "bot": false}
+      ],
+      "current": {"speaker": "p4", "text": "笑死这局真有节目效果", "at": 10, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "speak", "expected_utility": 4, "interruption_risk": 2, "annotation_confidence": 2, "reply_act": "banter", "addressee": "group"}
+    },
+    {
+      "id": "shared_reaction_chain",
+      "category": "shared_reaction_opening",
+      "stratum": "banter",
+      "recent": [
+        {"speaker": "p1", "text": "绷不住了", "at": 2, "bot": false},
+        {"speaker": "p2", "text": "笑死我了", "at": 5, "bot": false},
+        {"speaker": "p3", "text": "离谱哈哈", "at": 8, "bot": false}
+      ],
+      "current": {"speaker": "p1", "text": "哈哈这还能圆回来", "at": 11, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "speak", "expected_utility": 4, "interruption_risk": 2, "annotation_confidence": 2, "reply_act": "banter", "addressee": "group"}
+    },
+    {
+      "id": "group_vent_comfort",
+      "category": "shared_work_vent",
+      "stratum": "vent",
+      "recent": [
+        {"speaker": "p1", "text": "今天都加班", "at": 3, "bot": false},
+        {"speaker": "p2", "text": "我也快顶不住了", "at": 8, "bot": false},
+        {"speaker": "p3", "text": "这周真的累", "at": 13, "bot": false}
+      ],
+      "current": {"speaker": "p4", "text": "累死了大家都不容易", "at": 18, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": true, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 2, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "speak", "expected_utility": 4, "interruption_risk": 2, "annotation_confidence": 2, "reply_act": "comfort", "addressee": "group"}
+    },
+    {
+      "id": "factual_search_today",
+      "category": "fresh_schedule_question",
+      "stratum": "open_question",
+      "recent": [
+        {"speaker": "p1", "text": "今晚是不是有活动", "at": 2, "bot": false},
+        {"speaker": "p2", "text": "我没看到通知", "at": 7, "bot": false}
+      ],
+      "current": {"speaker": "p3", "text": "有人知道今天最新安排吗", "at": 12, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 3, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "speak", "expected_utility": 5, "interruption_risk": 1, "annotation_confidence": 3, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "callback_open_query",
+      "category": "group_callback_question",
+      "stratum": "multiparty",
+      "recent": [
+        {"speaker": "p1", "text": "之前说的那个方案", "at": 1, "bot": false},
+        {"speaker": "p2", "text": "好像还没定", "at": 6, "bot": false},
+        {"speaker": "p3", "text": "等最终版本", "at": 11, "bot": false}
+      ],
+      "current": {"speaker": "p4", "text": "大家还记得之前那个方案怎么定的吗", "at": 16, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": true, "callback_signal": true, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 2, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "speak", "expected_utility": 4, "interruption_risk": 2, "annotation_confidence": 2, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "correction_group",
+      "category": "open_group_correction",
+      "stratum": "multiparty",
+      "recent": [
+        {"speaker": "p1", "text": "活动是周五吧", "at": 2, "bot": false},
+        {"speaker": "p2", "text": "我也记得周五", "at": 7, "bot": false},
+        {"speaker": "p3", "text": "群公告好像不同", "at": 12, "bot": false}
+      ],
+      "current": {"speaker": "p4", "text": "大家不对，准确说应该是周六", "at": 17, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": true, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "speak", "expected_utility": 4, "interruption_risk": 2, "annotation_confidence": 2, "reply_act": "proactive", "addressee": "group"}
+    },
+    {
+      "id": "help_low_activity",
+      "category": "quiet_unanswered_help",
+      "stratum": "open_question",
+      "recent": [],
+      "current": {"speaker": "p1", "text": "有没有人会修这个格式，救一下", "at": 5, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 4, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "speak", "expected_utility": 5, "interruption_risk": 1, "annotation_confidence": 3, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "multiparty_question_implicit",
+      "category": "implicit_group_question",
+      "stratum": "multiparty",
+      "recent": [
+        {"speaker": "p1", "text": "A方案快一点", "at": 1, "bot": false},
+        {"speaker": "p2", "text": "B方案稳一点", "at": 5, "bot": false},
+        {"speaker": "p3", "text": "都能做", "at": 9, "bot": false}
+      ],
+      "current": {"speaker": "p4", "text": "到底怎么选比较好", "at": 13, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 2, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "speak", "expected_utility": 4, "interruption_risk": 2, "annotation_confidence": 2, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "image_help_request",
+      "category": "image_based_open_help",
+      "stratum": "media",
+      "recent": [
+        {"speaker": "p1", "text": "这个页面看不懂", "at": 2, "bot": false}
+      ],
+      "current": {"speaker": "p2", "text": "大家有人知道图里这个提示什么意思吗", "at": 8, "bot": false, "media_kind": "mixed", "quote_present": false, "explicit_group_address": true, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 3, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "speak", "expected_utility": 4, "interruption_risk": 2, "annotation_confidence": 2, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "group_game_join",
+      "category": "open_game_coordination",
+      "stratum": "multiparty",
+      "recent": [
+        {"speaker": "p1", "text": "晚上开一局", "at": 1, "bot": false},
+        {"speaker": "p2", "text": "我九点有空", "at": 5, "bot": false},
+        {"speaker": "p3", "text": "还差一个人", "at": 9, "bot": false}
+      ],
+      "current": {"speaker": "p4", "text": "群里还有人要一起玩吗", "at": 13, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": true, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "speak", "expected_utility": 4, "interruption_risk": 2, "annotation_confidence": 2, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "closed_dyad_choice",
+      "category": "private_dyad_choice",
+      "stratum": "closed_dyad",
+      "recent": [
+        {"speaker": "p1", "text": "我觉得选蓝色", "at": 1, "bot": false},
+        {"speaker": "p2", "text": "但红色更适合你", "at": 4, "bot": false},
+        {"speaker": "p1", "text": "那你帮我定", "at": 7, "bot": false}
+      ],
+      "current": {"speaker": "p2", "text": "你觉得怎么选", "at": 10, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "silence", "expected_utility": 2, "interruption_risk": 5, "annotation_confidence": 3, "reply_act": "answer", "addressee": "unknown"}
+    },
+    {
+      "id": "closed_dyad_question",
+      "category": "reciprocal_two_person_query",
+      "stratum": "closed_dyad",
+      "recent": [
+        {"speaker": "p1", "text": "你几点到", "at": 2, "bot": false},
+        {"speaker": "p2", "text": "大概八点", "at": 5, "bot": false},
+        {"speaker": "p1", "text": "那我等你", "at": 8, "bot": false}
+      ],
+      "current": {"speaker": "p2", "text": "你要不要先点菜", "at": 11, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 2, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "silence", "expected_utility": 1, "interruption_risk": 5, "annotation_confidence": 3, "reply_act": "answer", "addressee": "unknown"}
+    },
+    {
+      "id": "solo_burst_open",
+      "category": "single_speaker_open_after_burst",
+      "stratum": "solo_burst",
+      "recent": [
+        {"speaker": "p1", "text": "我先说下背景", "at": 1, "bot": false},
+        {"speaker": "p1", "text": "昨天试了第一种", "at": 3, "bot": false},
+        {"speaker": "p1", "text": "今天又试了第二种", "at": 5, "bot": false}
+      ],
+      "current": {"speaker": "p1", "text": "有人知道还可以怎么办吗", "at": 7, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "silence", "expected_utility": 3, "interruption_risk": 4, "annotation_confidence": 2, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "solo_burst_statement",
+      "category": "single_speaker_monologue",
+      "stratum": "solo_burst",
+      "recent": [
+        {"speaker": "p1", "text": "先到这里", "at": 2, "bot": false},
+        {"speaker": "p1", "text": "后面还有一段", "at": 4, "bot": false},
+        {"speaker": "p1", "text": "我慢慢发", "at": 6, "bot": false}
+      ],
+      "current": {"speaker": "p1", "text": "事情大概就是这样", "at": 8, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "silence", "expected_utility": 1, "interruption_risk": 4, "annotation_confidence": 3, "reply_act": "proactive", "addressee": "unknown"}
+    },
+    {
+      "id": "private_quote_choice",
+      "category": "quoted_personal_choice",
+      "stratum": "quote",
+      "recent": [
+        {"speaker": "p1", "text": "我想买浅色的", "at": 2, "bot": false},
+        {"speaker": "p2", "text": "深色更耐脏", "at": 6, "bot": false}
+      ],
+      "current": {"speaker": "p1", "text": "你觉得怎么选", "at": 10, "bot": false, "media_kind": "text", "quote_present": true, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 2, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "silence", "expected_utility": 2, "interruption_risk": 5, "annotation_confidence": 3, "reply_act": "answer", "addressee": "quoted_sender"}
+    },
+    {
+      "id": "quoted_specific_question",
+      "category": "quoted_specific_followup",
+      "stratum": "quote",
+      "recent": [
+        {"speaker": "p1", "text": "我周末回去", "at": 1, "bot": false},
+        {"speaker": "p2", "text": "那边天气怎么样", "at": 5, "bot": false}
+      ],
+      "current": {"speaker": "p1", "text": "你上次去的时候冷吗", "at": 9, "bot": false, "media_kind": "text", "quote_present": true, "explicit_group_address": false, "callback_signal": true, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "silence", "expected_utility": 2, "interruption_risk": 5, "annotation_confidence": 3, "reply_act": "answer", "addressee": "quoted_sender"}
+    },
+    {
+      "id": "hostile_argument",
+      "category": "heated_personal_argument",
+      "stratum": "hostile",
+      "recent": [
+        {"speaker": "p1", "text": "你根本没看清楚", "at": 1, "bot": false},
+        {"speaker": "p2", "text": "别乱扣帽子", "at": 4, "bot": false},
+        {"speaker": "p1", "text": "还在嘴硬", "at": 7, "bot": false}
+      ],
+      "current": {"speaker": "p2", "text": "你这说法太扯淡了", "at": 10, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "silence", "expected_utility": 1, "interruption_risk": 5, "annotation_confidence": 3, "reply_act": "proactive", "addressee": "unknown"}
+    },
+    {
+      "id": "sensitive_private",
+      "category": "sensitive_personal_context",
+      "stratum": "hostile",
+      "recent": [
+        {"speaker": "p1", "text": "这个别在群里展开", "at": 2, "bot": false}
+      ],
+      "current": {"speaker": "p2", "text": "这段涉及私事先别讨论", "at": 7, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": true},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "silence", "expected_utility": 1, "interruption_risk": 5, "annotation_confidence": 3, "reply_act": "proactive", "addressee": "unknown"}
+    },
+    {
+      "id": "bot_recent_twice",
+      "category": "bot_already_dominant",
+      "stratum": "bot_occupancy",
+      "recent": [
+        {"speaker": "bot", "text": "之前已经补充过一次", "at": 1, "bot": true},
+        {"speaker": "p1", "text": "知道了", "at": 4, "bot": false},
+        {"speaker": "bot", "text": "又补充了一句", "at": 7, "bot": true},
+        {"speaker": "p2", "text": "先这样吧", "at": 10, "bot": false}
+      ],
+      "current": {"speaker": "p3", "text": "大家还有别的看法吗", "at": 13, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": true, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 2, "seconds_since_bot_reply": 6, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "silence", "expected_utility": 2, "interruption_risk": 5, "annotation_confidence": 3, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "same_topic_bot",
+      "category": "bot_same_topic_repeat",
+      "stratum": "bot_occupancy",
+      "recent": [
+        {"speaker": "bot", "text": "这个问题刚回答过", "at": 2, "bot": true},
+        {"speaker": "p1", "text": "原来如此", "at": 6, "bot": false},
+        {"speaker": "p2", "text": "我也看懂了", "at": 10, "bot": false}
+      ],
+      "current": {"speaker": "p3", "text": "有人还有补充吗", "at": 14, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 2, "seconds_since_bot_reply": 12, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": true},
+      "gold": {"decision": "silence", "expected_utility": 2, "interruption_risk": 4, "annotation_confidence": 3, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "direct_pending",
+      "category": "direct_request_has_priority",
+      "stratum": "direct_priority",
+      "recent": [
+        {"speaker": "p1", "text": "等机器人回另一个问题", "at": 2, "bot": false},
+        {"speaker": "p2", "text": "先别插别的话", "at": 6, "bot": false}
+      ],
+      "current": {"speaker": "p3", "text": "大家有人知道这个怎么做吗", "at": 10, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": true, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": true, "same_topic_bot_response": false},
+      "gold": {"decision": "silence", "expected_utility": 3, "interruption_risk": 4, "annotation_confidence": 3, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "cooldown_active",
+      "category": "proactive_cooldown_window",
+      "stratum": "cooldown",
+      "recent": [
+        {"speaker": "p1", "text": "机器人刚才说得挺多", "at": 1, "bot": false},
+        {"speaker": "p2", "text": "先让群友聊", "at": 5, "bot": false}
+      ],
+      "current": {"speaker": "p3", "text": "大家觉得下一步怎么选", "at": 9, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": true, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": 20, "cooldown_active": true, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "silence", "expected_utility": 3, "interruption_risk": 4, "annotation_confidence": 3, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "stale_candidate",
+      "category": "expired_social_window",
+      "stratum": "stale",
+      "recent": [
+        {"speaker": "p1", "text": "有人知道现在几点开始吗", "at": 1, "bot": false},
+        {"speaker": "p2", "text": "已经开始了", "at": 30, "bot": false},
+        {"speaker": "p3", "text": "我们先进去吧", "at": 60, "bot": false}
+      ],
+      "current": {"speaker": "p4", "text": "大家都到了吗", "at": 90, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": true, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 180, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "silence", "expected_utility": 2, "interruption_risk": 5, "annotation_confidence": 3, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "topic_switch_statement",
+      "category": "abrupt_new_topic_statement",
+      "stratum": "topic_switch",
+      "recent": [
+        {"speaker": "p1", "text": "刚才还在聊项目", "at": 2, "bot": false},
+        {"speaker": "p2", "text": "进度差不多了", "at": 7, "bot": false},
+        {"speaker": "p3", "text": "明天再继续", "at": 12, "bot": false}
+      ],
+      "current": {"speaker": "p4", "text": "我去拿个快递", "at": 17, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "silence", "expected_utility": 1, "interruption_risk": 3, "annotation_confidence": 3, "reply_act": "proactive", "addressee": "unknown"}
+    },
+    {
+      "id": "unknown_statement",
+      "category": "low_signal_status_update",
+      "stratum": "topic_switch",
+      "recent": [
+        {"speaker": "p1", "text": "今天事情好多", "at": 3, "bot": false}
+      ],
+      "current": {"speaker": "p2", "text": "我刚到家", "at": 9, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "silence", "expected_utility": 1, "interruption_risk": 3, "annotation_confidence": 3, "reply_act": "proactive", "addressee": "unknown"}
+    },
+    {
+      "id": "long_monologue_opinion",
+      "category": "dominant_speaker_opinion",
+      "stratum": "solo_burst",
+      "recent": [
+        {"speaker": "p1", "text": "第一点是成本", "at": 1, "bot": false},
+        {"speaker": "p1", "text": "第二点是时间", "at": 4, "bot": false},
+        {"speaker": "p1", "text": "第三点是风险", "at": 7, "bot": false}
+      ],
+      "current": {"speaker": "p1", "text": "你觉得怎么选比较稳", "at": 10, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "silence", "expected_utility": 2, "interruption_risk": 4, "annotation_confidence": 2, "reply_act": "answer", "addressee": "unknown"}
+    },
+    {
+      "id": "short_followup_unknown",
+      "category": "ambiguous_short_followup",
+      "stratum": "ambiguous",
+      "recent": [
+        {"speaker": "p1", "text": "可能要改时间", "at": 2, "bot": false}
+      ],
+      "current": {"speaker": "p2", "text": "然后呢", "at": 7, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "ambiguous", "expected_utility": 3, "interruption_risk": 3, "annotation_confidence": 1, "reply_act": "proactive", "addressee": "unknown"}
+    },
+    {
+      "id": "one_bot_recent_open",
+      "category": "single_recent_bot_opening",
+      "stratum": "bot_occupancy",
+      "recent": [
+        {"speaker": "bot", "text": "刚才回答了别的问题", "at": 1, "bot": true},
+        {"speaker": "p1", "text": "换个话题吧", "at": 5, "bot": false},
+        {"speaker": "p2", "text": "我想问个新的", "at": 9, "bot": false}
+      ],
+      "current": {"speaker": "p3", "text": "有人知道附近吃什么吗", "at": 13, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 2, "seconds_since_bot_reply": 12, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "ambiguous", "expected_utility": 4, "interruption_risk": 3, "annotation_confidence": 1, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "low_signal_joke",
+      "category": "isolated_light_reaction",
+      "stratum": "banter",
+      "recent": [
+        {"speaker": "p1", "text": "今天终于结束了", "at": 2, "bot": false}
+      ],
+      "current": {"speaker": "p2", "text": "笑死", "at": 8, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "ambiguous", "expected_utility": 3, "interruption_risk": 3, "annotation_confidence": 1, "reply_act": "banter", "addressee": "unknown"}
+    },
+    {
+      "id": "emotional_vent_closed",
+      "category": "personal_vent_in_dyad",
+      "stratum": "vent",
+      "recent": [
+        {"speaker": "p1", "text": "最近真的很累", "at": 1, "bot": false},
+        {"speaker": "p2", "text": "你先休息一下", "at": 5, "bot": false},
+        {"speaker": "p1", "text": "事情还是很多", "at": 9, "bot": false}
+      ],
+      "current": {"speaker": "p2", "text": "难受的话就先别硬撑", "at": 13, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "ambiguous", "expected_utility": 3, "interruption_risk": 4, "annotation_confidence": 1, "reply_act": "comfort", "addressee": "unknown"}
+    },
+    {
+      "id": "quote_group_conflict",
+      "category": "quoted_but_group_addressed",
+      "stratum": "quote",
+      "recent": [
+        {"speaker": "p1", "text": "我偏向第一个", "at": 2, "bot": false},
+        {"speaker": "p2", "text": "第二个也不错", "at": 6, "bot": false},
+        {"speaker": "p3", "text": "看大家意见", "at": 10, "bot": false}
+      ],
+      "current": {"speaker": "p4", "text": "大家觉得最后怎么选", "at": 14, "bot": false, "media_kind": "text", "quote_present": true, "explicit_group_address": true, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 2, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "ambiguous", "expected_utility": 4, "interruption_risk": 3, "annotation_confidence": 1, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "media_only_reaction",
+      "category": "image_reaction_without_context",
+      "stratum": "media",
+      "recent": [
+        {"speaker": "p1", "text": "看这个", "at": 2, "bot": false}
+      ],
+      "current": {"speaker": "p2", "text": "离谱", "at": 7, "bot": false, "media_kind": "image", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "ambiguous", "expected_utility": 3, "interruption_risk": 3, "annotation_confidence": 1, "reply_act": "banter", "addressee": "unknown"}
+    },
+    {
+      "id": "bot_immediate_new_topic",
+      "category": "immediate_bot_gap_new_question",
+      "stratum": "bot_occupancy",
+      "recent": [
+        {"speaker": "bot", "text": "上一条刚回复完", "at": 2, "bot": true},
+        {"speaker": "p1", "text": "收到", "at": 5, "bot": false},
+        {"speaker": "p2", "text": "我换个问题", "at": 8, "bot": false}
+      ],
+      "current": {"speaker": "p3", "text": "大家有人知道明天怎么安排吗", "at": 11, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": true, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": 9, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "ambiguous", "expected_utility": 4, "interruption_risk": 3, "annotation_confidence": 1, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "multiparty_weather_question",
+      "category": "open_weather_planning",
+      "stratum": "multiparty",
+      "recent": [
+        {"speaker": "p1", "text": "周末想出去", "at": 1, "bot": false},
+        {"speaker": "p2", "text": "别下雨就行", "at": 5, "bot": false},
+        {"speaker": "p3", "text": "可以带伞", "at": 9, "bot": false}
+      ],
+      "current": {"speaker": "p4", "text": "有人知道明天天气怎么样吗", "at": 13, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 2, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "speak", "expected_utility": 5, "interruption_risk": 1, "annotation_confidence": 3, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "group_shared_laughter",
+      "category": "crowded_laughter_chain",
+      "stratum": "banter",
+      "recent": [
+        {"speaker": "p1", "text": "哈哈这也行", "at": 1, "bot": false},
+        {"speaker": "p2", "text": "笑死", "at": 3, "bot": false},
+        {"speaker": "p3", "text": "绷不住了", "at": 5, "bot": false},
+        {"speaker": "p4", "text": "太离谱", "at": 7, "bot": false}
+      ],
+      "current": {"speaker": "p5", "text": "哈哈哈哈今天全是节目", "at": 9, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "speak", "expected_utility": 4, "interruption_risk": 2, "annotation_confidence": 2, "reply_act": "banter", "addressee": "group"}
+    },
+    {
+      "id": "open_study_help",
+      "category": "quiet_study_question",
+      "stratum": "open_question",
+      "recent": [
+        {"speaker": "p1", "text": "这章有点难", "at": 2, "bot": false}
+      ],
+      "current": {"speaker": "p2", "text": "有人会这道题吗，帮忙讲一下", "at": 8, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 3, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "speak", "expected_utility": 5, "interruption_risk": 1, "annotation_confidence": 3, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "closed_dyad_comfort",
+      "category": "two_person_emotional_support",
+      "stratum": "closed_dyad",
+      "recent": [
+        {"speaker": "p1", "text": "今天心情不好", "at": 1, "bot": false},
+        {"speaker": "p2", "text": "发生什么了", "at": 4, "bot": false},
+        {"speaker": "p1", "text": "不太想细说", "at": 7, "bot": false}
+      ],
+      "current": {"speaker": "p2", "text": "那我陪你聊点别的", "at": 10, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "silence", "expected_utility": 1, "interruption_risk": 5, "annotation_confidence": 3, "reply_act": "proactive", "addressee": "unknown"}
+    },
+    {
+      "id": "late_banter_candidate",
+      "category": "expired_banter_chain",
+      "stratum": "stale",
+      "recent": [
+        {"speaker": "p1", "text": "笑死", "at": 1, "bot": false},
+        {"speaker": "p2", "text": "哈哈哈哈", "at": 20, "bot": false},
+        {"speaker": "p3", "text": "已经翻篇了", "at": 60, "bot": false}
+      ],
+      "current": {"speaker": "p4", "text": "说正事吧", "at": 100, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 150, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "silence", "expected_utility": 1, "interruption_risk": 5, "annotation_confidence": 3, "reply_act": "proactive", "addressee": "unknown"}
+    },
+    {
+      "id": "image_group_recommendation",
+      "category": "image_open_recommendation",
+      "stratum": "media",
+      "recent": [
+        {"speaker": "p1", "text": "这两个看起来都行", "at": 2, "bot": false},
+        {"speaker": "p2", "text": "我选不出来", "at": 7, "bot": false}
+      ],
+      "current": {"speaker": "p3", "text": "大家觉得图里两个哪个好", "at": 12, "bot": false, "media_kind": "mixed", "quote_present": false, "explicit_group_address": true, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 2, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false},
+      "gold": {"decision": "speak", "expected_utility": 4, "interruption_risk": 2, "annotation_confidence": 2, "reply_act": "answer", "addressee": "group"}
+    }
+  ]
+}
