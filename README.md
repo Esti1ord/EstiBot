@@ -73,9 +73,10 @@ qq-hermes/
 │   ├── search/providers/             # Tavily / AnySearch / loopback SearXNG adapters
 │   ├── vision.py                     # OpenAI-compatible OCR/图片理解
 │   ├── conversation_state.py         # ReplyBrief 与 direct/proactive social state
-│   ├── participation.py              # offline candidate/features/ablation contracts
-│   ├── participation_eval.py         # aggregate-only synthetic participation evaluator
+│   ├── participation.py              # offline candidate/features/A0-A5 ablation contracts
+│   ├── participation_eval.py         # schema-v1/v2 aggregate synthetic evaluator
 │   ├── participation_study.py        # calibration split / held-out / cluster-bootstrap study
+│   ├── participation_role_study.py   # fixed-threshold paired A4/A5 role evaluation
 │   ├── prompt_envelope.py            # typed provider-neutral prompt/message IR
 │   ├── prompt_service.py             # legacy/envelope/social_v2 prompt compiler
 │   ├── prompt_rollout.py             # immutable rollout policy/stage/sticky assignment
@@ -382,7 +383,9 @@ groups/<group_id>/self_learning.json
 主动发言由 bridge 内部的评分、队列、冷却和重验证控制。只有候选已经通过队列策略和 score/opening 重验证后才可能联网搜索或调用模型。
 
 主动参与研究另有一条完全离线的旁路：`participation.py` 定义候选资格、
-A0–A4 typed feature snapshot、B0/B1/B2 和风险敏感消融策略；
+A0–A5 typed feature snapshot、B0/B1/B2 和风险敏感消融策略；A5 在 A4 之后
+增加 helper、banter peer、companion、observer、unclear 五种当前社会角色，并
+尊重近期机器人被明确拒绝的信号；
 `participation_eval.py` 只读取版本化合成 fixture 并输出聚合指标；
 `participation_study.py` 再用哈希绑定的独立 manifest 固定 train/calibration/test
 群组与 session，只在 calibration split 选择 A4 阈值，并在 held-out test 上报告
@@ -531,6 +534,20 @@ NapCat 将 OneBot v11 群事件 POST 到 bridge 的 `/onebot`。bridge 通过 On
   tests/fixtures/participation_ablation_baseline.json \
   tests/fixtures/participation_study_assignments.json
 ```
+
+固定阈值 A4/A5 社会角色对比使用另一套全新 schema-v2 合成群/session：
+
+```bash
+./venv/bin/python -m qq_hermes_bridge.participation_role_study \
+  tests/fixtures/participation_social_role_challenge.json \
+  tests/fixtures/participation_social_role_assignments.json
+```
+
+该研究不重新选择阈值，A4 与 A5 都固定使用 Phase 05 的 `16`。当前 15 个
+held-out 合成窗口中，A4 precision 为 `0.8333`、recall 为 `1.0`、高风险误发
+为 `0.1667`；A5 precision/recall 为 `1.0/1.0`，高风险误发为 `0.0`。这说明
+显式 observer/近期拒绝边界在新诊断集上修复了一类助手式抢话，但仍不是人类
+标注、统计显著性、真实群聊或运行时可部署证据。
 
 当前 fixture 包含 43 个虚构多人窗口，比较 Always Silent、Always Speak、
 冻结的 current heuristic 和 A0–A4。输出只有 aggregate precision/recall/F0.5、

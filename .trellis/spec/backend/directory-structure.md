@@ -24,8 +24,9 @@ qq-hermes/
 │   ├── search_reply.py               # natural visible reply and trace policy
 │   ├── feedback_learning_eval.py      # offline aggregate-only recovery replay
 │   ├── participation.py               # pure offline participation policy/contracts
-│   ├── participation_eval.py          # schema-v1 aggregate synthetic evaluator
+│   ├── participation_eval.py          # schema-v1/v2 aggregate synthetic evaluator
 │   ├── participation_study.py         # hash-pinned split/threshold/bootstrap study
+│   ├── participation_role_study.py    # fixed-threshold paired A4/A5 role study
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
@@ -89,12 +90,12 @@ versioned previous tracked artifact/config contract.
 - `feedback_learning_eval.py` is offline-only and emits aggregate fixed results.
   It must not import runtime, read private group databases, or trigger network,
   model, OneBot, QQ, or environment mutation.
-- `participation.py`, `participation_eval.py`, and `participation_study.py` form an
-  offline-only research lane. The policy owns typed threshold injection, the
-  evaluator owns schema-v1 validation/shared binary metrics, and the study owns
-  the hash-pinned split manifest, calibration-only selection, held-out test, and
-  clustered intervals. None may be imported by runtime before a separately
-  approved shadow phase.
+- `participation.py`, `participation_eval.py`, `participation_study.py`, and
+  `participation_role_study.py` form an offline-only research lane. The policy
+  owns typed threshold/role features, the evaluator owns backward-compatible
+  schema validation/shared binary metrics, the threshold study owns calibration
+  selection, and the role study owns fixed-threshold paired A4/A5 evaluation.
+  None may be imported by runtime before a separately approved shadow phase.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.

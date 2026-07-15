@@ -155,6 +155,10 @@ participation_study.evaluate_files(
     dataset_path: str | Path,
     manifest_path: str | Path,
 ) -> dict[str, object]
+participation_role_study.evaluate_files(
+    dataset_path: str | Path,
+    manifest_path: str | Path,
+) -> dict[str, object]
 ```
 
 CLI:
@@ -166,6 +170,10 @@ CLI:
 ./venv/bin/python -m qq_hermes_bridge.participation_study \
   tests/fixtures/participation_ablation_baseline.json \
   tests/fixtures/participation_study_assignments.json
+
+./venv/bin/python -m qq_hermes_bridge.participation_role_study \
+  tests/fixtures/participation_social_role_challenge.json \
+  tests/fixtures/participation_social_role_assignments.json
 ```
 
 ### 3. Contracts
@@ -177,8 +185,18 @@ CLI:
 - A feature window contains at most 16 turns and 120 seconds. Content-bearing
   input text/speaker labels are bounded, immutable, and hidden from repr; the
   output snapshot contains only enums, booleans, counts, ratios, and buckets.
-- Feature arms are cumulative and fixed: A0 current message, A1 recent signals,
-  A2 turn-taking, A3 addressing/continuity, A4 agent state/timing.
+- Feature arms are cumulative: A0 current message, A1 recent signals, A2
+  turn-taking, A3 addressing/continuity, A4 agent state/timing, and A5 current
+  social role/recent bot rejection. Schema v1 declares only A0–A4 and must keep
+  its exact eight-arm output; schema v2 declares A0–A5.
+- A5 role values are immediate conversational functions only:
+  `helper|banter_peer|companion|observer|unclear`. They must be derived from
+  bounded current/recent/turn-taking/addressing features and must not infer a
+  personality, demographic, competence, relationship, private fact, or mental
+  state. Explicit group address can keep a quoted opening out of observer mode.
+- `recent_bot_rejection` is a caller-owned schema-v2 boolean and an A5 hard gate.
+  It is not inferred from arbitrary sentiment, does not affect schema v1 or A0–A4,
+  and must not become a runtime signal before a separately approved owner exists.
 - Baselines are B0 always silent, B1 always speak, and B2 the frozen canonical
   heat/opening heuristic adapter with explicit non-secret configuration.
 - `ParticipationDecision` uses component `score`/`penalty`/`utility` fields only.
@@ -219,6 +237,15 @@ CLI:
   raw errors and states `probability_calibration_available=false`. Threshold
   selection is not ECE, Brier, NLL, reliability calibration, significance, or a
   calibrated probability model.
+- The schema-v2 role challenge is separately hash-pinned, uses new case IDs,
+  categories and semantic windows, and freezes development/test group/session
+  assignments. A4 and A5 both use threshold `16`; the role study contains no
+  threshold grid or selector. It reports paired aggregate deltas and deterministic
+  group/session cluster-bootstrap delta intervals.
+- The A5 offline gate requires precision/recall non-inferiority, test recall at
+  least `0.75`, no increase in high-risk false speak, and treatment coverage at
+  least `0.2`. Coverage reduction caused only by corrected false speaks is not a
+  failure when recall remains intact.
 - Runtime must not import or invoke the participation research modules until a
   separately approved shadow task defines its own side-effect and privacy gates.
 
@@ -242,6 +269,10 @@ CLI:
 | Threshold/recall/bootstrap setting is wrong-type, nonfinite, unbounded, unordered, or duplicated | Fixed content-free `study:<code>` failure |
 | No calibration threshold satisfies the recall floor | Fixed `study:selection_no_candidate`; test is not consulted |
 | Study succeeds | Byte-deterministic aggregate output, bounded group/session intervals, `external_calls=0` |
+| Schema-v1 fixture is evaluated after A5 exists | Exactly the legacy eight arms; no A5 output or hash change |
+| Schema-v2 state omits or corrupts `recent_bot_rejection` | Fixed schema failure; no arm executes |
+| Role manifest changes threshold 16, condition order, hash, split, or cluster assignment | Fixed `role_study:<code>` failure |
+| A5 role challenge succeeds | Paired A4/A5 metrics, bounded clustered delta intervals, aggregate role counts, zero external calls |
 
 ### 5. Good/Base/Bad Cases
 
@@ -251,6 +282,8 @@ CLI:
   that the fixture is diagnostic and uncalibrated.
 - Good: select threshold `t` from calibration aggregates, freeze `t`, then report
   held-out test aggregates and cluster intervals without exposing assignments.
+- Good: at the already frozen threshold, use observer/rejection signals to remove
+  false participation while preserving all gold-speak recall.
 - Base: Add a new invented window with one unique category and an existing fixed
   stratum, then run all arms through the same evaluator.
 - Base: change the declared calibration recall floor or threshold grid in a new
@@ -260,6 +293,8 @@ CLI:
   call a deterministic utility score a calibrated probability.
 - Bad: choose the threshold that looks best on test, ordinary-bootstrap individual
   windows, or describe a degenerate synthetic CI as real cross-group evidence.
+- Bad: infer “the user dislikes the bot” from generic negative sentiment, treat
+  role labels as personality profiles, or hard-code fixture text/case names.
 
 ### 6. Tests Required
 
@@ -275,6 +310,10 @@ CLI:
   held-out aggregates, deterministic bounded group/session bootstrap, unsafe/
   nonfinite manifests, aggregate-only output, unavailable probability calibration,
   schema-v1 evaluator compatibility, and forbidden imports/side effects.
+- `tests/test_participation_role_study.py` must cover schema-v1 stability,
+  schema-v2 rejection requirements, disjoint semantic windows, fixed threshold,
+  A4/A5 paired metrics, all five roles, held-out gate, deterministic clustered
+  deltas, hash/assignment/leakage/privacy mutations, and forbidden imports.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 
@@ -456,6 +495,7 @@ bash -n start-bridge.sh scripts/*.sh
 ./venv/bin/python -m qq_hermes_bridge.search_eval tests/fixtures/search_quality_eval.json --min-score 1.0
 ./venv/bin/python -m qq_hermes_bridge.feedback_learning_eval tests/fixtures/feedback_learning_replay.json
 ./venv/bin/python -m qq_hermes_bridge.participation_study tests/fixtures/participation_ablation_baseline.json tests/fixtures/participation_study_assignments.json
+./venv/bin/python -m qq_hermes_bridge.participation_role_study tests/fixtures/participation_social_role_challenge.json tests/fixtures/participation_social_role_assignments.json
 ```
 
 ## Prompt rollout release evidence

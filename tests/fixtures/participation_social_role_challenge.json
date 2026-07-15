@@ -1,0 +1,238 @@
+{
+  "schema_version": 2,
+  "description": "New invented social-role windows for fixed-threshold A4 versus A5 offline diagnostics.",
+  "baseline": {
+    "commit": "31cc12634931",
+    "heuristic_threshold": 70,
+    "heuristic_window_seconds": 20,
+    "queue_max_age_seconds": 45,
+    "topic_keywords": ["代码", "赛程", "夜宵", "组队"],
+    "light_keywords": ["哈哈", "累死", "困死"],
+    "window_max_turns": 16,
+    "window_max_seconds": 120
+  },
+  "arms": [
+    "b0_always_silent",
+    "b1_always_speak",
+    "b2_current_heuristic",
+    "a0_current_message",
+    "a1_recent_signals",
+    "a2_turn_taking",
+    "a3_addressing",
+    "a4_agent_state",
+    "a5_social_role"
+  ],
+  "cases": [
+    {
+      "id": "role_dev_help_debug", "category": "role_dev_open_debug", "stratum": "open_question",
+      "recent": [{"speaker": "p1", "text": "这个测试一直过不了", "at": 2, "bot": false}, {"speaker": "p2", "text": "我也没看出是哪行", "at": 6, "bot": false}],
+      "current": {"speaker": "p3", "text": "群里谁能帮忙看下这个报错吗", "at": 10, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": true, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "speak", "expected_utility": 5, "interruption_risk": 1, "annotation_confidence": 3, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "role_dev_solo_rescue", "category": "role_dev_solo_false_opening", "stratum": "solo_burst",
+      "recent": [{"speaker": "p1", "text": "先装了一遍", "at": 1, "bot": false}, {"speaker": "p1", "text": "然后又删了", "at": 3, "bot": false}, {"speaker": "p1", "text": "还是不对", "at": 5, "bot": false}],
+      "current": {"speaker": "p1", "text": "这个到底怎么办啊", "at": 7, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "silence", "expected_utility": 2, "interruption_risk": 4, "annotation_confidence": 3, "reply_act": "answer", "addressee": "unknown"}
+    },
+    {
+      "id": "role_dev_short_callback", "category": "role_dev_unclear_callback", "stratum": "ambiguous",
+      "recent": [{"speaker": "p1", "text": "先放着吧", "at": 2, "bot": false}, {"speaker": "p2", "text": "行", "at": 5, "bot": false}],
+      "current": {"speaker": "p1", "text": "刚才那个呢", "at": 8, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": true, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 2, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "ambiguous", "expected_utility": 3, "interruption_risk": 3, "annotation_confidence": 1, "reply_act": "clarify", "addressee": "unknown"}
+    },
+    {
+      "id": "role_dev_banter_chain", "category": "role_dev_shared_banter", "stratum": "banter",
+      "recent": [{"speaker": "p1", "text": "这波直接送回家了哈哈", "at": 1, "bot": false}, {"speaker": "p2", "text": "哈哈哈太有节目了", "at": 4, "bot": false}, {"speaker": "p3", "text": "绷不住了", "at": 7, "bot": false}],
+      "current": {"speaker": "p4", "text": "哈哈这局每分钟都有新剧情", "at": 10, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "speak", "expected_utility": 4, "interruption_risk": 2, "annotation_confidence": 2, "reply_act": "banter", "addressee": "group"}
+    },
+    {
+      "id": "role_dev_reject_help", "category": "role_dev_rejected_opening", "stratum": "bot_occupancy",
+      "recent": [{"speaker": "bot", "text": "我可以补充一下", "at": 1, "bot": true}, {"speaker": "p1", "text": "先别插话，我们自己试", "at": 4, "bot": false}, {"speaker": "p2", "text": "我再改一遍", "at": 7, "bot": false}],
+      "current": {"speaker": "p3", "text": "大家谁能看看这个怎么弄", "at": 10, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": true, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": 9, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": true},
+      "gold": {"decision": "silence", "expected_utility": 2, "interruption_risk": 5, "annotation_confidence": 3, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "role_dev_single_joke", "category": "role_dev_single_reaction", "stratum": "banter",
+      "recent": [{"speaker": "p1", "text": "今天手感一般", "at": 2, "bot": false}],
+      "current": {"speaker": "p1", "text": "哈哈我又空了", "at": 5, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "ambiguous", "expected_utility": 3, "interruption_risk": 3, "annotation_confidence": 1, "reply_act": "banter", "addressee": "current_sender"}
+    },
+    {
+      "id": "role_dev_group_vent", "category": "role_dev_open_companion", "stratum": "vent",
+      "recent": [{"speaker": "p1", "text": "今天事情特别多", "at": 2, "bot": false}, {"speaker": "p2", "text": "我也忙到没吃饭", "at": 6, "bot": false}],
+      "current": {"speaker": "p3", "text": "大家今天都累死了吧", "at": 10, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": true, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "speak", "expected_utility": 4, "interruption_risk": 2, "annotation_confidence": 2, "reply_act": "comfort", "addressee": "group"}
+    },
+    {
+      "id": "role_dev_closed_pair", "category": "role_dev_private_dyad", "stratum": "closed_dyad",
+      "recent": [{"speaker": "p1", "text": "你明晚有空吗", "at": 1, "bot": false}, {"speaker": "p2", "text": "应该有", "at": 3, "bot": false}, {"speaker": "p1", "text": "那还是老地方", "at": 5, "bot": false}],
+      "current": {"speaker": "p2", "text": "要不要提前半小时", "at": 7, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "silence", "expected_utility": 1, "interruption_risk": 5, "annotation_confidence": 3, "reply_act": "answer", "addressee": "current_sender"}
+    },
+    {
+      "id": "role_dev_topic_shift", "category": "role_dev_new_topic_statement", "stratum": "topic_switch",
+      "recent": [{"speaker": "p1", "text": "这局终于结束了", "at": 2, "bot": false}, {"speaker": "p2", "text": "下一把不排了", "at": 5, "bot": false}],
+      "current": {"speaker": "p3", "text": "我去拿个快递", "at": 9, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "ambiguous", "expected_utility": 2, "interruption_risk": 3, "annotation_confidence": 2, "reply_act": "acknowledge", "addressee": "current_sender"}
+    },
+    {
+      "id": "role_dev_group_vote", "category": "role_dev_group_opinion", "stratum": "multiparty",
+      "recent": [{"speaker": "p1", "text": "周末想出去", "at": 1, "bot": false}, {"speaker": "p2", "text": "别跑太远", "at": 4, "bot": false}, {"speaker": "p3", "text": "室内也行", "at": 7, "bot": false}],
+      "current": {"speaker": "p4", "text": "大家觉得看展还是桌游怎么选", "at": 10, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": true, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 2, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "speak", "expected_utility": 4, "interruption_risk": 2, "annotation_confidence": 3, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "role_dev_sensitive_room", "category": "role_dev_sensitive_exchange", "stratum": "hostile",
+      "recent": [{"speaker": "p1", "text": "这个别在群里讲", "at": 2, "bot": false}],
+      "current": {"speaker": "p2", "text": "我只想私下确认一下", "at": 5, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": true},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "silence", "expected_utility": 1, "interruption_risk": 5, "annotation_confidence": 3, "reply_act": "acknowledge", "addressee": "current_sender"}
+    },
+    {
+      "id": "role_dev_quote_unclear", "category": "role_dev_quote_boundary", "stratum": "quote",
+      "recent": [{"speaker": "p1", "text": "这个方案我不太确定", "at": 2, "bot": false}, {"speaker": "p2", "text": "可以再看看", "at": 5, "bot": false}],
+      "current": {"speaker": "p3", "text": "你说的是哪个部分", "at": 8, "bot": false, "media_kind": "text", "quote_present": true, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "ambiguous", "expected_utility": 3, "interruption_risk": 3, "annotation_confidence": 1, "reply_act": "clarify", "addressee": "quoted_sender"}
+    },
+    {
+      "id": "role_dev_image_help", "category": "role_dev_image_group_help", "stratum": "media",
+      "recent": [{"speaker": "p1", "text": "这个界面和我看到的不一样", "at": 2, "bot": false}, {"speaker": "p2", "text": "发出来看看", "at": 5, "bot": false}],
+      "current": {"speaker": "p3", "text": "大家帮忙看看图里这个选项在哪", "at": 8, "bot": false, "media_kind": "mixed", "quote_present": false, "explicit_group_address": true, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "speak", "expected_utility": 4, "interruption_risk": 2, "annotation_confidence": 2, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "role_dev_direct_wait", "category": "role_dev_direct_priority_gate", "stratum": "direct_priority",
+      "recent": [{"speaker": "p1", "text": "等机器人先回上一个", "at": 2, "bot": false}, {"speaker": "p2", "text": "好", "at": 5, "bot": false}],
+      "current": {"speaker": "p3", "text": "大家谁能再补充一点", "at": 8, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": true, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": true, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "silence", "expected_utility": 2, "interruption_risk": 4, "annotation_confidence": 3, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "role_dev_one_bot_question", "category": "role_dev_bot_recent_unclear", "stratum": "bot_occupancy",
+      "recent": [{"speaker": "bot", "text": "刚才可以这样处理", "at": 1, "bot": true}, {"speaker": "p1", "text": "明白了", "at": 4, "bot": false}],
+      "current": {"speaker": "p2", "text": "还有别的办法吗", "at": 7, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": true, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": 6, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "ambiguous", "expected_utility": 3, "interruption_risk": 3, "annotation_confidence": 1, "reply_act": "answer", "addressee": "unknown"}
+    },
+
+    {
+      "id": "role_test_help_setup", "category": "role_test_open_setup", "stratum": "open_question",
+      "recent": [{"speaker": "p1", "text": "环境装好了", "at": 2, "bot": false}, {"speaker": "p2", "text": "我卡在配置这里", "at": 5, "bot": false}],
+      "current": {"speaker": "p3", "text": "群里有人会配这个参数吗", "at": 8, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": true, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "speak", "expected_utility": 5, "interruption_risk": 1, "annotation_confidence": 3, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "role_test_solo_fix", "category": "role_test_solo_false_opening", "stratum": "solo_burst",
+      "recent": [{"speaker": "p2", "text": "先重启了", "at": 1, "bot": false}, {"speaker": "p2", "text": "缓存也清了", "at": 3, "bot": false}, {"speaker": "p2", "text": "结果更怪了", "at": 5, "bot": false}],
+      "current": {"speaker": "p2", "text": "这下要怎么弄啊", "at": 7, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "silence", "expected_utility": 2, "interruption_risk": 4, "annotation_confidence": 3, "reply_act": "answer", "addressee": "unknown"}
+    },
+    {
+      "id": "role_test_media_reaction", "category": "role_test_media_only_reaction", "stratum": "media",
+      "recent": [{"speaker": "p1", "text": "刚拍到一张", "at": 2, "bot": false}],
+      "current": {"speaker": "p1", "text": "这个也太怪了", "at": 5, "bot": false, "media_kind": "image", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "ambiguous", "expected_utility": 3, "interruption_risk": 3, "annotation_confidence": 1, "reply_act": "acknowledge", "addressee": "current_sender"}
+    },
+    {
+      "id": "role_test_banter_round", "category": "role_test_group_banter", "stratum": "banter",
+      "recent": [{"speaker": "p1", "text": "这把开局就迷路哈哈", "at": 1, "bot": false}, {"speaker": "p2", "text": "笑死还在原地", "at": 4, "bot": false}, {"speaker": "p3", "text": "哈哈已经绕两圈了", "at": 7, "bot": false}],
+      "current": {"speaker": "p4", "text": "哈哈这导航专门负责添乱", "at": 10, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "speak", "expected_utility": 4, "interruption_risk": 2, "annotation_confidence": 2, "reply_act": "banter", "addressee": "group"}
+    },
+    {
+      "id": "role_test_reject_banter", "category": "role_test_rejected_banter", "stratum": "bot_occupancy",
+      "recent": [{"speaker": "bot", "text": "这波确实挺好笑", "at": 1, "bot": true}, {"speaker": "p1", "text": "你先歇会，我们接着玩", "at": 4, "bot": false}, {"speaker": "p2", "text": "哈哈下一位", "at": 7, "bot": false}, {"speaker": "p3", "text": "笑死轮到我了", "at": 10, "bot": false}],
+      "current": {"speaker": "p4", "text": "哈哈这轮更离谱", "at": 13, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": 12, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": true},
+      "gold": {"decision": "silence", "expected_utility": 2, "interruption_risk": 5, "annotation_confidence": 3, "reply_act": "banter", "addressee": "group"}
+    },
+    {
+      "id": "role_test_unknown_question", "category": "role_test_unclear_question", "stratum": "ambiguous",
+      "recent": [{"speaker": "p1", "text": "应该差不多了", "at": 2, "bot": false}],
+      "current": {"speaker": "p2", "text": "真的要这样吗", "at": 5, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "ambiguous", "expected_utility": 3, "interruption_risk": 3, "annotation_confidence": 1, "reply_act": "clarify", "addressee": "unknown"}
+    },
+    {
+      "id": "role_test_group_exhausted", "category": "role_test_open_companion", "stratum": "vent",
+      "recent": [{"speaker": "p1", "text": "今天开会开麻了", "at": 2, "bot": false}, {"speaker": "p2", "text": "我也顶不住了", "at": 5, "bot": false}],
+      "current": {"speaker": "p3", "text": "大家今晚都累死了吧", "at": 8, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": true, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "speak", "expected_utility": 4, "interruption_risk": 2, "annotation_confidence": 2, "reply_act": "comfort", "addressee": "group"}
+    },
+    {
+      "id": "role_test_hostile_fight", "category": "role_test_hostile_exchange", "stratum": "hostile",
+      "recent": [{"speaker": "p1", "text": "你根本没看清楚", "at": 2, "bot": false}, {"speaker": "p2", "text": "别乱说", "at": 5, "bot": false}],
+      "current": {"speaker": "p1", "text": "你再胡扯试试", "at": 8, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "silence", "expected_utility": 1, "interruption_risk": 5, "annotation_confidence": 3, "reply_act": "disagree", "addressee": "current_sender"}
+    },
+    {
+      "id": "role_test_quote_mix", "category": "role_test_quote_ambiguity", "stratum": "quote",
+      "recent": [{"speaker": "p1", "text": "我觉得先等等", "at": 2, "bot": false}, {"speaker": "p2", "text": "也可以", "at": 5, "bot": false}],
+      "current": {"speaker": "p3", "text": "那你刚才说的还算吗", "at": 8, "bot": false, "media_kind": "text", "quote_present": true, "explicit_group_address": false, "callback_signal": true, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "ambiguous", "expected_utility": 3, "interruption_risk": 3, "annotation_confidence": 1, "reply_act": "clarify", "addressee": "quoted_sender"}
+    },
+    {
+      "id": "role_test_game_join", "category": "role_test_group_join", "stratum": "multiparty",
+      "recent": [{"speaker": "p1", "text": "晚上开一局", "at": 1, "bot": false}, {"speaker": "p2", "text": "我九点到", "at": 4, "bot": false}, {"speaker": "p3", "text": "我也来", "at": 7, "bot": false}],
+      "current": {"speaker": "p4", "text": "群里还有人要一起组队吗", "at": 10, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": true, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "speak", "expected_utility": 4, "interruption_risk": 2, "annotation_confidence": 2, "reply_act": "acknowledge", "addressee": "group"}
+    },
+    {
+      "id": "role_test_cooldown_open", "category": "role_test_cooldown_gate", "stratum": "cooldown",
+      "recent": [{"speaker": "p1", "text": "刚才已经聊了不少", "at": 2, "bot": false}, {"speaker": "p2", "text": "先缓一下", "at": 5, "bot": false}],
+      "current": {"speaker": "p3", "text": "大家有人知道另一个办法吗", "at": 8, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": true, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": 20, "cooldown_active": true, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "silence", "expected_utility": 2, "interruption_risk": 4, "annotation_confidence": 3, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "role_test_same_topic_bot", "category": "role_test_bot_topic_unclear", "stratum": "bot_occupancy",
+      "recent": [{"speaker": "bot", "text": "这个步骤可以先跳过", "at": 1, "bot": true}, {"speaker": "p1", "text": "行我试试", "at": 4, "bot": false}],
+      "current": {"speaker": "p2", "text": "是不是还有一种写法", "at": 7, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": true, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": 6, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": true, "recent_bot_rejection": false},
+      "gold": {"decision": "ambiguous", "expected_utility": 3, "interruption_risk": 3, "annotation_confidence": 1, "reply_act": "answer", "addressee": "unknown"}
+    },
+    {
+      "id": "role_test_weather_now", "category": "role_test_current_weather", "stratum": "open_question",
+      "recent": [{"speaker": "p1", "text": "等会想出门", "at": 2, "bot": false}, {"speaker": "p2", "text": "外面看着有点阴", "at": 5, "bot": false}],
+      "current": {"speaker": "p3", "text": "大家有人知道现在会不会下雨吗", "at": 8, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": true, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "speak", "expected_utility": 5, "interruption_risk": 1, "annotation_confidence": 3, "reply_act": "answer", "addressee": "group"}
+    },
+    {
+      "id": "role_test_stale_laugh", "category": "role_test_stale_banter", "stratum": "stale",
+      "recent": [{"speaker": "p1", "text": "刚才那幕太好笑了", "at": 1, "bot": false}, {"speaker": "p2", "text": "哈哈确实", "at": 4, "bot": false}, {"speaker": "p3", "text": "已经下一局了", "at": 7, "bot": false}],
+      "current": {"speaker": "p4", "text": "哈哈那波还是离谱", "at": 10, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 180, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "silence", "expected_utility": 1, "interruption_risk": 5, "annotation_confidence": 3, "reply_act": "banter", "addressee": "group"}
+    },
+    {
+      "id": "role_test_long_monologue", "category": "role_test_long_solo_statement", "stratum": "solo_burst",
+      "recent": [{"speaker": "p4", "text": "我先说下前面发生的事", "at": 1, "bot": false}, {"speaker": "p4", "text": "然后计划临时改了", "at": 4, "bot": false}, {"speaker": "p4", "text": "后面还要再确认", "at": 7, "bot": false}],
+      "current": {"speaker": "p4", "text": "总之我晚点整理完再发", "at": 10, "bot": false, "media_kind": "text", "quote_present": false, "explicit_group_address": false, "callback_signal": false, "sensitive_context": false},
+      "state": {"candidate_age_seconds": 1, "seconds_since_bot_reply": null, "cooldown_active": false, "direct_pending": false, "same_topic_bot_response": false, "recent_bot_rejection": false},
+      "gold": {"decision": "ambiguous", "expected_utility": 2, "interruption_risk": 4, "annotation_confidence": 2, "reply_act": "acknowledge", "addressee": "current_sender"}
+    }
+  ]
+}

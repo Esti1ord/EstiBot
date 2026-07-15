@@ -18,11 +18,12 @@ def test_authoritative_fixture_runs_all_baselines_and_ablations_offline():
     result = pe.evaluate_file(FIXTURE)
 
     assert result["case_count"] == 43
-    assert result["arm_count"] == len(participation.AblationArm)
+    assert result["arm_count"] == len(pe.SCHEMA_ARMS[pe.SCHEMA_VERSION])
     assert result["external_calls"] == 0
     assert result["calibration_metrics_available"] is False
     assert result["failures"] == []
-    assert set(result["arms"]) == {item.value for item in participation.AblationArm}
+    assert set(result["arms"]) == set(pe.SCHEMA_ARMS[pe.SCHEMA_VERSION])
+    assert participation.AblationArm.A5_SOCIAL_ROLE.value not in result["arms"]
     assert result["arms"]["b0_always_silent"]["recall"] == 0.0
     assert result["arms"]["b1_always_speak"]["recall"] == 1.0
     assert (

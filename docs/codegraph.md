@@ -18,7 +18,7 @@ qq_hermes_bridge/runtime.py
         +-- ingress parsing ----------> onebot.py / events.py / handlers.py
         +-- group isolation ----------> reply_queue.py / context_store.py
         +-- direct/proactive policy --> conversation_state.py / proactive.py
-        +-- offline participation ----> participation.py / participation_eval.py / participation_study.py
+        +-- offline participation ----> participation.py / participation_eval.py / participation_*_study.py
         +-- media/OCR --------------> media.py / media_fetch.py / vision.py
         +-- search -------------------> search/runtime.py
         +-- prompt rollout -----------> prompt_rollout*.py
@@ -97,6 +97,7 @@ tracked synthetic candidate window
        A2 turn-taking structure
        A3 addressing and continuity
        A4 agent occupancy and timing
+       A5 current social role + recent bot rejection
   -> participation.decide
        B0 always silent
        B1 always speak
@@ -112,6 +113,10 @@ tracked synthetic candidate window
        calibration-only A4 threshold selection
        held-out test metrics and risk-coverage
        deterministic group/session cluster-bootstrap intervals
+  -> schema-v2 independent synthetic role challenge
+       frozen threshold 16, development/test group isolation
+  -> participation_role_study.py
+       paired A4/A5 metrics and clustered delta intervals
 ```
 
 This is an offline-only research lane. `runtime.py` does not import it, and it
@@ -152,6 +157,7 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Participation research contracts | `participation.py` | none |
 | Participation synthetic evaluator | `participation_eval.py` | tracked synthetic fixture only |
 | Participation split/threshold study | `participation_study.py` | tracked hash-pinned manifest only |
+| Participation social-role study | `participation_role_study.py` | tracked schema-v2 fixture/manifest only |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |
@@ -224,7 +230,7 @@ Synthetic preview does not update telemetry or learning state.
 ```text
 Tracked repository
   base persona, code, schemas, synthetic fixtures, release thresholds,
-  offline participation diagnostic fixture and study assignment manifest
+  offline participation diagnostic fixtures and study assignment manifests
 
 Private local persistence
   deployment environment, per-group configuration, optional context cache,

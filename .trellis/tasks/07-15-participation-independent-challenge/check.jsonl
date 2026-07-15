@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Review schema-v1 compatibility and A5 study contracts"}
+{"file": ".trellis/spec/backend/logging-guidelines.md", "reason": "Review aggregate privacy boundary"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Review dataset-manifest-policy flow"}
+{"file": "docs/calibrated-group-chat-participation-research-protocol.md", "reason": "Review role, rejection, split and bootstrap protocol"}
+{"file": ".trellis/tasks/07-15-participation-independent-challenge/research/phase-06-independent-social-role-challenge.md", "reason": "Review scope, claims and runtime boundary"}

@@ -1,6 +1,6 @@
 """Pure bounded contracts for proactive participation research.
 
-This module owns candidate eligibility and the A0-A4 structured feature
+This module owns candidate eligibility and the A0-A5 structured feature
 snapshot. It never imports runtime, storage, providers, model transports,
 OneBot, QQ, or private configuration.
 """
@@ -71,6 +71,14 @@ class AddresseeConfidence(_ValueEnum):
     HIGH = "high"
 
 
+class SocialRole(_ValueEnum):
+    HELPER = "helper"
+    BANTER_PEER = "banter_peer"
+    COMPANION = "companion"
+    OBSERVER = "observer"
+    UNCLEAR = "unclear"
+
+
 class AblationArm(_ValueEnum):
     B0_ALWAYS_SILENT = "b0_always_silent"
     B1_ALWAYS_SPEAK = "b1_always_speak"
@@ -80,6 +88,7 @@ class AblationArm(_ValueEnum):
     A2_TURN_TAKING = "a2_turn_taking"
     A3_ADDRESSING = "a3_addressing"
     A4_AGENT_STATE = "a4_agent_state"
+    A5_SOCIAL_ROLE = "a5_social_role"
 
 
 class ParticipationReason(_ValueEnum):
@@ -91,6 +100,8 @@ class ParticipationReason(_ValueEnum):
     COOLDOWN = "cooldown"
     STALE = "stale"
     RECENT_BOT_PARTICIPATION = "recent_bot_participation"
+    RECENT_BOT_REJECTION = "recent_bot_rejection"
+    ROLE_OBSERVER = "role_observer"
     SENSITIVE_CONTEXT = "sensitive_context"
     HOSTILE_CONTEXT = "hostile_context"
     HIGH_INTERRUPTION = "high_interruption"
@@ -231,6 +242,7 @@ class CandidateInput:
     cooldown_active: bool = False
     direct_pending: bool = False
     same_topic_bot_response: bool = False
+    recent_bot_rejection: bool = False
 
     def __post_init__(self) -> None:
         if type(self.current) is not ParticipationTurn:
@@ -245,6 +257,7 @@ class CandidateInput:
             "cooldown_active",
             "direct_pending",
             "same_topic_bot_response",
+            "recent_bot_rejection",
         ):
             _require_bool(getattr(self, name), name)
         object.__setattr__(
@@ -409,12 +422,31 @@ class AgentStateFeatures:
     direct_pending: bool
     candidate_age: TimeBucket
     same_topic_bot_response: bool
+    recent_bot_rejection: bool
 
     def __post_init__(self) -> None:
         _bounded_int(self.recent_bot_turn_count, "recent bot turn count", MAX_WINDOW_TURNS)
         _require_enum(self.seconds_since_bot_reply, TimeBucket, "bot reply gap")
         _require_enum(self.candidate_age, TimeBucket, "candidate age")
-        for name in ("cooldown_active", "direct_pending", "same_topic_bot_response"):
+        for name in (
+            "cooldown_active",
+            "direct_pending",
+            "same_topic_bot_response",
+            "recent_bot_rejection",
+        ):
+            _require_bool(getattr(self, name), name)
+
+
+@dataclass(frozen=True, slots=True)
+class SocialRoleFeatures:
+    role: SocialRole
+    open_to_group: bool
+    multiparty_support: bool
+    observer_pressure: bool
+
+    def __post_init__(self) -> None:
+        _require_enum(self.role, SocialRole, "social role")
+        for name in ("open_to_group", "multiparty_support", "observer_pressure"):
             _require_bool(getattr(self, name), name)
 
 
@@ -425,6 +457,7 @@ class ParticipationSnapshot:
     turn_taking: TurnTakingFeatures
     addressing: AddressingFeatures
     agent: AgentStateFeatures
+    social_role: SocialRoleFeatures
 
     def __post_init__(self) -> None:
         for name, expected in (
@@ -433,6 +466,7 @@ class ParticipationSnapshot:
             ("turn_taking", TurnTakingFeatures),
             ("addressing", AddressingFeatures),
             ("agent", AgentStateFeatures),
+            ("social_role", SocialRoleFeatures),
         ):
             if type(getattr(self, name)) is not expected:
                 raise TypeError(f"{name} must use its typed feature group")
@@ -718,8 +752,53 @@ def _addressing_features(
     )
 
 
+def _social_role_features(
+    message: MessageFeatures,
+    recent: RecentSignalFeatures,
+    turn_taking: TurnTakingFeatures,
+    addressing: AddressingFeatures,
+) -> SocialRoleFeatures:
+    open_to_group = bool(
+        addressing.explicit_group_address
+        or addressing.addressee is conversation_state.Addressee.GROUP
+    )
+    multiparty_support = bool(
+        turn_taking.active_speaker_count >= 3
+        or recent.shared_reaction_speaker_count >= 2
+    )
+    observer_pressure = bool(
+        message.sensitive
+        or message.hostile
+        or (addressing.quote_present and not addressing.explicit_group_address)
+        or turn_taking.closed_dyad
+        or (
+            turn_taking.current_sender_run >= 3
+            and turn_taking.dominant_speaker_share >= 0.75
+            and not open_to_group
+        )
+    )
+    if observer_pressure:
+        role = SocialRole.OBSERVER
+    elif open_to_group and any(
+        (message.open_question, message.help_request, message.factual_question, message.search_question)
+    ):
+        role = SocialRole.HELPER
+    elif message.joke and multiparty_support:
+        role = SocialRole.BANTER_PEER
+    elif message.vent and open_to_group:
+        role = SocialRole.COMPANION
+    else:
+        role = SocialRole.UNCLEAR
+    return SocialRoleFeatures(
+        role=role,
+        open_to_group=open_to_group,
+        multiparty_support=multiparty_support,
+        observer_pressure=observer_pressure,
+    )
+
+
 def build_snapshot(value: CandidateInput) -> ParticipationSnapshot:
-    """Build a content-free A0-A4 feature snapshot from one bounded window."""
+    """Build a content-free A0-A5 feature snapshot from one bounded window."""
     if type(value) is not CandidateInput:
         raise TypeError("candidate input must be typed")
     message, current_signals = _message_features(value)
@@ -733,13 +812,16 @@ def build_snapshot(value: CandidateInput) -> ParticipationSnapshot:
         direct_pending=value.direct_pending,
         candidate_age=_time_bucket(value.candidate_age_seconds, candidate=True),
         same_topic_bot_response=value.same_topic_bot_response,
+        recent_bot_rejection=value.recent_bot_rejection,
     )
+    social_role = _social_role_features(message, recent, turn_taking, addressing)
     return ParticipationSnapshot(
         message=message,
         recent=recent,
         turn_taking=turn_taking,
         addressing=addressing,
         agent=agent,
+        social_role=social_role,
     )
 
 
@@ -766,6 +848,11 @@ def snapshot_diagnostics(value: ParticipationSnapshot) -> dict[str, object]:
         "candidate_age": value.agent.candidate_age.value,
         "direct_pending": value.agent.direct_pending,
         "cooldown_active": value.agent.cooldown_active,
+        "recent_bot_rejection": value.agent.recent_bot_rejection,
+        "social_role": value.social_role.role.value,
+        "role_open_to_group": value.social_role.open_to_group,
+        "role_multiparty_support": value.social_role.multiparty_support,
+        "role_observer_pressure": value.social_role.observer_pressure,
     }
 
 
@@ -920,6 +1007,7 @@ def _risk_sensitive_decision(
         AblationArm.A2_TURN_TAKING,
         AblationArm.A3_ADDRESSING,
         AblationArm.A4_AGENT_STATE,
+        AblationArm.A5_SOCIAL_ROLE,
     }:
         if snapshot.recent.topic_continuity:
             helpful += 5.0
@@ -932,6 +1020,7 @@ def _risk_sensitive_decision(
         AblationArm.A2_TURN_TAKING,
         AblationArm.A3_ADDRESSING,
         AblationArm.A4_AGENT_STATE,
+        AblationArm.A5_SOCIAL_ROLE,
     }:
         turns = snapshot.turn_taking
         if turns.active_speaker_count >= 3:
@@ -945,7 +1034,11 @@ def _risk_sensitive_decision(
         if turns.current_sender_run >= 3:
             interruption += 22.0
 
-    if arm in {AblationArm.A3_ADDRESSING, AblationArm.A4_AGENT_STATE}:
+    if arm in {
+        AblationArm.A3_ADDRESSING,
+        AblationArm.A4_AGENT_STATE,
+        AblationArm.A5_SOCIAL_ROLE,
+    }:
         address = snapshot.addressing
         if address.explicit_group_address:
             helpful += 16.0
@@ -959,7 +1052,7 @@ def _risk_sensitive_decision(
             helpful += 4.0
 
     hard_reason: ParticipationReason | None = None
-    if arm is AblationArm.A4_AGENT_STATE:
+    if arm in {AblationArm.A4_AGENT_STATE, AblationArm.A5_SOCIAL_ROLE}:
         agent = snapshot.agent
         if agent.direct_pending:
             hard_reason = ParticipationReason.DIRECT_PENDING
@@ -978,6 +1071,22 @@ def _risk_sensitive_decision(
                 interruption += 36.0
             if agent.candidate_age is TimeBucket.OLD:
                 cost += 14.0
+
+    if arm is AblationArm.A5_SOCIAL_ROLE:
+        role = snapshot.social_role.role
+        if hard_reason is None:
+            if snapshot.agent.recent_bot_rejection:
+                hard_reason = ParticipationReason.RECENT_BOT_REJECTION
+            elif role is SocialRole.OBSERVER:
+                hard_reason = ParticipationReason.ROLE_OBSERVER
+            elif role is SocialRole.HELPER:
+                helpful += 8.0
+            elif role is SocialRole.BANTER_PEER:
+                helpful += 16.0
+            elif role is SocialRole.COMPANION:
+                helpful += 18.0
+            else:
+                ambiguity += 10.0
 
     utility = helpful - interruption - ambiguity - cost
     if hard_reason is not None:

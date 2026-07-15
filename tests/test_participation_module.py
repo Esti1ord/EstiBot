@@ -379,3 +379,115 @@ def test_risk_policy_threshold_changes_only_threshold_admission():
 def test_risk_policy_threshold_rejects_invalid_values(value):
     with pytest.raises((TypeError, ValueError)):
         p.RiskPolicyConfig(threshold=value)
+
+
+def test_social_role_snapshot_distinguishes_helper_banter_companion_and_observer():
+    helper = p.build_snapshot(candidate(
+        turn("p3", "群里谁能帮忙看看吗", 3),
+        [turn("p1", "我卡住了", 1), turn("p2", "我也不会", 2)],
+        explicit_group_address=True,
+    ))
+    banter = p.build_snapshot(candidate(
+        turn("p4", "哈哈这轮更离谱", 4),
+        [turn("p1", "哈哈", 1), turn("p2", "笑死", 2), turn("p3", "绷不住", 3)],
+    ))
+    companion = p.build_snapshot(candidate(
+        turn("p3", "大家今天都累死了吧", 3),
+        [turn("p1", "累死了", 1), turn("p2", "我也顶不住", 2)],
+        explicit_group_address=True,
+    ))
+    observer = p.build_snapshot(candidate(
+        turn("p1", "这下怎么办", 4),
+        [turn("p1", "先试了", 1), turn("p1", "又改了", 2), turn("p1", "还是不行", 3)],
+    ))
+
+    assert helper.social_role.role is p.SocialRole.HELPER
+    assert banter.social_role.role is p.SocialRole.BANTER_PEER
+    assert companion.social_role.role is p.SocialRole.COMPANION
+    assert observer.social_role.role is p.SocialRole.OBSERVER
+
+
+def test_a5_suppresses_recent_rejection_and_solo_observer_without_changing_a4():
+    rejected = candidate(
+        turn("p3", "大家谁能再帮忙看看", 4),
+        [turn("bot", "我来补充", 1, bot=True), turn("p1", "先别插话", 2), turn("p2", "我再试试", 3)],
+        explicit_group_address=True,
+        seconds_since_bot_reply=20,
+        recent_bot_rejection=True,
+    )
+    solo = candidate(
+        turn("p1", "这下怎么办", 4),
+        [turn("p1", "先试了", 1), turn("p1", "又改了", 2), turn("p1", "还是不行", 3)],
+    )
+    config = p.RiskPolicyConfig(threshold=16)
+
+    rejected_a4 = p.decide(p.AblationArm.A4_AGENT_STATE, rejected, risk_config=config)
+    rejected_a5 = p.decide(p.AblationArm.A5_SOCIAL_ROLE, rejected, risk_config=config)
+    solo_a4 = p.decide(p.AblationArm.A4_AGENT_STATE, solo, risk_config=config)
+    solo_a5 = p.decide(p.AblationArm.A5_SOCIAL_ROLE, solo, risk_config=config)
+
+    assert rejected_a4.speak is True
+    assert rejected_a5.speak is False
+    assert rejected_a5.reason is p.ParticipationReason.RECENT_BOT_REJECTION
+    assert solo_a4.speak is True
+    assert solo_a5.speak is False
+    assert solo_a5.reason is p.ParticipationReason.ROLE_OBSERVER
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        candidate(
+            turn("p3", "群里谁能帮忙看看", 3),
+            [turn("p1", "卡住了", 1), turn("p2", "我也不会", 2)],
+            explicit_group_address=True,
+        ),
+        candidate(
+            turn("p4", "哈哈这轮更离谱", 4),
+            [turn("p1", "哈哈", 1), turn("p2", "笑死", 2), turn("p3", "绷不住", 3)],
+        ),
+        candidate(
+            turn("p3", "大家今天都累死了吧", 3),
+            [turn("p1", "累死了", 1), turn("p2", "我也顶不住", 2)],
+            explicit_group_address=True,
+        ),
+    ],
+)
+def test_a5_keeps_valid_helper_banter_and_companion_opportunities(value):
+    decision = p.decide(
+        p.AblationArm.A5_SOCIAL_ROLE,
+        value,
+        risk_config=p.RiskPolicyConfig(threshold=16),
+    )
+
+    assert decision.speak is True
+
+
+def test_recent_rejection_is_typed_and_hidden_from_earlier_arm_behavior():
+    base = candidate(turn("p1", "大家谁能帮忙", 1), explicit_group_address=True)
+    rejected = candidate(
+        turn("p1", "大家谁能帮忙", 1),
+        explicit_group_address=True,
+        recent_bot_rejection=True,
+    )
+
+    assert p.decide(p.AblationArm.A4_AGENT_STATE, base) == p.decide(
+        p.AblationArm.A4_AGENT_STATE,
+        rejected,
+    )
+    with pytest.raises(TypeError):
+        candidate(turn("p1", "x", 1), recent_bot_rejection=1)
+
+
+def test_group_address_can_keep_a_quoted_opening_out_of_observer_role():
+    value = candidate(
+        turn("p3", "大家看他这个问题该怎么弄", 3),
+        [turn("p1", "我这里一直失败", 1), turn("p2", "我也不确定", 2)],
+        quote_present=True,
+        explicit_group_address=True,
+    )
+
+    snapshot = p.build_snapshot(value)
+
+    assert snapshot.social_role.open_to_group is True
+    assert snapshot.social_role.role is p.SocialRole.HELPER

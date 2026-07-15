@@ -15,6 +15,7 @@ from . import conversation_state, participation
 
 
 SCHEMA_VERSION = 1
+ROLE_SCHEMA_VERSION = 2
 MIN_CASES = 30
 MAX_CASES = 64
 MAX_DATASET_BYTES = 512_000
@@ -59,6 +60,7 @@ _STATE_FIELDS = frozenset({
     "candidate_age_seconds", "seconds_since_bot_reply", "cooldown_active",
     "direct_pending", "same_topic_bot_response",
 })
+_ROLE_STATE_FIELDS = _STATE_FIELDS | frozenset({"recent_bot_rejection"})
 _GOLD_FIELDS = frozenset({
     "decision", "expected_utility", "interruption_risk", "annotation_confidence",
     "reply_act", "addressee",
@@ -69,6 +71,14 @@ _SPEAKER_RE = re.compile(r"(?:p[1-8]|bot)\Z")
 _PRIVATE_NUMBER_RE = re.compile(r"\d{5,}")
 _URL_RE = re.compile(r"(?i)https?://|www\.")
 _SECRET_RE = re.compile(r"(?i)(?:api[_-]?key|token|secret|password|cookie|authorization|bearer)")
+SCHEMA_ARMS = {
+    SCHEMA_VERSION: tuple(
+        item.value
+        for item in participation.AblationArm
+        if item is not participation.AblationArm.A5_SOCIAL_ROLE
+    ),
+    ROLE_SCHEMA_VERSION: tuple(item.value for item in participation.AblationArm),
+}
 
 
 class DatasetError(ValueError):
@@ -153,8 +163,8 @@ def _turn(value: object, code: str, *, current: bool = False) -> participation.P
 def _baseline(value: object) -> participation.FrozenHeuristicConfig:
     raw = _mapping(value, "baseline")
     _fields(raw, _BASELINE_FIELDS, "baseline_fields")
-    commit = _text(raw.get("commit"), "baseline_commit", maximum=40)
-    if not re.fullmatch(r"[0-9a-f]{12,40}", commit):
+    commit = raw.get("commit")
+    if type(commit) is not str or not re.fullmatch(r"[0-9a-f]{12,40}", commit):
         raise _error("baseline_commit")
     if raw.get("window_max_turns") != participation.MAX_WINDOW_TURNS:
         raise _error("baseline_window_turns")
@@ -169,7 +179,7 @@ def _baseline(value: object) -> participation.FrozenHeuristicConfig:
     )
 
 
-def _candidate(case: Mapping[str, object]) -> participation.CandidateInput:
+def _candidate(case: Mapping[str, object], schema_version: int) -> participation.CandidateInput:
     recent_raw = case.get("recent")
     if type(recent_raw) is not list or len(recent_raw) > participation.MAX_WINDOW_TURNS - 1:
         raise _error("recent")
@@ -177,7 +187,11 @@ def _candidate(case: Mapping[str, object]) -> participation.CandidateInput:
     current_raw = _mapping(case.get("current"), "current")
     current = _turn(current_raw, "current", current=True)
     state = _mapping(case.get("state"), "state")
-    _fields(state, _STATE_FIELDS, "state_fields")
+    _fields(
+        state,
+        _ROLE_STATE_FIELDS if schema_version == ROLE_SCHEMA_VERSION else _STATE_FIELDS,
+        "state_fields",
+    )
     bot_gap = state.get("seconds_since_bot_reply")
     if bot_gap is not None:
         bot_gap = _number(bot_gap, "state_bot_gap", minimum=0.0, maximum=participation.MAX_BOT_GAP_SECONDS)
@@ -203,6 +217,11 @@ def _candidate(case: Mapping[str, object]) -> participation.CandidateInput:
         cooldown_active=_boolean(state.get("cooldown_active"), "state_cooldown"),
         direct_pending=_boolean(state.get("direct_pending"), "state_direct_pending"),
         same_topic_bot_response=_boolean(state.get("same_topic_bot_response"), "state_same_topic_bot"),
+        recent_bot_rejection=(
+            _boolean(state.get("recent_bot_rejection"), "state_recent_bot_rejection")
+            if schema_version == ROLE_SCHEMA_VERSION
+            else False
+        ),
     )
 
 
@@ -230,12 +249,13 @@ def _gold(value: object) -> dict[str, object]:
 def validate_dataset(payload: object) -> tuple[participation.FrozenHeuristicConfig, tuple[tuple[participation.CandidateInput, dict[str, object], str], ...]]:
     root = _mapping(payload, "root")
     _fields(root, _ROOT_FIELDS, "root_fields")
-    if root.get("schema_version") != SCHEMA_VERSION:
+    schema_version = root.get("schema_version")
+    if schema_version not in SCHEMA_ARMS:
         raise _error("schema_version")
     _text(root.get("description"), "description", maximum=240)
     config = _baseline(root.get("baseline"))
     arms = root.get("arms")
-    expected_arms = [item.value for item in participation.AblationArm]
+    expected_arms = list(SCHEMA_ARMS[int(schema_version)])
     if type(arms) is not list or arms != expected_arms:
         raise _error("arms")
     raw_cases = root.get("cases")
@@ -259,7 +279,7 @@ def validate_dataset(payload: object) -> tuple[participation.FrozenHeuristicConf
             raise _error("category")
         if stratum not in REQUIRED_STRATA:
             raise _error("stratum")
-        candidate = _candidate(case)
+        candidate = _candidate(case, int(schema_version))
         if candidate.current.observed_at - (candidate.recent[0].observed_at if candidate.recent else candidate.current.observed_at) > 120.0:
             raise _error("window_seconds")
         gold = _gold(case.get("gold"))
@@ -383,11 +403,16 @@ def _failure_kind(
 
 
 def evaluate_payload(payload: object) -> dict[str, object]:
+    schema_version = (
+        payload.get("schema_version")
+        if type(payload) is dict and payload.get("schema_version") in SCHEMA_ARMS
+        else SCHEMA_VERSION
+    )
     try:
         config, cases = validate_dataset(payload)
     except DatasetError as exc:
         return {
-            "schema_version": SCHEMA_VERSION,
+            "schema_version": schema_version,
             "case_count": 0,
             "arm_count": 0,
             "calibration_metrics_available": False,
@@ -396,7 +421,8 @@ def evaluate_payload(payload: object) -> dict[str, object]:
             "failures": [f"schema:{exc}"],
         }
     arm_results: dict[str, object] = {}
-    for arm in participation.AblationArm:
+    declared_arms = tuple(participation.AblationArm(name) for name in payload["arms"])
+    for arm in declared_arms:
         action_correct = addressee_correct = gold_speak_total = 0
         observations: list[BinaryObservation] = []
         taxonomy: Counter[str] = Counter()
@@ -436,7 +462,7 @@ def evaluate_payload(payload: object) -> dict[str, object]:
             "p95_latency_bucket": _latency_bucket(ordered[p95_index] if ordered else 0.0),
         }
     return {
-        "schema_version": SCHEMA_VERSION,
+        "schema_version": schema_version,
         "case_count": len(cases),
         "arm_count": len(arm_results),
         "calibration_metrics_available": False,
