@@ -1,4 +1,5 @@
 import copy
+import os
 import pickle
 from concurrent.futures import ThreadPoolExecutor
 
@@ -7,6 +8,10 @@ import pytest
 from qq_hermes_bridge import conversation_state
 from qq_hermes_bridge import prompt_rollout as rollout
 from qq_hermes_bridge import prompt_rollout_runtime as runtime
+
+
+def test_shared_synthetic_environment_never_inherits_live_rollout():
+    assert os.environ["PROMPT_ROLLOUT_ENABLED"] == "false"
 
 
 def settings(**changes):

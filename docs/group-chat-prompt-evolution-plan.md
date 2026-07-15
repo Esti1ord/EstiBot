@@ -17,12 +17,13 @@ decision space:
 The work must be implemented in the dependency order below. Later stages assume
 the contracts and measurements created by earlier stages.
 
-## 2. Current-state diagnosis
+## 2. Historical baseline diagnosis
 
-The current runtime already has useful building blocks, but they are composed in
-a way that favors compliance over natural conversation.
+This section records the pre-Phase-0 baseline that motivated the program. The
+Phase 0–10 implementation described later has since replaced these limitations;
+current ownership and deployment state are summarized in Sections 9–10.
 
-### 2.1 What already works
+### 2.1 What already worked
 
 - Direct and proactive prompts are built through typed prompt sections.
 - Current message, quote, recent context, summary, people profiles, search
@@ -36,7 +37,7 @@ a way that favors compliance over natural conversation.
 
 These contracts should be reused instead of replaced wholesale.
 
-### 2.2 Why the result can still sound like an AI
+### 2.2 Why the baseline could still sound like an AI
 
 1. **The prompt exposes too much process.** The model sees section sources,
    priorities, long rule lists, good/bad examples, search policy, evidence policy,
@@ -49,9 +50,9 @@ These contracts should be reused instead of replaced wholesale.
    persona, untrusted chat text, and untrusted external evidence are rendered
    into one text message. Their trust and lifetime differ, but the transport does
    not express that distinction.
-4. **Style selection is not contextual.** A style hint is selected by a stable
-   hash of sender and message. It can vary independently of whether the user is
-   joking, asking for help, venting, disagreeing, or continuing a prior exchange.
+4. **Style selection was not contextual.** A style hint was selected by a stable
+   hash of sender and message. Phase 2 replaced it with ReplyBrief-aware guidance,
+   and Phase 10 removed the selector after pinned rollback proof.
 5. **Learning is intentionally too weak to adapt.** Automatic learning currently
    reduces messages mostly to average length and a few punctuation ratios. It
    does not learn turn-taking, address habits, sentence endings, humor density,
@@ -332,7 +333,8 @@ questions, and proactive no-insertion cases.
 **Gate:** Reply-act and addressee scores meet the Phase 0 target without any
 style-learning input.
 
-**Rollback:** fall back to the existing response strategy and style hint.
+**Rollback:** use the frozen deterministic legacy control renderer and reply
+strategy through the rollout controller; the removed hash selector cannot return.
 
 ### Phase 3 — Replace rule-heavy prose with a compact prompt compiler
 
@@ -626,21 +628,24 @@ estimation rules, source-list rules, or unrelated profile material.
 - Do not remove the existing proactive silence contract. A real group friend also
   knows when not to interrupt.
 
-## 8. Planned module boundaries
+## 8. Implemented module boundaries
 
-The exact filenames may change during implementation, but ownership should remain
-clear:
+Ownership is now fixed as follows:
 
-| Responsibility | Recommended owner |
+| Responsibility | Canonical owner |
 |---|---|
-| Typed prompt/message IR and rendering | `prompt_service` or a focused prompt compiler module |
-| Reply-act and social-state derivation | new pure `conversation_state` module |
-| Style features, confidence, decay, resolution | new `style_learning` package |
-| Storage and migration | repository adapter under `style_learning` |
-| Hard output safety and naturalness checks | extend `model_output` with separate hard/soft checks |
-| Runtime wiring and flags | runtime composition only; no business logic |
-| Admin summaries and controls | existing admin modules using content-safe DTOs |
-| Evaluation fixtures and scoring | dedicated offline chat-quality evaluator |
+| Typed prompt/message IR | `prompt_envelope.py` |
+| Prompt requests and legacy/envelope/social_v2 rendering | `prompt_service.py` |
+| Reply-act and social-state derivation | `conversation_state.py` |
+| Style features, confidence, decay and resolution | `style_learning/` |
+| Storage and migration | `style_learning/repository.py` |
+| Session rhythm | `session_rhythm.py` |
+| Hard output safety and naturalness checks | `model_output.py` |
+| Runtime wiring | `runtime.py` composition only |
+| Admin summaries and controls | `admin_view.py`, `persona_service.py`, `style_preview.py` and content-safe DTOs |
+| Rollout policy and runtime metadata | `prompt_rollout.py`, `prompt_rollout_runtime.py` |
+| Release/A-B/canary | `prompt_rollout_release.py`, `prompt_rollout_blind_ab.py`, `prompt_rollout_canary.py` |
+| Evaluation fixtures and scoring | `chat_naturalness_eval.py`, guard/feedback/search evaluators |
 
 Direct and proactive generation must call the same state and style resolvers.
 They may choose different reply acts, but they must not grow separate persona or
@@ -652,3 +657,43 @@ The program is complete only when all phases are implemented, tested, deployed
 in stages, and the old duplicated prompt logic is removed. Shipping a larger
 persona file, enabling the current self-learning switch, or adding more good/bad
 examples does not count as completion.
+
+## 10. Implementation and current rollout state
+
+All Phase 0–10 modules, migrations, offline evaluators, admin controls, rollout
+policy, release gates, rollback drill, and legacy-selector cleanup are complete.
+The canonical module/data-flow graph is `docs/codegraph.md`; implementation
+evidence is recorded in
+`docs/group-chat-prompt-evolution-implementation-audit.md`.
+
+Production is intentionally earlier than implementation completion:
+
+```text
+current authorized stage     0 (compiler only)
+live renderer                pinned legacy control
+shadow renderer              social_v2 metadata only
+group/session/user/feedback  disabled by rollout stage
+enrollment                   one already-allowed group
+release gate                 insufficient_evidence
+```
+
+The final review-time snapshot of 23 naturally occurring direct shadow observations
+established only that shadow composition works without failure or extra live-path
+calls. One live-control retry occurred without a direct or shadow failure. These
+counts do not prove naturalness improvement, latency budgets, proactive quality,
+human preference, or readiness for Stage 1.
+
+Later stages remain topologically dependent and separately authorized:
+
+```text
+Stage 0 compiler shadow
+  -> Stage 1 group culture
+  -> Stage 2 session rhythm
+  -> Stage 3 user preferences
+  -> Stage 4 feedback apply
+  -> optional sticky experiment
+  -> approved aggregate + blind human release decision
+```
+
+No step may be skipped. A healthy Stage 0 service or smaller candidate prompt is
+not a release-gate pass.

@@ -4,22 +4,22 @@
 
 **Implementation status:** complete and verified for Phases 0–10.
 
-**Operational acceptance status:** pending explicit authorization and real-group
-evidence. The repository deliberately does not claim that synthetic fixtures are
-live production traffic or blind human judgments.
+**Operational acceptance status:** Stage 0 deployment is active and healthy;
+Stage 1–4, live treatment, blind human preference, and release acceptance remain
+pending meaningful aggregate evidence and separate authorization.
 
 This distinction follows the authoritative plan. All code, offline evaluation,
-privacy, rollback, and release machinery is complete. The remaining acceptance
-items require changing the running service and collecting real group/human
-aggregate evidence, which was not authorized during implementation.
+privacy, rollback, and release machinery is complete. The authorized production
+change keeps pinned legacy control live and composes social_v2 metadata-only at
+Stage 0. It is not evidence that treatment is better.
 
-Audit date: 2026-07-14.
+Audit date: 2026-07-15.
 
 ## Current authoritative verification
 
 | Evidence | Result |
 |---|---|
-| Full suite on committed Phase 10 code | `1532 passed in 45.48s` |
+| Full suite with Stage 0 test isolation | `1539 passed in 43.57s` |
 | Chat naturalness baseline | 13 categories; `good=1.0 > base=0.6923 > bad=0.4615`; ordering passed |
 | Naturalness guard replay | 24/24; normal acceptance `1.0`; failure detection `1.0`; neutral repair `0` |
 | Feedback recovery replay | 4/4; score `1.0` |
@@ -31,11 +31,17 @@ Audit date: 2026-07-14.
 | Runtime SQL in `runtime.py` | none |
 | Runtime/test random style selector | no `STYLE_HINTS` or `style_hint_for`; no SHA1/random selector in prompt runtime |
 | Dynamic admin HTML sinks | no `innerHTML`, `insertAdjacentHTML`, or `document.write` |
-| Tracked worktree before this audit document | clean; only three unrelated user-owned untracked research documents remained |
+| Stage 0 service state | active and healthy; rollout enabled/valid, shadow, stage 0, one enrolled allowed group, rollback ready |
+| Final review-time natural aggregate | 23 shadow successes, 0 shadow failures; 22 direct accepts, 1 retry, 0 direct failures |
+| Final review-time hard outcomes | 0 false-refusal/privacy/safety/artifact/transport failures |
+| Final review-time prompt delta | 22 `much_smaller`, 1 `smaller` |
+| Live release gate | `insufficient_evidence` |
 
-No final verification invoked a model, search provider, OneBot, QQ, or external
-network. No `.env`, private group database, real chat, generated reply, prompt,
-query, evidence, URL, or identifier was read for this audit.
+Repository verification invoked no model, search provider, OneBot, QQ, or
+external network. The Stage 0 operational check read only service health and the
+authenticated content-safe aggregate admin schema. No private configuration,
+database, chat, generated reply, prompt, query, evidence, URL, identifier, HMAC,
+assignment or candidate content is recorded here. No synthetic traffic was sent.
 
 ## Core design-contract audit
 
@@ -89,7 +95,7 @@ Status: **proven**.
   `base_persona.md`; casual/search/uncertain/high-risk branches are relevant-only;
   direct/proactive share compiler helpers and one trusted silence contract.
 - Prompt size, duplicate-policy, branch exclusion, injection, fallback, and
-  search/naturalness regressions remain covered by the 1532-test suite.
+  search/naturalness regressions remain covered by the current full suite.
 
 Status: **proven**.
 
@@ -170,7 +176,7 @@ Status: **proven**.
 - Synthetic release evidence correctly remains `insufficient_evidence`, even with
   an approval flag; real evidence requires an explicit operator boundary.
 
-Status: **implementation proven; live rollout evidence pending**.
+Status: **implementation and Stage 0 deployment smoke proven; advancement pending**.
 
 ## Prompt shape, preserved decisions, and ownership
 
@@ -195,53 +201,49 @@ Status: **proven**.
 | Original final acceptance item | Current evidence | Verdict |
 |---|---|---|
 | Naturalness wins blind A/B by predeclared margin | Tool, schema, balance/independence validation, thresholds, and explicit operator approval boundary exist. No real approved human artifact was supplied. | Pending live/human evidence |
-| AI/report phrasing and unnecessary disclaimers fall materially | Offline good arm is 1.0 and guard/release counters exist. No meaningful real treatment/control sample has been collected. | Pending live sample |
+| AI/report phrasing and unnecessary disclaimers fall materially | Offline good arm is 1.0 and guard/release counters exist. Stage 0 has no live treatment and only 23 shadow observations. | Pending meaningful sample |
 | Reply act, addressee, factuality, privacy, search, safety do not regress | Offline full suite, baseline/guard/feedback/search evaluators all pass; release gate treats these as hard failures. | Proven offline; pending production sample |
-| Mimicry and proactive interruption remain below thresholds | Replay and runtime counters/gates exist; no real meaningful rollout sample exists. | Pending live sample |
-| Prompt size and p95 direct latency remain within budget | Prompt-size tests and latency histogram/release thresholds exist; no real deployed treatment p95 artifact exists. | Pending live sample |
+| Mimicry and proactive interruption remain below thresholds | Replay and runtime counters/gates exist; the Stage 0 smoke sample has no meaningful proactive coverage. | Pending meaningful sample |
+| Prompt size and p95 direct latency remain within budget | All 23 candidate deltas were smaller than control, but no treatment p95 or meaningful latency artifact exists. | Pending meaningful sample |
 | Learning can be disabled, reset, migrated, and rolled back per group | Phase 4–10 modes, reset/migrations, snapshots, admin controls, stage kills, and rollback drill pass. | Proven |
 
 ## Required operational evidence still missing
 
-The following actions would change the live service or real-group behavior and
-therefore require explicit operator authorization:
+Stage 0 deployment and initial aggregate smoke observation are complete. The
+following later actions require separate review and explicit authorization:
 
-1. Deploy/restart the committed code without enrolling a group and verify service
-   health and exact disabled behavior.
-2. Enroll one explicitly named allowed group in `shadow` with stage 0, keeping
-   legacy control live, and collect only aggregate content-safe diagnostics.
-3. Review shadow/search/privacy/proactive hard gates over a meaningful sample.
-4. Move the group through stages 0, 1, 2, 3, and 4 in separate approved release
-   transitions; never skip a stage.
-5. If authorized, run a sticky control/treatment experiment and import a real
-   approved aggregate telemetry artifact.
-6. Collect balanced blind human judgments using the tracked rubric/tool and pass
+1. Continue Stage 0 until shadow/search/privacy/proactive hard gates have a
+   meaningful aggregate sample, not merely the current smoke observations.
+2. Review prompt-size and direct-latency histograms before considering Stage 1.
+3. Advance through stages 1, 2, 3, and 4 in separate approved transitions; never
+   skip a stage and never infer approval from a successful Stage 0 smoke.
+4. If authorized later, run one sticky control/treatment experiment and import a
+   real approved aggregate telemetry artifact.
+5. Collect balanced blind human judgments using the tracked rubric/tool and pass
    the predeclared margin with all hard gates intact.
-7. Verify real prompt-size and direct-latency p95 budgets, mimicry, and proactive
-   interruption thresholds before declaring production acceptance.
+6. Verify mimicry, proactive interruption, factual/search, privacy, safety and
+   transport thresholds before declaring production acceptance.
 
 Until those steps are authorized and evidenced, the correct release-gate status is
 `insufficient_evidence`, not success.
 
-## Deployment preflight (read-only, 2026-07-14)
+## Stage 0 deployment record (aggregate-only, 2026-07-15)
 
-- The tracked checkout is at commit `d1819f4`; tracked and staged diffs are clean.
-- The active `qq-hermes-bridge.service` is healthy, but its process started on
-  2026-07-13 before the Phase 8–10 commits and therefore has not loaded the new
-  rollout/admin implementation.
-- The service is managed by the user systemd unit
-  `qq-hermes-bridge.service`, with `WorkingDirectory=/home/roxy/qq-hermes` and
-  `ExecStart=/home/roxy/qq-hermes/start-bridge.sh`.
-- The current process health endpoint returns success. Its admin state lacks the
-  new rollout section, which independently confirms that deployment/restart has
-  not occurred.
-- Repository-only synthetic deployment configuration passed offline validate,
-  shadow-readiness, rollback-drill, next-stage, and sticky-distribution commands
-  with zero network calls. No live configuration file was read or changed.
+- The user systemd service is active and healthy on the completed Phase 10 code.
+- Rollout admin state reports enabled and valid, `shadow`, Stage 0, enrollment
+  count 1, rollback ready, and zero effective group/session/user/feedback layers.
+- The live renderer is pinned legacy control. social_v2 is compiled locally for
+  metadata only; there is still one search, model and send path.
+- A side-effect-free synthetic current-plan preview selects the live legacy
+  control and does not update observer or learning state.
+- The final review snapshot contains 23 naturally occurring direct shadow successes
+  and no shadow failure. Live control recorded 22 accepts, one retry, and no
+  direct failure or hard false-refusal/privacy/safety/artifact/transport outcome.
+- Candidate prompt delta was 22 `much_smaller` and one `smaller`.
+- Release status remains `insufficient_evidence`; no Stage 1–4 flag is active.
 
-The first authorized operational step is therefore a service restart with rollout
-left disabled and no enrolled group, followed by health/admin/disabled-identity
-checks. Enrollment and shadow activation are separate later approvals.
+No group identifier, private configuration, candidate content, dynamic message,
+assignment or secret is part of this record.
 
 ## Rollback readiness
 
@@ -252,4 +254,5 @@ checks. Enrollment and shadow activation are separate later approvals.
 - Phase 9 snapshot restore and persona reset remain independent.
 - Offline rollback drill passed with `network_calls=0`.
 
-Status: **proven and ready for an authorized deployment drill**.
+Status: **proven and active for Stage 0; later-stage rollback drills remain
+mandatory before each separately authorized promotion**.

@@ -25,3 +25,20 @@ Only an explicitly approved aggregate live artifact may produce `pass`.
 The artifact label alone is insufficient: the offline CLI also requires the
 operator to pass `--approve-live` (or `--approve-human` for blind ratings) at the
 decision boundary.
+
+## Current gate state
+
+The active deployment remains `insufficient_evidence`.
+
+- Stage 0 is live as legacy control plus metadata-only social_v2 shadow.
+- The final review-time snapshot contains only 23 naturally occurring direct shadow
+  observations.
+- All 23 shadow compositions succeeded. Live control recorded 22 accepts, one
+  retry, and no direct failure; hard false-refusal/privacy/safety/artifact/
+  transport outcomes remained zero.
+- Prompt delta was 22 `much_smaller` and one `smaller`.
+- There is no Stage 1–4 evidence, live treatment sample, approved human artifact,
+  latency/prompt p95 sample, or meaningful proactive sample.
+
+These initial counts establish deployment health only. They cannot satisfy the
+100-per-variant stage minimum, blind A/B requirements, or production acceptance.

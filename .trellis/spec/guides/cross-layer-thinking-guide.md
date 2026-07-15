@@ -1,5 +1,9 @@
 # Cross-Layer Thinking Guide
 
+For this repository, start cross-layer tracing from `docs/codegraph.md`, the
+canonical module/data-flow map. Keep README and operational summaries consistent
+with that owner graph.
+
 > **Purpose**: Think through data flow across layers before implementing.
 
 ---

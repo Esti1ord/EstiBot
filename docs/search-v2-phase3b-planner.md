@@ -57,7 +57,7 @@ admin, metrics, or visible replies.
 
 ```bash
 ./venv/bin/python -m pytest tests/test_search_planner_module.py tests/test_search_v2_contracts.py tests/test_search_policy_module.py -q
-GROUP_IDS=975805598,1079839771 ./venv/bin/python -m pytest tests -q
+GROUP_IDS=101,202 ./venv/bin/python -m pytest tests -q
 ./venv/bin/python -m qq_hermes_bridge.search_eval
 ./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py qq_hermes_bridge/search/*.py qq_hermes_bridge/search/providers/*.py
 git diff --check

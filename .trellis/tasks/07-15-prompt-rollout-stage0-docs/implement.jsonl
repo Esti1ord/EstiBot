@@ -1,0 +1,9 @@
+{"file":"docs/group-chat-prompt-evolution-plan.md","reason":"Authoritative prompt topology, rollout sequence, gates, and completion semantics."}
+{"file":"docs/group-chat-prompt-evolution-implementation-audit.md","reason":"Current implementation evidence and operational acceptance gaps to update after stage 0 deployment."}
+{"file":"docs/prompt-rollout-operations.md","reason":"Canonical rollout modes, stage transitions, offline commands, and rollback procedure."}
+{"file":"docs/prompt-rollout-release-gates.md","reason":"Release evidence thresholds and prohibition on synthetic/live evidence confusion."}
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Canonical module ownership and bridge runtime architecture for README/CodeGraph."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Prompt, style, search, naturalness, feedback, admin, shadow, and rollback contracts."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Keep deployment evidence and documentation free of identifiers/content/secrets."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Document and run authoritative full/evaluator/canary/static gates."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Map ingestion through state/style/prompt/generation/feedback/admin/rollout in CodeGraph."}

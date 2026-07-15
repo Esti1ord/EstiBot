@@ -129,7 +129,7 @@ BASE_DIR = (
 
 ```bash
 ./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py qq_hermes_bridge/search/*.py qq_hermes_bridge/search/providers/*.py
-GROUP_IDS=975805598,1079839771 ./venv/bin/python -m pytest tests -q
+./venv/bin/python -m pytest tests -q
 ```
 
 ## Canonical Search Runtime contract
@@ -181,6 +181,9 @@ current turn
 - `runtime.py` may wire these owners into prompt composition/admin, but must not
   own a second assignment table, random style selector, release threshold set, or
   content-bearing shadow store.
+- `docs/codegraph.md` is the canonical repository-wide ownership/data-flow map.
+  README and operational documents may summarize it but must not define a
+  conflicting module owner or second rollout/search path.
 
 ### Privacy and output
 

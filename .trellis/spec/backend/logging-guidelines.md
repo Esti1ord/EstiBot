@@ -218,7 +218,7 @@ Metric contracts:
 | Untrusted copied/pickled/forged cache response | Treat as an ordinary untrusted provider response, never a cache hit |
 | Startup record is emitted | Include `target_group_configured` and `allowed_group_count`; omit PID and all raw group IDs |
 | Runtime field key is `group_id`, `allowed_ids`, `group_uuid`, `threadNumber`, `tid`, `process_handle`, `workerId`, or a case/punctuation variant | Drop it recursively |
-| Field name embeds the raw identity such as `group_975688631` | Drop it |
+| Field name embeds the raw identity such as `group_101` | Drop it |
 | Mapping key is a `str` subclass or non-string object | Do not invoke/coerce it; drop the field |
 | `interaction_id` or `user_hash` contains arbitrary text | Drop it; accept only the exact module-minted lowercase hex shape |
 | Ordinary passive nested log contains an identifier alias | Remove that field recursively before `logging_utils.log` |
@@ -272,7 +272,7 @@ Metric contracts:
 - Runtime validation:
   ```bash
   ./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py scripts/sync_people_from_qqdocs.py
-  GROUP_IDS=975805598,1079839771 ./venv/bin/python -m pytest tests -q
+  GROUP_IDS=101,202 ./venv/bin/python -m pytest tests -q
   ```
 
 ### 7. Wrong vs Correct
@@ -552,7 +552,7 @@ Storage contract:
   ```json
   {
     "version": 1,
-    "group_id": 975805598,
+    "group_id": 101,
     "samples": [{"ts": 1.0, "text": "auto learned text", "source": "auto"}],
     "manual_entries": [{"id": "manual:...", "ts": 1.0, "text": "curated hint", "entry_type": "memory", "source": "admin", "enabled": true, "weight": 1.0, "reinforcement": 0}]
   }
@@ -613,7 +613,7 @@ Response contract:
   the same exact text later does not reactivate it.
 - Good: A legacy learned sample without an `id` can be strengthened or disabled
   because the admin helper preserves the generated `sample:<hash>` ID before save.
-- Base: `GET /admin/memory?group_id=975805598` returns counts and previews for only
+- Base: `GET /admin/memory?group_id=101` returns counts and previews for only
   that group's `self_learning.json` file.
 - Bad: Exposing full chat buffers, QQ user IDs, nicknames, provider URLs, API env
   names, tokens, or prompt bodies through `/admin/state`, `/admin/memory`, or the
@@ -954,12 +954,12 @@ required/group-scoped helpers above.
 
 ### 5. Good/Base/Bad Cases
 
-- Good: `send_group_msg_rate_limited(1079839771, msg)` uses
-  `send_lock_for_group(1079839771)` and `_last_reply_at_by_group[1079839771]`.
+- Good: `send_group_msg_rate_limited(202, msg)` uses
+  `send_lock_for_group(202)` and `_last_reply_at_by_group[202]`.
 - Good: `/onebot` computes `group_id = required_group_id_from_event(event)` once and
   passes it into command/proactive/direct route helper calls.
-- Good: `select_proactive_route_action(event, group_id=1079839771)` also calls
-  `update_proactive_score(event, group_id=1079839771)` so proactive state is keyed to
+- Good: `select_proactive_route_action(event, group_id=202)` also calls
+  `update_proactive_score(event, group_id=202)` so proactive state is keyed to
   the explicit route group.
 - Good: `schedule_direct_ocr_for_event()` registers a task in `_ocr_direct_tasks` and
   `_ocr_direct_tasks_by_group[group_id]`, and the done callback cleans both.

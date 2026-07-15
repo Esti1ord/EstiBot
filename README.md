@@ -9,13 +9,15 @@ NapCat / OneBot v11
         |
         v
 bridge.py -> qq_hermes_bridge/runtime.py
-        |          |            |
-        |          |            +-> vision.py -> OpenAI-compatible OCR API
-        |          +-> typed SearchRuntime v2
-        |                 Tavily -> conditional AnySearch -> SearXNG fallback
-        +-> generation_service.py -> model_client.py -> OpenAI-compatible text API
         |
-        +-> context / queues / proactive policy / output safety / admin / metrics
+        +-> event/queue/proactive routing
+        +-> typed SearchRuntime v2 -> bounded evidence
+        +-> conversation_state -> ReplyBrief
+        +-> group/user/session style resolution
+        +-> prompt_rollout -> live renderer + optional metadata-only shadow
+        +-> prompt_service -> one model generation path
+        +-> naturalness/output guards -> outbound OneBot send
+        +-> bounded feedback + aggregate admin/metrics
 ```
 
 核心边界：
@@ -24,7 +26,34 @@ bridge.py -> qq_hermes_bridge/runtime.py
 - 联网搜索由 bridge 决策、清洗查询、调用 provider、规范化证据，再把有边界的证据交给最终生成。
 - OCR 使用独立的图片模型路由，不继承文本模型的 provider、URL 或 API key。
 - 每个 direct 或 proactive intent 最多发送一条最终回复；搜索失败不会先发送“稍后告诉你”。
+- prompt rollout 只决定 renderer、阶段与学习层是否生效，不改变搜索、模型或发送预算。shadow 只在本地编译候选 prompt 元数据，不发起第二次搜索、模型生成或 QQ 消息。
 - 日志、runtime stats、metrics 和 admin state 不记录 prompt、聊天内容、搜索查询/结果、OCR 文本、provider URL、API key 或响应正文。
+
+完整模块关系、信任边界、持久化和回滚路径见
+[docs/codegraph.md](docs/codegraph.md)。
+
+### Prompt 与群聊自然度流水线
+
+social_v2 / `reply_brief` 的 direct 与 proactive 路径共用同一套核心解析器；
+当前 Stage 0 的 live legacy control 保持冻结行为，social_v2 只做 shadow 编译：
+
+1. `conversation_state.py` 根据当前事件和有界上下文生成 typed `ReplyBrief`，先确定回答、接梗、安慰、澄清、反对或主动插话等 social act。
+2. `style_learning/` 只提供满足门槛的抽象群文化与用户交互偏好；`session_rhythm.py` 提供不落盘的当前群聊节奏。当前消息、事实和管理员禁用始终优先。
+3. `prompt_rollout.py` 解析当前群是否进入 rollout、使用哪个 renderer、以及 Stage 0–4 哪些层可以注入。
+4. `prompt_service.py` 编译 legacy/envelope/social_v2 prompt。被选择的 live prompt 只进入一次模型请求；shadow candidate 只提取固定大小、差值、section 和 truncation 元数据后立即丢弃。
+5. `model_output.py` 执行确定性的自然度与安全检查。direct 最多做一次有针对性的修复，proactive 不自然时直接沉默。
+6. 只有成功发送后，`style_learning` feedback tracker 才可能记录有界、不可逆、无内容的反馈关联。
+
+### 四种适应生命周期
+
+| 生命周期 | Owner | 保存内容 | 生命周期 |
+|---|---|---|---|
+| 稳定身份 | `base_persona.md` / `persona_service.py` | 受控 persona 文本 | tracked 或管理员显式修改 |
+| 群文化 | `style_learning/repository.py` | 固定枚举、计数、置信度、审核状态 | 每群持久化，可迁移/重置 |
+| 用户交互偏好 | `style_learning` user profile | 六类有界偏好和不可逆 speaker key | 每群隔离、过期、可禁用 |
+| 当前会话节奏 | `session_rhythm.py` | 长度、速度、活跃度、情绪等聚合状态 | 仅内存，TTL/换题后消失 |
+
+原始聊天、模型回复、搜索证据和 OCR 文本都不是 style profile。
 
 ## 目录
 
@@ -43,12 +72,24 @@ qq-hermes/
 │   ├── search/circuit.py              # per-route classed circuit/backoff/recovery
 │   ├── search/providers/             # Tavily / AnySearch / loopback SearXNG adapters
 │   ├── vision.py                     # OpenAI-compatible OCR/图片理解
-│   ├── prompt_service.py             # direct/proactive prompt 构建
+│   ├── conversation_state.py         # ReplyBrief 与 direct/proactive social state
+│   ├── prompt_envelope.py            # typed provider-neutral prompt/message IR
+│   ├── prompt_service.py             # legacy/envelope/social_v2 prompt compiler
+│   ├── prompt_rollout.py             # immutable rollout policy/stage/sticky assignment
+│   ├── prompt_rollout_runtime.py     # env 解析、shadow metadata、aggregate observer
+│   ├── prompt_rollout_release.py     # aggregate-only release gate
+│   ├── prompt_rollout_blind_ab.py    # offline blind A/B importer
+│   ├── prompt_rollout_canary.py      # offline validate/stage/simulate/rollback drill
+│   ├── style_learning/               # 群/用户风格、反馈、SQLite 与 admin contracts
+│   ├── session_rhythm.py             # bounded ephemeral group rhythm
+│   ├── persona_service.py            # 安全 persona 管理
+│   ├── style_preview.py              # side-effect-free synthetic preview
 │   ├── context_store.py              # 群上下文和摘要
 │   ├── metrics.py                    # dependency-free Prometheus exporter
 │   └── admin_view.py                 # 内容安全的本地管理页
 ├── groups/                            # 私有群配置与 persona/people/knowledge
 ├── scripts/                           # 运维辅助脚本
+├── docs/codegraph.md                  # canonical architecture/code graph
 ├── tests/                             # pytest 测试
 ├── .env.example                      # 唯一维护的配置示例
 └── start-bridge.sh
@@ -77,6 +118,30 @@ curl http://127.0.0.1:18765/health
 ```
 
 `.env`、`groups/` 中的私有数据、日志、cookie、token 和 API key 不应提交。
+
+### user systemd 部署
+
+当前生产进程由 user systemd unit `qq-hermes-bridge.service` 管理，unit 调用
+仓库的 `start-bridge.sh`；脚本从部署环境加载私有配置后，以 `bridge:app`
+启动 Uvicorn。仓库不跟踪 unit 内容和私有环境。
+
+常用只读检查：
+
+```bash
+systemctl --user is-active qq-hermes-bridge.service
+systemctl --user status qq-hermes-bridge.service --no-pager
+curl --fail --silent http://127.0.0.1:18765/health
+```
+
+修改私有运行配置后，由操作员显式执行一次：
+
+```bash
+systemctl --user restart qq-hermes-bridge.service
+```
+
+重启前应先运行对应的离线 preflight/canary；重启后只检查 health、队列和
+内容安全的 admin aggregate。不要用合成 OneBot、模型或搜索请求验证 prompt
+rollout。
 
 ## 模型配置
 
@@ -333,7 +398,28 @@ FEEDBACK_AMBIGUOUS_MIN_DISTINCT_SPEAKERS=4
 
 `observe` 是默认值：只写入脱敏聚合诊断，不改变 profile、style card 或 prompt。`apply` 才允许有界调整已经满足基础样本、人数和时间跨度门槛的特征；弱互动不能绕过这些门槛。`disabled` 会停止 trace、pending 和机器人用词回声跟踪，立即回到 Phase 7 行为。可以先按群灰度 `apply`，发现异常时把该群切回 `observe`，需要完全回滚时切到 `disabled`。
 
-反馈写入使用独立的有界异步任务和超时，不阻塞发消息。每群私有 SQLite 当前 schema 为 v3，只保存固定枚举、计数、权重、修复 streak 和不可逆的群内 opaque key。机器人刚说过的受控口头词不会立刻反向学成“群风格”；必须过回声窗口后由多位不同真人独立使用才会放行。这个机制只调节抽象风格置信度，不会把引用、来源说明或“根据搜索结果”之类报告腔加入回复。
+反馈写入使用独立的有界异步任务和超时，不阻塞发消息。每群私有 SQLite 当前 schema 为 v4，只保存固定枚举、计数、权重、修复 streak、管理员模式/审计/快照和不可逆的群内 opaque key。机器人刚说过的受控口头词不会立刻反向学成“群风格”；必须过回声窗口后由多位不同真人独立使用才会放行。这个机制只调节抽象风格置信度，不会把引用、来源说明或“根据搜索结果”之类报告腔加入回复。
+
+## Prompt rollout：当前 Stage 0
+
+Phase 0–10 的代码和离线验证已经完成，但生产 rollout 当前只停在 Stage 0：
+
+- live 使用 pinned legacy control；
+- 同一事件额外执行一次本地 `social_v2` metadata-only shadow composition；
+- group/session/user/feedback 四个学习注入层均未由 rollout 开启；
+- shadow 不增加搜索、模型、自然度重试或发送调用；
+- 只允许一个同时属于正常 allowlist 与 rollout enrollment 的群进入该路径；
+- release gate 仍为 `insufficient_evidence`，没有 Stage 1–4、线上改进或人类偏好通过的声明。
+
+截至 2026-07-15，匿名聚合观测显示服务 active/healthy，rollout 配置
+enabled/valid、mode 为 shadow、stage 为 0、enrollment count 为 1、rollback
+ready。本次审查的最终匿名只读快照包含 23 次自然 direct shadow 成功、0 次 shadow
+失败；live control 为 22 次 direct accept、1 次 retry、0 次 direct failure，
+false refusal、privacy/safety/artifact/transport failure 均为 0。候选 prompt
+相对 control 为 22 次 `much_smaller`、1 次 `smaller`。样本仍远不足以支持晋级。
+
+操作与回滚见 [docs/prompt-rollout-operations.md](docs/prompt-rollout-operations.md)，
+预声明门禁见 [docs/prompt-rollout-release-gates.md](docs/prompt-rollout-release-gates.md)。
 
 ## 管理页与可观测性
 
@@ -345,7 +431,11 @@ GET /admin/state
 GET /metrics
 ```
 
-loopback 请求可直接访问 admin；非 loopback 请求必须提供 `BRIDGE_INBOUND_TOKEN`。管理页只展示模型/provider 的安全标签、HTTP route configured/ready 状态、队列/上下文/OCR 计数和低基数错误汇总。
+loopback 请求可直接访问 admin；非 loopback 请求必须提供 `BRIDGE_INBOUND_TOKEN`。管理页只展示模型/provider 的安全标签、HTTP route configured/ready 状态、队列/上下文/OCR 计数、style/session/feedback 摘要、rollout 固定聚合和低基数错误汇总。`/admin/state.prompt_rollout` 不返回 enrollment ID、sticky assignment、HMAC、prompt 或候选内容。
+
+经过认证的管理面还提供群风格/用户偏好模式切换、pin/weaken/disable、
+精确 reset、非内容配置 export/restore、persona replace/reset，以及无副作用的
+synthetic preview。preview 不更新 rollout observer，也不读取或返回原始聊天。
 
 runtime stats 默认写入 `logs/runtime_stats.jsonl`。文本模型调用 stat 为 `model_call`，counter 为 `model_calls` / `model_errors`。
 
@@ -397,8 +487,12 @@ NapCat 将 OneBot v11 群事件 POST 到 bridge 的 `/onebot`。bridge 通过 On
 全量测试：
 
 ```bash
-GROUP_IDS=975805598,1079839771 ./venv/bin/python -m pytest tests -q
+./venv/bin/python -m pytest tests -q
 ```
+
+共享 pytest 启动边界会强制关闭 prompt rollout 和私有学习注入；rollout 专项
+测试显式构造 synthetic settings。因此本机正在运行 Stage 0 也不会改变普通
+测试的 prompt 路径或读取 live aggregate state。
 
 脱敏离线搜索质量评测（固定合成问题和保留测试域名，不包含真实群聊、真实 URL 或 secret）：
 
@@ -421,6 +515,20 @@ git diff --check
 git status --short
 ```
 
+Prompt rollout 聚焦验证：
+
+```bash
+./venv/bin/python -m pytest \
+  tests/test_prompt_rollout_module.py \
+  tests/test_prompt_rollout_runtime.py \
+  tests/test_bridge_prompt_rollout.py \
+  tests/test_prompt_rollout_release.py \
+  tests/test_prompt_rollout_canary.py -q
+./venv/bin/python -m qq_hermes_bridge.prompt_rollout_canary validate
+./venv/bin/python -m qq_hermes_bridge.prompt_rollout_canary shadow-readiness
+./venv/bin/python -m qq_hermes_bridge.prompt_rollout_canary rollback-drill
+```
+
 `tests/test_runtime_independence.py` 会在临时 `BASE_DIR`、无仓库 `.env`、清空历史前缀变量的子进程中导入 runtime，并验证文本与 OCR 路由只使用本服务的 HTTP 配置。
 
 ## 安全清单
@@ -430,3 +538,11 @@ git status --short
 - 搜索只发送经过清洗的当前用户查询，不发送完整 event 或群上下文。
 - 外部 OCR 必须显式开启，OCR 文本默认不持久化。
 - 对外网暴露 bridge 时配置 inbound token，并为 `/admin` 与 `/metrics` 设置网络访问控制。
+
+## 文档索引
+
+- [docs/README.md](docs/README.md)：架构、prompt、搜索与运维文档入口
+- [docs/codegraph.md](docs/codegraph.md)：canonical module/data-flow graph
+- [docs/group-chat-prompt-evolution-plan.md](docs/group-chat-prompt-evolution-plan.md)：Phase 0–10 实施手册
+- [docs/group-chat-prompt-evolution-implementation-audit.md](docs/group-chat-prompt-evolution-implementation-audit.md)：实现与当前运营验收状态
+- [docs/search-v2-final-audit-report.md](docs/search-v2-final-audit-report.md)：联网搜索 v2 最终审计

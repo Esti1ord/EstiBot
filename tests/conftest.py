@@ -11,6 +11,10 @@ os.environ["STYLE_LEARNING_MODE"] = "disabled"
 os.environ["USER_STYLE_MODE"] = "disabled"
 os.environ["FEEDBACK_LEARNING_MODE"] = "disabled"
 os.environ["SESSION_RHYTHM_ENABLED"] = "false"
+# A developer or deployed service may have live Stage 0 rollout values in the
+# private environment. Shared synthetic tests must retain the pre-rollout path;
+# focused rollout tests explicitly replace parsed settings when needed.
+os.environ["PROMPT_ROLLOUT_ENABLED"] = "false"
 # Synthetic tests must not load a live service's persisted recent conversation.
 # Apart from making results order-dependent, that would expose private runtime
 # state to prompt/proactive fixtures and can suppress expected synthetic turns.

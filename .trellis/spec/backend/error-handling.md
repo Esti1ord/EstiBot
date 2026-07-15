@@ -348,7 +348,7 @@ secret value is read only at call time. Canonical provider aliases are
 - Full verification:
 
   ```bash
-  GROUP_IDS=975805598,1079839771 ./venv/bin/python -m pytest tests -q
+  GROUP_IDS=101,202 ./venv/bin/python -m pytest tests -q
   ./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py
   git diff --check
   ```

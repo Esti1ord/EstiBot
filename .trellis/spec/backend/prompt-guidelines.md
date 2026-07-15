@@ -116,7 +116,7 @@ role alias, provider factory, conversion layer, or combined final-response cache
 
 ```bash
 ./venv/bin/python -m qq_hermes_bridge.search_eval tests/fixtures/search_quality_eval.json --min-score 1.0
-GROUP_IDS=975805598,1079839771 ./venv/bin/python -m pytest tests -q
+GROUP_IDS=101,202 ./venv/bin/python -m pytest tests -q
 ```
 
 ## External fact and metric evidence gate
@@ -528,6 +528,12 @@ compiler rollbacks, passive privacy scans, prior replays/evaluators, and full su
   compatibility window keeps only `PINNED_LEGACY_STYLE_HINT` plus the canonical
   legacy compiler; invalid reply strategies fall back to `reply_brief` and cannot
   resurrect random selection.
+
+Current authorized production state is Stage 0 only: one explicitly enrolled
+allowed group uses pinned legacy control live and metadata-only social_v2 shadow.
+Group/session/user/feedback rollout features remain off, and the release gate is
+`insufficient_evidence`. Initial healthy shadow counters are deployment smoke,
+not permission to enable Stage 1–4 or claim human/live improvement.
 
 ## Review checklist
 

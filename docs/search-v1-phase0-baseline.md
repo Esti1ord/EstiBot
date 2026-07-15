@@ -23,7 +23,7 @@ credentials, prompts, IDs, and response bodies are excluded.
 
 ```bash
 ./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py scripts/*.py
-GROUP_IDS=975805598,1079839771 ./venv/bin/python -m pytest tests -q
+GROUP_IDS=101,202 ./venv/bin/python -m pytest tests -q
 ./venv/bin/python -m qq_hermes_bridge.search_eval
 ./venv/bin/python scripts/web-search-preflight.py
 git diff --check

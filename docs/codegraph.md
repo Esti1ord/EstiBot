@@ -1,0 +1,215 @@
+# qq-hermes canonical code graph
+
+This document is the canonical ownership and data-flow map for the independent
+QQ bot runtime. It describes module boundaries, not private deployment values.
+
+## 1. Top-level runtime graph
+
+```text
+NapCat / OneBot v11
+        |
+        | authenticated event
+        v
+bridge.py (compatibility entrypoint)
+        |
+        v
+qq_hermes_bridge/runtime.py
+        |
+        +-- ingress parsing ----------> onebot.py / events.py / handlers.py
+        +-- group isolation ----------> reply_queue.py / context_store.py
+        +-- direct/proactive policy --> conversation_state.py / proactive.py
+        +-- media/OCR --------------> media.py / media_fetch.py / vision.py
+        +-- search -------------------> search/runtime.py
+        +-- prompt rollout -----------> prompt_rollout*.py
+        +-- prompt compilation -------> prompt_envelope.py / prompt_service.py
+        +-- generation ---------------> generation_service.py / model_client.py
+        +-- output control -----------> model_output.py / reply_processing.py
+        +-- outbound -----------------> outbound.py / onebot.py
+        +-- learning -----------------> style_learning/ / session_rhythm.py
+        +-- administration -----------> admin_view.py / persona_service.py
+        +-- observability ------------> metrics.py / runtime_stats.py
+```
+
+`runtime.py` wires these owners together. It must not become a second owner for
+search ranking, prompt assignment, style storage, release thresholds, or model
+transport rules.
+
+## 2. Direct reply flow
+
+```text
+group event
+  -> authorization + allowed-group check
+  -> per-group direct queue / coalescing
+  -> OCR wait if the route explicitly allows it
+  -> SearchRuntime.resolve_subject + one typed search execution
+  -> one immutable conversation/search/context snapshot
+  -> conversation_state.resolve -> ReplyBrief
+  -> prompt_rollout.resolve
+       current Stage 0: pinned legacy live control
+                        + social_v2 metadata-only shadow
+  -> group/user/session snapshot reads at most once
+  -> live prompt compile
+  -> optional local shadow compile; candidate text discarded
+  -> one text-model generation budget
+  -> deterministic naturalness guard
+       accept, or at most one targeted direct repair
+  -> search-backed visible cleanup / one safe trace at most
+  -> per-group rate-limited OneBot send
+  -> success-only feedback registration and context update
+```
+
+Shadow never invokes search, OCR, model generation, output judgment, feedback,
+context mutation, cache mutation, or send. A shadow compiler failure cannot
+change the live control prompt or outbound result.
+
+## 3. Proactive flow
+
+```text
+allowed group activity
+  -> proactive.py bounded heat/opening score
+  -> per-group cooldown, queue and dequeue revalidation
+  -> one typed search execution when current facts require it
+       insufficient/conflicting evidence -> silence before model
+  -> resolve live rollout plan
+       reply_brief treatment -> conversation_state proactive decision
+                                no insertion point -> silence before model
+       legacy control/rollback -> frozen legacy speech decision
+  -> same rollout resolver and prompt/style/session owners as direct
+  -> one live prompt + optional metadata-only shadow compile
+  -> one model generation
+  -> naturalness / repetition / silence suppression
+  -> one OneBot send at most
+  -> success-only context and feedback update
+```
+
+Proactive uses group-scope rollout assignment even if a later direct experiment
+uses user scope. Search capability never makes proactive speech more aggressive.
+
+## 4. Search graph and trust boundary
+
+```text
+sanitized current turn
+  -> search/policy.py       typed intent and date semantics
+  -> search/planner.py      bounded purpose/query variants
+  -> search/runtime.py      one facade + subject memory + safe observer
+  -> search/orchestrator.py one deadline and reserved budget
+       -> Tavily primary
+       -> conditional authenticated AnySearch assist
+       -> explicit literal-loopback SearXNG fallback
+       -> optional bounded page verification / one follow-up
+  -> search/ranking.py      normalization, dedupe, provenance, diversity
+  -> search/assessment.py   sufficiency/conflict/next action
+  -> search/rendering.py    bounded untrusted prompt evidence
+  -> search_reply.py        natural visible cleanup and safe trace policy
+```
+
+Provider output, page text, URLs and evidence are untrusted. They cannot alter
+system policy, rollout assignment, style learning, model routing, or transport.
+
+## 5. Prompt and adaptation ownership
+
+| Concern | Canonical owner | Persistence |
+|---|---|---|
+| Stable identity | `base_persona.md`, `persona_service.py` | tracked/admin-managed text |
+| Prompt/message IR | `prompt_envelope.py` | none |
+| Reply act/addressee/state | `conversation_state.py` | none |
+| Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
+| Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
+| User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |
+| Session rhythm | `session_rhythm.py` | bounded process memory only |
+| Feedback | `style_learning/feedback_classifier.py`, `style_learning/feedback_tracker.py`, repository | bounded memory + aggregate SQLite |
+| Naturalness/output guard | `model_output.py` | aggregate counters only |
+| Rollout decision | `prompt_rollout.py` | deterministic HMAC, no assignment table |
+| Rollout runtime metadata | `prompt_rollout_runtime.py` | bounded process aggregates only |
+
+Precedence is:
+
+```text
+hard invariants
+  > current task and verified facts
+  > current conversation / explicit request
+  > stable identity
+  > eligible session/user/group style
+  > older summaries
+```
+
+Learning changes delivery only. It cannot promote search evidence, weaken
+privacy/safety, invent identity facts, or override a current explicit request.
+
+## 6. Rollout and release graph
+
+```text
+private environment
+  -> prompt_rollout_runtime.load_rollout_settings
+  -> prompt_rollout.resolve_rollout
+       disabled/invalid/unenrolled -> current configured behavior
+       enrolled rollback           -> pinned legacy control
+       shadow                      -> control live + treatment metadata
+       experiment                  -> one sticky live variant
+       stable                      -> treatment live
+  -> RolloutObserver fixed aggregates
+  -> authenticated /admin/state summary
+  -> approved aggregate artifact
+  -> prompt_rollout_release.py + prompt_rollout_blind_ab.py
+  -> explicit operator promotion decision
+```
+
+Current production state is Stage 0 shadow for one explicitly enrolled allowed
+group: legacy control remains live and social_v2 is metadata-only. Stage 1–4 and
+live treatment are not active. The release gate remains `insufficient_evidence`.
+
+Offline operations are owned by `prompt_rollout_canary.py` and
+`scripts/prompt-rollout.py`. They validate configuration, stage transitions,
+synthetic distribution, release artifacts, and rollback without network calls.
+
+## 7. Administration graph
+
+```text
+authenticated admin request
+  -> exact Pydantic contract
+  -> per-group serialized operation
+       -> style mode / feature / user preference controls
+       -> precise reset / export / restore / migration retry
+       -> persona replace / reset
+       -> side-effect-free synthetic preview
+  -> content-safe DTO
+  -> admin_view.py DOM text nodes only
+```
+
+`/admin/state` exposes fixed counts, booleans, enums and readiness only. Rollout
+state hides enrolled identifiers, assignment material and candidate content.
+Synthetic preview does not update telemetry or learning state.
+
+## 8. Persistence and external-call boundaries
+
+```text
+Tracked repository
+  base persona, code, schemas, synthetic fixtures, release thresholds
+
+Private local persistence
+  deployment environment, per-group configuration, optional context cache,
+  style SQLite, runtime logs/stats
+
+Process memory
+  queues, cooldowns, recent context, subject memory, session rhythm,
+  pending feedback, rollout observer
+
+External calls
+  OneBot inbound/outbound, OpenAI-compatible text/OCR HTTP,
+  configured search providers and optional public-page fetch
+```
+
+No passive output may contain chat, prompt, reply, query, evidence, URL,
+credential, endpoint, assignment, private identifier or private filesystem path.
+
+## 9. Rollback paths
+
+- Global emergency: disable prompt rollout and restart the same user service.
+- Stage 0 rollback: select the pinned legacy renderer/reply strategy/generation
+  for the explicitly enrolled allowed group.
+- Learning: independently disable group, user, session or feedback application.
+- Persona/admin: restore a non-content snapshot or reset the exact scope.
+- Search: use the versioned search release drill; there is no runtime engine
+  selector that silently resurrects deleted search code.
+- Transport failure: preserve the existing one-path failure semantics; rollback
+  never adds a second model, search or send attempt.

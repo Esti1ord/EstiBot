@@ -257,7 +257,7 @@ command or routing contract.
 git diff --check
 bash -n start-bridge.sh scripts/*.sh
 ./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py qq_hermes_bridge/search/*.py qq_hermes_bridge/search/providers/*.py
-GROUP_IDS=975805598,1079839771 ./venv/bin/python -m pytest tests -q
+./venv/bin/python -m pytest tests -q
 ./venv/bin/python -m qq_hermes_bridge.search_eval tests/fixtures/search_quality_eval.json --min-score 1.0
 ./venv/bin/python -m qq_hermes_bridge.feedback_learning_eval tests/fixtures/feedback_learning_replay.json
 ```
@@ -281,6 +281,9 @@ GROUP_IDS=975805598,1079839771 ./venv/bin/python -m pytest tests -q
 - `prompt_rollout_canary.py` and `scripts/prompt-rollout.py` are offline by
   default. Validate, shadow-readiness, stage transition, synthetic distribution,
   release-gate, and rollback-drill commands make zero model/search/OneBot/QQ calls.
+- Stage 0 live evidence may record only fixed aggregate state and naturally
+  occurring counters. Healthy shadow observations are a smoke check, not a
+  meaningful sample, release pass, human judgment, or authorization for Stage 1.
 
 ## Code review checklist
 
