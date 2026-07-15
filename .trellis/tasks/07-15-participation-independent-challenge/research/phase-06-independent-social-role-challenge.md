@@ -134,4 +134,8 @@ calibration still requires another standalone phase and explicit approval.
 
 ## Commit and rollback point
 
-Pending implementation.
+- Implementation and primary evidence commit:
+  `f4577e4b80b5e913a8ec518db57d465707ee275a`.
+- Code rollback: revert `f4577e4b80b5e913a8ec518db57d465707ee275a`
+  or restore the verified private pre-phase bundle.
+- Runtime deployment point: none; A5 remains offline-only.

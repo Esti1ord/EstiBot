@@ -61,7 +61,7 @@ without generating language or changing runtime behavior.
 - [x] Group/session paired bootstrap is deterministic and bounded.
 - [x] Focused, full, search, naturalness, feedback, guard, rollout, compile,
       shell, diff, privacy, and Trellis gates pass.
-- [ ] A standalone Phase-06 research record contains implementation, evidence,
+- [x] A standalone Phase-06 research record contains implementation, evidence,
       limitations, commit, rollback, and next gate.
 
 ## Technical Approach
