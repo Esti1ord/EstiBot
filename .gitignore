@@ -49,6 +49,11 @@ backups/
 .hermes/
 .claude/worktrees/
 
+# Local future-research drafts
+docs/agent-research-direction-roadmap.md
+docs/calibrated-group-chat-participation-research-protocol.md
+docs/future-agent-research-topics.md
+
 # Local test/artifact fixtures
 ocr_input.jpg
 jrrp_gmm_density.svg
