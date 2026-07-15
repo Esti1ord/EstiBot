@@ -59,7 +59,7 @@ groups/sessions with deterministic cluster-bootstrap confidence intervals.
 - [x] No probability-calibration metric or claim is emitted.
 - [x] New focused tests, full pytest, strict search, naturalness, privacy, compile,
       shell, diff, rollout, and Trellis gates pass.
-- [ ] A new standalone implementation research document records work, results,
+- [x] A new standalone implementation research document records work, results,
       limitations, commit, rollback, and the next gate.
 
 ## Technical Approach

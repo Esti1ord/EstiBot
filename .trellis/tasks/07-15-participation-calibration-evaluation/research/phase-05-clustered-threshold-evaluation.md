@@ -143,6 +143,8 @@ ethics/data-governance gate, and explicit approval.
 
 ## Commit and rollback point
 
-- Implementation commit: pending.
-- Evidence/documentation commit: pending.
+- Implementation and primary evidence commit:
+  `4cbf26609161045e036d9512768ee3d242a40e10`.
+- Code rollback: revert `4cbf26609161045e036d9512768ee3d242a40e10`
+  or restore the verified private pre-phase bundle.
 - Runtime deployment point: none; this phase remains offline-only.
