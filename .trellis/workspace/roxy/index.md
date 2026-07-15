@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 42
+- **Total Sessions**: 43
 - **Last Active**: 2026-07-15
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~1412 | Active |
+| `journal-1.md` | ~1445 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 43 | 2026-07-15 | Clustered participation threshold evaluation | `b1d8b26` | `main` |
 | 42 | 2026-07-15 | Offline calibrated participation ablations | `a34c0be` | `main` |
 | 41 | 2026-07-13 | Complete Search Runtime v2 architecture refactor | `c0a8c00` | `main` |
 | 40 | 2026-07-13 | Complete final Search Runtime v2 audit | `2bf3eb8` | `main` |

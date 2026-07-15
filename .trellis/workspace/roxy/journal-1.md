@@ -1410,3 +1410,36 @@ Backed up the current platform, added AGENTS research-record rules, implemented 
 ### Next Steps
 
 - None - task complete
+
+
+## Session 43: Clustered participation threshold evaluation
+
+**Date**: 2026-07-15
+**Task**: Clustered participation threshold evaluation
+**Branch**: `main`
+
+### Summary
+
+Added hash-pinned synthetic train/calibration/test assignments, calibration-only A4 threshold selection, held-out risk-coverage, deterministic group/session cluster bootstrap, aggregate privacy gates, documentation, and full offline verification.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `b1d8b26` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
