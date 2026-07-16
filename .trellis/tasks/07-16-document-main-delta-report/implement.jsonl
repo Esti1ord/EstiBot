@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Verification and evidence reporting contracts"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Current direct failure/recovery contract"}
+{"file": ".trellis/tasks/archive/2026-07/07-15-participation-independent-challenge/research/phase-06-independent-social-role-challenge.md", "reason": "A5 implementation and experimental evidence"}
+{"file": ".trellis/tasks/archive/2026-07/07-15-fix-direct-failure-notice-false-triggers/prd.md", "reason": "Direct reply recovery scope and acceptance criteria"}
