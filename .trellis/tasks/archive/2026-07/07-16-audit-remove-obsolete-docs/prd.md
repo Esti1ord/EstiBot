@@ -47,7 +47,7 @@ Remove a document only when all of the following are true:
 - [x] Current prompt/personality research and rollout documents remain.
 - [x] Documentation consistency and full link/reference scans pass.
 - [x] Gitignored research drafts remain ignored and unmodified.
-- [ ] Cleanup and its Trellis research record are committed and archived.
+- [x] Cleanup and its Trellis research record are committed and archived.
 
 ## Out of scope
 
