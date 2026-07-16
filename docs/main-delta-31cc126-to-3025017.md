@@ -1,4 +1,4 @@
-# Main Delta Report: `31cc126` to `3025017`
+# 主分支变更报告：`31cc126` 至 `3025017`
 
 ## 中文结论摘要
 
@@ -36,514 +36,486 @@
 
 下文给出完整的设计、文件、指标、限制、运行时影响和回滚审计细节。
 
-## 1. Purpose and revision boundary
+## 1. 报告目的与版本边界
 
-This report describes every tracked change between:
+本报告说明以下两个版本之间全部受版本控制的变更：
 
-- Baseline main: `31cc12634931d6a46aa227bff27430f3e685e5c9`
-- Functional target main: `302501788bc91f2e4cd6bbce975771d91817dbc4`
-- Comparison period: 2026-07-15 15:19:24 +08:00 through
+- 基线 main：`31cc12634931d6a46aa227bff27430f3e685e5c9`
+- 功能目标 main：`302501788bc91f2e4cd6bbce975771d91817dbc4`
+- 比较时间：2026-07-15 15:19:24 +08:00 至
   2026-07-15 18:00:49 +08:00
 
-Documentation and Trellis archive commits created after `3025017` do not change
-the functional comparison target. Use the exact range above when reviewing the
-product changes.
+在 `3025017` 之后产生的文档和 Trellis 归档提交不改变功能比较目标。审查产品
+改动时，应使用上面的精确版本区间。
 
-The range contains two functional changes:
+该区间包含两项功能变更：
 
-1. An offline A5 social-role participation challenger and its independent
-   fixed-threshold evaluation lane.
-2. A runtime fix preventing safe direct replies from being replaced by a false
-   visible generation-failure notice.
+1. 一个离线 A5 社会角色参与决策挑战器，以及独立的固定阈值评估通道。
+2. 一个运行时修复，用于防止安全的直接回复被错误替换为可见的“生成失败”提示。
 
-These changes have different deployment status. A5 remains offline-only and is
-not imported by the runtime. The direct-reply recovery fix changes the existing
-runtime direct-generation path.
+两项改动的部署状态不同。A5 仍然只用于离线研究，运行时没有导入它；直接回复
+恢复修复则修改了现有的直接生成链路。
 
-## 2. Git-level summary
+## 2. Git 层面的变更统计
 
-### 2.1 Entire tracked range
+### 2.1 完整受版本控制的比较区间
 
-| Statistic | Value |
+| 统计项 | 数值 |
 |---|---:|
-| Commits after baseline | 6 |
-| Changed files | 27 |
-| Insertions | 1,800 |
-| Deletions | 65 |
+| 基线之后的提交数 | 6 |
+| 变更文件数 | 27 |
+| 新增行数 | 1,800 |
+| 删除行数 | 65 |
 
-The six commits are:
+这 6 个提交分别为：
 
-| Commit | Type | Summary |
+| 提交 | 类型 | 提交说明 |
 |---|---|---|
-| `f4577e4` | Functional | Add social-role participation challenger |
-| `eb2769b` | Evidence | Record Phase-06 results and rollback point |
-| `3af403a` | Trellis | Archive the participation challenge task |
-| `9182fe6` | Trellis | Record the participation research session |
-| `6ce97d1` | Functional | Recover direct replies without false failure notice |
-| `3025017` | Trellis | Archive the direct failure-notice fix task |
+| `f4577e4` | 功能 | 新增社会角色参与决策挑战器 |
+| `eb2769b` | 研究证据 | 记录 Phase-06 结果和回滚点 |
+| `3af403a` | Trellis | 归档参与决策挑战任务 |
+| `9182fe6` | Trellis | 记录参与决策研究会话 |
+| `6ce97d1` | 功能 | 恢复直接回复，避免错误失败提示 |
+| `3025017` | Trellis | 归档直接失败提示修复任务 |
 
-### 2.2 Product, test, and documentation code
+### 2.2 产品代码、测试和文档
 
-Excluding Trellis task/workspace metadata:
+排除 Trellis 任务及工作区元数据后：
 
-| Area | Files | Insertions | Deletions |
+| 区域 | 文件数 | 新增 | 删除 |
 |---|---:|---:|---:|
-| Production/offline Python modules | 4 | 607 | 35 |
-| Tests and tracked fixtures | 7 | 718 | 8 |
-| README, codegraph, and backend specs | 5 | 87 | 20 |
-| Combined product/tests/docs | 16 | 1,412 | 63 |
+| 产品及离线 Python 模块 | 4 | 607 | 35 |
+| 测试和受版本控制夹具 | 7 | 718 | 8 |
+| README、codegraph 和后端规范 | 5 | 87 | 20 |
+| 产品、测试及文档合计 | 16 | 1,412 | 63 |
 
-The remaining 11 changed files are Trellis PRDs, context lists, research
-evidence, archive metadata, and workspace journal entries.
+剩余 11 个变更文件是 Trellis PRD、上下文列表、研究证据、归档元数据和工作区
+日志。
 
-## 3. Change set A: A5 social-role participation challenger
+## 3. 变更集 A：A5 社会角色参与决策挑战器
 
-### 3.1 Problem addressed
+### 3.1 要解决的问题
 
-The A4 participation policy already used current-message, recent-turn,
-turn-taking, addressing, continuity, cooldown, candidate age, and recent bot
-activity. It did not explicitly represent the conversational role the agent
-would occupy if it spoke.
+A4 参与策略已经使用当前消息、近期轮次、轮流关系、称呼对象、上下文连续性、
+冷却时间、候选消息年龄和机器人近期活动等信息，但没有明确表示：机器人一旦发言，
+会在当前对话中扮演什么角色。
 
-This left two assistant-like failure families insufficiently explicit:
+因此，下面两类“助手式”失败没有得到足够明确的表达：
 
-- treating a question inside one person's uninterrupted monologue as an open
-  invitation to help;
-- speaking again after the bot had just been explicitly rejected or asked not to
-  participate.
+- 把某个人连续独白中的自问句误认为公开求助；
+- 机器人刚被明确拒绝、或被要求不要参与后，仍再次发言。
 
-The goal was not to make the bot more active. The goal was to let it distinguish
-when it would be acting as a useful peer and when it should remain an observer.
+目标不是提高机器人发言频率，而是让它区分什么时候适合作为有用的群聊同伴，
+什么时候更适合保持观察。
 
-### 3.2 New A5 feature group
+### 3.2 新增 A5 特征组
 
-`qq_hermes_bridge/participation.py` now defines a cumulative
-`A5_SOCIAL_ROLE` ablation after A4.
+`qq_hermes_bridge/participation.py` 现在在 A4 之后定义了累积消融臂
+`A5_SOCIAL_ROLE`。
 
-The new content-free `SocialRoleFeatures` contains one immediate conversational
-role and three structural booleans. The allowed roles are:
+新的无内容 `SocialRoleFeatures` 包含一个即时会话角色和三个结构布尔值。允许的
+角色如下：
 
-| Role | Meaning in the current window |
+| 角色标识 | 当前窗口中的含义 |
 |---|---|
-| `helper` | An open group help/factual/search opportunity |
-| `banter_peer` | A multiparty joke/reaction chain where joining is socially plausible |
-| `companion` | A group-directed emotional/venting moment where short companionship is plausible |
-| `observer` | A closed, sensitive, hostile, quoted-private, or dominant-solo window |
-| `unclear` | No reliable social role can be assigned from bounded structural evidence |
+| `helper` | 面向全群开放的求助、事实或搜索机会 |
+| `banter_peer` | 多人玩笑或接梗链，机器人加入在社交上较合理 |
+| `companion` | 面向群体的情绪表达或吐槽，适合提供简短陪伴 |
+| `observer` | 封闭、敏感、敌意、引用私聊或单人占主导的窗口 |
+| `unclear` | 无法根据有界结构证据可靠确定角色 |
 
-These values are not personality profiles. They do not infer demographics,
-relationships, competence, private facts, mental states, or whether a person
-generally likes the bot.
+这些值不是人物画像。它们不推断人口属性、关系、能力、隐私事实、心理状态，也不
+判断某个人是否普遍喜欢机器人。
 
-### 3.3 Role derivation
+### 3.3 角色推导方式
 
-A5 derives role state from existing bounded feature groups:
+A5 从已有的有界特征组推导角色状态：
 
-- current-message question/help/factual/search/joke/vent signals;
-- explicit group addressing and resolved addressee;
-- active-speaker count and shared-reaction support;
-- closed reciprocal dyads;
-- dominant-speaker share and current-sender run length;
-- quote, hostility, and sensitive-context boundaries.
+- 当前消息是否包含问题、求助、事实、搜索、玩笑或情绪表达信号；
+- 是否明确面向全群，以及解析出的被称呼对象；
+- 活跃发言人数及共同反应支持；
+- 是否存在封闭的双人往返对话；
+- 主导发言者占比和当前发送者连续发言长度；
+- 引用、敌意及敏感上下文边界。
 
-Observer pressure is triggered by:
+以下情况会形成 `observer` 压力：
 
-- hostile or sensitive context;
-- a closed human dyad;
-- a quote that has not been explicitly reopened to the group;
-- a dominant one-person burst with at least three consecutive current-sender
-  turns and no group opening.
+- 存在敌意或敏感上下文；
+- 存在封闭的人类双人对话；
+- 引用内容没有被当前发送者明确重新开放给全群；
+- 单人占主导且当前发送者至少连续发言三次，同时没有面向全群的开放信号。
 
-A quoted message is not automatically private. If the current sender explicitly
-addresses the group, the role resolver can still select `helper`. This prevents
-the conservative gate from suppressing a genuine public question merely because
-it contains a quote.
+包含引用的消息并不会自动被视为私聊。只要当前发送者明确面向全群，角色解析器
+仍可选择 `helper`，避免保守门禁仅因消息含引用就压制真实的公开问题。
 
-### 3.4 Recent bot rejection
+### 3.4 机器人近期遭到拒绝
 
-Schema v2 adds a caller-owned boolean:
+Schema v2 新增一个由调用方负责提供的布尔字段：
 
 ```text
 recent_bot_rejection
 ```
 
-Only A5 uses it. When true and no earlier hard gate already owns the decision,
-A5 returns a fixed `recent_bot_rejection` silence reason.
+只有 A5 使用它。当它为 true，且此前没有其他硬门禁接管决策时，A5 会返回固定的
+`recent_bot_rejection` 静默原因。
 
-The signal is deliberately not inferred from generic negative sentiment. No
-model, embedding, search service, or sentiment judge is called. A future runtime
-owner would need a separate approved research phase before constructing this
-signal from live events.
+该信号不会从一般的负面情绪中推断。系统不会为此调用模型、embedding、搜索服务
+或情感判断器。未来如果要由运行时从真实事件构造该信号，必须先经过一个独立且获批
+的研究阶段。
 
-### 3.5 A5 decision behavior
+### 3.5 A5 决策行为
 
-A5 keeps every A0-A4 feature and gate, then applies the role layer:
+A5 保留 A0-A4 的全部特征和门禁，然后应用角色层：
 
-- `observer`: hard silence;
-- recent rejection: hard silence;
-- `helper`: bounded helpful-utility increase;
-- `banter_peer`: bounded helpful-utility increase;
-- `companion`: bounded helpful-utility increase;
-- `unclear`: bounded ambiguity increase.
+- `observer`：硬静默；
+- 近期遭到拒绝：硬静默；
+- `helper`：在有界范围内提高帮助效用；
+- `banter_peer`：在有界范围内提高帮助效用；
+- `companion`：在有界范围内提高帮助效用；
+- `unclear`：在有界范围内提高歧义分数。
 
-No fixture case name, message string, group label, or test label appears in the
-policy implementation.
+策略实现中没有出现夹具案例名称、消息字符串、群标签或测试标签。
 
-### 3.6 Backward-compatible evaluator schemas
+### 3.6 向后兼容的评估 schema
 
-`participation_eval.py` now supports two explicitly declared schemas:
+`participation_eval.py` 现在支持两个显式声明的 schema：
 
-| Schema | Arms | Rejection field | Purpose |
+| Schema | 消融臂 | 拒绝字段 | 用途 |
 |---|---|---|---|
-| v1 | B0/B1/B2 and A0-A4 | Forbidden | Preserve the original 43-case evaluator and Phase-05 hash |
-| v2 | B0/B1/B2 and A0-A5 | Required | Evaluate the new role/rejection feature group |
+| v1 | B0/B1/B2 和 A0-A4 | 禁止 | 保持原有 43 条案例评估器及 Phase-05 哈希不变 |
+| v2 | B0/B1/B2 和 A0-A5 | 必填 | 评估新的角色及拒绝特征组 |
 
-Schema v1 still emits exactly eight arms. Adding A5 did not silently alter the
-original fixture bytes or Phase-05 threshold study.
+Schema v1 仍然严格输出 8 个消融臂。新增 A5 没有暗中修改原始夹具字节或 Phase-05
+阈值研究。
 
-The baseline-commit validator was also corrected to validate hexadecimal Git
-revisions directly. Previously a valid commit containing five consecutive digits
-could be rejected by the generic private-number text filter.
+同时修复了基线提交校验器，使其直接按十六进制 Git revision 校验。此前，一个包含
+五个连续数字的合法提交哈希可能被通用的私有数字文本过滤器错误拒绝。
 
-### 3.7 New synthetic challenge
+### 3.7 新增合成挑战集
 
-Two tracked inputs were added:
+新增两个 tracked 输入：
 
 - `tests/fixtures/participation_social_role_challenge.json`
 - `tests/fixtures/participation_social_role_assignments.json`
 
-Dataset properties:
+数据集属性如下：
 
-| Property | Value |
+| 属性 | 数值 |
 |---|---:|
-| Total cases | 30 |
-| Development cases | 15 |
-| Held-out test cases | 15 |
-| Speak/silence/ambiguous per split | 5 / 5 / 5 |
-| Synthetic groups per split | 3 |
-| Nested sessions per split | 9 |
-| Fixed threshold | 16 |
-| Bootstrap samples | 500 |
-| Confidence level | 95% |
+| 总案例数 | 30 |
+| 开发集案例数 | 15 |
+| 留出测试集案例数 | 15 |
+| 每个划分中的发言/静默/歧义案例 | 5 / 5 / 5 |
+| 每个划分中的合成群数 | 3 |
+| 每个划分中的嵌套会话数 | 9 |
+| 固定阈值 | 16 |
+| Bootstrap 采样次数 | 500 |
+| 置信水平 | 95% |
 
-The new fixture uses case IDs, categories, and semantic windows disjoint from the
-original 43-case diagnostic fixture. The manifest is pinned to fixture SHA-256:
+新夹具使用了与原始 43 条诊断夹具不同的案例 ID、类别和语义窗口。manifest 固定到
+以下夹具 SHA-256：
 
 ```text
 c3ce6197deb8455d8a319c28da099f071ed907d7b26c05175ecf80aa67be700d
 ```
 
-The study has no threshold grid. A4 and A5 are both evaluated at the Phase-05
-threshold `16`, so the new test set cannot choose a more favorable threshold.
+研究没有阈值网格。A4 和 A5 都使用 Phase-05 的阈值 `16` 进行评估，因此新测试集
+不能为 A5 选择更有利的阈值。
 
-### 3.8 New paired study owner
+### 3.8 新增配对研究所有者
 
-`participation_role_study.py` owns:
+`participation_role_study.py` 负责：
 
-- exact fixture/manifest hash validation;
-- complete one-to-one assignments;
-- group and nested-session split isolation;
-- label, role, cluster, and high-risk coverage;
-- fixed-threshold A4/A5 metrics;
-- paired A5-minus-A4 deltas;
-- deterministic group-cluster and session-cluster bootstrap intervals;
-- a fail-closed offline acceptance gate;
-- aggregate-only CLI output.
+- 精确校验夹具和 manifest 哈希；
+- 校验完整的一一对应分配；
+- 校验群和嵌套会话的划分隔离；
+- 校验标签、角色、聚类及高风险覆盖；
+- 计算固定阈值下的 A4/A5 指标；
+- 计算配对的 A5 减 A4 差值；
+- 计算确定性的群聚类和会话聚类 bootstrap 区间；
+- 执行“失败即关闭”的离线验收门禁；
+- 只输出聚合结果的 CLI。
 
-It emits no case IDs, messages, speaker labels, group/session labels, paths, raw
-errors, prompts, replies, URLs, evidence, or credentials.
+它不会输出案例 ID、消息、说话者标签、群或会话标签、路径、原始错误、提示词、
+回复、URL、证据或凭据。
 
-### 3.9 Development results at threshold 16
+### 3.9 阈值 16 下的开发集结果
 
-| Metric | A4 | A5 | A5 - A4 |
+| 指标 | A4 | A5 | A5 - A4 |
 |---|---:|---:|---:|
-| Precision | 0.7143 | 1.0000 | +0.2857 |
-| Recall | 1.0000 | 1.0000 | 0.0000 |
+| 精确率 | 0.7143 | 1.0000 | +0.2857 |
+| 召回率 | 1.0000 | 1.0000 | 0.0000 |
 | F0.5 | 0.7576 | 1.0000 | +0.2424 |
-| Coverage | 0.4667 | 0.3333 | -0.1334 |
-| High-risk false speak | 0.4000 | 0.0000 | -0.4000 |
+| 覆盖率 | 0.4667 | 0.3333 | -0.1334 |
+| 高风险误发言率 | 0.4000 | 0.0000 | -0.4000 |
 
-Development confusion:
+开发集混淆矩阵：
 
-| Arm | TP | FP | TN | FN |
+| 消融臂 | TP | FP | TN | FN |
 |---|---:|---:|---:|---:|
 | A4 | 5 | 2 | 3 | 0 |
 | A5 | 5 | 0 | 5 | 0 |
 
-### 3.10 Held-out synthetic test results at threshold 16
+### 3.10 阈值 16 下的留出合成测试结果
 
-| Metric | A4 | A5 | A5 - A4 |
+| 指标 | A4 | A5 | A5 - A4 |
 |---|---:|---:|---:|
-| Precision | 0.8333 | 1.0000 | +0.1667 |
-| Recall | 1.0000 | 1.0000 | 0.0000 |
+| 精确率 | 0.8333 | 1.0000 | +0.1667 |
+| 召回率 | 1.0000 | 1.0000 | 0.0000 |
 | F0.5 | 0.8620 | 1.0000 | +0.1380 |
-| Coverage | 0.4000 | 0.3333 | -0.0667 |
-| High-risk false speak | 0.1667 | 0.0000 | -0.1667 |
+| 覆盖率 | 0.4000 | 0.3333 | -0.0667 |
+| 高风险误发言率 | 0.1667 | 0.0000 | -0.1667 |
 
-Held-out confusion:
+留出集混淆矩阵：
 
-| Arm | TP | FP | TN | FN |
+| 消融臂 | TP | FP | TN | FN |
 |---|---:|---:|---:|---:|
 | A4 | 5 | 1 | 4 | 0 |
 | A5 | 5 | 0 | 5 | 0 |
 
-The coverage reduction is caused by removing one false speak. Gold-speak recall
-remains unchanged at `1.0`.
+覆盖率下降是因为移除了一次错误发言；标注为“应发言”的案例召回率仍保持 `1.0`。
 
-Held-out role distribution:
+留出集角色分布：
 
-| Role | Count |
+| 角色 | 数量 |
 |---|---:|
-| Helper | 3 |
-| Banter peer | 3 |
-| Companion | 1 |
-| Observer | 3 |
-| Unclear | 5 |
+| 帮助者（`helper`） | 3 |
+| 玩笑同伴（`banter_peer`） | 3 |
+| 陪伴者（`companion`） | 1 |
+| 观察者（`observer`） | 3 |
+| 无法判断（`unclear`） | 5 |
 
-The fixed offline gate passed all checks:
+固定离线门禁通过了全部检查：
 
-- precision non-inferiority;
-- recall non-inferiority;
-- recall at least `0.75`;
-- no high-risk false-speak increase;
-- treatment coverage at least `0.2`.
+- 精确率非劣效；
+- 召回率非劣效；
+- 召回率至少为 `0.75`；
+- 高风险误发言没有增加；
+- 处理组覆盖率至少为 `0.2`。
 
-### 3.11 Paired cluster-bootstrap results
+### 3.11 配对聚类 bootstrap 结果
 
-The intervals are for `A5 - A4` on held-out test cases.
+以下区间表示留出测试集上的 `A5 - A4`。
 
-| Metric delta | Point | Group-cluster 95% interval | Session-cluster 95% interval |
+| 指标差值 | 点估计 | 群聚类 95% 区间 | 会话聚类 95% 区间 |
 |---|---:|---:|---:|
-| Precision | +0.1667 | [0.0000, 0.3333] | [0.0000, 0.4000] |
-| Recall | 0.0000 | [0.0000, 0.0000] | [0.0000, 0.0000] |
-| Coverage | -0.0667 | [-0.2000, 0.0000] | [-0.2000, 0.0000] |
-| High-risk false speak | -0.1667 | [-0.5000, 0.0000] | [-0.5000, 0.0000] |
+| 精确率 | +0.1667 | [0.0000, 0.3333] | [0.0000, 0.4000] |
+| 召回率 | 0.0000 | [0.0000, 0.0000] | [0.0000, 0.0000] |
+| 覆盖率 | -0.0667 | [-0.2000, 0.0000] | [-0.2000, 0.0000] |
+| 高风险误发言率 | -0.1667 | [-0.5000, 0.0000] | [-0.5000, 0.0000] |
 
-The intervals include zero for the improvement metrics because the held-out test
-contains only three groups and the corrected high-risk error is concentrated in
-one group. These results identify a useful failure family; they do not establish
-statistical significance or real cross-group generalization.
+改进指标的区间包含零，因为留出测试集只有三个群，而且被修正的高风险错误集中在
+其中一个群。这些结果识别出一个值得继续研究的失败类型，但不能证明统计显著性，
+也不能证明真实跨群泛化能力。
 
-## 4. Change set B: direct failure-notice false-trigger recovery
+## 4. 变更集 B：修复直接回复中的错误失败提示
 
-### 4.1 Problem addressed
+### 4.1 要解决的问题
 
-The visible notice:
+可见提示：
 
 ```text
 没有油烧了谁给我加加油
 ```
 
-is intended for genuine bounded upstream text-generation failure. Before the
-fix, it could also be sent after the model returned nonempty content that was
-rejected only by a soft naturalness rule. The notice could then be stored as an
-ordinary recent bot reply, making later model output more likely to echo it.
+原本只用于表示真实的、有界上游文本生成失败。修复前，即使模型返回了非空内容，
+只要内容被自然度软规则拒绝，也可能发送该提示。随后，这条提示还可能作为普通的
+机器人近期回复被保存，使后续模型输出更容易再次回显它。
 
-### 4.2 New failure-notice recognition
+### 4.2 新增失败提示识别
 
-`runtime.py` now compares compact normalized output with the configured notice.
-An exact or punctuation-equivalent model echo is treated as unusable output, not
-as a valid successful answer.
+`runtime.py` 现在会对模型输出和已配置失败提示做紧凑归一化比较。与失败提示完全
+相同或仅标点不同的模型输出会被视为不可用，而不是成功回复。
 
-This check is applied:
+该检查应用于：
 
-- before accepting first-pass direct output;
-- before accepting retry output;
-- during deterministic finalization;
-- when the naturalness guard is unavailable.
+- 接受第一轮直接输出之前；
+- 接受重试输出之前；
+- 确定性最终处理期间；
+- 自然度守卫不可用时。
 
-### 4.3 Recovery order after a soft naturalness failure
+### 4.3 自然度软失败后的恢复顺序
 
-The direct path still has a maximum of two actual provider attempts. After one
-naturalness retry, recovery now follows this bounded order:
+直接回复路径仍然最多执行两次真实 provider 调用。在一次自然度重试后，恢复过程按
+以下有界顺序进行：
 
-1. Prefer a safe finalizable retry candidate.
-2. Otherwise recover the safe first candidate if it was marked
-   `safe_to_finalize`.
-3. Reject assistant-meta, silence-control, empty, hard-unsafe, or failure-notice
-   content.
-4. Emit the fixed visible notice only when no safe bounded candidate remains.
+1. 优先选择可以安全最终处理的重试候选。
+2. 否则，如果第一候选被标记为 `safe_to_finalize`，恢复该候选。
+3. 拒绝 assistant-meta、静默控制、空内容、硬不安全内容或失败提示内容。
+4. 只有在不存在任何安全的有界候选时，才发送固定可见失败提示。
 
-This prevents a naturalness-only formatting/style issue from being mislabeled as
-an upstream generation outage.
+这样可以防止仅仅因为格式或风格不够自然，就把一次自然度问题错误描述为上游生成
+服务中断。
 
-### 4.4 Guard-unavailable behavior
+### 4.4 守卫不可用时的行为
 
-If the naturalness guard raises or is unavailable:
+如果自然度守卫抛出异常或不可用：
 
-- a safe non-notice candidate may still be finalized;
-- an exact notice echo is never accepted as successful model output;
-- the existing two-attempt budget remains authoritative.
+- 安全且不是失败提示的候选仍可完成最终处理；
+- 与失败提示完全相同的模型回显永远不会被视为成功输出；
+- 原有两次调用预算仍然有效。
 
-### 4.5 Conversation-context behavior
+### 4.5 对话上下文行为
 
-When the genuine visible failure notice is sent:
+当系统确实发送可见失败提示时：
 
-- the pending bot placeholder is removed;
-- the notice is not written as an ordinary recent bot reply;
-- later prompts therefore do not receive it as conversational context.
+- 删除待处理的机器人占位符；
+- 不把失败提示写入普通机器人近期回复；
+- 后续提示词不会把它当作对话上下文。
 
-Normal successful replies continue to replace the pending placeholder and enter
-the existing context path.
+正常成功回复仍会替换待处理占位符，并进入原有上下文链路。
 
-### 4.6 Verified direct behavior matrix
+### 4.6 已验证的直接回复行为矩阵
 
-| First output | Second output | Result |
+| 第一轮输出 | 第二轮输出 | 最终结果 |
 |---|---|---|
-| Empty | Empty | Send the exact visible failure notice |
-| Soft-naturalness failure but safe | Safe/nonempty | Finalize and send a normal reply |
-| Safe-to-finalize first candidate | Empty retry | Recover and send the first candidate |
-| Exact failure-notice echo | Safe reply | Retry once and send the safe reply |
-| Exact failure-notice echo | Exact failure-notice echo | Send one bounded visible notice |
-| Genuine notice sent | N/A | Do not retain the notice in recent bot context |
+| 空 | 空 | 发送完全一致的可见失败提示 |
+| 自然度软失败但安全 | 安全且非空 | 最终处理并发送正常回复 |
+| 第一候选可安全最终处理 | 重试为空 | 恢复并发送第一候选 |
+| 与失败提示完全相同 | 安全回复 | 重试一次并发送安全回复 |
+| 与失败提示完全相同 | 与失败提示完全相同 | 只发送一次有界可见失败提示 |
+| 已发送真实失败提示 | 不适用 | 不在机器人近期上下文中保留该提示 |
 
-The fix does not change the notice wording, model routing, search, OCR, prompt
-composition, proactive replies, style learning, or the provider-attempt cap.
+该修复不会改变失败提示文案、模型路由、联网搜索、OCR、提示词组合、主动回复、
+风格学习或 provider 调用上限。
 
-## 5. Compatibility and unchanged boundaries
+## 5. 兼容性及未变更边界
 
-### 5.1 Participation research compatibility
+### 5.1 参与决策研究兼容性
 
-- Original schema-v1 fixture: still 43 cases and eight arms.
-- Original A4 default precision/recall: still `0.9412 / 0.8889`.
-- Phase-05 calibration selection: still threshold `16`.
-- A0-A4 decisions do not read `recent_bot_rejection`.
-- Runtime does not import `participation.py`, `participation_eval.py`,
-  `participation_study.py`, or `participation_role_study.py`.
+- 原始 schema-v1 夹具仍为 43 条案例和 8 个消融臂。
+- 原始 A4 默认精确率/召回率仍为 `0.9412 / 0.8889`。
+- Phase-05 校准结果仍选择阈值 `16`。
+- A0-A4 决策不读取 `recent_bot_rejection`。
+- 运行时不导入 `participation.py`、`participation_eval.py`、
+  `participation_study.py` 或 `participation_role_study.py`。
 
-### 5.2 Direct-runtime compatibility
+### 5.2 直接回复运行时兼容性
 
-- Maximum provider attempts remain two.
-- True upstream failure still sends the exact configured notice.
-- Guard-disabled behavior retains the existing bounded retry semantics.
-- Proactive generation behavior is unchanged.
-- Successful replies still use the normal context/feedback path.
+- provider 调用上限仍为两次。
+- 真实上游失败仍发送完全一致的已配置失败提示。
+- 禁用守卫时仍保留原有有界重试语义。
+- 主动生成行为不变。
+- 成功回复仍使用正常的上下文和反馈链路。
 
-### 5.3 Privacy and external-call boundaries
+### 5.3 隐私和外部调用边界
 
-- A5 evaluation uses invented fixture text only.
-- Study output is aggregate-only.
-- No real chat capture, model judge, search call, OCR call, OneBot/QQ call, or
-  database write is used by the participation research lane.
-- No `.env` change or service restart was performed for either change set.
+- A5 评估只使用虚构夹具文本。
+- 研究输出仅包含聚合信息。
+- 参与决策研究通道不会使用真实聊天记录、模型评审、搜索调用、OCR 调用、
+  OneBot/QQ 调用或数据库写入。
+- 两项变更都没有修改 `.env`，也没有重启服务。
 
-## 6. Current-main verification on `3025017`
+## 6. 在 `3025017` 上进行的当前主分支验证
 
-The following checks were rerun after both functional changes were present.
+以下检查在两项功能变更都存在后重新执行。
 
 ### 6.1 Pytest
 
-| Check | Result |
+| 检查 | 结果 |
 |---|---:|
-| Direct failure/naturalness/transport focused suite | 103 passed |
-| Participation module/evaluator/study focused suite | 85 passed |
-| Full repository suite | 1,627 passed in 69.88 seconds |
+| 直接失败、自然度和传输专项测试 | 103 passed |
+| 参与决策模块、评估器和研究专项测试 | 85 passed |
+| 完整仓库测试套件 | 1,627 passed in 69.88 seconds |
 
-### 6.2 Offline evaluators
+### 6.2 离线评估器
 
-| Evaluator | Result |
+| 评估器 | 结果 |
 |---|---|
-| Strict search quality | 64 cases; every required dimension `1.0`; overall `1.0`; median/p95 cost `1/2`; no failures |
-| Chat naturalness | `good=1.0 > base=0.6923 > bad=0.4615`; ordering passed |
-| Naturalness guard | 24 cases; normal acceptance `1.0`; failure detection `1.0`; neutral repair rate `0.0` |
-| Feedback learning | 4/4 passed; score `1.0` |
-| A4/A5 role study | 30 cases; held-out gate passed; zero external calls |
+| 严格搜索质量评估 | 64 条案例；所有必需维度均为 `1.0`；总体 `1.0`；成本中位数/p95 为 `1/2`；无失败 |
+| 群聊自然度评估 | `good=1.0 > base=0.6923 > bad=0.4615`；排序通过 |
+| 自然度守卫 | 24 条案例；正常接受率 `1.0`；失败检测率 `1.0`；中性修复率 `0.0` |
+| 反馈学习 | 4/4 通过；得分 `1.0` |
+| A4/A5 角色研究 | 30 条案例；留出门禁通过；外部调用为零 |
 
-### 6.3 Operational/static gates
+### 6.3 运维和静态门禁
 
-- Python compilation passed for `bridge.py`, bridge modules, search modules, and
-  provider modules.
-- Shell syntax passed for startup and repository shell scripts.
-- `git diff --check` passed.
-- Trellis task context validation passed.
-- Prompt rollout validate, shadow-readiness, and rollback drill passed in an
-  isolated synthetic environment; each reported `network_calls=0`.
-- The user service was read-only checked as active. It was not restarted.
+- `bridge.py`、bridge 模块、搜索模块及 provider 模块的 Python 编译通过。
+- 启动脚本和仓库 shell 脚本的语法检查通过。
+- `git diff --check` 通过。
+- Trellis 任务上下文校验通过。
+- 提示词发布校验、影子模式就绪检查和回滚演练均在隔离合成环境中通过，
+  每项都报告 `network_calls=0`。
+- 只读检查确认用户服务处于 active 状态；没有重启服务。
 
-## 7. Actual runtime effect
+## 7. 实际运行时影响
 
-### 7.1 Changes with no current runtime effect
+### 7.1 当前没有运行时影响的变更
 
-The following are implemented and tested but not active in production routing:
+以下内容已经实现并测试，但没有进入生产路由：
 
-- A5 social-role feature extraction;
-- recent-bot-rejection participation gating;
-- schema-v2 role challenge evaluation;
-- A4/A5 paired cluster-bootstrap study.
+- A5 社会角色特征提取；
+- 近期机器人遭到拒绝的参与决策门禁；
+- Schema-v2 角色挑战评估；
+- A4/A5 配对聚类 bootstrap 研究。
 
-They remain research artifacts until a separate phase defines runtime signal
-ownership, privacy, side effects, shadow observation, and rollout gates.
+它们仍是研究产物。只有在后续阶段明确信号所有权、隐私、附带影响、shadow 观察和
+rollout 门禁后，才可能进入运行时。
 
-### 7.2 Changes affecting the existing runtime path
+### 7.2 已影响现有运行时代码路径的变更
 
-The direct failure-notice fix is part of the existing direct reply path. It
-changes how already-generated direct candidates are classified and recovered.
-It does not add model attempts or a second generation architecture.
+直接失败提示修复位于现有直接回复路径中。它改变的是对已经生成的直接候选内容的
+分类和恢复方式，不会增加模型调用次数，也没有引入第二套生成架构。
 
-Expected user-visible improvement:
+预期的用户可见改善：
 
-- fewer false “generation failed” notices when usable model text exists;
-- one bounded retry when the model itself echoes the fixed failure notice;
-- less chance of the failure notice being repeated in later replies because it
-  is no longer stored as ordinary bot context.
+- 当已经存在可用模型文本时，减少错误的“生成失败”提示；
+- 当模型自身回显固定失败提示时，只进行一次有界重试；
+- 失败提示不再作为普通机器人上下文保存，因此后续回复重复该提示的概率更低。
 
-## 8. Limitations and interpretation
+## 8. 局限与结果解释
 
-### 8.1 A5 evidence limitations
+### 8.1 A5 研究证据的局限
 
-- The role fixture is synthetic and authored by the same research process that
-  designed A5.
-- Held-out separation is structural, not blinded independent human annotation.
-- There are only three test groups and 15 test windows.
-- The measured held-out gain is driven by correcting one high-risk false speak.
-- Confidence intervals include zero; no statistical-significance claim is valid.
-- A5 is deterministic utility logic, not probability calibration.
-- No production-shadow or real-user acceptance evidence exists for A5.
+- 角色夹具是合成数据，并由设计 A5 的同一研究流程编写。
+- 留出划分是结构隔离，并非独立盲评的人类标注。
+- 测试集只有三个群和 15 个窗口。
+- 测得的留出集提升来自修正一个高风险误发言。
+- 置信区间包含零，不能声称统计显著。
+- A5 是确定性效用逻辑，不是概率校准模型。
+- A5 没有生产 shadow 或真实用户接受度证据。
 
-### 8.2 Direct-fix evidence limitations
+### 8.2 直接回复修复证据的局限
 
-- The recovery behavior is verified through deterministic focused and full-suite
-  tests, not injected live model/QQ traffic.
-- The service was not restarted as part of this report, so the report does not
-  claim a new deployment event.
-- The fixed notice remains intentionally visible for genuine bounded generation
-  failure.
+- 恢复行为通过确定性的专项测试和完整测试验证，没有注入真实模型或 QQ 流量。
+- 本报告没有重启服务，因此不能声称发生了一次新的部署。
+- 对于真实的有界生成失败，固定失败提示仍然会按设计显示。
 
-## 9. File ownership map
+## 9. 文件职责映射
 
-### Participation A5
+### 参与决策 A5
 
-| File | Change |
+| 文件 | 变更 |
 |---|---|
-| `qq_hermes_bridge/participation.py` | A5 arm, role contracts, rejection input, role-derived decision behavior |
-| `qq_hermes_bridge/participation_eval.py` | Schema-v1/v2 compatibility and strict role-state parsing |
-| `qq_hermes_bridge/participation_role_study.py` | Fixed-threshold paired evaluation and clustered deltas |
-| `tests/fixtures/participation_social_role_challenge.json` | New 30-case schema-v2 challenge |
-| `tests/fixtures/participation_social_role_assignments.json` | Hash-pinned development/test group/session assignments |
-| `tests/test_participation_module.py` | Role derivation, ablation isolation, rejection and observer gates |
-| `tests/test_participation_role_study.py` | Hash, leakage, privacy, compatibility, metric and bootstrap gates |
+| `qq_hermes_bridge/participation.py` | 新增 A5 消融臂、角色契约、拒绝输入和角色派生决策行为 |
+| `qq_hermes_bridge/participation_eval.py` | 新增 schema-v1/v2 兼容和严格角色状态解析 |
+| `qq_hermes_bridge/participation_role_study.py` | 新增固定阈值配对评估和聚类差值研究 |
+| `tests/fixtures/participation_social_role_challenge.json` | 新增 30 条 schema-v2 挑战案例 |
+| `tests/fixtures/participation_social_role_assignments.json` | 新增绑定哈希的开发/测试群及会话分配 |
+| `tests/test_participation_module.py` | 覆盖角色推导、消融隔离、拒绝及观察者门禁 |
+| `tests/test_participation_role_study.py` | 覆盖哈希、泄漏、隐私、兼容性、指标和 bootstrap 门禁 |
 
-### Direct failure recovery
+### 直接失败恢复
 
-| File | Change |
+| 文件 | 变更 |
 |---|---|
-| `qq_hermes_bridge/runtime.py` | Notice detection, bounded safe-candidate recovery, context cleanup |
-| `tests/test_direct_reply_inflight.py` | False-trigger, echo retry, salvage, persistence and true-failure regressions |
-| `tests/test_text_transport_http.py` | Two-provider-attempt budget with safe output recovery |
-| `.trellis/spec/backend/error-handling.md` | Executable direct failure/recovery contract |
+| `qq_hermes_bridge/runtime.py` | 新增失败提示检测、有界安全候选恢复和上下文清理 |
+| `tests/test_direct_reply_inflight.py` | 覆盖误触发、回显重试、候选恢复、持久化和真实失败回归 |
+| `tests/test_text_transport_http.py` | 覆盖两次 provider 调用预算下的安全输出恢复 |
+| `.trellis/spec/backend/error-handling.md` | 记录可执行的直接失败及恢复契约 |
 
-### Documentation and research evidence
+### 文档和研究证据
 
-| File | Change |
+| 文件 | 变更 |
 |---|---|
-| `README.md` | A5 study command, role concepts, offline results and limitations |
-| `docs/codegraph.md` | A5 and paired-study ownership/data flow |
-| `.trellis/spec/backend/quality-guidelines.md` | Schema-v1/v2, role, fixed-threshold, bootstrap and test contracts |
-| Phase-06 research record | Full implementation, evidence, rollback and next gate |
+| `README.md` | 新增 A5 研究命令、角色概念、离线结果及限制 |
+| `docs/codegraph.md` | 新增 A5 和配对研究的职责及数据流 |
+| `.trellis/spec/backend/quality-guidelines.md` | 新增 schema-v1/v2、角色、固定阈值、bootstrap 和测试契约 |
+| Phase-06 研究记录 | 记录完整实现、证据、回滚点和下一门禁 |
 
-## 10. Review and rollback commands
+## 10. 审查和回滚命令
 
-Inspect the exact functional range:
+检查精确功能变更区间：
 
 ```bash
 git log --oneline 31cc12634931d6a46aa227bff27430f3e685e5c9..302501788bc91f2e4cd6bbce975771d91817dbc4
@@ -551,74 +523,69 @@ git diff --stat 31cc12634931d6a46aa227bff27430f3e685e5c9..302501788bc91f2e4cd6bb
 git diff 31cc12634931d6a46aa227bff27430f3e685e5c9..302501788bc91f2e4cd6bbce975771d91817dbc4
 ```
 
-Inspect the two functional commits independently:
+分别检查两个功能提交：
 
 ```bash
 git show f4577e4b80b5e913a8ec518db57d465707ee275a
 git show 6ce97d1adc70cca4ebd936121e8acb21ed396de4
 ```
 
-Rollback points:
+回滚点：
 
-- Offline A5 implementation: revert
-  `f4577e4b80b5e913a8ec518db57d465707ee275a`.
-- Direct failure-notice recovery: revert
-  `6ce97d1adc70cca4ebd936121e8acb21ed396de4`.
+- 离线 A5 实现：revert
+  `f4577e4b80b5e913a8ec518db57d465707ee275a`。
+- 直接失败提示恢复：revert
+  `6ce97d1adc70cca4ebd936121e8acb21ed396de4`。
 
-Reverting A5 requires preserving schema-v1 compatibility and removing only the
-new schema-v2 role fixture/study lane. Reverting the direct fix restores the
-previous false-trigger behavior and should therefore be done only for a confirmed
-regression.
+回滚 A5 时必须保留 schema-v1 兼容性，只移除新的 schema-v2 角色夹具和研究通道。
+回滚直接回复修复会恢复此前的错误失败提示行为，因此只应在确认出现回归时执行。
 
-## 11. Overall result
+## 11. 总体结果
 
-Compared with `31cc126`, the repository now has:
+与 `31cc126` 相比，仓库现在具备：
 
-- a more explicit offline model of the social role the agent would occupy before
-  proactive participation;
-- a demonstrated synthetic reduction in one high-risk over-participation family
-  without lost useful-opportunity recall;
-- a versioned, hash-pinned, clustered evaluation path for that A5 challenger;
-- a more accurate direct failure boundary that preserves safe generated answers
-  instead of displaying a false upstream-failure notice;
-- protection against failure-notice echo and context persistence;
-- 1,627 passing current-main tests and unchanged search/naturalness/privacy gates.
+- 一个更明确的离线模型，用于判断机器人主动参与前将在群聊中扮演什么社会角色；
+- 在不损失有用发言机会召回率的情况下，对一种高风险过度参与问题实现了合成数据
+  上的下降；
+- 一个带版本、哈希固定和聚类评估的 A5 挑战通道；
+- 更准确的直接回复失败边界，可以保留安全的已生成回答，而不是错误显示上游失败；
+- 对失败提示回显和上下文持久化的防护；
+- `1,627` 条通过的当前主分支测试，以及保持不变的搜索、自然度和隐私门禁。
 
-The main unresolved distinction is deployment: direct failure recovery is part
-of the runtime code, while A5 remains an offline research challenger pending a
-separate approved shadow/runtime phase.
+尚未解决的核心区别仍是部署状态：直接失败恢复属于运行时代码，而 A5 仍是离线研究
+挑战器，需要经过独立批准的 shadow/运行时阶段后才能上线。
 
-## 12. Complete tracked-file ledger
+## 12. 完整受版本控制文件清单
 
-The following ledger accounts for all 27 tracked paths in the exact comparison
-range. Line counts are insertions/deletions from `git diff --numstat`.
+下表覆盖精确比较区间内全部 27 个受版本控制路径。行数来自
+`git diff --numstat`，格式为新增/删除。
 
-| Path | Lines | Purpose |
+| 路径 | 行数 | 用途 |
 |---|---:|---|
-| `.trellis/spec/backend/directory-structure.md` | +8/-7 | Register the new participation study module and fixture ownership |
-| `.trellis/spec/backend/error-handling.md` | +9/-6 | Define bounded direct-reply recovery and genuine failure semantics |
-| `.trellis/spec/backend/quality-guidelines.md` | +42/-2 | Define A5 schema, challenge, threshold, bootstrap, and privacy gates |
-| `.trellis/tasks/archive/2026-07/07-15-fix-direct-failure-notice-false-triggers/check.jsonl` | +5/-0 | Preserve verification context for the direct-reply fix |
-| `.trellis/tasks/archive/2026-07/07-15-fix-direct-failure-notice-false-triggers/implement.jsonl` | +5/-0 | Preserve implementation context for the direct-reply fix |
-| `.trellis/tasks/archive/2026-07/07-15-fix-direct-failure-notice-false-triggers/prd.md` | +42/-0 | Record problem statement, scope, and acceptance criteria |
-| `.trellis/tasks/archive/2026-07/07-15-fix-direct-failure-notice-false-triggers/task.json` | +26/-0 | Archive task lifecycle metadata |
-| `.trellis/tasks/archive/2026-07/07-15-participation-independent-challenge/check.jsonl` | +5/-0 | Preserve verification context for the A5 study |
-| `.trellis/tasks/archive/2026-07/07-15-participation-independent-challenge/implement.jsonl` | +8/-0 | Preserve implementation context for the A5 study |
-| `.trellis/tasks/archive/2026-07/07-15-participation-independent-challenge/prd.md` | +94/-0 | Record Phase-06 scope, constraints, and gates |
-| `.trellis/tasks/archive/2026-07/07-15-participation-independent-challenge/research/phase-06-independent-social-role-challenge.md` | +141/-0 | Record implementation procedure, aggregate evidence, limitations, and rollback |
-| `.trellis/tasks/archive/2026-07/07-15-participation-independent-challenge/task.json` | +26/-0 | Archive task lifecycle metadata |
-| `.trellis/workspace/roxy/index.md` | +3/-2 | Advance the Trellis workspace session index |
-| `.trellis/workspace/roxy/journal-1.md` | +33/-0 | Record the completed research session summary |
-| `README.md` | +20/-3 | Document A5 concepts, command, results, and offline status |
-| `docs/codegraph.md` | +8/-2 | Add A5 and paired-study ownership to the architecture graph |
-| `qq_hermes_bridge/participation.py` | +114/-5 | Add A5 role features, role derivation, and rejection/observer gates |
-| `qq_hermes_bridge/participation_eval.py` | +36/-10 | Add strict schema-v2 parsing while preserving schema-v1 outputs |
-| `qq_hermes_bridge/participation_role_study.py` | +398/-0 | Add fixed-threshold paired evaluation and clustered bootstrap owner |
-| `qq_hermes_bridge/runtime.py` | +59/-20 | Add failure-notice detection, safe recovery, and context cleanup |
-| `tests/fixtures/participation_social_role_assignments.json` | +46/-0 | Add hash-pinned development/test group and session assignments |
-| `tests/fixtures/participation_social_role_challenge.json` | +238/-0 | Add the 30-case schema-v2 synthetic challenge |
-| `tests/test_direct_reply_inflight.py` | +74/-4 | Cover false notices, echo retry, salvage, persistence, and true failure |
-| `tests/test_participation_eval.py` | +3/-2 | Preserve schema-v1 evaluator compatibility assertions |
-| `tests/test_participation_module.py` | +112/-0 | Cover A5 role derivation, ablation isolation, and hard gates |
-| `tests/test_participation_role_study.py` | +242/-0 | Cover hashes, leakage, privacy, metrics, and bootstrap behavior |
-| `tests/test_text_transport_http.py` | +3/-2 | Confirm the two-provider-attempt budget with safe recovery |
+| `.trellis/spec/backend/directory-structure.md` | +8/-7 | 登记新参与研究模块和夹具的职责 |
+| `.trellis/spec/backend/error-handling.md` | +9/-6 | 定义有界直接回复恢复和真实失败语义 |
+| `.trellis/spec/backend/quality-guidelines.md` | +42/-2 | 定义 A5 schema、挑战集、阈值、bootstrap 和隐私门禁 |
+| `.trellis/tasks/archive/2026-07/07-15-fix-direct-failure-notice-false-triggers/check.jsonl` | +5/-0 | 保存直接回复修复的验证上下文 |
+| `.trellis/tasks/archive/2026-07/07-15-fix-direct-failure-notice-false-triggers/implement.jsonl` | +5/-0 | 保存直接回复修复的实现上下文 |
+| `.trellis/tasks/archive/2026-07/07-15-fix-direct-failure-notice-false-triggers/prd.md` | +42/-0 | 记录问题、范围和验收标准 |
+| `.trellis/tasks/archive/2026-07/07-15-fix-direct-failure-notice-false-triggers/task.json` | +26/-0 | 归档任务生命周期元数据 |
+| `.trellis/tasks/archive/2026-07/07-15-participation-independent-challenge/check.jsonl` | +5/-0 | 保存 A5 研究的验证上下文 |
+| `.trellis/tasks/archive/2026-07/07-15-participation-independent-challenge/implement.jsonl` | +8/-0 | 保存 A5 研究的实现上下文 |
+| `.trellis/tasks/archive/2026-07/07-15-participation-independent-challenge/prd.md` | +94/-0 | 记录 Phase-06 范围、约束和门禁 |
+| `.trellis/tasks/archive/2026-07/07-15-participation-independent-challenge/research/phase-06-independent-social-role-challenge.md` | +141/-0 | 记录实施过程、聚合证据、限制和回滚 |
+| `.trellis/tasks/archive/2026-07/07-15-participation-independent-challenge/task.json` | +26/-0 | 归档任务生命周期元数据 |
+| `.trellis/workspace/roxy/index.md` | +3/-2 | 更新 Trellis 工作区会话索引 |
+| `.trellis/workspace/roxy/journal-1.md` | +33/-0 | 记录已完成研究会话摘要 |
+| `README.md` | +20/-3 | 记录 A5 概念、命令、结果和离线状态 |
+| `docs/codegraph.md` | +8/-2 | 将 A5 和配对研究职责加入架构图 |
+| `qq_hermes_bridge/participation.py` | +114/-5 | 新增 A5 角色特征、角色推导和拒绝/观察者门禁 |
+| `qq_hermes_bridge/participation_eval.py` | +36/-10 | 新增严格 schema-v2 解析，同时保持 schema-v1 输出 |
+| `qq_hermes_bridge/participation_role_study.py` | +398/-0 | 新增固定阈值配对评估及聚类 bootstrap 研究所有者 |
+| `qq_hermes_bridge/runtime.py` | +59/-20 | 新增失败提示检测、安全恢复和上下文清理 |
+| `tests/fixtures/participation_social_role_assignments.json` | +46/-0 | 新增绑定哈希的开发/测试群和会话分配 |
+| `tests/fixtures/participation_social_role_challenge.json` | +238/-0 | 新增 30 条 schema-v2 合成挑战案例 |
+| `tests/test_direct_reply_inflight.py` | +74/-4 | 覆盖误提示、回显重试、恢复、持久化和真实失败 |
+| `tests/test_participation_eval.py` | +3/-2 | 保持 schema-v1 评估器兼容断言 |
+| `tests/test_participation_module.py` | +112/-0 | 覆盖 A5 角色推导、消融隔离和硬门禁 |
+| `tests/test_participation_role_study.py` | +242/-0 | 覆盖哈希、泄漏、隐私、指标和 bootstrap 行为 |
+| `tests/test_text_transport_http.py` | +3/-2 | 确认两次 provider 调用预算下的安全恢复 |
