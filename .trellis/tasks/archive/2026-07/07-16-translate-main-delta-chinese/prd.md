@@ -27,7 +27,7 @@ deployment claims, limitations, commands, or file ledger.
   remain represented.
 - [x] Markdown tables and fenced blocks remain valid.
 - [x] Documentation consistency, link scan, privacy scan, and diff checks pass.
-- [ ] The translated report and Trellis record are committed and archived.
+- [x] The translated report and Trellis record are committed and archived.
 
 ## Out of scope
 
