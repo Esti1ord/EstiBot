@@ -194,6 +194,12 @@ current turn
 - `docs/codegraph.md` is the canonical repository-wide ownership/data-flow map.
   README and operational documents may summarize it but must not define a
   conflicting module owner or second rollout/search path.
+- `docs/README.md` is the current documentation index. Keep canonical
+  architecture, active research manuals, final audits, rollback procedures, and
+  unresolved work under `docs/`. Completed intermediate phase notes and stale
+  point-in-time reports should be removed once a final document or archived
+  Trellis record supersedes them and no current tracked consumer requires the
+  file. Age alone is not a deletion criterion.
 
 ### Privacy and output
 

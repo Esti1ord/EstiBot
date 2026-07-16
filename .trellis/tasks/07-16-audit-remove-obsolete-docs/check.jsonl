@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Check test, privacy, and documentation evidence"}
+{"file": "docs/README.md", "reason": "Verify the updated index describes retained canonical documents"}
+{"file": "docs/search-v2-final-audit-report.md", "reason": "Confirm final evidence remains after intermediate report removal"}
+{"file": "docs/search-v2-cutover-rollback.md", "reason": "Confirm the current rollback contract remains intact"}

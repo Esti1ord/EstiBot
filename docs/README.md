@@ -41,5 +41,24 @@
 - [search-architecture-refactor-plan.md](search-architecture-refactor-plan.md) —
   historical implementation plan and design rationale.
 
+Intermediate phase notes, the retired v1 configuration rollback, and
+point-in-time canary/cutover reports are not retained here after the final audit.
+The canary tool remains the canonical way to generate a fresh bounded report
+when a new live verification is explicitly required.
+
+## Maintenance and audit
+
+- [main-delta-31cc126-to-3025017.md](main-delta-31cc126-to-3025017.md) — audited
+  change report for the latest participation/direct-reply research increment.
+- [improvements.md](improvements.md) — still-open deferred engineering work;
+  these items remain because the repository has no tracked dependency lock and
+  runtime decomposition is not complete.
+
+Retention is based on current ownership and operational value, not file age
+alone. A document may be removed when it describes only a completed intermediate
+phase, has been superseded by a canonical final document or archived Trellis
+record, and has no current tracked consumer. Current architecture, active
+research manuals, final audits, rollback procedures, and unresolved work remain.
+
 Major operational documents intentionally contain no live identifiers,
 credentials, endpoints, prompts, replies, queries, evidence or private paths.
