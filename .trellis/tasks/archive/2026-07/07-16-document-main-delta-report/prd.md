@@ -25,7 +25,7 @@ Produce a detailed, auditable local report comparing baseline main
 - [x] Direct failure-notice recovery behavior and attempt-budget invariants are recorded.
 - [x] Current-main focused/full verification results are recorded.
 - [x] Runtime/deployment effects and non-effects are clearly separated.
-- [ ] Report is committed and the Trellis task archived.
+- [x] Report is committed and the Trellis task archived.
 
 ## Out of Scope
 
