@@ -1,12 +1,14 @@
 import asyncio
 import importlib.util
 import json
+import threading
 from collections import deque
 from pathlib import Path
 
 import pytest
 from fastapi import HTTPException
 from fastapi.exceptions import RequestValidationError
+from pydantic import ValidationError
 from qq_hermes_bridge import persona_service, session_rhythm, style_learning
 
 BRIDGE_PATH = Path(__file__).resolve().parents[1] / "bridge.py"
@@ -48,50 +50,40 @@ def test_admin_html_endpoint_renders_local_page():
 
     assert "/admin" in route_paths
     assert "/admin/state" in route_paths
+    assert "/admin/groups" in route_paths
     assert "/admin/memory" in route_paths
     assert "/admin/memory/add" in route_paths
     assert "/admin/memory/delete" in route_paths
     assert "/admin/memory/strengthen" in route_paths
     assert "/admin/feedback" in route_paths
     assert response.media_type == "text/html"
-    assert "QQ 机器人本地数据查看" in body
-    assert "文本模型 / Direct HTTP API" in body
-    assert "OCR / 媒体（独立配置）" in body
-    assert "CLI Fallback 允许" not in body
-    assert "群会话启用" not in body
-    assert "Hermes 模型调用错误" not in body
-    assert "输入给机器人的提示词组成概览" in body
-    assert "实时连接状态" in body
-    assert "成功刷新次数" in body
+    assert "QQ 机器人运行监视" in body
+    assert "回复结果" in body
+    assert "模型路由" in body
+    assert "待处理工作" in body
+    assert "工具与上下文" in body
+    assert "命令回复" in body
+    assert "command_success" in body
+    assert "状态概览" in body
+    assert "/ 3 正常" not in body
+    assert "当前群" in body
+    assert "群聊概览" in body
+    assert "需要注意" in body
     assert "查看群" in body
     assert "id=\"group-select\"" in body
-    assert "/admin/state?${query}" in body
-    assert "指标趋势" in body
-    assert "主动发言评分" in body
-    assert "当前窗口评分" in body
-    assert "renderProactive(state)" in body
-    assert "回复错误原因" in body
-    assert "id=\"reply-error-reasons\"" in body
-    assert "暂无回复错误" in body
-    assert "renderReplyErrorReasons(state)" in body
-    assert "REPLY_ERROR_REASONS" not in body
-    assert "记忆 / 自学习管理" in body
-    assert "/admin/memory?${query}" in body
-    assert "/admin/memory/add" in body
-    assert "/admin/memory/delete" in body
-    assert "/admin/memory/strengthen" in body
-    assert "memory-add-form" in body
-    assert "群聊风格控制与合成预览" in body
-    assert "/admin/style-learning/summary?group_id=" in body
-    assert "/admin/style-learning/preview" in body
-    assert "/admin/style-learning/export?group_id=" in body
-    assert "/admin/style-learning/restore" in body
-    assert "/admin/style-learning/reset-v2" in body
-    assert "/admin/style-learning/user" in body
-    assert "/admin/persona/replace" in body
+    assert "id=\"auto-refresh\"" in body
+    assert "id=\"add-group-form\"" in body
+    assert "添加并立即启用" in body
+    assert "fetch('/admin/groups'" in body
+    assert "无需重启" in body
+    assert "prompt composition" not in body.lower()
+    assert "提示词组成" not in body
+    assert "state-json" not in body
+    assert "memory-add-form" not in body
+    assert "/admin/style-learning/" not in body
+    assert "/admin/persona/" not in body
     assert "innerHTML" not in body
     assert "insertAdjacentHTML" not in body
-    assert "当前 /admin/state JSON（只读）" in body
     assert "<script src=" not in body
     assert "<link rel=" not in body
 
@@ -117,6 +109,200 @@ def test_admin_endpoints_are_local_only_unless_token_authorized():
         )
     )
     assert authorized_remote["ok"] is True
+
+
+def test_admin_group_registration_persists_activates_and_preserves_existing_files(tmp_path):
+    bridge = load_bridge_module()
+    existing_group = 123456780
+    new_group = 123456789
+    group_dir = tmp_path / "groups"
+    registry = group_dir / "groups.txt"
+    group_dir.mkdir()
+    registry.write_text(f"# managed groups\n{existing_group} # existing\n", encoding="utf-8")
+    partial = group_dir / str(new_group)
+    partial.mkdir()
+    (partial / "people.md").write_text("保留的群友资料\n", encoding="utf-8")
+    bridge.GROUP_CONFIG_DIR = group_dir
+    bridge.GROUP_LIST_FILE = registry
+    bridge.ALLOWED_GROUP_IDS = {existing_group}
+
+    result = asyncio.run(bridge.admin_register_group(
+        FakeRequest(), bridge.AdminGroupRegistrationRequest(group_id=new_group),
+    ))
+
+    assert result == {
+        "ok": True,
+        "active": True,
+        "persistent": True,
+        "default_file_count": 2,
+        "requires_restart": False,
+    }
+    assert new_group in bridge.ALLOWED_GROUP_IDS
+    assert new_group in bridge.load_group_ids()
+    assert registry.read_text(encoding="utf-8") == (
+        f"# managed groups\n{existing_group} # existing\n{new_group}\n"
+    )
+    assert (partial / "people.md").read_text(encoding="utf-8") == "保留的群友资料\n"
+    assert (partial / "persona.md").is_file()
+    assert (partial / "knowledge.md").is_file()
+    state = bridge.build_admin_state(new_group)
+    assert any(item["group_id"] == new_group and item["allowed"] for item in state["groups"])
+
+
+def test_admin_group_registration_rejects_duplicate_remote_and_invalid_payload(tmp_path):
+    bridge = load_bridge_module()
+    group_id = 123456789
+    bridge.ALLOWED_GROUP_IDS = {group_id}
+    bridge.GROUP_CONFIG_DIR = tmp_path / "groups"
+    bridge.GROUP_LIST_FILE = bridge.GROUP_CONFIG_DIR / "groups.txt"
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(bridge.admin_register_group(
+            FakeRequest(), bridge.AdminGroupRegistrationRequest(group_id=group_id),
+        ))
+    assert exc.value.status_code == 409
+    assert exc.value.detail == "group_already_exists"
+
+    bridge.ALLOWED_GROUP_IDS = set()
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(bridge.admin_register_group(
+            FakeRequest(host="203.0.113.10"),
+            bridge.AdminGroupRegistrationRequest(group_id=group_id),
+        ))
+    assert exc.value.status_code == 403
+
+    for payload in (
+        {"group_id": True}, {"group_id": "123456789"}, {"group_id": 0},
+        {"group_id": -1}, {"group_id": 10**32}, {"group_id": group_id, "unknown": 1},
+    ):
+        with pytest.raises(ValidationError):
+            bridge.AdminGroupRegistrationRequest(**payload)
+
+
+def test_admin_group_registration_activates_a_persisted_inactive_group(tmp_path):
+    bridge = load_bridge_module()
+    group_id = 123456789
+    group_dir = tmp_path / "groups"
+    group_dir.mkdir()
+    registry = group_dir / "groups.txt"
+    registry.write_text(f"# retained comment\n{group_id} # persisted\n", encoding="utf-8")
+    bridge.ALLOWED_GROUP_IDS = set()
+    bridge.GROUP_CONFIG_DIR = group_dir
+    bridge.GROUP_LIST_FILE = registry
+
+    result = asyncio.run(bridge.admin_register_group(
+        FakeRequest(), bridge.AdminGroupRegistrationRequest(group_id=group_id),
+    ))
+
+    assert result["active"] is True
+    assert result["persistent"] is True
+    assert result["default_file_count"] == 3
+    assert group_id in bridge.ALLOWED_GROUP_IDS
+    assert registry.read_text(encoding="utf-8") == f"# retained comment\n{group_id} # persisted\n"
+
+
+def test_admin_group_registration_cancellation_holds_lock_until_worker_finishes(tmp_path, monkeypatch):
+    bridge = load_bridge_module()
+    first_group = 123456781
+    second_group = 123456782
+    group_dir = tmp_path / "groups"
+    bridge.ALLOWED_GROUP_IDS = set()
+    bridge.GROUP_CONFIG_DIR = group_dir
+    bridge.GROUP_LIST_FILE = group_dir / "groups.txt"
+    original_register = bridge.group_registration.register_group
+    first_started = threading.Event()
+    release_first = threading.Event()
+    second_started = threading.Event()
+    state_lock = threading.Lock()
+    active_workers = 0
+    max_active_workers = 0
+
+    def controlled_register(group_id, **kwargs):
+        nonlocal active_workers, max_active_workers
+        with state_lock:
+            active_workers += 1
+            max_active_workers = max(max_active_workers, active_workers)
+        try:
+            if group_id == first_group:
+                first_started.set()
+                assert release_first.wait(timeout=3)
+            else:
+                second_started.set()
+            return original_register(group_id, **kwargs)
+        finally:
+            with state_lock:
+                active_workers -= 1
+
+    monkeypatch.setattr(bridge.group_registration, "register_group", controlled_register)
+
+    async def scenario():
+        first = asyncio.create_task(bridge.admin_register_group(
+            FakeRequest(), bridge.AdminGroupRegistrationRequest(group_id=first_group),
+        ))
+        assert await asyncio.to_thread(first_started.wait, 3)
+        first.cancel()
+        second = asyncio.create_task(bridge.admin_register_group(
+            FakeRequest(), bridge.AdminGroupRegistrationRequest(group_id=second_group),
+        ))
+        await asyncio.sleep(0.05)
+        assert not second_started.is_set()
+        release_first.set()
+        with pytest.raises(asyncio.CancelledError):
+            await first
+        second_result = await second
+        return second_result
+
+    result = asyncio.run(scenario())
+
+    assert result["active"] is True
+    assert max_active_workers == 1
+    assert {first_group, second_group}.issubset(bridge.ALLOWED_GROUP_IDS)
+    persisted = bridge.GROUP_LIST_FILE.read_text(encoding="utf-8").splitlines()
+    assert persisted == [str(first_group), str(second_group)]
+
+
+def test_admin_group_registration_maps_unsafe_storage_to_fixed_failure(tmp_path):
+    bridge = load_bridge_module()
+    group_id = 123456789
+    group_dir = tmp_path / "groups"
+    outside = tmp_path / "outside"
+    group_dir.mkdir()
+    outside.mkdir()
+    (group_dir / str(group_id)).symlink_to(outside, target_is_directory=True)
+    bridge.ALLOWED_GROUP_IDS = set()
+    bridge.GROUP_CONFIG_DIR = group_dir
+    bridge.GROUP_LIST_FILE = group_dir / "groups.txt"
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(bridge.admin_register_group(
+            FakeRequest(), bridge.AdminGroupRegistrationRequest(group_id=group_id),
+        ))
+
+    assert exc.value.status_code == 503
+    assert exc.value.detail == "group_registration_failed"
+    assert exc.value.__cause__ is None
+    assert group_id not in bridge.ALLOWED_GROUP_IDS
+    assert not bridge.GROUP_LIST_FILE.exists()
+
+
+def test_admin_group_registration_body_guard_rejects_duplicate_fields():
+    bridge = load_bridge_module()
+
+    class BodyRequest:
+        method = "POST"
+        url = type("SafeUrl", (), {"path": "/admin/groups"})()
+        client = FakeClient("127.0.0.1")
+        headers = {}
+
+        async def body(self):
+            return b'{"group_id":123,"group_id":456}'
+
+    async def forbidden_call_next(_request):
+        raise AssertionError("duplicate request must stop before route validation")
+
+    response = asyncio.run(bridge.content_safe_admin_body_guard(BodyRequest(), forbidden_call_next))
+    assert response.status_code == 422
+    assert response.body.decode("utf-8") == '{"detail":"invalid_admin_request"}'
 
 def test_admin_state_json_shape_includes_runtime_model_and_context_overview():
     bridge = load_bridge_module()

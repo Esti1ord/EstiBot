@@ -367,6 +367,7 @@ OCR_PERSIST_TEXT_IN_CONTEXT=false
 TARGET_GROUP_ID=
 GROUP_IDS=<group_id>,<group_id>
 GROUP_CONFIG_DIR=/path/to/qq-hermes/groups
+GROUP_LIST_FILE=/path/to/qq-hermes/groups/groups.txt
 ```
 
 每个群可以维护：
@@ -374,7 +375,7 @@ GROUP_CONFIG_DIR=/path/to/qq-hermes/groups
 ```text
 groups/<group_id>/persona.md
 groups/<group_id>/people.md
-groups/<group_id>/knowledge/
+groups/<group_id>/knowledge.md
 groups/<group_id>/self_learning.json
 ```
 
@@ -443,12 +444,15 @@ false refusal、privacy/safety/artifact/transport failure 均为 0。候选 prom
 ```text
 GET /admin
 GET /admin/state
+POST /admin/groups
 GET /metrics
 ```
 
-loopback 请求可直接访问 admin；非 loopback 请求必须提供 `BRIDGE_INBOUND_TOKEN`。管理页只展示模型/provider 的安全标签、HTTP route configured/ready 状态、队列/上下文/OCR 计数、style/session/feedback 摘要、rollout 固定聚合和低基数错误汇总。`/admin/state.prompt_rollout` 不返回 enrollment ID、sticky assignment、HMAC、prompt 或候选内容。
+loopback 请求可直接访问 admin；非 loopback 请求必须提供 `BRIDGE_INBOUND_TOKEN`。`/admin` 是面向日常运行观察的简洁仪表板，只突出服务状态、回复成功/失败、模型路由、队列/inflight、搜索/OCR、上下文和各群主动发言状态。完整的安全诊断字段仍保留在兼容的 `/admin/state`，页面不展示 prompt 组成、原始 JSON、聊天内容、模型输出、URL、凭据或私有路径。
 
-经过认证的管理面还提供群风格/用户偏好模式切换、pin/weaken/disable、
+页面顶部的“添加群聊”会调用经过同一鉴权保护的 `POST /admin/groups`。请求仅接受一个正整数 `group_id`；成功后会在 `GROUP_CONFIG_DIR` 下补齐缺失的 `persona.md`、`people.md`、`knowledge.md`，原子写入 `GROUP_LIST_FILE`，并立即更新运行中 allowlist，无需重启。已有文件不会被覆盖；重复群、非法请求、非安全路径或存储失败会返回固定错误。Web 进程不会执行 `scripts/add_group.sh`。
+
+现有经过认证的管理 API 还提供群风格/用户偏好模式切换、pin/weaken/disable、
 精确 reset、非内容配置 export/restore、persona replace/reset，以及无副作用的
 synthetic preview。preview 不更新 rollout observer，也不读取或返回原始聊天。
 

@@ -15,6 +15,7 @@ qq-hermes/
 ├── bridge.py                         # thin exec/globals deployment shim
 ├── qq_hermes_bridge/
 │   ├── runtime.py                    # FastAPI app, routes, queues, runtime globals
+│   ├── group_registration.py         # safe atomic group defaults and registry persistence
 │   ├── model_routing.py              # canonical text/direct/OCR route config
 │   ├── metrics.py                    # dependency-free Prometheus exporter
 │   ├── runtime_stats.py              # content-safe stat sanitization
@@ -87,6 +88,11 @@ versioned previous tracked artifact/config contract.
   code, but must never call model/search/OneBot/QQ/OCR or mutate learning/session.
 - `admin_view.py` renders only safe route contracts with DOM text APIs. It must not
   read group storage, persona text, snapshots, prompts, or chat content directly.
+- `group_registration.py` owns strict group-ID validation, safe default creation,
+  symlink/hardlink rejection, bounded registry reads, atomic `GROUP_LIST_FILE`
+  replacement, external-change detection, and pre-commit rollback. `runtime.py`
+  owns admin authorization, per-process serialization, cancellation-safe worker
+  completion, and allowlist activation only after persistence succeeds.
 - `feedback_learning_eval.py` is offline-only and emits aggregate fixed results.
   It must not import runtime, read private group databases, or trigger network,
   model, OneBot, QQ, or environment mutation.

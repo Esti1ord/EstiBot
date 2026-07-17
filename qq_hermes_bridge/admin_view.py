@@ -480,863 +480,326 @@ def build_context_composition_overview(
 
 def build_admin_html() -> str:
     """Return a dependency-free admin page that renders /admin/state safely."""
-    return """<!doctype html>
+    return _OPERATIONAL_ADMIN_HTML
+
+
+_OPERATIONAL_ADMIN_HTML = """<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>QQ 机器人本地状态</title>
+  <title>QQ 机器人运行监视</title>
   <style>
     :root { color-scheme: light dark; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    body { margin: 0; background: #0f172a; color: #e2e8f0; }
-    header { padding: 24px; background: linear-gradient(135deg, #1e293b, #111827); border-bottom: 1px solid #334155; }
-    h1 { margin: 0 0 8px; font-size: 24px; }
-    h2 { margin: 0 0 12px; font-size: 18px; }
-    h3 { margin: 14px 0 8px; font-size: 16px; }
-    p { margin: 4px 0; color: #94a3b8; }
-    button, select, input, textarea { padding: 8px 12px; border: 1px solid #475569; border-radius: 8px; background: #1e293b; color: #e2e8f0; }
-    textarea { min-height: 80px; resize: vertical; }
-    input, textarea { box-sizing: border-box; width: 100%; }
-    form.admin-memory-form { display: grid; gap: 10px; grid-template-columns: minmax(150px, 220px) minmax(100px, 140px) 1fr auto; align-items: end; margin: 12px 0 16px; }
-    form.admin-memory-form label { display: grid; gap: 6px; font-size: 13px; }
-    .actions { display: flex; flex-wrap: wrap; gap: 6px; }
-    .danger { border-color: #7f1d1d; }
-    .memory-preview { max-width: 520px; }
-    @media (max-width: 800px) { form.admin-memory-form { grid-template-columns: 1fr; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #0b1020; color: #e5e7eb; }
+    header, main { width: min(1180px, calc(100% - 28px)); margin: 0 auto; }
+    header { padding: 24px 0 16px; }
+    h1 { margin: 0; font-size: clamp(22px, 4vw, 30px); }
+    h2 { margin: 0 0 12px; font-size: 17px; }
+    p { margin: 5px 0; color: #94a3b8; }
+    button, select, input { border: 1px solid #334155; border-radius: 8px; background: #111827; color: #e5e7eb; padding: 8px 10px; }
     button { cursor: pointer; }
-    button:hover { background: #334155; }
-    label { color: #cbd5e1; font-weight: 600; }
-    main { padding: 16px; display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
-    section { border: 1px solid #334155; border-radius: 12px; padding: 16px; background: #111827; box-shadow: 0 10px 30px rgba(0, 0, 0, .18); }
-    dl { display: grid; grid-template-columns: minmax(130px, 42%) 1fr; gap: 8px 12px; margin: 0; }
-    dt { color: #94a3b8; }
-    dd { margin: 0; overflow-wrap: anywhere; }
+    button:hover { background: #1e293b; }
+    input { width: min(220px, 100%); }
+    main { display: grid; gap: 14px; padding-bottom: 30px; }
+    section { border: 1px solid #263244; border-radius: 12px; background: #111827; padding: 15px; }
+    .toolbar, .add-form, .inline { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+    .toolbar { margin-top: 15px; }
+    .toolbar label { display: inline-flex; align-items: center; gap: 6px; color: #cbd5e1; }
+    .toolbar input[type="checkbox"] { width: auto; }
+    .status-line { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; color: #cbd5e1; font-size: 14px; }
+    .status-line strong { color: #f8fafc; }
+    .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .card { min-height: 132px; }
+    .card-title { color: #94a3b8; font-size: 13px; }
+    .card-main { display: block; margin: 7px 0; font-size: 25px; }
+    .facts { display: grid; gap: 5px; font-size: 13px; color: #cbd5e1; }
+    .facts span { display: flex; justify-content: space-between; gap: 10px; }
+    .facts b { color: #f8fafc; text-align: right; }
+    .selected-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .selected-grid div { border-radius: 9px; background: #0b1020; padding: 11px; }
+    .selected-grid span { display: block; color: #94a3b8; font-size: 12px; }
+    .selected-grid strong { display: block; margin-top: 4px; overflow-wrap: anywhere; }
+    .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
-    th, td { border-bottom: 1px solid #334155; padding: 8px 6px; text-align: left; vertical-align: top; }
-    th { color: #cbd5e1; font-weight: 600; }
-    pre { margin: 0; max-height: 520px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #cbd5e1; }
-    code, pre { background: #020617; border: 1px solid #334155; border-radius: 8px; padding: 10px; }
-    .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-top: 14px; }
-    .status-grid, .metric-grid { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-top: 14px; }
-    .status-pill, .metric-card { border: 1px solid #334155; border-radius: 10px; background: #0b1220; padding: 12px; }
-    .status-pill span, .metric-label { display: block; color: #94a3b8; font-size: 12px; margin-bottom: 4px; }
-    .status-pill strong, .metric-value { display: block; font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
-    .metric-desc { margin-top: 6px; font-size: 12px; color: #94a3b8; }
-    .delta { display: inline-block; margin-top: 6px; font-size: 12px; }
-    .delta.up { color: #86efac; }
-    .delta.down { color: #fca5a5; }
-    .delta.flat { color: #94a3b8; }
-    .muted { color: #94a3b8; }
+    th, td { border-bottom: 1px solid #263244; padding: 9px 7px; text-align: left; white-space: nowrap; }
+    th { color: #94a3b8; font-weight: 600; }
+    tr[data-selected="true"] { background: #172036; }
     .ok { color: #86efac; }
     .warn { color: #fcd34d; }
-    .error-box { margin-top: 12px; padding: 10px; border: 1px solid #92400e; border-radius: 8px; background: #451a03; color: #fed7aa; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .bad { color: #fca5a5; }
+    .muted { color: #94a3b8; }
+    .diagnostic-list { display: grid; gap: 7px; margin: 0; padding-left: 20px; }
     .hidden { display: none; }
-    .full { grid-column: 1 / -1; }
-    .composition-summary { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); margin: 10px 0 14px; }
-    .summary-chip { border: 1px solid #334155; border-radius: 8px; background: #0b1220; padding: 10px; }
-    .summary-chip span { display: block; color: #94a3b8; font-size: 12px; }
-    .summary-chip strong { display: block; margin-top: 2px; }
+    @media (max-width: 900px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 620px) { .cards, .selected-grid { grid-template-columns: 1fr; } header, main { width: min(100% - 18px, 1180px); } }
   </style>
 </head>
 <body>
-  <header>
-    <h1>QQ 机器人本地数据查看</h1>
-    <p>实时查看运行状态、Direct HTTP API 模型路由、输入给机器人的提示词组成概览，以及手动管理记忆 / 自学习内容。</p>
-    <p>安全策略：本页不展示原始聊天、完整 prompt、模型输出、OCR 文本、Provider URL、Token/Cookie 或本地密钥路径。</p>
-    <div class="toolbar">
-      <button id="refresh" type="button">立即刷新</button>
-      <label for="group-select">查看群</label>
-      <select id="group-select" aria-label="选择群"><option value="">加载中…</option></select>
-      <span id="status" class="muted" aria-live="polite"></span>
-    </div>
-    <div class="status-grid" aria-label="实时连接状态">
-      <div class="status-pill"><span>连接状态</span><strong id="connection-state">初始化</strong></div>
-      <div class="status-pill"><span>最近成功刷新</span><strong id="last-success">尚未成功</strong></div>
-      <div class="status-pill"><span>成功刷新次数</span><strong id="refresh-count">0</strong></div>
-      <div class="status-pill"><span>当前查看群</span><strong id="selected-group-label">（待加载）</strong></div>
-    </div>
-  </header>
-  <main>
-    <section><h2>实时连接状态</h2><div id="connection"></div><div id="error-details" class="error-box hidden" role="alert"></div></section>
-    <section><h2>运行状态</h2><div id="runtime"></div></section>
-    <section><h2>主动发言评分</h2><div id="proactive"></div></section>
-    <section><h2>文本模型 / Direct HTTP API</h2><div id="model"></div></section>
-    <section><h2>OCR / 媒体（独立配置）</h2><div id="ocr"></div></section>
-    <section class="full"><h2>指标趋势</h2><div id="metrics" class="metric-grid"></div></section>
-    <section class="full"><h2>回复错误原因</h2><div id="reply-error-reasons"></div></section>
-    <section class="full"><h2>群状态</h2><div id="groups"></div></section>
-    <section class="full">
-      <h2>记忆 / 自学习管理</h2>
-      <p class="muted">用于删除/停用不合适的学习样例，或添加人工提示、记忆、梗/风格条目。列表只展示短预览和安全元数据。</p>
-      <form id="memory-add-form" class="admin-memory-form">
-        <label>类型
-          <select id="memory-entry-type">
-            <option value="memory">记忆</option>
-            <option value="prompt_guidance">Prompt 指引</option>
-            <option value="self_learning">自学习/梗</option>
-          </select>
-        </label>
-        <label>初始权重
-          <input id="memory-entry-weight" type="number" min="0.1" max="20" step="0.1" value="1">
-        </label>
-        <label>内容
-          <textarea id="memory-entry-text" maxlength="600" placeholder="添加给 Esti 使用的人工记忆或提示；不要填写 token、URL、Cookie、图片链接、用户 ID 等敏感内容。"></textarea>
-        </label>
-        <button id="memory-add" type="submit">添加条目</button>
-      </form>
-      <div id="memory-status" class="muted" aria-live="polite"></div>
-      <div id="memory"></div>
-    </section>
-    <section class="full">
-      <h2>群聊风格控制与合成预览</h2>
-      <p class="muted">这里只展示抽象类别和固定状态；不展示聊天、回复、prompt、用户标识或 persona 正文。</p>
-      <div class="toolbar">
-        <button id="style-admin-refresh" type="button">刷新安全摘要</button>
-        <select id="style-admin-target"><option value="group_mode">群风格</option><option value="user_mode">用户风格</option><option value="feedback_mode">反馈学习</option></select>
-        <select id="style-admin-mode"><option value="disabled">disabled</option><option value="observe">observe</option><option value="inject">inject</option><option value="apply">apply</option></select>
-        <button id="style-admin-set-mode" type="button">保存模式</button>
-        <select id="style-admin-reset-scope"><option value="group_automatic">重置群自动学习</option><option value="feedback">重置反馈</option><option value="session">重置 session</option><option value="all_learned">重置全部 learned</option></select>
-        <button id="style-admin-reset" type="button">执行重置</button>
-        <button id="style-admin-export" type="button">保存非内容快照</button>
-        <button id="style-admin-restore" type="button">恢复本页最近快照</button>
-        <button id="style-admin-migration" type="button">重试 migration</button>
-      </div>
-      <form id="style-feature-form" class="admin-memory-form">
-        <label>抽象特征名<input id="style-feature-name" maxlength="40" placeholder="message_length"></label>
-        <label>枚举值<input id="style-feature-value" maxlength="40" placeholder="short"></label>
-        <label>操作<select id="style-feature-action"><option value="pin">固定</option><option value="weaken">减弱</option><option value="disable">停用</option></select></label>
-        <button type="submit">执行特征操作</button>
-      </form>
-      <form id="style-user-form" class="admin-memory-form">
-        <label>临时用户标识<input id="style-user-id" type="number" min="1" step="1"></label>
-        <label>偏好名<input id="style-user-name" maxlength="40" placeholder="directness"></label>
-        <label>枚举值<input id="style-user-value" maxlength="40" placeholder="direct"></label>
-        <label>操作<select id="style-user-action"><option value="reinforce_user">固定偏好</option><option value="disable_user">停用偏好</option></select></label>
-        <button type="submit">执行用户偏好操作</button>
-      </form>
-      <form id="style-preview-form" class="admin-memory-form">
-        <label>合成文本<textarea id="style-preview-text" maxlength="600" placeholder="只填为预览而编写的合成文本；不会保存或发送。"></textarea></label>
-        <label>编译器<select id="style-preview-compiler"><option value="social_v2">social_v2</option><option value="envelope">envelope</option><option value="legacy">legacy</option></select></label>
-        <button type="submit">离线预览</button>
-      </form>
-      <form id="persona-admin-form" class="admin-memory-form">
-        <label>稳定 persona 替换文本<textarea id="persona-admin-text" maxlength="4000" placeholder="正文不会回显；不能包含 URL、凭据、标识符或边界注入。"></textarea></label>
-        <button type="submit">原子替换</button>
-        <button id="persona-admin-reset" type="button">恢复默认 persona</button>
-      </form>
-      <div id="style-admin-status" class="muted" aria-live="polite"></div>
-      <div id="style-admin-summary"></div>
-      <div id="style-admin-preview"></div>
-    </section>
-    <section class="full"><h2>输入给机器人的提示词组成概览</h2><div id="composition"></div></section>
-    <section class="full"><h2>当前 /admin/state JSON（只读）</h2><pre id="state-json" aria-label="content-safe admin state json">等待首次刷新…</pre></section>
-  </main>
+<header>
+  <h1>QQ 机器人运行监视</h1>
+  <p>只保留判断服务、回复、模型、积压和群状态所需的信息。</p>
+  <div class="status-line">
+    <span>服务 <strong id="service-status">连接中</strong></span>
+    <span>运行 <strong id="uptime">--</strong></span>
+    <span>最近刷新 <strong id="last-refresh">--</strong></span>
+    <span id="refresh-error" class="bad"></span>
+  </div>
+  <div class="toolbar">
+    <label>查看群 <select id="group-select" aria-label="查看群"></select></label>
+    <button id="refresh" type="button">立即刷新</button>
+    <label><input id="auto-refresh" type="checkbox" checked> 自动刷新</label>
+    <form id="add-group-form" class="add-form">
+      <label for="new-group-id">添加群聊</label>
+      <input id="new-group-id" name="group_id" inputmode="numeric" pattern="[0-9]+" autocomplete="off" placeholder="输入 QQ 群号" required>
+      <button type="submit">添加并立即启用</button>
+      <span id="add-group-status" class="muted">配置会持久化，无需重启。</span>
+    </form>
+  </div>
+</header>
+<main>
+  <div class="cards">
+    <section class="card"><span class="card-title">回复结果</span><strong class="card-main" id="reply-success">0</strong><div class="facts" id="reply-facts"></div></section>
+    <section class="card"><span class="card-title">模型路由</span><strong class="card-main" id="model-status">--</strong><div class="facts" id="model-facts"></div></section>
+    <section class="card"><span class="card-title">待处理工作</span><strong class="card-main" id="queue-total">0</strong><div class="facts" id="queue-facts"></div></section>
+    <section class="card"><span class="card-title">工具与上下文</span><strong class="card-main" id="tools-status">--</strong><div class="facts" id="tools-facts"></div></section>
+  </div>
+  <section>
+    <h2>当前群</h2>
+    <div id="selected-group" class="selected-grid"></div>
+  </section>
+  <section>
+    <h2>群聊概览</h2>
+    <div class="table-wrap"><table><thead><tr><th>群号</th><th>上下文</th><th>工作</th><th>主动发言</th><th>状态</th></tr></thead><tbody id="group-rows"></tbody></table></div>
+  </section>
+  <section id="diagnostics-section">
+    <h2>需要注意</h2>
+    <ul id="diagnostics" class="diagnostic-list"></ul>
+  </section>
+</main>
 <script>
-const $ = (id) => document.getElementById(id);
 const REFRESH_INTERVAL_MS = 5000;
 let selectedGroupId = null;
-let lastSuccessfulRefreshAt = null;
-let successRefreshCount = 0;
-let connectionState = '初始化';
-let lastErrorDetail = '';
-let previousMetricValues = null;
-let lastStyleExport = null;
-
+let refreshTimer = null;
+const $ = (id) => document.getElementById(id);
+const number = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
+const boolWord = (value) => value ? '可用' : '不可用';
 function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
-function text(value) { return value === null || value === undefined || value === '' ? '（空）' : String(value); }
-function numberValue(value) {
-  const num = Number(value || 0);
-  return Number.isFinite(num) ? num : 0;
+function addFact(parent, label, value) {
+  const row = document.createElement('span');
+  const key = document.createElement('span');
+  const data = document.createElement('b');
+  key.textContent = label;
+  data.textContent = String(value);
+  row.append(key, data);
+  parent.appendChild(row);
 }
-function addKV(dl, key, value) {
-  const dt = document.createElement('dt');
-  const dd = document.createElement('dd');
-  dt.textContent = key;
-  dd.textContent = text(value);
-  dl.append(dt, dd);
+function addSelected(label, value) {
+  const box = document.createElement('div');
+  const key = document.createElement('span');
+  const data = document.createElement('strong');
+  key.textContent = label;
+  data.textContent = String(value);
+  box.append(key, data);
+  $('selected-group').appendChild(box);
 }
-function renderKV(target, rows) {
-  clear(target);
-  const dl = document.createElement('dl');
-  rows.forEach(([key, value]) => addKV(dl, key, value));
-  target.appendChild(dl);
+function formatUptime(seconds) {
+  const total = Math.max(0, number(seconds));
+  const days = Math.floor(total / 86400);
+  const hours = Math.floor((total % 86400) / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  return days ? `${days} 天 ${hours} 小时` : hours ? `${hours} 小时 ${minutes} 分` : `${minutes} 分钟`;
 }
-function formatLocalTime(date) {
-  return date ? date.toLocaleString('zh-CN', { hour12: false }) : '尚未成功';
+function proactiveStatus(value) {
+  if (!value || value.enabled === false) return '已关闭';
+  const blocked = value.blocked || '';
+  const labels = {
+    disabled_or_ineligible: '未启用', rate_limit: '频率限制', daily_limit: '今日额度已满',
+    sensitive_cooldown: '敏感期冷却', group_cooldown: '群冷却中'
+  };
+  if (blocked) return labels[blocked] || '当前受阻';
+  return value.should_trigger ? '达到发言条件' : '等待合适时机';
 }
-function selectedGroupFromState(state) {
-  if (state && state.selected_group_id !== undefined && state.selected_group_id !== null) return state.selected_group_id;
-  const comp = (state && (state.prompt_composition || state.context_composition)) || {};
-  return comp.selected_group_id;
+function modelReady(state) {
+  const http = ((state.model_routing || {}).http || {});
+  return Boolean((http.direct || {}).ready || (http.primary || {}).ready || (http.fallback || {}).ready);
 }
-function stateUrl() {
-  const params = new URLSearchParams();
-  if (selectedGroupId !== null && selectedGroupId !== undefined && selectedGroupId !== '') {
-    params.set('group_id', String(selectedGroupId));
-  }
-  const query = params.toString();
-  return query ? `/admin/state?${query}` : '/admin/state';
+function searchReady(state) {
+  const search = state.web_search || {};
+  if (!search.enabled) return '关闭';
+  return boolWord(Boolean(search.available !== undefined ? search.available : search.ready));
 }
-function updateConnectionDisplays() {
-  const selectedLabel = selectedGroupId === null || selectedGroupId === undefined ? '默认目标群' : String(selectedGroupId);
-  $('connection-state').textContent = connectionState;
-  $('last-success').textContent = formatLocalTime(lastSuccessfulRefreshAt);
-  $('refresh-count').textContent = String(successRefreshCount);
-  $('selected-group-label').textContent = selectedLabel;
-  renderKV($('connection'), [
-    ['连接状态', connectionState],
-    ['最近成功刷新', formatLocalTime(lastSuccessfulRefreshAt)],
-    ['成功刷新次数', successRefreshCount],
-    ['当前查看群', selectedLabel],
-    ['轮询间隔', `${REFRESH_INTERVAL_MS / 1000} 秒`],
-  ]);
-  const errorBox = $('error-details');
-  if (lastErrorDetail) {
-    errorBox.textContent = lastErrorDetail;
-    errorBox.className = 'error-box';
-  } else {
-    errorBox.textContent = '';
-    errorBox.className = 'error-box hidden';
-  }
+function ocrReady(state) {
+  const ocr = state.ocr || {};
+  if (!ocr.enabled) return '关闭';
+  return boolWord(Boolean((ocr.http || {}).ready || ((ocr.fallback || {}).http || {}).ready));
 }
-function populateGroupSelector(state) {
+function selectedGroup(state) {
+  return (state.groups || []).find((group) => Number(group.group_id) === Number(state.selected_group_id)) || null;
+}
+function populateGroups(state) {
   const selector = $('group-select');
-  const groups = Array.isArray(state.groups) ? state.groups : [];
-  const stateSelected = selectedGroupFromState(state);
-  if (selectedGroupId === null && stateSelected !== undefined && stateSelected !== null && stateSelected !== '') {
-    selectedGroupId = stateSelected;
-  }
-  const desired = selectedGroupId === null || selectedGroupId === undefined ? '' : String(selectedGroupId);
-  const optionValues = groups.map((group) => String(group.group_id));
+  const previous = selectedGroupId;
   clear(selector);
-  if (!groups.length) {
+  (state.groups || []).filter((group) => group.allowed).forEach((group) => {
     const option = document.createElement('option');
-    option.value = '';
-    option.textContent = '无可用群';
-    selector.appendChild(option);
-    selector.value = '';
-    return;
-  }
-  groups.forEach((group) => {
-    const value = String(group.group_id);
-    const option = document.createElement('option');
-    option.value = value;
-    option.textContent = `${value}${group.is_target_group ? '（目标）' : ''}${group.allowed ? '' : '（未允许）'}`;
+    option.value = String(group.group_id);
+    option.textContent = `${group.group_id}${group.is_target_group ? '（目标）' : ''}`;
     selector.appendChild(option);
   });
-  if (desired && optionValues.includes(desired)) {
-    selector.value = desired;
-  } else {
-    selector.value = optionValues[0];
-    selectedGroupId = groups[0].group_id;
-  }
-  updateConnectionDisplays();
+  const ids = Array.from(selector.options).map((item) => Number(item.value));
+  selectedGroupId = ids.includes(Number(previous)) ? Number(previous) : Number(state.selected_group_id);
+  if (ids.includes(selectedGroupId)) selector.value = String(selectedGroupId);
 }
-function renderRuntime(state) {
-  const rt = state.runtime || {};
-  const pending = rt.pending || {};
-  renderKV($('runtime'), [
-    ['状态', rt.status],
-    ['进程 PID', rt.pid],
-    ['运行秒数', rt.uptime_seconds],
-    ['允许群数量', rt.allowed_group_count],
-    ['目标群', rt.target_group_id],
-    ['队列总数', pending.queue_total],
-    ['活跃 worker', pending.active_worker_count],
-    ['Direct inflight', pending.direct_inflight_count],
-    ['Proactive inflight', pending.proactive_inflight_count],
-    ['更新时间', state.generated_at],
-  ]);
-}
-function selectedProactiveState(state) {
-  const top = state.proactive || {};
-  if (top.selected_group) return top.selected_group;
-  const selected = selectedGroupFromState(state);
-  const groups = Array.isArray(state.groups) ? state.groups : [];
-  const group = groups.find((item) => String(item.group_id) === String(selected));
-  return (group && group.proactive) || {};
-}
-function renderProactive(state) {
-  const proactive = selectedProactiveState(state);
-  const model = proactive.score_model || ((state.proactive || {}).score_model) || {};
-  const activity = proactive.activity || {};
-  const limits = proactive.limits || {};
-  const score = proactive.current_window_score !== undefined ? proactive.current_window_score : proactive.score;
-  const threshold = proactive.threshold !== undefined ? proactive.threshold : model.threshold;
-  renderKV($('proactive'), [
-    ['启用', proactive.enabled],
-    ['评分模型', model.mode || 'bounded_sliding_window'],
-    ['分数范围', model.scale || '0-100'],
-    ['当前窗口评分', score],
-    ['热度分', proactive.heat],
-    ['开口信号分', proactive.opening_score],
-    ['触发阈值', `${text(threshold)}（${text(proactive.threshold_source || model.threshold_source || 'default')}）`],
-    ['窗口长度', `${activity.window_seconds || model.window_seconds || 0} 秒`],
-    ['窗口消息 / 发言人数', `${activity.message_count || 0} 条 / ${activity.speaker_count || 0} 人`],
-    ['最高单人占比', activity.dominant_speaker_share],
-    ['最长同人连发', activity.max_consecutive_same_speaker],
-    ['当前阻塞', proactive.blocked || '无'],
-    ['当前可触发', proactive.should_trigger],
-    ['今日主动次数', `${proactive.daily_count || 0} / ${limits.daily_limit_per_group || 0}`],
-    ['群冷却剩余', `${limits.group_cooldown_remaining_seconds || 0} 秒`],
-    ['限速窗口', `${limits.rate_limit_recent_replies || 0} / ${limits.rate_limit_max_replies || 0}（${limits.rate_limit_window_seconds || 0} 秒）`],
-    ['主动队列 / inflight', `${proactive.queue_size || 0} / ${proactive.inflight ? '是' : '否'}`],
-    ['原因标签', (proactive.reasons || []).join(', ') || '无'],
-  ]);
-}
-function renderModel(state) {
+function renderCards(state) {
+  const counters = (state.runtime || {}).counters || {};
+  const errors = state.reply_errors || {};
+  const success = number(counters.direct_replies_sent) + number(counters.proactive_replies_sent) + number(counters.command_success);
+  $('reply-success').textContent = String(success);
+  clear($('reply-facts'));
+  addFact($('reply-facts'), '直接回复', number(counters.direct_replies_sent));
+  addFact($('reply-facts'), '主动回复', number(counters.proactive_replies_sent));
+  addFact($('reply-facts'), '命令回复', number(counters.command_success));
+  addFact($('reply-facts'), '失败', number(errors.total));
   const routing = state.model_routing || {};
   const http = routing.http || {};
-  const primaryHttp = http.primary || {};
-  const fallbackHttp = http.fallback || {};
-  const directHttp = http.direct || {};
-  const primary = routing.primary || {};
-  const selected = routing.selected_group || {};
-  const fallback = routing.fallback || {};
-  const rows = [
-    ['文本后端', routing.text_backend || 'Direct HTTP API'],
-    ['严格 HTTP 模式', routing.strict_http],
-    ['主 API 已配置 / 就绪', `${text(primaryHttp.configured)} / ${text(primaryHttp.ready)}`],
-    ['Direct API 已配置 / 就绪', `${text(directHttp.configured)} / ${text(directHttp.ready)}`],
-    ['Fallback API 已配置 / 就绪', `${text(fallbackHttp.configured)} / ${text(fallbackHttp.ready)}`],
-    ['主模型', primary.model],
-    ['主 Provider', primary.provider],
-    ['当前群模型', selected.model],
-    ['当前群 Provider', selected.provider],
-    ['按群模型覆盖数', routing.group_model_override_count],
-    ['按群 Provider 覆盖数', routing.group_provider_override_count],
-    ['Fallback 启用', fallback.enabled],
-    ['Fallback 可用', fallback.available_for_selected_group],
-    ['Fallback 模型', fallback.model],
-    ['Fallback Provider', fallback.provider],
-  ];
-  renderKV($('model'), rows);
+  $('model-status').textContent = modelReady(state) ? '路由可用' : '路由不可用';
+  $('model-status').className = `card-main ${modelReady(state) ? 'ok' : 'bad'}`;
+  clear($('model-facts'));
+  addFact($('model-facts'), '当前模型', ((routing.selected_group || {}).model || '未配置'));
+  addFact($('model-facts'), 'Provider', ((routing.selected_group || {}).provider || '未配置'));
+  addFact($('model-facts'), '直接路由', boolWord(Boolean((http.direct || {}).ready)));
+  addFact($('model-facts'), '主 / 备', `${boolWord(Boolean((http.primary || {}).ready))} / ${boolWord(Boolean((http.fallback || {}).ready))}`);
+  const pending = (state.runtime || {}).pending || {};
+  $('queue-total').textContent = String(number(pending.queue_total));
+  clear($('queue-facts'));
+  addFact($('queue-facts'), '运行 worker', number(pending.active_worker_count));
+  addFact($('queue-facts'), '直接生成中', number(pending.direct_inflight_count));
+  addFact($('queue-facts'), '主动生成中', number(pending.proactive_inflight_count));
+  const group = selectedGroup(state);
+  const context = (group || {}).context || {};
+  $('tools-status').textContent = '状态概览';
+  clear($('tools-facts'));
+  addFact($('tools-facts'), '搜索', searchReady(state));
+  addFact($('tools-facts'), 'OCR', ocrReady(state));
+  addFact($('tools-facts'), '当前上下文', `${number(context.recent_message_count)} 条`);
 }
-function renderOcr(state) {
-  const ocr = state.ocr || {};
-  const fallback = ocr.fallback || {};
-  const status = ocr.status || {};
-  renderKV($('ocr'), [
-    ['与文本模型路由独立', true],
-    ['OCR 启用', ocr.enabled],
-    ['外部 Provider 允许', ocr.external_provider_allowed],
-    ['Provider', ocr.provider],
-    ['模型', ocr.model],
-    ['结果进入 prompt', ocr.include_in_prompt],
-    ['结果进入上下文', ocr.include_in_context],
-    ['OCR inflight', status.inflight_count],
-    ['OCR 上下文任务', status.context_task_count],
-    ['OCR 缓存条目', `${status.cache_entries || 0} / ${status.cache_max_entries || 0}`],
-    ['Fallback 启用', fallback.enabled],
-    ['Fallback Provider', fallback.provider],
-    ['Fallback 模型', fallback.model],
-  ]);
-}
-function renderReplyErrorReasons(state) {
-  const target = $('reply-error-reasons');
-  clear(target);
-  const replyErrors = state.reply_errors || {};
-  const reasons = Array.isArray(replyErrors.reasons) ? replyErrors.reasons : [];
-  const visibleRows = reasons.filter((row) => numberValue(row.count) > 0);
-  if (!visibleRows.length) {
-    const empty = document.createElement('p');
-    empty.className = 'muted';
-    empty.textContent = '暂无回复错误';
-    target.appendChild(empty);
-    return;
-  }
-  const table = document.createElement('table');
-  const head = document.createElement('tr');
-  ['错误原因', 'counter key', '计数'].forEach((name) => {
-    const th = document.createElement('th'); th.textContent = name; head.appendChild(th);
-  });
-  table.appendChild(head);
-  visibleRows.forEach((row) => {
-    const tr = document.createElement('tr');
-    [row.label, row.key, numberValue(row.count)].forEach((value) => { const td = document.createElement('td'); td.textContent = text(value); tr.appendChild(td); });
-    table.appendChild(tr);
-  });
-  target.appendChild(table);
-}
-function metricRows(state) {
-  const rt = state.runtime || {};
-  const pending = rt.pending || {};
-  const counters = rt.counters || {};
-  const ocr = state.ocr || {};
-  const ocrStatus = ocr.status || {};
-  const proactive = selectedProactiveState(state);
-  const replySuccess = numberValue(counters.direct_replies_sent) + numberValue(counters.proactive_replies_sent) + numberValue(counters.command_success);
-  const replyErrors = numberValue(state.reply_errors && state.reply_errors.total);
-  return [
-    { key: 'proactive_score', label: '主动窗口评分', value: numberValue(proactive.current_window_score !== undefined ? proactive.current_window_score : proactive.score), desc: '0-100 当前窗口热度 + 开口信号' },
-    { key: 'proactive_heat', label: '主动热度分', value: numberValue(proactive.heat), desc: '短窗口消息密度、人数和分布' },
-    { key: 'proactive_opening', label: '开口信号分', value: numberValue(proactive.opening_score), desc: '梗队形、问题、观点征询或共鸣信号' },
-    { key: 'proactive_threshold', label: '主动触发阈值', value: numberValue(proactive.threshold), desc: '当前群 0-100 阈值配置', trend: false },
-    { key: 'queue_total', label: '队列总数', value: numberValue(pending.queue_total), desc: 'direct + proactive 待处理' },
-    { key: 'active_worker_count', label: '活跃 worker', value: numberValue(pending.active_worker_count), desc: '正在运行的回复 worker' },
-    { key: 'direct_inflight_count', label: 'Direct inflight', value: numberValue(pending.direct_inflight_count), desc: '直接回复生成中' },
-    { key: 'proactive_inflight_count', label: 'Proactive inflight', value: numberValue(pending.proactive_inflight_count), desc: '主动发言生成中' },
-    { key: 'reply_success_total', label: '回复成功计数', value: replySuccess, desc: 'direct / proactive / command 成功' },
-    { key: 'reply_error_total', label: '回复错误计数', value: replyErrors, desc: '发送、生成、命令和模型/API 错误' },
-    { key: 'events_total', label: '事件总数', value: numberValue(counters.events_total), desc: '收到的 OneBot 事件计数' },
-    { key: 'ignored_total', label: '忽略计数', value: numberValue(counters.ignored_total), desc: '未进入回复流程的事件' },
-    { key: 'ocr_enabled', label: 'OCR 状态', value: ocr.enabled ? '启用' : '关闭', desc: '当前 OCR 配置状态', trend: false },
-    { key: 'ocr_inflight_count', label: 'OCR inflight', value: numberValue(ocrStatus.inflight_count), desc: '正在识别的图片任务' },
-    { key: 'ocr_context_task_count', label: 'OCR 上下文任务', value: numberValue(ocrStatus.context_task_count), desc: '后台上下文识别任务' },
-    { key: 'ocr_cache_entries', label: 'OCR 缓存条目', value: numberValue(ocrStatus.cache_entries), desc: '短期图片识别缓存' },
-  ];
-}
-function renderMetricDelta(card, item) {
-  const delta = document.createElement('span');
-  delta.className = 'delta flat';
-  if (item.trend === false || typeof item.value !== 'number') {
-    delta.textContent = '趋势：不适用';
-  } else if (!previousMetricValues || previousMetricValues[item.key] === undefined) {
-    delta.textContent = '趋势：本次为基线';
-  } else {
-    const diff = item.value - Number(previousMetricValues[item.key] || 0);
-    delta.textContent = `Δ ${diff > 0 ? '+' : ''}${diff}`;
-    delta.className = `delta ${diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat'}`;
-  }
-  card.appendChild(delta);
-}
-function renderMetrics(state) {
-  const target = $('metrics');
-  clear(target);
-  const rows = metricRows(state);
-  rows.forEach((item) => {
-    const card = document.createElement('div');
-    card.className = 'metric-card';
-    const label = document.createElement('span');
-    label.className = 'metric-label';
-    label.textContent = item.label;
-    const value = document.createElement('strong');
-    value.className = 'metric-value';
-    value.textContent = text(item.value);
-    const desc = document.createElement('div');
-    desc.className = 'metric-desc';
-    desc.textContent = item.desc;
-    card.append(label, value, desc);
-    renderMetricDelta(card, item);
-    target.appendChild(card);
-  });
-  previousMetricValues = Object.fromEntries(rows.filter((item) => typeof item.value === 'number').map((item) => [item.key, item.value]));
+function renderSelected(state) {
+  const group = selectedGroup(state);
+  clear($('selected-group'));
+  if (!group) { addSelected('状态', '没有找到群状态'); return; }
+  const context = group.context || {};
+  const queues = group.queues || {};
+  const proactive = group.proactive || {};
+  addSelected('群号', `${group.group_id}${group.is_target_group ? '（目标群）' : ''}`);
+  addSelected('上下文', `${number(context.recent_message_count)} 条消息 / ${number(context.summary_count)} 条摘要`);
+  addSelected('队列', `直接 ${number(queues.direct)} / 主动 ${number(queues.proactive)}`);
+  addSelected('生成中', `直接 ${group.direct_inflight ? '是' : '否'} / 主动 ${group.proactive_inflight ? '是' : '否'}`);
+  addSelected('主动评分', `${number(proactive.current_window_score)} / ${number(proactive.threshold)}`);
+  addSelected('主动发言', proactiveStatus(proactive));
 }
 function renderGroups(state) {
-  const target = $('groups');
-  clear(target);
-  const table = document.createElement('table');
-  const head = document.createElement('tr');
-  ['群', '模型', 'Provider', '最近消息', '摘要', '队列', '主动窗口分'].forEach((name) => {
-    const th = document.createElement('th'); th.textContent = name; head.appendChild(th);
-  });
-  table.appendChild(head);
-  (state.groups || []).forEach((group) => {
+  const rows = $('group-rows');
+  clear(rows);
+  (state.groups || []).filter((group) => group.allowed).forEach((group) => {
     const tr = document.createElement('tr');
-    const ctx = group.context || {};
+    tr.dataset.selected = String(Number(group.group_id) === Number(state.selected_group_id));
+    const context = group.context || {};
     const queues = group.queues || {};
     const proactive = group.proactive || {};
-    const pScore = proactive.current_window_score !== undefined ? proactive.current_window_score : (proactive.score || 0);
-    const pThreshold = proactive.threshold !== undefined ? proactive.threshold : ((proactive.score_model || {}).threshold || 0);
-    [
-      String(group.group_id) + (group.is_target_group ? '（目标）' : ''),
-      group.model && group.model.model,
-      group.model && group.model.provider,
-      `${ctx.recent_message_count || 0} 条（人 ${ctx.human_message_count || 0} / 机器人 ${ctx.bot_message_count || 0}）`,
-      `${ctx.summary_count || 0} 条 / ${ctx.summary_total_chars || 0} 字`,
-      `direct ${queues.direct || 0} / proactive ${queues.proactive || 0}`,
-      `${pScore} / ${pThreshold}${proactive.blocked ? `（${proactive.blocked}）` : ''}`,
-    ].forEach((value) => { const td = document.createElement('td'); td.textContent = text(value); tr.appendChild(td); });
-    table.appendChild(tr);
+    const values = [
+      `${group.group_id}${group.is_target_group ? '（目标）' : ''}`,
+      `${number(context.recent_message_count)} 消息 / ${number(context.summary_count)} 摘要`,
+      `队列 ${number(queues.total)} / 生成中 ${(group.direct_inflight ? 1 : 0) + (group.proactive_inflight ? 1 : 0)}`,
+      `${number(proactive.current_window_score)} / ${number(proactive.threshold)}`,
+      proactiveStatus(proactive),
+    ];
+    values.forEach((value) => { const td = document.createElement('td'); td.textContent = value; tr.appendChild(td); });
+    rows.appendChild(tr);
   });
-  target.appendChild(table);
 }
-function addSummaryChip(parent, label, value) {
-  const chip = document.createElement('div');
-  chip.className = 'summary-chip';
-  const span = document.createElement('span');
-  span.textContent = label;
-  const strong = document.createElement('strong');
-  strong.textContent = text(value);
-  chip.append(span, strong);
-  parent.appendChild(chip);
+function renderDiagnostics(state) {
+  const list = $('diagnostics');
+  clear(list);
+  const messages = [];
+  ((state.reply_errors || {}).reasons || []).filter((item) => number(item.count) > 0).forEach((item) => messages.push(`${item.label}：${number(item.count)}`));
+  if (!modelReady(state)) messages.push('模型路由当前没有可用配置');
+  if (searchReady(state) === '不可用') messages.push('联网搜索已启用，但当前不可用');
+  if (ocrReady(state) === '不可用') messages.push('OCR 已启用，但当前不可用');
+  if (!messages.length) messages.push('当前没有需要处理的运行异常');
+  messages.forEach((message) => { const item = document.createElement('li'); item.textContent = message; list.appendChild(item); });
 }
-function renderCompositionKind(parent, label, data) {
-  const h = document.createElement('h3');
-  h.textContent = label;
-  parent.appendChild(h);
-  const summary = document.createElement('div');
-  summary.className = 'composition-summary';
-  addSummaryChip(summary, 'section 数量', data.section_count || 0);
-  addSummaryChip(summary, '规则数量', data.rules_count || 0);
-  addSummaryChip(summary, 'prompt 上限', data.max_prompt_chars === null || data.max_prompt_chars === undefined ? '不适用' : data.max_prompt_chars);
-  addSummaryChip(summary, '输出约定', data.output_contract || '（空）');
-  parent.appendChild(summary);
-  const table = document.createElement('table');
-  const head = document.createElement('tr');
-  ['section', 'key', 'source / priority', 'budget', '简述'].forEach((name) => {
-    const th = document.createElement('th'); th.textContent = name; head.appendChild(th);
-  });
-  table.appendChild(head);
-  (data.sections || []).forEach((section) => {
-    const tr = document.createElement('tr');
-    [
-      section.title,
-      section.key,
-      `${section.source} / ${section.priority}`,
-      section.budget_chars === null || section.budget_chars === undefined ? '不限' : section.budget_chars,
-      section.summary,
-    ].forEach((value) => { const td = document.createElement('td'); td.textContent = text(value); tr.appendChild(td); });
-    table.appendChild(tr);
-  });
-  parent.appendChild(table);
+function stateUrl() {
+  const query = new URLSearchParams();
+  if (selectedGroupId) query.set('group_id', String(selectedGroupId));
+  const suffix = query.toString();
+  return suffix ? `/admin/state?${suffix}` : '/admin/state';
 }
-function renderComposition(state) {
-  const target = $('composition');
-  clear(target);
-  const comp = state.prompt_composition || state.context_composition || {};
-  const note = document.createElement('p');
-  note.className = 'muted';
-  note.textContent = `当前查看群：${text(comp.selected_group_id)}。仅展示输入给机器人的 prompt 组成元数据：section 名称/key、source、priority、budget、简短静态摘要和数量/限制；所有原文内容均隐藏。`;
-  target.appendChild(note);
-  renderCompositionKind(target, 'Direct 回复 prompt', comp.direct || {});
-  renderCompositionKind(target, 'Proactive 主动发言 prompt', comp.proactive || {});
-}
-function memoryUrl() {
-  const params = new URLSearchParams();
-  if (selectedGroupId !== null && selectedGroupId !== undefined && selectedGroupId !== '') {
-    params.set('group_id', String(selectedGroupId));
-  }
-  const query = params.toString();
-  return query ? `/admin/memory?${query}` : '/admin/memory';
-}
-function memoryPayload(extra) {
-  return Object.assign({ group_id: selectedGroupId }, extra || {});
-}
-async function postMemoryAction(url, payload) {
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  if (!response.ok) throw new Error(await errorFromResponse(response));
-  return response.json();
-}
-function renderMemoryRows(state) {
-  const target = $('memory');
-  clear(target);
-  const entries = Array.isArray(state.entries) ? state.entries : [];
-  const summary = state.summary || {};
-  const note = document.createElement('p');
-  note.className = 'muted';
-  note.textContent = `当前群 ${text(state.group_id)}：共 ${summary.total || 0} 条，启用 ${summary.active || 0}，停用 ${summary.disabled || 0}，人工 ${summary.manual || 0}，自学习 ${summary.self_learning || 0}。`;
-  target.appendChild(note);
-  if (!entries.length) {
-    const empty = document.createElement('p');
-    empty.className = 'muted';
-    empty.textContent = '暂无可管理记忆或自学习条目';
-    target.appendChild(empty);
-    return;
-  }
-  const table = document.createElement('table');
-  const head = document.createElement('tr');
-  ['预览', '类型 / 来源', '状态', '权重 / 强化', '操作'].forEach((name) => {
-    const th = document.createElement('th'); th.textContent = name; head.appendChild(th);
-  });
-  table.appendChild(head);
-  entries.forEach((entry) => {
-    const tr = document.createElement('tr');
-    const preview = document.createElement('td');
-    preview.className = 'memory-preview';
-    preview.textContent = entry.redacted ? '[redacted]' : text(entry.preview);
-    const source = document.createElement('td');
-    source.textContent = `${text(entry.type)} / ${text(entry.source)}`;
-    const status = document.createElement('td');
-    status.textContent = text(entry.status);
-    const counters = document.createElement('td');
-    counters.textContent = `${text(entry.weight)} / ${text(entry.reinforcement)}`;
-    const actions = document.createElement('td');
-    const box = document.createElement('div');
-    box.className = 'actions';
-    const strengthen = document.createElement('button');
-    strengthen.type = 'button';
-    strengthen.textContent = '强化';
-    strengthen.disabled = !(entry.operations && entry.operations.strengthen);
-    strengthen.addEventListener('click', () => memoryAction('/admin/memory/strengthen', { entry_id: entry.id, amount: 1 }, '已强化'));
-    const disable = document.createElement('button');
-    disable.type = 'button';
-    disable.textContent = '停用';
-    disable.disabled = !(entry.operations && entry.operations.disable);
-    disable.addEventListener('click', () => memoryAction('/admin/memory/delete', { entry_id: entry.id, mode: 'disable' }, '已停用'));
-    const del = document.createElement('button');
-    del.type = 'button';
-    del.className = 'danger';
-    del.textContent = '删除';
-    del.addEventListener('click', () => memoryAction('/admin/memory/delete', { entry_id: entry.id, mode: 'delete' }, '已删除'));
-    box.append(strengthen, disable, del);
-    actions.appendChild(box);
-    [preview, source, status, counters, actions].forEach((td) => tr.appendChild(td));
-    table.appendChild(tr);
-  });
-  target.appendChild(table);
-}
-async function loadMemory() {
-  const status = $('memory-status');
-  if (!status) return;
-  status.textContent = '正在加载记忆 / 自学习条目…';
-  status.className = 'muted';
-  try {
-    const response = await fetch(memoryUrl(), { cache: 'no-store' });
-    if (!response.ok) throw new Error(await errorFromResponse(response));
-    const state = await response.json();
-    renderMemoryRows(state);
-    status.textContent = '记忆 / 自学习条目已更新';
-    status.className = 'ok';
-  } catch (error) {
-    status.textContent = `记忆 / 自学习加载失败：${error && error.message ? error.message : error}`;
-    status.className = 'warn';
-  }
-}
-async function memoryAction(url, payload, okText) {
-  const status = $('memory-status');
-  try {
-    status.textContent = '正在提交记忆管理操作…';
-    status.className = 'muted';
-    await postMemoryAction(url, memoryPayload(payload));
-    status.textContent = okText;
-    status.className = 'ok';
-    await loadMemory();
-  } catch (error) {
-    status.textContent = `记忆管理操作失败：${error && error.message ? error.message : error}`;
-    status.className = 'warn';
-  }
-}
-function phase9Group() {
-  return selectedGroupId === null || selectedGroupId === undefined ? null : Number(selectedGroupId);
-}
-async function phase9Request(url, payload) {
-  const response = await fetch(url, {
-    method: payload === undefined ? 'GET' : 'POST',
-    headers: payload === undefined ? {} : { 'Content-Type': 'application/json' },
-    body: payload === undefined ? undefined : JSON.stringify(payload),
-    cache: 'no-store',
-  });
-  if (!response.ok) throw new Error(await errorFromResponse(response));
-  return response.json();
-}
-function renderStyleAdminSummary(state) {
-  const target = $('style-admin-summary');
-  clear(target);
-  const modes = state.modes || {};
-  const counts = state.feature_counts || {};
-  const users = state.user_profiles || {};
-  const persona = state.persona || {};
-  const dl = document.createElement('dl');
-  [
-    ['schema', state.schema_version], ['migration', state.migration_state],
-    ['群 / 用户 / 反馈模式', `${text(modes.group)} / ${text(modes.user)} / ${text(modes.feedback)}`],
-    ['特征 observed / qualified', `${counts.observed || 0} / ${counts.qualified || 0}`],
-    ['固定 / 停用', `${counts.pinned || 0} / ${counts.disabled || 0}`],
-    ['用户 profile / qualified', `${users.count || 0} / ${users.qualified || 0}`],
-    ['persona', persona.configured ? `configured / ${text(persona.size)}` : 'default'],
-  ].forEach(([key, value]) => addKV(dl, key, value));
-  target.appendChild(dl);
-  const features = Array.isArray(state.features) ? state.features : [];
-  if (!features.length) return;
-  const table = document.createElement('table');
-  const head = document.createElement('tr');
-  ['类别', '枚举值', '置信 / 新鲜度', '固定 / 停用 / 生效'].forEach((label) => {
-    const th = document.createElement('th'); th.textContent = label; head.appendChild(th);
-  });
-  table.appendChild(head);
-  features.forEach((feature) => {
-    const tr = document.createElement('tr');
-    [feature.name, feature.value, `${text(feature.confidence)} / ${text(feature.freshness)}`,
-      `${Boolean(feature.pinned)} / ${Boolean(feature.disabled)} / ${Boolean(feature.qualified)}`].forEach((value) => {
-      const td = document.createElement('td'); td.textContent = text(value); tr.appendChild(td);
-    });
-    table.appendChild(tr);
-  });
-  target.appendChild(table);
-}
-function renderStylePreview(state) {
-  const target = $('style-admin-preview');
-  clear(target);
-  const dl = document.createElement('dl');
-  const brief = state.reply_brief || {};
-  Object.keys(brief).sort().forEach((key) => addKV(dl, `brief.${key}`, brief[key]));
-  addKV(dl, 'compiler', state.compiler);
-  addKV(dl, 'profile', state.profile);
-  addKV(dl, 'selected_categories', Array.isArray(state.selected_categories) ? state.selected_categories.join(', ') : '');
-  addKV(dl, 'silent', Boolean(state.silent));
-  target.appendChild(dl);
-}
-async function loadStyleAdmin() {
-  const status = $('style-admin-status');
-  const group = phase9Group();
-  if (!group) return;
-  try {
-    const state = await phase9Request(`/admin/style-learning/summary?group_id=${encodeURIComponent(String(group))}`);
-    renderStyleAdminSummary(state);
-    status.textContent = '风格安全摘要已更新';
-    status.className = 'ok';
-  } catch (error) {
-    status.textContent = `风格摘要加载失败：${error && error.message ? error.message : error}`;
-    status.className = 'warn';
-  }
-}
-async function phase9Action(url, payload, okText) {
-  const status = $('style-admin-status');
-  try {
-    await phase9Request(url, Object.assign({ group_id: phase9Group() }, payload || {}));
-    status.textContent = okText;
-    status.className = 'ok';
-    await loadStyleAdmin();
-  } catch (error) {
-    status.textContent = `操作失败：${error && error.message ? error.message : error}`;
-    status.className = 'warn';
-  }
-}
-function renderJson(state) {
-  $('state-json').textContent = JSON.stringify(state, null, 2);
-}
-async function errorFromResponse(response) {
-  let detail = '';
-  try {
-    const payload = await response.json();
-    if (payload && typeof payload.detail === 'string') detail = payload.detail;
-  } catch (ignored) {
-    detail = '';
-  }
-  return `HTTP ${response.status}${response.statusText ? ' ' + response.statusText : ''}${detail ? '：' + detail : ''}`;
+async function responseDetail(response) {
+  try { const payload = await response.json(); return payload && payload.detail ? payload.detail : ''; }
+  catch (ignored) { return ''; }
 }
 async function loadState() {
-  const status = $('status');
-  connectionState = lastSuccessfulRefreshAt ? '刷新中' : '连接中';
-  lastErrorDetail = '';
-  updateConnectionDisplays();
-  status.textContent = ' 正在刷新…';
-  status.className = 'muted';
   try {
     const response = await fetch(stateUrl(), { cache: 'no-store' });
-    if (!response.ok) throw new Error(await errorFromResponse(response));
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const state = await response.json();
-    populateGroupSelector(state);
-    renderRuntime(state);
-    renderProactive(state);
-    renderModel(state);
-    renderOcr(state);
-    renderMetrics(state);
-    renderReplyErrorReasons(state);
+    populateGroups(state);
+    $('service-status').textContent = (state.runtime || {}).status === 'running' ? '运行中' : '异常';
+    $('service-status').className = (state.runtime || {}).status === 'running' ? 'ok' : 'bad';
+    $('uptime').textContent = formatUptime((state.runtime || {}).uptime_seconds);
+    $('last-refresh').textContent = new Date().toLocaleTimeString();
+    $('refresh-error').textContent = '';
+    renderCards(state);
+    renderSelected(state);
     renderGroups(state);
-    renderComposition(state);
-    renderJson(state);
-    await loadMemory();
-    await loadStyleAdmin();
-    lastSuccessfulRefreshAt = new Date();
-    successRefreshCount += 1;
-    connectionState = '已连接';
-    status.textContent = ' 已更新';
-    status.className = 'ok';
+    renderDiagnostics(state);
   } catch (error) {
-    connectionState = '错误';
-    lastErrorDetail = `刷新 /admin/state 失败：${error && error.message ? error.message : error}`;
-    status.textContent = ' 刷新失败';
-    status.className = 'warn';
+    $('service-status').textContent = '连接失败';
+    $('service-status').className = 'bad';
+    $('refresh-error').textContent = error && error.message ? error.message : '刷新失败';
   }
-  updateConnectionDisplays();
+}
+async function addGroup(event) {
+  event.preventDefault();
+  const status = $('add-group-status');
+  const raw = $('new-group-id').value.trim();
+  if (!/^[0-9]+$/.test(raw)) { status.textContent = '请输入纯数字正整数群号。'; status.className = 'bad'; return; }
+  const groupId = Number(raw);
+  if (!Number.isSafeInteger(groupId) || groupId <= 0) { status.textContent = '群号无效。'; status.className = 'bad'; return; }
+  status.textContent = '正在添加…'; status.className = 'muted';
+  try {
+    const response = await fetch('/admin/groups', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ group_id: groupId }),
+    });
+    if (!response.ok) {
+      const detail = await responseDetail(response);
+      if (detail === 'group_already_exists') throw new Error('该群已启用');
+      if (detail === 'invalid_admin_request') throw new Error('群号格式无效');
+      throw new Error('添加失败，请检查群配置存储');
+    }
+    const result = await response.json();
+    selectedGroupId = groupId;
+    $('new-group-id').value = '';
+    status.textContent = `已添加并启用，创建 ${number(result.default_file_count)} 个默认文件，无需重启。`;
+    status.className = 'ok';
+    await loadState();
+  } catch (error) {
+    status.textContent = error && error.message ? error.message : '添加失败';
+    status.className = 'bad';
+  }
+}
+function scheduleRefresh() {
+  if (refreshTimer !== null) window.clearInterval(refreshTimer);
+  refreshTimer = $('auto-refresh').checked ? window.setInterval(loadState, REFRESH_INTERVAL_MS) : null;
 }
 $('refresh').addEventListener('click', loadState);
-$('memory-add-form').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const textValue = $('memory-entry-text').value || '';
-  await memoryAction('/admin/memory/add', {
-    entry_type: $('memory-entry-type').value,
-    text: textValue,
-    weight: Number($('memory-entry-weight').value || 1),
-  }, '已添加');
-  if (textValue.trim()) $('memory-entry-text').value = '';
-});
-$('style-admin-refresh').addEventListener('click', loadStyleAdmin);
-$('style-admin-set-mode').addEventListener('click', () => phase9Action('/admin/style-learning/mode', {
-  target: $('style-admin-target').value,
-  mode: $('style-admin-mode').value,
-}, '学习模式已保存'));
-$('style-feature-form').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  await phase9Action('/admin/style-learning/feature', {
-    action: $('style-feature-action').value,
-    name: $('style-feature-name').value,
-    value: $('style-feature-value').value,
-    step: 1,
-  }, '抽象特征操作已完成');
-});
-$('style-user-form').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  await phase9Action('/admin/style-learning/user', {
-    action: $('style-user-action').value,
-    user_id: Number($('style-user-id').value || 0),
-    name: $('style-user-name').value,
-    value: $('style-user-value').value,
-  }, '用户偏好操作已完成；标识不会回显');
-});
-$('style-admin-reset').addEventListener('click', () => phase9Action('/admin/style-learning/reset-v2', {
-  scope: $('style-admin-reset-scope').value,
-}, '所选 learned scope 已重置'));
-$('style-admin-export').addEventListener('click', async () => {
-  const status = $('style-admin-status');
-  try {
-    const result = await phase9Request(`/admin/style-learning/export?group_id=${encodeURIComponent(String(phase9Group()))}`);
-    lastStyleExport = result.export || null;
-    status.textContent = lastStyleExport ? '非内容快照已保存到本页临时状态' : '快照不可用';
-    status.className = lastStyleExport ? 'ok' : 'warn';
-  } catch (error) {
-    status.textContent = `快照导出失败：${error && error.message ? error.message : error}`;
-    status.className = 'warn';
-  }
-});
-$('style-admin-restore').addEventListener('click', async () => {
-  const status = $('style-admin-status');
-  if (!lastStyleExport) {
-    status.textContent = '请先在当前群保存非内容快照';
-    status.className = 'warn';
-    return;
-  }
-  await phase9Action('/admin/style-learning/restore', lastStyleExport, '已恢复本页最近的非内容快照');
-});
-$('style-admin-migration').addEventListener('click', () => phase9Action('/admin/style-learning/retry-migration', {}, 'migration 检查完成'));
-$('style-preview-form').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const status = $('style-admin-status');
-  try {
-    const result = await phase9Request('/admin/style-learning/preview', {
-      group_id: phase9Group(),
-      current_text: $('style-preview-text').value,
-      compiler: $('style-preview-compiler').value,
-    });
-    renderStylePreview(result);
-    status.textContent = '合成预览完成；输入未保存、未发送';
-    status.className = 'ok';
-  } catch (error) {
-    status.textContent = `合成预览失败：${error && error.message ? error.message : error}`;
-    status.className = 'warn';
-  }
-});
-$('persona-admin-form').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const value = $('persona-admin-text').value;
-  await phase9Action('/admin/persona/replace', { text: value }, '稳定 persona 已原子替换');
-  if (value.trim()) $('persona-admin-text').value = '';
-});
-$('persona-admin-reset').addEventListener('click', () => phase9Action('/admin/persona/reset', {}, '稳定 persona 已恢复默认'));
-$('group-select').addEventListener('change', (event) => {
-  selectedGroupId = event.target.value ? Number(event.target.value) : null;
-  lastStyleExport = null;
-  loadState();
-});
-updateConnectionDisplays();
+$('group-select').addEventListener('change', (event) => { selectedGroupId = Number(event.target.value); loadState(); });
+$('auto-refresh').addEventListener('change', scheduleRefresh);
+$('add-group-form').addEventListener('submit', addGroup);
+scheduleRefresh();
 loadState();
-setInterval(loadState, REFRESH_INTERVAL_MS);
 </script>
 </body>
 </html>

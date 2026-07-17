@@ -34,7 +34,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, search_config, search_reply, self_learning, session_rhythm, style_learning, style_preview, text_utils, user_controls, vision
+from qq_hermes_bridge import admin_memory, admin_view, app_helpers, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, group_registration, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, search_config, search_reply, self_learning, session_rhythm, style_learning, style_preview, text_utils, user_controls, vision
 from qq_hermes_bridge.search import contracts as search_v2_contracts
 from qq_hermes_bridge.search import runtime as search_v2_runtime
 from qq_hermes_bridge.search import stack as search_v2_stack
@@ -6644,6 +6644,7 @@ async def content_safe_admin_body_guard(req: Request, call_next):
         path.startswith("/admin/style-learning/")
         or path == "/admin/persona"
         or path.startswith("/admin/persona/")
+        or path == "/admin/groups"
     )
     if guarded:
         try:
@@ -7484,6 +7485,58 @@ async def admin_page(req: Request) -> HTMLResponse:
 async def admin_state(req: Request, group_id: int | None = None) -> dict[str, Any]:
     require_admin_access(req)
     return build_admin_state(group_id)
+
+
+class AdminGroupRegistrationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    group_id: int = Field(gt=0, lt=group_registration.MAX_GROUP_ID)
+
+
+_admin_group_registration_lock = asyncio.Lock()
+
+
+@app.post("/admin/groups")
+async def admin_register_group(
+    req: Request,
+    payload: AdminGroupRegistrationRequest,
+) -> dict[str, Any]:
+    require_admin_access(req)
+    group_id = payload.group_id
+    async with _admin_group_registration_lock:
+        if group_id in ALLOWED_GROUP_IDS:
+            raise HTTPException(status_code=409, detail="group_already_exists")
+        worker = asyncio.create_task(asyncio.to_thread(
+            group_registration.register_group,
+            group_id,
+            group_config_dir=GROUP_CONFIG_DIR,
+            group_list_file=GROUP_LIST_FILE,
+        ))
+        try:
+            result = await asyncio.shield(worker)
+        except asyncio.CancelledError:
+            while not worker.done():
+                try:
+                    await asyncio.shield(worker)
+                except asyncio.CancelledError:
+                    continue
+            try:
+                result = worker.result()
+            except group_registration.GroupRegistrationError:
+                result = None
+            if result is not None:
+                ALLOWED_GROUP_IDS.add(group_id)
+            raise
+        except group_registration.GroupRegistrationError:
+            raise HTTPException(status_code=503, detail="group_registration_failed") from None
+        ALLOWED_GROUP_IDS.add(group_id)
+    return {
+        "ok": True,
+        "active": True,
+        "persistent": result.persistent,
+        "default_file_count": result.created_file_count,
+        "requires_restart": False,
+    }
 
 
 class AdminMemoryAddRequest(BaseModel):

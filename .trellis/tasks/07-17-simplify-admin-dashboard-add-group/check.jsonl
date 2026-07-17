@@ -1,0 +1,6 @@
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Verify ownership boundaries and bridge.py/runtime/admin_view compatibility."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Verify fixed safe failures, rollback, and no exception/path leakage."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Audit passive output for group IDs, content, paths, URLs, credentials, and raw errors."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Run focused/full tests, compilation, privacy checks, and diff validation."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Check request-to-persistence-to-runtime-to-page round trips and edge cases."}
+{"file":".trellis/tasks/07-17-simplify-admin-dashboard-add-group/research/admin-dashboard-simplification.md","reason":"Check every retained/removed category, registration condition, and rollback boundary."}
