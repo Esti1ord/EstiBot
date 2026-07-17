@@ -144,9 +144,8 @@ measure operator-efficiency improvements.
 
 ## Commit, rollback point, and next gate
 
-Commit: pending; no commit was created by the implementation agent.
+Implementation commit: 079b3a8 (feat: simplify admin dashboard and add group registration).
 
-Rollback point: the parent revision immediately before the implementation commit.
+Rollback point: `079b3a8^`.
 
-Next gate: create the implementation commit, record its revision in this research
-record, and archive the completed task.
+Next gate: archive the completed Trellis task.
