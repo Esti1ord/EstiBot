@@ -31,7 +31,7 @@ def configure_bridge(bridge):
     bridge.PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP = {}
     bridge.PROACTIVE_GROUP_COOLDOWN_SECONDS = 0.0
     bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
-    bridge.PROACTIVE_NAME_TRIGGERS = ["Esti", "estilord", "Estilord", "Esti1ord", "机器人", "bot", "小E"]
+    bridge.PROACTIVE_NAME_TRIGGERS = ["Esti", "Estilord", "Esti1ord", "小E"]
     bridge._recent_messages_by_group.clear()
     bridge._recent_messages.clear()
     if hasattr(bridge, "_processed_event_keys"):

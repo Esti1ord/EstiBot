@@ -38,7 +38,7 @@ def configure_proactive(bridge):
     bridge.PROACTIVE_BURST_WINDOW_SECONDS = 20.0
     bridge.PROACTIVE_BURST_MESSAGE_THRESHOLD = 6
     bridge.PROACTIVE_BURST_USER_THRESHOLD = 3
-    bridge.PROACTIVE_NAME_TRIGGERS = ["Esti", "estilord", "Estilord", "Esti1ord", "机器人", "bot", "小E"]
+    bridge.PROACTIVE_NAME_TRIGGERS = ["Esti", "Estilord", "Esti1ord", "小E"]
     bridge.PROACTIVE_TOPIC_KEYWORDS = ["精神状态", "吃什么", "南航", "中大", "联谊", "实习", "秋招", "保研", "考研", "游戏", "开黑"]
     bridge.PROACTIVE_LIGHT_KEYWORDS = ["笑死", "绷不住", "服了", "寄", "困", "累", "无聊"]
     bridge.PROACTIVE_NIGHT_SCORE_MULTIPLIER = 1.0
@@ -582,6 +582,55 @@ def test_name_trigger_is_case_insensitive_but_does_not_bypass_heat_threshold():
         bridge._recent_activity_by_group.clear()
 
 
+def test_generic_labels_are_not_text_name_routes_but_qq_at_still_is_direct():
+    bridge = load_bridge_module()
+    configure_proactive(bridge)
+    bridge.PROACTIVE_TRIGGER_THRESHOLD = 999.0
+    bridge.PROACTIVE_NAME_TRIGGERS = ["Esti,机器人，bot,BOT", "Estilord", "小E"]
+
+    for text in ["机器人 出来一下", "bot 出来一下", "BOT 出来一下"]:
+        event = make_event(text=text)
+        assert bridge.is_name_mention(event) is False
+        assert bridge.should_trigger_direct_reply(event) is False
+        result = bridge.update_proactive_score(event, now=1000.0)
+        assert result["direct_name_trigger"] is False
+        assert all(not reason.startswith("name:") for reason in result["reasons"])
+        bridge._proactive_state_by_group.clear()
+        bridge._recent_activity_by_group.clear()
+
+    at_event = make_event(text="机器人 出来一下")
+    at_event["message"] = [
+        {"type": "at", "data": {"qq": "3975680980"}},
+        {"type": "text", "data": {"text": " 机器人 出来一下"}},
+    ]
+    assert bridge.is_name_mention(at_event) is False
+    assert bridge.is_at_me(at_event) is True
+    assert bridge.should_trigger_direct_reply(at_event) is True
+
+
+def test_plain_generic_label_does_not_enqueue_direct_text_reply(monkeypatch):
+    bridge = load_bridge_module()
+    configure_proactive(bridge)
+    bridge.PROACTIVE_TRIGGER_THRESHOLD = 999.0
+    bridge.PROACTIVE_NAME_TRIGGERS = ["Esti", "机器人，bot，BOT"]
+    monkeypatch.setattr(
+        bridge,
+        "generate_text_raw",
+        lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("generic label must not generate a direct reply")),
+    )
+
+    class GenericLabelRequest:
+        async def json(self):
+            event = make_event(text="bot 出来一下")
+            event["message_id"] = 2026071701
+            return event
+
+    result = asyncio.run(bridge.onebot_event(GenericLabelRequest()))
+
+    assert result["ignored"] == "not_at_me"
+    assert bridge.reply_queue_size_by_kind(975688631, "direct") == 0
+
+
 def test_non_at_estilord_message_sends_direct_qq_reply(monkeypatch):
     bridge = load_bridge_module()
     configure_proactive(bridge)
@@ -622,7 +671,7 @@ def test_name_trigger_records_metadata_but_keeps_rate_limit():
 
     for i in range(bridge.PROACTIVE_RATE_LIMIT_MAX_REPLIES):
         bridge.mark_proactive_replied(975688631, now=1000.0 + i)
-    result = bridge.update_proactive_score(make_event(text="bot 出来一下"), now=1030.0)
+    result = bridge.update_proactive_score(make_event(text="Esti 出来一下"), now=1030.0)
     assert result["should_trigger"] is False
     assert result["blocked"] == "rate_limit"
 

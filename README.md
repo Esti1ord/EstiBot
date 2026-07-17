@@ -383,6 +383,14 @@ groups/<group_id>/self_learning.json
 
 主动发言由 bridge 内部的评分、队列、冷却和重验证控制。只有候选已经通过队列策略和 score/opening 重验证后才可能联网搜索或调用模型。
 
+纯文本名称触发只使用 Esti 专属别名，默认为：
+
+```dotenv
+PROACTIVE_NAME_TRIGGERS=Esti,Estilord,Esti1ord,小E
+```
+
+配置支持英文或中文逗号、自定义非通用别名，并按大小写不敏感去重；精确的通用词 `机器人` 和 `bot` 会被过滤，不再构成 direct 文本称呼或 proactive `name:*` 评分理由。QQ `@`、回复机器人消息以及其他主动发言信号不受影响。显式配置为空时保持空列表，不会自动恢复默认值。
+
 主动参与研究另有一条完全离线的旁路：`participation.py` 定义候选资格、
 A0–A5 typed feature snapshot、B0/B1/B2 和风险敏感消融策略；A5 在 A4 之后
 增加 helper、banter peer、companion、observer、unclear 五种当前社会角色，并

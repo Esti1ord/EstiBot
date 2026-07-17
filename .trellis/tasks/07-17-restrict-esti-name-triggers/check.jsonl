@@ -1,0 +1,5 @@
+{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `python3 .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Verify generic labels no longer trigger while QQ at, reply, and non-name proactive behavior remain unchanged."}
+{"file": ".trellis/spec/backend/logging-guidelines.md", "reason": "Audit that the policy change adds no content-bearing passive output."}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Check configuration-to-runtime-to-route-to-live-service consistency."}
+{"file": ".trellis/tasks/07-17-restrict-esti-name-triggers/research/name-trigger-policy.md", "reason": "Audit every in-scope and explicitly unchanged behavior."}

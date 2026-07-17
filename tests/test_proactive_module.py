@@ -1,7 +1,62 @@
+import itertools
 from collections import deque
 from datetime import datetime
 
 from qq_hermes_bridge import proactive
+
+
+def test_normalize_name_triggers_filters_generic_terms_and_preserves_custom_aliases():
+    assert proactive.normalize_name_triggers(
+        [" Esti, bot ", "Estilord，机器人", "ESTI", "CustomBot", None, "小E"]
+    ) == ["Esti", "Estilord", "CustomBot", "小E"]
+    assert proactive.normalize_name_triggers("") == []
+    assert proactive.normalize_name_triggers([]) == []
+    assert proactive.first_name_trigger("ESTI1ORD 在吗", ["Esti1ord"]) == "Esti1ord"
+    assert proactive.first_name_trigger("小e 在吗", ["小E"]) == "小E"
+
+
+def test_normalize_name_triggers_rejects_unsafe_container_and_item_shapes():
+    class StringSubclass(str):
+        pass
+
+    class MustNotStringify:
+        def __str__(self):
+            raise AssertionError("non-string trigger items must not be stringified")
+
+    def broken_generator():
+        yield "Esti"
+        raise RuntimeError("iteration failed")
+
+    unsafe_item = MustNotStringify()
+    assert proactive.normalize_name_triggers(b"Esti") == []
+    assert proactive.normalize_name_triggers(bytearray(b"Esti")) == []
+    assert proactive.normalize_name_triggers({"Esti": True}) == []
+    assert proactive.normalize_name_triggers(StringSubclass("Esti")) == []
+    assert proactive.normalize_name_triggers(123) == []
+    assert proactive.normalize_name_triggers(["Esti", unsafe_item, None, "小E"]) == ["Esti", "小E"]
+    assert proactive.normalize_name_triggers(broken_generator()) == []
+    assert proactive.normalize_name_triggers(itertools.repeat("Esti")) == []
+    bounded = [f"Alias{i}" for i in range(proactive.MAX_NAME_TRIGGER_ITEMS)]
+    assert proactive.normalize_name_triggers(bounded) == bounded
+
+
+def test_generic_name_labels_add_no_name_reason_but_keep_open_question_signals():
+    score, reasons = proactive.message_score(
+        "BOT 怎么办，有没有人知道？",
+        name_triggers=["机器人,bot，BOT", "Esti"],
+        topic_keywords=[],
+        light_keywords=[],
+        score_name_trigger=10.0,
+        score_topic_keyword=2.0,
+        score_light_keyword=1.0,
+        score_question=2.0,
+        score_open_question=4.0,
+    )
+
+    assert score == 1.0 + 2.0 + 4.0
+    assert all(not reason.startswith("name:") for reason in reasons)
+    assert "question" in reasons
+    assert "open_question" in reasons
 
 
 def test_proactive_message_score_collects_name_topic_question_and_media_reasons():

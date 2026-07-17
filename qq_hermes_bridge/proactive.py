@@ -1,9 +1,11 @@
 """Proactive speaking scoring/timing helpers."""
 from __future__ import annotations
 
+import itertools
 import re
 import time
 from collections import Counter, deque
+from collections.abc import Iterable, Mapping
 from datetime import datetime
 from typing import Any, Callable
 
@@ -25,6 +27,44 @@ OPINION_PROMPT_PHRASES = [
 ]
 REACTION_PHRASES = ["笑死", "绷不住", "服了", "离谱", "麻了", "无语", "草", "寄", "太难", "累", "困", "顶不住"]
 MIN_TEMPLATE_STEM_CHARS = 4
+MAX_NAME_TRIGGER_ITEMS = 128
+BLOCKED_GENERIC_NAME_TRIGGERS = frozenset({"bot", "机器人"})
+
+
+def normalize_name_triggers(values: Iterable[object] | object | None) -> list[str]:
+    """Return the canonical textual-name trigger list for direct/proactive use."""
+    if type(values) is str:
+        items = [values]
+    elif isinstance(values, (str, bytes, bytearray, Mapping)) or not isinstance(values, Iterable):
+        return []
+    else:
+        try:
+            items = list(itertools.islice(iter(values), MAX_NAME_TRIGGER_ITEMS + 1))
+        except Exception:
+            return []
+        if len(items) > MAX_NAME_TRIGGER_ITEMS:
+            return []
+    normalized: list[str] = []
+    seen: set[str] = set()
+    for item in items:
+        if type(item) is not str:
+            continue
+        for raw_trigger in re.split(r"[,，]", item):
+            trigger = raw_trigger.strip()
+            key = trigger.casefold()
+            if not trigger or key in BLOCKED_GENERIC_NAME_TRIGGERS or key in seen:
+                continue
+            seen.add(key)
+            normalized.append(trigger)
+    return normalized
+
+
+def first_name_trigger(text: str, name_triggers: Iterable[object] | object | None) -> str:
+    return matching.first_phrase_match(
+        text,
+        normalize_name_triggers(name_triggers),
+        case_sensitive=False,
+    )
 
 
 def _clamp(value: float, low: float = 0.0, high: float = 100.0) -> float:
@@ -95,7 +135,7 @@ def message_score(
 ) -> tuple[float, list[str]]:
     score = 1.0
     reasons = ["message"]
-    name = matching.first_phrase_match(text, name_triggers, case_sensitive=False)
+    name = first_name_trigger(text, name_triggers)
     if name:
         score += score_name_trigger
         reasons.append(f"name:{name}")

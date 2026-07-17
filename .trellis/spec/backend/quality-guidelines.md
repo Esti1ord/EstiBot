@@ -123,6 +123,27 @@ command or routing contract.
 ./venv/bin/python -m qq_hermes_bridge.feedback_learning_eval tests/fixtures/feedback_learning_replay.json
 ```
 
+## Production textual-name trigger policy
+
+- `proactive.normalize_name_triggers()` is the sole policy owner for textual
+  name aliases used by both direct routing and proactive name scoring.
+- It splits ASCII/Chinese commas, trims, removes exact `机器人` and case-folded
+  exact `bot`, and deduplicates case-insensitively while preserving the first
+  spelling and order. Explicit empty configuration stays empty; custom aliases
+  other than the two blocked generic labels remain valid.
+- Non-string iterables are bounded to 128 source items before policy processing;
+  iteration failure or a 129th item fails closed. Bytes, mappings, string
+  subclasses, scalar objects, and non-string elements never invoke conversion
+  hooks.
+- Runtime defaults to `Esti,Estilord,Esti1ord,小E`. Direct plain-text name
+  detection and proactive `name:*` reasons must consume the normalized list,
+  including when an older deployment or test mutates the runtime list directly.
+- This policy never changes OneBot at-segment detection, reply-to-bot routing,
+  commands, open-question/topic/heat signals, cooldowns, limits, or silence.
+- Focused tests must prove generic labels do not create direct text routing or
+  `name:*` reasons, Esti aliases remain case-insensitive, and QQ at plus
+  open-question behavior remain unchanged.
+
 ## Scenario: Offline proactive-participation ablation evaluator
 
 ### 1. Scope / Trigger

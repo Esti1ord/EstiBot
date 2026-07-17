@@ -400,7 +400,9 @@ PROACTIVE_CONTEXT_MEMORY_MESSAGES = int(os.getenv("PROACTIVE_CONTEXT_MEMORY_MESS
 PROACTIVE_BURST_WINDOW_SECONDS = float(os.getenv("PROACTIVE_BURST_WINDOW_SECONDS", "20"))
 PROACTIVE_BURST_MESSAGE_THRESHOLD = int(os.getenv("PROACTIVE_BURST_MESSAGE_THRESHOLD", "6"))
 PROACTIVE_BURST_USER_THRESHOLD = int(os.getenv("PROACTIVE_BURST_USER_THRESHOLD", "3"))
-PROACTIVE_NAME_TRIGGERS = env_list("PROACTIVE_NAME_TRIGGERS", "Esti,Estilord,Esti1ord,机器人,bot,小E")
+PROACTIVE_NAME_TRIGGERS = proactive.normalize_name_triggers(
+    env_list("PROACTIVE_NAME_TRIGGERS", "Esti,Estilord,Esti1ord,小E")
+)
 PROACTIVE_TOPIC_KEYWORDS = env_list("PROACTIVE_TOPIC_KEYWORDS", "精神状态,吃什么,南航,中大,联谊,实习,秋招,保研,考研,游戏,开黑")
 PROACTIVE_LIGHT_KEYWORDS = env_list("PROACTIVE_LIGHT_KEYWORDS", "笑死,绷不住,服了,寄,困,累,无聊")
 PROACTIVE_SCORE_NAME_TRIGGER = float(os.getenv("PROACTIVE_SCORE_NAME_TRIGGER", "10"))
@@ -654,7 +656,7 @@ def reply_message_for_event(event: dict[str, Any], message: str) -> str:
 
 def is_name_mention(event: dict[str, Any]) -> bool:
     text = message_to_text(event.get("message"), include_at=False)
-    return matching.contains_any_phrase(text, PROACTIVE_NAME_TRIGGERS, case_sensitive=False)
+    return bool(proactive.first_name_trigger(text, PROACTIVE_NAME_TRIGGERS))
 
 
 def message_identity_from_event(event: dict[str, Any]) -> dict[str, str]:
