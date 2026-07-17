@@ -119,7 +119,7 @@ aliases: a configured custom alias can match inside longer text exactly as
 before. Only the two exact generic configured aliases are removed; words such as
 `CustomBot` remain valid.
 
-No implementation commit exists yet. Until the parent task creates one, the
-rollback point is the current tracked diff plus restoration of the previous
-single local trigger line. The next gate is the implementation commit, revision
-record update, and Trellis task archive.
+Implementation commit: `fb536e6` (`fix: restrict text name triggers to Esti
+aliases`). The rollback point is `fb536e6^`; restore the previous single local
+trigger line only when also reverting the deployment configuration. The next
+gate is Trellis task archive.
