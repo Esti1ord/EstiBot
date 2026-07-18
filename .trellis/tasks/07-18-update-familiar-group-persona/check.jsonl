@@ -1,0 +1,2 @@
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Audit persona precedence, privacy, safety, isolation, and prompt-render behavior."}
+{"file":".trellis/tasks/07-18-update-familiar-group-persona/research/persona-design.md","reason":"Check the implementation against the approved tone, stopping condition, rollback, and focused verification plan."}
