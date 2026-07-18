@@ -52,8 +52,10 @@ the persona is loaded from disk for prompt construction.
   identity.
 - The focused persona, multi-group, and social-compiler suite passed: 63 tests.
 - Trellis context validation and `git diff --check` passed.
-- No service restart was needed. No implementation commit existed when these
-  results were recorded.
+- No service restart was needed.
+- The non-sensitive task record commit is `119e406`; the private group persona
+  remains intentionally untracked. Its rollback is restoring the registration
+  placeholder, while the task-record rollback point is `119e406^`.
 
 ## Known limitation and next gate
 
