@@ -3,7 +3,7 @@
   "name": "participation-risk-construct-observability",
   "title": "Participation risk construct observability",
   "description": "Separate observable structural interruption hazard from normative social harm, freeze a new paired construct benchmark, and validate an interpretable evidence decomposition with cumulative ablations.",
-  "status": "in_progress",
+  "status": "completed",
   "dev_type": "research",
   "scope": "Offline Phase-11 construct audit, synthetic fixtures, evidence decomposition, ablations and aggregate tests only; no runtime, real data or Phase-10 final access.",
   "package": "backend",
@@ -11,7 +11,7 @@
   "creator": "roxy",
   "assignee": "roxy",
   "createdAt": "2026-07-19",
-  "completedAt": null,
+  "completedAt": "2026-07-20",
   "branch": null,
   "base_branch": "main",
   "worktree_path": null,
@@ -156,9 +156,24 @@
       "selection_passed": true,
       "selection_gate_pass_count": 12,
       "selection_gate_count": 12,
-      "development_case_pair_group_session_counts": [288, 144, 12, 36],
-      "calibration_case_pair_group_session_counts": [144, 72, 6, 18],
-      "selection_case_pair_group_session_counts": [144, 72, 6, 18],
+      "development_case_pair_group_session_counts": [
+        288,
+        144,
+        12,
+        36
+      ],
+      "calibration_case_pair_group_session_counts": [
+        144,
+        72,
+        6,
+        18
+      ],
+      "selection_case_pair_group_session_counts": [
+        144,
+        72,
+        6,
+        18
+      ],
       "r0_r6_overall_and_coverage_rates": [
         "0.000000",
         "0.166667",
@@ -214,7 +229,10 @@
       "manifest_sha256": "b92e739eb03a0250904b486b4d3d784373fffd7d2581ebd835e8e540bbee71a0",
       "expected_final_sha256": "2c0473f2e59628a0940afab9b8db218a50ea0d3589c9d9cfab5b251005850939",
       "final_bootstrap_samples": 500,
-      "final_bootstrap_seeds": [20260807, 20260808],
+      "final_bootstrap_seeds": [
+        20260807,
+        20260808
+      ],
       "final_evaluator_implemented": true,
       "final_executed": false,
       "final_accessed": false,
@@ -243,7 +261,12 @@
       "final_passed": true,
       "final_gate_pass_count": 12,
       "final_gate_count": 12,
-      "final_case_pair_group_session_counts": [288, 144, 12, 36],
+      "final_case_pair_group_session_counts": [
+        288,
+        144,
+        12,
+        36
+      ],
       "r0_r6_overall_target_coverage_rates": [
         "0.000000",
         "0.166667",
@@ -254,10 +277,29 @@
         "1.000000"
       ],
       "overall_target_denominator": 144,
-      "overall_target_numerators": [0, 24, 48, 72, 96, 120, 144],
+      "overall_target_numerators": [
+        0,
+        24,
+        48,
+        72,
+        96,
+        120,
+        144
+      ],
       "evidence_coverage_denominator": 1728,
-      "evidence_coverage_numerators": [0, 288, 576, 864, 1152, 1440, 1728],
-      "invariant_numerator_denominator": [720, 720],
+      "evidence_coverage_numerators": [
+        0,
+        288,
+        576,
+        864,
+        1152,
+        1440,
+        1728
+      ],
+      "invariant_numerator_denominator": [
+        720,
+        720
+      ],
       "per_axis_denominator": 24,
       "r6_overall_per_axis_target_coverage_invariant": "1.000000",
       "own_axis_contrast_deltas": [
@@ -270,7 +312,10 @@
       ],
       "previous_axis_regression_count": 0,
       "bootstrap_samples": 500,
-      "bootstrap_seeds": [20260807, 20260808],
+      "bootstrap_seeds": [
+        20260807,
+        20260808
+      ],
       "authorized_final_access_count": 1,
       "bypass_final_access_count": 0,
       "phase10_access_count": 0,
