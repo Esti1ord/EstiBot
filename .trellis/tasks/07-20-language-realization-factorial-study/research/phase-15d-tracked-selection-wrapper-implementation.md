@@ -282,4 +282,5 @@ fixture/hash regression）。
 5. 确认 fixed result 不存在、final operation counts 为 0；
 6. 从 clean source-freeze HEAD 运行唯一命令一次。
 
-Phase-15D wrapper implementation commit：待主代理提交后回填。
+Phase-15D wrapper implementation commit：
+`529a37bbd1305102f690ddba3776313ffd211036`。
