@@ -90,9 +90,11 @@ Compile、Trellis、JSON 和 diff checks 在提交前执行。
 
 ## 当前锁定状态
 
-`PHASE14D_IMPLEMENTATION_COMMIT` 当前为 40 个零，因此真实 tracked success path 必然返回
-`wrapper_unpinned`。实现与独立检查提交后，必须把该常量回填为精确 implementation commit 并形成
-新的 tracked source commit；只有该 source HEAD 可以执行唯一命令。
+Phase-14D implementation commit：
+`9d4ce6299d0dd79910085f94addebf44da86025f`。
+
+该值已回填到 wrapper；当前回填提交将成为 tracked source anchor。只有该精确 source HEAD 可以
+执行唯一命令。
 
 ## 已知限制
 
@@ -102,5 +104,3 @@ Compile、Trellis、JSON 和 diff checks 在提交前执行。
   tracked source execution流程和后续 retained-result 完整 bytes/hash pin 防御；
 - Result regression 后续应固定完整 bytes/hash，并在 runner/HEAD/writer/CLI failure probes 下重建；
 - 本阶段没有 power curve、recommendation 或真人证据。
-
-Phase-14D implementation commit 在提交后回填。

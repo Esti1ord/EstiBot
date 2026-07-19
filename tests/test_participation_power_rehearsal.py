@@ -102,7 +102,7 @@ def test_frozen_commits_orders_and_output_are_exact() -> None:
     assert rehearsal.PHASE14A_PROTOCOL_COMMIT == "91be4be6bc00ce021831cd45d5912a21806187b8"
     assert rehearsal.PHASE14B_IMPLEMENTATION_COMMIT == "e197963b9e471cc70779c1d6f89eafb831b53868"
     assert rehearsal.PHASE14C_PROTOCOL_COMMIT == "72342149534308d9e276f1de117a68f73512afce"
-    assert rehearsal.PHASE14D_IMPLEMENTATION_COMMIT == "0" * 40
+    assert rehearsal.PHASE14D_IMPLEMENTATION_COMMIT == "9d4ce6299d0dd79910085f94addebf44da86025f"
     assert rehearsal.CONDITION_ORDER == ("P0", "P1", "P2", "P3", "P4", "P5", "P6")
     assert rehearsal.GROUP_COUNTS == (4, 6, 8, 10, 12, 16, 20)
     assert rehearsal.TRACKED_RESULT_RELATIVE_PATH == (
@@ -208,6 +208,7 @@ def test_source_mismatch_fails_before_nested_or_output_probe(monkeypatch) -> Non
 
 def test_unpinned_wrapper_fails_before_output_and_nested(monkeypatch) -> None:
     monkeypatch.setattr(rehearsal, "_repository_head_commit", lambda: SOURCE)
+    monkeypatch.setattr(rehearsal, "PHASE14D_IMPLEMENTATION_COMMIT", "0" * 40)
     monkeypatch.setattr(
         rehearsal,
         "_canonical_nested_evidence",
