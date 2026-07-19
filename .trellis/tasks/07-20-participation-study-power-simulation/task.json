@@ -23,11 +23,14 @@
   "relatedFiles": [
     ".trellis/tasks/07-20-participation-study-power-simulation/prd.md",
     ".trellis/tasks/07-20-participation-study-power-simulation/research/phase-14a-cluster-power-simulation-protocol.md",
+    ".trellis/tasks/07-20-participation-study-power-simulation/research/phase-14b-offline-power-simulator-implementation.md",
     "docs/calibrated-group-chat-participation-research-protocol.md",
     ".trellis/tasks/archive/2026-07/07-20-human-annotation-ethics-governance/research/phase-13f-completion-audit.md",
     ".trellis/tasks/archive/2026-07/07-20-human-annotation-ethics-governance/research/phase-13g-paper-innovation-dossier.md",
     ".trellis/spec/backend/directory-structure.md",
-    ".trellis/spec/backend/quality-guidelines.md"
+    ".trellis/spec/backend/quality-guidelines.md",
+    "qq_hermes_bridge/participation_power.py",
+    "tests/test_participation_power.py"
   ],
   "notes": "All scenario parameters are invented planning assumptions. A real sample-size decision remains blocked until an authorized pilot supplies prevalence, baseline rates, ICC, missingness and exclusion estimates.",
   "meta": {
@@ -37,6 +40,19 @@
     "human_study_authorized": false,
     "runtime_integration": false,
     "phase14a_protocol_frozen": true,
-    "phase14a_protocol_freeze_commit": "91be4be6bc00ce021831cd45d5912a21806187b8"
+    "phase14a_protocol_freeze_commit": "91be4be6bc00ce021831cd45d5912a21806187b8",
+    "phase14b_implementation_complete": true,
+    "phase14b_tracked_rehearsal_executed": false,
+    "phase14b_tracked_result_artifact": false,
+    "phase14b_focused_test_count": 24,
+    "phase14b_no_real_data_verified": true,
+    "phase14b_development_probe_viewed": true,
+    "phase14b_development_probe_condition": "P0_20_groups_20_replicates_30_bootstrap",
+    "phase14b_development_probe_joint_power": 0.5,
+    "phase14b_independent_check_complete": true,
+    "phase14b_independent_check_fix_count": 4,
+    "phase14b_canonical_cli_authorized": false,
+    "phase14b_repository_test_count": 2042,
+    "phase14b_repository_tests_passed": true
   }
 }

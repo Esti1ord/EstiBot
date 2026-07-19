@@ -1015,6 +1015,17 @@ CLI:
   authorization/deletion field and every zero-call field; and reload the exact
   `GovernanceTrackedRun` under tracked-runner/HEAD/writer/Path/CLI failure probes.
   It must never invoke the tracked runner or CLI.
+- `tests/test_participation_power.py` must cover the exact Phase-14 P0-P6 and
+  canonical protocol, strict bool/range rejection, typed undefined metrics,
+  frozen percentile interpolation, SHA-256 seed replay, Beta cluster rates,
+  paired-flip endpoints, complete-group-only bootstrap, always-silent and null
+  failure paths, aggregate privacy/re-sign rejection, private `0600` atomic
+  output, inert CLI and forbidden runtime/external imports. Focused tests may use
+  explicit small protocols for speed, but no test or tracked wrapper may present
+  an override as canonical evidence. The full canonical 400-replicate/300-draw
+  P0-P6 rehearsal must not run until a separately committed tracked protocol and
+  source/output binding exist. Any later power number remains invented planning
+  evidence, not a pilot-derived sample-size authorization.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

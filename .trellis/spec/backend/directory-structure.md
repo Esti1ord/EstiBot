@@ -48,6 +48,7 @@ qq-hermes/
 │   ├── human_annotation_governance.py # Phase-13B opt-in/lifecycle governance contracts
 │   ├── human_annotation_governance_study.py # invented in-memory G0-G9 mechanics
 │   ├── human_annotation_governance_rehearsal.py # source-bound tracked governance envelope
+│   ├── participation_power.py        # Phase-14 complete-group invented power planning
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
@@ -334,6 +335,19 @@ versioned previous tracked artifact/config contract.
   research-input path. The pass is invented mechanics evidence only: consent,
   human authorization/execution, pilot advancement and physical deletion remain
   false, and filesystem/external/runtime/network/model/search/QQ counts are zero.
+- `participation_power.py` is the standard-library-only Phase-14 planning owner.
+  It accepts invented `PlanningScenario`/`PowerProtocol` values, generates paired
+  baseline/challenger decisions under group/session Beta cluster rates, aggregates
+  every nested session/window within its complete group and bootstraps only whole
+  groups. Canonical P0-P6 values, group grid, seeds, replicate/bootstrap counts,
+  meaningful precision delta, recall non-inferiority/floor and high-risk safety
+  gates are frozen before implementation. Undefined denominators stay typed; an
+  always-silent challenger cannot advance. Output is aggregate-only canonical
+  JSON with a domain-separated replay signature and optional private `0600`
+  atomic write. The owner reads no pilot/chat/consent/log/env/group/runtime input,
+  is not imported by runtime, and cannot authorize a final sample size or human
+  study. A later tracked rehearsal requires a separately frozen source-bound
+  wrapper and must reject test/development overrides.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.
