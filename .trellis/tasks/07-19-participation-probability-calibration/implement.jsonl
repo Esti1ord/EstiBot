@@ -1,0 +1,6 @@
+{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `python3 .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Offline module ownership, research isolation, immutable final lifecycle"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Participation contracts, aggregate privacy, calibration and test requirements"}
+{"file": ".trellis/tasks/archive/2026-07/07-19-participation-role-robustness-final-freeze/prd.md", "reason": "Phase-09 baseline, isolation protocol and frozen deterministic control"}
+{"file": ".trellis/tasks/archive/2026-07/07-19-participation-role-robustness-final-freeze/research/phase-09c-untouched-final-evaluation.md", "reason": "Latest final evidence, hashes, limitations and next probability gate"}
+{"file": "docs/paper-innovation-social-role-participation.md", "reason": "Probability research questions, metrics, evidence ladder and paper boundary"}

@@ -1,0 +1,30 @@
+{
+  "id": "participation-probability-calibration",
+  "name": "participation-probability-calibration",
+  "title": "Calibrated probabilistic group participation controller",
+  "description": "Freeze, fit, calibrate and blind-evaluate an offline probabilistic group-participation controller with cumulative ablations and leakage-safe evidence.",
+  "status": "in_progress",
+  "dev_type": null,
+  "scope": "backend",
+  "package": null,
+  "priority": "P2",
+  "creator": "roxy",
+  "assignee": "roxy",
+  "createdAt": "2026-07-19",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": "07-13-implement-group-chat-prompt-evolution",
+  "relatedFiles": [
+    "qq_hermes_bridge/participation.py",
+    "qq_hermes_bridge/participation_eval.py",
+    "docs/paper-innovation-social-role-participation.md"
+  ],
+  "notes": "Phase-09 is archived. This task starts with a schema-v5 benchmark freeze before any probability-model fitting or final output.",
+  "meta": {}
+}
