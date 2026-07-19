@@ -689,7 +689,6 @@ def test_protocol_test_module_has_no_measurement_probability_decide_or_evaluator
     assert len(set(owner_paths)) == 3
     assert separation["paths_must_be_pairwise_disjoint"] is True
     assert separation["protocol_imports_or_executes_any_owner"] is False
-    assert not list(FIXTURE_ROOT.glob("participation_risk_construct_*result*.json"))
     assert protocol["forbidden_claims_and_integration"] == {
         "learned_weights": False,
         "model": False,

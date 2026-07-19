@@ -195,7 +195,12 @@ tracked synthetic candidate window
        pair-complete metrics + six contrasts + reusable group/session draws
        exact contrast topology + self-verifying canonical result evidence
        explicit tracked runner and optional 0600 output
-       implementation complete; tracked selection has not executed
+       one tracked selection passed all 12 synthetic construct gates
+  -> participation_risk_construct_selection_result.json
+       source 8094b7d3afca736d6b8a83c8efc76eacfea14262
+       result 9eac42275bb89df1eda38155e5e99f2178e26a30042189df7c390429c4d58c2f
+       replay 30392f929e48fe4dc3cd806a236b8acfd126a72a47071d246945ad3ac42605b0
+       R0-R6 0,1/6,...,1; all 12 gates true; final_accessed=false
   -> participation_risk_construct_final_study.py
        AUTHORITATIVE_SELECTION_RESULT_HASH remains unpinned
        selection_unpinned before every final filesystem probe
@@ -274,10 +279,17 @@ gate in three separate modules. The measurement owner implements the exact six
 frozen formulas and ordinal combination without an action or probability. The
 study owner validates only the protocol, manifest and three non-final partitions,
 uses complete matched pairs for metrics and both bootstrap levels, and serializes
-aggregate-only canonical evidence. Its default CLI is disabled. Only development
-loader/schema structure has been checked at this implementation boundary; the
-tracked R0-R6 development/calibration/selection workflow has not run. The final
-owner therefore remains selection-unpinned and probes no final path.
+aggregate-only canonical evidence. Its default CLI is disabled. The single
+tracked run from implementation commit
+`8094b7d3afca736d6b8a83c8efc76eacfea14262` passed all 12 frozen synthetic
+construct gates. The result hash is
+`9eac42275bb89df1eda38155e5e99f2178e26a30042189df7c390429c4d58c2f` and its
+replay signature is
+`30392f929e48fe4dc3cd806a236b8acfd126a72a47071d246945ad3ac42605b0`.
+This is a synthetic counterfactual-mechanics result, not human-harm,
+probability-calibration or real-group evidence. The final owner remains
+selection-unpinned until this evidence is committed separately and probes no
+final path.
 
 ## 4. Search graph and trust boundary
 
@@ -329,9 +341,11 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Participation Phase-11A record | task-local `phase-11a-risk-construct-benchmark-freeze.md` | committed freeze `41347ce1813fd27b6d4fc31d978fa063090f5945`; 864/36/108/432 topology, six axes, 12 exact interventions, five hashes and unopened final |
 | Participation Phase-11B protocol | `participation_risk_construct_phase11b_protocol.json` + task-local protocol-freeze record | hash `1d980392aef41c9273899f3fd1e46ecdb2572b819df0e381570d165515609133`, committed at `50997b7a1d2e6193cde032b38be34f7afb6ab710`; implementation may begin, final remains unopened |
 | Participation structural-hazard core | `participation_risk_construct.py` | immutable exact formulas, R0-R6 typed absence, ordinal tier and normative unknown; no action/probability/runtime |
-| Participation Phase-11 development study | `participation_risk_construct_study.py` | five-path allowlist, pair metrics/contrasts/bootstrap/gates, canonical replay and explicit tracked runner; selection pending |
+| Participation Phase-11 development study | `participation_risk_construct_study.py` | five-path allowlist, pair metrics/contrasts/bootstrap/gates and canonical replay; single tracked selection passed |
+| Participation Phase-11 selection result | `participation_risk_construct_selection_result.json` + `test_participation_risk_construct_selection_result.py` | all 12 synthetic construct gates true; result/signature pinned; final=false and authoritative final hash still unset |
 | Participation Phase-11 final gate | `participation_risk_construct_final_study.py` | authoritative selection result unpinned; final rejected before every path probe |
 | Participation Phase-11C implementation record | task-local `phase-11c-observable-risk-evidence-implementation.md` | exact implementation decisions, reduced tests, privacy/rollback and tracked-selection gate |
+| Participation Phase-11D selection record | task-local `phase-11d-tracked-selection-result.md` | exact command, metrics, bootstrap interpretation, gates, audit deviations and next final gate |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |

@@ -546,6 +546,19 @@ CLI:
   tests use invented in-memory pairs or reduced draws. Tracked development,
   calibration and selection must wait for the implementation commit and receive a
   new standalone selection record whether the gates pass or fail.
+- The single Phase-11 tracked run from implementation commit
+  `8094b7d3afca736d6b8a83c8efc76eacfea14262` is now retained as
+  `selection_passed`. Its aggregate result SHA-256 is
+  `9eac42275bb89df1eda38155e5e99f2178e26a30042189df7c390429c4d58c2f`
+  and replay signature is
+  `30392f929e48fe4dc3cd806a236b8acfd126a72a47071d246945ad3ac42605b0`.
+  All 12 gates are true, R0-R6 overall/coverage rates are `0,1/6,...,1`,
+  every own-axis adjacent delta is `1`, prior-axis deltas are `0`, and final
+  access is false. This proves only frozen synthetic construct mechanics.
+- `AUTHORITATIVE_SELECTION_RESULT_HASH` remains `None` until the selection
+  artifact, regression test and research record are committed separately. No
+  final success path or final filesystem probe is authorized by an uncommitted
+  passing artifact.
 - The selection runner is explicit and side-effect-free by default. It verifies
   all inputs, runs train CV/all-train refit/calibration-fit transforms, caches
   selection logits/probabilities, searches only action/gate values, selects C4
@@ -624,6 +637,7 @@ CLI:
 | Phase-11 study receives final, Phase-10, alias or non-allowlisted input | Fixed pre-probe `risk_construct_study:path_not_allowlisted`; no `Path/stat/open/read/hash/decode` |
 | Phase-11 channel is disabled by ablation | Typed `observed=false`, `value=null`, `disabled_by_ablation`; never coerce to observed zero |
 | Phase-11 tracked runner is not explicitly enabled | Fixed aggregate disabled status; no partition read, condition output or write |
+| Phase-11 canonical selection artifact changes from hash `9eac42275bb89df1eda38155e5e99f2178e26a30042189df7c390429c4d58c2f` or replay signature `30392f929e48fe4dc3cd806a236b8acfd126a72a47071d246945ad3ac42605b0` | Selection evidence regression failure; do not pin or probe final |
 | Phase-11 selection result is not separately pinned | Fixed `risk_construct_final_study:selection_unpinned` before every final probe |
 | Expanded fixture generation/check runs | Exact tracked byte/hash parity and aggregate counts only; no policy/model/network call |
 | Expanded data structure validation attempts to call `participation.decide()` | Test failure; authoring and policy evaluation must remain separated by the freeze commit |
@@ -777,6 +791,13 @@ CLI:
 - `tests/test_participation_risk_construct_final_study.py` must prove the
   authoritative selection-result hash is unset and `selection_unpinned` occurs
   before every final path, filesystem, hash or decode probe.
+- `tests/test_participation_risk_construct_selection_result.py` must pin the
+  exact result bytes/hash/signature/source/protocol/manifest, all 12 gates,
+  partition counts, R0-R6 monotone rates, six own-axis/prior-axis contrasts,
+  bootstrap method/seeds/interval evidence, aggregate privacy and zero
+  normative/external/runtime/final counts. It must also prove the final owner
+  remains unpinned and fails before every probe; it must never rerun tracked
+  selection or read final.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

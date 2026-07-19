@@ -461,10 +461,14 @@ unknown；study owner 只允许 protocol/manifest/development/calibration/select
 路径，负责 R0–R6、配对指标、六个相邻 contrast、pair-preserving bootstrap、12 项 gate
 和 canonical replay；tracked 执行还会在读取研究输入前把 `source_commit` 精确绑定当前
 repository HEAD，并拒绝非预注册 contrast 拓扑或 bytes/hash/signature/status 不一致的结果。
-final owner 的 authoritative selection hash 仍为 `None`，会在任何 final 路径探测前返回
-`selection_unpinned`。当前只完成 reduced invented-data 测试和 development loader/schema
-检查，尚未运行 tracked development/calibration/selection，因此没有 selection 结果或
-final 授权。
+唯一一次 tracked development/calibration/selection 已从实现提交
+`8094b7d3afca736d6b8a83c8efc76eacfea14262` 完成：12 项门禁全通过，aggregate artifact
+SHA-256 为 `9eac42275bb89df1eda38155e5e99f2178e26a30042189df7c390429c4d58c2f`，replay
+signature 为 `30392f929e48fe4dc3cd806a236b8acfd126a72a47071d246945ad3ac42605b0`，final access
+仍为 false。该结果只证明冻结 synthetic counterfactual 的结构测量机械一致，不是人类
+伤害、概率校准或真实群泛化证据。final owner 的 authoritative selection hash 仍为
+`None`；必须先单独提交 selection evidence，当前仍在任何 final 路径探测前返回
+`selection_unpinned`。
 
 ### 有界反馈学习
 
@@ -834,12 +838,13 @@ development/calibration/selection allowlist；final 仍需在任何 filesystem p
 协议冻结提交为 `50997b7a1d2e6193cde032b38be34f7afb6ab710`；后续实现可从该锚点
 开始，但不得改变已经固定的公式、门禁或 final 边界。
 
-Phase-11C implementation 已完成但 tracked selection 仍待单独执行。实现严格区分
-disabled channel、observed zero 和 `requires_human_label`，只输出 aggregate count、
-六位 rate/interval、tier matrix、gate boolean 与 canonical hash。默认 CLI 为 disabled；
-只有显式 tracked runner 才会读取 calibration/selection 并可选地以 `0600` 同目录原子
-写出结果。当前 `AUTHORITATIVE_SELECTION_RESULT_HASH=None`，Phase-11 final 继续在任何
-filesystem probe 前 fail closed。
+Phase-11 tracked selection 已执行一次并通过。development/calibration/selection 的 R0–R6
+overall direction 与 coverage 都按 `0, 1/6, 2/6, …, 1` 递增；六个新轴各自带来
+`+1.000000` 的 own-axis accuracy，既有轴回归为零，R6 的六轴 direction、invariant 和
+coverage 均为 `1.000000`。这套整齐结果来自完全配平、单轴隔离的 synthetic benchmark，
+只能称为 construct mechanics pass。结果 artifact 尚待单独提交，因此
+`AUTHORITATIVE_SELECTION_RESULT_HASH=None`，Phase-11 final 继续在任何 filesystem probe
+前 fail closed。
 
 当前 fixture 包含 43 个虚构多人窗口，比较 Always Silent、Always Speak、
 冻结的 current heuristic 和 A0–A4。输出只有 aggregate precision/recall/F0.5、

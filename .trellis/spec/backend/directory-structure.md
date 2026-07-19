@@ -228,10 +228,18 @@ versioned previous tracked artifact/config contract.
   self-verifies result bytes/hash/signature/status and its gate owner rejects any
   non-preregistered contrast topology. Import and default CLI are inert. At the
   implementation boundary only reduced invented conditions and a development
-  structure load are allowed; tracked selection remains pending.
+  structure load were allowed. The later single tracked run from
+  `8094b7d3afca736d6b8a83c8efc76eacfea14262` passed all 12 frozen synthetic
+  construct gates; its aggregate artifact hash is
+  `9eac42275bb89df1eda38155e5e99f2178e26a30042189df7c390429c4d58c2f`
+  and replay signature is
+  `30392f929e48fe4dc3cd806a236b8acfd126a72a47071d246945ad3ac42605b0`.
+  This is construct-mechanics evidence only, not human-harm or probability
+  evidence.
 - `participation_risk_construct_final_study.py` remains an inert, separate final
   owner with `AUTHORITATIVE_SELECTION_RESULT_HASH=None`. It returns
-  `selection_unpinned` before probing any final or evidence path.
+  `selection_unpinned` before probing any final or evidence path until the
+  selection artifact is committed and pinned in a separate phase.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.
