@@ -82,9 +82,9 @@
       "feature_count": 75,
       "runner_implemented": true,
       "runner_default_side_effect": false,
-      "focused_tests": "24 passed",
+      "focused_tests": "26 passed",
       "broader_participation_safe_tests": "227 passed in 43.29s",
-      "repository_final_safe_tests": "1764 passed in 107.54s",
+      "repository_final_safe_tests": "1766 passed in 104.49s",
       "compile": "passed",
       "trellis_validation": "passed",
       "scoped_diff_check": "passed",
@@ -93,6 +93,18 @@
       "parameter_artifacts": 0,
       "selection_results": 0,
       "authoritative_parameter_hash": null
+    },
+    "phase10b_selection_attempt": {
+      "attempt_count": 1,
+      "source_commit": "79402e110e8e277fd8ff0956ee8ea6b225128fee",
+      "status": "failed_prewrite_reload_recompute_mismatch",
+      "exit_code": 2,
+      "failure": "probability_study:reload_recompute_mismatch",
+      "outputs_written": false,
+      "canonical_selection_result": false,
+      "corrected_implementation_commit": null,
+      "second_attempt_executed": false,
+      "final_accessed": false
     }
   }
 }

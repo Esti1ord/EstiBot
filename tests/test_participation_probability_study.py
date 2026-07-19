@@ -176,13 +176,36 @@ def test_final_evaluator_is_parameter_unpinned_before_any_final_path_access(monk
 def test_in_memory_runner_executes_full_orchestration_reloads_parameters_and_writes_only_explicit_paths(tmp_path, monkeypatch):
     data = _tiny_selection_data()
     bootstrap_calls = []
+    canonical_selection_calls = []
     original_bootstrap = pp.paired_bootstrap_interval
+    original_select = study.select_action_values
 
     def counted_bootstrap(*args, **kwargs):
         bootstrap_calls.append((kwargs["metric"], kwargs["hierarchical_sessions"]))
         return original_bootstrap(*args, **kwargs)
 
+    def inspect_canonical(prepared, pipeline, cache):
+        numeric_values = [
+            *pipeline.heads.normalizer.mean,
+            *pipeline.heads.normalizer.scale,
+            *(value for row in pipeline.heads.class_model.coefficients for value in row),
+            *pipeline.heads.class_model.intercepts,
+            *pipeline.heads.binary_model.coefficients,
+            pipeline.heads.binary_model.intercept,
+            *pipeline.heads.risk_model.coefficients,
+            pipeline.heads.risk_model.intercept,
+            pipeline.calibrators.class_temperature.log_temperature,
+            pipeline.calibrators.binary_class_platt.positive_slope,
+            pipeline.calibrators.binary_class_platt.intercept,
+            pipeline.calibrators.risk_platt.positive_slope,
+            pipeline.calibrators.risk_platt.intercept,
+        ]
+        assert all(value == round(value, pp.SERIALIZATION_ROUND_DIGITS) for value in numeric_values)
+        canonical_selection_calls.append(True)
+        return original_select(prepared, pipeline, cache)
+
     monkeypatch.setattr(pp, "paired_bootstrap_interval", counted_bootstrap)
+    monkeypatch.setattr(study, "select_action_values", inspect_canonical)
     run = study.run_selection(
         "a" * 40,
         data=data,
@@ -209,6 +232,7 @@ def test_in_memory_runner_executes_full_orchestration_reloads_parameters_and_wri
     assert "binary_coefficients" in parameter
     assert list(tmp_path.iterdir()) == []
     assert len(bootstrap_calls) == 60
+    assert canonical_selection_calls == [True]
 
     parameter_path = tmp_path / "parameters.json"
     result_path = tmp_path / "selection.json"
@@ -222,6 +246,7 @@ def test_in_memory_runner_executes_full_orchestration_reloads_parameters_and_wri
     assert parameter_path.read_bytes() == written.parameter_bytes
     assert result_path.read_bytes() == written.result_bytes
     assert len(bootstrap_calls) == 120
+    assert canonical_selection_calls == [True, True]
     assert not list(tmp_path.glob(".*.tmp"))
     assert oct(parameter_path.stat().st_mode & 0o777) == "0o600"
     with pytest.raises(study.StudyError, match="duplicate_output_path"):
@@ -232,6 +257,62 @@ def test_in_memory_runner_executes_full_orchestration_reloads_parameters_and_wri
             optimizer_overrides={"iterations": 2, "calibrator_iterations": 2},
             bootstrap_overrides={"samples": 1},
         )
+
+
+def test_replay_core_is_exact_excludes_bootstrap_and_reports_only_safe_first_difference():
+    values = pp.ActionValues()
+    report = {
+        "conditions": {"c7_full": {"action": {"precision": 1.0}}},
+        "selection_gates": {"minimum_coverage": True},
+        "selection_passed": True,
+        "bootstrap_intervals": {"ignored": {"lower": 0.1}},
+    }
+    changed_bootstrap = {**report, "bootstrap_intervals": {"ignored": {"lower": 0.9}}}
+    assert study.selection_signature(report, values, values) == study.selection_signature(changed_bootstrap, values, values)
+    left = study.selection_replay_core(report, values, values)
+    assert study.first_replay_difference(left, study.selection_replay_core(report, values, values)) is None
+
+    mutated = study.selection_replay_core(
+        {**report, "selection_gates": {"minimum_coverage": False}}, values, values
+    )
+    difference = study.first_replay_difference(left, mutated)
+    assert difference["path"].startswith("selection_core.key_")
+    assert "report" not in difference["path"]
+    assert "selection_gates" not in difference["path"]
+    assert "minimum_coverage" not in difference["path"]
+    assert set(difference) == {"path", "left_sha256", "right_sha256"}
+    assert all(len(difference[key]) == 64 for key in ("left_sha256", "right_sha256"))
+
+
+def test_near_round_boundary_pipeline_is_canonicalized_before_selection_evidence():
+    data = _tiny_selection_data()
+    width = len(pp.FEATURE_ORDER)
+    first_row = (0.1234567890126,) + (0.0,) * (width - 1)
+    heads = pp.FittedHeads(
+        normalizer=pp.Normalizer((0.0000000000016,) + (0.0,) * (width - 1), (1.0000000000006,) * width),
+        class_model=pp.MultinomialModel((first_row, (0.0,) * width, (0.0,) * width), (0.1234567890126, 0.0, 0.0)),
+        binary_model=pp.BinaryModel(first_row, 0.1234567890126),
+        risk_model=pp.BinaryModel(first_row, -0.1234567890126),
+        selected_l2=0.1000000000006,
+    )
+    calibrators = study.FittedCalibrators(
+        pp.TemperatureCalibrator(0.1234567890126),
+        pp.PlattCalibrator(1.1234567890126, 0.1234567890126),
+        pp.PlattCalibrator(0.9234567890126, -0.1234567890126),
+    )
+    pipeline = study.Pipeline(
+        pp.CrossValidationResult(0.1, ((0.1, 1.0),), (((0.0,) * width),)),
+        heads,
+        calibrators,
+        {"not": "canonical"},
+    )
+    canonical = study.canonicalize_pipeline(data, pipeline)
+    assert canonical.heads.class_model.coefficients[0][0] == 0.123456789013
+    assert canonical.heads.class_model.intercepts[0] == 0.123456789013
+    assert canonical.heads.normalizer.mean[0] == 0.000000000002
+    assert canonical.heads.normalizer.scale[0] == 1.000000000001
+    assert canonical.calibrators.class_temperature.log_temperature == 0.123456789013
+    assert canonical.calibration_evidence != {"not": "canonical"}
 
 
 def test_cli_is_disabled_without_explicit_execute_and_gate_failure_returns_nonzero(monkeypatch, capsys):

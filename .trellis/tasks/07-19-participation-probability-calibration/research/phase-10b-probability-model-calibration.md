@@ -121,7 +121,7 @@ Focused command:
   tests/test_participation_probability_phase10b_protocol.py
 ```
 
-Current focused result: `24 passed`. It covers exact features and forbidden
+Current focused result after the serialization replay fix: `26 passed`. It covers exact features and forbidden
 sources, immutable/simplex/N-A contracts, stable numeric extremes, optimizers,
 fold-local normalization, all-train refit, temperature/Platt transforms, exact
 C0/C1, all eight conditions, metrics/ties/N-A, risk-coverage, 82,944/9 grid
@@ -139,22 +139,54 @@ and nonzero gate-failure exit. The tracked path also rejects a caller-supplied
 `source_commit` that is not the current repository HEAD before preparing tracked
 data. These tests do not invoke the tracked runner.
 
-The broader participation-safe suite passed `227 tests in 43.29s`. The
-repository-wide final-safe suite passed `1764 tests in 107.54s`; it explicitly
+The earlier broader participation-safe suite passed `227 tests in 43.29s`. After
+the strict serialization replay fix, the repository-wide final-safe suite passed
+`1766 tests in 104.49s`; it explicitly
 excluded only the three
 participation tests whose purpose is to open frozen final artifacts. This was
 required by the implementation-step no-final-access boundary, not used to hide a
 failure. Compilation of the new modules/tests passed. Trellis and scoped diff
 validation also passed.
 
-The implementation commit is pending the main session. Per the amendment, no
-tracked model fitting, CV selection, calibration, action selection or artifact
-generation may occur until that exact commit is available for parameter
-`source_commit`.
+The corrected implementation commit is pending the main session. The earlier
+candidate source commit is superseded and must not be used for the next run.
+
+## First tracked attempt: retained pre-write failure
+
+The first explicit tracked attempt used source commit
+`79402e110e8e277fd8ff0956ee8ea6b225128fee`. It completed fitting and reached
+the post-selection serialization replay check, then exited `2` with fixed failure
+`probability_study:reload_recompute_mismatch`. Parameter and selection-result
+outputs were absent, and final access remained false. Because replay validation
+failed before writing, this attempt is not selection evidence and none of its
+model, calibration, condition or gate values are retained as canonical results.
+
+Diagnosis found that the runner selected and evaluated with the unrounded fitted
+pipeline, then serialized parameters to 12 digits and required an exact aggregate
+hash match from the reloaded pipeline. Tiny numeric changes from serialization
+could therefore invalidate replay even when the semantic action/gate state was
+unchanged. CV and calibration evidence were already outside the replay signature;
+bootstrap was excluded; and separate C7/C4 selected values were present.
+
+The fix canonicalizes and reloads normalizer, class/binary/risk models and all
+calibrators to the exact 12-digit artifact representation immediately after fit
+and before any selection cache or action grid. Calibration-fit evidence is
+recomputed from this canonical pipeline. Selection, conditions, gates,
+diagnostics and bootstrap then use only canonical values. Final artifact reload
+must match the parameter-replay core exactly, including eight conditions, gates,
+risk coverage, diagnostics and separate C7/C4 selected values; bootstrap and
+training/CV/calibration evidence remain outside that core. Any future mismatch
+reports only a content-free first-difference path made from hashed key segments
+and the left/right aggregate SHA-256 values.
+
+Near-round-boundary and in-memory orchestration tests prove that selection sees
+only 12-digit canonical parameters and that exact replay succeeds. No numeric
+tolerance was introduced. A second tracked attempt was not run; it must wait for
+the corrected implementation commit and main-session review.
 
 ## Selection evidence placeholder
 
-Selection has not run. The following remain intentionally unavailable:
+No valid selection result exists. The following remain intentionally unavailable:
 
 - selected L2 and five-fold CV metrics;
 - all-train coefficients and normalization;
@@ -168,7 +200,7 @@ No negative or positive calibration conclusion is drawn from unit tests.
 
 ## Next gate and known limitations
 
-After the implementation commit, the next step may run the exact tracked
+After the corrected implementation commit, the next step may run the exact tracked
 train/calibration-fit/selection workflow once, using that commit as parameter
 `source_commit`. It must retain passing or failing gates without modifying the
 benchmark, amendment, features, grids or gates. The 12-digit artifact must be

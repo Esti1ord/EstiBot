@@ -339,6 +339,31 @@ def _binary_probability_metrics(values: Sequence[float], labels: Sequence[int]) 
     }
 
 
+def _calibration_evidence(data: SelectionData, heads: probability.FittedHeads, calibrators: FittedCalibrators) -> dict[str, object]:
+    calibration_vectors = [heads.normalizer.transform(item.example.features) for item in data.calibration_fit]
+    class_logits = [probability.class_logits(heads.class_model, vector) for vector in calibration_vectors]
+    binary_logits = [probability.binary_logit(heads.binary_model, vector) for vector in calibration_vectors]
+    risk_logits = [probability.binary_logit(heads.risk_model, vector) for vector in calibration_vectors]
+    class_labels = [item.example.class_index for item in data.calibration_fit]
+    speak_labels = [int(label == 0) for label in class_labels]
+    risk_labels = [item.example.high_risk for item in data.calibration_fit]
+    raw_class = [probability.stable_softmax(row) for row in class_logits]
+    calibrated_class = [probability.apply_temperature(row, calibrators.class_temperature) for row in class_logits]
+    raw_binary = [probability.stable_sigmoid(value) for value in binary_logits]
+    calibrated_binary = [probability.apply_platt(value, calibrators.binary_class_platt) for value in binary_logits]
+    raw_risk = [probability.stable_sigmoid(value) for value in risk_logits]
+    calibrated_risk = [probability.apply_platt(value, calibrators.risk_platt) for value in risk_logits]
+    indices = [item.example.manifest_index for item in data.calibration_fit]
+    return {
+        "class_before": probability.probability_metrics(raw_class, None, class_labels, risk_labels, indices)["class"],
+        "class_after": probability.probability_metrics(calibrated_class, None, class_labels, risk_labels, indices)["class"],
+        "binary_before": _binary_probability_metrics(raw_binary, speak_labels),
+        "binary_after": _binary_probability_metrics(calibrated_binary, speak_labels),
+        "risk_before": probability.probability_metrics(None, raw_risk, class_labels, risk_labels, indices)["risk"],
+        "risk_after": probability.probability_metrics(None, calibrated_risk, class_labels, risk_labels, indices)["risk"],
+    }
+
+
 def fit_pipeline(data: SelectionData, *, optimizer_overrides: Mapping[str, object] | None = None) -> Pipeline:
     model_boundary = data.manifest["model_boundary"]
     optimizer = dict(model_boundary["optimizer"])
@@ -387,22 +412,46 @@ def fit_pipeline(data: SelectionData, *, optimizer_overrides: Mapping[str, objec
             iterations=int(binary_calibrator["iterations"]),
         ),
     )
-    raw_class = [probability.stable_softmax(row) for row in class_logits]
-    calibrated_class = [probability.apply_temperature(row, calibrators.class_temperature) for row in class_logits]
-    raw_binary = [probability.stable_sigmoid(value) for value in binary_logits]
-    calibrated_binary = [probability.apply_platt(value, calibrators.binary_class_platt) for value in binary_logits]
-    raw_risk = [probability.stable_sigmoid(value) for value in risk_logits]
-    calibrated_risk = [probability.apply_platt(value, calibrators.risk_platt) for value in risk_logits]
-    indices = [item.example.manifest_index for item in data.calibration_fit]
-    calibration_evidence = {
-        "class_before": probability.probability_metrics(raw_class, None, class_labels, risk_labels, indices)["class"],
-        "class_after": probability.probability_metrics(calibrated_class, None, class_labels, risk_labels, indices)["class"],
-        "binary_before": _binary_probability_metrics(raw_binary, speak_labels),
-        "binary_after": _binary_probability_metrics(calibrated_binary, speak_labels),
-        "risk_before": probability.probability_metrics(None, raw_risk, class_labels, risk_labels, indices)["risk"],
-        "risk_after": probability.probability_metrics(None, calibrated_risk, class_labels, risk_labels, indices)["risk"],
-    }
-    return Pipeline(cv, heads, calibrators, calibration_evidence)
+    return Pipeline(cv, heads, calibrators, _calibration_evidence(data, heads, calibrators))
+
+
+def _round_parameter(value: float) -> float:
+    return round(float(value), probability.SERIALIZATION_ROUND_DIGITS)
+
+
+def canonicalize_pipeline(data: SelectionData, pipeline: Pipeline) -> Pipeline:
+    """Reload the exact 12-digit model state before any selection computation."""
+    heads = probability.FittedHeads(
+        normalizer=probability.Normalizer(
+            tuple(_round_parameter(value) for value in pipeline.heads.normalizer.mean),
+            tuple(_round_parameter(value) for value in pipeline.heads.normalizer.scale),
+        ),
+        class_model=probability.MultinomialModel(
+            tuple(tuple(_round_parameter(value) for value in row) for row in pipeline.heads.class_model.coefficients),
+            tuple(_round_parameter(value) for value in pipeline.heads.class_model.intercepts),
+        ),
+        binary_model=probability.BinaryModel(
+            tuple(_round_parameter(value) for value in pipeline.heads.binary_model.coefficients),
+            _round_parameter(pipeline.heads.binary_model.intercept),
+        ),
+        risk_model=probability.BinaryModel(
+            tuple(_round_parameter(value) for value in pipeline.heads.risk_model.coefficients),
+            _round_parameter(pipeline.heads.risk_model.intercept),
+        ),
+        selected_l2=_round_parameter(pipeline.heads.selected_l2),
+    )
+    calibrators = FittedCalibrators(
+        probability.TemperatureCalibrator(_round_parameter(pipeline.calibrators.class_temperature.log_temperature)),
+        probability.PlattCalibrator(
+            _round_parameter(pipeline.calibrators.binary_class_platt.positive_slope),
+            _round_parameter(pipeline.calibrators.binary_class_platt.intercept),
+        ),
+        probability.PlattCalibrator(
+            _round_parameter(pipeline.calibrators.risk_platt.positive_slope),
+            _round_parameter(pipeline.calibrators.risk_platt.intercept),
+        ),
+    )
+    return Pipeline(pipeline.cv, heads, calibrators, _calibration_evidence(data, heads, calibrators))
 
 
 @dataclass(frozen=True, slots=True)
@@ -741,11 +790,11 @@ def _artifact_components(payload: Mapping[str, object]) -> tuple[probability.Fit
     return heads, calibrators, values
 
 
-def selection_signature(
+def selection_replay_core(
     report: Mapping[str, object],
     c7_values: probability.ActionValues,
     c4_values: probability.ActionValues,
-) -> str:
+) -> dict[str, object]:
     core_report = {key: value for key, value in report.items() if key != "bootstrap_intervals"}
     c7_fields = (
         "ambiguity_floor", "confidence_gap", "risk_cap", "high_risk_override_floor",
@@ -756,12 +805,70 @@ def selection_signature(
         "risk_cap", "high_risk_override_floor", "override_utility", "lambda_risk",
         "fixed_cost", "binary_speak_floor", "binary_non_speak_floor",
     )
-    payload = {
+    return {
         "report": core_report,
         "c7_action_values": {name: getattr(c7_values, name) for name in c7_fields},
         "c4_action_values": {name: getattr(c4_values, name) for name in c4_fields},
     }
-    return hashlib.sha256(json.dumps(_public(payload), ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest()
+
+
+def _aggregate_hash(value: object) -> str:
+    return hashlib.sha256(
+        json.dumps(_public(value), ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")
+    ).hexdigest()
+
+
+def _safe_replay_key(value: object) -> str:
+    """Represent a mapping key without exposing its text in mismatch output."""
+    return "key_" + hashlib.sha256(str(value).encode("utf-8", errors="replace")).hexdigest()[:12]
+
+
+def first_replay_difference(
+    left: object,
+    right: object,
+    *,
+    path: str = "selection_core",
+) -> dict[str, str] | None:
+    """Return only a content-safe aggregate path and hashes for the first mismatch."""
+    if type(left) is probability.NotAvailable and type(right) is probability.NotAvailable:
+        if left.reason == right.reason:
+            return None
+    elif is_dataclass(left) and is_dataclass(right) and type(left) is type(right):
+        return first_replay_difference(
+            {item.name: getattr(left, item.name) for item in fields(left)},
+            {item.name: getattr(right, item.name) for item in fields(right)},
+            path=path,
+        )
+    elif isinstance(left, Mapping) and isinstance(right, Mapping):
+        left_keys, right_keys = set(left), set(right)
+        if left_keys == right_keys:
+            for key in sorted(left_keys, key=str):
+                difference = first_replay_difference(
+                    left[key], right[key], path=f"{path}.{_safe_replay_key(key)}"
+                )
+                if difference is not None:
+                    return difference
+            return None
+    elif isinstance(left, (tuple, list)) and isinstance(right, (tuple, list)):
+        if len(left) == len(right):
+            for index, (left_item, right_item) in enumerate(zip(left, right)):
+                difference = first_replay_difference(
+                    left_item, right_item, path=f"{path}[{index}]"
+                )
+                if difference is not None:
+                    return difference
+            return None
+    elif left == right:
+        return None
+    return {"path": path, "left_sha256": _aggregate_hash(left), "right_sha256": _aggregate_hash(right)}
+
+
+def selection_signature(
+    report: Mapping[str, object],
+    c7_values: probability.ActionValues,
+    c4_values: probability.ActionValues,
+) -> str:
+    return _aggregate_hash(selection_replay_core(report, c7_values, c4_values))
 
 
 @dataclass(frozen=True, slots=True)
@@ -894,7 +1001,8 @@ def run_selection(
         if _output_path(output_paths.parameter) == _output_path(output_paths.result):
             raise _failure("duplicate_output_path")
     prepared = prepare_selection_data() if data is None else data
-    pipeline = fit_pipeline(prepared, optimizer_overrides=optimizer_overrides)
+    fitted_pipeline = fit_pipeline(prepared, optimizer_overrides=optimizer_overrides)
+    pipeline = canonicalize_pipeline(prepared, fitted_pipeline)
     cache = build_selection_cache(prepared.selection, pipeline)
     c7_values, c4_values, selection_search = select_action_values(prepared, pipeline, cache)
     report = evaluate_selected(prepared, pipeline, cache, c7_values, c4_values, bootstrap_overrides=bootstrap_overrides)
@@ -909,10 +1017,17 @@ def run_selection(
         bootstrap_overrides=bootstrap_overrides,
         include_bootstrap=False,
     )
-    original_signature = selection_signature(report, c7_values, c4_values)
-    reloaded_signature = selection_signature(reloaded_report, reloaded_values, reloaded_values)
-    if original_signature != reloaded_signature:
-        raise _failure("reload_recompute_mismatch")
+    original_core = selection_replay_core(report, c7_values, c4_values)
+    reloaded_core = selection_replay_core(reloaded_report, reloaded_values, reloaded_values)
+    difference = first_replay_difference(original_core, reloaded_core)
+    if difference is not None:
+        raise _failure(
+            "reload_recompute_mismatch:"
+            f"{difference['path']}:{difference['left_sha256']}:{difference['right_sha256']}"
+        )
+    reloaded_signature = _aggregate_hash(reloaded_core)
+    canonical_report = dict(reloaded_report)
+    canonical_report["bootstrap_intervals"] = report["bootstrap_intervals"]
     parameter_hash = hashlib.sha256(parameter_bytes).hexdigest()
     result = {
         "schema_version": 1,
@@ -923,7 +1038,7 @@ def run_selection(
         "manifest_sha256": MANIFEST_SHA256,
         "amendment_sha256": AMENDMENT_SHA256,
         "parameter_sha256": parameter_hash,
-        "selection_signature": original_signature,
+        "selection_signature": reloaded_signature,
         "training_cv": {
             "selected_l2": pipeline.cv.selected_l2,
             "combined_nll_by_l2": pipeline.cv.combined_nll_by_l2,
@@ -948,7 +1063,7 @@ def run_selection(
             },
             "parameter_merged": c4_values,
         },
-        **report,
+        **canonical_report,
         "reload_recompute_verified": True,
         "selection_executed": True,
         "final_accessed": False,
@@ -957,7 +1072,7 @@ def run_selection(
     result_bytes = (json.dumps(_public(result), ensure_ascii=False, sort_keys=True, indent=2, allow_nan=False) + "\n").encode("utf-8")
     if output_paths is not None:
         _write_outputs_atomic(output_paths, parameter_bytes, result_bytes)
-    return SelectionRun(parameter_bytes, result_bytes, parameter_hash, original_signature, bool(report["selection_passed"]))
+    return SelectionRun(parameter_bytes, result_bytes, parameter_hash, reloaded_signature, bool(canonical_report["selection_passed"]))
 
 
 def main(argv: Sequence[str] | None = None) -> int:
