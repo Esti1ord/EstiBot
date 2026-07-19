@@ -24,6 +24,7 @@
     ".trellis/tasks/07-20-participation-study-power-simulation/prd.md",
     ".trellis/tasks/07-20-participation-study-power-simulation/research/phase-14a-cluster-power-simulation-protocol.md",
     ".trellis/tasks/07-20-participation-study-power-simulation/research/phase-14b-offline-power-simulator-implementation.md",
+    ".trellis/tasks/07-20-participation-study-power-simulation/research/phase-14c-tracked-power-rehearsal-protocol.md",
     "docs/calibrated-group-chat-participation-research-protocol.md",
     ".trellis/tasks/archive/2026-07/07-20-human-annotation-ethics-governance/research/phase-13f-completion-audit.md",
     ".trellis/tasks/archive/2026-07/07-20-human-annotation-ethics-governance/research/phase-13g-paper-innovation-dossier.md",
@@ -53,6 +54,10 @@
     "phase14b_independent_check_fix_count": 4,
     "phase14b_canonical_cli_authorized": false,
     "phase14b_repository_test_count": 2042,
-    "phase14b_repository_tests_passed": true
+    "phase14b_repository_tests_passed": true,
+    "phase14b_implementation_commit": "e197963b9e471cc70779c1d6f89eafb831b53868",
+    "phase14c_protocol_frozen": false,
+    "phase14c_tracked_rehearsal_executed": false,
+    "phase14c_result_artifact_absent": true
   }
 }
