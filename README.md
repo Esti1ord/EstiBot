@@ -93,6 +93,7 @@ qq-hermes/
 │   ├── participation_risk_construct_final_study.py # hash-gated Phase-11 final evaluator
 │   ├── human_participation_annotation.py # Phase-12 offline annotation contracts/metrics
 │   ├── human_participation_annotation_study.py # mechanical-only aggregate rehearsal
+│   ├── human_participation_annotation_rehearsal.py # Phase-12C M0-M4 directional rehearsal
 │   ├── prompt_envelope.py            # typed provider-neutral prompt/message IR
 │   ├── prompt_service.py             # legacy/envelope/social_v2 prompt compiler
 │   ├── prompt_rollout.py             # immutable rollout policy/stage/sticky assignment
@@ -499,6 +500,17 @@ checksummed aggregate，
 human result、没有 study execution，也没有 runtime/search/model/QQ 接入；伦理、opt-in、
 退出删除、标注者保护和独立审批完成前，不得把 mechanical gate rehearsal 称为人类证据。
 
+`human_participation_annotation_rehearsal.py` 进一步实现 Phase-12C 冻结的五条件机械消融：
+同一套 24 evaluation units、6 qualification units、6 groups、12 nested sessions 和 3 位
+虚构 annotators 上，依次比较 unanimous、相邻分歧、反向极端分歧、`12/72` typed missing
+以及 qualification exclusion。M4 使用独立 mechanical eligibility view 演练 `48/72`
+completion 和每单元最少 2 人的失败门禁；普通 `AnnotationBundle` 仍严格拒绝少于 3 名有效
+评分者。五条件共享 500 次完整群/嵌套会话 draws 与协议冻结的两组 seeds，总报告只保留
+aggregate metrics 和 8 个方向门禁。tracked CLI 默认关闭、先绑定 source HEAD、且只能写入
+冻结的 `0600` result path。当前只完成实现与 in-memory tests，尚未执行 tracked rehearsal，
+结果 artifact 不存在，`human_evidence_available=false`。公开的内存 compose 不能设置 tracked
+标记；overall replay 会用 canonical owners 重新派生五条件完整证据，拒绝同步重签后的数值漂移。
+
 ### 有界反馈学习
 
 机器人发送成功后会保存一份短期内部 trace，只记录这次实际用了哪些抽象群风格、用户偏好、会话节奏档位，以及自然度 guard 是否重试；不会保存聊天、回复、昵称、话题、URL、prompt、QQ 号或搜索内容。后续只有明确关联到这条回复的赞同、纠正、偏好拒绝、撤回、管理员操作，或同一特征反复触发自然度修复，才会形成反馈。笑声、简单追问、沉默和群里继续聊天都只算弱信号，不能单独把某种风格学进去。
@@ -889,6 +901,11 @@ mechanical manifest 中；即使全部通过，输出仍固定
 这里的 replay signature 是无密钥 SHA-256 完整性校验，不是来源认证；未来任何 tracked
 真人结果仍必须在独立提交或受控登记中外部锚定完整 result hash，不能只信任 artifact 内部
 可重新计算的 digest。
+
+Phase-12C 的 M0～M4 deterministic rehearsal owner 也已实现，但 tracked run 尚未开放执行。
+实现期纯内存测试证明工具能区分相邻/极端 ordinal disagreement、typed missing 与资格排除，
+同时保持 privacy、exact replay、zero-call 和 human-evidence false。该结果只验证机械敏感性；
+不能说明真人能够理解 ontology、真实评分者会达成一致或 structural index 具有人类构念效度。
 
 当前 fixture 包含 43 个虚构多人窗口，比较 Always Silent、Always Speak、
 冻结的 current heuristic 和 A0–A4。输出只有 aggregate precision/recall/F0.5、

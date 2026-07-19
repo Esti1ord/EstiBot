@@ -222,6 +222,11 @@ tracked synthetic candidate window
        complete-group and group-nested-session bootstrap; unit+rater labels atomic
        canonical SHA-256 checksummed aggregate + exact-schema self-check + optional 0600 atomic output
        CLI rejects --execute before all input/output probes; no human-study path
+  -> human_participation_annotation_rehearsal.py
+       deterministic 24-unit/6-group/12-session/3-annotator topology
+       M0 unanimous -> M1 adjacent -> M2 reverse -> M3 typed missing -> M4 qualification exclusion
+       reuses Phase-12B metrics/bootstrap/gates through a mechanical-only eligibility view
+       exact re-derived nested evidence + cross gates + source-HEAD/fixed-output tracked runner, still unexecuted
 ```
 
 This is an offline-only research lane. `runtime.py` does not import it, and it
@@ -345,6 +350,20 @@ consistency, not provenance; a future tracked human result requires an externall
 pinned complete result hash. No tracked human result exists, and runtime imports
 neither owner.
 
+Phase-12C adds `human_participation_annotation_rehearsal.py` without creating a
+second metric implementation. It deterministically constructs the exact five
+invented perturbation conditions and delegates every per-condition metric,
+bootstrap interval, pilot-gate aggregate, canonical check and private write to
+the Phase-12B owners. A separate mechanical eligibility view can represent M4's
+post-exclusion two-rater failure while the normal `AnnotationBundle` continues
+to reject fewer than three eligible raters. The overall owner revalidates each
+nested result and computes eight frozen directional gates. Its tracked path is
+default-disabled, source-HEAD-bound and fixed to one aggregate fixture; no
+tracked rehearsal result or human evidence exists at the implementation boundary.
+Public in-memory composition cannot claim tracked execution, and overall replay
+compares the complete nested results with canonical re-derived evidence rather
+than accepting a merely directionally consistent re-sign.
+
 ## 4. Search graph and trust boundary
 
 ```text
@@ -406,6 +425,8 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Human participation annotation contracts | `human_participation_annotation.py` | immutable external labels and self-report isolation, opaque-token/partition/qualification/exclusion validation, ordinal agreement/QWK metrics; no majority gold |
 | Phase-12B mechanical study tooling | `human_participation_annotation_study.py` | invented in-memory rehearsal only, complete-group/nested-session bootstrap, canonical private aggregate, disabled pre-probe CLI; no tracked human result |
 | Phase-12B implementation record | task-local `phase-12b-offline-annotation-tooling-implementation.md` | construct boundary, math, implementation, tests, privacy/rollback and explicit human-study authorization gate |
+| Phase-12C directional rehearsal owner | `human_participation_annotation_rehearsal.py` | exact M0-M4 invented topology/perturbations, nested Phase-12B aggregates, eight cross-condition gates, source-HEAD/fixed-output CLI; tracked result absent |
+| Phase-12D implementation record | task-local `phase-12d-mechanical-rehearsal-implementation.md` | eligibility-view boundary, exact condition data, implementation-time metrics, tests, privacy, rollback and one-run gate |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |

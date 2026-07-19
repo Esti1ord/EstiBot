@@ -115,6 +115,116 @@ class BootstrapDraws:
 
 
 @dataclass(frozen=True, slots=True)
+class MechanicalEligibilityView:
+    """Mechanical-only eligibility audit layered over a valid base bundle.
+
+    ``AnnotationBundle`` continues to reject fewer than three eligible raters.
+    This separate view exists only so a preregistered invented rehearsal can
+    prove that completion and minimum-rater gates fail after an exclusion.  It
+    never relaxes the bundle contract used for future human-label exports.
+    """
+
+    bundle: annotation.AnnotationBundle
+    qualification_audits: tuple[annotation.QualificationAudit, ...]
+    exclusion_audits: tuple[annotation.ExclusionAudit, ...]
+
+    def __post_init__(self) -> None:
+        bundle = _require_mechanical_bundle(self.bundle)
+        if (
+            type(self.qualification_audits) is not tuple
+            or any(
+                type(item) is not annotation.QualificationAudit
+                for item in self.qualification_audits
+            )
+            or type(self.exclusion_audits) is not tuple
+            or any(
+                type(item) is not annotation.ExclusionAudit
+                for item in self.exclusion_audits
+            )
+        ):
+            raise _failure("eligibility_view_contract")
+        try:
+            for item in self.qualification_audits:
+                item.__post_init__()
+            for item in self.exclusion_audits:
+                item.__post_init__()
+        except annotation.AnnotationError:
+            raise
+        except Exception as exc:
+            raise _failure("eligibility_view_contract") from exc
+
+        annotators = {item.annotator_token for item in bundle.annotations}
+        qualification = {item.annotator_token: item for item in self.qualification_audits}
+        exclusions = {item.annotator_token: item for item in self.exclusion_audits}
+        base_qualification = {
+            item.annotator_token: item for item in bundle.qualification_audits
+        }
+        base_exclusions = {
+            item.annotator_token: item for item in bundle.exclusion_audits
+        }
+        if (
+            len(qualification) != len(self.qualification_audits)
+            or len(exclusions) != len(self.exclusion_audits)
+            or set(qualification) != annotators
+            or set(exclusions) != annotators
+        ):
+            raise _failure("eligibility_view_population")
+        allowed = set(bundle.exclusion_rules.allowed_reasons)
+        for annotator_token in sorted(annotators):
+            qualification_audit = qualification[annotator_token]
+            exclusion_audit = exclusions[annotator_token]
+            original_qualification = base_qualification[annotator_token]
+            original_exclusion = base_exclusions[annotator_token]
+            if (
+                qualification_audit.annotator_token
+                != original_qualification.annotator_token
+                or qualification_audit.invented_unit_count
+                != original_qualification.invented_unit_count
+                or qualification_audit.attention_check_count
+                != original_qualification.attention_check_count
+                or qualification_audit.mechanical_test_only
+                is not original_qualification.mechanical_test_only
+                or (not original_qualification.passed and qualification_audit.passed)
+                or (original_exclusion.excluded and not exclusion_audit.excluded)
+                or not set(original_exclusion.reasons).issubset(exclusion_audit.reasons)
+            ):
+                raise _failure("eligibility_view_override")
+            if not set(exclusion_audit.reasons).issubset(allowed):
+                raise _failure("eligibility_view_exclusion_rule")
+            qualification_reason = (
+                annotation.ExclusionReason.QUALIFICATION_NOT_PASSED
+                in exclusion_audit.reasons
+            )
+            if qualification_audit.passed:
+                if qualification_reason:
+                    raise _failure("eligibility_view_qualification")
+            elif not exclusion_audit.excluded or not qualification_reason:
+                raise _failure("eligibility_view_qualification")
+
+
+def mechanical_eligibility_view(
+    bundle: annotation.AnnotationBundle,
+    *,
+    qualification_audits: tuple[annotation.QualificationAudit, ...] | None = None,
+    exclusion_audits: tuple[annotation.ExclusionAudit, ...] | None = None,
+) -> MechanicalEligibilityView:
+    """Build an exact mechanical view without weakening ``AnnotationBundle``."""
+
+    bundle = _require_mechanical_bundle(bundle)
+    return MechanicalEligibilityView(
+        bundle=bundle,
+        qualification_audits=(
+            bundle.qualification_audits
+            if qualification_audits is None
+            else qualification_audits
+        ),
+        exclusion_audits=(
+            bundle.exclusion_audits if exclusion_audits is None else exclusion_audits
+        ),
+    )
+
+
+@dataclass(frozen=True, slots=True)
 class IntervalValue:
     status: annotation.MetricStatus
     lower: float | None
@@ -175,6 +285,91 @@ def _require_mechanical_bundle(bundle: object) -> annotation.AnnotationBundle:
     except Exception as exc:
         raise _failure("input_contract") from exc
     return bundle
+
+
+def _require_mechanical_view(value: object) -> MechanicalEligibilityView:
+    if type(value) is not MechanicalEligibilityView:
+        raise _failure("eligibility_view_type")
+    try:
+        value.__post_init__()
+    except (AnnotationStudyError, annotation.AnnotationError):
+        raise
+    except Exception as exc:
+        raise _failure("eligibility_view_contract") from exc
+    return value
+
+
+def _view_excluded_tokens(view: MechanicalEligibilityView) -> frozenset[str]:
+    return frozenset(
+        item.annotator_token for item in view.exclusion_audits if item.excluded
+    )
+
+
+def mechanical_ordinal_rows(
+    view: MechanicalEligibilityView,
+) -> tuple[tuple[str, str, int | None], ...]:
+    """Return eligible primary rows for an invented eligibility view."""
+
+    view = _require_mechanical_view(view)
+    excluded = _view_excluded_tokens(view)
+    evaluation_tokens = {
+        unit.unit_token for unit in _evaluation_units(view.bundle)
+    }
+    return tuple(
+        (
+            item.unit_token,
+            item.annotator_token,
+            (
+                item.structural_interruption_pressure.value
+                if type(item.structural_interruption_pressure.value) is int
+                else None
+            ),
+        )
+        for item in view.bundle.annotations
+        if item.unit_token in evaluation_tokens
+        and item.annotator_token not in excluded
+    )
+
+
+def audit_mechanical_eligibility_view(
+    view: MechanicalEligibilityView,
+) -> annotation.BundleAudit:
+    """Audit exclusions while retaining every invented raw submission."""
+
+    view = _require_mechanical_view(view)
+    bundle = view.bundle
+    excluded = _view_excluded_tokens(view)
+    units = _evaluation_units(bundle)
+    evaluation_tokens = {unit.unit_token for unit in units}
+    relevant = tuple(
+        item for item in bundle.annotations if item.unit_token in evaluation_tokens
+    )
+    eligible = tuple(item for item in relevant if item.annotator_token not in excluded)
+    per_unit = {
+        unit.unit_token: len(
+            {
+                item.annotator_token
+                for item in eligible
+                if item.unit_token == unit.unit_token
+            }
+        )
+        for unit in units
+    }
+    minimum = min(per_unit.values()) if per_unit else 0
+    if units and minimum < 2:
+        raise _failure("eligibility_view_minimum_raters")
+    return annotation.BundleAudit(
+        unit_count=len(bundle.manifest.units),
+        evaluation_unit_count=len(units),
+        qualification_unit_count=len(bundle.manifest.units) - len(units),
+        submitted_annotation_count=len(relevant),
+        eligible_annotation_count=len(eligible),
+        excluded_annotation_count=len(relevant) - len(eligible),
+        annotator_count=len({item.annotator_token for item in relevant}),
+        eligible_annotator_count=len({item.annotator_token for item in eligible}),
+        minimum_eligible_raters_per_evaluation_unit=minimum,
+        participant_self_report_fabrication_count=0,
+    )
 
 
 def build_bootstrap_draws(
@@ -287,6 +482,19 @@ def _unit_rows(
     return tuple(tuple(by_unit[unit.unit_token]) for unit in units)
 
 
+def _view_unit_rows(
+    view: MechanicalEligibilityView,
+) -> tuple[tuple[tuple[str, str, int | None], ...], ...]:
+    view = _require_mechanical_view(view)
+    units = _evaluation_units(view.bundle)
+    by_unit: dict[str, list[tuple[str, str, int | None]]] = {
+        unit.unit_token: [] for unit in units
+    }
+    for row in mechanical_ordinal_rows(view):
+        by_unit[row[0]].append(row)
+    return tuple(tuple(by_unit[unit.unit_token]) for unit in units)
+
+
 def _sample_rows(
     unit_rows: Sequence[Sequence[tuple[str, str, int | None]]],
     draw: Sequence[int],
@@ -309,12 +517,46 @@ def bootstrap_intervals(
     confidence_level: float,
 ) -> dict[str, dict[str, IntervalValue]]:
     bundle = _require_mechanical_bundle(bundle)
+    return _bootstrap_intervals_from_unit_rows(
+        _unit_rows(bundle),
+        draws,
+        confidence_level=confidence_level,
+    )
+
+
+def bootstrap_intervals_for_view(
+    view: MechanicalEligibilityView,
+    draws: BootstrapDraws,
+    *,
+    confidence_level: float,
+) -> dict[str, dict[str, IntervalValue]]:
+    """Reuse the Phase-12B bootstrap math after mechanical exclusions."""
+
+    view = _require_mechanical_view(view)
+    return _bootstrap_intervals_from_unit_rows(
+        _view_unit_rows(view),
+        draws,
+        confidence_level=confidence_level,
+    )
+
+
+def _bootstrap_intervals_from_unit_rows(
+    unit_rows: Sequence[Sequence[tuple[str, str, int | None]]],
+    draws: BootstrapDraws,
+    *,
+    confidence_level: float,
+) -> dict[str, dict[str, IntervalValue]]:
     if type(draws) is not BootstrapDraws:
         raise _failure("bootstrap_draw_contract")
     draws.__post_init__()
     if type(confidence_level) is not float or confidence_level != 0.95:
         raise _failure("bootstrap_settings")
-    unit_rows = _unit_rows(bundle)
+    if (
+        type(unit_rows) not in {tuple, list}
+        or not unit_rows
+        or any(type(rows) not in {tuple, list} or not rows for rows in unit_rows)
+    ):
+        raise _failure("bootstrap_unit_rows")
     output: dict[str, dict[str, IntervalValue]] = {}
     for name, draw_set in (
         ("complete_group", draws.complete_group),
@@ -696,6 +938,7 @@ def _validated_primary_metrics(
     evaluation_unit_count: int,
     eligible_annotation_count: int,
     eligible_annotator_count: int,
+    minimum_eligible_raters_per_evaluation_unit: int,
 ) -> tuple[bool, float | None, float]:
     expected_keys = {
         "observed_agreement",
@@ -744,7 +987,8 @@ def _validated_primary_metrics(
     missingness = value["missingness_rate"]
     if (
         rating_count != eligible_annotation_count
-        or rating_count < evaluation_unit_count * 3
+        or rating_count
+        < evaluation_unit_count * minimum_eligible_raters_per_evaluation_unit
         or nonmissing + missing != rating_count
         or sum(distribution) != nonmissing
         or missingness != (missing / rating_count if rating_count else 0.0)
@@ -904,7 +1148,8 @@ def _validate_payload_consistency(payload: Mapping[str, object]) -> bool:
         or eligible + excluded > submitted
         or not 1 <= eligible_annotators <= annotators
         or eligible_annotators + excluded_annotators > annotators
-        or minimum_raters < manifest.minimum_valid_raters_per_unit
+        or minimum_raters < 2
+        or minimum_raters > eligible_annotators
         or counts["participant_self_report_fabrication_count"] != 0
     ):
         raise _failure("run_contract")
@@ -923,6 +1168,7 @@ def _validate_payload_consistency(payload: Mapping[str, object]) -> bool:
         evaluation_unit_count=evaluation_units,
         eligible_annotation_count=eligible,
         eligible_annotator_count=eligible_annotators,
+        minimum_eligible_raters_per_evaluation_unit=minimum_raters,
     )
     _validate_bootstrap_public(payload["bootstrap"], manifest)
     if (
@@ -946,7 +1192,9 @@ def _validate_payload_consistency(payload: Mapping[str, object]) -> bool:
             missingness <= manifest.primary_missingness_threshold
         ),
         "completion_at_least_threshold": completion >= manifest.completion_threshold,
-        "minimum_valid_raters_met": True,
+        "minimum_valid_raters_met": (
+            minimum_raters >= manifest.minimum_valid_raters_per_unit
+        ),
         "participant_self_report_fabrication_count_equals_zero": True,
         "aggregate_privacy_verified": True,
         "exact_replay_verified": payload["replay_verified"],
@@ -1012,31 +1260,46 @@ def _compose_rehearsal(
     bundle: annotation.AnnotationBundle,
     manifest: StudyManifest,
 ) -> StudyRun:
-    if type(bundle) is not annotation.AnnotationBundle or type(manifest) is not StudyManifest:
+    if type(bundle) is not annotation.AnnotationBundle:
+        raise _failure("input_contract")
+    return _compose_rehearsal_view(mechanical_eligibility_view(bundle), manifest)
+
+
+def _compose_rehearsal_view(
+    view: MechanicalEligibilityView,
+    manifest: StudyManifest,
+) -> StudyRun:
+    if type(view) is not MechanicalEligibilityView or type(manifest) is not StudyManifest:
         raise _failure("input_contract")
     manifest.__post_init__()
-    bundle = _require_mechanical_bundle(bundle)
+    view = _require_mechanical_view(view)
+    bundle = view.bundle
     units = _evaluation_units(bundle)
     if not units:
         raise _failure("evaluation_units")
-    audit = annotation.audit_bundle(bundle)
-    metrics = annotation.compute_bundle_ordinal_agreement(bundle)
+    audit = audit_mechanical_eligibility_view(view)
+    rows = mechanical_ordinal_rows(view)
+    metrics = annotation.compute_ordinal_agreement(rows)
     draws = build_bootstrap_draws(
         bundle,
         samples=manifest.bootstrap_samples,
         complete_group_seed=manifest.complete_group_seed,
         hierarchical_nested_session_seed=manifest.hierarchical_nested_session_seed,
     )
-    intervals = bootstrap_intervals(bundle, draws, confidence_level=manifest.confidence_level)
-    second_metrics = annotation.compute_bundle_ordinal_agreement(bundle)
+    intervals = bootstrap_intervals_for_view(
+        view,
+        draws,
+        confidence_level=manifest.confidence_level,
+    )
+    second_metrics = annotation.compute_ordinal_agreement(mechanical_ordinal_rows(view))
     second_draws = build_bootstrap_draws(
         bundle,
         samples=manifest.bootstrap_samples,
         complete_group_seed=manifest.complete_group_seed,
         hierarchical_nested_session_seed=manifest.hierarchical_nested_session_seed,
     )
-    second_intervals = bootstrap_intervals(
-        bundle,
+    second_intervals = bootstrap_intervals_for_view(
+        view,
         second_draws,
         confidence_level=manifest.confidence_level,
     )
@@ -1045,7 +1308,7 @@ def _compose_rehearsal(
     )
     expected = len(units) * manifest.planned_raters_per_unit
     rows_per_unit: dict[str, int] = {unit.unit_token: 0 for unit in units}
-    for unit_token, _annotator_token, _value in annotation.ordinal_rows(bundle):
+    for unit_token, _annotator_token, _value in rows:
         rows_per_unit[unit_token] += 1
     if audit.eligible_annotation_count > expected or any(
         count > manifest.planned_raters_per_unit for count in rows_per_unit.values()
@@ -1095,7 +1358,7 @@ def _compose_rehearsal(
             "annotator_count": audit.annotator_count,
             "eligible_annotator_count": audit.eligible_annotator_count,
             "excluded_annotator_count": sum(
-                1 for item in bundle.exclusion_audits if item.excluded
+                1 for item in view.exclusion_audits if item.excluded
             ),
             "minimum_eligible_raters_per_evaluation_unit": (
                 audit.minimum_eligible_raters_per_evaluation_unit
@@ -1241,6 +1504,20 @@ def run_in_memory_rehearsal(
     return run
 
 
+def run_in_memory_rehearsal_view(
+    view: MechanicalEligibilityView,
+    manifest: StudyManifest,
+    *,
+    output_path: object | None = None,
+) -> StudyRun:
+    """Run a typed invented exclusion view; never authorize human evidence."""
+
+    run = _compose_rehearsal_view(view, manifest)
+    if output_path is not None:
+        _write_private_atomic(output_path, run.result_bytes)
+    return run
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Phase-12B offline annotation contract tooling (human study disabled)."
@@ -1283,13 +1560,19 @@ __all__ = [
     "BootstrapDraws",
     "GATE_ORDER",
     "IntervalValue",
+    "MechanicalEligibilityView",
     "StudyManifest",
     "StudyRun",
+    "audit_mechanical_eligibility_view",
     "aggregate_privacy_safe",
     "bootstrap_intervals",
+    "bootstrap_intervals_for_view",
     "build_bootstrap_draws",
     "main",
+    "mechanical_eligibility_view",
+    "mechanical_ordinal_rows",
     "percentile",
     "run_in_memory_rehearsal",
+    "run_in_memory_rehearsal_view",
     "verify_canonical_result",
 ]

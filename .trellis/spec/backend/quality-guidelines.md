@@ -632,6 +632,36 @@ CLI:
   The replay digest is unkeyed and cannot authenticate provenance by itself;
   future tracked human evidence must bind the complete result hash in an
   independent committed or controlled record.
+- The Phase-12C rehearsal owner freezes one invented topology across five
+  conditions: 24 evaluation units, six qualification units, six groups, 12
+  nested sessions and three annotators. M0 is unanimous; M1 changes only the
+  third annotator by the exact adjacent map; M2 uses the exact reverse map; M3
+  changes exactly 12 of 72 primary ratings to typed missing; M4 changes no label
+  and excludes the third annotator only through a failed qualification audit.
+- Phase-12C must not duplicate agreement, bootstrap, gate, canonical or output
+  formulas. It composes Phase-12B owners through a mechanical-only eligibility
+  view. The normal annotation bundle continues to reject fewer than three
+  eligible raters; only the invented view may retain 72 raw labels while
+  reporting 48 eligible, 24 excluded, completion `2/3` and minimum raters `2`.
+- Every condition uses 500 bootstrap samples, confidence `0.95`, complete-group
+  seed `20260901` and nested-session seed `20260902`. The overall report owns
+  exactly eight directional gates, revalidates each nested Phase-12B result and
+  always reports no human evidence, no pilot authorization, no participant
+  self-report fabrication and zero external/runtime/network/model/search/QQ
+  calls. These fields are mechanical integrity claims, not human evidence.
+- The Phase-12C tracked CLI is disabled by default. Its explicit path requires
+  `--execute --source-commit --output`, resolves repository HEAD before any
+  output probe, accepts only
+  `tests/fixtures/human_participation_annotation_mechanical_rehearsal_result.json`,
+  writes through the shared `0600` atomic owner and exits `0/1/2` for directional
+  pass/valid fail/input error. The implementation commit must not run the tracked
+  success path or create the result; a later unique run is retained pass or fail.
+- Public in-memory composition must always report tracked execution false. The
+  overall self-check must compare all five nested results with immutable evidence
+  re-derived through the canonical generator and Phase-12B owners, so changing a
+  still-directionally-valid metric and re-signing both levels is rejected. A
+  mechanical eligibility overlay may add exclusions but must not undo base
+  qualification/exclusion audits or admit fewer than the frozen two raters.
 
 ### 4. Validation & Error Matrix
 
@@ -859,6 +889,14 @@ CLI:
   canonical signature and forged-run rejection, aggregate privacy, `0600`
   output and symlink components, CLI pre-probe denial, inert imports, forbidden
   dependencies and unchanged Phase-11 aggregate evidence.
+- `tests/test_human_participation_annotation_rehearsal.py` must cover the exact
+  24/6/12/3 topology, M0-M4-only differences, secondary-field invariance,
+  expected metric/gate directions, missing-not-midpoint behavior, exact M4 raw/
+  eligible/excluded counts, fixed 500-sample draws and seeds, condition draw
+  identity, canonical nested/overall re-sign rejection, aggregate privacy,
+  source-before-output failure, fixed output, `0600`/symlink/short-write safety,
+  CLI exit mapping, inert imports, zero in-memory filesystem input and absence of
+  the tracked result artifact during implementation.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

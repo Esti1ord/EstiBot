@@ -44,6 +44,7 @@ qq-hermes/
 │   ├── participation_risk_construct_final_study.py # hash-gated Phase-11 final evaluator
 │   ├── human_participation_annotation.py # Phase-12 offline ontology/contracts/metrics
 │   ├── human_participation_annotation_study.py # mechanical-only aggregate rehearsal
+│   ├── human_participation_annotation_rehearsal.py # Phase-12C M0-M4 perturbation study
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
@@ -273,6 +274,20 @@ versioned previous tracked artifact/config contract.
   separate ethics/opt-in authorization task freezes controlled external storage.
   The unkeyed replay digest is an integrity check, not source authentication;
   future tracked human evidence must pin the complete result hash externally.
+- `human_participation_annotation_rehearsal.py` owns only the deterministic
+  Phase-12C invented sensitivity study: 24 evaluation units, six qualification
+  units, six complete groups, 12 nested sessions, three annotators, M0-M4 exact
+  perturbations and eight cross-condition directional gates. It must reuse the
+  Phase-12B ontology, metrics, bootstrap, gates, canonical checks and private
+  writer. Its mechanical eligibility view may report an intentionally failed
+  post-exclusion minimum-rater gate, but it must not weaken the ordinary
+  `AnnotationBundle` minimum-three-rater validator. The tracked runner is inert
+  by default, binds source commit to repository HEAD before output probing and
+  accepts only the frozen aggregate result path. Public in-memory composition
+  can never set the tracked-executed flag. Overall replay must compare every
+  nested condition with evidence re-derived through the canonical Phase-12B
+  owners, not merely re-evaluate directional gates. Implementation tests must
+  not execute that tracked runner or create the result artifact.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.

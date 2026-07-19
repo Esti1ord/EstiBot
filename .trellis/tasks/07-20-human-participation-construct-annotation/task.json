@@ -30,8 +30,11 @@
     "docs/calibrated-group-chat-participation-research-protocol.md",
     "qq_hermes_bridge/human_participation_annotation.py",
     "qq_hermes_bridge/human_participation_annotation_study.py",
+    "qq_hermes_bridge/human_participation_annotation_rehearsal.py",
     "tests/test_human_participation_annotation.py",
     "tests/test_human_participation_annotation_study.py",
+    "tests/test_human_participation_annotation_rehearsal.py",
+    ".trellis/tasks/07-20-human-participation-construct-annotation/research/phase-12d-mechanical-rehearsal-implementation.md",
     "README.md",
     "docs/codegraph.md",
     ".trellis/spec/backend/directory-structure.md",
@@ -51,7 +54,17 @@
     "phase12b_human_study_cli_authorized": false,
     "phase12b_implementation_commit": "1d0d023ddd52b9b5b4c35b8210f10ac0e3d3fe4e",
     "phase12c_rehearsal_protocol_commit": "89a0f9364c80d094c82c55cfa1e9f49ceb6c5bcb",
+    "phase12c_rehearsal_implemented": true,
+    "phase12c_condition_count": 5,
+    "phase12c_cross_condition_gate_count": 8,
+    "phase12c_tracked_result_artifact": false,
     "phase12c_rehearsal_executed": false,
-    "phase12c_human_evidence_available": false
+    "phase12c_human_evidence_available": false,
+    "phase12d_implementation_commit": null,
+    "phase12d_independent_check_passed": true,
+    "phase12d_focused_test_count": 27,
+    "phase12d_repository_test_count": 1945,
+    "phase12d_tracked_rehearsal_executed": false,
+    "phase12d_tracked_result_artifact": false
   }
 }
