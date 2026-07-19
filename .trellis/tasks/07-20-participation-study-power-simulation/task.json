@@ -28,6 +28,7 @@
     ".trellis/tasks/07-20-participation-study-power-simulation/research/phase-14d-tracked-power-wrapper-implementation.md",
     ".trellis/tasks/07-20-participation-study-power-simulation/research/phase-14e-tracked-power-rehearsal-result.md",
     ".trellis/tasks/07-20-participation-study-power-simulation/research/phase-14f-post-result-runtime-independence-repair.md",
+    ".trellis/tasks/07-20-participation-study-power-simulation/research/phase-14g-completion-audit.md",
     "docs/calibrated-group-chat-participation-research-protocol.md",
     ".trellis/tasks/archive/2026-07/07-20-human-annotation-ethics-governance/research/phase-13f-completion-audit.md",
     ".trellis/tasks/archive/2026-07/07-20-human-annotation-ethics-governance/research/phase-13g-paper-innovation-dossier.md",
@@ -108,6 +109,10 @@
     "phase14f_artifact_sha_unchanged": true,
     "phase14f_targeted_test_count": 52,
     "phase14f_repository_test_count": 2067,
-    "phase14f_repository_tests_passed": true
+    "phase14f_repository_tests_passed": true,
+    "phase14e_result_evidence_commit": "2dcbe28a63a1618e346f44559ab7835eaef1d252",
+    "phase14g_task_completion_audit_passed": true,
+    "phase14g_overall_research_complete": false,
+    "phase14g_next_required_stage": "external_authority_and_authorized_real_ontology_pilot"
   }
 }
