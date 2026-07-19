@@ -8,6 +8,7 @@
 > 当前实现锚点：`dbb980bad09f76df874edbfa8c573b8a2da19aa6`
 > Phase-09C 结果证据锚点：`b582f02bcbe9eb4f5c5c13325443e0043849f842`
 > Phase-10 预注册锚点：`9233de59ee682cb932e5f3191382f48d82a4d341`
+> Phase-10A benchmark 冻结锚点：`04ee21d54e6da056bf9f3d683266cc8af97be994`
 
 ### 当前证据指纹
 

@@ -120,9 +120,9 @@ Frozen artifact hashes:
 - final: `ce411edb22b53a1fbbef5060ec682520b0c11c49606703568bbe628c0c44110c`
 - manifest: `704c42b109022723c3267d2d4f965fed57bffe4d681d5639678f340615cb8029`
 
-The implementation commit is not yet available because this record is written
-before the required Phase-10A freeze commit. It must be added here once the exact
-commit exists. No model or probability result was produced.
+The Phase-10A benchmark freeze implementation and evidence commit is
+`04ee21d54e6da056bf9f3d683266cc8af97be994`. No model or probability result was
+produced.
 
 ## Known limitations and next gate
 
