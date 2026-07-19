@@ -114,4 +114,5 @@ nested aggregate，并验证：
 通过只表示离线治理 mechanics 对十个预注册场景按预期 fail closed，不提供法律意见、伦理
 批准、真实 consent、删除执行证明或 human study 授权。
 
-Phase-13C protocol freeze commit：待独立提交后回填。
+Phase-13C protocol freeze commit：
+`45d33386c3f6954df500cdceca445aa585ea1163`。

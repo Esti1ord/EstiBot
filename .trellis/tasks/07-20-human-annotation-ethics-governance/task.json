@@ -57,7 +57,7 @@
     "phase13b_no_real_data_verified": true,
     "phase13b_phase11_phase12_hashes_unchanged": true,
     "phase13b_implementation_commit": "d1bc7dbf43838e5ed618919d2d7206f7328a5d56",
-    "phase13c_protocol_freeze_commit": null,
+    "phase13c_protocol_freeze_commit": "45d33386c3f6954df500cdceca445aa585ea1163",
     "phase13c_tracked_rehearsal_executed": false,
     "phase13c_real_consent_collected": false,
     "phase13c_human_study_authorized": false
