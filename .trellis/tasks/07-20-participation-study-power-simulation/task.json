@@ -56,7 +56,8 @@
     "phase14b_repository_test_count": 2042,
     "phase14b_repository_tests_passed": true,
     "phase14b_implementation_commit": "e197963b9e471cc70779c1d6f89eafb831b53868",
-    "phase14c_protocol_frozen": false,
+    "phase14c_protocol_frozen": true,
+    "phase14c_protocol_freeze_commit": "72342149534308d9e276f1de117a68f73512afce",
     "phase14c_tracked_rehearsal_executed": false,
     "phase14c_result_artifact_absent": true
   }

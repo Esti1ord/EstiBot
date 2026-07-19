@@ -149,4 +149,5 @@ Wrapper tests必须覆盖：
 7. 立即记录完整 bytes/hash/signature/status/power/recommendation；
 8. 新增只读 result regression，禁止再次调用 tracked runner。
 
-Phase-14C protocol freeze commit 在提交后回填。
+Phase-14C protocol freeze commit：
+`72342149534308d9e276f1de117a68f73512afce`。
