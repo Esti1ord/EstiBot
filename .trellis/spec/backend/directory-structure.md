@@ -41,7 +41,7 @@ qq-hermes/
 │   ├── participation_risk_construct_fixture.py # schema-v6 Phase-11A construct freeze
 │   ├── participation_risk_construct.py # pure Phase-11 structural-hazard contracts
 │   ├── participation_risk_construct_study.py # allowlisted Phase-11 R0-R6 study
-│   ├── participation_risk_construct_final_study.py # selection-unpinned final gate
+│   ├── participation_risk_construct_final_study.py # hash-gated Phase-11 final evaluator
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
@@ -242,8 +242,17 @@ versioned previous tracked artifact/config contract.
   protocol, manifest and final in that exact order. It reuses only pure typed
   partition/measurement mechanics; the selection study filesystem allowlist still
   excludes final. The implementation owns final-aware gates, canonical signed
-  aggregate output and private atomic writes, but tracked final remains unexecuted
-  until the implementation is separately committed and reviewed.
+  aggregate output and private atomic writes. After the implementation was
+  separately committed and reviewed, the single tracked final from
+  `9fae23b9bd55fb7f0f616bad3b014350602d0381` passed all 12 frozen synthetic
+  construct gates on 288 cases/144 pairs/12 groups/36 nested sessions. The
+  aggregate result hash is
+  `5ee7b08e7a7cd0033e8e408d38e19892852295ceca93c925dea9f3bc2747eb73`
+  and replay signature is
+  `045cd922c8ad73c21437f458d4e26988ab8b43f7b3aba4dcf166d65d67f207b9`.
+  Read-only result regression may load only that aggregate artifact and must not
+  rerun the evaluator or probe the final input. This remains construct-mechanics
+  evidence, not human-harm, probability, real-group or runtime evidence.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.

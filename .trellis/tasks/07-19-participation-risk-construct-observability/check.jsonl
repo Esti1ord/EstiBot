@@ -7,3 +7,5 @@
 {"file": ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11d-tracked-selection-result.md", "reason": "Verify exact selection artifact, all gates, honest scope and final remains unpinned"}
 {"file": ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11e-pre-final-evaluation-protocol.md", "reason": "Verify final pinning order, pre-probe failures, immutable gates, one-run boundary and result privacy"}
 {"file": ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11f-final-evaluator-implementation.md", "reason": "Verify final evaluator implementation, in-memory ablations, no-final-access evidence, rollback and tracked-run gate"}
+{"file": ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11g-tracked-final-result.md", "reason": "Verify exact one-run final evidence, narrow construct claim, access audit, historical deviations and next gates"}
+{"file": "tests/test_participation_risk_construct_final_result.py", "reason": "Verify exact aggregate bytes/hash/signature/metrics/bootstrap/gates/privacy and no final-input probe"}

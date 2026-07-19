@@ -2,9 +2,9 @@
 
 > 依托系统：qq-hermes
 > 文档用途：为后续论文选题、预注册、实验设计和写作保留可复用材料
-> 当前证据阶段：Phase-09 synthetic final 已通过；Phase-10B 保留概率构念负结果；Phase-11 synthetic counterfactual construct selection 已通过
+> 当前证据阶段：Phase-09 synthetic final 已通过；Phase-10B 保留概率构念负结果；Phase-11 synthetic counterfactual construct final 已通过
 > 整理日期：2026-07-19
-> 最新结果状态：Phase-11 唯一 tracked selection 的 12 项结构构念门禁全部通过；这不是人类伤害或概率证据，Phase-11 final 仍未钉住/未访问
+> 最新结果状态：Phase-11 唯一 tracked final 的 12 项结构构念门禁全部通过；这不是人类伤害、概率或真实群泛化证据
 > Phase-09B revised-role 实现锚点：`dbb980bad09f76df874edbfa8c573b8a2da19aa6`
 > Phase-09C 结果证据锚点：`b582f02bcbe9eb4f5c5c13325443e0043849f842`
 > Phase-10 预注册锚点：`9233de59ee682cb932e5f3191382f48d82a4d341`
@@ -15,6 +15,9 @@
 > Phase-11A construct freeze 锚点：`41347ce1813fd27b6d4fc31d978fa063090f5945`
 > Phase-11B measurement protocol 锚点：`50997b7a1d2e6193cde032b38be34f7afb6ab710`
 > Phase-11C implementation/source 锚点：`8094b7d3afca736d6b8a83c8efc76eacfea14262`
+> Phase-11D selection evidence 锚点：`0bff6a17dcefa4389b7bcf9c2e8efa21f52bac63`
+> Phase-11F final evaluator 锚点：`4e761de6345785ee16e2f9701d2e9eb28a5065bb`
+> Phase-11 tracked final source：`9fae23b9bd55fb7f0f616bad3b014350602d0381`
 
 ### 当前证据指纹
 
@@ -43,7 +46,10 @@
 | Phase-11 selection result SHA-256 | `9eac42275bb89df1eda38155e5e99f2178e26a30042189df7c390429c4d58c2f` |
 | Phase-11 selection replay signature | `30392f929e48fe4dc3cd806a236b8acfd126a72a47071d246945ad3ac42605b0` |
 | Phase-11 tracked selection / gates | `selection_passed / 12 of 12` |
-| Phase-11 final accessed / authoritative hash | `false / None` |
+| Phase-11 final result SHA-256 | `5ee7b08e7a7cd0033e8e408d38e19892852295ceca93c925dea9f3bc2747eb73` |
+| Phase-11 final replay signature | `045cd922c8ad73c21437f458d4e26988ab8b43f7b3aba4dcf166d65d67f207b9` |
+| Phase-11 tracked final / gates | `final_passed / 12 of 12` |
+| Phase-11 final accessed / authorized / bypass | `true / 1 / 0` |
 | 固定参与阈值 | `16` |
 | 当前运行时部署 | 无 |
 
@@ -1974,8 +1980,9 @@ calibration 在现实中无用，只说明在当前 grid 和高度可分 class h
 机器可读、无执行能力的协议。协议 hash 为
 `1d980392aef41c9273899f3fd1e46ecdb2572b819df0e381570d165515609133`，其上游数据冻结
 锚点是 `41347ce1813fd27b6d4fc31d978fa063090f5945`，协议自身由提交
-`50997b7a1d2e6193cde032b38be34f7afb6ab710` 独立固定。测量实现现在可以从这个不可变
-协议锚点开始，而不允许回改协议或提前打开 final。它逐项规定六个可观测通道的 owner
+`50997b7a1d2e6193cde032b38be34f7afb6ab710` 独立固定。在当时的冻结边界，测量实现可以从这个不可变
+协议锚点开始，但不允许回改协议或提前打开 final；后续 final 访问则严格遵循 selection
+证据与 evaluator 分别提交后的冻结顺序。它逐项规定六个可观测通道的 owner
 path、常数与运算顺序，使用 `1-product(1-x)` 聚合已启用压力通道，并以固定 `0.75`
 reopening relief 系数降低结构危险；同时固定 R0–R6、tier、严格方向判定、aggregate
 metrics、500 次 paired cluster bootstrap 和 12 项门禁。
@@ -2026,11 +2033,36 @@ shadow/opt-in 验证。
 证据链还保留两次流程偏差：实现后独立审查与主会话各误运行一次 Phase-11A fixture
 regression，读取了 calibration/selection/final 的冻结结构字节，但没有调用 measurement、
 tracked runner 或 final evaluator。论文附录应如实报告该偏差；它不改变 tracked selection
-只运行一次和 final=false，但限制了“实现后完全零结构读取”的主张。
+只运行一次，但限制了“实现后完全零结构读取”的主张。
 
-当前 `AUTHORITATIVE_SELECTION_RESULT_HASH` 仍为 `None`。只有 selection artifact、回归
-测试和独立记录先完成单独提交，后续阶段才可钉住 hash 并打开 final；本次 passing result
-本身不授权 final probe。
+#### Phase-11G 唯一 tracked final：预注册 synthetic mechanics 通过
+
+Selection evidence 先由提交 `0bff6a17dcefa4389b7bcf9c2e8efa21f52bac63` 单独固定，
+Phase-11F evaluator 再由提交 `4e761de6345785ee16e2f9701d2e9eb28a5065bb` 实现并审查。
+唯一 tracked final 随后绑定 source HEAD
+`9fae23b9bd55fb7f0f616bad3b014350602d0381` 执行一次，exit `0`、status
+`final_passed`。aggregate result SHA-256 为
+`5ee7b08e7a7cd0033e8e408d38e19892852295ceca93c925dea9f3bc2747eb73`，replay signature
+为 `045cd922c8ad73c21437f458d4e26988ab8b43f7b3aba4dcf166d65d67f207b9`，mode 为 `0600`。
+
+Final 分区为 288 cases、144 matched pairs、12 groups、36 nested sessions。R0–R6 的
+overall、target-channel 与 coverage 仍为 `0, 1/6, 2/6, 1/2, 4/6, 5/6, 1`，invariant
+始终为 `1`；R6 overall、六轴、target、coverage、invariant 全部为 `1`。六个 own-axis
+delta 全为 `+1`，previous-axis delta 全为 `0`，12/12 final gates 通过。
+
+R6 的精确 aggregate 分数为 overall `144/144`、target `144/144`、六轴各 `24/24`、
+coverage `1728/1728`、invariant `720/720`；这些是冻结 synthetic matched-pair 合同的
+分母，不应解释为真人结局样本量。
+
+Final bootstrap 使用 seeds `20260807/20260808`。Complete-group 区间因 synthetic groups
+同构而退化到点值；hierarchical-session 的 R1/R2/R4/R5 overall 区间分别为
+`[0.125000,0.201389]`、`[0.298611,0.368056]`、`[0.625000,0.701389]`、
+`[0.798611,0.868056]`，R6 为 `[1,1]`。这仍不是自然群体异质性估计。
+
+访问审计为一次授权 final open、零 bypass、零 Phase-10、零 external/runtime、零 normative
+fabrication。`final_accessed=true` 表示冻结协议允许的唯一 synthetic final open，不表示
+读取生产群聊或授权部署。Phase-11G 固化回归只读 aggregate result，没有重跑 evaluator，
+也没有再次读取、hash 或 decode final input。
 
 ### 37.8 隐私、伦理、安全与回滚
 
@@ -2062,7 +2094,8 @@ selection failure 不触发 final 或运行时部署。回滚是保留已提交�
   隔离会让 construct-mechanics 指标呈现整齐的 `+1/0`，不能据此推断自然联合分布中的
   效应量、因果必要性或跨群稳定性；
 - Phase-11 complete-group bootstrap 的退化点区间来自每个 synthetic group 具有相同的
-  六轴构成和成功模式，不表示真实群体间差异很小；Phase-11 final 也尚未钉住或访问。
+  六轴构成和成功模式，不表示真实群体间差异很小；synthetic final pass 也不能补足这一
+  外部有效性缺口。
 
 ### 37.10 可主张与不可主张
 
@@ -2079,14 +2112,14 @@ construct-mechanics 门禁；该结果的 artifact、replay signature、执行�
 不可主张：真实群聊概率已校准、跨群或跨 backbone 泛化、用户更偏好、hard gates/risk
 head/calibration 已有现实因果必要性、`1/1/1` 等于总体成功、可以继续打开 Phase-10C、
 Phase-11 ordinal index 等于人类伤害或伤害概率、退化 bootstrap 区间证明真实跨群稳定、
-Phase-11 selection pass 已经授权 final/runtime、当前工作是“首次”或 SOTA，或系统已经部署。
+Phase-11 final pass 已经授权 runtime、当前工作是“首次”或 SOTA，或系统已经部署。
 
 ### 37.11 后续门禁
 
 Phase-10 的任何后续概率尝试必须建立新的独立预注册阶段，不能在已查看 selection 上继续
-调参。Phase-11 的紧邻门禁则是先单独提交 selection evidence，再在新的独立研究记录中
-钉住 authoritative selection hash 并运行一次 untouched synthetic final；两条证据链不能
-互相替代。之后建议：
+调参。Phase-11 已按“selection evidence 独立提交 → final evaluator 独立提交 → 唯一
+tracked synthetic final”的顺序完成；两条证据链不能互相替代，final 结果也不得反向
+改变 frozen benchmark、formula 或 gate。之后建议：
 
 1. 由独立标注者重新检查 high-risk 构念与一致性；
 2. 在知情同意、内容最小化的 opt-in 数据上验证 bounded 风险信号；
@@ -2095,8 +2128,8 @@ Phase-10 的任何后续概率尝试必须建立新的独立预注册阶段，�
 5. 保留 class/risk calibration、risk-coverage、nondegeneracy、coverage、high-risk false
    speak 和 useful recall 门禁；
 6. Phase-10 只有新 selection 全通过后，才可钉住新的 authoritative parameter hash；
-7. Phase-11 只有当前 selection evidence 先独立提交后，才可在另一个阶段钉住 selection
-   result hash；final 结果不得反向改写 fixture、公式、gate 或 selection artifact；
+7. Phase-11G result、回归和记录先形成独立提交锚点；后续不得重跑 synthetic final 或从
+   已打开 final 选择新公式、fixture、gate 或阈值；
 8. 任一 synthetic final 后仍需未见真实群、跨 backbone、shadow 与人类盲评；
 9. 真实发送前完成隐私、伦理、延迟、关闭开关和回滚演练。
 
@@ -2123,6 +2156,13 @@ Phase-10 的任何后续概率尝试必须建立新的独立预注册阶段，�
 | Attempt count | `2` | 一次实现失败，一次有效负面选择 |
 | Final accessed | `false` | Phase-10 final 未访问 |
 | Authoritative parameter | `None` | Phase-10C 保持 blocked |
+| Phase-11 selection evidence commit | `0bff6a17dcefa4389b7bcf9c2e8efa21f52bac63` | selection 先于 final 独立固定 |
+| Phase-11 final evaluator commit | `4e761de6345785ee16e2f9701d2e9eb28a5065bb` | final success path 在执行前独立固定 |
+| Phase-11 final source | `9fae23b9bd55fb7f0f616bad3b014350602d0381` | 唯一 tracked final 绑定 HEAD |
+| Phase-11 final result SHA-256 | `5ee7b08e7a7cd0033e8e408d38e19892852295ceca93c925dea9f3bc2747eb73` | 288/144/12/36 aggregate evidence |
+| Phase-11 final replay signature | `045cd922c8ad73c21437f458d4e26988ab8b43f7b3aba4dcf166d65d67f207b9` | canonical final replay |
+| Phase-11 final status | `final_passed`，exit `0` | 12/12 synthetic construct gates |
+| Phase-11 final access audit | `authorized=1, bypass=0, phase10=0` | 冻结协议允许的一次 final open |
 
 ### 37.13 面向论文的最终叙事
 
@@ -2132,9 +2172,11 @@ Phase-10 的任何后续概率尝试必须建立新的独立预注册阶段，�
 > 风险不对称效用、概率校准和选择性拒绝的可审计框架。因子实验区分了角色与拒绝的
 > 贡献；重新冻结的 synthetic final 验证了 revised-role 对既知召回失败的修复；随后
 > 四分区概率实验又否证了更强的概率主张：尽管 class/action 指标近乎完美，当前 bounded
-> primitives 无法稳定校准冻结的 high-risk 标签，风险—覆盖率和非退化门禁失败。因此
-> 系统没有打开 final，也没有部署。可信的群聊 Agent 研究不仅需要“会生成”，还需要
-> 可拒绝的决策拓扑、严格冻结、构念级可观测性，以及允许负面证据阻止下一阶段的治理。
+> primitives 无法稳定校准冻结的 high-risk 标签，风险—覆盖率和非退化门禁失败，因此
+> Phase-10 final 没有打开。我们随后把结构性危险与规范性伤害拆开，并在预注册的
+> synthetic counterfactual final 上验证六通道 construct mechanics；这仍未授权部署。
+> 可信的群聊 Agent 研究不仅需要“会生成”，还需要可拒绝的决策拓扑、严格冻结、构念级
+> 可观测性，以及允许负面证据阻止下一阶段的治理。
 
-这一叙事保留方法创新候选，也不掩饰 Phase-10B 失败；下一步必须转向风险构念、可观察
-特征和独立真实标注，而不是在已查看 selection 上继续调参追求通过。
+这一叙事保留方法创新候选，也不掩饰 Phase-10B 失败；下一步必须转向独立真人标注、
+未见真实群、跨模型与 shadow/opt-in 验证，而不是在已查看 synthetic final 上继续调参。

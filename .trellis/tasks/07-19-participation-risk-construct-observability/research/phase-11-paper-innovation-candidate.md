@@ -8,7 +8,7 @@
 
 最重要的解释边界是：
 
-> Phase-11D 通过的是冻结 synthetic counterfactual benchmark 上的 construct mechanics，即预注册结构干预能否被对应结构通道按预期恢复。它不等于真人感知伤害得到验证，不等于风险概率经过校准，也不等于方法已经在真实群聊、未见群体或不同模型上泛化。
+> Phase-11G 在唯一预注册 tracked synthetic final 上通过的是 construct mechanics，即预注册结构干预能否被对应结构通道按预期恢复。它不等于真人感知伤害得到验证，不等于风险概率经过校准，也不等于方法已经在真实群聊、未见群体或不同模型上泛化。
 
 ## 一、研究动机与问题定义
 
@@ -330,7 +330,7 @@ Phase-11C implementation：
 
 - source/implementation commit：`8094b7d3afca736d6b8a83c8efc76eacfea14262`；
 - measurement、study、fail-closed final 分属三个独立 owner；
-- final authoritative selection hash 仍为 `None`；
+- 此提交时 final authoritative selection hash 仍为 `None`，后续只能在 selection evidence 独立提交后钉住；
 - tracked runner 要求声明的 source commit 与 repository HEAD 在读取任何研究输入前精确一致。
 
 Phase-11D tracked selection：
@@ -342,7 +342,21 @@ Phase-11D tracked selection：
 - 12/12 gates passed；
 - final accessed：`false`；
 - external calls：`0`；
-- Phase-11D evidence commit 在本文形成时仍待主会话单独提交，不能把当前未提交工作树当作新的 immutable commit anchor。
+- Phase-11D evidence commit：`0bff6a17dcefa4389b7bcf9c2e8efa21f52bac63`。
+
+Phase-11F final evaluator：
+
+- implementation commit：`4e761de6345785ee16e2f9701d2e9eb28a5065bb`；
+- authoritative selection result hash 已精确钉住；
+- final success path、输入顺序、final-aware gate、canonical output 与 `0600` 原子写入在 tracked final 前独立固定。
+
+Phase-11G tracked final：
+
+- 唯一 source HEAD：`9fae23b9bd55fb7f0f616bad3b014350602d0381`；
+- result SHA-256：`5ee7b08e7a7cd0033e8e408d38e19892852295ceca93c925dea9f3bc2747eb73`；
+- replay signature：`045cd922c8ad73c21437f458d4e26988ab8b43f7b3aba4dcf166d65d67f207b9`；
+- status：`final_passed`，12/12 gates true；
+- access audit：authorized `1`、bypass `0`、Phase-10 `0`。
 
 ### 7.2 Canonical replay 与输出保护
 
@@ -352,9 +366,9 @@ Aggregate artifact 使用排序键、紧凑 separators、UTF-8、禁止 NaN、�
 
 ### 7.3 Final 的 fail-closed 边界
 
-在 authoritative selection result hash 尚未由后续独立提交钉住时，final owner 必须在任何 `Path/stat/open/read/hash/decode` 之前返回 `selection_unpinned`。selection study 的 allowlist 只接受精确 repository-relative POSIX path，final 和 Phase-10 path 在构造 `Path` 前词法拒绝。
+在 authoritative selection result hash 尚未由独立提交钉住时，final owner 必须在任何 `Path/stat/open/read/hash/decode` 之前返回 `selection_unpinned`。该门禁已按顺序满足，唯一 tracked final 随后只运行一次。Phase-11G 固化回归只读 aggregate final result，不重跑 evaluator，也不再次探测 final input。
 
-当前研究没有运行 Phase-11 final evaluator，也没有把 selection pass 写成 final generalization evidence。
+Final pass 只写成 synthetic construct-mechanics evidence，不写成真人伤害、概率或真实群 generalization evidence。
 
 ### 7.4 Aggregate-only 隐私
 
@@ -366,6 +380,7 @@ Aggregate artifact 使用排序键、紧凑 separators、UTF-8、禁止 NaN、�
 - Phase-11B 可以回滚到 Phase-11A freeze commit `41347ce1813fd27b6d4fc31d978fa063090f5945`；
 - Phase-11C 可以回滚到 protocol commit `50997b7a1d2e6193cde032b38be34f7afb6ab710`；
 - Phase-11D aggregate evidence 可以回滚到 implementation commit `8094b7d3afca736d6b8a83c8efc76eacfea14262`，删除 selection artifact、回归和阶段记录，不改变 runtime 或生产状态。
+- Phase-11G aggregate evidence 可以回滚到 final source HEAD `9fae23b9bd55fb7f0f616bad3b014350602d0381`，删除 final result、只读回归和 Phase-11G 文档同步，不修改任何冻结输入、公式或门禁。
 
 上述阶段都没有数据库迁移、运行时配置修改或生产 rollout，因此源码回滚与研究证据保留可以分开处理。已经观察到的结果不应被删除或改写来制造新的 untouched 状态。
 
@@ -424,11 +439,25 @@ Phase-11D selection artifact 单文件回归为 `6 passed`；focused 为 `63 pas
 
 该全仓范围明确排除了职责就是打开历史 frozen final 的测试、Phase-11A fixture suite，并 deselect protocol suite 中会读取 Phase-11A five-artifact bytes 的历史 hash 用例。排除目的是维持当前阶段不再次探测 final/冻结结构字节的证据访问边界，不是隐藏 Phase-11C/11D owner、selection regression 或其他 repository failure。该结果不得扩大为 final 评估或真实群实证。
 
-### 8.5 必须公开的流程偏差
+### 8.5 Phase-11G：唯一 tracked synthetic final
+
+唯一 tracked final 从 source HEAD `9fae23b9bd55fb7f0f616bad3b014350602d0381` 执行，exit `0`、status `final_passed`。Aggregate artifact SHA-256 为 `5ee7b08e7a7cd0033e8e408d38e19892852295ceca93c925dea9f3bc2747eb73`，canonical replay signature 为 `045cd922c8ad73c21437f458d4e26988ab8b43f7b3aba4dcf166d65d67f207b9`，mode 为 `0600`。
+
+Final partition 为 288 cases、144 pairs、12 groups、36 nested sessions。R0–R6 的 overall、target 与 coverage 继续严格形成 `0,1/6,2/6,1/2,4/6,5/6,1`；R6 overall、六轴 per-axis、target、coverage 和 invariant 全部为 `1.000000`。六个 own-axis delta 都是 `+1.000000`，previous-axis delta 都是 `0.000000`，12/12 gates true。
+
+Final R6 的精确 aggregate 分数为 overall `144/144`、target `144/144`、六轴各
+`24/24`、coverage `1728/1728`、invariant `720/720`。这些分母来自冻结的 matched-pair
+和六通道定义，不是自然样本量或真人结局计数。
+
+500 次 paired percentile bootstrap 使用 complete-group seed `20260807` 和 hierarchical-session seed `20260808`。Complete-group 区间退化到点值；hierarchical-session 的 R1/R2/R4/R5 overall 区间为 `[0.125000,0.201389]`、`[0.298611,0.368056]`、`[0.625000,0.701389]`、`[0.798611,0.868056]`，R6 为 `[1,1]`。退化点区间来自 synthetic groups 的相同轴配平，不能推断真实群稳定性。
+
+访问审计记录 authorized final open `1`、bypass `0`、Phase-10 `0`；normative fabrication、forbidden source、external、runtime import/call 均为 `0`。这验证的是 final 分区上的 construct mechanics 和证据治理链，不是人类结局、概率或部署证据。
+
+### 8.6 必须公开的流程偏差
 
 Phase-11C 后实现审查中，独立审查会话和主会话曾各误运行一次 Phase-11A fixture regression，因而读取过 calibration、selection 和 final 的冻结结构字节。两次都没有调用 measurement、R0–R6 tracked runner 或 final evaluator，也没有产生 selection 输出。
 
-因此可以声称“tracked selection 只执行一次，final evaluator 未访问”，但不能声称整个后实现审查过程从未读取任何 final 结构字节。正式论文的方法审计或补充材料应保留这一偏差。
+因此可以声称“tracked selection 只执行一次、tracked final 只执行一次、Phase-11G 固化只读 aggregate result”，但不能声称整个后实现审查过程从未读取任何 final 结构字节。正式论文的方法审计或补充材料应保留这一偏差。
 
 ## 九、相对常见实现思路的概念差异
 
@@ -462,7 +491,7 @@ R0–R6 顺序、每个 contrast 的 earlier/later/new-axis/previous-axes 拓扑
 2. 我们设计六通道、16 primitive 的互斥 owner 拓扑，并通过精确单轴反事实干预合同验证通道的方向识别与非目标不变性。
 3. 我们提出 R0–R6 累积消融与双门禁机制，同时检验新增通道的自身增益和既有通道的不退化，避免只用完整模型总体指标掩盖通道混淆。
 4. 我们把 typed unknown、aggregate-only evidence、canonical replay、commit/hash binding、final fail-closed 和可回滚阶段链整合为可审计的研究证据治理流程。
-5. 我们报告一个由概率风险头预注册失败驱动的构念修订案例，说明如何在不降低门禁、不打开 final 的前提下，从失败中重新界定可验证的研究问题。
+5. 我们报告一个由概率风险头预注册失败驱动的构念修订案例，说明如何在不降低门禁、不提前打开 final、并仅按冻结顺序执行一次 final 的前提下，从失败中重新界定可验证的研究问题。
 
 在当前证据下，第 1–4 项是方法与系统设计贡献候选，第 5 项是研究方法论与负结果透明度贡献候选。真实有效性贡献尚待真人和外部数据支持。
 
@@ -492,7 +521,7 @@ R0–R6 顺序、每个 contrast 的 earlier/later/new-axis/previous-axes 拓扑
 
 ## 十二、研究问题与假设
 
-### 12.1 已由 Phase-11D 狭义检验的问题
+### 12.1 已由 Phase-11D selection 与 Phase-11G final 狭义检验的问题
 
 **RQ1：** 六个结构通道是否能在冻结单轴 matched counterfactual pairs 上恢复目标方向？
 
@@ -593,7 +622,7 @@ R0–R6 顺序、每个 contrast 的 earlier/later/new-axis/previous-axes 拓扑
 - 单轴隔离提高归因性，但弱化了自然场景中的通道共变和交互；
 - complete groups 完全配平，导致部分 bootstrap interval 退化；
 - deterministic fixture 和 deterministic formulas 可能使结果过于整齐；
-- 两次后实现 fixture regression 读取偏差削弱了“全流程零 final 字节读取”的纯度，虽然没有运行 final evaluator。
+- 两次后实现 fixture regression 读取偏差削弱了“全流程零 final 字节读取”的纯度，虽然那两次偏差本身没有运行 final evaluator。
 
 ### 15.3 外部有效性
 
@@ -652,11 +681,11 @@ R0–R6 顺序、每个 contrast 的 earlier/later/new-axis/previous-axes 拓扑
 
 ### 摘要候选 A：方法导向
 
-群聊机器人何时应加入对话，既涉及可由对话结构观察的参与压力，也涉及只能通过真人证据判断的社会伤害。我们提出一个可审计的群聊参与结构危险框架，将封闭地板、近期明确拒绝、机器人发言饱和、说话者垄断、冲突/敏感语境和话题重新开放分解为六个具有互斥 primitive owner 的证据通道，并显式把规范性伤害保留为需要真人标注的未知变量。我们冻结了包含 864 个 synthetic cases、36 个 groups、108 个 nested sessions 和 432 个 matched counterfactual pairs 的四分区 benchmark，以及 R0–R6 累积消融、12 项 selection gate、cluster-aware bootstrap 和 canonical replay 协议。唯一 tracked selection 在 synthetic construct-mechanics 范围内通过全部门禁：R6 overall、六轴 direction、target direction、coverage 和 invariant preservation 均为 1，且未制造规范性标签或访问 runtime/final。该结果验证的是反事实结构测量的机械一致性，而非真人伤害、概率校准或真实群泛化。本文进一步提出真人标注、未见群、跨模型、shadow 和 opt-in 在线验证路线。
+群聊机器人何时应加入对话，既涉及可由对话结构观察的参与压力，也涉及只能通过真人证据判断的社会伤害。我们提出一个可审计的群聊参与结构危险框架，将封闭地板、近期明确拒绝、机器人发言饱和、说话者垄断、冲突/敏感语境和话题重新开放分解为六个具有互斥 primitive owner 的证据通道，并显式把规范性伤害保留为需要真人标注的未知变量。我们冻结了包含 864 个 synthetic cases、36 个 groups、108 个 nested sessions 和 432 个 matched counterfactual pairs 的四分区 benchmark，以及 R0–R6 累积消融、12 项 gate、cluster-aware bootstrap 和 canonical replay 协议。唯一 tracked selection 与随后唯一预注册 tracked synthetic final 均在 construct-mechanics 范围内通过全部门禁；final R6 overall、六轴 direction、target direction、coverage 和 invariant preservation 均为 1，且没有制造规范性标签或访问 runtime/Phase-10。该结果验证的是反事实结构测量的机械一致性与冻结证据链，而非真人伤害、概率校准或真实群泛化。本文进一步提出真人标注、未见群、跨模型、shadow 和 opt-in 在线验证路线。
 
 ### 摘要候选 B：负结果与研究治理导向
 
-概率化并不自动使群聊参与风险变得可解释或可校准。在一个预注册 synthetic benchmark 上，我们此前的 high-risk 概率头因风险 ECE、风险覆盖支配和非退化门禁失败。我们保留该负结果，并将研究问题从“预测伤害概率”重构为“识别可观测结构危险，同时拒绝制造未知的规范性伤害标签”。新框架以六个互斥结构证据通道、精确反事实干预合同、类型化 unknown/disabled/observed 状态和累积消融为核心，并把 commit/hash binding、canonical replay、aggregate-only privacy 和 fail-closed final 纳入研究方法。冻结 synthetic selection 的 12 项机械门禁全部通过，但我们明确限制其结论为 construct mechanics。该工作展示了一条由负概率结果驱动、通过缩窄构念和强化证据治理继续推进群聊社会参与研究的路径。
+概率化并不自动使群聊参与风险变得可解释或可校准。在一个预注册 synthetic benchmark 上，我们此前的 high-risk 概率头因风险 ECE、风险覆盖支配和非退化门禁失败。我们保留该负结果，并将研究问题从“预测伤害概率”重构为“识别可观测结构危险，同时拒绝制造未知的规范性伤害标签”。新框架以六个互斥结构证据通道、精确反事实干预合同、类型化 unknown/disabled/observed 状态和累积消融为核心，并把 commit/hash binding、canonical replay、aggregate-only privacy 和 fail-closed final 纳入研究方法。冻结 synthetic selection 与唯一预注册 tracked final 的 12 项机械门禁均全部通过，但我们明确限制其结论为 construct mechanics。该工作展示了一条由负概率结果驱动、通过缩窄构念和强化证据治理继续推进群聊社会参与研究的路径。
 
 ## 十八、方法命名候选
 
@@ -695,9 +724,9 @@ R0–R6 顺序、每个 contrast 的 earlier/later/new-axis/previous-axes 拓扑
 
 在论文中把该创新从“候选方法”提升为“经验证贡献”之前，至少需要：
 
-1. 先将 Phase-11D selection evidence 作为独立 commit 固定；
-2. 若继续 synthetic final，必须在 evidence commit 后另建 Phase-11E 文档、钉住 authoritative selection hash，并只执行一次 final；
-3. 无论 synthetic final 结果如何，都不得把它写成真人或真实群证据；
+1. 先将 Phase-11G final aggregate、只读回归和独立记录作为新的 commit anchor 固定；
+2. 不得重跑 synthetic final，也不得从已打开 final 反向选择公式、fixture、gate 或阈值；
+3. 不得把 synthetic final pass 写成真人或真实群证据；
 4. 新建独立真人标注协议，明确结构判断与规范性伤害标签；
 5. 完成完整群隔离的未见真实群评估；
 6. 完成跨模型复制；

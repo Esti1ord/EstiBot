@@ -90,7 +90,7 @@ qq-hermes/
 │   ├── participation_risk_construct_fixture.py # schema-v6 Phase-11A construct freeze
 │   ├── participation_risk_construct.py # pure Phase-11 structural-hazard measurement
 │   ├── participation_risk_construct_study.py # allowlisted R0-R6 construct study
-│   ├── participation_risk_construct_final_study.py # selection-unpinned final gate
+│   ├── participation_risk_construct_final_study.py # hash-gated Phase-11 final evaluator
 │   ├── prompt_envelope.py            # typed provider-neutral prompt/message IR
 │   ├── prompt_service.py             # legacy/envelope/social_v2 prompt compiler
 │   ├── prompt_rollout.py             # immutable rollout policy/stage/sticky assignment
@@ -443,7 +443,8 @@ monopoly、sensitivity/conflict、reopening relief 六个轴及 12 组精确场�
 所有规范性标签均为空，生成/验证过程不调用 measurement、decision、model、runtime、
 search、QQ、condition 或 final evaluator。这套冻结产物已由提交
 `41347ce1813fd27b6d4fc31d978fa063090f5945` 单独固定；Phase-11B 可以从该锚点开始，
-但 untouched final 仍未打开。
+在该冻结边界 final 尚未打开；后续访问严格遵循下文 selection 与 evaluator 分别提交后的
+冻结顺序。
 
 Phase-11B 的测量规则现已先作为纯配置协议冻结，文件为
 `tests/fixtures/participation_risk_construct_phase11b_protocol.json`，SHA-256 为
@@ -453,7 +454,7 @@ canonical replay、12 项 selection gate 和
 final 的 lexical pre-probe 拒绝顺序；协议阶段没有读取分区案例、实现测量/study owner
 或产生测量、概率、条件输出。该协议已由提交
 `50997b7a1d2e6193cde032b38be34f7afb6ab710` 独立固定，测量实现可以从这个不可变协议
-锚点开始，untouched final 仍未打开。
+锚点开始；在该协议冻结边界 final 尚未打开。
 
 Phase-11C 现已按该协议实现三个职责分离的纯离线 owner：measurement owner 只接受 typed
 `ParticipationSnapshot` 并产生六通道、ordinal structural hazard 与 typed normative
@@ -469,8 +470,15 @@ signature 为 `30392f929e48fe4dc3cd806a236b8acfd126a72a47071d246945ad3ac42605b0`
 伤害、概率校准或真实群泛化证据。selection evidence 已由提交
 `0bff6a17dcefa4389b7bcf9c2e8efa21f52bac63` 单独冻结；Phase-11F 已把 authoritative
 selection hash 钉住并实现 final evaluator、精确输入顺序、final-aware access gate、
-canonical result 与 `0600` 原子输出。当前只完成 in-memory/failure 测试，真实 final
-仍未执行、未访问，也没有 result artifact。
+canonical result 与 `0600` 原子输出。唯一一次 tracked synthetic final 随后绑定 source
+HEAD `9fae23b9bd55fb7f0f616bad3b014350602d0381` 执行并通过：288 cases、144 matched
+pairs、12 groups、36 nested sessions 上 12/12 gates 为 true，R6 overall/六轴/target/
+coverage/invariant 均为 `1.000000`。aggregate result SHA-256 为
+`5ee7b08e7a7cd0033e8e408d38e19892852295ceca93c925dea9f3bc2747eb73`，replay signature
+为 `045cd922c8ad73c21437f458d4e26988ab8b43f7b3aba4dcf166d65d67f207b9`，artifact mode
+为 `0600`，授权 final open 恰好一次，bypass/Phase-10/external/runtime/normative counts
+均为零。该 final pass 仍只证明冻结 synthetic counterfactual construct mechanics，
+不是人类伤害、风险概率、真实群或跨模型泛化证据，也未授权 runtime 接入。
 
 ### 有界反馈学习
 
@@ -845,9 +853,14 @@ overall direction 与 coverage 都按 `0, 1/6, 2/6, …, 1` 递增；六个新�
 `+1.000000` 的 own-axis accuracy，既有轴回归为零，R6 的六轴 direction、invariant 和
 coverage 均为 `1.000000`。这套整齐结果来自完全配平、单轴隔离的 synthetic benchmark，
 只能称为 construct mechanics pass。selection artifact 已单独提交并被 Phase-11F final
-owner 固定；final success path 现已实现，但必须在 implementation 独立提交、审查和
-final-safe 门禁通过后才能运行唯一一次 tracked final。当前 `final_executed=false`、
-`final_accessed=false`。
+owner 固定。唯一一次 tracked final 已从 source HEAD
+`9fae23b9bd55fb7f0f616bad3b014350602d0381` 执行，exit `0`、status `final_passed`；
+288/144/12/36 topology 上 R0–R6 的 overall、target 和 coverage 仍按
+`0, 1/6, 2/6, …, 1` 递增，12/12 final gates 通过。结果 artifact hash 为
+`5ee7b08e7a7cd0033e8e408d38e19892852295ceca93c925dea9f3bc2747eb73`，signature 为
+`045cd922c8ad73c21437f458d4e26988ab8b43f7b3aba4dcf166d65d67f207b9`；
+`final_accessed=true` 仅表示协议授权的一次 final open，不表示生产数据访问或 runtime
+部署。接下来仍需独立真人标注、未见真实群、跨模型、shadow 与 opt-in 在线研究。
 
 当前 fixture 包含 43 个虚构多人窗口，比较 Always Silent、Always Speak、
 冻结的 current heuristic 和 A0–A4。输出只有 aggregate precision/recall/F0.5、

@@ -527,9 +527,10 @@ CLI:
   The protocol is configuration only: it reads no partition, executes no owner,
   emits no measurement/probability/condition output and authorizes no Phase-10
   input, learned weights, model, calibration, action or runtime integration. It
-  is frozen by commit `50997b7a1d2e6193cde032b38be34f7afb6ab710`, so the
-  measurement implementation may begin only from that immutable protocol anchor;
-  final remains unopened.
+  is frozen by commit `50997b7a1d2e6193cde032b38be34f7afb6ab710`. At that
+  freeze boundary, measurement implementation could begin only from the immutable
+  protocol anchor and final remained unopened; later access must follow the
+  separately committed selection/final protocol.
 - The Phase-11 implementation has three pairwise separate owners. The measurement
   owner implements only the six frozen formulas, R0-R6 typed channel absence,
   ordinal hazard and normative unknown. The study owner checks exact hashes and
@@ -805,6 +806,14 @@ CLI:
   the final owner uses the same exact hash and still rejects a non-HEAD source
   before any research input probe; it must never rerun tracked selection or read
   final.
+- `tests/test_participation_risk_construct_final_result.py` must read only the
+  committed aggregate result and pin its complete canonical bytes/hash/signature,
+  source and evidence anchors, private mode and byte size, 288/144/12/36 counts,
+  exact R0-R6 numerators/denominators/rates, six contrast topologies and deltas,
+  bootstrap seeds/key intervals, all 12 gates, aggregate privacy and exact
+  authorized/bypass/Phase-10/normative/external/runtime counts. It must reconstruct
+  `FinalStudyRun` for self-check and use probe/evaluator spies to prove no final
+  input access or evaluator call. It must never call the evaluator or tracked CLI.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

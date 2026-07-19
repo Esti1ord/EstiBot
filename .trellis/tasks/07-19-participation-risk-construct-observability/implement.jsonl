@@ -9,3 +9,6 @@
 {"file": ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11c-observable-risk-evidence-implementation.md", "reason": "Phase-11C owner boundaries, reduced verification and pending tracked-selection gate"}
 {"file": ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11d-tracked-selection-result.md", "reason": "Canonical Phase-11 selection evidence, limitations, audit deviations and final-entry gate"}
 {"file": ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11e-pre-final-evaluation-protocol.md", "reason": "Frozen final pinning, access order, evaluator, bootstrap, output and one-run evidence protocol"}
+{"file": ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11f-final-evaluator-implementation.md", "reason": "Committed final evaluator boundaries, in-memory verification, rollback and one-run execution gate"}
+{"file": ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11g-tracked-final-result.md", "reason": "Unique tracked final aggregate evidence, interpretation limits, audit deviations, rollback and human/real-group gates"}
+{"file": "tests/test_participation_risk_construct_final_result.py", "reason": "Read-only aggregate final result regression and no-final-input probe contract"}

@@ -176,7 +176,7 @@ tracked synthetic candidate window
        disjoint observation owners + zero synthetic normative labels
        structure/hash authoring only; no measurement/condition/final evaluator
        freeze commit 41347ce1813fd27b6d4fc31d978fa063090f5945
-       Phase-11B may begin from that anchor; final remains unopened
+       at the Phase-11A freeze boundary, Phase-11B could begin; final was unopened
   -> participation_risk_construct_phase11b_protocol.json
        configuration-only pre-implementation measurement freeze
        exact six-channel formulas/order + R0-R6 + ordinal tiers
@@ -205,7 +205,13 @@ tracked synthetic candidate window
        committed selection hash + source-HEAD pre-probe gate
        selection -> protocol -> manifest -> final exact loader order
        final-aware 12 gates + canonical signed aggregate + 0600 output
-       implementation tests only; tracked final remains unexecuted/unaccessed
+       one tracked synthetic final passed from source 9fae23b9bd55fb7f0f616bad3b014350602d0381
+  -> participation_risk_construct_final_result.json
+       288 cases + 144 pairs + 12 groups + 36 nested sessions
+       all 12 final gates true; R6 direction/coverage/invariant all 1
+       result 5ee7b08e7a7cd0033e8e408d38e19892852295ceca93c925dea9f3bc2747eb73
+       replay 045cd922c8ad73c21437f458d4e26988ab8b43f7b3aba4dcf166d65d67f207b9
+       one authorized final open; zero bypass/Phase-10/runtime/external/normative counts
 ```
 
 This is an offline-only research lane. `runtime.py` does not import it, and it
@@ -260,16 +266,22 @@ The four partition hashes are
 and `2c0473f2e59628a0940afab9b8db218a50ea0d3589c9d9cfab5b251005850939`;
 the manifest hash is
 `b92e739eb03a0250904b486b4d3d784373fffd7d2581ebd835e8e540bbee71a0`.
-No measurement, R0-R6 condition or final evaluator has run. The entire freeze is
-committed at `41347ce1813fd27b6d4fc31d978fa063090f5945`; Phase-11B may now become a
-separate consumer of that immutable anchor while final remains unopened.
+The structure-only freeze was committed at
+`41347ce1813fd27b6d4fc31d978fa063090f5945` before measurement implementation.
+Later phases implemented and selected the frozen construct without changing this
+owner; the final evaluator executed exactly once only after the selection and
+final-evaluator commits described below. Two earlier post-implementation
+structure-read audit deviations are retained in the Phase-11G record and prevent
+any broader claim that the bytes had never been read.
 
 Before that consumer is implemented, the machine-readable Phase-11B protocol is
 separately hash-pinned at
 `1d980392aef41c9273899f3fd1e46ecdb2572b819df0e381570d165515609133`.
 The protocol freeze commit is
-`50997b7a1d2e6193cde032b38be34f7afb6ab710`, so measurement implementation may
-begin from that immutable anchor while final remains unopened.
+`50997b7a1d2e6193cde032b38be34f7afb6ab710`; at that historical freeze boundary,
+measurement implementation could begin from the immutable anchor while final
+remained unopened. Later final access followed the separately committed selection
+and evaluator chain below.
 It is configuration only: it fixes formulas and typed primitives/absence,
 monotone pressure composition, tier bounds, R0-R6, metric denominators,
 pair-preserving bootstrap/percentiles, canonical replay, gates and pre-probe final rejection. It imports no research
@@ -289,9 +301,23 @@ construct gates. The result hash is
 replay signature is
 `30392f929e48fe4dc3cd806a236b8acfd126a72a47071d246945ad3ac42605b0`.
 This is a synthetic counterfactual-mechanics result, not human-harm,
-probability-calibration or real-group evidence. The final owner remains
-selection-unpinned until this evidence is committed separately and probes no
-final path.
+probability-calibration or real-group evidence. That selection evidence was
+committed separately at `0bff6a17dcefa4389b7bcf9c2e8efa21f52bac63`, after which the
+final owner pinned the exact hash and implementation was committed before the
+single final open.
+
+The unique tracked Phase-11 final ran from source HEAD
+`9fae23b9bd55fb7f0f616bad3b014350602d0381` and returned `final_passed`. Its
+aggregate artifact hash is
+`5ee7b08e7a7cd0033e8e408d38e19892852295ceca93c925dea9f3bc2747eb73` and replay
+signature is
+`045cd922c8ad73c21437f458d4e26988ab8b43f7b3aba4dcf166d65d67f207b9`.
+All 12 frozen gates passed on 288 cases/144 matched pairs/12 groups/36 nested
+sessions; R6 overall, per-axis, target, coverage and invariant rates were all 1.
+The access audit records one authorized final open and zero bypass, Phase-10,
+runtime, external or normative-label-fabrication counts. This remains synthetic
+construct-mechanics evidence only; it is not human-harm, calibrated-probability,
+real-group or deployment evidence.
 
 ## 4. Search graph and trust boundary
 
@@ -341,14 +367,16 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Participation Phase-10C gate | `participation_probability_final_study.py` | blocked selection; authoritative parameter remains unpinned and final path unopened |
 | Participation risk-construct freeze | `participation_risk_construct_fixture.py` | four tracked schema-v6 partitions plus manifest; structure/hash validation only, zero normative labels and no measurement/final evaluation |
 | Participation Phase-11A record | task-local `phase-11a-risk-construct-benchmark-freeze.md` | committed freeze `41347ce1813fd27b6d4fc31d978fa063090f5945`; 864/36/108/432 topology, six axes, 12 exact interventions, five hashes and unopened final |
-| Participation Phase-11B protocol | `participation_risk_construct_phase11b_protocol.json` + task-local protocol-freeze record | hash `1d980392aef41c9273899f3fd1e46ecdb2572b819df0e381570d165515609133`, committed at `50997b7a1d2e6193cde032b38be34f7afb6ab710`; implementation may begin, final remains unopened |
+| Participation Phase-11B protocol | `participation_risk_construct_phase11b_protocol.json` + task-local protocol-freeze record | hash `1d980392aef41c9273899f3fd1e46ecdb2572b819df0e381570d165515609133`, committed at `50997b7a1d2e6193cde032b38be34f7afb6ab710`; at that freeze boundary implementation could begin and final was unopened |
 | Participation structural-hazard core | `participation_risk_construct.py` | immutable exact formulas, R0-R6 typed absence, ordinal tier and normative unknown; no action/probability/runtime |
 | Participation Phase-11 development study | `participation_risk_construct_study.py` | five-path allowlist, pair metrics/contrasts/bootstrap/gates and canonical replay; single tracked selection passed |
 | Participation Phase-11 selection result | `participation_risk_construct_selection_result.json` + `test_participation_risk_construct_selection_result.py` | all 12 synthetic construct gates true; result/signature pinned; final=false and evidence committed at `0bff6a17dcefa4389b7bcf9c2e8efa21f52bac63` |
-| Participation Phase-11 final gate | `participation_risk_construct_final_study.py` | authoritative selection hash pinned; source-before-input, exact four-input order, final-aware gates, canonical aggregate and private atomic output implemented; tracked final still false/unaccessed |
+| Participation Phase-11 final gate | `participation_risk_construct_final_study.py` | authoritative selection hash pinned; source-before-input, exact four-input order, final-aware gates, canonical aggregate and private atomic output; unique tracked final passed |
+| Participation Phase-11 final result | `participation_risk_construct_final_result.json` + `test_participation_risk_construct_final_result.py` | exact private aggregate hash/signature/source/counts/R0-R6/contrasts/bootstrap/gates/privacy/access audit; read-only regression never probes final input |
 | Participation Phase-11C implementation record | task-local `phase-11c-observable-risk-evidence-implementation.md` | exact implementation decisions, reduced tests, privacy/rollback and tracked-selection gate |
 | Participation Phase-11D selection record | task-local `phase-11d-tracked-selection-result.md` | exact command, metrics, bootstrap interpretation, gates, audit deviations and next final gate |
 | Participation Phase-11F implementation record | task-local `phase-11f-final-evaluator-implementation.md` | pinning, final loader/evaluator, in-memory ablations, tests, privacy/rollback and no-final-access boundary |
+| Participation Phase-11G final record | task-local `phase-11g-tracked-final-result.md` | unique command/exit, aggregate hash/signature, metrics, bootstrap interpretation, final-access audit, historical deviations, rollback and human/real-group gates |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |
