@@ -1,0 +1,8 @@
+{"file": ".trellis/spec/backend/index.md", "reason": "Verify backend checklist and scope"}
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Verify runtime isolation and module ownership"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Verify deterministic aggregate-only tests and privacy"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Verify fixed failure and hostile-input behavior"}
+{"file": ".trellis/tasks/07-20-participation-study-power-simulation/prd.md", "reason": "Audit every frozen endpoint, condition, gate and forbidden action"}
+{"file": ".trellis/tasks/07-20-participation-study-power-simulation/research/phase-14a-cluster-power-simulation-protocol.md", "reason": "Verify implementation fidelity to exact hierarchy, seeds and P0-P6"}
+{"file": "docs/calibrated-group-chat-participation-research-protocol.md", "reason": "Verify cluster-aware analysis and non-independent sample-size boundary"}
+{"file": ".trellis/tasks/archive/2026-07/07-20-human-annotation-ethics-governance/research/phase-13f-completion-audit.md", "reason": "Verify no human-study or pilot authorization is implied"}

@@ -1,0 +1,41 @@
+{
+  "id": "participation-study-power-simulation",
+  "name": "participation-study-power-simulation",
+  "title": "Participation study power simulation",
+  "description": "Freeze and implement a deterministic complete-group power simulation for a future participation study using invented assumptions only.",
+  "status": "planning",
+  "dev_type": "research",
+  "scope": "Offline Phase-14 cluster-aware power planning, sensitivity scenarios and aggregate-only invented rehearsal; no real pilot data, human evidence, runtime integration or final sample-size authorization.",
+  "package": "backend",
+  "priority": "P1",
+  "creator": "roxy",
+  "assignee": "roxy",
+  "createdAt": "2026-07-20",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [
+    ".trellis/tasks/07-20-participation-study-power-simulation/prd.md",
+    ".trellis/tasks/07-20-participation-study-power-simulation/research/phase-14a-cluster-power-simulation-protocol.md",
+    "docs/calibrated-group-chat-participation-research-protocol.md",
+    ".trellis/tasks/archive/2026-07/07-20-human-annotation-ethics-governance/research/phase-13f-completion-audit.md",
+    ".trellis/tasks/archive/2026-07/07-20-human-annotation-ethics-governance/research/phase-13g-paper-innovation-dossier.md",
+    ".trellis/spec/backend/directory-structure.md",
+    ".trellis/spec/backend/quality-guidelines.md"
+  ],
+  "notes": "All scenario parameters are invented planning assumptions. A real sample-size decision remains blocked until an authorized pilot supplies prevalence, baseline rates, ICC, missingness and exclusion estimates.",
+  "meta": {
+    "upstream_phase13_evidence_commit": "c731ff727f21740298e8a1560c0f18a707757cf6",
+    "real_pilot_parameters_available": false,
+    "human_evidence_available": false,
+    "human_study_authorized": false,
+    "runtime_integration": false,
+    "phase14a_protocol_frozen": false
+  }
+}
