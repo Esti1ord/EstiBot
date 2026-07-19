@@ -24,7 +24,10 @@
 
 ## Participation research
 
-- `qq_hermes_bridge/participation.py` — pure candidate eligibility, A0–A4
+- [paper-innovation-social-role-participation.md](paper-innovation-social-role-participation.md)
+  — paper-oriented innovation memo for role-conditioned, risk-sensitive group-chat
+  participation and abstention.
+- `qq_hermes_bridge/participation.py` — pure candidate eligibility, A0–A5
   feature snapshots, frozen baselines and deterministic ablation arms.
 - `qq_hermes_bridge/participation_eval.py` — strict aggregate-only evaluator for
   the tracked synthetic participation fixture.
