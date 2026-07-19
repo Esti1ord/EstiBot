@@ -27,9 +27,12 @@
     "qq_hermes_bridge/participation_risk_construct_fixture.py",
     "tests/test_participation_risk_construct_fixture.py",
     "tests/fixtures/participation_risk_construct_manifest.json",
+    "tests/fixtures/participation_risk_construct_phase11b_protocol.json",
+    "tests/test_participation_risk_construct_phase11b_protocol.py",
     ".trellis/tasks/archive/2026-07/07-19-participation-probability-calibration/research/phase-10b-probability-model-calibration.md",
     ".trellis/tasks/07-19-participation-risk-construct-observability/prd.md",
-    ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11a-risk-construct-benchmark-freeze.md"
+    ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11a-risk-construct-benchmark-freeze.md",
+    ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11b-preimplementation-measurement-protocol-freeze.md"
   ],
   "notes": "Phase-10B is a retained negative result. This task must not repair or reuse its opened selection, access its untouched final, or synthesize normative human-harm labels. Phase-11A is frozen at commit 41347ce1813fd27b6d4fc31d978fa063090f5945; Phase-11B may begin from that anchor while final remains unopened.",
   "meta": {
@@ -66,6 +69,28 @@
       "trellis_validate": "passed_implement_7_check_4",
       "scoped_diff_check": "passed",
       "phase10_tracked_diff_count": 0
+    },
+    "phase11b_protocol": {
+      "status": "preimplementation_protocol_frozen_no_measurement_owner",
+      "source_freeze_commit": "41347ce1813fd27b6d4fc31d978fa063090f5945",
+      "manifest_sha256": "b92e739eb03a0250904b486b4d3d784373fffd7d2581ebd835e8e540bbee71a0",
+      "protocol_sha256": "1d980392aef41c9273899f3fd1e46ecdb2572b819df0e381570d165515609133",
+      "measurement_owner_implemented": false,
+      "study_owner_implemented": false,
+      "partition_reads": 0,
+      "measurement_outputs": 0,
+      "probability_outputs": 0,
+      "runtime_integration": false,
+      "final_accessed": false,
+      "focused_tests": "23 passed in 1.58s",
+      "repository_final_safe": "1794 passed in 101.32s; excluded three historical final-opening test files",
+      "compile": "passed",
+      "json_validation": "passed",
+      "trellis_validate": "passed_implement_8_check_5",
+      "scoped_diff_check": "passed",
+      "phase11a_frozen_artifact_diff_count": 0,
+      "phase10_tracked_diff_count": 0,
+      "runtime_diff_count": 0
     },
     "runtime_deployment": false
   }

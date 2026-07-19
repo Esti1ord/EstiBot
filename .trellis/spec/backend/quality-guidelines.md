@@ -505,6 +505,18 @@ CLI:
   `2c0473f2e59628a0940afab9b8db218a50ea0d3589c9d9cfab5b251005850939`
   and manifest
   `b92e739eb03a0250904b486b4d3d784373fffd7d2581ebd835e8e540bbee71a0`.
+- Before a Phase-11B measurement or study owner exists, the tracked protocol at
+  `tests/fixtures/participation_risk_construct_phase11b_protocol.json` must pin
+  exact channel owner paths, formula constants and order, R0-R6 conditions,
+  typed disabled/unknown values, primitive coercion, unrounded finite arithmetic,
+  tier bounds, strict pair directions, exact metric denominators, pair-preserving
+  bootstrap/percentiles, canonical replay, all 12 manifest
+  gates, the development/calibration/selection allowlist and lexical pre-probe
+  final rejection. Its authoritative SHA-256 is
+  `1d980392aef41c9273899f3fd1e46ecdb2572b819df0e381570d165515609133`.
+  The protocol is configuration only: it reads no partition, executes no owner,
+  emits no measurement/probability/condition output and authorizes no Phase-10
+  input, learned weights, model, calibration, action or runtime integration.
 - The selection runner is explicit and side-effect-free by default. It verifies
   all inputs, runs train CV/all-train refit/calibration-fit transforms, caches
   selection logits/probabilities, searches only action/gate values, selects C4
@@ -579,6 +591,7 @@ CLI:
 | Schema-v6 case fabricates a normative label or activates an eligibility/direct/cooldown/stale gate | Fixed content-free authoring failure before byte/hash parity |
 | Phase-11A render/validation runs | Exact four-partition and manifest byte/hash parity, 864/36/108/432 structure, 12 intervention contracts and zero measurement/external/final-evaluator calls |
 | Phase-11B does not use `41347ce1813fd27b6d4fc31d978fa063090f5945` as its immutable freeze anchor | Invalid research order; do not implement or inspect measurement output |
+| Phase-11B protocol bytes, formulas, owner paths, R0-R6, metrics/bootstrap, gates or access order differ from hash `1d980392aef41c9273899f3fd1e46ecdb2572b819df0e381570d165515609133` | Invalid pre-registration; execute no measurement or study owner |
 | Expanded fixture generation/check runs | Exact tracked byte/hash parity and aggregate counts only; no policy/model/network call |
 | Expanded data structure validation attempts to call `participation.decide()` | Test failure; authoring and policy evaluation must remain separated by the freeze commit |
 | Expanded dataset or manifest bytes differ from the frozen SHA-256 | Fixed `expanded_study:dataset_hash_mismatch|manifest_hash_mismatch`; no policy decision |
@@ -710,6 +723,13 @@ CLI:
   manifest drift and duplicate literal keys; it must also prove standard-library
   authoring performs no measurement, decide/fit/predict/calibrate, Phase-10
   feature, runtime/search/QQ, condition or final-evaluator call.
+- `tests/test_participation_risk_construct_phase11b_protocol.py` must pin the
+  exact protocol bytes/hash, Phase-11A freeze/manifest anchors and five artifact
+  hashes; assert exact formula constants/order, disjoint owner paths, R0-R6 and
+  12-gate manifest parity, typed unknown/disabled behavior, aggregate metrics,
+  bootstrap and lexical final rejection; and prove protocol loading reads no
+  partition, imports no measurement/probability/decide/evaluator owner and emits
+  no output.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

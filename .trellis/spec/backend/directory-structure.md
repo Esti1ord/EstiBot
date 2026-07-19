@@ -198,6 +198,15 @@ versioned previous tracked artifact/config contract.
   bytes receive structure checks only. The complete freeze was committed at
   `41347ce1813fd27b6d4fc31d978fa063090f5945`, so Phase-11B may now begin from
   that immutable anchor while the final partition remains unopened.
+- `tests/fixtures/participation_risk_construct_phase11b_protocol.json` is the
+  separately hash-pinned, configuration-only pre-implementation measurement
+  contract. It freezes the six channel formulas and owner-path order, R0-R6,
+  ordinal tiers, primitive/absence types, exact metric denominators,
+  pair-preserving bootstrap/percentiles, canonical replay, 12 gates,
+  development input allowlist and lexical pre-probe final rejection. It imports
+  no owner, reads no partition and emits no measurement/probability/condition
+  output. Future measurement, development study and final evaluator owners must
+  remain separate modules and verify this exact artifact before acting.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.

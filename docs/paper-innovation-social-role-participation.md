@@ -1961,6 +1961,28 @@ full-vs-no-risk 和 calibrated-vs-uncalibrated 的五个 action 指标均为零�
 calibration 在现实中无用，只说明在当前 grid 和高度可分 class head 下没有改变动作；
 风险指标失败反而说明“动作碰巧正确”不能代替概率质量证据。
 
+#### Phase-11B 预实现测量协议冻结
+
+为避免在看见匹配对结果后再调整“风险”定义，Phase-11B 先把结构测量本身冻结为独立、
+机器可读、无执行能力的协议。协议 hash 为
+`1d980392aef41c9273899f3fd1e46ecdb2572b819df0e381570d165515609133`，其上游数据冻结
+锚点是 `41347ce1813fd27b6d4fc31d978fa063090f5945`。它逐项规定六个可观测通道的 owner
+path、常数与运算顺序，使用 `1-product(1-x)` 聚合已启用压力通道，并以固定 `0.75`
+reopening relief 系数降低结构危险；同时固定 R0–R6、tier、严格方向判定、aggregate
+metrics、500 次 paired cluster bootstrap 和 12 项门禁。
+
+独立审查又冻结了容易导致不同实现的细节：coverage 以全部六通道为分母；未启用 target
+按 typed tie 判错；invariant 比较 `observed/value/reason`；bootstrap 以 pair 为原子并取
+baseline session 作为 canonical pair-session，采用两级有放回重采样和 `p*(n-1)` 线性
+percentile；同时固定相邻消融门禁作用域、六位报告编码与 canonical aggregate 签名。
+
+这个设计的研究特点不是提出另一个黑箱 risk score，而是把“测量定义”“实验条件”
+“规范性结论”分层：禁用通道是 `observed=false/value=null`，规范性伤害始终是
+`requires_human_label/value=null`，tie 判错，expected direction 只能来自预先冻结的
+manifest。协议阶段不读取分区、不产生测量或概率输出，也不授权 final、动作决策或
+runtime 接入。论文中可将其表述为一种面向群聊参与研究的 pre-result measurement
+preregistration；不能把协议常数描述成经真人标注验证或概率校准的权重。
+
 ### 37.8 隐私、伦理、安全与回滚
 
 当前实验全部使用虚构合成窗口和聚合结果，不读取生产日志、数据库、真实群文件、用户

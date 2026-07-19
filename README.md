@@ -442,6 +442,14 @@ search、QQ、condition 或 final evaluator。这套冻结产物已由提交
 `41347ce1813fd27b6d4fc31d978fa063090f5945` 单独固定；Phase-11B 可以从该锚点开始，
 但 untouched final 仍未打开。
 
+Phase-11B 的测量规则现已先作为纯配置协议冻结，文件为
+`tests/fixtures/participation_risk_construct_phase11b_protocol.json`，SHA-256 为
+`1d980392aef41c9273899f3fd1e46ecdb2572b819df0e381570d165515609133`。它固定六通道
+公式、typed primitive/absence、R0–R6、指标分母、pair-preserving bootstrap、
+canonical replay、12 项 selection gate 和
+final 的 lexical pre-probe 拒绝顺序；协议阶段没有读取分区案例、实现测量/study owner
+或产生测量、概率、条件输出。
+
 ### 有界反馈学习
 
 机器人发送成功后会保存一份短期内部 trace，只记录这次实际用了哪些抽象群风格、用户偏好、会话节奏档位，以及自然度 guard 是否重试；不会保存聊天、回复、昵称、话题、URL、prompt、QQ 号或搜索内容。后续只有明确关联到这条回复的赞同、纠正、偏好拒绝、撤回、管理员操作，或同一特征反复触发自然度修复，才会形成反馈。笑声、简单追问、沉默和群里继续聊天都只算弱信号，不能单独把某种风格学进去。
@@ -800,6 +808,13 @@ manifest SHA-256 为
 这些哈希已由独立 freeze commit
 `41347ce1813fd27b6d4fc31d978fa063090f5945` 固定。Phase-11B 现在可以开始，但必须
 保持 fixture、manifest、12 组契约、五个哈希和 unopened-final 边界不变。
+
+Phase-11B 预实现协议 SHA-256 为
+`1d980392aef41c9273899f3fd1e46ecdb2572b819df0e381570d165515609133`。该独立配置在
+任何 measurement/study owner 出现前固定精确公式、比较容差、typed disabled/unknown、
+R0–R6、指标分母、500 次 pair-preserving complete-group/层级 session bootstrap、
+percentile/canonical replay、12 项门禁和
+development/calibration/selection allowlist；final 仍需在任何 filesystem probe 前拒绝。
 
 当前 fixture 包含 43 个虚构多人窗口，比较 Always Silent、Always Speak、
 冻结的 current heuristic 和 A0–A4。输出只有 aggregate precision/recall/F0.5、
