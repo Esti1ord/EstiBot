@@ -118,7 +118,7 @@ Only after Commit A:
 
 - [x] Commit A freezes an exact 270-case dataset/manifest before any policy
   evaluation, with structure-only proof and old-schema parity.
-- [ ] Commit B evaluates the frozen bytes without editing them.
+- [x] Commit B evaluates the frozen bytes without editing them.
 - [x] Rejection and role factors receive meaningful held-out marginal challenge,
   or any preregistered failure is reported without post-hoc fixture repair.
 - [x] All metrics, intervals, transitions, tests, limitations, and rollback are
