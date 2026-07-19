@@ -1,0 +1,6 @@
+{"file": ".trellis/spec/backend/index.md", "reason": "Verify backend checklist and cross-file consistency"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Verify deterministic, privacy-minimized, fail-closed research tooling"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Verify stable content-free errors and no sensitive leakage"}
+{"file": ".trellis/tasks/07-20-human-participation-construct-annotation/prd.md", "reason": "Audit every ontology, privacy, agreement, ethics and completion requirement"}
+{"file": ".trellis/tasks/07-20-human-participation-construct-annotation/research/phase-12a-human-annotation-protocol-design.md", "reason": "Verify construct separation, blinding and no-human-evidence claims"}
+{"file": ".trellis/tasks/archive/2026-07/07-19-participation-risk-construct-observability/research/phase-11h-completion-audit.md", "reason": "Verify Phase-11 synthetic evidence is not promoted to human ground truth"}
