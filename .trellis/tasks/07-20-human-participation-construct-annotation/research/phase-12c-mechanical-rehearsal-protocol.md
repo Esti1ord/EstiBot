@@ -185,4 +185,5 @@ Rehearsal 即使通过，也只说明 Phase-12B 工具对人为注入的分歧�
 
 下一门禁仍是独立伦理/opt-in 审查与真人 pilot protocol，不是 runtime 接入。
 
-Phase-12C protocol freeze commit：待独立提交后回填。
+Phase-12C protocol freeze commit：
+`89a0f9364c80d094c82c55cfa1e9f49ceb6c5bcb`。

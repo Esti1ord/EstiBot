@@ -50,7 +50,7 @@
     "phase12b_tracked_human_result_artifact": false,
     "phase12b_human_study_cli_authorized": false,
     "phase12b_implementation_commit": "1d0d023ddd52b9b5b4c35b8210f10ac0e3d3fe4e",
-    "phase12c_rehearsal_protocol_commit": null,
+    "phase12c_rehearsal_protocol_commit": "89a0f9364c80d094c82c55cfa1e9f49ceb6c5bcb",
     "phase12c_rehearsal_executed": false,
     "phase12c_human_evidence_available": false
   }
