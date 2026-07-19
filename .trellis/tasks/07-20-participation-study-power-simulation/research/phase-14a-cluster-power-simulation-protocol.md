@@ -168,6 +168,6 @@ invented tests 和默认不执行的 CLI。不得读取真实输入、环境变�
 tracked evaluator 或 runtime owner。
 
 Phase-14A protocol freeze commit：
-`91be4be06a9ea002d50ccf87aeac07f715f53b38`。
+`91be4be6bc00ce021831cd45d5912a21806187b8`。
 
 该提交之后才允许开始仿真实现。

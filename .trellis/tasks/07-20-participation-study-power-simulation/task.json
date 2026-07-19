@@ -3,7 +3,7 @@
   "name": "participation-study-power-simulation",
   "title": "Participation study power simulation",
   "description": "Freeze and implement a deterministic complete-group power simulation for a future participation study using invented assumptions only.",
-  "status": "planning",
+  "status": "in_progress",
   "dev_type": "research",
   "scope": "Offline Phase-14 cluster-aware power planning, sensitivity scenarios and aggregate-only invented rehearsal; no real pilot data, human evidence, runtime integration or final sample-size authorization.",
   "package": "backend",
@@ -37,6 +37,6 @@
     "human_study_authorized": false,
     "runtime_integration": false,
     "phase14a_protocol_frozen": true,
-    "phase14a_protocol_freeze_commit": "91be4be06a9ea002d50ccf87aeac07f715f53b38"
+    "phase14a_protocol_freeze_commit": "91be4be6bc00ce021831cd45d5912a21806187b8"
   }
 }
