@@ -175,7 +175,8 @@ tracked synthetic candidate window
        six structural axes + 12 exact axis/scenario intervention contracts
        disjoint observation owners + zero synthetic normative labels
        structure/hash authoring only; no measurement/condition/final evaluator
-       Phase-11B blocked until the complete freeze receives its own commit
+       freeze commit 41347ce1813fd27b6d4fc31d978fa063090f5945
+       Phase-11B may begin from that anchor; final remains unopened
 ```
 
 This is an offline-only research lane. `runtime.py` does not import it, and it
@@ -230,8 +231,9 @@ The four partition hashes are
 and `2c0473f2e59628a0940afab9b8db218a50ea0d3589c9d9cfab5b251005850939`;
 the manifest hash is
 `b92e739eb03a0250904b486b4d3d784373fffd7d2581ebd835e8e540bbee71a0`.
-No measurement, R0-R6 condition or final evaluator has run. Phase-11B is not a
-consumer yet and remains blocked until this entire freeze is committed.
+No measurement, R0-R6 condition or final evaluator has run. The entire freeze is
+committed at `41347ce1813fd27b6d4fc31d978fa063090f5945`; Phase-11B may now become a
+separate consumer of that immutable anchor while final remains unopened.
 
 ## 4. Search graph and trust boundary
 
@@ -280,7 +282,7 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Participation Phase-10B result regression | `test_participation_probability_selection_result.py` | two attempts, exact reload, failed gates, parameter/result/signature hashes and final=false |
 | Participation Phase-10C gate | `participation_probability_final_study.py` | blocked selection; authoritative parameter remains unpinned and final path unopened |
 | Participation risk-construct freeze | `participation_risk_construct_fixture.py` | four tracked schema-v6 partitions plus manifest; structure/hash validation only, zero normative labels and no measurement/final evaluation |
-| Participation Phase-11A record | task-local `phase-11a-risk-construct-benchmark-freeze.md` | 864/36/108/432 topology, six axes, 12 exact interventions, five hashes, privacy/rollback and Phase-11B commit gate |
+| Participation Phase-11A record | task-local `phase-11a-risk-construct-benchmark-freeze.md` | committed freeze `41347ce1813fd27b6d4fc31d978fa063090f5945`; 864/36/108/432 topology, six axes, 12 exact interventions, five hashes and unopened final |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |

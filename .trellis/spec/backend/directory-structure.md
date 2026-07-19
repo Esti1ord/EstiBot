@@ -195,8 +195,9 @@ versioned previous tracked artifact/config contract.
   This owner may generate, validate and hash structure only. It must not import
   or call a measurement, participation decision, fit/predict/calibrate/model,
   runtime/search/QQ owner, condition output or final evaluator. The frozen final
-  bytes receive structure checks only, and Phase-11B remains blocked until the
-  complete Phase-11A freeze is committed separately.
+  bytes receive structure checks only. The complete freeze was committed at
+  `41347ce1813fd27b6d4fc31d978fa063090f5945`, so Phase-11B may now begin from
+  that immutable anchor while the final partition remains unopened.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.

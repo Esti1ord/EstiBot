@@ -438,8 +438,9 @@ Phase-10B 的负面结果之后，`participation_risk_construct_fixture.py` 进�
 432 个匹配 pair，覆盖 floor ownership、explicit rejection、agent saturation、speaker
 monopoly、sensitivity/conflict、reopening relief 六个轴及 12 组精确场景干预契约。
 所有规范性标签均为空，生成/验证过程不调用 measurement、decision、model、runtime、
-search、QQ、condition 或 final evaluator。Phase-11B 必须等待这套冻结产物单独提交后
-才能开始。
+search、QQ、condition 或 final evaluator。这套冻结产物已由提交
+`41347ce1813fd27b6d4fc31d978fa063090f5945` 单独固定；Phase-11B 可以从该锚点开始，
+但 untouched final 仍未打开。
 
 ### 有界反馈学习
 
@@ -796,7 +797,9 @@ manifest SHA-256 为
 `b92e739eb03a0250904b486b4d3d784373fffd7d2581ebd835e8e540bbee71a0`。
 该 manifest 固定 864/36/108/432 拓扑、六轴、12 组精确 intervention contract、
 不相交 channel owner、零 synthetic normative label 和 unopened-final 边界。
-这些哈希必须作为一个独立 freeze commit 提交；在此之前 Phase-11B 仍被阻断。
+这些哈希已由独立 freeze commit
+`41347ce1813fd27b6d4fc31d978fa063090f5945` 固定。Phase-11B 现在可以开始，但必须
+保持 fixture、manifest、12 组契约、五个哈希和 unopened-final 边界不变。
 
 当前 fixture 包含 43 个虚构多人窗口，比较 Always Silent、Always Speak、
 冻结的 current heuristic 和 A0–A4。输出只有 aggregate precision/recall/F0.5、

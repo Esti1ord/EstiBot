@@ -492,8 +492,9 @@ CLI:
   a measurement owner, `participation.decide()`, fit/predict/calibrate/model,
   Phase-10 artifacts as features, runtime/search/QQ, R0-R6 condition output or a
   final evaluator. The final partition is frozen and structure-checked only.
-  Phase-11B is blocked until these bytes, contracts, hashes and tests are
-  committed together in a separate Phase-11A freeze commit.
+  These bytes, contracts, hashes and tests were committed together at
+  `41347ce1813fd27b6d4fc31d978fa063090f5945`. Phase-11B may now begin from that
+  immutable anchor; the final partition remains frozen and unopened.
 - The authoritative Phase-11A hashes are development
   `3cb2dc73caf10eaf84b66a4388fbdb85c803d598702e8ada9d4f40e5d9acaa39`,
   calibration
@@ -577,7 +578,7 @@ CLI:
 | Schema-v6 pair changes a non-owner path, reverses/omits its exact intervention, or violates the frozen Latin assignment | Fixed content-free `risk_construct_fixture:<code>` failure; no measurement or condition output |
 | Schema-v6 case fabricates a normative label or activates an eligibility/direct/cooldown/stale gate | Fixed content-free authoring failure before byte/hash parity |
 | Phase-11A render/validation runs | Exact four-partition and manifest byte/hash parity, 864/36/108/432 structure, 12 intervention contracts and zero measurement/external/final-evaluator calls |
-| Phase-11B begins before the Phase-11A freeze commit | Invalid research order; do not implement or inspect measurement output |
+| Phase-11B does not use `41347ce1813fd27b6d4fc31d978fa063090f5945` as its immutable freeze anchor | Invalid research order; do not implement or inspect measurement output |
 | Expanded fixture generation/check runs | Exact tracked byte/hash parity and aggregate counts only; no policy/model/network call |
 | Expanded data structure validation attempts to call `participation.decide()` | Test failure; authoring and policy evaluation must remain separated by the freeze commit |
 | Expanded dataset or manifest bytes differ from the frozen SHA-256 | Fixed `expanded_study:dataset_hash_mismatch|manifest_hash_mismatch`; no policy decision |

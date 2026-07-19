@@ -140,8 +140,9 @@
   and `2c0473f2e59628a0940afab9b8db218a50ea0d3589c9d9cfab5b251005850939`;
   manifest hash is
   `b92e739eb03a0250904b486b4d3d784373fffd7d2581ebd835e8e540bbee71a0`.
-  No measurement or final evaluator ran, and Phase-11B remains blocked until the
-  Phase-11A freeze receives its own commit.
+  No measurement or final evaluator ran. The freeze is committed at
+  `41347ce1813fd27b6d4fc31d978fa063090f5945`, so Phase-11B may begin from that
+  anchor while final remains unopened.
 - Detailed implementation records live as separate documents under the active
   Trellis research task. The runtime currently does not import this research
   lane, and no real-message capture or challenger sending is enabled.

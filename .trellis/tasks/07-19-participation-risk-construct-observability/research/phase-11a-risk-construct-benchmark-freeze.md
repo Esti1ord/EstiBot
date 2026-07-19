@@ -2,7 +2,7 @@
 
 ## 阶段状态
 
-Phase-11A 的 schema-v6 生成器、四个完整群分区、manifest、精确哈希与结构测试已经实现并通过独立审查，当前状态为“独立审查通过、等待单独提交”。本阶段没有实现或调用风险测量、参与决策、拟合、预测、校准、消融条件输出或 final 评估。Phase-11B 不得在本阶段单独提交前开始。
+Phase-11A 的 schema-v6 生成器、四个完整群分区、manifest、精确哈希与结构测试已经实现、通过独立审查，并由提交 `41347ce1813fd27b6d4fc31d978fa063090f5945` 单独冻结。本阶段没有实现或调用风险测量、参与决策、拟合、预测、校准、消融条件输出或 final 评估。Phase-11B 现在可以从该冻结提交开始，但 untouched final 仍未打开。
 
 ## 目标、假设与范围
 
@@ -179,4 +179,4 @@ git diff --no-index --check /dev/null <each-new-text-file>
 - Phase-11A 没有也不能证明任何 channel 的值、权重、阈值或概率校准。
 - untouched final 目前仅完成冻结，不能用于 Phase-11B 实现、调试、选择或消融。
 
-下一门禁：Phase-11A 必须先被独立审查并单独提交。提交号当前为 `pending_phase11a_commit`；提交后应将精确 commit anchor 回填到本记录与 task meta。只有此后才能新建 `phase-11b-observable-risk-evidence-implementation.md`，先冻结可解释单调组合规则，再实现测量 owner。
+Phase-11A 的独立提交门禁已由 `41347ce1813fd27b6d4fc31d978fa063090f5945` 满足。下一步可以新建独立的 `phase-11b-observable-risk-evidence-implementation.md`，先在读取任何 development 测量输出前冻结可解释单调组合规则，再实现测量 owner。Phase-11B 不得改写本阶段 fixture、manifest、12 个干预契约、五个哈希或 final 边界；untouched final 继续保持未评估状态。
