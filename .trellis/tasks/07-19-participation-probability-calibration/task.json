@@ -15,7 +15,7 @@
   "branch": null,
   "base_branch": "main",
   "worktree_path": null,
-  "commit": "1dd03d315a08f5b05d88ea911f06db30457e15a0",
+  "commit": "da93d5c74fdd408cbb61ade3c52e8998aff907fc",
   "pr_url": null,
   "subtasks": [],
   "children": [],
@@ -43,11 +43,12 @@
     "tests/test_participation_probability_phase10b_protocol.py",
     "tests/test_participation_probability.py",
     "tests/test_participation_probability_study.py",
+    "tests/test_participation_probability_selection_result.py",
     ".trellis/tasks/07-19-participation-probability-calibration/research/phase-10a-probability-benchmark-freeze.md",
     ".trellis/tasks/07-19-participation-probability-calibration/research/phase-10b-protocol-amendment.md",
     ".trellis/tasks/07-19-participation-probability-calibration/research/phase-10b-probability-model-calibration.md"
   ],
-  "notes": "Phase-10A and the Phase-10B protocol amendment are committed. The standard-library implementation, unit tests, allowlisted loader and parameter-unpinned final gate are ready for the implementation commit. Tracked CV/calibration/selection has not run; no parameter or selection artifact exists and final remains unopened.",
+  "notes": "Phase-10A, the Phase-10B amendment and the corrected canonical implementation are committed. Two tracked attempts are retained: the first failed pre-write on reload/recompute mismatch; the second reproduced the 12-digit parameter pipeline exactly and produced a valid selection_failed result. Three preregistered gates failed, AUTHORITATIVE_PARAMETER_HASH remains null, final remains unopened and Phase-10C is blocked.",
   "meta": {
     "phase10a": {
       "status": "freeze_committed",
@@ -76,9 +77,9 @@
       "final_accessed": false
     },
     "phase10b_implementation": {
-      "status": "implemented_pending_commit",
+      "status": "implementation_committed_selection_failed",
       "protocol_commit": "1dd03d315a08f5b05d88ea911f06db30457e15a0",
-      "implementation_commit": null,
+      "implementation_commit": "da93d5c74fdd408cbb61ade3c52e8998aff907fc",
       "feature_count": 75,
       "runner_implemented": true,
       "runner_default_side_effect": false,
@@ -88,22 +89,46 @@
       "compile": "passed",
       "trellis_validation": "passed",
       "scoped_diff_check": "passed",
-      "selection_executed": false,
+      "selection_executed": true,
       "final_accessed": false,
-      "parameter_artifacts": 0,
-      "selection_results": 0,
+      "parameter_artifacts": 1,
+      "selection_results": 1,
       "authoritative_parameter_hash": null
     },
     "phase10b_selection_attempt": {
-      "attempt_count": 1,
-      "source_commit": "79402e110e8e277fd8ff0956ee8ea6b225128fee",
-      "status": "failed_prewrite_reload_recompute_mismatch",
-      "exit_code": 2,
-      "failure": "probability_study:reload_recompute_mismatch",
-      "outputs_written": false,
-      "canonical_selection_result": false,
-      "corrected_implementation_commit": null,
-      "second_attempt_executed": false,
+      "attempt_count": 2,
+      "source_commit": "da93d5c74fdd408cbb61ade3c52e8998aff907fc",
+      "status": "selection_failed",
+      "exit_code": 1,
+      "failure": "preregistered_selection_gates_failed",
+      "outputs_written": true,
+      "canonical_selection_result": true,
+      "corrected_implementation_commit": "da93d5c74fdd408cbb61ade3c52e8998aff907fc",
+      "second_attempt_executed": true,
+      "parameter_sha256": "ed06731acd2d7998241cfaaf75a1319b399d985ca61a5e7713122edd77ba53d8",
+      "selection_result_sha256": "dface29de1a589b06ce0cf807aab4f6c2ffc677ee3c4b1b3798ef370f14030ff",
+      "selection_signature": "0da557ef05b7f0ad9f64ddef0dfd005db4c03ecbc786dcf5e570e98ba2ec3830",
+      "reload_recompute": true,
+      "gates_passed": 9,
+      "gates_failed": 3,
+      "failed_gates": [
+        "maximum_high_risk_ece",
+        "c7_risk_coverage_weakly_dominates_c1",
+        "probability_head_nondegeneracy"
+      ],
+      "first_attempt": {
+        "source_commit": "79402e110e8e277fd8ff0956ee8ea6b225128fee",
+        "status": "failed_prewrite_reload_recompute_mismatch",
+        "exit_code": 2,
+        "failure": "probability_study:reload_recompute_mismatch",
+        "outputs_written": false,
+        "canonical_selection_result": false
+      },
+      "final_accessed": false
+    },
+    "phase10c": {
+      "status": "blocked_selection_failed",
+      "authoritative_parameter_hash": null,
       "final_accessed": false
     }
   }

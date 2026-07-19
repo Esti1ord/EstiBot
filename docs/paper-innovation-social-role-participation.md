@@ -2,14 +2,15 @@
 
 > 依托系统：qq-hermes
 > 文档用途：为后续论文选题、预注册、实验设计和写作保留可复用材料
-> 当前证据阶段：Phase-09 synthetic final 已通过 + Phase-10A schema-v5 四分区概率基准已冻结
+> 当前证据阶段：Phase-09 synthetic final 已通过；Phase-10B 在冻结 schema-v5 selection 上得到有效但未通过门禁的负结果
 > 整理日期：2026-07-19
-> 最新结果状态：Phase-10B pre-model protocol amendment 已冻结候选实现细节；尚无概率模型、概率输出、运行时或真实群证据
+> 最新结果状态：Phase-10B 第二次 tracked attempt 完成 12 位 canonical reload/recompute，但 selection status 为 `selection_failed`；Phase-10C 被阻断，untouched final 未访问
 > 当前实现锚点：`dbb980bad09f76df874edbfa8c573b8a2da19aa6`
 > Phase-09C 结果证据锚点：`b582f02bcbe9eb4f5c5c13325443e0043849f842`
 > Phase-10 预注册锚点：`9233de59ee682cb932e5f3191382f48d82a4d341`
 > Phase-10A benchmark 冻结锚点：`04ee21d54e6da056bf9f3d683266cc8af97be994`
 > Phase-10B protocol amendment 锚点：`1dd03d315a08f5b05d88ea911f06db30457e15a0`
+> Phase-10B canonical implementation/source 锚点：`da93d5c74fdd408cbb61ade3c52e8998aff907fc`
 
 ### 当前证据指纹
 
@@ -28,14 +29,21 @@
 | Phase-10A untouched-final SHA-256 | `ce411edb22b53a1fbbef5060ec682520b0c11c49606703568bbe628c0c44110c` |
 | Phase-10A manifest SHA-256 | `704c42b109022723c3267d2d4f965fed57bffe4d681d5639678f340615cb8029` |
 | Phase-10B protocol amendment SHA-256 | `edfd296bd60a712a0b91b5226cf97a2a33995aa9abaf25ed8d6cb1bb09de49ca` |
+| Phase-10B corrected implementation/source commit | `da93d5c74fdd408cbb61ade3c52e8998aff907fc` |
+| Phase-10B selected-parameter artifact SHA-256 | `ed06731acd2d7998241cfaaf75a1319b399d985ca61a5e7713122edd77ba53d8` |
+| Phase-10B aggregate selection result SHA-256 | `dface29de1a589b06ce0cf807aab4f6c2ffc677ee3c4b1b3798ef370f14030ff` |
+| Phase-10B selection signature | `0da557ef05b7f0ad9f64ddef0dfd005db4c03ecbc786dcf5e570e98ba2ec3830` |
+| Phase-10B tracked attempt / status | `2 / selection_failed` |
+| Phase-10B reload/recompute / final accessed | `true / false` |
 | 固定参与阈值 | `16` |
 | 当前运行时部署 | 无 |
 
 这些指纹用于确认“论文所述结果”与“实际运行过的代码和数据”属于同一证据版本。
 Phase-09C 的已打开 schema-v4 证据现在只能只读复现，不能为 Phase-10 选择概率特征、
-模型形式、校准方法、阈值、gate、标签或新 fixture。Phase-10A 的五个新哈希只证明
-四分区结构已经冻结，不能据此声称真实群聊有效、跨群泛化、概率已校准或用户偏好
-已经得到验证。
+模型形式、校准方法、阈值、gate、标签或新 fixture。Phase-10B 的负结果来自新的冻结
+selection 分区：它支持“当前原始结构特征不足以稳定校准该合成 risk 构造”这一窄结论，
+不支持“真实群聊中的概率参与控制失败”、跨群泛化或用户偏好结论。由于 selection gate
+未通过，`AUTHORITATIVE_PARAMETER_HASH` 保持 `None`，Phase-10C 不得打开。
 
 ## 0. 文档定位
 
@@ -1717,3 +1725,327 @@ action/gates，选择完成后才运行完整 metrics、diagnostics 和 paired b
 内存 parameter bytes，重载 12 位参数并用同一 runner 复算 selection signature。默认
 CLI 不执行，只有 `--execute` 和显式输出路径才可运行/写入。当前测试只用缩小的虚构
 in-memory data 走通 orchestration；tracked runner 仍未调用。
+
+## 37. Phase-10B 独立论文创新综合与负面结果冻结（2026-07-19）
+
+> 本节是截至 Phase-10B 的独立、可直接引用的中文研究综合。它更新本文前部
+> “尚未运行概率模型”的历史状态，但不抹除早期阶段在当时证据边界内的记录。
+> 当前权威状态为：第二次 tracked attempt 得到有效的 `selection_failed`，重载复算
+> 成功，final access 为 `false`，Phase-10C 被预注册门禁阻断，
+> `AUTHORITATIVE_PARAMETER_HASH` 仍为 `None`。
+
+### 37.1 创新命题：研究对象是“发言权”，不是另一种回复提示词
+
+本文研究的核心命题可以表述为：
+
+> 对持续多人群聊中的 Agent，先把“此刻是否拥有合理发言权”建模为一个风险敏感、
+> 允许拒绝、可校准且可审计的选择性决策问题；只有参与控制通过后，系统才继续决定
+> 对谁说、采取何种社会动作以及怎样生成自然语言。
+
+这一命题的创新候选不在于新增某个关键词、角色标签或阈值，而在于把以下要素组合为
+同一个可证伪的研究对象：
+
+1. 用有界多人互动结构而非单条消息判断会话地板是否开放；
+2. 用 `helper`、`banter_peer`、`companion`、`observer`、`unclear` 表示即时会话功能，
+   而非推断长期人格、关系或群内身份；
+3. 同时建模 Agent 自身近期参与、候选时效、冷却和明确近期拒绝；
+4. 把沉默和拒绝作为正式动作，并显式报告覆盖率，防止通过“几乎永不发言”获得虚假
+   高精确率；
+5. 将参与、社会动作和语言生成分层，使高风险误发言、对象错误、动作错误和语言错误
+   可以分别归因；
+6. 用冻结数据、哈希、条件消融、聚类 bootstrap、概率校准和失败门禁约束研究者自由度；
+7. 允许预注册实验否证当前方法，并把负面结果作为 artifact 的一部分保留。
+
+截至 Phase-10B，这一工作最有把握的贡献是“问题形式化、系统分层、可审计协议和诚实的
+负面证据”，而不是“概率模型已经优于基线”或“真实群聊参与已经解决”。
+
+### 37.2 与 prompt-only、单阈值和端到端方法的区别
+
+Prompt-only 方法通常要求同一个生成模型直接输出回复或 `SILENCE`。它把开放性判断、
+风险判断、对象选择、社会动作、事实内容和语言实现混入同一次生成：自然语言解释不等于
+稳定决策依据，更换提示词或 backbone 会同时改变多个变量，也无法区分“决定说错”与
+“说得不好”。模型自报置信度同样不自动具有概率校准含义。
+
+单一启发式阈值更可解释，但通常把异质风险压成一个总分，难以表达“高效用但存在不可
+逾越的近期拒绝”“分类正确但风险概率不可靠”或“提高精确率只是覆盖率崩塌”。
+
+| 方法 | 发言决策与生成分离 | 多人结构 | Agent 自身占用 | 正式拒绝 | 校准审计 | 条件消融 |
+|---|---:|---:|---:|---:|---:|---:|
+| 每条消息都回复 | 否 | 否 | 否 | 否 | 否 | 否 |
+| Prompt 输出回复或 `SILENCE` | 否 | 依赖提示 | 依赖提示 | 可隐式 | 通常无 | 困难 |
+| 单阈值启发式 | 是 | 可选 | 可选 | 可选 | 无 | 有限 |
+| 普通 speak 二分类器 | 是 | 可选 | 可选 | 可选 | 可做 | 有限 |
+| 本研究框架 | 是 | 是 | 是 | 是 | 是 | C0-C7 + 因子对比 |
+
+Phase-10B 的负面结果说明这种分离是必要的：只看 C7 的 precision、recall 和 F0.5，三者
+都是 `1.0`，很容易误判为成功；预注册的风险 ECE、风险—覆盖率支配和非退化门禁则揭示，
+该概率控制器仍不具备进入 final 的资格。
+
+### 37.3 系统拓扑与责任边界
+
+```text
+有界候选窗口与 Agent 状态
+  -> 内容最小化的结构快照
+  -> 确定性 A0-A5 / 即时角色与近期拒绝诊断
+  -> 概率层
+       三分类头：speak / silence / ambiguous
+       二分类头：speak / non-speak（C4 消融）
+       风险头：high-risk / low-risk
+       calibration-fit 上的 temperature / Platt 校准
+  -> 选择性参与控制
+       hard gates
+       ambiguity floor / confidence gap
+       risk cap / high-risk override
+       utility、risk、ambiguity 与固定成本
+  -> speak / silence / abstain
+       silence/abstain：终止
+       speak：才进入 addressee、reply act 和语言生成
+```
+
+概率研究模块是标准库、离线、无运行时依赖的纯研究 owner，不导入 QQ、OneBot、搜索、
+OCR、provider、数据库或生产队列。特征只来自 amendment 固定的 75 个 primitive 展开，
+不允许 gold、family、risk stratum、assignment、ID、原文、speaker、既有 decision/reason、
+utility/margin/component 或 hard-gate 结果进入学习头。
+
+因此，结构 owner 决定允许观测什么；概率 owner 负责拟合、校准和数值契约；action owner
+在冻结参数与门禁下决定 speak/silence/abstain。Phase-10C final owner 保持参数未钉住的
+fail-closed 状态，在授权常量不存在时不得接触 final。
+
+### 37.4 Phase-07 至 Phase-10B 的分阶段方法链
+
+#### Phase-07：把复合 A5 拆成 2×2 因子
+
+Phase-07 将“社会角色”和“近期明确拒绝”拆成 A4 control、role-only、rejection-only、
+full 四个条件，并保持阈值 `16`、数据、划分和 A0-A4 不变。小型留出中，role-only
+复现了 full 的唯一纠错，rejection-only 没有边际变化。研究没有把它解释为拒绝无效，
+而是定位出夹具缺少“只有 rejection 才能阻断”的可识别案例。
+
+#### Phase-08：冻结 270 条扩展挑战后盲开
+
+Phase-08A 冻结 train/calibration/test 各 90 条的 schema-v3 挑战，预声明 rejection 与
+observer 边际模式。Phase-08B 盲开后，rejection 模式在三个 split 均为 `15/15`，observer
+模式均为 `0/15`；完整 A5 又因 helper/companion 召回下降而未通过总体门禁。此阶段支持
+的是“recent-rejection 得到稳定合成边际证据，legacy role 对措辞和 split 脆弱”，而非
+“完整 A5 已经有效”。
+
+#### Phase-09：重新冻结 untouched final
+
+旧 held-out 已被查看后，Phase-09A 在 revised-role 开发之前先冻结新的 schema-v4 final。
+Phase-09B 只用旧 train/calibration 改进 implicit-public role 解析，保持 observer 优先和
+recent-rejection 硬门禁。Phase-09C 随后一次性盲开：revised-full 的 precision/recall/
+F0.5 为 `1/1/1`，rejection pattern `20/20`、observer pattern `40/40`，13 项预注册 gate
+全部通过。这证明冻结合成分布上的 revised-role 方向，不证明自然群聊概率校准；已打开
+的 schema-v4 final 此后只具有只读复现资格。
+
+#### Phase-10A：模型存在前冻结四分区概率基准
+
+Phase-10A 冻结 900 条 schema-v5 合成案例：train 300、calibration-fit 150、selection
+150、untouched final 300；30 个群和 90 个 session 在分区间隔离。每个分区保持
+speak/silence/ambiguous 平衡，并对 high/low risk 做闭式均衡排布。不同分区使用不同
+wording/structure template bank，group、session、template、wording、speaker variant 和
+输入语义 fingerprint 均不交叉。
+
+四个分区职责在字节层分离：train 选择正则化并 refit；calibration-fit 拟合 calibrator；
+selection 选择 action 参数并执行 gates；untouched final 只允许在参数、实现和 selection
+证据全部冻结后由 Phase-10C 打开。
+
+#### Phase-10B：协议、实现、序列化修复与两次 attempt
+
+Phase-10B amendment 在任何概率输出前固定精确 75-feature 顺序、normalization、优化器、
+校准器、C0-C7、82,944 个 C7 action 组合、9 个 C4 floor 对、指标、risk-coverage、
+bootstrap 时点、12 位序列化和开发 allowlist。
+
+第一次 tracked attempt 的 source commit 为
+`79402e110e8e277fd8ff0956ee8ea6b225128fee`。它在写入前因
+`reload_recompute_mismatch` 以 `2` 退出；没有参数或结果输出，final 未访问。因此该次
+尝试不是 selection 证据，不能保留其中任何有利指标。
+
+根因是选择阶段使用未舍入参数，而 artifact 序列化为 12 位，导致 exact replay 不一致。
+修复没有引入容差：model、normalizer、calibrator 在选择前统一 canonicalize 到 12 位并
+重载，calibration evidence 从 canonical pipeline 重算；selection、conditions、gates、
+diagnostics 和 bootstrap 全部使用 canonical 参数，重放核心继续 exact comparison。失败
+诊断只暴露聚合路径与左右哈希，不暴露样本内容或标识。
+
+第二次 tracked attempt 使用
+`da93d5c74fdd408cbb61ade3c52e8998aff907fc`。它通过 reload/recompute，写出参数与聚合
+selection evidence，但因三个预注册 gate 失败而以 `1` 正常退出，状态为
+`selection_failed`。这是有效且不可事后改门禁的负面 selection 结果。
+
+### 37.5 冻结协议与可复现实验设计
+
+- 数据、manifest、amendment 先提交，模型后实现；
+- train-group 五折 CV 只在 train 内选择 L2，normalizer 逐 fold 只用 fold-train；
+- 选定 L2 后用全部 train refit；
+- temperature/Platt 只在 calibration-fit 上拟合；
+- selection 只负责 action grid、conditions、contrasts、diagnostics 和 gates；
+- candidate loop 内不运行 bootstrap，也不重复固定概率指标；
+- bootstrap 只在选择完成后按 complete-group 与 nested-session 运行；
+- parameter artifact 重载后必须精确复算 selection replay core；
+- 开发 loader 只有 manifest、amendment、train、calibration-fit、selection 的 lexical
+  allowlist，越界路径必须在 filesystem probe 前拒绝；
+- 结果只含条件名、计数、指标、区间、gate 和哈希，不含原始聊天或提示词。
+
+五折 CV 选中 L2 `0.0`：
+
+| L2 | Combined class+risk NLL |
+|---:|---:|
+| 0.0 | 0.655507 |
+| 0.01 | 0.659838 |
+| 0.1 | 0.703705 |
+| 1.0 | 0.937602 |
+
+C7 完整枚举 `82,944` 个 action 组合，C4 枚举 `9` 对 binary floors。参数统一到 12 位；
+ECE/MCE、Brier、NLL、AUPRC、zero-coverage typed N/A、risk-coverage 去重与弱支配、并列
+AUPRC 和 bootstrap 插值均由冻结协议定义。
+
+### 37.6 未修饰的 Phase-10B 负面结果
+
+C7 在 selection 上得到 precision/recall/F0.5 `1/1/1`、coverage `0.666667`、high-risk
+false speak `0`、ambiguous abstention `1.0`。class ECE/Brier/NLL 为
+`0.005245 / 0.000102 / 0.005274`；risk ECE/Brier/NLL/AUPRC 为
+`0.105016 / 0.276438 / 0.822835 / 0.348847`。
+
+九项门禁通过：class ECE 上限、class Brier/NLL 相对 C2 非劣、speak-Brier 相对 C1 的
+最小增益、相对 C0 的 precision/recall drop、高风险误发言不增加、最低 useful recall、
+最低 coverage、最低 ambiguous abstention，以及 Phase-09 hash/default/runtime parity。
+
+三项门禁失败：
+
+1. `maximum_high_risk_ece=false`：risk ECE `0.105016 > 0.08`；
+2. `c7_risk_coverage_weakly_dominates_c1=false`；
+3. `probability_head_nondegeneracy=false`：高度可分的 class/speak 头占用过少 reliability
+   bins，而 risk head 又缺乏稳定信号。
+
+C7 只有一个 nondominated risk-coverage 点：coverage `0.666667`、selective error `0`。
+C1 有从 `0.4` 到 `1.0` 的六个 coverage 水平。C7 虽在自身点上零错误，却无法覆盖 C1
+的更高 coverage，因而不能声称风险—覆盖率整体改进。
+
+C6 去掉 social hard gates 后，precision/recall/F0.5 与 high-risk false speak 仍为
+`1/1/1/0`，coverage `0.333333`；C7 coverage `0.666667`。硬门禁改变了 rejection/
+observer 的动作分配，却没有严格降低 high-risk false speak，所以其独立必要性不受支持。
+
+C2 未校准与 C3 校准的 action 指标完全相同；校准使 class ECE 从 `0.010646` 降至
+`0.005245`，但 risk ECE 只从 `0.108270` 降至 `0.105016`，risk AUPRC 仍为 `0.348847`。
+这表明 class/speak 在合成 selection 上几乎可分，而 risk 标签没有从当前 primitives 中
+获得足够稳定的信息。
+
+最窄、最准确的解释是：
+
+> 在冻结、平衡、纯合成的 risk-label 构造上，当前 75 个 bounded primitive features
+> 不能稳定校准 high-risk 概率；风险排序与可靠性不足，导致风险—覆盖率和非退化门禁
+> 失败。这阻断 Phase-10C，但不构成真实群聊中概率参与机制失败的证据。
+
+不能扩大成“概率模型不适合群聊”“社会角色无效”或“真实风险不可预测”，也不能只引用
+`1/1/1` 而隐去三个失败 gate。
+
+### 37.7 可观测性、构念分析与消融
+
+本研究通过内容安全的聚合证据建立 observability：每个 class/speak/risk 头分别报告
+Brier、NLL、ECE/MCE，risk 另报 AUPRC；action 层报告 precision、recall、F0.5、coverage、
+high-risk false speak、ambiguous abstention 和 useful miss；条件层固定 C0-C7；contrast
+层固定 full-vs-raw、calibrated-vs-uncalibrated、full-vs-no-ambiguity、full-vs-no-risk、
+full-vs-no-hard-gates、full-vs-deterministic；family/subtype 层只输出计数；replay 层用
+parameter hash、result hash、signature 和 exact reload 标记证据同一性。
+
+该拆分揭示 `should_speak` 与 `high_risk` 不是同一构念。class head 几乎完美，不意味着
+risk head 可校准。冻结 risk 标签在 family 与 gold class 内轮换以避免确定性泄漏，但也
+可能使 primitive snapshot 缺少风险信号。Phase-10B 因而既是模型失败，也是构念审计：
+风险定义、可观察特征和未来标注协议必须一起重审，而不是仅更换优化器。
+
+Phase-07/08 的 role × rejection 因子实验支持分开报告二者；Phase-09 的 legacy/revised
+对比支持 synthetic role-recall 修复；Phase-10B 的 C0-C7 又拆开 deterministic、raw、
+structural、calibrated、no-ambiguity、no-risk、no-hard-gates 与 full。在本次 selection 中，
+full-vs-no-risk 和 calibrated-vs-uncalibrated 的五个 action 指标均为零。这不证明 risk 或
+calibration 在现实中无用，只说明在当前 grid 和高度可分 class head 下没有改变动作；
+风险指标失败反而说明“动作碰巧正确”不能代替概率质量证据。
+
+### 37.8 隐私、伦理、安全与回滚
+
+当前实验全部使用虚构合成窗口和聚合结果，不读取生产日志、数据库、真实群文件、用户
+画像、提示词、搜索证据或外部服务。即时角色只描述当前窗口功能，不允许推断人口属性、
+人格、心理状态、长期亲疏、权力关系或跨群身份。
+
+近期拒绝必须是短时、调用方拥有、可撤销且高精度的事件，不能从一般负面情绪或长期
+“用户不喜欢机器人”的画像推断。未来真实研究至少需要知情同意、退出与删除、按群隔离
+研究标识、原文不进普通日志、shadow 默认不发送、管理员关闭开关和伦理审查。
+
+所有 loader、schema、hash、finite numeric、simplex、长度、fold、parameter 和 gate 输入
+均 fail closed。第一次 mismatch 在写入前失败，证明原子写入与重放门禁有效；第二次
+selection failure 不触发 final 或运行时部署。回滚是保留已提交实现和只读负面 artifact，
+不修改冻结数据、manifest、amendment、特征、模型、calibrator、grid 或 gate 来制造通过。
+
+### 37.9 威胁与限制
+
+- 五类即时角色可能不足以覆盖自然群聊，synthetic high-risk 标签也未必对应真人判断；
+- fixture、标签和方法由同一研究程序设计，存在同源偏差；
+- 平衡 family 结构使 class head 过度可分，并让 group bootstrap 区间退化；
+- Phase-10B 只评价冻结的标准库线性模型，不能证明其他模型也失败；
+- 没有真实 prevalence、未见真实群、跨文化规范、跨 backbone 或人类盲评；
+- 没有验证离线 action 对 Agent 发言后反馈回路、延迟和候选过期的预测力；
+- 900 条案例不是 900 个自然独立观测；ECE 又受 bin occupancy 影响，因此非退化 gate
+  的失败也限制了对极低 class ECE 的积极解释；
+- selection 已查看，未来不得在同一 split 上改模型或 gate 后再声称无偏。
+
+### 37.10 可主张与不可主张
+
+可以主张：已形式化风险敏感、允许拒绝的群聊发言权任务；已实现即时角色、Agent 状态、
+近期拒绝、概率头、校准与 C0-C7 消融；已建立 Phase-07 至 Phase-10 的冻结证据链；
+Phase-09 revised-role 在 synthetic final 上通过；Phase-10B 第二次 attempt 是有效的
+preregistered negative selection result；当前 primitives 对冻结 synthetic risk-label
+分布不能稳定校准，Phase-10C 因此被正确阻断。
+
+不可主张：真实群聊概率已校准、跨群或跨 backbone 泛化、用户更偏好、hard gates/risk
+head/calibration 已有现实因果必要性、`1/1/1` 等于总体成功、可以继续打开 Phase-10C、
+当前工作是“首次”或 SOTA，或系统已经部署。
+
+### 37.11 后续门禁
+
+任何后续尝试必须建立新的独立预注册阶段，不能在已查看 selection 上继续调参。建议：
+
+1. 由独立标注者重新检查 high-risk 构念与一致性；
+2. 在知情同意、内容最小化的 opt-in 数据上验证 bounded 风险信号；
+3. 在模型存在前重新冻结 train/calibration/selection/final；
+4. 预注册新的 feature hypothesis，而非从失败样本反推补丁；
+5. 保留 class/risk calibration、risk-coverage、nondegeneracy、coverage、high-risk false
+   speak 和 useful recall 门禁；
+6. 只有新 selection 全通过后，才可钉住新的 authoritative parameter hash；
+7. synthetic final 后仍需未见真实群、跨 backbone、shadow 与人类盲评；
+8. 真实发送前完成隐私、伦理、延迟、关闭开关和回滚演练。
+
+### 37.12 提交与哈希证据索引
+
+| 证据节点 | 固定值 | 含义 |
+|---|---|---|
+| Phase-09B 实现/校准提交 | `dbb980bad09f76df874edbfa8c573b8a2da19aa6` | revised-role 开发锚点 |
+| Phase-09C 结果证据提交 | `b582f02bcbe9eb4f5c5c13325443e0043849f842` | schema-v4 synthetic final 证据 |
+| Phase-09 canonical aggregate | `42d48d2a14a0fb6e468ec5102957c7f1187a4a96d27d84826519bc608a1a9991` | Phase-09 聚合同一性 |
+| Phase-10 预注册提交 | `9233de59ee682cb932e5f3191382f48d82a4d341` | 概率研究计划锚点 |
+| Phase-10A benchmark 提交 | `04ee21d54e6da056bf9f3d683266cc8af97be994` | 四分区冻结锚点 |
+| Phase-10A manifest SHA-256 | `704c42b109022723c3267d2d4f965fed57bffe4d681d5639678f340615cb8029` | 条件、grid、指标、gates |
+| Phase-10B amendment 提交 | `1dd03d315a08f5b05d88ea911f06db30457e15a0` | 实现前补充协议 |
+| Amendment SHA-256 | `edfd296bd60a712a0b91b5226cf97a2a33995aa9abaf25ed8d6cb1bb09de49ca` | 75-feature 与数值契约 |
+| 第一次 attempt source | `79402e110e8e277fd8ff0956ee8ea6b225128fee` | pre-write mismatch，非 selection 证据 |
+| 第二次 attempt source | `da93d5c74fdd408cbb61ade3c52e8998aff907fc` | canonical selection source |
+| Parameter SHA-256 | `ed06731acd2d7998241cfaaf75a1319b399d985ca61a5e7713122edd77ba53d8` | 第二次参数 artifact |
+| Result SHA-256 | `dface29de1a589b06ce0cf807aab4f6c2ffc677ee3c4b1b3798ef370f14030ff` | 聚合负面结果 |
+| Selection signature | `0da557ef05b7f0ad9f64ddef0dfd005db4c03ecbc786dcf5e570e98ba2ec3830` | reload/recompute core |
+| Reload/recompute | `true` | 12 位 canonical artifact 精确重放 |
+| Selection status | `selection_failed`，exit `1` | 三项门禁失败 |
+| Attempt count | `2` | 一次实现失败，一次有效负面选择 |
+| Final accessed | `false` | Phase-10 final 未访问 |
+| Authoritative parameter | `None` | Phase-10C 保持 blocked |
+
+### 37.13 面向论文的最终叙事
+
+最有说服力的叙事不是“我们训练了一个准确的发言模型”，而是：
+
+> 我们将多人群聊 Agent 的发言权从语言生成中分离，逐步建立即时角色、近期拒绝、
+> 风险不对称效用、概率校准和选择性拒绝的可审计框架。因子实验区分了角色与拒绝的
+> 贡献；重新冻结的 synthetic final 验证了 revised-role 对既知召回失败的修复；随后
+> 四分区概率实验又否证了更强的概率主张：尽管 class/action 指标近乎完美，当前 bounded
+> primitives 无法稳定校准冻结的 high-risk 标签，风险—覆盖率和非退化门禁失败。因此
+> 系统没有打开 final，也没有部署。可信的群聊 Agent 研究不仅需要“会生成”，还需要
+> 可拒绝的决策拓扑、严格冻结、构念级可观测性，以及允许负面证据阻止下一阶段的治理。
+
+这一叙事保留方法创新候选，也不掩饰 Phase-10B 失败；下一步必须转向风险构念、可观察
+特征和独立真实标注，而不是在已查看 selection 上继续调参追求通过。

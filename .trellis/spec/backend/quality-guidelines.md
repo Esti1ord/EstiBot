@@ -446,12 +446,17 @@ CLI:
   finite/simplex/N-A validation, C0-C7 action priority, exact reliability/AP/
   risk-coverage behavior, paired group/hierarchical-session bootstrap, and
   canonical extended parameter bytes. Candidate loops never run bootstrap.
-- Implementation-step tracked tests may load/hash/schema-check train,
-  calibration-fit and selection, but must not run their complete CV, fit,
-  calibration or selection workflow. Tiny invented in-memory fixtures own numeric
-  and condition tests. No parameter or selection artifact is written before the
-  implementation commit supplies `source_commit`.
-- The Phase-10C module keeps `AUTHORITATIVE_PARAMETER_HASH=None` during this step.
+- Before the implementation commit, tracked tests may load/hash/schema-check
+  train, calibration-fit and selection but must not run their complete workflow.
+  After that commit, each explicit tracked attempt is retained: a pre-write replay
+  failure writes nothing, while a valid selection-gate failure writes only the
+  declared aggregate artifacts and exits 1 without final access.
+- The canonical Phase-10B result is `selection_failed` after exact 12-digit
+  reload/recompute. Nine gates passed; high-risk ECE, C7 risk-coverage weak
+  dominance and probability-head nondegeneracy failed. Frozen data, features,
+  model, calibration, grids and gates must not be changed to manufacture a pass.
+- The Phase-10C module keeps `AUTHORITATIVE_PARAMETER_HASH=None` after this
+  selection failure.
   Its fixed `probability_final_study:parameter_unpinned` result must occur before
   every final path probe; a success path is not available or tested.
 - The selection runner is explicit and side-effect-free by default. It verifies
@@ -639,6 +644,11 @@ CLI:
   cached/decomposed search and post-selection bootstrap behavior, parameter
   reload/recompute identity, optional-only writes, disabled default CLI, and
   nonzero CLI status for a valid failed gate without running tracked selection.
+- `tests/test_participation_probability_selection_result.py` must pin the two
+  tracked attempts, canonical source/parameter/result/signature hashes, exact
+  reload/recompute success, `selection_failed`, all three failed gates,
+  `AUTHORITATIVE_PARAMETER_HASH=None`, `final_accessed=false`, and the fixed
+  Phase-10C pre-probe block. It must not read or probe final.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

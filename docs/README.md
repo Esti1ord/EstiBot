@@ -68,8 +68,12 @@
   loader and C0-C7 orchestration restricted to manifest, amendment, train,
   calibration-fit and selection. Importing it never fits or selects.
 - `qq_hermes_bridge/participation_probability_final_study.py` — Phase-10C gate
-  skeleton. Until the parameter-evidence commit pins its authoritative hash, it
-  returns `parameter_unpinned` before any final filesystem access.
+  skeleton. The valid Phase-10B negative selection keeps
+  `AUTHORITATIVE_PARAMETER_HASH=None`, so it returns `parameter_unpinned` before
+  any final filesystem access and Phase-10C remains blocked.
+- `tests/test_participation_probability_selection_result.py` — regression pin
+  for the canonical `selection_failed` hashes, two-attempt audit trail, exact
+  reload/recompute state, failed gates and unopened-final boundary.
 - Phase-08B found the rejection pattern at `15/15` in train, calibration and
   held-out test, while the observer pattern was `0/15` because A4 was already
   silent. Calibration failed observer/recall/coverage; held-out failed observer/
@@ -103,16 +107,23 @@
   the manifest SHA-256 is
   `704c42b109022723c3267d2d4f965fed57bffe4d681d5639678f340615cb8029`.
   Authoring tests forbid fit/predict/calibrate, `participation.decide()`, and
-  schema-v4 final modules/artifacts. No probability or model result exists yet.
-- Before model implementation, the Phase-10B amendment must be committed and
-  hash-verified separately. Phase-10B and Phase-10C must verify the same hash
-  before training or final access respectively.
-- The Phase-10B implementation step is unit-tested but tracked CV/calibration/
-  selection has not run. There is no parameter artifact or selection result yet.
-- The explicit `run_selection(source_commit, ...)` owner now composes the full
-  future workflow and verifies serialized-parameter reload/recomputation. It has
-  no import/default-CLI side effect and writes only to explicit output paths;
-  only reduced in-memory orchestration has been executed.
+  schema-v4 final modules/artifacts. The Phase-10B amendment was then committed
+  and hash-verified separately before model execution.
+- Two tracked Phase-10B attempts are retained. Source
+  `79402e110e8e277fd8ff0956ee8ea6b225128fee` failed pre-write with
+  `reload_recompute_mismatch` and produced no canonical evidence. Corrected
+  source `da93d5c74fdd408cbb61ade3c52e8998aff907fc` canonicalized the complete
+  pipeline to 12 digits before selection and reproduced it exactly after reload.
+- The canonical second attempt exited `1` with `selection_failed`. Parameter,
+  result and signature hashes are
+  `ed06731acd2d7998241cfaaf75a1319b399d985ca61a5e7713122edd77ba53d8`,
+  `dface29de1a589b06ce0cf807aab4f6c2ffc677ee3c4b1b3798ef370f14030ff`
+  and `0da557ef05b7f0ad9f64ddef0dfd005db4c03ecbc786dcf5e570e98ba2ec3830`.
+  Nine gates passed; high-risk ECE (`0.105016 > 0.08`), C7 risk-coverage weak
+  dominance and probability-head nondegeneracy failed. Final access is false.
+- The narrow result is that the frozen synthetic risk-label distribution is not
+  stably calibratable from the current primitive features. It is not evidence of
+  real-group probabilistic participation failure or production behavior.
 - Detailed implementation records live as separate documents under the active
   Trellis research task. The runtime currently does not import this research
   lane, and no real-message capture or challenger sending is enabled.

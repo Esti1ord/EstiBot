@@ -36,8 +36,8 @@ qq-hermes/
 │   ├── participation_final_study.py # hash-gated Phase-09C evaluator
 │   ├── participation_probability_fixture.py # deterministic schema-v5 four-partition freeze
 │   ├── participation_probability.py # pure Phase-10B probability/numeric contracts
-│   ├── participation_probability_study.py # allowlisted development orchestration
-│   ├── participation_probability_final_study.py # parameter-unpinned Phase-10C gate
+│   ├── participation_probability_study.py # allowlisted Phase-10B selection + negative evidence
+│   ├── participation_probability_final_study.py # blocked parameter-unpinned Phase-10C gate
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
@@ -169,10 +169,14 @@ versioned previous tracked artifact/config contract.
   CV/refit/calibration, cached selection probabilities, decomposed action search,
   final selection-only metrics/gates/diagnostics/bootstrap and parameter reload/
   recomputation. It returns bytes in memory unless explicit output paths are
-  supplied; gate failure remains a valid retained result with CLI status 1.
-- `participation_probability_final_study.py` is inert until the second Phase-10B
-  evidence commit pins `AUTHORITATIVE_PARAMETER_HASH`. Before then, every tracked
-  call returns `parameter_unpinned` before final stat/open/read/hash/decode.
+  supplied; gate failure remains a valid retained result with CLI status 1. The
+  canonical second attempt is `selection_failed` after exact 12-digit replay;
+  its parameter/result/signature hashes and three failed gates are regression-
+  pinned by `tests/test_participation_probability_selection_result.py`.
+- `participation_probability_final_study.py` remains inert because Phase-10B did
+  not pass selection and `AUTHORITATIVE_PARAMETER_HASH` stays `None`. Every call
+  returns `parameter_unpinned` before final stat/open/read/hash/decode; Phase-10C
+  is blocked and the frozen negative evidence must not be repaired post hoc.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.

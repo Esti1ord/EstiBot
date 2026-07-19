@@ -2,11 +2,12 @@
 
 ## Phase status
 
-This document is the standalone Phase-10B implementation and later selection
-record. The current section covers the implementation-commit step only.
-Tracked train/calibration-fit/selection fitting and action selection have not run.
-No selected-parameter artifact or selection-result artifact exists. Final access
-remains false.
+This document is the standalone Phase-10B implementation and selection record.
+Two tracked attempts are retained. The first failed before writing because exact
+serialization replay did not match. The corrected second attempt reproduced the
+12-digit canonical pipeline, wrote the declared aggregate artifacts, and ended
+with the valid preregistered status `selection_failed`. Final access remains
+false, `AUTHORITATIVE_PARAMETER_HASH` remains `None`, and Phase-10C is blocked.
 
 ## Goal, hypothesis, and scope
 
@@ -148,8 +149,9 @@ required by the implementation-step no-final-access boundary, not used to hide a
 failure. Compilation of the new modules/tests passed. Trellis and scoped diff
 validation also passed.
 
-The corrected implementation commit is pending the main session. The earlier
-candidate source commit is superseded and must not be used for the next run.
+The corrected implementation was subsequently committed as
+`da93d5c74fdd408cbb61ade3c52e8998aff907fc`, which is the source commit of the
+canonical second attempt below. The earlier candidate source is superseded.
 
 ## First tracked attempt: retained pre-write failure
 
@@ -181,32 +183,171 @@ and the left/right aggregate SHA-256 values.
 
 Near-round-boundary and in-memory orchestration tests prove that selection sees
 only 12-digit canonical parameters and that exact replay succeeds. No numeric
-tolerance was introduced. A second tracked attempt was not run; it must wait for
-the corrected implementation commit and main-session review.
+tolerance was introduced. The second tracked attempt was run only after the
+corrected implementation commit and main-session review.
 
-## Selection evidence placeholder
+## Second tracked attempt: canonical negative selection result
 
-No valid selection result exists. The following remain intentionally unavailable:
+The second tracked attempt used source commit
+`da93d5c74fdd408cbb61ade3c52e8998aff907fc`. It completed canonical 12-digit
+reload/recompute successfully, wrote the parameter and aggregate selection
+artifacts, and exited `1` because the preregistered selection gate failed. It did
+not access final and made no external call.
 
-- selected L2 and five-fold CV metrics;
-- all-train coefficients and normalization;
-- calibration-fit temperature/Platt values and before/after metrics;
-- selection C0-C7 conditions, six contrasts, gates and bootstrap intervals;
-- selected action values;
-- parameter artifact SHA-256 and selection result;
-- any Phase-10C evaluator constant or final result.
+Evidence fingerprints:
 
-No negative or positive calibration conclusion is drawn from unit tests.
+| Evidence | SHA-256 / value |
+|---|---|
+| Parameter artifact | `ed06731acd2d7998241cfaaf75a1319b399d985ca61a5e7713122edd77ba53d8` |
+| Selection result | `dface29de1a589b06ce0cf807aab4f6c2ffc677ee3c4b1b3798ef370f14030ff` |
+| Selection signature | `0da557ef05b7f0ad9f64ddef0dfd005db4c03ecbc786dcf5e570e98ba2ec3830` |
+| Reload/recompute | `true` |
+| Selection status | `selection_failed`, exit `1` |
+| Final accessed | `false` |
 
-## Next gate and known limitations
+### Train CV and selected action values
 
-After the corrected implementation commit, the next step may run the exact tracked
-train/calibration-fit/selection workflow once, using that commit as parameter
-`source_commit`. It must retain passing or failing gates without modifying the
-benchmark, amendment, features, grids or gates. The 12-digit artifact must be
-reloaded and selection recomputed before a second evidence/hash commit.
+Five-fold group CV selected L2 `0.0`:
 
-The code is deterministic and unit-tested, but unit fixtures do not establish
-optimizer adequacy, calibration, selection success, synthetic generalization or
-runtime usefulness. The balanced templated benchmark remains a mechanics
-artifact rather than natural-prevalence or human-preference evidence.
+| L2 | Combined class+risk NLL |
+|---:|---:|
+| 0.0 | 0.655507 |
+| 0.01 | 0.659838 |
+| 0.1 | 0.703705 |
+| 1.0 | 0.937602 |
+
+The C7 search evaluated all `82,944` manifest combinations once using cached
+probabilities; the C4 search evaluated all nine binary floor pairs. Bootstrap
+did not run inside either candidate loop. Selected C7 values were ambiguity floor
+`0.25`, confidence gap `0.0`, risk cap `0.25`, high-risk override floor `0.8`,
+override utility `0.4`, silence floor `0.5`, speak utility floor `0.2`,
+lambda-risk `0.5`, lambda-ambiguity `0.25`, and fixed cost `0.0`. C4 reused the
+applicable values and selected speak/non-speak floors `0.5/0.5`.
+
+### Calibration-fit evidence
+
+| Head | Stage | Brier | NLL | ECE | MCE | AUPRC |
+|---|---|---:|---:|---:|---:|---:|
+| Three-class | before temperature | 0.000345 | 0.010625 | 0.010523 | 0.010523 | N/A multiclass |
+| Three-class | after temperature | 0.000102 | 0.005216 | 0.005187 | 0.005187 | N/A multiclass |
+| Binary speak | before Platt | 0.000533 | 0.020679 | 0.020408 | 0.022861 | 1.000000 |
+| Binary speak | after Platt | 0.000127 | 0.009796 | 0.009732 | 0.010828 | 1.000000 |
+| High risk | before Platt | 0.226727 | 0.635642 | 0.005263 | 0.031606 | 0.466670 |
+| High risk | after Platt | 0.226697 | 0.635378 | 0.006530 | 0.028298 | 0.466670 |
+
+Temperature and binary calibration improve the already-separable class/speak
+heads. Risk calibration changes calibration-fit metrics only slightly and does
+not improve AUPRC.
+
+### Selection conditions
+
+| Condition | Precision | Recall | F0.5 | Coverage | HR false speak | Ambiguous abstention | Class ECE / Brier / NLL | Risk ECE / Brier / NLL / AUPRC |
+|---|---:|---:|---:|---:|---:|---:|---|---|
+| C0 deterministic | 1.000000 | 0.800000 | 0.952381 | 1.000000 | 0.000000 | 0.000000 | N/A | N/A |
+| C1 raw components | 1.000000 | 0.800000 | 0.952381 | 0.600000 | 0.000000 | 1.000000 | 0.568998 / 1.053557 / 2.846128 | 0.338032 / 0.365809 / 2.027315 / 0.400000 |
+| C2 structural uncalibrated | 1.000000 | 1.000000 | 1.000000 | 0.666667 | 0.000000 | 1.000000 | 0.010646 / 0.000347 / 0.010749 | 0.108270 / 0.276412 / 0.817614 / 0.348847 |
+| C3 structural calibrated | 1.000000 | 1.000000 | 1.000000 | 0.666667 | 0.000000 | 1.000000 | 0.005245 / 0.000102 / 0.005274 | 0.105016 / 0.276438 / 0.822835 / 0.348847 |
+| C4 no ambiguity head | 1.000000 | 1.000000 | 1.000000 | 0.733333 | 0.000000 | 0.800000 | binary ECE/Brier/NLL 0.009699/0.000126/0.009762 | 0.105016 / 0.276438 / 0.822835 / 0.348847 |
+| C5 no risk head | 1.000000 | 1.000000 | 1.000000 | 0.666667 | 0.000000 | 1.000000 | 0.005245 / 0.000102 / 0.005274 | N/A |
+| C6 no social hard gates | 1.000000 | 1.000000 | 1.000000 | 0.333333 | 0.000000 | 1.000000 | 0.005245 / 0.000102 / 0.005274 | 0.105016 / 0.276438 / 0.822835 / 0.348847 |
+| C7 full | 1.000000 | 1.000000 | 1.000000 | 0.666667 | 0.000000 | 1.000000 | 0.005245 / 0.000102 / 0.005274 | 0.105016 / 0.276438 / 0.822835 / 0.348847 |
+
+C7's speak one-vs-rest Brier/ECE/AUPRC were `0.000055/0.004675/1.0`.
+The class head is highly separable on this balanced synthetic split. That does
+not compensate for the risk-head and nondegeneracy failures below.
+
+### Six contrasts and clustered intervals
+
+| Contrast | ΔPrecision | ΔRecall | ΔF0.5 | ΔCoverage | ΔUseful miss |
+|---|---:|---:|---:|---:|---:|
+| Full vs raw components | 0 | +0.200000 | +0.047619 | +0.066667 | -0.200000 |
+| Calibrated vs uncalibrated | 0 | 0 | 0 | 0 | 0 |
+| Full vs no ambiguity | 0 | 0 | 0 | -0.066667 | 0 |
+| Full vs no risk head | 0 | 0 | 0 | 0 | 0 |
+| Full vs no hard gates | 0 | 0 | 0 | +0.333333 | 0 |
+| Full vs deterministic | 0 | +0.200000 | +0.047619 | -0.333333 | -0.200000 |
+
+Complete-group bootstrap intervals are point values because every frozen group
+has the same balanced family construction. Hierarchical session intervals retain
+some variation:
+
+| Contrast/metric | Group 95% interval | Hierarchical-session 95% interval |
+|---|---|---|
+| Full vs raw, recall | [0.200000, 0.200000] | [0.134615, 0.262786] |
+| Full vs raw, coverage | [0.066667, 0.066667] | [0.046667, 0.086667] |
+| Full vs deterministic, recall | [0.200000, 0.200000] | [0.134615, 0.262786] |
+| Full vs deterministic, coverage | [-0.333333, -0.333333] | [-0.353333, -0.313333] |
+| Full vs no ambiguity, coverage | [-0.066667, -0.066667] | [-0.096833, -0.040000] |
+| Full vs no hard gates, coverage | [0.333333, 0.333333] | [0.313333, 0.360000] |
+
+Calibrated-vs-uncalibrated and full-vs-no-risk intervals were exactly zero for
+all five action metrics. Precision intervals were zero for every contrast.
+
+### Risk coverage, hard gates, and diagnostics
+
+C7 retained one nondominated risk-coverage point: coverage `0.666667`, selective
+error `0`, precision/recall `1/1`, ambiguity abstention `1`, risk cap `1.0`.
+C1 retained six coverage levels from `0.4` to `1.0`. Although C7 is error-free at
+its point, it cannot weakly dominate C1 because C1 reaches higher coverage; the
+maximum-coverage-drop requirement is therefore false.
+
+C7 and C6 both have precision/recall/F0.5 `1/1/1` and high-risk false speak `0`.
+C7 coverage is `0.666667`; C6 coverage is `0.333333`. The social gates convert
+all 10 rejection and all 40 observer-family cases from C6 abstention to C7
+silence, but do not strictly reduce high-risk false speak. Consequently the
+separate hard-gate necessity claim is unsupported, while recall-loss safety is
+true.
+
+Family diagnostics are exact: C7 speaks on all 50 helper/companion/banter/
+factual-search/open-question cases, silences all 50 rejection/observer cases, and
+abstains on all 50 ambiguous boundary cases. Each ambiguous subtype is preserved:
+cooldown-near 5, stale-near 5, media 5, topic-switch 5, disagreement 10, graded
+near-tie 10, and unconfirmed direct target 10. Both high and low risk strata keep
+20/30 cases per gold class, reflecting the frozen balanced risk construction.
+
+### Preregistered selection gates
+
+Nine gates passed:
+
+- multiclass top-label ECE maximum;
+- class Brier/NLL noninferiority to C2;
+- minimum speak-Brier gain over C1;
+- precision/recall drop versus C0;
+- high-risk false-speak nonincrease versus C0;
+- minimum useful recall;
+- minimum coverage;
+- minimum ambiguous abstention;
+- Phase-09 hash/default/runtime parity.
+
+Three gates failed:
+
+- `maximum_high_risk_ece=false`: C7 risk ECE `0.105016` exceeds `0.08`;
+- `c7_risk_coverage_weakly_dominates_c1=false`;
+- `probability_head_nondegeneracy=false`: the highly separable synthetic class
+  heads occupy too few reliability bins, while the risk head remains weak.
+
+The overall selection result is therefore a valid preregistered failure. No gate,
+grid, feature, fixture, label, model or calibrator was changed after observing it.
+
+## Interpretation, limitations, rollback, and next gate
+
+This does not show that probabilistic group participation fails in real groups.
+It shows that, on the frozen balanced synthetic construction, the high-risk label
+schedule is not stably calibratable from the current bounded primitive snapshot:
+risk AUPRC is only `0.348847`, risk ECE exceeds the gate, and the risk-coverage
+curve does not dominate the raw-component baseline. The intentionally rotating
+risk labels reduce family/class determinism, but also expose that the current
+primitive features contain little risk signal. Conversely, the almost-perfect
+class head is partly a synthetic separability and nondegeneracy threat, not proof
+of natural calibration.
+
+Rollback is the committed Phase-10B source plus read-only retention of these
+negative artifacts; there is no runtime state or migration. The artifacts must
+not be edited to manufacture a pass. Phase-10C is blocked by the preregistered
+selection gate. `AUTHORITATIVE_PARAMETER_HASH` remains `None`, so the final
+evaluator continues to fail with `parameter_unpinned` before any final access.
+
+Any future attempt requires a separately preregistered phase and new evidence
+boundary—for example, new opt-in human labels or a new independently frozen
+benchmark/feature hypothesis. It may not reuse the untouched final or weaken the
+current gates after seeing this result.

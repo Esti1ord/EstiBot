@@ -424,7 +424,10 @@ speak，不运行 A5、revised-role 或 full 条件。
 并用独立 manifest 固定 30 群、90 个全局唯一嵌套 session、family/risk Latin 排布、
 条件、指标、优化和动作网格。Phase-10A authoring 不调用 `participation.decide()`，也不
 拟合、预测、校准或读取 schema-v4 final 模块/产物；通用 evaluator 只做结构验证并返回
-固定 `schema:probability_final_unopened`，因此当前概率模型和概率输出数量均为零。
+固定 `schema:probability_final_unopened`。随后 Phase-10B 在严格 allowlist 上完成两次
+tracked attempt：第一次在写入前因精确 reload/recompute 不一致失败；修复后的第二次
+完成 12 位 canonical replay，但得到有效 `selection_failed`。Final 未访问，Phase-10C
+保持阻断。
 当前 runtime 不导入或调用这些模块，因此它们不会采集真实群聊、改变主动发言、触发
 搜索/模型/QQ 请求或影响现有 prompt rollout。
 
@@ -721,36 +724,53 @@ final            ce411edb22b53a1fbbef5060ec682520b0c11c49606703568bbe628c0c44110
 manifest         704c42b109022723c3267d2d4f965fed57bffe4d681d5639678f340615cb8029
 ```
 
-本阶段只允许 schema、平衡、隐私、隔离、确定性字节和哈希检查。生成器是纯标准库，
+Phase-10A authoring 只允许 schema、平衡、隐私、隔离、确定性字节和哈希检查。生成器
 不导入 participation policy、schema-v4 final、runtime 或模型模块；动态测试也让任何
-decide/fit/predict/calibrate 调用立即失败。当前没有参数 artifact、模型系数、校准器、
-阈值选择、条件输出或概率值。Phase-10B 必须等待本冻结单独提交后才能开始，且 selection
-阶段不得打开 final 文件。
+decide/fit/predict/calibrate 调用立即失败。该冻结已单独提交，后续 Phase-10B selection
+始终未打开 final。
 
-在模型实现之前，Phase-10B 还需先单独提交机器可读 protocol amendment：
+在模型实现之前，Phase-10B 已先单独提交机器可读 protocol amendment：
 `tests/fixtures/participation_probability_phase10b_protocol.json`，SHA-256 为
 `edfd296bd60a712a0b91b5226cf97a2a33995aa9abaf25ed8d6cb1bb09de49ca`。
 它固定 75 个 `ParticipationSnapshot` primitive feature 的精确顺序、fold-train-only
 population-std normalization、C0/C1/C4 解释、82,944 个 C7 grid 组合、9 个 C4 binary
 floor 对、risk-coverage/空值/tie/bootstrap 细节、parameter 两提交协议，以及只允许
 manifest/amendment/train/calibration-fit/selection 的 no-final-access 路径策略。本 amendment
-不实现或运行模型，当前 probability outputs 和 model artifacts 仍为零。
+自身不实现或运行模型。
 
 Phase-10B implementation-commit 代码现已分成三个纯离线 owner：
 `participation_probability.py` 负责 exact 75 features、immutable contracts、stable
 multinomial/binary optimizer、normalization/calibration、C0-C7 action、metrics、grid、
 bootstrap 和 canonical parameter serialization；`participation_probability_study.py`
 负责 manifest/amendment hash 和只含 train/calibration-fit/selection 的 exact allowlist；
-`participation_probability_final_study.py` 在 parameter hash 尚未由第二提交固定前只返回
+`participation_probability_final_study.py` 在 authoritative parameter hash 未 pin 时只返回
 `probability_final_study:parameter_unpinned`，并在 final filesystem access 前停止。
-当前只运行 tiny in-memory unit 与 tracked loader/hash/structure 测试；tracked selection、
-parameter artifact、selection result 均尚未生成。
 
-`participation_probability_study.run_selection(source_commit, ...)` 已显式串联未来的完整
+`participation_probability_study.run_selection(source_commit, ...)` 显式串联完整
 CV/refit/calibration/selection/report/reload-recompute 流程；它只在调用时执行，默认 CLI
 不带 `--execute` 会返回 disabled，且只有显式 output paths 才写 bytes。Gate 失败仍保留
-aggregate result 并返回非零。当前只用缩小 grid/iterations/bootstrap 的 in-memory data
-走通该 runner，未调用 tracked runner。
+aggregate result 并返回非零。第一次 tracked attempt 使用 source
+`79402e110e8e277fd8ff0956ee8ea6b225128fee`，在写入前因
+`reload_recompute_mismatch` 退出 `2`，没有 canonical output。修复将 model、normalizer
+和 calibrator 在 selection 前统一到 12 位 artifact 表示，并从该 canonical pipeline
+重算 calibration evidence。第二次 source
+`da93d5c74fdd408cbb61ade3c52e8998aff907fc` 精确 replay 成功，但因三项预注册 gate 失败
+以 `selection_failed`、exit `1` 结束。
+
+Canonical parameter、result、signature SHA-256 分别为：
+
+```text
+ed06731acd2d7998241cfaaf75a1319b399d985ca61a5e7713122edd77ba53d8
+dface29de1a589b06ce0cf807aab4f6c2ffc677ee3c4b1b3798ef370f14030ff
+0da557ef05b7f0ad9f64ddef0dfd005db4c03ecbc786dcf5e570e98ba2ec3830
+```
+
+九项 gate 通过；失败项为 high-risk ECE `0.105016 > 0.08`、C7 risk-coverage
+weak dominance 和 probability-head nondegeneracy。C7 precision/recall/F0.5 为
+`1/1/1`，但 risk AUPRC 仅 `0.348847`。这只说明当前冻结 synthetic risk-label 分布
+不能由现有 primitive features 稳定校准，不表示真实群聊概率参与失败。
+`AUTHORITATIVE_PARAMETER_HASH` 保持 `None`，final access 为 false，Phase-10C 被阻断。
+结果回归由 `tests/test_participation_probability_selection_result.py` 固定。
 
 当前 fixture 包含 43 个虚构多人窗口，比较 Always Silent、Always Speak、
 冻结的 current heuristic 和 A0–A4。输出只有 aggregate precision/recall/F0.5、

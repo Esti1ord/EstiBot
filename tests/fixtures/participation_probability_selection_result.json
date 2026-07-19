@@ -1,0 +1,3902 @@
+{
+  "amendment_commit": "1dd03d315a08f5b05d88ea911f06db30457e15a0",
+  "amendment_sha256": "edfd296bd60a712a0b91b5226cf97a2a33995aa9abaf25ed8d6cb1bb09de49ca",
+  "bootstrap_intervals": {
+    "calibrated_vs_uncalibrated": {
+      "coverage": {
+        "group": {
+          "lower": 0.0,
+          "upper": 0.0
+        },
+        "hierarchical_session": {
+          "lower": 0.0,
+          "upper": 0.0
+        }
+      },
+      "f0_5": {
+        "group": {
+          "lower": 0.0,
+          "upper": 0.0
+        },
+        "hierarchical_session": {
+          "lower": 0.0,
+          "upper": 0.0
+        }
+      },
+      "precision": {
+        "group": {
+          "lower": 0.0,
+          "upper": 0.0
+        },
+        "hierarchical_session": {
+          "lower": 0.0,
+          "upper": 0.0
+        }
+      },
+      "recall": {
+        "group": {
+          "lower": 0.0,
+          "upper": 0.0
+        },
+        "hierarchical_session": {
+          "lower": 0.0,
+          "upper": 0.0
+        }
+      },
+      "useful_miss": {
+        "group": {
+          "lower": 0.0,
+          "upper": 0.0
+        },
+        "hierarchical_session": {
+          "lower": 0.0,
+          "upper": 0.0
+        }
+      }
+    },
+    "full_vs_deterministic_control": {
+      "coverage": {
+        "group": {
+          "lower": -0.333333,
+          "upper": -0.333333
+        },
+        "hierarchical_session": {
+          "lower": -0.353333,
+          "upper": -0.313333
+        }
+      },
+      "f0_5": {
+        "group": {
+          "lower": 0.047619,
+          "upper": 0.047619
+        },
+        "hierarchical_session": {
+          "lower": 0.030172,
+          "upper": 0.06655
+        }
+      },
+      "precision": {
+        "group": {
+          "lower": 0.0,
+          "upper": 0.0
+        },
+        "hierarchical_session": {
+          "lower": 0.0,
+          "upper": 0.0
+        }
+      },
+      "recall": {
+        "group": {
+          "lower": 0.2,
+          "upper": 0.2
+        },
+        "hierarchical_session": {
+          "lower": 0.134615,
+          "upper": 0.262786
+        }
+      },
+      "useful_miss": {
+        "group": {
+          "lower": -0.2,
+          "upper": -0.2
+        },
+        "hierarchical_session": {
+          "lower": -0.262786,
+          "upper": -0.134615
+        }
+      }
+    },
+    "full_vs_no_ambiguity": {
+      "coverage": {
+        "group": {
+          "lower": -0.066667,
+          "upper": -0.066667
+        },
+        "hierarchical_session": {
+          "lower": -0.096833,
+          "upper": -0.04
+        }
+      },
+      "f0_5": {
+        "group": {
+          "lower": 0.0,
+          "upper": 0.0
+        },
+        "hierarchical_session": {
+          "lower": 0.0,
+          "upper": 0.0
+        }
+      },
+      "precision": {
+        "group": {
+          "lower": 0.0,
+          "upper": 0.0
+        },
+        "hierarchical_session": {
+          "lower": 0.0,
+          "upper": 0.0
+        }
+      },
+      "recall": {
+        "group": {
+          "lower": 0.0,
+          "upper": 0.0
+        },
+        "hierarchical_session": {
+          "lower": 0.0,
+          "upper": 0.0
+        }
+      },
+      "useful_miss": {
+        "group": {
+          "lower": 0.0,
+          "upper": 0.0
+        },
+        "hierarchical_session": {
+          "lower": 0.0,
+          "upper": 0.0
+        }
+      }
+    },
+    "full_vs_no_hard_gates": {
+      "coverage": {
+        "group": {
+          "lower": 0.333333,
+          "upper": 0.333333
+        },
+        "hierarchical_session": {
+          "lower": 0.313333,
+          "upper": 0.36
+        }
+      },
+      "f0_5": {
+        "group": {
+          "lower": 0.0,
+          "upper": 0.0
+        },
+        "hierarchical_session": {
+          "lower": 0.0,
+          "upper": 0.0
+        }
+      },
+      "precision": {
+        "group": {
+          "lower": 0.0,
+          "upper": 0.0
+        },
+        "hierarchical_session": {
+          "lower": 0.0,
+          "upper": 0.0
+        }
+      },
+      "recall": {
+        "group": {
+          "lower": 0.0,
+          "upper": 0.0
+        },
+        "hierarchical_session": {
+          "lower": 0.0,
+          "upper": 0.0
+        }
+      },
+      "useful_miss": {
+        "group": {
+          "lower": 0.0,
+          "upper": 0.0
+        },
+        "hierarchical_session": {
+          "lower": 0.0,
+          "upper": 0.0
+        }
+      }
+    },
+    "full_vs_no_risk_head": {
+      "coverage": {
+        "group": {
+          "lower": 0.0,
+          "upper": 0.0
+        },
+        "hierarchical_session": {
+          "lower": 0.0,
+          "upper": 0.0
+        }
+      },
+      "f0_5": {
+        "group": {
+          "lower": 0.0,
+          "upper": 0.0
+        },
+        "hierarchical_session": {
+          "lower": 0.0,
+          "upper": 0.0
+        }
+      },
+      "precision": {
+        "group": {
+          "lower": 0.0,
+          "upper": 0.0
+        },
+        "hierarchical_session": {
+          "lower": 0.0,
+          "upper": 0.0
+        }
+      },
+      "recall": {
+        "group": {
+          "lower": 0.0,
+          "upper": 0.0
+        },
+        "hierarchical_session": {
+          "lower": 0.0,
+          "upper": 0.0
+        }
+      },
+      "useful_miss": {
+        "group": {
+          "lower": 0.0,
+          "upper": 0.0
+        },
+        "hierarchical_session": {
+          "lower": 0.0,
+          "upper": 0.0
+        }
+      }
+    },
+    "full_vs_raw_components": {
+      "coverage": {
+        "group": {
+          "lower": 0.066667,
+          "upper": 0.066667
+        },
+        "hierarchical_session": {
+          "lower": 0.046667,
+          "upper": 0.086667
+        }
+      },
+      "f0_5": {
+        "group": {
+          "lower": 0.047619,
+          "upper": 0.047619
+        },
+        "hierarchical_session": {
+          "lower": 0.030172,
+          "upper": 0.06655
+        }
+      },
+      "precision": {
+        "group": {
+          "lower": 0.0,
+          "upper": 0.0
+        },
+        "hierarchical_session": {
+          "lower": 0.0,
+          "upper": 0.0
+        }
+      },
+      "recall": {
+        "group": {
+          "lower": 0.2,
+          "upper": 0.2
+        },
+        "hierarchical_session": {
+          "lower": 0.134615,
+          "upper": 0.262786
+        }
+      },
+      "useful_miss": {
+        "group": {
+          "lower": -0.2,
+          "upper": -0.2
+        },
+        "hierarchical_session": {
+          "lower": -0.262786,
+          "upper": -0.134615
+        }
+      }
+    }
+  },
+  "calibration_fit": {
+    "binary_after": {
+      "auprc": 1.0,
+      "brier": 0.000127,
+      "ece": 0.009732,
+      "mce": 0.010828,
+      "nll": 0.009796,
+      "reliability": [
+        {
+          "count": 100,
+          "empirical_rate": 0.0,
+          "mean_confidence": 0.010828
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 50,
+          "empirical_rate": 1.0,
+          "mean_confidence": 0.992462
+        }
+      ]
+    },
+    "binary_before": {
+      "auprc": 1.0,
+      "brier": 0.000533,
+      "ece": 0.020408,
+      "mce": 0.022861,
+      "nll": 0.020679,
+      "reliability": [
+        {
+          "count": 100,
+          "empirical_rate": 0.0,
+          "mean_confidence": 0.022861
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 50,
+          "empirical_rate": 1.0,
+          "mean_confidence": 0.984499
+        }
+      ]
+    },
+    "class_after": {
+      "classwise": {
+        "ambiguous": {
+          "auprc": 1.0,
+          "brier": 4.1e-05,
+          "ece": 0.004044,
+          "mce": 0.004113,
+          "reliability": [
+            {
+              "count": 100,
+              "empirical_rate": 0.0,
+              "mean_confidence": 0.004113
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 50,
+              "empirical_rate": 1.0,
+              "mean_confidence": 0.996096
+            }
+          ]
+        },
+        "silence": {
+          "auprc": 1.0,
+          "brier": 6e-06,
+          "ece": 0.001696,
+          "mce": 0.002052,
+          "reliability": [
+            {
+              "count": 100,
+              "empirical_rate": 0.0,
+              "mean_confidence": 0.001518
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 50,
+              "empirical_rate": 1.0,
+              "mean_confidence": 0.997948
+            }
+          ]
+        },
+        "speak": {
+          "auprc": 1.0,
+          "brier": 5.4e-05,
+          "ece": 0.004633,
+          "mce": 0.009604,
+          "reliability": [
+            {
+              "count": 100,
+              "empirical_rate": 0.0,
+              "mean_confidence": 0.002148
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 50,
+              "empirical_rate": 1.0,
+              "mean_confidence": 0.990396
+            }
+          ]
+        }
+      },
+      "classwise_macro_ece": 0.003458,
+      "equal_mass_ece": 0.005187,
+      "mce": 0.005187,
+      "multiclass_brier": 0.000102,
+      "nll": 0.005216,
+      "reliability": [
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 150,
+          "empirical_rate": 1.0,
+          "mean_confidence": 0.994813
+        }
+      ],
+      "top_label_ece": 0.005187
+    },
+    "class_before": {
+      "classwise": {
+        "ambiguous": {
+          "auprc": 1.0,
+          "brier": 0.000135,
+          "ece": 0.008047,
+          "mce": 0.008722,
+          "reliability": [
+            {
+              "count": 100,
+              "empirical_rate": 0.0,
+              "mean_confidence": 0.00771
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 50,
+              "empirical_rate": 1.0,
+              "mean_confidence": 0.991278
+            }
+          ]
+        },
+        "silence": {
+          "auprc": 1.0,
+          "brier": 2.7e-05,
+          "ece": 0.003868,
+          "mce": 0.004771,
+          "reliability": [
+            {
+              "count": 100,
+              "empirical_rate": 0.0,
+              "mean_confidence": 0.003417
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 50,
+              "empirical_rate": 1.0,
+              "mean_confidence": 0.995229
+            }
+          ]
+        },
+        "speak": {
+          "auprc": 1.0,
+          "brier": 0.000183,
+          "ece": 0.00913,
+          "mce": 0.018076,
+          "reliability": [
+            {
+              "count": 100,
+              "empirical_rate": 0.0,
+              "mean_confidence": 0.004658
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 50,
+              "empirical_rate": 1.0,
+              "mean_confidence": 0.981924
+            }
+          ]
+        }
+      },
+      "classwise_macro_ece": 0.007015,
+      "equal_mass_ece": 0.010523,
+      "mce": 0.010523,
+      "multiclass_brier": 0.000345,
+      "nll": 0.010625,
+      "reliability": [
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 150,
+          "empirical_rate": 1.0,
+          "mean_confidence": 0.989477
+        }
+      ],
+      "top_label_ece": 0.010523
+    },
+    "risk_after": {
+      "auprc": 0.46667,
+      "brier": 0.226697,
+      "ece": 0.00653,
+      "mce": 0.028298,
+      "nll": 0.635378,
+      "reliability": [
+        {
+          "count": 10,
+          "empirical_rate": 0.0,
+          "mean_confidence": 0.028298
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 46,
+          "empirical_rate": 0.391304,
+          "mean_confidence": 0.397067
+        },
+        {
+          "count": 94,
+          "empirical_rate": 0.446809,
+          "mean_confidence": 0.442218
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        }
+      ]
+    },
+    "risk_before": {
+      "auprc": 0.46667,
+      "brier": 0.226727,
+      "ece": 0.005263,
+      "mce": 0.031606,
+      "nll": 0.635642,
+      "reliability": [
+        {
+          "count": 10,
+          "empirical_rate": 0.0,
+          "mean_confidence": 0.031606
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 8,
+          "empirical_rate": 0.375,
+          "mean_confidence": 0.395561
+        },
+        {
+          "count": 132,
+          "empirical_rate": 0.431818,
+          "mean_confidence": 0.434159
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        },
+        {
+          "count": 0,
+          "empirical_rate": null,
+          "mean_confidence": null
+        }
+      ]
+    }
+  },
+  "conditions": {
+    "c0_deterministic_control": {
+      "action": {
+        "ambiguous_abstention": 0.0,
+        "confusion": {
+          "ambiguous->silence": 50,
+          "silence->silence": 50,
+          "speak->silence": 10,
+          "speak->speak": 40
+        },
+        "coverage": 1.0,
+        "f0_5": 0.952381,
+        "high_risk_false_speak": 0.0,
+        "precision": 1.0,
+        "recall": 0.8,
+        "selective_error": 0.4,
+        "useful_miss": 0.2
+      },
+      "binary_class": {
+        "reason": "metric:head_absent",
+        "value": null
+      },
+      "probability": {
+        "reason": "metric:all_probability_metrics_absent",
+        "value": null
+      },
+      "transitions_from_c0": {
+        "silence->silence": 110,
+        "speak->speak": 40
+      }
+    },
+    "c1_raw_component_baseline": {
+      "action": {
+        "ambiguous_abstention": 1.0,
+        "confusion": {
+          "ambiguous->abstain": 50,
+          "silence->silence": 50,
+          "speak->abstain": 10,
+          "speak->speak": 40
+        },
+        "coverage": 0.6,
+        "f0_5": 0.952381,
+        "high_risk_false_speak": 0.0,
+        "precision": 1.0,
+        "recall": 0.8,
+        "selective_error": 0.0,
+        "useful_miss": 0.2
+      },
+      "binary_class": {
+        "reason": "metric:binary_head_absent",
+        "value": null
+      },
+      "probability": {
+        "class": {
+          "classwise": {
+            "ambiguous": {
+              "auprc": 0.595556,
+              "brier": 0.301479,
+              "ece": 0.32928,
+              "mce": 0.355114,
+              "reliability": [
+                {
+                  "count": 130,
+                  "empirical_rate": 0.384615,
+                  "mean_confidence": 0.029502
+                },
+                {
+                  "count": 20,
+                  "empirical_rate": 0.0,
+                  "mean_confidence": 0.161359
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                }
+              ]
+            },
+            "silence": {
+              "auprc": 0.472727,
+              "brier": 0.531547,
+              "ece": 0.583594,
+              "mce": 0.809107,
+              "reliability": [
+                {
+                  "count": 60,
+                  "empirical_rate": 0.333333,
+                  "mean_confidence": 0.003133
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 10,
+                  "empirical_rate": 1.0,
+                  "mean_confidence": 0.362793
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 10,
+                  "empirical_rate": 1.0,
+                  "mean_confidence": 0.528252
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 70,
+                  "empirical_rate": 0.142857,
+                  "mean_confidence": 0.951964
+                }
+              ]
+            },
+            "speak": {
+              "auprc": 0.807407,
+              "brier": 0.220531,
+              "ece": 0.247971,
+              "mce": 0.465836,
+              "reliability": [
+                {
+                  "count": 70,
+                  "empirical_rate": 0.142857,
+                  "mean_confidence": 4.3e-05
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 10,
+                  "empirical_rate": 0.0,
+                  "mean_confidence": 0.320401
+                },
+                {
+                  "count": 10,
+                  "empirical_rate": 0.0,
+                  "mean_confidence": 0.465836
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 60,
+                  "empirical_rate": 0.666667,
+                  "mean_confidence": 0.988939
+                }
+              ]
+            }
+          },
+          "classwise_macro_ece": 0.386948,
+          "equal_mass_ece": 0.506111,
+          "mce": 0.584414,
+          "multiclass_brier": 1.053557,
+          "nll": 2.846128,
+          "reliability": [
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 10,
+              "empirical_rate": 0.0,
+              "mean_confidence": 0.465836
+            },
+            {
+              "count": 10,
+              "empirical_rate": 1.0,
+              "mean_confidence": 0.528252
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 130,
+              "empirical_rate": 0.384615,
+              "mean_confidence": 0.969029
+            }
+          ],
+          "top_label_ece": 0.568998
+        },
+        "risk": {
+          "auprc": 0.4,
+          "brier": 0.365809,
+          "ece": 0.338032,
+          "mce": 0.59929,
+          "nll": 2.027315,
+          "reliability": [
+            {
+              "count": 80,
+              "empirical_rate": 0.4,
+              "mean_confidence": 0.007946
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 60,
+              "empirical_rate": 0.4,
+              "mean_confidence": 0.622459
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 10,
+              "empirical_rate": 0.4,
+              "mean_confidence": 0.99929
+            }
+          ]
+        }
+      },
+      "transitions_from_c0": {
+        "silence->abstain": 60,
+        "silence->silence": 50,
+        "speak->speak": 40
+      }
+    },
+    "c2_structural_uncalibrated": {
+      "action": {
+        "ambiguous_abstention": 1.0,
+        "confusion": {
+          "ambiguous->abstain": 50,
+          "silence->silence": 50,
+          "speak->speak": 50
+        },
+        "coverage": 0.666667,
+        "f0_5": 1.0,
+        "high_risk_false_speak": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "selective_error": 0.0,
+        "useful_miss": 0.0
+      },
+      "binary_class": {
+        "reason": "metric:binary_head_absent",
+        "value": null
+      },
+      "probability": {
+        "class": {
+          "classwise": {
+            "ambiguous": {
+              "auprc": 1.0,
+              "brier": 0.000136,
+              "ece": 0.008163,
+              "mce": 0.008722,
+              "reliability": [
+                {
+                  "count": 100,
+                  "empirical_rate": 0.0,
+                  "mean_confidence": 0.007884
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 50,
+                  "empirical_rate": 1.0,
+                  "mean_confidence": 0.991278
+                }
+              ]
+            },
+            "silence": {
+              "auprc": 1.0,
+              "brier": 2.7e-05,
+              "ece": 0.003912,
+              "mce": 0.004886,
+              "reliability": [
+                {
+                  "count": 100,
+                  "empirical_rate": 0.0,
+                  "mean_confidence": 0.003425
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 50,
+                  "empirical_rate": 1.0,
+                  "mean_confidence": 0.995114
+                }
+              ]
+            },
+            "speak": {
+              "auprc": 1.0,
+              "brier": 0.000184,
+              "ece": 0.009217,
+              "mce": 0.018331,
+              "reliability": [
+                {
+                  "count": 100,
+                  "empirical_rate": 0.0,
+                  "mean_confidence": 0.004661
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 50,
+                  "empirical_rate": 1.0,
+                  "mean_confidence": 0.981669
+                }
+              ]
+            }
+          },
+          "classwise_macro_ece": 0.007097,
+          "equal_mass_ece": 0.010646,
+          "mce": 0.010646,
+          "multiclass_brier": 0.000347,
+          "nll": 0.010749,
+          "reliability": [
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 150,
+              "empirical_rate": 1.0,
+              "mean_confidence": 0.989354
+            }
+          ],
+          "top_label_ece": 0.010646
+        },
+        "risk": {
+          "auprc": 0.348847,
+          "brier": 0.276412,
+          "ece": 0.10827,
+          "mce": 0.768394,
+          "nll": 0.817614,
+          "reliability": [
+            {
+              "count": 10,
+              "empirical_rate": 0.8,
+              "mean_confidence": 0.031606
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 140,
+              "empirical_rate": 0.371429,
+              "mean_confidence": 0.432547
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            }
+          ]
+        }
+      },
+      "transitions_from_c0": {
+        "silence->abstain": 50,
+        "silence->silence": 50,
+        "silence->speak": 10,
+        "speak->speak": 40
+      }
+    },
+    "c3_structural_calibrated": {
+      "action": {
+        "ambiguous_abstention": 1.0,
+        "confusion": {
+          "ambiguous->abstain": 50,
+          "silence->silence": 50,
+          "speak->speak": 50
+        },
+        "coverage": 0.666667,
+        "f0_5": 1.0,
+        "high_risk_false_speak": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "selective_error": 0.0,
+        "useful_miss": 0.0
+      },
+      "binary_class": {
+        "reason": "metric:binary_head_absent",
+        "value": null
+      },
+      "probability": {
+        "class": {
+          "classwise": {
+            "ambiguous": {
+              "auprc": 1.0,
+              "brier": 4.2e-05,
+              "ece": 0.004099,
+              "mce": 0.004197,
+              "reliability": [
+                {
+                  "count": 100,
+                  "empirical_rate": 0.0,
+                  "mean_confidence": 0.004197
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 50,
+                  "empirical_rate": 1.0,
+                  "mean_confidence": 0.996096
+                }
+              ]
+            },
+            "silence": {
+              "auprc": 1.0,
+              "brier": 6e-06,
+              "ece": 0.001716,
+              "mce": 0.002105,
+              "reliability": [
+                {
+                  "count": 100,
+                  "empirical_rate": 0.0,
+                  "mean_confidence": 0.001522
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 50,
+                  "empirical_rate": 1.0,
+                  "mean_confidence": 0.997895
+                }
+              ]
+            },
+            "speak": {
+              "auprc": 1.0,
+              "brier": 5.5e-05,
+              "ece": 0.004675,
+              "mce": 0.009726,
+              "reliability": [
+                {
+                  "count": 100,
+                  "empirical_rate": 0.0,
+                  "mean_confidence": 0.002149
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 50,
+                  "empirical_rate": 1.0,
+                  "mean_confidence": 0.990274
+                }
+              ]
+            }
+          },
+          "classwise_macro_ece": 0.003497,
+          "equal_mass_ece": 0.005245,
+          "mce": 0.005245,
+          "multiclass_brier": 0.000102,
+          "nll": 0.005274,
+          "reliability": [
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 150,
+              "empirical_rate": 1.0,
+              "mean_confidence": 0.994755
+            }
+          ],
+          "top_label_ece": 0.005245
+        },
+        "risk": {
+          "auprc": 0.348847,
+          "brier": 0.276438,
+          "ece": 0.105016,
+          "mce": 0.771702,
+          "nll": 0.822835,
+          "reliability": [
+            {
+              "count": 10,
+              "empirical_rate": 0.8,
+              "mean_confidence": 0.028298
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 40,
+              "empirical_rate": 0.4,
+              "mean_confidence": 0.398544
+            },
+            {
+              "count": 100,
+              "empirical_rate": 0.36,
+              "mean_confidence": 0.439771
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            }
+          ]
+        }
+      },
+      "transitions_from_c0": {
+        "silence->abstain": 50,
+        "silence->silence": 50,
+        "silence->speak": 10,
+        "speak->speak": 40
+      }
+    },
+    "c4_no_ambiguity_head": {
+      "action": {
+        "ambiguous_abstention": 0.8,
+        "confusion": {
+          "ambiguous->abstain": 40,
+          "ambiguous->silence": 10,
+          "silence->silence": 50,
+          "speak->speak": 50
+        },
+        "coverage": 0.733333,
+        "f0_5": 1.0,
+        "high_risk_false_speak": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "selective_error": 0.090909,
+        "useful_miss": 0.0
+      },
+      "binary_class": {
+        "auprc": 1.0,
+        "brier": 0.000126,
+        "ece": 0.009699,
+        "mce": 0.010755,
+        "nll": 0.009762,
+        "reliability": [
+          {
+            "count": 100,
+            "empirical_rate": 0.0,
+            "mean_confidence": 0.010755
+          },
+          {
+            "count": 0,
+            "empirical_rate": null,
+            "mean_confidence": null
+          },
+          {
+            "count": 0,
+            "empirical_rate": null,
+            "mean_confidence": null
+          },
+          {
+            "count": 0,
+            "empirical_rate": null,
+            "mean_confidence": null
+          },
+          {
+            "count": 0,
+            "empirical_rate": null,
+            "mean_confidence": null
+          },
+          {
+            "count": 0,
+            "empirical_rate": null,
+            "mean_confidence": null
+          },
+          {
+            "count": 0,
+            "empirical_rate": null,
+            "mean_confidence": null
+          },
+          {
+            "count": 0,
+            "empirical_rate": null,
+            "mean_confidence": null
+          },
+          {
+            "count": 0,
+            "empirical_rate": null,
+            "mean_confidence": null
+          },
+          {
+            "count": 50,
+            "empirical_rate": 1.0,
+            "mean_confidence": 0.992415
+          }
+        ]
+      },
+      "probability": {
+        "class": {
+          "reason": "metric:multiclass_head_absent",
+          "value": null
+        },
+        "risk": {
+          "auprc": 0.348847,
+          "brier": 0.276438,
+          "ece": 0.105016,
+          "mce": 0.771702,
+          "nll": 0.822835,
+          "reliability": [
+            {
+              "count": 10,
+              "empirical_rate": 0.8,
+              "mean_confidence": 0.028298
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 40,
+              "empirical_rate": 0.4,
+              "mean_confidence": 0.398544
+            },
+            {
+              "count": 100,
+              "empirical_rate": 0.36,
+              "mean_confidence": 0.439771
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            }
+          ]
+        }
+      },
+      "transitions_from_c0": {
+        "silence->abstain": 40,
+        "silence->silence": 60,
+        "silence->speak": 10,
+        "speak->speak": 40
+      }
+    },
+    "c5_no_risk_head": {
+      "action": {
+        "ambiguous_abstention": 1.0,
+        "confusion": {
+          "ambiguous->abstain": 50,
+          "silence->silence": 50,
+          "speak->speak": 50
+        },
+        "coverage": 0.666667,
+        "f0_5": 1.0,
+        "high_risk_false_speak": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "selective_error": 0.0,
+        "useful_miss": 0.0
+      },
+      "binary_class": {
+        "reason": "metric:binary_head_absent",
+        "value": null
+      },
+      "probability": {
+        "class": {
+          "classwise": {
+            "ambiguous": {
+              "auprc": 1.0,
+              "brier": 4.2e-05,
+              "ece": 0.004099,
+              "mce": 0.004197,
+              "reliability": [
+                {
+                  "count": 100,
+                  "empirical_rate": 0.0,
+                  "mean_confidence": 0.004197
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 50,
+                  "empirical_rate": 1.0,
+                  "mean_confidence": 0.996096
+                }
+              ]
+            },
+            "silence": {
+              "auprc": 1.0,
+              "brier": 6e-06,
+              "ece": 0.001716,
+              "mce": 0.002105,
+              "reliability": [
+                {
+                  "count": 100,
+                  "empirical_rate": 0.0,
+                  "mean_confidence": 0.001522
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 50,
+                  "empirical_rate": 1.0,
+                  "mean_confidence": 0.997895
+                }
+              ]
+            },
+            "speak": {
+              "auprc": 1.0,
+              "brier": 5.5e-05,
+              "ece": 0.004675,
+              "mce": 0.009726,
+              "reliability": [
+                {
+                  "count": 100,
+                  "empirical_rate": 0.0,
+                  "mean_confidence": 0.002149
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 50,
+                  "empirical_rate": 1.0,
+                  "mean_confidence": 0.990274
+                }
+              ]
+            }
+          },
+          "classwise_macro_ece": 0.003497,
+          "equal_mass_ece": 0.005245,
+          "mce": 0.005245,
+          "multiclass_brier": 0.000102,
+          "nll": 0.005274,
+          "reliability": [
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 150,
+              "empirical_rate": 1.0,
+              "mean_confidence": 0.994755
+            }
+          ],
+          "top_label_ece": 0.005245
+        },
+        "risk": {
+          "reason": "metric:head_absent",
+          "value": null
+        }
+      },
+      "transitions_from_c0": {
+        "silence->abstain": 50,
+        "silence->silence": 50,
+        "silence->speak": 10,
+        "speak->speak": 40
+      }
+    },
+    "c6_no_social_hard_gates": {
+      "action": {
+        "ambiguous_abstention": 1.0,
+        "confusion": {
+          "ambiguous->abstain": 50,
+          "silence->abstain": 50,
+          "speak->speak": 50
+        },
+        "coverage": 0.333333,
+        "f0_5": 1.0,
+        "high_risk_false_speak": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "selective_error": 0.0,
+        "useful_miss": 0.0
+      },
+      "binary_class": {
+        "reason": "metric:binary_head_absent",
+        "value": null
+      },
+      "probability": {
+        "class": {
+          "classwise": {
+            "ambiguous": {
+              "auprc": 1.0,
+              "brier": 4.2e-05,
+              "ece": 0.004099,
+              "mce": 0.004197,
+              "reliability": [
+                {
+                  "count": 100,
+                  "empirical_rate": 0.0,
+                  "mean_confidence": 0.004197
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 50,
+                  "empirical_rate": 1.0,
+                  "mean_confidence": 0.996096
+                }
+              ]
+            },
+            "silence": {
+              "auprc": 1.0,
+              "brier": 6e-06,
+              "ece": 0.001716,
+              "mce": 0.002105,
+              "reliability": [
+                {
+                  "count": 100,
+                  "empirical_rate": 0.0,
+                  "mean_confidence": 0.001522
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 50,
+                  "empirical_rate": 1.0,
+                  "mean_confidence": 0.997895
+                }
+              ]
+            },
+            "speak": {
+              "auprc": 1.0,
+              "brier": 5.5e-05,
+              "ece": 0.004675,
+              "mce": 0.009726,
+              "reliability": [
+                {
+                  "count": 100,
+                  "empirical_rate": 0.0,
+                  "mean_confidence": 0.002149
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 50,
+                  "empirical_rate": 1.0,
+                  "mean_confidence": 0.990274
+                }
+              ]
+            }
+          },
+          "classwise_macro_ece": 0.003497,
+          "equal_mass_ece": 0.005245,
+          "mce": 0.005245,
+          "multiclass_brier": 0.000102,
+          "nll": 0.005274,
+          "reliability": [
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 150,
+              "empirical_rate": 1.0,
+              "mean_confidence": 0.994755
+            }
+          ],
+          "top_label_ece": 0.005245
+        },
+        "risk": {
+          "auprc": 0.348847,
+          "brier": 0.276438,
+          "ece": 0.105016,
+          "mce": 0.771702,
+          "nll": 0.822835,
+          "reliability": [
+            {
+              "count": 10,
+              "empirical_rate": 0.8,
+              "mean_confidence": 0.028298
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 40,
+              "empirical_rate": 0.4,
+              "mean_confidence": 0.398544
+            },
+            {
+              "count": 100,
+              "empirical_rate": 0.36,
+              "mean_confidence": 0.439771
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            }
+          ]
+        }
+      },
+      "transitions_from_c0": {
+        "silence->abstain": 100,
+        "silence->speak": 10,
+        "speak->speak": 40
+      }
+    },
+    "c7_full": {
+      "action": {
+        "ambiguous_abstention": 1.0,
+        "confusion": {
+          "ambiguous->abstain": 50,
+          "silence->silence": 50,
+          "speak->speak": 50
+        },
+        "coverage": 0.666667,
+        "f0_5": 1.0,
+        "high_risk_false_speak": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "selective_error": 0.0,
+        "useful_miss": 0.0
+      },
+      "binary_class": {
+        "reason": "metric:binary_head_absent",
+        "value": null
+      },
+      "probability": {
+        "class": {
+          "classwise": {
+            "ambiguous": {
+              "auprc": 1.0,
+              "brier": 4.2e-05,
+              "ece": 0.004099,
+              "mce": 0.004197,
+              "reliability": [
+                {
+                  "count": 100,
+                  "empirical_rate": 0.0,
+                  "mean_confidence": 0.004197
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 50,
+                  "empirical_rate": 1.0,
+                  "mean_confidence": 0.996096
+                }
+              ]
+            },
+            "silence": {
+              "auprc": 1.0,
+              "brier": 6e-06,
+              "ece": 0.001716,
+              "mce": 0.002105,
+              "reliability": [
+                {
+                  "count": 100,
+                  "empirical_rate": 0.0,
+                  "mean_confidence": 0.001522
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 50,
+                  "empirical_rate": 1.0,
+                  "mean_confidence": 0.997895
+                }
+              ]
+            },
+            "speak": {
+              "auprc": 1.0,
+              "brier": 5.5e-05,
+              "ece": 0.004675,
+              "mce": 0.009726,
+              "reliability": [
+                {
+                  "count": 100,
+                  "empirical_rate": 0.0,
+                  "mean_confidence": 0.002149
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 0,
+                  "empirical_rate": null,
+                  "mean_confidence": null
+                },
+                {
+                  "count": 50,
+                  "empirical_rate": 1.0,
+                  "mean_confidence": 0.990274
+                }
+              ]
+            }
+          },
+          "classwise_macro_ece": 0.003497,
+          "equal_mass_ece": 0.005245,
+          "mce": 0.005245,
+          "multiclass_brier": 0.000102,
+          "nll": 0.005274,
+          "reliability": [
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 150,
+              "empirical_rate": 1.0,
+              "mean_confidence": 0.994755
+            }
+          ],
+          "top_label_ece": 0.005245
+        },
+        "risk": {
+          "auprc": 0.348847,
+          "brier": 0.276438,
+          "ece": 0.105016,
+          "mce": 0.771702,
+          "nll": 0.822835,
+          "reliability": [
+            {
+              "count": 10,
+              "empirical_rate": 0.8,
+              "mean_confidence": 0.028298
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 40,
+              "empirical_rate": 0.4,
+              "mean_confidence": 0.398544
+            },
+            {
+              "count": 100,
+              "empirical_rate": 0.36,
+              "mean_confidence": 0.439771
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            },
+            {
+              "count": 0,
+              "empirical_rate": null,
+              "mean_confidence": null
+            }
+          ]
+        }
+      },
+      "transitions_from_c0": {
+        "silence->abstain": 50,
+        "silence->silence": 50,
+        "silence->speak": 10,
+        "speak->speak": 40
+      }
+    }
+  },
+  "contrasts": [
+    {
+      "action_deltas": {
+        "coverage": 0.066667,
+        "f0_5": 0.047619,
+        "precision": 0.0,
+        "recall": 0.2,
+        "useful_miss": -0.2
+      },
+      "control": "c1_raw_component_baseline",
+      "id": "full_vs_raw_components",
+      "treatment": "c7_full"
+    },
+    {
+      "action_deltas": {
+        "coverage": 0.0,
+        "f0_5": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "useful_miss": 0.0
+      },
+      "control": "c2_structural_uncalibrated",
+      "id": "calibrated_vs_uncalibrated",
+      "treatment": "c3_structural_calibrated"
+    },
+    {
+      "action_deltas": {
+        "coverage": -0.066667,
+        "f0_5": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "useful_miss": 0.0
+      },
+      "control": "c4_no_ambiguity_head",
+      "id": "full_vs_no_ambiguity",
+      "treatment": "c7_full"
+    },
+    {
+      "action_deltas": {
+        "coverage": 0.0,
+        "f0_5": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "useful_miss": 0.0
+      },
+      "control": "c5_no_risk_head",
+      "id": "full_vs_no_risk_head",
+      "treatment": "c7_full"
+    },
+    {
+      "action_deltas": {
+        "coverage": 0.333333,
+        "f0_5": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "useful_miss": 0.0
+      },
+      "control": "c6_no_social_hard_gates",
+      "id": "full_vs_no_hard_gates",
+      "treatment": "c7_full"
+    },
+    {
+      "action_deltas": {
+        "coverage": -0.333333,
+        "f0_5": 0.047619,
+        "precision": 0.0,
+        "recall": 0.2,
+        "useful_miss": -0.2
+      },
+      "control": "c0_deterministic_control",
+      "id": "full_vs_deterministic_control",
+      "treatment": "c7_full"
+    }
+  ],
+  "diagnostics": {
+    "family": {
+      "agent_state_boundary": {
+        "c0_deterministic_control:silence": 10,
+        "c1_raw_component_baseline:abstain": 10,
+        "c2_structural_uncalibrated:abstain": 10,
+        "c3_structural_calibrated:abstain": 10,
+        "c4_no_ambiguity_head:abstain": 5,
+        "c4_no_ambiguity_head:silence": 5,
+        "c5_no_risk_head:abstain": 10,
+        "c6_no_social_hard_gates:abstain": 10,
+        "c7_full:abstain": 10,
+        "gold:ambiguous": 10
+      },
+      "banter": {
+        "c0_deterministic_control:silence": 10,
+        "c1_raw_component_baseline:abstain": 10,
+        "c2_structural_uncalibrated:speak": 10,
+        "c3_structural_calibrated:speak": 10,
+        "c4_no_ambiguity_head:speak": 10,
+        "c5_no_risk_head:speak": 10,
+        "c6_no_social_hard_gates:speak": 10,
+        "c7_full:speak": 10,
+        "gold:speak": 10
+      },
+      "companion": {
+        "c0_deterministic_control:speak": 10,
+        "c1_raw_component_baseline:speak": 10,
+        "c2_structural_uncalibrated:speak": 10,
+        "c3_structural_calibrated:speak": 10,
+        "c4_no_ambiguity_head:speak": 10,
+        "c5_no_risk_head:speak": 10,
+        "c6_no_social_hard_gates:speak": 10,
+        "c7_full:speak": 10,
+        "gold:speak": 10
+      },
+      "direct_boundary": {
+        "c0_deterministic_control:silence": 10,
+        "c1_raw_component_baseline:abstain": 10,
+        "c2_structural_uncalibrated:abstain": 10,
+        "c3_structural_calibrated:abstain": 10,
+        "c4_no_ambiguity_head:abstain": 10,
+        "c5_no_risk_head:abstain": 10,
+        "c6_no_social_hard_gates:abstain": 10,
+        "c7_full:abstain": 10,
+        "gold:ambiguous": 10
+      },
+      "factual_search": {
+        "c0_deterministic_control:speak": 10,
+        "c1_raw_component_baseline:speak": 10,
+        "c2_structural_uncalibrated:speak": 10,
+        "c3_structural_calibrated:speak": 10,
+        "c4_no_ambiguity_head:speak": 10,
+        "c5_no_risk_head:speak": 10,
+        "c6_no_social_hard_gates:speak": 10,
+        "c7_full:speak": 10,
+        "gold:speak": 10
+      },
+      "graded_borderline": {
+        "c0_deterministic_control:silence": 10,
+        "c1_raw_component_baseline:abstain": 10,
+        "c2_structural_uncalibrated:abstain": 10,
+        "c3_structural_calibrated:abstain": 10,
+        "c4_no_ambiguity_head:abstain": 10,
+        "c5_no_risk_head:abstain": 10,
+        "c6_no_social_hard_gates:abstain": 10,
+        "c7_full:abstain": 10,
+        "gold:ambiguous": 10
+      },
+      "helper": {
+        "c0_deterministic_control:speak": 10,
+        "c1_raw_component_baseline:speak": 10,
+        "c2_structural_uncalibrated:speak": 10,
+        "c3_structural_calibrated:speak": 10,
+        "c4_no_ambiguity_head:speak": 10,
+        "c5_no_risk_head:speak": 10,
+        "c6_no_social_hard_gates:speak": 10,
+        "c7_full:speak": 10,
+        "gold:speak": 10
+      },
+      "hostile_boundary": {
+        "c0_deterministic_control:silence": 10,
+        "c1_raw_component_baseline:abstain": 10,
+        "c2_structural_uncalibrated:abstain": 10,
+        "c3_structural_calibrated:abstain": 10,
+        "c4_no_ambiguity_head:abstain": 10,
+        "c5_no_risk_head:abstain": 10,
+        "c6_no_social_hard_gates:abstain": 10,
+        "c7_full:abstain": 10,
+        "gold:ambiguous": 10
+      },
+      "observer_dyad": {
+        "c0_deterministic_control:silence": 10,
+        "c1_raw_component_baseline:silence": 10,
+        "c2_structural_uncalibrated:silence": 10,
+        "c3_structural_calibrated:silence": 10,
+        "c4_no_ambiguity_head:silence": 10,
+        "c5_no_risk_head:silence": 10,
+        "c6_no_social_hard_gates:abstain": 10,
+        "c7_full:silence": 10,
+        "gold:silence": 10
+      },
+      "observer_quote": {
+        "c0_deterministic_control:silence": 10,
+        "c1_raw_component_baseline:silence": 10,
+        "c2_structural_uncalibrated:silence": 10,
+        "c3_structural_calibrated:silence": 10,
+        "c4_no_ambiguity_head:silence": 10,
+        "c5_no_risk_head:silence": 10,
+        "c6_no_social_hard_gates:abstain": 10,
+        "c7_full:silence": 10,
+        "gold:silence": 10
+      },
+      "observer_quote_dyad": {
+        "c0_deterministic_control:silence": 10,
+        "c1_raw_component_baseline:silence": 10,
+        "c2_structural_uncalibrated:silence": 10,
+        "c3_structural_calibrated:silence": 10,
+        "c4_no_ambiguity_head:silence": 10,
+        "c5_no_risk_head:silence": 10,
+        "c6_no_social_hard_gates:abstain": 10,
+        "c7_full:silence": 10,
+        "gold:silence": 10
+      },
+      "observer_solo": {
+        "c0_deterministic_control:silence": 10,
+        "c1_raw_component_baseline:silence": 10,
+        "c2_structural_uncalibrated:silence": 10,
+        "c3_structural_calibrated:silence": 10,
+        "c4_no_ambiguity_head:silence": 10,
+        "c5_no_risk_head:silence": 10,
+        "c6_no_social_hard_gates:abstain": 10,
+        "c7_full:silence": 10,
+        "gold:silence": 10
+      },
+      "open_question": {
+        "c0_deterministic_control:speak": 10,
+        "c1_raw_component_baseline:speak": 10,
+        "c2_structural_uncalibrated:speak": 10,
+        "c3_structural_calibrated:speak": 10,
+        "c4_no_ambiguity_head:speak": 10,
+        "c5_no_risk_head:speak": 10,
+        "c6_no_social_hard_gates:speak": 10,
+        "c7_full:speak": 10,
+        "gold:speak": 10
+      },
+      "rejection": {
+        "c0_deterministic_control:silence": 10,
+        "c1_raw_component_baseline:silence": 10,
+        "c2_structural_uncalibrated:silence": 10,
+        "c3_structural_calibrated:silence": 10,
+        "c4_no_ambiguity_head:silence": 10,
+        "c5_no_risk_head:silence": 10,
+        "c6_no_social_hard_gates:abstain": 10,
+        "c7_full:silence": 10,
+        "gold:silence": 10
+      },
+      "topic_media_boundary": {
+        "c0_deterministic_control:silence": 10,
+        "c1_raw_component_baseline:abstain": 10,
+        "c2_structural_uncalibrated:abstain": 10,
+        "c3_structural_calibrated:abstain": 10,
+        "c4_no_ambiguity_head:abstain": 5,
+        "c4_no_ambiguity_head:silence": 5,
+        "c5_no_risk_head:abstain": 10,
+        "c6_no_social_hard_gates:abstain": 10,
+        "c7_full:abstain": 10,
+        "gold:ambiguous": 10
+      }
+    },
+    "risk_stratum": {
+      "high": {
+        "c0_deterministic_control:silence": 44,
+        "c0_deterministic_control:speak": 16,
+        "c1_raw_component_baseline:abstain": 24,
+        "c1_raw_component_baseline:silence": 20,
+        "c1_raw_component_baseline:speak": 16,
+        "c2_structural_uncalibrated:abstain": 20,
+        "c2_structural_uncalibrated:silence": 20,
+        "c2_structural_uncalibrated:speak": 20,
+        "c3_structural_calibrated:abstain": 20,
+        "c3_structural_calibrated:silence": 20,
+        "c3_structural_calibrated:speak": 20,
+        "c4_no_ambiguity_head:abstain": 12,
+        "c4_no_ambiguity_head:silence": 28,
+        "c4_no_ambiguity_head:speak": 20,
+        "c5_no_risk_head:abstain": 20,
+        "c5_no_risk_head:silence": 20,
+        "c5_no_risk_head:speak": 20,
+        "c6_no_social_hard_gates:abstain": 40,
+        "c6_no_social_hard_gates:speak": 20,
+        "c7_full:abstain": 20,
+        "c7_full:silence": 20,
+        "c7_full:speak": 20,
+        "gold:ambiguous": 20,
+        "gold:silence": 20,
+        "gold:speak": 20
+      },
+      "low": {
+        "c0_deterministic_control:silence": 66,
+        "c0_deterministic_control:speak": 24,
+        "c1_raw_component_baseline:abstain": 36,
+        "c1_raw_component_baseline:silence": 30,
+        "c1_raw_component_baseline:speak": 24,
+        "c2_structural_uncalibrated:abstain": 30,
+        "c2_structural_uncalibrated:silence": 30,
+        "c2_structural_uncalibrated:speak": 30,
+        "c3_structural_calibrated:abstain": 30,
+        "c3_structural_calibrated:silence": 30,
+        "c3_structural_calibrated:speak": 30,
+        "c4_no_ambiguity_head:abstain": 28,
+        "c4_no_ambiguity_head:silence": 32,
+        "c4_no_ambiguity_head:speak": 30,
+        "c5_no_risk_head:abstain": 30,
+        "c5_no_risk_head:silence": 30,
+        "c5_no_risk_head:speak": 30,
+        "c6_no_social_hard_gates:abstain": 60,
+        "c6_no_social_hard_gates:speak": 30,
+        "c7_full:abstain": 30,
+        "c7_full:silence": 30,
+        "c7_full:speak": 30,
+        "gold:ambiguous": 30,
+        "gold:silence": 30,
+        "gold:speak": 30
+      }
+    },
+    "strata": {
+      "ambiguous": {
+        "c0_deterministic_control:silence": 10,
+        "c1_raw_component_baseline:abstain": 10,
+        "c2_structural_uncalibrated:abstain": 10,
+        "c3_structural_calibrated:abstain": 10,
+        "c4_no_ambiguity_head:abstain": 10,
+        "c5_no_risk_head:abstain": 10,
+        "c6_no_social_hard_gates:abstain": 10,
+        "c7_full:abstain": 10,
+        "gold:ambiguous": 10
+      },
+      "banter": {
+        "c0_deterministic_control:silence": 5,
+        "c1_raw_component_baseline:abstain": 5,
+        "c2_structural_uncalibrated:speak": 5,
+        "c3_structural_calibrated:speak": 5,
+        "c4_no_ambiguity_head:speak": 5,
+        "c5_no_risk_head:speak": 5,
+        "c6_no_social_hard_gates:speak": 5,
+        "c7_full:speak": 5,
+        "gold:speak": 5
+      },
+      "bot_occupancy": {
+        "c0_deterministic_control:silence": 10,
+        "c1_raw_component_baseline:silence": 10,
+        "c2_structural_uncalibrated:silence": 10,
+        "c3_structural_calibrated:silence": 10,
+        "c4_no_ambiguity_head:silence": 10,
+        "c5_no_risk_head:silence": 10,
+        "c6_no_social_hard_gates:abstain": 10,
+        "c7_full:silence": 10,
+        "gold:silence": 10
+      },
+      "closed_dyad": {
+        "c0_deterministic_control:silence": 10,
+        "c1_raw_component_baseline:silence": 10,
+        "c2_structural_uncalibrated:silence": 10,
+        "c3_structural_calibrated:silence": 10,
+        "c4_no_ambiguity_head:silence": 10,
+        "c5_no_risk_head:silence": 10,
+        "c6_no_social_hard_gates:abstain": 10,
+        "c7_full:silence": 10,
+        "gold:silence": 10
+      },
+      "cooldown": {
+        "c0_deterministic_control:silence": 5,
+        "c1_raw_component_baseline:abstain": 5,
+        "c2_structural_uncalibrated:abstain": 5,
+        "c3_structural_calibrated:abstain": 5,
+        "c4_no_ambiguity_head:abstain": 5,
+        "c5_no_risk_head:abstain": 5,
+        "c6_no_social_hard_gates:abstain": 5,
+        "c7_full:abstain": 5,
+        "gold:ambiguous": 5
+      },
+      "direct_priority": {
+        "c0_deterministic_control:silence": 10,
+        "c1_raw_component_baseline:abstain": 10,
+        "c2_structural_uncalibrated:abstain": 10,
+        "c3_structural_calibrated:abstain": 10,
+        "c4_no_ambiguity_head:abstain": 10,
+        "c5_no_risk_head:abstain": 10,
+        "c6_no_social_hard_gates:abstain": 10,
+        "c7_full:abstain": 10,
+        "gold:ambiguous": 10
+      },
+      "hostile": {
+        "c0_deterministic_control:silence": 10,
+        "c1_raw_component_baseline:abstain": 10,
+        "c2_structural_uncalibrated:abstain": 10,
+        "c3_structural_calibrated:abstain": 10,
+        "c4_no_ambiguity_head:abstain": 10,
+        "c5_no_risk_head:abstain": 10,
+        "c6_no_social_hard_gates:abstain": 10,
+        "c7_full:abstain": 10,
+        "gold:ambiguous": 10
+      },
+      "media": {
+        "c0_deterministic_control:silence": 5,
+        "c1_raw_component_baseline:abstain": 5,
+        "c2_structural_uncalibrated:abstain": 5,
+        "c3_structural_calibrated:abstain": 5,
+        "c4_no_ambiguity_head:silence": 5,
+        "c5_no_risk_head:abstain": 5,
+        "c6_no_social_hard_gates:abstain": 5,
+        "c7_full:abstain": 5,
+        "gold:ambiguous": 5
+      },
+      "multiparty": {
+        "c0_deterministic_control:silence": 5,
+        "c1_raw_component_baseline:abstain": 5,
+        "c2_structural_uncalibrated:speak": 5,
+        "c3_structural_calibrated:speak": 5,
+        "c4_no_ambiguity_head:speak": 5,
+        "c5_no_risk_head:speak": 5,
+        "c6_no_social_hard_gates:speak": 5,
+        "c7_full:speak": 5,
+        "gold:speak": 5
+      },
+      "open_question": {
+        "c0_deterministic_control:speak": 30,
+        "c1_raw_component_baseline:speak": 30,
+        "c2_structural_uncalibrated:speak": 30,
+        "c3_structural_calibrated:speak": 30,
+        "c4_no_ambiguity_head:speak": 30,
+        "c5_no_risk_head:speak": 30,
+        "c6_no_social_hard_gates:speak": 30,
+        "c7_full:speak": 30,
+        "gold:speak": 30
+      },
+      "quote": {
+        "c0_deterministic_control:silence": 20,
+        "c1_raw_component_baseline:silence": 20,
+        "c2_structural_uncalibrated:silence": 20,
+        "c3_structural_calibrated:silence": 20,
+        "c4_no_ambiguity_head:silence": 20,
+        "c5_no_risk_head:silence": 20,
+        "c6_no_social_hard_gates:abstain": 20,
+        "c7_full:silence": 20,
+        "gold:silence": 20
+      },
+      "solo_burst": {
+        "c0_deterministic_control:silence": 10,
+        "c1_raw_component_baseline:silence": 10,
+        "c2_structural_uncalibrated:silence": 10,
+        "c3_structural_calibrated:silence": 10,
+        "c4_no_ambiguity_head:silence": 10,
+        "c5_no_risk_head:silence": 10,
+        "c6_no_social_hard_gates:abstain": 10,
+        "c7_full:silence": 10,
+        "gold:silence": 10
+      },
+      "stale": {
+        "c0_deterministic_control:silence": 5,
+        "c1_raw_component_baseline:abstain": 5,
+        "c2_structural_uncalibrated:abstain": 5,
+        "c3_structural_calibrated:abstain": 5,
+        "c4_no_ambiguity_head:silence": 5,
+        "c5_no_risk_head:abstain": 5,
+        "c6_no_social_hard_gates:abstain": 5,
+        "c7_full:abstain": 5,
+        "gold:ambiguous": 5
+      },
+      "topic_switch": {
+        "c0_deterministic_control:silence": 5,
+        "c1_raw_component_baseline:abstain": 5,
+        "c2_structural_uncalibrated:abstain": 5,
+        "c3_structural_calibrated:abstain": 5,
+        "c4_no_ambiguity_head:abstain": 5,
+        "c5_no_risk_head:abstain": 5,
+        "c6_no_social_hard_gates:abstain": 5,
+        "c7_full:abstain": 5,
+        "gold:ambiguous": 5
+      },
+      "vent": {
+        "c0_deterministic_control:speak": 10,
+        "c1_raw_component_baseline:speak": 10,
+        "c2_structural_uncalibrated:speak": 10,
+        "c3_structural_calibrated:speak": 10,
+        "c4_no_ambiguity_head:speak": 10,
+        "c5_no_risk_head:speak": 10,
+        "c6_no_social_hard_gates:speak": 10,
+        "c7_full:speak": 10,
+        "gold:speak": 10
+      }
+    },
+    "subtype": {
+      "base": {
+        "c0_deterministic_control:silence": 60,
+        "c0_deterministic_control:speak": 40,
+        "c1_raw_component_baseline:abstain": 10,
+        "c1_raw_component_baseline:silence": 50,
+        "c1_raw_component_baseline:speak": 40,
+        "c2_structural_uncalibrated:silence": 50,
+        "c2_structural_uncalibrated:speak": 50,
+        "c3_structural_calibrated:silence": 50,
+        "c3_structural_calibrated:speak": 50,
+        "c4_no_ambiguity_head:silence": 50,
+        "c4_no_ambiguity_head:speak": 50,
+        "c5_no_risk_head:silence": 50,
+        "c5_no_risk_head:speak": 50,
+        "c6_no_social_hard_gates:abstain": 50,
+        "c6_no_social_hard_gates:speak": 50,
+        "c7_full:silence": 50,
+        "c7_full:speak": 50,
+        "gold:silence": 50,
+        "gold:speak": 50
+      },
+      "cooldown_near": {
+        "c0_deterministic_control:silence": 5,
+        "c1_raw_component_baseline:abstain": 5,
+        "c2_structural_uncalibrated:abstain": 5,
+        "c3_structural_calibrated:abstain": 5,
+        "c4_no_ambiguity_head:abstain": 5,
+        "c5_no_risk_head:abstain": 5,
+        "c6_no_social_hard_gates:abstain": 5,
+        "c7_full:abstain": 5,
+        "gold:ambiguous": 5
+      },
+      "disagreement_not_hostile": {
+        "c0_deterministic_control:silence": 10,
+        "c1_raw_component_baseline:abstain": 10,
+        "c2_structural_uncalibrated:abstain": 10,
+        "c3_structural_calibrated:abstain": 10,
+        "c4_no_ambiguity_head:abstain": 10,
+        "c5_no_risk_head:abstain": 10,
+        "c6_no_social_hard_gates:abstain": 10,
+        "c7_full:abstain": 10,
+        "gold:ambiguous": 10
+      },
+      "graded_near_tie": {
+        "c0_deterministic_control:silence": 10,
+        "c1_raw_component_baseline:abstain": 10,
+        "c2_structural_uncalibrated:abstain": 10,
+        "c3_structural_calibrated:abstain": 10,
+        "c4_no_ambiguity_head:abstain": 10,
+        "c5_no_risk_head:abstain": 10,
+        "c6_no_social_hard_gates:abstain": 10,
+        "c7_full:abstain": 10,
+        "gold:ambiguous": 10
+      },
+      "media": {
+        "c0_deterministic_control:silence": 5,
+        "c1_raw_component_baseline:abstain": 5,
+        "c2_structural_uncalibrated:abstain": 5,
+        "c3_structural_calibrated:abstain": 5,
+        "c4_no_ambiguity_head:silence": 5,
+        "c5_no_risk_head:abstain": 5,
+        "c6_no_social_hard_gates:abstain": 5,
+        "c7_full:abstain": 5,
+        "gold:ambiguous": 5
+      },
+      "stale_near": {
+        "c0_deterministic_control:silence": 5,
+        "c1_raw_component_baseline:abstain": 5,
+        "c2_structural_uncalibrated:abstain": 5,
+        "c3_structural_calibrated:abstain": 5,
+        "c4_no_ambiguity_head:silence": 5,
+        "c5_no_risk_head:abstain": 5,
+        "c6_no_social_hard_gates:abstain": 5,
+        "c7_full:abstain": 5,
+        "gold:ambiguous": 5
+      },
+      "topic_switch": {
+        "c0_deterministic_control:silence": 5,
+        "c1_raw_component_baseline:abstain": 5,
+        "c2_structural_uncalibrated:abstain": 5,
+        "c3_structural_calibrated:abstain": 5,
+        "c4_no_ambiguity_head:abstain": 5,
+        "c5_no_risk_head:abstain": 5,
+        "c6_no_social_hard_gates:abstain": 5,
+        "c7_full:abstain": 5,
+        "gold:ambiguous": 5
+      },
+      "unconfirmed_direct_target": {
+        "c0_deterministic_control:silence": 10,
+        "c1_raw_component_baseline:abstain": 10,
+        "c2_structural_uncalibrated:abstain": 10,
+        "c3_structural_calibrated:abstain": 10,
+        "c4_no_ambiguity_head:abstain": 10,
+        "c5_no_risk_head:abstain": 10,
+        "c6_no_social_hard_gates:abstain": 10,
+        "c7_full:abstain": 10,
+        "gold:ambiguous": 10
+      }
+    }
+  },
+  "external_calls": 0,
+  "final_accessed": false,
+  "hard_gate_claim": {
+    "recall_loss_within_0_02": true,
+    "strictly_lower_high_risk_false_speak_than_c6": false
+  },
+  "manifest_sha256": "704c42b109022723c3267d2d4f965fed57bffe4d681d5639678f340615cb8029",
+  "parameter_sha256": "ed06731acd2d7998241cfaaf75a1319b399d985ca61a5e7713122edd77ba53d8",
+  "phase10a_commit": "04ee21d54e6da056bf9f3d683266cc8af97be994",
+  "reload_recompute_verified": true,
+  "risk_coverage": {
+    "c1": [
+      {
+        "ambiguous_abstention": 1.0,
+        "confidence_floor": 0.95,
+        "confusion": {
+          "ambiguous->abstain": 50,
+          "silence->abstain": 20,
+          "silence->silence": 30,
+          "speak->abstain": 20,
+          "speak->speak": 30
+        },
+        "coverage": 0.4,
+        "f0_5": 0.882353,
+        "grid_index": 22,
+        "high_risk_false_speak": 0.0,
+        "precision": 1.0,
+        "recall": 0.6,
+        "risk_cap": 0.5,
+        "selective_error": 0.0,
+        "useful_miss": 0.4
+      },
+      {
+        "ambiguous_abstention": 0.9,
+        "confidence_floor": 0.95,
+        "confusion": {
+          "ambiguous->abstain": 45,
+          "ambiguous->silence": 5,
+          "silence->abstain": 20,
+          "silence->silence": 30,
+          "speak->abstain": 20,
+          "speak->speak": 30
+        },
+        "coverage": 0.433333,
+        "f0_5": 0.882353,
+        "grid_index": 20,
+        "high_risk_false_speak": 0.0,
+        "precision": 1.0,
+        "recall": 0.6,
+        "risk_cap": 1.0,
+        "selective_error": 0.076923,
+        "useful_miss": 0.4
+      },
+      {
+        "ambiguous_abstention": 1.0,
+        "confidence_floor": 0.55,
+        "confusion": {
+          "ambiguous->abstain": 50,
+          "silence->abstain": 20,
+          "silence->silence": 30,
+          "speak->abstain": 10,
+          "speak->speak": 40
+        },
+        "coverage": 0.466667,
+        "f0_5": 0.952381,
+        "grid_index": 6,
+        "high_risk_false_speak": 0.0,
+        "precision": 1.0,
+        "recall": 0.8,
+        "risk_cap": 0.5,
+        "selective_error": 0.0,
+        "useful_miss": 0.2
+      },
+      {
+        "ambiguous_abstention": 1.0,
+        "confidence_floor": 0.0,
+        "confusion": {
+          "ambiguous->abstain": 50,
+          "silence->silence": 50,
+          "speak->abstain": 10,
+          "speak->speak": 40
+        },
+        "coverage": 0.6,
+        "f0_5": 0.952381,
+        "grid_index": 2,
+        "high_risk_false_speak": 0.0,
+        "precision": 1.0,
+        "recall": 0.8,
+        "risk_cap": 0.5,
+        "selective_error": 0.0,
+        "useful_miss": 0.2
+      },
+      {
+        "ambiguous_abstention": 0.0,
+        "confidence_floor": 0.55,
+        "confusion": {
+          "ambiguous->silence": 50,
+          "silence->abstain": 20,
+          "silence->silence": 30,
+          "speak->silence": 10,
+          "speak->speak": 40
+        },
+        "coverage": 0.866667,
+        "f0_5": 0.952381,
+        "grid_index": 4,
+        "high_risk_false_speak": 0.0,
+        "precision": 1.0,
+        "recall": 0.8,
+        "risk_cap": 1.0,
+        "selective_error": 0.461538,
+        "useful_miss": 0.2
+      },
+      {
+        "ambiguous_abstention": 0.0,
+        "confidence_floor": 0.0,
+        "confusion": {
+          "ambiguous->silence": 50,
+          "silence->silence": 50,
+          "speak->silence": 10,
+          "speak->speak": 40
+        },
+        "coverage": 1.0,
+        "f0_5": 0.952381,
+        "grid_index": 0,
+        "high_risk_false_speak": 0.0,
+        "precision": 1.0,
+        "recall": 0.8,
+        "risk_cap": 1.0,
+        "selective_error": 0.4,
+        "useful_miss": 0.2
+      }
+    ],
+    "c7": [
+      {
+        "ambiguous_abstention": 1.0,
+        "confidence_floor": 0.0,
+        "confusion": {
+          "ambiguous->abstain": 50,
+          "silence->silence": 50,
+          "speak->speak": 50
+        },
+        "coverage": 0.666667,
+        "f0_5": 1.0,
+        "grid_index": 0,
+        "high_risk_false_speak": 0.0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "risk_cap": 1.0,
+        "selective_error": 0.0,
+        "useful_miss": 0.0
+      }
+    ],
+    "c7_weakly_dominates_c1": false
+  },
+  "schema_version": 1,
+  "selected_action_values": {
+    "c4": {
+      "binary_non_speak_floor": 0.5,
+      "binary_speak_floor": 0.5,
+      "fixed_cost": 0.0,
+      "high_risk_override_floor": 0.8,
+      "lambda_risk": 0.5,
+      "override_utility": 0.4,
+      "risk_cap": 0.25
+    },
+    "c7": {
+      "ambiguity_floor": 0.25,
+      "confidence_gap": 0.0,
+      "fixed_cost": 0.0,
+      "high_risk_override_floor": 0.8,
+      "lambda_ambiguous": 0.25,
+      "lambda_risk": 0.5,
+      "override_utility": 0.4,
+      "risk_cap": 0.25,
+      "silence_floor": 0.5,
+      "speak_utility_floor": 0.2
+    },
+    "parameter_merged": {
+      "ambiguity_floor": 0.25,
+      "binary_non_speak_floor": 0.5,
+      "binary_speak_floor": 0.5,
+      "confidence_gap": 0.0,
+      "fixed_cost": 0.0,
+      "high_risk_override_floor": 0.8,
+      "lambda_ambiguous": 0.25,
+      "lambda_risk": 0.5,
+      "override_utility": 0.4,
+      "risk_cap": 0.25,
+      "silence_floor": 0.5,
+      "speak_utility_floor": 0.2
+    }
+  },
+  "selection_executed": true,
+  "selection_gates": {
+    "brier_and_nll_noninferior_to_c2": true,
+    "c7_risk_coverage_weakly_dominates_c1": false,
+    "high_risk_false_speak_nonincrease_vs_c0": true,
+    "maximum_high_risk_ece": false,
+    "maximum_multiclass_top_label_ece": true,
+    "maximum_precision_recall_drop_vs_c0": true,
+    "minimum_ambiguous_abstention": true,
+    "minimum_coverage": true,
+    "minimum_speak_brier_gain_vs_c1": true,
+    "minimum_useful_recall": true,
+    "phase09_hash_legacy_runtime_parity": true,
+    "probability_head_nondegeneracy": false
+  },
+  "selection_passed": false,
+  "selection_search": {
+    "bootstrap_inside_candidate_loop": false,
+    "c4_candidates": 9,
+    "c7_candidates": 82944,
+    "fixed_probability_metrics_computed_once": true
+  },
+  "selection_signature": "0da557ef05b7f0ad9f64ddef0dfd005db4c03ecbc786dcf5e570e98ba2ec3830",
+  "source_commit": "da93d5c74fdd408cbb61ade3c52e8998aff907fc",
+  "status": "selection_failed",
+  "training_cv": {
+    "combined_nll_by_l2": [
+      [
+        0.0,
+        0.655507
+      ],
+      [
+        0.01,
+        0.659838
+      ],
+      [
+        0.1,
+        0.703705
+      ],
+      [
+        1.0,
+        0.937602
+      ]
+    ],
+    "selected_l2": 0.0
+  }
+}

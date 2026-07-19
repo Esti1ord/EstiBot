@@ -160,14 +160,15 @@ tracked synthetic candidate window
   -> participation_probability_study.py
        verify manifest/amendment/development partition hashes before decoding
        allowlisted train/calibration-fit/selection only; C0-C7 orchestration
-       no import-time or implementation-step tracked fitting/selection
+       no import-time fitting/selection; two tracked attempts retained
        explicit run_selection(source_commit, output_paths?) only
        cached probabilities -> 82,944 C7 actions -> 9 C4 floors
        final metrics/contrasts/gates/diagnostics/bootstrap after selection
-       parameter reload/recompute signature before optional explicit writes
+       12-digit canonical pipeline before selection + exact reload/recompute
+       canonical status selection_failed; three preregistered gates failed
   -> participation_probability_final_study.py
        AUTHORITATIVE_PARAMETER_HASH remains unpinned
-       fixed parameter_unpinned failure before any final filesystem probe
+       Phase-10C blocked; parameter_unpinned before any final filesystem probe
 ```
 
 This is an offline-only research lane. `runtime.py` does not import it, and it
@@ -194,14 +195,17 @@ Its four complete-group partitions and manifest are separately hash-pinned, and
 authoring cannot import or read schema-v4 final owners/artifacts or call decision,
 fit, prediction, calibration or condition entry points. The generic evaluator
 returns `schema:probability_final_unopened`; probability/model output count is zero.
-The separate Phase-10B amendment must now be committed before implementation and
-hash-verified before training. It changes no Phase-10A bytes and still produces
-zero probability/model output.
-The implementation owners now exist and are covered by tiny in-memory tests, but
-the tracked CV/calibration/selection workflow has not run and no parameter or
-selection artifact exists.
-Reduced in-memory tests exercise the complete orchestration and failure-exit
-behavior without using tracked model outputs.
+The separate Phase-10B amendment was committed and hash-verified before model
+execution. The first tracked source failed pre-write on exact serialization
+replay and produced no canonical evidence. The corrected source canonicalized
+models, normalizer and calibrators to the 12-digit artifact representation before
+selection; the second attempt reproduced exactly and yielded the valid negative
+status `selection_failed`. Nine gates passed, while high-risk ECE, C7
+risk-coverage weak dominance and probability-head nondegeneracy failed. The
+parameter/result/signature evidence is hash-pinned, but the authoritative final
+parameter remains unpinned, final access remains false and Phase-10C is blocked.
+The result is limited to the current frozen synthetic risk-label construction;
+it is not real-group probability-calibration evidence.
 
 ## 4. Search graph and trust boundary
 
@@ -246,8 +250,9 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Participation probability Phase-10A record | task-local `phase-10a-probability-benchmark-freeze.md` | hashes, isolation audit, zero-output boundary and next-phase gate |
 | Participation Phase-10B protocol amendment | `participation_probability_phase10b_protocol.json` + task-local amendment record | exact pre-model implementation and no-final-access contract |
 | Participation probability core | `participation_probability.py` | none; pure typed numerics/contracts only |
-| Participation Phase-10B development study | `participation_probability_study.py` | read-only allowlisted manifest/amendment/train/calibration-fit/selection |
-| Participation Phase-10C gate | `participation_probability_final_study.py` | none while parameter hash is unpinned; final path remains unopened |
+| Participation Phase-10B development study | `participation_probability_study.py` | allowlisted train/calibration-fit/selection plus hash-pinned canonical negative selection evidence |
+| Participation Phase-10B result regression | `test_participation_probability_selection_result.py` | two attempts, exact reload, failed gates, parameter/result/signature hashes and final=false |
+| Participation Phase-10C gate | `participation_probability_final_study.py` | blocked selection; authoritative parameter remains unpinned and final path unopened |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |
