@@ -35,6 +35,16 @@
   role challenge.
 - `qq_hermes_bridge/participation_factorial_study.py` — fixed-threshold 2×2
   attribution of social-role and recent-rejection factors.
+- `qq_hermes_bridge/participation_expanded_fixture.py` — deterministic byte
+  generation/check for the frozen 270-case schema-v3 challenge.
+- `qq_hermes_bridge/participation_expanded_study.py` — exact-hash blind-open
+  evaluation with four conditions, five contrasts, factor/family diagnostics,
+  failed preregistered gates and held-out group/session clustered intervals.
+- Phase-08B found the rejection pattern at `15/15` in train, calibration and
+  held-out test, while the observer pattern was `0/15` because A4 was already
+  silent. Calibration failed observer/recall/coverage; held-out failed observer/
+  recall. The frozen data was not repaired, and the opened held-out split is no
+  longer an unbiased future final test.
 - Detailed implementation records live as separate documents under the active
   Trellis research task. The runtime currently does not import this research
   lane, and no real-message capture or challenger sending is enabled.

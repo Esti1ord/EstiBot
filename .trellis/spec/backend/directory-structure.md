@@ -30,6 +30,7 @@ qq-hermes/
 │   ├── participation_role_study.py    # fixed-threshold paired A4/A5 role study
 │   ├── participation_factorial_study.py # fixed-threshold A5 role/rejection attribution
 │   ├── participation_expanded_fixture.py # deterministic schema-v3 challenge generator
+│   ├── participation_expanded_study.py # frozen schema-v3 blind-open evaluation
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
@@ -99,19 +100,43 @@ versioned previous tracked artifact/config contract.
   It must not import runtime, read private group databases, or trigger network,
   model, OneBot, QQ, or environment mutation.
 - `participation.py`, `participation_eval.py`, `participation_study.py`,
-  `participation_role_study.py`, and `participation_factorial_study.py` form an
-  offline-only research lane. The policy owns typed threshold/role features and
-  the role/rejection treatment configuration; the evaluator owns backward-
+  `participation_role_study.py`, `participation_factorial_study.py`,
+  `participation_expanded_fixture.py`, and `participation_expanded_study.py` form
+  an offline-only research lane. The policy owns typed threshold/role features
+  and the role/rejection treatment configuration; the evaluator owns backward-
   compatible schema validation/shared binary metrics; the threshold study owns
   calibration selection; the role study owns fixed-threshold paired A4/A5
   evaluation; and the factorial study owns four-condition role/rejection
-  attribution. `participation_expanded_fixture.py` owns deterministic generation
-  and byte verification for the frozen schema-v3 expanded challenge; it must not
-  inspect policy decisions while authoring fixture bytes. None may be imported by
+  attribution. The expanded fixture owner deterministically generates and checks
+  the frozen schema-v3 bytes without inspecting policy decisions. The expanded
+  study owner then hash-verifies those committed bytes before running the fixed-
+  threshold blind-open conditions, factor-pattern gates, family diagnostics,
+  parity checks, and group/session clustered intervals. None may be imported by
   runtime before a separately approved shadow phase.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.
+
+### Expanded participation study boundary
+
+`participation_expanded_study.evaluate_files(dataset_path, manifest_path)` is the
+canonical evaluator for the frozen 270-case challenge. Its CLI is:
+
+```bash
+./venv/bin/python -m qq_hermes_bridge.participation_expanded_study \
+  tests/fixtures/participation_expanded_rejection_challenge.json \
+  tests/fixtures/participation_expanded_rejection_assignments.json
+```
+
+The owner must verify the exact dataset and manifest SHA-256 values before any
+policy decision, preserve threshold `16`, condition/contrast order and split/
+cluster assignments, and return aggregate-only split metrics, transitions,
+factor patterns, family behavior, parity, and held-out clustered intervals.
+Structural or byte-contract errors return one fixed content-free
+`expanded_study:<code>` failure. A valid evaluation whose preregistered gates fail
+is not an execution error: it retains empty `failures`, reports `passed=false` in
+the calibration/test gates, and the CLI exits nonzero so failed evidence cannot
+be mistaken for an approval.
 
 ## Runtime split compatibility contract
 

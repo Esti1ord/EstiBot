@@ -2,8 +2,9 @@
 
 > 依托系统：qq-hermes
 > 文档用途：为后续论文选题、预注册、实验设计和写作保留可复用材料
-> 当前证据阶段：离线确定性原型 + 合成挑战集 + 固定阈值配对消融
+> 当前证据阶段：离线确定性原型 + 30 条先导挑战 + 270 条冻结挑战盲开 + 固定阈值 2×2 因子消融
 > 整理日期：2026-07-19
+> 最新结果状态：Phase-08B 聚焦测试通过，但预注册总体门禁失败，尚不具备部署或真实群聊有效性结论
 
 ## 0. 文档定位
 
@@ -36,9 +37,11 @@
 - `observer`；
 - `unclear`；
 
-和“机器人近期被明确拒绝参与”的信号加入既有 A0-A4 参与决策拓扑。在固定阈值、
-固定测试划分和配对聚类评估下，它针对一种“助手式过度参与”失败模式表现出改善，
-同时没有损失合成留出集中的应发言召回率。
+和“机器人近期被明确拒绝参与”的信号加入既有 A0-A4 参与决策拓扑。30 条先导挑战
+曾显示 A5 修正一个高风险误发言且没有损失召回；但在随后先冻结、后盲开的 270 条
+扩展挑战中，近期拒绝门禁获得稳定边际证据，当前社会角色层却产生了明显的 useful
+speak 召回下降。因而，当前创新候选应表述为一个可审计的研究框架和已被部分验证的
+拒绝机制，而不是已经成熟有效的完整 A5 策略。
 
 ## 2. 研究问题为什么重要
 
@@ -377,7 +380,7 @@ OneBot 或 QQ。未来可以在不同生成 backbone 上复用同一参与控制
 A5 是独立累积消融层，可通过回滚功能提交移除；运行时没有接入点，因此当前不存在
 线上流量或数据迁移回滚问题。
 
-## 8. 当前实验设计
+## 8. Phase-06 先导实验设计
 
 ### 8.1 对照与处理
 
@@ -388,7 +391,7 @@ A5 是独立累积消融层，可通过回滚功能提交移除；运行时没�
 
 ### 8.2 数据
 
-| 属性 | 当前值 |
+| 属性 | Phase-06 值 |
 |---|---:|
 | 总案例 | 30 |
 | 开发集 | 15 |
@@ -453,6 +456,10 @@ c3ce6197deb8455d8a319c28da099f071ed907d7b26c05175ecf80aa67be700d
 - 用户更喜欢 A5；
 - A5 已经部署。
 
+本节是 30 条先导挑战的历史结果，不再代表当前最强证据。Phase-07 已拆分 role 和
+recent rejection 的贡献，Phase-08 又用 270 条冻结挑战发现完整 A5 的召回回归；当前
+论文判断必须同时参考第 28—30 节，不能只引用本节的正向结果。
+
 ## 9. 创新声明的证据阶梯
 
 论文写作应根据证据阶段选择措辞。
@@ -461,14 +468,18 @@ c3ce6197deb8455d8a319c28da099f071ed907d7b26c05175ecf80aa67be700d
 
 - 已实现一个确定性的即时社会角色参与决策原型；
 - 该原型与文本生成和线上运行时解耦；
-- A5 在固定阈值下通过小规模合成配对挑战；
-- 一个高风险误发言被修正，应发言召回保持不变；
-- 评估使用群/会话聚类 bootstrap，并公开报告包含零的区间；
-- 研究保留 Schema-v1/A0-A4 兼容性和可回滚性。
+- 已实现 role × recent rejection 的四条件、五对比固定阈值因子消融；
+- 30 条先导挑战中，一个高风险误发言被修正且应发言召回保持不变；
+- 270 条冻结挑战中，recent-rejection 因素在三个 split 均达到 `15/15` 预注册模式；
+- 同一扩展挑战暴露了 role 层的 useful-speak 召回下降和 observer 挑战构造失败；
+- 预注册总体门禁被如实判为失败，冻结数据没有根据结果进行事后修补；
+- 评估使用群/会话聚类 bootstrap，并报告覆盖率和负面结果；
+- 研究保留 Schema-v1/v2 兼容性、固定哈希和可回滚性。
 
-### Level 1：扩大独立合成集后可主张
+### Level 1：新的独立合成挑战通过后可主张
 
-在 200—400 条独立编写、类别覆盖充分的合成窗口上重复结果后，可更有信心主张：
+在由独立作者编写、类别覆盖充分且不复用已查看测试的合成窗口上重复结果后，可更有
+信心主张：
 
 - 该变量组对多个预定义失败类型具有稳定方向收益；
 - 改善不是由单个案例或单一模板驱动；
@@ -571,8 +582,10 @@ Participation → Social Action → Language 的分层方法，是否比 LLM 直
 - A5-learned-role：用分类器预测角色；
 - End-to-end：取消中间角色，直接预测 speak/silence。
 
-其中 role-only 和 rejection-only 对证明“收益来自哪个变量”尤其重要。当前 A5 把二者
-作为一个变量组引入，现有 30 条案例无法区分各自贡献。
+role-only 和 rejection-only 已在 Phase-07/08 中实现为正式四条件因子实验。现有证据
+已经能够区分二者：recent rejection 在扩展挑战中表现出稳定的边际阻断作用；当前
+role 层则存在明显的 split/措辞敏感性。下一步不应继续把二者合并成一个笼统的“A5
+收益”，而应分别改进、分别设门禁、分别报告。
 
 ### 12.3 数据划分
 
@@ -825,9 +838,11 @@ Participation → Social Action → Language 的分层方法，是否比 LLM 直
 当前仓库已经具备的可复现基础包括：
 
 - 纯函数式参与快照和决策模块；
-- Schema-v1/v2 兼容评估器；
-- 哈希固定的合成夹具；
-- 固定阈值 A4/A5 配对研究；
+- Schema-v1/v2/v3 兼容评估器；
+- 哈希固定的 30 条先导夹具与 270 条扩展夹具；
+- 先提交数据、后打开策略结果的两提交冻结协议；
+- 固定阈值 A4/A5 配对研究和 role × rejection 2×2 因子研究；
+- 因子模式、family-level 行为、门禁失败和旧研究 parity 的专用评估器；
 - 群/会话聚类区间；
 - 内容安全聚合输出；
 - 单元测试和完整回归门禁。
@@ -845,24 +860,27 @@ Participation → Social Action → Language 的分层方法，是否比 LLM 直
 
 - 当前挑战由同一研究流程设计；
 - A5 与夹具可能存在设计者偏差；
-- role 和 recent rejection 同时加入，贡献尚未拆分；
+- role 和 recent rejection 已拆分，但 observer 目标案例未形成 A4 与 role 的边际差异；
+- Phase-08 held-out test 已经打开，不能再被当作后续调参后的无偏最终测试；
 - 当前系数可能针对开发案例过拟合；
-- 只有一个被修正的留出错误。
+- role 解析对 split 特定措辞表现出脆弱性。
 
 ### 22.3 外部有效性
 
 - 当前没有真实群聊；
 - 合成群不能代表自然 prevalence；
-- 只有三个留出合成群；
+- 扩展 held-out 仍只有五个合成群、十五个嵌套 session；
 - 不同群文化、语言风格和规模可能改变角色含义；
 - 结果尚未跨生成 backbone 验证。
 
 ### 22.4 统计结论有效性
 
-- 样本量过小；
-- 聚类数量过少；
-- 改善区间包含零；
-- 当前门禁通过不等于统计显著；
+- 270 条案例不等于 270 个独立统计单位；群聚类仍只有五个；
+- 合成模板造成部分群聚类区间退化为点值，不能解释为高确定性；
+- session 聚类区间仍较宽，例如 rejection-only precision 增益为
+  `[0.0909, 0.7143]`；
+- recent-rejection 模式门禁通过不等于真实群聊中的因果或统计显著结论；
+- 完整 A5 的预注册总体门禁实际失败；
 - 不能对多个指标进行选择性报告。
 
 ### 22.5 生态有效性
@@ -910,11 +928,14 @@ Participation → Social Action → Language 的分层方法，是否比 LLM 直
 
 ### 阶段 A：扩大独立合成挑战
 
-- 扩展到 200—400 条窗口；
-- 由未参与 A5 设计的人独立编写；
-- 冻结类别和模板划分；
-- 增加 role-only/rejection-only 消融；
-- 检查多种阈值下的风险—覆盖率，但只在 calibration set 选阈值。
+- 已完成：扩展到 270 条窗口并冻结 train/calibration/test；
+- 已完成：增加 role-only/rejection-only 四条件消融和 family-level 诊断；
+- 已完成：先提交冻结字节、后盲开结果，并拒绝事后修补失败案例；
+- 未完成：由未参与 A5 设计的人独立编写和标注；
+- 未完成：仅在 train/calibration 改进 role robustness；
+- 未完成：在调参前另建一个从未打开的 final test；
+- 未完成：构造 A4 确实会发言的 observer 边际挑战；
+- 未完成：概率风险—覆盖率控制。
 
 ### 阶段 B：标注 ontology pilot
 
@@ -972,7 +993,10 @@ Participation → Social Action → Language 的分层方法，是否比 LLM 直
 
 - “我们实现并离线检验了一个即时社会角色条件的参与决策原型”；
 - “小规模合成配对挑战显示，该变量组修正了一个预定义高风险错误”；
-- “结果支持扩大独立合成和人工标注研究，而不构成真实部署证据”；
+- “冻结扩展挑战为高精度近期拒绝门禁提供了稳定的合成边际证据”；
+- “同一扩展挑战暴露了当前角色解析的召回回归，预注册总体门禁未通过”；
+- “负面结果没有通过修改冻结案例或标签进行事后修补”；
+- “结果支持继续进行独立合成、人工标注和未见测试，而不构成真实部署证据”；
 - “我们将参与、社会动作和语言生成分离，以支持可解释消融和拒绝行动”；
 - “正式创新性和泛化结论仍需文献检索及后续实验确认”。
 
@@ -981,19 +1005,25 @@ Participation → Social Action → Language 的分层方法，是否比 LLM 直
 | 材料 | 用途 |
 |---|---|
 | `qq_hermes_bridge/participation.py` | A0-A5 特征、角色解析和确定性决策 |
-| `qq_hermes_bridge/participation_eval.py` | Schema-v1/v2 聚合评估 |
+| `qq_hermes_bridge/participation_eval.py` | Schema-v1/v2/v3 聚合评估 |
 | `qq_hermes_bridge/participation_study.py` | 阈值校准、留出测试和聚类区间 |
 | `qq_hermes_bridge/participation_role_study.py` | 固定阈值 A4/A5 角色研究 |
 | `qq_hermes_bridge/participation_factorial_study.py` | role × recent-rejection 2×2 因子归因 |
+| `qq_hermes_bridge/participation_expanded_fixture.py` | 270 条扩展挑战的确定性生成与字节校验 |
+| `qq_hermes_bridge/participation_expanded_study.py` | 冻结扩展挑战、因子模式、family 行为和聚类评估 |
 | `tests/fixtures/participation_social_role_challenge.json` | 30 条 Schema-v2 合成挑战 |
 | `tests/fixtures/participation_social_role_assignments.json` | 哈希固定的群/session 划分 |
 | `tests/fixtures/participation_social_role_factorial_assignments.json` | 固定四条件和五对比的因子 manifest |
+| `tests/fixtures/participation_expanded_rejection_challenge.json` | 270 条 Schema-v3 冻结挑战 |
+| `tests/fixtures/participation_expanded_rejection_assignments.json` | 三 split、群/session/family 和门禁 manifest |
 | `tests/test_participation_module.py` | A5 角色和门禁测试 |
 | `tests/test_participation_role_study.py` | 配对指标、泄漏、隐私和 bootstrap 测试 |
 | `tests/test_participation_factorial_study.py` | 因子归因、parity、聚类区间和隐私测试 |
+| `tests/test_participation_expanded_fixture.py` | 冻结结构、哈希、隔离和禁止策略调用测试 |
+| `tests/test_participation_expanded_study.py` | 盲开指标、失败门禁、隐私和旧研究 parity 测试 |
 | `docs/codegraph.md` | 离线参与研究拓扑 |
 | `docs/main-delta-31cc126-to-3025017.md` | 当前改进和指标审计 |
-| Phase-06 Trellis 研究记录 | 实施决策、结果、限制和回滚点 |
+| Phase-06/07/08 Trellis 研究记录 | 实施决策、冻结协议、结果、限制和回滚点 |
 
 ## 27. 当前研究结论
 
@@ -1003,17 +1033,19 @@ Participation → Social Action → Language 的分层方法，是否比 LLM 直
 > 以即时社会角色为中间变量，以 Agent 自身参与状态为约束，以风险不对称效用和
 > 正式拒绝机制决定是否发言，并把该决定与社会动作及语言生成分离。
 
-现有 A5 原型证明这套结构能够被实现、消融、固定阈值评估和安全回滚，也在一个小型
-合成留出挑战中识别并修正了一个高风险过度参与错误。它还没有证明统计显著性、真实
-群聊有效性或跨群泛化。
+现有 A5 原型证明这套结构能够被实现、消融、固定阈值评估和安全回滚。更重要的是，
+研究过程没有只留下正向结果：30 条先导挑战显示收益，270 条冻结挑战则把收益拆分为
+“近期拒绝门禁有效”和“当前角色层不够稳健”两个方向。完整 A5 没有通过预注册门禁，
+因此当前不能把它描述为已完成的方法。
 
 因此，后续论文路线的关键不是继续堆叠规则，而是：
 
-1. 用独立编写和多人标注扩大证据；
-2. 在更大的独立挑战中复验已经拆分出的角色与拒绝贡献；
-3. 将确定性效用升级为可校准概率控制器；
-4. 进行未见群、跨模型和 shadow 验证；
-5. 在系统文献检索后谨慎确定创新声明。
+1. 只在 train/calibration 上提高角色解析的措辞鲁棒性；
+2. 在任何调参前冻结一个新的、从未查看的 final test；
+3. 由独立作者构造 A4 会发言的 observer 边际案例并进行多人标注；
+4. 将确定性效用升级为可校准概率控制器；
+5. 进行未见群、跨模型和 shadow 验证；
+6. 在系统文献检索后谨慎确定创新声明。
 
 只要这些步骤完成，这一研究可以从“工程上更会看场合的机器人”上升为一个清晰的
 学术问题：多人群聊 Agent 如何知道什么时候应该加入、以什么角色加入，以及什么时候
@@ -1102,3 +1134,246 @@ manifest SHA-256：
 
 该挑战由同一研究流程通过确定性生成器构造，具有过程和 split 隔离，但不具备独立
 人类作者或独立标注者意义上的“独立性”。后续论文必须继续保留这一限制。
+
+## 30. Phase-08B 冻结扩展挑战盲开结果（2026-07-19）
+
+### 30.1 评估协议和证据完整性
+
+Phase-08B 只在 Phase-08A 冻结提交之后运行四条件策略。评估器首先验证 fixture 和
+manifest 的精确字节哈希，任何换行、字段、标签、阈值、分组或门禁修改都会在策略
+运行前失败：
+
+```text
+dataset  8137f2cc99dc501f5040685223ac987d06971420b4c5fb2fe9d1482c74b623c7
+manifest 8de9af93b6daaeca8755a02ce9cf1a7e025a21595cc7af2be9ddc19414f40d29
+```
+
+评估保持以下变量不变：
+
+- 固定阈值 `16`；
+- 四个条件：A4 control、role-only、rejection-only、full；
+- 五个预声明对比；
+- train/calibration/held-out test 三个 split；
+- 每个 split 90 条、5 个群、15 个嵌套 session；
+- 每个 split 30 speak、30 silence、30 ambiguous；
+- 500 次 group/session cluster bootstrap；
+- 不调用模型、网络、搜索、运行时或存储；
+- 只输出聚合结果，不输出案例文本、群/session 标识或真实数据。
+
+本轮结果打开后，fixture 和 manifest 没有被修改。observer 目标失败、role recall 回归
+和总体门禁失败都被保留。这个“允许实验否证方法”的流程本身是未来论文可信度的重要
+组成，而不只是工程测试细节。
+
+### 30.2 因子模式：近期拒绝成功，observer 挑战失败
+
+近期拒绝的预注册目标模式为：
+
+```text
+A4 speak / role-only speak / rejection-only silence / full silence
+```
+
+结果在 train、calibration、held-out test 三个 split 中均为 `15/15`，匹配率 `1.0`。
+每个 split 的 rejection family 发言数完全一致：
+
+| 条件 | 15 条 rejection 案例中的发言数 |
+|---|---:|
+| A4 control | 15 |
+| role-only | 15 |
+| rejection-only | 0 |
+| full | 0 |
+
+这为高精度、调用方拥有的 `recent_bot_rejection` 硬门禁提供了当前最清晰的合成边际
+证据：变化来自拒绝因素，而不是角色因素，同时没有依赖重新选择阈值。
+
+observer role 的预注册目标模式为：
+
+```text
+A4 speak / role-only silence / rejection-only speak / full silence
+```
+
+结果在三个 split 中均为 `0/15`，匹配率 `0.0`。solo、closed dyad 和 quote 三类案例
+在 A4 下已经全部沉默，四条件的发言数都是零。因此，这一结果不能证明 role 没有效果；
+它证明的是本轮 observer 挑战没有制造出可用于测量 role 边际作用的案例。冻结后不能
+通过改写文本让 A4 发言，否则会破坏盲开协议。
+
+### 30.3 Calibration 指标
+
+| 条件 | Precision | Recall | F0.5 | Coverage | High-risk false speak |
+|---|---:|---:|---:|---:|---:|
+| A4 control | 0.5714 | 0.6667 | 0.5882 | 0.4444 | 0.5000 |
+| role-only | 0.4000 | 0.3333 | 0.3846 | 0.3333 | 0.5000 |
+| rejection-only | 1.0000 | 0.6667 | 0.9091 | 0.2778 | 0.0000 |
+| full | 1.0000 | 0.3333 | 0.7143 | 0.1667 | 0.0000 |
+
+关键对比：
+
+- rejection-only 相对 control：precision `+0.4286`，recall `0`，coverage
+  `-0.1666`，high-risk false speak `-0.5`；
+- role-only 相对 control：precision `-0.1714`，recall `-0.3334`，coverage
+  `-0.1111`，high-risk false speak `0`；
+- full 相对 control：precision `+0.4286`，recall `-0.3334`，coverage
+  `-0.2777`，high-risk false speak `-0.5`。
+
+Calibration 门禁失败项为：
+
+- observer pattern rate 未达到 `0.8`；
+- useful recall 未达到 `0.75`；
+- full coverage `0.1667`，未达到 `0.2`。
+
+rejection pattern、precision non-inferiority、high-risk nonincrease 和两个 parity 检查均
+通过，但不能抵消以上失败项；总体门禁必须判为失败。
+
+### 30.4 Held-out test 指标
+
+| 条件 | Precision | Recall | F0.5 | Coverage | High-risk false speak |
+|---|---:|---:|---:|---:|---:|
+| A4 control | 0.6667 | 1.0000 | 0.7143 | 0.5556 | 0.5000 |
+| role-only | 0.5714 | 0.6667 | 0.5882 | 0.4444 | 0.5000 |
+| rejection-only | 1.0000 | 1.0000 | 1.0000 | 0.3889 | 0.0000 |
+| full | 1.0000 | 0.6667 | 0.9091 | 0.2778 | 0.0000 |
+
+held-out rejection-only 相对 control 的边际变化为：
+
+```text
+precision                    +0.3333
+recall                        0.0000
+coverage                     -0.1667
+high_risk_false_speak_rate   -0.5000
+```
+
+held-out role-only 相对 control 的变化为：
+
+```text
+precision                    -0.0953
+recall                       -0.3333
+coverage                     -0.1112
+high_risk_false_speak_rate    0.0000
+```
+
+完整 A5 的 precision 达到 `1.0`，但 recall 从 `1.0` 降至 `0.6667`，coverage 从
+`0.5556` 降至 `0.2778`。这说明不能只报告 precision：如果不同时报告 recall 和
+coverage，会把“更少发言”误写成“更会发言”。held-out 总体门禁因 observer pattern
+和 useful recall 失败而失败；coverage 门禁在该 split 通过。
+
+### 30.5 Family-level 失败定位
+
+family-level 行为将角色层的回归定位到有用发言类型，而不是近期拒绝门禁：
+
+- calibration 的 `speak_helper`：A4/rejection-only 各发言 `10/10`，role-only/full
+  均为 `0/10`；
+- held-out 的 `speak_companion`：A4/rejection-only 各发言 `10/10`，role-only/full
+  均为 `0/10`；
+- `speak_banter` 在 calibration 和 held-out 中四条件均为 `10/10`；
+- held-out `speak_helper` 四条件均为 `10/10`；
+- calibration `speak_companion` 四条件均为 `0/10`，说明 A4 本身在该措辞族也存在
+  召回缺口。
+
+这组跨 split 差异表明，当前角色解析依赖若干窄的结构/措辞信号：同一种“应帮助”
+或“应陪伴”的语义，只要表达模板变化，就可能从有用角色退化为 `unclear` 或被
+observer pressure 抑制。后续改进应针对角色鲁棒性，而不是降低 recent-rejection
+门禁的强度。
+
+### 30.6 聚类区间
+
+held-out rejection-only 相对 control：
+
+| 指标 | 点估计 | 群聚类 95% 区间 | session 聚类 95% 区间 |
+|---|---:|---:|---:|
+| Precision | +0.3333 | [0.3333, 0.3333] | [0.0909, 0.7143] |
+| Recall | 0.0000 | [0.0000, 0.0000] | [0.0000, 0.0000] |
+| Coverage | -0.1667 | [-0.1667, -0.1667] | [-0.3000, -0.0334] |
+| High-risk false speak | -0.5000 | [-0.5000, -0.5000] | [-0.5000, -0.5000] |
+
+held-out full 相对 control：
+
+| 指标 | 点估计 | 群聚类 95% 区间 | session 聚类 95% 区间 |
+|---|---:|---:|---:|
+| Precision | +0.3333 | [0.3333, 0.3333] | [0.0909, 0.7143] |
+| Recall | -0.3333 | [-0.3333, -0.3333] | [-0.3333, -0.3333] |
+| Coverage | -0.2778 | [-0.2778, -0.2778] | [-0.3778, -0.1667] |
+| High-risk false speak | -0.5000 | [-0.5000, -0.5000] | [-0.5000, -0.5000] |
+
+群聚类区间退化为点值，是因为确定性生成模板使五个群的 family 构成和策略变化高度
+一致，不应被解释为现实分布中的零不确定性。session 聚类区间更能显示当前样本结构下
+的波动，但它同样不能替代独立真实群和人工标注。
+
+### 30.7 当前创新点可以拆成四个层次
+
+#### 方法层创新候选
+
+把多人群聊中的主动参与建模为“即时社会角色条件下、风险不对称且允许拒绝的选择性
+决策”，并把 speak/silence 与最终语言生成分离。真正的研究对象不是一句回复写得像
+不像人，而是 Agent 是否拥有当前窗口的合理发言权。
+
+#### 状态建模创新候选
+
+同时使用多人互动结构和 Agent 自身近期占用状态，并把明确近期拒绝建模为短时、
+调用方拥有、可撤销的事件，而不是长期用户画像或模糊负面情绪。这一设计可避免把
+“有人刚让机器人别插话”错误泛化成“这个用户一直不喜欢机器人”。
+
+#### 实验方法特点
+
+使用累积 A0-A5 拓扑、2×2 因子消融、固定阈值、冻结哈希、先数据后结果、群/session
+聚类、family-level 诊断和明确失败门禁。它不仅问“完整系统是否变好”，还问“哪个
+变量在哪类场景改变了什么，以及收益是否靠覆盖率崩塌换来”。
+
+#### 可信研究与工程 artifact 特点
+
+研究模块与运行时、生成模型、联网搜索和真实 QQ 数据隔离；使用纯合成内容和聚合
+输出；旧 schema 和旧研究保持 parity；负面结果不能触发事后修数。这使同一 artifact
+既能支持方法论文的可复现性，也能支持 HCI/CSCW 论文对隐私、拒绝权和部署边界的
+讨论。
+
+### 30.8 后期论文可直接使用的结果叙事
+
+当前最诚实、也最有研究价值的叙事不是“社会角色策略已经成功”，而是：
+
+> 先导实验把一个复合 A5 处理误判为整体有效；因子消融随后发现先导留出收益主要
+> 来自角色因素，而拒绝因素缺少边际案例。研究因此预注册并冻结了更大的拒绝挑战。
+> 盲开结果反过来确认拒绝门禁具有稳定边际作用，同时否证了完整 A5 的稳健性：角色
+> 解析在跨 split 措辞变化下压低 useful-speak recall，observer 挑战也未形成有效边际
+> 对照。由此，研究从“增加规则”推进为“可归因、可否证、可校准的群聊参与控制”。
+
+这一叙事的价值在于展示研究如何通过消融改变自身结论，而不是只筛选有利实验。它可
+作为论文 Introduction 中的问题动机、Experiments 中的 staged evidence，以及
+Limitations/Discussion 中的主要案例。
+
+### 30.9 当前可写入论文的贡献草案
+
+在完成系统文献检索后，贡献可以暂拟为：
+
+1. 提出一个将多人群聊参与、社会动作和语言生成分离的风险敏感选择性参与框架；
+2. 用即时社会角色和 Agent 自身状态共同描述局部发言权，并将明确近期拒绝建模为
+   高精度、短时、可撤销的硬门禁；
+3. 提供一个固定阈值、哈希冻结、2×2 因子、群/session 聚类和 family-level 诊断的
+   可复现实验协议；
+4. 通过先导与扩展挑战展示复合处理的收益如何被拆分，同时公开完整 A5 的召回回归
+   和 observer 挑战失败；
+5. 给出从合成离线原型向概率校准、未见群、shadow 和知情同意真实研究迁移的隐私
+   与部署边界。
+
+其中第 3、4 点已经有较强 artifact 支撑；第 1、2 点的新颖性仍需文献矩阵确认；第 5
+点目前是规范和路线，不是已完成的真实研究。
+
+### 30.10 下一阶段证据门禁
+
+Phase-08 held-out test 已经查看，今后不得再作为无偏 final test。下一阶段必须满足：
+
+1. 只使用 train/calibration 定位并改进 helper/companion 的角色鲁棒性；
+2. 不削弱已得到边际证据的 recent-rejection 高精度门禁；
+3. 在调参前创建并提交一个新的、从未运行策略的 final test；
+4. 新 observer 案例必须先验证结构上能让 A4 发言，但冻结前仍不得查看 role 输出；
+5. 由独立作者或标注者参与案例和标签设计，降低同源设计偏差；
+6. 同时设置 useful recall、high-risk false speak、coverage 和 factor-pattern 门禁；
+7. 若新 final test 仍失败，继续报告失败，不得复用或重写测试以追求正向结论；
+8. 概率校准、跨模型、未见真实群、shadow、人类盲评和伦理审批仍是论文完整证据的
+   必要后续，不因本次合成 rejection 结果而跳过。
+
+当前 Phase-08B 聚焦评估测试结果为：
+
+```text
+34 passed in 6.20s
+```
+
+该数字只证明扩展评估器和已声明结果可由当前代码确定性复现，不证明策略在真实群聊
+中有效。

@@ -185,6 +185,10 @@ participation_factorial_study.evaluate_files(
     dataset_path: str | Path,
     manifest_path: str | Path,
 ) -> dict[str, object]
+participation_expanded_study.evaluate_files(
+    dataset_path: str | Path,
+    manifest_path: str | Path,
+) -> dict[str, object]
 ```
 
 CLI:
@@ -206,6 +210,10 @@ CLI:
   tests/fixtures/participation_social_role_factorial_assignments.json
 
 ./venv/bin/python -m qq_hermes_bridge.participation_expanded_fixture
+
+./venv/bin/python -m qq_hermes_bridge.participation_expanded_study \
+  tests/fixtures/participation_expanded_rejection_challenge.json \
+  tests/fixtures/participation_expanded_rejection_assignments.json
 ```
 
 ### 3. Contracts
@@ -306,10 +314,30 @@ CLI:
   on them. Structure-only tests monkeypatch `participation.decide()` to fail,
   verify exact generator byte parity/hash, schema/privacy/strata/label/family
   coverage, and split leakage. Later evaluation must not edit the frozen bytes.
-- The A5 offline gate requires precision/recall non-inferiority, test recall at
-  least `0.75`, no increase in high-risk false speak, and treatment coverage at
-  least `0.2`. Coverage reduction caused only by corrected false speaks is not a
-  failure when recall remains intact.
+- `participation_expanded_study.py` is the sole blind-open owner for the frozen
+  schema-v3 challenge. Before any decision it verifies the exact dataset and
+  manifest hashes, then holds threshold `16`, four-condition/five-contrast order,
+  split assignments, factor families, transition gates and bootstrap settings
+  fixed. It reports train/calibration/held-out metrics separately, with gates only
+  on calibration and held-out test; the opened held-out split must never feed
+  later threshold, policy, label, fixture or manifest repair.
+- Expanded-study output is aggregate-only and includes condition metrics, paired
+  contrasts, transitions from A4, preregistered factor-pattern rates, family
+  speak counts, exact A4/default-A5 parity, and deterministic paired group/session
+  cluster intervals. It states `probability_calibration_available=false` and
+  `external_calls=0`, and never exposes case/group/session keys or text.
+- A preregistered gate failure is a valid negative result, not a study exception:
+  `failures` remains empty, each gate reports its individual boolean checks, and
+  the CLI returns status 1 unless both calibration and held-out gates pass. Frozen
+  data must not be repaired post hoc to convert this status into success.
+- The earlier schema-v2 A5 role study gate requires precision/recall
+  non-inferiority, test recall at least `0.75`, no increase in high-risk false
+  speak, and treatment coverage at least `0.2`. The separately frozen schema-v3
+  expanded manifest preregisters precision non-inferiority, minimum useful recall
+  `0.75`, high-risk nonincrease, coverage `0.2`, and both factor-pattern rates;
+  it does not add a recall-noninferiority check after the blind open. Any revised
+  study must decide and freeze that additional gate before its new final test is
+  evaluated.
 - Runtime must not import or invoke the participation research modules until a
   separately approved shadow task defines its own side-effect and privacy gates.
 
@@ -343,6 +371,11 @@ CLI:
 | Schema-v3 fixture has fewer than 200 or more than 400 cases | Fixed `schema:case_count` failure; schema-v1/v2 bounds remain unchanged |
 | Expanded fixture generation/check runs | Exact tracked byte/hash parity and aggregate counts only; no policy/model/network call |
 | Expanded data structure validation attempts to call `participation.decide()` | Test failure; authoring and policy evaluation must remain separated by the freeze commit |
+| Expanded dataset or manifest bytes differ from the frozen SHA-256 | Fixed `expanded_study:dataset_hash_mismatch|manifest_hash_mismatch`; no policy decision |
+| Expanded manifest changes schema, threshold, condition/contrast/split order, families, gates, bootstrap, assignment or isolation | Fixed content-free `expanded_study:<code>` failure |
+| Expanded study reads an unsafe path or malformed payload | Fixed content-free `expanded_study:<code>` failure with no input echo |
+| Expanded study executes valid frozen bytes but a preregistered gate fails | Aggregate result with empty `failures`, explicit failed checks, and CLI exit 1; do not edit frozen data |
+| Expanded study succeeds | Four conditions/five contrasts, factor patterns, family behavior, parity and held-out group/session intervals; zero external calls |
 
 ### 5. Good/Base/Bad Cases
 
@@ -394,6 +427,12 @@ CLI:
   train/calibration/test splits, disjoint groups/sessions, balanced labels,
   declared factor families, all required strata, previous-fixture disjointness,
   schema-v1/v2 bound parity, and forbidden generator dependencies.
+- `tests/test_participation_expanded_study.py` must cover exact frozen hashes,
+  four conditions/five contrasts, rejection and observer pattern outcomes,
+  calibration/held-out failed gates, useful-speak family regressions,
+  deterministic bounded group/session intervals, default/control and previous-
+  study parity, byte immutability, fixed failure codes, aggregate-only output,
+  CLI nonzero status on a valid failed gate, and forbidden imports/side effects.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

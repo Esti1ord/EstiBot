@@ -123,14 +123,23 @@ tracked synthetic candidate window
   -> participation_expanded_fixture.py
        deterministic 270-case schema-v3 dataset + pinned manifest
        structure-only freeze before any policy evaluation
+  -> participation_expanded_study.py
+       exact dataset/manifest hash verification before decisions
+       fixed threshold 16 + four conditions + five contrasts
+       split metrics + factor patterns + family diagnostics
+       held-out group/session clustered attribution intervals
 ```
 
 This is an offline-only research lane. `runtime.py` does not import it, and it
 does not read `.env`, logs, group files, databases, private identifiers or live
 chat. It cannot call search, model, OCR, OneBot/QQ, queues, context mutation or
 outbound sending. Synthetic results are not production, human-rating, natural-
-prevalence or probability-calibration evidence. The test curve is reported only
-after calibration selection and cannot participate in threshold choice.
+prevalence or probability-calibration evidence. The expanded blind-open found
+the rejection pattern at `15/15` in every split but the observer pattern at
+`0/15` because A4 was already silent. Calibration failed observer, recall and
+coverage gates; held-out test failed observer and recall gates. The opened test
+cannot participate in threshold choice, fixture repair, policy tuning or a later
+unbiased final claim.
 
 ## 4. Search graph and trust boundary
 
@@ -166,6 +175,7 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Participation social-role study | `participation_role_study.py` | tracked schema-v2 fixture/manifest only |
 | Participation factorial attribution | `participation_factorial_study.py` | tracked schema-v2 fixture/factorial manifest only |
 | Participation expanded fixture freeze | `participation_expanded_fixture.py` | tracked schema-v3 synthetic fixture/manifest only |
+| Participation expanded blind-open study | `participation_expanded_study.py` | read-only frozen schema-v3 fixture/manifest; aggregate output only |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |

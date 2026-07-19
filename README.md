@@ -74,11 +74,12 @@ qq-hermes/
 │   ├── vision.py                     # OpenAI-compatible OCR/图片理解
 │   ├── conversation_state.py         # ReplyBrief 与 direct/proactive social state
 │   ├── participation.py              # offline candidate/features/A0-A5 ablation contracts
-│   ├── participation_eval.py         # schema-v1/v2 aggregate synthetic evaluator
+│   ├── participation_eval.py         # schema-v1/v2/v3 aggregate synthetic evaluator
 │   ├── participation_study.py        # calibration split / held-out / cluster-bootstrap study
 │   ├── participation_role_study.py   # fixed-threshold paired A4/A5 role evaluation
 │   ├── participation_factorial_study.py # role × rejection factorial attribution
 │   ├── participation_expanded_fixture.py # frozen 270-case schema-v3 generator/check
+│   ├── participation_expanded_study.py # frozen schema-v3 blind-open evaluation
 │   ├── prompt_envelope.py            # typed provider-neutral prompt/message IR
 │   ├── prompt_service.py             # legacy/envelope/social_v2 prompt compiler
 │   ├── prompt_rollout.py             # immutable rollout policy/stage/sticky assignment
@@ -402,9 +403,11 @@ A0–A5 typed feature snapshot、B0/B1/B2 和风险敏感消融策略；A5 在 A
 群组与 session，只在 calibration split 选择 A4 阈值，并在 held-out test 上报告
 risk–coverage 与 group/session cluster bootstrap；`participation_role_study.py`
 固定阈值比较 A4/A5；`participation_factorial_study.py` 再把 A5 拆成 role-only、
-rejection-only 和 full 条件，报告五个预声明对比。当前 runtime 不导入或调用这些
-模块，因此它们不会采集真实群聊、改变主动发言、触发搜索/模型/QQ 请求或影响现有
-prompt rollout。
+rejection-only 和 full 条件，报告五个预声明对比；
+`participation_expanded_study.py` 对冻结的 270 条 schema-v3 挑战先核对精确哈希，
+再盲开同一四条件，报告 factor pattern、family 行为、失败门禁和群/session 聚类区间。
+当前 runtime 不导入或调用这些模块，因此它们不会采集真实群聊、改变主动发言、触发
+搜索/模型/QQ 请求或影响现有 prompt rollout。
 
 ### 有界反馈学习
 
@@ -575,7 +578,7 @@ held-out 合成窗口中，A4 precision 为 `0.8333`、recall 为 `1.0`、高风
 因素各自修正一个不同错误，因此现有留出集并没有为近期拒绝提供有效的边际挑战。
 这些结果仍不是人类标注、统计显著性、真实群聊或运行时可部署证据。
 
-下一阶段的 270 条 schema-v3 扩展挑战已先冻结数据、标签和 split，再允许运行策略：
+270 条 schema-v3 扩展挑战先冻结数据、标签和 split，再运行策略。生成器字节核对：
 
 ```bash
 ./venv/bin/python -m qq_hermes_bridge.participation_expanded_fixture
@@ -584,7 +587,34 @@ held-out 合成窗口中，A4 precision 为 `0.8333`、recall 为 `1.0`、高风
 它包含互不跨 split 的 train/calibration/test 群，每个 split 各 90 条，并各自平衡
 30 条 speak、30 条 silence、30 条 ambiguous；其中 15 条预声明为 rejection-
 discriminative，15 条预声明为 observer-role-discriminative。生成器默认只核对 tracked
-字节和哈希，不调用参与策略。当前此处只记录冻结设计，不提前报告策略结果。
+字节和哈希，不调用参与策略。冻结哈希为：
+
+```text
+dataset  8137f2cc99dc501f5040685223ac987d06971420b4c5fb2fe9d1482c74b623c7
+manifest 8de9af93b6daaeca8755a02ce9cf1a7e025a21595cc7af2be9ddc19414f40d29
+```
+
+冻结提交后，盲开评估使用固定阈值 `16`：
+
+```bash
+./venv/bin/python -m qq_hermes_bridge.participation_expanded_study \
+  tests/fixtures/participation_expanded_rejection_challenge.json \
+  tests/fixtures/participation_expanded_rejection_assignments.json
+```
+
+该命令当前预期退出 `1`，因为它成功完成评估但总体预注册门禁失败。rejection 目标模式
+在 train/calibration/held-out test 均为 `15/15`；observer 目标模式均为 `0/15`，原因
+是 A4 已在这些案例上全部沉默。Calibration 的 A4、role-only、rejection-only、full
+分别为 precision/recall/coverage/high-risk `0.5714/0.6667/0.4444/0.5`、
+`0.4/0.3333/0.3333/0.5`、`1/0.6667/0.2778/0`、
+`1/0.3333/0.1667/0`，失败项是 observer、recall 和 coverage。Held-out 对应结果为
+`0.6667/1/0.5556/0.5`、`0.5714/0.6667/0.4444/0.5`、
+`1/1/0.3889/0`、`1/0.6667/0.2778/0`；rejection-only 相对 A4 的差值为
+`+0.3333/0/-0.1667/-0.5`，role-only 为 `-0.0953/-0.3333/-0.1112/0`。
+Held-out 因 observer 和 recall 失败，总体仍不通过。结果打开后没有修改 fixture、
+manifest、阈值或标签；该 test 已被查看，后续不得再作为调参后的无偏 final test。
+这些结果证明的是可复现的合成边际归因与完整 A5 的 recall 回归，不是人类标注、统计
+显著性、真实群聊或运行时可部署证据。
 
 当前 fixture 包含 43 个虚构多人窗口，比较 Always Silent、Always Speak、
 冻结的 current heuristic 和 A0–A4。输出只有 aggregate precision/recall/F0.5、
