@@ -4,6 +4,10 @@
 {"file": ".trellis/spec/backend/error-handling.md", "reason": "Verify content-free failure contracts"}
 {"file": ".trellis/tasks/07-20-language-realization-factorial-study/prd.md", "reason": "Audit every condition, contrast, partition, gate and forbidden action"}
 {"file": ".trellis/tasks/07-20-language-realization-factorial-study/research/phase-15a-fixed-decision-language-factorial-protocol.md", "reason": "Verify exact protocol fidelity and final pre-probe denial"}
+{"file": ".trellis/tasks/07-20-language-realization-factorial-study/research/phase-15d-tracked-selection-protocol.md", "reason": "Verify the unique command, source-freeze chain, once-only execution and failure retention contract"}
+{"file": ".trellis/tasks/07-20-language-realization-factorial-study/research/phase-15d-tracked-selection-wrapper-implementation.md", "reason": "Audit the locked wrapper implementation record, evidence boundaries and rollback gate"}
+{"file": "qq_hermes_bridge/language_realization_factorial_selection.py", "reason": "Review source provenance, nested/outer validation, durable receipt and no-replace publication"}
+{"file": "tests/test_language_realization_factorial_selection.py", "reason": "Verify hostile source/output/final/CLI/tamper cases without entering the real selection owner"}
 {"file": "docs/calibrated-group-chat-participation-research-protocol.md", "reason": "Verify language evaluation stays downstream of fixed participation"}
 {"file": "docs/chat-naturalness-human-ab-rubric.md", "reason": "Verify hard failures and anti-mimicry interpretation"}
 {"file": ".trellis/tasks/archive/2026-07/07-20-participation-study-power-simulation/research/phase-14g-completion-audit.md", "reason": "Verify no human/pilot evidence is implied"}

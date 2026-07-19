@@ -1069,6 +1069,21 @@ CLI:
   handling. Tests may load/hash/schema-check selection but must not call the
   source-bound selection success owner while it is locked, and must never stat,
   open, read, hash or decode the final fixture.
+- `tests/test_language_realization_factorial_selection.py` must keep both
+  selection authorizations false, prove default/help/import/execute-lock paths
+  never enter the evaluator, pin the Phase-15B/15C/15D commits and exact hashes,
+  verify HEAD/ancestor/index/blob/source-scope checks precede research and output
+  probes, and confirm the scope contains only fixture/study/wrapper plus manifest/
+  development/selection. Synthetic nested envelopes must exercise complete
+  bytes/hash/signature/deep-mechanics binding, copied aggregate equality,
+  synchronized tamper rejection, exact execution count and all zero/final fields
+  without calling the tracked success owner. Writer tests must cover `0600`,
+  no-overwrite, symlink/hardlink/symlink-parent, racing target and short-write
+  behavior while preserving pre-existing user files. Source tests must also bind
+  HEAD/index mode, reject parent aliases and permit unrelated dirty paths. A
+  synthetic post-entry exception must retain a content-free count-one failure
+  record plus durable attempt receipt and block a second entry. The fixed result,
+  receipt and failure paths must all stay absent throughout implementation tests.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

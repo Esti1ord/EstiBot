@@ -52,6 +52,7 @@ qq-hermes/
 │   ├── participation_power_rehearsal.py # source-bound one-shot power envelope
 │   ├── language_realization_factorial_fixture.py # Phase-15 authored data freeze
 │   ├── language_realization_factorial_study.py # Phase-15 dev/selection mechanics
+│   ├── language_realization_factorial_selection.py # locked tracked selection envelope
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
@@ -393,6 +394,19 @@ versioned previous tracked artifact/config contract.
   not authorize or perform a stat/open/read/hash/decode of the final fixture.
   Output is aggregate-only; hard failures remain independent gates and cannot
   be offset by overall mechanics.
+- `language_realization_factorial_selection.py` is the locked Phase-15D
+  source-bound envelope. It never owns scoring or gates: after a later
+  source-freeze unlocks both modules, it may call only the exact Phase-15C
+  selection owner, reconstruct the complete nested result and bind it to the
+  Phase-15B/15C/15D commits. Provenance checks use direct Git HEAD/commit/tree/
+  blob/index parsing over exactly the fixture, study, wrapper, manifest,
+  development and selection paths; final and unrelated dirty paths are outside
+  the scope. The CLI accepts only `--execute --source-commit`; a durable private
+  single-attempt receipt prevents any second exact-owner entry, post-entry
+  exceptions retain a separate content-free count-one failure record, and the
+  complete result uses same-directory single-write/fsync/hard-link no-replace
+  publication. All three fixed artifacts remain absent and both authorization
+  locks remain false in the implementation commit.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.
