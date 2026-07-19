@@ -409,3 +409,6 @@ Phase-12E 通过后，下一步仍不是直接读取真实聊天或运行真人 
 
 在这些伦理和 opt-in 条件获得单独明确授权前，`human_study_executed=false` 与
 `pilot_advancement_authorized=false` 必须保持不变。Phase-12E 仍不足以满足总体研究停止条件。
+
+Phase-12E evidence commit：
+`9198d0ccec80c09e08db8361fbe10dc368ad80b2`。
