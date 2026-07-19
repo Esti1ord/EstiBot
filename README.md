@@ -746,6 +746,12 @@ bootstrap 和 canonical parameter serialization；`participation_probability_stu
 当前只运行 tiny in-memory unit 与 tracked loader/hash/structure 测试；tracked selection、
 parameter artifact、selection result 均尚未生成。
 
+`participation_probability_study.run_selection(source_commit, ...)` 已显式串联未来的完整
+CV/refit/calibration/selection/report/reload-recompute 流程；它只在调用时执行，默认 CLI
+不带 `--execute` 会返回 disabled，且只有显式 output paths 才写 bytes。Gate 失败仍保留
+aggregate result 并返回非零。当前只用缩小 grid/iterations/bootstrap 的 in-memory data
+走通该 runner，未调用 tracked runner。
+
 当前 fixture 包含 43 个虚构多人窗口，比较 Always Silent、Always Speak、
 冻结的 current heuristic 和 A0–A4。输出只有 aggregate precision/recall/F0.5、
 高风险误发、ambiguous abstention、coverage、动作/对象准确率、失败类型和延迟

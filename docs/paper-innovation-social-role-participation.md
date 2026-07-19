@@ -1710,3 +1710,10 @@ Tiny in-memory unit 覆盖 stable math、CV fold normalization、calibrator、�
 ties/N-A、risk-coverage、grid、bootstrap 和 parameter reload。该测试证明的是实现契约，
 不是 calibration evidence。Selected L2、coefficients、calibrator values、selection 八条件、
 六 contrasts、gates、parameter hash 和 result artifact 均尚不存在；不得在本节写成结果。
+
+显式 `run_selection(source_commit, ...)` 现已把未来 tracked 流程连接为单一 owner：缓存
+selection logits/probabilities 后只在 82,944 个 C7 action 组合和 9 个 C4 floor 对上计算
+action/gates，选择完成后才运行完整 metrics、diagnostics 和 paired bootstrap；随后生成
+内存 parameter bytes，重载 12 位参数并用同一 runner 复算 selection signature。默认
+CLI 不执行，只有 `--execute` 和显式输出路径才可运行/写入。当前测试只用缩小的虚构
+in-memory data 走通 orchestration；tracked runner 仍未调用。

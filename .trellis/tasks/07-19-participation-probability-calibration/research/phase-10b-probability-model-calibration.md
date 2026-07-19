@@ -78,6 +78,19 @@ orchestrates C0-C7 prediction/action behavior for already-fitted in-memory heads
 and builds the future extended parameter contract. It has no import-time fitting
 or tracked-selection side effect.
 
+The explicit `run_selection(source_commit, output_paths=None, ...)` composes the
+complete future workflow. It fits train CV/refit/calibration only when called,
+caches selection logits/probabilities, runs the decomposed C7/C4 action search
+without bootstrap, computes all conditions/contrasts/risk-coverage/gates/
+diagnostics and paired bootstrap after selection, serializes the extended
+parameter artifact, reloads it and reproduces the selection signature. It
+returns bytes in memory and writes only when explicit paths are passed, using
+private same-directory staging plus atomic replacement. Reload recomputation
+does not rerun bootstrap; the signature covers the complete selection core and
+the applicable C7 and C4 values. The single parameter action structure is the
+frozen merged representation: selected C7 fields plus selected C4 binary floors.
+Default CLI invocation is disabled; valid gate failure is retained with status 1.
+
 ### Phase-10C gate skeleton
 
 `qq_hermes_bridge/participation_probability_final_study.py` intentionally keeps
@@ -108,7 +121,7 @@ Focused command:
   tests/test_participation_probability_phase10b_protocol.py
 ```
 
-Current focused result: `21 passed`. It covers exact features and forbidden
+Current focused result: `24 passed`. It covers exact features and forbidden
 sources, immutable/simplex/N-A contracts, stable numeric extremes, optimizers,
 fold-local normalization, all-train refit, temperature/Platt transforms, exact
 C0/C1, all eight conditions, metrics/ties/N-A, risk-coverage, 82,944/9 grid
@@ -116,8 +129,18 @@ contracts, deterministic paired/hierarchical bootstrap, parameter binary
 extension/reload, hash-gated tracked loader, pre-probe path spies, Phase-09 hash
 parity, schema-mutation rejection, and the final `parameter_unpinned` gate.
 
-The broader participation-safe suite passed `224 tests in 50.13s`. The
-repository-wide final-safe suite passed `1761 tests in 97.44s`; it explicitly
+The orchestration tests use reduced invented data, optimizer iterations, action
+grids and bootstrap samples while traversing the complete runner. They prove
+cached/decomposed search metadata, all eight conditions and six contrasts,
+family/label/subtype/risk diagnostics, binary-extended parameter
+reload/recompute identity with one post-selection bootstrap pass, no writes
+without explicit paths, atomic private temporary writes, disabled default CLI
+and nonzero gate-failure exit. The tracked path also rejects a caller-supplied
+`source_commit` that is not the current repository HEAD before preparing tracked
+data. These tests do not invoke the tracked runner.
+
+The broader participation-safe suite passed `227 tests in 43.29s`. The
+repository-wide final-safe suite passed `1764 tests in 107.54s`; it explicitly
 excluded only the three
 participation tests whose purpose is to open frozen final artifacts. This was
 required by the implementation-step no-final-access boundary, not used to hide a

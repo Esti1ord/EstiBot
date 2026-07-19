@@ -165,7 +165,11 @@ versioned previous tracked artifact/config contract.
   partition hash verification and the train/calibration-fit/selection allowlist.
   It rejects final, schema-v4 and non-allowlisted paths before filesystem probes,
   builds typed examples, and orchestrates already-fitted C0-C7 conditions. It
-  must not fit or select at import time.
+  must not fit or select at import time. Its explicit `run_selection` composes
+  CV/refit/calibration, cached selection probabilities, decomposed action search,
+  final selection-only metrics/gates/diagnostics/bootstrap and parameter reload/
+  recomputation. It returns bytes in memory unless explicit output paths are
+  supplied; gate failure remains a valid retained result with CLI status 1.
 - `participation_probability_final_study.py` is inert until the second Phase-10B
   evidence commit pins `AUTHORITATIVE_PARAMETER_HASH`. Before then, every tracked
   call returns `parameter_unpinned` before final stat/open/read/hash/decode.

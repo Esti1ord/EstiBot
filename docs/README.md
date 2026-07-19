@@ -109,6 +109,10 @@
   before training or final access respectively.
 - The Phase-10B implementation step is unit-tested but tracked CV/calibration/
   selection has not run. There is no parameter artifact or selection result yet.
+- The explicit `run_selection(source_commit, ...)` owner now composes the full
+  future workflow and verifies serialized-parameter reload/recomputation. It has
+  no import/default-CLI side effect and writes only to explicit output paths;
+  only reduced in-memory orchestration has been executed.
 - Detailed implementation records live as separate documents under the active
   Trellis research task. The runtime currently does not import this research
   lane, and no real-message capture or challenger sending is enabled.

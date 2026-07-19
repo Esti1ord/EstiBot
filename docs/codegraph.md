@@ -161,6 +161,10 @@ tracked synthetic candidate window
        verify manifest/amendment/development partition hashes before decoding
        allowlisted train/calibration-fit/selection only; C0-C7 orchestration
        no import-time or implementation-step tracked fitting/selection
+       explicit run_selection(source_commit, output_paths?) only
+       cached probabilities -> 82,944 C7 actions -> 9 C4 floors
+       final metrics/contrasts/gates/diagnostics/bootstrap after selection
+       parameter reload/recompute signature before optional explicit writes
   -> participation_probability_final_study.py
        AUTHORITATIVE_PARAMETER_HASH remains unpinned
        fixed parameter_unpinned failure before any final filesystem probe
@@ -196,6 +200,8 @@ zero probability/model output.
 The implementation owners now exist and are covered by tiny in-memory tests, but
 the tracked CV/calibration/selection workflow has not run and no parameter or
 selection artifact exists.
+Reduced in-memory tests exercise the complete orchestration and failure-exit
+behavior without using tracked model outputs.
 
 ## 4. Search graph and trust boundary
 

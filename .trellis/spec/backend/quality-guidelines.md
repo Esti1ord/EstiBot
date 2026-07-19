@@ -205,6 +205,14 @@ participation_probability.extract_features(
 ) -> tuple[float, ...]
 participation_probability_study.load_development_inputs() -> DevelopmentInputs
 participation_probability_study.evaluate_conditions(...) -> tuple[ProbabilityOutput, ...]
+participation_probability_study.run_selection(
+    source_commit: str,
+    output_paths: OutputPaths | None = None,
+    *,
+    data: SelectionData | None = None,
+    optimizer_overrides: Mapping[str, object] | None = None,
+    bootstrap_overrides: Mapping[str, object] | None = None,
+) -> SelectionRun
 participation_probability_final_study.evaluate_files(...) -> dict[str, object]
 ```
 
@@ -446,6 +454,15 @@ CLI:
 - The Phase-10C module keeps `AUTHORITATIVE_PARAMETER_HASH=None` during this step.
   Its fixed `probability_final_study:parameter_unpinned` result must occur before
   every final path probe; a success path is not available or tested.
+- The selection runner is explicit and side-effect-free by default. It verifies
+  all inputs, runs train CV/all-train refit/calibration-fit transforms, caches
+  selection logits/probabilities, searches only action/gate values, selects C4
+  floors, then computes full conditions/contrasts/risk-coverage/gates/family-
+  stratum/subtype/risk diagnostics and paired bootstrap once. It canonicalizes
+  the merged C7-plus-C4 parameter values, reloads them and reproduces the
+  selection-core signature without rerunning bootstrap. Only explicit output
+  paths write through private same-directory atomic replacement; valid gate
+  failure is retained with CLI 1.
 - `participation_expanded_study.py` is the sole blind-open owner for the frozen
   schema-v3 challenge. Before any decision it verifies the exact dataset and
   manifest hashes, then holds threshold `16`, four-condition/five-contrast order,
@@ -618,6 +635,10 @@ CLI:
   hash/schema loading without selection, the exact 82,944 grid count, lexical
   pre-probe rejection with Path/built-in/os spies, no import-time fit/select, and
   the Phase-10C `parameter_unpinned` failure before final access.
+  It must also run the complete orchestration on reduced invented data, prove
+  cached/decomposed search and post-selection bootstrap behavior, parameter
+  reload/recompute identity, optional-only writes, disabled default CLI, and
+  nonzero CLI status for a valid failed gate without running tracked selection.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 
