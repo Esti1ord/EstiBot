@@ -43,7 +43,8 @@
     ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11b-preimplementation-measurement-protocol-freeze.md",
     ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11c-observable-risk-evidence-implementation.md",
     ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11d-tracked-selection-result.md",
-    ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11-paper-innovation-candidate.md"
+    ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11-paper-innovation-candidate.md",
+    ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11e-pre-final-evaluation-protocol.md"
   ],
   "notes": "Phase-10B is a retained negative result. Phase-11A is frozen at 41347ce1813fd27b6d4fc31d978fa063090f5945, the Phase-11B protocol at 50997b7a1d2e6193cde032b38be34f7afb6ab710, and implementation at 8094b7d3afca736d6b8a83c8efc76eacfea14262. The single tracked Phase-11 selection passed all 12 synthetic construct gates and is retained at hash 9eac42275bb89df1eda38155e5e99f2178e26a30042189df7c390429c4d58c2f. This is not human-harm or probability evidence. Final remains selection-unpinned until the evidence is committed separately.",
   "meta": {
@@ -179,6 +180,20 @@
       "json_validation": "passed_selection_result_and_task",
       "trellis_validate": "passed_implement_10_check_7",
       "scoped_diff_check": "passed_source_phase11a_protocol_phase10_runtime_diff_0"
+    },
+    "phase11e_final_protocol": {
+      "status": "pre_final_protocol_authored_commit_pending",
+      "selection_evidence_commit": "0bff6a17dcefa4389b7bcf9c2e8efa21f52bac63",
+      "selection_evidence_anchor_commit": "5db3bacdd8586405639a445e133510a5955cf8df",
+      "authoritative_selection_result_hash": null,
+      "selection_result_sha256": "9eac42275bb89df1eda38155e5e99f2178e26a30042189df7c390429c4d58c2f",
+      "expected_final_partition_sha256": "2c0473f2e59628a0940afab9b8db218a50ea0d3589c9d9cfab5b251005850939",
+      "final_result_path": "tests/fixtures/participation_risk_construct_final_result.json",
+      "final_evaluator_implemented": false,
+      "final_executed": false,
+      "final_accessed": false,
+      "runtime_integration": false,
+      "protocol_freeze_commit": null
     },
     "runtime_deployment": false
   }

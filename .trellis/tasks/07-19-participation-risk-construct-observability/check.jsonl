@@ -5,3 +5,4 @@
 {"file": ".trellis/tasks/archive/2026-07/07-19-participation-probability-calibration/research/phase-10b-probability-model-calibration.md", "reason": "Verify Phase-10 negative evidence remains immutable and final remains blocked"}
 {"file": ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11c-observable-risk-evidence-implementation.md", "reason": "Verify implementation-only evidence, privacy, rollback and no tracked-selection execution"}
 {"file": ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11d-tracked-selection-result.md", "reason": "Verify exact selection artifact, all gates, honest scope and final remains unpinned"}
+{"file": ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11e-pre-final-evaluation-protocol.md", "reason": "Verify final pinning order, pre-probe failures, immutable gates, one-run boundary and result privacy"}
