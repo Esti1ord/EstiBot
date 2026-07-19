@@ -6,6 +6,7 @@
 > 整理日期：2026-07-19
 > 最新结果状态：Phase-09C schema-v4 synthetic final 的 13 项门禁全部通过；尚无运行时、真实群或概率证据
 > 当前实现锚点：`dbb980bad09f76df874edbfa8c573b8a2da19aa6`
+> Phase-09C 结果证据锚点：`b582f02bcbe9eb4f5c5c13325443e0043849f842`
 
 ### 当前证据指纹
 

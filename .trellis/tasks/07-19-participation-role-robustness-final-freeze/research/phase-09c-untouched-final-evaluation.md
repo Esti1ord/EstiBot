@@ -26,9 +26,10 @@ The first open occurred only after this chain was committed:
 5. committed paper/evidence anchor
    `f5a1c9bf5aa1bc35fc0ff78b9396d0e3713080dc`.
 
-The task metadata remains `in_progress`. Its `commit` field intentionally stays
-at the Phase-09B implementation anchor until the main thread commits this
-Phase-09C record and documentation, then backfills the new commit.
+The Phase-09C result, regression and documentation commit is
+`b582f02bcbe9eb4f5c5c13325443e0043849f842`. The task remains `in_progress`
+only until this evidence backfill is committed and the completed task is
+archived.
 
 ## Unique first blind-open command
 

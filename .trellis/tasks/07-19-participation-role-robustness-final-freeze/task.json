@@ -15,13 +15,13 @@
   "branch": null,
   "base_branch": "main",
   "worktree_path": null,
-  "commit": "dbb980bad09f76df874edbfa8c573b8a2da19aa6",
+  "commit": "b582f02bcbe9eb4f5c5c13325443e0043849f842",
   "pr_url": null,
   "subtasks": [],
   "children": [],
   "parent": "07-13-implement-group-chat-prompt-evolution",
   "relatedFiles": [],
-  "notes": "Phase-09C first blind-open completed successfully at the committed Phase-09B/docs anchor; result documentation awaits the next main-thread commit.",
+  "notes": "Phase-09C first blind-open completed successfully; its immutable aggregate result, regression and documentation are committed and ready for task archival.",
   "meta": {
     "phase09c": {
       "status": "opened_passed",
@@ -29,7 +29,7 @@
       "dataset_sha256": "1ba50462125af04684b4e24c4577447c82574e0bc8bbe99eeb734320344b2253",
       "manifest_sha256": "2a4ee3f4e599425689656aca08d2492343a3bf065faa95d04a17f68a0414200c",
       "aggregate_result_sha256": "42d48d2a14a0fb6e468ec5102957c7f1187a4a96d27d84826519bc608a1a9991",
-      "documentation_commit": null
+      "documentation_commit": "b582f02bcbe9eb4f5c5c13325443e0043849f842"
     }
   }
 }
