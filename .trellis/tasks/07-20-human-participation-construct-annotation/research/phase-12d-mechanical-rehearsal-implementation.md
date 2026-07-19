@@ -20,7 +20,7 @@ token、unit topology 和 ordinal labels 机械生成。
 - Phase-12C rehearsal protocol freeze：`89a0f9364c80d094c82c55cfa1e9f49ceb6c5bcb`；
 - Phase-12C protocol anchor：`2e2598a`。
 
-实现提交：待主会话独立 check、spec update 与提交后回填。本记录不是 tracked result record。
+实现提交：`413660c02c5f9a58a60567c755fe8c50ef31b4f5`。本记录不是 tracked result record。
 
 ## 阶段目标、假设与范围
 
