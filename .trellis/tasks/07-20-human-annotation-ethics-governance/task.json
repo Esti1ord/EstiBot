@@ -1,0 +1,38 @@
+{
+  "id": "human-annotation-ethics-governance",
+  "name": "human-annotation-ethics-governance",
+  "title": "Human annotation ethics and opt-in governance",
+  "description": "Freeze conservative all-visible-participant opt-in governance and implement offline consent, eligibility, withdrawal, complaint, incident-stop and deletion lifecycle mechanics without collecting real data.",
+  "status": "planning",
+  "dev_type": "research",
+  "scope": "Offline Phase-13 ethics/opt-in governance contracts, state-machine audits and invented mechanical tests only; no real consent, chat content, human study, storage or runtime integration.",
+  "package": "backend",
+  "priority": "P1",
+  "creator": "roxy",
+  "assignee": "roxy",
+  "createdAt": "2026-07-20",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [
+    ".trellis/tasks/07-20-human-annotation-ethics-governance/prd.md",
+    ".trellis/tasks/07-20-human-annotation-ethics-governance/research/phase-13a-ethics-opt-in-governance-protocol.md",
+    ".trellis/tasks/archive/2026-07/07-20-human-participation-construct-annotation/research/phase-12f-completion-audit.md",
+    "docs/calibrated-group-chat-participation-research-protocol.md"
+  ],
+  "notes": "Phase-12 annotation tooling is complete but provides no ethics authority. Phase-13 must remain content-free and fail closed; real consent, recruitment, storage and human study execution require separate external approval and explicit user authority.",
+  "meta": {
+    "upstream_phase12_evidence_commit": "9198d0ccec80c09e08db8361fbe10dc368ad80b2",
+    "real_consent_collected": false,
+    "human_study_authorized": false,
+    "human_study_executed": false,
+    "runtime_integration": false,
+    "phase13a_protocol_freeze_commit": null
+  }
+}
