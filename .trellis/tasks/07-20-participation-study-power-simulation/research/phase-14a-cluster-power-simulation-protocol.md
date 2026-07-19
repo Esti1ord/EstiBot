@@ -167,4 +167,7 @@ Phase-14B 只能实现 standard-library pure contracts、仿真、bootstrap、ag
 invented tests 和默认不执行的 CLI。不得读取真实输入、环境变量、数据库、日志、Phase-11/12/13
 tracked evaluator 或 runtime owner。
 
-Phase-14A protocol freeze commit 在提交后回填；提交前不得开始仿真实现。
+Phase-14A protocol freeze commit：
+`91be4be06a9ea002d50ccf87aeac07f715f53b38`。
+
+该提交之后才允许开始仿真实现。

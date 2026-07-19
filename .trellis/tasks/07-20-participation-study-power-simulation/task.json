@@ -36,6 +36,7 @@
     "human_evidence_available": false,
     "human_study_authorized": false,
     "runtime_integration": false,
-    "phase14a_protocol_frozen": false
+    "phase14a_protocol_frozen": true,
+    "phase14a_protocol_freeze_commit": "91be4be06a9ea002d50ccf87aeac07f715f53b38"
   }
 }
