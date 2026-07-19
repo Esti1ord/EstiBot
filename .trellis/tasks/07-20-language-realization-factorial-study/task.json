@@ -38,6 +38,7 @@
     "human_preference_evidence": false,
     "runtime_integration": false,
     "final_partition_accessed": false,
-    "phase15a_protocol_frozen": false
+    "phase15a_protocol_frozen": true,
+    "phase15a_protocol_freeze_commit": "b9181e980b9888c8bf01020e6d955c373de74ccd"
   }
 }

@@ -122,4 +122,7 @@ Phase-15C development 可以读取 development。Tracked selection 只允许 dev
 同时保持硬不变量并拒绝过度模仿。它不证明真实 LLM 会产生 L11、真人偏好 L11、群体风格学习
 安全或该方法跨群/跨模型泛化。
 
-Phase-15A protocol freeze commit 在提交后回填；提交前不得创建 fixture/evaluator。
+Phase-15A protocol freeze commit：
+`b9181e980b9888c8bf01020e6d955c373de74ccd`。
+
+该提交之后才允许创建 fixture；evaluator 仍必须晚于 fixture freeze。
