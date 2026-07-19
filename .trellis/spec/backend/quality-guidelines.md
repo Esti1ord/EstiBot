@@ -538,9 +538,12 @@ CLI:
   canonical replay/signature and optional `0600` atomic output. The tracked runner
   must reject a non-HEAD source commit before reading any study input; the gate
   owner must validate the exact six-contrast topology, and `StudyRun` must reject
-  any bytes/hash/signature/status disagreement. The final owner keeps its
-  authoritative selection-result hash unset and fails before every final path
-  probe.
+  any bytes/hash/signature/status disagreement. After the selection evidence is
+  separately committed, the final owner pins its exact result hash, binds source
+  commit to repository HEAD before research input probes, verifies selection →
+  protocol → manifest → final, and owns final-aware access gates plus canonical
+  private output. Implementation tests use tiny in-memory pairs and must not open
+  the tracked final.
 - Before the implementation commit, tests may read development bytes only for
   loader/hash/schema structure. All condition, metric, bootstrap and orchestration
   tests use invented in-memory pairs or reduced draws. Tracked development,
@@ -555,10 +558,10 @@ CLI:
   All 12 gates are true, R0-R6 overall/coverage rates are `0,1/6,...,1`,
   every own-axis adjacent delta is `1`, prior-axis deltas are `0`, and final
   access is false. This proves only frozen synthetic construct mechanics.
-- `AUTHORITATIVE_SELECTION_RESULT_HASH` remains `None` until the selection
-  artifact, regression test and research record are committed separately. No
-  final success path or final filesystem probe is authorized by an uncommitted
-  passing artifact.
+- The committed selection artifact now authorizes implementation-time pinning of
+  `AUTHORITATIVE_SELECTION_RESULT_HASH`; it does not itself authorize a tracked
+  final open. The evaluator implementation must be separately committed and
+  independently reviewed with final-safe tests before the unique tracked command.
 - The selection runner is explicit and side-effect-free by default. It verifies
   all inputs, runs train CV/all-train refit/calibration-fit transforms, caches
   selection logits/probabilities, searches only action/gate values, selects C4
@@ -788,16 +791,20 @@ CLI:
   topology, self-consistent result bytes/hash/status, optional private atomic
   output, inert import and disabled CLI. Complete tracked development/calibration/
   selection conditions are forbidden in the implementation commit tests.
-- `tests/test_participation_risk_construct_final_study.py` must prove the
-  authoritative selection-result hash is unset and `selection_unpinned` occurs
-  before every final path, filesystem, hash or decode probe.
+- `tests/test_participation_risk_construct_final_study.py` must pin the committed
+  selection evidence and final input contracts; prove source mismatch and lexical
+  path rejection before research probes; cover selection/hash/schema/assignment,
+  tiny in-memory pass/fail, exact contrast topology, final-aware access, canonical
+  run self-check, aggregate privacy, `0600` atomic output, import/CLI inertness and
+  fixed exit codes without reading the tracked final.
 - `tests/test_participation_risk_construct_selection_result.py` must pin the
   exact result bytes/hash/signature/source/protocol/manifest, all 12 gates,
   partition counts, R0-R6 monotone rates, six own-axis/prior-axis contrasts,
   bootstrap method/seeds/interval evidence, aggregate privacy and zero
-  normative/external/runtime/final counts. It must also prove the final owner
-  remains unpinned and fails before every probe; it must never rerun tracked
-  selection or read final.
+  normative/external/runtime/final counts. After Phase-11F pinning it must prove
+  the final owner uses the same exact hash and still rejects a non-HEAD source
+  before any research input probe; it must never rerun tracked selection or read
+  final.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

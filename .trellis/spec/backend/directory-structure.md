@@ -236,10 +236,14 @@ versioned previous tracked artifact/config contract.
   `30392f929e48fe4dc3cd806a236b8acfd126a72a47071d246945ad3ac42605b0`.
   This is construct-mechanics evidence only, not human-harm or probability
   evidence.
-- `participation_risk_construct_final_study.py` remains an inert, separate final
-  owner with `AUTHORITATIVE_SELECTION_RESULT_HASH=None`. It returns
-  `selection_unpinned` before probing any final or evidence path until the
-  selection artifact is committed and pinned in a separate phase.
+- `participation_risk_construct_final_study.py` is the inert-by-default, separate
+  final owner. It pins the separately committed selection artifact, rejects a
+  non-HEAD source commit before research input probes, then verifies selection,
+  protocol, manifest and final in that exact order. It reuses only pure typed
+  partition/measurement mechanics; the selection study filesystem allowlist still
+  excludes final. The implementation owns final-aware gates, canonical signed
+  aggregate output and private atomic writes, but tracked final remains unexecuted
+  until the implementation is separately committed and reviewed.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.

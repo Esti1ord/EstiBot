@@ -1,9 +1,7 @@
 from __future__ import annotations
 
-import builtins
 import hashlib
 import json
-import os
 from pathlib import Path
 
 import pytest
@@ -211,7 +209,7 @@ def test_aggregate_privacy_and_zero_normative_external_runtime_final_counts() ->
             assert metrics["final_access_count"] == 0
 
 
-def test_final_owner_remains_unpinned_and_fails_before_every_probe(
+def test_final_owner_is_pinned_but_source_mismatch_still_fails_before_every_research_probe(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     calls: list[str] = []
@@ -220,21 +218,18 @@ def test_final_owner_remains_unpinned_and_fails_before_every_probe(
         calls.append("probe")
         raise AssertionError("final probe occurred")
 
-    monkeypatch.setattr(Path, "stat", fail)
-    monkeypatch.setattr(Path, "lstat", fail)
-    monkeypatch.setattr(Path, "open", fail)
-    monkeypatch.setattr(Path, "read_bytes", fail)
-    monkeypatch.setattr(Path, "read_text", fail)
-    monkeypatch.setattr(builtins, "open", fail)
-    monkeypatch.setattr(os, "open", fail)
-    monkeypatch.setattr(hashlib, "sha256", fail)
-    monkeypatch.setattr(json, "loads", fail)
-    assert final_study.AUTHORITATIVE_SELECTION_RESULT_HASH is None
-    result = final_study.evaluate_files(object(), object(), object(), object())
-    assert result == {
-        "status": "blocked",
-        "failures": ["risk_construct_final_study:selection_unpinned"],
-        "final_accessed": False,
-        "external_calls": 0,
-    }
+    monkeypatch.setattr(final_study, "_repository_head_commit", lambda: "b" * 40)
+    monkeypatch.setattr(final_study, "_read_exact_input", fail)
+    assert final_study.AUTHORITATIVE_SELECTION_RESULT_HASH == RESULT_SHA256
+    with pytest.raises(
+        final_study.FinalStudyError,
+        match="risk_construct_final_study:source_commit_mismatch",
+    ):
+        final_study.evaluate_files(
+            object(),
+            object(),
+            object(),
+            object(),
+            source_commit="a" * 40,
+        )
     assert calls == []

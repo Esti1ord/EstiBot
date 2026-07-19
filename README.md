@@ -466,9 +466,11 @@ repository HEAD，并拒绝非预注册 contrast 拓扑或 bytes/hash/signature/
 SHA-256 为 `9eac42275bb89df1eda38155e5e99f2178e26a30042189df7c390429c4d58c2f`，replay
 signature 为 `30392f929e48fe4dc3cd806a236b8acfd126a72a47071d246945ad3ac42605b0`，final access
 仍为 false。该结果只证明冻结 synthetic counterfactual 的结构测量机械一致，不是人类
-伤害、概率校准或真实群泛化证据。final owner 的 authoritative selection hash 仍为
-`None`；必须先单独提交 selection evidence，当前仍在任何 final 路径探测前返回
-`selection_unpinned`。
+伤害、概率校准或真实群泛化证据。selection evidence 已由提交
+`0bff6a17dcefa4389b7bcf9c2e8efa21f52bac63` 单独冻结；Phase-11F 已把 authoritative
+selection hash 钉住并实现 final evaluator、精确输入顺序、final-aware access gate、
+canonical result 与 `0600` 原子输出。当前只完成 in-memory/failure 测试，真实 final
+仍未执行、未访问，也没有 result artifact。
 
 ### 有界反馈学习
 
@@ -842,9 +844,10 @@ Phase-11 tracked selection 已执行一次并通过。development/calibration/se
 overall direction 与 coverage 都按 `0, 1/6, 2/6, …, 1` 递增；六个新轴各自带来
 `+1.000000` 的 own-axis accuracy，既有轴回归为零，R6 的六轴 direction、invariant 和
 coverage 均为 `1.000000`。这套整齐结果来自完全配平、单轴隔离的 synthetic benchmark，
-只能称为 construct mechanics pass。结果 artifact 尚待单独提交，因此
-`AUTHORITATIVE_SELECTION_RESULT_HASH=None`，Phase-11 final 继续在任何 filesystem probe
-前 fail closed。
+只能称为 construct mechanics pass。selection artifact 已单独提交并被 Phase-11F final
+owner 固定；final success path 现已实现，但必须在 implementation 独立提交、审查和
+final-safe 门禁通过后才能运行唯一一次 tracked final。当前 `final_executed=false`、
+`final_accessed=false`。
 
 当前 fixture 包含 43 个虚构多人窗口，比较 Always Silent、Always Speak、
 冻结的 current heuristic 和 A0–A4。输出只有 aggregate precision/recall/F0.5、

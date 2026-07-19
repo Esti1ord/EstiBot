@@ -44,9 +44,10 @@
     ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11c-observable-risk-evidence-implementation.md",
     ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11d-tracked-selection-result.md",
     ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11-paper-innovation-candidate.md",
-    ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11e-pre-final-evaluation-protocol.md"
+    ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11e-pre-final-evaluation-protocol.md",
+    ".trellis/tasks/07-19-participation-risk-construct-observability/research/phase-11f-final-evaluator-implementation.md"
   ],
-  "notes": "Phase-10B is a retained negative result. Phase-11A is frozen at 41347ce1813fd27b6d4fc31d978fa063090f5945, the Phase-11B protocol at 50997b7a1d2e6193cde032b38be34f7afb6ab710, and implementation at 8094b7d3afca736d6b8a83c8efc76eacfea14262. The single tracked Phase-11 selection passed all 12 synthetic construct gates and is retained at hash 9eac42275bb89df1eda38155e5e99f2178e26a30042189df7c390429c4d58c2f. This is not human-harm or probability evidence. Final remains selection-unpinned until the evidence is committed separately.",
+  "notes": "Phase-10B is a retained negative result. Phase-11A is frozen at 41347ce1813fd27b6d4fc31d978fa063090f5945, the Phase-11B protocol at 50997b7a1d2e6193cde032b38be34f7afb6ab710, and implementation at 8094b7d3afca736d6b8a83c8efc76eacfea14262. The single tracked Phase-11 selection passed all 12 synthetic construct gates and is retained at hash 9eac42275bb89df1eda38155e5e99f2178e26a30042189df7c390429c4d58c2f. Phase-11F now pins that committed evidence and implements the final evaluator, but the real final remains unexecuted and unaccessed until the implementation is separately committed and reviewed. This is not human-harm or probability evidence.",
   "meta": {
     "phase10b_negative_evidence_commit": "39479eaa17e5f6a5bed90bd9dda820a7110bc332",
     "rollback_commit": "227d6e1",
@@ -182,18 +183,42 @@
       "scoped_diff_check": "passed_source_phase11a_protocol_phase10_runtime_diff_0"
     },
     "phase11e_final_protocol": {
-      "status": "pre_final_protocol_committed_implementation_may_begin",
+      "status": "pre_final_protocol_committed_implementation_in_progress",
       "selection_evidence_commit": "0bff6a17dcefa4389b7bcf9c2e8efa21f52bac63",
       "selection_evidence_anchor_commit": "5db3bacdd8586405639a445e133510a5955cf8df",
-      "authoritative_selection_result_hash": null,
+      "authoritative_selection_result_hash": "9eac42275bb89df1eda38155e5e99f2178e26a30042189df7c390429c4d58c2f",
       "selection_result_sha256": "9eac42275bb89df1eda38155e5e99f2178e26a30042189df7c390429c4d58c2f",
       "expected_final_partition_sha256": "2c0473f2e59628a0940afab9b8db218a50ea0d3589c9d9cfab5b251005850939",
       "final_result_path": "tests/fixtures/participation_risk_construct_final_result.json",
-      "final_evaluator_implemented": false,
+      "final_evaluator_implemented": true,
       "final_executed": false,
       "final_accessed": false,
       "runtime_integration": false,
       "protocol_freeze_commit": "acc7d8661c3a362c55ddc92ceff275a4e5213dde"
+    },
+    "phase11f_final_evaluator_implementation": {
+      "status": "implementation_uncommitted_final_not_executed",
+      "rollback_commit": "ce70b0b91688a8d8ce8f6ace4c49d9142ca409a1",
+      "selection_evidence_commit": "0bff6a17dcefa4389b7bcf9c2e8efa21f52bac63",
+      "authoritative_selection_result_hash": "9eac42275bb89df1eda38155e5e99f2178e26a30042189df7c390429c4d58c2f",
+      "protocol_sha256": "1d980392aef41c9273899f3fd1e46ecdb2572b819df0e381570d165515609133",
+      "manifest_sha256": "b92e739eb03a0250904b486b4d3d784373fffd7d2581ebd835e8e540bbee71a0",
+      "expected_final_sha256": "2c0473f2e59628a0940afab9b8db218a50ea0d3589c9d9cfab5b251005850939",
+      "final_bootstrap_samples": 500,
+      "final_bootstrap_seeds": [20260807, 20260808],
+      "final_evaluator_implemented": true,
+      "final_executed": false,
+      "final_accessed": false,
+      "final_result_created": false,
+      "runtime_integration": false,
+      "focused_tests": "independent review: final 29 passed in 0.46s; final+selection+study 64 passed in 0.89s; final-safe focused 90 passed, 1 deselected in 1.01s",
+      "repository_final_safe": "1858 passed, 1 deselected in 91.89s; explicitly ignored tests/test_participation_final_fixture.py, tests/test_participation_final_study.py, tests/test_participation_probability_study.py, and tests/test_participation_risk_construct_fixture.py, and deselected the Phase-11B protocol five-artifact hash test; not an unexcluded full suite; tracked final not run and real Phase-11 final not read",
+      "compile": "passed",
+      "json_validation": "passed_task_json",
+      "trellis_validate": "passed_implement_11_check_9",
+      "diff_check": "passed",
+      "scoped_frozen_artifact_diff_count": 0,
+      "implementation_commit": null
     },
     "runtime_deployment": false
   }

@@ -202,8 +202,10 @@ tracked synthetic candidate window
        replay 30392f929e48fe4dc3cd806a236b8acfd126a72a47071d246945ad3ac42605b0
        R0-R6 0,1/6,...,1; all 12 gates true; final_accessed=false
   -> participation_risk_construct_final_study.py
-       AUTHORITATIVE_SELECTION_RESULT_HASH remains unpinned
-       selection_unpinned before every final filesystem probe
+       committed selection hash + source-HEAD pre-probe gate
+       selection -> protocol -> manifest -> final exact loader order
+       final-aware 12 gates + canonical signed aggregate + 0600 output
+       implementation tests only; tracked final remains unexecuted/unaccessed
 ```
 
 This is an offline-only research lane. `runtime.py` does not import it, and it
@@ -342,10 +344,11 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Participation Phase-11B protocol | `participation_risk_construct_phase11b_protocol.json` + task-local protocol-freeze record | hash `1d980392aef41c9273899f3fd1e46ecdb2572b819df0e381570d165515609133`, committed at `50997b7a1d2e6193cde032b38be34f7afb6ab710`; implementation may begin, final remains unopened |
 | Participation structural-hazard core | `participation_risk_construct.py` | immutable exact formulas, R0-R6 typed absence, ordinal tier and normative unknown; no action/probability/runtime |
 | Participation Phase-11 development study | `participation_risk_construct_study.py` | five-path allowlist, pair metrics/contrasts/bootstrap/gates and canonical replay; single tracked selection passed |
-| Participation Phase-11 selection result | `participation_risk_construct_selection_result.json` + `test_participation_risk_construct_selection_result.py` | all 12 synthetic construct gates true; result/signature pinned; final=false and authoritative final hash still unset |
-| Participation Phase-11 final gate | `participation_risk_construct_final_study.py` | authoritative selection result unpinned; final rejected before every path probe |
+| Participation Phase-11 selection result | `participation_risk_construct_selection_result.json` + `test_participation_risk_construct_selection_result.py` | all 12 synthetic construct gates true; result/signature pinned; final=false and evidence committed at `0bff6a17dcefa4389b7bcf9c2e8efa21f52bac63` |
+| Participation Phase-11 final gate | `participation_risk_construct_final_study.py` | authoritative selection hash pinned; source-before-input, exact four-input order, final-aware gates, canonical aggregate and private atomic output implemented; tracked final still false/unaccessed |
 | Participation Phase-11C implementation record | task-local `phase-11c-observable-risk-evidence-implementation.md` | exact implementation decisions, reduced tests, privacy/rollback and tracked-selection gate |
 | Participation Phase-11D selection record | task-local `phase-11d-tracked-selection-result.md` | exact command, metrics, bootstrap interpretation, gates, audit deviations and next final gate |
+| Participation Phase-11F implementation record | task-local `phase-11f-final-evaluator-implementation.md` | pinning, final loader/evaluator, in-memory ablations, tests, privacy/rollback and no-final-access boundary |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |

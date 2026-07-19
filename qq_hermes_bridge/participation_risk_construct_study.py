@@ -33,6 +33,7 @@ PARTITION_SHA256 = {
     "calibration": "c058c25baacbb88c645106f2d92e0f8daea9798f00996ff3c442b3b66069f09b",
     "selection": "659da2fbe4f44c220aa08e8e7d72ec87a618945e7909f5a9867e99d1ec6bca0e",
 }
+STRUCTURAL_PARTITION_NAMES = frozenset((*PARTITION_SHA256, "final"))
 BOOTSTRAP_SEEDS = {
     "development": (20260801, 20260802),
     "calibration": (20260803, 20260804),
@@ -138,7 +139,7 @@ class StudyPartition:
     group_keys: tuple[str, ...]
 
     def __post_init__(self) -> None:
-        if self.name not in PARTITION_SHA256 or type(self.pairs) is not tuple or not self.pairs:
+        if self.name not in STRUCTURAL_PARTITION_NAMES or type(self.pairs) is not tuple or not self.pairs:
             raise _failure("partition_contract")
         if not all(type(pair) is StudyPair for pair in self.pairs):
             raise _failure("partition_contract")
@@ -362,11 +363,22 @@ def load_partition(
     if type(actual_path) is not str:
         raise _failure("path_not_allowlisted")
     payload = _load_exact_json(actual_path, PARTITION_SHA256[name], name)
+    manifest_payload = load_manifest() if manifest is None else manifest
+    return partition_from_payload(name, payload, manifest_payload)
+
+
+def partition_from_payload(
+    name: str,
+    payload: object,
+    manifest_payload: Mapping[str, object],
+) -> StudyPartition:
+    """Build typed pairs from already verified bytes without widening file access."""
+    if name not in STRUCTURAL_PARTITION_NAMES:
+        raise _failure("partition")
     try:
         dataset = fixture_contract.validate_partition(payload, expected_partition=name)
     except Exception as exc:
         raise _failure("partition_schema") from exc
-    manifest_payload = load_manifest() if manifest is None else manifest
     try:
         manifest_bytes = (
             json.dumps(
