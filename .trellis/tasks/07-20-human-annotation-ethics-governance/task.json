@@ -37,6 +37,8 @@
     "tests/fixtures/human_annotation_governance_mechanical_rehearsal_result.json",
     ".trellis/tasks/07-20-human-annotation-ethics-governance/research/phase-13d-tracked-governance-rehearsal-implementation.md",
     ".trellis/tasks/07-20-human-annotation-ethics-governance/research/phase-13e-tracked-governance-rehearsal-result.md",
+    ".trellis/tasks/07-20-human-annotation-ethics-governance/research/phase-13f-completion-audit.md",
+    ".trellis/tasks/07-20-human-annotation-ethics-governance/research/phase-13g-paper-innovation-dossier.md",
     "README.md",
     "docs/README.md",
     "docs/codegraph.md",
@@ -128,6 +130,11 @@
     "phase13e_owner_bytes_unchanged": true,
     "phase13e_phase11_phase12_hashes_unchanged": true,
     "phase13e_artifact_identity_unchanged_after_check": true,
-    "phase13e_result_evidence_commit": "c731ff727f21740298e8a1560c0f18a707757cf6"
+    "phase13e_result_evidence_commit": "c731ff727f21740298e8a1560c0f18a707757cf6",
+    "phase13f_task_completion_audit_passed": true,
+    "phase13f_overall_research_complete": false,
+    "phase13f_next_required_stage": "external_ethics_legal_authority_and_real_opt_in_pilot",
+    "phase13g_paper_innovation_dossier_complete": true,
+    "phase13g_claim_scope_human_evidence": false
   }
 }
