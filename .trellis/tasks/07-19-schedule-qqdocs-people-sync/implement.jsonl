@@ -1,0 +1,5 @@
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Keep operational sync logic in scripts and avoid bridge runtime coupling."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Preserve the previous profile on external fetch or authentication failure."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Keep scheduler and sync output content-safe without private values."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Apply focused tests, shell and unit validation, privacy checks, and reversible deployment."}
+{"file":".trellis/tasks/07-19-schedule-qqdocs-people-sync/research/sync-design.md","reason":"Implement the approved routing precedence, timer cadence, and rollback design."}

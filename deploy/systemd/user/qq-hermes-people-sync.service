@@ -1,0 +1,13 @@
+[Unit]
+Description=Synchronize the private QQ group people profile
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+UMask=0077
+WorkingDirectory=%h/qq-hermes
+ExecStart=/usr/bin/bash %h/qq-hermes/scripts/sync_people_1079839771_from_qqdocs.sh
+TimeoutStartSec=90
+PrivateTmp=true
+NoNewPrivileges=true
