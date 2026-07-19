@@ -505,7 +505,7 @@ CLI:
   `2c0473f2e59628a0940afab9b8db218a50ea0d3589c9d9cfab5b251005850939`
   and manifest
   `b92e739eb03a0250904b486b4d3d784373fffd7d2581ebd835e8e540bbee71a0`.
-- Before a Phase-11B measurement or study owner exists, the tracked protocol at
+- The separately committed Phase-11B protocol at
   `tests/fixtures/participation_risk_construct_phase11b_protocol.json` must pin
   exact channel owner paths, formula constants and order, R0-R6 conditions,
   typed disabled/unknown values, primitive coercion, unrounded finite arithmetic,
@@ -516,7 +516,10 @@ CLI:
   `1d980392aef41c9273899f3fd1e46ecdb2572b819df0e381570d165515609133`.
   The protocol is configuration only: it reads no partition, executes no owner,
   emits no measurement/probability/condition output and authorizes no Phase-10
-  input, learned weights, model, calibration, action or runtime integration.
+  input, learned weights, model, calibration, action or runtime integration. It
+  is frozen by commit `50997b7a1d2e6193cde032b38be34f7afb6ab710`, so the
+  measurement implementation may begin only from that immutable protocol anchor;
+  final remains unopened.
 - The selection runner is explicit and side-effect-free by default. It verifies
   all inputs, runs train CV/all-train refit/calibration-fit transforms, caches
   selection logits/probabilities, searches only action/gate values, selects C4

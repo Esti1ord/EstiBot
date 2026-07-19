@@ -1966,7 +1966,9 @@ calibration 在现实中无用，只说明在当前 grid 和高度可分 class h
 为避免在看见匹配对结果后再调整“风险”定义，Phase-11B 先把结构测量本身冻结为独立、
 机器可读、无执行能力的协议。协议 hash 为
 `1d980392aef41c9273899f3fd1e46ecdb2572b819df0e381570d165515609133`，其上游数据冻结
-锚点是 `41347ce1813fd27b6d4fc31d978fa063090f5945`。它逐项规定六个可观测通道的 owner
+锚点是 `41347ce1813fd27b6d4fc31d978fa063090f5945`，协议自身由提交
+`50997b7a1d2e6193cde032b38be34f7afb6ab710` 独立固定。测量实现现在可以从这个不可变
+协议锚点开始，而不允许回改协议或提前打开 final。它逐项规定六个可观测通道的 owner
 path、常数与运算顺序，使用 `1-product(1-x)` 聚合已启用压力通道，并以固定 `0.75`
 reopening relief 系数降低结构危险；同时固定 R0–R6、tier、严格方向判定、aggregate
 metrics、500 次 paired cluster bootstrap 和 12 项门禁。

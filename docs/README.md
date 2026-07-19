@@ -83,7 +83,9 @@
   freezes channel formulas/order, primitive/absence types, R0-R6, metric
   denominators, pair-preserving bootstrap/percentiles, canonical replay, gates
   and lexical final rejection without executing a
-  measurement or reading a partition.
+  measurement or reading a partition. Commit
+  `50997b7a1d2e6193cde032b38be34f7afb6ab710` freezes this protocol separately,
+  so measurement implementation may begin from that immutable anchor.
 - `tests/test_participation_probability_selection_result.py` — regression pin
   for the canonical `selection_failed` hashes, two-attempt audit trail, exact
   reload/recompute state, failed gates and unopened-final boundary.
@@ -150,13 +152,15 @@
   No measurement or final evaluator ran. The freeze is committed at
   `41347ce1813fd27b6d4fc31d978fa063090f5945`, so Phase-11B may begin from that
   anchor while final remains unopened.
-- Before any Phase-11B owner is implemented, the separate protocol artifact
-  freezes the exact deterministic measurement and ablation rules at hash
+- The separately committed Phase-11B protocol artifact freezes the exact
+  deterministic measurement and ablation rules at hash
   `1d980392aef41c9273899f3fd1e46ecdb2572b819df0e381570d165515609133`.
   It fixes six-channel coverage, disabled-target/invariant-output semantics and
   pair-atomic clustered resampling. It authorizes only future development/calibration/selection inputs, keeps
   normative harm typed unknown, and does not authorize a model, probability,
-  action, runtime integration or final access.
+  action, runtime integration or final access. The protocol is committed at
+  `50997b7a1d2e6193cde032b38be34f7afb6ab710`; implementation may now begin
+  without opening final.
 - Detailed implementation records live as separate documents under the active
   Trellis research task. The runtime currently does not import this research
   lane, and no real-message capture or challenger sending is enabled.

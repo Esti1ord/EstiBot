@@ -206,7 +206,10 @@ versioned previous tracked artifact/config contract.
   development input allowlist and lexical pre-probe final rejection. It imports
   no owner, reads no partition and emits no measurement/probability/condition
   output. Future measurement, development study and final evaluator owners must
-  remain separate modules and verify this exact artifact before acting.
+  remain separate modules and verify this exact artifact before acting. The
+  protocol is committed at `50997b7a1d2e6193cde032b38be34f7afb6ab710`;
+  measurement implementation may begin from that immutable anchor while final
+  remains unopened.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.

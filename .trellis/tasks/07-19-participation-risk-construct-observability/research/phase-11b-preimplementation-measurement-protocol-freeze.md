@@ -5,6 +5,9 @@
 本记录对应 Phase-11B 的预实现协议冻结，而不是测量实现或实验执行。机器可读协议已经写入
 `tests/fixtures/participation_risk_construct_phase11b_protocol.json`，SHA-256 为
 `1d980392aef41c9273899f3fd1e46ecdb2572b819df0e381570d165515609133`。
+协议及守护证据已由独立提交
+`50997b7a1d2e6193cde032b38be34f7afb6ab710` 固定；后续测量实现现在可以从这一不可变
+协议锚点开始，但该提交不授权 final 访问或运行时接入。
 
 协议以 Phase-11A 的独立冻结提交
 `41347ce1813fd27b6d4fc31d978fa063090f5945` 为不可变起点；Phase-11A manifest
@@ -259,9 +262,11 @@ canonical replay/access order，以及协议加载不读取分区、不导入 ow
 该协议仍是人为选择的可解释 ordinal measurement specification；其常数没有真人标注或
 概率校准依据。协议成功冻结不代表公式有效，也不代表群成员会感到被打断或受伤。
 
-下一门禁是：先单独提交并固定本协议及其 SHA-256，再实现 pure measurement owner 和
+下一门禁是：从协议冻结提交
+`50997b7a1d2e6193cde032b38be34f7afb6ab710` 实现 pure measurement owner 和
 allowlisted study owner；只能在 development/calibration/selection 上运行 R0–R6。若
 selection 任一预注册 gate 失败，必须保留负面结果并阻止 final。只有 selection pass
 被单独提交后，才可在另一阶段创建并使用 final evaluator。
 
-Phase-11B 预实现协议提交：待主会话提交后回填。
+Phase-11B 预实现协议冻结提交：
+`50997b7a1d2e6193cde032b38be34f7afb6ab710`。

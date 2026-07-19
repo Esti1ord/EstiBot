@@ -184,6 +184,8 @@ tracked synthetic candidate window
        development/calibration/selection future allowlist
        lexical final rejection before every filesystem probe
        no owner import, partition read, measurement/probability output or runtime
+       freeze commit 50997b7a1d2e6193cde032b38be34f7afb6ab710
+       measurement implementation may begin; final remains unopened
 ```
 
 This is an offline-only research lane. `runtime.py` does not import it, and it
@@ -245,6 +247,9 @@ separate consumer of that immutable anchor while final remains unopened.
 Before that consumer is implemented, the machine-readable Phase-11B protocol is
 separately hash-pinned at
 `1d980392aef41c9273899f3fd1e46ecdb2572b819df0e381570d165515609133`.
+The protocol freeze commit is
+`50997b7a1d2e6193cde032b38be34f7afb6ab710`, so measurement implementation may
+begin from that immutable anchor while final remains unopened.
 It is configuration only: it fixes formulas and typed primitives/absence,
 monotone pressure composition, tier bounds, R0-R6, metric denominators,
 pair-preserving bootstrap/percentiles, canonical replay, gates and pre-probe final rejection. It imports no research
@@ -299,7 +304,7 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Participation Phase-10C gate | `participation_probability_final_study.py` | blocked selection; authoritative parameter remains unpinned and final path unopened |
 | Participation risk-construct freeze | `participation_risk_construct_fixture.py` | four tracked schema-v6 partitions plus manifest; structure/hash validation only, zero normative labels and no measurement/final evaluation |
 | Participation Phase-11A record | task-local `phase-11a-risk-construct-benchmark-freeze.md` | committed freeze `41347ce1813fd27b6d4fc31d978fa063090f5945`; 864/36/108/432 topology, six axes, 12 exact interventions, five hashes and unopened final |
-| Participation Phase-11B protocol | `participation_risk_construct_phase11b_protocol.json` + task-local protocol-freeze record | pre-implementation hash `1d980392aef41c9273899f3fd1e46ecdb2572b819df0e381570d165515609133`; formulas, R0-R6, metrics/bootstrap/gates and no-output/final-pre-probe boundary |
+| Participation Phase-11B protocol | `participation_risk_construct_phase11b_protocol.json` + task-local protocol-freeze record | hash `1d980392aef41c9273899f3fd1e46ecdb2572b819df0e381570d165515609133`, committed at `50997b7a1d2e6193cde032b38be34f7afb6ab710`; implementation may begin, final remains unopened |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |

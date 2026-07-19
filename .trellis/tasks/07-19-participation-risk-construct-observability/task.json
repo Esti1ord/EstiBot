@@ -15,7 +15,7 @@
   "branch": null,
   "base_branch": "main",
   "worktree_path": null,
-  "commit": "41347ce1813fd27b6d4fc31d978fa063090f5945",
+  "commit": "50997b7a1d2e6193cde032b38be34f7afb6ab710",
   "pr_url": null,
   "subtasks": [],
   "children": [],
@@ -71,8 +71,9 @@
       "phase10_tracked_diff_count": 0
     },
     "phase11b_protocol": {
-      "status": "preimplementation_protocol_frozen_no_measurement_owner",
+      "status": "protocol_freeze_committed_measurement_implementation_may_begin",
       "source_freeze_commit": "41347ce1813fd27b6d4fc31d978fa063090f5945",
+      "protocol_freeze_commit": "50997b7a1d2e6193cde032b38be34f7afb6ab710",
       "manifest_sha256": "b92e739eb03a0250904b486b4d3d784373fffd7d2581ebd835e8e540bbee71a0",
       "protocol_sha256": "1d980392aef41c9273899f3fd1e46ecdb2572b819df0e381570d165515609133",
       "measurement_owner_implemented": false,

@@ -448,7 +448,9 @@ Phase-11B 的测量规则现已先作为纯配置协议冻结，文件为
 公式、typed primitive/absence、R0–R6、指标分母、pair-preserving bootstrap、
 canonical replay、12 项 selection gate 和
 final 的 lexical pre-probe 拒绝顺序；协议阶段没有读取分区案例、实现测量/study owner
-或产生测量、概率、条件输出。
+或产生测量、概率、条件输出。该协议已由提交
+`50997b7a1d2e6193cde032b38be34f7afb6ab710` 独立固定，测量实现可以从这个不可变协议
+锚点开始，untouched final 仍未打开。
 
 ### 有界反馈学习
 
@@ -815,6 +817,8 @@ Phase-11B 预实现协议 SHA-256 为
 R0–R6、指标分母、500 次 pair-preserving complete-group/层级 session bootstrap、
 percentile/canonical replay、12 项门禁和
 development/calibration/selection allowlist；final 仍需在任何 filesystem probe 前拒绝。
+协议冻结提交为 `50997b7a1d2e6193cde032b38be34f7afb6ab710`；后续实现可从该锚点
+开始，但不得改变已经固定的公式、门禁或 final 边界。
 
 当前 fixture 包含 43 个虚构多人窗口，比较 Always Silent、Always Speak、
 冻结的 current heuristic 和 A0–A4。输出只有 aggregate precision/recall/F0.5、
