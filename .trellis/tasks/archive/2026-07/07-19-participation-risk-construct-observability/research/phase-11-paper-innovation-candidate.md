@@ -734,3 +734,42 @@ R0–R6 顺序、每个 contrast 的 earlier/later/new-axis/previous-axes 拓扑
 8. 通过伦理、隐私、opt-in 与退出机制审查后，才考虑受控在线实验。
 
 Phase-11 synthetic final 即使通过，也只完成当前构念机械证据链的一部分，不足以结束总体研究目标。
+
+## 二十一、Phase-12E 对论文创新点的扩展：先验证标注工具，再接触真人数据
+
+Phase-11 的核心边界是：六通道 structural hazard 可以在 synthetic counterfactual 上做
+mechanics 验证，但 normative harm 必须保持未知。Phase-12 沿着这条边界继续向人类构念验证
+推进，并在任何真人数据、招募或伦理授权之前完成了独立标注 ontology、离线统计合同和
+预注册 mechanical sensitivity rehearsal。
+
+Phase-12E 唯一 tracked rehearsal 从 source
+`f96967e75ee9f294b9472835f0f9919cb29ced5b` 执行，结果 SHA-256 为
+`1a470a6d8bfc2e44266767e3ef0e0b435b2c0396a84e444c94f317447d9548fc`，replay
+signature 为 `456a3298a070396bf1a77662722f6f032b244c18df425f20c99ce3339d750e83`，
+artifact mode/size 为 `0600/22363 bytes`。8/8 cross-condition directional gates 通过，
+但 human evidence、human study 与 pilot authorization 均为 false，所有外部/runtime/network/
+model/search/QQ calls 和 participant self-report fabrication 均为零。
+
+五个固定消融条件给出：
+
+- M0 unanimous：observed/alpha/QWK 全为 1；
+- M1 adjacent：`0.333333 / 0.770900 / 0.736264`；
+- M2 extreme：observed 为 `0.472222`，但 distance-sensitive alpha/QWK 降至
+  `-0.314889 / -0.328520`，只失败 alpha gate；
+- M3 typed missing：`12/72` missing，nonmissing 60，只失败 missingness gate；
+- M4 qualification exclusion：`72 raw / 48 eligible / 24 excluded`、completion `2/3`、
+  minimum raters `2`，只失败 completion 与 min-rater gates。
+
+这一步为论文候选框架增加了一个重要特点：不仅对结构测量做 counterfactual ablation，也在
+真人研究前对“将来用来证明构念有效性”的 annotation instrument 本身做失败机制消融。Typed
+missing、ordinal distance、qualification/exclusion、completion 和 rater coverage 被拆成
+不可互相掩盖的门禁；高 agreement 不能抵消 missing 或 coverage failure。只读 regression
+固定完整 aggregate evidence，并在 tracked runner、writer、HEAD 和 research-input probe
+全部失败的条件下完成 self-check，避免回归过程成为第二次 tracked run。
+
+论文中可将其表述为“pre-human-data measurement sensitivity audit”或“annotation-instrument
+ablation before construct validation”。但不能写成 ontology validity、真人 agreement、
+participant harm 或真实群泛化已经得到验证。所有标签仍由同一 generator 机械构造，6 个
+invented groups 的 bootstrap 只验证聚类实现；下一步仍必须先完成独立伦理、群级 opt-in、
+withdrawal/deletion、annotator wellbeing、受控 storage 和小规模 comprehension/agreement
+pilot，再讨论 Phase-11 structural index 与人类判断的单调关联。

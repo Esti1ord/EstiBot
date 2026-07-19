@@ -656,6 +656,14 @@ CLI:
   writes through the shared `0600` atomic owner and exits `0/1/2` for directional
   pass/valid fail/input error. The implementation commit must not run the tracked
   success path or create the result; a later unique run is retained pass or fail.
+- The retained Phase-12E mechanical result must have a separate read-only
+  regression that pins canonical bytes, complete result hash, replay signature,
+  source commit, private mode, byte size, all nested condition hashes/signatures,
+  full counts and primary metrics, exact individual/cross-gate patterns, bootstrap
+  settings/intervals, aggregate privacy and every zero-call/human-evidence field.
+  Reload may recompute invented in-memory evidence for self-check, but must use
+  probes proving it never calls the tracked runner/CLI, repository-HEAD owner,
+  writer or filesystem research input. It must never rerun the tracked rehearsal.
 - Public in-memory composition must always report tracked execution false. The
   overall self-check must compare all five nested results with immutable evidence
   re-derived through the canonical generator and Phase-12B owners, so changing a
@@ -895,8 +903,14 @@ CLI:
   eligible/excluded counts, fixed 500-sample draws and seeds, condition draw
   identity, canonical nested/overall re-sign rejection, aggregate privacy,
   source-before-output failure, fixed output, `0600`/symlink/short-write safety,
-  CLI exit mapping, inert imports, zero in-memory filesystem input and absence of
-  the tracked result artifact during implementation.
+  CLI exit mapping, inert imports, zero in-memory filesystem input and, after the
+  tracked artifact exists, proof that imports and in-memory composition do not
+  mutate it.
+- `tests/test_human_participation_annotation_rehearsal_result.py` must read only
+  the retained aggregate artifact, pin its complete private evidence and rebuild
+  `MechanicalRehearsalRun` under runner/writer/HEAD/filesystem-input failure probes.
+  It must not invoke the tracked runner or CLI and must keep human evidence,
+  human-study execution and pilot authorization false.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

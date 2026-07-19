@@ -7,3 +7,5 @@
 {"file": ".trellis/tasks/07-20-human-participation-construct-annotation/research/phase-12b-offline-annotation-tooling-implementation.md", "reason": "Verify rehearsal reuses audited metrics and preserves offline privacy boundaries"}
 {"file": ".trellis/tasks/07-20-human-participation-construct-annotation/research/phase-12c-mechanical-rehearsal-protocol.md", "reason": "Verify exact M0-M4 perturbations, directional gates, source binding and one-run evidence protocol"}
 {"file": ".trellis/tasks/07-20-human-participation-construct-annotation/research/phase-12d-mechanical-rehearsal-implementation.md", "reason": "Verify implementation matches the frozen topology without producing tracked or human evidence"}
+{"file": ".trellis/tasks/07-20-human-participation-construct-annotation/research/phase-12e-tracked-mechanical-rehearsal-result.md", "reason": "Verify unique-run identity, exact metrics, limits and ethics gate without promoting mechanical evidence"}
+{"file": "tests/test_human_participation_annotation_rehearsal_result.py", "reason": "Verify the result regression is aggregate-only, exact, private and never reruns the rehearsal"}

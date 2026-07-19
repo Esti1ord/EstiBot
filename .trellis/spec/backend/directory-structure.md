@@ -287,7 +287,14 @@ versioned previous tracked artifact/config contract.
   can never set the tracked-executed flag. Overall replay must compare every
   nested condition with evidence re-derived through the canonical Phase-12B
   owners, not merely re-evaluate directional gates. Implementation tests must
-  not execute that tracked runner or create the result artifact.
+  not execute that tracked runner or create the result artifact. After the
+  implementation is independently committed, the unique source-bound tracked
+  aggregate is retained pass or fail. Its separate read-only regression pins the
+  complete private bytes/hash/signature/source/counts/metrics/bootstrap/gates and
+  reconstructs the overall self-check without calling the runner, CLI, writer,
+  repository-HEAD probe or any research input. A passing mechanical artifact is
+  tooling-sensitivity evidence only and cannot set human evidence, study execution
+  or pilot authorization true.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.

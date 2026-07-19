@@ -226,7 +226,11 @@ tracked synthetic candidate window
        deterministic 24-unit/6-group/12-session/3-annotator topology
        M0 unanimous -> M1 adjacent -> M2 reverse -> M3 typed missing -> M4 qualification exclusion
        reuses Phase-12B metrics/bootstrap/gates through a mechanical-only eligibility view
-       exact re-derived nested evidence + cross gates + source-HEAD/fixed-output tracked runner, still unexecuted
+       exact re-derived nested evidence + cross gates + source-HEAD/fixed-output tracked runner
+  -> human_participation_annotation_mechanical_rehearsal_result.json
+       unique tracked aggregate from source f96967e; 8/8 directional gates passed
+       result 1a470a6d...d9548fc; replay 456a3298...50e83; mode 0600; size 22363
+       invented tooling-sensitivity evidence only; human/study/pilot false and zero calls
 ```
 
 This is an offline-only research lane. `runtime.py` does not import it, and it
@@ -358,11 +362,17 @@ the Phase-12B owners. A separate mechanical eligibility view can represent M4's
 post-exclusion two-rater failure while the normal `AnnotationBundle` continues
 to reject fewer than three eligible raters. The overall owner revalidates each
 nested result and computes eight frozen directional gates. Its tracked path is
-default-disabled, source-HEAD-bound and fixed to one aggregate fixture; no
-tracked rehearsal result or human evidence exists at the implementation boundary.
-Public in-memory composition cannot claim tracked execution, and overall replay
-compares the complete nested results with canonical re-derived evidence rather
-than accepting a merely directionally consistent re-sign.
+default-disabled, source-HEAD-bound and fixed to one aggregate fixture. After the
+implementation boundary was committed, the unique tracked run from source
+`f96967e75ee9f294b9472835f0f9919cb29ced5b` passed all eight directional gates.
+The retained `0600`, 22363-byte aggregate has complete SHA-256
+`1a470a6d8bfc2e44266767e3ef0e0b435b2c0396a84e444c94f317447d9548fc`
+and replay signature
+`456a3298a070396bf1a77662722f6f032b244c18df425f20c99ce3339d750e83`.
+Public in-memory composition cannot claim tracked execution, and the read-only
+regression reconstructs the overall run without calling the tracked runner or
+probing research inputs. This is invented measurement-sensitivity evidence only:
+human evidence, human-study execution and pilot authorization remain false.
 
 ## 4. Search graph and trust boundary
 
@@ -425,8 +435,9 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Human participation annotation contracts | `human_participation_annotation.py` | immutable external labels and self-report isolation, opaque-token/partition/qualification/exclusion validation, ordinal agreement/QWK metrics; no majority gold |
 | Phase-12B mechanical study tooling | `human_participation_annotation_study.py` | invented in-memory rehearsal only, complete-group/nested-session bootstrap, canonical private aggregate, disabled pre-probe CLI; no tracked human result |
 | Phase-12B implementation record | task-local `phase-12b-offline-annotation-tooling-implementation.md` | construct boundary, math, implementation, tests, privacy/rollback and explicit human-study authorization gate |
-| Phase-12C directional rehearsal owner | `human_participation_annotation_rehearsal.py` | exact M0-M4 invented topology/perturbations, nested Phase-12B aggregates, eight cross-condition gates, source-HEAD/fixed-output CLI; tracked result absent |
+| Phase-12C directional rehearsal owner | `human_participation_annotation_rehearsal.py` | exact M0-M4 invented topology/perturbations, nested Phase-12B aggregates, eight cross-condition gates and source-HEAD/fixed-output CLI |
 | Phase-12D implementation record | task-local `phase-12d-mechanical-rehearsal-implementation.md` | eligibility-view boundary, exact condition data, implementation-time metrics, tests, privacy, rollback and one-run gate |
+| Phase-12E tracked mechanical result | aggregate fixture + `test_human_participation_annotation_rehearsal_result.py` + task-local result record | unique source-bound run, 8/8 directional gates, exact private bytes/hash/signature/counts/metrics/bootstrap/privacy/zero-call regression; tooling sensitivity only, no human evidence |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |

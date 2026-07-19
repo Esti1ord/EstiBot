@@ -507,9 +507,19 @@ human result、没有 study execution，也没有 runtime/search/model/QQ 接入
 completion 和每单元最少 2 人的失败门禁；普通 `AnnotationBundle` 仍严格拒绝少于 3 名有效
 评分者。五条件共享 500 次完整群/嵌套会话 draws 与协议冻结的两组 seeds，总报告只保留
 aggregate metrics 和 8 个方向门禁。tracked CLI 默认关闭、先绑定 source HEAD、且只能写入
-冻结的 `0600` result path。当前只完成实现与 in-memory tests，尚未执行 tracked rehearsal，
-结果 artifact 不存在，`human_evidence_available=false`。公开的内存 compose 不能设置 tracked
-标记；overall replay 会用 canonical owners 重新派生五条件完整证据，拒绝同步重签后的数值漂移。
+冻结的 `0600` result path。唯一一次 tracked rehearsal 已绑定 source HEAD
+`f96967e75ee9f294b9472835f0f9919cb29ced5b` 执行并通过，8/8 跨条件方向门禁为 true；aggregate
+result SHA-256 为 `1a470a6d8bfc2e44266767e3ef0e0b435b2c0396a84e444c94f317447d9548fc`，
+replay signature 为 `456a3298a070396bf1a77662722f6f032b244c18df425f20c99ce3339d750e83`，
+mode `0600`，size `22363` bytes。M0 三项 agreement 为 1；M1 observed/alpha/QWK mean 为
+`0.333333/0.770900/0.736264`；M2 的 alpha/QWK 降至 `-0.314889/-0.328520`，只失败 alpha
+gate；M3 的 `12/72` typed missing 只失败 missingness gate；M4 保留 `72 raw / 48 eligible /
+24 excluded`，只失败 completion 与 minimum-rater gates。结果继续固定
+`human_evidence_available=false`、`human_study_executed=false`、
+`pilot_advancement_authorized=false`，所有 external/runtime/network/model/search/QQ calls 为零。
+公开内存 compose 不能设置 tracked 标记；只读 result regression 会重建 canonical self-check，
+但不会调用 tracked runner、CLI 或真实输入。这个 pass 只验证统计工具对预注册机械扰动的
+敏感性，不验证 ontology 可被真人理解、真人一致性或 Phase-11 构念的人类有效性。
 
 ### 有界反馈学习
 
@@ -902,8 +912,11 @@ mechanical manifest 中；即使全部通过，输出仍固定
 真人结果仍必须在独立提交或受控登记中外部锚定完整 result hash，不能只信任 artifact 内部
 可重新计算的 digest。
 
-Phase-12C 的 M0～M4 deterministic rehearsal owner 也已实现，但 tracked run 尚未开放执行。
-实现期纯内存测试证明工具能区分相邻/极端 ordinal disagreement、typed missing 与资格排除，
+Phase-12C 的 M0～M4 deterministic rehearsal owner 已实现，唯一 tracked run 也已从
+`f96967e75ee9f294b9472835f0f9919cb29ced5b` 执行并保留。结果 8/8 directional gates 通过，
+完整 artifact hash 为 `1a470a6d8bfc2e44266767e3ef0e0b435b2c0396a84e444c94f317447d9548fc`，
+signature 为 `456a3298a070396bf1a77662722f6f032b244c18df425f20c99ce3339d750e83`。
+它证明工具能按预注册方向区分相邻/极端 ordinal disagreement、typed missing 与资格排除，
 同时保持 privacy、exact replay、zero-call 和 human-evidence false。该结果只验证机械敏感性；
 不能说明真人能够理解 ontology、真实评分者会达成一致或 structural index 具有人类构念效度。
 

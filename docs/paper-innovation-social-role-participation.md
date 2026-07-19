@@ -2180,3 +2180,100 @@ tracked synthetic final”的顺序完成；两条证据链不能互相替代，
 
 这一叙事保留方法创新候选，也不掩饰 Phase-10B 失败；下一步必须转向独立真人标注、
 未见真实群、跨模型与 shadow/opt-in 验证，而不是在已查看 synthetic final 上继续调参。
+
+## 38. Phase-12E 独立标注工具的预注册机械敏感性证据（2026-07-20）
+
+### 38.1 这一阶段在论文证据链中的位置
+
+Phase-11 证明的是 synthetic structural construct mechanics，仍缺少独立真人判断。Phase-12A
+因此先冻结外部结构判断、perceived normative risk 与 participant self-report 的不可互填
+ontology；Phase-12B 实现离线 schema、ordinal agreement、typed missing、qualification/
+exclusion audit 和聚类 bootstrap；Phase-12C/12D 再预注册并实现一个完全虚构的 M0～M4
+机械消融。Phase-12E 固定其唯一 tracked aggregate result。
+
+这一步的论文价值不是提供 human evidence，而是提供“测量工具在接触真人数据前是否能被
+预注册失败机制击穿”的证据。它把 agreement 高低、ordinal 距离、missingness、completion
+和有效 rater coverage 拆成可独立失败的门禁，避免将一个高 agreement 数字直接等同于
+annotation quality 或 construct validity。
+
+### 38.2 唯一执行与证据身份
+
+唯一 tracked rehearsal 绑定 source HEAD
+`f96967e75ee9f294b9472835f0f9919cb29ced5b`，exit `0`，status
+`mechanical_directional_rehearsal_passed`。Aggregate result：
+
+- SHA-256：`1a470a6d8bfc2e44266767e3ef0e0b435b2c0396a84e444c94f317447d9548fc`；
+- replay signature：
+  `456a3298a070396bf1a77662722f6f032b244c18df425f20c99ce3339d750e83`；
+- mode / size：`0600 / 22363 bytes`；
+- cross-condition directional gates：`8/8`；
+- `tracked_rehearsal_executed=true`；
+- human evidence、human study、pilot authorization：全部 false；
+- self-report fabrication、external、runtime、network、model、search、QQ calls：全部 0。
+
+后续只读 regression 固定完整 bytes/hash/signature/source、五个 nested result、完整 counts/
+metrics/gates/bootstrap，并在 runner、writer、HEAD 和 filesystem research-input probe 全部设为
+失败时重建 overall self-check。论文附录可把这组约束写成 aggregate-only provenance 与
+non-rerun contract，但无密钥 digest 仍不能单独认证产生者身份。
+
+### 38.3 M0～M4 机械消融结果
+
+| 条件 | observed | ordinal alpha | QWK mean | missing | completion | min rater | 失败门禁 |
+|---|---:|---:|---:|---:|---:|---:|---|
+| M0 unanimous | 1.000000 | 1.000000 | 1.000000 | 0 | 1.000000 | 3 | 无 |
+| M1 adjacent | 0.333333 | 0.770900 | 0.736264 | 0 | 1.000000 | 3 | 无 |
+| M2 reverse/extreme | 0.472222 | -0.314889 | -0.328520 | 0 | 1.000000 | 3 | alpha |
+| M3 typed missing | 1.000000 | 1.000000 | 1.000000 | 12/72 | 1.000000 | 3 | missingness |
+| M4 qualification exclusion | 1.000000 | 1.000000 | 1.000000 | 0 | 2/3 | 2 | completion + min-rater |
+
+这组消融展示三个对论文方法重要的特点：
+
+1. exact-match agreement 不是 ordinal disagreement severity。M2 因 `3→3` 和三人 pair
+   结构，observed agreement 反而高于 M1，但 ordinal alpha/QWK 明显更低；
+2. typed missing 不得映射为中点。M3 的 12 个 missing 只进入 missingness，nonmissing
+   distribution 总数为 60；
+3. 高 agreement 不得掩盖 coverage failure。M4 的两位保留评分者完全一致，但 24 个排除
+   使 completion 和 min-rater gates 同时失败。
+
+五个条件共用 24 evaluation units、6 qualification units、6 groups、12 nested sessions、
+3 annotators、500 次 complete-group / hierarchical-session bootstrap，以及 seeds
+`20260901/20260902`。这些 intervals 只证明冻结 invented topology 的 deterministic
+sensitivity，不能解释为真实 annotator 或自然群体的不确定性。
+
+### 38.4 可作为创新特点的内容
+
+Phase-12E 可与 Phase-11 的 construct separation 合并为一个候选方法特点：
+
+> 在把群聊参与结构危险与规范性社会伤害分开之后，先用类型隔离、盲化 ontology、
+> aggregate-only schema 和预注册失败扰动审计真人标注工具，再允许其接触 opt-in 数据。
+
+其中更可能形成论文差异化的不是某一个 agreement 公式，而是以下组合：
+
+- external structural judgment、perceived normative risk、participant self-report 三层不可互填；
+- `insufficient_context` 作为 typed missing 而不是 midpoint；
+- agreement、missingness、completion 和 rater coverage 的独立门禁；
+- qualification/exclusion 保留 raw submission audit，不通过删标签制造高一致性；
+- complete-group 与 group-nested-session 重采样保持 unit+rater 原子性；
+- 唯一 tracked execution、private aggregate、exact reload 和 zero-call probes；
+- mechanical pass 明确不能自动授权 human pilot。
+
+正式论文仍需文献检索，不能在未比较 annotation-quality、HCI measurement validation、
+preregistration 和 privacy-preserving human-evaluation 工作前声称首创。
+
+### 38.5 当前可主张与不可主张
+
+可以主张：当前 offline measurement tooling 对预注册的 ordinal disagreement、typed missing
+和 qualification-exclusion 失败机制具有方向敏感性；所有 evidence governance、privacy、
+replay 和 zero-call gates 在唯一 tracked invented rehearsal 中通过。
+
+不可主张：ontology 已经被真人理解、真实 annotator agreement 达标、Phase-11 index 具有
+human construct validity、external judgment 等于 participant harm、真实群/跨文化泛化，
+或系统可以进入 runtime。`8/8` 是 mechanical directional gates，不是八项真人有效性证据。
+
+### 38.6 下一论文门禁
+
+下一阶段必须新建独立 protocol，并在任何真实数据访问前完成群级 opt-in、所有可见参与者
+consent、withdrawal/deletion/complaint、sensitive-content stop、annotator wellbeing、受控
+外部 storage、complete-group partitions 和两提交 untouched-evaluation gate。首个真人 pilot
+的目标应是 ontology comprehension 与 agreement 可行性；失败必须触发停止和新 pilot，不能
+通过事后改标签把已打开 pilot 变成 evaluation evidence。

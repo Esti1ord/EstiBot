@@ -403,7 +403,7 @@ def test_private_atomic_delegate_is_0600_and_rejects_unsafe_or_short_writes(
     assert not list(tmp_path.glob(".*.tmp"))
 
 
-def test_import_and_in_memory_composition_are_offline_and_result_is_absent(
+def test_import_and_in_memory_composition_are_offline_and_do_not_mutate_result(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     root = Path(__file__).resolve().parents[1]
@@ -413,7 +413,7 @@ def test_import_and_in_memory_composition_are_offline_and_result_is_absent(
         / "fixtures"
         / "human_participation_annotation_mechanical_rehearsal_result.json"
     )
-    assert result_path.exists() is False
+    result_before = result_path.read_bytes()
     completed = subprocess.run(
         [
             sys.executable,
@@ -461,12 +461,14 @@ def test_import_and_in_memory_composition_are_offline_and_result_is_absent(
     def fail(*_args: object, **_kwargs: object) -> object:
         raise AssertionError("filesystem probe occurred during in-memory composition")
 
-    monkeypatch.setattr(Path, "open", fail)
-    monkeypatch.setattr(Path, "read_bytes", fail)
-    monkeypatch.setattr(Path, "read_text", fail)
-    monkeypatch.setattr(Path, "stat", fail)
-    monkeypatch.setattr(Path, "lstat", fail)
-    monkeypatch.setattr(Path, "exists", fail)
-    monkeypatch.setattr(Path, "is_symlink", fail)
-    run = rehearsal.compose_mechanical_rehearsal("5" * 40)
+    with monkeypatch.context() as scoped:
+        scoped.setattr(Path, "open", fail)
+        scoped.setattr(Path, "read_bytes", fail)
+        scoped.setattr(Path, "read_text", fail)
+        scoped.setattr(Path, "stat", fail)
+        scoped.setattr(Path, "lstat", fail)
+        scoped.setattr(Path, "exists", fail)
+        scoped.setattr(Path, "is_symlink", fail)
+        run = rehearsal.compose_mechanical_rehearsal("5" * 40)
     assert run.directional_gates_passed is True
+    assert result_path.read_bytes() == result_before
