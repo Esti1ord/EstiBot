@@ -183,7 +183,7 @@
       "scoped_diff_check": "passed_source_phase11a_protocol_phase10_runtime_diff_0"
     },
     "phase11e_final_protocol": {
-      "status": "pre_final_protocol_committed_implementation_in_progress",
+      "status": "pre_final_protocol_committed_implementation_complete",
       "selection_evidence_commit": "0bff6a17dcefa4389b7bcf9c2e8efa21f52bac63",
       "selection_evidence_anchor_commit": "5db3bacdd8586405639a445e133510a5955cf8df",
       "authoritative_selection_result_hash": "9eac42275bb89df1eda38155e5e99f2178e26a30042189df7c390429c4d58c2f",
@@ -197,7 +197,7 @@
       "protocol_freeze_commit": "acc7d8661c3a362c55ddc92ceff275a4e5213dde"
     },
     "phase11f_final_evaluator_implementation": {
-      "status": "implementation_uncommitted_final_not_executed",
+      "status": "implementation_committed_final_may_execute_once",
       "rollback_commit": "ce70b0b91688a8d8ce8f6ace4c49d9142ca409a1",
       "selection_evidence_commit": "0bff6a17dcefa4389b7bcf9c2e8efa21f52bac63",
       "authoritative_selection_result_hash": "9eac42275bb89df1eda38155e5e99f2178e26a30042189df7c390429c4d58c2f",
@@ -218,7 +218,7 @@
       "trellis_validate": "passed_implement_11_check_9",
       "diff_check": "passed",
       "scoped_frozen_artifact_diff_count": 0,
-      "implementation_commit": null
+      "implementation_commit": "4e761de6345785ee16e2f9701d2e9eb28a5065bb"
     },
     "runtime_deployment": false
   }

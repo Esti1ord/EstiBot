@@ -3,8 +3,8 @@
 ## 阶段状态
 
 本阶段依据已冻结的 Phase-11E 协议实现 Phase-11 final pinning、输入验证、R0–R6 final
-评估、final-aware 门禁、canonical aggregate result 和私有原子输出。实现与单元测试已经
-落盘，但尚未提交，implementation commit 因而仍待主会话填写。
+评估、final-aware 门禁、canonical aggregate result 和私有原子输出。实现与单元测试已在
+提交 `4e761de6345785ee16e2f9701d2e9eb28a5065bb` 中独立固定。
 
 本阶段没有读取、hash、decode 或评估
 `tests/fixtures/participation_risk_construct_final.json`，没有运行 tracked final CLI，
@@ -263,4 +263,5 @@ Phase-11E protocol 保持只读历史。没有数据库、配置、runtime state
 进入 tracked final 前还需：focused/repository final-safe、compile、Trellis validate、diff、
 artifact immutability 和独立审查全部通过，并把 implementation commit 填入唯一命令。
 
-Phase-11F implementation commit：待主会话提交后回填。
+Phase-11F implementation commit：
+`4e761de6345785ee16e2f9701d2e9eb28a5065bb`。
