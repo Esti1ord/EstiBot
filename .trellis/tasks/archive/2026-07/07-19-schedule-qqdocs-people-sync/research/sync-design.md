@@ -103,3 +103,10 @@ backup was produced; the private state file was created at mode 0600. The
 tracked service and timer were installed into the user manager, the oneshot
 completed with status zero, and the persistent timer is active and enabled for
 the next half-hour boundary. The QQ bridge was not restarted.
+
+## Revision and rollback
+
+The implementation and non-sensitive task record commit is `a9d6495`; the code
+rollback point is `a9d6495^`. Deployment rollback disables the user timer,
+removes the installed service/timer copies, reloads the user manager, and then
+restores the tracked wrapper/synchronizer revision. Private profile/state/backup
