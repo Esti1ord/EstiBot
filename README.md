@@ -91,6 +91,8 @@ qq-hermes/
 │   ├── participation_risk_construct.py # pure Phase-11 structural-hazard measurement
 │   ├── participation_risk_construct_study.py # allowlisted R0-R6 construct study
 │   ├── participation_risk_construct_final_study.py # hash-gated Phase-11 final evaluator
+│   ├── human_participation_annotation.py # Phase-12 offline annotation contracts/metrics
+│   ├── human_participation_annotation_study.py # mechanical-only aggregate rehearsal
 │   ├── prompt_envelope.py            # typed provider-neutral prompt/message IR
 │   ├── prompt_service.py             # legacy/envelope/social_v2 prompt compiler
 │   ├── prompt_rollout.py             # immutable rollout policy/stage/sticky assignment
@@ -480,6 +482,23 @@ coverage/invariant 均为 `1.000000`。aggregate result SHA-256 为
 均为零。该 final pass 仍只证明冻结 synthetic counterfactual construct mechanics，
 不是人类伤害、风险概率、真实群或跨模型泛化证据，也未授权 runtime 接入。
 
+Phase-12 在此基础上建立独立真人构念验证的离线准备层，但仍未启动真人研究。
+`human_participation_annotation.py` 将外部观察者的结构判断、perceived normative-risk 与
+参与者 self-report 分成不可互填的 immutable schema；当前 self-report 只允许 typed
+`not_collected`。它同时负责严格 opaque token、完整群/会话/分区隔离、qualification 与
+预注册 exclusion audit、每个 evaluation unit 至少三名有效评分者，以及 primary ordinal
+observed agreement、真正的 ordinal Krippendorff alpha、pairwise quadratic-weighted kappa
+汇总、missingness、分布和 disagreement matrix。工具不生成 majority-vote gold。
+
+`human_participation_annotation_study.py` 只提供纯内存 `mechanical_test_only` rehearsal，按
+完整 group 和 group 内 nested session 重采样，每个 unit 及其全部 rater labels 始终作为
+原子。输出是无 token、无文本、无 URL、无逐标签 trace 的 canonical SHA-256
+checksummed aggregate，
+可选写入使用 `0600` 同目录原子替换。CLI 默认禁用；即使显式传入 `--execute`，也会在
+任何输入/输出探测前返回 `human_study_not_authorized`。当前没有真人 label、没有 tracked
+human result、没有 study execution，也没有 runtime/search/model/QQ 接入；伦理、opt-in、
+退出删除、标注者保护和独立审批完成前，不得把 mechanical gate rehearsal 称为人类证据。
+
 ### 有界反馈学习
 
 机器人发送成功后会保存一份短期内部 trace，只记录这次实际用了哪些抽象群风格、用户偏好、会话节奏档位，以及自然度 guard 是否重试；不会保存聊天、回复、昵称、话题、URL、prompt、QQ 号或搜索内容。后续只有明确关联到这条回复的赞同、纠正、偏好拒绝、撤回、管理员操作，或同一特征反复触发自然度修复，才会形成反馈。笑声、简单追问、沉默和群里继续聊天都只算弱信号，不能单独把某种风格学进去。
@@ -861,6 +880,15 @@ owner 固定。唯一一次 tracked final 已从 source HEAD
 `045cd922c8ad73c21437f458d4e26988ab8b43f7b3aba4dcf166d65d67f207b9`；
 `final_accessed=true` 仅表示协议授权的一次 final open，不表示生产数据访问或 runtime
 部署。接下来仍需独立真人标注、未见真实群、跨模型、shadow 与 opt-in 在线研究。
+
+Phase-12B 已实现上述真人标注的离线合同与机械统计演练，但没有执行真人 pilot。门禁阈值
+（ordinal alpha `>= 0.67`、insufficient-context `<= 0.15`、completion `>= 0.80`、每 unit
+至少 3 名有效评分者，以及 fabrication/privacy/replay/external/runtime 为零）只被冻结在
+mechanical manifest 中；即使全部通过，输出仍固定
+`human_evidence_available=false`、`pilot_advancement_authorized=false`。
+这里的 replay signature 是无密钥 SHA-256 完整性校验，不是来源认证；未来任何 tracked
+真人结果仍必须在独立提交或受控登记中外部锚定完整 result hash，不能只信任 artifact 内部
+可重新计算的 digest。
 
 当前 fixture 包含 43 个虚构多人窗口，比较 Always Silent、Always Speak、
 冻结的 current heuristic 和 A0–A4。输出只有 aggregate precision/recall/F0.5、

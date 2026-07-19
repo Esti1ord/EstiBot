@@ -212,6 +212,16 @@ tracked synthetic candidate window
        result 5ee7b08e7a7cd0033e8e408d38e19892852295ceca93c925dea9f3bc2747eb73
        replay 045cd922c8ad73c21437f458d4e26988ab8b43f7b3aba4dcf166d65d67f207b9
        one authorized final open; zero bypass/Phase-10/runtime/external/normative counts
+  -> human_participation_annotation.py
+       immutable external-annotation and not-collected self-report contracts
+       exact opaque tokens + group/session/partition/qualification/exclusion validation
+       ordinal observed agreement + Krippendorff alpha + pairwise QWK summaries
+       distributions/missingness/disagreement/counts; never majority-vote gold
+  -> human_participation_annotation_study.py
+       pure in-memory mechanical_test_only rehearsal API
+       complete-group and group-nested-session bootstrap; unit+rater labels atomic
+       canonical SHA-256 checksummed aggregate + exact-schema self-check + optional 0600 atomic output
+       CLI rejects --execute before all input/output probes; no human-study path
 ```
 
 This is an offline-only research lane. `runtime.py` does not import it, and it
@@ -319,6 +329,22 @@ runtime, external or normative-label-fabrication counts. This remains synthetic
 construct-mechanics evidence only; it is not human-harm, calibrated-probability,
 real-group or deployment evidence.
 
+Phase-12B adds a separate offline human-annotation preparation lane without
+turning Phase-11 outputs into gold labels. `human_participation_annotation.py`
+owns immutable ontology, opaque-token and isolation checks, qualification and
+preregistered-exclusion audit, typed missingness, ordinal agreement and pairwise
+QWK summaries. Participant self-report is a separate placeholder that currently
+accepts only `not_collected`; an external annotation has no field that can fill
+it. `human_participation_annotation_study.py` accepts only invented
+`mechanical_test_only` in-memory bundles, reuses fixed complete-group and
+group-nested-session bootstrap draws across aggregate metrics, and emits no
+unit/group/session/annotator token or content trace. Its CLI has no authorized
+study path: `--execute` returns `human_study_not_authorized` before any input or
+output probe. Its unkeyed replay digest checks canonical integrity and internal
+consistency, not provenance; a future tracked human result requires an externally
+pinned complete result hash. No tracked human result exists, and runtime imports
+neither owner.
+
 ## 4. Search graph and trust boundary
 
 ```text
@@ -377,6 +403,9 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Participation Phase-11D selection record | task-local `phase-11d-tracked-selection-result.md` | exact command, metrics, bootstrap interpretation, gates, audit deviations and next final gate |
 | Participation Phase-11F implementation record | task-local `phase-11f-final-evaluator-implementation.md` | pinning, final loader/evaluator, in-memory ablations, tests, privacy/rollback and no-final-access boundary |
 | Participation Phase-11G final record | task-local `phase-11g-tracked-final-result.md` | unique command/exit, aggregate hash/signature, metrics, bootstrap interpretation, final-access audit, historical deviations, rollback and human/real-group gates |
+| Human participation annotation contracts | `human_participation_annotation.py` | immutable external labels and self-report isolation, opaque-token/partition/qualification/exclusion validation, ordinal agreement/QWK metrics; no majority gold |
+| Phase-12B mechanical study tooling | `human_participation_annotation_study.py` | invented in-memory rehearsal only, complete-group/nested-session bootstrap, canonical private aggregate, disabled pre-probe CLI; no tracked human result |
+| Phase-12B implementation record | task-local `phase-12b-offline-annotation-tooling-implementation.md` | construct boundary, math, implementation, tests, privacy/rollback and explicit human-study authorization gate |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |

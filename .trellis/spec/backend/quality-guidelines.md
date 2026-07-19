@@ -598,6 +598,40 @@ CLI:
   evaluated.
 - Runtime must not import or invoke the participation research modules until a
   separately approved shadow task defines its own side-effect and privacy gates.
+- Phase-12 external annotation remains a separate standard-library-only lane.
+  `ExternalAnnotation` may describe observable structure and perceived
+  normative-risk only; it cannot populate `ParticipantSelfReport`, whose only
+  Phase-12B state is `not_collected` with every value null. Opaque study, bundle,
+  unit, group, session and annotator tokens use exact typed random-token shapes;
+  QQ IDs, URLs, text, prompts, replies and identity mappings are invalid inputs.
+- Annotation bundles fail closed on duplicate unit/annotator ratings, fewer than
+  three eligible raters per evaluation unit, annotation-to-unit metadata drift,
+  complete-group/session partition leakage, unqualified evaluation raters,
+  mutable or inconsistent exclusion rules, and any non-null self-report value.
+  Qualification uses invented mechanical units only and is excluded from study
+  metrics; excluded labels remain represented by aggregate audit counts.
+- Primary agreement reports exact ordinal observed agreement, Krippendorff's
+  ordinal alpha with typed missing values, aggregate pairwise quadratic-weighted
+  kappa summaries, label distribution/missingness, an ordered disagreement
+  matrix and counts. Degenerate metrics are typed N/A. Never map insufficient
+  context to midpoint and never create majority-vote gold.
+- The Phase-12B study owner accepts only `mechanical_test_only` in-memory bundles.
+  Fixed complete-group and group-nested-session draws retain a unit with all its
+  rater labels and are reused across reported metrics. Manifest gate rehearsal
+  freezes alpha `>=0.67`, missingness `<=0.15`, completion `>=0.80`, minimum three
+  raters and zero fabrication/privacy/replay/external/runtime failures, but output
+  always states `human_evidence_available=false`,
+  `pilot_advancement_authorized=false` and `human_study_executed=false`.
+- Phase-12 aggregate output must be canonical, SHA-256 checksummed,
+  exact-schema/self-consistency validating and free
+  of unit/group/session/annotator tokens, text, URLs, prompts, replies, free text
+  and per-label traces. Optional output uses symlink-safe same-directory `0600`
+  atomic replacement. The CLI is disabled and even `--execute` returns
+  `human_study_not_authorized` before every input or output probe. No tracked
+  human result artifact may be created before separate ethics and opt-in authority.
+  The replay digest is unkeyed and cannot authenticate provenance by itself;
+  future tracked human evidence must bind the complete result hash in an
+  independent committed or controlled record.
 
 ### 4. Validation & Error Matrix
 
@@ -814,6 +848,17 @@ CLI:
   authorized/bypass/Phase-10/normative/external/runtime counts. It must reconstruct
   `FinalStudyRun` for self-check and use probe/evaluator spies to prove no final
   input access or evaluator call. It must never call the evaluator or tracked CLI.
+- `tests/test_human_participation_annotation.py` must cover exact enums/types,
+  opaque tokens, insufficient-context versus midpoint, self-report isolation,
+  duplicates/minimum raters, group/session/partition isolation, qualification
+  and exclusion audit, known ordinal agreement/QWK examples, typed N/A and the
+  absence of majority gold.
+- `tests/test_human_participation_annotation_study.py` must cover deterministic
+  complete-group/nested-session bootstrap, atomic unit+rater preservation,
+  percentile/typed N/A, fixed gate rehearsal without human-evidence claims,
+  canonical signature and forged-run rejection, aggregate privacy, `0600`
+  output and symlink components, CLI pre-probe denial, inert imports, forbidden
+  dependencies and unchanged Phase-11 aggregate evidence.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

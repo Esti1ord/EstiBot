@@ -42,6 +42,8 @@ qq-hermes/
 │   ├── participation_risk_construct.py # pure Phase-11 structural-hazard contracts
 │   ├── participation_risk_construct_study.py # allowlisted Phase-11 R0-R6 study
 │   ├── participation_risk_construct_final_study.py # hash-gated Phase-11 final evaluator
+│   ├── human_participation_annotation.py # Phase-12 offline ontology/contracts/metrics
+│   ├── human_participation_annotation_study.py # mechanical-only aggregate rehearsal
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
@@ -253,6 +255,24 @@ versioned previous tracked artifact/config contract.
   Read-only result regression may load only that aggregate artifact and must not
   rerun the evaluator or probe the final input. This remains construct-mechanics
   evidence, not human-harm, probability, real-group or runtime evidence.
+- `human_participation_annotation.py` is the standard-library-only Phase-12
+  external-rating boundary. It owns exact ontology enums, randomized opaque-token
+  validation, immutable external annotations, a `not_collected`-only participant
+  self-report placeholder, complete-group/session/partition isolation,
+  qualification and preregistered-exclusion audit, ordinal observed agreement,
+  Krippendorff ordinal alpha, pairwise quadratic-weighted-kappa summaries,
+  distribution/missingness/disagreement metrics and typed N/A. It owns no
+  stimulus text, consent record, identity map, majority gold or runtime action.
+- `human_participation_annotation_study.py` accepts only invented
+  `mechanical_test_only` bundles through a pure in-memory API. It resamples whole
+  groups and nested sessions while keeping every unit with all rater labels,
+  reuses fixed draws across metrics, emits only canonical SHA-256 checksummed aggregate
+  results and optionally writes by private `0600` atomic replacement. The CLI is
+  inert by default and rejects `--execute` with `human_study_not_authorized`
+  before any input/output probe. It must not gain a human-study loader until a
+  separate ethics/opt-in authorization task freezes controlled external storage.
+  The unkeyed replay digest is an integrity check, not source authentication;
+  future tracked human evidence must pin the complete result hash externally.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.

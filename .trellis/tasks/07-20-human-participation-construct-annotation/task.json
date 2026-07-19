@@ -3,7 +3,7 @@
   "name": "human-participation-construct-annotation",
   "title": "Human participation construct annotation protocol",
   "description": "Freeze an independent human annotation ontology for group-chat participation structure, then implement privacy-minimized offline schemas, agreement metrics and aggregate-only validation tooling without collecting real data.",
-  "status": "planning",
+  "status": "in_progress",
   "dev_type": "research",
   "scope": "Offline Phase-12 annotation protocol, immutable label schemas, agreement metrics and invented mechanical tests only; no real chat, recruitment, human labels, runtime or external calls.",
   "package": "backend",
@@ -23,9 +23,18 @@
   "relatedFiles": [
     ".trellis/tasks/07-20-human-participation-construct-annotation/prd.md",
     ".trellis/tasks/07-20-human-participation-construct-annotation/research/phase-12a-human-annotation-protocol-design.md",
+    ".trellis/tasks/07-20-human-participation-construct-annotation/research/phase-12b-offline-annotation-tooling-implementation.md",
     ".trellis/tasks/archive/2026-07/07-19-participation-risk-construct-observability/research/phase-11h-completion-audit.md",
     ".trellis/tasks/archive/2026-07/07-19-participation-risk-construct-observability/research/phase-11-paper-innovation-candidate.md",
-    "docs/calibrated-group-chat-participation-research-protocol.md"
+    "docs/calibrated-group-chat-participation-research-protocol.md",
+    "qq_hermes_bridge/human_participation_annotation.py",
+    "qq_hermes_bridge/human_participation_annotation_study.py",
+    "tests/test_human_participation_annotation.py",
+    "tests/test_human_participation_annotation_study.py",
+    "README.md",
+    "docs/codegraph.md",
+    ".trellis/spec/backend/directory-structure.md",
+    ".trellis/spec/backend/quality-guidelines.md"
   ],
   "notes": "Phase-11 synthetic construct mechanics passed and is archived. Phase-12 must not use its axes or outputs as human gold labels. This task only prepares offline annotation protocol/tooling; real recruitment and data require separate explicit ethics and opt-in authority.",
   "meta": {
@@ -34,6 +43,11 @@
     "real_data_collection_authorized": false,
     "human_annotation_executed": false,
     "runtime_integration": false,
-    "phase12a_protocol_freeze_commit": "04368229c2bc9b8aa4cc718b890bc4eec3659f37"
+    "phase12a_protocol_freeze_commit": "04368229c2bc9b8aa4cc718b890bc4eec3659f37",
+    "phase12b_offline_tooling_implemented": true,
+    "phase12b_mechanical_tests_only": true,
+    "phase12b_tracked_human_result_artifact": false,
+    "phase12b_human_study_cli_authorized": false,
+    "phase12b_implementation_commit": null
   }
 }
