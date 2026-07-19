@@ -25,6 +25,6 @@
     "qq_hermes_bridge/participation_eval.py",
     "docs/paper-innovation-social-role-participation.md"
   ],
-  "notes": "Phase-09 is archived. This task starts with a schema-v5 benchmark freeze before any probability-model fitting or final output.",
+  "notes": "Phase-09 is archived. Phase-10A starts with four separately hashed schema-v5 partitions; train, calibration-fit, selection and final remain group/template isolated before any model output.",
   "meta": {}
 }
