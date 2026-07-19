@@ -30,7 +30,8 @@
 - `qq_hermes_bridge/participation.py` — pure candidate eligibility, A0–A5
   feature snapshots, frozen baselines and deterministic ablation arms.
 - `qq_hermes_bridge/participation_eval.py` — strict aggregate-only evaluator for
-  the tracked synthetic participation fixture.
+  the tracked synthetic participation fixtures, including schema-v5 structural
+  validation with a fixed unopened result and no arm execution.
 - `qq_hermes_bridge/participation_role_study.py` — fixed-threshold paired A4/A5
   role challenge.
 - `qq_hermes_bridge/participation_factorial_study.py` — fixed-threshold 2×2
@@ -48,8 +49,12 @@
   train/calibration-only six-condition selection. Its byte-prefix loader stops
   before the Phase-08 held-out cases and fails on held-out assignments/candidates.
 - `qq_hermes_bridge/participation_final_study.py` — preregistered schema-v4 hash,
-  manifest, six-condition, gate and clustered-interval evaluator. Phase-09B tests
-  exercise only pre-decision hash failures and internal synthetic units.
+  manifest, six-condition, gate and clustered-interval evaluator. Its Phase-09C
+  result is now immutable read-only evidence.
+- `qq_hermes_bridge/participation_probability_fixture.py` — deterministic,
+  standard-library-only generation and byte verification for the four schema-v5
+  probability partitions and their frozen manifest. Phase-10A executes no model,
+  calibrator, condition, probability output or participation decision.
 - Phase-08B found the rejection pattern at `15/15` in train, calibration and
   held-out test, while the observer pattern was `0/15` because A4 was already
   silent. Calibration failed observer/recall/coverage; held-out failed observer/
@@ -73,6 +78,17 @@
   `42d48d2a14a0fb6e468ec5102957c7f1187a4a96d27d84826519bc608a1a9991`.
   This is synthetic final evidence only, not runtime, real-group, probability or
   human-preference evidence. The opened final artifact is now read-only forever.
+- Phase-10A froze 900 new invented cases before any probability model output:
+  train `300/10 groups/30 sessions`, calibration-fit `150/5/15`, selection
+  `150/5/15`, and untouched final `300/10/30`. The partition SHA-256 values are
+  `171caf814aacb401f50449ffdda453d5e2a49e39f286987195d31ba29e4b295b`,
+  `ab841f25bcb41272a399b2429e29ef74097063ad100c3bfd447db5073ef83214`,
+  `0d6c443a08363987abd5abed82d4879ef4fe61e4fecb09996c3663315cc5c090`,
+  and `ce411edb22b53a1fbbef5060ec682520b0c11c49606703568bbe628c0c44110c`;
+  the manifest SHA-256 is
+  `704c42b109022723c3267d2d4f965fed57bffe4d681d5639678f340615cb8029`.
+  Authoring tests forbid fit/predict/calibrate, `participation.decide()`, and
+  schema-v4 final modules/artifacts. No probability or model result exists yet.
 - Detailed implementation records live as separate documents under the active
   Trellis research task. The runtime currently does not import this research
   lane, and no real-message capture or challenger sending is enabled.

@@ -2,11 +2,12 @@
 
 > 依托系统：qq-hermes
 > 文档用途：为后续论文选题、预注册、实验设计和写作保留可复用材料
-> 当前证据阶段：离线确定性原型 + Phase-09B calibration 通过 + 180 条 untouched final 已盲开并通过
+> 当前证据阶段：Phase-09 synthetic final 已通过 + Phase-10A schema-v5 四分区概率基准已冻结
 > 整理日期：2026-07-19
-> 最新结果状态：Phase-09C schema-v4 synthetic final 的 13 项门禁全部通过；尚无运行时、真实群或概率证据
+> 最新结果状态：Phase-10A 只完成 900 条结构/隔离/哈希冻结；尚无概率模型、概率输出、运行时或真实群证据
 > 当前实现锚点：`dbb980bad09f76df874edbfa8c573b8a2da19aa6`
 > Phase-09C 结果证据锚点：`b582f02bcbe9eb4f5c5c13325443e0043849f842`
+> Phase-10 预注册锚点：`9233de59ee682cb932e5f3191382f48d82a4d341`
 
 ### 当前证据指纹
 
@@ -19,13 +20,19 @@
 | Phase-09B aggregate result SHA-256 | `0255daf1b7644710d423e6fb25a4a8e1583bcedd4547cbb7fd7969ac3af4bf17` |
 | Phase-09A untouched-final dataset SHA-256 | `1ba50462125af04684b4e24c4577447c82574e0bc8bbe99eeb734320344b2253` |
 | Phase-09A untouched-final manifest SHA-256 | `2a4ee3f4e599425689656aca08d2492343a3bf065faa95d04a17f68a0414200c` |
+| Phase-10A train SHA-256 | `171caf814aacb401f50449ffdda453d5e2a49e39f286987195d31ba29e4b295b` |
+| Phase-10A calibration-fit SHA-256 | `ab841f25bcb41272a399b2429e29ef74097063ad100c3bfd447db5073ef83214` |
+| Phase-10A selection SHA-256 | `0d6c443a08363987abd5abed82d4879ef4fe61e4fecb09996c3663315cc5c090` |
+| Phase-10A untouched-final SHA-256 | `ce411edb22b53a1fbbef5060ec682520b0c11c49606703568bbe628c0c44110c` |
+| Phase-10A manifest SHA-256 | `704c42b109022723c3267d2d4f965fed57bffe4d681d5639678f340615cb8029` |
 | 固定参与阈值 | `16` |
 | 当前运行时部署 | 无 |
 
 这些指纹用于确认“论文所述结果”与“实际运行过的代码和数据”属于同一证据版本。
-Phase-09C 首次盲开后，应在本文档新增独立结果节，而不能覆盖或回写上述 Phase-09B
-选择证据。当前仍不得把 calibration 通过写成 untouched final 通过，也不得据此声称
-真实群聊有效、跨群泛化、概率已校准或用户偏好已经得到验证。
+Phase-09C 的已打开 schema-v4 证据现在只能只读复现，不能为 Phase-10 选择概率特征、
+模型形式、校准方法、阈值、gate、标签或新 fixture。Phase-10A 的五个新哈希只证明
+四分区结构已经冻结，不能据此声称真实群聊有效、跨群泛化、概率已校准或用户偏好
+已经得到验证。
 
 ## 0. 文档定位
 
@@ -1026,22 +1033,26 @@ role 层则存在明显的 split/措辞敏感性。下一步不应继续把二�
 | 材料 | 用途 |
 |---|---|
 | `qq_hermes_bridge/participation.py` | A0-A5 特征、角色解析和确定性决策 |
-| `qq_hermes_bridge/participation_eval.py` | Schema-v1/v2/v3 聚合评估 |
+| `qq_hermes_bridge/participation_eval.py` | Schema-v1/v2/v3 聚合评估与 schema-v4/v5 固定未打开结果 |
 | `qq_hermes_bridge/participation_study.py` | 阈值校准、留出测试和聚类区间 |
 | `qq_hermes_bridge/participation_role_study.py` | 固定阈值 A4/A5 角色研究 |
 | `qq_hermes_bridge/participation_factorial_study.py` | role × recent-rejection 2×2 因子归因 |
 | `qq_hermes_bridge/participation_expanded_fixture.py` | 270 条扩展挑战的确定性生成与字节校验 |
 | `qq_hermes_bridge/participation_expanded_study.py` | 冻结扩展挑战、因子模式、family 行为和聚类评估 |
+| `qq_hermes_bridge/participation_probability_fixture.py` | 900 条 schema-v5 四分区基准与 manifest 的确定性生成/校验 |
 | `tests/fixtures/participation_social_role_challenge.json` | 30 条 Schema-v2 合成挑战 |
 | `tests/fixtures/participation_social_role_assignments.json` | 哈希固定的群/session 划分 |
 | `tests/fixtures/participation_social_role_factorial_assignments.json` | 固定四条件和五对比的因子 manifest |
 | `tests/fixtures/participation_expanded_rejection_challenge.json` | 270 条 Schema-v3 冻结挑战 |
 | `tests/fixtures/participation_expanded_rejection_assignments.json` | 三 split、群/session/family 和门禁 manifest |
+| `tests/fixtures/participation_probability_{train,calibration_fit,selection,final}.json` | 四个完整群隔离的 schema-v5 分区 |
+| `tests/fixtures/participation_probability_manifest.json` | Phase-10A 条件、指标、网格、隔离和 assignment 冻结 |
 | `tests/test_participation_module.py` | A5 角色和门禁测试 |
 | `tests/test_participation_role_study.py` | 配对指标、泄漏、隐私和 bootstrap 测试 |
 | `tests/test_participation_factorial_study.py` | 因子归因、parity、聚类区间和隐私测试 |
 | `tests/test_participation_expanded_fixture.py` | 冻结结构、哈希、隔离和禁止策略调用测试 |
 | `tests/test_participation_expanded_study.py` | 盲开指标、失败门禁、隐私和旧研究 parity 测试 |
+| `tests/test_participation_probability_fixture.py` | 五哈希、四分区、90 session、风险矩阵、隔离和禁止依赖测试 |
 | `docs/codegraph.md` | 离线参与研究拓扑 |
 | `docs/main-delta-31cc126-to-3025017.md` | 当前改进和指标审计 |
 | Phase-06/07/08 Trellis 研究记录 | 实施决策、冻结协议、结果、限制和回滚点 |
@@ -1582,3 +1593,59 @@ Canonical aggregate hash 为：
 支持生产部署、真实群 prevalence、人类偏好、统计显著性或 calibrated probability
 主张。Final 已永久打开，今后不能再用于规则、权重、阈值、标签或模型选择，也不能
 通过修改 frozen artifact 把结果“修好”。
+
+## 34. Phase-10A 概率基准四分区冻结（2026-07-19）
+
+Phase-10A 没有从 Phase-09C 已打开的 schema-v4 final 读取特征选择或条件输出，也没有
+拟合任何概率模型。其目标仅是在模型存在之前冻结一个新的 calibration-mechanics
+artifact，使 train、calibration-fit、selection 和 untouched final 的职责在字节层面分离。
+
+### 34.1 数据结构与隔离
+
+新 schema-v5 基准包含 900 条虚构案例、30 个合成群和 90 个全局唯一嵌套 session：
+
+| Partition | Cases | Groups | Sessions | Speak/Silence/Ambiguous |
+|---|---:|---:|---:|---:|
+| train | 300 | 10 | 30 | 100/100/100 |
+| calibration-fit | 150 | 5 | 15 | 50/50/50 |
+| selection | 150 | 5 | 15 | 50/50/50 |
+| untouched final | 300 | 10 | 30 | 100/100/100 |
+
+每群固定 30 条、每类标签 10 条，并覆盖 15 个高层 family、每 family 两条。闭式
+risk/session 排布保证每群 12 条 high-risk、每类标签 4 条 high-risk、每 session 4 条
+high-risk；session 行 × speak/silence/ambiguous 列的 high-risk 矩阵固定为
+`[[2,1,1],[1,2,1],[1,1,2]]`，因此每个 session-label cell 同时包含 high/low，且同一
+family 的两例不会进入同一 session。
+
+四分区使用不同的 wording/structure template bank，而不是只更换 ID 或前缀。
+Semantic fingerprint 只覆盖规范化 recent/current 输入窗口和允许的 bounded state，明确
+排除 gold decision、risk、stratum、assignment、partition、case/category 和 template ID。
+Group、session、template、wording、speaker variant 和输入语义 fingerprint 均跨分区不相交。
+
+### 34.2 冻结哈希
+
+```text
+train            171caf814aacb401f50449ffdda453d5e2a49e39f286987195d31ba29e4b295b
+calibration-fit  ab841f25bcb41272a399b2429e29ef74097063ad100c3bfd447db5073ef83214
+selection        0d6c443a08363987abd5abed82d4879ef4fe61e4fecb09996c3663315cc5c090
+final            ce411edb22b53a1fbbef5060ec682520b0c11c49606703568bbe628c0c44110c
+manifest         704c42b109022723c3267d2d4f965fed57bffe4d681d5639678f340615cb8029
+```
+
+Manifest 同时预注册未来八个条件、六个对比、概率契约、校准 bins、Brier/NLL/ECE 等
+定义、cluster bootstrap seeds、优化/正则化 grid、action grid、selection gates 和 final
+gates。但预注册不等于已经执行；这些字段在 Phase-10A 只是未来实验条件。
+
+### 34.3 Authoring 禁止边界与当前结论
+
+生成器只使用 Python 标准库，不导入 runtime、model、search、participation policy 或
+schema-v4 final owner。静态和动态测试禁止 `participation.decide()`、fit、predict、
+calibrate、任何候选条件输出，以及 schema-v4 final 模块/产物访问。Schema-v5 通用
+evaluator 只验证精确 150/300 条分区并返回固定
+`schema:probability_final_unopened`，不会遍历 arm。
+
+因此 Phase-10A 的可主张结果只有：新四分区 fixture 和 manifest 的结构、隔离、隐私、
+确定性字节与五个 SHA-256 已冻结。当前模型系数、normalization、calibrator、selected
+parameter artifact、阈值、条件指标和概率输出均不存在，概率输出计数为零。Phase-10B
+只能在 Phase-10A 单独提交后开始，并且 train/calibration-fit/selection 代码必须在打开
+final 文件字节之前完成选择与提交。

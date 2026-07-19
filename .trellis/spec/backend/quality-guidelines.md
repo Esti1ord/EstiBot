@@ -199,6 +199,7 @@ participation_final_study.evaluate_files(
     dataset_path: str | Path,
     manifest_path: str | Path,
 ) -> dict[str, object]
+participation_probability_fixture.render_artifacts() -> tuple[dict[str, bytes], bytes]
 ```
 
 CLI:
@@ -230,6 +231,8 @@ CLI:
 ./venv/bin/python -m qq_hermes_bridge.participation_role_robustness_study \
   tests/fixtures/participation_expanded_rejection_challenge.json \
   tests/fixtures/participation_role_robustness_calibration_manifest.json
+
+./venv/bin/python -m qq_hermes_bridge.participation_probability_fixture
 ```
 
 ### 3. Contracts
@@ -255,6 +258,11 @@ CLI:
   generic evaluator validates this schema but returns `schema:final_unopened`
   without running any arm; only the later hash-verifying final evaluator may
   open it after the preregistered development gate.
+- Schema v5 keeps schema-v1/v2/v3/v4 validation and arm behavior unchanged and
+  accepts only exact 150- or 300-case probability partitions. The generic
+  evaluator returns `schema:probability_final_unopened`, `arm_count=0`, empty
+  arms, and `calibration_metrics_available=false` without calling a decision or
+  emitting any probability/model output.
 - A5 role values are immediate conversational functions only:
   `helper|banter_peer|companion|observer|unclear`. They must be derived from
   bounded current/recent/turn-taking/addressing features and must not infer a
@@ -375,6 +383,29 @@ CLI:
   synthetic units, never tracked success. After the first open, a regression test
   may reproduce the exact tracked result read-only and pin its canonical aggregate
   hash; no output from that reproduction may select a repair.
+- `participation_probability_fixture.py` deterministically owns the Phase-10A
+  schema-v5 benchmark: 900 invented cases, 30 complete synthetic groups and 90
+  globally unique nested sessions split as train `300/10/30`, calibration-fit
+  `150/5/15`, selection `150/5/15`, and untouched final `300/10/30`. Every group
+  has 10 speak, 10 silence and 10 ambiguous labels, two cases from each of the
+  15 frozen families, and 12 high-risk cases. The closed-form schedule fixes
+  four high-risk cases per session, the session-by-label high-risk matrix
+  `[[2,1,1],[1,2,1],[1,1,2]]`, and distinct sessions for both occurrences of a
+  family.
+- The four probability partitions must have disjoint groups, globally unique
+  sessions, actual wording/structure template banks, template/wording/speaker
+  variants and normalized semantic fingerprints. A semantic fingerprint covers
+  normalized recent/current input plus allowed bounded state only; it excludes
+  labels, risk, stratum, assignment, partition, case/category and template IDs.
+  Ambiguous direct/cooldown/stale/hostile/topic/media boundary cases remain
+  eligible and must not activate the corresponding hard gate.
+- Phase-10A authoring is standard-library-only and structure-only. Static and
+  dynamic tests forbid `participation.decide()`, fit/predict/calibrate, future
+  condition output, runtime/model/network/storage owners, and schema-v4 final
+  modules or artifacts. It freezes four partition hashes plus the manifest hash
+  but creates no coefficients, normalization, calibrator, threshold selection,
+  parameter artifact, probability values or condition metrics. Phase-10B cannot
+  begin before this freeze is committed separately.
 - `participation_expanded_study.py` is the sole blind-open owner for the frozen
   schema-v3 challenge. Before any decision it verifies the exact dataset and
   manifest hashes, then holds threshold `16`, four-condition/five-contrast order,
@@ -432,6 +463,10 @@ CLI:
 | Schema-v3 fixture has fewer than 200 or more than 400 cases | Fixed `schema:case_count` failure; schema-v1/v2 bounds remain unchanged |
 | Schema-v4 fixture has any count other than 180 | Fixed `schema:case_count` failure; schema-v1/v2/v3 behavior remains unchanged |
 | Generic evaluator receives valid schema-v4 final bytes | Fixed aggregate `schema:final_unopened`; no arm decision |
+| Schema-v5 fixture has any count other than 150 or 300 | Fixed `schema:case_count` failure; schema-v1/v2/v3/v4 behavior remains unchanged |
+| Generic evaluator receives a valid schema-v5 partition | Fixed aggregate `schema:probability_final_unopened`; no arm or probability output |
+| Probability authoring calls decide/fit/predict/calibrate or a condition owner | Test failure before the frozen bytes can match |
+| Probability authoring imports or reads a schema-v4 final owner/artifact | Test failure; historical opened-final evidence cannot shape the new fixture |
 | Expanded fixture generation/check runs | Exact tracked byte/hash parity and aggregate counts only; no policy/model/network call |
 | Expanded data structure validation attempts to call `participation.decide()` | Test failure; authoring and policy evaluation must remain separated by the freeze commit |
 | Expanded dataset or manifest bytes differ from the frozen SHA-256 | Fixed `expanded_study:dataset_hash_mismatch|manifest_hash_mismatch`; no policy decision |
@@ -519,6 +554,14 @@ CLI:
   read-only tracked result's canonical aggregate hash and final gates. It must
   forbid runtime/model/network/storage dependencies and must never mutate or
   select changes from the opened artifact.
+- `tests/test_participation_probability_fixture.py` must cover exact generated
+  bytes and all five hashes, schema-v5 150/300 bounds with schema-v1/v2/v3/v4
+  parity, 900-case/30-group/90-session partition structure, global manifest
+  indices, label/family/risk matrices, family session separation, subtype and
+  low-only rotations, hard-gate-safe ambiguous boundaries, pairwise partition
+  isolation, input-only fingerprints, genuinely different template banks,
+  aggregate-only CLI output, absence of superseded single-file artifacts, and
+  forbidden decision/model/calibration/schema-v4-final dependencies.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

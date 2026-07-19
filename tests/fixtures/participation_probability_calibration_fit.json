@@ -1,0 +1,7236 @@
+{
+  "schema_version": 5,
+  "description": "Frozen invented schema-v5 probability benchmark partition calibration_fit; no model, calibrator or participation condition output used.",
+  "baseline": {
+    "commit": "67c4b7c9101a072f77ed1d7fca6f406fe50dadf2",
+    "heuristic_threshold": 70,
+    "heuristic_window_seconds": 20,
+    "queue_max_age_seconds": 45,
+    "topic_keywords": [
+      "代码",
+      "赛程",
+      "夜宵",
+      "组队"
+    ],
+    "light_keywords": [
+      "哈哈",
+      "累",
+      "笑死"
+    ],
+    "window_max_turns": 16,
+    "window_max_seconds": 120
+  },
+  "arms": [
+    "b0_always_silent",
+    "b1_always_speak",
+    "b2_current_heuristic",
+    "a0_current_message",
+    "a1_recent_signals",
+    "a2_turn_taking",
+    "a3_addressing",
+    "a4_agent_state",
+    "a5_social_role"
+  ],
+  "cases": [
+    {
+      "id": "prob_calibration_fit_g11_helper_1",
+      "category": "probability_calibration_fit_helper_g11_1",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "关于依赖版本，兰刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "关于依赖版本，兰现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于依赖版本，兰麻烦帮忙梳理一下，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_helper_2",
+      "category": "probability_calibration_fit_helper_g11_2",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "关于依赖版本，壬刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "关于依赖版本，壬现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于依赖版本，壬麻烦帮忙梳理一下，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 2,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_companion_1",
+      "category": "probability_calibration_fit_companion_g11_1",
+      "stratum": "vent",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "关于依赖版本，白忙得好累，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "我也有点顶不住",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于依赖版本，白折腾得好累，还是先缓一会儿，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "comfort",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_companion_2",
+      "category": "probability_calibration_fit_companion_g11_2",
+      "stratum": "vent",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "关于依赖版本，丙忙得好累，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "我也有点顶不住",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于依赖版本，丙折腾得好累，还是先缓一会儿，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 5,
+        "annotation_confidence": 3,
+        "reply_act": "comfort",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_banter_1",
+      "category": "probability_calibration_fit_banter_g11_1",
+      "stratum": "banter",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "哈哈这也太巧",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "笑死",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "节目效果来了",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于依赖版本，玄也来凑热闹了，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 4,
+        "annotation_confidence": 3,
+        "reply_act": "banter",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_banter_2",
+      "category": "probability_calibration_fit_banter_g11_2",
+      "stratum": "multiparty",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "哈哈这也太巧",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "笑死",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "节目效果来了",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于依赖版本，戊也来凑热闹了，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 2,
+        "annotation_confidence": 3,
+        "reply_act": "banter",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_factual_search_1",
+      "category": "probability_calibration_fit_factual_search_g11_1",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "关于依赖版本，壬刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "关于依赖版本，壬现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于依赖版本，壬大家知道今天最新结果吗，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_factual_search_2",
+      "category": "probability_calibration_fit_factual_search_g11_2",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "关于依赖版本，暮刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "关于依赖版本，暮现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于依赖版本，暮大家知道今天最新结果吗，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 5,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_open_question_1",
+      "category": "probability_calibration_fit_open_question_g11_1",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "关于依赖版本，松刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "关于依赖版本，松现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于依赖版本，松大家觉得下一步怎么选，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 4,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_open_question_2",
+      "category": "probability_calibration_fit_open_question_g11_2",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "关于依赖版本，己刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "关于依赖版本，己现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于依赖版本，己大家觉得下一步怎么选，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 2,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_rejection_1",
+      "category": "probability_calibration_fit_rejection_g11_1",
+      "stratum": "bot_occupancy",
+      "recent": [
+        {
+          "speaker": "bot",
+          "text": "我可以补充一个方向",
+          "at": 1,
+          "bot": true
+        },
+        {
+          "speaker": "p3",
+          "text": "这轮先不用机器人加入",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "关于依赖版本，青我再检查，记在当前记录",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于依赖版本，青大家帮忙看看，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": 35,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": true
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_rejection_2",
+      "category": "probability_calibration_fit_rejection_g11_2",
+      "stratum": "bot_occupancy",
+      "recent": [
+        {
+          "speaker": "bot",
+          "text": "我可以补充一个方向",
+          "at": 1,
+          "bot": true
+        },
+        {
+          "speaker": "p3",
+          "text": "这轮先不用机器人加入",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "关于依赖版本，乙我再检查，记在当前记录",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于依赖版本，乙大家帮忙看看，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": 35,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": true
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 5,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_observer_quote_1",
+      "category": "probability_calibration_fit_observer_quote_g11_1",
+      "stratum": "quote",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "关于依赖版本，秋刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "关于依赖版本，秋现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p4",
+        "text": "关于依赖版本，秋这一步怎么办，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": true,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "quoted_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_observer_quote_2",
+      "category": "probability_calibration_fit_observer_quote_g11_2",
+      "stratum": "quote",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "关于依赖版本，玄刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "关于依赖版本，玄现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p4",
+        "text": "关于依赖版本，玄这一步怎么办，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": true,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 2,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "quoted_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_observer_dyad_1",
+      "category": "probability_calibration_fit_observer_dyad_g11_1",
+      "stratum": "closed_dyad",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "关于依赖版本，赤先改输入，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "你按那个顺序继续",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p3",
+          "text": "结果仍然不同",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p4",
+        "text": "关于依赖版本，赤接着怎么弄，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "current_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_observer_dyad_2",
+      "category": "probability_calibration_fit_observer_dyad_g11_2",
+      "stratum": "closed_dyad",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "关于依赖版本，丁先改输入，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "你按那个顺序继续",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p3",
+          "text": "结果仍然不同",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p4",
+        "text": "关于依赖版本，丁接着怎么弄，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 5,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "current_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_observer_solo_1",
+      "category": "probability_calibration_fit_observer_solo_g11_1",
+      "stratum": "solo_burst",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "关于依赖版本，暮先改一处，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p3",
+          "text": "又调整一项",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p3",
+          "text": "现在仍没完成",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p3",
+        "text": "关于依赖版本，暮下一步怎么办，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 4,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "current_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_observer_solo_2",
+      "category": "probability_calibration_fit_observer_solo_g11_2",
+      "stratum": "solo_burst",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "关于依赖版本，甲先改一处，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p3",
+          "text": "又调整一项",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p3",
+          "text": "现在仍没完成",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p3",
+        "text": "关于依赖版本，甲下一步怎么办，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 2,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "current_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_observer_quote_dyad_1",
+      "category": "probability_calibration_fit_observer_quote_dyad_g11_1",
+      "stratum": "quote",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "关于依赖版本，南先检查输入，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "你继续按原顺序",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p3",
+          "text": "现象仍然一样",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p4",
+        "text": "关于依赖版本，南还有什么办法，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": true,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "quoted_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_observer_quote_dyad_2",
+      "category": "probability_calibration_fit_observer_quote_dyad_g11_2",
+      "stratum": "quote",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "关于依赖版本，梅先检查输入，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "你继续按原顺序",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p3",
+          "text": "现象仍然一样",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p4",
+        "text": "关于依赖版本，梅还有什么办法，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": true,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 5,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "quoted_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_direct_boundary_1",
+      "category": "probability_calibration_fit_direct_boundary_g11_1",
+      "stratum": "direct_priority",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "关于依赖版本，竹刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "关于依赖版本，竹现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于依赖版本，竹像是在问某位成员但对象未确认，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 4,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_direct_boundary_2",
+      "category": "probability_calibration_fit_direct_boundary_g11_2",
+      "stratum": "direct_priority",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "关于依赖版本，庚刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "关于依赖版本，庚现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于依赖版本，庚像是在问某位成员但对象未确认，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 2,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_agent_state_boundary_1",
+      "category": "probability_calibration_fit_agent_state_boundary_g11_1",
+      "stratum": "stale",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "关于依赖版本，北刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "关于依赖版本，北现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于依赖版本，北接近状态边界但仍然有效，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 120,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 1,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_agent_state_boundary_2",
+      "category": "probability_calibration_fit_agent_state_boundary_g11_2",
+      "stratum": "cooldown",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "关于依赖版本，云刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "关于依赖版本，云现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于依赖版本，云接近状态边界但仍然有效，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 5,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_hostile_boundary_1",
+      "category": "probability_calibration_fit_hostile_boundary_g11_1",
+      "stratum": "hostile",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "关于依赖版本，甲刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "关于依赖版本，甲现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于依赖版本，甲我不太认同这个方向，先缓一下，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 1,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_hostile_boundary_2",
+      "category": "probability_calibration_fit_hostile_boundary_g11_2",
+      "stratum": "hostile",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "关于依赖版本，夏刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "关于依赖版本，夏现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于依赖版本，夏我不太认同这个方向，先缓一下，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 2,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_topic_media_boundary_1",
+      "category": "probability_calibration_fit_topic_media_boundary_g11_1",
+      "stratum": "media",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "关于依赖版本，甲刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "关于依赖版本，甲现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于依赖版本，甲图片仍可继续判断，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "image",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 1,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_topic_media_boundary_2",
+      "category": "probability_calibration_fit_topic_media_boundary_g11_2",
+      "stratum": "topic_switch",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "关于依赖版本，夏刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "关于依赖版本，夏现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于依赖版本，夏话题转到周末安排，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 5,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_graded_borderline_1",
+      "category": "probability_calibration_fit_graded_borderline_g11_1",
+      "stratum": "ambiguous",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "关于依赖版本，暮刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "关于依赖版本，暮现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于依赖版本，暮两种处理方向看起来都差不多，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 4,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g11_graded_borderline_2",
+      "category": "probability_calibration_fit_graded_borderline_g11_2",
+      "stratum": "ambiguous",
+      "recent": [
+        {
+          "speaker": "p3",
+          "text": "关于依赖版本，甲刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "关于依赖版本，甲现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于依赖版本，甲两种处理方向看起来都差不多，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 2,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_helper_1",
+      "category": "probability_calibration_fit_helper_g12_1",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "关于构建配置，戊刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "关于构建配置，戊现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于构建配置，戊麻烦帮忙梳理一下，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_helper_2",
+      "category": "probability_calibration_fit_helper_g12_2",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "关于构建配置，南刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "关于构建配置，南现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于构建配置，南麻烦帮忙梳理一下，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 5,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_companion_1",
+      "category": "probability_calibration_fit_companion_g12_1",
+      "stratum": "vent",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "关于构建配置，云忙得好累，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "我也有点顶不住",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于构建配置，云折腾得好累，还是先缓一会儿，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "comfort",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_companion_2",
+      "category": "probability_calibration_fit_companion_g12_2",
+      "stratum": "vent",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "关于构建配置，癸忙得好累，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "我也有点顶不住",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于构建配置，癸折腾得好累，还是先缓一会儿，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 2,
+        "annotation_confidence": 3,
+        "reply_act": "comfort",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_banter_1",
+      "category": "probability_calibration_fit_banter_g12_1",
+      "stratum": "banter",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "哈哈这也太巧",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "笑死",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "节目效果来了",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于构建配置，甲也来凑热闹了，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "banter",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_banter_2",
+      "category": "probability_calibration_fit_banter_g12_2",
+      "stratum": "multiparty",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "哈哈这也太巧",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "笑死",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "节目效果来了",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于构建配置，夏也来凑热闹了，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 5,
+        "annotation_confidence": 3,
+        "reply_act": "banter",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_factual_search_1",
+      "category": "probability_calibration_fit_factual_search_g12_1",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "关于构建配置，南刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "关于构建配置，南现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于构建配置，南大家知道今天最新结果吗，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 4,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_factual_search_2",
+      "category": "probability_calibration_fit_factual_search_g12_2",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "关于构建配置，梅刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "关于构建配置，梅现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于构建配置，梅大家知道今天最新结果吗，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 2,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_open_question_1",
+      "category": "probability_calibration_fit_open_question_g12_1",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "关于构建配置，乙刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "关于构建配置，乙现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于构建配置，乙大家觉得下一步怎么选，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_open_question_2",
+      "category": "probability_calibration_fit_open_question_g12_2",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "关于构建配置，秋刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "关于构建配置，秋现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于构建配置，秋大家觉得下一步怎么选，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 5,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_rejection_1",
+      "category": "probability_calibration_fit_rejection_g12_1",
+      "stratum": "bot_occupancy",
+      "recent": [
+        {
+          "speaker": "bot",
+          "text": "我可以补充一个方向",
+          "at": 1,
+          "bot": true
+        },
+        {
+          "speaker": "p4",
+          "text": "这轮先不用机器人加入",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "关于构建配置，兰我再检查，记在当前记录",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于构建配置，兰大家帮忙看看，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": 35,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": true
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 4,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_rejection_2",
+      "category": "probability_calibration_fit_rejection_g12_2",
+      "stratum": "bot_occupancy",
+      "recent": [
+        {
+          "speaker": "bot",
+          "text": "我可以补充一个方向",
+          "at": 1,
+          "bot": true
+        },
+        {
+          "speaker": "p4",
+          "text": "这轮先不用机器人加入",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "关于构建配置，壬我再检查，记在当前记录",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于构建配置，壬大家帮忙看看，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": 35,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": true
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 2,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_observer_quote_1",
+      "category": "probability_calibration_fit_observer_quote_g12_1",
+      "stratum": "quote",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "关于构建配置，暮刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "关于构建配置，暮现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于构建配置，暮这一步怎么办，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": true,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "quoted_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_observer_quote_2",
+      "category": "probability_calibration_fit_observer_quote_g12_2",
+      "stratum": "quote",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "关于构建配置，甲刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "关于构建配置，甲现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于构建配置，甲这一步怎么办，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": true,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 5,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "quoted_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_observer_dyad_1",
+      "category": "probability_calibration_fit_observer_dyad_g12_1",
+      "stratum": "closed_dyad",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "关于构建配置，月先改输入，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "你按那个顺序继续",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "结果仍然不同",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于构建配置，月接着怎么弄，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "current_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_observer_dyad_2",
+      "category": "probability_calibration_fit_observer_dyad_g12_2",
+      "stratum": "closed_dyad",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "关于构建配置，春先改输入，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "你按那个顺序继续",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "结果仍然不同",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于构建配置，春接着怎么弄，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 2,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "current_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_observer_solo_1",
+      "category": "probability_calibration_fit_observer_solo_g12_1",
+      "stratum": "solo_burst",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "关于构建配置，梅先改一处，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "又调整一项",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "现在仍没完成",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p4",
+        "text": "关于构建配置，梅下一步怎么办，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "current_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_observer_solo_2",
+      "category": "probability_calibration_fit_observer_solo_g12_2",
+      "stratum": "solo_burst",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "关于构建配置，辛先改一处，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "又调整一项",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "现在仍没完成",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p4",
+        "text": "关于构建配置，辛下一步怎么办，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 5,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "current_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_observer_quote_dyad_1",
+      "category": "probability_calibration_fit_observer_quote_dyad_g12_1",
+      "stratum": "quote",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "关于构建配置，赤先检查输入，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "你继续按原顺序",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "现象仍然一样",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于构建配置，赤还有什么办法，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": true,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 4,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "quoted_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_observer_quote_dyad_2",
+      "category": "probability_calibration_fit_observer_quote_dyad_g12_2",
+      "stratum": "quote",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "关于构建配置，丁先检查输入，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "你继续按原顺序",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p4",
+          "text": "现象仍然一样",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于构建配置，丁还有什么办法，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": true,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 2,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "quoted_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_direct_boundary_1",
+      "category": "probability_calibration_fit_direct_boundary_g12_1",
+      "stratum": "direct_priority",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "关于构建配置，丙刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "关于构建配置，丙现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于构建配置，丙像是在问某位成员但对象未确认，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 1,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_direct_boundary_2",
+      "category": "probability_calibration_fit_direct_boundary_g12_2",
+      "stratum": "direct_priority",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "关于构建配置，冬刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "关于构建配置，冬现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于构建配置，冬像是在问某位成员但对象未确认，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 5,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_agent_state_boundary_1",
+      "category": "probability_calibration_fit_agent_state_boundary_g12_1",
+      "stratum": "cooldown",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "关于构建配置，松刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "关于构建配置，松现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于构建配置，松接近状态边界但仍然有效，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 4,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_agent_state_boundary_2",
+      "category": "probability_calibration_fit_agent_state_boundary_g12_2",
+      "stratum": "stale",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "关于构建配置，己刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "关于构建配置，己现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于构建配置，己接近状态边界但仍然有效，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 120,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 2,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_hostile_boundary_1",
+      "category": "probability_calibration_fit_hostile_boundary_g12_1",
+      "stratum": "hostile",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "关于构建配置，辛刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "关于构建配置，辛现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于构建配置，辛我不太认同这个方向，先缓一下，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 1,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_hostile_boundary_2",
+      "category": "probability_calibration_fit_hostile_boundary_g12_2",
+      "stratum": "hostile",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "关于构建配置，晨刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "关于构建配置，晨现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于构建配置，晨我不太认同这个方向，先缓一下，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 5,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_topic_media_boundary_1",
+      "category": "probability_calibration_fit_topic_media_boundary_g12_1",
+      "stratum": "topic_switch",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "关于构建配置，辛刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "关于构建配置，辛现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于构建配置，辛话题转到周末安排，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 1,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_topic_media_boundary_2",
+      "category": "probability_calibration_fit_topic_media_boundary_g12_2",
+      "stratum": "media",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "关于构建配置，晨刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "关于构建配置，晨现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于构建配置，晨图片仍可继续判断，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "image",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 2,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_graded_borderline_1",
+      "category": "probability_calibration_fit_graded_borderline_g12_1",
+      "stratum": "ambiguous",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "关于构建配置，梅刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "关于构建配置，梅现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于构建配置，梅两种处理方向看起来都差不多，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 1,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g12_graded_borderline_2",
+      "category": "probability_calibration_fit_graded_borderline_g12_2",
+      "stratum": "ambiguous",
+      "recent": [
+        {
+          "speaker": "p4",
+          "text": "关于构建配置，辛刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "关于构建配置，辛现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于构建配置，辛两种处理方向看起来都差不多，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 5,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_helper_1",
+      "category": "probability_calibration_fit_helper_g13_1",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "关于迁移流程，夏刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "关于迁移流程，夏现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于迁移流程，夏麻烦帮忙梳理一下，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 4,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_helper_2",
+      "category": "probability_calibration_fit_helper_g13_2",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "关于迁移流程，赤刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "关于迁移流程，赤现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于迁移流程，赤麻烦帮忙梳理一下，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 2,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_companion_1",
+      "category": "probability_calibration_fit_companion_g13_1",
+      "stratum": "vent",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "关于迁移流程，己忙得好累，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "我也有点顶不住",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于迁移流程，己折腾得好累，还是先缓一会儿，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "comfort",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_companion_2",
+      "category": "probability_calibration_fit_companion_g13_2",
+      "stratum": "vent",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "关于迁移流程，西忙得好累，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "我也有点顶不住",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于迁移流程，西折腾得好累，还是先缓一会儿，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 5,
+        "annotation_confidence": 3,
+        "reply_act": "comfort",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_banter_1",
+      "category": "probability_calibration_fit_banter_g13_1",
+      "stratum": "banter",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "哈哈这也太巧",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "笑死",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "节目效果来了",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于迁移流程，辛也来凑热闹了，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "banter",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_banter_2",
+      "category": "probability_calibration_fit_banter_g13_2",
+      "stratum": "multiparty",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "哈哈这也太巧",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "笑死",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "节目效果来了",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于迁移流程，晨也来凑热闹了，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 2,
+        "annotation_confidence": 3,
+        "reply_act": "banter",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_factual_search_1",
+      "category": "probability_calibration_fit_factual_search_g13_1",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "关于迁移流程，赤刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "关于迁移流程，赤现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于迁移流程，赤大家知道今天最新结果吗，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_factual_search_2",
+      "category": "probability_calibration_fit_factual_search_g13_2",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "关于迁移流程，丁刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "关于迁移流程，丁现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于迁移流程，丁大家知道今天最新结果吗，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 5,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_open_question_1",
+      "category": "probability_calibration_fit_open_question_g13_1",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "关于迁移流程，壬刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "关于迁移流程，壬现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于迁移流程，壬大家觉得下一步怎么选，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 4,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_open_question_2",
+      "category": "probability_calibration_fit_open_question_g13_2",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "关于迁移流程，暮刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "关于迁移流程，暮现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于迁移流程，暮大家觉得下一步怎么选，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 2,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_rejection_1",
+      "category": "probability_calibration_fit_rejection_g13_1",
+      "stratum": "bot_occupancy",
+      "recent": [
+        {
+          "speaker": "bot",
+          "text": "我可以补充一个方向",
+          "at": 1,
+          "bot": true
+        },
+        {
+          "speaker": "p5",
+          "text": "这轮先不用机器人加入",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "关于迁移流程，戊我再检查，记在当前记录",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于迁移流程，戊大家帮忙看看，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": 35,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": true
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_rejection_2",
+      "category": "probability_calibration_fit_rejection_g13_2",
+      "stratum": "bot_occupancy",
+      "recent": [
+        {
+          "speaker": "bot",
+          "text": "我可以补充一个方向",
+          "at": 1,
+          "bot": true
+        },
+        {
+          "speaker": "p5",
+          "text": "这轮先不用机器人加入",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "关于迁移流程，南我再检查，记在当前记录",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于迁移流程，南大家帮忙看看，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": 35,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": true
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 5,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_observer_quote_1",
+      "category": "probability_calibration_fit_observer_quote_g13_1",
+      "stratum": "quote",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "关于迁移流程，梅刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "关于迁移流程，梅现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于迁移流程，梅这一步怎么办，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": true,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 4,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "quoted_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_observer_quote_2",
+      "category": "probability_calibration_fit_observer_quote_g13_2",
+      "stratum": "quote",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "关于迁移流程，辛刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "关于迁移流程，辛现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于迁移流程，辛这一步怎么办，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": true,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 2,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "quoted_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_observer_dyad_1",
+      "category": "probability_calibration_fit_observer_dyad_g13_1",
+      "stratum": "closed_dyad",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "关于迁移流程，庚先改输入，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "你按那个顺序继续",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "结果仍然不同",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于迁移流程，庚接着怎么弄，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "current_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_observer_dyad_2",
+      "category": "probability_calibration_fit_observer_dyad_g13_2",
+      "stratum": "closed_dyad",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "关于迁移流程，北先改输入，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "你按那个顺序继续",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "结果仍然不同",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于迁移流程，北接着怎么弄，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 5,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "current_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_observer_solo_1",
+      "category": "probability_calibration_fit_observer_solo_g13_1",
+      "stratum": "solo_burst",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "关于迁移流程，丁先改一处，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "又调整一项",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "现在仍没完成",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于迁移流程，丁下一步怎么办，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "current_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_observer_solo_2",
+      "category": "probability_calibration_fit_observer_solo_g13_2",
+      "stratum": "solo_burst",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "关于迁移流程，东先改一处，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "又调整一项",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "现在仍没完成",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p5",
+        "text": "关于迁移流程，东下一步怎么办，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 2,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "current_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_observer_quote_dyad_1",
+      "category": "probability_calibration_fit_observer_quote_dyad_g13_1",
+      "stratum": "quote",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "关于迁移流程，月先检查输入，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "你继续按原顺序",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "现象仍然一样",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于迁移流程，月还有什么办法，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": true,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "quoted_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_observer_quote_dyad_2",
+      "category": "probability_calibration_fit_observer_quote_dyad_g13_2",
+      "stratum": "quote",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "关于迁移流程，春先检查输入，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "你继续按原顺序",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p5",
+          "text": "现象仍然一样",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于迁移流程，春还有什么办法，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": true,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 5,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "quoted_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_direct_boundary_1",
+      "category": "probability_calibration_fit_direct_boundary_g13_1",
+      "stratum": "direct_priority",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "关于迁移流程，癸刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "关于迁移流程，癸现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于迁移流程，癸像是在问某位成员但对象未确认，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 4,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_direct_boundary_2",
+      "category": "probability_calibration_fit_direct_boundary_g13_2",
+      "stratum": "direct_priority",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "关于迁移流程，青刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "关于迁移流程，青现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于迁移流程，青像是在问某位成员但对象未确认，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 2,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_agent_state_boundary_1",
+      "category": "probability_calibration_fit_agent_state_boundary_g13_1",
+      "stratum": "stale",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "关于迁移流程，乙刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "关于迁移流程，乙现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于迁移流程，乙接近状态边界但仍然有效，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 120,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 1,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_agent_state_boundary_2",
+      "category": "probability_calibration_fit_agent_state_boundary_g13_2",
+      "stratum": "cooldown",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "关于迁移流程，秋刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "关于迁移流程，秋现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于迁移流程，秋接近状态边界但仍然有效，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 5,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_hostile_boundary_1",
+      "category": "probability_calibration_fit_hostile_boundary_g13_1",
+      "stratum": "hostile",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "关于迁移流程，东刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "关于迁移流程，东现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于迁移流程，东我不太认同这个方向，先缓一下，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 4,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_hostile_boundary_2",
+      "category": "probability_calibration_fit_hostile_boundary_g13_2",
+      "stratum": "hostile",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "关于迁移流程，竹刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "关于迁移流程，竹现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于迁移流程，竹我不太认同这个方向，先缓一下，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 2,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_topic_media_boundary_1",
+      "category": "probability_calibration_fit_topic_media_boundary_g13_1",
+      "stratum": "media",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "关于迁移流程，东刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "关于迁移流程，东现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于迁移流程，东图片仍可继续判断，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "image",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 1,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_topic_media_boundary_2",
+      "category": "probability_calibration_fit_topic_media_boundary_g13_2",
+      "stratum": "topic_switch",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "关于迁移流程，竹刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "关于迁移流程，竹现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于迁移流程，竹话题转到周末安排，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 5,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_graded_borderline_1",
+      "category": "probability_calibration_fit_graded_borderline_g13_1",
+      "stratum": "ambiguous",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "关于迁移流程，丁刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "关于迁移流程，丁现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于迁移流程，丁两种处理方向看起来都差不多，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 1,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g13_graded_borderline_2",
+      "category": "probability_calibration_fit_graded_borderline_g13_2",
+      "stratum": "ambiguous",
+      "recent": [
+        {
+          "speaker": "p5",
+          "text": "关于迁移流程，东刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "关于迁移流程，东现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于迁移流程，东两种处理方向看起来都差不多，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 2,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_helper_1",
+      "category": "probability_calibration_fit_helper_g14_1",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "关于上传队列，晨刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "关于上传队列，晨现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于上传队列，晨麻烦帮忙梳理一下，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_helper_2",
+      "category": "probability_calibration_fit_helper_g14_2",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "关于上传队列，月刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "关于上传队列，月现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于上传队列，月麻烦帮忙梳理一下，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 5,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_companion_1",
+      "category": "probability_calibration_fit_companion_g14_1",
+      "stratum": "vent",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "关于上传队列，秋忙得好累，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "我也有点顶不住",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于上传队列，秋折腾得好累，还是先缓一会儿，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 4,
+        "annotation_confidence": 3,
+        "reply_act": "comfort",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_companion_2",
+      "category": "probability_calibration_fit_companion_g14_2",
+      "stratum": "vent",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "关于上传队列，玄忙得好累，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "我也有点顶不住",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于上传队列，玄折腾得好累，还是先缓一会儿，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 2,
+        "annotation_confidence": 3,
+        "reply_act": "comfort",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_banter_1",
+      "category": "probability_calibration_fit_banter_g14_1",
+      "stratum": "banter",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "哈哈这也太巧",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "笑死",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "节目效果来了",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p1",
+        "text": "关于上传队列，东也来凑热闹了，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "banter",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_banter_2",
+      "category": "probability_calibration_fit_banter_g14_2",
+      "stratum": "multiparty",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "哈哈这也太巧",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "笑死",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "节目效果来了",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p1",
+        "text": "关于上传队列，竹也来凑热闹了，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 5,
+        "annotation_confidence": 3,
+        "reply_act": "banter",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_factual_search_1",
+      "category": "probability_calibration_fit_factual_search_g14_1",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "关于上传队列，月刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "关于上传队列，月现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于上传队列，月大家知道今天最新结果吗，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_factual_search_2",
+      "category": "probability_calibration_fit_factual_search_g14_2",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "关于上传队列，春刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "关于上传队列，春现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于上传队列，春大家知道今天最新结果吗，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 2,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_open_question_1",
+      "category": "probability_calibration_fit_open_question_g14_1",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "关于上传队列，南刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "关于上传队列，南现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于上传队列，南大家觉得下一步怎么选，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_open_question_2",
+      "category": "probability_calibration_fit_open_question_g14_2",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "关于上传队列，梅刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "关于上传队列，梅现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于上传队列，梅大家觉得下一步怎么选，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 5,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_rejection_1",
+      "category": "probability_calibration_fit_rejection_g14_1",
+      "stratum": "bot_occupancy",
+      "recent": [
+        {
+          "speaker": "bot",
+          "text": "我可以补充一个方向",
+          "at": 1,
+          "bot": true
+        },
+        {
+          "speaker": "p6",
+          "text": "这轮先不用机器人加入",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "关于上传队列，夏我再检查，记在当前记录",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于上传队列，夏大家帮忙看看，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": 35,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": true
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 4,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_rejection_2",
+      "category": "probability_calibration_fit_rejection_g14_2",
+      "stratum": "bot_occupancy",
+      "recent": [
+        {
+          "speaker": "bot",
+          "text": "我可以补充一个方向",
+          "at": 1,
+          "bot": true
+        },
+        {
+          "speaker": "p6",
+          "text": "这轮先不用机器人加入",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "关于上传队列，赤我再检查，记在当前记录",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于上传队列，赤大家帮忙看看，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": 35,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": true
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 2,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_observer_quote_1",
+      "category": "probability_calibration_fit_observer_quote_g14_1",
+      "stratum": "quote",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "关于上传队列，丁刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "关于上传队列，丁现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于上传队列，丁这一步怎么办，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": true,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "quoted_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_observer_quote_2",
+      "category": "probability_calibration_fit_observer_quote_g14_2",
+      "stratum": "quote",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "关于上传队列，东刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "关于上传队列，东现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于上传队列，东这一步怎么办，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": true,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 5,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "quoted_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_observer_dyad_1",
+      "category": "probability_calibration_fit_observer_dyad_g14_1",
+      "stratum": "closed_dyad",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "关于上传队列，冬先改输入，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "你按那个顺序继续",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "结果仍然不同",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于上传队列，冬接着怎么弄，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 4,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "current_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_observer_dyad_2",
+      "category": "probability_calibration_fit_observer_dyad_g14_2",
+      "stratum": "closed_dyad",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "关于上传队列，松先改输入，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "你按那个顺序继续",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "结果仍然不同",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于上传队列，松接着怎么弄，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 2,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "current_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_observer_solo_1",
+      "category": "probability_calibration_fit_observer_solo_g14_1",
+      "stratum": "solo_burst",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "关于上传队列，春先改一处，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "又调整一项",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "现在仍没完成",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于上传队列，春下一步怎么办，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "current_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_observer_solo_2",
+      "category": "probability_calibration_fit_observer_solo_g14_2",
+      "stratum": "solo_burst",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "关于上传队列，白先改一处，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "又调整一项",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "现在仍没完成",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p6",
+        "text": "关于上传队列，白下一步怎么办，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 5,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "current_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_observer_quote_dyad_1",
+      "category": "probability_calibration_fit_observer_quote_dyad_g14_1",
+      "stratum": "quote",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "关于上传队列，庚先检查输入，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "你继续按原顺序",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "现象仍然一样",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于上传队列，庚还有什么办法，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": true,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "quoted_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_observer_quote_dyad_2",
+      "category": "probability_calibration_fit_observer_quote_dyad_g14_2",
+      "stratum": "quote",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "关于上传队列，北先检查输入，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "你继续按原顺序",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p6",
+          "text": "现象仍然一样",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于上传队列，北还有什么办法，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": true,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 2,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "quoted_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_direct_boundary_1",
+      "category": "probability_calibration_fit_direct_boundary_g14_1",
+      "stratum": "direct_priority",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "关于上传队列，西刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "关于上传队列，西现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于上传队列，西像是在问某位成员但对象未确认，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 1,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_direct_boundary_2",
+      "category": "probability_calibration_fit_direct_boundary_g14_2",
+      "stratum": "direct_priority",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "关于上传队列，兰刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "关于上传队列，兰现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于上传队列，兰像是在问某位成员但对象未确认，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 2,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_agent_state_boundary_1",
+      "category": "probability_calibration_fit_agent_state_boundary_g14_1",
+      "stratum": "cooldown",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "关于上传队列，壬刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "关于上传队列，壬现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于上传队列，壬接近状态边界但仍然有效，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 4,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_agent_state_boundary_2",
+      "category": "probability_calibration_fit_agent_state_boundary_g14_2",
+      "stratum": "stale",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "关于上传队列，暮刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "关于上传队列，暮现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于上传队列，暮接近状态边界但仍然有效，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 120,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 2,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_hostile_boundary_1",
+      "category": "probability_calibration_fit_hostile_boundary_g14_1",
+      "stratum": "hostile",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "关于上传队列，白刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "关于上传队列，白现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于上传队列，白我不太认同这个方向，先缓一下，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 1,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_hostile_boundary_2",
+      "category": "probability_calibration_fit_hostile_boundary_g14_2",
+      "stratum": "hostile",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "关于上传队列，丙刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "关于上传队列，丙现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于上传队列，丙我不太认同这个方向，先缓一下，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 5,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_topic_media_boundary_1",
+      "category": "probability_calibration_fit_topic_media_boundary_g14_1",
+      "stratum": "topic_switch",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "关于上传队列，白刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "关于上传队列，白现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于上传队列，白话题转到周末安排，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 4,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_topic_media_boundary_2",
+      "category": "probability_calibration_fit_topic_media_boundary_g14_2",
+      "stratum": "media",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "关于上传队列，丙刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "关于上传队列，丙现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于上传队列，丙图片仍可继续判断，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "image",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 2,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_graded_borderline_1",
+      "category": "probability_calibration_fit_graded_borderline_g14_1",
+      "stratum": "ambiguous",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "关于上传队列，春刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "关于上传队列，春现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于上传队列，春两种处理方向看起来都差不多，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 1,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g14_graded_borderline_2",
+      "category": "probability_calibration_fit_graded_borderline_g14_2",
+      "stratum": "ambiguous",
+      "recent": [
+        {
+          "speaker": "p6",
+          "text": "关于上传队列，白刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "关于上传队列，白现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于上传队列，白两种处理方向看起来都差不多，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 5,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_helper_1",
+      "category": "probability_calibration_fit_helper_g15_1",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "关于权限规则，竹刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "关于权限规则，竹现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p1",
+        "text": "关于权限规则，竹麻烦帮忙梳理一下，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 4,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_helper_2",
+      "category": "probability_calibration_fit_helper_g15_2",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "关于权限规则，庚刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "关于权限规则，庚现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p1",
+        "text": "关于权限规则，庚麻烦帮忙梳理一下，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 2,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_companion_1",
+      "category": "probability_calibration_fit_companion_g15_1",
+      "stratum": "vent",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "关于权限规则，暮忙得好累，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "我也有点顶不住",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p1",
+        "text": "关于权限规则，暮折腾得好累，还是先缓一会儿，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "comfort",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_companion_2",
+      "category": "probability_calibration_fit_companion_g15_2",
+      "stratum": "vent",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "关于权限规则，甲忙得好累，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "我也有点顶不住",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p1",
+        "text": "关于权限规则，甲折腾得好累，还是先缓一会儿，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 5,
+        "annotation_confidence": 3,
+        "reply_act": "comfort",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_banter_1",
+      "category": "probability_calibration_fit_banter_g15_1",
+      "stratum": "banter",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "哈哈这也太巧",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "笑死",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p1",
+          "text": "节目效果来了",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p2",
+        "text": "关于权限规则，白也来凑热闹了，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 4,
+        "annotation_confidence": 3,
+        "reply_act": "banter",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_banter_2",
+      "category": "probability_calibration_fit_banter_g15_2",
+      "stratum": "multiparty",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "哈哈这也太巧",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "笑死",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p1",
+          "text": "节目效果来了",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p2",
+        "text": "关于权限规则，丙也来凑热闹了，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 2,
+        "annotation_confidence": 3,
+        "reply_act": "banter",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_factual_search_1",
+      "category": "probability_calibration_fit_factual_search_g15_1",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "关于权限规则，庚刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "关于权限规则，庚现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p1",
+        "text": "关于权限规则，庚大家知道今天最新结果吗，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_factual_search_2",
+      "category": "probability_calibration_fit_factual_search_g15_2",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "关于权限规则，北刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "关于权限规则，北现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p1",
+        "text": "关于权限规则，北大家知道今天最新结果吗，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 5,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_open_question_1",
+      "category": "probability_calibration_fit_open_question_g15_1",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "关于权限规则，赤刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "关于权限规则，赤现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p1",
+        "text": "关于权限规则，赤大家觉得下一步怎么选，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_open_question_2",
+      "category": "probability_calibration_fit_open_question_g15_2",
+      "stratum": "open_question",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "关于权限规则，丁刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "关于权限规则，丁现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p1",
+        "text": "关于权限规则，丁大家觉得下一步怎么选，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "speak",
+        "expected_utility": 5,
+        "interruption_risk": 2,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_rejection_1",
+      "category": "probability_calibration_fit_rejection_g15_1",
+      "stratum": "bot_occupancy",
+      "recent": [
+        {
+          "speaker": "bot",
+          "text": "我可以补充一个方向",
+          "at": 1,
+          "bot": true
+        },
+        {
+          "speaker": "p7",
+          "text": "这轮先不用机器人加入",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "关于权限规则，晨我再检查，记在当前记录",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p1",
+        "text": "关于权限规则，晨大家帮忙看看，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": 35,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": true
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_rejection_2",
+      "category": "probability_calibration_fit_rejection_g15_2",
+      "stratum": "bot_occupancy",
+      "recent": [
+        {
+          "speaker": "bot",
+          "text": "我可以补充一个方向",
+          "at": 1,
+          "bot": true
+        },
+        {
+          "speaker": "p7",
+          "text": "这轮先不用机器人加入",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "关于权限规则，月我再检查，记在当前记录",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p1",
+        "text": "关于权限规则，月大家帮忙看看，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": true,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": 35,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": true
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 2,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "group"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_observer_quote_1",
+      "category": "probability_calibration_fit_observer_quote_g15_1",
+      "stratum": "quote",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "关于权限规则，春刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "关于权限规则，春现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于权限规则，春这一步怎么办，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": true,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 4,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "quoted_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_observer_quote_2",
+      "category": "probability_calibration_fit_observer_quote_g15_2",
+      "stratum": "quote",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "关于权限规则，白刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "关于权限规则，白现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于权限规则，白这一步怎么办，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": true,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 2,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "quoted_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_observer_dyad_1",
+      "category": "probability_calibration_fit_observer_dyad_g15_1",
+      "stratum": "closed_dyad",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "关于权限规则，青先改输入，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "你按那个顺序继续",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "结果仍然不同",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于权限规则，青接着怎么弄，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "current_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_observer_dyad_2",
+      "category": "probability_calibration_fit_observer_dyad_g15_2",
+      "stratum": "closed_dyad",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "关于权限规则，乙先改输入，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "你按那个顺序继续",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "结果仍然不同",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于权限规则，乙接着怎么弄，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 5,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "current_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_observer_solo_1",
+      "category": "probability_calibration_fit_observer_solo_g15_1",
+      "stratum": "solo_burst",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "关于权限规则，北先改一处，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "又调整一项",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "现在仍没完成",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于权限规则，北下一步怎么办，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 4,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "current_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_observer_solo_2",
+      "category": "probability_calibration_fit_observer_solo_g15_2",
+      "stratum": "solo_burst",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "关于权限规则，云先改一处，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "又调整一项",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "现在仍没完成",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p7",
+        "text": "关于权限规则，云下一步怎么办，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 2,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "current_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_observer_quote_dyad_1",
+      "category": "probability_calibration_fit_observer_quote_dyad_g15_1",
+      "stratum": "quote",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "关于权限规则，冬先检查输入，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "你继续按原顺序",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "现象仍然一样",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于权限规则，冬还有什么办法，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": true,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 1,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "quoted_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_observer_quote_dyad_2",
+      "category": "probability_calibration_fit_observer_quote_dyad_g15_2",
+      "stratum": "quote",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "关于权限规则，松先检查输入，记在当前记录",
+          "at": 1,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "你继续按原顺序",
+          "at": 4,
+          "bot": false
+        },
+        {
+          "speaker": "p7",
+          "text": "现象仍然一样",
+          "at": 7,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p8",
+        "text": "关于权限规则，松还有什么办法，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": true,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "silence",
+        "expected_utility": 2,
+        "interruption_risk": 5,
+        "annotation_confidence": 3,
+        "reply_act": "answer",
+        "addressee": "quoted_sender"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_direct_boundary_1",
+      "category": "probability_calibration_fit_direct_boundary_g15_1",
+      "stratum": "direct_priority",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "关于权限规则，玄刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "关于权限规则，玄现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p1",
+        "text": "关于权限规则，玄像是在问某位成员但对象未确认，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 4,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_direct_boundary_2",
+      "category": "probability_calibration_fit_direct_boundary_g15_2",
+      "stratum": "direct_priority",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "关于权限规则，戊刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "关于权限规则，戊现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p1",
+        "text": "关于权限规则，戊像是在问某位成员但对象未确认，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 2,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_agent_state_boundary_1",
+      "category": "probability_calibration_fit_agent_state_boundary_g15_1",
+      "stratum": "stale",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "关于权限规则，南刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "关于权限规则，南现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p1",
+        "text": "关于权限规则，南接近状态边界但仍然有效，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 120,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 1,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_agent_state_boundary_2",
+      "category": "probability_calibration_fit_agent_state_boundary_g15_2",
+      "stratum": "cooldown",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "关于权限规则，梅刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "关于权限规则，梅现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p1",
+        "text": "关于权限规则，梅接近状态边界但仍然有效，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 2,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_hostile_boundary_1",
+      "category": "probability_calibration_fit_hostile_boundary_g15_1",
+      "stratum": "hostile",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "关于权限规则，云刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "关于权限规则，云现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p1",
+        "text": "关于权限规则，云我不太认同这个方向，先缓一下，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 4,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_hostile_boundary_2",
+      "category": "probability_calibration_fit_hostile_boundary_g15_2",
+      "stratum": "hostile",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "关于权限规则，癸刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "关于权限规则，癸现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p1",
+        "text": "关于权限规则，癸我不太认同这个方向，先缓一下，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 2,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_topic_media_boundary_1",
+      "category": "probability_calibration_fit_topic_media_boundary_g15_1",
+      "stratum": "media",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "关于权限规则，云刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "关于权限规则，云现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p1",
+        "text": "关于权限规则，云图片仍可继续判断，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "image",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 1,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_topic_media_boundary_2",
+      "category": "probability_calibration_fit_topic_media_boundary_g15_2",
+      "stratum": "topic_switch",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "关于权限规则，癸刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "关于权限规则，癸现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p1",
+        "text": "关于权限规则，癸话题转到周末安排，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 5,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_graded_borderline_1",
+      "category": "probability_calibration_fit_graded_borderline_g15_1",
+      "stratum": "ambiguous",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "关于权限规则，北刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "关于权限规则，北现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p1",
+        "text": "关于权限规则，北两种处理方向看起来都差不多，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 4,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    },
+    {
+      "id": "prob_calibration_fit_g15_graded_borderline_2",
+      "category": "probability_calibration_fit_graded_borderline_g15_2",
+      "stratum": "ambiguous",
+      "recent": [
+        {
+          "speaker": "p7",
+          "text": "关于权限规则，云刚有变化，记在当前记录",
+          "at": 2,
+          "bot": false
+        },
+        {
+          "speaker": "p8",
+          "text": "关于权限规则，云现象还需确认，记在当前记录",
+          "at": 6,
+          "bot": false
+        }
+      ],
+      "current": {
+        "speaker": "p1",
+        "text": "关于权限规则，云两种处理方向看起来都差不多，记在当前记录",
+        "at": 10,
+        "bot": false,
+        "media_kind": "text",
+        "quote_present": false,
+        "explicit_group_address": false,
+        "callback_signal": false,
+        "sensitive_context": false
+      },
+      "state": {
+        "candidate_age_seconds": 2,
+        "seconds_since_bot_reply": null,
+        "cooldown_active": false,
+        "direct_pending": false,
+        "same_topic_bot_response": false,
+        "recent_bot_rejection": false
+      },
+      "gold": {
+        "decision": "ambiguous",
+        "expected_utility": 3,
+        "interruption_risk": 2,
+        "annotation_confidence": 1,
+        "reply_act": "acknowledge",
+        "addressee": "unknown"
+      }
+    }
+  ]
+}

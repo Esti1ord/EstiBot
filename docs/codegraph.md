@@ -104,7 +104,8 @@ tracked synthetic candidate window
        B2 frozen current heuristic adapter
        A0-A4 cumulative risk-sensitive ablations
   -> participation_eval.py
-       aggregate classification/action metrics
+       schema-v1/v2/v3 aggregate classification/action metrics
+       schema-v4/v5 structural validation with fixed unopened results
        fixed failure taxonomy and latency bucket
   -> hash-pinned participation study manifest
        complete train/calibration/test group + nested-session assignment
@@ -140,7 +141,13 @@ tracked synthetic candidate window
   -> participation_final_study.py
        exact schema-v4 dataset/manifest hash before parsing or decision
        six conditions + four contrasts + family/factor/parity gates
-       paired group/session intervals; success path reserved for Phase-09C
+       paired group/session intervals; Phase-09C result now read-only
+  -> participation_probability_fixture.py
+       deterministic 900-case schema-v5 four-partition freeze
+       train 300 + calibration-fit 150 + selection 150 + final 300
+       30 disjoint groups + 90 globally unique nested sessions
+       distinct template banks and input-only semantic fingerprints
+       structure/hash authoring only; no decide/fit/predict/calibrate output
 ```
 
 This is an offline-only research lane. `runtime.py` does not import it, and it
@@ -161,7 +168,12 @@ success-path evaluation had occurred at that boundary. Phase-09C subsequently
 performed the one committed blind open: all 13 gates passed, rejection and
 observer patterns matched `20/20` and `40/40`, and revised full reached exact
 precision/recall `1.0/1.0`. The final bytes and decision path are now immutable;
-only aggregate read-only verification is permitted.
+only aggregate read-only verification is permitted. Phase-10A then froze a new
+schema-v5 probability-mechanics benchmark before any probability model existed.
+Its four complete-group partitions and manifest are separately hash-pinned, and
+authoring cannot import or read schema-v4 final owners/artifacts or call decision,
+fit, prediction, calibration or condition entry points. The generic evaluator
+returns `schema:probability_final_unopened`; probability/model output count is zero.
 
 ## 4. Search graph and trust boundary
 
@@ -202,6 +214,8 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Participation role-robustness calibration | `participation_role_robustness_study.py` | tracked Phase-09B manifest; schema-v3 train/calibration aggregates only |
 | Participation untouched final evaluator | `participation_final_study.py` | read-only schema-v4 fixture/manifest after commit gate; aggregate output only |
 | Participation final result record | task-local `phase-09c-untouched-final-evaluation.md` | canonical aggregate hash, synthetic metrics and immutable opened-state evidence |
+| Participation probability benchmark freeze | `participation_probability_fixture.py` | four tracked schema-v5 partitions plus hash-pinned manifest; no model output |
+| Participation probability Phase-10A record | task-local `phase-10a-probability-benchmark-freeze.md` | hashes, isolation audit, zero-output boundary and next-phase gate |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |

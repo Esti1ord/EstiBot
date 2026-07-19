@@ -74,7 +74,7 @@ qq-hermes/
 │   ├── vision.py                     # OpenAI-compatible OCR/图片理解
 │   ├── conversation_state.py         # ReplyBrief 与 direct/proactive social state
 │   ├── participation.py              # offline candidate/features/A0-A5 ablation contracts
-│   ├── participation_eval.py         # schema-v1/v2/v3/v4 aggregate synthetic evaluator
+│   ├── participation_eval.py         # schema-v1/v2/v3/v4/v5 aggregate synthetic evaluator
 │   ├── participation_study.py        # calibration split / held-out / cluster-bootstrap study
 │   ├── participation_role_study.py   # fixed-threshold paired A4/A5 role evaluation
 │   ├── participation_factorial_study.py # role × rejection factorial attribution
@@ -82,7 +82,8 @@ qq-hermes/
 │   ├── participation_expanded_study.py # frozen schema-v3 blind-open evaluation
 │   ├── participation_final_fixture.py # untouched 180-case schema-v4 final freeze
 │   ├── participation_role_robustness_study.py # train/calibration-only six-condition selection
-│   ├── participation_final_study.py # hash-gated schema-v4 final evaluator, not yet opened
+│   ├── participation_final_study.py # read-only hash-gated schema-v4 final evaluator
+│   ├── participation_probability_fixture.py # frozen four-partition schema-v5 generator/check
 │   ├── prompt_envelope.py            # typed provider-neutral prompt/message IR
 │   ├── prompt_service.py             # legacy/envelope/social_v2 prompt compiler
 │   ├── prompt_rollout.py             # immutable rollout policy/stage/sticky assignment
@@ -414,7 +415,13 @@ manifest；生成时只允许用阈值 `16` 的 A4 检查 rejection/observer 目
 speak，不运行 A5、revised-role 或 full 条件。
 `participation_role_robustness_study.py` 只解码 Phase-08 schema-v3 的 train/calibration
 前缀，比较六条件并拒绝任何 held-out assignment/candidate；`participation_final_study.py`
-已在盲开前固定 schema-v4 哈希、manifest、条件、门禁和聚类评估协议，但尚未运行成功路径。
+已在 Phase-09C 完成一次盲开，之后只允许按固定哈希复现只读聚合结果。
+`participation_probability_fixture.py` 在任何概率模型输出之前冻结 900 条 schema-v5
+合成案例，按完整群拆成 train、calibration-fit、selection 和 untouched final 四个文件，
+并用独立 manifest 固定 30 群、90 个全局唯一嵌套 session、family/risk Latin 排布、
+条件、指标、优化和动作网格。Phase-10A authoring 不调用 `participation.decide()`，也不
+拟合、预测、校准或读取 schema-v4 final 模块/产物；通用 evaluator 只做结构验证并返回
+固定 `schema:probability_final_unopened`，因此当前概率模型和概率输出数量均为零。
 当前 runtime 不导入或调用这些模块，因此它们不会采集真实群聊、改变主动发言、触发
 搜索/模型/QQ 请求或影响现有 prompt rollout。
 
@@ -688,6 +695,34 @@ coverage 区间为 `[0.1944, 0.25]`；10-group 区间因每个合成群的平衡
 群聊 prevalence、概率校准、统计显著性或人类偏好证据。Final test 已永久打开，之后
 只能做只读复现，不能修改 fixture、manifest、policy、resolver、threshold、gate、
 assignment 或 evaluator decision logic。
+
+Phase-10A 已在任何概率拟合、预测、校准或条件评估之前冻结新的 schema-v5 概率基准。
+它包含 900 条虚构案例、30 个互不跨分区的群和 90 个全局唯一嵌套 session；四个完整群
+分区分别为 train `300/10/30`、calibration-fit `150/5/15`、selection `150/5/15`
+和 untouched final `300/10/30`。每群固定 30 条、三类标签各 10 条、15 个高层 family
+各两条，并用闭式 Latin 排布保证每个 session 10 条、高风险 4 条、同一 family 两例位于
+不同 session。四分区使用不同 wording/structure bank，输入窗口语义指纹、template、
+wording、speaker variant、group 和 session 均跨分区不相交。
+
+```bash
+./venv/bin/python -m qq_hermes_bridge.participation_probability_fixture
+```
+
+冻结哈希为：
+
+```text
+train            171caf814aacb401f50449ffdda453d5e2a49e39f286987195d31ba29e4b295b
+calibration-fit  ab841f25bcb41272a399b2429e29ef74097063ad100c3bfd447db5073ef83214
+selection        0d6c443a08363987abd5abed82d4879ef4fe61e4fecb09996c3663315cc5c090
+final            ce411edb22b53a1fbbef5060ec682520b0c11c49606703568bbe628c0c44110c
+manifest         704c42b109022723c3267d2d4f965fed57bffe4d681d5639678f340615cb8029
+```
+
+本阶段只允许 schema、平衡、隐私、隔离、确定性字节和哈希检查。生成器是纯标准库，
+不导入 participation policy、schema-v4 final、runtime 或模型模块；动态测试也让任何
+decide/fit/predict/calibrate 调用立即失败。当前没有参数 artifact、模型系数、校准器、
+阈值选择、条件输出或概率值。Phase-10B 必须等待本冻结单独提交后才能开始，且 selection
+阶段不得打开 final 文件。
 
 当前 fixture 包含 43 个虚构多人窗口，比较 Always Silent、Always Speak、
 冻结的 current heuristic 和 A0–A4。输出只有 aggregate precision/recall/F0.5、

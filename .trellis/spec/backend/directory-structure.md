@@ -25,7 +25,7 @@ qq-hermes/
 │   ├── search_reply.py               # natural visible reply and trace policy
 │   ├── feedback_learning_eval.py      # offline aggregate-only recovery replay
 │   ├── participation.py               # pure offline participation policy/contracts
-│   ├── participation_eval.py          # schema-v1/v2/v3/v4 aggregate synthetic evaluator
+│   ├── participation_eval.py          # schema-v1/v2/v3/v4/v5 aggregate synthetic evaluator
 │   ├── participation_study.py         # hash-pinned split/threshold/bootstrap study
 │   ├── participation_role_study.py    # fixed-threshold paired A4/A5 role study
 │   ├── participation_factorial_study.py # fixed-threshold A5 role/rejection attribution
@@ -34,6 +34,7 @@ qq-hermes/
 │   ├── participation_final_fixture.py # deterministic schema-v4 untouched final freeze
 │   ├── participation_role_robustness_study.py # train/calibration-only Phase-09B selection
 │   ├── participation_final_study.py # hash-gated Phase-09C evaluator
+│   ├── participation_probability_fixture.py # deterministic schema-v5 four-partition freeze
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
@@ -106,7 +107,7 @@ versioned previous tracked artifact/config contract.
   `participation_role_study.py`, `participation_factorial_study.py`,
   `participation_expanded_fixture.py`, `participation_expanded_study.py`, and
   `participation_final_fixture.py`, `participation_role_robustness_study.py`, and
-  `participation_final_study.py` form
+  `participation_final_study.py`, plus `participation_probability_fixture.py`, form
   an offline-only research lane. The policy owns typed threshold/role features
   and the role/rejection treatment configuration; the evaluator owns backward-
   compatible schema validation/shared binary metrics; the threshold study owns
@@ -131,6 +132,18 @@ versioned previous tracked artifact/config contract.
   aggregate result may be reproduced read-only for regression, but the opened
   artifact cannot select or justify changes to policy, thresholds, labels,
   assignments, gates, fixtures or evaluator decision logic.
+- The probability-fixture owner freezes four separately stored schema-v5
+  partitions before Phase-10B: train 300 cases/10 groups/30 nested sessions,
+  calibration-fit 150/5/15, selection 150/5/15, and untouched final 300/10/30.
+  Its manifest owns the 30-group/90-session assignment, label/family/risk Latin
+  schedules, distinct partition template banks, input-only semantic fingerprint
+  contract, eight future conditions, metrics, seeds, grids and gates. During
+  Phase-10A it must remain standard-library-only, must not import or read the
+  schema-v4 final owners/artifacts, and must not call participation decisions,
+  fit, prediction, calibration or condition-output entry points. The generic
+  schema-v5 evaluator validates exact 150/300-case partitions and returns the
+  fixed unopened aggregate result without executing an arm. No model, parameter
+  artifact or probability output belongs in this phase.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.

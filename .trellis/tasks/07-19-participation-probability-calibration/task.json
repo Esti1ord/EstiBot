@@ -15,16 +15,42 @@
   "branch": null,
   "base_branch": "main",
   "worktree_path": null,
-  "commit": null,
+  "commit": "9233de59ee682cb932e5f3191382f48d82a4d341",
   "pr_url": null,
   "subtasks": [],
   "children": [],
   "parent": "07-13-implement-group-chat-prompt-evolution",
   "relatedFiles": [
+    "README.md",
+    "docs/README.md",
+    "docs/codegraph.md",
+    "docs/paper-innovation-social-role-participation.md",
+    ".trellis/spec/backend/directory-structure.md",
+    ".trellis/spec/backend/quality-guidelines.md",
     "qq_hermes_bridge/participation.py",
     "qq_hermes_bridge/participation_eval.py",
-    "docs/paper-innovation-social-role-participation.md"
+    "qq_hermes_bridge/participation_probability_fixture.py",
+    "tests/fixtures/participation_probability_train.json",
+    "tests/fixtures/participation_probability_calibration_fit.json",
+    "tests/fixtures/participation_probability_selection.json",
+    "tests/fixtures/participation_probability_final.json",
+    "tests/fixtures/participation_probability_manifest.json",
+    "tests/test_participation_probability_fixture.py",
+    ".trellis/tasks/07-19-participation-probability-calibration/research/phase-10a-probability-benchmark-freeze.md"
   ],
-  "notes": "Phase-09 is archived. Phase-10A starts with four separately hashed schema-v5 partitions; train, calibration-fit, selection and final remain group/template isolated before any model output.",
-  "meta": {}
+  "notes": "Phase-09 is archived. Phase-10A schema-v5 train, calibration-fit, selection and untouched-final partitions plus their manifest are generated and structure-tested with no model or probability output. The task remains in progress; commit points to the current preregistration anchor until the main session records the Phase-10A freeze commit.",
+  "meta": {
+    "phase10a": {
+      "status": "freeze_implemented_pending_commit",
+      "preregistration_anchor": "9233de59ee682cb932e5f3191382f48d82a4d341",
+      "implementation_commit": null,
+      "train_sha256": "171caf814aacb401f50449ffdda453d5e2a49e39f286987195d31ba29e4b295b",
+      "calibration_fit_sha256": "ab841f25bcb41272a399b2429e29ef74097063ad100c3bfd447db5073ef83214",
+      "selection_sha256": "0d6c443a08363987abd5abed82d4879ef4fe61e4fecb09996c3663315cc5c090",
+      "final_sha256": "ce411edb22b53a1fbbef5060ec682520b0c11c49606703568bbe628c0c44110c",
+      "manifest_sha256": "704c42b109022723c3267d2d4f965fed57bffe4d681d5639678f340615cb8029",
+      "probability_outputs": 0,
+      "model_artifacts": 0
+    }
+  }
 }
