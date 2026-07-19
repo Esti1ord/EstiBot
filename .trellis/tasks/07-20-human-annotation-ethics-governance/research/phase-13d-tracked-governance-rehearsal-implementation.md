@@ -195,6 +195,9 @@ runner。Phase-11/12 aggregate SHA-256 仍分别为
 `5ee7b08e7a7cd0033e8e408d38e19892852295ceca93c925dea9f3bc2747eb73` 和
 `1a470a6d8bfc2e44266767e3ef0e0b435b2c0396a84e444c94f317447d9548fc`。
 
+Phase-13D implementation commit：
+`43fbd5c761285386d7ab3088a7a2a28dc693b0c5`。
+
 ## 已知限制
 
 1. G0～G9 仍是确定性 invented mechanics，不估计真实 consent、complaint、incident 或 deletion
