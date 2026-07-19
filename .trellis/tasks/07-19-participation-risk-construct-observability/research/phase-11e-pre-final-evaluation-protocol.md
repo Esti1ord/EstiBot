@@ -328,4 +328,5 @@ Synthetic final 即使 12/12 gates 全部通过，也只完成 Phase-11 构念�
 目标仍需要独立真人标注、未见真实群、跨模型复制、shadow operation、伦理/隐私审查与
 controlled opt-in online evaluation。
 
-Phase-11E protocol freeze commit：待本文独立提交后回填。
+Phase-11E protocol freeze commit：
+`acc7d8661c3a362c55ddc92ceff275a4e5213dde`。

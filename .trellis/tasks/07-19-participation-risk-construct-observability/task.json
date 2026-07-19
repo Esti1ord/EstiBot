@@ -182,7 +182,7 @@
       "scoped_diff_check": "passed_source_phase11a_protocol_phase10_runtime_diff_0"
     },
     "phase11e_final_protocol": {
-      "status": "pre_final_protocol_authored_commit_pending",
+      "status": "pre_final_protocol_committed_implementation_may_begin",
       "selection_evidence_commit": "0bff6a17dcefa4389b7bcf9c2e8efa21f52bac63",
       "selection_evidence_anchor_commit": "5db3bacdd8586405639a445e133510a5955cf8df",
       "authoritative_selection_result_hash": null,
@@ -193,7 +193,7 @@
       "final_executed": false,
       "final_accessed": false,
       "runtime_integration": false,
-      "protocol_freeze_commit": null
+      "protocol_freeze_commit": "acc7d8661c3a362c55ddc92ceff275a4e5213dde"
     },
     "runtime_deployment": false
   }
