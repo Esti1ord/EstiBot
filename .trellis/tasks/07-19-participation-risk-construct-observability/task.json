@@ -15,7 +15,7 @@
   "branch": null,
   "base_branch": "main",
   "worktree_path": null,
-  "commit": "9fae23b9bd55fb7f0f616bad3b014350602d0381",
+  "commit": "0e04dd2bbca04ac662bb3658768849ad79aeed03",
   "pr_url": null,
   "subtasks": [],
   "children": [],
@@ -229,7 +229,7 @@
       "implementation_commit": "4e761de6345785ee16e2f9701d2e9eb28a5065bb"
     },
     "phase11g_tracked_final": {
-      "status": "final_passed_evidence_uncommitted_human_and_real_group_validation_pending",
+      "status": "final_passed_evidence_committed_human_and_real_group_validation_pending",
       "source_commit": "9fae23b9bd55fb7f0f616bad3b014350602d0381",
       "artifact_path": "tests/fixtures/participation_risk_construct_final_result.json",
       "artifact_sha256": "5ee7b08e7a7cd0033e8e408d38e19892852295ceca93c925dea9f3bc2747eb73",
@@ -288,7 +288,7 @@
       "trellis_validate": "passed_implement_14_check_11",
       "diff_check": "passed",
       "scoped_frozen_artifact_diff_count": 0,
-      "evidence_commit": null
+      "evidence_commit": "0e04dd2bbca04ac662bb3658768849ad79aeed03"
     },
     "runtime_deployment": false
   }

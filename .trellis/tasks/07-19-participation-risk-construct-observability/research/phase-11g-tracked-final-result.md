@@ -289,6 +289,9 @@ gates、selection artifact 或 Phase-11F evaluator 来“修复”结果。回�
 下一阶段进入门禁是：Phase-11G aggregate artifact、回归、记录和文档同步先形成独立提交
 锚点；final 结果不得反向改变任何冻结设计。
 
+Phase-11G evidence commit：
+`0e04dd2bbca04ac662bb3658768849ad79aeed03`。
+
 ## 12. 可主张与不可主张
 
 可以主张：在独立冻结的 synthetic final partition 上，预注册六通道 measurement 的
