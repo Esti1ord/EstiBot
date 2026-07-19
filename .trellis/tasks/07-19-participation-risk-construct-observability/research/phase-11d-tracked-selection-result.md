@@ -16,8 +16,10 @@ measurement 在其设计范围内机械一致。它不是人类感知伤害标�
 分布估计，也不构成 runtime 或 final 上线许可。
 
 本阶段只固化现有 aggregate artifact；没有重跑 tracked study，没有读取或评估 Phase-11
-final。`AUTHORITATIVE_SELECTION_RESULT_HASH` 继续为 `None`，必须等本结果和回归测试被
-单独提交后，才能在另一个阶段考虑钉住 hash 和实现 final success path。
+final。本结果和回归测试已在 evidence commit
+`0bff6a17dcefa4389b7bcf9c2e8efa21f52bac63` 中单独提交。
+`AUTHORITATIVE_SELECTION_RESULT_HASH` 继续为 `None`；只能在另一个独立阶段考虑钉住
+hash 和实现 final success path。
 
 Phase-11B protocol regression 原先还包含“当前 fixture 目录不存在任何 result artifact”
 的生命周期断言。selection artifact 按预注册流程出现后，该断言自然失效；本阶段移除
@@ -198,9 +200,9 @@ final-safe 回归，不能表述为未作排除的全量测试。其余 reposito
 | phase10_and_final_access_count_equals_0 | pass |
 | aggregate_report_contains_no_content_ids_or_per_case_traces | pass |
 
-全部通过意味着本 synthetic construct task 可以进入“先提交 selection evidence，再单独准备
-final evaluator”的下一门禁；不意味着可以把 index 接入 runtime 或称为 calibrated harm
-probability。
+全部通过且 selection evidence 已独立提交，意味着本 synthetic construct task 可以进入
+“另建独立阶段准备 final evaluator”的下一门禁；不意味着可以把 index 接入 runtime 或称为
+calibrated harm probability。
 
 ## Canonical replay、隐私与安全
 
@@ -252,7 +254,8 @@ docs/spec/task meta 增量；measurement/study implementation 可回到提交
 
 下一门禁严格为：
 
-1. 单独提交本 selection artifact、回归测试、记录与文档；
+1. 已在 evidence commit `0bff6a17dcefa4389b7bcf9c2e8efa21f52bac63` 中单独提交本
+   selection artifact、回归测试、记录与文档；
 2. 在该 evidence commit 之后，另建 Phase-11 final 研究记录；
 3. 只有届时才可把
    `AUTHORITATIVE_SELECTION_RESULT_HASH` 钉为本 artifact 的 SHA-256，并实现 final success
@@ -261,4 +264,4 @@ docs/spec/task meta 增量；measurement/study implementation 可回到提交
 5. final 无论通过或失败，都只能保留 aggregate evidence，不能反向修改 fixture、公式、
    threshold、gate 或 selection artifact。
 
-Phase-11D evidence commit：待主会话单独提交后回填。
+Phase-11D evidence commit：`0bff6a17dcefa4389b7bcf9c2e8efa21f52bac63`。

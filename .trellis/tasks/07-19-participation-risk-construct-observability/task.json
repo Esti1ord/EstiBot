@@ -135,8 +135,9 @@
       "scoped_diff_check": "passed_phase11a_phase10_runtime_diff_0"
     },
     "phase11d_selection": {
-      "status": "selection_passed_evidence_commit_pending",
+      "status": "selection_passed_evidence_committed_final_phase_may_begin",
       "source_commit": "8094b7d3afca736d6b8a83c8efc76eacfea14262",
+      "evidence_commit": "0bff6a17dcefa4389b7bcf9c2e8efa21f52bac63",
       "artifact_path": "tests/fixtures/participation_risk_construct_selection_result.json",
       "artifact_sha256": "9eac42275bb89df1eda38155e5e99f2178e26a30042189df7c390429c4d58c2f",
       "replay_signature_sha256": "30392f929e48fe4dc3cd806a236b8acfd126a72a47071d246945ad3ac42605b0",
