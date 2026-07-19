@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Verify new generator/study ownership and runtime isolation"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Verify freeze ordering, leakage prevention, ablations, privacy and gates"}
+{"file": ".trellis/tasks/archive/2026-07/07-19-participation-expanded-rejection-challenge/research/phase-08b-expanded-challenge-evaluation.md", "reason": "Ensure Phase-09 addresses the exact observed regressions without test tuning"}
+{"file": "docs/paper-innovation-social-role-participation.md", "reason": "Check claims remain within synthetic evidence and untouched-final boundaries"}
+{"file": "docs/codegraph.md", "reason": "Check canonical ownership and no runtime coupling"}
