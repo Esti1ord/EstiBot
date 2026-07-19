@@ -3,7 +3,7 @@
   "name": "language-realization-factorial-study",
   "title": "Fixed-decision language realization factorial study",
   "description": "Freeze and evaluate concise-language and bounded-group-style factors under fixed participation decisions using an invented partitioned benchmark.",
-  "status": "planning",
+  "status": "in_progress",
   "dev_type": "research",
   "scope": "Offline Phase-15 fixed-decision language-realization factorial benchmark, selection study and negative mimicry control; no real chat, model calls, human preference, runtime integration or final access before gates.",
   "package": "backend",
@@ -23,12 +23,19 @@
   "relatedFiles": [
     ".trellis/tasks/07-20-language-realization-factorial-study/prd.md",
     ".trellis/tasks/07-20-language-realization-factorial-study/research/phase-15a-fixed-decision-language-factorial-protocol.md",
+    ".trellis/tasks/07-20-language-realization-factorial-study/research/phase-15b-factorial-benchmark-freeze.md",
     "docs/calibrated-group-chat-participation-research-protocol.md",
     "docs/agent-research-direction-roadmap.md",
     "docs/chat-naturalness-human-ab-rubric.md",
     ".trellis/tasks/archive/2026-07/07-20-participation-study-power-simulation/research/phase-14g-completion-audit.md",
     ".trellis/spec/backend/directory-structure.md",
-    ".trellis/spec/backend/quality-guidelines.md"
+    ".trellis/spec/backend/quality-guidelines.md",
+    "qq_hermes_bridge/language_realization_factorial_fixture.py",
+    "tests/test_language_realization_factorial_fixture.py",
+    "tests/fixtures/language_realization_factorial_development.json",
+    "tests/fixtures/language_realization_factorial_selection.json",
+    "tests/fixtures/language_realization_factorial_final.json",
+    "tests/fixtures/language_realization_factorial_manifest.json"
   ],
   "notes": "Language realization remains downstream of a fixed participation decision. Synthetic mechanics cannot be reported as human preference or runtime improvement.",
   "meta": {
@@ -39,6 +46,27 @@
     "runtime_integration": false,
     "final_partition_accessed": false,
     "phase15a_protocol_frozen": true,
-    "phase15a_protocol_freeze_commit": "b9181e980b9888c8bf01020e6d955c373de74ccd"
+    "phase15a_protocol_freeze_commit": "b9181e980b9888c8bf01020e6d955c373de74ccd",
+    "phase15b_fixture_complete": true,
+    "phase15b_evaluator_accessed": false,
+    "phase15b_case_count": 144,
+    "phase15b_candidate_count": 720,
+    "phase15b_group_count": 12,
+    "phase15b_session_count": 36,
+    "phase15b_development_sha256": "a178ea45dcfc5e49e4787acdcd75a23809f944998b9bf02e4a7198377a656fa9",
+    "phase15b_selection_sha256": "2cbe5f25e871490d8db6d2005aeee8772aa47af0d6b4e00266916e5cdcc31860",
+    "phase15b_final_sha256": "452be7aa2e0b6ec7fe0d94c6d39124f8671dd42f11d1ea2758c38bdb4943d9e3",
+    "phase15b_manifest_sha256": "48c87f989ace678be6ad17ebbbd2b42404b6524bd0dab79fe5c4ff31df65183a",
+    "phase15b_focused_test_count": 31,
+    "phase15b_full_repository_test_count": 2098,
+    "phase15b_independent_check_complete": true,
+    "phase15b_independent_check_fix_count": 6,
+    "phase15b_lm_echo_only_verified": true,
+    "phase15b_search_persona_candidate_binding": true,
+    "phase15b_content_derived_partition_fingerprints": true,
+    "phase15b_exact_topology_binding": true,
+    "phase15b_atomic_hostile_paths_rejected": true,
+    "phase15b_real_chat_used": false,
+    "phase15b_model_runtime_external_calls": 0
   }
 }

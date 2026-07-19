@@ -50,6 +50,7 @@ qq-hermes/
 │   ├── human_annotation_governance_rehearsal.py # source-bound tracked governance envelope
 │   ├── participation_power.py        # Phase-14 complete-group invented power planning
 │   ├── participation_power_rehearsal.py # source-bound one-shot power envelope
+│   ├── language_realization_factorial_fixture.py # Phase-15 authored data freeze
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
@@ -367,6 +368,17 @@ versioned previous tracked artifact/config contract.
   loose commit/tree/blob objects directly, compare exact Git blob identities for
   the core/wrapper bytes and traverse commit parents for anchor ancestry. Missing
   or packed-only objects fail closed; the package never imports subprocess.
+- `language_realization_factorial_fixture.py` owns the data-first Phase-15
+  fixed-participation language benchmark. It deterministically authors and
+  validates 144 invented cases across development/selection/final, five
+  L00/L10/L01/L11/LM candidates, exact decision/action/addressee/fact/search/
+  persona invariants, proactive silence parity, echo-only LM control and
+  content-derived cross-partition wording/semantic fingerprints. Canonical
+  case/group/session/family/route positions and style-marker exclusivity are
+  validated rather than inferred from partition-salted identifiers.
+  It may generate/hash/write fixture bytes only; it must not import an evaluator,
+  compute scores/contrasts/gates, read final for selection, or access model,
+  runtime, search, style storage or real chat.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.

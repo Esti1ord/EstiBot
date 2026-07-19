@@ -1049,6 +1049,16 @@ CLI:
   closed; no CLI fallback is allowed. Runtime-independence tests remain a hard
   full-repository gate, and retained-result hash must remain unchanged after any
   provenance implementation repair.
+- `tests/test_language_realization_factorial_fixture.py` must pin all Phase-15
+  partition/manifest bytes and hashes; exact 144-case/12-group/36-session/720-
+  candidate topology; per-group family coverage; proactive speak/silence balance;
+  L00/L10/L01/L11/LM factor flags; decision/action/addressee/fact/search/persona
+  invariants; safe-arm no-echo and exact `LM = echo + L11` behavior; style-off
+  marker absence; concise length direction; canonical topology and content-derived
+  partition fingerprint isolation; privacy, hostile atomic-output behavior and
+  evaluator/runtime/external import isolation.
+  Fixture authoring must precede evaluator implementation and must never score or
+  select candidate text.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 
