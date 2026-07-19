@@ -164,6 +164,13 @@
 - Detailed implementation records live as separate documents under the active
   Trellis research task. The runtime currently does not import this research
   lane, and no real-message capture or challenger sending is enabled.
+- `qq_hermes_bridge/human_annotation_governance_rehearsal.py` — Phase-13 tracked
+  evidence envelope around the canonical invented G0–G9 governance owner. It
+  binds source HEAD and Phase-13 commits, embeds the complete nested aggregate
+  with its bytes hash/signature, rejects synchronized re-sign forgery, and can
+  write only the fixed private result path. The implementation phase has not run
+  the tracked rehearsal or created the artifact; real consent, human study and
+  pilot authorization remain false.
 
 ## Search
 

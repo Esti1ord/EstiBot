@@ -707,6 +707,21 @@ CLI:
   return `human_study_not_authorized` before path probes. Phase-13B must not create
   a tracked result or claim real consent, human execution, physical deletion,
   ethics approval or pilot advancement.
+- The separate Phase-13 tracked wrapper must bind the exact Phase-13A protocol,
+  Phase-13B implementation/anchor and Phase-13C protocol commits. Its outer
+  result retains the complete canonical Phase-13B aggregate, nested bytes hash and
+  replay signature, exact G0-G9/gate order, source commit, false human/real/pilot
+  fields and zero filesystem/external/runtime/network/model/search/QQ counts.
+  Outer scalar types are exact: in particular schema version is an integer and a
+  boolean must not pass through Python integer equality. Unexpected canonical-owner
+  or writer failures map to fixed content-free wrapper errors.
+  Outer-run validation must call the canonical owner again and compare the full
+  nested aggregate, so synchronized nested/outer re-signing cannot forge evidence.
+- The tracked wrapper has no input API. Source commit must equal repository HEAD
+  before any output path construction/probe; only the frozen repository-relative
+  result target is accepted and private atomic mode is `0600`. Import/default CLI
+  are inert. Wrapper implementation tests must not run the tracked success path or
+  create the result; the Phase-13B human-study CLI remains unauthorized.
 
 ### 4. Validation & Error Matrix
 
@@ -773,7 +788,9 @@ CLI:
 | Verified deletion counts differ from the job or a retention record extends/substitutes its policy | Fixed count/policy-binding failure; deletion/retention cannot advance |
 | Complaint/incident threshold or deletion failure/overdue is active | Fixed study stop and suspended affected lifecycle |
 | Phase-13 invented rehearsal runs | Exact G0-G9 aggregate, all authorization/evidence booleans false, zero input/external/runtime/model/search/QQ calls |
-| Phase-13 CLI receives no flag or `--execute` plus hostile/missing paths | `human_study_not_authorized` before any input/output probe; no artifact |
+| Phase-13B human-study CLI receives no flag or `--execute` plus hostile/missing paths | `human_study_not_authorized` before any input/output probe; no artifact |
+| Phase-13 tracked wrapper receives a non-HEAD source or non-frozen output | Fixed pre-probe failure; no outer composition, output probe or artifact |
+| Nested G0-G9 aggregate/hash/signature or a Phase-13 anchor is changed and both levels are re-signed | `GovernanceTrackedRun` rejects after canonical nested re-derivation |
 
 ### 5. Good/Base/Bad Cases
 
@@ -969,6 +986,13 @@ CLI:
   path-free aggregates, optional `0600` symlink/short-write-safe output, default
   and execute CLI pre-probe denial, inert/forbidden imports, no tracked Phase-13
   result and unchanged Phase-11/12 aggregate evidence.
+- `tests/test_human_annotation_governance_rehearsal.py` must cover exact commit/
+  source/output constants, untracked in-memory outer composition, complete nested
+  bytes/hash/signature binding, ten-scenario/twelve-gate order, false human/real/
+  pilot fields, every zero-call field, synchronized re-sign forgery, source-before-
+  output failure, private `0600` symlink/short-write safety, fixed CLI exit mapping,
+  exact scalar types, fixed unexpected-failure mapping, inert/forbidden imports,
+  continued Phase-13B CLI denial and absent implementation-phase result artifact.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

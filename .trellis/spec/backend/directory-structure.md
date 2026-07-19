@@ -47,6 +47,7 @@ qq-hermes/
 │   ├── human_participation_annotation_rehearsal.py # Phase-12C M0-M4 perturbation study
 │   ├── human_annotation_governance.py # Phase-13B opt-in/lifecycle governance contracts
 │   ├── human_annotation_governance_study.py # invented in-memory G0-G9 mechanics
+│   ├── human_annotation_governance_rehearsal.py # source-bound tracked governance envelope
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
@@ -313,6 +314,14 @@ versioned previous tracked artifact/config contract.
   and `--execute` both return `human_study_not_authorized` before input/output probes.
   This phase creates no tracked result and cannot set real consent, human study or
   pilot authorization true.
+- `human_annotation_governance_rehearsal.py` is the separate Phase-13 tracked
+  evidence-envelope owner. It must call the canonical Phase-13B in-memory owner,
+  bind source HEAD plus the frozen Phase-13 commits, retain the complete nested
+  aggregate and its exact bytes hash/signature, and re-derive that full nested
+  evidence in `GovernanceTrackedRun`. It has no input reader, accepts only the
+  repository-root-relative frozen result path after source validation, and writes
+  through private `0600` atomic replacement. Import/default CLI are inert; the
+  implementation commit must not execute the tracked path or create its result.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.

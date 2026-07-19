@@ -96,6 +96,7 @@ qq-hermes/
 │   ├── human_participation_annotation_rehearsal.py # Phase-12C M0-M4 directional rehearsal
 │   ├── human_annotation_governance.py # Phase-13B offline opt-in/lifecycle governance
 │   ├── human_annotation_governance_study.py # invented G0-G9 governance mechanics
+│   ├── human_annotation_governance_rehearsal.py # source-bound tracked governance envelope
 │   ├── prompt_envelope.py            # typed provider-neutral prompt/message IR
 │   ├── prompt_service.py             # legacy/envelope/social_v2 prompt compiler
 │   ├── prompt_rollout.py             # immutable rollout policy/stage/sticky assignment
@@ -545,6 +546,16 @@ condition/gate/count/zero-call 字段，使用 canonical self-check 与可选 `0
 没有 tracked Phase-13 result。默认 CLI 和 `--execute` 都会在任何 input/output probe 前返回
 `human_study_not_authorized`。机械通过不等于真实 consent、伦理批准、物理删除证明或 human
 pilot 授权，runtime 也不导入这两个模块。
+
+Phase-13C 随后在实现前冻结 tracked G0～G9 机械演练协议；独立的
+`human_annotation_governance_rehearsal.py` 只为 Phase-13B canonical aggregate 增加 source-HEAD、
+Phase-13A/B/C commit、固定场景/门禁顺序、完整 nested bytes/hash/signature 和 outer signature
+绑定。`GovernanceTrackedRun` 会重新调用 canonical in-memory owner 并精确比较完整 nested
+aggregate，因而不能通过同时篡改 nested/outer 并重新签名来伪造证据。该 owner 没有 input
+reader；默认 CLI disabled，显式路径只能写 repository-root anchored 的固定 `0600` artifact，
+且 source mismatch 必须先于任何 output probe 失败。当前只完成 wrapper 与 adversarial tests，
+没有执行 tracked rehearsal，也没有创建 result artifact；Phase-13B 的真人 study CLI 仍始终
+返回 `human_study_not_authorized`，所有 real consent/human study/pilot/runtime 标志继续为 false。
 
 ### 有界反馈学习
 

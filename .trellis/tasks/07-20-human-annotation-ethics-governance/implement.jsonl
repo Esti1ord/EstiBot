@@ -8,3 +8,4 @@
 {"file": "docs/calibrated-group-chat-participation-research-protocol.md", "reason": "Overall group-chat research and safety direction"}
 {"file": ".trellis/tasks/07-20-human-annotation-ethics-governance/research/phase-13b-offline-governance-state-machine-implementation.md", "reason": "Audited governance owners, G0-G9 mechanics and no-real-data boundary"}
 {"file": ".trellis/tasks/07-20-human-annotation-ethics-governance/research/phase-13c-tracked-governance-rehearsal-protocol.md", "reason": "Exact tracked wrapper, source/output binding, nested evidence and one-run protocol"}
+{"file": ".trellis/tasks/07-20-human-annotation-ethics-governance/research/phase-13d-tracked-governance-rehearsal-implementation.md", "reason": "Implemented wrapper ownership, test evidence, no-result boundary and next one-run gate"}
