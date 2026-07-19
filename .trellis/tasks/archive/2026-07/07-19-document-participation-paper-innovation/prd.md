@@ -43,7 +43,7 @@ the experiments still required before publication.
 - [x] The memo explicitly requires a future systematic literature review before
   any first/novel/state-of-the-art claim.
 - [x] Documentation links, privacy scans, tests, and diff checks pass.
-- [ ] The memo and Trellis record are committed and archived.
+- [x] The memo and Trellis record are committed and archived.
 
 ## Out of scope
 
