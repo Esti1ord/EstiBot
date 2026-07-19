@@ -15,7 +15,7 @@
   "branch": null,
   "base_branch": "main",
   "worktree_path": null,
-  "commit": "04368229c2bc9b8aa4cc718b890bc4eec3659f37",
+  "commit": "1d0d023ddd52b9b5b4c35b8210f10ac0e3d3fe4e",
   "pr_url": null,
   "subtasks": [],
   "children": [],
@@ -48,6 +48,6 @@
     "phase12b_mechanical_tests_only": true,
     "phase12b_tracked_human_result_artifact": false,
     "phase12b_human_study_cli_authorized": false,
-    "phase12b_implementation_commit": null
+    "phase12b_implementation_commit": "1d0d023ddd52b9b5b4c35b8210f10ac0e3d3fe4e"
   }
 }

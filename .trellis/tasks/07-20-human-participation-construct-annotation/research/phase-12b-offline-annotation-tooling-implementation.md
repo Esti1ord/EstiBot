@@ -517,8 +517,8 @@ diff whitespace check 全部通过。
 - task metadata 的 Phase-12B 状态字段。
 
 上游安全回档点是 Phase-12A protocol freeze commit
-`04368229c2bc9b8aa4cc718b890bc4eec3659f37`。本阶段 implementation commit 在主会话完成
-独立 check 后回填；当前不得伪造 commit hash。
+`04368229c2bc9b8aa4cc718b890bc4eec3659f37`。本阶段 implementation commit 为
+`1d0d023ddd52b9b5b4c35b8210f10ac0e3d3fe4e`。
 
 ## 已知限制
 
