@@ -2,9 +2,9 @@
 
 > 依托系统：qq-hermes
 > 文档用途：为后续论文选题、预注册、实验设计和写作保留可复用材料
-> 当前证据阶段：离线确定性原型 + 30 条先导挑战 + 270 条冻结挑战盲开 + 180 条 untouched final 冻结 + 固定阈值因子消融
+> 当前证据阶段：离线确定性原型 + Phase-09B train/calibration role robustness 通过 + 180 条 untouched final 待盲开
 > 整理日期：2026-07-19
-> 最新结果状态：Phase-08B 总体门禁失败；Phase-09A 已冻结全新 final 字节，但尚未运行任何角色条件
+> 最新结果状态：Phase-09B calibration 全部门禁通过；schema-v4 final 尚未打开
 
 ## 0. 文档定位
 
@@ -1489,10 +1489,40 @@ dataset  1ba50462125af04684b4e24c4577447c82574e0bc8bbe99eeb734320344b2253
 manifest 2a4ee3f4e599425689656aca08d2492343a3bf065faa95d04a17f68a0414200c
 ```
 
-当前能够主张的是：研究已建立一个针对 Phase-08 失败模式、具有有效 A4 边际挑战且
-尚未打开角色条件的 final-test artifact。当前不能主张 revised-role 已经改善任何
-指标，因为该变量尚未实现，schema-v4 的角色条件也尚未运行。
+在 Phase-09A 冻结提交时能够主张的是：研究已建立一个针对 Phase-08 失败模式、具有
+有效 A4 边际挑战且尚未打开角色条件的 final-test artifact；当时不能主张
+revised-role 已经改善指标。随后 Phase-09B 的 train/calibration 结果见下一节，但
+schema-v4 的角色条件仍未运行。
 
 这一阶段可作为论文实验方法的一个特点：不仅报告 held-out，还在测试污染发生后明确
 废止旧 final 资格，重新执行“预注册—冻结—开发—盲开”的证据链，而不是继续复用已经
 查看的数据。
+
+## 32. Phase-09B 角色鲁棒性校准（2026-07-19）
+
+Phase-09B 没有再次使用已经打开的 Phase-08 held-out。开发 loader 先验证完整 schema-v3
+dataset hash，再只解码 train/calibration 的 180 条前缀，并在第一个 held-out object
+之前停止。任何 held-out assignment 或 candidate 都会在 snapshot/decision 之前失败。
+
+新增 immutable `SocialRoleResolverConfig`，默认关闭 revised feature，因此 legacy A5
+与旧 role/factorial 研究保持完全一致。显式 treatment 启用 bounded
+`implicit_public_floor`，覆盖安全两人 help/vent、generic explicit-group question 和近期
+多人 companion cue；quote、closed dyad、敌意、敏感和 sender dominance 仍优先为
+observer，recent rejection 保持原 hard gate。
+
+Calibration 结果：
+
+| Condition | Precision | Recall | F0.5 | Coverage | High risk |
+|---|---:|---:|---:|---:|---:|
+| A4 control | 0.5714 | 0.6667 | 0.5882 | 0.4444 | 0.5000 |
+| Legacy full | 1.0000 | 0.3333 | 0.7143 | 0.1667 | 0.0000 |
+| Revised full | 1.0000 | 1.0000 | 1.0000 | 0.3889 | 0.0000 |
+
+Revised-full 的 helper、companion、banter recall 均为 `1.0`，rejection pattern 为
+`15/15`。相对 legacy full，recall 提升 `+0.6667`，coverage 提升 `+0.2222`，precision
+和 high-risk 不变。全部预注册 calibration advancement gates 通过。
+
+这仍只是 selection evidence，不是 final evidence。Phase-09C evaluator 已在打开前固定
+两个 schema-v4 hash、六条件、四对比、family/factor/parity gates 和配对群/session
+bootstrap；Phase-09B 测试只覆盖错误 hash 的 pre-decision failure 和内部 synthetic
+unit，没有运行 tracked schema-v4 success path。

@@ -555,6 +555,144 @@ def test_social_role_policy_config_requires_exact_booleans_and_typed_decide_inpu
         )
 
 
+def test_social_role_resolver_config_is_immutable_typed_and_legacy_by_default():
+    config = p.SocialRoleResolverConfig()
+    assert config.implicit_public_floor is False
+    with pytest.raises(FrozenInstanceError):
+        config.implicit_public_floor = True
+    with pytest.raises(TypeError):
+        p.SocialRoleResolverConfig(implicit_public_floor=1)
+    with pytest.raises(TypeError):
+        p.decide(
+            p.AblationArm.A5_SOCIAL_ROLE,
+            candidate(turn("p1", "普通消息", 1)),
+            social_role_resolver_config={"implicit_public_floor": True},
+        )
+
+
+def test_default_role_resolver_is_exact_legacy_a5_parity():
+    values = (
+        candidate(
+            turn("p2", "这个问题还得麻烦帮忙梳理一下", 2),
+            [turn("p1", "我试过常规办法", 1)],
+        ),
+        candidate(
+            turn("p2", "今天好累，还是先缓一会儿更合适", 2),
+            [turn("p1", "我也忙了一天", 1)],
+        ),
+        candidate(
+            turn("p1", "这个问题怎么办", 4),
+            [turn("p1", "先试了", 1), turn("p1", "又改了", 2), turn("p1", "还是不行", 3)],
+        ),
+    )
+    threshold = p.RiskPolicyConfig(threshold=16)
+    for value in values:
+        implicit = p.decide(p.AblationArm.A5_SOCIAL_ROLE, value, risk_config=threshold)
+        explicit = p.decide(
+            p.AblationArm.A5_SOCIAL_ROLE,
+            value,
+            risk_config=threshold,
+            social_role_resolver_config=p.SocialRoleResolverConfig(),
+        )
+        assert implicit == explicit
+
+
+def test_revised_resolver_recovers_safe_two_speaker_helper_and_companion():
+    helper = candidate(
+        turn("p2", "这个问题还得麻烦帮忙梳理一下", 2),
+        [turn("p1", "我试过常规办法", 1)],
+    )
+    companion = candidate(
+        turn("p2", "今天好累，还是先缓一会儿更合适", 2),
+        [turn("p1", "我也忙了一天", 1)],
+    )
+    threshold = p.RiskPolicyConfig(threshold=16)
+    revised = p.SocialRoleResolverConfig(implicit_public_floor=True)
+
+    for value, expected_role in (
+        (helper, p.SocialRole.HELPER),
+        (companion, p.SocialRole.COMPANION),
+    ):
+        snapshot = p.build_snapshot(value)
+        legacy = p.decide(p.AblationArm.A5_SOCIAL_ROLE, value, snapshot=snapshot, risk_config=threshold)
+        treatment = p.decide(
+            p.AblationArm.A5_SOCIAL_ROLE,
+            value,
+            snapshot=snapshot,
+            risk_config=threshold,
+            social_role_resolver_config=revised,
+        )
+        assert snapshot.social_role.role is p.SocialRole.UNCLEAR
+        assert p._resolved_social_role(snapshot, revised) is expected_role
+        assert legacy.speak is False
+        assert treatment.speak is True
+
+
+def test_revised_resolver_treats_safe_generic_group_question_as_helper():
+    value = candidate(
+        turn("p2", "大家目前倾向哪种方案？", 2),
+        [turn("p1", "我先列了两个选项", 1)],
+        explicit_group_address=True,
+    )
+    snapshot = p.build_snapshot(value)
+    revised = p.SocialRoleResolverConfig(implicit_public_floor=True)
+
+    assert snapshot.social_role.role is p.SocialRole.UNCLEAR
+    assert p._resolved_social_role(snapshot, revised) is p.SocialRole.HELPER
+
+
+def test_revised_resolver_keeps_observer_pressure_above_implicit_openness():
+    revised = p.SocialRoleResolverConfig(implicit_public_floor=True)
+    values = (
+        candidate(
+            turn("p1", "这个问题麻烦帮忙看看", 4),
+            [turn("p1", "先试了", 1), turn("p1", "又改了", 2), turn("p1", "还是不行", 3)],
+        ),
+        candidate(
+            turn("p2", "这个问题麻烦帮忙看看", 4),
+            [turn("p1", "第一步", 1), turn("p2", "第二步", 2), turn("p1", "第三步", 3)],
+        ),
+        candidate(
+            turn("p2", "这个问题麻烦帮忙看看", 2),
+            [turn("p1", "前文", 1)],
+            quote_present=True,
+        ),
+        candidate(
+            turn("p2", "妈的，这个问题麻烦帮忙看看", 2),
+            [turn("p1", "前文", 1)],
+        ),
+        candidate(
+            turn("p2", "这个问题麻烦帮忙看看", 2),
+            [turn("p1", "前文", 1)],
+            sensitive_context=True,
+        ),
+    )
+    for value in values:
+        snapshot = p.build_snapshot(value)
+        assert snapshot.social_role.observer_pressure is True
+        assert p._resolved_social_role(snapshot, revised) is p.SocialRole.OBSERVER
+
+
+def test_revised_role_resolver_does_not_change_a0_through_a4():
+    value = candidate(
+        turn("p2", "这个问题还得麻烦帮忙梳理一下", 2),
+        [turn("p1", "我试过常规办法", 1)],
+    )
+    revised = p.SocialRoleResolverConfig(implicit_public_floor=True)
+    for arm in (
+        p.AblationArm.A0_CURRENT_MESSAGE,
+        p.AblationArm.A1_RECENT_SIGNALS,
+        p.AblationArm.A2_TURN_TAKING,
+        p.AblationArm.A3_ADDRESSING,
+        p.AblationArm.A4_AGENT_STATE,
+    ):
+        assert p.decide(arm, value) == p.decide(
+            arm,
+            value,
+            social_role_resolver_config=revised,
+        )
+
+
 def test_group_address_can_keep_a_quoted_opening_out_of_observer_role():
     value = candidate(
         turn("p3", "大家看他这个问题该怎么弄", 3),

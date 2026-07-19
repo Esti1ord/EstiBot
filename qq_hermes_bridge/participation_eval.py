@@ -264,7 +264,10 @@ def _gold(value: object) -> dict[str, object]:
     }
 
 
-def validate_dataset(payload: object) -> tuple[participation.FrozenHeuristicConfig, tuple[tuple[participation.CandidateInput, dict[str, object], str], ...]]:
+def _validate_dataset_with_limits(
+    payload: object,
+    limits: Mapping[int, tuple[int, int]],
+) -> tuple[participation.FrozenHeuristicConfig, tuple[tuple[participation.CandidateInput, dict[str, object], str], ...]]:
     root = _mapping(payload, "root")
     _fields(root, _ROOT_FIELDS, "root_fields")
     schema_version = root.get("schema_version")
@@ -277,7 +280,9 @@ def validate_dataset(payload: object) -> tuple[participation.FrozenHeuristicConf
     if type(arms) is not list or arms != expected_arms:
         raise _error("arms")
     raw_cases = root.get("cases")
-    minimum_cases, maximum_cases = _CASE_LIMITS[int(schema_version)]
+    if int(schema_version) not in limits:
+        raise _error("schema_version")
+    minimum_cases, maximum_cases = limits[int(schema_version)]
     if type(raw_cases) is not list or not minimum_cases <= len(raw_cases) <= maximum_cases:
         raise _error("case_count")
     ids: set[str] = set()
@@ -316,6 +321,23 @@ def validate_dataset(payload: object) -> tuple[participation.FrozenHeuristicConf
     if any(decisions[name] < 5 for name in _DECISIONS):
         raise _error("decision_coverage")
     return config, tuple(cases)
+
+
+def validate_dataset(payload: object) -> tuple[participation.FrozenHeuristicConfig, tuple[tuple[participation.CandidateInput, dict[str, object], str], ...]]:
+    return _validate_dataset_with_limits(payload, _CASE_LIMITS)
+
+
+def validate_expanded_development_payload(
+    payload: object,
+) -> tuple[participation.FrozenHeuristicConfig, tuple[tuple[participation.CandidateInput, dict[str, object], str], ...]]:
+    """Validate exactly the frozen schema-v3 train+calibration prefix."""
+    root = _mapping(payload, "root")
+    if root.get("schema_version") != EXPANDED_ROLE_SCHEMA_VERSION:
+        raise _error("schema_version")
+    return _validate_dataset_with_limits(
+        payload,
+        {EXPANDED_ROLE_SCHEMA_VERSION: (180, 180)},
+    )
 
 
 def _ratio(numerator: float, denominator: float) -> float:

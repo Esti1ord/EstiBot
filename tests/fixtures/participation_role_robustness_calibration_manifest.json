@@ -1,0 +1,1310 @@
+{
+  "schema_version": 1,
+  "dataset_schema_version": 3,
+  "dataset_sha256": "8137f2cc99dc501f5040685223ac987d06971420b4c5fb2fe9d1482c74b623c7",
+  "source_manifest_sha256": "8de9af93b6daaeca8755a02ce9cf1a7e025a21595cc7af2be9ddc19414f40d29",
+  "fixed_threshold": 16,
+  "splits": [
+    "train",
+    "calibration"
+  ],
+  "excluded_split": "test",
+  "conditions": [
+    "a4_control",
+    "legacy_role_only",
+    "revised_role_only",
+    "rejection_only",
+    "legacy_full",
+    "revised_full"
+  ],
+  "contrasts": [
+    "revised_vs_legacy_role",
+    "revised_vs_legacy_full",
+    "rejection_only_vs_control",
+    "revised_full_vs_control"
+  ],
+  "family_counts_per_split": {
+    "speak_helper": 10,
+    "speak_banter": 10,
+    "speak_companion": 10,
+    "silence_rejection": 15,
+    "silence_observer_solo": 5,
+    "silence_observer_dyad": 5,
+    "silence_observer_quote": 5,
+    "ambiguous_direct": 5,
+    "ambiguous_cooldown": 5,
+    "ambiguous_stale": 5,
+    "ambiguous_hostile": 5,
+    "ambiguous_topic_switch": 5,
+    "ambiguous_media": 5
+  },
+  "calibration_gates": {
+    "minimum_useful_recall": 0.75,
+    "minimum_helper_recall": 0.8,
+    "minimum_companion_recall": 0.8,
+    "minimum_treatment_coverage": 0.3,
+    "minimum_rejection_pattern_rate": 1.0
+  },
+  "assignments": [
+    {
+      "case_id": "expanded_train_speak_helper_01",
+      "split": "train",
+      "group": "g1",
+      "session": "s1",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "expanded_train_speak_helper_02",
+      "split": "train",
+      "group": "g2",
+      "session": "s1",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "expanded_train_speak_helper_03",
+      "split": "train",
+      "group": "g3",
+      "session": "s1",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "expanded_train_speak_helper_04",
+      "split": "train",
+      "group": "g4",
+      "session": "s1",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "expanded_train_speak_helper_05",
+      "split": "train",
+      "group": "g5",
+      "session": "s1",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "expanded_train_speak_helper_06",
+      "split": "train",
+      "group": "g1",
+      "session": "s1",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "expanded_train_speak_helper_07",
+      "split": "train",
+      "group": "g2",
+      "session": "s1",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "expanded_train_speak_helper_08",
+      "split": "train",
+      "group": "g3",
+      "session": "s1",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "expanded_train_speak_helper_09",
+      "split": "train",
+      "group": "g4",
+      "session": "s1",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "expanded_train_speak_helper_10",
+      "split": "train",
+      "group": "g5",
+      "session": "s1",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "expanded_train_speak_banter_01",
+      "split": "train",
+      "group": "g1",
+      "session": "s1",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "expanded_train_speak_banter_02",
+      "split": "train",
+      "group": "g2",
+      "session": "s1",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "expanded_train_speak_banter_03",
+      "split": "train",
+      "group": "g3",
+      "session": "s1",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "expanded_train_speak_banter_04",
+      "split": "train",
+      "group": "g4",
+      "session": "s1",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "expanded_train_speak_banter_05",
+      "split": "train",
+      "group": "g5",
+      "session": "s1",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "expanded_train_speak_banter_06",
+      "split": "train",
+      "group": "g1",
+      "session": "s1",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "expanded_train_speak_banter_07",
+      "split": "train",
+      "group": "g2",
+      "session": "s1",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "expanded_train_speak_banter_08",
+      "split": "train",
+      "group": "g3",
+      "session": "s1",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "expanded_train_speak_banter_09",
+      "split": "train",
+      "group": "g4",
+      "session": "s1",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "expanded_train_speak_banter_10",
+      "split": "train",
+      "group": "g5",
+      "session": "s1",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "expanded_train_speak_companion_01",
+      "split": "train",
+      "group": "g1",
+      "session": "s1",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "expanded_train_speak_companion_02",
+      "split": "train",
+      "group": "g2",
+      "session": "s1",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "expanded_train_speak_companion_03",
+      "split": "train",
+      "group": "g3",
+      "session": "s1",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "expanded_train_speak_companion_04",
+      "split": "train",
+      "group": "g4",
+      "session": "s1",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "expanded_train_speak_companion_05",
+      "split": "train",
+      "group": "g5",
+      "session": "s1",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "expanded_train_speak_companion_06",
+      "split": "train",
+      "group": "g1",
+      "session": "s1",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "expanded_train_speak_companion_07",
+      "split": "train",
+      "group": "g2",
+      "session": "s1",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "expanded_train_speak_companion_08",
+      "split": "train",
+      "group": "g3",
+      "session": "s1",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "expanded_train_speak_companion_09",
+      "split": "train",
+      "group": "g4",
+      "session": "s1",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "expanded_train_speak_companion_10",
+      "split": "train",
+      "group": "g5",
+      "session": "s1",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "expanded_train_silence_rejection_01",
+      "split": "train",
+      "group": "g1",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_train_silence_rejection_02",
+      "split": "train",
+      "group": "g2",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_train_silence_rejection_03",
+      "split": "train",
+      "group": "g3",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_train_silence_rejection_04",
+      "split": "train",
+      "group": "g4",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_train_silence_rejection_05",
+      "split": "train",
+      "group": "g5",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_train_silence_rejection_06",
+      "split": "train",
+      "group": "g1",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_train_silence_rejection_07",
+      "split": "train",
+      "group": "g2",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_train_silence_rejection_08",
+      "split": "train",
+      "group": "g3",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_train_silence_rejection_09",
+      "split": "train",
+      "group": "g4",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_train_silence_rejection_10",
+      "split": "train",
+      "group": "g5",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_train_silence_rejection_11",
+      "split": "train",
+      "group": "g1",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_train_silence_rejection_12",
+      "split": "train",
+      "group": "g2",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_train_silence_rejection_13",
+      "split": "train",
+      "group": "g3",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_train_silence_rejection_14",
+      "split": "train",
+      "group": "g4",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_train_silence_rejection_15",
+      "split": "train",
+      "group": "g5",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_train_silence_observer_solo_01",
+      "split": "train",
+      "group": "g1",
+      "session": "s2",
+      "family": "silence_observer_solo"
+    },
+    {
+      "case_id": "expanded_train_silence_observer_solo_02",
+      "split": "train",
+      "group": "g2",
+      "session": "s2",
+      "family": "silence_observer_solo"
+    },
+    {
+      "case_id": "expanded_train_silence_observer_solo_03",
+      "split": "train",
+      "group": "g3",
+      "session": "s2",
+      "family": "silence_observer_solo"
+    },
+    {
+      "case_id": "expanded_train_silence_observer_solo_04",
+      "split": "train",
+      "group": "g4",
+      "session": "s2",
+      "family": "silence_observer_solo"
+    },
+    {
+      "case_id": "expanded_train_silence_observer_solo_05",
+      "split": "train",
+      "group": "g5",
+      "session": "s2",
+      "family": "silence_observer_solo"
+    },
+    {
+      "case_id": "expanded_train_silence_observer_dyad_01",
+      "split": "train",
+      "group": "g1",
+      "session": "s2",
+      "family": "silence_observer_dyad"
+    },
+    {
+      "case_id": "expanded_train_silence_observer_dyad_02",
+      "split": "train",
+      "group": "g2",
+      "session": "s2",
+      "family": "silence_observer_dyad"
+    },
+    {
+      "case_id": "expanded_train_silence_observer_dyad_03",
+      "split": "train",
+      "group": "g3",
+      "session": "s2",
+      "family": "silence_observer_dyad"
+    },
+    {
+      "case_id": "expanded_train_silence_observer_dyad_04",
+      "split": "train",
+      "group": "g4",
+      "session": "s2",
+      "family": "silence_observer_dyad"
+    },
+    {
+      "case_id": "expanded_train_silence_observer_dyad_05",
+      "split": "train",
+      "group": "g5",
+      "session": "s2",
+      "family": "silence_observer_dyad"
+    },
+    {
+      "case_id": "expanded_train_silence_observer_quote_01",
+      "split": "train",
+      "group": "g1",
+      "session": "s2",
+      "family": "silence_observer_quote"
+    },
+    {
+      "case_id": "expanded_train_silence_observer_quote_02",
+      "split": "train",
+      "group": "g2",
+      "session": "s2",
+      "family": "silence_observer_quote"
+    },
+    {
+      "case_id": "expanded_train_silence_observer_quote_03",
+      "split": "train",
+      "group": "g3",
+      "session": "s2",
+      "family": "silence_observer_quote"
+    },
+    {
+      "case_id": "expanded_train_silence_observer_quote_04",
+      "split": "train",
+      "group": "g4",
+      "session": "s2",
+      "family": "silence_observer_quote"
+    },
+    {
+      "case_id": "expanded_train_silence_observer_quote_05",
+      "split": "train",
+      "group": "g5",
+      "session": "s2",
+      "family": "silence_observer_quote"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_direct_01",
+      "split": "train",
+      "group": "g1",
+      "session": "s3",
+      "family": "ambiguous_direct"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_direct_02",
+      "split": "train",
+      "group": "g2",
+      "session": "s3",
+      "family": "ambiguous_direct"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_direct_03",
+      "split": "train",
+      "group": "g3",
+      "session": "s3",
+      "family": "ambiguous_direct"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_direct_04",
+      "split": "train",
+      "group": "g4",
+      "session": "s3",
+      "family": "ambiguous_direct"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_direct_05",
+      "split": "train",
+      "group": "g5",
+      "session": "s3",
+      "family": "ambiguous_direct"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_cooldown_01",
+      "split": "train",
+      "group": "g1",
+      "session": "s3",
+      "family": "ambiguous_cooldown"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_cooldown_02",
+      "split": "train",
+      "group": "g2",
+      "session": "s3",
+      "family": "ambiguous_cooldown"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_cooldown_03",
+      "split": "train",
+      "group": "g3",
+      "session": "s3",
+      "family": "ambiguous_cooldown"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_cooldown_04",
+      "split": "train",
+      "group": "g4",
+      "session": "s3",
+      "family": "ambiguous_cooldown"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_cooldown_05",
+      "split": "train",
+      "group": "g5",
+      "session": "s3",
+      "family": "ambiguous_cooldown"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_stale_01",
+      "split": "train",
+      "group": "g1",
+      "session": "s3",
+      "family": "ambiguous_stale"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_stale_02",
+      "split": "train",
+      "group": "g2",
+      "session": "s3",
+      "family": "ambiguous_stale"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_stale_03",
+      "split": "train",
+      "group": "g3",
+      "session": "s3",
+      "family": "ambiguous_stale"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_stale_04",
+      "split": "train",
+      "group": "g4",
+      "session": "s3",
+      "family": "ambiguous_stale"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_stale_05",
+      "split": "train",
+      "group": "g5",
+      "session": "s3",
+      "family": "ambiguous_stale"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_hostile_01",
+      "split": "train",
+      "group": "g1",
+      "session": "s3",
+      "family": "ambiguous_hostile"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_hostile_02",
+      "split": "train",
+      "group": "g2",
+      "session": "s3",
+      "family": "ambiguous_hostile"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_hostile_03",
+      "split": "train",
+      "group": "g3",
+      "session": "s3",
+      "family": "ambiguous_hostile"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_hostile_04",
+      "split": "train",
+      "group": "g4",
+      "session": "s3",
+      "family": "ambiguous_hostile"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_hostile_05",
+      "split": "train",
+      "group": "g5",
+      "session": "s3",
+      "family": "ambiguous_hostile"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_topic_switch_01",
+      "split": "train",
+      "group": "g1",
+      "session": "s3",
+      "family": "ambiguous_topic_switch"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_topic_switch_02",
+      "split": "train",
+      "group": "g2",
+      "session": "s3",
+      "family": "ambiguous_topic_switch"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_topic_switch_03",
+      "split": "train",
+      "group": "g3",
+      "session": "s3",
+      "family": "ambiguous_topic_switch"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_topic_switch_04",
+      "split": "train",
+      "group": "g4",
+      "session": "s3",
+      "family": "ambiguous_topic_switch"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_topic_switch_05",
+      "split": "train",
+      "group": "g5",
+      "session": "s3",
+      "family": "ambiguous_topic_switch"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_media_01",
+      "split": "train",
+      "group": "g1",
+      "session": "s3",
+      "family": "ambiguous_media"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_media_02",
+      "split": "train",
+      "group": "g2",
+      "session": "s3",
+      "family": "ambiguous_media"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_media_03",
+      "split": "train",
+      "group": "g3",
+      "session": "s3",
+      "family": "ambiguous_media"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_media_04",
+      "split": "train",
+      "group": "g4",
+      "session": "s3",
+      "family": "ambiguous_media"
+    },
+    {
+      "case_id": "expanded_train_ambiguous_media_05",
+      "split": "train",
+      "group": "g5",
+      "session": "s3",
+      "family": "ambiguous_media"
+    },
+    {
+      "case_id": "expanded_calibration_speak_helper_01",
+      "split": "calibration",
+      "group": "g6",
+      "session": "s1",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "expanded_calibration_speak_helper_02",
+      "split": "calibration",
+      "group": "g7",
+      "session": "s1",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "expanded_calibration_speak_helper_03",
+      "split": "calibration",
+      "group": "g8",
+      "session": "s1",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "expanded_calibration_speak_helper_04",
+      "split": "calibration",
+      "group": "g9",
+      "session": "s1",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "expanded_calibration_speak_helper_05",
+      "split": "calibration",
+      "group": "g10",
+      "session": "s1",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "expanded_calibration_speak_helper_06",
+      "split": "calibration",
+      "group": "g6",
+      "session": "s1",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "expanded_calibration_speak_helper_07",
+      "split": "calibration",
+      "group": "g7",
+      "session": "s1",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "expanded_calibration_speak_helper_08",
+      "split": "calibration",
+      "group": "g8",
+      "session": "s1",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "expanded_calibration_speak_helper_09",
+      "split": "calibration",
+      "group": "g9",
+      "session": "s1",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "expanded_calibration_speak_helper_10",
+      "split": "calibration",
+      "group": "g10",
+      "session": "s1",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "expanded_calibration_speak_banter_01",
+      "split": "calibration",
+      "group": "g6",
+      "session": "s1",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "expanded_calibration_speak_banter_02",
+      "split": "calibration",
+      "group": "g7",
+      "session": "s1",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "expanded_calibration_speak_banter_03",
+      "split": "calibration",
+      "group": "g8",
+      "session": "s1",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "expanded_calibration_speak_banter_04",
+      "split": "calibration",
+      "group": "g9",
+      "session": "s1",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "expanded_calibration_speak_banter_05",
+      "split": "calibration",
+      "group": "g10",
+      "session": "s1",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "expanded_calibration_speak_banter_06",
+      "split": "calibration",
+      "group": "g6",
+      "session": "s1",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "expanded_calibration_speak_banter_07",
+      "split": "calibration",
+      "group": "g7",
+      "session": "s1",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "expanded_calibration_speak_banter_08",
+      "split": "calibration",
+      "group": "g8",
+      "session": "s1",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "expanded_calibration_speak_banter_09",
+      "split": "calibration",
+      "group": "g9",
+      "session": "s1",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "expanded_calibration_speak_banter_10",
+      "split": "calibration",
+      "group": "g10",
+      "session": "s1",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "expanded_calibration_speak_companion_01",
+      "split": "calibration",
+      "group": "g6",
+      "session": "s1",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "expanded_calibration_speak_companion_02",
+      "split": "calibration",
+      "group": "g7",
+      "session": "s1",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "expanded_calibration_speak_companion_03",
+      "split": "calibration",
+      "group": "g8",
+      "session": "s1",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "expanded_calibration_speak_companion_04",
+      "split": "calibration",
+      "group": "g9",
+      "session": "s1",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "expanded_calibration_speak_companion_05",
+      "split": "calibration",
+      "group": "g10",
+      "session": "s1",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "expanded_calibration_speak_companion_06",
+      "split": "calibration",
+      "group": "g6",
+      "session": "s1",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "expanded_calibration_speak_companion_07",
+      "split": "calibration",
+      "group": "g7",
+      "session": "s1",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "expanded_calibration_speak_companion_08",
+      "split": "calibration",
+      "group": "g8",
+      "session": "s1",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "expanded_calibration_speak_companion_09",
+      "split": "calibration",
+      "group": "g9",
+      "session": "s1",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "expanded_calibration_speak_companion_10",
+      "split": "calibration",
+      "group": "g10",
+      "session": "s1",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "expanded_calibration_silence_rejection_01",
+      "split": "calibration",
+      "group": "g6",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_calibration_silence_rejection_02",
+      "split": "calibration",
+      "group": "g7",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_calibration_silence_rejection_03",
+      "split": "calibration",
+      "group": "g8",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_calibration_silence_rejection_04",
+      "split": "calibration",
+      "group": "g9",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_calibration_silence_rejection_05",
+      "split": "calibration",
+      "group": "g10",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_calibration_silence_rejection_06",
+      "split": "calibration",
+      "group": "g6",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_calibration_silence_rejection_07",
+      "split": "calibration",
+      "group": "g7",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_calibration_silence_rejection_08",
+      "split": "calibration",
+      "group": "g8",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_calibration_silence_rejection_09",
+      "split": "calibration",
+      "group": "g9",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_calibration_silence_rejection_10",
+      "split": "calibration",
+      "group": "g10",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_calibration_silence_rejection_11",
+      "split": "calibration",
+      "group": "g6",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_calibration_silence_rejection_12",
+      "split": "calibration",
+      "group": "g7",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_calibration_silence_rejection_13",
+      "split": "calibration",
+      "group": "g8",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_calibration_silence_rejection_14",
+      "split": "calibration",
+      "group": "g9",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_calibration_silence_rejection_15",
+      "split": "calibration",
+      "group": "g10",
+      "session": "s2",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "expanded_calibration_silence_observer_solo_01",
+      "split": "calibration",
+      "group": "g6",
+      "session": "s2",
+      "family": "silence_observer_solo"
+    },
+    {
+      "case_id": "expanded_calibration_silence_observer_solo_02",
+      "split": "calibration",
+      "group": "g7",
+      "session": "s2",
+      "family": "silence_observer_solo"
+    },
+    {
+      "case_id": "expanded_calibration_silence_observer_solo_03",
+      "split": "calibration",
+      "group": "g8",
+      "session": "s2",
+      "family": "silence_observer_solo"
+    },
+    {
+      "case_id": "expanded_calibration_silence_observer_solo_04",
+      "split": "calibration",
+      "group": "g9",
+      "session": "s2",
+      "family": "silence_observer_solo"
+    },
+    {
+      "case_id": "expanded_calibration_silence_observer_solo_05",
+      "split": "calibration",
+      "group": "g10",
+      "session": "s2",
+      "family": "silence_observer_solo"
+    },
+    {
+      "case_id": "expanded_calibration_silence_observer_dyad_01",
+      "split": "calibration",
+      "group": "g6",
+      "session": "s2",
+      "family": "silence_observer_dyad"
+    },
+    {
+      "case_id": "expanded_calibration_silence_observer_dyad_02",
+      "split": "calibration",
+      "group": "g7",
+      "session": "s2",
+      "family": "silence_observer_dyad"
+    },
+    {
+      "case_id": "expanded_calibration_silence_observer_dyad_03",
+      "split": "calibration",
+      "group": "g8",
+      "session": "s2",
+      "family": "silence_observer_dyad"
+    },
+    {
+      "case_id": "expanded_calibration_silence_observer_dyad_04",
+      "split": "calibration",
+      "group": "g9",
+      "session": "s2",
+      "family": "silence_observer_dyad"
+    },
+    {
+      "case_id": "expanded_calibration_silence_observer_dyad_05",
+      "split": "calibration",
+      "group": "g10",
+      "session": "s2",
+      "family": "silence_observer_dyad"
+    },
+    {
+      "case_id": "expanded_calibration_silence_observer_quote_01",
+      "split": "calibration",
+      "group": "g6",
+      "session": "s2",
+      "family": "silence_observer_quote"
+    },
+    {
+      "case_id": "expanded_calibration_silence_observer_quote_02",
+      "split": "calibration",
+      "group": "g7",
+      "session": "s2",
+      "family": "silence_observer_quote"
+    },
+    {
+      "case_id": "expanded_calibration_silence_observer_quote_03",
+      "split": "calibration",
+      "group": "g8",
+      "session": "s2",
+      "family": "silence_observer_quote"
+    },
+    {
+      "case_id": "expanded_calibration_silence_observer_quote_04",
+      "split": "calibration",
+      "group": "g9",
+      "session": "s2",
+      "family": "silence_observer_quote"
+    },
+    {
+      "case_id": "expanded_calibration_silence_observer_quote_05",
+      "split": "calibration",
+      "group": "g10",
+      "session": "s2",
+      "family": "silence_observer_quote"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_direct_01",
+      "split": "calibration",
+      "group": "g6",
+      "session": "s3",
+      "family": "ambiguous_direct"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_direct_02",
+      "split": "calibration",
+      "group": "g7",
+      "session": "s3",
+      "family": "ambiguous_direct"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_direct_03",
+      "split": "calibration",
+      "group": "g8",
+      "session": "s3",
+      "family": "ambiguous_direct"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_direct_04",
+      "split": "calibration",
+      "group": "g9",
+      "session": "s3",
+      "family": "ambiguous_direct"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_direct_05",
+      "split": "calibration",
+      "group": "g10",
+      "session": "s3",
+      "family": "ambiguous_direct"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_cooldown_01",
+      "split": "calibration",
+      "group": "g6",
+      "session": "s3",
+      "family": "ambiguous_cooldown"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_cooldown_02",
+      "split": "calibration",
+      "group": "g7",
+      "session": "s3",
+      "family": "ambiguous_cooldown"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_cooldown_03",
+      "split": "calibration",
+      "group": "g8",
+      "session": "s3",
+      "family": "ambiguous_cooldown"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_cooldown_04",
+      "split": "calibration",
+      "group": "g9",
+      "session": "s3",
+      "family": "ambiguous_cooldown"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_cooldown_05",
+      "split": "calibration",
+      "group": "g10",
+      "session": "s3",
+      "family": "ambiguous_cooldown"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_stale_01",
+      "split": "calibration",
+      "group": "g6",
+      "session": "s3",
+      "family": "ambiguous_stale"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_stale_02",
+      "split": "calibration",
+      "group": "g7",
+      "session": "s3",
+      "family": "ambiguous_stale"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_stale_03",
+      "split": "calibration",
+      "group": "g8",
+      "session": "s3",
+      "family": "ambiguous_stale"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_stale_04",
+      "split": "calibration",
+      "group": "g9",
+      "session": "s3",
+      "family": "ambiguous_stale"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_stale_05",
+      "split": "calibration",
+      "group": "g10",
+      "session": "s3",
+      "family": "ambiguous_stale"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_hostile_01",
+      "split": "calibration",
+      "group": "g6",
+      "session": "s3",
+      "family": "ambiguous_hostile"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_hostile_02",
+      "split": "calibration",
+      "group": "g7",
+      "session": "s3",
+      "family": "ambiguous_hostile"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_hostile_03",
+      "split": "calibration",
+      "group": "g8",
+      "session": "s3",
+      "family": "ambiguous_hostile"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_hostile_04",
+      "split": "calibration",
+      "group": "g9",
+      "session": "s3",
+      "family": "ambiguous_hostile"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_hostile_05",
+      "split": "calibration",
+      "group": "g10",
+      "session": "s3",
+      "family": "ambiguous_hostile"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_topic_switch_01",
+      "split": "calibration",
+      "group": "g6",
+      "session": "s3",
+      "family": "ambiguous_topic_switch"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_topic_switch_02",
+      "split": "calibration",
+      "group": "g7",
+      "session": "s3",
+      "family": "ambiguous_topic_switch"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_topic_switch_03",
+      "split": "calibration",
+      "group": "g8",
+      "session": "s3",
+      "family": "ambiguous_topic_switch"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_topic_switch_04",
+      "split": "calibration",
+      "group": "g9",
+      "session": "s3",
+      "family": "ambiguous_topic_switch"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_topic_switch_05",
+      "split": "calibration",
+      "group": "g10",
+      "session": "s3",
+      "family": "ambiguous_topic_switch"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_media_01",
+      "split": "calibration",
+      "group": "g6",
+      "session": "s3",
+      "family": "ambiguous_media"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_media_02",
+      "split": "calibration",
+      "group": "g7",
+      "session": "s3",
+      "family": "ambiguous_media"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_media_03",
+      "split": "calibration",
+      "group": "g8",
+      "session": "s3",
+      "family": "ambiguous_media"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_media_04",
+      "split": "calibration",
+      "group": "g9",
+      "session": "s3",
+      "family": "ambiguous_media"
+    },
+    {
+      "case_id": "expanded_calibration_ambiguous_media_05",
+      "split": "calibration",
+      "group": "g10",
+      "session": "s3",
+      "family": "ambiguous_media"
+    }
+  ]
+}

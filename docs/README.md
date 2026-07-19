@@ -44,6 +44,12 @@
   and byte verification for the untouched 180-case schema-v4 final test. Its
   authoring check calls only A4 at threshold 16 for rejection/observer targets;
   the six later conditions and four contrasts remain unopened.
+- `qq_hermes_bridge/participation_role_robustness_study.py` — exact-hash,
+  train/calibration-only six-condition selection. Its byte-prefix loader stops
+  before the Phase-08 held-out cases and fails on held-out assignments/candidates.
+- `qq_hermes_bridge/participation_final_study.py` — preregistered schema-v4 hash,
+  manifest, six-condition, gate and clustered-interval evaluator. Phase-09B tests
+  exercise only pre-decision hash failures and internal synthetic units.
 - Phase-08B found the rejection pattern at `15/15` in train, calibration and
   held-out test, while the observer pattern was `0/15` because A4 was already
   silent. Calibration failed observer/recall/coverage; held-out failed observer/
@@ -55,6 +61,11 @@
   and manifest hash
   `2a4ee3f4e599425689656aca08d2492343a3bf065faa95d04a17f68a0414200c`.
   No A5 or full-condition output has been run on these frozen bytes.
+- Phase-09B selected the explicit revised resolver on old train/calibration only.
+  Calibration revised-full reached precision/recall `1.0/1.0`, helper/companion/
+  banter recall `1.0/1.0/1.0`, high-risk false speak `0.0`, coverage `0.3889`,
+  and rejection pattern `15/15`; every frozen advancement gate passed. The old
+  held-out split and schema-v4 final test remain unopened by this phase.
 - Detailed implementation records live as separate documents under the active
   Trellis research task. The runtime currently does not import this research
   lane, and no real-message capture or challenger sending is enabled.

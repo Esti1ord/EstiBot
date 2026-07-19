@@ -133,6 +133,14 @@ tracked synthetic candidate window
        ten groups + thirty nested sessions + balanced labels/families
        A4-only threshold-16 eligibility check for rejection/observer targets
        frozen six-condition/four-contrast manifest; no final blind open yet
+  -> participation_role_robustness_study.py
+       exact schema-v3 hash + train/calibration byte-prefix decode only
+       six legacy/revised/rejection conditions + calibration advancement gate
+       held-out assignment/candidate fails before snapshot or decision
+  -> participation_final_study.py
+       exact schema-v4 dataset/manifest hash before parsing or decision
+       six conditions + four contrasts + family/factor/parity gates
+       paired group/session intervals; success path reserved for Phase-09C
 ```
 
 This is an offline-only research lane. `runtime.py` does not import it, and it
@@ -147,6 +155,9 @@ cannot participate in threshold choice, fixture repair, policy tuning or a later
 unbiased final claim. Phase-09A therefore froze a semantically disjoint schema-v4
 final fixture before revised-role development. Only its A4 control eligibility
 was checked; role-conditioned, rejection-only and full conditions remain unopened.
+Phase-09B then selected the revised resolver using only the old train/calibration
+prefix. Its final evaluator is implemented and hash-gated, but no schema-v4
+success-path evaluation has occurred.
 
 ## 4. Search graph and trust boundary
 
@@ -184,6 +195,8 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Participation expanded fixture freeze | `participation_expanded_fixture.py` | tracked schema-v3 synthetic fixture/manifest only |
 | Participation expanded blind-open study | `participation_expanded_study.py` | read-only frozen schema-v3 fixture/manifest; aggregate output only |
 | Participation untouched final freeze | `participation_final_fixture.py` | tracked schema-v4 final fixture/manifest; A4-only authoring check |
+| Participation role-robustness calibration | `participation_role_robustness_study.py` | tracked Phase-09B manifest; schema-v3 train/calibration aggregates only |
+| Participation untouched final evaluator | `participation_final_study.py` | read-only schema-v4 fixture/manifest after commit gate; aggregate output only |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |

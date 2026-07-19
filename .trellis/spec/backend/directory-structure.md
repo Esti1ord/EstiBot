@@ -32,6 +32,8 @@ qq-hermes/
 │   ├── participation_expanded_fixture.py # deterministic schema-v3 challenge generator
 │   ├── participation_expanded_study.py # frozen schema-v3 blind-open evaluation
 │   ├── participation_final_fixture.py # deterministic schema-v4 untouched final freeze
+│   ├── participation_role_robustness_study.py # train/calibration-only Phase-09B selection
+│   ├── participation_final_study.py # hash-gated Phase-09C evaluator
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
@@ -103,7 +105,8 @@ versioned previous tracked artifact/config contract.
 - `participation.py`, `participation_eval.py`, `participation_study.py`,
   `participation_role_study.py`, `participation_factorial_study.py`,
   `participation_expanded_fixture.py`, `participation_expanded_study.py`, and
-  `participation_final_fixture.py` form
+  `participation_final_fixture.py`, `participation_role_robustness_study.py`, and
+  `participation_final_study.py` form
   an offline-only research lane. The policy owns typed threshold/role features
   and the role/rejection treatment configuration; the evaluator owns backward-
   compatible schema validation/shared binary metrics; the threshold study owns
@@ -119,6 +122,12 @@ versioned previous tracked artifact/config contract.
   only to prove every rejection/observer target is an A4 speak; it must not run
   A5, a revised role resolver, rejection-only, legacy-full or revised-full. None
   may be imported by runtime before a separately approved shadow phase.
+- The role-robustness study verifies the full schema-v3 dataset hash but decodes
+  only the 180-case train/calibration prefix. A held-out assignment or candidate
+  fails before snapshot construction. The final-study owner verifies both
+  schema-v4 hashes before parsing and owns the later six-condition blind open;
+  its success path must not run until the Phase-09B implementation and calibration
+  evidence are committed.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.

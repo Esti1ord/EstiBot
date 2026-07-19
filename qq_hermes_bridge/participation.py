@@ -24,6 +24,8 @@ MAX_BOT_GAP_SECONDS = 86_400.0
 HELP_PHRASES = ("求助", "帮忙", "救一下", "怎么办", "怎么弄", "谁能", "有人会")
 SEARCH_PHRASES = ("搜一下", "查一下", "查查", "最新", "今天", "现在", "刚刚")
 GROUP_ADDRESS_PHRASES = ("大家", "你们", "群里", "有没有人", "有人知道")
+GENERIC_GROUP_QUESTION_PHRASES = ("吗", "?", "？", "哪一步", "下一步", "应该先", "有人熟", "谁熟")
+COMPANION_CONTEXT_PHRASES = ("累", "疲惫", "辛苦", "顶不住", "麻了", "够呛")
 
 
 class _ValueEnum(str, Enum):
@@ -443,10 +445,18 @@ class SocialRoleFeatures:
     open_to_group: bool
     multiparty_support: bool
     observer_pressure: bool
+    generic_group_question: bool
+    companion_context: bool
 
     def __post_init__(self) -> None:
         _require_enum(self.role, SocialRole, "social role")
-        for name in ("open_to_group", "multiparty_support", "observer_pressure"):
+        for name in (
+            "open_to_group",
+            "multiparty_support",
+            "observer_pressure",
+            "generic_group_question",
+            "companion_context",
+        ):
             _require_bool(getattr(self, name), name)
 
 
@@ -544,6 +554,16 @@ class SocialRolePolicyConfig:
     def __post_init__(self) -> None:
         for name in ("apply_role", "apply_recent_rejection"):
             _require_bool(getattr(self, name), name)
+
+
+@dataclass(frozen=True, slots=True)
+class SocialRoleResolverConfig:
+    """Select legacy or bounded implicit-public-floor role resolution."""
+
+    implicit_public_floor: bool = False
+
+    def __post_init__(self) -> None:
+        _require_bool(self.implicit_public_floor, "implicit_public_floor")
 
 
 @dataclass(frozen=True, slots=True)
@@ -763,6 +783,7 @@ def _addressing_features(
 
 
 def _social_role_features(
+    current_text: str,
     message: MessageFeatures,
     recent: RecentSignalFeatures,
     turn_taking: TurnTakingFeatures,
@@ -787,6 +808,17 @@ def _social_role_features(
             and not open_to_group
         )
     )
+    generic_group_question = bool(
+        open_to_group
+        and matching.contains_any_phrase(current_text, GENERIC_GROUP_QUESTION_PHRASES)
+    )
+    companion_context = bool(
+        open_to_group
+        and (
+            recent.recent_vent_count >= 2
+            or matching.contains_any_phrase(current_text, COMPANION_CONTEXT_PHRASES)
+        )
+    )
     if observer_pressure:
         role = SocialRole.OBSERVER
     elif open_to_group and any(
@@ -804,6 +836,8 @@ def _social_role_features(
         open_to_group=open_to_group,
         multiparty_support=multiparty_support,
         observer_pressure=observer_pressure,
+        generic_group_question=generic_group_question,
+        companion_context=companion_context,
     )
 
 
@@ -824,7 +858,13 @@ def build_snapshot(value: CandidateInput) -> ParticipationSnapshot:
         same_topic_bot_response=value.same_topic_bot_response,
         recent_bot_rejection=value.recent_bot_rejection,
     )
-    social_role = _social_role_features(message, recent, turn_taking, addressing)
+    social_role = _social_role_features(
+        value.current.text,
+        message,
+        recent,
+        turn_taking,
+        addressing,
+    )
     return ParticipationSnapshot(
         message=message,
         recent=recent,
@@ -863,6 +903,8 @@ def snapshot_diagnostics(value: ParticipationSnapshot) -> dict[str, object]:
         "role_open_to_group": value.social_role.open_to_group,
         "role_multiparty_support": value.social_role.multiparty_support,
         "role_observer_pressure": value.social_role.observer_pressure,
+        "role_generic_group_question": value.social_role.generic_group_question,
+        "role_companion_context": value.social_role.companion_context,
     }
 
 
@@ -876,6 +918,46 @@ def _reply_act_for(value: ParticipationSnapshot) -> conversation_state.ReplyMode
     if value.message.opinion_request:
         return conversation_state.ReplyMode.ACKNOWLEDGE
     return conversation_state.ReplyMode.PROACTIVE
+
+
+def _resolved_social_role(
+    snapshot: ParticipationSnapshot,
+    config: SocialRoleResolverConfig,
+) -> SocialRole:
+    legacy = snapshot.social_role.role
+    if not config.implicit_public_floor:
+        return legacy
+    if snapshot.social_role.observer_pressure:
+        return SocialRole.OBSERVER
+    if legacy is not SocialRole.UNCLEAR:
+        return legacy
+
+    message = snapshot.message
+    address = snapshot.addressing
+    turns = snapshot.turn_taking
+    if snapshot.social_role.generic_group_question:
+        return SocialRole.HELPER
+    if snapshot.social_role.companion_context:
+        return SocialRole.COMPANION
+
+    safe_local_floor = bool(
+        snapshot.recent.recent_turn_count >= 1
+        and turns.active_speaker_count >= 2
+        and turns.turn_alternation_rate >= 0.5
+        and not turns.closed_dyad
+        and turns.dominant_speaker_share < 0.75
+        and turns.current_sender_run < 3
+        and not address.quote_present
+        and not message.hostile
+        and not message.sensitive
+    )
+    if safe_local_floor and any(
+        (message.help_request, message.factual_question, message.search_question, message.open_question)
+    ):
+        return SocialRole.HELPER
+    if safe_local_floor and message.vent:
+        return SocialRole.COMPANION
+    return SocialRole.UNCLEAR
 
 
 def _decision(
@@ -978,6 +1060,7 @@ def _risk_sensitive_decision(
     snapshot: ParticipationSnapshot,
     config: RiskPolicyConfig,
     social_role_config: SocialRolePolicyConfig,
+    social_role_resolver_config: SocialRoleResolverConfig,
 ) -> ParticipationDecision:
     helpful = 0.0
     interruption = 0.0
@@ -1084,7 +1167,7 @@ def _risk_sensitive_decision(
                 cost += 14.0
 
     if arm is AblationArm.A5_SOCIAL_ROLE:
-        role = snapshot.social_role.role
+        role = _resolved_social_role(snapshot, social_role_resolver_config)
         if hard_reason is None:
             if (
                 social_role_config.apply_recent_rejection
@@ -1146,6 +1229,7 @@ def decide(
     heuristic_config: FrozenHeuristicConfig = FrozenHeuristicConfig(),
     risk_config: RiskPolicyConfig = RiskPolicyConfig(),
     social_role_config: SocialRolePolicyConfig = SocialRolePolicyConfig(),
+    social_role_resolver_config: SocialRoleResolverConfig = SocialRoleResolverConfig(),
 ) -> ParticipationDecision:
     """Evaluate one named baseline/ablation arm without side effects."""
     _require_enum(arm, AblationArm, "ablation arm")
@@ -1161,13 +1245,21 @@ def decide(
         raise TypeError("risk config must be typed")
     if type(social_role_config) is not SocialRolePolicyConfig:
         raise TypeError("social role config must be typed")
+    if type(social_role_resolver_config) is not SocialRoleResolverConfig:
+        raise TypeError("social role resolver config must be typed")
     if arm in {
         AblationArm.B0_ALWAYS_SILENT,
         AblationArm.B1_ALWAYS_SPEAK,
         AblationArm.B2_CURRENT_HEURISTIC,
     }:
         return _baseline_decision(arm, value, snapshot, heuristic_config)
-    return _risk_sensitive_decision(arm, snapshot, risk_config, social_role_config)
+    return _risk_sensitive_decision(
+        arm,
+        snapshot,
+        risk_config,
+        social_role_config,
+        social_role_resolver_config,
+    )
 
 
 def decision_diagnostics(value: ParticipationDecision) -> dict[str, object]:

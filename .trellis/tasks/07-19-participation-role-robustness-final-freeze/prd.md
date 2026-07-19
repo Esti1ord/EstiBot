@@ -214,7 +214,7 @@ phases into one appended note.
 - [x] Phase-09A final fixture/manifest are committed before revised role output.
 - [x] Phase-09A proves every observer/rejection target is an A4 speak without
   consulting any A5/revised-role condition.
-- [ ] Phase-09B reads only Phase-08 train/calibration and passes its frozen gates,
+- [x] Phase-09B reads only Phase-08 train/calibration and passes its frozen gates,
   or fails without opening the final test.
 - [x] Legacy defaults and all earlier study results remain stable.
 - [ ] Phase-09C opens exact frozen bytes only after Phase-09B commit.

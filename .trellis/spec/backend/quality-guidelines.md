@@ -167,6 +167,7 @@ participation.decide(
     heuristic_config: FrozenHeuristicConfig = FrozenHeuristicConfig(),
     risk_config: RiskPolicyConfig = RiskPolicyConfig(),
     social_role_config: SocialRolePolicyConfig = SocialRolePolicyConfig(),
+    social_role_resolver_config: SocialRoleResolverConfig = SocialRoleResolverConfig(),
 ) -> ParticipationDecision
 participation_eval.aggregate_binary_metrics(
     observations: Iterable[BinaryObservation],
@@ -190,6 +191,14 @@ participation_expanded_study.evaluate_files(
     manifest_path: str | Path,
 ) -> dict[str, object]
 participation_final_fixture.render_artifacts() -> tuple[bytes, bytes]
+participation_role_robustness_study.evaluate_files(
+    dataset_path: str | Path,
+    manifest_path: str | Path,
+) -> dict[str, object]
+participation_final_study.evaluate_files(
+    dataset_path: str | Path,
+    manifest_path: str | Path,
+) -> dict[str, object]
 ```
 
 CLI:
@@ -217,6 +226,10 @@ CLI:
   tests/fixtures/participation_expanded_rejection_assignments.json
 
 ./venv/bin/python -m qq_hermes_bridge.participation_final_fixture
+
+./venv/bin/python -m qq_hermes_bridge.participation_role_robustness_study \
+  tests/fixtures/participation_expanded_rejection_challenge.json \
+  tests/fixtures/participation_role_robustness_calibration_manifest.json
 ```
 
 ### 3. Contracts
@@ -255,6 +268,12 @@ CLI:
   A0–A4 ignore it. Disabling a factor is permitted only for declared offline
   ablation; it must not create a second runtime policy or change schema-v1/v2
   default outputs.
+- `SocialRoleResolverConfig` is immutable and defaults to legacy resolution.
+  Its explicit `implicit_public_floor` treatment may use only bounded current-
+  window structure: safe two-speaker help/vent, generic explicit-group question
+  cues, and bounded current/recent companion cues. Quote-bound addressing,
+  closed dyads, hostile/sensitive context and strong sender dominance remain
+  higher-priority observer pressure. A0-A4 and default A5 ignore the treatment.
 - Baselines are B0 always silent, B1 always speak, and B2 the frozen canonical
   heat/opening heuristic adapter with explicit non-secret configuration.
 - `ParticipationDecision` uses component `score`/`penalty`/`utility` fields only.
@@ -336,6 +355,20 @@ CLI:
   contrasts, group/session assignments, family/label counts, paired group/session
   bootstrap settings, Phase-09B calibration gates and Phase-09C final gates.
   Final-fixture output is aggregate-only and the tracked bytes remain unopened.
+- `participation_role_robustness_study.py` pins the Phase-08 schema-v3 dataset
+  hash and a separate 180-assignment calibration manifest. It byte-scans and
+  decodes exactly train plus calibration, stopping before the first held-out
+  object. Any held-out assignment or candidate is a fixed failure before a
+  snapshot or decision. It compares A4 control, legacy/revised role-only,
+  rejection-only, and legacy/revised full; reports aggregate family recall,
+  metrics, contrasts, transitions, rejection pattern and parity; and applies all
+  frozen Phase-09B calibration gates.
+- `participation_final_study.py` owns the later schema-v4 blind-open protocol.
+  It verifies exact manifest and dataset hashes before parsing or decisions,
+  validates all frozen conditions, contrasts, gates, assignments and bootstrap
+  settings, and reports aggregate family/factor/parity metrics plus paired group/
+  session intervals. Before the Phase-09B commit, tests may exercise only fixed
+  pre-decision hash failures and internal synthetic units, never tracked success.
 - `participation_expanded_study.py` is the sole blind-open owner for the frozen
   schema-v3 challenge. Before any decision it verifies the exact dataset and
   manifest hashes, then holds threshold `16`, four-condition/five-contrast order,
@@ -402,6 +435,10 @@ CLI:
 | Expanded study succeeds | Four conditions/five contrasts, factor patterns, family behavior, parity and held-out group/session intervals; zero external calls |
 | Final fixture authoring calls any arm other than A4 or any threshold other than 16 | Test failure; frozen final bytes are invalid |
 | Final fixture rejection/observer target is not an A4 speak | Generator failure before bytes can match the tracked freeze |
+| Phase-09B manifest contains a held-out assignment | Fixed `role_robustness_study:held_out_assignment`; no snapshot |
+| Phase-09B decision helper receives a held-out candidate | Fixed `role_robustness_study:held_out_candidate`; no snapshot |
+| Phase-09B dataset or manifest hash changes | Fixed content-free hash failure before decisions |
+| Phase-09C final manifest or dataset hash changes | Fixed `final_study:manifest_hash_mismatch|dataset_hash_mismatch`; no decision |
 
 ### 5. Good/Base/Bad Cases
 
@@ -465,6 +502,15 @@ CLI:
   activated ambiguous-control signals, previous-fixture semantic disjointness,
   A4-only threshold-16 calls for all rejection/observer targets, aggregate-only
   output, and forbidden A5/revised-role/runtime/model/network/storage dependencies.
+- `tests/test_participation_role_robustness_study.py` must cover exact calibration
+  manifest bytes/hash, 180-case prefix isolation, held-out assignment/candidate
+  failures before snapshots, six conditions/four contrasts, exact calibration
+  metrics and gates, helper/companion/banter recall, rejection pattern, legacy
+  parity, aggregate-only output and forbidden dependencies.
+- `tests/test_participation_final_study.py` must freeze final hashes/contracts,
+  prove bad hashes fail before decisions, exercise condition/gate helpers only on
+  internal synthetic units, avoid reading tracked schema-v4 bytes, and forbid
+  runtime/model/network/storage dependencies.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

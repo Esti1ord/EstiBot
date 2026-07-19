@@ -81,6 +81,8 @@ qq-hermes/
 │   ├── participation_expanded_fixture.py # frozen 270-case schema-v3 generator/check
 │   ├── participation_expanded_study.py # frozen schema-v3 blind-open evaluation
 │   ├── participation_final_fixture.py # untouched 180-case schema-v4 final freeze
+│   ├── participation_role_robustness_study.py # train/calibration-only six-condition selection
+│   ├── participation_final_study.py # hash-gated schema-v4 final evaluator, not yet opened
 │   ├── prompt_envelope.py            # typed provider-neutral prompt/message IR
 │   ├── prompt_service.py             # legacy/envelope/social_v2 prompt compiler
 │   ├── prompt_rollout.py             # immutable rollout policy/stage/sticky assignment
@@ -410,6 +412,9 @@ rejection-only 和 full 条件，报告五个预声明对比；
 `participation_final_fixture.py` 另行冻结 180 条 schema-v4 untouched final 案例与六条件
 manifest；生成时只允许用阈值 `16` 的 A4 检查 rejection/observer 目标是否均为 control
 speak，不运行 A5、revised-role 或 full 条件。
+`participation_role_robustness_study.py` 只解码 Phase-08 schema-v3 的 train/calibration
+前缀，比较六条件并拒绝任何 held-out assignment/candidate；`participation_final_study.py`
+已在盲开前固定 schema-v4 哈希、manifest、条件、门禁和聚类评估协议，但尚未运行成功路径。
 当前 runtime 不导入或调用这些模块，因此它们不会采集真实群聊、改变主动发言、触发
 搜索/模型/QQ 请求或影响现有 prompt rollout。
 
@@ -643,6 +648,27 @@ Manifest 已固定六条件、四个主要对比、群/session assignment、fami
 cluster bootstrap 参数、Phase-09B calibration gates 和 Phase-09C final gates。该 final
 test 仍未运行任何 A5、legacy-role、revised-role、rejection-only 或 full 条件；后续只有
 在 Phase-09B 仅使用旧 train/calibration 完成开发并提交后才允许盲开。
+
+Phase-09B 的开发 loader 对完整 schema-v3 bytes 先核对旧 dataset hash，但只解析最前面的
+180 条 train/calibration 案例；在第一个 held-out object 前停止。独立 calibration manifest
+哈希为：
+
+```text
+ec22c4a64ac38f7efa789cbc5554e8fbc852745b895723fd03c670fdca7221ef
+```
+
+```bash
+./venv/bin/python -m qq_hermes_bridge.participation_role_robustness_study
+```
+
+默认 `SocialRoleResolverConfig()` 保持 legacy A5；显式开启 bounded
+`implicit_public_floor` 后，安全的两人 help/vent、本地 generic group-question 和近期多人
+companion cue 可以解析为 helper/companion，同时 quote、closed dyad、hostile、sensitive
+和 sender dominance 仍优先进入 observer。Calibration 的 revised-full
+precision/recall/F0.5/coverage/high-risk 为 `1.0/1.0/1.0/0.3889/0.0`，helper、companion、
+banter recall 均为 `1.0`，rejection pattern 为 `15/15`；全部预注册 advancement gates
+通过。Phase-08 held-out 与 schema-v4 final 均未处理。Final evaluator 代码已冻结，但成功
+路径仍须等待 Phase-09B 提交后由 Phase-09C 单次盲开。
 
 当前 fixture 包含 43 个虚构多人窗口，比较 Always Silent、Always Speak、
 冻结的 current heuristic 和 A0–A4。输出只有 aggregate precision/recall/F0.5、
