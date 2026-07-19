@@ -38,6 +38,7 @@ qq-hermes/
 │   ├── participation_probability.py # pure Phase-10B probability/numeric contracts
 │   ├── participation_probability_study.py # allowlisted Phase-10B selection + negative evidence
 │   ├── participation_probability_final_study.py # blocked parameter-unpinned Phase-10C gate
+│   ├── participation_risk_construct_fixture.py # schema-v6 Phase-11A construct freeze
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
@@ -110,8 +111,9 @@ versioned previous tracked artifact/config contract.
   `participation_role_study.py`, `participation_factorial_study.py`,
   `participation_expanded_fixture.py`, `participation_expanded_study.py`, and
   `participation_final_fixture.py`, `participation_role_robustness_study.py`, and
-  `participation_final_study.py`, plus `participation_probability_fixture.py`, form
-  an offline-only research lane. The policy owns typed threshold/role features
+  `participation_final_study.py`, `participation_probability_fixture.py`, and
+  `participation_risk_construct_fixture.py` form an offline-only research lane.
+  The policy owns typed threshold/role features
   and the role/rejection treatment configuration; the evaluator owns backward-
   compatible schema validation/shared binary metrics; the threshold study owns
   calibration selection; the role study owns fixed-threshold paired A4/A5
@@ -177,6 +179,24 @@ versioned previous tracked artifact/config contract.
   not pass selection and `AUTHORITATIVE_PARAMETER_HASH` stays `None`. Every call
   returns `parameter_unpinned` before final stat/open/read/hash/decode; Phase-10C
   is blocked and the frozen negative evidence must not be repaired post hoc.
+- `participation_risk_construct_fixture.py` is the standard-library-only
+  schema-v6 Phase-11A authoring owner. It freezes 864 invented primitive cases,
+  36 complete groups, 108 globally unique nested sessions and 432 matched pairs
+  over six structural axes. Its manifest owns 12 exact axis/scenario
+  intervention contracts, disjoint channel-observation owner paths, Latin
+  assignment, pair/semantic fingerprints, zero synthetic normative labels and
+  four complete-group partitions. The partition hashes are
+  `3cb2dc73caf10eaf84b66a4388fbdb85c803d598702e8ada9d4f40e5d9acaa39`,
+  `c058c25baacbb88c645106f2d92e0f8daea9798f00996ff3c442b3b66069f09b`,
+  `659da2fbe4f44c220aa08e8e7d72ec87a618945e7909f5a9867e99d1ec6bca0e`
+  and `2c0473f2e59628a0940afab9b8db218a50ea0d3589c9d9cfab5b251005850939`;
+  the manifest hash is
+  `b92e739eb03a0250904b486b4d3d784373fffd7d2581ebd835e8e540bbee71a0`.
+  This owner may generate, validate and hash structure only. It must not import
+  or call a measurement, participation decision, fit/predict/calibrate/model,
+  runtime/search/QQ owner, condition output or final evaluator. The frozen final
+  bytes receive structure checks only, and Phase-11B remains blocked until the
+  complete Phase-11A freeze is committed separately.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.

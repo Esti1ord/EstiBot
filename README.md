@@ -87,6 +87,7 @@ qq-hermes/
 │   ├── participation_probability.py # pure probability contracts/numerics/metrics/actions
 │   ├── participation_probability_study.py # Phase-10B allowlisted development orchestration
 │   ├── participation_probability_final_study.py # parameter-unpinned Phase-10C gate
+│   ├── participation_risk_construct_fixture.py # schema-v6 Phase-11A construct freeze
 │   ├── prompt_envelope.py            # typed provider-neutral prompt/message IR
 │   ├── prompt_service.py             # legacy/envelope/social_v2 prompt compiler
 │   ├── prompt_rollout.py             # immutable rollout policy/stage/sticky assignment
@@ -431,6 +432,15 @@ tracked attempt：第一次在写入前因精确 reload/recompute 不一致失�
 当前 runtime 不导入或调用这些模块，因此它们不会采集真实群聊、改变主动发言、触发
 搜索/模型/QQ 请求或影响现有 prompt rollout。
 
+Phase-10B 的负面结果之后，`participation_risk_construct_fixture.py` 进一步把“可观测
+结构性打断风险”和“需要真人标注的规范性伤害”分开。Phase-11A 在任何新测量实现前
+冻结 864 条 schema-v6 虚构 primitive 案例、36 个完整群、108 个全局唯一 session 和
+432 个匹配 pair，覆盖 floor ownership、explicit rejection、agent saturation、speaker
+monopoly、sensitivity/conflict、reopening relief 六个轴及 12 组精确场景干预契约。
+所有规范性标签均为空，生成/验证过程不调用 measurement、decision、model、runtime、
+search、QQ、condition 或 final evaluator。Phase-11B 必须等待这套冻结产物单独提交后
+才能开始。
+
 ### 有界反馈学习
 
 机器人发送成功后会保存一份短期内部 trace，只记录这次实际用了哪些抽象群风格、用户偏好、会话节奏档位，以及自然度 guard 是否重试；不会保存聊天、回复、昵称、话题、URL、prompt、QQ 号或搜索内容。后续只有明确关联到这条回复的赞同、纠正、偏好拒绝、撤回、管理员操作，或同一特征反复触发自然度修复，才会形成反馈。笑声、简单追问、沉默和群里继续聊天都只算弱信号，不能单独把某种风格学进去。
@@ -771,6 +781,22 @@ weak dominance 和 probability-head nondegeneracy。C7 precision/recall/F0.5 为
 不能由现有 primitive features 稳定校准，不表示真实群聊概率参与失败。
 `AUTHORITATIVE_PARAMETER_HASH` 保持 `None`，final access 为 false，Phase-10C 被阻断。
 结果回归由 `tests/test_participation_probability_selection_result.py` 固定。
+
+Phase-11A 随后冻结 schema-v6 可观测风险构念基准：development、calibration、
+selection、final 分区 SHA-256 依次为：
+
+```text
+3cb2dc73caf10eaf84b66a4388fbdb85c803d598702e8ada9d4f40e5d9acaa39
+c058c25baacbb88c645106f2d92e0f8daea9798f00996ff3c442b3b66069f09b
+659da2fbe4f44c220aa08e8e7d72ec87a618945e7909f5a9867e99d1ec6bca0e
+2c0473f2e59628a0940afab9b8db218a50ea0d3589c9d9cfab5b251005850939
+```
+
+manifest SHA-256 为
+`b92e739eb03a0250904b486b4d3d784373fffd7d2581ebd835e8e540bbee71a0`。
+该 manifest 固定 864/36/108/432 拓扑、六轴、12 组精确 intervention contract、
+不相交 channel owner、零 synthetic normative label 和 unopened-final 边界。
+这些哈希必须作为一个独立 freeze commit 提交；在此之前 Phase-11B 仍被阻断。
 
 当前 fixture 包含 43 个虚构多人窗口，比较 Always Silent、Always Speak、
 冻结的 current heuristic 和 A0–A4。输出只有 aggregate precision/recall/F0.5、

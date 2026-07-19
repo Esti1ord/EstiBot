@@ -71,6 +71,12 @@
   skeleton. The valid Phase-10B negative selection keeps
   `AUTHORITATIVE_PARAMETER_HASH=None`, so it returns `parameter_unpinned` before
   any final filesystem access and Phase-10C remains blocked.
+- `qq_hermes_bridge/participation_risk_construct_fixture.py` — standard-library-
+  only schema-v6 Phase-11A generator/validator for 864 invented cases, 36
+  complete groups, 108 globally unique nested sessions and 432 matched pairs.
+  It freezes six structural axes, 12 exact axis/scenario intervention contracts,
+  disjoint observation owners and zero synthetic normative labels; it executes
+  no measurement, condition or final evaluator.
 - `tests/test_participation_probability_selection_result.py` — regression pin
   for the canonical `selection_failed` hashes, two-attempt audit trail, exact
   reload/recompute state, failed gates and unopened-final boundary.
@@ -124,6 +130,18 @@
 - The narrow result is that the frozen synthetic risk-label distribution is not
   stably calibratable from the current primitive features. It is not evidence of
   real-group probabilistic participation failure or production behavior.
+- Phase-11A therefore freezes a separate observable-construct benchmark before
+  another measurement is implemented: 864 cases, 36 groups, 108 sessions, 432
+  pairs, six axes, 12 exact intervention contracts and zero normative labels.
+  Development/calibration/selection/final hashes are
+  `3cb2dc73caf10eaf84b66a4388fbdb85c803d598702e8ada9d4f40e5d9acaa39`,
+  `c058c25baacbb88c645106f2d92e0f8daea9798f00996ff3c442b3b66069f09b`,
+  `659da2fbe4f44c220aa08e8e7d72ec87a618945e7909f5a9867e99d1ec6bca0e`
+  and `2c0473f2e59628a0940afab9b8db218a50ea0d3589c9d9cfab5b251005850939`;
+  manifest hash is
+  `b92e739eb03a0250904b486b4d3d784373fffd7d2581ebd835e8e540bbee71a0`.
+  No measurement or final evaluator ran, and Phase-11B remains blocked until the
+  Phase-11A freeze receives its own commit.
 - Detailed implementation records live as separate documents under the active
   Trellis research task. The runtime currently does not import this research
   lane, and no real-message capture or challenger sending is enabled.

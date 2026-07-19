@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Verify privacy, determinism, isolation, exact artifacts and test coverage"}
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Verify offline-only ownership and zero runtime coupling"}
+{"file": ".trellis/tasks/07-19-participation-risk-construct-observability/prd.md", "reason": "Verify every construct, partition, ablation, gate and completion criterion"}
+{"file": ".trellis/tasks/archive/2026-07/07-19-participation-probability-calibration/research/phase-10b-probability-model-calibration.md", "reason": "Verify Phase-10 negative evidence remains immutable and final remains blocked"}

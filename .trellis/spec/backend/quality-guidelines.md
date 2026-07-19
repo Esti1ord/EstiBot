@@ -214,6 +214,16 @@ participation_probability_study.run_selection(
     bootstrap_overrides: Mapping[str, object] | None = None,
 ) -> SelectionRun
 participation_probability_final_study.evaluate_files(...) -> dict[str, object]
+participation_risk_construct_fixture.render_artifacts() -> tuple[dict[str, bytes], bytes]
+participation_risk_construct_fixture.validate_partition(
+    payload: object,
+    *,
+    expected_partition: str | None = None,
+) -> dict[str, object]
+participation_risk_construct_fixture.validate_manifest(
+    payload: object,
+    partitions: dict[str, object],
+) -> dict[str, object]
 ```
 
 CLI:
@@ -459,6 +469,41 @@ CLI:
   selection failure.
   Its fixed `probability_final_study:parameter_unpinned` result must occur before
   every final path probe; a success path is not available or tested.
+- `participation_risk_construct_fixture.py` freezes the schema-v6 Phase-11A
+  counterfactual construct benchmark before any new risk measurement exists:
+  864 invented cases, 36 complete groups, 108 globally unique nested sessions,
+  432 matched pairs and four complete-group partitions (`288/12/36`,
+  `144/6/18`, `144/6/18`, `288/12/36`). Every group has six axes, two scenarios
+  per axis and baseline/challenge members; every nested session has eight cases.
+- The six axes are floor ownership, explicit rejection, agent saturation,
+  speaker monopoly, sensitivity/conflict and reopening relief. The manifest
+  freezes 12 exact axis/scenario path/value/direction contracts and disjoint
+  channel-observation owner paths. A pair fingerprint removes only the exact
+  target intervention paths; a semantic fingerprint retains the full observable
+  primitive input. Groups, sessions, pairs, template/structure/wording banks and
+  fingerprints are partition-disjoint.
+- Every schema-v6 case uses only invented `p1..p8`/`bot` tokens, has
+  `normative_harm_status=requires_human_label`, a null normative label and no
+  active eligibility/direct/cooldown/stale hard gate. Normative interruption,
+  embarrassment, manipulation, safety, trust or preference must never be
+  synthesized from these fixtures.
+- Phase-11A authoring is standard-library-only and structure-only. It may render,
+  validate, hash and compare deterministic bytes, but it must not import or call
+  a measurement owner, `participation.decide()`, fit/predict/calibrate/model,
+  Phase-10 artifacts as features, runtime/search/QQ, R0-R6 condition output or a
+  final evaluator. The final partition is frozen and structure-checked only.
+  Phase-11B is blocked until these bytes, contracts, hashes and tests are
+  committed together in a separate Phase-11A freeze commit.
+- The authoritative Phase-11A hashes are development
+  `3cb2dc73caf10eaf84b66a4388fbdb85c803d598702e8ada9d4f40e5d9acaa39`,
+  calibration
+  `c058c25baacbb88c645106f2d92e0f8daea9798f00996ff3c442b3b66069f09b`,
+  selection
+  `659da2fbe4f44c220aa08e8e7d72ec87a618945e7909f5a9867e99d1ec6bca0e`,
+  final
+  `2c0473f2e59628a0940afab9b8db218a50ea0d3589c9d9cfab5b251005850939`
+  and manifest
+  `b92e739eb03a0250904b486b4d3d784373fffd7d2581ebd835e8e540bbee71a0`.
 - The selection runner is explicit and side-effect-free by default. It verifies
   all inputs, runs train CV/all-train refit/calibration-fit transforms, caches
   selection logits/probabilities, searches only action/gate values, selects C4
@@ -529,6 +574,10 @@ CLI:
 | Generic evaluator receives a valid schema-v5 partition | Fixed aggregate `schema:probability_final_unopened`; no arm or probability output |
 | Probability authoring calls decide/fit/predict/calibrate or a condition owner | Test failure before the frozen bytes can match |
 | Probability authoring imports or reads a schema-v4 final owner/artifact | Test failure; historical opened-final evidence cannot shape the new fixture |
+| Schema-v6 pair changes a non-owner path, reverses/omits its exact intervention, or violates the frozen Latin assignment | Fixed content-free `risk_construct_fixture:<code>` failure; no measurement or condition output |
+| Schema-v6 case fabricates a normative label or activates an eligibility/direct/cooldown/stale gate | Fixed content-free authoring failure before byte/hash parity |
+| Phase-11A render/validation runs | Exact four-partition and manifest byte/hash parity, 864/36/108/432 structure, 12 intervention contracts and zero measurement/external/final-evaluator calls |
+| Phase-11B begins before the Phase-11A freeze commit | Invalid research order; do not implement or inspect measurement output |
 | Expanded fixture generation/check runs | Exact tracked byte/hash parity and aggregate counts only; no policy/model/network call |
 | Expanded data structure validation attempts to call `participation.decide()` | Test failure; authoring and policy evaluation must remain separated by the freeze commit |
 | Expanded dataset or manifest bytes differ from the frozen SHA-256 | Fixed `expanded_study:dataset_hash_mismatch|manifest_hash_mismatch`; no policy decision |
@@ -649,6 +698,17 @@ CLI:
   reload/recompute success, `selection_failed`, all three failed gates,
   `AUTHORITATIVE_PARAMETER_HASH=None`, `final_accessed=false`, and the fixed
   Phase-10C pre-probe block. It must not read or probe final.
+- `tests/test_participation_risk_construct_fixture.py` must pin all five exact
+  schema-v6 hashes and cover 864 cases, 36 complete groups, 108 globally unique
+  nested sessions, 432 matched pairs, per-group `6×2×2`, per-session eight-case
+  balance, exact Latin assignment, all 12 path/value/direction intervention
+  contracts, disjoint owner paths, pair/semantic fingerprint reconstruction,
+  cross-partition isolation, the exact `p1..p8`/`bot` alphabet, zero normative
+  labels and zero active hard gates. It must reject balanced-but-nonpreregistered
+  assignment drift, non-owner changes, direction/value drift, metadata-only
+  manifest drift and duplicate literal keys; it must also prove standard-library
+  authoring performs no measurement, decide/fit/predict/calibrate, Phase-10
+  feature, runtime/search/QQ, condition or final-evaluator call.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

@@ -169,6 +169,13 @@ tracked synthetic candidate window
   -> participation_probability_final_study.py
        AUTHORITATIVE_PARAMETER_HASH remains unpinned
        Phase-10C blocked; parameter_unpinned before any final filesystem probe
+  -> participation_risk_construct_fixture.py
+       deterministic schema-v6 Phase-11A four-partition freeze
+       864 cases + 36 groups + 108 nested sessions + 432 matched pairs
+       six structural axes + 12 exact axis/scenario intervention contracts
+       disjoint observation owners + zero synthetic normative labels
+       structure/hash authoring only; no measurement/condition/final evaluator
+       Phase-11B blocked until the complete freeze receives its own commit
 ```
 
 This is an offline-only research lane. `runtime.py` does not import it, and it
@@ -206,6 +213,25 @@ parameter/result/signature evidence is hash-pinned, but the authoritative final
 parameter remains unpinned, final access remains false and Phase-10C is blocked.
 The result is limited to the current frozen synthetic risk-label construction;
 it is not real-group probability-calibration evidence.
+
+Phase-11A responds to that negative result by separating observable structural
+interruption evidence from normative human harm before another measurement is
+implemented. `participation_risk_construct_fixture.py` owns only deterministic
+schema-v6 authoring and validation: four complete-group partitions contain 864
+invented primitive cases, 36 groups, 108 globally unique nested sessions and 432
+matched pairs across floor ownership, explicit rejection, agent saturation,
+speaker monopoly, sensitivity/conflict and reopening relief. The manifest pins
+12 exact intervention contracts, non-overlapping channel owner paths, Latin
+assignment, pair/full-input semantic fingerprints and zero normative labels.
+The four partition hashes are
+`3cb2dc73caf10eaf84b66a4388fbdb85c803d598702e8ada9d4f40e5d9acaa39`,
+`c058c25baacbb88c645106f2d92e0f8daea9798f00996ff3c442b3b66069f09b`,
+`659da2fbe4f44c220aa08e8e7d72ec87a618945e7909f5a9867e99d1ec6bca0e`
+and `2c0473f2e59628a0940afab9b8db218a50ea0d3589c9d9cfab5b251005850939`;
+the manifest hash is
+`b92e739eb03a0250904b486b4d3d784373fffd7d2581ebd835e8e540bbee71a0`.
+No measurement, R0-R6 condition or final evaluator has run. Phase-11B is not a
+consumer yet and remains blocked until this entire freeze is committed.
 
 ## 4. Search graph and trust boundary
 
@@ -253,6 +279,8 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Participation Phase-10B development study | `participation_probability_study.py` | allowlisted train/calibration-fit/selection plus hash-pinned canonical negative selection evidence |
 | Participation Phase-10B result regression | `test_participation_probability_selection_result.py` | two attempts, exact reload, failed gates, parameter/result/signature hashes and final=false |
 | Participation Phase-10C gate | `participation_probability_final_study.py` | blocked selection; authoritative parameter remains unpinned and final path unopened |
+| Participation risk-construct freeze | `participation_risk_construct_fixture.py` | four tracked schema-v6 partitions plus manifest; structure/hash validation only, zero normative labels and no measurement/final evaluation |
+| Participation Phase-11A record | task-local `phase-11a-risk-construct-benchmark-freeze.md` | 864/36/108/432 topology, six axes, 12 exact interventions, five hashes, privacy/rollback and Phase-11B commit gate |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |
