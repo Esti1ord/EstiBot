@@ -117,4 +117,7 @@ Focused：`31 passed`。全仓回归：`2098 passed`。
 ## 下一阶段
 
 Phase-15C evaluator 必须验证本提交的 exact hashes，development/selection owner 必须 lexical
-pre-probe 拒绝 final，且不得更改 candidate/label/threshold。Phase-15B freeze commit 在提交后回填。
+pre-probe 拒绝 final，且不得更改 candidate/label/threshold。
+
+Phase-15B fixture freeze commit：
+`1fc6afec8593168476a8666dac2c3f9af2b93b46`。

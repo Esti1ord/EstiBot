@@ -48,6 +48,7 @@
     "phase15a_protocol_frozen": true,
     "phase15a_protocol_freeze_commit": "b9181e980b9888c8bf01020e6d955c373de74ccd",
     "phase15b_fixture_complete": true,
+    "phase15b_fixture_freeze_commit": "1fc6afec8593168476a8666dac2c3f9af2b93b46",
     "phase15b_evaluator_accessed": false,
     "phase15b_case_count": 144,
     "phase15b_candidate_count": 720,
