@@ -15,7 +15,7 @@
   "branch": null,
   "base_branch": "main",
   "worktree_path": null,
-  "commit": null,
+  "commit": "04368229c2bc9b8aa4cc718b890bc4eec3659f37",
   "pr_url": null,
   "subtasks": [],
   "children": [],
@@ -34,6 +34,6 @@
     "real_data_collection_authorized": false,
     "human_annotation_executed": false,
     "runtime_integration": false,
-    "phase12a_protocol_freeze_commit": null
+    "phase12a_protocol_freeze_commit": "04368229c2bc9b8aa4cc718b890bc4eec3659f37"
   }
 }

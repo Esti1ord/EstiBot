@@ -102,4 +102,5 @@ raw independent labels 和 disagreement provenance。
 mechanical tests、canonical aggregate output 和 default-disabled CLI。不得读取真实 stimulus、
 `.env`、日志、数据库或 runtime owner；不得生成 tracked human-study result。
 
-Phase-12A protocol freeze commit：待协议和 PRD 独立提交后回填。
+Phase-12A protocol freeze commit：
+`04368229c2bc9b8aa4cc718b890bc4eec3659f37`。
