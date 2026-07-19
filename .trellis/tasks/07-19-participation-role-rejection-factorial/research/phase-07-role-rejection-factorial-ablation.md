@@ -310,7 +310,8 @@ require explicit ethics/data-governance authority.
 
 ## Commit and rollback point
 
-- Implementation commit: to be recorded after the Phase-07 code/document commit.
+- Implementation commit:
+  `537c6e16543419047b66f11bab97b0c3b31ba5f2`.
 - Code rollback: revert the implementation commit or restore the verified
   pre-phase bundle.
 - Runtime rollback: none; the phase is offline-only.
