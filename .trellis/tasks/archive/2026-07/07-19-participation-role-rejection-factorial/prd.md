@@ -91,7 +91,7 @@ all clustered intervals, interpretation, limitations, rollback, and next gate.
 - [x] Exact focused/full/offline gate evidence is recorded.
 - [x] Results explicitly distinguish attribution from broader generalization and
   probability calibration claims.
-- [ ] Code, tests, specs/docs, and the new research record are committed and the
+- [x] Code, tests, specs/docs, and the new research record are committed and the
   task archived.
 
 ## Out of scope
