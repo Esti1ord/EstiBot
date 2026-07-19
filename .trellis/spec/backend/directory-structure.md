@@ -45,6 +45,8 @@ qq-hermes/
 │   ├── human_participation_annotation.py # Phase-12 offline ontology/contracts/metrics
 │   ├── human_participation_annotation_study.py # mechanical-only aggregate rehearsal
 │   ├── human_participation_annotation_rehearsal.py # Phase-12C M0-M4 perturbation study
+│   ├── human_annotation_governance.py # Phase-13B opt-in/lifecycle governance contracts
+│   ├── human_annotation_governance_study.py # invented in-memory G0-G9 mechanics
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
@@ -295,6 +297,22 @@ versioned previous tracked artifact/config contract.
   repository-HEAD probe or any research input. A passing mechanical artifact is
   tooling-sensitivity evidence only and cannot set human evidence, study execution
   or pilot authorization true.
+- `human_annotation_governance.py` is the separate standard-library-only Phase-13B
+  pre-capture governance owner. It uses strict opaque tokens, logical sequence/tick
+  values and immutable event streams for participant consent and group approval;
+  enforces purpose/version/validity-bound exact all-visible eligibility and binds
+  each lifecycle admission to a deep-revalidated candidate/policy/unit evidence;
+  owns the candidate-through-deletion lifecycle, historical-job-preserving
+  withdrawal cascade, exact-count deletion jobs/proofs, complaint/incident stop,
+  manifest-bound retention disposition and least-privilege role/action separation.
+  It owns no consent text, identity map, stimulus, real
+  timestamp, filesystem input, storage executor, runtime, model, search or QQ path.
+- `human_annotation_governance_study.py` owns only the fixed invented G0-G9 in-memory
+  mechanics audit. It emits a token-free canonical aggregate, deeply self-checks
+  re-signed results and may write only optional `0600` invented output. Default CLI
+  and `--execute` both return `human_study_not_authorized` before input/output probes.
+  This phase creates no tracked result and cannot set real consent, human study or
+  pilot authorization true.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.

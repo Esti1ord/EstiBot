@@ -231,6 +231,18 @@ tracked synthetic candidate window
        unique tracked aggregate from source f96967e; 8/8 directional gates passed
        result 1a470a6d...d9548fc; replay 456a3298...50e83; mode 0600; size 22363
        invented tooling-sensitivity evidence only; human/study/pilot false and zero calls
+  -> human_annotation_governance.py
+       strict opaque policy/record/actor tokens + logical event sequence/ticks
+       append-only participant consent and separate group-approval projections
+       exact all-visible eligibility + fixed content-free blockers
+       candidate/policy/unit-bound eligibility evidence
+       lifecycle, historical-job-preserving withdrawal, exact-count deletion proof
+       manifest-bound retention, incident-stop and role separation
+  -> human_annotation_governance_study.py
+       invented in-memory G0-G9 mechanics only; no filesystem input
+       canonical aggregate self-check + optional private 0600 atomic output
+       default and --execute CLI deny before input/output probes
+       no tracked Phase-13 result; real consent/study/pilot/runtime remain false
 ```
 
 This is an offline-only research lane. `runtime.py` does not import it, and it
@@ -374,6 +386,26 @@ regression reconstructs the overall run without calling the tracked runner or
 probing research inputs. This is invented measurement-sensitivity evidence only:
 human evidence, human-study execution and pilot authorization remain false.
 
+Phase-13B adds a governance layer before any future human-data capture. Participant
+consent and group approval are separate append-only projections bound to purpose,
+policy version and logical validity. `evaluate_window_eligibility()` requires the
+declared and observed visible sets to match exactly and requires an active adult
+consent projection for every member; admin approval cannot substitute for a
+participant. Fixed blockers cover unknown/minor/age-unknown/declined/withdrawn/
+expired/revoked participants, complaints, incidents, deletion holds, sensitive or
+disallowed contexts, retention/storage failures, duplicates and policy mismatch.
+The eligibility transition carries a deep-revalidated evidence object binding the
+exact candidate, policy, recomputed decision and lifecycle unit. The lifecycle
+rejects skips and reversals; withdrawal quarantines linked units, rejects duplicate
+links and preserves historical deletion jobs across re-consent. Verified deletion
+proof contains no content or storage path, requires an independent auditor and must
+match the job's frozen scope counts exactly. Retention records are rebound to the
+policy manifest before disposition. The separate study owner replays only ten
+invented G0-G9 conditions and
+emits aggregate gates. It has no filesystem input path and does not create a
+tracked result in this phase. Both CLI modes remain unauthorized, and runtime
+imports neither Phase-13 owner.
+
 ## 4. Search graph and trust boundary
 
 ```text
@@ -438,6 +470,9 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Phase-12C directional rehearsal owner | `human_participation_annotation_rehearsal.py` | exact M0-M4 invented topology/perturbations, nested Phase-12B aggregates, eight cross-condition gates and source-HEAD/fixed-output CLI |
 | Phase-12D implementation record | task-local `phase-12d-mechanical-rehearsal-implementation.md` | eligibility-view boundary, exact condition data, implementation-time metrics, tests, privacy, rollback and one-run gate |
 | Phase-12E tracked mechanical result | aggregate fixture + `test_human_participation_annotation_rehearsal_result.py` + task-local result record | unique source-bound run, 8/8 directional gates, exact private bytes/hash/signature/counts/metrics/bootstrap/privacy/zero-call regression; tooling sensitivity only, no human evidence |
+| Phase-13B governance contracts | `human_annotation_governance.py` | append-only consent/group projections, exact all-visible eligibility, candidate/policy/unit evidence binding, lifecycle/historical withdrawal jobs/exact-count deletion, complaint/incident stop, role separation and manifest-bound retention; no content or runtime |
+| Phase-13B invented mechanics | `human_annotation_governance_study.py` | in-memory G0-G9 aggregate audit, canonical deep self-check, optional `0600` output and unconditional pre-probe human-study denial; no tracked result |
+| Phase-13B implementation record | task-local `phase-13b-offline-governance-state-machine-implementation.md` | variables, transitions, tests, privacy/rollback boundaries and explicit no-real-consent/no-human-study gate |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |

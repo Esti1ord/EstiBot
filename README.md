@@ -94,6 +94,8 @@ qq-hermes/
 │   ├── human_participation_annotation.py # Phase-12 offline annotation contracts/metrics
 │   ├── human_participation_annotation_study.py # mechanical-only aggregate rehearsal
 │   ├── human_participation_annotation_rehearsal.py # Phase-12C M0-M4 directional rehearsal
+│   ├── human_annotation_governance.py # Phase-13B offline opt-in/lifecycle governance
+│   ├── human_annotation_governance_study.py # invented G0-G9 governance mechanics
 │   ├── prompt_envelope.py            # typed provider-neutral prompt/message IR
 │   ├── prompt_service.py             # legacy/envelope/social_v2 prompt compiler
 │   ├── prompt_rollout.py             # immutable rollout policy/stage/sticky assignment
@@ -520,6 +522,29 @@ gate；M3 的 `12/72` typed missing 只失败 missingness gate；M4 保留 `72 r
 公开内存 compose 不能设置 tracked 标记；只读 result regression 会重建 canonical self-check，
 但不会调用 tracked runner、CLI 或真实输入。这个 pass 只验证统计工具对预注册机械扰动的
 敏感性，不验证 ontology 可被真人理解、真人一致性或 Phase-11 构念的人类有效性。
+
+Phase-13A 随后冻结 all-visible opt-in、withdrawal、complaint、incident-stop、retention 和
+deletion 协议；Phase-13B 将其实现为两个新的 standard-library-only 离线 owner。
+`human_annotation_governance.py` 使用严格 opaque token、policy version、logical sequence/tick
+和 immutable event stream，分别投影 participant consent 与 group approval；只有 exact visible
+set 中每一位成人都持有 purpose/version/validity 匹配的 active consent，且 group、context、
+source、sensitive prescreen、retention、storage、complaint/incident/deletion 状态全部通过时，
+窗口才得到 typed eligibility。Admin approval 只是必要条件，绝不替代 participant consent。
+进入 lifecycle 的 eligibility 不是裸布尔值，而是把 exact candidate、policy、重算 decision 与
+同一 unit 绑定的结构证据；伪造或移花接木的 evidence 会固定失败。
+状态机拒绝 skip/reversal，并将 withdrawal 传播为 quarantine、deletion due 和 suspension；
+重新 consent 新建 record，不会取消历史 deletion job。Deletion job 冻结 expected scope counts，
+verified proof 必须由独立 auditor 提交 exact count-only 证明；retention record 绑定 study、policy
+version 与 manifest duration，不能由调用方静默延长。Role/action matrix 还禁止同 actor 完成
+consent、release 和 deletion verification 全链。
+
+`human_annotation_governance_study.py` 只在内存中运行十个虚构 G0～G9 机械条件，验证正常
+all-consented、decline、withdrawal cascade、unexpected participant、sensitive/complaint stop、
+retention expiry、独立 deletion verification、role conflict 和 policy mismatch。输出只有 aggregate
+condition/gate/count/zero-call 字段，使用 canonical self-check 与可选 `0600` 原子写入；本阶段
+没有 tracked Phase-13 result。默认 CLI 和 `--execute` 都会在任何 input/output probe 前返回
+`human_study_not_authorized`。机械通过不等于真实 consent、伦理批准、物理删除证明或 human
+pilot 授权，runtime 也不导入这两个模块。
 
 ### 有界反馈学习
 

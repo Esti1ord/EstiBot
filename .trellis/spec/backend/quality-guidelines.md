@@ -670,6 +670,43 @@ CLI:
   still-directionally-valid metric and re-signing both levels is rejected. A
   mechanical eligibility overlay may add exclusions but must not undo base
   qualification/exclusion audits or admit fewer than the frozen two raters.
+- Phase-13B governance is a separate standard-library-only pre-capture lane.
+  Participant consent and group approval use strict opaque tokens, policy versions,
+  contiguous logical event sequences and append-only projections. Re-consent after
+  a terminal state uses a new record and cannot rewrite history or cancel an older
+  deletion job.
+- Candidate eligibility requires a nonempty exact declared/observed visible set,
+  active group approval and purpose/version/validity-matching adult consent for
+  every visible participant. Admin role, ordinary bot use, group membership,
+  silence, model output and Phase-11 scores cannot substitute consent. Unknown,
+  minor, age-unknown, declined, withdrawn, expired, revoked, complaint, stop,
+  deletion, sensitive/context/source, retention/storage, duplicate/deleted and
+  policy-mismatch conditions remain typed fixed blockers.
+- Candidate→eligible/blocked lifecycle events carry an exact `EligibilityEvidence`
+  binding the lifecycle unit to a deep-reconstructed candidate, policy and
+  canonically re-derived decision. A bare result, mismatched unit or re-signed/
+  mutated nested dataclass cannot advance capture.
+- The Phase-13 lifecycle is append-only from candidate through verified raw
+  deletion. It rejects skips and reversals and has typed blocked, quarantined and
+  suspended states. Withdrawal quarantines linked units and creates count-only
+  deletion jobs, preserves historical jobs across re-consent and rejects duplicate
+  linked units. Failed or overdue jobs keep affected units suspended. Proofs contain
+  only scope/count/status, require an independent auditor, and a verified proof must
+  exactly match the job's frozen expected scope counts.
+- Complaint severity/count, incident categories and deletion failures use fixed
+  stop reasons. The role/action matrix is least privilege; one actor cannot cross
+  consent, release and deletion-verification duties, and every authorization
+  attempt produces a content-free audit event.
+- Retention records bind study token, policy version, category and the manifest-
+  derived exact expiry. Disposition reconstructs that binding and rejects any
+  silent extension or policy substitution.
+- `human_annotation_governance_study.py` may run only fixed invented in-memory
+  G0-G9 mechanics. Its canonical aggregate contains no opaque token or per-unit
+  trace, re-derives scenarios during run validation and may use optional private
+  `0600` output. It has no filesystem input. Default CLI and `--execute` both
+  return `human_study_not_authorized` before path probes. Phase-13B must not create
+  a tracked result or claim real consent, human execution, physical deletion,
+  ethics approval or pilot advancement.
 
 ### 4. Validation & Error Matrix
 
@@ -728,6 +765,15 @@ CLI:
 | Phase-09B decision helper receives a held-out candidate | Fixed `role_robustness_study:held_out_candidate`; no snapshot |
 | Phase-09B dataset or manifest hash changes | Fixed content-free hash failure before decisions |
 | Phase-09C final manifest or dataset hash changes | Fixed `final_study:manifest_hash_mismatch|dataset_hash_mismatch`; no decision |
+| Phase-13 participant/group event sequence skips, repeats, changes binding or rewrites a historical record | Fixed content-free governance failure; no active projection |
+| Visible sets differ or any visible participant lacks matching active adult consent | Typed blocked eligibility; admin approval cannot override |
+| Lifecycle eligibility is bare, forged, mutated, or bound to a different unit/candidate/policy | Fixed `eligibility_evidence|lifecycle_eligibility` failure; capture cannot advance |
+| Lifecycle skips/reverses or deletion is verified by the creator/non-auditor | Fixed transition/separation failure; unit cannot advance |
+| Withdrawal occurs after capture/release | Linked unit quarantine + deletion due; outstanding job survives later re-consent |
+| Verified deletion counts differ from the job or a retention record extends/substitutes its policy | Fixed count/policy-binding failure; deletion/retention cannot advance |
+| Complaint/incident threshold or deletion failure/overdue is active | Fixed study stop and suspended affected lifecycle |
+| Phase-13 invented rehearsal runs | Exact G0-G9 aggregate, all authorization/evidence booleans false, zero input/external/runtime/model/search/QQ calls |
+| Phase-13 CLI receives no flag or `--execute` plus hostile/missing paths | `human_study_not_authorized` before any input/output probe; no artifact |
 
 ### 5. Good/Base/Bad Cases
 
@@ -911,6 +957,18 @@ CLI:
   `MechanicalRehearsalRun` under runner/writer/HEAD/filesystem-input failure probes.
   It must not invoke the tracked runner or CLI and must keep human evidence,
   human-study execution and pilot authorization false.
+- `tests/test_human_annotation_governance.py` must cover exact enums/schemas,
+  opaque tokens/policy versions/sequences, participant/group projections,
+  re-consent history, all-visible eligibility and every fixed blocker, lifecycle
+  evidence binding/skips/reversals, hostile projections, withdrawal/deletion
+  persistence, exact-count independent proof, failed/overdue suspension,
+  role/action separation, complaint/incident thresholds, manifest-bound retention
+  expiry and aggregate privacy.
+- `tests/test_human_annotation_governance_study.py` must cover exact G0-G9
+  mechanics/gates, canonical deep self-check and re-sign rejection, token/content/
+  path-free aggregates, optional `0600` symlink/short-write-safe output, default
+  and execute CLI pre-probe denial, inert/forbidden imports, no tracked Phase-13
+  result and unchanged Phase-11/12 aggregate evidence.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

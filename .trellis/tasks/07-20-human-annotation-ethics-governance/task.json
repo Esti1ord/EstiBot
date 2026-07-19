@@ -3,7 +3,7 @@
   "name": "human-annotation-ethics-governance",
   "title": "Human annotation ethics and opt-in governance",
   "description": "Freeze conservative all-visible-participant opt-in governance and implement offline consent, eligibility, withdrawal, complaint, incident-stop and deletion lifecycle mechanics without collecting real data.",
-  "status": "planning",
+  "status": "in_progress",
   "dev_type": "research",
   "scope": "Offline Phase-13 ethics/opt-in governance contracts, state-machine audits and invented mechanical tests only; no real consent, chat content, human study, storage or runtime integration.",
   "package": "backend",
@@ -23,8 +23,17 @@
   "relatedFiles": [
     ".trellis/tasks/07-20-human-annotation-ethics-governance/prd.md",
     ".trellis/tasks/07-20-human-annotation-ethics-governance/research/phase-13a-ethics-opt-in-governance-protocol.md",
+    ".trellis/tasks/07-20-human-annotation-ethics-governance/research/phase-13b-offline-governance-state-machine-implementation.md",
     ".trellis/tasks/archive/2026-07/07-20-human-participation-construct-annotation/research/phase-12f-completion-audit.md",
-    "docs/calibrated-group-chat-participation-research-protocol.md"
+    "docs/calibrated-group-chat-participation-research-protocol.md",
+    "qq_hermes_bridge/human_annotation_governance.py",
+    "qq_hermes_bridge/human_annotation_governance_study.py",
+    "tests/test_human_annotation_governance.py",
+    "tests/test_human_annotation_governance_study.py",
+    "README.md",
+    "docs/codegraph.md",
+    ".trellis/spec/backend/directory-structure.md",
+    ".trellis/spec/backend/quality-guidelines.md"
   ],
   "notes": "Phase-12 annotation tooling is complete but provides no ethics authority. Phase-13 must remain content-free and fail closed; real consent, recruitment, storage and human study execution require separate external approval and explicit user authority.",
   "meta": {
@@ -33,6 +42,19 @@
     "human_study_authorized": false,
     "human_study_executed": false,
     "runtime_integration": false,
-    "phase13a_protocol_freeze_commit": "51b09a835b875f787c1a7aef119bb60c5ef5f571"
+    "phase13a_protocol_freeze_commit": "51b09a835b875f787c1a7aef119bb60c5ef5f571",
+    "phase13b_implementation_complete": true,
+    "phase13b_tracked_result_created": false,
+    "phase13b_real_consent_collected": false,
+    "phase13b_human_study_authorized": false,
+    "phase13b_human_study_executed": false,
+    "phase13b_runtime_integration": false,
+    "phase13b_independent_check_complete": true,
+    "phase13b_focused_tests_passed": 45,
+    "phase13b_cross_phase_tests_passed": 77,
+    "phase13b_repository_tests_passed": 1995,
+    "phase13b_no_real_data_verified": true,
+    "phase13b_phase11_phase12_hashes_unchanged": true,
+    "phase13b_implementation_commit": null
   }
 }
