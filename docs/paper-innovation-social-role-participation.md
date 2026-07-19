@@ -9,6 +9,7 @@
 > Phase-09C 结果证据锚点：`b582f02bcbe9eb4f5c5c13325443e0043849f842`
 > Phase-10 预注册锚点：`9233de59ee682cb932e5f3191382f48d82a4d341`
 > Phase-10A benchmark 冻结锚点：`04ee21d54e6da056bf9f3d683266cc8af97be994`
+> Phase-10B protocol amendment 锚点：`1dd03d315a08f5b05d88ea911f06db30457e15a0`
 
 ### 当前证据指纹
 

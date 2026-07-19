@@ -133,10 +133,10 @@ git diff --check -- \
 Focused result: `4 passed`. Trellis context validation passed and the
 scoped `git diff --check` passed. The amendment hash was reproduced exactly as
 `edfd296bd60a712a0b91b5226cf97a2a33995aa9abaf25ed8d6cb1bb09de49ca`.
-The amendment implementation commit is pending the main session and must be
-added to task metadata after commit. No training CV, calibration, selection
-condition, contrast, gate, parameter hash, or final result exists in this
-amendment. Final access remained false.
+The amendment implementation and evidence commit is
+`1dd03d315a08f5b05d88ea911f06db30457e15a0`. No training CV, calibration,
+selection condition, contrast, gate, parameter hash, or final result exists in
+this amendment. Final access remained false.
 
 ## Limitations and next gate
 

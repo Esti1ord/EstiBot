@@ -15,7 +15,7 @@
   "branch": null,
   "base_branch": "main",
   "worktree_path": null,
-  "commit": "04ee21d54e6da056bf9f3d683266cc8af97be994",
+  "commit": "1dd03d315a08f5b05d88ea911f06db30457e15a0",
   "pr_url": null,
   "subtasks": [],
   "children": [],
@@ -56,11 +56,11 @@
       "model_artifacts": 0
     },
     "phase10b_protocol": {
-      "status": "amendment_implemented_pending_commit",
+      "status": "amendment_committed",
       "phase10a_commit": "04ee21d54e6da056bf9f3d683266cc8af97be994",
       "benchmark_manifest_sha256": "704c42b109022723c3267d2d4f965fed57bffe4d681d5639678f340615cb8029",
       "amendment_sha256": "edfd296bd60a712a0b91b5226cf97a2a33995aa9abaf25ed8d6cb1bb09de49ca",
-      "amendment_commit": null,
+      "amendment_commit": "1dd03d315a08f5b05d88ea911f06db30457e15a0",
       "feature_count": 75,
       "focused_tests": "4 passed",
       "trellis_validation": "passed",
