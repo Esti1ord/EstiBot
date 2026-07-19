@@ -9,3 +9,5 @@
 {"file": ".trellis/tasks/07-20-human-annotation-ethics-governance/research/phase-13b-offline-governance-state-machine-implementation.md", "reason": "Audited governance owners, G0-G9 mechanics and no-real-data boundary"}
 {"file": ".trellis/tasks/07-20-human-annotation-ethics-governance/research/phase-13c-tracked-governance-rehearsal-protocol.md", "reason": "Exact tracked wrapper, source/output binding, nested evidence and one-run protocol"}
 {"file": ".trellis/tasks/07-20-human-annotation-ethics-governance/research/phase-13d-tracked-governance-rehearsal-implementation.md", "reason": "Implemented wrapper ownership, test evidence, no-result boundary and next one-run gate"}
+{"file": ".trellis/tasks/07-20-human-annotation-ethics-governance/research/phase-13e-tracked-governance-rehearsal-result.md", "reason": "Unique retained G0-G9 aggregate identity, exact mechanics result, interpretation limits and next external gate"}
+{"file": "tests/test_human_annotation_governance_rehearsal_result.py", "reason": "Read-only result regression pinning complete outer/nested evidence without invoking tracked execution"}

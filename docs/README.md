@@ -168,9 +168,13 @@
   evidence envelope around the canonical invented G0–G9 governance owner. It
   binds source HEAD and Phase-13 commits, embeds the complete nested aggregate
   with its bytes hash/signature, rejects synchronized re-sign forgery, and can
-  write only the fixed private result path. The implementation phase has not run
-  the tracked rehearsal or created the artifact; real consent, human study and
-  pilot authorization remain false.
+  write only the fixed private result path. The unique tracked rehearsal from
+  source `13e59bd84b264fb0a95e6121199181a76a2ec2f4` passed G0–G9 `10/10` and all
+  `12/12` gates. The retained `0600`, 3085-byte aggregate has SHA-256
+  `9d0f6bbe2cfca90c815b7250c65b0b63a0fe94381fe0309263ce496bdc9f63d2`;
+  its read-only regression pins complete outer/nested evidence without rerunning.
+  This is invented mechanics evidence, not ethics approval, consent, physical
+  deletion proof or pilot authorization.
 
 ## Search
 

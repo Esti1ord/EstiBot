@@ -242,12 +242,16 @@ tracked synthetic candidate window
        invented in-memory G0-G9 mechanics only; no filesystem input
        canonical aggregate self-check + optional private 0600 atomic output
        default and --execute CLI deny before input/output probes
-       no tracked Phase-13 result; real consent/study/pilot/runtime remain false
+       canonical nested owner; real consent/study/pilot/runtime remain false
   -> human_annotation_governance_rehearsal.py
        source-HEAD + Phase-13A/B/C commit-bound outer evidence envelope
        full canonical nested aggregate + bytes hash/signature + exact scenario/gate order
        deep re-derivation rejects synchronized nested/outer re-sign forgery
-       fixed repo-root 0600 output; default disabled; implementation result absent
+       fixed repo-root 0600 output; default disabled
+  -> human_annotation_governance_mechanical_rehearsal_result.json
+       unique tracked aggregate from source 13e59bd; G0-G9 10/10; gates 12/12
+       result 9d0f6bbe...9f63d2; replay 572bc7ea...108ab; mode 0600; size 3085
+       invented governance mechanics only; consent/study/pilot/deletion false; zero calls
 ```
 
 This is an offline-only research lane. `runtime.py` does not import it, and it
@@ -417,8 +421,15 @@ aggregate, binds its byte hash/signature to the Phase-13 commits and requested
 source commit, and re-derives the nested evidence during outer-run validation.
 Only an exact repository-root-relative output is accepted after source HEAD is
 verified; the writer is private `0600` atomic. The wrapper CLI remains disabled by
-default, has no input reader, and its implementation phase creates no result.
-The original Phase-13B human-study CLI remains unconditionally unauthorized.
+default and has no input reader. Its unique source-bound tracked rehearsal from
+`13e59bd84b264fb0a95e6121199181a76a2ec2f4` passed G0-G9 `10/10` and all
+`12/12` gates. The retained 3085-byte artifact hash is
+`9d0f6bbe2cfca90c815b7250c65b0b63a0fe94381fe0309263ce496bdc9f63d2`;
+a read-only regression pins the complete outer/nested evidence while forbidding
+runner, HEAD, writer, Path and CLI access. This remains mechanics evidence:
+real consent, human authorization/study, pilot advancement and physical deletion
+are false, and all filesystem/external/runtime/network/model/search/QQ counts are
+zero. The original Phase-13B human-study CLI remains unconditionally unauthorized.
 
 ## 4. Search graph and trust boundary
 
@@ -490,6 +501,7 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Phase-13C tracked rehearsal protocol | task-local `phase-13c-tracked-governance-rehearsal-protocol.md` | freezes exact G0-G9/gate order, Phase-13/source anchors, full nested evidence, fixed output and one-run sequence before wrapper implementation |
 | Phase-13D tracked wrapper | `human_annotation_governance_rehearsal.py` | full nested canonical evidence envelope, source-before-output, deep re-derivation, fixed private output and disabled-by-default CLI; no result in implementation commit |
 | Phase-13D implementation record | task-local `phase-13d-tracked-governance-rehearsal-implementation.md` | wrapper design, adversarial tests, privacy/rollback boundary and gate for the later unique tracked run |
+| Phase-13E tracked governance result | aggregate fixture + `test_human_annotation_governance_rehearsal_result.py` + task-local result record | unique source-bound G0-G9 10/10 and 12/12 mechanics pass; exact private outer/nested bytes/hash/signature/order/privacy/false/zero regression without rerun |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |

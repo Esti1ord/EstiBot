@@ -773,3 +773,46 @@ participant harm 或真实群泛化已经得到验证。所有标签仍由同一
 invented groups 的 bootstrap 只验证聚类实现；下一步仍必须先完成独立伦理、群级 opt-in、
 withdrawal/deletion、annotator wellbeing、受控 storage 和小规模 comprehension/agreement
 pilot，再讨论 Phase-11 structural index 与人类判断的单调关联。
+
+## 二十二、Phase-13E 扩展：把伦理边界实现为可执行但不自动授权的治理不变量
+
+Phase-13 为本候选创新补上了真人研究前的治理层。Phase-13A/B 将 all-visible consent、exact
+visible set、purpose/version validity、withdrawal、complaint、incident stop、retention、
+deletion 和 role separation 实现为 content-free、fail-closed 状态合同；Phase-13C/D 再冻结
+并实现 source-bound tracked evidence wrapper。Phase-13E 固定唯一 aggregate result。
+
+唯一 tracked source 为 `13e59bd84b264fb0a95e6121199181a76a2ec2f4`。G0～G9 `10/10`、
+12 项 gates `12/12` 通过；outer result SHA-256 为
+`9d0f6bbe2cfca90c815b7250c65b0b63a0fe94381fe0309263ce496bdc9f63d2`，replay
+signature 为 `572bc7ea754a6dfe9b90f7dc25e479bc2e80cba8fabd5af6b4843d4d55d108ab`，nested
+SHA-256/signature 为
+`9c992b817a72124dd3532f2f70026e24a1a2899a0fc6a9d080656163ca27d66f` /
+`c583f584be06aa2a1092d94b87f52931304796c7e81d971376cc870897845c97`，artifact 为
+`0600/3085 bytes`。只读回归在 runner、HEAD、writer、Path 和 CLI 均封禁时重建完整
+outer/nested self-check，不产生第二次 tracked run。
+
+G0～G9 分别覆盖 all-consented eligibility、decline blocker、withdrawal cascade、unexpected
+participant、sensitive-content stop、complaint stop、retention expiry、independent exact-count
+deletion proof、same-actor role conflict 和 policy mismatch。它们是定向 governance-mechanics
+scenario rehearsal，不是共享基线上的单因素消融，也不是 consent、incident、complaint 或
+harm prevalence 数据。
+
+对论文最重要的特点是 **non-advancement by construction**：即使机械 gate 全通过，artifact
+仍固定 `real_consent_collected=false`、`human_study_authorized=false`、
+`human_study_executed=false`、`pilot_advancement_authorized=false` 和
+`physical_deletion_executed=false`，所有 filesystem/external/runtime/network/model/search/QQ
+counts 为零。治理代码可以证明状态不变量，却不能给自己签发伦理批准。
+
+这一层与此前创新形成完整链条：
+
+1. Phase-10 允许概率证据失败并阻止 final；
+2. Phase-11 将 observable structural hazard 与 normative human harm 分开；
+3. Phase-12 在真人数据前对 annotation instrument 做失败机制消融；
+4. Phase-13 把真实数据进入研究前的 consent/lifecycle 条件做成可执行、可回放但不自动授权的
+   governance invariants。
+
+可作为候选 contribution 的表述是：我们不仅审计模型或测量，还把“哪些证据尚不存在、哪些
+阶段不能推进”编码进同一研究系统。正式论文仍不能把 Phase-13E 写成伦理充分性、真实 consent、
+真实删除或 human pilot evidence；下一步必须由外部 responsible investigator/data controller、
+伦理/法律审查、approved consent materials、controlled storage 和 explicit user authorization
+提供独立 authority。

@@ -721,7 +721,23 @@ CLI:
   before any output path construction/probe; only the frozen repository-relative
   result target is accepted and private atomic mode is `0600`. Import/default CLI
   are inert. Wrapper implementation tests must not run the tracked success path or
-  create the result; the Phase-13B human-study CLI remains unauthorized.
+  create the result; the Phase-13B human-study CLI remains unauthorized. After the
+  separately committed implementation, the unique tracked source
+  `13e59bd84b264fb0a95e6121199181a76a2ec2f4` passed G0-G9 `10/10` and all
+  `12/12` gates. The retained aggregate SHA-256 is
+  `9d0f6bbe2cfca90c815b7250c65b0b63a0fe94381fe0309263ce496bdc9f63d2`,
+  its replay signature is
+  `572bc7ea754a6dfe9b90f7dc25e479bc2e80cba8fabd5af6b4843d4d55d108ab`,
+  and mode/size are `0600/3085`. This is invented mechanics evidence only, not
+  ethics approval, real consent, human study, physical deletion proof or pilot
+  authorization.
+- Phase-13 result regression must read only the retained aggregate and pin its
+  complete canonical outer bytes/hash/signature/source/commit anchors/mode/size,
+  full nested aggregate/hash/signature, exact scenario/gate order, every false
+  authorization/deletion field and every zero-call field. It must reconstruct
+  `GovernanceTrackedRun` while tracked runner, repository HEAD, writers, CLI and
+  all `Path` probes are failure guards. Ordinary in-memory mechanics tests may
+  continue but must not mutate the retained artifact.
 
 ### 4. Validation & Error Matrix
 
@@ -984,15 +1000,21 @@ CLI:
 - `tests/test_human_annotation_governance_study.py` must cover exact G0-G9
   mechanics/gates, canonical deep self-check and re-sign rejection, token/content/
   path-free aggregates, optional `0600` symlink/short-write-safe output, default
-  and execute CLI pre-probe denial, inert/forbidden imports, no tracked Phase-13
-  result and unchanged Phase-11/12 aggregate evidence.
+  and execute CLI pre-probe denial, inert/forbidden imports, no tracked-result
+  creation/mutation and unchanged Phase-11/12 aggregate evidence.
 - `tests/test_human_annotation_governance_rehearsal.py` must cover exact commit/
   source/output constants, untracked in-memory outer composition, complete nested
   bytes/hash/signature binding, ten-scenario/twelve-gate order, false human/real/
   pilot fields, every zero-call field, synchronized re-sign forgery, source-before-
   output failure, private `0600` symlink/short-write safety, fixed CLI exit mapping,
   exact scalar types, fixed unexpected-failure mapping, inert/forbidden imports,
-  continued Phase-13B CLI denial and absent implementation-phase result artifact.
+  continued Phase-13B CLI denial and retained-result immutability.
+- `tests/test_human_annotation_governance_rehearsal_result.py` must read only the
+  retained aggregate artifact; pin complete outer/nested canonical evidence,
+  source/commits/order/hash/signature/mode/size, G0-G9/gates, privacy, every false
+  authorization/deletion field and every zero-call field; and reload the exact
+  `GovernanceTrackedRun` under tracked-runner/HEAD/writer/Path/CLI failure probes.
+  It must never invoke the tracked runner or CLI.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

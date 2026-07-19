@@ -247,5 +247,13 @@ def test_phase11_and_phase12_aggregate_evidence_remains_byte_identical() -> None
         assert hashlib.sha256((ROOT / relative).read_bytes()).hexdigest() == digest
 
 
-def test_no_tracked_phase13_result_artifact_exists() -> None:
-    assert not tuple((ROOT / "tests" / "fixtures").glob("*governance*result*.json"))
+def test_phase13_tracked_aggregate_evidence_remains_byte_identical() -> None:
+    result = (
+        ROOT
+        / "tests"
+        / "fixtures"
+        / "human_annotation_governance_mechanical_rehearsal_result.json"
+    )
+    assert hashlib.sha256(result.read_bytes()).hexdigest() == (
+        "9d0f6bbe2cfca90c815b7250c65b0b63a0fe94381fe0309263ce496bdc9f63d2"
+    )

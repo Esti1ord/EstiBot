@@ -321,7 +321,19 @@ versioned previous tracked artifact/config contract.
   evidence in `GovernanceTrackedRun`. It has no input reader, accepts only the
   repository-root-relative frozen result path after source validation, and writes
   through private `0600` atomic replacement. Import/default CLI are inert; the
-  implementation commit must not execute the tracked path or create its result.
+  implementation commit did not execute the tracked path or create its result.
+  The later unique tracked rehearsal from source
+  `13e59bd84b264fb0a95e6121199181a76a2ec2f4` is retained at that frozen path:
+  G0-G9 are `10/10`, gates are `12/12`, outer SHA-256 is
+  `9d0f6bbe2cfca90c815b7250c65b0b63a0fe94381fe0309263ce496bdc9f63d2`,
+  replay signature is
+  `572bc7ea754a6dfe9b90f7dc25e479bc2e80cba8fabd5af6b4843d4d55d108ab`,
+  and mode/size are `0600/3085`. Read-only regression may load only this
+  aggregate artifact and re-derive in-memory canonical mechanics; it must not
+  call the tracked runner, repository-HEAD owner, writer, CLI or any filesystem
+  research-input path. The pass is invented mechanics evidence only: consent,
+  human authorization/execution, pilot advancement and physical deletion remain
+  false, and filesystem/external/runtime/network/model/search/QQ counts are zero.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.

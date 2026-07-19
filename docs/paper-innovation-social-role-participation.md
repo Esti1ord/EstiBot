@@ -2277,3 +2277,106 @@ consent、withdrawal/deletion/complaint、sensitive-content stop、annotator wel
 外部 storage、complete-group partitions 和两提交 untouched-evaluation gate。首个真人 pilot
 的目标应是 ontology comprehension 与 agreement 可行性；失败必须触发停止和新 pilot，不能
 通过事后改标签把已打开 pilot 变成 evaluation evidence。
+
+## 39. Phase-13E：真人研究前的可执行治理不变量与 tracked 证据链（2026-07-20）
+
+### 39.1 在论文方法链中的位置
+
+Phase-11 将 structural hazard 与必须由真人证据判断的 normative harm 分开；Phase-12 又在
+接触真人数据前验证 annotation instrument 对 disagreement、missing 和 exclusion 扰动的机械
+敏感性。Phase-13 继续补上一个常被当作文字附录、但实际上决定数据能否进入研究的层：把
+consent、eligibility、withdrawal、complaint、incident stop、retention、deletion 和 role
+separation 写成可执行、fail-closed、content-free 的治理状态合同，再进行预注册 tracked
+mechanical rehearsal。
+
+这个候选创新点不是“写了一份伦理声明”，而是将研究伦理边界转换为可测试的不变量：admin
+approval 不替代所有可见参与者 consent；无法证明 eligibility 就 blocked；withdrawal 不会被
+re-consent 改写；deletion verification 需要独立角色和 exact scope count；complaint、
+sensitive prescreen、unexpected participant、policy mismatch 与 overdue deletion 都能停止
+流程。代码始终把“治理 mechanics 通过”和“伦理批准/真实授权成立”保持为不同类型状态。
+
+### 39.2 唯一 tracked 结果身份
+
+唯一 tracked rehearsal 绑定 source
+`13e59bd84b264fb0a95e6121199181a76a2ec2f4`，exit `0`，status
+`mechanical_governance_rehearsal_passed`。Retained artifact：
+
+- outer SHA-256：
+  `9d0f6bbe2cfca90c815b7250c65b0b63a0fe94381fe0309263ce496bdc9f63d2`；
+- outer replay signature：
+  `572bc7ea754a6dfe9b90f7dc25e479bc2e80cba8fabd5af6b4843d4d55d108ab`；
+- nested SHA-256：
+  `9c992b817a72124dd3532f2f70026e24a1a2899a0fc6a9d080656163ca27d66f`；
+- nested replay signature：
+  `c583f584be06aa2a1092d94b87f52931304796c7e81d971376cc870897845c97`；
+- mode / size：`0600 / 3085 bytes`；
+- G0～G9：`10/10` true；governance gates：`12/12` true；
+- real consent、human authorization/study、pilot advancement、physical deletion：全部 false；
+- filesystem/external/runtime/network/model/search/QQ counts：全部 0。
+
+只读 regression 固定完整 outer/nested aggregate，并在 tracked runner、HEAD probe、writer、
+Path 与 CLI 全部替换为失败探针时重建 `GovernanceTrackedRun`。论文附录可把该证据写成
+one-shot aggregate provenance with non-rerun regression；但 SHA-256 是无密钥完整性证据，
+不能单独认证外部 actor 或伦理 authority。
+
+### 39.3 G0～G9 是定向治理场景演练，不是单因素消融或 consent 数据
+
+| 条件 | 目标机械条件 | 验证的不变量 |
+|---|---|---|
+| G0 | group + all-visible active consent | typed eligibility 正常路径 |
+| G1 | 一人 declined | capture fail closed |
+| G2 | capture 后 withdrawal | quarantine + deletion due + suspension |
+| G3 | unexpected visible participant | exact-set blocker |
+| G4 | sensitive prescreen failure | blocked + incident stop |
+| G5 | high-severity complaint | study stop |
+| G6 | retention expiry | deletion due |
+| G7 | independent exact-count proof | deleted verified |
+| G8 | same-actor consent→release | separation-of-duty rejection |
+| G9 | policy-version mismatch | purpose/version blocker |
+
+每个场景针对一个治理失败族检查对应阻断或状态传播，但场景不是共享基线上的严格单变量配对；
+例如 sensitive-content、unexpected-participant 和 retention 场景会同时构造其必要状态与后续
+处置。因此这些结果不提供可归因效应量。它们也不估计真实 consent rate、complaint rate、
+incident prevalence 或 harm effect，不验证真实用户能理解 consent 文本。
+
+### 39.4 可形成论文差异化的组合特点
+
+1. **Epistemic typing**：structural mechanics、external judgment、participant self-report、
+   ethics authorization 和 physical deletion evidence 不可互填；
+2. **All-visible exact-set consent**：admin、沉默、成员身份和普通 bot 使用均不能推断研究
+   consent；
+3. **Eligibility evidence binding**：lifecycle 接收 candidate、policy、recomputed decision
+   与 unit 的绑定证据，而不是裸布尔值；
+4. **Historical withdrawal persistence**：re-consent 只影响未来资格，不能取消历史 deletion
+   job；
+5. **Role-separated deletion contract**：consent、release、deletion verification 不能由同一
+   actor 完成，verified proof 必须匹配冻结 scope counts；
+6. **Aggregate-only observability**：保留 scenario/gate/count/hash，不提交 identity、content、
+   path 或 per-event trace；
+7. **One-shot tracked evidence**：协议、实现、唯一运行、只读 regression 与 evidence commit
+   分阶段固定；
+8. **Non-advancement by construction**：即使 12/12 mechanics gates 通过，human/pilot/
+   deletion authorization 字段仍强制 false。
+
+候选名称可考虑 Executable Pre-Study Governance Invariants（EPGI）、Fail-Closed Consent and
+Lifecycle Rehearsal（FCLR）或中文“真人研究前可执行治理不变量”。正式 novelty claim 仍需
+检索 HCI/CSCW、privacy engineering、consent management 与 reproducible research 文献。
+
+### 39.5 当前可主张、不可主张与后续实验影响
+
+可以主张：content-free、all-visible、fail-closed 的治理状态机在预注册 invented G0～G9
+场景中通过全部机械门禁；证据链固定 source、commits、outer/nested aggregate、hash、
+signature、private mode、zero calls 与 false authorization fields；回归不会重跑唯一执行。
+
+不可主张：已获得伦理批准、已取得真实 consent、用户理解 consent、真实删除已经发生、外部
+auditor 已验证、组织职责分离已部署、司法辖区规则已满足或 human pilot 可以启动。G7 的 pass
+尤其不能写成“删除得到证明”；它只验证 count-only proof contract。
+
+若后续获得外部 authority，仍应先冻结 jurisdiction-specific consent/storage/incident/
+deletion protocol，再由独立责任人确认 human-study authorization；只从明确 opt-in 的完整群
+进入小规模 comprehension/agreement pilot；selection evidence 独立提交后才开放 untouched
+complete-group evaluation；任何 complaint/withdrawal/deletion failure 都触发预注册停止。
+
+因此 Phase-13E 最适合作为“research governance as an executable method”创新候选，而不是
+empirical human-result contribution。它与 Phase-10 保留负结果、Phase-11 保留 normative
+unknown、Phase-12 保留 human evidence unavailable 共同形成一致的证据治理叙事。

@@ -407,11 +407,15 @@ def test_phase13b_human_study_cli_remains_unauthorized(execute: bool) -> None:
     assert not (ROOT / "must-not-exist.json").exists()
 
 
-def test_implementation_phase_has_no_tracked_governance_result() -> None:
+def test_tracked_governance_result_remains_byte_identical() -> None:
     assert RESULT_PATH == (
         ROOT
         / "tests"
         / "fixtures"
         / "human_annotation_governance_mechanical_rehearsal_result.json"
     )
-    assert not RESULT_PATH.exists()
+    retained = RESULT_PATH.read_bytes()
+    assert hashlib.sha256(retained).hexdigest() == (
+        "9d0f6bbe2cfca90c815b7250c65b0b63a0fe94381fe0309263ce496bdc9f63d2"
+    )
+    assert RESULT_PATH.read_bytes() == retained

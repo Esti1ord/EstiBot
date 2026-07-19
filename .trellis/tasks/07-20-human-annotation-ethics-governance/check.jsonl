@@ -7,4 +7,5 @@
 {"file": ".trellis/tasks/07-20-human-annotation-ethics-governance/research/phase-13b-offline-governance-state-machine-implementation.md", "reason": "Verify wrapper reuses audited canonical governance mechanics"}
 {"file": ".trellis/tasks/07-20-human-annotation-ethics-governance/research/phase-13c-tracked-governance-rehearsal-protocol.md", "reason": "Verify source pre-probe, nested deep binding, fixed output and one-run evidence boundary"}
 {"file": ".trellis/tasks/07-20-human-annotation-ethics-governance/research/phase-13d-tracked-governance-rehearsal-implementation.md", "reason": "Audit wrapper implementation, adversarial coverage and absent-result boundary"}
-{"file": ".trellis/tasks/07-20-human-annotation-ethics-governance/research/phase-13b-offline-governance-state-machine-implementation.md", "reason": "Audit Phase-13B implementation decisions, tests, privacy, rollback and no-human-study boundary"}
+{"file": ".trellis/tasks/07-20-human-annotation-ethics-governance/research/phase-13e-tracked-governance-rehearsal-result.md", "reason": "Verify unique-run identity, exact G0-G9/gates, limits and external ethics boundary"}
+{"file": "tests/test_human_annotation_governance_rehearsal_result.py", "reason": "Verify artifact regression is aggregate-only, exact, private and never reruns the tracked rehearsal"}

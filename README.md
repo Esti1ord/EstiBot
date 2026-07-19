@@ -553,9 +553,19 @@ Phase-13A/B/C commit、固定场景/门禁顺序、完整 nested bytes/hash/sign
 绑定。`GovernanceTrackedRun` 会重新调用 canonical in-memory owner 并精确比较完整 nested
 aggregate，因而不能通过同时篡改 nested/outer 并重新签名来伪造证据。该 owner 没有 input
 reader；默认 CLI disabled，显式路径只能写 repository-root anchored 的固定 `0600` artifact，
-且 source mismatch 必须先于任何 output probe 失败。当前只完成 wrapper 与 adversarial tests，
-没有执行 tracked rehearsal，也没有创建 result artifact；Phase-13B 的真人 study CLI 仍始终
-返回 `human_study_not_authorized`，所有 real consent/human study/pilot/runtime 标志继续为 false。
+且 source mismatch 必须先于任何 output probe 失败。唯一一次 tracked rehearsal 已绑定 source
+HEAD `13e59bd84b264fb0a95e6121199181a76a2ec2f4` 执行并通过：G0～G9 `10/10`、冻结门禁
+`12/12` 为 true。Private aggregate 的 SHA-256 为
+`9d0f6bbe2cfca90c815b7250c65b0b63a0fe94381fe0309263ce496bdc9f63d2`，outer replay
+signature 为 `572bc7ea754a6dfe9b90f7dc25e479bc2e80cba8fabd5af6b4843d4d55d108ab`，nested
+SHA-256/signature 为
+`9c992b817a72124dd3532f2f70026e24a1a2899a0fc6a9d080656163ca27d66f` /
+`c583f584be06aa2a1092d94b87f52931304796c7e81d971376cc870897845c97`，mode/size 为
+`0600/3085 bytes`。只读 regression 固定完整 outer/nested evidence，并在 runner、HEAD、writer、
+Path 和 CLI 探针全部失败时重建 self-check。该 pass 只证明 invented governance mechanics；
+`real_consent_collected`、human study authorization/execution、pilot advancement 和 physical
+deletion 均为 false，所有 filesystem/external/runtime/network/model/search/QQ counts 为零。
+Phase-13B 的真人 study CLI 仍始终返回 `human_study_not_authorized`。
 
 ### 有界反馈学习
 
