@@ -1037,6 +1037,18 @@ CLI:
   synthetic aggregate and never execute the full P0-P6 simulation. After a
   later tracked source pin, only the exact source HEAD may run the fixed command
   once; result regression must be read-only.
+- `tests/test_participation_power_rehearsal_result.py` must read only the retained
+  aggregate, pin exact outer/nested hash/signature/size/source/commits/mode/link
+  identity, all twelve gates, complete P0-P6 joint-power curves, 20-group key
+  means, typed `not_reached` recommendations and false/zero boundaries. It must
+  reconstruct `PowerTrackedRun` while canonical/tracked runners, repository
+  probes and writer are failure probes; it never reruns the simulator.
+- Phase-14 repository provenance checks must not import subprocess or invoke Git.
+  They may read HEAD/refs and loose Git objects, compare exact source-bound blob
+  identities and traverse commit parents. Missing/packed-only objects fail
+  closed; no CLI fallback is allowed. Runtime-independence tests remain a hard
+  full-repository gate, and retained-result hash must remain unchanged after any
+  provenance implementation repair.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

@@ -370,8 +370,13 @@ def test_default_and_unpinned_cli_are_inert(monkeypatch, capsys) -> None:
     assert json.loads(capsys.readouterr().out)["status"] == "invalid_arguments"
 
 
-def test_import_does_not_create_fixed_result() -> None:
-    assert not (Path(__file__).resolve().parent.parent / rehearsal.TRACKED_RESULT_RELATIVE_PATH).exists()
+def test_import_and_default_cli_do_not_mutate_retained_result(capsys) -> None:
+    result = Path(__file__).resolve().parent.parent / rehearsal.TRACKED_RESULT_RELATIVE_PATH
+    before = result.read_bytes() if result.exists() else None
+    assert rehearsal.main([]) == 2
+    capsys.readouterr()
+    after = result.read_bytes() if result.exists() else None
+    assert after == before
 
 
 def test_wrapper_has_no_runtime_or_external_owner_imports() -> None:

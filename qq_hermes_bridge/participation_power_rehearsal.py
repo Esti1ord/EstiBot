@@ -14,8 +14,9 @@ import hashlib
 import json
 from pathlib import Path
 import re
-import subprocess
+import stat
 from typing import Sequence
+import zlib
 
 from qq_hermes_bridge import participation_power as power
 
@@ -316,21 +317,7 @@ def compose_power_rehearsal(source_commit: str) -> PowerTrackedRun:
 
 
 def _repository_head_commit() -> str:
-    marker = _ROOT / ".git"
-    if marker.is_dir():
-        git_directory = marker
-    elif marker.is_file():
-        try:
-            text = marker.read_text(encoding="utf-8").strip()
-        except Exception as exc:
-            raise _failure("source_commit_repository") from exc
-        if not text.startswith("gitdir: "):
-            raise _failure("source_commit_repository")
-        git_directory = Path(text[8:])
-        if not git_directory.is_absolute():
-            git_directory = (_ROOT / git_directory).resolve()
-    else:
-        raise _failure("source_commit_repository")
+    git_directory = _git_directory()
     try:
         head = (git_directory / "HEAD").read_text(encoding="ascii").strip()
     except Exception as exc:
@@ -359,53 +346,146 @@ def _repository_head_commit() -> str:
     raise _failure("source_commit_repository")
 
 
-def _repository_source_is_clean() -> bool:
+def _git_directory() -> Path:
+    marker = _ROOT / ".git"
+    if marker.is_dir():
+        return marker
+    elif marker.is_file():
+        try:
+            text = marker.read_text(encoding="utf-8").strip()
+        except Exception as exc:
+            raise _failure("source_commit_repository") from exc
+        if not text.startswith("gitdir: "):
+            raise _failure("source_commit_repository")
+        git_directory = Path(text[8:])
+        if not git_directory.is_absolute():
+            git_directory = (_ROOT / git_directory).resolve()
+        return git_directory
+    else:
+        raise _failure("source_commit_repository")
+
+
+def _read_loose_git_object(object_id: str) -> tuple[str, bytes]:
+    object_id = _validate_commit(object_id, "source_commit_repository")
     try:
-        completed = subprocess.run(
-            (
-                "git",
-                "status",
-                "--porcelain=v1",
-                "--untracked-files=all",
-                "--",
-                *_SOURCE_BOUND_PATHS,
-            ),
-            cwd=_ROOT,
-            check=False,
-            capture_output=True,
-            text=False,
-            timeout=30,
-        )
+        compressed = (_git_directory() / "objects" / object_id[:2] / object_id[2:]).read_bytes()
+        raw = zlib.decompress(compressed)
     except Exception as exc:
         raise _failure("source_commit_repository") from exc
-    if completed.returncode != 0:
+    header, separator, body = raw.partition(b"\0")
+    kind, space, size_text = header.partition(b" ")
+    if not separator or not space:
         raise _failure("source_commit_repository")
-    return completed.stdout == b""
+    try:
+        size = int(size_text.decode("ascii"))
+        kind_text = kind.decode("ascii")
+    except (UnicodeDecodeError, ValueError) as exc:
+        raise _failure("source_commit_repository") from exc
+    if size != len(body) or kind_text not in {"blob", "tree", "commit"}:
+        raise _failure("source_commit_repository")
+    return kind_text, body
+
+
+def _commit_tree_and_parents(commit_id: str) -> tuple[str, tuple[str, ...]]:
+    kind, body = _read_loose_git_object(commit_id)
+    if kind != "commit":
+        raise _failure("source_commit_repository")
+    try:
+        header = body.split(b"\n\n", 1)[0].decode("ascii")
+    except UnicodeDecodeError as exc:
+        raise _failure("source_commit_repository") from exc
+    tree: str | None = None
+    parents: list[str] = []
+    for line in header.splitlines():
+        if line.startswith("tree "):
+            tree = line[5:]
+        elif line.startswith("parent "):
+            parents.append(line[7:])
+    if tree is None or _COMMIT.fullmatch(tree) is None or any(
+        _COMMIT.fullmatch(parent) is None for parent in parents
+    ):
+        raise _failure("source_commit_repository")
+    return tree, tuple(parents)
+
+
+def _tree_entry(tree_id: str, name: str) -> tuple[str, str]:
+    kind, body = _read_loose_git_object(tree_id)
+    if kind != "tree" or type(name) is not str or not name or "/" in name:
+        raise _failure("source_commit_repository")
+    offset = 0
+    while offset < len(body):
+        space = body.find(b" ", offset)
+        nul = body.find(b"\0", space + 1)
+        if space < 0 or nul < 0 or nul + 21 > len(body):
+            raise _failure("source_commit_repository")
+        try:
+            mode = body[offset:space].decode("ascii")
+            entry_name = body[space + 1 : nul].decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise _failure("source_commit_repository") from exc
+        object_id = body[nul + 1 : nul + 21].hex()
+        if entry_name == name:
+            return mode, object_id
+        offset = nul + 21
+    raise _failure("source_commit_repository")
+
+
+def _head_blob_id(relative_path: str) -> str:
+    if type(relative_path) is not str or relative_path.startswith(('/', '\\')):
+        raise _failure("source_commit_repository")
+    parts = tuple(part for part in relative_path.split("/") if part)
+    if not parts or ".." in parts:
+        raise _failure("source_commit_repository")
+    tree_id, _parents = _commit_tree_and_parents(_repository_head_commit())
+    for index, part in enumerate(parts):
+        mode, object_id = _tree_entry(tree_id, part)
+        if index + 1 == len(parts):
+            if not mode.startswith("100"):
+                raise _failure("source_commit_repository")
+            return object_id
+        if mode not in {"40000", "040000"}:
+            raise _failure("source_commit_repository")
+        tree_id = object_id
+    raise _failure("source_commit_repository")
+
+
+def _repository_source_is_clean() -> bool:
+    for relative_path in _SOURCE_BOUND_PATHS:
+        path = _ROOT / relative_path
+        try:
+            info = path.lstat()
+            data = path.read_bytes()
+        except OSError as exc:
+            raise _failure("source_commit_repository") from exc
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            return False
+        expected_blob = _head_blob_id(relative_path)
+        actual_blob = hashlib.sha1(
+            b"blob " + str(len(data)).encode("ascii") + b"\0" + data
+        ).hexdigest()
+        if actual_blob != expected_blob:
+            return False
+    return True
 
 
 def _repository_commit_anchors_are_ancestors() -> bool:
-    for commit in (
+    required = {
         PHASE14A_PROTOCOL_COMMIT,
         PHASE14B_IMPLEMENTATION_COMMIT,
         PHASE14C_PROTOCOL_COMMIT,
         PHASE14D_IMPLEMENTATION_COMMIT,
-    ):
-        try:
-            completed = subprocess.run(
-                ("git", "merge-base", "--is-ancestor", commit, "HEAD"),
-                cwd=_ROOT,
-                check=False,
-                capture_output=True,
-                text=False,
-                timeout=30,
-            )
-        except Exception as exc:
-            raise _failure("source_commit_repository") from exc
-        if completed.returncode == 1:
-            return False
-        if completed.returncode != 0:
-            raise _failure("source_commit_repository")
-    return True
+    }
+    pending = [_repository_head_commit()]
+    visited: set[str] = set()
+    while pending and required:
+        commit = pending.pop()
+        if commit in visited:
+            continue
+        visited.add(commit)
+        required.discard(commit)
+        _tree, parents = _commit_tree_and_parents(commit)
+        pending.extend(parents)
+    return not required
 
 
 def run_tracked_power_rehearsal(source_commit: object) -> PowerTrackedRun:

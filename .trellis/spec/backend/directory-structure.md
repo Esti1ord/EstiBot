@@ -358,9 +358,15 @@ versioned previous tracked artifact/config contract.
   result path is private `0600`, absent-before-run, rejects symlink/hardlink/
   symlinked-parent/short-write hazards, and is one-shot. Implementation
   tests use a structurally valid fake canonical nested aggregate and must never
-  run the full P0-P6 simulator or create the repository result. The tracked
-  success path remains unpinned until the exact wrapper implementation commit is
-  backfilled in a later source-anchor commit.
+  run the full P0-P6 simulator. The unique retained source-bound result passed
+  12/12 mechanics gates, has outer SHA-256
+  `1c84b52aa2c2080a526f50654b2115d9f7dfcdb6f2711e7600cf5a546af7727e`,
+  and keeps every P0-P6 recommendation typed `not_reached`; its regression is
+  read-only and must never invoke the canonical or tracked runner.
+  Repository provenance checks remain process-free: they read HEAD/refs and
+  loose commit/tree/blob objects directly, compare exact Git blob identities for
+  the core/wrapper bytes and traverse commit parents for anchor ancestry. Missing
+  or packed-only objects fail closed; the package never imports subprocess.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.

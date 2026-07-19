@@ -175,6 +175,13 @@
   its read-only regression pins complete outer/nested evidence without rerunning.
   This is invented mechanics evidence, not ethics approval, consent, physical
   deletion proof or pilot authorization.
+- `qq_hermes_bridge/participation_power.py` and
+  `qq_hermes_bridge/participation_power_rehearsal.py` — Phase-14 invented,
+  complete-group power planning and its source-bound one-shot envelope. The
+  retained `0600`, 73584-byte result passed 12/12 mechanical gates but every
+  P0-P6 recommendation remained `not_reached`; P0 joint power at 20 groups is
+  `.5725`. This is sensitivity evidence under frozen invented assumptions, not
+  a pilot-derived sample-size decision or human-study authorization.
 
 ## Search
 

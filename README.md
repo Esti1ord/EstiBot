@@ -97,6 +97,8 @@ qq-hermes/
 │   ├── human_annotation_governance.py # Phase-13B offline opt-in/lifecycle governance
 │   ├── human_annotation_governance_study.py # invented G0-G9 governance mechanics
 │   ├── human_annotation_governance_rehearsal.py # source-bound tracked governance envelope
+│   ├── participation_power.py # Phase-14 complete-group power planning
+│   ├── participation_power_rehearsal.py # source-bound one-shot power evidence
 │   ├── prompt_envelope.py            # typed provider-neutral prompt/message IR
 │   ├── prompt_service.py             # legacy/envelope/social_v2 prompt compiler
 │   ├── prompt_rollout.py             # immutable rollout policy/stage/sticky assignment
@@ -566,6 +568,18 @@ Path 和 CLI 探针全部失败时重建 self-check。该 pass 只证明 invente
 `real_consent_collected`、human study authorization/execution、pilot advancement 和 physical
 deletion 均为 false，所有 filesystem/external/runtime/network/model/search/QQ counts 为零。
 Phase-13B 的真人 study CLI 仍始终返回 `human_study_not_authorized`。
+
+Phase-14 在不接触真人数据的前提下，把未来研究的样本量规划实现为完整群级仿真，而不是把同一
+群的消息误当独立样本。`participation_power.py` 冻结 P0～P6、4～20 个完整群、每群 4 个 session、
+每 session 24 个窗口、400 replicates 和 300 次 complete-group bootstrap；联合推进同时要求
+precision 实质改善、bootstrap superiority、recall non-inferiority、recall floor 和高风险误发言
+下降，因此 always-silent 与 null 不能伪装成成功。唯一 source-bound run 绑定 source
+`6d6585205359c4e0a64ae86e8e991fab4ef945ec`，12/12 mechanical gates 通过，但所有 condition 的
+0.80 recommendation 都为 `not_reached`。P0 在 20 groups 的 joint power 为 `.5725`，P3 为
+`.6850`；P4 recall erosion、P5 always-silent 和 P6 null 全部为 `0`。Private artifact 的 outer
+SHA-256 为 `1c84b52aa2c2080a526f50654b2115d9f7dfcdb6f2711e7600cf5a546af7727e`，mode/size
+为 `0600/73584 bytes`。这些数值只属于 invented planning assumptions，不是 pilot-derived power
+或真实样本量；真人研究仍需伦理 authority、all-visible opt-in 和 pilot 参数。
 
 ### 有界反馈学习
 

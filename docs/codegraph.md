@@ -252,6 +252,18 @@ tracked synthetic candidate window
        unique tracked aggregate from source 13e59bd; G0-G9 10/10; gates 12/12
        result 9d0f6bbe...9f63d2; replay 572bc7ea...108ab; mode 0600; size 3085
        invented governance mechanics only; consent/study/pilot/deletion false; zero calls
+  -> participation_power.py
+       invented P0-P6 hierarchical paired decisions
+       group/session Beta clustering + complete-group-only bootstrap
+       precision meaningful/superiority + recall noninferiority/floor + safety gates
+       typed missing and no final sample-size authorization
+  -> participation_power_rehearsal.py
+       source/Phase-14A-D commit ancestry + scoped-cleanliness gate
+       one canonical nested invocation + complete outer evidence envelope
+       fixed private 0600 output; default disabled
+  -> participation_power_invented_rehearsal_result.json
+       unique source 6d658520; 12/12 mechanics gates; outer 1c84b52a...7727e
+       all P0-P6 recommendations not_reached; P0@20=.5725; human/pilot/runtime false
 ```
 
 This is an offline-only research lane. `runtime.py` does not import it, and it
@@ -431,6 +443,16 @@ real consent, human authorization/study, pilot advancement and physical deletion
 are false, and all filesystem/external/runtime/network/model/search/QQ counts are
 zero. The original Phase-13B human-study CLI remains unconditionally unauthorized.
 
+Phase-14 adds a separate offline sample-size-planning lane. The core simulator
+uses invented P0-P6 assumptions, paired baseline/challenger decisions and nested
+group/session variation, then aggregates all windows inside a group before any
+bootstrap draw. The source-bound wrapper verifies Phase-14 commit ancestry and
+the exact core/wrapper worktree bytes before the fixed output probe. Its unique
+run passed 12/12 mechanics gates, but no condition reached joint power `.80` by
+20 groups: P0 reached `.5725`, P3 `.685`, while recall erosion, always-silent and
+null controls stayed at zero. The result does not estimate real ICC, prevalence
+or final sample size and runtime imports neither Phase-14 owner.
+
 ## 4. Search graph and trust boundary
 
 ```text
@@ -502,6 +524,9 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Phase-13D tracked wrapper | `human_annotation_governance_rehearsal.py` | full nested canonical evidence envelope, source-before-output, deep re-derivation, fixed private output and disabled-by-default CLI; no result in implementation commit |
 | Phase-13D implementation record | task-local `phase-13d-tracked-governance-rehearsal-implementation.md` | wrapper design, adversarial tests, privacy/rollback boundary and gate for the later unique tracked run |
 | Phase-13E tracked governance result | aggregate fixture + `test_human_annotation_governance_rehearsal_result.py` + task-local result record | unique source-bound G0-G9 10/10 and 12/12 mechanics pass; exact private outer/nested bytes/hash/signature/order/privacy/false/zero regression without rerun |
+| Phase-14B cluster power planner | `participation_power.py` | invented hierarchical paired P0-P6 simulator, complete-group bootstrap, joint advancement gates, typed missing and aggregate-only canonical evidence; no pilot data/runtime |
+| Phase-14C/D tracked power wrapper | `participation_power_rehearsal.py` | source/commit/cleanliness binding, one canonical nested invocation, fixed private output and disabled-by-default CLI |
+| Phase-14E tracked power result | aggregate fixture + `test_participation_power_rehearsal_result.py` + task-local result record | unique 12/12 mechanics pass; exact P0-P6 curves and all recommendations `not_reached`; invented planning evidence only |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |
