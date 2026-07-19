@@ -25,12 +25,13 @@ qq-hermes/
 │   ├── search_reply.py               # natural visible reply and trace policy
 │   ├── feedback_learning_eval.py      # offline aggregate-only recovery replay
 │   ├── participation.py               # pure offline participation policy/contracts
-│   ├── participation_eval.py          # schema-v1/v2 aggregate synthetic evaluator
+│   ├── participation_eval.py          # schema-v1/v2/v3/v4 aggregate synthetic evaluator
 │   ├── participation_study.py         # hash-pinned split/threshold/bootstrap study
 │   ├── participation_role_study.py    # fixed-threshold paired A4/A5 role study
 │   ├── participation_factorial_study.py # fixed-threshold A5 role/rejection attribution
 │   ├── participation_expanded_fixture.py # deterministic schema-v3 challenge generator
 │   ├── participation_expanded_study.py # frozen schema-v3 blind-open evaluation
+│   ├── participation_final_fixture.py # deterministic schema-v4 untouched final freeze
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
@@ -101,7 +102,8 @@ versioned previous tracked artifact/config contract.
   model, OneBot, QQ, or environment mutation.
 - `participation.py`, `participation_eval.py`, `participation_study.py`,
   `participation_role_study.py`, `participation_factorial_study.py`,
-  `participation_expanded_fixture.py`, and `participation_expanded_study.py` form
+  `participation_expanded_fixture.py`, `participation_expanded_study.py`, and
+  `participation_final_fixture.py` form
   an offline-only research lane. The policy owns typed threshold/role features
   and the role/rejection treatment configuration; the evaluator owns backward-
   compatible schema validation/shared binary metrics; the threshold study owns
@@ -111,8 +113,12 @@ versioned previous tracked artifact/config contract.
   the frozen schema-v3 bytes without inspecting policy decisions. The expanded
   study owner then hash-verifies those committed bytes before running the fixed-
   threshold blind-open conditions, factor-pattern gates, family diagnostics,
-  parity checks, and group/session clustered intervals. None may be imported by
-  runtime before a separately approved shadow phase.
+  parity checks, and group/session clustered intervals. The final-fixture owner
+  freezes the disjoint schema-v4 bytes and six-condition manifest before revised
+  role development. During authoring it may call only A4 at threshold `16`, and
+  only to prove every rejection/observer target is an A4 speak; it must not run
+  A5, a revised role resolver, rejection-only, legacy-full or revised-full. None
+  may be imported by runtime before a separately approved shadow phase.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.

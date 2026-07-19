@@ -17,10 +17,12 @@ from . import conversation_state, participation
 SCHEMA_VERSION = 1
 ROLE_SCHEMA_VERSION = 2
 EXPANDED_ROLE_SCHEMA_VERSION = 3
+FINAL_ROLE_SCHEMA_VERSION = 4
 MIN_CASES = 30
 MAX_CASES = 64
 EXPANDED_MIN_CASES = 200
 EXPANDED_MAX_CASES = 400
+FINAL_CASES = 180
 MAX_DATASET_BYTES = 2_000_000
 MAX_TEXT_CHARS = participation.MAX_TURN_TEXT_CHARS
 
@@ -82,12 +84,18 @@ SCHEMA_ARMS = {
     ),
     ROLE_SCHEMA_VERSION: tuple(item.value for item in participation.AblationArm),
     EXPANDED_ROLE_SCHEMA_VERSION: tuple(item.value for item in participation.AblationArm),
+    FINAL_ROLE_SCHEMA_VERSION: tuple(item.value for item in participation.AblationArm),
 }
-_ROLE_SCHEMAS = frozenset({ROLE_SCHEMA_VERSION, EXPANDED_ROLE_SCHEMA_VERSION})
+_ROLE_SCHEMAS = frozenset({
+    ROLE_SCHEMA_VERSION,
+    EXPANDED_ROLE_SCHEMA_VERSION,
+    FINAL_ROLE_SCHEMA_VERSION,
+})
 _CASE_LIMITS = {
     SCHEMA_VERSION: (MIN_CASES, MAX_CASES),
     ROLE_SCHEMA_VERSION: (MIN_CASES, MAX_CASES),
     EXPANDED_ROLE_SCHEMA_VERSION: (EXPANDED_MIN_CASES, EXPANDED_MAX_CASES),
+    FINAL_ROLE_SCHEMA_VERSION: (FINAL_CASES, FINAL_CASES),
 }
 
 
@@ -430,6 +438,16 @@ def evaluate_payload(payload: object) -> dict[str, object]:
             "external_calls": 0,
             "arms": {},
             "failures": [f"schema:{exc}"],
+        }
+    if schema_version == FINAL_ROLE_SCHEMA_VERSION:
+        return {
+            "schema_version": schema_version,
+            "case_count": len(cases),
+            "arm_count": 0,
+            "calibration_metrics_available": False,
+            "external_calls": 0,
+            "arms": {},
+            "failures": ["schema:final_unopened"],
         }
     arm_results: dict[str, object] = {}
     declared_arms = tuple(participation.AblationArm(name) for name in payload["arms"])

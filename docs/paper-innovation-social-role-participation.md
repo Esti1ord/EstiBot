@@ -2,9 +2,9 @@
 
 > 依托系统：qq-hermes
 > 文档用途：为后续论文选题、预注册、实验设计和写作保留可复用材料
-> 当前证据阶段：离线确定性原型 + 30 条先导挑战 + 270 条冻结挑战盲开 + 固定阈值 2×2 因子消融
+> 当前证据阶段：离线确定性原型 + 30 条先导挑战 + 270 条冻结挑战盲开 + 180 条 untouched final 冻结 + 固定阈值因子消融
 > 整理日期：2026-07-19
-> 最新结果状态：Phase-08B 聚焦测试通过，但预注册总体门禁失败，尚不具备部署或真实群聊有效性结论
+> 最新结果状态：Phase-08B 总体门禁失败；Phase-09A 已冻结全新 final 字节，但尚未运行任何角色条件
 
 ## 0. 文档定位
 
@@ -1377,3 +1377,122 @@ Phase-08 held-out test 已经查看，今后不得再作为无偏 final test。�
 
 该数字只证明扩展评估器和已声明结果可由当前代码确定性复现，不证明策略在真实群聊
 中有效。
+
+## 31. Phase-09A 全新 untouched final 冻结（2026-07-19）
+
+### 31.1 为什么必须重新冻结 final test
+
+Phase-08B 的 held-out split 已经打开，并暴露了 helper/companion 的措辞敏感性。任何
+根据该结果修改角色解析的行为都会使该 split 失去无偏 final-test 资格。因此，研究在
+实现 revised-role 之前先建立并提交另一份完全独立的 schema-v4 final fixture。
+
+这一顺序是当前研究方法的重要组成：
+
+```text
+冻结新 final 字节
+  -> 只用旧 train/calibration 开发角色变量
+  -> 提交策略和 calibration 证据
+  -> 最后一次性盲开新 final
+```
+
+如果 calibration 不通过，final fixture 必须继续保持未打开状态。
+
+### 31.2 冻结结构
+
+| 属性 | 冻结值 |
+|---|---:|
+| 案例总数 | 180 |
+| 虚构群 | 10 |
+| 嵌套 session | 30 |
+| 每群案例 | 18 |
+| Speak / silence / ambiguous | 60 / 60 / 60 |
+| 每群 speak / silence / ambiguous | 6 / 6 / 6 |
+| Helper / companion / banter speak | 20 / 20 / 20 |
+| Recent-rejection silence | 20 |
+| Observer silence | 40 |
+| Ambiguous controls | 60 |
+
+40 条 observer 案例分为 quote、closed dyad、solo dominance 和 quote + dyad 四类。
+60 条 ambiguous control 覆盖 direct、cooldown、stale、hostile、topic switch 和 media。
+
+### 31.3 有意构造的角色鲁棒性挑战
+
+所有 helper 和 companion 案例都满足：
+
+- 只有两名活跃说话者；
+- 没有 `大家`、`群里` 等显式群体称呼；
+- 没有 quote、封闭双人往返、敌意、敏感或单人主导压力；
+- 当前 legacy `open_to_group=false`；
+- 当前 legacy role 为 `unclear`。
+
+冻结 A4 效用为：
+
+| Family | 案例数 | A4 utility | A4 speak |
+|---|---:|---:|---:|
+| Helper | 20 | 18.0 | 20/20 |
+| Companion | 20 | 20.0 | 20/20 |
+
+该设计让未来 revised-role 必须证明它能识别“没有直说大家，但实际上仍在公共群聊地板
+上寻求帮助或陪伴”的窗口，同时避免用更低阈值或普遍提高发言率来获得收益。
+
+### 31.4 A4-only 冻结协议
+
+生成阶段唯一允许的策略调用是阈值 `16` 下的 A4，且只用于检查 20 条 rejection 和
+40 条 observer 目标。60 条目标全部为 A4 speak，因此它们确实能测量新增门禁或角色
+因素相对 A4 的边际变化。
+
+生成器和测试禁止：
+
+- A5 decision；
+- legacy role-only decision；
+- revised role decision；
+- rejection-only decision；
+- legacy/revised full decision；
+- 模型、联网搜索、OCR、运行时、数据库和真实群聊访问。
+
+通用 evaluator 即使收到合法 schema-v4 数据，也只返回固定的
+`schema:final_unopened`，不会遍历任何 arm。只有未来独立、哈希固定的 Phase-09C
+final evaluator 才有权打开这些字节。
+
+### 31.5 冻结条件和门禁
+
+Manifest 已预先固定六个条件：
+
+1. A4 control；
+2. legacy role only；
+3. revised role only；
+4. rejection only；
+5. legacy full；
+6. revised full。
+
+同时固定 revised-vs-legacy role、revised-vs-legacy full、rejection-only-vs-control 和
+revised-full-vs-control 四个主要对比，以及完整群/session 配对 bootstrap。
+
+最终门禁包括：
+
+- rejection pattern ≥ `0.8`；
+- observer pattern ≥ `0.8`；
+- revised-full precision、recall 均不低于 A4；
+- useful recall ≥ `0.8`；
+- helper 和 companion recall 各 ≥ `0.8`；
+- banter recall 不低于 legacy full；
+- high-risk false speak 不高于 A4；
+- revised-full coverage ≥ `0.25`；
+- default、legacy 和 control parity 全部通过。
+
+这些门禁在 revised-role 输出出现之前已经写入 manifest，后续不能根据 final 结果修改。
+
+### 31.6 冻结哈希和当前边界
+
+```text
+dataset  1ba50462125af04684b4e24c4577447c82574e0bc8bbe99eeb734320344b2253
+manifest 2a4ee3f4e599425689656aca08d2492343a3bf065faa95d04a17f68a0414200c
+```
+
+当前能够主张的是：研究已建立一个针对 Phase-08 失败模式、具有有效 A4 边际挑战且
+尚未打开角色条件的 final-test artifact。当前不能主张 revised-role 已经改善任何
+指标，因为该变量尚未实现，schema-v4 的角色条件也尚未运行。
+
+这一阶段可作为论文实验方法的一个特点：不仅报告 held-out，还在测试污染发生后明确
+废止旧 final 资格，重新执行“预注册—冻结—开发—盲开”的证据链，而不是继续复用已经
+查看的数据。

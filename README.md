@@ -74,12 +74,13 @@ qq-hermes/
 │   ├── vision.py                     # OpenAI-compatible OCR/图片理解
 │   ├── conversation_state.py         # ReplyBrief 与 direct/proactive social state
 │   ├── participation.py              # offline candidate/features/A0-A5 ablation contracts
-│   ├── participation_eval.py         # schema-v1/v2/v3 aggregate synthetic evaluator
+│   ├── participation_eval.py         # schema-v1/v2/v3/v4 aggregate synthetic evaluator
 │   ├── participation_study.py        # calibration split / held-out / cluster-bootstrap study
 │   ├── participation_role_study.py   # fixed-threshold paired A4/A5 role evaluation
 │   ├── participation_factorial_study.py # role × rejection factorial attribution
 │   ├── participation_expanded_fixture.py # frozen 270-case schema-v3 generator/check
 │   ├── participation_expanded_study.py # frozen schema-v3 blind-open evaluation
+│   ├── participation_final_fixture.py # untouched 180-case schema-v4 final freeze
 │   ├── prompt_envelope.py            # typed provider-neutral prompt/message IR
 │   ├── prompt_service.py             # legacy/envelope/social_v2 prompt compiler
 │   ├── prompt_rollout.py             # immutable rollout policy/stage/sticky assignment
@@ -406,6 +407,9 @@ risk–coverage 与 group/session cluster bootstrap；`participation_role_study.
 rejection-only 和 full 条件，报告五个预声明对比；
 `participation_expanded_study.py` 对冻结的 270 条 schema-v3 挑战先核对精确哈希，
 再盲开同一四条件，报告 factor pattern、family 行为、失败门禁和群/session 聚类区间。
+`participation_final_fixture.py` 另行冻结 180 条 schema-v4 untouched final 案例与六条件
+manifest；生成时只允许用阈值 `16` 的 A4 检查 rejection/observer 目标是否均为 control
+speak，不运行 A5、revised-role 或 full 条件。
 当前 runtime 不导入或调用这些模块，因此它们不会采集真实群聊、改变主动发言、触发
 搜索/模型/QQ 请求或影响现有 prompt rollout。
 
@@ -615,6 +619,30 @@ Held-out 因 observer 和 recall 失败，总体仍不通过。结果打开后�
 manifest、阈值或标签；该 test 已被查看，后续不得再作为调参后的无偏 final test。
 这些结果证明的是可复现的合成边际归因与完整 A5 的 recall 回归，不是人类标注、统计
 显著性、真实群聊或运行时可部署证据。
+
+Phase-09A 已在任何 revised-role 实现或评估之前冻结新的 180 条 schema-v4 untouched
+final test。它包含 10 个虚构群、每群 3 个嵌套 session、每群 18 条，并在每群保持
+6 speak / 6 silence / 6 ambiguous；全局含 helper、companion、banter speak 各 20 条，
+20 条近期明确拒绝 silence、四类 observer silence 共 40 条，以及六类 ambiguous
+control 共 60 条。Helper/companion 只含两名活跃说话者且没有显式群体称呼，用于后续
+检验 bounded implicit-public-floor，而不提前运行该策略。生成器只对 60 个 rejection/
+observer 目标运行阈值 `16` 的 A4，且这些目标全部为 A4 speak：
+
+```bash
+./venv/bin/python -m qq_hermes_bridge.participation_final_fixture
+```
+
+冻结哈希为：
+
+```text
+dataset  1ba50462125af04684b4e24c4577447c82574e0bc8bbe99eeb734320344b2253
+manifest 2a4ee3f4e599425689656aca08d2492343a3bf065faa95d04a17f68a0414200c
+```
+
+Manifest 已固定六条件、四个主要对比、群/session assignment、family counts、配对
+cluster bootstrap 参数、Phase-09B calibration gates 和 Phase-09C final gates。该 final
+test 仍未运行任何 A5、legacy-role、revised-role、rejection-only 或 full 条件；后续只有
+在 Phase-09B 仅使用旧 train/calibration 完成开发并提交后才允许盲开。
 
 当前 fixture 包含 43 个虚构多人窗口，比较 Always Silent、Always Speak、
 冻结的 current heuristic 和 A0–A4。输出只有 aggregate precision/recall/F0.5、

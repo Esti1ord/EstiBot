@@ -189,6 +189,7 @@ participation_expanded_study.evaluate_files(
     dataset_path: str | Path,
     manifest_path: str | Path,
 ) -> dict[str, object]
+participation_final_fixture.render_artifacts() -> tuple[bytes, bytes]
 ```
 
 CLI:
@@ -214,6 +215,8 @@ CLI:
 ./venv/bin/python -m qq_hermes_bridge.participation_expanded_study \
   tests/fixtures/participation_expanded_rejection_challenge.json \
   tests/fixtures/participation_expanded_rejection_assignments.json
+
+./venv/bin/python -m qq_hermes_bridge.participation_final_fixture
 ```
 
 ### 3. Contracts
@@ -234,6 +237,11 @@ CLI:
   `30..64` bounds and exact outputs. The expanded schema is for a separately
   frozen synthetic challenge; it does not imply human annotation, natural
   prevalence, probability calibration, or runtime readiness.
+- Schema v4 keeps all schema-v1/v2/v3 field and arm behavior unchanged and has
+  an exact 180-case bound for the separately frozen untouched final test. The
+  generic evaluator validates this schema but returns `schema:final_unopened`
+  without running any arm; only the later hash-verifying final evaluator may
+  open it after the preregistered development gate.
 - A5 role values are immediate conversational functions only:
   `helper|banter_peer|companion|observer|unclear`. They must be derived from
   bounded current/recent/turn-taking/addressing features and must not infer a
@@ -314,6 +322,20 @@ CLI:
   on them. Structure-only tests monkeypatch `participation.decide()` to fail,
   verify exact generator byte parity/hash, schema/privacy/strata/label/family
   coverage, and split leakage. Later evaluation must not edit the frozen bytes.
+- `participation_final_fixture.py` deterministically owns the schema-v4 final
+  bytes and manifest: 10 groups, 3 nested sessions per group, 18 cases per group,
+  60 speak/silence/ambiguous labels, 20 helper/companion/banter speaks, 20
+  rejection silences, 40 observer silences across at least three structural
+  families, and 60 direct/cooldown/stale/hostile/topic/media controls. Helper
+  and companion challenges use exactly two active speakers and no explicit group
+  cue. Generator-time decisions are limited to A4 at threshold `16` for the 60
+  rejection/observer targets, all of which must speak. A5, legacy/revised role,
+  rejection-only and full-condition outputs are forbidden until the freeze is
+  committed and the later phase gates permit evaluation.
+- The schema-v4 manifest freezes the six Phase-09 conditions, four required
+  contrasts, group/session assignments, family/label counts, paired group/session
+  bootstrap settings, Phase-09B calibration gates and Phase-09C final gates.
+  Final-fixture output is aggregate-only and the tracked bytes remain unopened.
 - `participation_expanded_study.py` is the sole blind-open owner for the frozen
   schema-v3 challenge. Before any decision it verifies the exact dataset and
   manifest hashes, then holds threshold `16`, four-condition/five-contrast order,
@@ -369,6 +391,8 @@ CLI:
 | Factorial split lacks role or recent-rejection coverage | Fixed content-safe factorial study failure |
 | Factorial study succeeds | Four condition metrics, five paired contrasts, transitions, clustered intervals, default/control parity, zero external calls |
 | Schema-v3 fixture has fewer than 200 or more than 400 cases | Fixed `schema:case_count` failure; schema-v1/v2 bounds remain unchanged |
+| Schema-v4 fixture has any count other than 180 | Fixed `schema:case_count` failure; schema-v1/v2/v3 behavior remains unchanged |
+| Generic evaluator receives valid schema-v4 final bytes | Fixed aggregate `schema:final_unopened`; no arm decision |
 | Expanded fixture generation/check runs | Exact tracked byte/hash parity and aggregate counts only; no policy/model/network call |
 | Expanded data structure validation attempts to call `participation.decide()` | Test failure; authoring and policy evaluation must remain separated by the freeze commit |
 | Expanded dataset or manifest bytes differ from the frozen SHA-256 | Fixed `expanded_study:dataset_hash_mismatch|manifest_hash_mismatch`; no policy decision |
@@ -376,6 +400,8 @@ CLI:
 | Expanded study reads an unsafe path or malformed payload | Fixed content-free `expanded_study:<code>` failure with no input echo |
 | Expanded study executes valid frozen bytes but a preregistered gate fails | Aggregate result with empty `failures`, explicit failed checks, and CLI exit 1; do not edit frozen data |
 | Expanded study succeeds | Four conditions/five contrasts, factor patterns, family behavior, parity and held-out group/session intervals; zero external calls |
+| Final fixture authoring calls any arm other than A4 or any threshold other than 16 | Test failure; frozen final bytes are invalid |
+| Final fixture rejection/observer target is not an A4 speak | Generator failure before bytes can match the tracked freeze |
 
 ### 5. Good/Base/Bad Cases
 
@@ -433,6 +459,12 @@ CLI:
   deterministic bounded group/session intervals, default/control and previous-
   study parity, byte immutability, fixed failure codes, aggregate-only output,
   CLI nonzero status on a valid failed gate, and forbidden imports/side effects.
+- `tests/test_participation_final_fixture.py` must cover exact generated bytes
+  and hashes, schema-v4 exact bounds with schema-v1/v2/v3 parity, 10-group/30-
+  session balance, exact labels/families, two-speaker implicit-floor structure,
+  activated ambiguous-control signals, previous-fixture semantic disjointness,
+  A4-only threshold-16 calls for all rejection/observer targets, aggregate-only
+  output, and forbidden A5/revised-role/runtime/model/network/storage dependencies.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

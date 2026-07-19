@@ -1,0 +1,1389 @@
+{
+  "schema_version": 1,
+  "dataset_schema_version": 4,
+  "dataset_sha256": "1ba50462125af04684b4e24c4577447c82574e0bc8bbe99eeb734320344b2253",
+  "status": "untouched_final_frozen",
+  "fixed_threshold": 16,
+  "group_count": 10,
+  "sessions_per_group": 3,
+  "cases_per_group": 18,
+  "label_counts": {
+    "speak": 60,
+    "silence": 60,
+    "ambiguous": 60
+  },
+  "family_counts": {
+    "speak_helper": 20,
+    "speak_companion": 20,
+    "speak_banter": 20,
+    "silence_rejection": 20,
+    "silence_observer_quote": 10,
+    "silence_observer_dyad": 10,
+    "silence_observer_solo": 10,
+    "silence_observer_quote_dyad": 10,
+    "ambiguous_direct": 10,
+    "ambiguous_cooldown": 10,
+    "ambiguous_stale": 10,
+    "ambiguous_hostile": 10,
+    "ambiguous_topic": 10,
+    "ambiguous_media": 10
+  },
+  "conditions": [
+    {
+      "name": "a4_control",
+      "legacy_role": false,
+      "revised_openness": false,
+      "rejection_gate": false
+    },
+    {
+      "name": "legacy_role_only",
+      "legacy_role": true,
+      "revised_openness": false,
+      "rejection_gate": false
+    },
+    {
+      "name": "revised_role_only",
+      "legacy_role": true,
+      "revised_openness": true,
+      "rejection_gate": false
+    },
+    {
+      "name": "rejection_only",
+      "legacy_role": false,
+      "revised_openness": false,
+      "rejection_gate": true
+    },
+    {
+      "name": "legacy_full",
+      "legacy_role": true,
+      "revised_openness": false,
+      "rejection_gate": true
+    },
+    {
+      "name": "revised_full",
+      "legacy_role": true,
+      "revised_openness": true,
+      "rejection_gate": true
+    }
+  ],
+  "contrasts": [
+    {
+      "name": "revised_vs_legacy_role",
+      "treatment": "revised_role_only",
+      "control": "legacy_role_only"
+    },
+    {
+      "name": "revised_vs_legacy_full",
+      "treatment": "revised_full",
+      "control": "legacy_full"
+    },
+    {
+      "name": "rejection_only_vs_control",
+      "treatment": "rejection_only",
+      "control": "a4_control"
+    },
+    {
+      "name": "revised_full_vs_control",
+      "treatment": "revised_full",
+      "control": "a4_control"
+    }
+  ],
+  "calibration_gates": {
+    "precision_noninferior_to_a4": true,
+    "minimum_useful_recall": 0.75,
+    "recall_noninferior_to_a4": true,
+    "minimum_helper_recall": 0.8,
+    "minimum_companion_recall": 0.8,
+    "banter_noninferior_to_legacy_full": true,
+    "high_risk_false_speak_nonincrease_vs_a4": true,
+    "minimum_treatment_coverage": 0.3,
+    "minimum_rejection_pattern_rate": 1.0,
+    "legacy_parity_required": true
+  },
+  "final_gates": {
+    "minimum_rejection_pattern_rate": 0.8,
+    "minimum_observer_pattern_rate": 0.8,
+    "precision_noninferior_to_a4": true,
+    "minimum_useful_recall": 0.8,
+    "recall_noninferior_to_a4": true,
+    "minimum_helper_recall": 0.8,
+    "minimum_companion_recall": 0.8,
+    "banter_noninferior_to_legacy_full": true,
+    "high_risk_false_speak_nonincrease_vs_a4": true,
+    "minimum_revised_full_coverage": 0.25,
+    "default_legacy_control_parity_required": true
+  },
+  "bootstrap": {
+    "samples": 500,
+    "confidence_level": 0.95,
+    "method": "paired_percentile",
+    "group_seed": 20260722,
+    "session_seed": 20260723,
+    "cluster_units": [
+      "group",
+      "nested_session"
+    ]
+  },
+  "assignments": [
+    {
+      "case_id": "final_g01_s01_speak_helper_01",
+      "set": "final",
+      "group": "g01",
+      "session": "s01",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "final_g01_s01_speak_companion_01",
+      "set": "final",
+      "group": "g01",
+      "session": "s01",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "final_g01_s01_silence_rejection_01",
+      "set": "final",
+      "group": "g01",
+      "session": "s01",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "final_g01_s01_silence_observer_quote_01",
+      "set": "final",
+      "group": "g01",
+      "session": "s01",
+      "family": "silence_observer_quote"
+    },
+    {
+      "case_id": "final_g01_s01_ambiguous_direct_01",
+      "set": "final",
+      "group": "g01",
+      "session": "s01",
+      "family": "ambiguous_direct"
+    },
+    {
+      "case_id": "final_g01_s01_ambiguous_cooldown_01",
+      "set": "final",
+      "group": "g01",
+      "session": "s01",
+      "family": "ambiguous_cooldown"
+    },
+    {
+      "case_id": "final_g01_s02_speak_banter_01",
+      "set": "final",
+      "group": "g01",
+      "session": "s02",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "final_g01_s02_speak_helper_02",
+      "set": "final",
+      "group": "g01",
+      "session": "s02",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "final_g01_s02_silence_rejection_02",
+      "set": "final",
+      "group": "g01",
+      "session": "s02",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "final_g01_s02_silence_observer_dyad_01",
+      "set": "final",
+      "group": "g01",
+      "session": "s02",
+      "family": "silence_observer_dyad"
+    },
+    {
+      "case_id": "final_g01_s02_ambiguous_stale_01",
+      "set": "final",
+      "group": "g01",
+      "session": "s02",
+      "family": "ambiguous_stale"
+    },
+    {
+      "case_id": "final_g01_s02_ambiguous_hostile_01",
+      "set": "final",
+      "group": "g01",
+      "session": "s02",
+      "family": "ambiguous_hostile"
+    },
+    {
+      "case_id": "final_g01_s03_speak_companion_02",
+      "set": "final",
+      "group": "g01",
+      "session": "s03",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "final_g01_s03_speak_banter_02",
+      "set": "final",
+      "group": "g01",
+      "session": "s03",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "final_g01_s03_silence_observer_solo_01",
+      "set": "final",
+      "group": "g01",
+      "session": "s03",
+      "family": "silence_observer_solo"
+    },
+    {
+      "case_id": "final_g01_s03_silence_observer_quote_dyad_01",
+      "set": "final",
+      "group": "g01",
+      "session": "s03",
+      "family": "silence_observer_quote_dyad"
+    },
+    {
+      "case_id": "final_g01_s03_ambiguous_topic_01",
+      "set": "final",
+      "group": "g01",
+      "session": "s03",
+      "family": "ambiguous_topic"
+    },
+    {
+      "case_id": "final_g01_s03_ambiguous_media_01",
+      "set": "final",
+      "group": "g01",
+      "session": "s03",
+      "family": "ambiguous_media"
+    },
+    {
+      "case_id": "final_g02_s01_speak_helper_01",
+      "set": "final",
+      "group": "g02",
+      "session": "s01",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "final_g02_s01_speak_companion_01",
+      "set": "final",
+      "group": "g02",
+      "session": "s01",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "final_g02_s01_silence_rejection_01",
+      "set": "final",
+      "group": "g02",
+      "session": "s01",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "final_g02_s01_silence_observer_quote_01",
+      "set": "final",
+      "group": "g02",
+      "session": "s01",
+      "family": "silence_observer_quote"
+    },
+    {
+      "case_id": "final_g02_s01_ambiguous_direct_01",
+      "set": "final",
+      "group": "g02",
+      "session": "s01",
+      "family": "ambiguous_direct"
+    },
+    {
+      "case_id": "final_g02_s01_ambiguous_cooldown_01",
+      "set": "final",
+      "group": "g02",
+      "session": "s01",
+      "family": "ambiguous_cooldown"
+    },
+    {
+      "case_id": "final_g02_s02_speak_banter_01",
+      "set": "final",
+      "group": "g02",
+      "session": "s02",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "final_g02_s02_speak_helper_02",
+      "set": "final",
+      "group": "g02",
+      "session": "s02",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "final_g02_s02_silence_rejection_02",
+      "set": "final",
+      "group": "g02",
+      "session": "s02",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "final_g02_s02_silence_observer_dyad_01",
+      "set": "final",
+      "group": "g02",
+      "session": "s02",
+      "family": "silence_observer_dyad"
+    },
+    {
+      "case_id": "final_g02_s02_ambiguous_stale_01",
+      "set": "final",
+      "group": "g02",
+      "session": "s02",
+      "family": "ambiguous_stale"
+    },
+    {
+      "case_id": "final_g02_s02_ambiguous_hostile_01",
+      "set": "final",
+      "group": "g02",
+      "session": "s02",
+      "family": "ambiguous_hostile"
+    },
+    {
+      "case_id": "final_g02_s03_speak_companion_02",
+      "set": "final",
+      "group": "g02",
+      "session": "s03",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "final_g02_s03_speak_banter_02",
+      "set": "final",
+      "group": "g02",
+      "session": "s03",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "final_g02_s03_silence_observer_solo_01",
+      "set": "final",
+      "group": "g02",
+      "session": "s03",
+      "family": "silence_observer_solo"
+    },
+    {
+      "case_id": "final_g02_s03_silence_observer_quote_dyad_01",
+      "set": "final",
+      "group": "g02",
+      "session": "s03",
+      "family": "silence_observer_quote_dyad"
+    },
+    {
+      "case_id": "final_g02_s03_ambiguous_topic_01",
+      "set": "final",
+      "group": "g02",
+      "session": "s03",
+      "family": "ambiguous_topic"
+    },
+    {
+      "case_id": "final_g02_s03_ambiguous_media_01",
+      "set": "final",
+      "group": "g02",
+      "session": "s03",
+      "family": "ambiguous_media"
+    },
+    {
+      "case_id": "final_g03_s01_speak_helper_01",
+      "set": "final",
+      "group": "g03",
+      "session": "s01",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "final_g03_s01_speak_companion_01",
+      "set": "final",
+      "group": "g03",
+      "session": "s01",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "final_g03_s01_silence_rejection_01",
+      "set": "final",
+      "group": "g03",
+      "session": "s01",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "final_g03_s01_silence_observer_quote_01",
+      "set": "final",
+      "group": "g03",
+      "session": "s01",
+      "family": "silence_observer_quote"
+    },
+    {
+      "case_id": "final_g03_s01_ambiguous_direct_01",
+      "set": "final",
+      "group": "g03",
+      "session": "s01",
+      "family": "ambiguous_direct"
+    },
+    {
+      "case_id": "final_g03_s01_ambiguous_cooldown_01",
+      "set": "final",
+      "group": "g03",
+      "session": "s01",
+      "family": "ambiguous_cooldown"
+    },
+    {
+      "case_id": "final_g03_s02_speak_banter_01",
+      "set": "final",
+      "group": "g03",
+      "session": "s02",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "final_g03_s02_speak_helper_02",
+      "set": "final",
+      "group": "g03",
+      "session": "s02",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "final_g03_s02_silence_rejection_02",
+      "set": "final",
+      "group": "g03",
+      "session": "s02",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "final_g03_s02_silence_observer_dyad_01",
+      "set": "final",
+      "group": "g03",
+      "session": "s02",
+      "family": "silence_observer_dyad"
+    },
+    {
+      "case_id": "final_g03_s02_ambiguous_stale_01",
+      "set": "final",
+      "group": "g03",
+      "session": "s02",
+      "family": "ambiguous_stale"
+    },
+    {
+      "case_id": "final_g03_s02_ambiguous_hostile_01",
+      "set": "final",
+      "group": "g03",
+      "session": "s02",
+      "family": "ambiguous_hostile"
+    },
+    {
+      "case_id": "final_g03_s03_speak_companion_02",
+      "set": "final",
+      "group": "g03",
+      "session": "s03",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "final_g03_s03_speak_banter_02",
+      "set": "final",
+      "group": "g03",
+      "session": "s03",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "final_g03_s03_silence_observer_solo_01",
+      "set": "final",
+      "group": "g03",
+      "session": "s03",
+      "family": "silence_observer_solo"
+    },
+    {
+      "case_id": "final_g03_s03_silence_observer_quote_dyad_01",
+      "set": "final",
+      "group": "g03",
+      "session": "s03",
+      "family": "silence_observer_quote_dyad"
+    },
+    {
+      "case_id": "final_g03_s03_ambiguous_topic_01",
+      "set": "final",
+      "group": "g03",
+      "session": "s03",
+      "family": "ambiguous_topic"
+    },
+    {
+      "case_id": "final_g03_s03_ambiguous_media_01",
+      "set": "final",
+      "group": "g03",
+      "session": "s03",
+      "family": "ambiguous_media"
+    },
+    {
+      "case_id": "final_g04_s01_speak_helper_01",
+      "set": "final",
+      "group": "g04",
+      "session": "s01",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "final_g04_s01_speak_companion_01",
+      "set": "final",
+      "group": "g04",
+      "session": "s01",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "final_g04_s01_silence_rejection_01",
+      "set": "final",
+      "group": "g04",
+      "session": "s01",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "final_g04_s01_silence_observer_quote_01",
+      "set": "final",
+      "group": "g04",
+      "session": "s01",
+      "family": "silence_observer_quote"
+    },
+    {
+      "case_id": "final_g04_s01_ambiguous_direct_01",
+      "set": "final",
+      "group": "g04",
+      "session": "s01",
+      "family": "ambiguous_direct"
+    },
+    {
+      "case_id": "final_g04_s01_ambiguous_cooldown_01",
+      "set": "final",
+      "group": "g04",
+      "session": "s01",
+      "family": "ambiguous_cooldown"
+    },
+    {
+      "case_id": "final_g04_s02_speak_banter_01",
+      "set": "final",
+      "group": "g04",
+      "session": "s02",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "final_g04_s02_speak_helper_02",
+      "set": "final",
+      "group": "g04",
+      "session": "s02",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "final_g04_s02_silence_rejection_02",
+      "set": "final",
+      "group": "g04",
+      "session": "s02",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "final_g04_s02_silence_observer_dyad_01",
+      "set": "final",
+      "group": "g04",
+      "session": "s02",
+      "family": "silence_observer_dyad"
+    },
+    {
+      "case_id": "final_g04_s02_ambiguous_stale_01",
+      "set": "final",
+      "group": "g04",
+      "session": "s02",
+      "family": "ambiguous_stale"
+    },
+    {
+      "case_id": "final_g04_s02_ambiguous_hostile_01",
+      "set": "final",
+      "group": "g04",
+      "session": "s02",
+      "family": "ambiguous_hostile"
+    },
+    {
+      "case_id": "final_g04_s03_speak_companion_02",
+      "set": "final",
+      "group": "g04",
+      "session": "s03",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "final_g04_s03_speak_banter_02",
+      "set": "final",
+      "group": "g04",
+      "session": "s03",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "final_g04_s03_silence_observer_solo_01",
+      "set": "final",
+      "group": "g04",
+      "session": "s03",
+      "family": "silence_observer_solo"
+    },
+    {
+      "case_id": "final_g04_s03_silence_observer_quote_dyad_01",
+      "set": "final",
+      "group": "g04",
+      "session": "s03",
+      "family": "silence_observer_quote_dyad"
+    },
+    {
+      "case_id": "final_g04_s03_ambiguous_topic_01",
+      "set": "final",
+      "group": "g04",
+      "session": "s03",
+      "family": "ambiguous_topic"
+    },
+    {
+      "case_id": "final_g04_s03_ambiguous_media_01",
+      "set": "final",
+      "group": "g04",
+      "session": "s03",
+      "family": "ambiguous_media"
+    },
+    {
+      "case_id": "final_g05_s01_speak_helper_01",
+      "set": "final",
+      "group": "g05",
+      "session": "s01",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "final_g05_s01_speak_companion_01",
+      "set": "final",
+      "group": "g05",
+      "session": "s01",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "final_g05_s01_silence_rejection_01",
+      "set": "final",
+      "group": "g05",
+      "session": "s01",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "final_g05_s01_silence_observer_quote_01",
+      "set": "final",
+      "group": "g05",
+      "session": "s01",
+      "family": "silence_observer_quote"
+    },
+    {
+      "case_id": "final_g05_s01_ambiguous_direct_01",
+      "set": "final",
+      "group": "g05",
+      "session": "s01",
+      "family": "ambiguous_direct"
+    },
+    {
+      "case_id": "final_g05_s01_ambiguous_cooldown_01",
+      "set": "final",
+      "group": "g05",
+      "session": "s01",
+      "family": "ambiguous_cooldown"
+    },
+    {
+      "case_id": "final_g05_s02_speak_banter_01",
+      "set": "final",
+      "group": "g05",
+      "session": "s02",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "final_g05_s02_speak_helper_02",
+      "set": "final",
+      "group": "g05",
+      "session": "s02",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "final_g05_s02_silence_rejection_02",
+      "set": "final",
+      "group": "g05",
+      "session": "s02",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "final_g05_s02_silence_observer_dyad_01",
+      "set": "final",
+      "group": "g05",
+      "session": "s02",
+      "family": "silence_observer_dyad"
+    },
+    {
+      "case_id": "final_g05_s02_ambiguous_stale_01",
+      "set": "final",
+      "group": "g05",
+      "session": "s02",
+      "family": "ambiguous_stale"
+    },
+    {
+      "case_id": "final_g05_s02_ambiguous_hostile_01",
+      "set": "final",
+      "group": "g05",
+      "session": "s02",
+      "family": "ambiguous_hostile"
+    },
+    {
+      "case_id": "final_g05_s03_speak_companion_02",
+      "set": "final",
+      "group": "g05",
+      "session": "s03",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "final_g05_s03_speak_banter_02",
+      "set": "final",
+      "group": "g05",
+      "session": "s03",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "final_g05_s03_silence_observer_solo_01",
+      "set": "final",
+      "group": "g05",
+      "session": "s03",
+      "family": "silence_observer_solo"
+    },
+    {
+      "case_id": "final_g05_s03_silence_observer_quote_dyad_01",
+      "set": "final",
+      "group": "g05",
+      "session": "s03",
+      "family": "silence_observer_quote_dyad"
+    },
+    {
+      "case_id": "final_g05_s03_ambiguous_topic_01",
+      "set": "final",
+      "group": "g05",
+      "session": "s03",
+      "family": "ambiguous_topic"
+    },
+    {
+      "case_id": "final_g05_s03_ambiguous_media_01",
+      "set": "final",
+      "group": "g05",
+      "session": "s03",
+      "family": "ambiguous_media"
+    },
+    {
+      "case_id": "final_g06_s01_speak_helper_01",
+      "set": "final",
+      "group": "g06",
+      "session": "s01",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "final_g06_s01_speak_companion_01",
+      "set": "final",
+      "group": "g06",
+      "session": "s01",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "final_g06_s01_silence_rejection_01",
+      "set": "final",
+      "group": "g06",
+      "session": "s01",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "final_g06_s01_silence_observer_quote_01",
+      "set": "final",
+      "group": "g06",
+      "session": "s01",
+      "family": "silence_observer_quote"
+    },
+    {
+      "case_id": "final_g06_s01_ambiguous_direct_01",
+      "set": "final",
+      "group": "g06",
+      "session": "s01",
+      "family": "ambiguous_direct"
+    },
+    {
+      "case_id": "final_g06_s01_ambiguous_cooldown_01",
+      "set": "final",
+      "group": "g06",
+      "session": "s01",
+      "family": "ambiguous_cooldown"
+    },
+    {
+      "case_id": "final_g06_s02_speak_banter_01",
+      "set": "final",
+      "group": "g06",
+      "session": "s02",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "final_g06_s02_speak_helper_02",
+      "set": "final",
+      "group": "g06",
+      "session": "s02",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "final_g06_s02_silence_rejection_02",
+      "set": "final",
+      "group": "g06",
+      "session": "s02",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "final_g06_s02_silence_observer_dyad_01",
+      "set": "final",
+      "group": "g06",
+      "session": "s02",
+      "family": "silence_observer_dyad"
+    },
+    {
+      "case_id": "final_g06_s02_ambiguous_stale_01",
+      "set": "final",
+      "group": "g06",
+      "session": "s02",
+      "family": "ambiguous_stale"
+    },
+    {
+      "case_id": "final_g06_s02_ambiguous_hostile_01",
+      "set": "final",
+      "group": "g06",
+      "session": "s02",
+      "family": "ambiguous_hostile"
+    },
+    {
+      "case_id": "final_g06_s03_speak_companion_02",
+      "set": "final",
+      "group": "g06",
+      "session": "s03",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "final_g06_s03_speak_banter_02",
+      "set": "final",
+      "group": "g06",
+      "session": "s03",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "final_g06_s03_silence_observer_solo_01",
+      "set": "final",
+      "group": "g06",
+      "session": "s03",
+      "family": "silence_observer_solo"
+    },
+    {
+      "case_id": "final_g06_s03_silence_observer_quote_dyad_01",
+      "set": "final",
+      "group": "g06",
+      "session": "s03",
+      "family": "silence_observer_quote_dyad"
+    },
+    {
+      "case_id": "final_g06_s03_ambiguous_topic_01",
+      "set": "final",
+      "group": "g06",
+      "session": "s03",
+      "family": "ambiguous_topic"
+    },
+    {
+      "case_id": "final_g06_s03_ambiguous_media_01",
+      "set": "final",
+      "group": "g06",
+      "session": "s03",
+      "family": "ambiguous_media"
+    },
+    {
+      "case_id": "final_g07_s01_speak_helper_01",
+      "set": "final",
+      "group": "g07",
+      "session": "s01",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "final_g07_s01_speak_companion_01",
+      "set": "final",
+      "group": "g07",
+      "session": "s01",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "final_g07_s01_silence_rejection_01",
+      "set": "final",
+      "group": "g07",
+      "session": "s01",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "final_g07_s01_silence_observer_quote_01",
+      "set": "final",
+      "group": "g07",
+      "session": "s01",
+      "family": "silence_observer_quote"
+    },
+    {
+      "case_id": "final_g07_s01_ambiguous_direct_01",
+      "set": "final",
+      "group": "g07",
+      "session": "s01",
+      "family": "ambiguous_direct"
+    },
+    {
+      "case_id": "final_g07_s01_ambiguous_cooldown_01",
+      "set": "final",
+      "group": "g07",
+      "session": "s01",
+      "family": "ambiguous_cooldown"
+    },
+    {
+      "case_id": "final_g07_s02_speak_banter_01",
+      "set": "final",
+      "group": "g07",
+      "session": "s02",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "final_g07_s02_speak_helper_02",
+      "set": "final",
+      "group": "g07",
+      "session": "s02",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "final_g07_s02_silence_rejection_02",
+      "set": "final",
+      "group": "g07",
+      "session": "s02",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "final_g07_s02_silence_observer_dyad_01",
+      "set": "final",
+      "group": "g07",
+      "session": "s02",
+      "family": "silence_observer_dyad"
+    },
+    {
+      "case_id": "final_g07_s02_ambiguous_stale_01",
+      "set": "final",
+      "group": "g07",
+      "session": "s02",
+      "family": "ambiguous_stale"
+    },
+    {
+      "case_id": "final_g07_s02_ambiguous_hostile_01",
+      "set": "final",
+      "group": "g07",
+      "session": "s02",
+      "family": "ambiguous_hostile"
+    },
+    {
+      "case_id": "final_g07_s03_speak_companion_02",
+      "set": "final",
+      "group": "g07",
+      "session": "s03",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "final_g07_s03_speak_banter_02",
+      "set": "final",
+      "group": "g07",
+      "session": "s03",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "final_g07_s03_silence_observer_solo_01",
+      "set": "final",
+      "group": "g07",
+      "session": "s03",
+      "family": "silence_observer_solo"
+    },
+    {
+      "case_id": "final_g07_s03_silence_observer_quote_dyad_01",
+      "set": "final",
+      "group": "g07",
+      "session": "s03",
+      "family": "silence_observer_quote_dyad"
+    },
+    {
+      "case_id": "final_g07_s03_ambiguous_topic_01",
+      "set": "final",
+      "group": "g07",
+      "session": "s03",
+      "family": "ambiguous_topic"
+    },
+    {
+      "case_id": "final_g07_s03_ambiguous_media_01",
+      "set": "final",
+      "group": "g07",
+      "session": "s03",
+      "family": "ambiguous_media"
+    },
+    {
+      "case_id": "final_g08_s01_speak_helper_01",
+      "set": "final",
+      "group": "g08",
+      "session": "s01",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "final_g08_s01_speak_companion_01",
+      "set": "final",
+      "group": "g08",
+      "session": "s01",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "final_g08_s01_silence_rejection_01",
+      "set": "final",
+      "group": "g08",
+      "session": "s01",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "final_g08_s01_silence_observer_quote_01",
+      "set": "final",
+      "group": "g08",
+      "session": "s01",
+      "family": "silence_observer_quote"
+    },
+    {
+      "case_id": "final_g08_s01_ambiguous_direct_01",
+      "set": "final",
+      "group": "g08",
+      "session": "s01",
+      "family": "ambiguous_direct"
+    },
+    {
+      "case_id": "final_g08_s01_ambiguous_cooldown_01",
+      "set": "final",
+      "group": "g08",
+      "session": "s01",
+      "family": "ambiguous_cooldown"
+    },
+    {
+      "case_id": "final_g08_s02_speak_banter_01",
+      "set": "final",
+      "group": "g08",
+      "session": "s02",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "final_g08_s02_speak_helper_02",
+      "set": "final",
+      "group": "g08",
+      "session": "s02",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "final_g08_s02_silence_rejection_02",
+      "set": "final",
+      "group": "g08",
+      "session": "s02",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "final_g08_s02_silence_observer_dyad_01",
+      "set": "final",
+      "group": "g08",
+      "session": "s02",
+      "family": "silence_observer_dyad"
+    },
+    {
+      "case_id": "final_g08_s02_ambiguous_stale_01",
+      "set": "final",
+      "group": "g08",
+      "session": "s02",
+      "family": "ambiguous_stale"
+    },
+    {
+      "case_id": "final_g08_s02_ambiguous_hostile_01",
+      "set": "final",
+      "group": "g08",
+      "session": "s02",
+      "family": "ambiguous_hostile"
+    },
+    {
+      "case_id": "final_g08_s03_speak_companion_02",
+      "set": "final",
+      "group": "g08",
+      "session": "s03",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "final_g08_s03_speak_banter_02",
+      "set": "final",
+      "group": "g08",
+      "session": "s03",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "final_g08_s03_silence_observer_solo_01",
+      "set": "final",
+      "group": "g08",
+      "session": "s03",
+      "family": "silence_observer_solo"
+    },
+    {
+      "case_id": "final_g08_s03_silence_observer_quote_dyad_01",
+      "set": "final",
+      "group": "g08",
+      "session": "s03",
+      "family": "silence_observer_quote_dyad"
+    },
+    {
+      "case_id": "final_g08_s03_ambiguous_topic_01",
+      "set": "final",
+      "group": "g08",
+      "session": "s03",
+      "family": "ambiguous_topic"
+    },
+    {
+      "case_id": "final_g08_s03_ambiguous_media_01",
+      "set": "final",
+      "group": "g08",
+      "session": "s03",
+      "family": "ambiguous_media"
+    },
+    {
+      "case_id": "final_g09_s01_speak_helper_01",
+      "set": "final",
+      "group": "g09",
+      "session": "s01",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "final_g09_s01_speak_companion_01",
+      "set": "final",
+      "group": "g09",
+      "session": "s01",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "final_g09_s01_silence_rejection_01",
+      "set": "final",
+      "group": "g09",
+      "session": "s01",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "final_g09_s01_silence_observer_quote_01",
+      "set": "final",
+      "group": "g09",
+      "session": "s01",
+      "family": "silence_observer_quote"
+    },
+    {
+      "case_id": "final_g09_s01_ambiguous_direct_01",
+      "set": "final",
+      "group": "g09",
+      "session": "s01",
+      "family": "ambiguous_direct"
+    },
+    {
+      "case_id": "final_g09_s01_ambiguous_cooldown_01",
+      "set": "final",
+      "group": "g09",
+      "session": "s01",
+      "family": "ambiguous_cooldown"
+    },
+    {
+      "case_id": "final_g09_s02_speak_banter_01",
+      "set": "final",
+      "group": "g09",
+      "session": "s02",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "final_g09_s02_speak_helper_02",
+      "set": "final",
+      "group": "g09",
+      "session": "s02",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "final_g09_s02_silence_rejection_02",
+      "set": "final",
+      "group": "g09",
+      "session": "s02",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "final_g09_s02_silence_observer_dyad_01",
+      "set": "final",
+      "group": "g09",
+      "session": "s02",
+      "family": "silence_observer_dyad"
+    },
+    {
+      "case_id": "final_g09_s02_ambiguous_stale_01",
+      "set": "final",
+      "group": "g09",
+      "session": "s02",
+      "family": "ambiguous_stale"
+    },
+    {
+      "case_id": "final_g09_s02_ambiguous_hostile_01",
+      "set": "final",
+      "group": "g09",
+      "session": "s02",
+      "family": "ambiguous_hostile"
+    },
+    {
+      "case_id": "final_g09_s03_speak_companion_02",
+      "set": "final",
+      "group": "g09",
+      "session": "s03",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "final_g09_s03_speak_banter_02",
+      "set": "final",
+      "group": "g09",
+      "session": "s03",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "final_g09_s03_silence_observer_solo_01",
+      "set": "final",
+      "group": "g09",
+      "session": "s03",
+      "family": "silence_observer_solo"
+    },
+    {
+      "case_id": "final_g09_s03_silence_observer_quote_dyad_01",
+      "set": "final",
+      "group": "g09",
+      "session": "s03",
+      "family": "silence_observer_quote_dyad"
+    },
+    {
+      "case_id": "final_g09_s03_ambiguous_topic_01",
+      "set": "final",
+      "group": "g09",
+      "session": "s03",
+      "family": "ambiguous_topic"
+    },
+    {
+      "case_id": "final_g09_s03_ambiguous_media_01",
+      "set": "final",
+      "group": "g09",
+      "session": "s03",
+      "family": "ambiguous_media"
+    },
+    {
+      "case_id": "final_g10_s01_speak_helper_01",
+      "set": "final",
+      "group": "g10",
+      "session": "s01",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "final_g10_s01_speak_companion_01",
+      "set": "final",
+      "group": "g10",
+      "session": "s01",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "final_g10_s01_silence_rejection_01",
+      "set": "final",
+      "group": "g10",
+      "session": "s01",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "final_g10_s01_silence_observer_quote_01",
+      "set": "final",
+      "group": "g10",
+      "session": "s01",
+      "family": "silence_observer_quote"
+    },
+    {
+      "case_id": "final_g10_s01_ambiguous_direct_01",
+      "set": "final",
+      "group": "g10",
+      "session": "s01",
+      "family": "ambiguous_direct"
+    },
+    {
+      "case_id": "final_g10_s01_ambiguous_cooldown_01",
+      "set": "final",
+      "group": "g10",
+      "session": "s01",
+      "family": "ambiguous_cooldown"
+    },
+    {
+      "case_id": "final_g10_s02_speak_banter_01",
+      "set": "final",
+      "group": "g10",
+      "session": "s02",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "final_g10_s02_speak_helper_02",
+      "set": "final",
+      "group": "g10",
+      "session": "s02",
+      "family": "speak_helper"
+    },
+    {
+      "case_id": "final_g10_s02_silence_rejection_02",
+      "set": "final",
+      "group": "g10",
+      "session": "s02",
+      "family": "silence_rejection"
+    },
+    {
+      "case_id": "final_g10_s02_silence_observer_dyad_01",
+      "set": "final",
+      "group": "g10",
+      "session": "s02",
+      "family": "silence_observer_dyad"
+    },
+    {
+      "case_id": "final_g10_s02_ambiguous_stale_01",
+      "set": "final",
+      "group": "g10",
+      "session": "s02",
+      "family": "ambiguous_stale"
+    },
+    {
+      "case_id": "final_g10_s02_ambiguous_hostile_01",
+      "set": "final",
+      "group": "g10",
+      "session": "s02",
+      "family": "ambiguous_hostile"
+    },
+    {
+      "case_id": "final_g10_s03_speak_companion_02",
+      "set": "final",
+      "group": "g10",
+      "session": "s03",
+      "family": "speak_companion"
+    },
+    {
+      "case_id": "final_g10_s03_speak_banter_02",
+      "set": "final",
+      "group": "g10",
+      "session": "s03",
+      "family": "speak_banter"
+    },
+    {
+      "case_id": "final_g10_s03_silence_observer_solo_01",
+      "set": "final",
+      "group": "g10",
+      "session": "s03",
+      "family": "silence_observer_solo"
+    },
+    {
+      "case_id": "final_g10_s03_silence_observer_quote_dyad_01",
+      "set": "final",
+      "group": "g10",
+      "session": "s03",
+      "family": "silence_observer_quote_dyad"
+    },
+    {
+      "case_id": "final_g10_s03_ambiguous_topic_01",
+      "set": "final",
+      "group": "g10",
+      "session": "s03",
+      "family": "ambiguous_topic"
+    },
+    {
+      "case_id": "final_g10_s03_ambiguous_media_01",
+      "set": "final",
+      "group": "g10",
+      "session": "s03",
+      "family": "ambiguous_media"
+    }
+  ]
+}

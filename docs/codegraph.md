@@ -128,6 +128,11 @@ tracked synthetic candidate window
        fixed threshold 16 + four conditions + five contrasts
        split metrics + factor patterns + family diagnostics
        held-out group/session clustered attribution intervals
+  -> participation_final_fixture.py
+       deterministic 180-case schema-v4 untouched final fixture
+       ten groups + thirty nested sessions + balanced labels/families
+       A4-only threshold-16 eligibility check for rejection/observer targets
+       frozen six-condition/four-contrast manifest; no final blind open yet
 ```
 
 This is an offline-only research lane. `runtime.py` does not import it, and it
@@ -139,7 +144,9 @@ the rejection pattern at `15/15` in every split but the observer pattern at
 `0/15` because A4 was already silent. Calibration failed observer, recall and
 coverage gates; held-out test failed observer and recall gates. The opened test
 cannot participate in threshold choice, fixture repair, policy tuning or a later
-unbiased final claim.
+unbiased final claim. Phase-09A therefore froze a semantically disjoint schema-v4
+final fixture before revised-role development. Only its A4 control eligibility
+was checked; role-conditioned, rejection-only and full conditions remain unopened.
 
 ## 4. Search graph and trust boundary
 
@@ -176,6 +183,7 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Participation factorial attribution | `participation_factorial_study.py` | tracked schema-v2 fixture/factorial manifest only |
 | Participation expanded fixture freeze | `participation_expanded_fixture.py` | tracked schema-v3 synthetic fixture/manifest only |
 | Participation expanded blind-open study | `participation_expanded_study.py` | read-only frozen schema-v3 fixture/manifest; aggregate output only |
+| Participation untouched final freeze | `participation_final_fixture.py` | tracked schema-v4 final fixture/manifest; A4-only authoring check |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |

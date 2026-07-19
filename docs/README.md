@@ -40,11 +40,21 @@
 - `qq_hermes_bridge/participation_expanded_study.py` — exact-hash blind-open
   evaluation with four conditions, five contrasts, factor/family diagnostics,
   failed preregistered gates and held-out group/session clustered intervals.
+- `qq_hermes_bridge/participation_final_fixture.py` — deterministic generation
+  and byte verification for the untouched 180-case schema-v4 final test. Its
+  authoring check calls only A4 at threshold 16 for rejection/observer targets;
+  the six later conditions and four contrasts remain unopened.
 - Phase-08B found the rejection pattern at `15/15` in train, calibration and
   held-out test, while the observer pattern was `0/15` because A4 was already
   silent. Calibration failed observer/recall/coverage; held-out failed observer/
   recall. The frozen data was not repaired, and the opened held-out split is no
   longer an unbiased future final test.
+- Phase-09A froze a new disjoint final fixture before revised-role development:
+  10 groups, 30 nested sessions, balanced 60/60/60 labels, exact dataset hash
+  `1ba50462125af04684b4e24c4577447c82574e0bc8bbe99eeb734320344b2253`
+  and manifest hash
+  `2a4ee3f4e599425689656aca08d2492343a3bf065faa95d04a17f68a0414200c`.
+  No A5 or full-condition output has been run on these frozen bytes.
 - Detailed implementation records live as separate documents under the active
   Trellis research task. The runtime currently does not import this research
   lane, and no real-message capture or challenger sending is enabled.
