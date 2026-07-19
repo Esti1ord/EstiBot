@@ -120,6 +120,9 @@ tracked synthetic candidate window
   -> participation_factorial_study.py
        A4 control + role-only + rejection-only + full A5
        five conditional contrasts and clustered attribution intervals
+  -> participation_expanded_fixture.py
+       deterministic 270-case schema-v3 dataset + pinned manifest
+       structure-only freeze before any policy evaluation
 ```
 
 This is an offline-only research lane. `runtime.py` does not import it, and it
@@ -162,6 +165,7 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Participation split/threshold study | `participation_study.py` | tracked hash-pinned manifest only |
 | Participation social-role study | `participation_role_study.py` | tracked schema-v2 fixture/manifest only |
 | Participation factorial attribution | `participation_factorial_study.py` | tracked schema-v2 fixture/factorial manifest only |
+| Participation expanded fixture freeze | `participation_expanded_fixture.py` | tracked schema-v3 synthetic fixture/manifest only |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |

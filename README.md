@@ -78,6 +78,7 @@ qq-hermes/
 │   ├── participation_study.py        # calibration split / held-out / cluster-bootstrap study
 │   ├── participation_role_study.py   # fixed-threshold paired A4/A5 role evaluation
 │   ├── participation_factorial_study.py # role × rejection factorial attribution
+│   ├── participation_expanded_fixture.py # frozen 270-case schema-v3 generator/check
 │   ├── prompt_envelope.py            # typed provider-neutral prompt/message IR
 │   ├── prompt_service.py             # legacy/envelope/social_v2 prompt compiler
 │   ├── prompt_rollout.py             # immutable rollout policy/stage/sticky assignment
@@ -573,6 +574,17 @@ held-out 合成窗口中，A4 precision 为 `0.8333`、recall 为 `1.0`、高风
 中的该次修正完全由 role-only 条件复现；rejection-only 与 A4 相同。开发集里两项
 因素各自修正一个不同错误，因此现有留出集并没有为近期拒绝提供有效的边际挑战。
 这些结果仍不是人类标注、统计显著性、真实群聊或运行时可部署证据。
+
+下一阶段的 270 条 schema-v3 扩展挑战已先冻结数据、标签和 split，再允许运行策略：
+
+```bash
+./venv/bin/python -m qq_hermes_bridge.participation_expanded_fixture
+```
+
+它包含互不跨 split 的 train/calibration/test 群，每个 split 各 90 条，并各自平衡
+30 条 speak、30 条 silence、30 条 ambiguous；其中 15 条预声明为 rejection-
+discriminative，15 条预声明为 observer-role-discriminative。生成器默认只核对 tracked
+字节和哈希，不调用参与策略。当前此处只记录冻结设计，不提前报告策略结果。
 
 当前 fixture 包含 43 个虚构多人窗口，比较 Always Silent、Always Speak、
 冻结的 current heuristic 和 A0–A4。输出只有 aggregate precision/recall/F0.5、

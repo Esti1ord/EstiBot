@@ -1066,3 +1066,39 @@ role-only/full 相对 control 的群聚类 precision 区间为 `[0.0, 0.3333]`�
 该阶段解决了变量归因问题，但暴露出新的数据缺口：下一版独立挑战必须预注册并加入
 足够多的 rejection-discriminative 窗口，即 A4 会错误发言、且只有高精度近期拒绝
 信号能够合理阻断的案例。不能根据当前结果修改既有留出标签或案例。
+
+## 29. Phase-08A 扩展挑战冻结（2026-07-19）
+
+为补足 Phase-07 暴露出的 rejection 边际挑战缺口，研究建立了新的 Schema-v3 合成
+挑战，并采用“先提交数据、后运行策略”的两提交协议。
+
+冻结设计如下：
+
+- 总案例 `270`；
+- train/calibration/test 各 `90` 条；
+- 每个 split 使用 5 个独立群、每群 3 个嵌套 session；
+- 每个 split 各 30 条 speak、30 条 silence、30 条 ambiguous；
+- 每个 split 含 15 条 rejection-discriminative silence；
+- 每个 split 含 15 条 observer-role-discriminative silence；
+- 每个 split 含 helper、banter、companion 各 10 条 useful speak；
+- 每个 split 含 30 条 direct/cooldown/stale/hostile/topic/media ambiguous 控制；
+- 固定阈值仍为 `16`；
+- 四条件和五对比保持 Phase-07 定义不变。
+
+数据集 SHA-256：
+
+```text
+8137f2cc99dc501f5040685223ac987d06971420b4c5fb2fe9d1482c74b623c7
+```
+
+manifest SHA-256：
+
+```text
+8de9af93b6daaeca8755a02ce9cf1a7e025a21595cc7af2be9ddc19414f40d29
+```
+
+结构测试通过 monkeypatch 保证验证器在冻结阶段不能调用 `participation.decide()`。
+因此，本节没有 A4/A5 指标；策略结果将在 fixture 和 manifest 提交冻结后再打开。
+
+该挑战由同一研究流程通过确定性生成器构造，具有过程和 split 隔离，但不具备独立
+人类作者或独立标注者意义上的“独立性”。后续论文必须继续保留这一限制。

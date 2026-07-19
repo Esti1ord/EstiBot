@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Check generator/study ownership and forbidden runtime coupling"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Check schema-v1/v2 parity, schema-v3 bounds, privacy, splits, and evaluation gates"}
+{"file": ".trellis/tasks/archive/2026-07/07-19-participation-role-rejection-factorial/research/phase-07-role-rejection-factorial-ablation.md", "reason": "Verify the new challenge addresses the exact held-out evidence gap"}
+{"file": "docs/paper-innovation-social-role-participation.md", "reason": "Check claims remain inside the synthetic evidence level"}

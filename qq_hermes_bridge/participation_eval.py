@@ -16,9 +16,12 @@ from . import conversation_state, participation
 
 SCHEMA_VERSION = 1
 ROLE_SCHEMA_VERSION = 2
+EXPANDED_ROLE_SCHEMA_VERSION = 3
 MIN_CASES = 30
 MAX_CASES = 64
-MAX_DATASET_BYTES = 512_000
+EXPANDED_MIN_CASES = 200
+EXPANDED_MAX_CASES = 400
+MAX_DATASET_BYTES = 2_000_000
 MAX_TEXT_CHARS = participation.MAX_TURN_TEXT_CHARS
 
 REQUIRED_STRATA = frozenset({
@@ -78,6 +81,13 @@ SCHEMA_ARMS = {
         if item is not participation.AblationArm.A5_SOCIAL_ROLE
     ),
     ROLE_SCHEMA_VERSION: tuple(item.value for item in participation.AblationArm),
+    EXPANDED_ROLE_SCHEMA_VERSION: tuple(item.value for item in participation.AblationArm),
+}
+_ROLE_SCHEMAS = frozenset({ROLE_SCHEMA_VERSION, EXPANDED_ROLE_SCHEMA_VERSION})
+_CASE_LIMITS = {
+    SCHEMA_VERSION: (MIN_CASES, MAX_CASES),
+    ROLE_SCHEMA_VERSION: (MIN_CASES, MAX_CASES),
+    EXPANDED_ROLE_SCHEMA_VERSION: (EXPANDED_MIN_CASES, EXPANDED_MAX_CASES),
 }
 
 
@@ -189,7 +199,7 @@ def _candidate(case: Mapping[str, object], schema_version: int) -> participation
     state = _mapping(case.get("state"), "state")
     _fields(
         state,
-        _ROLE_STATE_FIELDS if schema_version == ROLE_SCHEMA_VERSION else _STATE_FIELDS,
+        _ROLE_STATE_FIELDS if schema_version in _ROLE_SCHEMAS else _STATE_FIELDS,
         "state_fields",
     )
     bot_gap = state.get("seconds_since_bot_reply")
@@ -219,7 +229,7 @@ def _candidate(case: Mapping[str, object], schema_version: int) -> participation
         same_topic_bot_response=_boolean(state.get("same_topic_bot_response"), "state_same_topic_bot"),
         recent_bot_rejection=(
             _boolean(state.get("recent_bot_rejection"), "state_recent_bot_rejection")
-            if schema_version == ROLE_SCHEMA_VERSION
+            if schema_version in _ROLE_SCHEMAS
             else False
         ),
     )
@@ -259,7 +269,8 @@ def validate_dataset(payload: object) -> tuple[participation.FrozenHeuristicConf
     if type(arms) is not list or arms != expected_arms:
         raise _error("arms")
     raw_cases = root.get("cases")
-    if type(raw_cases) is not list or not MIN_CASES <= len(raw_cases) <= MAX_CASES:
+    minimum_cases, maximum_cases = _CASE_LIMITS[int(schema_version)]
+    if type(raw_cases) is not list or not minimum_cases <= len(raw_cases) <= maximum_cases:
         raise _error("case_count")
     ids: set[str] = set()
     categories: set[str] = set()
