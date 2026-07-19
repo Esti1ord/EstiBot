@@ -246,4 +246,5 @@ Phase-15D 之前必须：
 5. 确认 final fixture 从未被 selection owner 探测；
 6. 唯一 selection 无论 pass/fail 都原样保留。
 
-本阶段 commit：待主代理提交后回填。
+Phase-15C evaluator implementation commit：
+`cec7f9677e05f295e94f69c32f98df9d4b5eb213`。
