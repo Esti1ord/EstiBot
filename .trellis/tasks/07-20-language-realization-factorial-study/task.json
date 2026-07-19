@@ -1,0 +1,43 @@
+{
+  "id": "language-realization-factorial-study",
+  "name": "language-realization-factorial-study",
+  "title": "Fixed-decision language realization factorial study",
+  "description": "Freeze and evaluate concise-language and bounded-group-style factors under fixed participation decisions using an invented partitioned benchmark.",
+  "status": "planning",
+  "dev_type": "research",
+  "scope": "Offline Phase-15 fixed-decision language-realization factorial benchmark, selection study and negative mimicry control; no real chat, model calls, human preference, runtime integration or final access before gates.",
+  "package": "backend",
+  "priority": "P1",
+  "creator": "roxy",
+  "assignee": "roxy",
+  "createdAt": "2026-07-20",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [
+    ".trellis/tasks/07-20-language-realization-factorial-study/prd.md",
+    ".trellis/tasks/07-20-language-realization-factorial-study/research/phase-15a-fixed-decision-language-factorial-protocol.md",
+    "docs/calibrated-group-chat-participation-research-protocol.md",
+    "docs/agent-research-direction-roadmap.md",
+    "docs/chat-naturalness-human-ab-rubric.md",
+    ".trellis/tasks/archive/2026-07/07-20-participation-study-power-simulation/research/phase-14g-completion-audit.md",
+    ".trellis/spec/backend/directory-structure.md",
+    ".trellis/spec/backend/quality-guidelines.md"
+  ],
+  "notes": "Language realization remains downstream of a fixed participation decision. Synthetic mechanics cannot be reported as human preference or runtime improvement.",
+  "meta": {
+    "upstream_phase14_evidence_commit": "2dcbe28a63a1618e346f44559ab7835eaef1d252",
+    "real_chat_used": false,
+    "model_calls": 0,
+    "human_preference_evidence": false,
+    "runtime_integration": false,
+    "final_partition_accessed": false,
+    "phase15a_protocol_frozen": false
+  }
+}

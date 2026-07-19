@@ -1,0 +1,9 @@
+{"file": ".trellis/spec/backend/index.md", "reason": "Verify backend checklist and scope"}
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Verify offline ownership and no runtime import"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Verify naturalness metrics, privacy and tracked evidence"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Verify content-free failure contracts"}
+{"file": ".trellis/tasks/07-20-language-realization-factorial-study/prd.md", "reason": "Audit every condition, contrast, partition, gate and forbidden action"}
+{"file": ".trellis/tasks/07-20-language-realization-factorial-study/research/phase-15a-fixed-decision-language-factorial-protocol.md", "reason": "Verify exact protocol fidelity and final pre-probe denial"}
+{"file": "docs/calibrated-group-chat-participation-research-protocol.md", "reason": "Verify language evaluation stays downstream of fixed participation"}
+{"file": "docs/chat-naturalness-human-ab-rubric.md", "reason": "Verify hard failures and anti-mimicry interpretation"}
+{"file": ".trellis/tasks/archive/2026-07/07-20-participation-study-power-simulation/research/phase-14g-completion-audit.md", "reason": "Verify no human/pilot evidence is implied"}
