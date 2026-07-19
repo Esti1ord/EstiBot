@@ -5,6 +5,26 @@
 > 当前证据阶段：离线确定性原型 + Phase-09B train/calibration role robustness 通过 + 180 条 untouched final 待盲开
 > 整理日期：2026-07-19
 > 最新结果状态：Phase-09B calibration 全部门禁通过；schema-v4 final 尚未打开
+> 当前实现锚点：`dbb980bad09f76df874edbfa8c573b8a2da19aa6`
+
+### 当前证据指纹
+
+为便于后期起草论文、补充材料或复现实验，当前阶段的关键证据固定如下：
+
+| 证据 | 固定值 |
+|---|---|
+| Phase-09B 实现与校准提交 | `dbb980bad09f76df874edbfa8c573b8a2da19aa6` |
+| Phase-09B calibration manifest SHA-256 | `ec22c4a64ac38f7efa789cbc5554e8fbc852745b895723fd03c670fdca7221ef` |
+| Phase-09B aggregate result SHA-256 | `0255daf1b7644710d423e6fb25a4a8e1583bcedd4547cbb7fd7969ac3af4bf17` |
+| Phase-09A untouched-final dataset SHA-256 | `1ba50462125af04684b4e24c4577447c82574e0bc8bbe99eeb734320344b2253` |
+| Phase-09A untouched-final manifest SHA-256 | `2a4ee3f4e599425689656aca08d2492343a3bf065faa95d04a17f68a0414200c` |
+| 固定参与阈值 | `16` |
+| 当前运行时部署 | 无 |
+
+这些指纹用于确认“论文所述结果”与“实际运行过的代码和数据”属于同一证据版本。
+Phase-09C 首次盲开后，应在本文档新增独立结果节，而不能覆盖或回写上述 Phase-09B
+选择证据。当前仍不得把 calibration 通过写成 untouched final 通过，也不得据此声称
+真实群聊有效、跨群泛化、概率已校准或用户偏好已经得到验证。
 
 ## 0. 文档定位
 

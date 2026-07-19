@@ -26,11 +26,12 @@ synthetic units are tested before the Phase-09B commit.
   `0255daf1b7644710d423e6fb25a4a8e1583bcedd4547cbb7fd7969ac3af4bf17`.
 - Fixed threshold: `16`.
 - Runtime deployment point: none.
-- Phase-09B commit: not yet available.
+- Phase-09B implementation and calibration commit:
+  `dbb980bad09f76df874edbfa8c573b8a2da19aa6`.
 
-Rollback is to revert the Phase-09B commit once created. Before commit, remove the
-new resolver treatment, studies, manifest, tests, documentation and this record,
-returning to the Phase-09A freeze commit. No runtime or stored state is involved.
+Rollback is to revert the Phase-09B implementation and calibration commit
+`dbb980bad09f76df874edbfa8c573b8a2da19aa6`, returning to the Phase-09A freeze.
+No runtime or stored state is involved.
 
 ## Development isolation
 
