@@ -224,6 +224,16 @@ participation_risk_construct_fixture.validate_manifest(
     payload: object,
     partitions: dict[str, object],
 ) -> dict[str, object]
+participation_risk_construct.measure(
+    snapshot: ParticipationSnapshot,
+    condition: RiskCondition = RiskCondition.R6_FULL,
+) -> ParticipationRiskMeasurement
+participation_risk_construct_study.load_partition(...) -> StudyPartition
+participation_risk_construct_study.run_tracked_study(
+    source_commit: str,
+    output_path: object | None = None,
+) -> StudyRun
+participation_risk_construct_final_study.evaluate_files(...) -> dict[str, object]
 ```
 
 CLI:
@@ -520,6 +530,22 @@ CLI:
   is frozen by commit `50997b7a1d2e6193cde032b38be34f7afb6ab710`, so the
   measurement implementation may begin only from that immutable protocol anchor;
   final remains unopened.
+- The Phase-11 implementation has three pairwise separate owners. The measurement
+  owner implements only the six frozen formulas, R0-R6 typed channel absence,
+  ordinal hazard and normative unknown. The study owner checks exact hashes and
+  schema through the five-path lexical allowlist, then owns pair-complete rates,
+  six adjacent contrasts, 12 gates, reusable pair-preserving group/session draws,
+  canonical replay/signature and optional `0600` atomic output. The tracked runner
+  must reject a non-HEAD source commit before reading any study input; the gate
+  owner must validate the exact six-contrast topology, and `StudyRun` must reject
+  any bytes/hash/signature/status disagreement. The final owner keeps its
+  authoritative selection-result hash unset and fails before every final path
+  probe.
+- Before the implementation commit, tests may read development bytes only for
+  loader/hash/schema structure. All condition, metric, bootstrap and orchestration
+  tests use invented in-memory pairs or reduced draws. Tracked development,
+  calibration and selection must wait for the implementation commit and receive a
+  new standalone selection record whether the gates pass or fail.
 - The selection runner is explicit and side-effect-free by default. It verifies
   all inputs, runs train CV/all-train refit/calibration-fit transforms, caches
   selection logits/probabilities, searches only action/gate values, selects C4
@@ -595,6 +621,10 @@ CLI:
 | Phase-11A render/validation runs | Exact four-partition and manifest byte/hash parity, 864/36/108/432 structure, 12 intervention contracts and zero measurement/external/final-evaluator calls |
 | Phase-11B does not use `41347ce1813fd27b6d4fc31d978fa063090f5945` as its immutable freeze anchor | Invalid research order; do not implement or inspect measurement output |
 | Phase-11B protocol bytes, formulas, owner paths, R0-R6, metrics/bootstrap, gates or access order differ from hash `1d980392aef41c9273899f3fd1e46ecdb2572b819df0e381570d165515609133` | Invalid pre-registration; execute no measurement or study owner |
+| Phase-11 study receives final, Phase-10, alias or non-allowlisted input | Fixed pre-probe `risk_construct_study:path_not_allowlisted`; no `Path/stat/open/read/hash/decode` |
+| Phase-11 channel is disabled by ablation | Typed `observed=false`, `value=null`, `disabled_by_ablation`; never coerce to observed zero |
+| Phase-11 tracked runner is not explicitly enabled | Fixed aggregate disabled status; no partition read, condition output or write |
+| Phase-11 selection result is not separately pinned | Fixed `risk_construct_final_study:selection_unpinned` before every final probe |
 | Expanded fixture generation/check runs | Exact tracked byte/hash parity and aggregate counts only; no policy/model/network call |
 | Expanded data structure validation attempts to call `participation.decide()` | Test failure; authoring and policy evaluation must remain separated by the freeze commit |
 | Expanded dataset or manifest bytes differ from the frozen SHA-256 | Fixed `expanded_study:dataset_hash_mismatch|manifest_hash_mismatch`; no policy decision |
@@ -733,6 +763,20 @@ CLI:
   bootstrap and lexical final rejection; and prove protocol loading reads no
   partition, imports no measurement/probability/decide/evaluator owner and emits
   no output.
+- `tests/test_participation_risk_construct.py` must cover exact six-formula
+  arithmetic/order, immutable typed contracts, disabled/observed/normative
+  distinctions, R0-R6, tier boundaries and strict primitive/output validation.
+- `tests/test_participation_risk_construct_study.py` must cover exact lexical
+  pre-probe rejection, hash-before-decode, typed snapshot conversion, pair
+  denominators/ties/invariance, six contrasts/gate comparators, deterministic
+  pair-preserving bootstrap/draw reuse/percentile, aggregate privacy, canonical
+  replay/signature, non-HEAD source rejection before study input, exact contrast
+  topology, self-consistent result bytes/hash/status, optional private atomic
+  output, inert import and disabled CLI. Complete tracked development/calibration/
+  selection conditions are forbidden in the implementation commit tests.
+- `tests/test_participation_risk_construct_final_study.py` must prove the
+  authoritative selection-result hash is unset and `selection_unpinned` occurs
+  before every final path, filesystem, hash or decode probe.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

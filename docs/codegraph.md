@@ -185,7 +185,20 @@ tracked synthetic candidate window
        lexical final rejection before every filesystem probe
        no owner import, partition read, measurement/probability output or runtime
        freeze commit 50997b7a1d2e6193cde032b38be34f7afb6ab710
-       measurement implementation may begin; final remains unopened
+  -> participation_risk_construct.py
+       immutable six-channel evidence + ordinal structural hazard only
+       R0-R6 typed disabled/observed outputs; normative harm stays unknown
+       no probability, action, model, runtime or final input
+  -> participation_risk_construct_study.py
+       exact five-path lexical allowlist before every filesystem probe
+       source_commit must equal repository HEAD before tracked input access
+       pair-complete metrics + six contrasts + reusable group/session draws
+       exact contrast topology + self-verifying canonical result evidence
+       explicit tracked runner and optional 0600 output
+       implementation complete; tracked selection has not executed
+  -> participation_risk_construct_final_study.py
+       AUTHORITATIVE_SELECTION_RESULT_HASH remains unpinned
+       selection_unpinned before every final filesystem probe
 ```
 
 This is an offline-only research lane. `runtime.py` does not import it, and it
@@ -256,6 +269,16 @@ pair-preserving bootstrap/percentiles, canonical replay, gates and pre-probe fin
 owner, reads no partition and emits no condition, measurement or probability
 output.
 
+The Phase-11C implementation now keeps measurement, development study and final
+gate in three separate modules. The measurement owner implements the exact six
+frozen formulas and ordinal combination without an action or probability. The
+study owner validates only the protocol, manifest and three non-final partitions,
+uses complete matched pairs for metrics and both bootstrap levels, and serializes
+aggregate-only canonical evidence. Its default CLI is disabled. Only development
+loader/schema structure has been checked at this implementation boundary; the
+tracked R0-R6 development/calibration/selection workflow has not run. The final
+owner therefore remains selection-unpinned and probes no final path.
+
 ## 4. Search graph and trust boundary
 
 ```text
@@ -305,6 +328,10 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Participation risk-construct freeze | `participation_risk_construct_fixture.py` | four tracked schema-v6 partitions plus manifest; structure/hash validation only, zero normative labels and no measurement/final evaluation |
 | Participation Phase-11A record | task-local `phase-11a-risk-construct-benchmark-freeze.md` | committed freeze `41347ce1813fd27b6d4fc31d978fa063090f5945`; 864/36/108/432 topology, six axes, 12 exact interventions, five hashes and unopened final |
 | Participation Phase-11B protocol | `participation_risk_construct_phase11b_protocol.json` + task-local protocol-freeze record | hash `1d980392aef41c9273899f3fd1e46ecdb2572b819df0e381570d165515609133`, committed at `50997b7a1d2e6193cde032b38be34f7afb6ab710`; implementation may begin, final remains unopened |
+| Participation structural-hazard core | `participation_risk_construct.py` | immutable exact formulas, R0-R6 typed absence, ordinal tier and normative unknown; no action/probability/runtime |
+| Participation Phase-11 development study | `participation_risk_construct_study.py` | five-path allowlist, pair metrics/contrasts/bootstrap/gates, canonical replay and explicit tracked runner; selection pending |
+| Participation Phase-11 final gate | `participation_risk_construct_final_study.py` | authoritative selection result unpinned; final rejected before every path probe |
+| Participation Phase-11C implementation record | task-local `phase-11c-observable-risk-evidence-implementation.md` | exact implementation decisions, reduced tests, privacy/rollback and tracked-selection gate |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |

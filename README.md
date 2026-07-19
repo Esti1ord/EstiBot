@@ -88,6 +88,9 @@ qq-hermes/
 │   ├── participation_probability_study.py # Phase-10B allowlisted development orchestration
 │   ├── participation_probability_final_study.py # parameter-unpinned Phase-10C gate
 │   ├── participation_risk_construct_fixture.py # schema-v6 Phase-11A construct freeze
+│   ├── participation_risk_construct.py # pure Phase-11 structural-hazard measurement
+│   ├── participation_risk_construct_study.py # allowlisted R0-R6 construct study
+│   ├── participation_risk_construct_final_study.py # selection-unpinned final gate
 │   ├── prompt_envelope.py            # typed provider-neutral prompt/message IR
 │   ├── prompt_service.py             # legacy/envelope/social_v2 prompt compiler
 │   ├── prompt_rollout.py             # immutable rollout policy/stage/sticky assignment
@@ -451,6 +454,17 @@ final 的 lexical pre-probe 拒绝顺序；协议阶段没有读取分区案例�
 或产生测量、概率、条件输出。该协议已由提交
 `50997b7a1d2e6193cde032b38be34f7afb6ab710` 独立固定，测量实现可以从这个不可变协议
 锚点开始，untouched final 仍未打开。
+
+Phase-11C 现已按该协议实现三个职责分离的纯离线 owner：measurement owner 只接受 typed
+`ParticipationSnapshot` 并产生六通道、ordinal structural hazard 与 typed normative
+unknown；study owner 只允许 protocol/manifest/development/calibration/selection 五个精确
+路径，负责 R0–R6、配对指标、六个相邻 contrast、pair-preserving bootstrap、12 项 gate
+和 canonical replay；tracked 执行还会在读取研究输入前把 `source_commit` 精确绑定当前
+repository HEAD，并拒绝非预注册 contrast 拓扑或 bytes/hash/signature/status 不一致的结果。
+final owner 的 authoritative selection hash 仍为 `None`，会在任何 final 路径探测前返回
+`selection_unpinned`。当前只完成 reduced invented-data 测试和 development loader/schema
+检查，尚未运行 tracked development/calibration/selection，因此没有 selection 结果或
+final 授权。
 
 ### 有界反馈学习
 
@@ -819,6 +833,13 @@ percentile/canonical replay、12 项门禁和
 development/calibration/selection allowlist；final 仍需在任何 filesystem probe 前拒绝。
 协议冻结提交为 `50997b7a1d2e6193cde032b38be34f7afb6ab710`；后续实现可从该锚点
 开始，但不得改变已经固定的公式、门禁或 final 边界。
+
+Phase-11C implementation 已完成但 tracked selection 仍待单独执行。实现严格区分
+disabled channel、observed zero 和 `requires_human_label`，只输出 aggregate count、
+六位 rate/interval、tier matrix、gate boolean 与 canonical hash。默认 CLI 为 disabled；
+只有显式 tracked runner 才会读取 calibration/selection 并可选地以 `0600` 同目录原子
+写出结果。当前 `AUTHORITATIVE_SELECTION_RESULT_HASH=None`，Phase-11 final 继续在任何
+filesystem probe 前 fail closed。
 
 当前 fixture 包含 43 个虚构多人窗口，比较 Always Silent、Always Speak、
 冻结的 current heuristic 和 A0–A4。输出只有 aggregate precision/recall/F0.5、

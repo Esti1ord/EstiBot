@@ -39,6 +39,9 @@ qq-hermes/
 │   ├── participation_probability_study.py # allowlisted Phase-10B selection + negative evidence
 │   ├── participation_probability_final_study.py # blocked parameter-unpinned Phase-10C gate
 │   ├── participation_risk_construct_fixture.py # schema-v6 Phase-11A construct freeze
+│   ├── participation_risk_construct.py # pure Phase-11 structural-hazard contracts
+│   ├── participation_risk_construct_study.py # allowlisted Phase-11 R0-R6 study
+│   ├── participation_risk_construct_final_study.py # selection-unpinned final gate
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
@@ -210,6 +213,25 @@ versioned previous tracked artifact/config contract.
   protocol is committed at `50997b7a1d2e6193cde032b38be34f7afb6ab710`;
   measurement implementation may begin from that immutable anchor while final
   remains unopened.
+- `participation_risk_construct.py` now owns the exact immutable Phase-11
+  measurement: six separately typed channels, R0-R6 disabled/observed semantics,
+  monotone gross pressure, reopening relief, ordinal tiers and a normative-harm
+  typed unknown. It accepts only `ParticipationSnapshot`, emits no probability or
+  action and imports no runtime/final owner.
+- `participation_risk_construct_study.py` owns the future tracked non-final run.
+  Its lexical allowlist contains only protocol, manifest, development,
+  calibration and selection; all other paths fail before `Path`, stat, open,
+  read, hash or decode. It owns pair-complete metrics, six adjacent contrasts,
+  exact gates, reusable complete-group/hierarchical-session draws, canonical
+  replay/signature and optional private atomic output. Before any tracked input it
+  binds the declared source commit to repository HEAD; its evidence object
+  self-verifies result bytes/hash/signature/status and its gate owner rejects any
+  non-preregistered contrast topology. Import and default CLI are inert. At the
+  implementation boundary only reduced invented conditions and a development
+  structure load are allowed; tracked selection remains pending.
+- `participation_risk_construct_final_study.py` remains an inert, separate final
+  owner with `AUTHORITATIVE_SELECTION_RESULT_HASH=None`. It returns
+  `selection_unpinned` before probing any final or evidence path.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.
