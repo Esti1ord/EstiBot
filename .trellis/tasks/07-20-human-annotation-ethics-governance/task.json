@@ -15,7 +15,7 @@
   "branch": null,
   "base_branch": "main",
   "worktree_path": null,
-  "commit": "43fbd5c761285386d7ab3088a7a2a28dc693b0c5",
+  "commit": "c731ff727f21740298e8a1560c0f18a707757cf6",
   "pr_url": null,
   "subtasks": [],
   "children": [],
@@ -128,6 +128,6 @@
     "phase13e_owner_bytes_unchanged": true,
     "phase13e_phase11_phase12_hashes_unchanged": true,
     "phase13e_artifact_identity_unchanged_after_check": true,
-    "phase13e_result_evidence_commit": null
+    "phase13e_result_evidence_commit": "c731ff727f21740298e8a1560c0f18a707757cf6"
   }
 }

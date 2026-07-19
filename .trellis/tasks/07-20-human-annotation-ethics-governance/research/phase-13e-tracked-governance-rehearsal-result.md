@@ -309,4 +309,5 @@ Phase-13E 完成后，Phase-13 离线治理 mechanics 可以作为工程准备�
 在这些外部条件出现前，`human_study_authorized=false`、`human_study_executed=false` 和
 `pilot_advancement_authorized=false` 必须保持不变。Phase-13E 不能结束总体研究 goal。
 
-Phase-13E evidence commit：尚待提交后回填。
+Phase-13E evidence commit：
+`c731ff727f21740298e8a1560c0f18a707757cf6`。
