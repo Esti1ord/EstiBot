@@ -216,9 +216,45 @@ The authored synthetic benchmark is a calibration-mechanics artifact, not a
 substitute for future opt-in human-labeled data. Its templated and balanced
 construction must be reported as a limitation.
 
+### Phase-10B protocol amendment: resolve implementation ambiguities first
+
+Before any Phase-10B model implementation or output, commit the separately
+versioned machine-readable amendment
+`tests/fixtures/participation_probability_phase10b_protocol.json` and its exact
+SHA-256 test. The Phase-10A manifest and all four partitions remain immutable.
+Phase-10B and Phase-10C must verify the amendment hash before training or final
+access respectively.
+
+The amendment owns details that were not fully fixed by the Phase-10A manifest:
+
+- the exact 75-feature `ParticipationSnapshot` primitive order, full one-hot
+  enum orders, scalar encoding, and forbidden metadata/content sources;
+- fold-train-only population-standard-deviation normalization with scales at or
+  below `1e-12` replaced by one, five-fold train group CV, all-train refit after
+  L2 selection, and an independent C4 binary head using the same selected L2;
+- exact C0 revised-A5 threshold-16 configuration and C1 component source;
+- manifest action-contract precedence for C4, including its binary high-risk
+  override, and the binary coefficient/intercept/calibrator parameter extension;
+- the 82,944-combination C7 grid, nine-pair C4 floor subgrid, applicable-value
+  reuse, fixed terminal manifest-grid-order tie-break, and prohibition on
+  bootstrap or fixed-probability metric recomputation inside candidate loops;
+- exact risk-coverage confidence, point cap replacement, coverage, typed zero-
+  coverage N/A, duplicate-point tie-break, and weak-dominance behavior;
+- exact nonfinite, empty-bin, tied-score, percentile interpolation and paired
+  hierarchical-bootstrap behavior, with bootstrap run only once for the final
+  selection report;
+- the two-commit parameter protocol: implementation commit first, parameter
+  `source_commit` equal to it, 12-digit reload/recompute after selection, then a
+  second commit pinning parameter hash/evidence/final-evaluator constant;
+- exact allowlisted development paths and lexical rejection of final, schema-v4
+  and non-allowlisted paths before any stat, open, read, hash or decode.
+
+The protocol amendment itself produces no probability/model output and does not
+authorize Phase-10B model work until it is committed separately.
+
 ### Phase-10B: train and select without final access
 
-After Phase-10A is committed:
+After Phase-10A and the protocol amendment are committed:
 
 - read the train, calibration-fit and selection files only; any attempt to open
   the separately stored final file fails before byte decoding;
@@ -236,6 +272,10 @@ After Phase-10A is committed:
   order, normalization, coefficients, intercepts, calibrators, decision values,
   reason mapping and serialization precision. Commit its SHA-256, calibration
   evidence and hash-gated final evaluator before Phase-10C.
+- follow the amendment's two-commit sequence: commit the model implementation
+  before generating the artifact, set `source_commit` to that implementation
+  commit, reload the 12-digit serialization and reproduce selection, then pin
+  the parameter hash and evidence in a second commit.
 
 Required conditions and component contracts:
 
@@ -256,13 +296,12 @@ are fully specified in the manifest so it supports complete multiclass and risk
 metrics rather than only `P(speak)`. N/A values are explicit typed nulls with a
 fixed reason; they are never silently replaced by zero.
 
-C4 sets `p_silence = 1 - p_speak` and has no `p_ambiguous`. After hard gates, it
-abstains when `abs(p_speak - p_silence) <= confidence_gap`, then applies the same
-risk cap/override, silence floor and binary utility
-`p_speak - lambda_risk*p_high_risk - fixed_cost`; an exact binary tie resolves to
-silence. C5 emits typed N/A for `p_high_risk`, skips the risk cap and override,
-and removes both the risk penalty and every risk-derived reason from utility and
-action selection.
+For C4, the frozen Phase-10A manifest `binary_selective_mapping` has precedence
+over the older prose version of its action order. The protocol amendment fixes
+the independent binary head, exact binary utility and override, C7-value reuse,
+nine binary floor pairs, tie-break and parameter extension. C5 emits typed N/A
+for `p_high_risk`, skips the risk cap and override, and removes both the risk
+penalty and every risk-derived reason from utility and action selection.
 
 Required contrasts include full-versus-raw-components,
 calibrated-versus-uncalibrated probability metrics, full-versus-no-ambiguity,
@@ -312,6 +351,13 @@ Metric ownership and numeric definitions are frozen as follows:
   C7 weakly dominates C1 only if, for every C1 point, some C7 point has coverage
   at least as high and selective error no higher within `1e-12`, and C7 maximum
   coverage is no more than `0.02` below C1 maximum coverage.
+
+The protocol amendment resolves point construction exactly: confidence is the
+maximum three-class probability; the point floor adds abstention; the point risk
+cap replaces the selected cap while retaining other selected values; speak and
+silence are covered and abstain is not; zero coverage has typed N/A selective
+error; equal-coverage duplicates prefer lower selective error, then lower high-
+risk false speak, then manifest grid order.
 
 Report per condition and relevant head:
 
@@ -384,8 +430,9 @@ that validity threat; do not weaken the gate after observing output.
 Create separate task-local documents:
 
 1. `phase-10a-probability-benchmark-freeze.md`;
-2. `phase-10b-probability-model-calibration.md`;
-3. `phase-10c-untouched-probability-final.md`.
+2. `phase-10b-protocol-amendment.md` before model implementation;
+3. `phase-10b-probability-model-calibration.md` after implementation/selection;
+4. `phase-10c-untouched-probability-final.md`.
 
 Each record must include hypothesis, exact code/data changes, commit ordering,
 hashes, commands, all metrics, negative findings, privacy, rollback, limitations
@@ -413,6 +460,8 @@ record.
 ## Acceptance criteria
 
 - [ ] Phase-10A benchmark and manifest are committed before any model output.
+- [ ] The hash-pinned Phase-10B protocol amendment is committed before model
+      implementation or output.
 - [ ] Final groups/templates/file bytes are inaccessible during training,
       calibration-fit and selection.
 - [ ] The probability contract is typed, immutable, finite and aggregate-safe.
@@ -425,7 +474,7 @@ record.
 - [ ] Phase-10C opens exact frozen final bytes only after Phase-10B commit.
 - [ ] Final pass/failure and canonical aggregate hash are retained without repair.
 - [ ] Earlier participation results and runtime behavior remain unchanged.
-- [ ] Three standalone research records, docs, tests and rollback evidence exist.
+- [ ] Four standalone research records, docs, tests and rollback evidence exist.
 - [ ] Task is committed and archived.
 
 ## Out of scope

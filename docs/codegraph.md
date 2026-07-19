@@ -148,6 +148,11 @@ tracked synthetic candidate window
        30 disjoint groups + 90 globally unique nested sessions
        distinct template banks and input-only semantic fingerprints
        structure/hash authoring only; no decide/fit/predict/calibrate output
+  -> participation_probability_phase10b_protocol.json
+       exact 75-feature primitive order + fold-train-only normalization
+       C0/C1/C4 resolution + 82,944 C7 and 9-pair C4 grid decomposition
+       risk-coverage/bootstrap/tie rules + two-commit parameter protocol
+       exact development allowlist; no model execution or final access
 ```
 
 This is an offline-only research lane. `runtime.py` does not import it, and it
@@ -174,6 +179,9 @@ Its four complete-group partitions and manifest are separately hash-pinned, and
 authoring cannot import or read schema-v4 final owners/artifacts or call decision,
 fit, prediction, calibration or condition entry points. The generic evaluator
 returns `schema:probability_final_unopened`; probability/model output count is zero.
+The separate Phase-10B amendment must now be committed before implementation and
+hash-verified before training. It changes no Phase-10A bytes and still produces
+zero probability/model output.
 
 ## 4. Search graph and trust boundary
 
@@ -216,6 +224,7 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Participation final result record | task-local `phase-09c-untouched-final-evaluation.md` | canonical aggregate hash, synthetic metrics and immutable opened-state evidence |
 | Participation probability benchmark freeze | `participation_probability_fixture.py` | four tracked schema-v5 partitions plus hash-pinned manifest; no model output |
 | Participation probability Phase-10A record | task-local `phase-10a-probability-benchmark-freeze.md` | hashes, isolation audit, zero-output boundary and next-phase gate |
+| Participation Phase-10B protocol amendment | `participation_probability_phase10b_protocol.json` + task-local amendment record | exact pre-model implementation and no-final-access contract |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |

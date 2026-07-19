@@ -4,7 +4,7 @@
 > 文档用途：为后续论文选题、预注册、实验设计和写作保留可复用材料
 > 当前证据阶段：Phase-09 synthetic final 已通过 + Phase-10A schema-v5 四分区概率基准已冻结
 > 整理日期：2026-07-19
-> 最新结果状态：Phase-10A 只完成 900 条结构/隔离/哈希冻结；尚无概率模型、概率输出、运行时或真实群证据
+> 最新结果状态：Phase-10B pre-model protocol amendment 已冻结候选实现细节；尚无概率模型、概率输出、运行时或真实群证据
 > 当前实现锚点：`dbb980bad09f76df874edbfa8c573b8a2da19aa6`
 > Phase-09C 结果证据锚点：`b582f02bcbe9eb4f5c5c13325443e0043849f842`
 > Phase-10 预注册锚点：`9233de59ee682cb932e5f3191382f48d82a4d341`
@@ -26,6 +26,7 @@
 | Phase-10A selection SHA-256 | `0d6c443a08363987abd5abed82d4879ef4fe61e4fecb09996c3663315cc5c090` |
 | Phase-10A untouched-final SHA-256 | `ce411edb22b53a1fbbef5060ec682520b0c11c49606703568bbe628c0c44110c` |
 | Phase-10A manifest SHA-256 | `704c42b109022723c3267d2d4f965fed57bffe4d681d5639678f340615cb8029` |
+| Phase-10B protocol amendment SHA-256 | `edfd296bd60a712a0b91b5226cf97a2a33995aa9abaf25ed8d6cb1bb09de49ca` |
 | 固定参与阈值 | `16` |
 | 当前运行时部署 | 无 |
 
@@ -1650,3 +1651,41 @@ evaluator 只验证精确 150/300 条分区并返回固定
 parameter artifact、阈值、条件指标和概率输出均不存在，概率输出计数为零。Phase-10B
 只能在 Phase-10A 单独提交后开始，并且 train/calibration-fit/selection 代码必须在打开
 final 文件字节之前完成选择与提交。
+
+## 35. Phase-10B 候选实现前协议补充（2026-07-19）
+
+Phase-10A manifest 已冻结大多数模型、校准、指标和 gate 条件，但仍存在足以造成两个
+独立实现不一致的细节。为避免先看候选输出再解释协议，Phase-10B 在任何模型代码或
+概率输出之前新增机器可读 amendment：
+
+```text
+tests/fixtures/participation_probability_phase10b_protocol.json
+sha256 edfd296bd60a712a0b91b5226cf97a2a33995aa9abaf25ed8d6cb1bb09de49ca
+```
+
+该 amendment 固定：全部 `ParticipationSnapshot` primitive fields 展开后的精确 75-feature
+顺序和完整 one-hot enum 顺序；严格禁止 gold、family、risk stratum、assignment、ID、
+text、speaker、prior decision、reason、utility/margin/component 和 hard-gate result 进入
+C2-C7。Normalization 必须在每个 fold 的 fold-train 上用 population std 拟合，标准差
+`<=1e-12` 时 scale 置一；选出 L2 后再用全部 train refit，C4 使用相同 L2 的独立 binary
+head。
+
+C0 被精确定义为 threshold 16、`implicit_public_floor=true` 的 revised A5；C1 使用同一
+revised A5 component diagnostics 和 manifest logits。C4 冲突以已提交 manifest 的
+`binary_selective_mapping` 为准，并扩展 parameter artifact 以包含 binary coefficients、
+intercept 和 class calibrator。
+
+C7 只枚举 82,944 个相关组合；C4 只在复用 C7 risk/override/lambda/fixed-cost 后枚举
+9 个 binary floor 对。候选循环不运行 bootstrap，也不重复计算与 action grid 无关的
+固定 probability metrics。Risk-coverage、zero-coverage typed N/A、duplicate point、weak
+dominance、nonfinite、empty bins、ties 和 hierarchical bootstrap 时点也均被固定。
+
+Parameter 采用两提交协议：先提交实现，artifact `source_commit` 指向该实现提交；selection
+后重载 12 位序列化参数并复算；第二个提交再固定 parameter hash、evidence 和 final
+evaluator constant。开发 loader 只接受 manifest、amendment、train、calibration-fit、
+selection 的 exact allowlist；final、schema-v4 或任何其他路径必须在 stat/open/read/hash/
+decode 之前失败。
+
+本节没有实现或运行 feature extraction、CV、模型、calibrator、selection 或 bootstrap，
+也没有读取 final。当前 probability outputs、model artifacts 和 empirical gates 仍为零；
+它只建立下一次实现必须遵守、且 Phase-10B/10C 都要验 hash 的预注册协议。

@@ -35,10 +35,13 @@
     "tests/fixtures/participation_probability_selection.json",
     "tests/fixtures/participation_probability_final.json",
     "tests/fixtures/participation_probability_manifest.json",
+    "tests/fixtures/participation_probability_phase10b_protocol.json",
     "tests/test_participation_probability_fixture.py",
-    ".trellis/tasks/07-19-participation-probability-calibration/research/phase-10a-probability-benchmark-freeze.md"
+    "tests/test_participation_probability_phase10b_protocol.py",
+    ".trellis/tasks/07-19-participation-probability-calibration/research/phase-10a-probability-benchmark-freeze.md",
+    ".trellis/tasks/07-19-participation-probability-calibration/research/phase-10b-protocol-amendment.md"
   ],
-  "notes": "Phase-10A schema-v5 train, calibration-fit, selection and untouched-final partitions plus their manifest are committed and frozen with no model or probability output. The task remains in progress for Phase-10B.",
+  "notes": "Phase-10A is committed. A separate Phase-10B protocol amendment now freezes the exact feature, normalization, C4, grid, risk-coverage, two-commit parameter and no-final-access contracts before model implementation. The task remains in progress at the Phase-10A commit until the main session commits this amendment; probability outputs and model artifacts remain zero.",
   "meta": {
     "phase10a": {
       "status": "freeze_committed",
@@ -51,6 +54,20 @@
       "manifest_sha256": "704c42b109022723c3267d2d4f965fed57bffe4d681d5639678f340615cb8029",
       "probability_outputs": 0,
       "model_artifacts": 0
+    },
+    "phase10b_protocol": {
+      "status": "amendment_implemented_pending_commit",
+      "phase10a_commit": "04ee21d54e6da056bf9f3d683266cc8af97be994",
+      "benchmark_manifest_sha256": "704c42b109022723c3267d2d4f965fed57bffe4d681d5639678f340615cb8029",
+      "amendment_sha256": "edfd296bd60a712a0b91b5226cf97a2a33995aa9abaf25ed8d6cb1bb09de49ca",
+      "amendment_commit": null,
+      "feature_count": 75,
+      "focused_tests": "4 passed",
+      "trellis_validation": "passed",
+      "scoped_diff_check": "passed",
+      "probability_outputs": 0,
+      "model_artifacts": 0,
+      "final_accessed": false
     }
   }
 }

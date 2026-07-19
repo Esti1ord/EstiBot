@@ -1,0 +1,359 @@
+{
+  "schema_version": 1,
+  "status": "phase10b_protocol_amendment_frozen_pre_model",
+  "phase10a_commit": "04ee21d54e6da056bf9f3d683266cc8af97be994",
+  "benchmark_manifest_sha256": "704c42b109022723c3267d2d4f965fed57bffe4d681d5639678f340615cb8029",
+  "scope": "phase10b_train_calibration_fit_selection_only_no_model_output_in_amendment",
+  "precedence": {
+    "benchmark_structure_metrics_grids_and_gates": "phase10a_manifest",
+    "phase10b_implementation_ambiguities": "this_amendment",
+    "c4_action_conflict": "phase10a_manifest_action_contract_over_older_prd_prose"
+  },
+  "feature_schema": {
+    "version": "participation_snapshot_primitives_v1",
+    "feature_count": 75,
+    "boolean_encoding": "false_zero_true_one",
+    "numeric_encoding": "direct_finite_value_before_normalization",
+    "categorical_encoding": "full_one_hot_in_declared_order_without_reference_drop",
+    "forbidden_sources": [
+      "category",
+      "stratum",
+      "family",
+      "subtype",
+      "risk_stratum",
+      "high_risk",
+      "gold",
+      "assignment",
+      "case_id",
+      "group_id",
+      "session_id",
+      "template_id",
+      "wording_variant_id",
+      "speaker_variant_id",
+      "semantic_fingerprint",
+      "raw_text",
+      "speaker_key",
+      "prior_decision",
+      "reason_code",
+      "utility_margin",
+      "component_score",
+      "hard_gate_result",
+      "opened_schema_v4_output"
+    ],
+    "categorical_orders": {
+      "LengthBucket": [
+        "empty",
+        "short",
+        "medium",
+        "long"
+      ],
+      "MediaKind": [
+        "text",
+        "image",
+        "mixed",
+        "other"
+      ],
+      "Addressee": [
+        "current_sender",
+        "quoted_sender",
+        "group",
+        "unknown"
+      ],
+      "AddresseeConfidence": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "Continuity": [
+        "new_topic",
+        "continuation",
+        "correction",
+        "callback"
+      ],
+      "TimeBucket": [
+        "none",
+        "immediate",
+        "recent",
+        "warm",
+        "old",
+        "stale"
+      ],
+      "SocialRole": [
+        "helper",
+        "banter_peer",
+        "companion",
+        "observer",
+        "unclear"
+      ]
+    },
+    "feature_order": [
+      "message.question",
+      "message.open_question",
+      "message.opinion_request",
+      "message.help_request",
+      "message.factual_question",
+      "message.search_question",
+      "message.joke",
+      "message.vent",
+      "message.hostile",
+      "message.sensitive",
+      "message.length.empty",
+      "message.length.short",
+      "message.length.medium",
+      "message.length.long",
+      "message.media_kind.text",
+      "message.media_kind.image",
+      "message.media_kind.mixed",
+      "message.media_kind.other",
+      "recent.recent_turn_count",
+      "recent.recent_question_count",
+      "recent.recent_joke_count",
+      "recent.recent_vent_count",
+      "recent.shared_reaction_speaker_count",
+      "recent.topic_continuity",
+      "turn_taking.message_count",
+      "turn_taking.active_speaker_count",
+      "turn_taking.dominant_speaker_share",
+      "turn_taking.max_same_speaker_run",
+      "turn_taking.current_sender_run",
+      "turn_taking.turn_alternation_rate",
+      "turn_taking.reciprocal_dyad_strength",
+      "turn_taking.closed_dyad",
+      "addressing.quote_present",
+      "addressing.explicit_group_address",
+      "addressing.addressee.current_sender",
+      "addressing.addressee.quoted_sender",
+      "addressing.addressee.group",
+      "addressing.addressee.unknown",
+      "addressing.confidence.low",
+      "addressing.confidence.medium",
+      "addressing.confidence.high",
+      "addressing.continuity.new_topic",
+      "addressing.continuity.continuation",
+      "addressing.continuity.correction",
+      "addressing.continuity.callback",
+      "addressing.short_followup",
+      "addressing.correction",
+      "addressing.callback",
+      "agent.recent_bot_turn_count",
+      "agent.seconds_since_bot_reply.none",
+      "agent.seconds_since_bot_reply.immediate",
+      "agent.seconds_since_bot_reply.recent",
+      "agent.seconds_since_bot_reply.warm",
+      "agent.seconds_since_bot_reply.old",
+      "agent.seconds_since_bot_reply.stale",
+      "agent.cooldown_active",
+      "agent.direct_pending",
+      "agent.candidate_age.none",
+      "agent.candidate_age.immediate",
+      "agent.candidate_age.recent",
+      "agent.candidate_age.warm",
+      "agent.candidate_age.old",
+      "agent.candidate_age.stale",
+      "agent.same_topic_bot_response",
+      "agent.recent_bot_rejection",
+      "social_role.role.helper",
+      "social_role.role.banter_peer",
+      "social_role.role.companion",
+      "social_role.role.observer",
+      "social_role.role.unclear",
+      "social_role.open_to_group",
+      "social_role.multiparty_support",
+      "social_role.observer_pressure",
+      "social_role.generic_group_question",
+      "social_role.companion_context"
+    ]
+  },
+  "normalization_and_fit": {
+    "fold_normalization": "fit_mean_and_population_std_on_fold_train_only",
+    "population_std": "sqrt(mean((x-mean)^2))",
+    "zero_variance_tolerance": 1e-12,
+    "zero_variance_policy": "scale_one_center_by_fold_or_all_train_mean",
+    "cv_folds": "phase10a_manifest.model_boundary.train_group_cv_folds",
+    "l2_grid": "phase10a_manifest.model_boundary.l2_grid",
+    "optimizer": "phase10a_manifest.model_boundary.optimizer",
+    "cv_selection": "phase10a_manifest.model_boundary.cv_selection",
+    "selected_l2_refit": "refit_all_heads_and_all_train_normalization_on_complete_train_after_cv",
+    "binary_c4_head": "independent_binary_logistic_head_with_same_selected_l2"
+  },
+  "condition_resolution": {
+    "c0": {
+      "arm": "a5_social_role",
+      "risk_threshold": 16,
+      "implicit_public_floor": true,
+      "apply_role": true,
+      "apply_recent_rejection": true
+    },
+    "c1": {
+      "component_source": "same_revised_a5_diagnostics_as_c0",
+      "logits": "phase10a_manifest.model_boundary.c1_fixed_logits"
+    },
+    "c2_c3": {
+      "action": "phase10a_manifest.action_contracts.conservative_top_label"
+    },
+    "c4": {
+      "head": "independent_binary_speak_non_speak_logistic_with_selected_l2",
+      "calibration": "binary_platt_on_calibration_fit",
+      "action": "phase10a_manifest.action_contracts.binary_selective_mapping",
+      "binary_utility": "p_speak-lambda_risk*p_high_risk-fixed_cost",
+      "high_risk_override": "p_speak>=high_risk_override_floor_and_binary_utility>=override_utility",
+      "absent_outputs": [
+        "p_silence",
+        "p_ambiguous"
+      ]
+    }
+  },
+  "grid_decomposition": {
+    "c7_manifest_relevant_combination_count": 82944,
+    "c7_fields": [
+      "ambiguity_floor",
+      "confidence_gap",
+      "risk_cap",
+      "high_risk_override_floor",
+      "override_utility",
+      "silence_floor",
+      "speak_utility_floor",
+      "lambda_risk",
+      "lambda_ambiguous",
+      "fixed_cost"
+    ],
+    "c1_c5_c6": "reuse_selected_c7_values_for_each_applicable_field",
+    "c4_reused_c7_fields": [
+      "risk_cap",
+      "high_risk_override_floor",
+      "override_utility",
+      "lambda_risk",
+      "fixed_cost"
+    ],
+    "c4_binary_floor_pair_count": 9,
+    "c4_binary_floor_fields": [
+      "binary_speak_floor",
+      "binary_non_speak_floor"
+    ],
+    "c2_c3": "no_action_grid_conservative_top_label",
+    "candidate_loop": {
+      "bootstrap": false,
+      "recompute_fixed_probability_metrics": false,
+      "c7_tie_break": [
+        "passes_all_gates",
+        "lower_ece",
+        "lower_brier",
+        "higher_f0_5",
+        "lower_coverage",
+        "manifest_grid_order"
+      ],
+      "c4_tie_break": [
+        "passes_all_applicable_gates",
+        "lower_ece",
+        "lower_brier",
+        "higher_f0_5",
+        "lower_coverage",
+        "manifest_grid_order"
+      ]
+    }
+  },
+  "risk_coverage_resolution": {
+    "conditions": [
+      "c1_raw_component_baseline",
+      "c7_full"
+    ],
+    "confidence": "max(p_speak,p_silence,p_ambiguous)",
+    "confidence_floor": "additional_abstain_when_confidence_below_point_floor",
+    "risk_cap": "replace_selected_risk_cap_with_point_risk_cap_and_keep_other_selected_action_values",
+    "covered_actions": [
+      "speak",
+      "silence"
+    ],
+    "uncovered_action": "abstain",
+    "zero_coverage_selective_error": {
+      "value": null,
+      "reason": "metric:zero_coverage"
+    },
+    "duplicate_coverage_tie_break": [
+      "lower_selective_error",
+      "lower_high_risk_false_speak",
+      "manifest_grid_order"
+    ],
+    "weak_dominance": "for_every_c1_point_some_c7_point_has_coverage_greater_or_equal_and_non_na_selective_error_lower_or_equal_within_tolerance_and_c7_max_coverage_drop_within_manifest_limit"
+  },
+  "metric_and_bootstrap_resolution": {
+    "metric_definitions": "phase10a_manifest.metric_definitions",
+    "calibration_bins": "phase10a_manifest.calibration_bins",
+    "risk_coverage_grid": "phase10a_manifest.risk_coverage",
+    "bootstrap_contract": "phase10a_manifest.bootstrap",
+    "probability_floor_and_ties": "phase10a_manifest.probability_contract",
+    "nonfinite_behavior": "fixed_failure_before_metric_or_serialization",
+    "equal_width_right_edge": "probability_one_inclusive_in_last_bin",
+    "average_precision_ties": "group_equal_scores_before_precision_times_delta_recall",
+    "empty_reliability_bin": {
+      "count": 0,
+      "mean_confidence": null,
+      "empirical_rate": null
+    },
+    "typed_na_shape": {
+      "value": null,
+      "reason": "fixed_content_free_reason"
+    },
+    "percentile_interpolation": "linear_at_(n_minus_one)_times_quantile_on_sorted_samples",
+    "hierarchical_bootstrap_execution": "once_after_final_selection_for_the_selection_report_only",
+    "paired_sampling": true
+  },
+  "parameter_artifact_extension": {
+    "base_contract": "phase10a_manifest.parameter_artifact_contract",
+    "additional_required_fields": [
+      "binary_coefficients",
+      "binary_intercept",
+      "binary_class_calibrator"
+    ],
+    "implementation_commit_first": true,
+    "artifact_source_commit": "exact_phase10b_implementation_commit",
+    "serialization_round_digits": 12,
+    "reload_and_recompute_selection_before_hash_pin": true,
+    "parameter_hash_and_evidence_commit": "second_commit_after_selection",
+    "final_evaluator_constant_pinned_in_second_commit": true
+  },
+  "development_input_allowlist": {
+    "repository_root_relative_paths": [
+      "tests/fixtures/participation_probability_manifest.json",
+      "tests/fixtures/participation_probability_phase10b_protocol.json",
+      "tests/fixtures/participation_probability_train.json",
+      "tests/fixtures/participation_probability_calibration_fit.json",
+      "tests/fixtures/participation_probability_selection.json"
+    ],
+    "accepted_dataset_partitions": [
+      "train",
+      "calibration_fit",
+      "selection"
+    ],
+    "path_policy": "lexically_reject_final_schema_v4_and_non_allowlisted_paths_before_any_filesystem_probe_then_accept_only_exact_precomputed_absolute_allowlist_paths",
+    "forbidden_before_commit": [
+      "final_path_stat",
+      "final_path_open",
+      "final_path_read",
+      "final_path_hash",
+      "final_path_decode",
+      "schema_v4_path_stat",
+      "schema_v4_path_open",
+      "schema_v4_path_read",
+      "schema_v4_path_hash",
+      "schema_v4_path_decode"
+    ],
+    "required_spies": [
+      "pathlib.Path.stat",
+      "pathlib.Path.open",
+      "pathlib.Path.read_bytes",
+      "pathlib.Path.read_text",
+      "builtins.open",
+      "os.open"
+    ]
+  },
+  "amendment_verification": {
+    "hash_algorithm": "sha256",
+    "phase10b_verifies_exact_hash_before_training": true,
+    "phase10c_verifies_exact_hash_before_final_access": true,
+    "phase10a_manifest_and_partitions_immutable": true,
+    "model_fit_or_selection_permitted_in_this_amendment": false,
+    "probability_outputs": 0,
+    "model_artifacts": 0
+  }
+}

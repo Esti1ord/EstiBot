@@ -55,6 +55,12 @@
   standard-library-only generation and byte verification for the four schema-v5
   probability partitions and their frozen manifest. Phase-10A executes no model,
   calibrator, condition, probability output or participation decision.
+- `tests/fixtures/participation_probability_phase10b_protocol.json` — pre-model,
+  hash-pinned Phase-10B amendment fixing the exact 75 primitive features,
+  normalization, C4 precedence, decomposed grids, risk-coverage details,
+  two-commit parameter flow and no-final-access allowlist. Its SHA-256 is
+  `edfd296bd60a712a0b91b5226cf97a2a33995aa9abaf25ed8d6cb1bb09de49ca`;
+  it produces no probability or model output.
 - Phase-08B found the rejection pattern at `15/15` in train, calibration and
   held-out test, while the observer pattern was `0/15` because A4 was already
   silent. Calibration failed observer/recall/coverage; held-out failed observer/
@@ -89,6 +95,9 @@
   `704c42b109022723c3267d2d4f965fed57bffe4d681d5639678f340615cb8029`.
   Authoring tests forbid fit/predict/calibrate, `participation.decide()`, and
   schema-v4 final modules/artifacts. No probability or model result exists yet.
+- Before model implementation, the Phase-10B amendment must be committed and
+  hash-verified separately. Phase-10B and Phase-10C must verify the same hash
+  before training or final access respectively.
 - Detailed implementation records live as separate documents under the active
   Trellis research task. The runtime currently does not import this research
   lane, and no real-message capture or challenger sending is enabled.

@@ -406,6 +406,26 @@ CLI:
   but creates no coefficients, normalization, calibrator, threshold selection,
   parameter artifact, probability values or condition metrics. Phase-10B cannot
   begin before this freeze is committed separately.
+- Before model implementation, the tracked Phase-10B protocol amendment must pin
+  the exact 75-feature `ParticipationSnapshot` primitive order, scalar/full-one-
+  hot encoding, forbidden metadata/content sources, fold-train-only population-
+  std normalization, five-fold/all-train refit behavior, independent C4 binary
+  head, exact C0/C1 definitions and manifest-priority C4 action contract.
+- The amendment also pins the 82,944-candidate C7 grid, nine-pair C4 floor grid,
+  applicable-value reuse, terminal manifest-grid-order tie-break, candidate-loop
+  prohibition on bootstrap/fixed-metric recomputation, risk-coverage point and
+  duplicate rules, nonfinite/empty/tie/percentile behavior, and one-time paired
+  hierarchical bootstrap after final selection.
+- Parameter generation follows two commits: implementation first; artifact
+  `source_commit` equals that exact commit; reload 12-digit serialization and
+  reproduce selection; then a second commit pins parameter hash/evidence/final-
+  evaluator constants. The parameter contract is extended with binary
+  coefficients, binary intercept and binary class calibrator.
+- Development file access is an exact manifest/amendment/train/calibration-fit/
+  selection allowlist. Final, schema-v4 and non-allowlisted paths fail lexically
+  before any stat/open/read/hash/decode. Tests spy `Path.stat`, `Path.open`,
+  `Path.read_bytes`, `Path.read_text`, built-in `open` and `os.open`. The
+  amendment itself executes no model and emits zero probability/model outputs.
 - `participation_expanded_study.py` is the sole blind-open owner for the frozen
   schema-v3 challenge. Before any decision it verifies the exact dataset and
   manifest hashes, then holds threshold `16`, four-condition/five-contrast order,
@@ -562,6 +582,12 @@ CLI:
   isolation, input-only fingerprints, genuinely different template banks,
   aggregate-only CLI output, absence of superseded single-file artifacts, and
   forbidden decision/model/calibration/schema-v4-final dependencies.
+- `tests/test_participation_probability_phase10b_protocol.py` must pin the exact
+  amendment bytes/hash and Phase-10A anchor; assert all 75 ordered unique
+  primitive features and forbidden sources; freeze normalization, C0/C1/C4,
+  82,944/9 grid decomposition, risk-coverage, metric/bootstrap, parameter
+  extension/two-commit and exact no-final-access spy contracts; and prove the
+  amendment authorizes no model execution or output.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

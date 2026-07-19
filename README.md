@@ -724,6 +724,15 @@ decide/fit/predict/calibrate 调用立即失败。当前没有参数 artifact、
 阈值选择、条件输出或概率值。Phase-10B 必须等待本冻结单独提交后才能开始，且 selection
 阶段不得打开 final 文件。
 
+在模型实现之前，Phase-10B 还需先单独提交机器可读 protocol amendment：
+`tests/fixtures/participation_probability_phase10b_protocol.json`，SHA-256 为
+`edfd296bd60a712a0b91b5226cf97a2a33995aa9abaf25ed8d6cb1bb09de49ca`。
+它固定 75 个 `ParticipationSnapshot` primitive feature 的精确顺序、fold-train-only
+population-std normalization、C0/C1/C4 解释、82,944 个 C7 grid 组合、9 个 C4 binary
+floor 对、risk-coverage/空值/tie/bootstrap 细节、parameter 两提交协议，以及只允许
+manifest/amendment/train/calibration-fit/selection 的 no-final-access 路径策略。本 amendment
+不实现或运行模型，当前 probability outputs 和 model artifacts 仍为零。
+
 当前 fixture 包含 43 个虚构多人窗口，比较 Always Silent、Always Speak、
 冻结的 current heuristic 和 A0–A4。输出只有 aggregate precision/recall/F0.5、
 高风险误发、ambiguous abstention、coverage、动作/对象准确率、失败类型和延迟

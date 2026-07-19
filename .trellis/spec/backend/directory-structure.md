@@ -144,6 +144,15 @@ versioned previous tracked artifact/config contract.
   schema-v5 evaluator validates exact 150/300-case partitions and returns the
   fixed unopened aggregate result without executing an arm. No model, parameter
   artifact or probability output belongs in this phase.
+- `tests/fixtures/participation_probability_phase10b_protocol.json` is the
+  separately hash-pinned pre-model amendment. It owns the exact 75-feature
+  primitive order, enum expansion, normalization details, C0/C1/C4 resolution,
+  grid decomposition, risk-coverage/metric/bootstrap edge cases, parameter
+  two-commit sequence and development input allowlist. It must be committed
+  after Phase-10A and before any Phase-10B model implementation. Later Phase-10B
+  and Phase-10C owners verify its exact hash before training or final access.
+  This artifact is configuration only and must not contain coefficients,
+  probabilities, selected values, case content or final evidence.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.
