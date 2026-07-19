@@ -38,6 +38,7 @@
     "tests/fixtures/human_participation_annotation_mechanical_rehearsal_result.json",
     ".trellis/tasks/07-20-human-participation-construct-annotation/research/phase-12d-mechanical-rehearsal-implementation.md",
     ".trellis/tasks/07-20-human-participation-construct-annotation/research/phase-12e-tracked-mechanical-rehearsal-result.md",
+    ".trellis/tasks/07-20-human-participation-construct-annotation/research/phase-12f-completion-audit.md",
     "README.md",
     "docs/codegraph.md",
     "docs/paper-innovation-social-role-participation.md",
@@ -89,6 +90,9 @@
     "phase12e_repository_test_count": 1950,
     "phase12e_compile_passed": true,
     "phase12e_trellis_validate_passed": true,
-    "phase12e_result_evidence_commit": "9198d0ccec80c09e08db8361fbe10dc368ad80b2"
+    "phase12e_result_evidence_commit": "9198d0ccec80c09e08db8361fbe10dc368ad80b2",
+    "phase12f_task_completion_audit_passed": true,
+    "phase12f_overall_research_complete": false,
+    "phase12f_next_required_stage": "ethics_opt_in_and_controlled_data_lifecycle_governance"
   }
 }
