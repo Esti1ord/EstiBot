@@ -15,7 +15,7 @@
   "branch": null,
   "base_branch": "main",
   "worktree_path": null,
-  "commit": null,
+  "commit": "51b09a835b875f787c1a7aef119bb60c5ef5f571",
   "pr_url": null,
   "subtasks": [],
   "children": [],
@@ -33,6 +33,6 @@
     "human_study_authorized": false,
     "human_study_executed": false,
     "runtime_integration": false,
-    "phase13a_protocol_freeze_commit": null
+    "phase13a_protocol_freeze_commit": "51b09a835b875f787c1a7aef119bb60c5ef5f571"
   }
 }

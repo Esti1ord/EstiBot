@@ -57,4 +57,5 @@ complaint text、actor identity或storage path。
 aggregate audits。只使用 invented in-memory scenarios，不创建 real consent/participant artifact；
 CLI 即使 `--execute` 也在输入探测前拒绝。
 
-Phase-13A protocol freeze commit：待独立提交后回填。
+Phase-13A protocol freeze commit：
+`51b09a835b875f787c1a7aef119bb60c5ef5f571`。
