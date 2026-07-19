@@ -1059,6 +1059,16 @@ CLI:
   evaluator/runtime/external import isolation.
   Fixture authoring must precede evaluator implementation and must never score or
   select candidate text.
+- `tests/test_language_realization_factorial_study.py` must verify exact-input
+  capability separation, fixed manifest/development/selection hashes, lexical
+  final denial before filesystem probes, source-before-input and source-blob
+  boundaries, strict authored metric applicability, LM exclusion from the 2x2
+  main effects, hard-gate non-tradeability, deterministic 500-draw complete-group
+  and hierarchical-session bootstrap with all five candidates atomic, synchronized
+  metric/gate tamper rejection, aggregate privacy and hostile private-output
+  handling. Tests may load/hash/schema-check selection but must not call the
+  source-bound selection success owner while it is locked, and must never stat,
+  open, read, hash or decode the final fixture.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

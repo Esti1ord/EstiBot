@@ -51,6 +51,7 @@ qq-hermes/
 │   ├── participation_power.py        # Phase-14 complete-group invented power planning
 │   ├── participation_power_rehearsal.py # source-bound one-shot power envelope
 │   ├── language_realization_factorial_fixture.py # Phase-15 authored data freeze
+│   ├── language_realization_factorial_study.py # Phase-15 dev/selection mechanics
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
@@ -379,6 +380,19 @@ versioned previous tracked artifact/config contract.
   It may generate/hash/write fixture bytes only; it must not import an evaluator,
   compute scores/contrasts/gates, read final for selection, or access model,
   runtime, search, style storage or real chat.
+- `language_realization_factorial_study.py` is the separate Phase-15
+  development/selection evaluator. It pins the Phase-15B freeze and exact
+  manifest/development/selection bytes, scores the frozen concise/style/hard
+  metric families, computes case-level L00/L10/L01/L11 factorial contrasts and
+  the L11-vs-LM directed control, and resamples only complete five-candidate
+  case atoms through complete-group and nested-session-within-group bootstrap.
+  In-memory payloads cannot claim exact-input evidence. The tracked selection
+  entry point stays locked until a later protocol, validates source HEAD,
+  commit ancestry and source blobs before research input, and has no input slot
+  for the final partition. Decoding final metadata from the exact manifest does
+  not authorize or perform a stat/open/read/hash/decode of the final fixture.
+  Output is aggregate-only; hard failures remain independent gates and cannot
+  be offset by overall mechanics.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.
