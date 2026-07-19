@@ -161,6 +161,9 @@ Before fitting or evaluating any probability model:
   at `50/50/50` for speak/silence/ambiguous;
 - keep every group at 30 cases and `10/10/10` labels; each three-session group
   uses a frozen Latin rotation of `4/3/3`, `3/4/3`, and `3/3/4` labels;
+- session identifiers are globally unique nested identifiers, yielding exactly
+  90 distinct sessions and pairwise-disjoint partition session sets; `s1/s2/s3`
+  slot names alone are not valid identifiers;
 - use exactly fifteen high-level evaluation families, two cases from each family
   per group: five speak families (`helper`, `companion`, `banter`,
   `factual_search`, `open_question`), five silence families (`rejection`,
@@ -184,10 +187,20 @@ Before fitting or evaluating any probability model:
   families contribute one high/one low case and one rotating family contributes
   two low cases; the low-only family rotates across groups. Thus risk is not a
   deterministic function of gold class or high-level family;
+- within each group, the high-risk counts by session row and
+  speak/silence/ambiguous column are exactly
+  `[[2,1,1],[1,2,1],[1,1,2]]`, so every session-label cell contains both high
+  and low cases; the two occurrences of one high-level family must be assigned to
+  different sessions;
 - reuse high-level evaluation families across partitions but never reuse
   `template_id`, wording variant, normalized semantic fingerprint, session or
   group. The normalization algorithm and Latin schedules are frozen in the
   manifest before generation;
+- each partition uses a genuinely different wording/structure template bank;
+  changing only a template ID or partition prefix is not isolation. Semantic
+  fingerprints cover normalized input windows and allowed structural state only,
+  explicitly excluding gold labels/risk, assignments, partition, case and
+  template identifiers;
 - use only the local speaker alphabet `p1` through `p8` plus `bot`, with at most
   eight active human speakers in any bounded candidate window;
 - allow only schema, balance, privacy, disjointness and deterministic byte/hash
