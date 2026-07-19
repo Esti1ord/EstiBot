@@ -49,6 +49,7 @@ qq-hermes/
 │   ├── human_annotation_governance_study.py # invented in-memory G0-G9 mechanics
 │   ├── human_annotation_governance_rehearsal.py # source-bound tracked governance envelope
 │   ├── participation_power.py        # Phase-14 complete-group invented power planning
+│   ├── participation_power_rehearsal.py # source-bound one-shot power envelope
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
@@ -348,6 +349,18 @@ versioned previous tracked artifact/config contract.
   is not imported by runtime, and cannot authorize a final sample size or human
   study. A later tracked rehearsal requires a separately frozen source-bound
   wrapper and must reject test/development overrides.
+- `participation_power_rehearsal.py` is the separate Phase-14 source-bound
+  evidence envelope. It keeps the core CLI locked, validates repository HEAD
+  plus Phase-14 commit ancestry and source-bound-file cleanliness before any
+  fixed-output probe, accepts no protocol/scenario override, calls
+  the canonical nested owner once, and retains the complete nested aggregate
+  plus exact bytes/hash/signature inside a canonical outer envelope. Its fixed
+  result path is private `0600`, absent-before-run, rejects symlink/hardlink/
+  symlinked-parent/short-write hazards, and is one-shot. Implementation
+  tests use a structurally valid fake canonical nested aggregate and must never
+  run the full P0-P6 simulator or create the repository result. The tracked
+  success path remains unpinned until the exact wrapper implementation commit is
+  backfilled in a later source-anchor commit.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.

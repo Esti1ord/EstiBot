@@ -1026,6 +1026,17 @@ CLI:
   P0-P6 rehearsal must not run until a separately committed tracked protocol and
   source/output binding exist. Any later power number remains invented planning
   evidence, not a pilot-derived sample-size authorization.
+- `tests/test_participation_power_rehearsal.py` must cover exact Phase-14 commit,
+  condition/gate/group and fixed-output bindings; complete nested aggregate
+  bytes/hash/signature; outer synchronized re-sign rejection; source-before-
+  output failure, commit ancestry and source-bound dirty-file denial; unpinned
+  wrapper denial; exact single nested invocation; outer/nested gate and exact-
+  replay binding; private `0600` single-link output in `tmp_path`; regular,
+  symlink, hardlink, symlinked-parent and short-write refusal; default CLI/import isolation and no fixed
+  artifact creation. It must replace the canonical nested owner with a valid
+  synthetic aggregate and never execute the full P0-P6 simulation. After a
+  later tracked source pin, only the exact source HEAD may run the fixed command
+  once; result regression must be read-only.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

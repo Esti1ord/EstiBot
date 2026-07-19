@@ -25,13 +25,16 @@
     ".trellis/tasks/07-20-participation-study-power-simulation/research/phase-14a-cluster-power-simulation-protocol.md",
     ".trellis/tasks/07-20-participation-study-power-simulation/research/phase-14b-offline-power-simulator-implementation.md",
     ".trellis/tasks/07-20-participation-study-power-simulation/research/phase-14c-tracked-power-rehearsal-protocol.md",
+    ".trellis/tasks/07-20-participation-study-power-simulation/research/phase-14d-tracked-power-wrapper-implementation.md",
     "docs/calibrated-group-chat-participation-research-protocol.md",
     ".trellis/tasks/archive/2026-07/07-20-human-annotation-ethics-governance/research/phase-13f-completion-audit.md",
     ".trellis/tasks/archive/2026-07/07-20-human-annotation-ethics-governance/research/phase-13g-paper-innovation-dossier.md",
     ".trellis/spec/backend/directory-structure.md",
     ".trellis/spec/backend/quality-guidelines.md",
     "qq_hermes_bridge/participation_power.py",
-    "tests/test_participation_power.py"
+    "qq_hermes_bridge/participation_power_rehearsal.py",
+    "tests/test_participation_power.py",
+    "tests/test_participation_power_rehearsal.py"
   ],
   "notes": "All scenario parameters are invented planning assumptions. A real sample-size decision remains blocked until an authorized pilot supplies prevalence, baseline rates, ICC, missingness and exclusion estimates.",
   "meta": {
@@ -59,6 +62,18 @@
     "phase14c_protocol_frozen": true,
     "phase14c_protocol_freeze_commit": "72342149534308d9e276f1de117a68f73512afce",
     "phase14c_tracked_rehearsal_executed": false,
-    "phase14c_result_artifact_absent": true
+    "phase14c_result_artifact_absent": true,
+    "phase14d_wrapper_implementation_complete": true,
+    "phase14d_wrapper_pinned": false,
+    "phase14d_tracked_rehearsal_executed": false,
+    "phase14d_result_artifact_absent": true,
+    "phase14d_wrapper_test_count": 18,
+    "phase14d_combined_focused_test_count": 42,
+    "phase14d_independent_check_complete": true,
+    "phase14d_independent_check_fix_count": 5,
+    "phase14d_source_cleanliness_gate": true,
+    "phase14d_commit_ancestry_gate": true,
+    "phase14d_nested_outer_gate_binding": true,
+    "phase14d_short_write_and_symlink_parent_rejected": true
   }
 }

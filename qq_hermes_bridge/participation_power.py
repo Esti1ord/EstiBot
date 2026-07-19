@@ -1140,6 +1140,7 @@ class PowerPlanningRun:
             or payload.get("human_study_authorized") is not False
             or payload.get("runtime_integration") is not False
             or payload.get("aggregate_privacy_verified") is not True
+            or payload.get("exact_replay_verified") is not True
             or not aggregate_privacy_safe(payload)
         ):
             raise _failure("run_contract")
@@ -1213,6 +1214,9 @@ def _write_private_atomic(path: str | Path, data: bytes) -> None:
     target = Path(path)
     if type(data) is not bytes or not data:
         raise _failure("output_data")
+    absolute_parent = target.absolute().parent
+    if any(component.is_symlink() for component in (absolute_parent, *absolute_parent.parents)):
+        raise _failure("output_parent")
     try:
         parent = target.parent.resolve(strict=True)
     except OSError as exc:
@@ -1227,7 +1231,8 @@ def _write_private_atomic(path: str | Path, data: bytes) -> None:
         descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         try:
             with os.fdopen(descriptor, "wb", closefd=True) as handle:
-                handle.write(data)
+                if handle.write(data) != len(data):
+                    raise _failure("output_write")
                 handle.flush()
                 os.fsync(handle.fileno())
             os.replace(temporary, resolved_target)
