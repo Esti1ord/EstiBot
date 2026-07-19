@@ -151,7 +151,7 @@ participant 的 typed unknown blocker，并使 G0～G9 的非写死测试能在 
 - runtime 不导入两个新增 owner；
 - 回滚可删除本阶段两个模块、两个测试与本记录/文档增量；最近已提交的安全回滚点是
   Phase-13A freeze commit `51b09a835b875f787c1a7aef119bb60c5ef5f571`；
-- Phase-13B 实现提交尚未产生，提交后必须在本节补写精确 commit。
+- Phase-13B 实现提交：`d1bc7dbf43838e5ed618919d2d7206f7328a5d56`。
 
 ## 测试、命令与当前结果
 
