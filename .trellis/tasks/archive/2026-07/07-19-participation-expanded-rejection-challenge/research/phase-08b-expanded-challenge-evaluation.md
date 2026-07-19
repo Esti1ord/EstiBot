@@ -350,6 +350,8 @@ and no gate payload.
 
 - Commit-B implementation commit:
   `2555c1a03fca65aed75dc31fb4cdac58fa86457d`.
+- Evidence backfill commit: `aab988e`.
+- Trellis archive commit: `b1d654c`.
 - Code rollback: revert Commit B or restore the verified pre-phase bundle.
 - Data rollback: the Phase-08A frozen bytes remain separately recoverable at
   freeze commit `c0ea6427a600b9300014a84e3ff15b82561e1871`.

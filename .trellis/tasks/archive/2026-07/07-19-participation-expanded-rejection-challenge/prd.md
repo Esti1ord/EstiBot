@@ -123,7 +123,7 @@ Only after Commit A:
   or any preregistered failure is reported without post-hoc fixture repair.
 - [x] All metrics, intervals, transitions, tests, limitations, and rollback are
   recorded in new task-local research documents.
-- [ ] Code/docs/tests are committed and the task archived.
+- [x] Code/docs/tests are committed and the task archived.
 
 ## Out of scope
 
