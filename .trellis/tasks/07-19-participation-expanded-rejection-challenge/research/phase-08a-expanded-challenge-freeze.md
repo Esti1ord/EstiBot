@@ -184,7 +184,7 @@ required before publication-strength generalization claims.
 
 ## Commit and rollback
 
-- Freeze commit: to be recorded after Commit A.
+- Freeze commit: `c0ea6427a600b9300014a84e3ff15b82561e1871`.
 - Commit B must verify the two hashes above before evaluation and must not modify
   the fixture or manifest.
 - Roll back by reverting Commit A or restoring the verified pre-phase bundle.

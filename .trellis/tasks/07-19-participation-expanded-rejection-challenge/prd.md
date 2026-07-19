@@ -116,7 +116,7 @@ Only after Commit A:
 
 ## Acceptance criteria
 
-- [ ] Commit A freezes an exact 270-case dataset/manifest before any policy
+- [x] Commit A freezes an exact 270-case dataset/manifest before any policy
   evaluation, with structure-only proof and old-schema parity.
 - [ ] Commit B evaluates the frozen bytes without editing them.
 - [ ] Rejection and role factors receive meaningful held-out marginal challenge,
