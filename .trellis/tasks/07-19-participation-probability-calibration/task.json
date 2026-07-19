@@ -30,6 +30,9 @@
     "qq_hermes_bridge/participation.py",
     "qq_hermes_bridge/participation_eval.py",
     "qq_hermes_bridge/participation_probability_fixture.py",
+    "qq_hermes_bridge/participation_probability.py",
+    "qq_hermes_bridge/participation_probability_study.py",
+    "qq_hermes_bridge/participation_probability_final_study.py",
     "tests/fixtures/participation_probability_train.json",
     "tests/fixtures/participation_probability_calibration_fit.json",
     "tests/fixtures/participation_probability_selection.json",
@@ -38,10 +41,13 @@
     "tests/fixtures/participation_probability_phase10b_protocol.json",
     "tests/test_participation_probability_fixture.py",
     "tests/test_participation_probability_phase10b_protocol.py",
+    "tests/test_participation_probability.py",
+    "tests/test_participation_probability_study.py",
     ".trellis/tasks/07-19-participation-probability-calibration/research/phase-10a-probability-benchmark-freeze.md",
-    ".trellis/tasks/07-19-participation-probability-calibration/research/phase-10b-protocol-amendment.md"
+    ".trellis/tasks/07-19-participation-probability-calibration/research/phase-10b-protocol-amendment.md",
+    ".trellis/tasks/07-19-participation-probability-calibration/research/phase-10b-probability-model-calibration.md"
   ],
-  "notes": "Phase-10A is committed. A separate Phase-10B protocol amendment now freezes the exact feature, normalization, C4, grid, risk-coverage, two-commit parameter and no-final-access contracts before model implementation. The task remains in progress at the Phase-10A commit until the main session commits this amendment; probability outputs and model artifacts remain zero.",
+  "notes": "Phase-10A and the Phase-10B protocol amendment are committed. The standard-library implementation, unit tests, allowlisted loader and parameter-unpinned final gate are ready for the implementation commit. Tracked CV/calibration/selection has not run; no parameter or selection artifact exists and final remains unopened.",
   "meta": {
     "phase10a": {
       "status": "freeze_committed",
@@ -68,6 +74,23 @@
       "probability_outputs": 0,
       "model_artifacts": 0,
       "final_accessed": false
+    },
+    "phase10b_implementation": {
+      "status": "implemented_pending_commit",
+      "protocol_commit": "1dd03d315a08f5b05d88ea911f06db30457e15a0",
+      "implementation_commit": null,
+      "feature_count": 75,
+      "focused_tests": "21 passed",
+      "broader_participation_safe_tests": "224 passed in 50.13s",
+      "repository_final_safe_tests": "1761 passed in 97.44s",
+      "compile": "passed",
+      "trellis_validation": "passed",
+      "scoped_diff_check": "passed",
+      "selection_executed": false,
+      "final_accessed": false,
+      "parameter_artifacts": 0,
+      "selection_results": 0,
+      "authoritative_parameter_hash": null
     }
   }
 }

@@ -200,6 +200,12 @@ participation_final_study.evaluate_files(
     manifest_path: str | Path,
 ) -> dict[str, object]
 participation_probability_fixture.render_artifacts() -> tuple[dict[str, bytes], bytes]
+participation_probability.extract_features(
+    snapshot: ParticipationSnapshot,
+) -> tuple[float, ...]
+participation_probability_study.load_development_inputs() -> DevelopmentInputs
+participation_probability_study.evaluate_conditions(...) -> tuple[ProbabilityOutput, ...]
+participation_probability_final_study.evaluate_files(...) -> dict[str, object]
 ```
 
 CLI:
@@ -426,6 +432,20 @@ CLI:
   before any stat/open/read/hash/decode. Tests spy `Path.stat`, `Path.open`,
   `Path.read_bytes`, `Path.read_text`, built-in `open` and `os.open`. The
   amendment itself executes no model and emits zero probability/model outputs.
+- The implementation layer is standard-library-only and immutable at public
+  boundaries. It owns stable max-shifted softmax/sigmoid, fixed batch gradients,
+  fold-local normalization, all-train refit, temperature/Platt transforms,
+  finite/simplex/N-A validation, C0-C7 action priority, exact reliability/AP/
+  risk-coverage behavior, paired group/hierarchical-session bootstrap, and
+  canonical extended parameter bytes. Candidate loops never run bootstrap.
+- Implementation-step tracked tests may load/hash/schema-check train,
+  calibration-fit and selection, but must not run their complete CV, fit,
+  calibration or selection workflow. Tiny invented in-memory fixtures own numeric
+  and condition tests. No parameter or selection artifact is written before the
+  implementation commit supplies `source_commit`.
+- The Phase-10C module keeps `AUTHORITATIVE_PARAMETER_HASH=None` during this step.
+  Its fixed `probability_final_study:parameter_unpinned` result must occur before
+  every final path probe; a success path is not available or tested.
 - `participation_expanded_study.py` is the sole blind-open owner for the frozen
   schema-v3 challenge. Before any decision it verifies the exact dataset and
   manifest hashes, then holds threshold `16`, four-condition/five-contrast order,
@@ -588,6 +608,16 @@ CLI:
   82,944/9 grid decomposition, risk-coverage, metric/bootstrap, parameter
   extension/two-commit and exact no-final-access spy contracts; and prove the
   amendment authorizes no model execution or output.
+- `tests/test_participation_probability.py` must cover the exact extractor and
+  forbidden sources, immutable/simplex/N-A contracts, stable math/optimizers,
+  fold-local normalization and all-train refit, temperature/Platt, exact C0/C1,
+  all eight conditions, metrics/ties/empty cases, risk-coverage/dominance,
+  decomposed grids without bootstrap, paired clustered intervals, Phase-09 hash
+  parity and canonical binary-extended parameter serialization/reload.
+- `tests/test_participation_probability_study.py` must cover tracked development
+  hash/schema loading without selection, the exact 82,944 grid count, lexical
+  pre-probe rejection with Path/built-in/os spies, no import-time fit/select, and
+  the Phase-10C `parameter_unpinned` failure before final access.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

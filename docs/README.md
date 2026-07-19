@@ -61,6 +61,15 @@
   two-commit parameter flow and no-final-access allowlist. Its SHA-256 is
   `edfd296bd60a712a0b91b5226cf97a2a33995aa9abaf25ed8d6cb1bb09de49ca`;
   it produces no probability or model output.
+- `qq_hermes_bridge/participation_probability.py` — pure immutable probability,
+  model, calibrator, action, metric, bootstrap and parameter-serialization owners
+  implementing the amendment without runtime dependencies.
+- `qq_hermes_bridge/participation_probability_study.py` — exact-hash development
+  loader and C0-C7 orchestration restricted to manifest, amendment, train,
+  calibration-fit and selection. Importing it never fits or selects.
+- `qq_hermes_bridge/participation_probability_final_study.py` — Phase-10C gate
+  skeleton. Until the parameter-evidence commit pins its authoritative hash, it
+  returns `parameter_unpinned` before any final filesystem access.
 - Phase-08B found the rejection pattern at `15/15` in train, calibration and
   held-out test, while the observer pattern was `0/15` because A4 was already
   silent. Calibration failed observer/recall/coverage; held-out failed observer/
@@ -98,6 +107,8 @@
 - Before model implementation, the Phase-10B amendment must be committed and
   hash-verified separately. Phase-10B and Phase-10C must verify the same hash
   before training or final access respectively.
+- The Phase-10B implementation step is unit-tested but tracked CV/calibration/
+  selection has not run. There is no parameter artifact or selection result yet.
 - Detailed implementation records live as separate documents under the active
   Trellis research task. The runtime currently does not import this research
   lane, and no real-message capture or challenger sending is enabled.

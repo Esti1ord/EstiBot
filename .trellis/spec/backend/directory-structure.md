@@ -35,6 +35,9 @@ qq-hermes/
 │   ├── participation_role_robustness_study.py # train/calibration-only Phase-09B selection
 │   ├── participation_final_study.py # hash-gated Phase-09C evaluator
 │   ├── participation_probability_fixture.py # deterministic schema-v5 four-partition freeze
+│   ├── participation_probability.py # pure Phase-10B probability/numeric contracts
+│   ├── participation_probability_study.py # allowlisted development orchestration
+│   ├── participation_probability_final_study.py # parameter-unpinned Phase-10C gate
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
@@ -153,6 +156,19 @@ versioned previous tracked artifact/config contract.
   and Phase-10C owners verify its exact hash before training or final access.
   This artifact is configuration only and must not contain coefficients,
   probabilities, selected values, case content or final evidence.
+- `participation_probability.py` owns the pure implementation layer: exact
+  amendment feature extraction, immutable N/A/probability/model/calibrator/
+  parameter types, stable fitting/calibration math, C0-C7 actions, metrics,
+  risk-coverage, gates, contrasts, paired bootstrap, grid selection and canonical
+  serialization. It imports no runtime or external dependency.
+- `participation_probability_study.py` owns exact manifest/amendment/development-
+  partition hash verification and the train/calibration-fit/selection allowlist.
+  It rejects final, schema-v4 and non-allowlisted paths before filesystem probes,
+  builds typed examples, and orchestrates already-fitted C0-C7 conditions. It
+  must not fit or select at import time.
+- `participation_probability_final_study.py` is inert until the second Phase-10B
+  evidence commit pins `AUTHORITATIVE_PARAMETER_HASH`. Before then, every tracked
+  call returns `parameter_unpinned` before final stat/open/read/hash/decode.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.

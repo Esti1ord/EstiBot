@@ -1690,3 +1690,23 @@ decode 之前失败。
 本节没有实现或运行 feature extraction、CV、模型、calibrator、selection 或 bootstrap，
 也没有读取 final。当前 probability outputs、model artifacts 和 empirical gates 仍为零；
 它只建立下一次实现必须遵守、且 Phase-10B/10C 都要验 hash 的预注册协议。
+
+## 36. Phase-10B implementation-commit 代码边界（2026-07-19）
+
+在 amendment 提交后，Phase-10B 已实现标准库离线代码，但尚未运行 tracked CV、拟合、
+校准或 selection。`participation_probability.py` 固定 immutable probability/action/N-A/
+model/normalizer/calibrator/parameter contracts、exact 75-feature extractor、fold-local
+normalization、multinomial/binary logistic、temperature/Platt、C0-C7 action、完整指标、
+risk-coverage、gates、contrasts、paired bootstrap、82,944/9 grid selector 和 12 位 canonical
+parameter serialization。
+
+`participation_probability_study.py` 只允许 manifest、amendment、train、calibration-fit、
+selection 的 exact path/hash；final、schema-v4 和其他路径在任何 filesystem probe 前失败。
+本阶段 tracked 数据只用于 loader/hash/schema structure 测试，没有送入完整 optimizer 或
+candidate loop。`participation_probability_final_study.py` 的 parameter hash 仍为 unpinned，
+因此固定返回 `probability_final_study:parameter_unpinned` 后停止，不访问 final。
+
+Tiny in-memory unit 覆盖 stable math、CV fold normalization、calibrator、八条件、metric
+ties/N-A、risk-coverage、grid、bootstrap 和 parameter reload。该测试证明的是实现契约，
+不是 calibration evidence。Selected L2、coefficients、calibrator values、selection 八条件、
+六 contrasts、gates、parameter hash 和 result artifact 均尚不存在；不得在本节写成结果。

@@ -153,6 +153,17 @@ tracked synthetic candidate window
        C0/C1/C4 resolution + 82,944 C7 and 9-pair C4 grid decomposition
        risk-coverage/bootstrap/tie rules + two-commit parameter protocol
        exact development allowlist; no model execution or final access
+  -> participation_probability.py
+       exact 75-feature extractor + immutable probability/model contracts
+       stable logistic/softmax fitting + calibration + metrics/actions/bootstrap
+       canonical extended parameter serialization and reload/recompute helpers
+  -> participation_probability_study.py
+       verify manifest/amendment/development partition hashes before decoding
+       allowlisted train/calibration-fit/selection only; C0-C7 orchestration
+       no import-time or implementation-step tracked fitting/selection
+  -> participation_probability_final_study.py
+       AUTHORITATIVE_PARAMETER_HASH remains unpinned
+       fixed parameter_unpinned failure before any final filesystem probe
 ```
 
 This is an offline-only research lane. `runtime.py` does not import it, and it
@@ -182,6 +193,9 @@ returns `schema:probability_final_unopened`; probability/model output count is z
 The separate Phase-10B amendment must now be committed before implementation and
 hash-verified before training. It changes no Phase-10A bytes and still produces
 zero probability/model output.
+The implementation owners now exist and are covered by tiny in-memory tests, but
+the tracked CV/calibration/selection workflow has not run and no parameter or
+selection artifact exists.
 
 ## 4. Search graph and trust boundary
 
@@ -225,6 +239,9 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Participation probability benchmark freeze | `participation_probability_fixture.py` | four tracked schema-v5 partitions plus hash-pinned manifest; no model output |
 | Participation probability Phase-10A record | task-local `phase-10a-probability-benchmark-freeze.md` | hashes, isolation audit, zero-output boundary and next-phase gate |
 | Participation Phase-10B protocol amendment | `participation_probability_phase10b_protocol.json` + task-local amendment record | exact pre-model implementation and no-final-access contract |
+| Participation probability core | `participation_probability.py` | none; pure typed numerics/contracts only |
+| Participation Phase-10B development study | `participation_probability_study.py` | read-only allowlisted manifest/amendment/train/calibration-fit/selection |
+| Participation Phase-10C gate | `participation_probability_final_study.py` | none while parameter hash is unpinned; final path remains unopened |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |

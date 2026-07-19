@@ -84,6 +84,9 @@ qq-hermes/
 │   ├── participation_role_robustness_study.py # train/calibration-only six-condition selection
 │   ├── participation_final_study.py # read-only hash-gated schema-v4 final evaluator
 │   ├── participation_probability_fixture.py # frozen four-partition schema-v5 generator/check
+│   ├── participation_probability.py # pure probability contracts/numerics/metrics/actions
+│   ├── participation_probability_study.py # Phase-10B allowlisted development orchestration
+│   ├── participation_probability_final_study.py # parameter-unpinned Phase-10C gate
 │   ├── prompt_envelope.py            # typed provider-neutral prompt/message IR
 │   ├── prompt_service.py             # legacy/envelope/social_v2 prompt compiler
 │   ├── prompt_rollout.py             # immutable rollout policy/stage/sticky assignment
@@ -732,6 +735,16 @@ population-std normalization、C0/C1/C4 解释、82,944 个 C7 grid 组合、9 �
 floor 对、risk-coverage/空值/tie/bootstrap 细节、parameter 两提交协议，以及只允许
 manifest/amendment/train/calibration-fit/selection 的 no-final-access 路径策略。本 amendment
 不实现或运行模型，当前 probability outputs 和 model artifacts 仍为零。
+
+Phase-10B implementation-commit 代码现已分成三个纯离线 owner：
+`participation_probability.py` 负责 exact 75 features、immutable contracts、stable
+multinomial/binary optimizer、normalization/calibration、C0-C7 action、metrics、grid、
+bootstrap 和 canonical parameter serialization；`participation_probability_study.py`
+负责 manifest/amendment hash 和只含 train/calibration-fit/selection 的 exact allowlist；
+`participation_probability_final_study.py` 在 parameter hash 尚未由第二提交固定前只返回
+`probability_final_study:parameter_unpinned`，并在 final filesystem access 前停止。
+当前只运行 tiny in-memory unit 与 tracked loader/hash/structure 测试；tracked selection、
+parameter artifact、selection result 均尚未生成。
 
 当前 fixture 包含 43 个虚构多人窗口，比较 Always Silent、Always Speak、
 冻结的 current heuristic 和 A0–A4。输出只有 aggregate precision/recall/F0.5、
