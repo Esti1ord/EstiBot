@@ -21,12 +21,11 @@ any legacy/revised full condition, and does not change runtime participation.
 - Existing schema-v1/v2/v3 fixtures, manifests, policy coefficients and default
   behavior remain unchanged.
 - Runtime deployment point: none.
-- Phase-09A commit: not yet available; the parent session will create the freeze
-  commit after independent verification.
+- Phase-09A freeze commit:
+  `5539684c9ebe38eb6271d10458bb89c49020cd46`.
 
-Rollback before that commit is to remove the new schema-v4 generator, fixture,
-manifest, tests and this record, then restore the documentation/schema additions
-to the pre-phase baseline. No runtime or stored state requires rollback.
+Rollback is to revert the freeze commit or restore the verified pre-phase Git
+bundle. No runtime or stored state requires rollback.
 
 ## Experimental design
 
