@@ -24,6 +24,7 @@
     ".trellis/tasks/07-20-human-participation-construct-annotation/prd.md",
     ".trellis/tasks/07-20-human-participation-construct-annotation/research/phase-12a-human-annotation-protocol-design.md",
     ".trellis/tasks/07-20-human-participation-construct-annotation/research/phase-12b-offline-annotation-tooling-implementation.md",
+    ".trellis/tasks/07-20-human-participation-construct-annotation/research/phase-12c-mechanical-rehearsal-protocol.md",
     ".trellis/tasks/archive/2026-07/07-19-participation-risk-construct-observability/research/phase-11h-completion-audit.md",
     ".trellis/tasks/archive/2026-07/07-19-participation-risk-construct-observability/research/phase-11-paper-innovation-candidate.md",
     "docs/calibrated-group-chat-participation-research-protocol.md",
@@ -48,6 +49,9 @@
     "phase12b_mechanical_tests_only": true,
     "phase12b_tracked_human_result_artifact": false,
     "phase12b_human_study_cli_authorized": false,
-    "phase12b_implementation_commit": "1d0d023ddd52b9b5b4c35b8210f10ac0e3d3fe4e"
+    "phase12b_implementation_commit": "1d0d023ddd52b9b5b4c35b8210f10ac0e3d3fe4e",
+    "phase12c_rehearsal_protocol_commit": null,
+    "phase12c_rehearsal_executed": false,
+    "phase12c_human_evidence_available": false
   }
 }
