@@ -127,7 +127,10 @@ versioned previous tracked artifact/config contract.
   fails before snapshot construction. The final-study owner verifies both
   schema-v4 hashes before parsing and owns the later six-condition blind open;
   its success path must not run until the Phase-09B implementation and calibration
-  evidence are committed.
+  evidence are committed. After the recorded Phase-09C first open, the exact
+  aggregate result may be reproduced read-only for regression, but the opened
+  artifact cannot select or justify changes to policy, thresholds, labels,
+  assignments, gates, fixtures or evaluator decision logic.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.

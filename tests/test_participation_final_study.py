@@ -2,12 +2,17 @@ import copy
 import hashlib
 import inspect
 import json
+from pathlib import Path
 
 import pytest
 
 from qq_hermes_bridge import participation
 from qq_hermes_bridge import participation_final_fixture
 from qq_hermes_bridge import participation_final_study as final_study
+
+
+FINAL_DATASET = Path(__file__).parent / "fixtures" / "participation_role_robustness_final.json"
+FINAL_MANIFEST = Path(__file__).parent / "fixtures" / "participation_role_robustness_final_manifest.json"
 
 
 def _turn(speaker, text, at):
@@ -257,3 +262,35 @@ def test_final_study_has_no_runtime_model_network_or_storage_dependencies():
         "import subprocess", "os.getenv", "import search", "import model",
     )
     assert not any(item in source for item in forbidden)
+
+
+def test_opened_final_aggregate_result_is_exactly_reproducible_read_only():
+    result = final_study.evaluate_files(FINAL_DATASET, FINAL_MANIFEST)
+    canonical = json.dumps(
+        result, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+    ).encode("utf-8")
+
+    assert hashlib.sha256(canonical).hexdigest() == (
+        "42d48d2a14a0fb6e468ec5102957c7f1187a4a96d27d84826519bc608a1a9991"
+    )
+    assert result["failures"] == []
+    assert result["case_count"] == 180
+    assert result["gate"]["passed"] is True
+    assert len(result["gate"]["checks"]) == 13
+    assert all(result["gate"]["checks"].values())
+    assert result["metrics"]["revised_full"] == {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f0_5": 1.0,
+        "coverage": 0.3333,
+        "high_risk_false_speak_rate": 0.0,
+        "ambiguous_abstention_rate": 1.0,
+        "useful_opportunity_miss_rate": 0.0,
+        "confusion": {"tp": 60, "fp": 0, "tn": 60, "fn": 0},
+    }
+    assert result["factor_patterns"] == {
+        "rejection": {"total": 20, "matched": 20, "rate": 1.0},
+        "observer": {"total": 40, "matched": 40, "rate": 1.0},
+    }
+    assert result["external_calls"] == 0
+    assert result["probability_calibration_available"] is False

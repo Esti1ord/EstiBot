@@ -157,7 +157,11 @@ final fixture before revised-role development. Only its A4 control eligibility
 was checked; role-conditioned, rejection-only and full conditions remain unopened.
 Phase-09B then selected the revised resolver using only the old train/calibration
 prefix. Its final evaluator is implemented and hash-gated, but no schema-v4
-success-path evaluation has occurred.
+success-path evaluation had occurred at that boundary. Phase-09C subsequently
+performed the one committed blind open: all 13 gates passed, rejection and
+observer patterns matched `20/20` and `40/40`, and revised full reached exact
+precision/recall `1.0/1.0`. The final bytes and decision path are now immutable;
+only aggregate read-only verification is permitted.
 
 ## 4. Search graph and trust boundary
 
@@ -197,6 +201,7 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Participation untouched final freeze | `participation_final_fixture.py` | tracked schema-v4 final fixture/manifest; A4-only authoring check |
 | Participation role-robustness calibration | `participation_role_robustness_study.py` | tracked Phase-09B manifest; schema-v3 train/calibration aggregates only |
 | Participation untouched final evaluator | `participation_final_study.py` | read-only schema-v4 fixture/manifest after commit gate; aggregate output only |
+| Participation final result record | task-local `phase-09c-untouched-final-evaluation.md` | canonical aggregate hash, synthetic metrics and immutable opened-state evidence |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |

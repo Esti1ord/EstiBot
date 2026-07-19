@@ -354,7 +354,10 @@ CLI:
 - The schema-v4 manifest freezes the six Phase-09 conditions, four required
   contrasts, group/session assignments, family/label counts, paired group/session
   bootstrap settings, Phase-09B calibration gates and Phase-09C final gates.
-  Final-fixture output is aggregate-only and the tracked bytes remain unopened.
+  Final-fixture output is aggregate-only. The tracked bytes remain immutable:
+  they stay unopened through Phase-09B, and after the committed Phase-09C first
+  open they may be used only for read-only reproduction of the recorded aggregate
+  result, never for policy, threshold, label, gate, assignment or fixture repair.
 - `participation_role_robustness_study.py` pins the Phase-08 schema-v3 dataset
   hash and a separate 180-assignment calibration manifest. It byte-scans and
   decodes exactly train plus calibration, stopping before the first held-out
@@ -367,8 +370,11 @@ CLI:
   It verifies exact manifest and dataset hashes before parsing or decisions,
   validates all frozen conditions, contrasts, gates, assignments and bootstrap
   settings, and reports aggregate family/factor/parity metrics plus paired group/
-  session intervals. Before the Phase-09B commit, tests may exercise only fixed
-  pre-decision hash failures and internal synthetic units, never tracked success.
+  session intervals. Before the Phase-09B commit and the recorded Phase-09C first
+  open, tests may exercise only fixed pre-decision hash failures and internal
+  synthetic units, never tracked success. After the first open, a regression test
+  may reproduce the exact tracked result read-only and pin its canonical aggregate
+  hash; no output from that reproduction may select a repair.
 - `participation_expanded_study.py` is the sole blind-open owner for the frozen
   schema-v3 challenge. Before any decision it verifies the exact dataset and
   manifest hashes, then holds threshold `16`, four-condition/five-contrast order,
@@ -508,9 +514,11 @@ CLI:
   metrics and gates, helper/companion/banter recall, rejection pattern, legacy
   parity, aggregate-only output and forbidden dependencies.
 - `tests/test_participation_final_study.py` must freeze final hashes/contracts,
-  prove bad hashes fail before decisions, exercise condition/gate helpers only on
-  internal synthetic units, avoid reading tracked schema-v4 bytes, and forbid
-  runtime/model/network/storage dependencies.
+  prove bad hashes fail before decisions, exercise condition/gate helpers on
+  internal synthetic units before the first open, and after Phase-09C pin the
+  read-only tracked result's canonical aggregate hash and final gates. It must
+  forbid runtime/model/network/storage dependencies and must never mutate or
+  select changes from the opened artifact.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

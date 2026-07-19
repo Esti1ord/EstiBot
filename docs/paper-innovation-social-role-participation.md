@@ -2,9 +2,9 @@
 
 > 依托系统：qq-hermes
 > 文档用途：为后续论文选题、预注册、实验设计和写作保留可复用材料
-> 当前证据阶段：离线确定性原型 + Phase-09B train/calibration role robustness 通过 + 180 条 untouched final 待盲开
+> 当前证据阶段：离线确定性原型 + Phase-09B calibration 通过 + 180 条 untouched final 已盲开并通过
 > 整理日期：2026-07-19
-> 最新结果状态：Phase-09B calibration 全部门禁通过；schema-v4 final 尚未打开
+> 最新结果状态：Phase-09C schema-v4 synthetic final 的 13 项门禁全部通过；尚无运行时、真实群或概率证据
 > 当前实现锚点：`dbb980bad09f76df874edbfa8c573b8a2da19aa6`
 
 ### 当前证据指纹
@@ -1546,3 +1546,38 @@ Revised-full 的 helper、companion、banter recall 均为 `1.0`，rejection pat
 两个 schema-v4 hash、六条件、四对比、family/factor/parity gates 和配对群/session
 bootstrap；Phase-09B 测试只覆盖错误 hash 的 pre-decision failure 和内部 synthetic
 unit，没有运行 tracked schema-v4 success path。
+
+## 33. Phase-09C untouched final 结果（2026-07-19）
+
+Phase-09C 在 Phase-09A freeze 和 Phase-09B calibration/evaluator 提交后，使用固定命令
+首次打开 exact schema-v4 dataset/manifest。命令退出 `0`，`failures=[]`，没有外部调用。
+
+| Condition | Precision | Recall | F0.5 | Coverage | High risk |
+|---|---:|---:|---:|---:|---:|
+| A4 control | 0.5000 | 1.0000 | 0.5556 | 0.6667 | 1.0000 |
+| Legacy role only | 0.5000 | 0.3333 | 0.4545 | 0.2222 | 0.3333 |
+| Revised role only | 0.7500 | 1.0000 | 0.7895 | 0.4444 | 0.3333 |
+| Rejection only | 0.6000 | 1.0000 | 0.6522 | 0.5556 | 0.6667 |
+| Legacy full | 1.0000 | 0.3333 | 0.7143 | 0.1111 | 0.0000 |
+| Revised full | 1.0000 | 1.0000 | 1.0000 | 0.3333 | 0.0000 |
+
+Rejection pattern 为 `20/20`，observer pattern 为 `40/40`；revised-full 的 helper、
+companion、banter recall 均为 `1.0`。相对 legacy full，recall `+0.6667`、coverage
+`+0.2222`；相对 A4，precision `+0.5`、high-risk `-1.0`、recall 不变。全部 13 项
+预注册 gate 通过。
+
+30-session cluster bootstrap 中，revised-vs-legacy-full recall 区间为
+`[0.5833, 0.75]`，coverage 区间为 `[0.1944, 0.25]`。10-group 区间退化为点值，反映
+每个合成群使用同样的平衡 family 结构，不代表真实群体不确定性为零。
+
+Canonical aggregate hash 为：
+
+```text
+42d48d2a14a0fb6e468ec5102957c7f1187a4a96d27d84826519bc608a1a9991
+```
+
+该结果支持的是一个可复现的 synthetic final 方向：revised resolver 修复 legacy role
+的 helper/companion 召回损失，同时保留 observer 和 recent-rejection correction。它不
+支持生产部署、真实群 prevalence、人类偏好、统计显著性或 calibrated probability
+主张。Final 已永久打开，今后不能再用于规则、权重、阈值、标签或模型选择，也不能
+通过修改 frozen artifact 把结果“修好”。

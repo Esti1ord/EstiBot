@@ -670,6 +670,25 @@ banter recall 均为 `1.0`，rejection pattern 为 `15/15`；全部预注册 adv
 通过。Phase-08 held-out 与 schema-v4 final 均未处理。Final evaluator 代码已冻结，但成功
 路径仍须等待 Phase-09B 提交后由 Phase-09C 单次盲开。
 
+Phase-09C 已在提交链完成后首次盲开 exact schema-v4 bytes，命令退出 `0`。180 条
+untouched-final 合成案例上，revised full 的 precision/recall/F0.5/coverage/high-risk 为
+`1.0/1.0/1.0/0.3333/0.0`；rejection 和 observer pattern 分别为 `20/20` 与 `40/40`，
+helper、companion、banter recall 均为 `1.0`。相对 legacy full，revised full 的 recall
+提升 `+0.6667`、coverage 提升 `+0.2222`，precision 和 high-risk 不变。相对 A4，
+precision 提升 `+0.5`、high-risk 降低 `-1.0`，recall 持平 `1.0`。13 项 final gate
+全部通过，canonical aggregate hash 为：
+
+```text
+42d48d2a14a0fb6e468ec5102957c7f1187a4a96d27d84826519bc608a1a9991
+```
+
+30-session bootstrap 中，revised-vs-legacy-full recall 区间为 `[0.5833, 0.75]`，
+coverage 区间为 `[0.1944, 0.25]`；10-group 区间因每个合成群的平衡效应相同而退化为
+点值。该结果只证明 frozen synthetic artifact 上的可复现方向，不是生产运行时、真实
+群聊 prevalence、概率校准、统计显著性或人类偏好证据。Final test 已永久打开，之后
+只能做只读复现，不能修改 fixture、manifest、policy、resolver、threshold、gate、
+assignment 或 evaluator decision logic。
+
 当前 fixture 包含 43 个虚构多人窗口，比较 Always Silent、Always Speak、
 冻结的 current heuristic 和 A0–A4。输出只有 aggregate precision/recall/F0.5、
 高风险误发、ambiguous abstention、coverage、动作/对象准确率、失败类型和延迟

@@ -66,6 +66,13 @@
   banter recall `1.0/1.0/1.0`, high-risk false speak `0.0`, coverage `0.3889`,
   and rejection pattern `15/15`; every frozen advancement gate passed. The old
   held-out split and schema-v4 final test remain unopened by this phase.
+- Phase-09C then performed the single committed blind open. Revised full reached
+  precision/recall/F0.5 `1.0/1.0/1.0`, helper/companion/banter recall `1.0`,
+  rejection/observer patterns `20/20` and `40/40`, and all 13 gates passed. The
+  canonical aggregate hash is
+  `42d48d2a14a0fb6e468ec5102957c7f1187a4a96d27d84826519bc608a1a9991`.
+  This is synthetic final evidence only, not runtime, real-group, probability or
+  human-preference evidence. The opened final artifact is now read-only forever.
 - Detailed implementation records live as separate documents under the active
   Trellis research task. The runtime currently does not import this research
   lane, and no real-message capture or challenger sending is enabled.
