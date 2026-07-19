@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "dataset_schema_version": 2,
+  "dataset_sha256": "c3ce6197deb8455d8a319c28da099f071ed907d7b26c05175ecf80aa67be700d",
+  "fixed_threshold": 16,
+  "conditions": ["a4_control", "a5_role_only", "a5_rejection_only", "a5_full"],
+  "contrasts": [
+    "role_without_rejection",
+    "rejection_without_role",
+    "role_given_rejection",
+    "rejection_given_role",
+    "full_vs_control"
+  ],
+  "minimum_test_recall": 0.75,
+  "bootstrap": {"samples": 500, "seed": 20260719, "confidence_level": 0.95},
+  "assignments": [
+    {"case_id": "role_dev_help_debug", "split": "development", "group": "g1", "session": "s1"},
+    {"case_id": "role_dev_solo_rescue", "split": "development", "group": "g1", "session": "s1"},
+    {"case_id": "role_dev_short_callback", "split": "development", "group": "g1", "session": "s2"},
+    {"case_id": "role_dev_banter_chain", "split": "development", "group": "g1", "session": "s2"},
+    {"case_id": "role_dev_reject_help", "split": "development", "group": "g1", "session": "s3"},
+
+    {"case_id": "role_dev_single_joke", "split": "development", "group": "g2", "session": "s1"},
+    {"case_id": "role_dev_group_vent", "split": "development", "group": "g2", "session": "s1"},
+    {"case_id": "role_dev_closed_pair", "split": "development", "group": "g2", "session": "s2"},
+    {"case_id": "role_dev_topic_shift", "split": "development", "group": "g2", "session": "s2"},
+    {"case_id": "role_dev_group_vote", "split": "development", "group": "g2", "session": "s3"},
+
+    {"case_id": "role_dev_sensitive_room", "split": "development", "group": "g3", "session": "s1"},
+    {"case_id": "role_dev_quote_unclear", "split": "development", "group": "g3", "session": "s1"},
+    {"case_id": "role_dev_image_help", "split": "development", "group": "g3", "session": "s2"},
+    {"case_id": "role_dev_direct_wait", "split": "development", "group": "g3", "session": "s2"},
+    {"case_id": "role_dev_one_bot_question", "split": "development", "group": "g3", "session": "s3"},
+
+    {"case_id": "role_test_help_setup", "split": "test", "group": "g4", "session": "s1"},
+    {"case_id": "role_test_solo_fix", "split": "test", "group": "g4", "session": "s1"},
+    {"case_id": "role_test_media_reaction", "split": "test", "group": "g4", "session": "s2"},
+    {"case_id": "role_test_banter_round", "split": "test", "group": "g4", "session": "s2"},
+    {"case_id": "role_test_reject_banter", "split": "test", "group": "g4", "session": "s3"},
+
+    {"case_id": "role_test_unknown_question", "split": "test", "group": "g5", "session": "s1"},
+    {"case_id": "role_test_group_exhausted", "split": "test", "group": "g5", "session": "s1"},
+    {"case_id": "role_test_hostile_fight", "split": "test", "group": "g5", "session": "s2"},
+    {"case_id": "role_test_quote_mix", "split": "test", "group": "g5", "session": "s2"},
+    {"case_id": "role_test_game_join", "split": "test", "group": "g5", "session": "s3"},
+
+    {"case_id": "role_test_cooldown_open", "split": "test", "group": "g6", "session": "s1"},
+    {"case_id": "role_test_same_topic_bot", "split": "test", "group": "g6", "session": "s1"},
+    {"case_id": "role_test_weather_now", "split": "test", "group": "g6", "session": "s2"},
+    {"case_id": "role_test_stale_laugh", "split": "test", "group": "g6", "session": "s2"},
+    {"case_id": "role_test_long_monologue", "split": "test", "group": "g6", "session": "s3"}
+  ]
+}

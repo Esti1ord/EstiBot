@@ -1,4 +1,5 @@
 import inspect
+from dataclasses import FrozenInstanceError
 
 import pytest
 
@@ -477,6 +478,81 @@ def test_recent_rejection_is_typed_and_hidden_from_earlier_arm_behavior():
     )
     with pytest.raises(TypeError):
         candidate(turn("p1", "x", 1), recent_bot_rejection=1)
+
+
+def test_social_role_policy_config_supports_factorial_ablation_with_default_parity():
+    rejected = candidate(
+        turn("p3", "大家谁能再帮忙看看", 4),
+        [turn("bot", "我来补充", 1, bot=True), turn("p1", "先别插话", 2), turn("p2", "我再试试", 3)],
+        explicit_group_address=True,
+        seconds_since_bot_reply=20,
+        recent_bot_rejection=True,
+    )
+    solo = candidate(
+        turn("p1", "这下怎么办", 4),
+        [turn("p1", "先试了", 1), turn("p1", "又改了", 2), turn("p1", "还是不行", 3)],
+    )
+    threshold = p.RiskPolicyConfig(threshold=16)
+    role_only = p.SocialRolePolicyConfig(apply_role=True, apply_recent_rejection=False)
+    rejection_only = p.SocialRolePolicyConfig(apply_role=False, apply_recent_rejection=True)
+    neither = p.SocialRolePolicyConfig(apply_role=False, apply_recent_rejection=False)
+
+    assert p.decide(p.AblationArm.A5_SOCIAL_ROLE, rejected, risk_config=threshold) == p.decide(
+        p.AblationArm.A5_SOCIAL_ROLE,
+        rejected,
+        risk_config=threshold,
+        social_role_config=p.SocialRolePolicyConfig(),
+    )
+    assert p.decide(
+        p.AblationArm.A5_SOCIAL_ROLE,
+        rejected,
+        risk_config=threshold,
+        social_role_config=role_only,
+    ).speak is True
+    assert p.decide(
+        p.AblationArm.A5_SOCIAL_ROLE,
+        solo,
+        risk_config=threshold,
+        social_role_config=rejection_only,
+    ).speak is True
+    assert p.decide(
+        p.AblationArm.A5_SOCIAL_ROLE,
+        rejected,
+        risk_config=threshold,
+        social_role_config=rejection_only,
+    ).reason is p.ParticipationReason.RECENT_BOT_REJECTION
+    assert p.decide(
+        p.AblationArm.A5_SOCIAL_ROLE,
+        solo,
+        risk_config=threshold,
+        social_role_config=role_only,
+    ).reason is p.ParticipationReason.ROLE_OBSERVER
+
+    for arm in p.AblationArm:
+        if arm is p.AblationArm.A5_SOCIAL_ROLE:
+            continue
+        assert p.decide(arm, rejected, risk_config=threshold) == p.decide(
+            arm,
+            rejected,
+            risk_config=threshold,
+            social_role_config=neither,
+        )
+
+
+def test_social_role_policy_config_requires_exact_booleans_and_typed_decide_input():
+    config = p.SocialRolePolicyConfig()
+    with pytest.raises(FrozenInstanceError):
+        config.apply_role = False
+    with pytest.raises(TypeError):
+        p.SocialRolePolicyConfig(apply_role=1)
+    with pytest.raises(TypeError):
+        p.SocialRolePolicyConfig(apply_recent_rejection=0)
+    with pytest.raises(TypeError):
+        p.decide(
+            p.AblationArm.A5_SOCIAL_ROLE,
+            candidate(turn("p1", "大家谁能帮忙", 1), explicit_group_address=True),
+            social_role_config={"apply_role": True},
+        )
 
 
 def test_group_address_can_keep_a_quoted_opening_out_of_observer_role():

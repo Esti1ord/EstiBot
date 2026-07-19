@@ -117,6 +117,9 @@ tracked synthetic candidate window
        frozen threshold 16, development/test group isolation
   -> participation_role_study.py
        paired A4/A5 metrics and clustered delta intervals
+  -> participation_factorial_study.py
+       A4 control + role-only + rejection-only + full A5
+       five conditional contrasts and clustered attribution intervals
 ```
 
 This is an offline-only research lane. `runtime.py` does not import it, and it
@@ -158,6 +161,7 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Participation synthetic evaluator | `participation_eval.py` | tracked synthetic fixture only |
 | Participation split/threshold study | `participation_study.py` | tracked hash-pinned manifest only |
 | Participation social-role study | `participation_role_study.py` | tracked schema-v2 fixture/manifest only |
+| Participation factorial attribution | `participation_factorial_study.py` | tracked schema-v2 fixture/factorial manifest only |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |

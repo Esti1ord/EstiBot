@@ -537,6 +537,16 @@ class RiskPolicyConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class SocialRolePolicyConfig:
+    apply_role: bool = True
+    apply_recent_rejection: bool = True
+
+    def __post_init__(self) -> None:
+        for name in ("apply_role", "apply_recent_rejection"):
+            _require_bool(getattr(self, name), name)
+
+
+@dataclass(frozen=True, slots=True)
 class ParticipationDecision:
     arm: AblationArm
     speak: bool
@@ -967,6 +977,7 @@ def _risk_sensitive_decision(
     arm: AblationArm,
     snapshot: ParticipationSnapshot,
     config: RiskPolicyConfig,
+    social_role_config: SocialRolePolicyConfig,
 ) -> ParticipationDecision:
     helpful = 0.0
     interruption = 0.0
@@ -1075,18 +1086,22 @@ def _risk_sensitive_decision(
     if arm is AblationArm.A5_SOCIAL_ROLE:
         role = snapshot.social_role.role
         if hard_reason is None:
-            if snapshot.agent.recent_bot_rejection:
+            if (
+                social_role_config.apply_recent_rejection
+                and snapshot.agent.recent_bot_rejection
+            ):
                 hard_reason = ParticipationReason.RECENT_BOT_REJECTION
-            elif role is SocialRole.OBSERVER:
-                hard_reason = ParticipationReason.ROLE_OBSERVER
-            elif role is SocialRole.HELPER:
-                helpful += 8.0
-            elif role is SocialRole.BANTER_PEER:
-                helpful += 16.0
-            elif role is SocialRole.COMPANION:
-                helpful += 18.0
-            else:
-                ambiguity += 10.0
+            elif social_role_config.apply_role:
+                if role is SocialRole.OBSERVER:
+                    hard_reason = ParticipationReason.ROLE_OBSERVER
+                elif role is SocialRole.HELPER:
+                    helpful += 8.0
+                elif role is SocialRole.BANTER_PEER:
+                    helpful += 16.0
+                elif role is SocialRole.COMPANION:
+                    helpful += 18.0
+                else:
+                    ambiguity += 10.0
 
     utility = helpful - interruption - ambiguity - cost
     if hard_reason is not None:
@@ -1130,6 +1145,7 @@ def decide(
     snapshot: ParticipationSnapshot | None = None,
     heuristic_config: FrozenHeuristicConfig = FrozenHeuristicConfig(),
     risk_config: RiskPolicyConfig = RiskPolicyConfig(),
+    social_role_config: SocialRolePolicyConfig = SocialRolePolicyConfig(),
 ) -> ParticipationDecision:
     """Evaluate one named baseline/ablation arm without side effects."""
     _require_enum(arm, AblationArm, "ablation arm")
@@ -1143,13 +1159,15 @@ def decide(
         raise TypeError("heuristic config must be typed")
     if type(risk_config) is not RiskPolicyConfig:
         raise TypeError("risk config must be typed")
+    if type(social_role_config) is not SocialRolePolicyConfig:
+        raise TypeError("social role config must be typed")
     if arm in {
         AblationArm.B0_ALWAYS_SILENT,
         AblationArm.B1_ALWAYS_SPEAK,
         AblationArm.B2_CURRENT_HEURISTIC,
     }:
         return _baseline_decision(arm, value, snapshot, heuristic_config)
-    return _risk_sensitive_decision(arm, snapshot, risk_config)
+    return _risk_sensitive_decision(arm, snapshot, risk_config, social_role_config)
 
 
 def decision_diagnostics(value: ParticipationDecision) -> dict[str, object]:

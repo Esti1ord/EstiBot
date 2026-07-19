@@ -1,0 +1,6 @@
+{"file": ".trellis/spec/backend/index.md", "reason": "Backend pre-development and quality checklist"}
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Offline participation module ownership and runtime separation"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Authoritative participation schemas, metrics, privacy, bootstrap, and tests"}
+{"file": ".trellis/tasks/archive/2026-07/07-15-participation-independent-challenge/research/phase-06-independent-social-role-challenge.md", "reason": "Frozen A5 implementation, evidence, limitations, and rollback"}
+{"file": "docs/paper-innovation-social-role-participation.md", "reason": "Declared need to split role-only and rejection-only contributions"}
+{"file": "docs/codegraph.md", "reason": "Canonical offline participation research topology"}

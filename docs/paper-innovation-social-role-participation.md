@@ -984,10 +984,13 @@ Participation → Social Action → Language 的分层方法，是否比 LLM 直
 | `qq_hermes_bridge/participation_eval.py` | Schema-v1/v2 聚合评估 |
 | `qq_hermes_bridge/participation_study.py` | 阈值校准、留出测试和聚类区间 |
 | `qq_hermes_bridge/participation_role_study.py` | 固定阈值 A4/A5 角色研究 |
+| `qq_hermes_bridge/participation_factorial_study.py` | role × recent-rejection 2×2 因子归因 |
 | `tests/fixtures/participation_social_role_challenge.json` | 30 条 Schema-v2 合成挑战 |
 | `tests/fixtures/participation_social_role_assignments.json` | 哈希固定的群/session 划分 |
+| `tests/fixtures/participation_social_role_factorial_assignments.json` | 固定四条件和五对比的因子 manifest |
 | `tests/test_participation_module.py` | A5 角色和门禁测试 |
 | `tests/test_participation_role_study.py` | 配对指标、泄漏、隐私和 bootstrap 测试 |
+| `tests/test_participation_factorial_study.py` | 因子归因、parity、聚类区间和隐私测试 |
 | `docs/codegraph.md` | 离线参与研究拓扑 |
 | `docs/main-delta-31cc126-to-3025017.md` | 当前改进和指标审计 |
 | Phase-06 Trellis 研究记录 | 实施决策、结果、限制和回滚点 |
@@ -1007,7 +1010,7 @@ Participation → Social Action → Language 的分层方法，是否比 LLM 直
 因此，后续论文路线的关键不是继续堆叠规则，而是：
 
 1. 用独立编写和多人标注扩大证据；
-2. 拆分角色与拒绝信号的贡献；
+2. 在更大的独立挑战中复验已经拆分出的角色与拒绝贡献；
 3. 将确定性效用升级为可校准概率控制器；
 4. 进行未见群、跨模型和 shadow 验证；
 5. 在系统文献检索后谨慎确定创新声明。
@@ -1015,3 +1018,51 @@ Participation → Social Action → Language 的分层方法，是否比 LLM 直
 只要这些步骤完成，这一研究可以从“工程上更会看场合的机器人”上升为一个清晰的
 学术问题：多人群聊 Agent 如何知道什么时候应该加入、以什么角色加入，以及什么时候
 应把沉默当作最合适的行动。
+
+## 28. Phase-07 因子归因更新（2026-07-19）
+
+为解决“当前 A5 同时加入社会角色和近期拒绝，无法判断增益来源”的内部有效性问题，
+研究新增了固定阈值 2×2 因子设计：
+
+| 条件 | 社会角色 | 近期拒绝 |
+|---|---:|---:|
+| `a4_control` | 关闭 | 关闭 |
+| `a5_role_only` | 开启 | 关闭 |
+| `a5_rejection_only` | 关闭 | 开启 |
+| `a5_full` | 开启 | 开启 |
+
+现有 A5 默认行为保持为 full；A0-A4 忽略因子配置。研究仍使用同一哈希固定的 30 条
+Schema-v2 合成挑战、同一 development/test 群和 session 划分、同一阈值 `16`，不
+重新选择阈值。
+
+### 28.1 开发集归因
+
+- A4 有两个 false speak；
+- role-only 修正其中一个，precision 从 `0.7143` 提升到 `0.8333`；
+- rejection-only 修正另一个，precision 同样提升到 `0.8333`；
+- full 同时修正两个，precision 达到 `1.0`；
+- 四个条件 recall 均为 `1.0`。
+
+开发集说明两项因素能够针对不同失败类型发挥作用。
+
+### 28.2 留出集归因
+
+- A4 precision/recall 为 `0.8333/1.0`；
+- role-only 为 `1.0/1.0`，并复现 full 的唯一一次 `speak -> silence` 修正；
+- rejection-only 与 A4 完全相同，没有产生边际决策变化；
+- full 与 role-only 完全相同；
+- full 相对 control 的 precision 差值为 `+0.1667`，高风险误发差值为 `-0.1667`。
+
+因此，当前留出提升应归因于社会角色因素，而不能归因于近期拒绝因素。虽然留出集
+包含一个 `recent_bot_rejection=true` 案例，但 A4 已经在该案例上沉默，所以它不是
+拒绝门禁的有效边际挑战。
+
+### 28.3 统计限制
+
+role-only/full 相对 control 的群聚类 precision 区间为 `[0.0, 0.3333]`，会话聚类
+区间为 `[0.0, 0.4]`，仍然包含零。rejection-only 的所有留出差值和区间均为零，
+这表示“当前夹具未观察到边际作用”，不表示拒绝信号在真实群聊中无效。
+
+该阶段解决了变量归因问题，但暴露出新的数据缺口：下一版独立挑战必须预注册并加入
+足够多的 rejection-discriminative 窗口，即 A4 会错误发言、且只有高精度近期拒绝
+信号能够合理阻断的案例。不能根据当前结果修改既有留出标签或案例。

@@ -31,6 +31,10 @@
   feature snapshots, frozen baselines and deterministic ablation arms.
 - `qq_hermes_bridge/participation_eval.py` — strict aggregate-only evaluator for
   the tracked synthetic participation fixture.
+- `qq_hermes_bridge/participation_role_study.py` — fixed-threshold paired A4/A5
+  role challenge.
+- `qq_hermes_bridge/participation_factorial_study.py` — fixed-threshold 2×2
+  attribution of social-role and recent-rejection factors.
 - Detailed implementation records live as separate documents under the active
   Trellis research task. The runtime currently does not import this research
   lane, and no real-message capture or challenger sending is enabled.

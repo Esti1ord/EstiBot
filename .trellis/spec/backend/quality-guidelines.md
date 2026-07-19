@@ -166,6 +166,7 @@ participation.decide(
     snapshot: ParticipationSnapshot | None = None,
     heuristic_config: FrozenHeuristicConfig = FrozenHeuristicConfig(),
     risk_config: RiskPolicyConfig = RiskPolicyConfig(),
+    social_role_config: SocialRolePolicyConfig = SocialRolePolicyConfig(),
 ) -> ParticipationDecision
 participation_eval.aggregate_binary_metrics(
     observations: Iterable[BinaryObservation],
@@ -177,6 +178,10 @@ participation_study.evaluate_files(
     manifest_path: str | Path,
 ) -> dict[str, object]
 participation_role_study.evaluate_files(
+    dataset_path: str | Path,
+    manifest_path: str | Path,
+) -> dict[str, object]
+participation_factorial_study.evaluate_files(
     dataset_path: str | Path,
     manifest_path: str | Path,
 ) -> dict[str, object]
@@ -195,6 +200,10 @@ CLI:
 ./venv/bin/python -m qq_hermes_bridge.participation_role_study \
   tests/fixtures/participation_social_role_challenge.json \
   tests/fixtures/participation_social_role_assignments.json
+
+./venv/bin/python -m qq_hermes_bridge.participation_factorial_study \
+  tests/fixtures/participation_social_role_challenge.json \
+  tests/fixtures/participation_social_role_factorial_assignments.json
 ```
 
 ### 3. Contracts
@@ -218,6 +227,11 @@ CLI:
 - `recent_bot_rejection` is a caller-owned schema-v2 boolean and an A5 hard gate.
   It is not inferred from arbitrary sentiment, does not affect schema v1 or A0–A4,
   and must not become a runtime signal before a separately approved owner exists.
+- `SocialRolePolicyConfig` is immutable and uses exact booleans for role and
+  recent-rejection treatment. Its default is the existing full A5 behavior.
+  A0–A4 ignore it. Disabling a factor is permitted only for declared offline
+  ablation; it must not create a second runtime policy or change schema-v1/v2
+  default outputs.
 - Baselines are B0 always silent, B1 always speak, and B2 the frozen canonical
   heat/opening heuristic adapter with explicit non-secret configuration.
 - `ParticipationDecision` uses component `score`/`penalty`/`utility` fields only.
@@ -263,6 +277,17 @@ CLI:
   assignments. A4 and A5 both use threshold `16`; the role study contains no
   threshold grid or selector. It reports paired aggregate deltas and deterministic
   group/session cluster-bootstrap delta intervals.
+- The factorial study reuses the exact schema-v2 role fixture and frozen split at
+  threshold `16`. Its separately pinned manifest declares, in order,
+  `a4_control`, `a5_role_only`, `a5_rejection_only`, and `a5_full`, plus the five
+  conditional contrasts. It reports per-condition metrics, transitions from
+  control, factor coverage, and group/session clustered intervals for every
+  contrast. These are descriptive attribution contrasts, not causal effects or
+  probability calibration.
+- The factorial full condition must match default A5 decision signatures and the
+  disabled-factor A5 condition must match A4 decision signatures. Both splits
+  must contain recent-rejection coverage and multiple role classes. Output is
+  aggregate-only and must state `probability_calibration_available=false`.
 - The A5 offline gate requires precision/recall non-inferiority, test recall at
   least `0.75`, no increase in high-risk false speak, and treatment coverage at
   least `0.2`. Coverage reduction caused only by corrected false speaks is not a
@@ -294,6 +319,9 @@ CLI:
 | Schema-v2 state omits or corrupts `recent_bot_rejection` | Fixed schema failure; no arm executes |
 | Role manifest changes threshold 16, condition order, hash, split, or cluster assignment | Fixed `role_study:<code>` failure |
 | A5 role challenge succeeds | Paired A4/A5 metrics, bounded clustered delta intervals, aggregate role counts, zero external calls |
+| Factorial manifest changes threshold, condition/contrast order, hash, split, or bootstrap contract | Fixed `factorial_study:<code>` failure |
+| Factorial split lacks role or recent-rejection coverage | Fixed content-safe factorial study failure |
+| Factorial study succeeds | Four condition metrics, five paired contrasts, transitions, clustered intervals, default/control parity, zero external calls |
 
 ### 5. Good/Base/Bad Cases
 
@@ -335,6 +363,11 @@ CLI:
   schema-v2 rejection requirements, disjoint semantic windows, fixed threshold,
   A4/A5 paired metrics, all five roles, held-out gate, deterministic clustered
   deltas, hash/assignment/leakage/privacy mutations, and forbidden imports.
+- `tests/test_participation_factorial_study.py` must cover all four conditions,
+  all five contrasts, exact A4/default-A5 parity, distinct development factor
+  corrections, held-out factor attribution, deterministic bounded clustered
+  intervals, factor coverage, hash/manifest/leakage/privacy mutations, and
+  forbidden imports/side effects.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

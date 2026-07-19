@@ -77,6 +77,7 @@ qq-hermes/
 │   ├── participation_eval.py         # schema-v1/v2 aggregate synthetic evaluator
 │   ├── participation_study.py        # calibration split / held-out / cluster-bootstrap study
 │   ├── participation_role_study.py   # fixed-threshold paired A4/A5 role evaluation
+│   ├── participation_factorial_study.py # role × rejection factorial attribution
 │   ├── prompt_envelope.py            # typed provider-neutral prompt/message IR
 │   ├── prompt_service.py             # legacy/envelope/social_v2 prompt compiler
 │   ├── prompt_rollout.py             # immutable rollout policy/stage/sticky assignment
@@ -398,9 +399,11 @@ A0–A5 typed feature snapshot、B0/B1/B2 和风险敏感消融策略；A5 在 A
 `participation_eval.py` 只读取版本化合成 fixture 并输出聚合指标；
 `participation_study.py` 再用哈希绑定的独立 manifest 固定 train/calibration/test
 群组与 session，只在 calibration split 选择 A4 阈值，并在 held-out test 上报告
-risk–coverage 与 group/session cluster bootstrap。当前 runtime 不导入或调用这些
-模块，因此它们不会采集真实群聊、改变主动发言、触发搜索/模型/QQ 请求或影响
-现有 prompt rollout。
+risk–coverage 与 group/session cluster bootstrap；`participation_role_study.py`
+固定阈值比较 A4/A5；`participation_factorial_study.py` 再把 A5 拆成 role-only、
+rejection-only 和 full 条件，报告五个预声明对比。当前 runtime 不导入或调用这些
+模块，因此它们不会采集真实群聊、改变主动发言、触发搜索/模型/QQ 请求或影响现有
+prompt rollout。
 
 ### 有界反馈学习
 
@@ -555,11 +558,21 @@ NapCat 将 OneBot v11 群事件 POST 到 bridge 的 `/onebot`。bridge 通过 On
   tests/fixtures/participation_social_role_assignments.json
 ```
 
+同一固定夹具的 role × recent-rejection 因子归因使用独立 manifest：
+
+```bash
+./venv/bin/python -m qq_hermes_bridge.participation_factorial_study \
+  tests/fixtures/participation_social_role_challenge.json \
+  tests/fixtures/participation_social_role_factorial_assignments.json
+```
+
 该研究不重新选择阈值，A4 与 A5 都固定使用 Phase 05 的 `16`。当前 15 个
 held-out 合成窗口中，A4 precision 为 `0.8333`、recall 为 `1.0`、高风险误发
 为 `0.1667`；A5 precision/recall 为 `1.0/1.0`，高风险误发为 `0.0`。这说明
-显式 observer/近期拒绝边界在新诊断集上修复了一类助手式抢话，但仍不是人类
-标注、统计显著性、真实群聊或运行时可部署证据。
+完整 A5 在新诊断集上修复了一类助手式抢话。进一步的 2×2 因子消融显示，留出集
+中的该次修正完全由 role-only 条件复现；rejection-only 与 A4 相同。开发集里两项
+因素各自修正一个不同错误，因此现有留出集并没有为近期拒绝提供有效的边际挑战。
+这些结果仍不是人类标注、统计显著性、真实群聊或运行时可部署证据。
 
 当前 fixture 包含 43 个虚构多人窗口，比较 Always Silent、Always Speak、
 冻结的 current heuristic 和 A0–A4。输出只有 aggregate precision/recall/F0.5、

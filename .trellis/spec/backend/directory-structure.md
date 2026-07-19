@@ -28,6 +28,7 @@ qq-hermes/
 │   ├── participation_eval.py          # schema-v1/v2 aggregate synthetic evaluator
 │   ├── participation_study.py         # hash-pinned split/threshold/bootstrap study
 │   ├── participation_role_study.py    # fixed-threshold paired A4/A5 role study
+│   ├── participation_factorial_study.py # fixed-threshold A5 role/rejection attribution
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
@@ -96,12 +97,15 @@ versioned previous tracked artifact/config contract.
 - `feedback_learning_eval.py` is offline-only and emits aggregate fixed results.
   It must not import runtime, read private group databases, or trigger network,
   model, OneBot, QQ, or environment mutation.
-- `participation.py`, `participation_eval.py`, `participation_study.py`, and
-  `participation_role_study.py` form an offline-only research lane. The policy
-  owns typed threshold/role features, the evaluator owns backward-compatible
-  schema validation/shared binary metrics, the threshold study owns calibration
-  selection, and the role study owns fixed-threshold paired A4/A5 evaluation.
-  None may be imported by runtime before a separately approved shadow phase.
+- `participation.py`, `participation_eval.py`, `participation_study.py`,
+  `participation_role_study.py`, and `participation_factorial_study.py` form an
+  offline-only research lane. The policy owns typed threshold/role features and
+  the role/rejection treatment configuration; the evaluator owns backward-
+  compatible schema validation/shared binary metrics; the threshold study owns
+  calibration selection; the role study owns fixed-threshold paired A4/A5
+  evaluation; and the factorial study owns four-condition role/rejection
+  attribution. None may be imported by runtime before a separately approved
+  shadow phase.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.
