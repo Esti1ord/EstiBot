@@ -351,4 +351,5 @@ LM exact echo-prefix control 不覆盖语义改写、身份模仿或长期风格
 不得表述为真人更喜欢 L11、模型会生成 L11、runtime 已改善、生产回复更自然或跨群泛化
 成立。
 
-Phase-15D protocol freeze commit：待本协议独立提交后回填。
+Phase-15D protocol freeze commit：
+`44cc1b5bbfe2e85bfea1889c3a77ab93ce1b0916`。

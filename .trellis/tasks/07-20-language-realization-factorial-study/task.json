@@ -25,6 +25,7 @@
     ".trellis/tasks/07-20-language-realization-factorial-study/research/phase-15a-fixed-decision-language-factorial-protocol.md",
     ".trellis/tasks/07-20-language-realization-factorial-study/research/phase-15b-factorial-benchmark-freeze.md",
     ".trellis/tasks/07-20-language-realization-factorial-study/research/phase-15c-development-selection-evaluator-implementation.md",
+    ".trellis/tasks/07-20-language-realization-factorial-study/research/phase-15d-tracked-selection-protocol.md",
     "docs/calibrated-group-chat-participation-research-protocol.md",
     "docs/agent-research-direction-roadmap.md",
     "docs/chat-naturalness-human-ab-rubric.md",
@@ -90,6 +91,12 @@
     "phase15c_atomic_no_replace_verified": true,
     "phase15c_model_runtime_search_qq_network_external_calls": 0,
     "phase15c_human_preference_evidence": false,
-    "phase15c_runtime_integration": false
+    "phase15c_runtime_integration": false,
+    "phase15d_protocol_frozen": true,
+    "phase15d_protocol_freeze_commit": "44cc1b5bbfe2e85bfea1889c3a77ab93ce1b0916",
+    "phase15d_wrapper_implementation_complete": false,
+    "phase15d_tracked_selection_execution_count": 0,
+    "phase15d_result_exists": false,
+    "phase15d_final_partition_access_count": 0
   }
 }
