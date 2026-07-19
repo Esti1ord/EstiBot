@@ -24,6 +24,7 @@
     ".trellis/tasks/07-20-human-annotation-ethics-governance/prd.md",
     ".trellis/tasks/07-20-human-annotation-ethics-governance/research/phase-13a-ethics-opt-in-governance-protocol.md",
     ".trellis/tasks/07-20-human-annotation-ethics-governance/research/phase-13b-offline-governance-state-machine-implementation.md",
+    ".trellis/tasks/07-20-human-annotation-ethics-governance/research/phase-13c-tracked-governance-rehearsal-protocol.md",
     ".trellis/tasks/archive/2026-07/07-20-human-participation-construct-annotation/research/phase-12f-completion-audit.md",
     "docs/calibrated-group-chat-participation-research-protocol.md",
     "qq_hermes_bridge/human_annotation_governance.py",
@@ -55,6 +56,10 @@
     "phase13b_repository_tests_passed": 1995,
     "phase13b_no_real_data_verified": true,
     "phase13b_phase11_phase12_hashes_unchanged": true,
-    "phase13b_implementation_commit": "d1bc7dbf43838e5ed618919d2d7206f7328a5d56"
+    "phase13b_implementation_commit": "d1bc7dbf43838e5ed618919d2d7206f7328a5d56",
+    "phase13c_protocol_freeze_commit": null,
+    "phase13c_tracked_rehearsal_executed": false,
+    "phase13c_real_consent_collected": false,
+    "phase13c_human_study_authorized": false
   }
 }

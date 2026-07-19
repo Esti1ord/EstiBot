@@ -4,4 +4,6 @@
 {"file": ".trellis/tasks/07-20-human-annotation-ethics-governance/prd.md", "reason": "Audit every consent, lifecycle, role, deletion and completion requirement"}
 {"file": ".trellis/tasks/07-20-human-annotation-ethics-governance/research/phase-13a-ethics-opt-in-governance-protocol.md", "reason": "Verify conservative all-visible opt-in and no-authorization claims"}
 {"file": ".trellis/tasks/archive/2026-07/07-20-human-participation-construct-annotation/research/phase-12f-completion-audit.md", "reason": "Verify Phase-12 tooling is not promoted to ethics approval"}
+{"file": ".trellis/tasks/07-20-human-annotation-ethics-governance/research/phase-13b-offline-governance-state-machine-implementation.md", "reason": "Verify wrapper reuses audited canonical governance mechanics"}
+{"file": ".trellis/tasks/07-20-human-annotation-ethics-governance/research/phase-13c-tracked-governance-rehearsal-protocol.md", "reason": "Verify source pre-probe, nested deep binding, fixed output and one-run evidence boundary"}
 {"file": ".trellis/tasks/07-20-human-annotation-ethics-governance/research/phase-13b-offline-governance-state-machine-implementation.md", "reason": "Audit Phase-13B implementation decisions, tests, privacy, rollback and no-human-study boundary"}
