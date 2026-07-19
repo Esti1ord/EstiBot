@@ -11,6 +11,7 @@
 > Phase-10A benchmark 冻结锚点：`04ee21d54e6da056bf9f3d683266cc8af97be994`
 > Phase-10B protocol amendment 锚点：`1dd03d315a08f5b05d88ea911f06db30457e15a0`
 > Phase-10B canonical implementation/source 锚点：`da93d5c74fdd408cbb61ade3c52e8998aff907fc`
+> Phase-10B negative-result evidence 锚点：`39479eaa17e5f6a5bed90bd9dda820a7110bc332`
 
 ### 当前证据指纹
 
@@ -30,6 +31,7 @@
 | Phase-10A manifest SHA-256 | `704c42b109022723c3267d2d4f965fed57bffe4d681d5639678f340615cb8029` |
 | Phase-10B protocol amendment SHA-256 | `edfd296bd60a712a0b91b5226cf97a2a33995aa9abaf25ed8d6cb1bb09de49ca` |
 | Phase-10B corrected implementation/source commit | `da93d5c74fdd408cbb61ade3c52e8998aff907fc` |
+| Phase-10B negative-result evidence commit | `39479eaa17e5f6a5bed90bd9dda820a7110bc332` |
 | Phase-10B selected-parameter artifact SHA-256 | `ed06731acd2d7998241cfaaf75a1319b399d985ca61a5e7713122edd77ba53d8` |
 | Phase-10B aggregate selection result SHA-256 | `dface29de1a589b06ce0cf807aab4f6c2ffc677ee3c4b1b3798ef370f14030ff` |
 | Phase-10B selection signature | `0da557ef05b7f0ad9f64ddef0dfd005db4c03ecbc786dcf5e570e98ba2ec3830` |
@@ -2026,6 +2028,7 @@ head/calibration 已有现实因果必要性、`1/1/1` 等于总体成功、可�
 | Amendment SHA-256 | `edfd296bd60a712a0b91b5226cf97a2a33995aa9abaf25ed8d6cb1bb09de49ca` | 75-feature 与数值契约 |
 | 第一次 attempt source | `79402e110e8e277fd8ff0956ee8ea6b225128fee` | pre-write mismatch，非 selection 证据 |
 | 第二次 attempt source | `da93d5c74fdd408cbb61ade3c52e8998aff907fc` | canonical selection source |
+| 负面结果固化提交 | `39479eaa17e5f6a5bed90bd9dda820a7110bc332` | 文档、任务元数据与回归证据冻结点 |
 | Parameter SHA-256 | `ed06731acd2d7998241cfaaf75a1319b399d985ca61a5e7713122edd77ba53d8` | 第二次参数 artifact |
 | Result SHA-256 | `dface29de1a589b06ce0cf807aab4f6c2ffc677ee3c4b1b3798ef370f14030ff` | 聚合负面结果 |
 | Selection signature | `0da557ef05b7f0ad9f64ddef0dfd005db4c03ecbc786dcf5e570e98ba2ec3830` | reload/recompute core |

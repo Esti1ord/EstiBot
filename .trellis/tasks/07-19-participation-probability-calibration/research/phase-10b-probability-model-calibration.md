@@ -28,6 +28,8 @@ Authoritative anchors:
   `1dd03d315a08f5b05d88ea911f06db30457e15a0`;
 - Phase-10B amendment SHA-256:
   `edfd296bd60a712a0b91b5226cf97a2a33995aa9abaf25ed8d6cb1bb09de49ca`;
+- Phase-10B negative-result evidence commit:
+  `39479eaa17e5f6a5bed90bd9dda820a7110bc332`;
 - Phase-09 canonical aggregate hash:
   `42d48d2a14a0fb6e468ec5102957c7f1187a4a96d27d84826519bc608a1a9991`.
 
@@ -201,6 +203,7 @@ Evidence fingerprints:
 | Parameter artifact | `ed06731acd2d7998241cfaaf75a1319b399d985ca61a5e7713122edd77ba53d8` |
 | Selection result | `dface29de1a589b06ce0cf807aab4f6c2ffc677ee3c4b1b3798ef370f14030ff` |
 | Selection signature | `0da557ef05b7f0ad9f64ddef0dfd005db4c03ecbc786dcf5e570e98ba2ec3830` |
+| Evidence freeze commit | `39479eaa17e5f6a5bed90bd9dda820a7110bc332` |
 | Reload/recompute | `true` |
 | Selection status | `selection_failed`, exit `1` |
 | Final accessed | `false` |
@@ -328,6 +331,8 @@ Three gates failed:
 
 The overall selection result is therefore a valid preregistered failure. No gate,
 grid, feature, fixture, label, model or calibrator was changed after observing it.
+The documentation, task metadata and regression evidence were frozen by commit
+`39479eaa17e5f6a5bed90bd9dda820a7110bc332`.
 
 ## Interpretation, limitations, rollback, and next gate
 
