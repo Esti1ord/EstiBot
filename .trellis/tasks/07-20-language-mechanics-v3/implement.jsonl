@@ -54,3 +54,4 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d11-v3-context-publication-lifecycle-protocol-correction.md", "reason": "Freezes publisher paths, receipt/failure schemas, state machine and exact-once order"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d12-v3-context-publication-protocol-anchor.md", "reason": "Pins publication protocol and limits authorization to temporary invented implementation"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d13-v3-context-unauthorized-fixed-read-execution-failure.md", "reason": "Retains spent evaluator source and requires filesystem capability separation"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d14-v3-context-filesystem-capability-separation-protocol-correction.md", "reason": "Moves fixed filesystem capability from spent evaluator into receipt-first publisher"}
