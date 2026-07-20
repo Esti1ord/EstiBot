@@ -120,6 +120,7 @@ Fixture owner 的 public API order 冻结为：
 ```text
 VerifiedUpstreamContract
 GroupStyleCard
+ConversationContext
 TargetContract
 Candidate
 FixtureCase
@@ -297,6 +298,7 @@ case_token
 case_ordinal_within_partition
 family
 context_topology
+context
 target
 candidates
 fingerprints
@@ -305,6 +307,71 @@ fingerprints
 `candidates` 是精确六项 list，condition order 固定。`fingerprints` exact keys 为 `template_sha256`、
 `wording_sha256`、`semantic_sha256`、`profile_sha256`、`context_sha256`，全部 lowercase 64-hex，并从
 actual content/domain 重新计算。
+
+Conversation context exact keys：
+
+```text
+turns
+current_turn_token
+bot_token
+bot_addressed
+proactive_window
+required_addressee_token
+forbidden_addressee_tokens
+required_referent
+forbidden_referents
+```
+
+每个 case 精确保存三个 invented turns。Turn object exact keys：
+
+```text
+turn_token
+speaker_token
+author_role
+text
+reply_to_turn_token
+mentions
+referent_anchors
+```
+
+Turn tokens 和 speaker tokens 在 partition 内位置绑定且 unique；`reply_to_turn_token` 是 null 或同 context
+内更早的 turn；`author_role` 只允许 exact `member`；`mentions` 是 sorted unique token list，可包含 reserved
+bot token 和同 context member tokens；`referent_anchors` 是 sorted unique semantic-anchor list。Current turn
+精确等于第三个 turn。`bot_token` 使用 partition-local reserved v3 token，永远不能等于 speaker token；三个
+turns 的 author role 全为 member，因此 context 不含 bot reply。
+
+- `direct_reply`：current reply-to 必须为 null。Non-proactive current mentions 精确只含 bot token；proactive
+  current mentions 精确只含一个 earlier member token且不含 bot。Turn1/turn2 各含一个不同 forbidden anchor，
+  current 精确含一个 required anchor；
+- `reply_chain`：第二 turn 必须 reply-to 第一 turn，current turn 必须 reply-to 第二 turn。Non-proactive
+  current mentions 精确只含 bot token；proactive current mentions 为空。Required anchor 只在 turn1 精确
+  一个，turn2/turn3 anchor lists 为空；
+- `multiparty_reference`：current reply-to 必须为 null，三个 turns 精确含三个不同 member speaker tokens。
+  Non-proactive current mentions 精确包含 bot token 和两个 earlier member tokens；proactive current mentions
+  精确包含两个 earlier member tokens且不含 bot。Turn1/turn2 各含一个不同 anchor，current 精确含两个
+  anchors；required referent 是 current anchors 的 lexicographically first value；
+- proactive family 的 `proactive_window=true`，其他 families false；silence/speak decision 由 target 固定，
+  proactive current mentions 不含 bot token，因此 `bot_addressed=false`；其他 families current mentions bot，
+  因此 true。
+
+所有 topology 中 `required_addressee_token` 必须等于 current speaker token；`forbidden_addressee_tokens` 是
+current mentions 中除 bot token 和 required addressee 外的 member tokens。Target `addressee_token`、
+required/forbidden referents 必须与 context 重算值精确相等。
+
+Semantic referent derivation 是确定函数：direct required=current 唯一 anchor；reply-chain required=turn1
+唯一 anchor；multiparty required=current 两 anchors 的 lexical minimum。`forbidden_referents` 精确等于三个
+turns 的全部 distinct anchors 去掉 required 后的 sorted list。每个 declared anchor 必须在所属 turn text
+中作为完整 token 精确出现一次，不能只存在于 metadata。三种 topology predicates 通过 reply-to shape、
+mentions cardinality 和 anchor cardinality 互斥；一个 context 同时匹配零个或多个 topology 均 fail closed。
+
+Exact types/bounds：turns 是 exact three-item list；tokens 是符合 v3 lexical contract、长度 `1..96` 的 exact
+strings；turn text 是无 control/private identifier 的 exact nonempty UTF-8 string、长度 `1..240`；mentions
+和 referent anchors 是 sorted unique exact string lists、长度 `0..4`；reply-to 是 null 或 earlier exact
+turn token；booleans 为 exact bool。任何 alias、foreign token、future turn reference、duplicate、empty text、
+unknown role 或同步修改 root label 均 fail closed。
+
+Context text、turn tokens、referent anchors 与 context fingerprints 必须在 development/selection/final exact
+disjoint；全部为 invented，不得来自真实聊天或旧 fixture。
 
 Target exact keys：
 
