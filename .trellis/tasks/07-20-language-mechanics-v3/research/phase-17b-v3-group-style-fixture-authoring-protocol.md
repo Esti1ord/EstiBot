@@ -1228,3 +1228,16 @@ final_authorized = false
 
 Fixture owner implementation 仍必须按本文顺序完成独立检查、implementation commit、documentation
 anchor 与 constants-only source freeze，才能获得唯一 fixed publication attempt。
+
+### Context-schema correction identities
+
+后续 Phase-17B1 在 owner implementation 前补入 actual three-turn `ConversationContext`：
+
+```text
+correction commit = aaa4db12be6bbb95024ee3d354786f28e584b14d
+corrected protocol blob = 1bffe4cbc65c6c92f79338f7c12318fe90897d16
+correction record pre-anchor blob = a97ba0465a712ab0a628a33add20fe73b51457d2
+```
+
+其 documentation anchor 是包含上述 identity backfill 的后续 documentation-only commit。Owner
+implementation 必须同时 pin 原 protocol anchor 与该 correction anchor；忽略 correction 的 owner 不获授权。

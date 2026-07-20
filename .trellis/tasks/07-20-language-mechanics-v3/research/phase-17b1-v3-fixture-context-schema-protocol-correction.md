@@ -144,6 +144,37 @@ selection_authorized = false
 final_authorized = false
 ```
 
+## Correction commit anchors
+
+Context-schema correction commit：
+
+```text
+aaa4db12be6bbb95024ee3d354786f28e584b14d
+```
+
+Corrected Phase-17B protocol Git blob：
+
+```text
+1bffe4cbc65c6c92f79338f7c12318fe90897d16
+```
+
+Correction-record pre-anchor Git blob：
+
+```text
+a97ba0465a712ab0a628a33add20fe73b51457d2
+```
+
+Correction documentation anchor 是包含本 backfill 的后续 documentation-only commit，不能在自身正文
+中自我命名。该 anchor 提交后授权变为：
+
+```text
+fixture_owner_implementation_authorized = true
+fixed_fixture_publication_authorized = false
+evaluator_authorized = false
+selection_authorized = false
+final_authorized = false
+```
+
 ## Rollback
 
 提交前可删除本记录并恢复 protocol diff。提交后若拒绝该修正，应 revert 修正 commit 与其 anchor；不得在
