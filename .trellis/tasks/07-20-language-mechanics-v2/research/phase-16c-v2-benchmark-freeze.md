@@ -490,6 +490,21 @@ candidate 原文、speaker/group/session/case token 或外部内容。
 14. 初稿研究记录声称拒绝独立 5～20 位数字 identifier，但实现未执行；复审时先错误地把规则放到
     通用 metadata walker，随后修正为只扫描已验证 authored text inventory，避免误判 hash/signature。
 
+## Code-spec 固化
+
+Phase-16C 形成了后续 evaluator 必须遵守的项目级边界，因此更新：
+
+- `.trellis/spec/backend/directory-structure.md`：登记 fixture owner 的职责、禁止范围和 freeze 后的
+  future-partition sealing；
+- `.trellis/spec/backend/quality-guidelines.md`：新增 topology、content-derived schedule、LM/silence、
+  identity、manifest replay、error matrix、hostile tests 与 wrong/correct implementation contract。
+
+Code-spec commit：`a17d317ccad9fd6883bf309a87ceb9563d2b2690`。
+
+规范更新后复跑 canonical + fixture + documentation consistency 共 `47 passed`，py_compile、Trellis
+10+10 context validation 与 `git diff --check` 均通过。该验证仍属于 Phase-16C freeze 收尾；从下一
+evaluator phase 起，普通测试不再读取 selection/final。
+
 ## 实际结论
 
 H16C-1～H16C-6 在当前提交前实现状态均通过。可证明：
@@ -560,3 +575,7 @@ Phase-16C implementation/freeze commit：
 
 四份 artifact Git blob 与本记录冻结表精确相同。后续 documentation-anchor 只回填本节，不改变
 fixture owner、tests 或任何 artifact bytes。保留 pre-anchor record blob 是为避免文档自引用固定点。
+
+Documentation-anchor commit：`68bb8b804af612c1cb7cce4cbd87b4fac930f8a9`。
+
+Code-spec commit：`a17d317ccad9fd6883bf309a87ceb9563d2b2690`。
