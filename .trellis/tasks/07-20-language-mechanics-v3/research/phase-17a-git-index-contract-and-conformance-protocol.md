@@ -1148,6 +1148,8 @@ support, real-index inspection, or a tracked attempt.
 
 ## Commit anchors
 
-Protocol freeze commit: pending main-agent commit.
+Protocol freeze commit:
+`6f8e873f6a7610cffbdf7463b304413618649997`.
 
-Protocol pre-anchor Git blob: pending protocol commit.
+Protocol pre-anchor Git blob:
+`6a5f4fbd5337e908f9e99f5798e18d9f42c93041`.
