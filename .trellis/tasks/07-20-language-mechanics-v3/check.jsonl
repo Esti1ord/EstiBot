@@ -65,3 +65,5 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d22-v3-context-publisher-anchor.md", "reason": "Verify publisher freeze changes only four constants"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d23-v3-context-publisher-provenance-freeze.md", "reason": "Verify freeze identity and official target absence"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d24-v3-context-fixed-publication-preflight.md", "reason": "Verify command/source/target/result-or-failure evidence exactly"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d25-v3-context-fixed-development-result.md", "reason": "Verify artifact identities, typed N/A counts, sensitivities, retained failure and sealed future access"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d-paper-innovation-typed-context-applicability.md", "reason": "Ensure later implementation and paper claims remain within fixed authored evidence and explicit limitations"}

@@ -5,6 +5,11 @@
 本文为后续论文选题、方法章节、实验预注册、相关工作对照、结果解释、复现材料与审稿答辩，
 单独保存 Phase-17 当前研究可能形成的创新点及其边界。
 
+Phase-17D 最新的“类型化上下文适用性”改进、21/21 fixed development 结果、未授权读取失败、
+evaluator/publisher 能力分离、论文贡献草案与后续验证路线，已另行整理在
+`phase-17d-paper-innovation-typed-context-applicability.md`。该独立文档是后续起草当前改进论文内容的
+优先入口；本文保留跨 Phase-17 全链路的总览用途。
+
 当前版本已回填 Phase-17A invented conformance 的固定 artifact、独立文档锚点与 backend-spec
 收口证据；E1 已形成完整闭环。Phase-17B 的六条件群级风格 fixture 协议、三轮上下文 schema 修正、
 owner 实现、external source-label binding、provenance freeze 和唯一固定发布也已依次冻结。固定发布
