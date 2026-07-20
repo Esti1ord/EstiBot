@@ -13,8 +13,10 @@ Artifact Appendix 与审稿答辩的素材底稿。
 记录日期：2026-07-20。
 
 当前证据阶段：Phase-17D 唯一授权的 fixed development transaction 已完成，21/21 个预注册门禁通过；
-selection 和 final 仍未访问，模型生成、真人盲评、运行时和生产证据均为空。当前 receipt、result、
-artifact regression 与结果记录位于工作树，尚待形成独立 evidence commit 和 completion audit。
+selection 和 final 仍未访问，模型生成、真人盲评、运行时和生产证据均为空。Receipt、result、artifact
+regression 与结果记录已由 evidence commit `1ec9edbf8e89890cdc46c08ba0a3bb18aa079f88` 固定，backend
+spec commit 为 `3b0367b03ac346ac53179faadc8ea270a8ce2cb6`；Phase-17D completion audit 已确认
+development 完成，但只授权起草新的 tracked-selection protocol，不直接授权 selection/final 读取。
 
 ## 一句话创新概括
 

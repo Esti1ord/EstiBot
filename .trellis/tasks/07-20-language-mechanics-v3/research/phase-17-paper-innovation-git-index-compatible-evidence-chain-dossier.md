@@ -138,23 +138,24 @@ aggregate privacy 和负结果保留。
   并把 `support_retention_fit` 设为独立 typed gate；fragment 的 concise support 预注册为 N/A，N/A 不
   进入分子、分母、pass 或 fail；
 - Phase-17D 已实现 legacy-combined、typed-split、non-fragment complete-case 与 fragment-only 四个分析
-  视图。Invented 96-case evidence 同时恢复 legacy L11 `61/92`、fragment `0/31`，以及新 continuity
-  `92/92`、support `31 N/A + 61/61 pass`；这些是实现/构念证据，不是 fixed development result；
-- Phase-17D 初始实现审查在任何 fixed read 前再次发现 source-commit 自指问题，随后以独立 protocol
-  correction 改成 external exact source-label binding；当前 provenance-freeze commit 为 `b445b1b`，freeze
-  owner blob 为 `6dc6d65291ba4cdb25425ef64b0088afa7bee5a2`；
-- Phase-17D 当前 fixed manifest/development read 和 fixed result write 均为 0。下一步必须先冻结独立
-  publication owner、receipt/failure paths、schemas 和状态机，不能直接把 CLI stdout 当成 exact-once
-  evidence；
-- 当前阶段形成了 authored development mechanics 的方向性与失败边界证据，但没有真人偏好、模型
-  生成、运行时或生产效果结论。
+  视图。Fixed development 同时恢复 legacy L11 `61/92`、fragment `0/31`，以及新 continuity `92/92`、
+  support `31 N/A + 61/61 pass`；
+- Phase-17D 在 official publication 前保留了一次未授权 pre-receipt fixed read；failure commit 为
+  `14eddbd1f7ea4458b099016adbca99eeb3955acf`，spent source 为
+  `b445b1b2665f7b6d28c924e8bf47b585490ead39`。该 stdout 从未成为官方证据；
+- 后续修正把 evaluator 限制为无 filesystem/CLI 的纯 bytes owner，并由独立 publisher 独占固定读取。
+  Pure evaluator freeze 为 `7b9cd4e...`，publisher freeze 为 `a5f7877...`；
+- 唯一 official transaction 已成功产生 4-event `result_committed` receipt 和 21/21 result，evidence commit
+  为 `1ec9edbf8e89890cdc46c08ba0a3bb18aa079f88`，selection/final operations 仍为 0；
+- Phase-17D backend spec commit 为 `3b0367b`，completion audit 确认 development advancement 通过，只
+  授权起草 tracked-selection protocol；当前仍没有真人偏好、模型生成、运行时或生产效果结论。
 
 当前证据成熟度应描述为：
 
 > 已完成“仓库状态兼容与源码投影边界”的 E1 invented conformance 闭环、Phase-17B authored fixture
-> 的构造与一次性发布生命周期，以及 Phase-17C 固定 development mechanics 生命周期。当前结果为
-> 13/14 gates，四个主要方向为正，但 `combined_safe_fit=false`，所以它是一份有效的 retained
-> development false-gate result，而不是 selection 成功；模型、真人与生产证据仍为空。
+> 的构造与一次性发布生命周期、Phase-17C 13/14 retained false gate，以及 Phase-17D 类型化上下文
+> 适用性的 21/21 fixed development 闭环。Legacy 61/92 仍作为消融保留；新结果只授权起草 tracked
+> selection protocol，不是 selection 成功。模型、真人与生产证据仍为空。
 
 ### 当前可复现身份清单
 
@@ -737,7 +738,8 @@ Phase-17C 的结果说明，后续不应继续用单一 `context_fit` 同时表�
 | 正常 index 窄兼容 | Phase-17A E1 artifact 已固定并完成 11/11、65/65、76/76 与 56/56 contract replay | invented conformance 完整闭环，设计只支持 v2/v3 与一个 opaque `TREE` | 已在所有 Git 仓库和 object format 验证 |
 | 精确隐私投影 | invented contract、owner 与 focused test 已冻结 | aggregate 只允许 related projection 与计数，测试未读取真实 index | 已证明真实仓库不存在侧信道 |
 | v3 fixture 构念与发布 | protocol/context、owner、source binding、provenance、四 artifact、receipt 与 result 已冻结 | 已固定 LX/LM、三轮上下文、群级拓扑、分区隔离与唯一发布生命周期 | evaluator mechanics、selection/final gate 或 language effect 已经通过 |
-| v3 development mechanics | 已有固定 13/14 result；四个 gated contrast 为正，LX/LM 与 hard invariants 恢复，combined-safe false | authored development 显示预期方向并暴露长度适用性构念冲突 | v3 selection 已通过、模型或真人自然度已改善 |
+| Phase-17C historical development | 固定 13/14 result；四个 gated contrast 为正，combined-safe false | 作为 legacy 61/92 构念冲突和负结果保留证据 | 把 historical 13/14 写成当前 Phase-17D 状态 |
+| Phase-17D current development | 固定 21/21 result；continuity 92/92；support 31 N/A + 61/61 pass | typed applicability、双负对照、hard invariants 和四视图消融通过 | v3 selection 已通过、模型或真人自然度已改善 |
 | 模型生成效果 | 尚无 | 可作为后续阶段 | 模型已经说得更自然 |
 | 真人偏好 | 尚无 | 需要 opt-in 盲评 | 用户更喜欢或更信任 |
 | 生产效果 | 尚无 | 需要 shadow/online 治理 | 已降低打扰或提高留存 |
@@ -757,11 +759,11 @@ E8  Cross-group / cross-model replication
 E9  Governed shadow / online evidence
 ```
 
-当前 Phase-17 已完成 E0、完整 E1 invented conformance、E2 fixture 构造/身份/发布闭环，并产生了
-一份固定 E3 development mechanics result。E3 的四个主要方向为正，但总体 advancement gate 为 false；
-因此证据成熟度应写成“E3 retained false-gate lifecycle complete”，不能跳写为 E4 selection 成功。
-真实仓库普遍兼容性、模型输出、人类偏好和生产效果仍未形成。Phase-16 保留的是 E3 加可信 E4
-execution-failure provenance，不是 E4 mechanics result。
+当前 Phase-17 已完成 E0、完整 E1 invented conformance、E2 fixture 构造/身份/发布闭环，以及一份
+Phase-17D 21/21 的固定 E3 development mechanics result。Phase-17C 的 13/14 仍作为 retained historical
+false gate 和 legacy 61/92 消融保留；Phase-17D 的 E3 advancement 已通过，但只授权起草 E4 tracked
+selection protocol，不能跳写为 E4 selection 成功。真实仓库普遍兼容性、模型输出、人类偏好和生产
+效果仍未形成。Phase-16 保留的是 E3 加可信 E4 execution-failure provenance，不是 E4 mechanics result。
 
 ## 十、相对常见方案的概念差异
 
@@ -939,14 +941,14 @@ exact-once authorization”“版本内不可重试纪律”等限定表述，�
 - `combined_safe_fit=false` 阻断 selection，原因是 fragment answer-only contract 与统一
   answer+support context-fit 的长度适用性冲突；selection/final mechanics 仍 sealed。
 
-### 14.2 下一版本：上下文长度适用性
+### 14.2 已完成：上下文长度适用性
 
-- 保留 hard `context_reference_fit`，继续约束对象、回复链和语义指代；
-- 把 soft context continuity 与 support retention 分离，避免一个指标承担两个构念；
-- 在任何新 result 前冻结 fragment 的适用性：typed N/A、fixture 强制 support，或明确放弃 fragment；
-- 使用新的 protocol/source/result identity，保留当前 artifact、首次 failure、corrected result 和 false gate；
-- 不读取 selection/final，也不把 mechanics false gate 当作原版本重跑理由；
-- 只有新 development version 通过独立 audit，才允许建立 tracked selection protocol。
+- hard `context_reference_fit`、soft `context_continuity_fit` 和 typed `support_retention_fit` 已拆分；
+- fragment support 已在 result 前预注册为严格 N/A，未进入分子、分母、pass 或 fail；
+- legacy 61/92、non-fragment 和 fragment-only 消融均已保留；
+- pure evaluator / sole publisher 能力分离和 4-event receipt-first official publication 已完成；
+- fixed development 为 21/21，selection/final 未读取；
+- completion audit 只授权建立新的 tracked-selection protocol。
 
 ### 14.3 一次性 selection
 
@@ -1009,9 +1011,11 @@ exact-once authorization”“版本内不可重试纪律”等限定表述，�
 ### 当前 development 结果可用的摘要表述
 
 > 当前工作建立并验证了研究协议、invented conformance 和固定 authored development mechanics。
-> Development 中简洁化、正确群风格及两个负对照方向符合预期，但统一上下文适配指标与 fragment
-> 回复合同发生预注册构念冲突，使总体门禁停在 13/14，selection 未获授权。我们因此保留该负门禁，
-> 并把长度适用性作为下一版本的独立研究问题；尚不报告模型生成、人类偏好或生产效果。
+> Phase-17C 中统一上下文适配指标与 fragment 回复合同的冲突产生了 13/14 retained false gate。
+> Phase-17D 预先把 context reference、continuity 与 typed support retention 拆分，获得 21/21 fixed
+> development，同时以 legacy 61/92 保留旧失败，并通过 fragment-only/non-fragment 消融排除删样本
+> 解释。该结果只授权起草 tracked-selection protocol；尚不报告 selection、模型生成、人类偏好或
+> 生产效果。
 
 ## 十六、论文标题候选
 
@@ -1261,9 +1265,10 @@ artifact、只读 replay、文档锚点和 backend-spec 的 E1 闭环；也已�
 身份均可由 Git blob、SHA-256、replay signature 与只读 owner replay 交叉核验。
 
 最诚实的结论是：研究创新结构、E1 基础设施能力边界、E2 authored fixture 构造与发布，以及 E3
-fixed development mechanics 生命周期都已可复核。E3 支持 concise、bounded style、wrong-group
-discrimination 和 anti-mimicry 的 authored 方向，但总体门禁因 context-length applicability 构念冲突
-停在 13/14；selection/final 仍 sealed，更没有模型、人类或生产证据。
+fixed development mechanics 生命周期都已可复核。Phase-17C 的 13/14 和 context-length applicability
+冲突作为历史负结果保留；Phase-17D 已以预注册 typed applicability 获得 21/21，并继续支持 concise、
+bounded style、wrong-group discrimination 和 anti-mimicry 的 authored 方向。Selection/final 仍 sealed，
+当前只授权起草 tracked-selection protocol，更没有模型、人类或生产证据。
 
 ## 二十四、后期论文的主线选择
 
@@ -1314,8 +1319,8 @@ owner 的消融、性能和内存测量、第二 oracle 或差分验证、弱指
 | 性能与资源 | 报告边界输入下时间、峰值内存和复杂度 | 不声称适合大仓库或生产使用 |
 | 第二 oracle | 使用独立实现、差分验证或成熟 Git 行为对照 | 承认 owner/test 同项目同源风险 |
 | 弱指纹分析 | 评估 entry count、input size、payload size 的识别风险和公开必要性 | aggregate 计数仅作本地 gate |
-| V3 development mechanics（已完成但 gate=false） | 已有固定 13/14 result、artifact identity、首次 failure、corrected replay 与 completion audit | 可报告 authored 方向和构念冲突；不可报告 selection 或真实自然度提升 |
-| Context-length applicability | 新版本预注册并验证 continuity/support 拆分或 typed applicability | 未补齐前不得以当前 false gate 开启 selection |
+| Phase-17C historical development（已完成，gate=false） | 固定 13/14 result、artifact identity、首次 failure、corrected replay 与 completion audit | 作为 legacy 61/92 和构念冲突报告；不是当前 Phase-17D 状态 |
+| Phase-17D context applicability（已完成，21/21） | 固定 continuity/support 拆分、31 typed N/A、61/61 support pass、四视图消融与 completion audit | 只授权起草 selection protocol；不可报告 selection 或真实自然度提升 |
 | 模型复制 | 至少两个 backbone，冻结 contract，只改变 realization condition | authored mechanics 不外推到模型表现 |
 | 真人证据 | opt-in 盲评、power、最小效应、聚类模型、多重比较与退出机制 | 不声称自然度、舒适度或用户偏好提升 |
 | 跨群/线上 | 跨群泄漏检查、shadow、回滚和错误发言治理 | 不声称生产打扰率、留存或信任效果 |
@@ -1386,9 +1391,10 @@ Phase-17C 最值得保留的创新对象不是某个分数、某句 prompt 或�
 | 能力最小化 | related-path-only index projection、opaque `TREE`、aggregate output | 正常仓库兼容不等于读取或暴露整个仓库状态 |
 | 分阶段授权 | development 不通过则 selection/final 保持 sealed | 把访问 future partition 的资格变成可审计状态，而不是研究者自决 |
 
-### 28.3 当前实际观察到的效果
+### 28.3 Phase-17C 历史固定结果
 
-固定 authored development 结果支持以下机械性观察：
+以下表格保留 Phase-17C 的历史 authored development 结果，用作 Phase-17D legacy ablation 的触发证据，
+不是当前 Phase-17D 的最终 development 状态：
 
 | 观察 | Point | Complete-group 95% interval | 当前解释 |
 |---|---:|---:|---|
@@ -1404,15 +1410,15 @@ Phase-17C 最值得保留的创新对象不是某个分数、某句 prompt 或�
 - LM echo/mimicry failure rate = `1.0`；
 - L00～L11 safe hard metrics = `1.0`；
 - L11 hard failures = `0`；
-- 总门禁 = `13/14`；
+- Phase-17C 历史总门禁 = `13/14`；
 - selection/final authorized = `false`。
 
 这些数字只能称为 deterministic authored mechanics evidence。它们尚不说明真实模型能稳定生成这种
 语言，也不说明人类觉得更自然、更舒服或更愿意继续聊天。
 
-### 28.4 负门禁暴露出的新研究问题
+### 28.4 Phase-17C 负门禁及 Phase-17D 已完成的回答
 
-当前失败集中在 L11 soft context fit：
+Phase-17C 的历史失败集中在 L11 soft context fit：
 
 ```text
 context_fit = 61 / 92
@@ -1431,7 +1437,7 @@ short_explanation = 30 / 30
 合并，评价器会系统性惩罚合法短回复；若在看见结果后把 fragment 改成 N/A，又会引入结果驱动的
 研究者自由度。
 
-下一版本建议预注册以下拆分：
+Phase-17D 随后已在新 protocol 和新 evidence identity 中预注册并实现以下拆分：
 
 ```text
 context_reference_fit
@@ -1455,8 +1461,10 @@ support_retention_fit
 | Fixture 强制 fragment 携带 support | 指标统一，统计简单 | fragment 可能不再是真正的 fragment，损害简洁构念 |
 | 删除 fragment，只保留完整句 | 合同最简单 | 失去群聊中常见的极短自然回复类型，外部效度下降 |
 
-当前推荐把 hard reference continuity 与 soft support retention 拆开，并对 fragment 使用预注册 typed
-N/A；但该选择必须写入新的独立 protocol 后才能实施，本文只记录研究假设。
+Phase-17D 最终选择了 hard reference、soft continuity 与 typed support retention 拆分，并对 fragment
+使用预注册 strict N/A。Fixed development 结果为 continuity `92/92`、support `31 N/A + 61/61 pass`，
+legacy `61/92` 和 fragment `0/31` 同时保留；21/21 gates 全部通过。该结果只授权起草 tracked-selection
+protocol，不是 selection、模型或真人效果。
 
 ### 28.5 与常见“让机器人说话更自然”方案的区别
 
@@ -1483,14 +1491,15 @@ Phase-17C 的区别是：
 2. 提出 concise × bounded group style 因子设计，并加入 wrong-group style 与 member mimicry 双负
    对照，使群级适配、一般口语化和个体模仿可被区分；
 3. 提出 soft naturalness 与 hard invariants 分离的非补偿评价结构，避免“自然地答错或越界”；
-4. 展示一个 13/14 retained development false gate，说明 typed reply length 会改变 support-retention
-   指标的适用性，并据此提出 context continuity / support retention 构念拆分；
+4. 从一个 13/14 retained development false gate 提出 typed reply-length applicability 问题，并在
+   Phase-17D 中通过 context reference / continuity / support retention 拆分、strict N/A 和四视图消融
+   获得 21/21 fixed development 结果，同时保留 legacy 61/92；
 5. 构建 repository-aware、source-bound、receipt-first、exact-once 的证据链，保留 execution failure、
    corrected result 和 substantive false gate，而不读取尚未授权的 selection/final。
 
-第 4 条目前可以作为“由固定负结果驱动的方法学发现”，不能写成新指标已经验证。第 1～3 条目前
-只有 authored mechanics 支持；若要成为对话系统效果贡献，仍需 model-generated replication 与真人
-盲评。第 5 条可以作为可信评测系统贡献，但需要外部仓库兼容、性能、第二 oracle 和弱指纹分析。
+第 4 条目前已有 deterministic authored development 验证，但不能外推为模型或真人自然度。第 1～4 条
+若要成为对话系统效果贡献，仍需 model-generated replication 与真人盲评。第 5 条可以作为可信评测
+系统贡献，但需要外部仓库兼容、性能、第二 oracle 和弱指纹分析。
 
 ### 28.7 论文写作中的允许与禁止表述
 
@@ -1498,8 +1507,9 @@ Phase-17C 的区别是：
 
 - “固定 authored development 中，四个预注册 contrast 的方向为正”；
 - “评价器成功区分正确群风格、错误群风格和成员模仿”；
-- “13/14 门禁结果暴露出 reply-length applicability 的构念冲突”；
-- “当前版本保留了首次执行失败和 substantive false gate，未启动 selection”；
+- “Phase-17C 的 13/14 门禁暴露出 reply-length applicability 的构念冲突”；
+- “Phase-17D 21/21 fixed development 保留 legacy 61/92，并只授权起草 selection protocol”；
+- “当前版本保留了未授权读取失败和 historical substantive false gate，未启动 selection”；
 - “该方法为后续模型与真人实验提供可审计的实验骨架”。
 
 禁止：
@@ -1516,13 +1526,12 @@ Phase-17C 的区别是：
 
 若以群聊 Agent 为主线，至少还需要：
 
-1. 新版本 development 解决 context-length applicability，并通过全部预注册门禁；
-2. 一次 tracked selection 和条件化 untouched final；
-3. 至少两个模型 backbone，在相同 ReplyBrief 和事实/search/persona contract 下生成候选；
-4. 独立、opt-in 真人盲评，测量自然度、助手感、打扰感、事实信任、模仿不适和身份边界；
-5. 以群/会话为聚类单位的统计推断和 leave-one-group-out 稳健性分析；
-6. wrong-group、mimicry、无 style、无 concise、无 hard-gate 等关键消融；
-7. 跨群泄漏、群风格卡稀疏性和低样本群的公平性检查。
+1. 一次 tracked selection 和条件化 untouched final；
+2. 至少两个模型 backbone，在相同 ReplyBrief 和事实/search/persona contract 下生成候选；
+3. 独立、opt-in 真人盲评，测量自然度、助手感、打扰感、事实信任、模仿不适和身份边界；
+4. 以群/会话为聚类单位的统计推断和 leave-one-group-out 稳健性分析；
+5. wrong-group、mimicry、无 style、无 concise、无 hard-gate 等关键消融；
+6. 跨群泄漏、群风格卡稀疏性和低样本群的公平性检查。
 
 若以可信评测系统为主线，至少还需要：
 
@@ -1539,8 +1548,9 @@ Phase-17C 的区别是：
 
 > 一套把“像当前群的自然表达”分解为简洁化、正确群级风格、错误群迁移和成员模仿，并以事实、
 > 搜索、人格、隐私和沉默为不可补偿边界的群聊语言机制研究框架；同时，它使用仓库状态感知、
-> 源码绑定和不可重试证据链保留执行失败与门禁失败。固定 development 结果支持多个 authored
-> 方向，但也揭示了短回复中 context continuity 与 support retention 必须分离的新构念问题。
+> 源码绑定和不可重试证据链保留执行失败与门禁失败。Phase-17C 13/14 历史结果揭示了短回复中
+> context continuity 与 support retention 必须分离；Phase-17D 以 strict typed N/A 和四视图消融取得
+> 21/21 fixed development，同时保留 legacy 61/92。
 
-这一定位既保留了实际创新潜力，也不会把当前 13/14 development result 夸大成已经完成的模型、
-真人或生产效果。
+这一定位既保留了实际创新潜力，也不会把当前 21/21 authored development result 夸大成已经完成的
+selection、模型、真人或生产效果。
