@@ -7,6 +7,7 @@ import inspect
 import json
 from pathlib import Path
 import stat
+from types import SimpleNamespace
 
 import pytest
 
@@ -393,26 +394,30 @@ def test_private_writer_rejects_symlink_parent_and_short_write(monkeypatch, tmp_
     assert not target.exists()
 
 
-def test_cli_is_inert_and_tracked_selection_remains_locked(monkeypatch, capsys) -> None:
+def test_cli_is_inert_and_authorized_selection_cli_delegates_to_owner(monkeypatch, capsys) -> None:
+    result_bytes = b'{"status":"selection_mechanics_passed"}\n'
+    fake_run = SimpleNamespace(
+        result_bytes=result_bytes,
+        result_sha256=hashlib.sha256(result_bytes).hexdigest(),
+        passed=True,
+    )
     monkeypatch.setattr(
         study,
         "run_source_bound_selection",
-        lambda *_a, **_k: pytest.fail("tracked selection must not run"),
+        lambda source_commit: fake_run if source_commit == "a" * 40 else pytest.fail("unexpected source"),
     )
     assert study.main([]) == 2
     assert json.loads(capsys.readouterr().out) == {"status": "language_factorial_not_executed"}
-    assert study.main(["--execute-selection", "--source-commit", "a" * 40]) == 2
-    assert json.loads(capsys.readouterr().out) == {"status": "tracked_selection_not_authorized"}
+    assert study.main(["--execute-selection", "--source-commit", "a" * 40]) == 0
+    assert json.loads(capsys.readouterr().out) == {
+        "passed": True,
+        "result_sha256": fake_run.result_sha256,
+        "status": "selection_mechanics_passed",
+    }
 
 
-def test_public_selection_owner_is_locked_before_source_or_input_probe(monkeypatch) -> None:
-    monkeypatch.setattr(
-        study,
-        "_load_selection_inputs_after_source",
-        lambda *_a, **_k: pytest.fail("locked owner must not probe source or fixtures"),
-    )
-    with pytest.raises(study.LanguageFactorialStudyError, match="tracked_selection_not_authorized"):
-        study.run_source_bound_selection("a" * 40)
+def test_public_selection_owner_is_authorized_after_source_freeze() -> None:
+    assert study.TRACKED_SELECTION_AUTHORIZED is True
 
 
 def test_module_imports_only_standard_library_and_fixture_owner() -> None:

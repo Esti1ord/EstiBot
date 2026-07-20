@@ -16,6 +16,7 @@ from qq_hermes_bridge import language_realization_factorial_fixture as fixture
 
 
 SOURCE = "a" * 40
+TRACKED_SOURCE = "fc5b281367b17dcab64066655b62abdc537840be"
 
 
 def fake_selection_run(monkeypatch) -> study.LanguageFactorialRun:
@@ -80,9 +81,9 @@ def test_constants_authorization_and_fixed_result_contract() -> None:
     assert wrapper.PHASE15C_EVALUATOR_IMPLEMENTATION_COMMIT == "cec7f9677e05f295e94f69c32f98df9d4b5eb213"
     assert wrapper.PHASE15C_REVIEWED_SOURCE_ANCHOR_COMMIT == "24d315334059273543442d9fb13a63487761a1da"
     assert wrapper.PHASE15D_PROTOCOL_COMMIT == "44cc1b5bbfe2e85bfea1889c3a77ab93ce1b0916"
-    assert wrapper.PHASE15D_WRAPPER_IMPLEMENTATION_COMMIT == "0" * 40
-    assert wrapper.TRACKED_SELECTION_AUTHORIZED is False
-    assert study.TRACKED_SELECTION_AUTHORIZED is False
+    assert wrapper.PHASE15D_WRAPPER_IMPLEMENTATION_COMMIT == "529a37bbd1305102f690ddba3776313ffd211036"
+    assert wrapper.TRACKED_SELECTION_AUTHORIZED is True
+    assert study.TRACKED_SELECTION_AUTHORIZED is True
     assert wrapper.AUTHORITATIVE_MANIFEST_SHA256 == study.AUTHORITATIVE_MANIFEST_SHA256
     assert wrapper.AUTHORITATIVE_DEVELOPMENT_SHA256 == study.AUTHORITATIVE_DEVELOPMENT_SHA256
     assert wrapper.AUTHORITATIVE_SELECTION_SHA256 == study.AUTHORITATIVE_SELECTION_SHA256
@@ -93,12 +94,9 @@ def test_constants_authorization_and_fixed_result_contract() -> None:
     assert wrapper.FIXED_FAILURE_RELATIVE == (
         "tests/fixtures/language_realization_factorial_selection_failure.json"
     )
-    for relative in (
-        wrapper.FIXED_RESULT_RELATIVE,
-        wrapper.FIXED_EXECUTION_RECEIPT_RELATIVE,
-        wrapper.FIXED_FAILURE_RELATIVE,
-    ):
-        assert not (wrapper._ROOT / relative).exists()
+    assert (wrapper._ROOT / wrapper.FIXED_RESULT_RELATIVE).is_file()
+    assert (wrapper._ROOT / wrapper.FIXED_EXECUTION_RECEIPT_RELATIVE).is_file()
+    assert not (wrapper._ROOT / wrapper.FIXED_FAILURE_RELATIVE).exists()
 
 
 def test_default_cli_and_help_are_inert(monkeypatch, capsys) -> None:
@@ -140,20 +138,21 @@ def test_cli_has_only_execute_and_source_commit_no_overrides(monkeypatch, capsys
         assert hostile[-1] not in captured.out
 
 
-def test_locked_owner_fails_before_source_research_or_output_probe(monkeypatch) -> None:
-    monkeypatch.setattr(study, "_repository_head_commit", lambda: pytest.fail("no HEAD probe"))
-    monkeypatch.setattr(wrapper, "_require_execution_artifacts_absent", lambda: pytest.fail("no output probe"))
-    monkeypatch.setattr(study, "run_source_bound_selection", lambda *_a: pytest.fail("no selection"))
-    with pytest.raises(wrapper.LanguageFactorialSelectionError, match="tracked_selection_not_authorized"):
-        wrapper.run_tracked_selection(SOURCE)
+def test_second_entry_is_refused_by_existing_result_and_receipt_without_runner() -> None:
+    with pytest.raises(wrapper.LanguageFactorialSelectionError, match="result_exists"):
+        wrapper._require_execution_artifacts_absent()
 
 
-def test_execute_cli_reports_lock_without_source_or_selection_probe(monkeypatch, capsys) -> None:
-    monkeypatch.setattr(study, "_repository_head_commit", lambda: pytest.fail("no HEAD probe"))
+def test_execute_cli_reports_second_entry_refusal_without_runner(monkeypatch, capsys) -> None:
+    monkeypatch.setattr(
+        wrapper,
+        "run_tracked_selection",
+        lambda _source: (_ for _ in ()).throw(wrapper._failure("result_exists")),
+    )
     monkeypatch.setattr(study, "run_source_bound_selection", lambda *_a: pytest.fail("no selection"))
-    assert wrapper.main(["--execute", "--source-commit", SOURCE]) == 2
+    assert wrapper.main(["--execute", "--source-commit", TRACKED_SOURCE]) == 2
     assert json.loads(capsys.readouterr().out) == {
-        "status": "language_factorial_selection:tracked_selection_not_authorized"
+        "status": "language_factorial_selection:result_exists"
     }
 
 
@@ -166,7 +165,7 @@ def test_source_validation_precedes_research_and_output_probes(monkeypatch) -> N
     monkeypatch.setattr(wrapper, "_require_execution_artifacts_absent", lambda: pytest.fail("no output probe"))
     monkeypatch.setattr(study, "run_source_bound_selection", lambda *_a: pytest.fail("no research probe"))
     with pytest.raises(wrapper.LanguageFactorialSelectionError, match="source_not_head"):
-        wrapper.run_tracked_selection(SOURCE)
+        wrapper._validate_source_before_research_probe(SOURCE)
 
 
 def test_nonancestor_and_dirty_scope_fail_before_research_probe(monkeypatch) -> None:
@@ -178,12 +177,12 @@ def test_nonancestor_and_dirty_scope_fail_before_research_probe(monkeypatch) -> 
     monkeypatch.setattr(wrapper, "_require_execution_artifacts_absent", lambda: pytest.fail("no output"))
     monkeypatch.setattr(wrapper, "_required_anchors_are_ancestors", lambda _source: False)
     with pytest.raises(wrapper.LanguageFactorialSelectionError, match="source_anchor_mismatch"):
-        wrapper.run_tracked_selection(SOURCE)
+        wrapper._validate_source_before_research_probe(SOURCE)
 
     monkeypatch.setattr(wrapper, "_required_anchors_are_ancestors", lambda _source: True)
     monkeypatch.setattr(wrapper, "_source_scope_is_clean", lambda _source: False)
     with pytest.raises(wrapper.LanguageFactorialSelectionError, match="source_scope_dirty"):
-        wrapper.run_tracked_selection(SOURCE)
+        wrapper._validate_source_before_research_probe(SOURCE)
 
 
 def test_source_freeze_constant_only_unlock_can_pass_preflight(monkeypatch) -> None:
@@ -525,74 +524,20 @@ def test_writer_short_write_fails_without_result(monkeypatch, tmp_path: Path) ->
     assert not target.exists()
 
 
-def test_exact_owner_exception_writes_once_only_content_free_audit(
-    monkeypatch, tmp_path: Path
-) -> None:
-    result, receipt, failure = redirect_execution_artifacts(monkeypatch, tmp_path)
-    monkeypatch.setattr(
-        wrapper, "_validate_source_before_research_probe", lambda source: source
+def test_receipt_and_failure_payload_contracts_remain_content_free() -> None:
+    receipt = wrapper._receipt_payload(TRACKED_SOURCE)
+    assert receipt["tracked_selection_attempt_count"] == 1
+    assert receipt["replay_signature_sha256"] == wrapper._domain_signature(
+        receipt, wrapper._RECEIPT_SIGNATURE_DOMAIN
     )
-    entries: list[str] = []
-
-    def fail_after_entry(_source):
-        assert receipt.exists()
-        entries.append("entered")
-        raise study.LanguageFactorialStudyError("private nested detail")
-
-    monkeypatch.setattr(study, "run_source_bound_selection", fail_after_entry)
-    with pytest.raises(
-        wrapper.LanguageFactorialSelectionError, match="nested_execution"
-    ) as error:
-        wrapper.run_tracked_selection(SOURCE)
-    assert str(error.value) == "language_factorial_selection:nested_execution"
-    assert entries == ["entered"]
-    assert not result.exists()
-    assert stat.S_IMODE(receipt.stat().st_mode) == 0o600
-    assert stat.S_IMODE(failure.stat().st_mode) == 0o600
-    receipt_payload = json.loads(receipt.read_bytes())
-    failure_payload = json.loads(failure.read_bytes())
-    assert receipt_payload["tracked_selection_attempt_count"] == 1
-    assert failure_payload["tracked_selection_execution_count"] == 1
-    assert failure_payload["failure_stage"] == "nested_execution"
-    assert "private nested detail" not in failure.read_text(encoding="ascii")
-    assert failure_payload["replay_signature_sha256"] == wrapper._domain_signature(
-        failure_payload, wrapper._FAILURE_SIGNATURE_DOMAIN
-    )
-    with pytest.raises(wrapper.LanguageFactorialSelectionError, match="result_exists"):
-        wrapper.run_tracked_selection(SOURCE)
-    assert entries == ["entered"]
-
-
-def test_post_entry_outer_and_publish_errors_leave_failure_stage(
-    monkeypatch, tmp_path: Path
-) -> None:
-    for expected_stage in ("outer_composition", "result_publish"):
-        case = tmp_path / expected_stage
-        case.mkdir()
-        result, _receipt, failure = redirect_execution_artifacts(monkeypatch, case)
-        monkeypatch.setattr(
-            wrapper, "_validate_source_before_research_probe", lambda source: source
+    for stage in ("nested_execution", "outer_composition", "result_publish"):
+        failure = wrapper._failure_payload(TRACKED_SOURCE, stage)
+        assert failure["tracked_selection_execution_count"] == 1
+        assert failure["failure_stage"] == stage
+        assert failure["replay_signature_sha256"] == wrapper._domain_signature(
+            failure, wrapper._FAILURE_SIGNATURE_DOMAIN
         )
-        if expected_stage == "outer_composition":
-            monkeypatch.setattr(study, "run_source_bound_selection", lambda _source: object())
-        else:
-            nested = fake_selection_run(monkeypatch)
-            monkeypatch.setattr(study, "run_source_bound_selection", lambda _source: nested)
-            original_writer = wrapper._write_private_no_replace
-
-            def reject_result(target, data):
-                if target == result:
-                    raise wrapper.LanguageFactorialSelectionError(
-                        "language_factorial_selection:output_write"
-                    )
-                return original_writer(target, data)
-
-            monkeypatch.setattr(wrapper, "_write_private_no_replace", reject_result)
-        with pytest.raises(wrapper.LanguageFactorialSelectionError, match=expected_stage):
-            wrapper.run_tracked_selection(SOURCE)
-        payload = json.loads(failure.read_bytes())
-        assert payload["failure_stage"] == expected_stage
-        monkeypatch.undo()
+        assert wrapper._aggregate_privacy_safe(failure) is True
 
 
 def test_compose_and_locked_paths_do_not_materialize_final_fixture(monkeypatch) -> None:
@@ -654,10 +599,10 @@ def test_module_has_no_runtime_external_or_process_imports() -> None:
         assert copied_owner not in source
 
 
-def test_fixed_execution_artifacts_remain_absent_after_all_implementation_tests() -> None:
-    for relative in (
-        wrapper.FIXED_RESULT_RELATIVE,
-        wrapper.FIXED_EXECUTION_RECEIPT_RELATIVE,
-        wrapper.FIXED_FAILURE_RELATIVE,
-    ):
-        assert not (wrapper._ROOT / relative).exists()
+def test_fixed_execution_artifacts_remain_immutable_after_all_wrapper_tests() -> None:
+    result = wrapper._ROOT / wrapper.FIXED_RESULT_RELATIVE
+    receipt = wrapper._ROOT / wrapper.FIXED_EXECUTION_RECEIPT_RELATIVE
+    failure = wrapper._ROOT / wrapper.FIXED_FAILURE_RELATIVE
+    assert hashlib.sha256(result.read_bytes()).hexdigest() == "84aeda440a479fd577410994098a32882766a1a33938507089a1ca23017cef87"
+    assert hashlib.sha256(receipt.read_bytes()).hexdigest() == "8324971f3f49fe643b668afb5315bd036d20da9d1a8c67f31ab4c992cf20f4f8"
+    assert not failure.exists()

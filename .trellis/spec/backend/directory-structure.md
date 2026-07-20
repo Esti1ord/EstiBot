@@ -406,7 +406,11 @@ versioned previous tracked artifact/config contract.
   exceptions retain a separate content-free count-one failure record, and the
   complete result uses same-directory single-write/fsync/hard-link no-replace
   publication. All three fixed artifacts remain absent and both authorization
-  locks remain false in the implementation commit.
+  locks remain false in the implementation commit. After the separately frozen
+  source commit authorized the unique tracked entry, the retained result and
+  execution receipt became immutable evidence owners; the failure artifact
+  remains absent. Post-execution code and tests must consume those two retained
+  artifacts read-only and must never re-enter either selection owner or writer.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.

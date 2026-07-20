@@ -1070,8 +1070,9 @@ CLI:
   source-bound selection success owner while it is locked, and must never stat,
   open, read, hash or decode the final fixture.
 - `tests/test_language_realization_factorial_selection.py` must keep both
-  selection authorizations false, prove default/help/import/execute-lock paths
-  never enter the evaluator, pin the Phase-15B/15C/15D commits and exact hashes,
+  selection authorizations false in the implementation commit, prove default/help/
+  import/execute-lock paths never enter the evaluator before source freeze, pin
+  the Phase-15B/15C/15D commits and exact hashes,
   verify HEAD/ancestor/index/blob/source-scope checks precede research and output
   probes, and confirm the scope contains only fixture/study/wrapper plus manifest/
   development/selection. Synthetic nested envelopes must exercise complete
@@ -1083,7 +1084,21 @@ CLI:
   HEAD/index mode, reject parent aliases and permit unrelated dirty paths. A
   synthetic post-entry exception must retain a content-free count-one failure
   record plus durable attempt receipt and block a second entry. The fixed result,
-  receipt and failure paths must all stay absent throughout implementation tests.
+  receipt and failure paths must all stay absent throughout pre-execution
+  implementation tests.
+- After the unique Phase-15D tracked selection, implementation tests must switch
+  to the authorized source-freeze constants without invoking the real runner.
+  `tests/test_language_realization_factorial_selection_result.py` is the sole
+  retained-result regression owner: it may read only the immutable result and
+  receipt, pin their exact bytes/hash/mode/link/source/commit/signature identities,
+  all condition metrics, contrasts, both clustered interval families, twelve
+  gates, silence/hard/zero/final boundaries and failure absence. It must replace
+  the tracked owner, canonical owner and writer with failure probes. It may replay
+  the development-only evaluator to verify the explicitly reported authored
+  development/selection symmetry, but must not enter selection or read final.
+  Nested reconstruction must exercise a deep fixed-aggregate validator rather
+  than accepting signatures alone. No result regression may
+  stat, open, read, hash, decode or otherwise probe the final fixture.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

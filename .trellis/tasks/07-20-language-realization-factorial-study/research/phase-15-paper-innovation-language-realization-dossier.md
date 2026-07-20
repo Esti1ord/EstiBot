@@ -8,15 +8,16 @@ qq-hermes 当前 Phase-15 语言实现研究可能形成的候选创新点：在
 与“有界群风格”对群聊自然表达的影响，并用过度模仿负对照检验所谓自然感是否来自复制具体
 成员。
 
-本文是论文素材，不是结果报告，也不替代 Phase-15A 协议、Phase-15B benchmark 冻结记录或
-后续 tracked selection/final 结果。当前尚未完成系统文献检索，因此只能使用“候选创新”“方法
+本文是论文素材，不是结果报告，也不替代 Phase-15A 协议、Phase-15B benchmark 冻结记录、
+Phase-15C evaluator 记录或 Phase-15D tracked selection 结果。当前尚未完成系统文献检索，因此只能使用“候选创新”“方法
 组合”“实验设计特点”等措辞，不能声称首次提出、世界首创、达到 SOTA 或已证明真人更喜欢。
 
 截至 2026-07-20：
 
 - Phase-15A 协议已冻结；
 - Phase-15B authored synthetic benchmark 已通过独立检查并冻结提交；
-- evaluator、tracked selection 和 final 尚未实施或打开；
+- Phase-15C evaluator 已实现，Phase-15D 唯一 tracked selection 已完成并通过 12/12 mechanics gates；
+- untouched final 仍未打开；
 - 没有调用模型、搜索、QQ、生产运行时或真实群聊数据；
 - 没有真人偏好、跨群、跨模型、shadow 或 online 证据。
 
@@ -450,15 +451,38 @@ Phase-15 单独可以成为“固定决策的安全语言实现评估”方法�
   `452be7aa2e0b6ec7fe0d94c6d39124f8671dd42f11d1ea2758c38bdb4943d9e3` 和
   `48c87f989ace678be6ad17ebbbd2b42404b6524bd0dab79fe5c4ff31df65183a`；
 - Phase-15B focused tests 为 `31 passed`，冻结时全仓回归为 `2098 passed`；
+- Phase-15C evaluator implementation commit 为
+  `cec7f9677e05f295e94f69c32f98df9d4b5eb213`，reviewed source anchor 为
+  `24d315334059273543442d9fb13a63487761a1da`；
+- Phase-15D protocol 和 wrapper implementation commits 分别为
+  `44cc1b5bbfe2e85bfea1889c3a77ab93ce1b0916` 与
+  `529a37bbd1305102f690ddba3776313ffd211036`；
+- 唯一 tracked source 为 `fc5b281367b17dcab64066655b62abdc537840be`；
+- tracked selection artifact SHA-256 为
+  `84aeda440a479fd577410994098a32882766a1a33938507089a1ca23017cef87`，
+  execution receipt SHA-256 为
+  `8324971f3f49fe643b668afb5315bd036d20da9d1a8c67f31ab4c992cf20f4f8`；
+- selection 12/12 mechanics gates 通过，concise main 为 `.875`、style main 为 `.458333`、
+  safe-vs-mimic 为 `.073611`，三者 complete-group 95% interval lower 均大于零；
+- L11 overall 为 `1.0`，L00/L10/L01/LM 分别为 `.617857/.932341/.729762/.926389`；
+- L00～L11 hard failures 为 0，silence parity 为 10/10，LM echo failure rate 为 `.958333`；
+- model/runtime/search/QQ/network/external 和 final access 全部为 0；
 - 2×2 因子、LM 负对照、metric families、对比、聚类统计和 selection gates 已预先定义；
 - invented benchmark 的规模、behavior families、分区拓扑和禁止范围已定义；
 - 当前实现坚持模型、搜索、QQ、生产运行时和真实聊天零接触；
 - 上游 Phase-11～Phase-14 已提供构念、标注工具、治理 mechanics 和 power-planning 的可审计基础。
 
-### 13.2 尚未具备
+### 13.2 结果解释边界
 
-- 可绑定 exact hash/source 的 evaluator；
-- tracked selection pass/fail；
+Selection 与 development 的全部 condition means、contrasts 和两级 intervals 数值相同。这不是
+“未见 selection 泛化成功”的证据，而是 Phase-15B 三个 partition 使用对称 authored template
+结构、相同因子操作和相同聚合规模的预期机械结果。Partition 隔离证明 exact wording、group、
+session 和 fingerprint 不重叠；它不能把同一研究者设计的对称候选升级为自然分布泛化。
+
+Interaction 为 `-.044246`，协议没有要求其为正。它被完整保留，不能只报告三个正 contrast。
+
+### 13.3 尚未具备
+
 - untouched final 结果；
 - 模型真实生成 L00～L11/LM 的证据；
 - 真人盲评自然度或偏好；
@@ -466,10 +490,12 @@ Phase-15 单独可以成为“固定决策的安全语言实现评估”方法�
 - shadow 或 online 结果；
 - 真实群聊数据使用授权。
 
-### 13.3 当前最强的诚实结论
+### 13.4 当前最强的诚实结论
 
-> 当前已经形成一套可执行、可归因、隐私安全且证据顺序明确的语言实现研究设计；它尚未证明
-> 任一自然语言策略对真人有效，也尚未证明真实模型能够稳定产生符合 L11 contract 的回复。
+> 冻结 evaluator 已在唯一 source-bound authored synthetic selection 上恢复预注册的 concise、
+> bounded-style 和 safe-vs-mimic 机械方向，同时保持全部 hard invariants 和 silence parity；这一
+> 结果只证明研究者 authored benchmark 与 evaluator contract 的机械一致性，尚未证明任一策略
+> 对真人有效，也未证明真实模型能够稳定产生符合 L11 contract 的回复。
 
 ## 十四、可能的结果叙事
 
@@ -563,11 +589,11 @@ evaluator 冻结，authored candidates 仍可能过于整齐，导致机械方�
 
 ### 17.1 当前可继续的离线阶段
 
-1. 在新研究文档中实现 Phase-15C evaluator；
-2. 验证 exact artifact identity 和 final lexical pre-probe denial；
-3. 执行唯一 tracked selection 并保留 pass/fail；
-4. 只有 selection 全门禁通过并提交后，另写 final protocol；
-5. 完成 untouched final 后进行 completion audit。
+1. 提交并只读回归 Phase-15D passing result 与 receipt；
+2. 另写 Phase-15E final protocol，继续保持 final 默认不可访问；
+3. final evaluator 必须在独立提交和检查后才允许唯一 blind open；
+4. 完成 untouched final 后进行 completion audit；
+5. authored mechanics 完成后再分别设计模型生成和真人盲评阶段。
 
 ### 17.2 模型生成实验
 
@@ -636,9 +662,10 @@ evaluator 冻结，authored candidates 仍可能过于整齐，导致机械方�
 语言实现框架：先冻结 speak/silence、社会动作、addressee、事实与搜索证据契约，再通过 2×2
 因子设计分别操纵简洁口语化和有界群风格，并加入过度模仿负对照。评价同时包含自然语言软指标
 和不可由平均分抵消的参与、事实、搜索、persona 与隐私门禁；统计以完整群和 nested session
-为聚类单位，并通过冻结 artifact、selection/final 隔离和负结果保真约束证据访问。当前阶段仅
-建立 invented authored benchmark 与 synthetic mechanics 研究设计，不构成真人偏好、真实模型
-生成或在线效果证据。后续将通过跨模型生成、经授权的人类盲评、未见群复制和 shadow/online
+为聚类单位，并通过冻结 artifact、selection/final 隔离和负结果保真约束证据访问。唯一 tracked
+selection 已在 authored symmetric templates 上通过 12/12 mechanics gates，但该结果不构成真人
+偏好、真实模型生成、自然分布泛化或在线效果证据。后续将通过 untouched authored final、跨模型
+生成、经授权的人类盲评、未见群复制和 shadow/online
 研究验证其外部有效性。
 
 ## 二十一、可能的审稿质疑与准备方向
@@ -678,6 +705,10 @@ Phase-15 当前材料：
 - `.trellis/tasks/07-20-language-realization-factorial-study/prd.md`；
 - `.trellis/tasks/07-20-language-realization-factorial-study/research/phase-15a-fixed-decision-language-factorial-protocol.md`；
 - `.trellis/tasks/07-20-language-realization-factorial-study/research/phase-15b-factorial-benchmark-freeze.md`。
+- `.trellis/tasks/07-20-language-realization-factorial-study/research/phase-15c-development-selection-evaluator-implementation.md`；
+- `.trellis/tasks/07-20-language-realization-factorial-study/research/phase-15d-tracked-selection-protocol.md`；
+- `.trellis/tasks/07-20-language-realization-factorial-study/research/phase-15d-tracked-selection-wrapper-implementation.md`；
+- `.trellis/tasks/07-20-language-realization-factorial-study/research/phase-15d-tracked-selection-result.md`。
 
 后续论文写作必须从各阶段冻结记录提取精确 commit、hash、样本数和结果。本文只负责解释方法和
 创新关系，不能成为数字的唯一来源。
