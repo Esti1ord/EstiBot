@@ -56,6 +56,7 @@ qq-hermes/
 │   ├── language_realization_factorial_final.py # locked untouched-final envelope
 │   ├── language_mechanics_v2_canonical.py # sole Phase-16 canonical JSON owner
 │   ├── language_mechanics_v2_conformance.py # pre-fixture owner-role conformance vectors
+│   ├── language_mechanics_v2_fixture.py # Phase-16C authored benchmark freeze
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
@@ -454,6 +455,15 @@ versioned previous tracked artifact/config contract.
   must not contain local JSON policy, evaluator logic, future-partition access,
   model/runtime calls, or real data. Its committed positive artifact must be
   green before any Phase-16 fixture authoring starts.
+- `language_mechanics_v2_fixture.py` owns the deterministic Phase-16C authored
+  development/selection/final freeze and manifest. It delegates every JSON,
+  SHA-256, strict-parse, and replay-digest operation to the canonical owner;
+  it may calculate Git's content blob identity only through its one dedicated
+  pure helper. It validates topology, content-derived schedules, hard-field
+  parity, LM-only echo, silence, privacy, and cross-partition identity, but must
+  not import or implement metrics, contrasts, bootstrap, gates, runtime calls,
+  or any Phase-15 fixture loader. After its freeze commit, evaluator tests may
+  read development only; selection and final become sealed future partitions.
 
 ### Expanded participation study boundary
 

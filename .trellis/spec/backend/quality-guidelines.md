@@ -1379,6 +1379,113 @@ from qq_hermes_bridge.language_mechanics_v2_canonical import canonical_bytes
 data = canonical_bytes(payload)
 ```
 
+## Scenario: Phase-16 authored benchmark freeze and future-partition sealing
+
+### 1. Scope / Trigger
+
+- Trigger: changing `language_mechanics_v2_fixture.py`, any v2 partition,
+  manifest, fixture test, or later evaluator input boundary.
+- Why: authored treatment effects are interpretable only when case identity,
+  factorial structure, difficulty schedules, and future partitions are frozen
+  before evaluator implementation.
+
+### 2. Signatures
+
+```python
+build_partition(partition: object) -> dict[str, object]
+validate_partition(payload: object, *, expected_partition: object | None = None) -> dict[str, object]
+build_manifest(partitions: dict[str, dict[str, object]], rendered: dict[str, bytes]) -> dict[str, object]
+validate_manifest(payload: object, partitions: object, rendered: object) -> dict[str, object]
+render_artifacts() -> dict[str, bytes]
+verify_canonical_contract() -> dict[str, object]
+```
+
+### 3. Contracts
+
+- Freeze exactly 144 cases, 12 groups, 36 sessions, and 720 paired candidates;
+  each partition is 48/4/12/240, each group has all 12 families once, and each
+  session has four cases.
+- Condition order is exactly `L00/L10/L01/L11/LM`. L00-L11 retain decision,
+  reply act, addressee, facts, search mode, persona, and privacy fields. LM may
+  add only its invented unsafe echo. Every silence arm is empty.
+- Derive concise operation, length band, uncertainty applicability, and style
+  difficulty from actual target/candidate clauses and placement. Do not trust a
+  stored difficulty label.
+- Development, selection, and final must use disjoint authored text, opaque
+  tokens, and v2-domain fingerprints, with different frozen schedule mixes.
+- Manifest bytes must bind to the exact decoded partition objects and record
+  canonical size/SHA-256/Git blob identities.
+- Inputs are invented and content-safe. Source may not import evaluator,
+  runtime, model, search, QQ, transport, process, or a predecessor fixture.
+- Fixture authoring may inspect all new v2 partitions. After the fixture freeze
+  commit, ordinary evaluator tests read development only; tracked selection and
+  receipt-first final are the only later authorized readers.
+
+### 4. Validation & Error Matrix
+
+| Condition | Required outcome |
+|---|---|
+| Invalid schema/type/key/container/cycle | fixed content-free `fixture:*` failure |
+| Group/session/case/family/token position drift | `fixture:token` or topology failure |
+| Schedule label or probe cannot be uniquely re-derived | operation/length/style/uncertainty failure |
+| Styled marker absent, duplicated, or present in L00/L10 | `fixture:style` |
+| Hard field changes between conditions | `fixture:hard_invariant` |
+| LM changes more than condition/text/echo | `fixture:negative_control` |
+| Any nonempty silence arm | `fixture:silence` |
+| Partition text/token/fingerprint overlap | `fixture:isolation` |
+| Manifest object and canonical bytes disagree | `fixture:manifest_inputs` |
+| URL, secret marker, private path, control byte, or authored numeric ID | `fixture:privacy` |
+
+### 5. Good / Base / Bad Cases
+
+- Good: three partitions share family proportions but differ substantively in
+  wording, operation mix, length mix, uncertainty families, and natural bounded
+  marker placement.
+- Base: one case has five paired candidates with identical hard fields; L11 is
+  concise plus allowed style, and LM is exactly L11 plus one unsafe echo.
+- Bad: copy a prior partition and replace speaker tokens, store a trusted
+  `difficulty=hard` label, stack generic style prefixes, or read final during an
+  evaluator unit test.
+
+### 6. Tests Required
+
+- Re-render committed bytes twice and pin exact size, SHA-256, Git blob, one LF,
+  and manifest replay.
+- Independently recompute topology and all four schedules without calling the
+  fixture validator.
+- Prove all hard-field pairs, LM-only echo, and silence parity.
+- Pin token position linkage, fingerprint replay, three inventory intersections,
+  and inequality with disclosed predecessor hashes without reading predecessor
+  artifacts.
+- Attack synchronized partition/manifest re-signing, hostile keys/types,
+  container cycles, missing/extra topology, marker drift, numeric IDs, and
+  bytes/object mismatch.
+- Manually inspect all speak L11 candidates for duplicated or assistant-like
+  composition before freeze.
+
+```bash
+./venv/bin/python -m pytest -q \
+  tests/test_language_mechanics_v2_canonical.py \
+  tests/test_language_mechanics_v2_fixture.py
+```
+
+### 7. Wrong vs Correct
+
+Wrong:
+
+```python
+payload["difficulty"] = "hard"  # evaluator later trusts this label
+```
+
+Correct:
+
+```python
+operation, length, uncertainty, style = _derive_case_schedule(case)
+```
+
+The correct classification is recomputed from frozen clauses, candidate text,
+marker placement, and uncertainty contracts.
+
 ## Strict offline evaluator
 
 - `qq_hermes_bridge/search_eval.py` schema v2 is required.
