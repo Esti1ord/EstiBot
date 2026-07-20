@@ -168,6 +168,18 @@ artifact regression = 0f28d048015d6447031b020a220e139aab8dbfb9
 result record before this identity backfill = 05eeefecaf3b73ff2e44d83ea917d49951a17e43
 ```
 
+## Evidence commit identities
+
+```text
+evidence commit = aaab4e01303c97b345805d78028dc88c84b60565
+development result blob = 13d0f8c3b41301d59e99c29e588184b04275d0ce
+artifact regression blob = 0f28d048015d6447031b020a220e139aab8dbfb9
+result record pre-anchor blob = 071e3cd9368bffa139043760bcfdbe3addb48f83
+```
+
+包含本 backfill 的后续 documentation-only commit是evidence documentation anchor。Anchor后只授权 backend
+spec update和Phase-17C completion audit；由于`combined_safe_fit=false`，tracked selection protocol仍不授权。
+
 ## Interpretation boundary
 
 当前允许：
