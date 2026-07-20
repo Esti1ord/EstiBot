@@ -1,0 +1,10 @@
+{"file": ".trellis/spec/backend/index.md", "reason": "Backend checklist and offline research-lane ownership"}
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Canonical module placement, offline-only ownership and runtime isolation"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Deterministic artifacts, privacy, hostile-input and tracked-evidence quality contracts"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Fixed content-free canonical and execution failure codes"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v2/prd.md", "reason": "Authoritative Phase-16 scope, hypotheses, ordering, gates and completion criteria"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v2/research/phase-16a-canonical-contract-and-study-protocol.md", "reason": "Exact canonical API, Unicode policy, conformance vectors, ownership and fixture-precondition contract"}
+{"file": ".trellis/tasks/archive/2026-07/07-20-language-realization-factorial-study/research/phase-15e-untouched-final-failure-result.md", "reason": "Retained canonical mismatch root cause and permanent no-retry boundary"}
+{"file": ".trellis/tasks/archive/2026-07/07-20-language-realization-factorial-study/research/phase-15f-authored-mechanics-completion-audit.md", "reason": "Upstream evidence status, preserved negative result and allowed-regression baseline"}
+{"file": "docs/calibrated-group-chat-participation-research-protocol.md", "reason": "Language realization remains downstream of fixed participation and social action"}
+{"file": "docs/chat-naturalness-human-ab-rubric.md", "reason": "Naturalness, hard-failure, uncertainty and anti-mimicry interpretation boundaries"}

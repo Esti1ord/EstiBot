@@ -1,0 +1,10 @@
+{"file": ".trellis/spec/backend/index.md", "reason": "Audit backend checklist and offline scope"}
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Verify one canonical owner and no runtime import or duplicate implementation"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Verify deterministic, hostile-input, privacy and repository-safe test coverage"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Verify content-free fail-closed error taxonomy"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v2/prd.md", "reason": "Audit implementation and evidence against every Phase-16 requirement and gate"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v2/research/phase-16a-canonical-contract-and-study-protocol.md", "reason": "Verify exact serialization, parsing, type, conformance, ownership and sequencing contracts"}
+{"file": ".trellis/tasks/archive/2026-07/07-20-language-realization-factorial-study/research/phase-15e-untouched-final-failure-result.md", "reason": "Confirm the v1 final is never reopened and the root cause is not repeated"}
+{"file": ".trellis/tasks/archive/2026-07/07-20-language-realization-factorial-study/research/phase-15f-authored-mechanics-completion-audit.md", "reason": "Check evidence-strength boundaries and the prior full-regression baseline"}
+{"file": "docs/calibrated-group-chat-participation-research-protocol.md", "reason": "Verify fixed-decision topology and later human-evidence boundary"}
+{"file": "docs/chat-naturalness-human-ab-rubric.md", "reason": "Verify naturalness claims do not outrun hard failures or human evidence"}
