@@ -1099,6 +1099,31 @@ CLI:
   Nested reconstruction must exercise a deep fixed-aggregate validator rather
   than accepting signatures alone. No result regression may
   stat, open, read, hash, decode or otherwise probe the final fixture.
+- `tests/test_language_realization_factorial_final.py` must keep Phase-15E final
+  authorization false and the implementation commit all-zero. It must prove
+  import/default/help/exact execute are inert, strict CLI grammar rejects every
+  path/output/seed/partition override, and source/selection/result-output absence
+  preflight completes before final-path materialization. Source cleanliness may
+  cover only fixture/study/selection/final owners, manifest/development/selection
+  and the retained selection result; it must not scan or read the final fixture.
+  Tests must install global Path/os.open/Git-tree spies for the repository real
+  final, prove receipt-preflight never materializes its full basename/relative,
+  and show receipt-authorized locator, parent path/open and HEAD-blob lookup each
+  occur exactly once afterward. Missing receipt capability must fail before any
+  counter or operation. Temporary invented files must cover exact operation counts,
+  zero target probes/bypass, size/hash/blob/canonical/schema/topology failure,
+  duplicate keys, NaN, invalid UTF-8, symlink/hardlink/executable/short-read
+  refusal, and receipt-first permanent no-retry behavior. Frozen-helper spies
+  must cover `validate_partition`, `ScoredCase`, `_score_candidate`,
+  `_condition_metrics`, `_contrast_means`, `_bootstrap_group`,
+  `_bootstrap_hierarchical_session` and `_selection_gates`; no alternate scorer,
+  metric, contrast or bootstrap implementation is permitted. Tests also retain
+  LM main-effect exclusion, interaction reporting without a gate, valid gate
+  failure, synchronized re-sign rejection, aggregate privacy, content-free
+  post-entry failure and private no-replace writer races. Before source freeze,
+  fixed final result/receipt/failure artifacts remain absent and all real-final
+  operation counts remain zero. Repository verification must exclude every suite
+  that reads or hashes the real final fixture.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

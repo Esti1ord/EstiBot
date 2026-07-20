@@ -53,6 +53,7 @@ qq-hermes/
 │   ├── language_realization_factorial_fixture.py # Phase-15 authored data freeze
 │   ├── language_realization_factorial_study.py # Phase-15 dev/selection mechanics
 │   ├── language_realization_factorial_selection.py # locked tracked selection envelope
+│   ├── language_realization_factorial_final.py # locked untouched-final envelope
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
@@ -411,6 +412,23 @@ versioned previous tracked artifact/config contract.
   execution receipt became immutable evidence owners; the failure artifact
   remains absent. Post-execution code and tests must consume those two retained
   artifacts read-only and must never re-enter either selection owner or writer.
+- `language_realization_factorial_final.py` is the separate locked Phase-15E
+  untouched-final owner. Its implementation commit keeps authorization false and
+  the implementation anchor all-zero. Before a later source freeze it may verify
+  only source-scoped non-final files and the retained selection aggregate; the
+  real final path is absent from source cleanliness scope. After a durable private
+  receipt capability, the owner materializes the final locator once, opens the
+  parent directory once, performs one Git-tree final-path lookup, one dirfd-
+  relative `O_NOFOLLOW` target open, one `fstat`, one bounded read, one SHA-256,
+  one Git-blob identity calculation, one strict UTF-8 decode and one duplicate-
+  key/NaN-rejecting JSON decode. Target stat/lstat/exists/resolve and all bypass
+  counts remain zero. The owner delegates partition validation to the frozen
+  fixture owner and all candidate scoring, condition metrics, contrasts and both
+  clustered bootstraps to the blob-pinned Phase-15C study helpers. It owns only
+  selection-evidence verification, final gates 1/12, aggregate composition and
+  receipt/result/failure no-replace publication. Implementation tests use only
+  invented temporary bytes or in-memory payloads and never probe the repository
+  final fixture.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.
