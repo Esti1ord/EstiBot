@@ -62,3 +62,4 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d19-v3-context-pure-evaluator-provenance-freeze.md", "reason": "Pure evaluator four-constant freeze and publisher authorization boundary"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d20-v3-context-publisher-implementation.md", "reason": "Records receipt-first publisher, hostile coverage and dual-source boundary"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d21-v3-context-publisher-check.md", "reason": "Publisher check authorizes anchor and provenance freeze only"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d22-v3-context-publisher-anchor.md", "reason": "Pins publisher identities and exact four-constant freeze"}

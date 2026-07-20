@@ -62,3 +62,4 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d19-v3-context-pure-evaluator-provenance-freeze.md", "reason": "Verify exact source diff and no fixed filesystem capability"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d20-v3-context-publisher-implementation.md", "reason": "Audit state machine, exact counts, source binding and no-replace behavior"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d21-v3-context-publisher-check.md", "reason": "Verify receipt-first order, dual sources and target exclusivity"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d22-v3-context-publisher-anchor.md", "reason": "Verify publisher freeze changes only four constants"}
