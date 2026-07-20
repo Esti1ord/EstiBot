@@ -119,3 +119,20 @@ fixed_development_read_authorized = false
 selection_authorized = false
 final_authorized = false
 ```
+
+## Correction identities
+
+```text
+correction commit = 191d254d9c8fe27e1f39cb36b78d18ca77937ff5
+corrected protocol Git blob = 7f9055ed886f67226d6e4fc7c7b2a9e24b2e73da
+correction record pre-anchor Git blob = 17bd22379dbf686c82e77e995d013340e7cc86d3
+```
+
+包含本回填的后续 documentation-only commit是 correction anchor，不能在自身正文中自我命名。Anchor后：
+
+```text
+corrected_implementation_authorized = true
+fixed_development_read_authorized = false
+selection_authorized = false
+final_authorized = false
+```
