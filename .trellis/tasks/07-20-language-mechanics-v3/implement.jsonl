@@ -64,3 +64,4 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d21-v3-context-publisher-check.md", "reason": "Publisher check authorizes anchor and provenance freeze only"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d22-v3-context-publisher-anchor.md", "reason": "Pins publisher identities and exact four-constant freeze"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d23-v3-context-publisher-provenance-freeze.md", "reason": "Publisher exact four-constant freeze and preflight boundary"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d24-v3-context-fixed-publication-preflight.md", "reason": "Authorizes exactly one dual-source fixed publisher transaction"}
