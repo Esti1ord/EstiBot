@@ -116,7 +116,7 @@
     "phase15d_allowed_combined_test_count": 67,
     "phase15d_result_regression_test_count": 9,
     "phase15d_result_regression_complete": true,
-    "phase15d_result_evidence_commit": null,
+    "phase15d_result_evidence_commit": "b364106b5cf17cdae77fc106276c7aeb3185f0c3",
     "phase15d_result_independent_check_complete": true,
     "phase15d_result_independent_check_fix_count": 2,
     "phase15d_result_independent_check_unresolved_count": 0,

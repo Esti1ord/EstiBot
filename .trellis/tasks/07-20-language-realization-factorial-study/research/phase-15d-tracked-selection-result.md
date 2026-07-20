@@ -219,9 +219,11 @@ Partition isolation 只能证明 exact wording、group、session 与 fingerprint
 - `git diff --check` 通过；
 - result 与 receipt SHA-256 复核保持不变，failure artifact 仍不存在。
 
-本结果记录当前尚未形成新的提交，因此不虚构文档 commit；可回滚的已冻结执行点仍是 source
-commit `fc5b281367b17dcab64066655b62abdc537840be`。后续提交本记录时，应将准确 commit 回填到任务
-元数据或新的完成审计文档，而不是改写保留 result/receipt 字节。
+Phase-15D result evidence commit：
+`b364106b5cf17cdae77fc106276c7aeb3185f0c3`。
+
+可回滚的执行点仍是 source commit `fc5b281367b17dcab64066655b62abdc537840be`；evidence commit
+只保留 result、receipt、只读回归和文档，没有改写执行 artifact 字节。
 
 ## 已知局限与下一阶段门禁
 

@@ -462,6 +462,8 @@ Phase-15 单独可以成为“固定决策的安全语言实现评估”方法�
   `84aeda440a479fd577410994098a32882766a1a33938507089a1ca23017cef87`，
   execution receipt SHA-256 为
   `8324971f3f49fe643b668afb5315bd036d20da9d1a8c67f31ab4c992cf20f4f8`；
+- Phase-15D result evidence commit 为
+  `b364106b5cf17cdae77fc106276c7aeb3185f0c3`；
 - selection 12/12 mechanics gates 通过，concise main 为 `.875`、style main 为 `.458333`、
   safe-vs-mimic 为 `.073611`，三者 complete-group 95% interval lower 均大于零；
 - L11 overall 为 `1.0`，L00/L10/L01/LM 分别为 `.617857/.932341/.729762/.926389`；
