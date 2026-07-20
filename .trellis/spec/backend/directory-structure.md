@@ -59,6 +59,7 @@ qq-hermes/
 │   ├── language_mechanics_v2_fixture.py # Phase-16C authored benchmark freeze
 │   ├── language_mechanics_v2_study.py # generic v2 mechanics + development-only filesystem owner
 │   ├── language_mechanics_v3_git_index.py # invented-bytes-only v2/v3 index conformance owner
+│   ├── language_mechanics_v3_fixture.py # Phase-17B six-condition authored fixture + fixed publisher
 │   ├── language_mechanics_v2_selection.py # receipt-first one-shot tracked-selection envelope
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
@@ -513,8 +514,55 @@ versioned previous tracked artifact/config contract.
   The artifact is regular, `0644`, single-link invented aggregate evidence and
   records 11/11 positive, 65/65 hostile, 76/76 total vectors, all 56 frozen
   contract IDs true, all external/private counts zero, and every language/model/
-  human/runtime/production claim false. Phase-17B fixture work remains blocked
-  until this evidence boundary is also frozen in backend specs.
+  human/runtime/production claim false.
+- `language_mechanics_v3_fixture.py` is the Phase-17B offline-only authored
+  fixture and publication owner. It freezes three disjoint partitions, each
+  with 96 cases, 8 complete synthetic groups, 24 nested sessions, 576
+  candidates, and 4 silence cases. Every case has the inseparable condition
+  order `L00/L10/L01/L11/LX/LM`; only the first four form the concise x bounded-
+  style factorial, while `LX` is a same-confidence wrong-group style control
+  and `LM` is the participant-echo mimicry control. Every context has exactly
+  three invented member turns from which addressee, reply-chain, mention, and
+  semantic-referent contracts are recomputed. The owner must validate topology,
+  schedules, hard-field parity, group-style profile binding, wrong-group
+  derangement, LM-only echo, candidate isolation, and cross-partition text/
+  token/template/wording/semantic/profile/context isolation. It must not import
+  or implement evaluator metrics, contrasts, bootstrap, gates, model/runtime/
+  search/QQ/network capability, or old sealed fixture readers.
+- Phase-17B source provenance is intentionally non-self-referential. The owner
+  embeds only identities that already exist; the actual provenance-freeze
+  source commit is supplied as an exact lowercase 40-hex external CLI label,
+  byte-compared before publication, and round-tripped through every receipt
+  event and the result. The fixed source is
+  `8276976b8b07524b0c143e87486a65398c9c1bd2`, with owner blob
+  `5bcec5839ed71813f6e8287672d53404bf9dc975` and frozen test blob
+  `e8a59c2843c989ac3869a164bea0c431c2e7d1ad`. The owner must not read HEAD,
+  index, environment, process state, or a repository path to infer this label.
+- The unique fixed Phase-17B publication is permanently spent. Evidence commit
+  `82738a2c34af4f4007d0024cd5c9cf8358733436` and documentation anchor
+  `9e9de0ba0080759dc2ae82a9b5eb61a96624cd8b` retain the exact development,
+  selection, final, manifest, receipt, result, and artifact-regression blobs.
+  Development/selection/final/manifest SHA-256 values are respectively
+  `6e684de1abf5c8d0a3d5d0a7dc602cf92dee54e2fb361c8b0cab0dd82fd598ab`,
+  `4125c90f094e3e99264556f5db9e99f95e1016257ba37d86e5dd6687fcaf4f23`,
+  `9ff849ab63269694025fb65e540defec92325c4f051fabb0bb3895f1350b57b1`,
+  and `7add1de217763a2ad0e2837e8dea9c86d12401f1299cb686d00e1bad00f1aad4`.
+  The 11-event receipt SHA-256 is
+  `f7ed071bbefeb8416f9d378e9230ade69b2a2b5d650cc26335ea4cd29ee90f79`;
+  its terminal event is `result_committed`. The result SHA-256 is
+  `e979bf280288c196c4bcb8aa3f68a9b840a7ef928eb9718b2a3357b8904a4e8e`,
+  status is `fixture_publication_passed`, and the failure artifact is absent.
+  No valid fixed publication command may run again, and no rollback may delete,
+  replace, rename, or regenerate these bytes.
+- Fixture authoring and artifact-regression readers were allowed to inspect all
+  three partitions only while establishing fixed fixture evidence. They are not
+  ordinary evaluator readers. After this freeze, ordinary evaluator/development
+  code and tests may read development only; selection/final remain sealed until
+  separately preregistered tracked owners receive capability. Repository-safe
+  evaluator suites must therefore exclude both the fixture authoring tests and
+  `tests/test_language_mechanics_v3_fixture_artifacts.py`. A fixture publication
+  pass proves authored identities and lifecycle mechanics, not evaluator scores,
+  language effects, model naturalness, human preference, or production impact.
 
 ### Expanded participation study boundary
 

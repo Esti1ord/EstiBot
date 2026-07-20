@@ -161,6 +161,93 @@ index_v3:anchor_unpinned
   fixed publication failure referencing the receipt; it must not cause silent
   deletion, overwrite, retry, or an alternate success artifact.
 
+## Phase-17B fixture and publication error contract
+
+`language_mechanics_v3_fixture.py` exposes exactly these content-free owner
+errors, in this frozen order:
+
+```text
+fixture_v3:type
+fixture_v3:upstream_identity
+fixture_v3:schema
+fixture_v3:topology
+fixture_v3:profile
+fixture_v3:profile_mapping
+fixture_v3:condition
+fixture_v3:hard_invariant
+fixture_v3:candidate_isolation
+fixture_v3:schedule
+fixture_v3:context
+fixture_v3:fingerprint
+fixture_v3:cross_partition
+fixture_v3:privacy
+fixture_v3:canonical
+fixture_v3:receipt
+fixture_v3:receipt_chain
+fixture_v3:source_commit
+fixture_v3:anchor_unpinned
+fixture_v3:output_state
+fixture_v3:publication
+fixture_v3:result_state
+fixture_v3:invalid_arguments
+```
+
+- `type` covers exact built-in type, scalar/list/dict shape, range, enum, token,
+  and unknown internal normalization failures. Do not expose Python exception
+  class, message, repr, path, or rejected content.
+- `upstream_identity` binds the Phase-17A completion/conformance and frozen
+  protocol/correction/implementation identities. A mismatched dependency is not
+  silently accepted as a schema error.
+- `schema` covers exact partition/manifest role and schema shape; `topology`
+  covers fixed case/group/session/candidate/silence counts and membership;
+  `condition` covers exact `L00/L10/L01/L11/LX/LM` presence and order.
+- `profile` validates aggregate-only style cards and their bounded fields;
+  `profile_mapping` owns correct-group binding and the same-confidence,
+  no-fixed-point LX derangement. `candidate_isolation` owns LM-only echo,
+  condition-specific marker use, cross-case leakage, and the rule that six
+  candidates remain one case atom.
+- `context` covers the exact three invented member turns, bot-token exclusion,
+  reply/mention/referent derivation, and target-context consistency. `schedule`
+  covers content-derived concise, length, difficulty, confidence, topology, and
+  partition schedules. `hard_invariant` covers decision, silence, reply act,
+  addressee, fact, search, persona, privacy, style source, and context-reference
+  parity that language changes cannot compensate.
+- `fingerprint` covers content-derived identity mismatch within a partition;
+  `cross_partition` covers any forbidden development/selection/final overlap.
+  `privacy` covers aggregate field allowlists, zero private/external counts, and
+  false language/model/human/runtime/production claims.
+- Delegated canonical parse/render/signature failures normalize to `canonical`.
+  Receipt record shape/event fields use `receipt`; previous-line digest,
+  sequence, event digest/signature, source-label consistency, truncation,
+  reorder, and duplicate failures use `receipt_chain`.
+- `source_commit` requires the externally supplied exact built-in lowercase
+  40-hex source label. It must reject uppercase, subclasses, malformed values,
+  and implicit HEAD/index/environment/process inference. `anchor_unpinned`
+  means the externally supplied source does not match the authorized provenance
+  freeze or another required frozen identity is not pinned.
+- `output_state` covers unsafe parent/target state, pre-existing fixed targets,
+  symlink/non-regular files, wrong mode/link count, and incompatible result/
+  failure coexistence before a write. `publication` covers no-replace create,
+  write/fsync/read-back/inode/mode/link failures and any attempt to invoke the
+  already-spent fixed publisher. `result_state` covers result-intent/result-
+  committed consistency and any result visible without a valid terminal receipt
+  state. `invalid_arguments` is CLI-only and must not include argument content.
+- Admission is fail closed and precedence follows the earliest capability
+  boundary: exact argument/type and upstream/source anchors; schema/topology/
+  profile/condition/context/isolation/schedule/privacy/canonical validation;
+  output-state preflight; receipt append/chain; target publication; result
+  intent/write/commit. A later-looking valid field never overrides an earlier
+  failure.
+- Publication failure records may contain only fixed stage, optional fixed
+  target role, the fixed `fixture_v3:*` code, source and receipt aggregate
+  identities, and zero/false claims. They must not contain case/group/speaker/
+  profile/candidate/marker/echo content, prompt, URL, path, exception text, or
+  evaluator mechanics.
+- The unique valid fixed publication already ended with `result_committed` and
+  is permanently spent. Subsequent validation is read-only. A byte mismatch or
+  regression failure is retained as a finding and cannot authorize deletion,
+  overwrite, regeneration, or retry.
+
 ## OCR contract
 
 - `OpenAICompatibleVisionProvider` is the canonical external OCR adapter.

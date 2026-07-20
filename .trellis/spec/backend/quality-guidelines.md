@@ -1869,10 +1869,128 @@ override.
   sealed fixture families. Future v3 sealed-fixture tests must be added to the
   exclusion list at the phase that freezes them. These exclusions do not weaken
   the invented owner or artifact regression.
-- Phase-17B fixture authoring may begin only after the Phase-17A evidence and
-  this directory/quality/error spec update are independently committed. It must
-  use new fixture identities and cannot infer any language direction from this
-  conformance evidence.
+- Phase-17B fixture authoring used new identities and did not infer a language
+  direction from Phase-17A conformance. No Phase-17B evaluator/development work
+  may begin until the fixed fixture evidence, this directory/quality/error spec
+  update, and a standalone fixture-lifecycle completion audit are independently
+  committed.
+
+### 3B. Phase-17B six-condition fixture and fixed-publication evidence
+
+#### 3B.1 Scope / Trigger
+
+- Trigger: changing `language_mechanics_v3_fixture.py`, its authoring tests, any
+  fixed v3 fixture/manifest/receipt/result path, the artifact regression, or a
+  later evaluator that consumes the development partition.
+- Why: the fixture is now a spent, source-bound research input. A passing
+  publication lifecycle must remain distinct from later mechanics effects, and
+  ordinary development work must not turn the authoring/evidence readers into a
+  path for observing sealed selection/final content.
+
+#### 3B.2 Construct and isolation contract
+
+- Freeze exactly three partitions. Each is 96 cases / 8 complete groups / 24
+  nested sessions / 576 candidates / 4 silence cases; the total is 288 / 24 /
+  72 / 1728 / 12. Every group contains all 12 behavior families exactly once,
+  every session contains four cases, and the six candidates for a case are an
+  inseparable evaluation atom.
+- Condition order is exactly `L00`, `L10`, `L01`, `L11`, `LX`, `LM`. Only
+  `L00/L10/L01/L11` enter the concise x bounded-style factorial. `LX` must use a
+  deterministic no-fixed-point wrong-group mapping within the same confidence
+  band, holding style strength and insertion opportunities comparable. `LM`
+  must equal the safe correct-group condition except for the case-specific
+  participant echo. Neither control may introduce a second fact, addressee,
+  search, persona, privacy, silence, or context-reference failure.
+- Style cards are aggregate-only and low-identifiability: bounded enums,
+  allowlisted markers, invented support counts/confidence, and echo digests.
+  They must not contain raw chat, member identifiers, free-text biographies,
+  prompts, URLs, or participant quotations. Cross-group marker inventories and
+  cross-partition text/token/template/wording/semantic/profile/context identities
+  must remain disjoint.
+- Every case contains exactly three invented member turns. Reserved bot tokens,
+  member-only authorship, reply-to links, mentions, and referent anchors are
+  structural inputs. Required/forbidden addressee and referent contracts must be
+  recomputed from those turns; synchronized mutation of labels, target, and
+  candidate must not bypass validation.
+- The fixture owner owns construction, deep validation, canonical rendering,
+  manifest topology/schedules/inventories, receipt/result validation, and fixed
+  publication only. It owns no soft metric, hard-floor score, contrast,
+  bootstrap, selection/final gate, model call, human judgment, or runtime path.
+
+#### 3B.3 Source binding and fixed evidence
+
+- Do not hardcode a commit's own hash in the content that creates that commit.
+  Phase-17B uses external source-label binding: the exact lowercase 40-hex
+  provenance-freeze commit is supplied at the CLI boundary, compared to the
+  independently authorized source, then copied unchanged through all receipt
+  events and the result. Uppercase, subclasses, malformed lengths, non-hex, and
+  implicit HEAD/index/environment/process lookup fail closed.
+- Frozen source commit is `8276976b8b07524b0c143e87486a65398c9c1bd2`;
+  owner blob is `5bcec5839ed71813f6e8287672d53404bf9dc975`; frozen test blob is
+  `e8a59c2843c989ac3869a164bea0c431c2e7d1ad`.
+- Evidence commit is `82738a2c34af4f4007d0024cd5c9cf8358733436`;
+  documentation anchor is `9e9de0ba0080759dc2ae82a9b5eb61a96624cd8b`.
+  Exact artifact identities are:
+
+| Role | Bytes | SHA-256 | Git blob |
+|---|---:|---|---|
+| development | 724479 | `6e684de1abf5c8d0a3d5d0a7dc602cf92dee54e2fb361c8b0cab0dd82fd598ab` | `892718012dcc2ca3079842e74aeb0004f66c5769` |
+| selection | 733530 | `4125c90f094e3e99264556f5db9e99f95e1016257ba37d86e5dd6687fcaf4f23` | `d6e7f85cf54236a4ed0ec9bf40948bc71110fe9a` |
+| final | 720985 | `9ff849ab63269694025fb65e540defec92325c4f051fabb0bb3895f1350b57b1` | `f025f8b660b04382151e2c18709b09c3ba3eaa52` |
+| manifest | 11106 | `7add1de217763a2ad0e2837e8dea9c86d12401f1299cb686d00e1bad00f1aad4` | `3200fbdc97e4ccf1ca85d43186dd2ef0f140f4b8` |
+
+- The receipt is 11084 bytes, SHA-256
+  `f7ed071bbefeb8416f9d378e9230ade69b2a2b5d650cc26335ea4cd29ee90f79`,
+  Git blob `91b68d7dc342d6442eb7f1bd05a6b19e32165a36`, and exactly 11 events ending
+  in `result_committed`. The result is 4739 bytes, SHA-256
+  `e979bf280288c196c4bcb8aa3f68a9b840a7ef928eb9718b2a3357b8904a4e8e`,
+  Git blob `72fb5ce7ba1747a49c8c5eeeae9fe088800f49d6`, replay signature
+  `c608f2042eb7351459bec0107d5cccf00d3816ca5ab85a3d36d200e7215f243d`,
+  and status `fixture_publication_passed`. The failure artifact is absent.
+
+#### 3B.4 Publication and sealing rules
+
+- Publication is append-only and no-replace. Intent precedes each artifact;
+  `result_intent` precedes the result; only a durable `result_committed` event
+  makes the transaction successful. Each receipt line binds the exact previous
+  line bytes and has its own digest/domain signature. Short writes, fsync or
+  read-back failures, mode/link/inode mismatch, truncation, reorder, duplicate,
+  result/failure coexistence, or result-without-terminal-commit fail closed.
+- The valid fixed publisher has already run exactly once. It is permanently
+  spent and must never be called again from tests, helpers, documentation, or a
+  recovery path. If any fixed byte later disagrees, retain that finding and
+  create a new version; never delete, overwrite, regenerate, or reissue the v3
+  evidence.
+- Fixture authoring tests and
+  `tests/test_language_mechanics_v3_fixture_artifacts.py` are evidence-phase
+  readers of all partitions. Future ordinary evaluator/development tests must
+  exclude both. They may read only development and may not construct, stat,
+  open, read, hash, decode, name, or import a locator for selection/final.
+  Selection/final hostile tests use invented temporary/in-memory payloads and
+  zero-call spies until separately tracked capability owners are frozen.
+
+#### 3B.5 Verification and claim boundary
+
+| Condition | Required outcome |
+|---|---|
+| Any topology, schedule, context, profile, hard-field, candidate, or cross-partition identity drifts | fixed `fixture_v3:*` failure before publication/evaluation success |
+| LX maps to itself, changes confidence band, or adds a non-style failure | `fixture_v3:profile_mapping` or isolation failure |
+| LM echo appears outside its own speaking candidate or other fields drift from L11 | `fixture_v3:candidate_isolation` or hard-invariant failure |
+| Source label is implicit, uppercase, malformed, or not the authorized external freeze | fixed source/anchor failure; no publication |
+| Receipt is mutated, truncated, reordered, duplicated, or lacks terminal commit | receipt/chain/result-state failure |
+| Any fixed target already exists or publication is invoked after spent success | output/publication failure; never replace |
+| Artifact regression runs | exact mode/link/size/hash/blob/receipt/result/owner-replay/privacy checks only; publisher unreachable |
+| Ordinary evaluator suite can observe selection/final | test failure; sealing contract violated |
+
+- Retained verification is artifact-only 7 passed; fixture/index/artifact focused
+  56 passed / 6 deselected; repository-safe 2327 passed / 10 deselected; and
+  documentation consistency 6 passed. The two Phase-17B deselections are
+  pre-freeze zero/locked-entry tests; never re-enable them by running a valid
+  publisher.
+- A fixture publication pass proves canonical authored inputs, isolation,
+  provenance, and lifecycle mechanics only. It does not prove a positive
+  concise/style contrast, selection/final gate, model-generated naturalness,
+  human preference, runtime behavior, or production impact.
 
 ### 4. Validation & Error Matrix
 
