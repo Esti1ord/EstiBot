@@ -99,7 +99,8 @@ aggregate privacy 和负结果保留。
 - four-constant provenance-freeze commit 为
   `8276976b8b07524b0c143e87486a65398c9c1bd2`，freeze owner blob 为
   `5bcec5839ed71813f6e8287672d53404bf9dc975`；双重 render、temporary publication 和 external source
-  comparison 已通过，fixed publication 尚未执行；
+  comparison 已通过；唯一 fixed publication 已成功，以 11-event `result_committed` receipt 收口，failure
+  absent，artifact-only 7/7 与 repository-safe 2327/10 regression 通过；
 - fixed fixture publication、evaluator、selection 和 final 仍未获授权；
 - 当前阶段没有形成任何新的语言质量、真人偏好、模型生成、运行时或生产效果结论。
 
@@ -138,7 +139,12 @@ aggregate privacy 和负结果保留。
 | V3 fixture focused test Git blob | `65e143ef6de9ee7f9ce5e9a66ff07567d534abb8` | 精确绑定 32 项 focused/independent-path checks |
 | Corrected source-binding implementation commit | `5fc4f8b88fba0163c052c67b089b86a9467c8e63` | 移除 source-freeze self-reference，保持 fixture construct 不变 |
 | Corrected owner/test blobs | owner `7a3f590982aeafdfaf34ad53c3068b08358fc8cb`；test `e8a59c2843c989ac3869a164bea0c431c2e7d1ad` | 绑定 33 项 corrected focused checks |
-| V3 fixed fixture / selection / final | 尚未发布或授权 | 不得从当前协议或工作树实现推断语言效果 |
+| V3 provenance-freeze commit | `8276976b8b07524b0c143e87486a65398c9c1bd2`；owner blob `5bcec5839ed71813f6e8287672d53404bf9dc975` | 固定实际产生 fixture bytes 的 provenance-aware owner |
+| V3 development/selection/final | SHA-256 `6e684de1…` / `4125c90f…` / `9ff849ab…` | 已唯一发布的 authored partitions；不是 mechanics score |
+| V3 manifest | `11106` bytes；SHA-256 `7add1de217763a2ad0e2837e8dea9c86d12401f1299cb686d00e1bad00f1aad4` | 固定拓扑、schedules、inventories 和 privacy contract |
+| V3 publication receipt | `11084` bytes；SHA-256 `f7ed071bbefeb8416f9d378e9230ade69b2a2b5d650cc26335ea4cd29ee90f79` | 11-event hash chain，以 `result_committed` 终止 |
+| V3 publication result | `4739` bytes；SHA-256 `e979bf280288c196c4bcb8aa3f68a9b840a7ef928eb9718b2a3357b8904a4e8e` | 固定 source/artifact/topology/schedule/inventory aggregate identities |
+| V3 artifact regression | 7/7 pass；evidence commit pending | 只读验证 fixed bytes、receipt、result、owner replay 和 aggregate privacy |
 
 这张表应作为后续论文 artifact appendix、复现说明和审稿答辩的起始 ledger。后续每次新增 evidence
 commit 后，应追加对象、commit、Git blob、SHA-256、canonical signature、生成命令、读取边界和独立

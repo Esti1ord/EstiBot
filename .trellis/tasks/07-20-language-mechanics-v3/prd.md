@@ -88,7 +88,7 @@ no-retry, and retained-negative-result principles.
       parser policy, gates, seeds, access order and commit sequence.
 - [x] Invented index conformance covers every required positive/hostile vector
       and is committed before fixture authoring.
-- [ ] New v3 fixtures are structurally isolated from v1/v2 and frozen before
+- [x] New v3 fixtures are structurally isolated from v1/v2 and frozen before
       evaluator implementation.
 - [ ] Development evaluator and deterministic replay pass without any future-
       partition access.
