@@ -96,6 +96,10 @@ aggregate privacy 和负结果保留。
   为 `5fc4f8b88fba0163c052c67b089b86a9467c8e63`，owner blob 为
   `7a3f590982aeafdfaf34ad53c3068b08358fc8cb`，test blob 为
   `e8a59c2843c989ac3869a164bea0c431c2e7d1ad`；
+- four-constant provenance-freeze commit 为
+  `8276976b8b07524b0c143e87486a65398c9c1bd2`，freeze owner blob 为
+  `5bcec5839ed71813f6e8287672d53404bf9dc975`；双重 render、temporary publication 和 external source
+  comparison 已通过，fixed publication 尚未执行；
 - fixed fixture publication、evaluator、selection 和 final 仍未获授权；
 - 当前阶段没有形成任何新的语言质量、真人偏好、模型生成、运行时或生产效果结论。
 

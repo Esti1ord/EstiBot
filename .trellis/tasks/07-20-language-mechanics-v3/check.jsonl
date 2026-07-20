@@ -20,3 +20,5 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17b6-v3-source-binding-corrected-implementation.md", "reason": "Audit corrected source-label round-trip, exact rejection and unchanged fixture construct"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17b7-v3-source-binding-corrected-implementation-check.md", "reason": "Verify constrained source/test diff and corrected implementation commit gate"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17b8-v3-corrected-implementation-provenance-anchor.md", "reason": "Verify corrected prior identities and exact four-constant freeze scope"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17b9-v3-fixture-provenance-freeze.md", "reason": "Verify freeze commit, exact source diff, frozen test and no self-reference"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17b10-v3-fixture-publication-preflight.md", "reason": "Audit double render, temporary rehearsal, fixed absence and unique command"}

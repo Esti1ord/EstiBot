@@ -134,8 +134,8 @@ fixed-path absence = all seven targets absent
 
 ```text
 provenance_source_modified = true
-provenance_freeze_committed = false
-external_source_binding_authorized = false
+provenance_freeze_committed = true
+external_source_binding_authorized = true
 fixed_publication_authorized = false
 evaluator_authorized = false
 selection_authorized = false
@@ -147,3 +147,26 @@ final_authorized = false
 Commit 前 rollback 是删除本文并恢复四个 zero expressions。Commit 后必须整体 revert provenance-freeze
 commit；不得只恢复一部分 constants，也不得保留 publication authorization。Receipt 出现后不允许 rollback
 为“未尝试”。
+
+## Freeze commit identity
+
+Provenance-freeze commit：
+
+```text
+8276976b8b07524b0c143e87486a65398c9c1bd2
+```
+
+Freeze owner Git blob：
+
+```text
+5bcec5839ed71813f6e8287672d53404bf9dc975
+```
+
+Focused test remains exact corrected blob：
+
+```text
+e8a59c2843c989ac3869a164bea0c431c2e7d1ad
+```
+
+Actual fixed publication 必须把 freeze commit 作为 external `source_commit`，不得使用后续 documentation 或
+evidence commit 替代。
