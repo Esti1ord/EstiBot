@@ -5,6 +5,9 @@
 本文为后续论文选题、方法章节、实验预注册、相关工作对照、结果解释、复现材料与审稿答辩，
 单独保存 Phase-17 当前研究可能形成的创新点及其边界。
 
+当前版本已回填 Phase-17A invented conformance 的固定 artifact、独立文档锚点与 backend-spec
+收口证据；E1 已形成完整闭环，但 E2 及之后的语言、模型、真人和生产证据仍未产生。
+
 本文记录的候选创新，不是一个孤立的 Git index parser，也不是“修复了一个 `TREE` 扩展兼容
 问题”这样的普通工程成果。它关注的是一个更一般的方法问题：当群聊机器人的自然语言机制研究
 需要把评测输入、实现源码、运行时仓库状态和一次性评测结果绑定起来时，怎样让证据链既能在正常
@@ -55,13 +58,23 @@ aggregate privacy 和负结果保留。
   预留零锚点并新增独立冻结记录，不改变 parser、vector、aggregate、privacy、CLI 或 API 语义；
 - provenance-aware 验证为 24 项通过、4 项旧零锚点断言按协议 deselect，历史 source diff 仅四处
   常量替换，focused test 与冻结 test blob 完全一致；
-- conformance artifact 尚未发布，v3 fixture 尚未开始，selection/final 未获授权；
+- 固定 conformance artifact 已由两个 byte-identical CLI 输出生成并以 no-replace 方式发布，结果为
+  11/11 个正向向量、65/65 个 hostile 向量、76/76 总向量和 56/56 个冻结 contract ID；
+- evidence commit 为 `ce8533599bfaa18614a9e321949e2e55286b9824`，conformance 文档 anchor
+  为 `17dca0af96f6a35023f4f6c6c2130b2a6750367a`，独立 backend-spec commit 为
+  `f6b37271c10e8cce4494a0a48718865a3a47cdad`；
+- 发布 helper 在 artifact 已验证、创建和 read-back 后因错误字段名触发 reporting-only `KeyError`；
+  artifact 未被删除、覆盖或重新发布，但当时没有单独持久化 durable publication receipt，因此历史
+  两进程顺序和 `O_EXCL` syscall 的证明强度低于 artifact bytes 与 deterministic replay 的证明强度；
+- Phase-17A 的 12 个 Phase-17B blocking gates 已逐项满足，现只授权 standalone Phase-17B protocol
+  authoring；v3 fixture 尚未建立，selection/final 仍未获授权；
 - 当前阶段没有形成任何新的语言质量、真人偏好、模型生成、运行时或生产效果结论。
 
 当前证据成熟度应描述为：
 
-> 已冻结、实现并完成 provenance binding 的“仓库状态兼容与源码投影边界”；固定 conformance
-> artifact 尚未发布，因此仍未进入 Phase-17 语言 mechanics 结果阶段。
+> 已完成“仓库状态兼容与源码投影边界”的 E1 invented conformance 闭环，包括固定 owner、
+> provenance、artifact、replay、文档锚点和 backend specs；该闭环仍未进入 Phase-17 的 authored
+> fixture mechanics、模型生成、真人偏好或生产效果阶段。
 
 ### 当前可复现身份清单
 
@@ -75,12 +88,38 @@ aggregate privacy 和负结果保留。
 | Focused test Git blob | `2e4e1e785a460bde97ac5407cdacf22d8ac8172c` | 精确绑定独立 builder、boundary、mutation 与 branch tests |
 | 实施文档 anchor | `c583b217ff1f4c46c3f1cfad3326fdecb437f9ed` | 固定实施解释和验证结果 |
 | Provenance-freeze 提交 | `ff2c9e3a8dd1a6d4c8bbf1418a11ed97b27442b2` | 只把上述四个实施身份写回 owner 的 gate 常量 |
-| 固定 conformance artifact | 尚未发布 | 发布前不得声称 Phase-17A E1 artifact 已完成 |
+| Provenance-frozen owner blob | `8a0ac40aa745d628c9aa8b980a5c33f092dbd4af` | 绑定实际产生 conformance bytes 的 owner |
+| Conformance evidence commit | `ce8533599bfaa18614a9e321949e2e55286b9824` | 固定 artifact、只读 regression 和 result record |
+| 固定 conformance artifact | `29597` bytes；SHA-256 `250e1077d9870a2d831d685e78502da8dd1af7f742efcce3b105e5de9048117a` | 固定 11/65/76 与 56-ID aggregate evidence |
+| Artifact Git blob | `9f754a4b144dded086cda74367e625279500c79e` | 精确绑定 canonical artifact bytes |
+| Replay signature | `3ad28717fd48874edafd77c63c63f8f3cab0ae5159aba5c7202ed148a8fc4931` | 绑定 domain-separated deterministic replay；不是外部认证签名 |
+| Artifact regression blob | `332c1af969867a878cb0b176239997c55badd57a` | 固定 artifact identity、canonical、owner replay、privacy 和 zero/false 检查 |
+| Conformance 文档 anchor | `17dca0af96f6a35023f4f6c6c2130b2a6750367a` | 回填 evidence commit、artifact/test/result blobs 与限制 |
+| Backend-spec commit | `f6b37271c10e8cce4494a0a48718865a3a47cdad` | 独立冻结目录、质量、错误和未来 durable-receipt 规则 |
 | V3 fixture / selection / final | 尚未建立或授权 | 不得从当前基础设施证据推断语言效果 |
 
 这张表应作为后续论文 artifact appendix、复现说明和审稿答辩的起始 ledger。后续每次新增 evidence
 commit 后，应追加对象、commit、Git blob、SHA-256、canonical signature、生成命令、读取边界和独立
 检查结果；不得用分支名、工作树描述或聊天记录替代稳定身份。
+
+### Phase-17A 发布异常与论文解释边界
+
+Phase-17A 的一个重要方法学素材，是把“结果内容有效”“文件发布成功”和“外围报告程序正常退出”
+拆成三个可区分状态。两次 CLI 输出通过 canonical、owner expected-byte 和 byte-equality 检查，固定
+artifact 随后使用 no-replace 语义创建并完成精确 read-back；只有在这些步骤之后，临时 helper
+读取错误 aggregate key 时才触发 `KeyError`。因此不能把 helper exit `1` 简化成 conformance
+失败，也不能为了得到干净日志而删除 artifact 后重跑。
+
+这一事件同时暴露了历史证明边界：当时没有在删除 helper 前持久化 content-safe publication
+receipt。已提交 artifact 与 regression 可以独立证明当前 bytes、hash、blob、signature、canonical
+replay 和 owner replay，却不能事后独立证明两个历史子进程、精确 syscall 顺序，或独立检查前从未
+发生同字节替换。论文可以把它作为“保留外围失败、拒绝成功美化”的案例，但必须把历史过程陈述
+标为实施记录证据，不能提升为密码学或外部透明日志保证。
+
+未来阶段已在 backend specs 中提高门槛：固定 evidence publisher 必须先写 content-safe durable
+receipt，再暴露 result target；writer/reporting failure 必须作为独立 publication status 保留，不能
+触发静默删除、覆盖、重试或另发一个成功 artifact。这一改进是从真实失败中提炼出的研究流程设计，
+不是对 Phase-17A 历史的事后改写。
 
 ## 一句话创新概括
 
@@ -421,7 +460,7 @@ Phase-17 可作为论文创新点的关键，在于其组件可以被单独移�
 | 语言变量可归因 | 已有冻结设计与 authored development 证据 | 设计将 concise/style/mimicry 拆分 | 已证明真人偏好来自某一因素 |
 | 硬不变量不可补偿 | 已有 evaluator 设计与离线检查 | 自然度不会在规则上抵消事实/人格失败 | 生产中从未发生越界 |
 | 负结果可保留 | Phase-16 已有一次 execution failure | 唯一失败被持久化且未重跑 | selection mechanics 已通过或失败 |
-| 正常 index 窄兼容 | Phase-17A owner 已实现、检查并冻结 provenance；artifact 待发布 | invented conformance 已执行，设计只支持 v2/v3 与一个 opaque `TREE` | 已在所有 Git 仓库和 object format 验证 |
+| 正常 index 窄兼容 | Phase-17A E1 artifact 已固定并完成 11/11、65/65、76/76 与 56/56 contract replay | invented conformance 完整闭环，设计只支持 v2/v3 与一个 opaque `TREE` | 已在所有 Git 仓库和 object format 验证 |
 | 精确隐私投影 | invented contract、owner 与 focused test 已冻结 | aggregate 只允许 related projection 与计数，测试未读取真实 index | 已证明真实仓库不存在侧信道 |
 | v3 mechanics 效果 | 尚未开始 | 后续将以新身份评测 | v3 已复制或改善 Phase-16 结果 |
 | 模型生成效果 | 尚无 | 可作为后续阶段 | 模型已经说得更自然 |
@@ -443,8 +482,10 @@ E8  Cross-group / cross-model replication
 E9  Governed shadow / online evidence
 ```
 
-当前 Phase-17 已完成 E0，并具备 E1 的 owner/test/conformance execution 证据，但固定 E1 artifact 尚未
-发布，因此不得把 E1 写成完整闭环；Phase-16 保留的是 E3 加可信 E4 execution-failure provenance，
+当前 Phase-17 已完成 E0 和完整 E1 invented conformance 闭环：固定 artifact、read-only regression、
+evidence commit、documentation anchor 与 backend-spec commit 均已存在。E1 只能证明冻结 parser、
+projection、privacy 和 replay contract，不能写成真实仓库兼容性、E2 authored fixture mechanics、
+模型输出、人类偏好或生产效果。Phase-16 保留的是 E3 加可信 E4 execution-failure provenance，
 不是 E4 mechanics result。
 
 ## 十、相对常见方案的概念差异
@@ -601,13 +642,15 @@ exact-once authorization”“版本内不可重试纪律”等限定表述，�
 
 ## 十四、后续论文验证路线
 
-### 14.1 Phase-17A conformance 完成
+### 14.1 已完成的 Phase-17A conformance
 
-- 完成独立 byte oracle、boundary、mutation、privacy 和 branch evidence 检查；
-- 冻结 owner/test/documentation identities；
-- 生成 invented aggregate conformance artifact；
-- 证明 artifact 可确定性 replay；
-- 在进入 fixture authoring 前完成独立 gate。
+- 独立 byte oracle、boundary、mutation、privacy 和 branch evidence 已完成；
+- owner/test/provenance/documentation identities 已冻结；
+- invented aggregate conformance artifact 已以 11/65/76 和 56-ID 结果发布；
+- artifact 的 canonical bytes、SHA-256、Git blob、signature 和 owner replay 已固定；
+- 12 个 Phase-17B blocking gates 已在 completion audit 中逐项通过；
+- 发布后 reporting-only `KeyError` 与缺少 durable publication receipt 的历史证明限制已保留；
+- 当前只允许进入 Phase-17B protocol authoring，不能直接创建 fixture。
 
 ### 14.2 V3 fixture 与 development
 
@@ -824,6 +867,12 @@ final 和负结果保留降低直接适配，但最终仍需要 model-generated 
 - Phase-17A 冻结协议：`phase-17a-git-index-contract-and-conformance-protocol.md`；
 - Phase-17A owner 实施记录：`phase-17a-git-index-owner-implementation.md`；
 - Phase-17A provenance 冻结记录：`phase-17a-git-index-provenance-freeze.md`；
+- Phase-17A conformance result：`phase-17a-git-index-conformance-result.md`；
+- Phase-17A completion audit：`phase-17a-git-index-conformance-completion-audit.md`；
+- 固定 invented conformance artifact：
+  `../../../../tests/fixtures/language_mechanics_v3_git_index_conformance.json`；
+- 固定 artifact read-only regression：
+  `../../../../tests/test_language_mechanics_v3_git_index_artifact.py`；
 - Phase-16 论文创新档案：
   `../../archive/2026-07/07-20-language-mechanics-v2/research/phase-16-paper-innovation-canonical-language-mechanics-dossier.md`；
 - Phase-16 completion audit：
@@ -868,10 +917,10 @@ commit、Git blob、SHA-256、测试命令和 completion audit。不得只引用
 这套组合同时处理 Agent 行为的“自然但有界”和研究过程的“可运行但不放宽”。它具有明确的消融
 结构、失败模式、隐私边界和证据等级，因此可以作为后续论文的候选方法创新点。
 
-但截至当前，Phase-17 只完成协议、invented owner/test 和实施 provenance 的冻结；固定
-conformance artifact 仍待单独发布，也尚未产生 v3 selection/final、模型、人类或生产证据。最诚实
-的结论是：研究创新结构已经形成，基础设施的实现身份和能力边界已经可复核，完整 E1 artifact
-闭环与实质语言效果仍待后续阶段按冻结门禁检验。
+截至当前，Phase-17 已完成协议、invented owner/test、实施 provenance、固定 conformance artifact、
+只读 replay、文档锚点和 backend-spec 的 E1 闭环，并保留了外围 helper failure 与 receipt 证明限制。
+但尚未产生 v3 fixture、selection/final、模型、人类或生产证据。最诚实的结论是：研究创新结构和
+E1 基础设施能力边界已经可复核，实质语言效果仍待 E2 及以后阶段按新协议门禁检验。
 
 ## 二十四、后期论文的主线选择
 
@@ -917,7 +966,7 @@ owner 的消融、性能和内存测量、第二 oracle 或差分验证、弱指
 | 缺口 | 最低补齐要求 | 若未补齐时的论文处理 |
 |---|---|---|
 | 系统文献综述 | 建立带引用的“已有方法—当前组合—真实差异”矩阵 | 禁止“首次”、SOTA 或强 novelty 表述 |
-| 固定 E1 artifact | 双次 byte-identical 生成、no-replace 发布、SHA-256/blob/signature 和只读回归 | 只能称 owner/test conformance，不能称完整 E1 闭环 |
+| 固定 E1 artifact（已完成） | 已有双次 byte-identical 生成、no-replace 发布、SHA-256/blob/signature、只读回归与 spec freeze | 可称完整 invented E1 闭环；因无 durable receipt，不得强化历史 syscall/从未替换证明 |
 | 真实兼容性外部效度 | 在公开合成或明确获准的隔离仓库上报告扩展组合、误拒绝和失败类型 | 只能称针对真实失败模式设计 |
 | 性能与资源 | 报告边界输入下时间、峰值内存和复杂度 | 不声称适合大仓库或生产使用 |
 | 第二 oracle | 使用独立实现、差分验证或成熟 Git 行为对照 | 承认 owner/test 同项目同源风险 |
