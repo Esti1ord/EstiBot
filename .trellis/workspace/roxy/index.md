@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 44
-- **Last Active**: 2026-07-15
+- **Total Sessions**: 45
+- **Last Active**: 2026-07-20
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~1478 | Active |
+| `journal-1.md` | ~1513 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 45 | 2026-07-20 | Phase-16 language mechanics v2 retained negative completion | `5a6f7e31f2c9257db8546f62dd0a2801a5a89516`, `91bb638c8c87fd3253a1bed22eb9e6781e7a87b0`, `8f4970a` | `main` |
 | 44 | 2026-07-15 | Independent social-role participation challenge | `eb2769b` | `main` |
 | 43 | 2026-07-15 | Clustered participation threshold evaluation | `b1d8b26` | `main` |
 | 42 | 2026-07-15 | Offline calibrated participation ablations | `a34c0be` | `main` |

@@ -1476,3 +1476,38 @@ Added offline A5 social-role participation features, schema-v2 rejection signal,
 ### Next Steps
 
 - None - task complete
+
+
+## Session 45: Phase-16 language mechanics v2 retained negative completion
+
+**Date**: 2026-07-20
+**Task**: Phase-16 language mechanics v2 retained negative completion
+**Branch**: `main`
+
+### Summary
+
+Completed canonical-compatible v2 authored mechanics lifecycle; unique selection retained source_index failure before selection access; no retry/final advancement; completion audit and paper dossier updated.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `5a6f7e31f2c9257db8546f62dd0a2801a5a89516` | (see git log) |
+| `91bb638c8c87fd3253a1bed22eb9e6781e7a87b0` | (see git log) |
+| `8f4970a` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
