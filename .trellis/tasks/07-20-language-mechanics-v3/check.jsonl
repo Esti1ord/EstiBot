@@ -32,3 +32,4 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17c4-v3-development-evaluator-provenance-freeze.md", "reason": "Verify exact source-only four-constant diff and no fixed development read"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17c5-v3-development-evaluation-preflight.md", "reason": "Verify fixed input metadata, source bytes, result absence and exact first-read transaction"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17c6-v3-development-evaluation-execution-failure.md", "reason": "Audit failure stage, root cause, zero mechanics/future access and spent source identity"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17c7-v3-canonical-map-order-protocol-correction.md", "reason": "Verify all external canonical maps use explicit semantic order lists"}

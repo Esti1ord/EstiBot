@@ -185,6 +185,11 @@ Study owner 可以 import canonical owner、`language_mechanics_v3_fixture` 的�
 11. required schedule 与 manifest aggregate identities；
 12. 只有全部通过才开始 candidate score。
 
+Canonical object/map 不承载 semantic order。Manifest `partitions` 只验证 exact role key set，并必须从
+`contract.partition_order` explicit list恢复 `development/selection/final` 顺序。Result gates使用
+`development_gate_order`，condition/metric/contrast使用各自 order lists。任何 consumer不得以 parsed dict
+iteration order代替这些 lists。
+
 固定 development bytes 的 exact identity 已足以证明其发布时 fixture deep validation；study parser 仍需做
 自身消费字段的 exact schema/type/range检查，避免 evaluator 静默忽略新增或缺失字段。它不重新构造
 selection/final 来调用 fixture `validate_manifest`。
