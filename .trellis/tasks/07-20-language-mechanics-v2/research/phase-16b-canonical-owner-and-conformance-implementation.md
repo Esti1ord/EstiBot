@@ -400,12 +400,16 @@ negative outcome。
 
 ## 提交锚点
 
-Phase-16B implementation commit：`PENDING_MAIN_AGENT_COMMIT`。
+Phase-16B implementation commit：
+`075976bdb1198147a293fe870ead6b4ee1ac2076`。
 
-待提交后回填：
+该 implementation commit 中的精确 Git blob identity：
 
-- canonical owner Git blob：`PENDING`；
-- conformance module Git blob：`PENDING`；
-- conformance artifact Git blob：`PENDING`；
-- focused test Git blob：`PENDING`；
-- research record Git blob：`PENDING`。
+- canonical owner：`2daf5935879491bddf8496c8828d6d407d91517b`；
+- conformance module：`1f19640e78d6e78acde81e2b38513c1feb66676a`；
+- conformance artifact：`a2f7b9f44727faa315a70943cddc77ba576a06a7`；
+- focused test：`6d3d8eaf2def6df5c67c2f2bb7f4e5b95aa713b1`；
+- 回填前研究记录：`a699a61bfbeb372a85553b63541fb363eb6dd318`。
+
+本节回填由后续 documentation-anchor commit 保存；它不改变上述 canonical source、test 或 artifact
+blob。回填前研究记录 blob 被保留，是为了避免文档自引用造成不可满足的固定点。
