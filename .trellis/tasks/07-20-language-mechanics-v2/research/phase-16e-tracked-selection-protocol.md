@@ -742,6 +742,8 @@ research record，且在独立 checker 通过前不得 source-freeze。
 
 ## Commit anchors
 
-Protocol freeze commit: pending main-agent commit.
+Protocol freeze commit:
+`b9640dbea1289a732713a7d16557c011a518fdb7`.
 
-Protocol pre-anchor Git blob: pending protocol freeze.
+Protocol pre-anchor Git blob:
+`a94c784074e8477fb131ef2956eade172ad347a9`.
