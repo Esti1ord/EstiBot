@@ -16,3 +16,4 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17b-v3-fixture-owner-implementation.md", "reason": "Audit implemented topology, LX/LM isolation, receipt state machine, tests and fixed-path absence"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17b3-v3-fixture-owner-independent-check.md", "reason": "Verify independent payload/receipt checks and distinct implementation commit gate"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17b4-v3-fixture-implementation-provenance-anchor.md", "reason": "Verify prior implementation identities and source-freeze-only next authorization"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17b5-v3-source-commit-binding-protocol-correction.md", "reason": "Audit removal of source-commit self-reference before any fixed attempt"}

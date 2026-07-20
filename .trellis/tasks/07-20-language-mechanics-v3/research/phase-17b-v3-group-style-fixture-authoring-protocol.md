@@ -190,12 +190,15 @@ Import 和默认 `main([])` 必须 inert。唯一 fixed publication CLI shape �
 ```text
 ./venv/bin/python -m qq_hermes_bridge.language_mechanics_v3_fixture \
   --publish-fixture \
-  --source-commit <exact-lowercase-40-hex-source-freeze-commit>
+  --source-commit <externally-bound-exact-lowercase-40-hex-source-freeze-commit>
 ```
 
 参数顺序、数量和名称必须精确；不接受 output path、partition selector、seed、profile、retry、overwrite、
-resume 或 bypass 参数。Owner 不读取 HEAD；source label 由外部 clean-source procedure 绑定，并在后续
-constants-only source freeze 中固定允许值。
+resume 或 bypass 参数。Owner 不读取 HEAD，也不把产生自身 bytes 的 commit 写回自身 source，因为 Git
+commit identity 对自身内容形成不可计算的循环。Source label 由外部 clean-source procedure 绑定：先形成
+constants-only source-freeze commit，再逐文件证明当前 authorized source/test bytes 与该 commit 中的 blobs
+相同，最后把该 prior commit 作为 exact CLI 参数。Owner 只验证 exact lowercase 40-hex，并把它写入 receipt、
+result/failure；后续 evidence commit 和 read-only regression 负责证明该 label 的 Git object/source binding。
 
 固定 content-free error order：
 
@@ -523,7 +526,9 @@ receipt prefix，不尝试保存自己的 size/hash/blob。
 `protocol_identities` exact keys 为 `phase17a_completion_audit_commit`、`phase17b_protocol_commit`、
 `phase17b_protocol_pre_anchor_blob`、`phase17b_protocol_documentation_anchor_commit`、
 `phase17b_owner_implementation_commit`、`phase17b_owner_git_blob`、`phase17b_test_git_blob`、
-`phase17b_implementation_documentation_anchor_commit`、`phase17b_source_freeze_commit`。
+`phase17b_implementation_documentation_anchor_commit`。Actual source-freeze commit 不在该 commit 自身 source
+中硬编码；它由 result 顶层 `source_commit`、receipt 每个 event 的 `source_commit` 和后续 evidence
+provenance 绑定。
 
 `artifact_identities` exact roles 为 development/selection/final/manifest，每项 exact keys 为 `byte_count`、
 `sha256`、`git_blob`、`replay_signature`、`mode=0644`、`link_count=1`。`topology` exact keys 为 total 和
@@ -1139,8 +1144,11 @@ Fixture implementation/freeze phase可以结构读取自己正在生成的三个
 4. 独立检查 topology、profiles、LX/LM isolation、schedules、privacy、static ownership 和 temp publication；
 5. distinct implementation commit；
 6. documentation anchor 回填 owner/test/implementation-record identities；
-7. constants-only source-freeze commit 只固定上述 prior identities；
-8. 从 clean source-freeze 运行两次 in-memory render/validate，然后创建唯一 durable receipt；
+7. constants-only source-freeze commit 只固定上述四个 prior implementation identities；不得加入自身 commit
+   常量；
+8. source-freeze commit 形成后，由外部 procedure 逐文件验证 authorized owner/test bytes 与该 prior commit
+   精确相同，将该 commit 作为 CLI `source_commit`，运行两次 in-memory render/validate，然后创建唯一
+   durable receipt；
 9. 按固定顺序完成一次 receipt-first publication，保留 result 或 content-free failure；
 10. distinct evidence commit 提交 artifacts、receipt、result/failure、read-only regressions 和 publication record；
 11. documentation-only backfill commit 固定 evidence commit、artifact/receipt/result/test blobs、sizes、hashes、

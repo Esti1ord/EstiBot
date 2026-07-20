@@ -85,6 +85,9 @@ aggregate privacy 和负结果保留。
   focused test blob 为 `65e143ef6de9ee7f9ce5e9a66ff07567d534abb8`；
 - documentation anchor 正在本阶段回填，source freeze 和固定 fixture artifact 尚未形成，因此仍不能作为
   冻结 E2 artifact evidence；
+- documentation anchor 后的 source-freeze 推演发现“在 source 中硬编码产生自身的 commit hash”会形成
+  Git identity self-reference；Phase-17B5 已在任何 fixed attempt 前冻结外部 source-label binding 修正，
+  当前 source-freeze/publication authorization 暂停直至修正实现与锚定；
 - fixed fixture publication、evaluator、selection 和 final 仍未获授权；
 - 当前阶段没有形成任何新的语言质量、真人偏好、模型生成、运行时或生产效果结论。
 

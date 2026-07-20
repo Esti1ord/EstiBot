@@ -166,6 +166,16 @@ render byte-identical 且全部 fixed targets absent 时才获授权。
 论文可以描述“fixture owner implementation and independent-path mechanics are source-bound”，不能描述
 “fixture evidence frozen”或“language improvement demonstrated”。
 
+## Post-anchor correction status
+
+该 anchor 提交后、任何 constants-only source freeze 或 fixed publication 前，Phase-17B5 发现原设计要求
+source-freeze commit 在产生自身的 source 中硬编码自身 commit hash，形成不可计算的 Git identity
+self-reference。因此本文原授予的 source-freeze authorization 尚未被使用，并由
+`phase-17b5-v3-source-commit-binding-protocol-correction.md` 暂停。
+
+Implementation commit/blob identities 仍然有效；只有 source-commit binding 与后续 commit order 需要按
+Phase-17B5 修正后重新实施和锚定。
+
 ## Rollback
 
 若 source freeze 前拒绝该 implementation，应 revert documentation anchor 和 implementation commit；不得只
