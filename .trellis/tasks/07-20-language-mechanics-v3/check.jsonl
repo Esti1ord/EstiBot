@@ -58,3 +58,4 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d15-v3-context-filesystem-capability-correction-anchor.md", "reason": "Verify spent source cannot access fixed files in new evaluator version"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d16-v3-context-pure-evaluator-implementation.md", "reason": "Verify no filesystem/CLI entry and exact construct non-delta"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d17-v3-context-pure-evaluator-check.md", "reason": "Verify pure API and fixed filesystem absence"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d18-v3-context-pure-evaluator-anchor.md", "reason": "Verify four-constant pure evaluator freeze only"}
