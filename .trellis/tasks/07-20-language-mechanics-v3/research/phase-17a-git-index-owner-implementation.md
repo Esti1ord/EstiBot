@@ -432,12 +432,16 @@ selection, or final access.
 
 ## Commit anchors
 
-Implementation commit: pending main-agent commit.
+Implementation commit:
+`f18fbec622881a7102f9bf962bbd3f911d5e4b9a`.
 
-Owner Git blob: pending implementation commit.
+Owner Git blob:
+`9b93c702a7dfbb797b0e9c18a280f9d528eb0a6f`.
 
-Test Git blob: pending implementation commit.
+Test Git blob:
+`2e4e1e785a460bde97ac5407cdacf22d8ac8172c`.
 
-Research-record pre-anchor Git blob: pending implementation commit.
+Research-record pre-anchor Git blob:
+`fd9966e4388d07d5cec0a3bb4776736b3616b46b`.
 
 Implementation documentation anchor: pending later documentation-anchor commit.
