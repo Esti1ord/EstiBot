@@ -190,6 +190,28 @@ This result proves fixture publication mechanics and fixed authored identities. 
 5. Phase-17B completion audit；
 6. only then authorize evaluator/development protocol。
 
+## Evidence commit identities
+
+Evidence commit：
+
+```text
+82738a2c34af4f4007d0024cd5c9cf8358733436
+```
+
+```text
+development blob = 892718012dcc2ca3079842e74aeb0004f66c5769
+selection blob = d6e7f85cf54236a4ed0ec9bf40948bc71110fe9a
+final blob = f025f8b660b04382151e2c18709b09c3ba3eaa52
+manifest blob = 3200fbdc97e4ccf1ca85d43186dd2ef0f140f4b8
+receipt blob = 91b68d7dc342d6442eb7f1bd05a6b19e32165a36
+result blob = 72fb5ce7ba1747a49c8c5eeeae9fe088800f49d6
+artifact regression blob = 35bcbcb422c333b8bb7a07c44a22620064a628cd
+publication record pre-anchor blob = 984a7ee1b110434204ea18674e6237b51ea622d0
+```
+
+The subsequent documentation-only commit containing this backfill is the evidence documentation anchor and cannot name
+itself here.
+
 ## Rollback and retention
 
 No rollback may delete、replace、rename or regenerate the fixed evidence. If later validation finds an inconsistency, it

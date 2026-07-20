@@ -144,7 +144,8 @@ aggregate privacy 和负结果保留。
 | V3 manifest | `11106` bytes；SHA-256 `7add1de217763a2ad0e2837e8dea9c86d12401f1299cb686d00e1bad00f1aad4` | 固定拓扑、schedules、inventories 和 privacy contract |
 | V3 publication receipt | `11084` bytes；SHA-256 `f7ed071bbefeb8416f9d378e9230ade69b2a2b5d650cc26335ea4cd29ee90f79` | 11-event hash chain，以 `result_committed` 终止 |
 | V3 publication result | `4739` bytes；SHA-256 `e979bf280288c196c4bcb8aa3f68a9b840a7ef928eb9718b2a3357b8904a4e8e` | 固定 source/artifact/topology/schedule/inventory aggregate identities |
-| V3 artifact regression | 7/7 pass；evidence commit pending | 只读验证 fixed bytes、receipt、result、owner replay 和 aggregate privacy |
+| V3 evidence commit | `82738a2c34af4f4007d0024cd5c9cf8358733436` | 固定四 artifacts、receipt、result、回归和 publication record |
+| V3 artifact regression | blob `35bcbcb422c333b8bb7a07c44a22620064a628cd`；7/7 pass | 只读验证 fixed bytes、receipt、result、owner replay 和 aggregate privacy |
 
 这张表应作为后续论文 artifact appendix、复现说明和审稿答辩的起始 ledger。后续每次新增 evidence
 commit 后，应追加对象、commit、Git blob、SHA-256、canonical signature、生成命令、读取边界和独立
