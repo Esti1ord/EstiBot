@@ -25,3 +25,4 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17b-v3-fixture-publication-result.md", "reason": "Committed fixed artifact/receipt/result identities, validation and claim boundary"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17b11-v3-fixture-evidence-provenance-anchor.md", "reason": "Evidence commit/blobs, read-only regression and immutability authorization"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17b12-v3-fixture-lifecycle-completion-audit.md", "reason": "Authorizes only standalone evaluator/development protocol after complete fixture lifecycle audit"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17c-v3-development-evaluator-protocol.md", "reason": "Frozen Phase-17C metric, bootstrap, development-only access, ablation and evidence protocol"}
