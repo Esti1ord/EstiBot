@@ -264,8 +264,17 @@ absence, and the permanent no-retry decision.
 Execution source commit:
 `5a6f7e31f2c9257db8546f62dd0a2801a5a89516`.
 
-Failure-evidence regression commit: pending main-agent commit.
+Failure-evidence regression commit:
+`91bb638c8c87fd3253a1bed22eb9e6781e7a87b0`.
 
-Regression test Git blob: pending evidence commit.
+Regression test Git blob:
+`6baaf47f262f7eca10815f4ddf73aa60f4ad1adb`.
 
-Research-record pre-anchor Git blob: pending evidence commit.
+Research-record pre-anchor Git blob:
+`8e12723dc35a05a7e07d446a1570716272ac3825`.
+
+Execution receipt Git blob:
+`fb21971073e0610075fa7b13c596aa964033b94d`.
+
+Execution failure Git blob:
+`d99e4dd29994d23b0c3f7def020a00aaff0d8089`.

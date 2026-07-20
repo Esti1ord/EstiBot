@@ -195,8 +195,11 @@ passes all fourteen gates and its evidence commit is independently recorded.
 
 ## Commit anchors
 
-Source-freeze commit: pending main-agent commit.
+Source-freeze commit:
+`5a6f7e31f2c9257db8546f62dd0a2801a5a89516`.
 
-Source-freeze wrapper Git blob: pending source-freeze commit.
+Source-freeze wrapper Git blob:
+`9ec93f94643bda8051ea5c1f02cb7651ece0f0b9`.
 
-Research-record pre-anchor Git blob: pending source-freeze commit.
+Research-record pre-anchor Git blob:
+`8a97961ef677f187e5160aedae7ff2dc79e7dd40`.
