@@ -341,6 +341,20 @@ tests/test_language_mechanics_v2_canonical.py
 未修改 conformance source vectors 或已生成 artifact bytes；artifact size/hash/LF identity 保持不变。
 未解决审查 finding：`0`。
 
+## Code-spec 固化
+
+Phase-16B 形成了可复用的项目级约束，因此按 Trellis update-spec 流程更新：
+
+- `.trellis/spec/backend/directory-structure.md`：登记 sole canonical owner 与 pre-fixture
+  conformance owner 的模块职责；
+- `.trellis/spec/backend/quality-guidelines.md`：新增包含 signatures、serialization/parsing contract、
+  error matrix、good/base/bad cases、required tests 与 wrong/correct example 的完整实现规范。
+
+Code-spec commit：`a40549cdfdbd565a2339ebb2700a938e8f2d96d1`。
+
+规范更新后验证：focused canonical `11 passed`，documentation consistency `6 passed`，py_compile、
+Trellis 10+10 context validation 与 `git diff --check` 全部通过。
+
 ## 实际结论
 
 H16B-1～H16B-5 在本阶段的提交前实现状态均通过。由此可以证明：
@@ -369,8 +383,8 @@ Phase-15 archived receipt/failure 和旧 final identity 不在回滚或测试范
 
 - 角色 adapters 当前只证明统一 API delegation；后续每个真实 fixture/evaluator/selection/final owner
   仍须在进入其阶段前重新运行相同 conformance suite。
-- 本阶段没有 Git blob identity；只有提交后才能精确固定 canonical module、conformance module 和
-  artifact blobs。
+- 本阶段 source、test 与 artifact Git blob identity 已在提交锚点中固定；后续 owner 仍须验证其所
+  使用的 canonical module blob 与该权威 commit 一致。
 - Python standard-library JSON float rendering 是当前 owner contract 的一部分；跨语言实现若需加入，
   必须用本 artifact 和 hostile suite 做 byte-level conformance，不能只比较 decoded objects。
 - Static guard 针对 v2 namespace 的本地 JSON policy，并覆盖常见 alias、`__import__`、
@@ -413,3 +427,7 @@ Phase-16B implementation commit：
 
 本节回填由后续 documentation-anchor commit 保存；它不改变上述 canonical source、test 或 artifact
 blob。回填前研究记录 blob 被保留，是为了避免文档自引用造成不可满足的固定点。
+
+Documentation-anchor commit：`24cae7849679d353d85565b468ddfc4cbe2f7671`。
+
+Code-spec commit：`a40549cdfdbd565a2339ebb2700a938e8f2d96d1`。
