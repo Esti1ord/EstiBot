@@ -49,3 +49,4 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d6-v3-external-source-label-corrected-implementation.md", "reason": "Verify exact source/test delta and external label behavior"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d7-v3-external-source-label-corrected-check.md", "reason": "Verify narrow source-label diff and continued fixed-read denial"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d8-v3-context-corrected-implementation-anchor.md", "reason": "Verify freeze changes only four prior identity constants"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d9-v3-context-evaluator-provenance-freeze.md", "reason": "Verify exact four-line diff, frozen tests and fixed-read denial"}
