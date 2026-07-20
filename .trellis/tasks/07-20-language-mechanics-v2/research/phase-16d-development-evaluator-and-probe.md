@@ -601,3 +601,18 @@ Study tests Git blob: `8b03017d1b3b57cf2f2478657307ca40abac24c4`.
 
 Research-record pre-anchor Git blob:
 `2625468a882ce8a3e79bd50a1a820f1b984f63fd`.
+
+Documentation-anchor commit:
+`c578a6aac3481491d1ba14089d1c80d6a1cd9988`.
+
+Research-record post-anchor Git blob:
+`6d98233545e722ea01c8064ec5a119fc4fabcf9e`.
+
+Backend-spec commit:
+`0ba6e7bd98a6b1584ed5482f789cf145b574204c`.
+
+Backend directory-structure Git blob:
+`7e9a40f5808e5baa0ce163560b88268cf7a515f7`.
+
+Backend quality-guidelines Git blob:
+`b0c350fee940751d134d447b6314dbbb29afc042`.
