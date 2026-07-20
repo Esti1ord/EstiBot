@@ -275,10 +275,14 @@ must not run the tracked command.
 
 ## Commit anchors
 
-Implementation commit: pending main-agent commit.
+Implementation commit:
+`d52b6f0b857a19a5ea73ee7d0e3d33c3b6d57642`.
 
-Wrapper owner Git blob: pending implementation commit.
+Wrapper owner Git blob:
+`2186ce80e4a66baa19a84dfa5c1f144ab93ab0b7`.
 
-Wrapper tests Git blob: pending implementation commit.
+Wrapper tests Git blob:
+`6fae914033772d27b3356d87f5131d0764bc73b6`.
 
-Research-record pre-anchor Git blob: pending implementation commit.
+Research-record pre-anchor Git blob:
+`ad698be50f0e9005c3ed55a45e8c0102195d2f89`.
