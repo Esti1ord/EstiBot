@@ -54,6 +54,8 @@ qq-hermes/
 │   ├── language_realization_factorial_study.py # Phase-15 dev/selection mechanics
 │   ├── language_realization_factorial_selection.py # locked tracked selection envelope
 │   ├── language_realization_factorial_final.py # locked untouched-final envelope
+│   ├── language_mechanics_v2_canonical.py # sole Phase-16 canonical JSON owner
+│   ├── language_mechanics_v2_conformance.py # pre-fixture owner-role conformance vectors
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
@@ -441,6 +443,17 @@ versioned previous tracked artifact/config contract.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.
+- `language_mechanics_v2_canonical.py` is the only Phase-16 module allowed to
+  own JSON serialization, strict parsing, duplicate-key/nonfinite policy,
+  canonical hashing, or domain-separated replay digests. It preserves Unicode
+  as UTF-8, requires exact built-in JSON types, and emits only fixed
+  content-free `canonical:*` failures. Later fixture, evaluator, selection,
+  final, receipt, failure, and result owners must delegate to this module.
+- `language_mechanics_v2_conformance.py` owns only invented positive/hostile
+  contract vectors and named role adapters. It is not a benchmark fixture and
+  must not contain local JSON policy, evaluator logic, future-partition access,
+  model/runtime calls, or real data. Its committed positive artifact must be
+  green before any Phase-16 fixture authoring starts.
 
 ### Expanded participation study boundary
 

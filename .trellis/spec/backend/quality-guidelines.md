@@ -1275,6 +1275,110 @@ group_interval = cluster_bootstrap(test_cases, cluster="group")
   PID/thread/plan/artifact data, and verify only allowlisted fixed/count/boolean
   fields survive.
 
+## Scenario: Phase-16 canonical JSON ownership before fixture authoring
+
+### 1. Scope / Trigger
+
+- Trigger: adding or changing any `language_mechanics_v2` fixture, evaluator,
+  selection, final, receipt, failure, or result artifact owner.
+- Why: Phase-15 reached its one-shot final but failed before scoring because
+  writer and reader used different `ensure_ascii` policies. Byte ownership must
+  therefore be frozen and tested before authored fixture bytes exist.
+
+### 2. Signatures
+
+```python
+canonical_bytes(value: object) -> bytes
+strict_loads(data: object) -> JSONValue
+validate_canonical_bytes(data: object) -> JSONValue
+canonical_sha256(value_or_bytes: object) -> str
+domain_signature(domain: object, payload: object, *, signature_field: str = ...) -> str
+require_bool(value: object) -> bool
+require_int(value: object) -> int
+require_finite_float(value: object) -> float
+```
+
+The sole implementation owner is
+`qq_hermes_bridge/language_mechanics_v2_canonical.py`. Other v2 modules call
+these APIs and may not implement a second serializer or parser policy.
+
+### 3. Contracts
+
+- Serialize with `ensure_ascii=False`, sorted keys, compact `,`/`:`
+  separators, `allow_nan=False`, strict UTF-8, and exactly one trailing LF.
+- Accept only exact built-in `dict/list/str/int/float/bool/None` trees; reject
+  subclasses, conversion hooks, non-string keys, cycles, and nonfinite floats.
+- Strict parsing accepts exact `bytes`, rejects duplicate keys, nonfinite
+  constants, invalid UTF-8, trailing data, and every noncanonical byte variant.
+- Preserve code points without Unicode normalization; precomposed and
+  decomposed strings remain byte-distinct.
+- Public failures contain one fixed `canonical:*` code and no input fragment,
+  key, value, path, or underlying exception chain.
+- `replay_signature_sha256` is an unkeyed domain-separated replay digest, not a
+  provenance MAC. Tracked owners must additionally bind source commit, Git blob,
+  artifact hash, and semantic self-checks.
+
+### 4. Validation & Error Matrix
+
+| Condition | Required outcome |
+|---|---|
+| Non-exact JSON type or container cycle | `canonical:type` |
+| Invalid UTF-8 | `canonical:utf8` |
+| Duplicate object key | `canonical:duplicate_key` |
+| NaN, Infinity, or overflow-to-infinity | `canonical:nonfinite` |
+| Invalid JSON syntax or BOM | `canonical:decode` |
+| Unencodable Unicode scalar | `canonical:encode` |
+| Valid JSON with escapes, spacing, or key-order drift | `canonical:bytes_mismatch` |
+| Missing or multiple trailing LF | `canonical:trailing_newline` |
+| Bool/int/float schema confusion | `canonical:scalar_type` |
+| Invalid digest domain or signature-field name | `canonical:domain` |
+
+### 5. Good / Base / Bad Cases
+
+- Good: Chinese, emoji, and composed/decomposed strings replay to identical
+  committed UTF-8 bytes across every role adapter.
+- Base: an ordinary ASCII object is sorted, compact, finite, and ends in one LF.
+- Bad: a later fixture owner imports `json`, emits escaped Chinese, accepts
+  duplicate keys, treats `True` as an integer, or trusts a synchronously
+  re-signed digest as provenance.
+
+### 6. Tests Required
+
+- Pin the positive artifact byte size, SHA-256, vector IDs, UTF-8 code points,
+  and exactly one LF.
+- Run all positive and hostile vectors through canonical, fixture, evaluator,
+  selection, final, receipt, failure, and result role adapters.
+- Monkeypatch each canonical API to prove every adapter delegates to the owner.
+- Test direct and indirect cycles, safe shared references, subclasses,
+  conversion traps, bool/int confusion, tamper, copied digest, and cross-domain
+  replay.
+- AST-scan the full v2 namespace for alternate serialization/parsing imports,
+  calls, parser hooks, normalization, or local canonical helpers.
+- Before fixture authoring, run:
+
+```bash
+./venv/bin/python -m pytest -q tests/test_language_mechanics_v2_canonical.py
+```
+
+Repository-wide tests must exclude any historical test proved to read the
+retained Phase-15 real final fixture.
+
+### 7. Wrong vs Correct
+
+Wrong:
+
+```python
+json.dumps(payload, ensure_ascii=True, sort_keys=True)
+```
+
+Correct:
+
+```python
+from qq_hermes_bridge.language_mechanics_v2_canonical import canonical_bytes
+
+data = canonical_bytes(payload)
+```
+
 ## Strict offline evaluator
 
 - `qq_hermes_bridge/search_eval.py` schema v2 is required.
