@@ -1133,3 +1133,31 @@ evaluator_authorized = false
 selection_authorized = false
 final_authorized = false
 ```
+
+## Protocol commit anchors
+
+Protocol freeze commit：
+
+```text
+7bed546685e8d481c77544b411b00301ebc2838d
+```
+
+Protocol pre-anchor Git blob：
+
+```text
+9c2af668b59b41fd1eab8d9e635aa408e92a10fd
+```
+
+Protocol documentation anchor 是包含本 backfill 的后续 documentation-only commit；它不能在自身正文中
+自我命名。该 anchor 提交后，只把授权推进为：
+
+```text
+fixture_owner_implementation_authorized = true
+fixed_fixture_publication_authorized = false
+evaluator_authorized = false
+selection_authorized = false
+final_authorized = false
+```
+
+Fixture owner implementation 仍必须按本文顺序完成独立检查、implementation commit、documentation
+anchor 与 constants-only source freeze，才能获得唯一 fixed publication attempt。
