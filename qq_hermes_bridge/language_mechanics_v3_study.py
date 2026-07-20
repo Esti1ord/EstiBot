@@ -57,11 +57,21 @@ PHASE17C_GATE_ORDER_CORRECTION_COMMIT = "34431b532fcb479249163ab5a8f81a850b0586a
 PHASE17C_GATE_ORDER_CORRECTED_PROTOCOL_GIT_BLOB = "07444b03e70e0e65033819a19bbb86300340b866"
 PHASE17C_GATE_ORDER_CORRECTION_PRE_ANCHOR_GIT_BLOB = "c4f28d2a0b8fe6698d9fbc0ba3647b7dfe5bdb7f"
 PHASE17C_GATE_ORDER_CORRECTION_DOCUMENTATION_ANCHOR_COMMIT = "198162862aab235f6de57ac2e21978b29c02f7ea"
+PHASE17C_MAP_ORDER_CORRECTION_COMMIT = "191d254d9c8fe27e1f39cb36b78d18ca77937ff5"
+PHASE17C_MAP_ORDER_CORRECTED_PROTOCOL_GIT_BLOB = "7f9055ed886f67226d6e4fc7c7b2a9e24b2e73da"
+PHASE17C_MAP_ORDER_CORRECTION_PRE_ANCHOR_GIT_BLOB = "17bd22379dbf686c82e77e995d013340e7cc86d3"
+PHASE17C_MAP_ORDER_CORRECTION_DOCUMENTATION_ANCHOR_COMMIT = "2a5a8d98f28ba0502c39c43a6777852bae02ef55"
+PHASE17C_FIRST_DEVELOPMENT_FAILURE_COMMIT = "5936d532e1a29fa4e643f68e52fcf6ed631ae2ec"
 
 PHASE17C_OWNER_IMPLEMENTATION_COMMIT = "301678e60896d8bc0711538d0e3d49682d5b0824"
 PHASE17C_OWNER_IMPLEMENTATION_GIT_BLOB = "ab5d7b87a03e52f3281c4747a1e5a3f2c84cd925"
 PHASE17C_OWNER_TEST_GIT_BLOB = "77017a7369903d68d83e4446d7c94f7a53781407"
 PHASE17C_IMPLEMENTATION_DOCUMENTATION_ANCHOR_COMMIT = "39944989f78a7e26c0ae9ed504b7de6992d1f539"
+
+PHASE17C_CORRECTED_OWNER_IMPLEMENTATION_COMMIT = "0" * 40
+PHASE17C_CORRECTED_OWNER_IMPLEMENTATION_GIT_BLOB = "0" * 40
+PHASE17C_CORRECTED_OWNER_TEST_GIT_BLOB = "0" * 40
+PHASE17C_CORRECTED_IMPLEMENTATION_DOCUMENTATION_ANCHOR_COMMIT = "0" * 40
 
 FIXED_MANIFEST_PATH = "tests/fixtures/language_mechanics_v3_manifest.json"
 FIXED_DEVELOPMENT_PATH = "tests/fixtures/language_mechanics_v3_development.json"
@@ -385,19 +395,28 @@ def _protocol_identities() -> dict[str, object]:
         "phase17c_gate_order_corrected_protocol_git_blob": PHASE17C_GATE_ORDER_CORRECTED_PROTOCOL_GIT_BLOB,
         "phase17c_gate_order_correction_pre_anchor_git_blob": PHASE17C_GATE_ORDER_CORRECTION_PRE_ANCHOR_GIT_BLOB,
         "phase17c_gate_order_correction_documentation_anchor_commit": PHASE17C_GATE_ORDER_CORRECTION_DOCUMENTATION_ANCHOR_COMMIT,
+        "phase17c_map_order_correction_commit": PHASE17C_MAP_ORDER_CORRECTION_COMMIT,
+        "phase17c_map_order_corrected_protocol_git_blob": PHASE17C_MAP_ORDER_CORRECTED_PROTOCOL_GIT_BLOB,
+        "phase17c_map_order_correction_pre_anchor_git_blob": PHASE17C_MAP_ORDER_CORRECTION_PRE_ANCHOR_GIT_BLOB,
+        "phase17c_map_order_correction_documentation_anchor_commit": PHASE17C_MAP_ORDER_CORRECTION_DOCUMENTATION_ANCHOR_COMMIT,
+        "phase17c_first_development_failure_commit": PHASE17C_FIRST_DEVELOPMENT_FAILURE_COMMIT,
         "phase17c_owner_implementation_commit": PHASE17C_OWNER_IMPLEMENTATION_COMMIT,
         "phase17c_owner_implementation_git_blob": PHASE17C_OWNER_IMPLEMENTATION_GIT_BLOB,
         "phase17c_owner_test_git_blob": PHASE17C_OWNER_TEST_GIT_BLOB,
         "phase17c_implementation_documentation_anchor_commit": PHASE17C_IMPLEMENTATION_DOCUMENTATION_ANCHOR_COMMIT,
+        "phase17c_corrected_owner_implementation_commit": PHASE17C_CORRECTED_OWNER_IMPLEMENTATION_COMMIT,
+        "phase17c_corrected_owner_implementation_git_blob": PHASE17C_CORRECTED_OWNER_IMPLEMENTATION_GIT_BLOB,
+        "phase17c_corrected_owner_test_git_blob": PHASE17C_CORRECTED_OWNER_TEST_GIT_BLOB,
+        "phase17c_corrected_implementation_documentation_anchor_commit": PHASE17C_CORRECTED_IMPLEMENTATION_DOCUMENTATION_ANCHOR_COMMIT,
     }
 
 
 def _implementation_ready() -> bool:
     values = (
-        PHASE17C_OWNER_IMPLEMENTATION_COMMIT,
-        PHASE17C_OWNER_IMPLEMENTATION_GIT_BLOB,
-        PHASE17C_OWNER_TEST_GIT_BLOB,
-        PHASE17C_IMPLEMENTATION_DOCUMENTATION_ANCHOR_COMMIT,
+        PHASE17C_CORRECTED_OWNER_IMPLEMENTATION_COMMIT,
+        PHASE17C_CORRECTED_OWNER_IMPLEMENTATION_GIT_BLOB,
+        PHASE17C_CORRECTED_OWNER_TEST_GIT_BLOB,
+        PHASE17C_CORRECTED_IMPLEMENTATION_DOCUMENTATION_ANCHOR_COMMIT,
     )
     return all(value != "0" * 40 and _HEX40.fullmatch(value) is not None for value in values)
 
@@ -1324,7 +1343,10 @@ def _validate_manifest_root(payload: object) -> dict[str, object]:
         raise _fail("study_v3:schema")
     if type(record["contract"]) is not dict or type(record["partitions"]) is not dict:
         raise _fail("study_v3:manifest_identity")
-    if tuple(record["partitions"]) != fixture.PARTITION_ORDER:
+    partition_order = record["contract"].get("partition_order")
+    if type(partition_order) is not list or tuple(partition_order) != fixture.PARTITION_ORDER:
+        raise _fail("study_v3:manifest_identity")
+    if set(record["partitions"]) != set(fixture.PARTITION_ORDER):
         raise _fail("study_v3:manifest_identity")
     return record
 

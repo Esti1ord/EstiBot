@@ -240,7 +240,7 @@ def _payloads() -> tuple[dict[str, object], dict[str, object]]:
         "schema": fixture.MANIFEST_SCHEMA,
         "schema_version": 1,
         "authoritative_identities": {"invented": True},
-        "contract": {"invented": True},
+        "contract": {"invented": True, "partition_order": list(fixture.PARTITION_ORDER)},
         "partitions": {
             "development": partition_record,
             "selection": {**partition_record, "relative_path": "invented-selection.json"},
@@ -276,6 +276,9 @@ def test_protocol_constants_public_api_and_locked_filesystem_entry() -> None:
     assert study.PHASE17C_PROTOCOL_DOCUMENTATION_ANCHOR_COMMIT == "9b96d96cabb18eebfb0935b1f372b1a57accf49b"
     assert study.PHASE17C_GATE_ORDER_CORRECTION_COMMIT == "34431b532fcb479249163ab5a8f81a850b0586a2"
     assert study.PHASE17C_GATE_ORDER_CORRECTION_DOCUMENTATION_ANCHOR_COMMIT == "198162862aab235f6de57ac2e21978b29c02f7ea"
+    assert study.PHASE17C_MAP_ORDER_CORRECTION_COMMIT == "191d254d9c8fe27e1f39cb36b78d18ca77937ff5"
+    assert study.PHASE17C_MAP_ORDER_CORRECTION_DOCUMENTATION_ANCHOR_COMMIT == "2a5a8d98f28ba0502c39c43a6777852bae02ef55"
+    assert study.PHASE17C_FIRST_DEVELOPMENT_FAILURE_COMMIT == "5936d532e1a29fa4e643f68e52fcf6ed631ae2ec"
     assert study.ERROR_CODE_ORDER[0] == "study_v3:type"
     assert study.ERROR_CODE_ORDER[-1] == "study_v3:invalid_arguments"
     assert not study._implementation_ready()
@@ -381,6 +384,24 @@ def test_wrong_group_mapping_must_remain_a_bijection(
             binding=study.DEVELOPMENT_BINDING,
             source_commit="1" * 40,
         )
+
+
+def test_manifest_map_order_uses_explicit_partition_order(
+    invented_payloads: tuple[dict[str, object], dict[str, object]],
+) -> None:
+    _, manifest = invented_payloads
+    parsed = canonical.validate_canonical_bytes(canonical.canonical_bytes(manifest))
+    assert list(parsed["partitions"]) == ["development", "final", "selection"]
+    validated = study._validate_manifest_root(parsed)
+    assert validated["contract"]["partition_order"] == list(fixture.PARTITION_ORDER)
+    mutated = deepcopy(parsed)
+    mutated["contract"]["partition_order"] = ["development", "final", "selection"]
+    with pytest.raises(study.LanguageMechanicsV3StudyError, match="study_v3:manifest_identity"):
+        study._validate_manifest_root(mutated)
+    mutated = deepcopy(parsed)
+    del mutated["partitions"]["final"]
+    with pytest.raises(study.LanguageMechanicsV3StudyError, match="study_v3:manifest_identity"):
+        study._validate_manifest_root(mutated)
 
 
 def test_invented_full_evaluation_recovers_all_directional_gates(
