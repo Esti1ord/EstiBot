@@ -533,4 +533,5 @@ LM exact echo-prefix 不能覆盖语义改写式模仿或长期身份学习风�
 
 规则 scorer 的 pass 不能证明真实模型、真人判断或生产系统会出现同样方向。
 
-Phase-15E protocol freeze commit：待本协议独立提交后回填。
+Phase-15E protocol freeze commit：
+`beb71cf8b88b8f364e220ab28a6aef9295f799eb`。
