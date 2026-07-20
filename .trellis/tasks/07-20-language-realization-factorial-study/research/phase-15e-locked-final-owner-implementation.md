@@ -240,4 +240,5 @@ Focused command：
 6. 确认三个 fixed final artifacts 不存在；
 7. 只从 clean source-freeze HEAD 执行唯一 blind-open command 一次。
 
-Locked implementation commit 尚未产生，不能在本文中虚构 hash。
+Locked implementation commit：
+`2ce2589ebaf5a38939851b46eb7ba7c412f448b8`。
