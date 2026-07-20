@@ -188,10 +188,42 @@ def test_protocol_constants_and_fixed_loader_are_locked() -> None:
     assert study.PHASE17D_PROTOCOL_COMMIT == "9859ec6a668140d0c30c20435eb02eec5298d2aa"
     assert study.PHASE17D_PROTOCOL_GIT_BLOB == "48672f6bad5ff3c949fcc8e1ef6a46559281e001"
     assert study.PHASE17D_PROTOCOL_ANCHOR_COMMIT == "cdc111427cca92fcad44d525168e65a1ae511cf8"
+    assert study.PHASE17D_SOURCE_LABEL_CORRECTION_COMMIT == "372a05cc3d829854ed698289b37799d8f43a099b"
+    assert study.PHASE17D_SOURCE_LABEL_CORRECTION_ANCHOR_COMMIT == "4a39da6f13e06f2c4e84625fa4ae95a48c944dca"
     assert study.PHASE17C_BASE_SOURCE_COMMIT == "85de618c57155a60540f617fbbd841ecf3737761"
+    assert not hasattr(study, "PHASE17D_SOURCE_COMMIT")
     assert study._implementation_ready() is False
     with pytest.raises(study.LanguageMechanicsV3ContextStudyError, match="anchor_unpinned"):
         study.load_development_bytes()
+
+
+def test_external_source_label_is_exact_and_round_tripped(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Text(str):
+        pass
+
+    for invalid in ("A" * 40, "1" * 39, "g" * 40, Text("1" * 40), None):
+        with pytest.raises(study.LanguageMechanicsV3ContextStudyError, match="source_identity"):
+            study._source_commit(invalid)
+
+    observed: list[object] = []
+    expected = study.PartitionEvaluation(binding=study.DEVELOPMENT_BINDING, result={"invented": True})
+    monkeypatch.setattr(study, "_implementation_ready", lambda: True)
+    monkeypatch.setattr(study, "load_development_bytes", lambda: (b"manifest", b"development"))
+
+    def fake_evaluate(
+        partition_bytes: object,
+        manifest_bytes: object,
+        *,
+        binding: object,
+        source_commit: object,
+    ) -> study.PartitionEvaluation:
+        observed.append((partition_bytes, manifest_bytes, binding, source_commit))
+        return expected
+
+    monkeypatch.setattr(study, "evaluate_partition_bytes", fake_evaluate)
+    label = "2" * 40
+    assert study.evaluate_development_files(source_commit=label) is expected
+    assert observed == [(b"development", b"manifest", study.DEVELOPMENT_BINDING, label)]
 
 
 @pytest.mark.parametrize("band", fixture.LENGTH_BAND_ORDER)

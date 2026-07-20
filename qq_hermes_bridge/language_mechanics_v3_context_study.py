@@ -40,6 +40,9 @@ RESULT_SIGNATURE_DOMAINS = {
 PHASE17D_PROTOCOL_COMMIT = "9859ec6a668140d0c30c20435eb02eec5298d2aa"
 PHASE17D_PROTOCOL_GIT_BLOB = "48672f6bad5ff3c949fcc8e1ef6a46559281e001"
 PHASE17D_PROTOCOL_ANCHOR_COMMIT = "cdc111427cca92fcad44d525168e65a1ae511cf8"
+PHASE17D_SOURCE_LABEL_CORRECTION_COMMIT = "372a05cc3d829854ed698289b37799d8f43a099b"
+PHASE17D_SOURCE_LABEL_CORRECTION_GIT_BLOB = "ec7049b66f065c391204970fc10cdd285abf4a2d"
+PHASE17D_SOURCE_LABEL_CORRECTION_ANCHOR_COMMIT = "4a39da6f13e06f2c4e84625fa4ae95a48c944dca"
 
 PHASE17C_BASE_SOURCE_COMMIT = "85de618c57155a60540f617fbbd841ecf3737761"
 PHASE17C_BASE_OWNER_GIT_BLOB = "d081d7a8e1c77f259bd1534723ec8666e0992290"
@@ -52,7 +55,6 @@ PHASE17D_IMPLEMENTATION_COMMIT = "0" * 40
 PHASE17D_IMPLEMENTATION_OWNER_GIT_BLOB = "0" * 40
 PHASE17D_IMPLEMENTATION_TEST_GIT_BLOB = "0" * 40
 PHASE17D_IMPLEMENTATION_DOCUMENTATION_ANCHOR_COMMIT = "0" * 40
-PHASE17D_SOURCE_COMMIT = "0" * 40
 
 FIXED_DEVELOPMENT_RESULT_PATH = "tests/fixtures/language_mechanics_v3_context_development_mechanics.json"
 
@@ -174,6 +176,9 @@ def _protocol_identities() -> dict[str, str]:
         "phase17d_protocol_commit": PHASE17D_PROTOCOL_COMMIT,
         "phase17d_protocol_git_blob": PHASE17D_PROTOCOL_GIT_BLOB,
         "phase17d_protocol_anchor_commit": PHASE17D_PROTOCOL_ANCHOR_COMMIT,
+        "phase17d_source_label_correction_commit": PHASE17D_SOURCE_LABEL_CORRECTION_COMMIT,
+        "phase17d_source_label_correction_git_blob": PHASE17D_SOURCE_LABEL_CORRECTION_GIT_BLOB,
+        "phase17d_source_label_correction_anchor_commit": PHASE17D_SOURCE_LABEL_CORRECTION_ANCHOR_COMMIT,
         "phase17c_base_source_commit": PHASE17C_BASE_SOURCE_COMMIT,
         "phase17c_base_owner_git_blob": PHASE17C_BASE_OWNER_GIT_BLOB,
         "phase17c_base_test_git_blob": PHASE17C_BASE_TEST_GIT_BLOB,
@@ -192,7 +197,6 @@ def _implementation_ready() -> bool:
         PHASE17D_IMPLEMENTATION_OWNER_GIT_BLOB,
         PHASE17D_IMPLEMENTATION_TEST_GIT_BLOB,
         PHASE17D_IMPLEMENTATION_DOCUMENTATION_ANCHOR_COMMIT,
-        PHASE17D_SOURCE_COMMIT,
     )
     return all(type(value) is str and len(value) == 40 and set(value) != {"0"} for value in pinned)
 
@@ -895,8 +899,8 @@ def load_development_bytes() -> tuple[bytes, bytes]:
 
 def evaluate_development_files(*, source_commit: object) -> PartitionEvaluation:
     source = _source_commit(source_commit)
-    if not _implementation_ready() or source != PHASE17D_SOURCE_COMMIT:
-        raise _fail("study_v3_context:source_identity")
+    if not _implementation_ready():
+        raise _fail("study_v3_context:anchor_unpinned")
     manifest_bytes, development_bytes = load_development_bytes()
     return evaluate_partition_bytes(
         development_bytes,
