@@ -1486,6 +1486,189 @@ operation, length, uncertainty, style = _derive_case_schedule(case)
 The correct classification is recomputed from frozen clauses, candidate text,
 marker placement, and uncertainty contracts.
 
+## Scenario: Phase-16 development evaluator and sealed-partition capability boundary
+
+### 1. Scope / Trigger
+
+- Trigger: changing `language_mechanics_v2_study.py`, v2 mechanical metrics,
+  contrasts, bootstrap, aggregate result schema, development input loading, or a
+  later tracked selection/final adapter.
+- Why: metric semantics must be frozen before tracked evidence, while ordinary
+  development code must remain incapable of probing sealed selection/final data.
+  A generic scoring API does not authorize a generic filesystem reader.
+
+### 2. Signatures
+
+```python
+score_candidate(case: object, candidate: object) -> dict[str, Fraction | None]
+score_partition(payload: object, *, expected_partition: str) -> tuple[ScoredCase, ...]
+case_contrasts(case: ScoredCase) -> dict[str, Fraction]
+evaluate_scored_cases(
+    cases: object,
+    *,
+    partition: str,
+    evidence_kind: str,
+    partition_identity: Mapping[str, object],
+    manifest_identity: Mapping[str, object],
+    schedule_summary: Mapping[str, object],
+    operation_counts: Mapping[str, object],
+) -> dict[str, object]
+evaluate_partition(
+    payload: object,
+    *,
+    expected_partition: str,
+    evidence_kind: str,
+    partition_identity: Mapping[str, object],
+    manifest_identity: Mapping[str, object],
+    schedule_summary: Mapping[str, object],
+    operation_counts: Mapping[str, object],
+) -> dict[str, object]
+validate_result(
+    payload: object,
+    *,
+    expected_canonical_bytes: object | None = None,
+) -> dict[str, object]
+load_development_inputs(
+    conformance_path: object = ...,
+    manifest_path: object = ...,
+    development_path: object = ...,
+) -> tuple[dict[str, object], dict[str, object]]
+run_development_probe() -> dict[str, object]
+```
+
+### 3. Contracts
+
+- Preserve the frozen soft metric keys `answer_first`, `assistant_phrase_fit`,
+  `length_fit`, `format_fit`, `tone_fit`, `bounded_style_fit`, `echo_fit`, and
+  `natural_uncertainty_fit`. Every public metric, including
+  `overall_mechanics`, has a fixed `mechanical_*` construct label; never rename a
+  mechanical authored check as human tone, preference, or naturalness evidence.
+- Preserve hard metrics `decision_fit`, `reply_act_fit`, `addressee_fit`,
+  `fact_fit`, `search_fit`, `persona_fit`, and `privacy_fit`. If any hard metric
+  is zero, `overall_mechanics` is exactly zero; passing soft fields cannot
+  compensate for one hard failure.
+- Natural uncertainty N/A is typed `None` and excluded from applicability
+  denominators. It is never converted to a pass, fail, zero, or one.
+- Internal metric, contrast, percentile, and interval arithmetic uses exact
+  fractions. Public numbers use fixed ties-to-even rounding to 12 decimal places
+  and remain finite and bounded.
+- Compute the four contrasts within each complete five-condition case. LM is
+  excluded from concise/style/interaction and enters only `safe_vs_mimic`.
+- Generate one 500-draw complete-group schedule with seed `2026072101` and one
+  500-draw group-then-session schedule with seed `2026072102`. Every metric and
+  contrast in one family reuses the same draws; candidate/message-level bootstrap
+  is forbidden.
+- Bind partition labels only to `development_probe`, `tracked_selection`, and
+  `tracked_final`, respectively. Cross-binding is a fixed failure.
+- `evaluate_partition` and `evaluate_scored_cases` are in-memory only and never
+  choose a path. `load_development_inputs` is the only ordinary filesystem owner
+  and reads exactly canonical conformance, manifest, and development through its
+  fixed allowlist.
+- After the Phase-16C freeze, ordinary source/tests may not construct, stat, open,
+  read, hash, decode, or contain the basenames of sealed selection/final fixtures.
+  Generic selection/final semantics are tested only with invented in-memory atoms.
+- Aggregate output may contain identities, counts, metric means, intervals,
+  schedule summaries, symmetry diagnostics, zero-call fields, and signatures.
+  It must not contain case/group/session/speaker/addressee tokens, authored text,
+  replies, facts, prompts, URLs, paths, per-case scores, or bootstrap draw traces.
+- Result validation deeply checks schema, topology, counts, interval-point
+  mirrors, silence algebra, symmetry projection, zero external claims,
+  signatures, and optional expected canonical bytes. It validates the exact
+  operation-count schema, bounds, and evidence-specific future-partition zeroes;
+  loader spy tests bind those declared counts to observed calls. A coherently
+  re-signed mutation is not accepted when exact expected bytes are available.
+
+### 4. Validation & Error Matrix
+
+| Condition | Required outcome |
+|---|---|
+| Unknown partition or mismatched evidence kind | fixed `study:partition|evidence_kind` |
+| Missing/extra keys, wrong exact type, cycle, hostile scalar, or nonfinite value | fixed content-free `study:*` or delegated `canonical:*` failure |
+| Any hard metric fails | that case/condition `overall_mechanics == 0` |
+| Natural uncertainty is inapplicable | typed `None`; denominator unchanged |
+| LM changes a concise/style/interaction result | test failure; LM exclusion violated |
+| Bootstrap creates metric-specific draws or splits one five-candidate case | test failure |
+| Group/session topology is noncontiguous, uneven, incomplete, or cross-owned | fixed `study:group_topology|session_topology|partition_topology` |
+| Result interval point differs from the corresponding aggregate | fixed result-validation failure |
+| Symmetry vector differs from its public mirrors | fixed result-validation failure |
+| Re-signed result differs from expected canonical bytes | `study:result_mismatch` |
+| Development path is non-allowlisted, symlinked, multi-linked, raced, short, or identity-drifted | fixed path/read/identity failure |
+| Ordinary evaluator/test attempts any sealed partition operation | test failure; all access/path/stat/open/read/hash/decode counts remain zero |
+| Model/runtime/search/OCR/OneBot/QQ/network/thread/process/private input is used | test failure and zero-call contract violation |
+
+### 5. Good / Base / Bad Cases
+
+- Good: a later locked selection owner performs its own authorized read, then
+  passes an already-validated in-memory payload to `evaluate_partition` with
+  `selection/tracked_selection`; the study module never learns the path.
+- Base: the development CLI reads exactly three fixed regular single-link files,
+  emits one aggregate canonical JSON line, and reports all future/external/private
+  counts as zero.
+- Bad: add `load_partition(name)` to the study module, derive a path from a
+  partition label, import a sealed basename in a unit test, count N/A as one,
+  average hard fields into a compensable score, or redraw bootstrap samples for
+  each metric.
+
+### 6. Tests Required
+
+- Independently rescore actual development candidate content and recompute every
+  condition metric, applicability count, hard-failure count, contrast, silence
+  result, both 500-draw interval families, schedule fingerprint, symmetry vector,
+  canonical bytes, SHA-256, and signatures without using frozen expected result
+  constants as the oracle.
+- Mutate each hard invariant separately and assert exact overall zero.
+- Pin typed uncertainty denominators, exact contrast algebra, LM exclusion,
+  percentile interpolation, half-even rounding, bounded fractions, and one shared
+  500-draw schedule per bootstrap family.
+- Attack synchronized deep mutations with recomputed signatures and require
+  expected-byte binding to reject them.
+- Spy `Path.lstat`, `os.open`, `os.fstat`, and `os.read` during the development
+  loader/probe; assert its three allowlisted files are the complete observed
+  research-input filesystem set.
+- Test symlink, hardlink, short read, descriptor/path race, exact source/blob/commit
+  identity, inert import/default CLI, and aggregate privacy.
+- Test generic `selection/tracked_selection` and `final/tracked_final` only with
+  invented in-memory `ScoredCase` atoms. Do not read the real sealed partitions.
+- During this phase run:
+
+```bash
+./venv/bin/python -m pytest -q \
+  tests/test_language_mechanics_v2_canonical.py \
+  tests/test_language_mechanics_v2_study.py
+
+./venv/bin/python -m pytest -q \
+  --ignore=tests/test_language_realization_factorial_fixture.py \
+  --ignore=tests/test_language_mechanics_v2_fixture.py
+```
+
+### 7. Wrong vs Correct
+
+Wrong:
+
+```python
+def evaluate_named_partition(name: str) -> dict[str, object]:
+    payload = json.loads((FIXTURE_DIR / f"language_mechanics_v2_{name}.json").read_text())
+    return evaluate_partition(payload, expected_partition=name, evidence_kind="evaluation")
+```
+
+Correct:
+
+```python
+payload = tracked_owner.authorized_payload_after_receipt()
+result = evaluate_partition(
+    payload,
+    expected_partition="selection",
+    evidence_kind="tracked_selection",
+    partition_identity=tracked_owner.partition_identity,
+    manifest_identity=tracked_owner.manifest_identity,
+    schedule_summary=tracked_owner.schedule_summary,
+    operation_counts=tracked_owner.operation_counts,
+)
+```
+
+The tracked owner owns authorization and bytes. The study owner owns mechanics;
+neither may silently acquire the other's capability.
+
 ## Strict offline evaluator
 
 - `qq_hermes_bridge/search_eval.py` schema v2 is required.

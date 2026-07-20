@@ -57,6 +57,7 @@ qq-hermes/
 │   ├── language_mechanics_v2_canonical.py # sole Phase-16 canonical JSON owner
 │   ├── language_mechanics_v2_conformance.py # pre-fixture owner-role conformance vectors
 │   ├── language_mechanics_v2_fixture.py # Phase-16C authored benchmark freeze
+│   ├── language_mechanics_v2_study.py # generic v2 mechanics + development-only filesystem owner
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
@@ -464,6 +465,15 @@ versioned previous tracked artifact/config contract.
   not import or implement metrics, contrasts, bootstrap, gates, runtime calls,
   or any Phase-15 fixture loader. After its freeze commit, evaluator tests may
   read development only; selection and final become sealed future partitions.
+- `language_mechanics_v2_study.py` owns the Phase-16D mechanical metric,
+  non-compensable hard-floor, paired contrast, shared-bootstrap and aggregate
+  result contracts. Its generic in-memory evaluator is frozen for the exact
+  `development/development_probe`, `selection/tracked_selection`, and
+  `final/tracked_final` bindings, but it never selects or opens a partition path.
+  Its sole ordinary filesystem surface is the three-file development loader for
+  canonical conformance, manifest, and development. Ordinary source/tests must
+  not construct, stat, open, read, hash, decode, or name the sealed selection or
+  final fixture. Later tracked owners supply already-authorized in-memory payloads.
 
 ### Expanded participation study boundary
 
