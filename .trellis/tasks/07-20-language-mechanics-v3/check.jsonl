@@ -35,3 +35,4 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17c7-v3-canonical-map-order-protocol-correction.md", "reason": "Verify all external canonical maps use explicit semantic order lists"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17c8-v3-canonical-map-order-corrected-implementation.md", "reason": "Audit corrected source scope, tests, access lock and old failure retention"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17c9-v3-canonical-map-order-corrected-check.md", "reason": "Verify no hidden metric/statistical change before corrected commit"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17c10-v3-corrected-evaluator-provenance-freeze.md", "reason": "Verify exact corrected-source four-constant diff and old failure retention"}
