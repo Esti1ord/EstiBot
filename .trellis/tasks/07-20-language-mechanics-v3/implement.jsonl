@@ -43,3 +43,4 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d-v3-context-length-applicability-protocol.md", "reason": "Freeze Phase-17D context continuity/support applicability constructs, ablations, gates and evidence order"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d1-v3-context-applicability-protocol-anchor.md", "reason": "Pins protocol commit/blob and limits authorization to invented implementation"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d2-v3-context-evaluator-implementation.md", "reason": "Records Phase-17D owner design, invented evidence and remaining fixed-read denial"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d3-v3-context-evaluator-independent-check.md", "reason": "Independent check authorizes only documentation anchor then constants-only freeze"}
