@@ -432,6 +432,7 @@ silence
 schedules
 inventory_digests
 aggregate_symmetry_fingerprint
+development_gate_order
 development_gates
 zero_counts
 false_claims
@@ -441,6 +442,10 @@ replay_signature_sha256
 `condition_metrics` 只含 aggregate numerator/denominator/applicable/decimal/hard-failure counts，不含 case、
 group、session、speaker、profile、marker、echo 或 text。`contrasts` 含 point 和两类 interval；`bootstrap`
 只含 draws/seeds/confidence/算法 contract；LOO 只含四个方向的八值 decimal vectors。
+
+`development_gate_order` 是 exact ordered list；`development_gates` 是 exact name → bool map。由于 canonical
+JSON object keys 会按字典序输出，gate 顺序只能由前者表达。Validator 必须验证 order list exact、gates
+key set exact、每项 exact bool，并按 order list读取 gate，不得依赖 dict iteration order。
 
 Aggregate symmetry fingerprint 的 exact ordered input：condition × metric means、applicable counts、hard-
 failure counts、五个 contrast points、两类 interval bounds、四组 LOO vectors、LX/LM rates、silence、fixture
