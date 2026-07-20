@@ -128,6 +128,19 @@ aggregate privacy 和负结果保留。
   冲突，不是事实、搜索、人格或群风格失败；
 - Phase-17C completion audit commit 为 `f3c601f`。该 audit 明确区分 lifecycle complete、valid fixed
   result 与 substantive advancement failed；tracked selection 和 final 均不授权；
+- Phase-17D 已把该 false gate 提升为新的 context-length applicability 问题：保留 hard
+  `context_reference_fit`，以 `context_continuity_fit` 替换 primary overall 中旧的 combined context slot，
+  并把 `support_retention_fit` 设为独立 typed gate；fragment 的 concise support 预注册为 N/A，N/A 不
+  进入分子、分母、pass 或 fail；
+- Phase-17D 已实现 legacy-combined、typed-split、non-fragment complete-case 与 fragment-only 四个分析
+  视图。Invented 96-case evidence 同时恢复 legacy L11 `61/92`、fragment `0/31`，以及新 continuity
+  `92/92`、support `31 N/A + 61/61 pass`；这些是实现/构念证据，不是 fixed development result；
+- Phase-17D 初始实现审查在任何 fixed read 前再次发现 source-commit 自指问题，随后以独立 protocol
+  correction 改成 external exact source-label binding；当前 provenance-freeze commit 为 `b445b1b`，freeze
+  owner blob 为 `6dc6d65291ba4cdb25425ef64b0088afa7bee5a2`；
+- Phase-17D 当前 fixed manifest/development read 和 fixed result write 均为 0。下一步必须先冻结独立
+  publication owner、receipt/failure paths、schemas 和状态机，不能直接把 CLI stdout 当成 exact-once
+  evidence；
 - 当前阶段形成了 authored development mechanics 的方向性与失败边界证据，但没有真人偏好、模型
   生成、运行时或生产效果结论。
 
@@ -1171,6 +1184,14 @@ final 和负结果保留降低直接适配，但最终仍需要 model-generated 
   `phase-17c12-v3-development-mechanics-result.md`；
 - Phase-17C completion audit：
   `phase-17c13-v3-development-evaluator-completion-audit.md`；
+- Phase-17D context-length applicability protocol：
+  `phase-17d-v3-context-length-applicability-protocol.md`；
+- Phase-17D source-label correction、corrected implementation 与 provenance freeze：
+  `phase-17d4-v3-external-source-label-protocol-correction.md`、
+  `phase-17d6-v3-external-source-label-corrected-implementation.md`、
+  `phase-17d9-v3-context-evaluator-provenance-freeze.md`；
+- Phase-17D implementation milestone audit：
+  `phase-17d10-v3-context-evaluator-implementation-milestone-audit.md`；
 - 固定 development/selection/final/manifest、receipt 与 result：
   `../../../../tests/fixtures/language_mechanics_v3_*.json*`；
 - 固定 development mechanics artifact：
