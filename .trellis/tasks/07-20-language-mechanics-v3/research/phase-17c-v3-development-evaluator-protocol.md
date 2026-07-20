@@ -693,3 +693,32 @@ final_authorized = false
 
 只有 implementation commit、独立检查、documentation anchor 和 constants-only source freeze 完成后，
 才能在单独 preflight 中授权第一次 fixed development read。
+
+## 十八、Protocol commit anchors
+
+Protocol freeze commit：
+
+```text
+6663497bfe4fb13ff78fcff51a0282497616a41a
+```
+
+Protocol pre-anchor Git blob：
+
+```text
+d9eb2c7cf09b60d8f80235cc42d6fd7f418b9f1e
+```
+
+包含本 backfill 的后续 documentation-only commit 是 protocol documentation anchor；该提交不能在自身
+正文中自我命名。Anchor 提交后，授权状态只推进为：
+
+```text
+evaluator_implementation_authorized = true
+fixed_development_read_authorized = false
+fixed_development_result_publication_authorized = false
+selection_authorized = false
+final_authorized = false
+```
+
+Evaluator implementation 仍必须先完成 invented-input focused tests、独立检查、distinct implementation
+commit、documentation anchor 和 constants-only source freeze。任何 fixed development 文件读取在单独
+preflight 前仍被禁止。
