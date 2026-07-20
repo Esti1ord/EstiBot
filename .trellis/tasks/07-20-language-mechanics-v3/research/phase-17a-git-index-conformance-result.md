@@ -424,16 +424,22 @@ it must not overwrite this artifact.
 
 ## Commit anchors
 
-Conformance evidence commit: pending distinct evidence commit.
+Conformance evidence commit:
+`ce8533599bfaa18614a9e321949e2e55286b9824`.
 
-Artifact Git blob: pending verification from the evidence commit tree; expected
-from exact retained bytes to be `9f754a4b144dded086cda74367e625279500c79e`.
+Artifact Git blob from the evidence commit tree:
+`9f754a4b144dded086cda74367e625279500c79e`.
 
-Read-only regression Git blob: pending evidence commit.
+Read-only regression Git blob from the evidence commit tree:
+`332c1af969867a878cb0b176239997c55badd57a`.
 
-Result-record pre-anchor Git blob: pending evidence commit.
+Result-record pre-anchor Git blob from the evidence commit tree:
+`e6f4167b248905c1d58003064b182cedaf457eee`.
 
-Conformance documentation anchor: pending later documentation-only commit.
+This documentation-only backfill changes no artifact, owner, vector, parser,
+test, signature, or result semantics. Its own conformance documentation anchor
+is the commit that contains this backfill and must be resolved from Git history
+after commit; it cannot self-name inside the same commit.
 
 No tracked selection/final attempt or receipt exists in this phase.
 
