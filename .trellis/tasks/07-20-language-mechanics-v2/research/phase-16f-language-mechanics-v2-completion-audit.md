@@ -251,8 +251,17 @@ unachieved.
 
 ## Commit anchors
 
-Completion-audit commit: pending main-agent commit.
+Completion-audit/spec commit:
+`961b87b23ba584111957fa41c61c8988249261e0`.
 
-Completion-audit pre-anchor Git blob: pending completion commit.
+Completion-audit pre-anchor Git blob:
+`8093c0310fb93135f0375f6b4dc6e0b47feca631`.
 
-Updated paper-dossier Git blob: pending completion commit.
+Updated paper-dossier Git blob:
+`05b9b8e388f45a1b4309b380d21b395bc4865d24`.
+
+Backend directory-structure Git blob:
+`6a99cf3d9676a5899c00e6d287752ecd094924f9`.
+
+Backend quality-guidelines Git blob:
+`2f93ec480e289adbe2f6048c77bb837e6042b574`.
