@@ -60,3 +60,4 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d17-v3-context-pure-evaluator-check.md", "reason": "Verify pure API and fixed filesystem absence"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d18-v3-context-pure-evaluator-anchor.md", "reason": "Verify four-constant pure evaluator freeze only"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d19-v3-context-pure-evaluator-provenance-freeze.md", "reason": "Verify exact source diff and no fixed filesystem capability"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d20-v3-context-publisher-implementation.md", "reason": "Audit state machine, exact counts, source binding and no-replace behavior"}
