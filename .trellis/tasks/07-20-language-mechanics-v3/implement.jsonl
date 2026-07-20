@@ -29,3 +29,4 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17c1-v3-development-gate-order-protocol-correction.md", "reason": "Mandatory explicit gate-order array for canonical result round-trip"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17c2-v3-development-evaluator-implementation.md", "reason": "Current evaluator implementation, ablation coverage, verification data and next freeze gate"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17c3-v3-development-evaluator-implementation-check.md", "reason": "Project-internal independent-path implementation commit authorization"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17c4-v3-development-evaluator-provenance-freeze.md", "reason": "Four-constant evaluator source freeze and preflight-only next authorization"}

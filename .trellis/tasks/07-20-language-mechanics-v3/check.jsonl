@@ -29,3 +29,4 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17c1-v3-development-gate-order-protocol-correction.md", "reason": "Verify canonical object sorting cannot erase the preregistered development gate order"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17c2-v3-development-evaluator-implementation.md", "reason": "Audit implemented metrics, cluster statistics, access denial, tests and claims boundary"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17c3-v3-development-evaluator-implementation-check.md", "reason": "Verify source/test alignment and exact implementation-only next gate"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17c4-v3-development-evaluator-provenance-freeze.md", "reason": "Verify exact source-only four-constant diff and no fixed development read"}
