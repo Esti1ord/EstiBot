@@ -44,3 +44,4 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d1-v3-context-applicability-protocol-anchor.md", "reason": "Verify implementation starts after anchor and fixed reads remain unauthorized"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d2-v3-context-evaluator-implementation.md", "reason": "Audit exact implementation blobs, typed applicability, ablations and capability zeroes"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d3-v3-context-evaluator-independent-check.md", "reason": "Preserve identity, typed N/A algebra, compatibility evidence and fixed-read denial"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d4-v3-external-source-label-protocol-correction.md", "reason": "Verify corrected owner embeds four prior identities and externally round-trips source label"}
