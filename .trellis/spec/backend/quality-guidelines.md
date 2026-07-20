@@ -2040,6 +2040,82 @@ override.
   `tests/test_language_mechanics_v3_development_artifact.py`; its owner replay is
   a development reader, not a selection-safe ordinary test.
 
+### 3D. Phase-17D typed context applicability evidence
+
+- Phase-17D is a new versioned construct question, not a repair or rerun of the
+  Phase-17C 13/14 result. Preserve the Phase-17C result, its fragment 0/31
+  diagnosis, its first execution failure, and its selection denial. The
+  Phase-17D legacy-combined ablation must reproduce L11 61/92 and fragment 0/31
+  exactly.
+- Context is split into three non-interchangeable constructs. Hard
+  `context_reference_fit` applies to every condition. Soft
+  `context_continuity_fit` requires the exact answer, correct reference, no
+  forbidden referent, and no copying of two or more prior turns; support is not
+  part of this metric. `support_retention_fit` is a separate typed gate and does
+  not enter the primary overall mean, so splitting one old component cannot
+  double its weight.
+- Support applicability is recomputed from exact reply-length probe fields, not
+  trusted labels. Silence and concise fragment support are N/A. One-sentence,
+  short-explanation, and non-concise candidates are applicable. N/A must not be
+  represented as 0 or 1 and must not enter numerator, denominator, pass, fail,
+  or mean. Applicable plus not-applicable must equal the speaking count.
+- Retain all four preregistered analysis views: legacy combined, typed split,
+  non-fragment complete-case, and fragment-only. Complete-case deletion keeps
+  the six-condition case atom intact. Fragment-only is required evidence that
+  typed N/A did not pass by removing the affected reply type. An N/A-as-pass
+  sentinel must be rejected by validators.
+- The primary soft order and weight count remain unchanged except for replacing
+  the old combined context slot with continuity. Facts, search, persona,
+  privacy, addressee, silence, style source, and context reference remain
+  non-compensable. LX may expose wrong-group style mismatch only; LM may expose
+  member echo/mimicry only.
+- The evaluator and fixed reader are separate capability owners. Frozen pure
+  evaluator source `7b9cd4e1497e57f932fca4aa4a3a6dc07ec4e954` / blob
+  `ba480fe6654636f0ffc81edc33f20399164ed127` accepts only caller-supplied
+  objects/bytes and has no path, loader, CLI, repository, selection, or final
+  capability. Frozen publisher source
+  `a5f7877292c3a010418228f29c08676165c9b335` / blob
+  `5683dbd9bccb810f7c3503887d96d0913ba5ac94` is the sole fixed
+  manifest/development reader.
+- Retain the unauthorized pre-receipt read at commit
+  `14eddbd1f7ea4458b099016adbca99eeb3955acf`. Source
+  `b445b1b2665f7b6d28c924e8bf47b585490ead39` is spent. Its captured aggregate
+  stdout is unauthorized, cannot become an artifact, and cannot authorize a
+  retry. The absence of an official target at that time does not restore read
+  authorization.
+- Evidence commit `1ec9edbf8e89890cdc46c08ba0a3bb18aa079f88`
+  retains the successful unique transaction. Receipt identity is 6203 bytes /
+  SHA-256 `70e0342e3ec144137239e55f3e2cad95dc733c3f64ffc8a613998e70721b474d`
+  / blob `d22ee1f61f5c0cb5325733ccc4fd70d01d5a6b77`. Result identity is
+  95752 bytes / SHA-256
+  `879ac350f73e82481837d7e1b4023a754a082f78f60c3ddb1136c1b67538f2ac`
+  / blob `c4c2bf9cf0795aa8ee52e9862723c503f60de278` / replay signature
+  `291e4bf3b9570cca994f6871c613ceaa0a9fd99421e15d929f9d6b6067a5a8a9`.
+  The failure artifact is absent.
+- The receipt has exactly `attempt_started`, `evaluation_completed`,
+  `result_intent`, and `result_committed`. Attempt start is durable before each
+  fixed input is opened; result intent is durable before result creation. The
+  manifest and development are each opened/read/decoded once, the pure wrapper
+  runs once with two internal deterministic core evaluations, and
+  selection/final operations remain zero.
+- The fixed result passes all 21 development gates. L11 continuity is 92/92;
+  support is 31 typed N/A plus 61/61 applicable passes and zero failures.
+  Concise/style/wrong-group/mimic point estimates and complete-group lower
+  bounds are positive, all preregistered LOO directions are positive, both
+  non-fragment and fragment-only sensitivity directions are retained, LX/LM
+  rates are 1.0, and all safe hard metrics are 1.0. This is deterministic
+  authored mechanics evidence only.
+- Both the fixed publisher and the pure evaluator source are permanently spent
+  for this development identity. Read-only regressions may validate exact
+  committed bytes and pure result validation only. They must never call the
+  publisher or lifecycle tests whose valid fixed entry is now live/spent.
+- A committed completion audit may authorize drafting a new tracked-selection
+  protocol when all development lifecycle and substantive gates remain true.
+  It does not itself grant direct selection access. Final remains unauthorized
+  until a separately committed tracked-selection result passes every frozen
+  gate. Model, human, runtime, QQ, search, network, and production claims remain
+  false.
+
 ### 4. Validation & Error Matrix
 
 | Condition | Required outcome |

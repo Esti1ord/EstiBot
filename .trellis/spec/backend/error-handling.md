@@ -301,6 +301,75 @@ study_v3:invalid_arguments
   result. Any revised context applicability requires a new versioned protocol,
   evaluator source, result identity, and completion audit.
 
+## Phase-17D context evaluator and publication error contract
+
+The pure evaluator uses this exact content-free order:
+
+```text
+study_v3_context:type
+study_v3_context:binding
+study_v3_context:source_identity
+study_v3_context:anchor_unpinned
+study_v3_context:length_band
+study_v3_context:metric
+study_v3_context:contrast
+study_v3_context:bootstrap
+study_v3_context:canonical
+study_v3_context:result_schema
+study_v3_context:result_signature
+study_v3_context:result_replay
+study_v3_context:invalid_arguments
+```
+
+The publisher uses this exact content-free order:
+
+```text
+context_publication:type
+context_publication:source_identity
+context_publication:anchor_unpinned
+context_publication:output_state
+context_publication:filesystem
+context_publication:receipt
+context_publication:evaluation
+context_publication:result
+context_publication:failure
+context_publication:invalid_arguments
+```
+
+- `length_band` covers any disagreement between frozen probe fields and the
+  recomputed fragment/one-sentence/short-explanation contract. It may not fall
+  back to a manifest label. `metric` covers typed applicability algebra,
+  N/A-as-pass, invalid support multiplicity, component order, and
+  non-compensable hard-boundary failures.
+- The pure evaluator has no filesystem error path because it cannot open or
+  locate fixed data. Non-bytes at the bytes boundary fail as `type`. Exact
+  caller-supplied fixed identities, binding, source label, canonical result,
+  signature, and deterministic replay fail through their named codes.
+- `output_state` precedes any fixed input read and covers a pre-existing
+  receipt, result, or failure target. The publisher never deletes, replaces, or
+  repairs an existing target. `receipt` covers chain, order, append/fsync,
+  read-back, prefix hash, terminal state, and post-terminal mutation.
+- `evaluation` covers a pure-evaluator exception, non-bytes result, wrong result
+  source, or invalid development gates after a durable attempt. `result` covers
+  intent/create/write/fsync/read-back/validation identity. `failure` covers the
+  signed content-free failure artifact and its terminal receipt event.
+- Once `attempt_started` is durable, an execution error must retain the receipt
+  and, where possible, one signed failure artifact. Failure output may contain
+  only fixed stage/code, aggregate source/receipt/result-state identities,
+  operation counts, and zero/false claims. It must not contain input content,
+  candidates, turns, facts, style markers, prompts, URLs, paths, exceptions,
+  errno, or evaluator aggregates.
+- The pre-receipt fixed read at commit `14eddbd...` is a retained authorization
+  failure, not a substantive mechanics result. Its stdout is not recoverable as
+  official evidence, and source `b445b1b...` must never run again.
+- The successful official receipt/result at evidence commit `1ec9edb...` are
+  immutable. Artifact mismatch, receipt mutation, result replay mismatch, or a
+  later publisher invocation is a retained evidence inconsistency; none may
+  authorize regeneration, cleanup, or retry.
+- A false tracked-selection gate in a future version must remain a complete
+  result, not be normalized to an execution error. It blocks final and cannot
+  be retuned or retried under the same source/protocol identity.
+
 ## OCR contract
 
 - `OpenAICompatibleVisionProvider` is the canonical external OCR adapter.

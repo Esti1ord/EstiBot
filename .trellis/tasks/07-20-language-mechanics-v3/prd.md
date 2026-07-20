@@ -41,7 +41,7 @@ no-retry, and retained-negative-result principles.
   result schemas/domains.
 - Create new authored development/selection/final partitions with no v2 text,
   token, fingerprint, canonical-byte, hash or Git-blob reuse.
-- Preserve the five L00/L10/L01/L11/LM conditions and fixed participation,
+- Preserve the six L00/L10/L01/L11/LX/LM conditions and fixed participation,
   action, addressee, fact, search, persona, privacy and silence contracts unless
   a standalone protocol preregisters a changed construct.
 
@@ -90,7 +90,7 @@ no-retry, and retained-negative-result principles.
       and is committed before fixture authoring.
 - [x] New v3 fixtures are structurally isolated from v1/v2 and frozen before
       evaluator implementation.
-- [ ] Development evaluator and deterministic replay pass without any future-
+- [x] Development evaluator and deterministic replay pass without any future-
       partition access.
 - [ ] Locked selection owner is independently checked with authorization false.
 - [ ] Constants-only source-freeze contains no mechanic/parser/gate change.

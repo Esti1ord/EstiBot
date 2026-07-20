@@ -61,6 +61,8 @@ qq-hermes/
 │   ├── language_mechanics_v3_git_index.py # invented-bytes-only v2/v3 index conformance owner
 │   ├── language_mechanics_v3_fixture.py # Phase-17B six-condition authored fixture + fixed publisher
 │   ├── language_mechanics_v3_study.py # Phase-17C deterministic development mechanics evaluator
+│   ├── language_mechanics_v3_context_study.py # Phase-17D pure typed-context bytes evaluator
+│   ├── language_mechanics_v3_context_publication.py # sole receipt-first Phase-17D fixed reader/publisher
 │   ├── language_mechanics_v2_selection.py # receipt-first one-shot tracked-selection envelope
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
@@ -603,6 +605,29 @@ versioned previous tracked artifact/config contract.
   evidence reader. It may replay development only in the evidence/completion
   phase. Any later selection-oriented repository-safe suite must exclude it,
   along with fixture authoring/artifact readers; selection/final remain sealed.
+- `language_mechanics_v3_context_study.py` is the Phase-17D typed-context
+  evaluator. It is a pure object/bytes owner and must not import filesystem or
+  CLI capability, construct a repository path, or name selection/final fixture
+  basenames. It recomputes the reply length band, preserves hard
+  `context_reference_fit`, replaces the primary combined context slot with
+  `context_continuity_fit`, and evaluates `support_retention_fit` through a
+  typed applicability ledger. Fragment support N/A is never a pass, failure,
+  numerator, denominator, or mean item.
+- `language_mechanics_v3_context_publication.py` is the only Phase-17D fixed
+  manifest/development reader. Its fixed publisher is permanently spent after
+  the successful receipt-first transaction. It must never be imported or
+  invoked by an artifact regression, selection-oriented suite, recovery helper,
+  or documentation command. The pure evaluator and publisher have independent
+  frozen source identities; the result binds the former and the receipt binds
+  the latter.
+- `tests/test_language_mechanics_v3_context_development_artifact.py` is the
+  read-only Phase-17D evidence reader. It pins the receipt/result identities,
+  four-event terminal state, dual-source binding, all 21 development gates,
+  typed support counts, legacy 61/92 ablation, length sensitivities, negative
+  controls, privacy zeroes, and spent-source history. Future tracked-selection
+  suites must exclude this reader in addition to every fixture authoring,
+  fixture artifact, Phase-17C development artifact, active context evaluator,
+  and active context publisher lifecycle test.
 
 ### Expanded participation study boundary
 
