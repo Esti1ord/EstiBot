@@ -12,3 +12,4 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17a-git-index-contract-and-conformance-protocol.md", "reason": "Audit all 76 vectors, exact parser contract, privacy, canonical artifact and fixture gate"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17a-git-index-conformance-completion-audit.md", "reason": "Verify implementation begins only after the Phase-17A gate"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17b-v3-group-style-fixture-authoring-protocol.md", "reason": "Audit exact v3 fixture schemas, ablations, profiles, schedules and durable publication"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17b1-v3-fixture-context-schema-protocol-correction.md", "reason": "Audit actual context topology and target/candidate derivation"}
