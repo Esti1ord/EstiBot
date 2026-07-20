@@ -211,3 +211,16 @@ implementation_commit_authorized = true
 4. source freeze外部 byte comparison与单独 preflight通过前，不得读取 fixed development。
 
 本检查不授权 development result publication、selection 或 final。
+
+## 十二、提交身份回填
+
+```text
+implementation commit = 301678e60896d8bc0711538d0e3d49682d5b0824
+study owner Git blob = ab5d7b87a03e52f3281c4747a1e5a3f2c84cd925
+focused test Git blob = 77017a7369903d68d83e4446d7c94f7a53781407
+implementation record pre-anchor Git blob = 6e02020ea3f72727e525afadfd4a206bc2eaef97
+this check pre-anchor Git blob = 28a044838a7710261c3af6c4fa7e56aa807b03e2
+```
+
+下一 documentation-only commit 是 implementation anchor；在该提交后只授权 constants-only source freeze，
+仍不授权 fixed development read。

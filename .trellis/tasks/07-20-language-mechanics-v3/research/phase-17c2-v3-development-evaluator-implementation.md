@@ -385,8 +385,8 @@ False claims 包括 model、human、real-group、runtime、production、selectio
 
 ## 十四、回滚与下一 gate
 
-当前 source/test 尚未形成 implementation commit，可在不改变协议的情况下修复 implementation bug。不得
-读取 fixed development 来决定修改 metric、threshold、fixture 或 seed。
+Source/test 已形成 distinct implementation commit；后续不得修改其 bytes 后仍沿用相同 implementation
+identity。不得读取 fixed development 来决定修改 metric、threshold、fixture 或 seed。
 
 下一顺序：
 
@@ -401,7 +401,33 @@ False claims 包括 model、human、real-group、runtime、production、selectio
 当前授权：
 
 ```text
-implementation_commit_authorized = pending independent check
+implementation_commit_authorized = true
+fixed_development_read_authorized = false
+fixed_development_result_publication_authorized = false
+selection_authorized = false
+final_authorized = false
+```
+
+## 十五、Implementation commit identities
+
+Distinct implementation commit：
+
+```text
+301678e60896d8bc0711538d0e3d49682d5b0824
+```
+
+```text
+study owner Git blob = ab5d7b87a03e52f3281c4747a1e5a3f2c84cd925
+focused test Git blob = 77017a7369903d68d83e4446d7c94f7a53781407
+implementation record pre-anchor Git blob = 6e02020ea3f72727e525afadfd4a206bc2eaef97
+implementation check pre-anchor Git blob = 28a044838a7710261c3af6c4fa7e56aa807b03e2
+```
+
+包含本 backfill 的后续 documentation-only commit 是 implementation documentation anchor；它不能在自身
+正文中自我命名。该 anchor 不修改 owner/test bytes，只把下一授权推进为：
+
+```text
+constants_only_source_freeze_authorized = true
 fixed_development_read_authorized = false
 fixed_development_result_publication_authorized = false
 selection_authorized = false
