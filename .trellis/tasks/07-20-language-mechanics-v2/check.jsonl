@@ -10,3 +10,5 @@
 {"file": "docs/chat-naturalness-human-ab-rubric.md", "reason": "Verify naturalness claims do not outrun hard failures or human evidence"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v2/research/phase-16b-canonical-owner-and-conformance-implementation.md", "reason": "Verify canonical delegation, source/blob identity and fixed failure semantics"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v2/research/phase-16c-v2-benchmark-freeze.md", "reason": "Verify exact frozen inputs, schedule semantics and selection/final no-read boundary"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v2/research/phase-16d-development-evaluator-and-probe.md", "reason": "Verify wrapper delegates frozen mechanics and preserves development/future-partition boundaries"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v2/research/phase-16e-tracked-selection-protocol.md", "reason": "Audit exact fourteen gates, receipt-first single read, no-retry artifacts and final zero operations"}
