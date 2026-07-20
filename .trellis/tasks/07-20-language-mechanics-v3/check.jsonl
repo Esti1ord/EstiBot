@@ -9,3 +9,4 @@
 {"file": ".trellis/tasks/archive/2026-07/07-20-language-mechanics-v2/research/phase-16e-tracked-selection-execution-failure.md", "reason": "Ensure no Phase-16 retry or artifact mutation"}
 {"file": ".trellis/tasks/archive/2026-07/07-20-language-mechanics-v2/research/phase-16f-language-mechanics-v2-completion-audit.md", "reason": "Check v3 is a new evidence chain and preserves prior limitations"}
 {"file": "docs/calibrated-group-chat-participation-research-protocol.md", "reason": "Verify fixed-decision topology and claim boundaries"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17a-git-index-contract-and-conformance-protocol.md", "reason": "Audit all 76 vectors, exact parser contract, privacy, canonical artifact and fixture gate"}
