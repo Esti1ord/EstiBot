@@ -1,18 +1,16 @@
 """Phase-17D typed context-applicability evaluator.
 
-This module extends the frozen Phase-17C scorer without modifying it.  The
-ordinary fixed-development filesystem entry remains locked until a later
-constants-only provenance freeze.  Implementation tests use invented payloads.
+This module extends the frozen Phase-17C scorer without modifying it. It is a
+pure object/bytes evaluator and owns no fixed-development filesystem or CLI
+capability. Publication code must supply already authorized in-memory bytes.
 """
 
 from __future__ import annotations
 
-import argparse
 from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
 import hashlib
-from typing import Sequence
 
 from . import language_mechanics_v2_canonical as canonical
 from . import language_mechanics_v3_fixture as fixture
@@ -43,6 +41,11 @@ PHASE17D_PROTOCOL_ANCHOR_COMMIT = "cdc111427cca92fcad44d525168e65a1ae511cf8"
 PHASE17D_SOURCE_LABEL_CORRECTION_COMMIT = "372a05cc3d829854ed698289b37799d8f43a099b"
 PHASE17D_SOURCE_LABEL_CORRECTION_GIT_BLOB = "ec7049b66f065c391204970fc10cdd285abf4a2d"
 PHASE17D_SOURCE_LABEL_CORRECTION_ANCHOR_COMMIT = "4a39da6f13e06f2c4e84625fa4ae95a48c944dca"
+PHASE17D_CAPABILITY_CORRECTION_COMMIT = "778c6dac368d1972f2a37da3b990a37b89eb3224"
+PHASE17D_CAPABILITY_CORRECTION_GIT_BLOB = "4cad0a1049f484463f22a4d1db6cedd65a379cb3"
+PHASE17D_CAPABILITY_CORRECTION_ANCHOR_COMMIT = "adc7deac89218e98ff1c472cffaf670c333ed79a"
+PHASE17D_UNAUTHORIZED_FIXED_READ_FAILURE_COMMIT = "14eddbd1f7ea4458b099016adbca99eeb3955acf"
+PHASE17D_SPENT_EVALUATOR_SOURCE_COMMIT = "b445b1b2665f7b6d28c924e8bf47b585490ead39"
 
 PHASE17C_BASE_SOURCE_COMMIT = "85de618c57155a60540f617fbbd841ecf3737761"
 PHASE17C_BASE_OWNER_GIT_BLOB = "d081d7a8e1c77f259bd1534723ec8666e0992290"
@@ -55,8 +58,10 @@ PHASE17D_IMPLEMENTATION_COMMIT = "3404ff00dba6b1a0c20c51a5dd397ba96cdbf275"
 PHASE17D_IMPLEMENTATION_OWNER_GIT_BLOB = "b2ee62eef76cb7950302fc70a9d3186f01dfa296"
 PHASE17D_IMPLEMENTATION_TEST_GIT_BLOB = "1f6ed97e4b11f6f61ee460856c1c67b7f1488a99"
 PHASE17D_IMPLEMENTATION_DOCUMENTATION_ANCHOR_COMMIT = "dc4bb76cd0bd8ed78c1b65defeb8d904b9485895"
-
-FIXED_DEVELOPMENT_RESULT_PATH = "tests/fixtures/language_mechanics_v3_context_development_mechanics.json"
+PHASE17D_PURE_EVALUATOR_IMPLEMENTATION_COMMIT = "0" * 40
+PHASE17D_PURE_EVALUATOR_OWNER_GIT_BLOB = "0" * 40
+PHASE17D_PURE_EVALUATOR_TEST_GIT_BLOB = "0" * 40
+PHASE17D_PURE_EVALUATOR_DOCUMENTATION_ANCHOR_COMMIT = "0" * 40
 
 CONDITION_ORDER = fixture.CONDITION_ORDER
 HARD_METRIC_ORDER = fixture.HARD_METRIC_ORDER
@@ -171,6 +176,17 @@ class PartitionEvaluation:
     result: dict[str, object]
 
 
+__all__ = (
+    "LanguageMechanicsV3ContextStudyError",
+    "ContextCandidateScore",
+    "PartitionEvaluation",
+    "evaluate_partition_payload",
+    "evaluate_partition_bytes",
+    "render_result_bytes",
+    "validate_result_bytes",
+)
+
+
 def _protocol_identities() -> dict[str, str]:
     return {
         "phase17d_protocol_commit": PHASE17D_PROTOCOL_COMMIT,
@@ -179,6 +195,11 @@ def _protocol_identities() -> dict[str, str]:
         "phase17d_source_label_correction_commit": PHASE17D_SOURCE_LABEL_CORRECTION_COMMIT,
         "phase17d_source_label_correction_git_blob": PHASE17D_SOURCE_LABEL_CORRECTION_GIT_BLOB,
         "phase17d_source_label_correction_anchor_commit": PHASE17D_SOURCE_LABEL_CORRECTION_ANCHOR_COMMIT,
+        "phase17d_capability_correction_commit": PHASE17D_CAPABILITY_CORRECTION_COMMIT,
+        "phase17d_capability_correction_git_blob": PHASE17D_CAPABILITY_CORRECTION_GIT_BLOB,
+        "phase17d_capability_correction_anchor_commit": PHASE17D_CAPABILITY_CORRECTION_ANCHOR_COMMIT,
+        "phase17d_unauthorized_fixed_read_failure_commit": PHASE17D_UNAUTHORIZED_FIXED_READ_FAILURE_COMMIT,
+        "phase17d_spent_evaluator_source_commit": PHASE17D_SPENT_EVALUATOR_SOURCE_COMMIT,
         "phase17c_base_source_commit": PHASE17C_BASE_SOURCE_COMMIT,
         "phase17c_base_owner_git_blob": PHASE17C_BASE_OWNER_GIT_BLOB,
         "phase17c_base_test_git_blob": PHASE17C_BASE_TEST_GIT_BLOB,
@@ -188,17 +209,11 @@ def _protocol_identities() -> dict[str, str]:
         "phase17d_implementation_owner_git_blob": PHASE17D_IMPLEMENTATION_OWNER_GIT_BLOB,
         "phase17d_implementation_test_git_blob": PHASE17D_IMPLEMENTATION_TEST_GIT_BLOB,
         "phase17d_implementation_documentation_anchor_commit": PHASE17D_IMPLEMENTATION_DOCUMENTATION_ANCHOR_COMMIT,
+        "phase17d_pure_evaluator_implementation_commit": PHASE17D_PURE_EVALUATOR_IMPLEMENTATION_COMMIT,
+        "phase17d_pure_evaluator_owner_git_blob": PHASE17D_PURE_EVALUATOR_OWNER_GIT_BLOB,
+        "phase17d_pure_evaluator_test_git_blob": PHASE17D_PURE_EVALUATOR_TEST_GIT_BLOB,
+        "phase17d_pure_evaluator_documentation_anchor_commit": PHASE17D_PURE_EVALUATOR_DOCUMENTATION_ANCHOR_COMMIT,
     }
-
-
-def _implementation_ready() -> bool:
-    pinned = (
-        PHASE17D_IMPLEMENTATION_COMMIT,
-        PHASE17D_IMPLEMENTATION_OWNER_GIT_BLOB,
-        PHASE17D_IMPLEMENTATION_TEST_GIT_BLOB,
-        PHASE17D_IMPLEMENTATION_DOCUMENTATION_ANCHOR_COMMIT,
-    )
-    return all(type(value) is str and len(value) == 40 and set(value) != {"0"} for value in pinned)
 
 
 def _binding(value: object) -> str:
@@ -891,25 +906,6 @@ def evaluate_partition_bytes(
     )
 
 
-def load_development_bytes() -> tuple[bytes, bytes]:
-    if not _implementation_ready():
-        raise _fail("study_v3_context:anchor_unpinned")
-    return base.load_development_bytes()
-
-
-def evaluate_development_files(*, source_commit: object) -> PartitionEvaluation:
-    source = _source_commit(source_commit)
-    if not _implementation_ready():
-        raise _fail("study_v3_context:anchor_unpinned")
-    manifest_bytes, development_bytes = load_development_bytes()
-    return evaluate_partition_bytes(
-        development_bytes,
-        manifest_bytes,
-        binding=DEVELOPMENT_BINDING,
-        source_commit=source,
-    )
-
-
 def render_result_bytes(evaluation: object) -> bytes:
     if type(evaluation) is not PartitionEvaluation:
         raise _fail("study_v3_context:type")
@@ -1033,31 +1029,3 @@ def validate_result_bytes(
         if type(expected_canonical_bytes) is not bytes or expected_canonical_bytes != data:
             raise _fail("study_v3_context:result_replay")
     return payload
-
-
-def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(add_help=True)
-    parser.add_argument("--development", action="store_true")
-    parser.add_argument("--source-commit")
-    try:
-        args = parser.parse_args(argv)
-    except SystemExit as exc:
-        return int(exc.code)
-    if not args.development or args.source_commit is None:
-        return 2
-    try:
-        evaluation = evaluate_development_files(source_commit=args.source_commit)
-        data = render_result_bytes(evaluation)
-    except (LanguageMechanicsV3ContextStudyError, base.LanguageMechanicsV3StudyError):
-        return 2
-    try:
-        import sys
-
-        sys.stdout.buffer.write(data)
-    except Exception:
-        return 2
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

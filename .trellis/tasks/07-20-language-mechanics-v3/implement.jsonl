@@ -56,3 +56,4 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d13-v3-context-unauthorized-fixed-read-execution-failure.md", "reason": "Retains spent evaluator source and requires filesystem capability separation"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d14-v3-context-filesystem-capability-separation-protocol-correction.md", "reason": "Moves fixed filesystem capability from spent evaluator into receipt-first publisher"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d15-v3-context-filesystem-capability-correction-anchor.md", "reason": "Pins capability correction and authorizes pure evaluator delta only"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d16-v3-context-pure-evaluator-implementation.md", "reason": "Records pure evaluator capability removal and unchanged mechanics"}
