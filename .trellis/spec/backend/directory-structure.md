@@ -58,6 +58,7 @@ qq-hermes/
 │   ├── language_mechanics_v2_conformance.py # pre-fixture owner-role conformance vectors
 │   ├── language_mechanics_v2_fixture.py # Phase-16C authored benchmark freeze
 │   ├── language_mechanics_v2_study.py # generic v2 mechanics + development-only filesystem owner
+│   ├── language_mechanics_v3_git_index.py # invented-bytes-only v2/v3 index conformance owner
 │   ├── language_mechanics_v2_selection.py # receipt-first one-shot tracked-selection envelope
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
@@ -490,6 +491,30 @@ versioned previous tracked artifact/config contract.
   new version, protocol, fixtures/evidence chain, and a frozen signature policy
   covering extension framing, length bounds, multiplicity/order, payload
   handling, and invented hostile extension tests before authorization.
+- `language_mechanics_v3_git_index.py` is the Phase-17A invented-bytes-only
+  Git-index contract owner. It accepts exact in-memory index v2/v3 bytes,
+  validates padded entries and related-path projection, and admits either no
+  extension or one fully framed, bounded, opaque `TREE` extension. It never
+  reads a filesystem, real repository index, HEAD, working tree, language
+  fixture, or selection/final partition, and it must not import any v2/v3
+  fixture, study, tracked-owner, runtime, search, model, QQ, or process owner.
+  Canonical aggregate JSON, SHA-256, and replay signatures delegate to the
+  Phase-16 canonical owner; local SHA-1 is limited to Git binary-format checks.
+- The fixed Phase-17A evidence paths are
+  `tests/fixtures/language_mechanics_v3_git_index_conformance.json`,
+  `tests/test_language_mechanics_v3_git_index_artifact.py`, and
+  `.trellis/tasks/07-20-language-mechanics-v3/research/phase-17a-git-index-conformance-result.md`.
+  Evidence commit `ce8533599bfaa18614a9e321949e2e55286b9824` and documentation
+  anchor `17dca0af96f6a35023f4f6c6c2130b2a6750367a` retain source
+  `ff2c9e3a8dd1a6d4c8bbf1418a11ed97b27442b2`, `29597` canonical bytes,
+  SHA-256 `250e1077d9870a2d831d685e78502da8dd1af7f742efcce3b105e5de9048117a`,
+  Git blob `9f754a4b144dded086cda74367e625279500c79e`, and replay signature
+  `3ad28717fd48874edafd77c63c63f8f3cab0ae5159aba5c7202ed148a8fc4931`.
+  The artifact is regular, `0644`, single-link invented aggregate evidence and
+  records 11/11 positive, 65/65 hostile, 76/76 total vectors, all 56 frozen
+  contract IDs true, all external/private counts zero, and every language/model/
+  human/runtime/production claim false. Phase-17B fixture work remains blocked
+  until this evidence boundary is also frozen in backend specs.
 
 ### Expanded participation study boundary
 

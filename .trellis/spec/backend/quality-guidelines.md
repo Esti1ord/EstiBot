@@ -1756,6 +1756,124 @@ override.
   disallowed-order/unknown/truncated-header/truncated-payload/overflow cases
   before source-freeze.
 
+### 3A. Phase-17A invented Git-index conformance evidence
+
+#### 3A.1 Scope / Trigger
+
+- Trigger: changing `language_mechanics_v3_git_index.py`, its invented vector
+  contract, the fixed conformance artifact, its read-only regression, or a
+  later repository-source adapter.
+- Why: a normal optional cache-tree extension ended the spent Phase-16 attempt
+  before mechanics evaluation. A new version may add only the smallest frozen
+  compatibility surface and must not turn repository compatibility into real
+  index access, fixture access, or language-effect evidence.
+
+#### 3A.2 Owner and artifact contract
+
+- The owner accepts bytes only. It supports index versions 2 and 3, 20-byte
+  SHA-1 object names, exact padded entries, up to 64 requested related paths,
+  and zero extensions or one bounded opaque `TREE` extension. Index v4, split
+  index, SHA-256 object format, multiple extensions, unknown signatures, and
+  cache-tree semantic parsing are outside the contract and fail closed.
+- The owner never imports filesystem, repository, fixture, selection/final,
+  runtime, model, search, QQ, network, thread, process, or subprocess capability.
+  It does not accept a path, repository root, file descriptor, reader callback,
+  or extension override.
+- Canonical JSON bytes, strict parsing, aggregate SHA-256, and domain signatures
+  delegate to `language_mechanics_v2_canonical.py`. Local SHA-1 is used only for
+  invented Git binary-format checks and Git blob identity.
+- The retained artifact is
+  `tests/fixtures/language_mechanics_v3_git_index_conformance.json`, generated
+  from source `ff2c9e3a8dd1a6d4c8bbf1418a11ed97b27442b2`. Its exact identity is
+  `29597` bytes, SHA-256
+  `250e1077d9870a2d831d685e78502da8dd1af7f742efcce3b105e5de9048117a`,
+  Git blob `9f754a4b144dded086cda74367e625279500c79e`, and replay signature
+  `3ad28717fd48874edafd77c63c63f8f3cab0ae5159aba5c7202ed148a8fc4931`.
+  It is regular, non-symlink, mode `0644`, single-link, canonical UTF-8 JSON
+  with exactly one trailing LF.
+- Evidence commit is `ce8533599bfaa18614a9e321949e2e55286b9824`;
+  documentation anchor is
+  `17dca0af96f6a35023f4f6c6c2130b2a6750367a`. The read-only regression is
+  `tests/test_language_mechanics_v3_git_index_artifact.py`; the standalone
+  result record is
+  `.trellis/tasks/07-20-language-mechanics-v3/research/phase-17a-git-index-conformance-result.md`.
+
+#### 3A.3 Conformance, privacy, and evidence limits
+
+- Freeze exactly 11 positive and 65 hostile vectors, 76 total, 31 fixed error
+  identities, 25 successful-path identities, and 56 total contract IDs. The
+  retained artifact has 11/11, 65/65, and 76/76 passes with every contract ID
+  true.
+- Validate checksum before semantic parsing; validate header/version/count,
+  entry flags/mode/path/order/padding, exact related projection, extension
+  framing/multiplicity/size/boundary, canonical result schema, signature, and
+  expected bytes in the frozen order.
+- Aggregate records may contain invented vector names, input sizes and digests,
+  fixed codes, counts, coverage booleans, source identities, and replay digests.
+  They must not contain raw bytes, raw paths, related or unrelated object IDs,
+  stat cache, `TREE` payload, exception text, private/repository paths, prompts,
+  URLs, chat, or fixture content. Boolean coverage labels such as `path`,
+  `object_id`, or `tree_payload` are not data-bearing values.
+- Every filesystem/index/HEAD/fixture/selection/final/model/runtime/search/OCR/
+  QQ/network/thread/process/subprocess/private-input count is exact zero. Every
+  human-preference, language-mechanics, model-generated, runtime, and production
+  claim is exact false. Parser/conformance success cannot be described as a
+  language, model, human, repository-cleanliness, or production result.
+
+#### 3A.4 Publication chronology boundary
+
+- Historical publication used two byte-identical CLI runs, canonical and owner
+  expected-byte validation, then one `O_CREAT|O_EXCL|O_NOFOLLOW` `0644`
+  publication and exact read-back. After the target was valid and visible, its
+  temporary helper raised a reporting-only `KeyError` while looking up a wrong
+  aggregate field name. The target was not deleted, overwritten, or reissued;
+  read-only regression proves the retained bytes and owner replay.
+- That chronology did not have a separate durable publication receipt. The
+  retained artifact is valid evidence, but the exact pre-crash stage ordering is
+  supported by the implementation record and post-publication identity checks,
+  not by an independently durable receipt.
+- Every future fixed evidence publication must first persist a content-safe
+  durable receipt binding source, expected artifact identity, completed input/
+  canonical validation, target-absence observation, attempt count, and zero
+  private/future calls. Result or content-free failure then references that
+  receipt. A post-publication helper/reporting failure must be retained as a
+  distinct publication status and must never trigger silent deletion,
+  overwrite, or alternate re-publication.
+
+#### 3A.5 Validation and test matrix
+
+| Condition | Required outcome |
+|---|---|
+| Non-bytes input, malformed exact type, invalid related scope, or cycle | one fixed content-free `index_v3:*` failure |
+| Checksum/header/entry/path/padding/order/extension contract fails | exact preregistered low-cardinality code; no raw content |
+| Unknown, duplicate, oversized, truncated, trailing, or second extension | fail closed before projection success |
+| No extension or one exact bounded opaque `TREE` | exact aggregate snapshot; payload never decoded or emitted |
+| Unrelated entry exists | count only; path, mode, object ID, and stat data suppressed |
+| Result is mutated and re-signed | deep reconstruction or expected-byte replay rejects it |
+| Retained artifact is loaded | exact source/size/hash/blob/signature/mode/link/canonical/owner replay |
+| Real index, filesystem input, or sealed fixture is reachable | test failure; owner zero-call contract violated |
+
+- Focused evidence testing includes canonical, frozen owner, and artifact tests.
+  After the constants-only provenance freeze, the frozen owner test still has
+  four obsolete assertions whose sole contract was that implementation anchors
+  were zero and conformance was locked. Evidence-phase commands deselect exactly:
+  `test_protocol_constants_locked_identity_and_exact_orders`,
+  `test_locked_conformance_checks_source_then_anchor`,
+  `test_cli_import_default_help_invalid_and_locked_are_inert`, and
+  `test_independent_contract_branch_evidence_is_complete`. Do not edit the
+  frozen test to hide this lifecycle transition; the artifact regression owns
+  the positive provenance-aware replay checks.
+- Repository-safe suites must exclude
+  `tests/test_language_realization_factorial_fixture.py` and
+  `tests/test_language_mechanics_v2_fixture.py`, because those regressions open
+  sealed fixture families. Future v3 sealed-fixture tests must be added to the
+  exclusion list at the phase that freezes them. These exclusions do not weaken
+  the invented owner or artifact regression.
+- Phase-17B fixture authoring may begin only after the Phase-17A evidence and
+  this directory/quality/error spec update are independently committed. It must
+  use new fixture identities and cannot infer any language direction from this
+  conformance evidence.
+
 ### 4. Validation & Error Matrix
 
 | Condition | Required outcome |

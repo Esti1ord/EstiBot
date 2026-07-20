@@ -87,6 +87,80 @@ secret value is read only at call time. Canonical provider aliases are
   future schemas fail content-safely without destructive recreation or version
   advancement.
 
+## Offline Git-index conformance failure contract
+
+- `language_mechanics_v3_git_index.py` is an invented-bytes-only research owner,
+  not a runtime or repository reader. Its public failures are exact, content-free,
+  low-cardinality codes. The exception message equals the code; raw bytes, path,
+  object ID, stat data, `TREE` payload, offset derived from hostile content,
+  canonical exception, and Python exception text never cross the public boundary.
+- The frozen ordered error taxonomy contains exactly these 31 identities:
+
+```text
+index_v3:type
+index_v3:size
+index_v3:related_scope
+index_v3:checksum
+index_v3:header
+index_v3:version
+index_v3:entry_count
+index_v3:entry_truncated
+index_v3:entry_flags
+index_v3:entry_extended
+index_v3:entry_mode
+index_v3:entry_object_id
+index_v3:entry_path
+index_v3:entry_order
+index_v3:entry_padding
+index_v3:related_missing
+index_v3:related_mismatch
+index_v3:extension_header
+index_v3:extension_signature
+index_v3:extension_count
+index_v3:extension_size
+index_v3:extension_boundary
+index_v3:canonical
+index_v3:conformance_case
+index_v3:result_schema
+index_v3:result_signature
+index_v3:result_replay
+index_v3:privacy
+index_v3:invalid_arguments
+index_v3:source_commit
+index_v3:anchor_unpinned
+```
+
+- Admission and precedence are fail closed: exact type and size, related scope,
+  checksum, header/version/count, each entry's truncation/flags/extended word/
+  mode/path/order/padding, related presence/projection, extension framing, and
+  aggregate validation. A malformed input is never partially accepted because a
+  later field appears valid.
+- Unknown internal error names normalize to `index_v3:type`. Delegated canonical
+  failures map to `index_v3:canonical`; malformed aggregate shape, replay
+  signature, exact expected bytes, and privacy map separately to
+  `result_schema`, `result_signature`, `result_replay`, and `privacy`.
+- Unknown extension signatures, duplicate extensions, truncated headers,
+  oversized or boundary-crossing payload lengths, second extensions, and
+  trailing fragments remain separate fixed failures. One valid `TREE` payload is
+  opaque: an error must never decode, quote, hash separately, or reveal it.
+- The retained Phase-17A artifact at evidence commit
+  `ce8533599bfaa18614a9e321949e2e55286b9824` has all 31 error identities and
+  all 25 success identities covered, with 65/65 hostile vectors passing their
+  exact expected code. Its zero/false aggregate claims do not authorize language,
+  model, human, runtime, or production conclusions.
+- A historical temporary publisher raised a reporting-only `KeyError` after the
+  canonical artifact had already been validated, created with no-replace
+  semantics, fsynced, and read back. That helper exception is publication
+  orchestration history, not `index_v3:*` owner evidence and not a conformance
+  failure. The retained record must disclose it without exposing a path or raw
+  input.
+- Future fixed evidence publishers must write a content-safe durable receipt
+  before making the result target visible. The receipt binds source, expected
+  identity, completed validation, target-absence state, attempt count, and zero
+  private/future calls. A later writer/reporting exception becomes a separate
+  fixed publication failure referencing the receipt; it must not cause silent
+  deletion, overwrite, retry, or an alternate success artifact.
+
 ## OCR contract
 
 - `OpenAICompatibleVisionProvider` is the canonical external OCR adapter.
