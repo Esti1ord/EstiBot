@@ -206,3 +206,40 @@ fixed attempt 前被识别并冻结修正方案。
 修正提交前可恢复 protocol diff 并删除本文。修正提交后若拒绝，应 revert correction 和 anchor；不得回到
 self-referential source freeze 并以伪造常量继续 publication。Fixed receipt 一旦出现，本修正版本即 spent，
 后续变更必须新建 version。
+
+## Correction commit anchors
+
+Source-binding correction commit：
+
+```text
+f0485ed9e3fd13abfe617e123c7d48cdf3522823
+```
+
+Corrected Phase-17B protocol Git blob：
+
+```text
+ce884401d17820e8d804af1664687e514577436f
+```
+
+Correction-record pre-anchor Git blob：
+
+```text
+358b9bdd25537c659f493f2be67887875388a222
+```
+
+Prior implementation documentation anchor：
+
+```text
+29928ae4a37c63d4b6feb4569361814ec4676990
+```
+
+包含本 backfill 的后续 documentation-only commit 是 source-binding correction documentation anchor；它不能
+在自身内容中稳定命名。该 anchor 提交后：
+
+```text
+corrected_owner_implementation_authorized = true
+constants_only_source_freeze_authorized = false
+fixed_publication_authorized = false
+```
+
+Corrected owner/test commit 与其 documentation anchor 完成后，才重新授权 constants-only provenance freeze。

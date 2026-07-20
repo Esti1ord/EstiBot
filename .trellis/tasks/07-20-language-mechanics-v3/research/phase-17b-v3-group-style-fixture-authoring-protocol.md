@@ -1249,3 +1249,27 @@ correction record pre-anchor blob = a97ba0465a712ab0a628a33add20fe73b51457d2
 
 其 documentation anchor 是包含上述 identity backfill 的后续 documentation-only commit。Owner
 implementation 必须同时 pin 原 protocol anchor 与该 correction anchor；忽略 correction 的 owner 不获授权。
+
+### Source-commit binding correction identities
+
+Source-binding correction commit：
+
+```text
+f0485ed9e3fd13abfe617e123c7d48cdf3522823
+```
+
+Corrected protocol Git blob：
+
+```text
+ce884401d17820e8d804af1664687e514577436f
+```
+
+Correction record pre-anchor Git blob：
+
+```text
+358b9bdd25537c659f493f2be67887875388a222
+```
+
+该 correction 删除 source 中硬编码自身 source-freeze commit 的不可计算循环，保留 external exact source
+label、receipt/result 持久化和后续 Git evidence binding。包含上述 backfill 的 documentation-only commit 是
+correction anchor，必须先于 corrected owner implementation。
