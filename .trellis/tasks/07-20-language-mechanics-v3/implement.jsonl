@@ -27,3 +27,5 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17b12-v3-fixture-lifecycle-completion-audit.md", "reason": "Authorizes only standalone evaluator/development protocol after complete fixture lifecycle audit"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17c-v3-development-evaluator-protocol.md", "reason": "Frozen Phase-17C metric, bootstrap, development-only access, ablation and evidence protocol"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17c1-v3-development-gate-order-protocol-correction.md", "reason": "Mandatory explicit gate-order array for canonical result round-trip"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17c2-v3-development-evaluator-implementation.md", "reason": "Current evaluator implementation, ablation coverage, verification data and next freeze gate"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17c3-v3-development-evaluator-implementation-check.md", "reason": "Project-internal independent-path implementation commit authorization"}
