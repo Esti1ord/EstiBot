@@ -53,3 +53,4 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d10-v3-context-evaluator-implementation-milestone-audit.md", "reason": "Verify milestone claims, zero fixed reads and next authorization boundary"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d11-v3-context-publication-lifecycle-protocol-correction.md", "reason": "Verify publisher implementation, hostile tests and fixed-read denial"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d12-v3-context-publication-protocol-anchor.md", "reason": "Verify no fixed publication before publisher freeze/preflight"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17d13-v3-context-unauthorized-fixed-read-execution-failure.md", "reason": "Verify no reuse of b445 evaluator source and zero selection/final operations"}
