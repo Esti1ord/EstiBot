@@ -17,3 +17,5 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17b3-v3-fixture-owner-independent-check.md", "reason": "Independent canonical payload/receipt oracle and implementation-commit authorization"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17b4-v3-fixture-implementation-provenance-anchor.md", "reason": "Frozen implementation commit/blobs and constants-only source-freeze authorization"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17b5-v3-source-commit-binding-protocol-correction.md", "reason": "Corrected non-self-referential external source-commit binding contract"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17b6-v3-source-binding-corrected-implementation.md", "reason": "Corrected owner source-label implementation, tests, dry-run data and next gate"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17b7-v3-source-binding-corrected-implementation-check.md", "reason": "Independent corrected source diff/admission audit and commit authorization"}

@@ -7,8 +7,9 @@
 
 当前版本已回填 Phase-17A invented conformance 的固定 artifact、独立文档锚点与 backend-spec
 收口证据；E1 已形成完整闭环。Phase-17B 的六条件群级风格 fixture 协议及三轮上下文 schema 修正
-也已经独立冻结并锚定。Fixture owner 与 32 项 focused tests 已在工作树完成，temporary publication
-mechanics 和 2321/8 repository-safe regression 已通过；implementation commit
+也已经独立冻结并锚定。原 fixture implementation commit 固定了 32 项 focused tests；Phase-17B5
+source-binding correction 又在工作树增加一项 external-label test，当前为 33 项 focused tests 和
+2322/8 repository-safe regression。Implementation commit
 `119b4adbfa2f0d1b60c217c51318edebc59b55d8` 已固定 owner/test bytes，但尚未 source freeze 或发布固定
 artifact。E2 及之后的 authored mechanics、模型、真人和生产证据仍未产生。
 
@@ -78,9 +79,11 @@ aggregate privacy 和负结果保留。
 - Phase-17B1 在 owner 实现前补入可从真实三轮 invented context 重算的上下文合同，correction commit
   为 `aaa4db12be6bbb95024ee3d354786f28e584b14d`，documentation anchor 为
   `f192d07430eeea3d6eba4bd9857fcc34175106c4`；
-- 当前 fixture owner 与 focused tests 已在工作树完成：32 项新增测试通过，包含 LX/LM isolation、三轮
+- 原 fixture owner implementation 的 32 项测试已提交；source-binding corrected owner 当前 33 项测试通过，
+  包含 LX/LM isolation、三轮
   context derivation、cross-partition isolation 和 temporary durable-publication hostile coverage；
-- repository-safe regression 为 `2321 passed, 8 deselected`，相对 Phase-17A baseline 新增 32 个通过项；
+- corrected repository-safe regression 为 `2322 passed, 8 deselected`，相对 Phase-17A baseline 新增 33 个
+  通过项；
 - distinct implementation commit 已形成，owner blob 为 `2ad79b5f79ef8795ac96fcc098500198d5926325`，
   focused test blob 为 `65e143ef6de9ee7f9ce5e9a66ff07567d534abb8`；
 - documentation anchor 正在本阶段回填，source freeze 和固定 fixture artifact 尚未形成，因此仍不能作为
@@ -88,6 +91,9 @@ aggregate privacy 和负结果保留。
 - documentation anchor 后的 source-freeze 推演发现“在 source 中硬编码产生自身的 commit hash”会形成
   Git identity self-reference；Phase-17B5 已在任何 fixed attempt 前冻结外部 source-label binding 修正，
   当前 source-freeze/publication authorization 暂停直至修正实现与锚定；
+- corrected owner 已在工作树实现 external exact source-label round-trip，并新增 uppercase/subclass/invalid
+  rejection；33 项 focused tests 与 2322/8 repository-safe regression 通过，但 corrected implementation
+  commit 尚未形成；
 - fixed fixture publication、evaluator、selection 和 final 仍未获授权；
 - 当前阶段没有形成任何新的语言质量、真人偏好、模型生成、运行时或生产效果结论。
 
@@ -807,7 +813,8 @@ exact-once authorization”“版本内不可重试纪律”等限定表述，�
 - 12 个 Phase-17B blocking gates 已在 completion audit 中逐项通过；
 - 发布后 reporting-only `KeyError` 与缺少 durable publication receipt 的历史证明限制已保留；
 - Phase-17B 六条件 fixture protocol 与 Phase-17B1 三轮 context correction 已独立冻结和锚定；
-- fixture owner implementation commit 已固定，32 项新增测试及 2321/8 repository-safe regression 通过；
+- 原 fixture owner implementation commit 已固定；corrected owner 的 33 项新增测试及 2322/8
+  repository-safe regression 通过；
 - documentation anchor 正在回填，source freeze 尚未完成，fixed publication、evaluator、selection 和 final
   仍未获授权。
 
@@ -1086,8 +1093,9 @@ commit、Git blob、SHA-256、测试命令和 completion audit。不得只引用
 
 截至当前，Phase-17 已完成 Git-index protocol、invented owner/test、实施 provenance、固定 conformance
 artifact、只读 replay、文档锚点和 backend-spec 的 E1 闭环；也已冻结六条件 fixture、群级风格卡、
-三轮上下文、三分区拓扑和 durable receipt 状态机。Fixture owner、32 项 focused tests 和临时发布
-hostile mechanics 已通过，implementation commit/blob 已固定，但尚未形成 source-freeze identity，也尚未产生固定 v3
+三轮上下文、三分区拓扑和 durable receipt 状态机。原 fixture owner implementation commit/blob 已固定；
+source-binding corrected owner 的 33 项 focused tests 和临时发布 hostile mechanics 已通过，但 corrected
+implementation identity 与 source-freeze identity 尚未形成，也尚未产生固定 v3
 fixture、selection/final、模型、人类或生产证据。最诚实的结论是：研究创新结构、E1 基础设施能力
 边界和 E2 的预注册构念/owner mechanics 已可复核，固定 authored evidence 与实质语言效果仍待后续门禁。
 

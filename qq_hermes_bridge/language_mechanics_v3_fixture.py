@@ -43,12 +43,15 @@ PHASE17B_CONTEXT_CORRECTION_PRE_ANCHOR_GIT_BLOB = "a97ba0465a712ab0a628a33add20f
 PHASE17B_CONTEXT_CORRECTION_DOCUMENTATION_ANCHOR_COMMIT = "f192d07430eeea3d6eba4bd9857fcc34175106c4"
 PHASE17B_CONTEXT_CORRECTION_ANCHORED_PROTOCOL_GIT_BLOB = "513e674da7c30cad9cf002aa1f19636f0e4c7bca"
 PHASE17B_CONTEXT_CORRECTION_ANCHORED_RECORD_GIT_BLOB = "6dcd8179d48296321ce7f3a4dbb935c0b0107ac4"
+PHASE17B_SOURCE_BINDING_CORRECTION_COMMIT = "f0485ed9e3fd13abfe617e123c7d48cdf3522823"
+PHASE17B_SOURCE_BINDING_CORRECTED_PROTOCOL_GIT_BLOB = "ce884401d17820e8d804af1664687e514577436f"
+PHASE17B_SOURCE_BINDING_CORRECTION_PRE_ANCHOR_GIT_BLOB = "358b9bdd25537c659f493f2be67887875388a222"
+PHASE17B_SOURCE_BINDING_CORRECTION_DOCUMENTATION_ANCHOR_COMMIT = "d9a6fcf8abec8f43027f3446087cdae06aaf530e"
 
 PHASE17B_OWNER_IMPLEMENTATION_COMMIT = "0" * 40
 PHASE17B_OWNER_IMPLEMENTATION_GIT_BLOB = "0" * 40
 PHASE17B_OWNER_TEST_GIT_BLOB = "0" * 40
 PHASE17B_IMPLEMENTATION_DOCUMENTATION_ANCHOR_COMMIT = "0" * 40
-PHASE17B_SOURCE_FREEZE_COMMIT = "0" * 40
 
 PHASE17A_COMPLETION_AUDIT_COMMIT = "07e57e17335f50ed4e65060ff9a24899c79fab21"
 PHASE17A_CONFORMANCE_SOURCE_COMMIT = "ff2c9e3a8dd1a6d4c8bbf1418a11ed97b27442b2"
@@ -1763,7 +1766,6 @@ def _implementation_ready() -> bool:
             PHASE17B_OWNER_IMPLEMENTATION_GIT_BLOB,
             PHASE17B_OWNER_TEST_GIT_BLOB,
             PHASE17B_IMPLEMENTATION_DOCUMENTATION_ANCHOR_COMMIT,
-            PHASE17B_SOURCE_FREEZE_COMMIT,
         )
     )
 
@@ -2470,7 +2472,6 @@ def _protocol_identities() -> dict[str, object]:
         "phase17b_owner_git_blob": PHASE17B_OWNER_IMPLEMENTATION_GIT_BLOB,
         "phase17b_test_git_blob": PHASE17B_OWNER_TEST_GIT_BLOB,
         "phase17b_implementation_documentation_anchor_commit": PHASE17B_IMPLEMENTATION_DOCUMENTATION_ANCHOR_COMMIT,
-        "phase17b_source_freeze_commit": PHASE17B_SOURCE_FREEZE_COMMIT,
     }
 
 
@@ -3310,8 +3311,6 @@ def publish_fixed_bundle(*, source_commit: object) -> dict[str, object]:
         raise _fail("fixture_v3:source_commit")
     if not _implementation_ready():
         raise _fail("fixture_v3:anchor_unpinned")
-    if source_commit != PHASE17B_SOURCE_FREEZE_COMMIT:
-        raise _fail("fixture_v3:source_commit")
     repository_root = Path(__file__).absolute().parent.parent
     upstream_bytes = _read_public_upstream(
         repository_root / "tests" / "fixtures" / "language_mechanics_v3_git_index_conformance.json"

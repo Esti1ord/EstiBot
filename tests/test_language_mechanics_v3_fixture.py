@@ -131,8 +131,10 @@ def test_protocol_constants_public_api_static_ownership_and_fixed_absence() -> N
     assert owner.PHASE17B_PROTOCOL_DOCUMENTATION_ANCHOR_COMMIT == "47fe9d53475864b5a4ad73430a2aafd91cb8b4f4"
     assert owner.PHASE17B_CONTEXT_CORRECTION_COMMIT == "aaa4db12be6bbb95024ee3d354786f28e584b14d"
     assert owner.PHASE17B_CONTEXT_CORRECTION_DOCUMENTATION_ANCHOR_COMMIT == "f192d07430eeea3d6eba4bd9857fcc34175106c4"
+    assert owner.PHASE17B_SOURCE_BINDING_CORRECTION_COMMIT == "f0485ed9e3fd13abfe617e123c7d48cdf3522823"
+    assert owner.PHASE17B_SOURCE_BINDING_CORRECTION_DOCUMENTATION_ANCHOR_COMMIT == "d9a6fcf8abec8f43027f3446087cdae06aaf530e"
     assert owner.PHASE17B_OWNER_IMPLEMENTATION_COMMIT == "0" * 40
-    assert owner.PHASE17B_SOURCE_FREEZE_COMMIT == "0" * 40
+    assert not hasattr(owner, "PHASE17B_SOURCE_FREEZE_COMMIT")
     assert tuple(owner.__all__) == owner.PUBLIC_API_ORDER
     assert owner.main([]) == 0
     assert _error_code(lambda: owner.publish_fixed_bundle(source_commit="1" * 40)) == "fixture_v3:anchor_unpinned"
@@ -693,6 +695,48 @@ def test_publication_is_exact_once_and_preexisting_target_is_pre_receipt_failure
     assert _error_code(lambda: _publish(other, material)) == "fixture_v3:output_state"
     assert not _published_path(other, "receipt").exists()
     assert not _published_path(other, "failure").exists()
+
+
+def test_external_source_commit_label_roundtrip_and_exact_rejection(
+    tmp_path: Path, material: dict[str, object]
+) -> None:
+    source = "2" * 40
+    result = owner._publish_bundle_in_directory(
+        output_directory=tmp_path,
+        source_commit=source,
+        upstream=material["upstream"],
+        bundle=material["bundle"],
+        manifest=material["manifest"],
+    )
+    assert result["source_commit"] == source
+    assert "phase17b_source_freeze_commit" not in result["protocol_identities"]
+    assert set(result["protocol_identities"]) == {
+        "phase17a_completion_audit_commit",
+        "phase17b_protocol_commit",
+        "phase17b_protocol_pre_anchor_blob",
+        "phase17b_protocol_documentation_anchor_commit",
+        "phase17b_owner_implementation_commit",
+        "phase17b_owner_git_blob",
+        "phase17b_test_git_blob",
+        "phase17b_implementation_documentation_anchor_commit",
+    }
+    receipt = owner.validate_receipt_bytes(_published_path(tmp_path, "receipt").read_bytes())
+    assert receipt and all(event["source_commit"] == source for event in receipt)
+
+    class StrSubclass(str):
+        pass
+
+    for invalid in ("A" * 40, "2" * 39, StrSubclass(source), 2):
+        other = tmp_path / f"invalid-{type(invalid).__name__}-{len(str(invalid))}"
+        other.mkdir()
+        assert _error_code(lambda invalid=invalid, other=other: owner._publish_bundle_in_directory(
+            output_directory=other,
+            source_commit=invalid,
+            upstream=material["upstream"],
+            bundle=material["bundle"],
+            manifest=material["manifest"],
+        )) == "fixture_v3:source_commit"
+        assert not list(other.iterdir())
 
 
 def test_symlinked_parent_symlink_and_hardlink_targets_fail_before_receipt(
