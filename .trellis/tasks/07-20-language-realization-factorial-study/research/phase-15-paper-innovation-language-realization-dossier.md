@@ -477,6 +477,8 @@ Phase-15 单独可以成为“固定决策的安全语言实现评估”方法�
 - 唯一 final attempt 保留 receipt
   `b8665a06add4220cceb3ca88e05521c95755ff7f7ed3f65bda0e6168a907787d` 与 failure
   `5d64c25601d3573b6721a5f7eb26230073f02adacea1a73b8ca08330202e5674`；
+- Phase-15E failure evidence 与 Phase-15F completion audit commit 为
+  `37b201a5951ba21b8c62a3e9423c3387dbae1635`；
 - failure stage 为 `final_load`，authorized counts 全为 1、target/bypass 为 0；result 不存在，
   final gate evaluation 为 not reached；
 - 纯内存回归将根因定位为 fixture `ensure_ascii=False` UTF-8 canonical 与 final owner

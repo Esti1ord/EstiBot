@@ -219,3 +219,6 @@ Final runner、authorized real loader 和 writer 在该 regression 中都是 fai
 6. 不得复制、重命名或重新打开 Phase-15 v1 final 伪装成新 untouched evidence。
 
 本结果是可信的 retained negative execution evidence，不是可修复后重跑的临时 CI failure。
+
+Phase-15E failure evidence commit：
+`37b201a5951ba21b8c62a3e9423c3387dbae1635`。
