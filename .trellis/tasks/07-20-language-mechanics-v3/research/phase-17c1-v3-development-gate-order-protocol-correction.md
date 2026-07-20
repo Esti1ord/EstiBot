@@ -115,3 +115,21 @@ final_authorized = false
 
 修正 anchor 完成后，只恢复 invented-input evaluator implementation 权限。所有 fixed development 和 future
 partition 权限不变。
+
+## 修正提交身份
+
+```text
+correction commit = 34431b532fcb479249163ab5a8f81a850b0586a2
+corrected protocol Git blob = 07444b03e70e0e65033819a19bbb86300340b866
+correction record pre-anchor Git blob = c4f28d2a0b8fe6698d9fbc0ba3647b7dfe5bdb7f
+```
+
+包含本回填的后续 documentation-only commit 是 correction documentation anchor；该 commit 不能在自身
+内容中自我命名。Anchor 后授权状态为：
+
+```text
+evaluator_implementation_authorized = true
+fixed_development_read_authorized = false
+selection_authorized = false
+final_authorized = false
+```
