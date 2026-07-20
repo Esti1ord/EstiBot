@@ -114,3 +114,16 @@ final_authorized = false
 
 下一步：独立检查 → corrected implementation commit → documentation anchor → four-constant corrected source
 freeze → new preflight referencing retained failure。
+
+## Corrected implementation identities
+
+```text
+corrected implementation commit = f0c89f3fa633f9cf8fceaab845d53860f1697254
+corrected owner Git blob = 714dd168e1872b31f7f552d04477a794d68b5535
+corrected focused-test Git blob = 40bf833ca28d5b053cf8b34f437285f229cd4b26
+corrected implementation record pre-anchor blob = 906b48f476862e461f69d1d3fda67ba76d9a1727
+corrected check pre-anchor blob = b2d249cb75f10ef39f2750d88884aa9d071d4e2d
+```
+
+包含本 backfill 的后续 documentation-only commit 是 corrected implementation anchor。它不修改 source/test
+bytes，只授权 corrected four-constant provenance freeze；fixed development read仍为false。

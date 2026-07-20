@@ -52,3 +52,15 @@ Diff inspection confirms no change in：
 
 提交 source、test、implementation/check records后，documentation anchor必须回填new commit/blobs。Only then
 may a constants-only corrected source freeze replace four corrected zero anchors。No fixed read before new preflight。
+
+## Committed identities
+
+```text
+corrected implementation commit = f0c89f3fa633f9cf8fceaab845d53860f1697254
+corrected owner Git blob = 714dd168e1872b31f7f552d04477a794d68b5535
+corrected focused-test Git blob = 40bf833ca28d5b053cf8b34f437285f229cd4b26
+implementation record pre-anchor blob = 906b48f476862e461f69d1d3fda67ba76d9a1727
+check pre-anchor blob = b2d249cb75f10ef39f2750d88884aa9d071d4e2d
+```
+
+下一 documentation-only commit是 corrected implementation anchor。其后只授权 four-constant source freeze。
