@@ -6,12 +6,15 @@
 单独保存 Phase-17 当前研究可能形成的创新点及其边界。
 
 当前版本已回填 Phase-17A invented conformance 的固定 artifact、独立文档锚点与 backend-spec
-收口证据；E1 已形成完整闭环。Phase-17B 的六条件群级风格 fixture 协议及三轮上下文 schema 修正
-也已经独立冻结并锚定。原 fixture implementation commit 固定了 32 项 focused tests；Phase-17B5
-source-binding correction 又在工作树增加一项 external-label test，当前为 33 项 focused tests 和
-2322/8 repository-safe regression。Implementation commit
-`119b4adbfa2f0d1b60c217c51318edebc59b55d8` 已固定 owner/test bytes，但尚未 source freeze 或发布固定
-artifact。E2 及之后的 authored mechanics、模型、真人和生产证据仍未产生。
+收口证据；E1 已形成完整闭环。Phase-17B 的六条件群级风格 fixture 协议、三轮上下文 schema 修正、
+owner 实现、external source-label binding、provenance freeze 和唯一固定发布也已依次冻结。固定发布
+产生 development、selection、final 与 manifest 四个 canonical artifact，并由 11-event append-only receipt
+以 `result_committed` 收口；failure artifact 不存在，版本已永久 spent，禁止再次执行有效发布命令。
+发布后 artifact-only 7/7、focused 56/6 deselected 与 repository-safe 2327/10 deselected 回归通过。
+
+这表示“authored fixture 的构造、隔离、身份和发布生命周期”已经形成可复核闭环，但 evaluator 尚未
+实现或获准运行，selection/final mechanics 仍未获准访问。因此当前仍没有 E2 authored mechanics
+score，更没有模型、真人或生产效果证据。
 
 本文记录的候选创新，不是一个孤立的 Git index parser，也不是“修复了一个 `TREE` 扩展兼容
 问题”这样的普通工程成果。它关注的是一个更一般的方法问题：当群聊机器人的自然语言机制研究
@@ -79,21 +82,15 @@ aggregate privacy 和负结果保留。
 - Phase-17B1 在 owner 实现前补入可从真实三轮 invented context 重算的上下文合同，correction commit
   为 `aaa4db12be6bbb95024ee3d354786f28e584b14d`，documentation anchor 为
   `f192d07430eeea3d6eba4bd9857fcc34175106c4`；
-- 原 fixture owner implementation 的 32 项测试已提交；source-binding corrected owner 当前 33 项测试通过，
-  包含 LX/LM isolation、三轮
-  context derivation、cross-partition isolation 和 temporary durable-publication hostile coverage；
-- corrected repository-safe regression 为 `2322 passed, 8 deselected`，相对 Phase-17A baseline 新增 33 个
-  通过项；
+- 原 fixture owner implementation 的 32 项测试已提交，包含 LX/LM isolation、三轮 context derivation、
+  cross-partition isolation 和 temporary durable-publication hostile coverage；
 - distinct implementation commit 已形成，owner blob 为 `2ad79b5f79ef8795ac96fcc098500198d5926325`，
   focused test blob 为 `65e143ef6de9ee7f9ce5e9a66ff07567d534abb8`；
-- documentation anchor 正在本阶段回填，source freeze 和固定 fixture artifact 尚未形成，因此仍不能作为
-  冻结 E2 artifact evidence；
 - documentation anchor 后的 source-freeze 推演发现“在 source 中硬编码产生自身的 commit hash”会形成
   Git identity self-reference；Phase-17B5 已在任何 fixed attempt 前冻结外部 source-label binding 修正，
-  当前 source-freeze/publication authorization 暂停直至修正实现与锚定；
-- corrected owner 已在工作树实现 external exact source-label round-trip，并新增 uppercase/subclass/invalid
-  rejection；33 项 focused tests 与 2322/8 repository-safe regression 通过；corrected implementation commit
-  为 `5fc4f8b88fba0163c052c67b089b86a9467c8e63`，owner blob 为
+  随后的修正实现、独立检查、文档锚定与 provenance freeze 均已完成；
+- corrected owner 已实现 external exact source-label round-trip，并新增 uppercase/subclass/invalid
+  rejection；corrected implementation commit 为 `5fc4f8b88fba0163c052c67b089b86a9467c8e63`，owner blob 为
   `7a3f590982aeafdfaf34ad53c3068b08358fc8cb`，test blob 为
   `e8a59c2843c989ac3869a164bea0c431c2e7d1ad`；
 - four-constant provenance-freeze commit 为
@@ -101,14 +98,17 @@ aggregate privacy 和负结果保留。
   `5bcec5839ed71813f6e8287672d53404bf9dc975`；双重 render、temporary publication 和 external source
   comparison 已通过；唯一 fixed publication 已成功，以 11-event `result_committed` receipt 收口，failure
   absent，artifact-only 7/7 与 repository-safe 2327/10 regression 通过；
-- fixed fixture publication、evaluator、selection 和 final 仍未获授权；
+- unique fixed fixture publication 已完成并永久 spent；evaluator/development 尚未获准启动，selection/final
+  mechanics 仍保持 sealed；
+- evidence commit 为 `82738a2c34af4f4007d0024cd5c9cf8358733436`，evidence documentation anchor
+  为 `9e9de0ba0080759dc2ae82a9b5eb61a96624cd8b`；
 - 当前阶段没有形成任何新的语言质量、真人偏好、模型生成、运行时或生产效果结论。
 
 当前证据成熟度应描述为：
 
-> 已完成“仓库状态兼容与源码投影边界”的 E1 invented conformance 闭环，包括固定 owner、
-> provenance、artifact、replay、文档锚点和 backend specs；该闭环仍未进入 Phase-17 的 authored
-> fixture mechanics、模型生成、真人偏好或生产效果阶段。
+> 已完成“仓库状态兼容与源码投影边界”的 E1 invented conformance 闭环，也完成了 Phase-17B
+> authored fixture 的构造、隔离、provenance 与一次性发布生命周期；但 evaluator 尚未运行，因此尚未
+> 形成 E2 authored mechanics score，更未进入模型生成、真人偏好或生产效果阶段。
 
 ### 当前可复现身份清单
 
@@ -464,6 +464,26 @@ uncommitted partial target，不能事后解释为成功。
 不同状态。对论文而言，它不是为了把工程流程复杂化，而是防止一次性 benchmark 在失败后被清理、
 覆盖或选择性重发，从而让负结果、部分失败和外围失败都可被如实解释。
 
+### 4.7 外部源码标签解决 Git 自指绑定
+
+Phase-17B 在 fixed publication 前发现一个容易被忽略的 provenance 悖论：如果产生 fixture 的源码
+文件必须硬编码“包含它自身的最终 commit hash”，那么提交身份会随着该常量变化，因而不存在可直接
+构造的普通 Git fixed point。研究没有用占位值、短 hash 或运行时读取 `HEAD` 来掩盖这个问题，而是
+冻结了一次协议修正：owner 继续内嵌此前四个已经存在的实现身份，真正的 source-freeze commit 则由
+受控 CLI 作为外部精确标签传入，并在发布前做 exact byte comparison，随后贯穿四个 artifact、全部
+receipt event 与最终 result。
+
+该修正具有四个方法特点：
+
+1. 不要求一个 Git commit 在内容中无条件引用自身；
+2. owner 不读取 `HEAD`、index、环境变量或进程状态来猜测来源；
+3. 外部标签必须是精确小写 40-hex，uppercase、子类值、长度错误和非十六进制值均拒绝；
+4. source label 一旦进入唯一发布，就由 append-only receipt 和固定 result 持久化，不能在报告阶段替换。
+
+这不是新的密码学原语，但可作为论文中的工程—方法交叉案例：研究证据链必须区分“内容能够绑定
+哪些已经存在的身份”和“本次执行由哪个外部冻结点授权”，否则看似严格的自包含 provenance 要求
+可能在 Git 内容寻址模型中根本不可实现。
+
 ## 五、为什么选择“一个 opaque TREE”而不是其他方案
 
 ### 5.1 相对继续拒绝所有扩展
@@ -638,7 +658,7 @@ Phase-17 可作为论文创新点的关键，在于其组件可以被单独移�
 | 负结果可保留 | Phase-16 已有一次 execution failure | 唯一失败被持久化且未重跑 | selection mechanics 已通过或失败 |
 | 正常 index 窄兼容 | Phase-17A E1 artifact 已固定并完成 11/11、65/65、76/76 与 56/56 contract replay | invented conformance 完整闭环，设计只支持 v2/v3 与一个 opaque `TREE` | 已在所有 Git 仓库和 object format 验证 |
 | 精确隐私投影 | invented contract、owner 与 focused test 已冻结 | aggregate 只允许 related projection 与计数，测试未读取真实 index | 已证明真实仓库不存在侧信道 |
-| v3 fixture 构念 | protocol/context 与 owner implementation commit 已冻结 | 已预注册并机械实现 LX/LM、三轮上下文、群级拓扑与临时发布状态机 | fixed fixture artifact 或 language effect 已经通过 |
+| v3 fixture 构念与发布 | protocol/context、owner、source binding、provenance、四 artifact、receipt 与 result 已冻结 | 已固定 LX/LM、三轮上下文、群级拓扑、分区隔离与唯一发布生命周期 | evaluator mechanics、selection/final gate 或 language effect 已经通过 |
 | v3 mechanics 效果 | 尚未产生 | 后续将以冻结 fixture/evaluator 身份评测 | v3 已复制或改善 Phase-16 结果 |
 | 模型生成效果 | 尚无 | 可作为后续阶段 | 模型已经说得更自然 |
 | 真人偏好 | 尚无 | 需要 opt-in 盲评 | 用户更喜欢或更信任 |
@@ -659,11 +679,12 @@ E8  Cross-group / cross-model replication
 E9  Governed shadow / online evidence
 ```
 
-当前 Phase-17 已完成 E0 和完整 E1 invented conformance 闭环：固定 artifact、read-only regression、
-evidence commit、documentation anchor 与 backend-spec commit 均已存在。E1 只能证明冻结 parser、
-projection、privacy 和 replay contract，不能写成真实仓库兼容性、E2 authored fixture mechanics、
-模型输出、人类偏好或生产效果。Phase-16 保留的是 E3 加可信 E4 execution-failure provenance，
-不是 E4 mechanics result。
+当前 Phase-17 已完成 E0、完整 E1 invented conformance，以及进入 E2 前所需的固定 authored fixture
+生命周期：四个 partition/manifest artifact、append-only receipt、committed result、evidence commit、
+documentation anchor 与只读 replay 均已存在。由于 evaluator 尚未实现和运行，这些材料只能证明
+fixture construct、身份、隔离与发布合同，不能写成 E2 authored mechanics score，更不能写成真实
+仓库普遍兼容性、模型输出、人类偏好或生产效果。Phase-16 保留的是 E3 加可信 E4
+execution-failure provenance，不是 E4 mechanics result。
 
 ## 十、相对常见方案的概念差异
 
@@ -828,10 +849,14 @@ exact-once authorization”“版本内不可重试纪律”等限定表述，�
 - 12 个 Phase-17B blocking gates 已在 completion audit 中逐项通过；
 - 发布后 reporting-only `KeyError` 与缺少 durable publication receipt 的历史证明限制已保留；
 - Phase-17B 六条件 fixture protocol 与 Phase-17B1 三轮 context correction 已独立冻结和锚定；
-- 原 fixture owner implementation commit 已固定；corrected owner 的 33 项新增测试及 2322/8
-  repository-safe regression 通过；
-- documentation anchor 正在回填，source freeze 尚未完成，fixed publication、evaluator、selection 和 final
-  仍未获授权。
+- 原 fixture owner implementation、source-binding corrected implementation 与 provenance-freeze identity
+  均已固定；
+- 唯一 fixed publication 已成功完成，四个 artifact、11-event receipt、committed result、evidence commit
+  与 documentation anchor 均已形成，版本永久 spent；
+- artifact-only 7/7、focused 56/6 deselected、repository-safe 2327/10 deselected 和 documentation
+  consistency 6/6 均通过；
+- evaluator/development 尚未获准启动，selection/final mechanics 仍 sealed，因而没有 authored mechanics
+  score 或语言效果结论。
 
 ### 14.2 V3 fixture 与 development
 
@@ -1055,8 +1080,22 @@ final 和负结果保留降低直接适配，但最终仍需要 model-generated 
 - Phase-17B fixture authoring protocol：`phase-17b-v3-group-style-fixture-authoring-protocol.md`；
 - Phase-17B1 context-schema correction：
   `phase-17b1-v3-fixture-context-schema-protocol-correction.md`；
-- Phase-17B fixture owner implementation record（工作树完成，待提交锚定）：
+- Phase-17B fixture owner implementation record：
   `phase-17b-v3-fixture-owner-implementation.md`；
+- source-commit 自指修正：
+  `phase-17b5-v3-source-commit-binding-protocol-correction.md`；
+- corrected source-binding implementation：
+  `phase-17b6-v3-source-binding-corrected-implementation.md`；
+- fixture provenance freeze：
+  `phase-17b9-v3-fixture-provenance-freeze.md`；
+- 唯一 fixed publication 结果：
+  `phase-17b-v3-fixture-publication-result.md`；
+- fixture evidence provenance anchor：
+  `phase-17b11-v3-fixture-evidence-provenance-anchor.md`；
+- 固定 development/selection/final/manifest、receipt 与 result：
+  `../../../../tests/fixtures/language_mechanics_v3_*.json*`；
+- 固定 artifact 只读回归：
+  `../../../../tests/test_language_mechanics_v3_fixture_artifacts.py`；
 - 固定 invented conformance artifact：
   `../../../../tests/fixtures/language_mechanics_v3_git_index_conformance.json`；
 - 固定 artifact read-only regression：
@@ -1108,11 +1147,13 @@ commit、Git blob、SHA-256、测试命令和 completion audit。不得只引用
 
 截至当前，Phase-17 已完成 Git-index protocol、invented owner/test、实施 provenance、固定 conformance
 artifact、只读 replay、文档锚点和 backend-spec 的 E1 闭环；也已冻结六条件 fixture、群级风格卡、
-三轮上下文、三分区拓扑和 durable receipt 状态机。原 fixture owner implementation commit/blob 已固定；
-source-binding corrected owner 的 33 项 focused tests 和临时发布 hostile mechanics 已通过，但 corrected
-implementation identity 与 source-freeze identity 尚未形成，也尚未产生固定 v3
-fixture、selection/final、模型、人类或生产证据。最诚实的结论是：研究创新结构、E1 基础设施能力
-边界和 E2 的预注册构念/owner mechanics 已可复核，固定 authored evidence 与实质语言效果仍待后续门禁。
+三轮上下文、三分区拓扑、external source-label binding 与 durable receipt 状态机。唯一 fixed publication
+已经产生并提交 development、selection、final、manifest、11-event receipt 和 committed result，所有固定
+身份均可由 Git blob、SHA-256、replay signature 与只读 owner replay 交叉核验。
+
+最诚实的结论是：研究创新结构、E1 基础设施能力边界，以及 E2 前置的 authored fixture 构造与发布
+生命周期已经可复核；但 evaluator 尚未运行，selection/final mechanics 仍 sealed，因此固定 authored
+mechanics evidence 与任何实质语言效果仍待后续门禁，更没有模型、人类或生产证据。
 
 ## 二十四、后期论文的主线选择
 
