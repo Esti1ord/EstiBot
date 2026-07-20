@@ -17,7 +17,8 @@ Phase-15C evaluator 记录或 Phase-15D tracked selection 结果。当前尚未�
 - Phase-15A 协议已冻结；
 - Phase-15B authored synthetic benchmark 已通过独立检查并冻结提交；
 - Phase-15C evaluator 已实现，Phase-15D 唯一 tracked selection 已完成并通过 12/12 mechanics gates；
-- untouched final 仍未打开；
+- Phase-15E 唯一 untouched final 尝试已执行一次，但在 `final_load` canonical compatibility 边界
+  失败；receipt/failure 已保留，result 不存在，12 项 final gates 未计算；
 - 没有调用模型、搜索、QQ、生产运行时或真实群聊数据；
 - 没有真人偏好、跨群、跨模型、shadow 或 online 证据。
 
@@ -468,7 +469,18 @@ Phase-15 单独可以成为“固定决策的安全语言实现评估”方法�
   safe-vs-mimic 为 `.073611`，三者 complete-group 95% interval lower 均大于零；
 - L11 overall 为 `1.0`，L00/L10/L01/LM 分别为 `.617857/.932341/.729762/.926389`；
 - L00～L11 hard failures 为 0，silence parity 为 10/10，LM echo failure rate 为 `.958333`；
-- model/runtime/search/QQ/network/external 和 final access 全部为 0；
+- selection 阶段 model/runtime/search/QQ/network/external 和 final access 全部为 0；
+- Phase-15E protocol、locked owner 和唯一 source 分别固定于
+  `beb71cf8b88b8f364e220ab28a6aef9295f799eb`、
+  `2ce2589ebaf5a38939851b46eb7ba7c412f448b8` 与
+  `deeea78ce59aca47a3ff1c793bdb279b002a0d35`；
+- 唯一 final attempt 保留 receipt
+  `b8665a06add4220cceb3ca88e05521c95755ff7f7ed3f65bda0e6168a907787d` 与 failure
+  `5d64c25601d3573b6721a5f7eb26230073f02adacea1a73b8ca08330202e5674`；
+- failure stage 为 `final_load`，authorized counts 全为 1、target/bypass 为 0；result 不存在，
+  final gate evaluation 为 not reached；
+- 纯内存回归将根因定位为 fixture `ensure_ascii=False` UTF-8 canonical 与 final owner
+  `ensure_ascii=True` ASCII canonical 对中文 payload 的字节不兼容；
 - 2×2 因子、LM 负对照、metric families、对比、聚类统计和 selection gates 已预先定义；
 - invented benchmark 的规模、behavior families、分区拓扑和禁止范围已定义；
 - 当前实现坚持模型、搜索、QQ、生产运行时和真实聊天零接触；
@@ -485,7 +497,7 @@ Interaction 为 `-.044246`，协议没有要求其为正。它被完整保留，
 
 ### 13.3 尚未具备
 
-- untouched final 结果；
+- authored final condition metrics、contrasts、intervals 或 gates；唯一 final 在评分前执行失败；
 - 模型真实生成 L00～L11/LM 的证据；
 - 真人盲评自然度或偏好；
 - 未见群、跨模型或跨文化复现；
@@ -496,8 +508,17 @@ Interaction 为 `-.044246`，协议没有要求其为正。它被完整保留，
 
 > 冻结 evaluator 已在唯一 source-bound authored synthetic selection 上恢复预注册的 concise、
 > bounded-style 和 safe-vs-mimic 机械方向，同时保持全部 hard invariants 和 silence parity；这一
-> 结果只证明研究者 authored benchmark 与 evaluator contract 的机械一致性，尚未证明任一策略
-> 对真人有效，也未证明真实模型能够稳定产生符合 L11 contract 的回复。
+> 结果只证明研究者 authored benchmark 与 evaluator contract 的 selection 机械一致性。唯一 final
+> 尝试因 canonical serialization compatibility 失败，没有产生 final mechanics 结果；它同时证明
+> one-shot failure-retention 纪律生效。尚未证明任一策略对真人有效，也未证明真实模型能够稳定
+> 产生符合 L11 contract 的回复。
+
+### 13.5 Final 负结果的论文意义
+
+Phase-15E 不是“final gates 不通过”，而是“final gates 未计算”。这一差别必须在论文中保留。
+方法学上，该结果暴露了 byte-canonicalization 也属于可复现研究接口：fixture owner 与 evaluator
+owner 即使解析出相同 JSON 对象，只要 canonical byte contract 不一致，唯一 blind-open 仍可能在
+统计评价前失败。负结果保真禁止修复后重开同一 final，避免把已观察样本重新包装成 untouched。
 
 ## 十四、可能的结果叙事
 
@@ -550,6 +571,25 @@ Interaction 为 `-.044246`，协议没有要求其为正。它被完整保留，
 
 其中第 1～4 项是方法与测量贡献候选，第 5 项是可信实验贡献候选，第 6 项是系统框架贡献候选。
 
+### 15.1 创新主张与证据成熟度矩阵
+
+后期写作时应先确认主张属于“方法已经建立”“离线机械证据初步支持”还是“仍待外部验证”。同一
+项工作可以构成方法贡献，但不能因此自动获得真人效果或在线效果结论。
+
+| 候选主张 | 当前证据 | 当前成熟度 | 现阶段可用措辞 | 下一道证据门槛 |
+|---|---|---|---|---|
+| 固定参与决策后再研究语言实现 | ReplyBrief-like contract、五条件同 case 配对、selection hard invariants | 方法框架已建立 | “提出/实现一种固定参与决策的语言实现评估框架” | 在真实模型生成和真人盲评中继续固定上游决策 |
+| 简洁化与有界群风格可以被独立归因 | 2×2 因子、冻结 contrasts、authored selection 方向恢复 | 离线机械证据初步支持 | “在 authored synthetic selection 上可分辨两个因子及其交互” | 新版本 authored final、跨 backbone 生成和人类评分 |
+| 安全群风格可以与成员模仿区分 | LM 定向负对照、echo/persona/privacy gates、selection safe-vs-mimic | 离线机械证据初步支持 | “评价协议在冻结 selection 上区分了有界风格与过度模仿” | 未见表达、对抗性释义、真人模仿感与舒适度验证 |
+| 自然度不能交换参与、事实、搜索和身份边界 | 独立 hard families、silence parity、L00～L11 selection hard failure 为零 | 方法约束已建立，外部稳健性未知 | “将这些边界操作化为不可由平均自然度抵消的门禁” | 真实模型压力测试、不同任务和不同群上的违规率 |
+| 多人群聊语言评价应按完整群聚类 | group/session 分区、complete-group 与 nested-session bootstrap | 统计设计已实现 | “采用保留条件配对的群级聚类分析，避免消息级伪重复” | 真人 pilot 后重新估计群内相关和正式样本量 |
+| 冻结证据链与负结果保真能够约束研究者自由度 | protocol/fixture/evaluator/selection/final 时序、唯一 final failure 留存 | 过程证据已形成 | “展示了 one-shot failure-retention 与字节级复现边界的实际作用” | 独立复现，并在新版本协议中预先统一 canonical contract |
+| L11 能提高真人感或真人偏好 | 当前无真人数据 | 尚无证据 | 不得宣称；只能写为后续假设 | 经授权、盲化、群级聚类的人类研究 |
+| 该方法能改善真实 QQ 群在线表现 | 当前无 shadow/online 数据 | 尚无证据 | 不得宣称 | 未见群复制、shadow 研究、受控 online 与停止规则 |
+
+论文摘要和贡献列表应优先使用前六项，并显式给出证据层级。后两项只能进入 future work 或预注册
+假设，不能以 selection 通过、自动指标提升或 final 执行失败为依据提前写成研究结论。
+
 ## 十六、有效性威胁
 
 ### 16.1 构念有效性
@@ -591,11 +631,11 @@ evaluator 冻结，authored candidates 仍可能过于整齐，导致机械方�
 
 ### 17.1 当前可继续的离线阶段
 
-1. 提交并只读回归 Phase-15D passing result 与 receipt；
-2. 另写 Phase-15E final protocol，继续保持 final 默认不可访问；
-3. final evaluator 必须在独立提交和检查后才允许唯一 blind open；
-4. 完成 untouched final 后进行 completion audit；
-5. authored mechanics 完成后再分别设计模型生成和真人盲评阶段。
+1. Phase-15 v1 以 retained negative execution 完成，不得重开旧 final；
+2. 保留 receipt/failure 只读回归和 Phase-15 completion audit；
+3. 若继续 authored final mechanics，必须新建 protocol、fixture schema/version 与 final identity；
+4. 新版本需在 fixture freeze 前统一 canonicalization contract，并重新建立 selection/final evidence 链；
+5. 模型生成和真人盲评仍须分别建立新阶段，不能用 selection pass 或执行失败自动授权。
 
 ### 17.2 模型生成实验
 
@@ -666,9 +706,9 @@ evaluator 冻结，authored candidates 仍可能过于整齐，导致机械方�
 和不可由平均分抵消的参与、事实、搜索、persona 与隐私门禁；统计以完整群和 nested session
 为聚类单位，并通过冻结 artifact、selection/final 隔离和负结果保真约束证据访问。唯一 tracked
 selection 已在 authored symmetric templates 上通过 12/12 mechanics gates，但该结果不构成真人
-偏好、真实模型生成、自然分布泛化或在线效果证据。后续将通过 untouched authored final、跨模型
-生成、经授权的人类盲评、未见群复制和 shadow/online
-研究验证其外部有效性。
+偏好、真实模型生成、自然分布泛化或在线效果证据。唯一 authored final 尝试在评分前因 canonical
+serialization compatibility 失败，receipt/failure 被保留且 gates 未计算。后续外部有效性只能通过
+新版本 authored study、跨模型生成、经授权的人类盲评、未见群复制和 shadow/online 研究验证。
 
 ## 二十一、可能的审稿质疑与准备方向
 
@@ -706,11 +746,15 @@ Phase-15 当前材料：
 
 - `.trellis/tasks/07-20-language-realization-factorial-study/prd.md`；
 - `.trellis/tasks/07-20-language-realization-factorial-study/research/phase-15a-fixed-decision-language-factorial-protocol.md`；
-- `.trellis/tasks/07-20-language-realization-factorial-study/research/phase-15b-factorial-benchmark-freeze.md`。
+- `.trellis/tasks/07-20-language-realization-factorial-study/research/phase-15b-factorial-benchmark-freeze.md`；
 - `.trellis/tasks/07-20-language-realization-factorial-study/research/phase-15c-development-selection-evaluator-implementation.md`；
 - `.trellis/tasks/07-20-language-realization-factorial-study/research/phase-15d-tracked-selection-protocol.md`；
 - `.trellis/tasks/07-20-language-realization-factorial-study/research/phase-15d-tracked-selection-wrapper-implementation.md`；
-- `.trellis/tasks/07-20-language-realization-factorial-study/research/phase-15d-tracked-selection-result.md`。
+- `.trellis/tasks/07-20-language-realization-factorial-study/research/phase-15d-tracked-selection-result.md`；
+- `.trellis/tasks/07-20-language-realization-factorial-study/research/phase-15e-untouched-final-protocol.md`；
+- `.trellis/tasks/07-20-language-realization-factorial-study/research/phase-15e-locked-final-owner-implementation.md`；
+- `.trellis/tasks/07-20-language-realization-factorial-study/research/phase-15e-untouched-final-failure-result.md`；
+- `.trellis/tasks/07-20-language-realization-factorial-study/research/phase-15f-authored-mechanics-completion-audit.md`。
 
 后续论文写作必须从各阶段冻结记录提取精确 commit、hash、样本数和结果。本文只负责解释方法和
 创新关系，不能成为数字的唯一来源。
@@ -738,9 +782,10 @@ Phase-15 最有潜力的创新不是“让回复更短”或“加一点群聊�
 6. 用时间顺序冻结、final 访问门禁和负结果保真约束研究者自由度；
 7. 将语言实现接入从参与控制、构念验证到伦理治理的完整证据链。
 
-如果后续 authored synthetic、真实模型生成、真人盲评、未见群和跨模型结果都支持核心假设，
-该方法可以成为整体群聊 Agent 论文中的一个独立创新点，也可以发展为一篇聚焦安全自然语言
-实现与群风格边界的论文。当前最准确的定位是：
+Phase-15 v1 的 selection 支持该候选设计具有可测量性，但 final execution failure 阻止了完整 authored
+final mechanics 结论。若后续新版本 authored study、真实模型生成、真人盲评、未见群和跨模型结果
+支持核心假设，该方法仍可以成为整体群聊 Agent 论文中的一个独立创新点。当前最准确的定位是：
 
-> 已建立一个研究问题清楚、因素可分、边界可审计的候选创新设计；其真实自然度收益和外部
-> 有效性仍需后续独立证据验证。
+> 已建立一个研究问题清楚、因素可分、边界可审计且能诚实保留执行失败的候选创新设计；v1 只有
+> passing selection 与 retained final execution failure，其 authored final mechanics、真实自然度收益
+> 和外部有效性仍需全新版本与后续独立证据验证。

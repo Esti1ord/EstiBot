@@ -1099,9 +1099,11 @@ CLI:
   Nested reconstruction must exercise a deep fixed-aggregate validator rather
   than accepting signatures alone. No result regression may
   stat, open, read, hash, decode or otherwise probe the final fixture.
-- `tests/test_language_realization_factorial_final.py` must keep Phase-15E final
-  authorization false and the implementation commit all-zero. It must prove
-  import/default/help/exact execute are inert, strict CLI grammar rejects every
+- Before the unique Phase-15E attempt,
+  `tests/test_language_realization_factorial_final.py` keeps final authorization
+  false and the implementation commit all-zero. After execution it must pin the
+  authorized implementation/source constants, keep import/default/help inert,
+  forbid every real runner/execute entry, preserve strict CLI rejection for every
   path/output/seed/partition override, and source/selection/result-output absence
   preflight completes before final-path materialization. Source cleanliness may
   cover only fixture/study/selection/final owners, manifest/development/selection
@@ -1120,10 +1122,28 @@ CLI:
   metric, contrast or bootstrap implementation is permitted. Tests also retain
   LM main-effect exclusion, interaction reporting without a gate, valid gate
   failure, synchronized re-sign rejection, aggregate privacy, content-free
-  post-entry failure and private no-replace writer races. Before source freeze,
-  fixed final result/receipt/failure artifacts remain absent and all real-final
-  operation counts remain zero. Repository verification must exclude every suite
-  that reads or hashes the real final fixture.
+  post-entry failure and private no-replace writer races. Post-execution tests
+  must not delete, replace or shadow the retained receipt/failure, and every
+  temporary/stub flow must stay below the real runner boundary. Repository
+  verification must exclude every suite that reads or hashes the real final fixture.
+- `tests/test_language_realization_factorial_final_failure_result.py` is the sole
+  Phase-15E retained-failure regression. It reads only the private receipt and
+  failure, pins their exact canonical bytes, SHA-256, signature, schema, source,
+  commits, attempt count, size/mode/link identity, pre-open zeros, authorized-one
+  counts, target/bypass zeros and result absence. The final runner, authorized
+  loader, composer, scorer, result builder, final locator, parent-directory opener
+  and writer are failure probes. Global `Path`, `os.open` and Git-blob spies must
+  reject the real final basename, full path, parent directory and repository-relative
+  lookup, while mutation guards reject deletion, overwrite, replacement or rename
+  of the retained receipt/failure. A second-attempt check must stop on the retained
+  receipt before result/failure paths or any final locator. Root-cause
+  regression remains pure in-memory/source-only: a Chinese payload differs
+  between the fixture `ensure_ascii=False` UTF-8 canonicalizer and final-owner
+  `ensure_ascii=True` ASCII canonicalizer, while an ASCII-only payload matches;
+  loader source ordering must show this comparison reaches fixed
+  `final_canonical` after JSON decode. The regression must explicitly assert that
+  no final gates, condition metrics, contrasts or intervals were produced; this
+  is an execution failure, not a twelve-gate failure.
 - Full verification keeps existing search, prompt, naturalness, feedback,
   rollout, privacy, compile, shell, diff, and full pytest gates unchanged.
 

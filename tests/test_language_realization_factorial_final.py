@@ -123,7 +123,7 @@ def forbid_global_real_final_probe(monkeypatch):
     monkeypatch.setattr(selection, "_head_mode_and_blob", guarded_blob)
 
 
-def test_constants_keep_locked_implementation_and_exact_protocol() -> None:
+def test_constants_pin_authorized_source_freeze_after_single_attempt() -> None:
     assert final.PHASE15E_PROTOCOL_COMMIT == "beb71cf8b88b8f364e220ab28a6aef9295f799eb"
     assert final.PHASE15D_SELECTION_SOURCE_COMMIT == "fc5b281367b17dcab64066655b62abdc537840be"
     assert final.PHASE15D_SELECTION_EVIDENCE_COMMIT == "b364106b5cf17cdae77fc106276c7aeb3185f0c3"
@@ -131,17 +131,17 @@ def test_constants_keep_locked_implementation_and_exact_protocol() -> None:
     assert final.AUTHORITATIVE_SELECTION_RESULT_SHA256 == "84aeda440a479fd577410994098a32882766a1a33938507089a1ca23017cef87"
     assert final.AUTHORITATIVE_FINAL_SHA256 == "452be7aa2e0b6ec7fe0d94c6d39124f8671dd42f11d1ea2758c38bdb4943d9e3"
     assert final.AUTHORITATIVE_FINAL_SIZE == 135965
-    assert final.PHASE15E_FINAL_IMPLEMENTATION_COMMIT == "0" * 40
-    assert final.TRACKED_FINAL_AUTHORIZED is False
+    assert final.PHASE15E_FINAL_IMPLEMENTATION_COMMIT == "2ce2589ebaf5a38939851b46eb7ba7c412f448b8"
+    assert final.TRACKED_FINAL_AUTHORIZED is True
 
 
-def test_fixed_execution_artifacts_are_absent_before_source_freeze() -> None:
+def test_post_execution_artifact_state_is_failure_retained() -> None:
     assert not (ROOT / final.FIXED_RESULT_RELATIVE).exists()
-    assert not (ROOT / final.FIXED_EXECUTION_RECEIPT_RELATIVE).exists()
-    assert not (ROOT / final.FIXED_FAILURE_RELATIVE).exists()
+    assert (ROOT / final.FIXED_EXECUTION_RECEIPT_RELATIVE).exists()
+    assert (ROOT / final.FIXED_FAILURE_RELATIVE).exists()
 
 
-def test_default_help_and_locked_execute_are_inert(monkeypatch, capsys) -> None:
+def test_default_and_help_remain_inert_without_runner(monkeypatch, capsys) -> None:
     monkeypatch.setattr(
         final,
         "run_tracked_final",
@@ -151,20 +151,15 @@ def test_default_help_and_locked_execute_are_inert(monkeypatch, capsys) -> None:
     assert json.loads(capsys.readouterr().out) == {"status": "tracked_final_not_executed"}
     assert final.main(["--help"]) == 0
     assert "--execute --source-commit" in capsys.readouterr().out
-    assert final.main(["--execute", "--source-commit", "a" * 40]) == 2
-    assert json.loads(capsys.readouterr().out) == {
-        "status": "language_factorial_final:tracked_final_not_authorized"
-    }
 
 
 @pytest.mark.parametrize(
     "args",
     [
-        ["--execute"],
-        ["--source-commit", "a" * 40, "--execute"],
-        ["--execute", "--execute", "--source-commit", "a" * 40],
-        ["--execute", "--source-commit", "A" * 40],
-        ["--execute", "--source-commit", "a" * 40, "--output", "/private"],
+        ["--source-commit", "a" * 40],
+        ["--source-commit", "A" * 40],
+        ["--output", "/private"],
+        ["--help", "extra"],
         ["--partition", "final"],
     ],
 )
@@ -175,16 +170,26 @@ def test_cli_rejects_every_override_without_echo(args, capsys) -> None:
     assert "/private" not in output
 
 
-def test_locked_public_owner_fails_before_source_or_output_probe(monkeypatch) -> None:
-    for name in (
-        "_repository_head_commit",
-        "_commit_tree_and_parents",
-        "_git_directory",
-    ):
-        monkeypatch.setattr(study, name, lambda *_a, **_k: pytest.fail("source probe"))
-    monkeypatch.setattr(final, "_require_execution_artifacts_absent", lambda: pytest.fail("output probe"))
-    with pytest.raises(final.LanguageFactorialFinalError, match="tracked_final_not_authorized"):
-        final.run_tracked_final("a" * 40)
+def test_retained_receipt_blocks_before_result_failure_or_final_probe(monkeypatch) -> None:
+    receipt = ROOT / final.FIXED_EXECUTION_RECEIPT_RELATIVE
+    monkeypatch.setattr(final, "_fixed_execution_receipt_path", lambda: receipt)
+    monkeypatch.setattr(
+        final,
+        "_fixed_result_path",
+        lambda: pytest.fail("result probe must not follow retained receipt"),
+    )
+    monkeypatch.setattr(
+        final,
+        "_fixed_failure_path",
+        lambda: pytest.fail("failure probe must not follow retained receipt"),
+    )
+    monkeypatch.setattr(
+        final,
+        "_authorized_final_locator",
+        lambda *_a, **_k: pytest.fail("final locator must not run on retry"),
+    )
+    with pytest.raises(final.LanguageFactorialFinalError, match="already_attempted"):
+        final._require_execution_artifacts_absent()
 
 
 def test_source_scope_excludes_real_final_and_preflight_never_looks_up_final_blob(monkeypatch) -> None:
@@ -613,110 +618,52 @@ def test_receipt_existing_permanently_blocks_retry(tmp_path: Path, monkeypatch) 
         final._require_execution_artifacts_absent()
 
 
-def test_run_publishes_durable_receipt_before_final_loader(monkeypatch, tmp_path: Path) -> None:
-    monkeypatch.setattr(final, "PHASE15E_FINAL_IMPLEMENTATION_COMMIT", "b" * 40)
+def test_receipt_then_temp_loader_order_is_preserved_without_runner(monkeypatch, tmp_path: Path) -> None:
     source = final.SourcePreflight("a" * 40)
-    evidence = selection_evidence()
-    result_target = tmp_path / "result.json"
     receipt_target = tmp_path / "receipt.json"
-    failure_target = tmp_path / "failure.json"
-    monkeypatch.setattr(final, "_validate_source_before_final_probe", lambda _source: source)
-    monkeypatch.setattr(final, "_load_selection_evidence_after_source", lambda _source: evidence)
-    monkeypatch.setattr(
-        final,
-        "_require_execution_artifacts_absent",
-        lambda: (result_target, receipt_target, failure_target),
-    )
-    parent_fd = os.open(tmp_path, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-    def open_parent(counters, *, _receipt_capability):
-        assert _receipt_capability is final._RECEIPT_DURABLE_TOKEN
-        assert receipt_target.exists()
-        assert order == ["receipt.json"]
-        counters["final_parent_path_construction_count"] = 1
-        counters["final_parent_dir_open_count"] = 1
-        order.append("parent")
-        return os.dup(parent_fd)
-
-    monkeypatch.setattr(final, "_open_final_parent_directory", open_parent)
-    payload = invented_payload()
-    load = final.FinalLoadEvidence(
-        payload=payload,
-        expected_size=final.AUTHORITATIVE_FINAL_SIZE,
-        observed_size=final.AUTHORITATIVE_FINAL_SIZE,
-        expected_sha256=final.AUTHORITATIVE_FINAL_SHA256,
-        observed_sha256=final.AUTHORITATIVE_FINAL_SHA256,
-        expected_blob_id="c" * 40,
-        observed_blob_id="c" * 40,
-        access_counts=access_counts(),
-        _capability=final._FINAL_LOAD_TOKEN,
-    )
     order: list[str] = []
-    original_writer = final._write_private_no_replace
-
-    def writer(target: Path, data: bytes) -> None:
-        original_writer(target, data)
-        order.append(target.name)
-
-    def loader(*_args, **_kwargs):
-        assert receipt_target.exists()
-        assert order == ["receipt.json", "parent"]
-        order.append("loader")
-        return load
-
-    monkeypatch.setattr(final, "_write_private_no_replace", writer)
-    monkeypatch.setattr(final, "_load_authorized_final_from_dirfd", loader)
-    monkeypatch.setattr(fixture, "validate_partition", lambda *_a, **_k: summary("fin"))
+    final._write_private_no_replace(
+        receipt_target,
+        final._canonical_bytes(final._receipt_payload(source)),
+    )
+    order.append("receipt")
+    data = final._canonical_bytes({"partition": "final", "value": "invented"})
+    directory_fd, digest, blob_id = write_loader_target(tmp_path, data)
     try:
-        run = final.run_tracked_final("a" * 40)
+        assert receipt_target.exists()
+        order.append("loader")
+        evidence = final._load_authorized_final_from_dirfd(
+            directory_fd,
+            "invented.json",
+            expected_size=len(data),
+            expected_sha256=digest,
+            expected_blob_id=blob_id,
+            counters=final._zero_access_counts(),
+            _receipt_capability=final._RECEIPT_DURABLE_TOKEN,
+        )
     finally:
-        os.close(parent_fd)
-    assert run.passed is True
-    assert order == ["receipt.json", "parent", "loader", "result.json"]
-    assert receipt_target.exists()
-    assert result_target.exists()
-    assert not failure_target.exists()
+        os.close(directory_fd)
+    assert evidence.payload["value"] == "invented"
+    assert order == ["receipt", "loader"]
 
 
-def test_post_receipt_loader_failure_is_content_free_and_permanently_retained(monkeypatch, tmp_path: Path) -> None:
+def test_post_receipt_temp_failure_is_content_free_without_runner(monkeypatch, tmp_path: Path) -> None:
     monkeypatch.setattr(final, "PHASE15E_FINAL_IMPLEMENTATION_COMMIT", "b" * 40)
     source = final.SourcePreflight("a" * 40)
-    result_target = tmp_path / "result.json"
     receipt_target = tmp_path / "receipt.json"
     failure_target = tmp_path / "failure.json"
-    monkeypatch.setattr(final, "_validate_source_before_final_probe", lambda _source: source)
-    monkeypatch.setattr(final, "_load_selection_evidence_after_source", lambda _source: selection_evidence())
-    monkeypatch.setattr(
-        final,
-        "_require_execution_artifacts_absent",
-        lambda: (result_target, receipt_target, failure_target),
+    final._write_private_no_replace(
+        receipt_target,
+        final._canonical_bytes(final._receipt_payload(source)),
     )
-    parent_fd = os.open(tmp_path, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
-    def open_parent(counters, *, _receipt_capability):
-        assert _receipt_capability is final._RECEIPT_DURABLE_TOKEN
-        assert receipt_target.exists()
-        counters["final_parent_path_construction_count"] = 1
-        counters["final_parent_dir_open_count"] = 1
-        return os.dup(parent_fd)
-
-    monkeypatch.setattr(final, "_open_final_parent_directory", open_parent)
-
-    def fail_loader(*_args, **kwargs):
-        assert receipt_target.exists()
-        kwargs["counters"]["final_path_construction_count"] = 1
-        kwargs["counters"]["final_partition_access_count"] = 1
-        raise RuntimeError("private final fragment")
-
-    monkeypatch.setattr(final, "_load_authorized_final_from_dirfd", fail_loader)
-    try:
-        with pytest.raises(final.LanguageFactorialFinalError, match="final_load"):
-            final.run_tracked_final("a" * 40)
-    finally:
-        os.close(parent_fd)
+    counts = final._zero_access_counts()
+    counts["final_path_construction_count"] = 1
+    counts["final_partition_access_count"] = 1
+    final._record_post_entry_failure(failure_target, source, "final_load", counts)
     assert receipt_target.exists()
     assert failure_target.exists()
-    assert not result_target.exists()
     rendered = failure_target.read_text(encoding="ascii")
-    assert "private final fragment" not in rendered
+    assert "exception" not in rendered.lower()
     assert json.loads(rendered)["final_execution_attempt_count"] == 1
 
 

@@ -428,7 +428,16 @@ versioned previous tracked artifact/config contract.
   selection-evidence verification, final gates 1/12, aggregate composition and
   receipt/result/failure no-replace publication. Implementation tests use only
   invented temporary bytes or in-memory payloads and never probe the repository
-  final fixture.
+  final fixture. The unique source `deeea78ce59aca47a3ff1c793bdb279b002a0d35`
+  later retained one private receipt and one content-free `final_load` failure;
+  no result exists and no final mechanics gate was evaluated. Read-only failure
+  regression pins those exact artifacts and proves the root cause in memory:
+  fixture UTF-8 canonicalization preserves Chinese (`ensure_ascii=False`) while
+  the final owner's aggregate canonicalizer escapes it (`ensure_ascii=True`), so
+  semantically equal decoded JSON fails the final byte-canonical check. The
+  retained receipt permanently blocks a second entry before any final probe.
+  Phase-15 v1 final advancement is closed; a future attempt requires a new
+  protocol, fixture version and final identity rather than reopening this input.
 - Keep root `bridge.py` thin. Do not add business logic there.
 - Do not retain wrappers solely so tests can call historical names. Migrate tests
   to the canonical owner or the real runtime boundary.
