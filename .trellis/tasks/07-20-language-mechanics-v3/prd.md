@@ -84,9 +84,9 @@ no-retry, and retained-negative-result principles.
 
 ## Acceptance Criteria
 
-- [ ] Standalone v3 protocol freezes the new question, schemas, identities,
+- [x] Standalone v3 protocol freezes the new question, schemas, identities,
       parser policy, gates, seeds, access order and commit sequence.
-- [ ] Invented index conformance covers every required positive/hostile vector
+- [x] Invented index conformance covers every required positive/hostile vector
       and is committed before fixture authoring.
 - [ ] New v3 fixtures are structurally isolated from v1/v2 and frozen before
       evaluator implementation.

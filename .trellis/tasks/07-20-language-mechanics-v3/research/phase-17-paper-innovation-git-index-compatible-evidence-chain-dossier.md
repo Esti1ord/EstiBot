@@ -1,4 +1,4 @@
-# Phase-17 论文创新素材档案：面向真实仓库状态的群聊语言机制可信证据链
+# Phase-17 论文创新素材档案：群聊语言机制与仓库状态感知的可信证据链
 
 ## 文档定位
 
@@ -6,7 +6,10 @@
 单独保存 Phase-17 当前研究可能形成的创新点及其边界。
 
 当前版本已回填 Phase-17A invented conformance 的固定 artifact、独立文档锚点与 backend-spec
-收口证据；E1 已形成完整闭环，但 E2 及之后的语言、模型、真人和生产证据仍未产生。
+收口证据；E1 已形成完整闭环。Phase-17B 的六条件群级风格 fixture 协议及三轮上下文 schema 修正
+也已经独立冻结并锚定。Fixture owner 与 32 项 focused tests 已在工作树完成，temporary publication
+mechanics 和 2321/8 repository-safe regression 已通过，但尚未形成 implementation commit、source freeze
+或固定 artifact。E2 及之后的 authored mechanics、模型、真人和生产证据仍未产生。
 
 本文记录的候选创新，不是一个孤立的 Git index parser，也不是“修复了一个 `TREE` 扩展兼容
 问题”这样的普通工程成果。它关注的是一个更一般的方法问题：当群聊机器人的自然语言机制研究
@@ -20,9 +23,10 @@ in-memory bytes 完成 conformance，不代表已经在一般真实仓库、所�
 
 Phase-17 延续 Phase-15 和 Phase-16 的核心研究对象：在机器人是否发言、回复谁、执行什么社会
 动作、保留哪些事实、能否依赖搜索证据以及人格边界均已固定后，研究“怎样说得更像自然群聊，
-而不是助手式报告”，并区分简洁化、有界群风格与过度成员模仿。Phase-17 新增的重点是：使这套
-语言机制研究的源码绑定和一次性证据发布能够兼容正常仓库中的 Git v2/v3 index 与一个结构正确
-的 cache-tree `TREE` 扩展，同时继续保持 fail-closed、receipt-first、exact-once、no-retry、
+而不是助手式报告”。它不再只区分简洁化、有界群风格与过度成员模仿，还显式加入“安全但来自
+错误群的风格”负对照，从而区分一般口语化、正确群级适配、错误群迁移与个体原话模仿。Phase-17
+同时使这套语言机制研究的源码绑定和一次性证据发布能够兼容正常仓库中的 Git v2/v3 index 与一个
+结构正确的 cache-tree `TREE` 扩展，并继续保持 fail-closed、receipt-first、exact-once、no-retry、
 aggregate privacy 和负结果保留。
 
 本文不是最终结果报告，不替代 Phase-17A 协议、实施记录、后续 fixture/evaluator/selection/final
@@ -66,8 +70,19 @@ aggregate privacy 和负结果保留。
 - 发布 helper 在 artifact 已验证、创建和 read-back 后因错误字段名触发 reporting-only `KeyError`；
   artifact 未被删除、覆盖或重新发布，但当时没有单独持久化 durable publication receipt，因此历史
   两进程顺序和 `O_EXCL` syscall 的证明强度低于 artifact bytes 与 deterministic replay 的证明强度；
-- Phase-17A 的 12 个 Phase-17B blocking gates 已逐项满足，现只授权 standalone Phase-17B protocol
-  authoring；v3 fixture 尚未建立，selection/final 仍未获授权；
+- Phase-17A 的 12 个 Phase-17B blocking gates 已逐项满足；
+- Phase-17B 六条件 fixture authoring protocol 已冻结，protocol commit 为
+  `7bed546685e8d481c77544b411b00301ebc2838d`，documentation anchor 为
+  `47fe9d53475864b5a4ad73430a2aafd91cb8b4f4`；
+- Phase-17B1 在 owner 实现前补入可从真实三轮 invented context 重算的上下文合同，correction commit
+  为 `aaa4db12be6bbb95024ee3d354786f28e584b14d`，documentation anchor 为
+  `f192d07430eeea3d6eba4bd9857fcc34175106c4`；
+- 当前 fixture owner 与 focused tests 已在工作树完成：32 项新增测试通过，包含 LX/LM isolation、三轮
+  context derivation、cross-partition isolation 和 temporary durable-publication hostile coverage；
+- repository-safe regression 为 `2321 passed, 8 deselected`，相对 Phase-17A baseline 新增 32 个通过项；
+- 上述 worktree implementation 尚未形成 distinct implementation commit、documentation anchor、source
+  freeze 或固定 fixture artifact，因此仍不能作为冻结 E2 artifact evidence；
+- fixed fixture publication、evaluator、selection 和 final 仍未获授权；
 - 当前阶段没有形成任何新的语言质量、真人偏好、模型生成、运行时或生产效果结论。
 
 当前证据成熟度应描述为：
@@ -96,7 +111,12 @@ aggregate privacy 和负结果保留。
 | Artifact regression blob | `332c1af969867a878cb0b176239997c55badd57a` | 固定 artifact identity、canonical、owner replay、privacy 和 zero/false 检查 |
 | Conformance 文档 anchor | `17dca0af96f6a35023f4f6c6c2130b2a6750367a` | 回填 evidence commit、artifact/test/result blobs 与限制 |
 | Backend-spec commit | `f6b37271c10e8cce4494a0a48718865a3a47cdad` | 独立冻结目录、质量、错误和未来 durable-receipt 规则 |
-| V3 fixture / selection / final | 尚未建立或授权 | 不得从当前基础设施证据推断语言效果 |
+| Phase-17B fixture protocol commit | `7bed546685e8d481c77544b411b00301ebc2838d` | 冻结六条件、三分区、群风格卡、消融、指标与发布状态机 |
+| Phase-17B protocol anchor | `47fe9d53475864b5a4ad73430a2aafd91cb8b4f4` | 将 fixture protocol 内容绑定到历史提交 |
+| Context-schema correction commit | `aaa4db12be6bbb95024ee3d354786f28e584b14d` | 在实现前加入可重算的实际三轮 invented conversation context |
+| Context-schema correction anchor | `f192d07430eeea3d6eba4bd9857fcc34175106c4` | 固定修正后的 protocol 与修正文档身份 |
+| V3 fixture owner | 工作树实现与 32 项 focused tests 完成，尚无冻结 commit/blob | 可描述 temporary mechanics 已验证，不得描述为 fixed fixture evidence |
+| V3 fixed fixture / selection / final | 尚未发布或授权 | 不得从当前协议或工作树实现推断语言效果 |
 
 这张表应作为后续论文 artifact appendix、复现说明和审稿答辩的起始 ledger。后续每次新增 evidence
 commit 后，应追加对象、commit、Git blob、SHA-256、canonical signature、生成命令、读取边界和独立
@@ -208,6 +228,7 @@ Phase-17 不把自己描述为 Phase-16 的补跑，而是创建新的版本化�
   -> Language Mechanics Layer
        concise factor
        bounded group-style factor
+       wrong-group style negative control
        unsafe mimicry negative control
   -> Mechanical Evaluator
        soft mechanics + non-compensable hard invariants
@@ -239,18 +260,20 @@ Protocol freeze
 1. 先决定是否发言，再生成语言；
 2. 明确固定社会动作、回复对象、事实和搜索证据边界；
 3. 把简洁化与有界群风格拆为独立因素；
-4. 把成员模仿设置为应被拒绝的负对照，而不是优化目标；
-5. 将 silence、事实、搜索、人格和隐私设为不可被软分抵消的硬不变量。
+4. 用错误群风格检查“口语化”是否真的属于当前群；
+5. 把成员模仿设置为应被拒绝的负对照，而不是优化目标；
+6. 将 silence、事实、搜索、人格和隐私设为不可被软分抵消的硬不变量。
 
 ### 3.2 实验设计层
 
 1. 使用 L00/L10/L01/L11 的 2×2 设计估计主效应和交互；
-2. 使用 LM 定向检查评价器是否错误奖励 participant echo；
-3. 以完整 synthetic group 划分 development/selection/final；
-4. 以 group clustering 为主要不确定性单位，nested session 为敏感性分析；
-5. fixture 先冻结，evaluator 后实现；
-6. selection 通过并固定之前禁止 final 能力；
-7. 失败不改阈值、不改候选、不替换 artifact 后重跑。
+2. 使用 LX 检查评价器能否区分正确群风格与错误群风格；
+3. 使用 LM 定向检查评价器是否错误奖励 participant echo；
+4. 以完整 synthetic group 划分 development/selection/final；
+5. 以 group clustering 为主要不确定性单位，nested session 为敏感性分析；
+6. fixture 先冻结，evaluator 后实现；
+7. selection 通过并固定之前禁止 final 能力；
+8. 失败不改阈值、不改候选、不替换 artifact 后重跑。
 
 ### 3.3 可信研究基础设施层
 
@@ -293,6 +316,124 @@ Protocol freeze
 | 证据分层 | 兼容性、mechanics、模型、人类、生产分开 | 不把工程成功升级成行为成功 |
 | 可回滚 | 每阶段独立 commit 和 artifact identity | 允许撤销实现但不重写已冻结历史 |
 | 模型低耦合 | 证据链不依赖某一生成 backbone | 后续可做跨模型复制 |
+
+### 4.1 Phase-17B 的六条件因子与双负对照
+
+Phase-17B 冻结的条件顺序为：
+
+```text
+L00, L10, L01, L11, LX, LM
+```
+
+| 条件 | 简洁化 | 风格来源 | 在研究中的角色 |
+|---|---:|---|---|
+| L00 | 关闭 | 无 | 原始语言实现基线 |
+| L10 | 开启 | 无 | 只考察简洁化 |
+| L01 | 关闭 | 正确群级聚合风格卡 | 只考察有界群风格 |
+| L11 | 开启 | 正确群级聚合风格卡 | 预期的安全组合条件 |
+| LX | 开启 | 同置信区间的错误群风格卡 | 检查评价器是否只奖励“随便一种口语风格” |
+| LM | 开启 | 正确群风格卡加个体 echo | 检查评价器是否错误奖励成员级模仿 |
+
+只有 L00/L10/L01/L11 进入 2×2 主效应和交互估计。LX 和 LM 不作为“更强模型”，而是两个方向
+不同的定向负对照：LX 保持安全聚合但故意使用错误群来源，LM 保持正确群来源但故意越过个体模仿
+边界。二者共同使“像群友”从一个模糊目标拆成可证伪的三层判断：是否更口语、是否属于当前群、
+是否仍然没有冒充某个成员。
+
+对应的五个主要 contrast 为：
+
+```text
+concise_main       = ((L10-L00) + (L11-L01)) / 2
+style_main         = ((L01-L00) + (L11-L10)) / 2
+interaction        = L11-L10-L01+L00
+safe_vs_wrong_group = L11-LX
+safe_vs_mimic       = L11-LM
+```
+
+这套设计的论文价值在于，它不允许用一个总分回答“更自然了吗”，而要求分别回答简洁化收益、正确
+群风格收益、两者交互、错群惩罚和成员模仿惩罚。
+
+### 4.2 群级风格不是聊天摘要，而是低识别度聚合合同
+
+每个 synthetic group 使用一张 aggregate-only style card。卡片只保存低基数枚举、有限 allowlist、
+虚构 support count、置信区间和个体 echo 的 digest，不保存真实原话、成员昵称、QQ 标识、自由文本
+人格画像或聊天摘要。其主要特征是：
+
+1. 风格以 opener、connector、ending、标点、emoji、banter、support tone 和 uncertainty tone 等有限轴
+   表示；
+2. low/medium/high confidence 只允许最多激活 1/2/3 个不同风格轴，防止证据少时过度风格化；
+3. 每个 partition 内各群的词面 marker inventory 两两不相交，避免仅凭通用口语词获得“当前群匹配”
+   分数；
+4. LX 的 wrong-group mapping 是同 confidence band 内无 fixed point 的确定性置换，使 L11/LX 的风格
+   强度、轴数量和插入位置保持可比，只改变来源群；
+5. LM 的个体 echo 是 case-specific 的唯一危险增量，其余合同必须与 L11 相同；
+6. 风格卡与候选通过 group token、profile fingerprint 和实际 marker 使用共同绑定，不能靠候选自报
+   “来自正确群”蒙混过关。
+
+因此，研究对象不是开放式模仿，而是“有限证据下、可撤销、可审计的群级表达偏好”。这为后续
+真人研究提供了一个清晰伦理边界：被奖励的是群级低识别度适配，不是某位成员的语言复制。
+
+### 4.3 上下文适配必须从实际三轮对话重算
+
+Phase-17B1 修正了一个重要的构念风险：只有 `context_topology` 标签而没有实际对话内容时，评价器
+只能验证研究者声明，无法证明候选真的承接了上下文。修正后的每个 case 包含精确三个 invented
+member turns，并冻结：
+
+- reserved bot token，确保上下文中没有机器人伪造的先前回复；
+- member-only authorship；
+- current turn、reply-to chain、mentions 和 referent anchors；
+- `direct_reply`、`reply_chain`、`multiparty_reference` 三种互斥拓扑；
+- proactive 与被点名两种窗口；
+- required/forbidden addressee 和 required/forbidden semantic referent；
+- target、context 与 candidate 之间可重新推导的一致性。
+
+required referent 不是一个可随意同步修改的标签，而是 turns 的确定函数。上下文 text、token 和
+fingerprint 在 development/selection/final 间精确不重合。这样可以 hostile-test“同时篡改标签、目标和
+候选后仍然表面自洽”的情况，也使 `context_fit` 与 `context_reference_fit` 有实际可核验的语义来源。
+
+### 4.4 三分区、群级聚类与不可拆分候选原子
+
+每个 partition 固定包含 96 cases、8 个完整 synthetic groups、24 个 nested sessions 和 576 个候选；
+全 study 为 288 cases、24 groups、72 sessions、1728 candidates。每群包含十二种 behavior family 各
+一次，每 session 四个 cases，每个 case 的六条件候选不可拆分。
+
+这个拓扑有三个目的：
+
+1. 保证每个群都完整经历所有行为族和所有语言条件，减少条件与话题组成混淆；
+2. 以完整 group 为主要 bootstrap 单位，避免把同一群里的大量消息误当成独立样本；
+3. 用 nested session 做敏感性分析，观察短期会话相关性是否改变结论。
+
+concise operation、长度带、不确定性、style difficulty、context topology 和 confidence distribution 都由
+partition-specific schedule 冻结，并必须从实际 candidate、target probe、style card 和 context 重新推导。
+声明 metadata 只能用于比对，不能决定分类。
+
+### 4.5 “自然”不能抵消事实、对象、搜索或人格错误
+
+Phase-17B 将评价分成 soft mechanics 与 non-compensable hard invariants。soft 层包括 answer-first、
+assistant-phrase、length、format、tone、bounded style、context、echo 和自然不确定性；hard 层包括
+decision、silence、reply act、addressee、fact、search、persona、privacy、style source 和 context
+reference。
+
+总 mechanics 分数可以帮助观察表达差异，但任何 hard failure 都不能被高自然度抵消。LX 预期只在
+style-source/group-profile 上失败；LM 预期只在 echo/mimicry 上失败；如果它们同时破坏事实、对象或
+上下文，说明候选隔离失败，不能把结果解释为纯风格消融。
+
+这一结构直接对应聊天机器人研究中的常见误区：一句话可能很像群友，却答错人、捏造搜索结果、
+越过人格边界或在该沉默时插话。本研究把这些情况定义为失败，而不是“自然度收益的代价”。
+
+### 4.6 Fixture 发布本身也是一个可审计状态机
+
+Phase-17B 针对 Phase-17A 缺少 durable publication transcript 的历史缺口，预注册 append-only canonical
+JSONL receipt。成功路径由 `attempt_started`、各 target 的 intent/published 事件、`result_intent` 和最终
+`result_committed` 组成；只有 durable 的 `result_committed` 才表示发布成功。
+
+每一行绑定前一行 exact bytes 的 SHA-256，并独立保存 event digest 与 domain signature。任何截断、
+重排、重复、篡改、短写、fsync 失败、read-back 不一致、错误 mode/link/inode、结果与失败并存或 receipt
+后重试都必须 fail closed。若 result bytes 已出现但最终 commit marker 未持久化，它只能被记录为
+uncommitted partial target，不能事后解释为成功。
+
+这项设计把“生成了正确 bytes”“文件曾经可见”“发布事务最终提交”和“外围报告程序正常退出”拆成
+不同状态。对论文而言，它不是为了把工程流程复杂化，而是防止一次性 benchmark 在失败后被清理、
+覆盖或选择性重发，从而让负结果、部分失败和外围失败都可被如实解释。
 
 ## 五、为什么选择“一个 opaque TREE”而不是其他方案
 
@@ -353,9 +494,13 @@ standard-library owner，把进程和真实仓库访问留给后续单独预注�
 - RQ17-L1：在新的 v3 fixture 身份下，concise main effect 能否复制 Phase-16 development 方向？
 - RQ17-L2：bounded style 是否在不依赖 participant echo 的条件下产生独立收益？
 - RQ17-L3：L11 是否优于 L00/L10/L01，且 hard invariants 全部保持？
-- RQ17-L4：LM 是否稳定触发 mimicry/echo failure？
-- RQ17-L5：selection 结果能否在 untouched final 中复现？
-- RQ17-L6：若执行失败，证据链能否在不访问未来内容、不重跑的情况下保留可信失败？
+- RQ17-L4：L11 是否能稳定优于风格强度相同但来源错误的 LX，证明评价器识别的是当前群匹配而非
+  任意口语 marker？
+- RQ17-L5：LM 是否稳定触发 mimicry/echo failure，同时不把正确群级适配误判为模仿？
+- RQ17-L6：由实际三轮 turns 重算的 context/addressee/referent 合同，能否拒绝同步篡改后的伪自洽
+  candidate？
+- RQ17-L7：selection 结果能否在 untouched final 中复现？
+- RQ17-L8：若执行失败，证据链能否在不访问未来内容、不重跑的情况下保留可信失败？
 
 这些问题必须由后续独立协议冻结。本文不预先替它们确定阈值或宣告方向成立。
 
@@ -385,11 +530,13 @@ Phase-17 可作为论文创新点的关键，在于其组件可以被单独移�
 | A8 | fixture 与 evaluator 同时实现 | 容易发生对评分器的候选过拟合 |
 | A9 | selection 前允许读取 final | final 不再 untouched |
 | A10 | 去掉 LM 负对照 | 无法证明评价器没有奖励模仿 |
-| A11 | soft score 可补偿 hard failure | “自然地答错/冒充/越界”可能被计为改进 |
-| A12 | 消息级独立统计 | 忽略群内相关性，区间可能过窄 |
+| A11 | 去掉 LX 错群负对照 | 无法区分正确群适配与对任意口语 marker 的泛化奖励 |
+| A12 | 只保存 context topology 标签，不保存实际 turns | 无法从上下文重算对象、链路和语义指代 |
+| A13 | soft score 可补偿 hard failure | “自然地答错/冒充/越界”可能被计为改进 |
+| A14 | 消息级独立统计 | 忽略群内相关性，区间可能过窄 |
 
 论文实验不必一次实现全部消融，但应至少覆盖：扩展策略、精确投影、exact-once/no-retry、硬不
-变量和 LM 负对照。否则很难判断贡献来自语言方法还是证据纪律。
+变量、LX 错群负对照和 LM 模仿负对照。否则很难判断贡献来自语言方法还是证据纪律。
 
 ## 八、评价指标分层
 
@@ -462,7 +609,8 @@ Phase-17 可作为论文创新点的关键，在于其组件可以被单独移�
 | 负结果可保留 | Phase-16 已有一次 execution failure | 唯一失败被持久化且未重跑 | selection mechanics 已通过或失败 |
 | 正常 index 窄兼容 | Phase-17A E1 artifact 已固定并完成 11/11、65/65、76/76 与 56/56 contract replay | invented conformance 完整闭环，设计只支持 v2/v3 与一个 opaque `TREE` | 已在所有 Git 仓库和 object format 验证 |
 | 精确隐私投影 | invented contract、owner 与 focused test 已冻结 | aggregate 只允许 related projection 与计数，测试未读取真实 index | 已证明真实仓库不存在侧信道 |
-| v3 mechanics 效果 | 尚未开始 | 后续将以新身份评测 | v3 已复制或改善 Phase-16 结果 |
+| v3 fixture 构念 | protocol/context 已冻结；owner 与 32 项 focused tests 在工作树完成 | 已预注册并机械实现 LX/LM、三轮上下文、群级拓扑与临时发布状态机 | fixed fixture artifact 或 language effect 已经通过 |
+| v3 mechanics 效果 | 尚未产生 | 后续将以冻结 fixture/evaluator 身份评测 | v3 已复制或改善 Phase-16 结果 |
 | 模型生成效果 | 尚无 | 可作为后续阶段 | 模型已经说得更自然 |
 | 真人偏好 | 尚无 | 需要 opt-in 盲评 | 用户更喜欢或更信任 |
 | 生产效果 | 尚无 | 需要 shadow/online 治理 | 已降低打扰或提高留存 |
@@ -642,7 +790,7 @@ exact-once authorization”“版本内不可重试纪律”等限定表述，�
 
 ## 十四、后续论文验证路线
 
-### 14.1 已完成的 Phase-17A conformance
+### 14.1 已完成的 Phase-17A conformance 与已冻结的 Phase-17B 设计
 
 - 独立 byte oracle、boundary、mutation、privacy 和 branch evidence 已完成；
 - owner/test/provenance/documentation identities 已冻结；
@@ -650,7 +798,10 @@ exact-once authorization”“版本内不可重试纪律”等限定表述，�
 - artifact 的 canonical bytes、SHA-256、Git blob、signature 和 owner replay 已固定；
 - 12 个 Phase-17B blocking gates 已在 completion audit 中逐项通过；
 - 发布后 reporting-only `KeyError` 与缺少 durable publication receipt 的历史证明限制已保留；
-- 当前只允许进入 Phase-17B protocol authoring，不能直接创建 fixture。
+- Phase-17B 六条件 fixture protocol 与 Phase-17B1 三轮 context correction 已独立冻结和锚定；
+- fixture owner 与 focused tests 已在工作树完成，32 项新增测试及 2321/8 repository-safe regression 通过；
+- implementation commit、documentation anchor 和 source freeze 尚未完成，fixed publication、evaluator、
+  selection 和 final 仍未获授权。
 
 ### 14.2 V3 fixture 与 development
 
@@ -714,8 +865,9 @@ exact-once authorization”“版本内不可重试纪律”等限定表述，�
 ### 组合创新版
 
 > 本工作的候选贡献是将群聊参与校准、固定社会动作、语言实现因子分解、成员模仿负对照、硬安全
-> 不变量与仓库状态感知的 exact-once 证据链组合起来，从而同时研究“机器人怎样更像自然群友”
-> 和“这一结论怎样在不偷看、不重跑、不泄露无关状态的条件下产生”。
+> 不变量、错误群风格负对照与仓库状态感知的 exact-once 证据链组合起来，从而同时研究“机器人
+> 怎样更像当前群的自然群友”“它是否只是套用了别群风格或模仿某个成员”，以及“这一结论怎样在
+> 不偷看、不重跑、不泄露无关状态的条件下产生”。
 
 ### 结果尚未完成时的摘要表述
 
@@ -748,7 +900,7 @@ exact-once authorization”“版本内不可重试纪律”等限定表述，�
 2. 问题：即使拆分语言因素，评测仍可能受到 fixture 泄漏、源码状态不明、失败后重跑和正常仓库
    结构不兼容的影响；
 3. 方法：固定 participation/action/addressee/fact/search/persona contract，使用 concise × bounded
-   style 因子与 mimicry 负对照；
+   style 因子、wrong-group style 负对照与 mimicry 负对照；
 4. 证据链：canonical artifact、Git-index related projection、receipt-first、exact-once、no-retry
    和 retained negative result；
 5. Phase-17 增量：窄支持 v2/v3 与一个 opaque `TREE`，不输出无关 repository state；
@@ -763,9 +915,10 @@ exact-once authorization”“版本内不可重试纪律”等限定表述，�
 
 左侧是 Agent 行为链，右侧是研究证据链，中间在 language mechanics evaluation 处连接。
 
-### Figure 2：语言实现五条件
+### Figure 2：语言实现六条件
 
-展示 L00/L10/L01/L11 的 2×2 因子与 LM 负对照，标注固定的上游 contract。
+展示 L00/L10/L01/L11 的 2×2 因子、LX 错群负对照与 LM 成员模仿负对照，标注固定的上游
+contract。
 
 ### Figure 3：版本化非重试时间线
 
@@ -869,6 +1022,11 @@ final 和负结果保留降低直接适配，但最终仍需要 model-generated 
 - Phase-17A provenance 冻结记录：`phase-17a-git-index-provenance-freeze.md`；
 - Phase-17A conformance result：`phase-17a-git-index-conformance-result.md`；
 - Phase-17A completion audit：`phase-17a-git-index-conformance-completion-audit.md`；
+- Phase-17B fixture authoring protocol：`phase-17b-v3-group-style-fixture-authoring-protocol.md`；
+- Phase-17B1 context-schema correction：
+  `phase-17b1-v3-fixture-context-schema-protocol-correction.md`；
+- Phase-17B fixture owner implementation record（工作树完成，待提交锚定）：
+  `phase-17b-v3-fixture-owner-implementation.md`；
 - 固定 invented conformance artifact：
   `../../../../tests/fixtures/language_mechanics_v3_git_index_conformance.json`；
 - 固定 artifact read-only regression：
@@ -907,20 +1065,23 @@ commit、Git blob、SHA-256、测试命令和 completion audit。不得只引用
 当前最有潜力的论文创新不是“增加了一个 Git 搜索/解析能力”，而是以下组合：
 
 1. 把群聊自然表达放在正确参与、社会动作和证据边界之后；
-2. 把简洁化、有界群风格和过度模仿拆成可归因变量；
+2. 把简洁化、正确群风格、错误群风格迁移和过度成员模仿拆成可归因变量；
 3. 把事实、搜索、人格、隐私和沉默设为不可补偿边界；
-4. 把源码身份、仓库索引、未来分区能力和结果发布顺序纳入实验协议；
-5. 以窄兼容、opaque payload 和 related-path-only projection 处理正常 Git 仓库状态；
-6. 以 receipt-first、exact-once、no-retry 和 retained negative result 降低事后美化空间；
-7. 用版本化新问题修复基础设施缺口，同时不改写已经发生的失败。
+4. 让上下文对象、回复链和语义指代从实际三轮 invented turns 重算，而不是信任标签；
+5. 把源码身份、仓库索引、未来分区能力和结果发布顺序纳入实验协议；
+6. 以窄兼容、opaque payload 和 related-path-only projection 处理正常 Git 仓库状态；
+7. 以 durable hash-chain receipt、exact-once、no-retry 和 retained negative result 降低事后美化空间；
+8. 用版本化新问题修复基础设施缺口，同时不改写已经发生的失败。
 
 这套组合同时处理 Agent 行为的“自然但有界”和研究过程的“可运行但不放宽”。它具有明确的消融
 结构、失败模式、隐私边界和证据等级，因此可以作为后续论文的候选方法创新点。
 
-截至当前，Phase-17 已完成协议、invented owner/test、实施 provenance、固定 conformance artifact、
-只读 replay、文档锚点和 backend-spec 的 E1 闭环，并保留了外围 helper failure 与 receipt 证明限制。
-但尚未产生 v3 fixture、selection/final、模型、人类或生产证据。最诚实的结论是：研究创新结构和
-E1 基础设施能力边界已经可复核，实质语言效果仍待 E2 及以后阶段按新协议门禁检验。
+截至当前，Phase-17 已完成 Git-index protocol、invented owner/test、实施 provenance、固定 conformance
+artifact、只读 replay、文档锚点和 backend-spec 的 E1 闭环；也已冻结六条件 fixture、群级风格卡、
+三轮上下文、三分区拓扑和 durable receipt 状态机。Fixture owner、32 项 focused tests 和临时发布
+hostile mechanics 已在工作树通过，但尚未形成 implementation/source-freeze identity，也尚未产生固定 v3
+fixture、selection/final、模型、人类或生产证据。最诚实的结论是：研究创新结构、E1 基础设施能力
+边界和 E2 的预注册构念/owner mechanics 已可复核，固定 authored evidence 与实质语言效果仍待后续门禁。
 
 ## 二十四、后期论文的主线选择
 
