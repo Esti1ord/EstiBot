@@ -2,9 +2,10 @@
 
 ## 阶段结论
 
-Phase-17B fixture owner、focused structure tests 和 temporary-directory publication tests 已在工作树中
-完成，并通过 repository-safe 回归。本阶段完成的是 source-freeze 前的完整 owner implementation；没有
-发布固定 fixture，没有创建固定 receipt/result/failure，也没有授权 evaluator、selection 或 final。
+Phase-17B fixture owner、focused structure tests 和 temporary-directory publication tests 已完成，并以
+distinct implementation commit `119b4adbfa2f0d1b60c217c51318edebc59b55d8` 固定。本阶段完成的是
+source-freeze 前的完整 owner implementation；没有发布固定 fixture，没有创建固定 receipt/result/failure，
+也没有授权 evaluator、selection 或 final。
 
 新增实现：
 
@@ -465,8 +466,8 @@ tests/fixtures/language_mechanics_v3_fixture_publication_failure.json
 
 ```text
 owner_implementation_complete_in_worktree = true
-owner_implementation_committed = false
-implementation_documentation_anchored = false
+owner_implementation_committed = true
+implementation_documentation_anchored = true
 source_frozen = false
 fixed_fixture_publication_authorized = false
 evaluator_authorized = false
@@ -476,16 +477,14 @@ final_authorized = false
 
 ## 下一门禁与提交顺序
 
-1. 独立审查 source、tests 和本记录；
-2. 形成 distinct implementation commit；
-3. documentation-only anchor 回填 implementation commit、owner Git blob、test Git blob 和本记录 pre-anchor
+1. documentation-only anchor 回填 implementation commit、owner Git blob、test Git blob 和本记录 pre-anchor
    blob；
-4. constants-only source-freeze commit 只替换五个 future identity constants；
-5. 从 clean source-freeze 执行两次 byte-identical in-memory render；
-6. 创建唯一 fixed receipt 并执行一次 publication；
-7. 保留 result、failure 或 partial outcome，绝不重试；
-8. 后续 evidence commit、documentation backfill、backend spec 和 completion audit；
-9. 只有 completion audit 通过，才起草 evaluator/development protocol。
+2. constants-only source-freeze commit 只替换五个 future identity constants；
+3. 从 clean source-freeze 执行两次 byte-identical in-memory render；
+4. 创建唯一 fixed receipt 并执行一次 publication；
+5. 保留 result、failure 或 partial outcome，绝不重试；
+6. 后续 evidence commit、documentation backfill、backend spec 和 completion audit；
+7. 只有 completion audit 通过，才起草 evaluator/development protocol。
 
 在第 4 步前不得为了获得稳定 hash 而生成 fixed artifact；在第 6 步 receipt 出现后不得删除、覆盖、resume
 或重新尝试。
@@ -514,10 +513,11 @@ evidence frozen”或“language mechanics effect established”。
 以下 identity 必须在 distinct implementation commit 后由 documentation-only anchor 回填：
 
 ```text
-phase17b_owner_implementation_commit = pending
-phase17b_owner_git_blob = pending
-phase17b_test_git_blob = pending
-phase17b_implementation_record_pre_anchor_blob = pending
-phase17b_implementation_documentation_anchor_commit = pending
+phase17b_owner_implementation_commit = 119b4adbfa2f0d1b60c217c51318edebc59b55d8
+phase17b_owner_git_blob = 2ad79b5f79ef8795ac96fcc098500198d5926325
+phase17b_test_git_blob = 65e143ef6de9ee7f9ce5e9a66ff07567d534abb8
+phase17b_implementation_record_pre_anchor_blob = a0aaf160c589dcb7dd06b47bd32a2c1bed21a36c
+phase17b_independent_check_blob = 6ea18a175fa3234524b6b86dab03f5106edb23de
+phase17b_implementation_documentation_anchor_commit = this documentation-only commit
 phase17b_source_freeze_commit = pending
 ```

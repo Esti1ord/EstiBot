@@ -8,8 +8,9 @@
 当前版本已回填 Phase-17A invented conformance 的固定 artifact、独立文档锚点与 backend-spec
 收口证据；E1 已形成完整闭环。Phase-17B 的六条件群级风格 fixture 协议及三轮上下文 schema 修正
 也已经独立冻结并锚定。Fixture owner 与 32 项 focused tests 已在工作树完成，temporary publication
-mechanics 和 2321/8 repository-safe regression 已通过，但尚未形成 implementation commit、source freeze
-或固定 artifact。E2 及之后的 authored mechanics、模型、真人和生产证据仍未产生。
+mechanics 和 2321/8 repository-safe regression 已通过；implementation commit
+`119b4adbfa2f0d1b60c217c51318edebc59b55d8` 已固定 owner/test bytes，但尚未 source freeze 或发布固定
+artifact。E2 及之后的 authored mechanics、模型、真人和生产证据仍未产生。
 
 本文记录的候选创新，不是一个孤立的 Git index parser，也不是“修复了一个 `TREE` 扩展兼容
 问题”这样的普通工程成果。它关注的是一个更一般的方法问题：当群聊机器人的自然语言机制研究
@@ -80,8 +81,10 @@ aggregate privacy 和负结果保留。
 - 当前 fixture owner 与 focused tests 已在工作树完成：32 项新增测试通过，包含 LX/LM isolation、三轮
   context derivation、cross-partition isolation 和 temporary durable-publication hostile coverage；
 - repository-safe regression 为 `2321 passed, 8 deselected`，相对 Phase-17A baseline 新增 32 个通过项；
-- 上述 worktree implementation 尚未形成 distinct implementation commit、documentation anchor、source
-  freeze 或固定 fixture artifact，因此仍不能作为冻结 E2 artifact evidence；
+- distinct implementation commit 已形成，owner blob 为 `2ad79b5f79ef8795ac96fcc098500198d5926325`，
+  focused test blob 为 `65e143ef6de9ee7f9ce5e9a66ff07567d534abb8`；
+- documentation anchor 正在本阶段回填，source freeze 和固定 fixture artifact 尚未形成，因此仍不能作为
+  冻结 E2 artifact evidence；
 - fixed fixture publication、evaluator、selection 和 final 仍未获授权；
 - 当前阶段没有形成任何新的语言质量、真人偏好、模型生成、运行时或生产效果结论。
 
@@ -115,7 +118,9 @@ aggregate privacy 和负结果保留。
 | Phase-17B protocol anchor | `47fe9d53475864b5a4ad73430a2aafd91cb8b4f4` | 将 fixture protocol 内容绑定到历史提交 |
 | Context-schema correction commit | `aaa4db12be6bbb95024ee3d354786f28e584b14d` | 在实现前加入可重算的实际三轮 invented conversation context |
 | Context-schema correction anchor | `f192d07430eeea3d6eba4bd9857fcc34175106c4` | 固定修正后的 protocol 与修正文档身份 |
-| V3 fixture owner | 工作树实现与 32 项 focused tests 完成，尚无冻结 commit/blob | 可描述 temporary mechanics 已验证，不得描述为 fixed fixture evidence |
+| V3 fixture owner implementation commit | `119b4adbfa2f0d1b60c217c51318edebc59b55d8` | 固定完整 owner、focused test、实施与独立检查记录 |
+| V3 fixture owner Git blob | `2ad79b5f79ef8795ac96fcc098500198d5926325` | 精确绑定 owner implementation bytes |
+| V3 fixture focused test Git blob | `65e143ef6de9ee7f9ce5e9a66ff07567d534abb8` | 精确绑定 32 项 focused/independent-path checks |
 | V3 fixed fixture / selection / final | 尚未发布或授权 | 不得从当前协议或工作树实现推断语言效果 |
 
 这张表应作为后续论文 artifact appendix、复现说明和审稿答辩的起始 ledger。后续每次新增 evidence
@@ -609,7 +614,7 @@ Phase-17 可作为论文创新点的关键，在于其组件可以被单独移�
 | 负结果可保留 | Phase-16 已有一次 execution failure | 唯一失败被持久化且未重跑 | selection mechanics 已通过或失败 |
 | 正常 index 窄兼容 | Phase-17A E1 artifact 已固定并完成 11/11、65/65、76/76 与 56/56 contract replay | invented conformance 完整闭环，设计只支持 v2/v3 与一个 opaque `TREE` | 已在所有 Git 仓库和 object format 验证 |
 | 精确隐私投影 | invented contract、owner 与 focused test 已冻结 | aggregate 只允许 related projection 与计数，测试未读取真实 index | 已证明真实仓库不存在侧信道 |
-| v3 fixture 构念 | protocol/context 已冻结；owner 与 32 项 focused tests 在工作树完成 | 已预注册并机械实现 LX/LM、三轮上下文、群级拓扑与临时发布状态机 | fixed fixture artifact 或 language effect 已经通过 |
+| v3 fixture 构念 | protocol/context 与 owner implementation commit 已冻结 | 已预注册并机械实现 LX/LM、三轮上下文、群级拓扑与临时发布状态机 | fixed fixture artifact 或 language effect 已经通过 |
 | v3 mechanics 效果 | 尚未产生 | 后续将以冻结 fixture/evaluator 身份评测 | v3 已复制或改善 Phase-16 结果 |
 | 模型生成效果 | 尚无 | 可作为后续阶段 | 模型已经说得更自然 |
 | 真人偏好 | 尚无 | 需要 opt-in 盲评 | 用户更喜欢或更信任 |
@@ -799,9 +804,9 @@ exact-once authorization”“版本内不可重试纪律”等限定表述，�
 - 12 个 Phase-17B blocking gates 已在 completion audit 中逐项通过；
 - 发布后 reporting-only `KeyError` 与缺少 durable publication receipt 的历史证明限制已保留；
 - Phase-17B 六条件 fixture protocol 与 Phase-17B1 三轮 context correction 已独立冻结和锚定；
-- fixture owner 与 focused tests 已在工作树完成，32 项新增测试及 2321/8 repository-safe regression 通过；
-- implementation commit、documentation anchor 和 source freeze 尚未完成，fixed publication、evaluator、
-  selection 和 final 仍未获授权。
+- fixture owner implementation commit 已固定，32 项新增测试及 2321/8 repository-safe regression 通过；
+- documentation anchor 正在回填，source freeze 尚未完成，fixed publication、evaluator、selection 和 final
+  仍未获授权。
 
 ### 14.2 V3 fixture 与 development
 
@@ -1079,7 +1084,7 @@ commit、Git blob、SHA-256、测试命令和 completion audit。不得只引用
 截至当前，Phase-17 已完成 Git-index protocol、invented owner/test、实施 provenance、固定 conformance
 artifact、只读 replay、文档锚点和 backend-spec 的 E1 闭环；也已冻结六条件 fixture、群级风格卡、
 三轮上下文、三分区拓扑和 durable receipt 状态机。Fixture owner、32 项 focused tests 和临时发布
-hostile mechanics 已在工作树通过，但尚未形成 implementation/source-freeze identity，也尚未产生固定 v3
+hostile mechanics 已通过，implementation commit/blob 已固定，但尚未形成 source-freeze identity，也尚未产生固定 v3
 fixture、selection/final、模型、人类或生产证据。最诚实的结论是：研究创新结构、E1 基础设施能力
 边界和 E2 的预注册构念/owner mechanics 已可复核，固定 authored evidence 与实质语言效果仍待后续门禁。
 
