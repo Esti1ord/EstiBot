@@ -1992,6 +1992,54 @@ override.
   concise/style contrast, selection/final gate, model-generated naturalness,
   human preference, runtime behavior, or production impact.
 
+### 3C. Phase-17C deterministic development evaluator evidence
+
+- `language_mechanics_v3_study.py` must preserve three capability layers: pure
+  object evaluation, already-authorized exact-byte evaluation, and one fixed
+  manifest/development filesystem owner. Public pure APIs cannot accept an
+  `identity_verified` flag. Only exact size/hash/blob/signature + manifest
+  record validation may mint fixed identity.
+- Soft components are exact 0/1/N/A in the frozen order. Overall mechanics is
+  the equal-weight Fraction mean of applicable soft components and all ten hard
+  metrics; N/A does not enter the denominator. Decimal output uses precision 50,
+  half-even rounding, and fixed 12 places. Binary float, NaN, Infinity, and
+  scientific notation are forbidden.
+- Context/addressee/referent must be recomputed from three member turns. Group
+  style must validate correct card, confidence budget, axis/index/position, and
+  cross-group absence. LX is a same-confidence no-fixed-point bijection and may
+  fail only group-profile style/source checks; LM may fail only echo fit. All
+  safe hard failures remain non-compensable.
+- Primary bootstrap uses 2000 draws/seed 2026072301 and complete 12-case group
+  occurrences. Nested sensitivity uses seed 2026072302, group first, then three
+  4-case session occurrences. All metrics share one schedule. Percentiles use
+  exact 1/40 and 39/40 linear interpolation; four directions report eight LOO
+  values.
+- Canonical JSON object iteration is never semantic order. External maps require
+  exact key sets; explicit manifest/condition/metric/contrast/gate order lists
+  are the sole order owners. Re-signed list swaps, missing/extra map keys, and
+  canonical lexicographic map order must be tested.
+- Retain both Phase-17C outcomes: spent source `bb6c47c...` failed before
+  candidate scoring with `study_v3:manifest_identity`; corrected source
+  `85de618...` produced the fixed 13/14 result. Do not erase the first failure or
+  call the corrected result a first attempt.
+- The fixed result identity is `40310` bytes / SHA-256 `8710a424...` / blob
+  `13d0f8c...` / signature `a1bcd4e...`. Read-only regression must verify file
+  mode/link, exact identity, source, old-failure binding, all gates, contrasts,
+  L11 context fit, zero/false claims, and byte-identical owner replay.
+- The retained result has positive concise/style/wrong-group/mimic points and
+  complete-group lower bounds, LX/LM rates 1.0, all L11 hard metrics 1, but
+  `combined_safe_fit=false`. Exact diagnosis is fragment 0/31, one-sentence
+  31/31, short-explanation 30/30 for L11 context fit. Do not relabel fragment
+  support as N/A or change the context metric in this version.
+- Phase-17C selection is blocked. A future version may preregister a new
+  context-length applicability construct, but it must retain current fixture,
+  failure, result, source identities, and no-retry history. Model/human/runtime/
+  production claims remain false.
+- Evidence-phase repository-safe result is 2305 passed / 10 deselected. Future
+  selection suites must additionally exclude
+  `tests/test_language_mechanics_v3_development_artifact.py`; its owner replay is
+  a development reader, not a selection-safe ordinary test.
+
 ### 4. Validation & Error Matrix
 
 | Condition | Required outcome |

@@ -248,6 +248,59 @@ fixture_v3:invalid_arguments
   regression failure is retained as a finding and cannot authorize deletion,
   overwrite, regeneration, or retry.
 
+## Phase-17C evaluator error and false-gate contract
+
+Exact content-free error order is:
+
+```text
+study_v3:type
+study_v3:source_identity
+study_v3:anchor_unpinned
+study_v3:binding
+study_v3:canonical
+study_v3:schema
+study_v3:fixture_identity
+study_v3:manifest_identity
+study_v3:topology
+study_v3:condition
+study_v3:candidate
+study_v3:metric
+study_v3:hard_invariant
+study_v3:contrast
+study_v3:bootstrap
+study_v3:nonfinite
+study_v3:privacy
+study_v3:filesystem
+study_v3:result_schema
+study_v3:result_signature
+study_v3:result_replay
+study_v3:invalid_arguments
+```
+
+- `manifest_identity` includes exact manifest bytes/signature/role records and
+  explicit partition-order contract. Canonical map key iteration order is valid
+  lexicographic order and is never itself an error. Missing/extra roles or a
+  wrong explicit `partition_order` fail.
+- Retained source `bb6c47c...` produced `study_v3:manifest_identity` after one
+  manifest/development read and before candidate scoring. The result target is
+  absent for that source, same-source retry is forbidden, and the failure must
+  not be converted into a mechanics gate failure.
+- A valid evaluation with a false gate is not a `study_v3:*` execution error.
+  Corrected source `85de618...` has a canonical complete result with
+  `combined_safe_fit=false`; the artifact remains valid, CLI/publication
+  mechanics succeeded, and selection is blocked.
+- The false gate cannot be normalized to `metric`, `hard_invariant`, or
+  `result_schema`. Exact L11 hard metrics are all 1; context fit is 61/92 due to
+  the frozen fragment/support construct conflict. Preserve the named false gate
+  and complete aggregate result.
+- Result/failure diagnostics remain aggregate-only. Never emit case text,
+  tokens, profile markers, echoes, paths, errno, exception text, URLs, prompts,
+  identifiers, random states, or bootstrap sample indices.
+- Fixed development artifact mismatch or replay failure is retained as evidence
+  inconsistency. Do not delete, overwrite, regenerate, or republish the current
+  result. Any revised context applicability requires a new versioned protocol,
+  evaluator source, result identity, and completion audit.
+
 ## OCR contract
 
 - `OpenAICompatibleVisionProvider` is the canonical external OCR adapter.

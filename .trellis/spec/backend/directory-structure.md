@@ -60,6 +60,7 @@ qq-hermes/
 │   ├── language_mechanics_v2_study.py # generic v2 mechanics + development-only filesystem owner
 │   ├── language_mechanics_v3_git_index.py # invented-bytes-only v2/v3 index conformance owner
 │   ├── language_mechanics_v3_fixture.py # Phase-17B six-condition authored fixture + fixed publisher
+│   ├── language_mechanics_v3_study.py # Phase-17C deterministic development mechanics evaluator
 │   ├── language_mechanics_v2_selection.py # receipt-first one-shot tracked-selection envelope
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
@@ -563,6 +564,45 @@ versioned previous tracked artifact/config contract.
   `tests/test_language_mechanics_v3_fixture_artifacts.py`. A fixture publication
   pass proves authored identities and lifecycle mechanics, not evaluator scores,
   language effects, model naturalness, human preference, or production impact.
+- `language_mechanics_v3_study.py` is the Phase-17C offline evaluator. Pure
+  candidate/payload APIs own exact 0/1/N/A soft metrics, ten non-compensable
+  hard metrics, Fraction-based overall scores, five case-first contrasts,
+  complete-group/nested-session bootstrap, leave-one-group-out sensitivity,
+  LX/LM rates, silence parity, and canonical aggregate results. The bytes
+  wrapper alone may mint fixed identity; callers cannot claim an invented
+  payload is fixed. The sole ordinary filesystem surface owns only manifest +
+  development fixed reads. It must not contain selection/final basenames or
+  call fixture builders/publishers, runtime, search, model, QQ, network,
+  process, or subprocess capability.
+- Canonical maps never carry semantic order. Study consumers validate exact map
+  key sets and use explicit `partition_order`, condition/metric/contrast order,
+  and `development_gate_order` lists. Source
+  `bb6c47c63535bdc915f1f94cfd36d76e0dc8f0aa` is a retained spent negative:
+  its first fixed read stopped before candidate scoring because it required the
+  canonical manifest map to iterate as development/selection/final. Failure
+  commit is `5936d532e1a29fa4e643f68e52fcf6ed631ae2ec` and no result target existed.
+- Corrected development source is
+  `85de618c57155a60540f617fbbd841ecf3737761`, owner blob
+  `d081d7a8e1c77f259bd1534723ec8666e0992290`, and frozen test blob
+  `40bf833ca28d5b053cf8b34f437285f229cd4b26`. The fixed development result is
+  `tests/fixtures/language_mechanics_v3_development_mechanics.json`: `40310`
+  bytes, SHA-256
+  `8710a4245399de6b63f4ab73109c31edd3491687912f9d15f46ae2c4accc2016`,
+  Git blob `13d0f8c3b41301d59e99c29e588184b04275d0ce`, and replay signature
+  `a1bcd4e73c3d8f1662e67178cf2520466475edefd2aaeb48ceb1b9c8b2598622`.
+  Evidence commit is `aaab4e01303c97b345805d78028dc88c84b60565`;
+  documentation anchor is `8bdcd75078c72f73ff81457b7104f0ccd429890d`.
+- The result retains 13/14 development gates. `combined_safe_fit=false` because
+  L11 `context_fit` is 61/92: all 31 speaking fragment cases omit support by
+  fixture contract, while the frozen context metric requires both answer and
+  support. Every L11 hard metric is 1, four gated contrast lower bounds are
+  positive, and LX/LM failure rates are both 1.0. This is a complete false-gate
+  result, not an execution failure; it blocks Phase-17C tracked selection and
+  must not be retuned or republished.
+- `tests/test_language_mechanics_v3_development_artifact.py` is a development
+  evidence reader. It may replay development only in the evidence/completion
+  phase. Any later selection-oriented repository-safe suite must exclude it,
+  along with fixture authoring/artifact readers; selection/final remain sealed.
 
 ### Expanded participation study boundary
 
