@@ -92,8 +92,10 @@ aggregate privacy 和负结果保留。
   Git identity self-reference；Phase-17B5 已在任何 fixed attempt 前冻结外部 source-label binding 修正，
   当前 source-freeze/publication authorization 暂停直至修正实现与锚定；
 - corrected owner 已在工作树实现 external exact source-label round-trip，并新增 uppercase/subclass/invalid
-  rejection；33 项 focused tests 与 2322/8 repository-safe regression 通过，但 corrected implementation
-  commit 尚未形成；
+  rejection；33 项 focused tests 与 2322/8 repository-safe regression 通过；corrected implementation commit
+  为 `5fc4f8b88fba0163c052c67b089b86a9467c8e63`，owner blob 为
+  `7a3f590982aeafdfaf34ad53c3068b08358fc8cb`，test blob 为
+  `e8a59c2843c989ac3869a164bea0c431c2e7d1ad`；
 - fixed fixture publication、evaluator、selection 和 final 仍未获授权；
 - 当前阶段没有形成任何新的语言质量、真人偏好、模型生成、运行时或生产效果结论。
 
@@ -130,6 +132,8 @@ aggregate privacy 和负结果保留。
 | V3 fixture owner implementation commit | `119b4adbfa2f0d1b60c217c51318edebc59b55d8` | 固定完整 owner、focused test、实施与独立检查记录 |
 | V3 fixture owner Git blob | `2ad79b5f79ef8795ac96fcc098500198d5926325` | 精确绑定 owner implementation bytes |
 | V3 fixture focused test Git blob | `65e143ef6de9ee7f9ce5e9a66ff07567d534abb8` | 精确绑定 32 项 focused/independent-path checks |
+| Corrected source-binding implementation commit | `5fc4f8b88fba0163c052c67b089b86a9467c8e63` | 移除 source-freeze self-reference，保持 fixture construct 不变 |
+| Corrected owner/test blobs | owner `7a3f590982aeafdfaf34ad53c3068b08358fc8cb`；test `e8a59c2843c989ac3869a164bea0c431c2e7d1ad` | 绑定 33 项 corrected focused checks |
 | V3 fixed fixture / selection / final | 尚未发布或授权 | 不得从当前协议或工作树实现推断语言效果 |
 
 这张表应作为后续论文 artifact appendix、复现说明和审稿答辩的起始 ledger。后续每次新增 evidence

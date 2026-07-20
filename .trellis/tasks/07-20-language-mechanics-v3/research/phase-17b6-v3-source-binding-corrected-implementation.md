@@ -18,7 +18,9 @@ source-binding correction documentation anchor
   d9a6fcf8abec8f43027f3446087cdae06aaf530e
 ```
 
-当前 corrected source/test 尚未形成 distinct commit，因此 fixed publication 仍未授权。
+Corrected source/test 已形成 distinct commit
+`5fc4f8b88fba0163c052c67b089b86a9467c8e63`，其 documentation anchor 由 Phase-17B8 backfill。Fixed
+publication 仍未授权。
 
 ## Implemented changes
 
@@ -187,8 +189,8 @@ fixed publication 已完成或 language effect 成立。
 
 ```text
 corrected_owner_tests_complete_in_worktree = true
-corrected_implementation_committed = false
-corrected_implementation_documentation_anchored = false
+corrected_implementation_committed = true
+corrected_implementation_documentation_anchored = true
 constants_only_provenance_freeze_authorized = false
 fixed_publication_authorized = false
 evaluator_authorized = false
@@ -198,12 +200,27 @@ final_authorized = false
 
 ## Next order
 
-1. 完成 focused/repository-safe/static verification；
-2. distinct corrected implementation commit；
-3. documentation-only corrected implementation anchor；
-4. constants-only provenance freeze，只回填四个 prior identities；
-5. external exact source comparison；
-6. 唯一 fixed publication attempt。
+1. documentation-only corrected implementation anchor；
+2. constants-only provenance freeze，只回填四个 prior identities；
+3. external exact source comparison；
+4. 唯一 fixed publication attempt。
+
+## Corrected implementation identities
+
+```text
+corrected implementation commit
+  5fc4f8b88fba0163c052c67b089b86a9467c8e63
+corrected owner Git blob
+  7a3f590982aeafdfaf34ad53c3068b08358fc8cb
+corrected focused-test Git blob
+  e8a59c2843c989ac3869a164bea0c431c2e7d1ad
+corrected implementation record pre-anchor blob
+  8c096573c5da9336a4aa75b6d007be9f5fbd3a79
+corrected check record Git blob
+  a19973351f0e5b2781bb80c2eb5a6e69bf5da1d9
+corrected documentation anchor
+  this documentation-only commit; full identity pinned by provenance-freeze record
+```
 
 ## Rollback
 
