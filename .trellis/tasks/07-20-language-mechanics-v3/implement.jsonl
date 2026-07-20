@@ -1,0 +1,11 @@
+{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `python3 .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
+{"file": ".trellis/spec/backend/index.md", "reason": "Backend pre-development checklist and offline research ownership"}
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Canonical, fixture, study, spent-selection and future owner boundaries"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Exact index-extension, receipt-first, retained-evidence and hostile-test contracts"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Content-free fail-closed error taxonomy"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/prd.md", "reason": "Authoritative v3 scope, exact TREE decision, sequencing and acceptance criteria"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/git-index-extension-compatibility.md", "reason": "Official Git framing research and chosen v2/v3 TREE allowlist"}
+{"file": ".trellis/tasks/archive/2026-07/07-20-language-mechanics-v2/research/phase-16b-canonical-owner-and-conformance-implementation.md", "reason": "Reusable canonical owner/blob/conformance boundary"}
+{"file": ".trellis/tasks/archive/2026-07/07-20-language-mechanics-v2/research/phase-16e-tracked-selection-execution-failure.md", "reason": "Retained source_index failure and permanent no-retry evidence"}
+{"file": ".trellis/tasks/archive/2026-07/07-20-language-mechanics-v2/research/phase-16f-language-mechanics-v2-completion-audit.md", "reason": "Next authorized versioned question and lifecycle/substantive distinction"}
+{"file": "docs/calibrated-group-chat-participation-research-protocol.md", "reason": "Language mechanics remains downstream of fixed participation and social action"}

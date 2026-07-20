@@ -1,0 +1,11 @@
+{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `python3 .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
+{"file": ".trellis/spec/backend/index.md", "reason": "Audit backend checklist and offline scope"}
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Verify unique owners, spent Phase-16 boundary and no runtime coupling"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Verify extension framing, hostile vectors, exact-once and evidence retention"}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Verify fixed content-free failure mapping"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/prd.md", "reason": "Audit every v3 requirement, gate and completion condition"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/git-index-extension-compatibility.md", "reason": "Verify implementation matches official framing and exact TREE decision"}
+{"file": ".trellis/tasks/archive/2026-07/07-20-language-mechanics-v2/research/phase-16b-canonical-owner-and-conformance-implementation.md", "reason": "Verify canonical reuse remains exact and no duplicate policy appears"}
+{"file": ".trellis/tasks/archive/2026-07/07-20-language-mechanics-v2/research/phase-16e-tracked-selection-execution-failure.md", "reason": "Ensure no Phase-16 retry or artifact mutation"}
+{"file": ".trellis/tasks/archive/2026-07/07-20-language-mechanics-v2/research/phase-16f-language-mechanics-v2-completion-audit.md", "reason": "Check v3 is a new evidence chain and preserves prior limitations"}
+{"file": "docs/calibrated-group-chat-participation-research-protocol.md", "reason": "Verify fixed-decision topology and claim boundaries"}
