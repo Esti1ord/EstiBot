@@ -549,6 +549,14 @@ evidence chain 的只读输入。若发现 fixture construct defect，不得静�
 
 ## 提交锚点
 
-Phase-16C implementation/freeze commit：待主 agent 独立提交后回填。
+Phase-16C implementation/freeze commit：
+`17f08e161ccdd51fb9064fb191292c4dd2c189d4`。
 
-Phase-16C research record pre-anchor blob：待主 agent 独立提交后回填。
+该 freeze commit 中的实现与记录 Git blobs：
+
+- fixture owner：`232211a09802fdbac353b4c8d184bd9534224a35`；
+- fixture tests：`2f5da204cec142f1c6c7acf0d5f3ab50b5dd2e0e`；
+- research record pre-anchor：`9cb2d3b3f04aeecfdd92ed5d74a6eacd4ddea64b`。
+
+四份 artifact Git blob 与本记录冻结表精确相同。后续 documentation-anchor 只回填本节，不改变
+fixture owner、tests 或任何 artifact bytes。保留 pre-anchor record blob 是为避免文档自引用固定点。
