@@ -58,6 +58,7 @@ qq-hermes/
 │   ├── language_mechanics_v2_conformance.py # pre-fixture owner-role conformance vectors
 │   ├── language_mechanics_v2_fixture.py # Phase-16C authored benchmark freeze
 │   ├── language_mechanics_v2_study.py # generic v2 mechanics + development-only filesystem owner
+│   ├── language_mechanics_v2_selection.py # receipt-first one-shot tracked-selection envelope
 │   ├── persona_service.py              # private atomic stable persona controls
 │   ├── style_preview.py                # no-side-effect synthetic composition
 │   ├── style_learning/
@@ -474,6 +475,21 @@ versioned previous tracked artifact/config contract.
   canonical conformance, manifest, and development. Ordinary source/tests must
   not construct, stat, open, read, hash, decode, or name the sealed selection or
   final fixture. Later tracked owners supply already-authorized in-memory payloads.
+- `language_mechanics_v2_selection.py` is the Phase-16E source-bound capability
+  owner. It delegates all mechanics and canonical policy, publishes a durable
+  `0600` receipt before any selection index/path/filesystem/hash/decode action,
+  permits one logical selection read, and owns the development-selection
+  symmetry comparison, fourteen advancement gates, outer result, and private
+  result/failure publication. Its retained source
+  `5a6f7e31f2c9257db8546f62dd0a2801a5a89516` entered exactly once and failed at
+  `source_index` before selection access because the frozen v2/v3 parser rejected
+  a valid post-entry `TREE` extension. Receipt and content-free failure are
+  permanent evidence; result is absent, all selection/final operations are zero,
+  no mechanics gate ran, no Phase-16 final protocol/owner was authorized or
+  created, and Phase-16E may never retry. Any corrected index policy requires a
+  new version, protocol, fixtures/evidence chain, and a frozen signature policy
+  covering extension framing, length bounds, multiplicity/order, payload
+  handling, and invented hostile extension tests before authorization.
 
 ### Expanded participation study boundary
 

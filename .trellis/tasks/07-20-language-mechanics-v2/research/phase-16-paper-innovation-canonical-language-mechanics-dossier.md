@@ -9,7 +9,8 @@
 隔离、统一 canonical owner、一次性 tracked evaluation 和负结果保留，建立一条可复核的群聊
 语言实现证据链。
 
-本文不是 Phase-16 的最终结果报告，也不替代 Phase-16A～Phase-16D 的协议与实施记录。它只
+本文不是 Phase-16 的最终结果报告，也不替代 Phase-16A～Phase-16F 的协议、实施、失败证据与
+completion audit。它只
 总结当前方法、证据、特点、局限和未来论文写作边界。由于尚未完成系统文献检索、模型生成实验、
 真人盲评、跨群验证或在线实验，本文只能使用“候选创新”“方法组合”“研究设计特点”等措辞，
 不能声称首次提出、达到 SOTA、证明真人更喜欢，或证明生产群聊效果已经提高。
@@ -46,7 +47,47 @@
 - 20/20 silence candidates 保持沉默，LM 的 44 个 speak candidates 全部触发 echo failure；
 - development result 只说明 authored candidates 与 authored mechanical evaluator 的确定性兼容，
   不构成人类偏好、模型生成、运行时或生产改进证据；
-- selection 和 final 仍处于封存边界，尚未产生 tracked selection/final 结论。
+- Phase-16E selection protocol、locked wrapper 和 constants-only source-freeze 已分别由提交
+  `b9640dbea1289a732713a7d16557c011a518fdb7`、
+  `d52b6f0b857a19a5ea73ee7d0e3d33c3b6d57642` 和
+  `5a6f7e31f2c9257db8546f62dd0a2801a5a89516` 冻结；
+- unique tracked selection attempt 在 durable receipt 后以 `selection:source_index`、exit `2`
+  失败；selection result 不存在，receipt/failure exact evidence 已由提交
+  `91bb638c8c87fd3253a1bed22eb9e6781e7a87b0` 保留；
+- failure evidence record 已由 documentation anchor
+  `914c3fc3d7ac67504af54641a443f2b2765e2d1b` 固定；
+- selection/final 的所有 path/stat/open/read/hash/decode counts 均为 0，十四项 mechanics gates
+  均未执行；selection mechanics 和 final 仍无结论，final 未获授权且禁止 Phase-16 重试。
+
+## 2026-07-20 Phase-16E retained negative result and evidence maturity revision
+
+Phase-16E 没有产生 selection mechanics result。唯一 source-bound attempt 使用 source
+`5a6f7e31f2c9257db8546f62dd0a2801a5a89516`，先持久化 `0600` durable receipt，再在 Git index
+阶段以固定 `selection:source_index` 失败。Receipt 为 2216 bytes，SHA-256 为
+`d6f0497ae53232c50e40f47c42c5f4fbb14790964997169c227a4e01b6bf02a8`；failure 为
+2741 bytes，SHA-256 为
+`a5193bdb5298ff963e64234f3226d83613602ed14bb023a996f6242d68bfd35d`。Attempt/execution count
+均为 1，result 不存在。
+
+只读诊断表明 repository index 是 checksum-valid Git v2，包含 953 entries；entries 在 byte
+`124652` 结束，checksum payload limit 为 `133862`，其间 9210 bytes 以 `TREE` cache-tree extension
+开头。冻结 parser 要求 `offset == limit`，因此把任何 post-entry extension 映射为
+`selection:source_index`。Invented temporary-index regression 已复现该行为；诊断没有读取 selection
+或 final fixture。
+
+该结果必须分类为 trustworthy exact-once execution failure，而不是 mechanics gate failure：
+
+- receipt-first、private no-replace publication、content-free failure 和 no-retry 纪律成立；
+- canonical/manifest/development pre-entry evidence 已完成；
+- selection locator、filesystem、hash、decode 与 evaluator calls 全为 0；
+- final operations 全为 0，final protocol/owner 未获授权；
+- concise/style/hard invariant/LM/silence/symmetry 等十四 selection gates 均未计算，不能写成 false；
+- Phase-16 authored-final 主假设未达成。
+
+因此证据成熟度不能从 E3 Development 升级为 E4 Selection mechanics。更准确的状态是
+`E3 + retained E4 execution-failure provenance`：我们拥有可信的 exact-once 失败证据，但没有
+selection effect estimate、gate result 或 final evidence。该基础设施证据可以支持“失败没有被隐藏或
+重跑”，不能支持“selection mechanics 通过/失败”或任何语言质量结论。
 
 ## 一句话创新概括
 
@@ -586,8 +627,8 @@ difficulty schedule、访问能力、source commit 和 tracked attempt。
 | E1 Canonical | 唯一 owner 与 hostile conformance | 已完成 | 可主张字节合同一致性 |
 | E2 Fixture | 全新分区、身份与 schedule 冻结 | 已完成 | 可主张 synthetic benchmark 结构 |
 | E3 Development | evaluator 与 development probe | 已提交冻结 | 仅 authored mechanical compatibility |
-| E4 Selection | 唯一 tracked selection | 未执行 | 通过后可主张预注册 selection mechanics |
-| E5 Final | 唯一 untouched final | 未执行 | 全 gate 通过后可主张 authored final mechanics |
+| E4 Selection | 唯一 tracked selection | exact-once `source_index` failure retained；无 mechanics result | 仅可主张可信 execution provenance、receipt-first 和 no-retry；不可主张 selection mechanics |
+| E5 Final | 唯一 untouched final | 未授权；Phase-16 永久停止 | 无 final mechanics 主张 |
 | E6 Model | 模型生成 invented benchmark | 未开始 | 可主张生成系统机械能力 |
 | E7 Human | 伦理批准的盲评 | 未开始 | 可讨论人类感知与偏好 |
 | E8 Cross-group | 未见群、跨模型、shadow | 未开始 | 可讨论有限外部泛化 |
@@ -596,6 +637,10 @@ difficulty schedule、访问能力、source commit 和 tracked attempt。
 这个阶梯应直接用于论文措辞管理：低层证据不能跨级支撑高层结论。
 
 ## 十三、可能的结果叙事
+
+本节保留的是论文设计阶段的分支解释模板，不是多个已经发生的 Phase-16 结果。Phase-16 的实际
+分支只有 13.7：selection 在 mechanics 前发生 retained execution failure，13.1～13.6 均未被
+selection/final evidence 观察。
 
 ### 13.1 Selection/final 全部通过
 
@@ -632,7 +677,8 @@ semantic mimicry、身份线索和非逐字复刻的负对照。
 ### 13.7 Canonical 或 execution failure
 
 必须与 mechanics gate failure 分开。前者说明研究证据未被合法执行，不能把未计算的 gate 写成
-false，也不能把 execution failure 描述为语言方法失败。
+false，也不能把 execution failure 描述为语言方法失败。Phase-16E 的 `selection:source_index`
+保留失败属于这一分支，且没有 selection/final mechanics 结论。
 
 ## 十四、有效性威胁
 
@@ -704,7 +750,7 @@ false，也不能把 execution failure 描述为语言方法失败。
 
 ## 十六、后续研究路线
 
-### 16.1 完成 Phase-16 authored evidence chain
+### 16.1 Phase-16 authored evidence chain 的负结果收口
 
 1. 独立提交 Phase-16D evaluator、tests 和 research record；
 2. 回填 source/test/record blob anchors；
@@ -715,9 +761,17 @@ false，也不能把 execution failure 描述为语言方法失败。
 7. 执行唯一 untouched final 并保留 result/failure；
 8. 完成 Phase-16 completion audit。
 
+该路线已在第 5 步形成 retained execution failure：receipt 后 Git v2 `TREE` extension 被冻结 parser
+拒绝，selection 未访问、gates 未执行。按照预注册 no-retry 和“selection pass 才允许 final”门禁，
+Phase-16 在此完成负结果生命周期；第 6～7 步不再属于 Phase-16 可授权动作。
+
 ### 16.2 模型生成 invented benchmark
 
-authored mechanics 通过后，下一阶段应让真实模型在完全虚构、无私有数据的 Reply Brief 上生成
+Phase-16 没有满足 authored selection/final pass 前提，因此不能从本 evidence chain 直接进入模型
+benchmark。当前下一项可授权研究问题只能是新的 language-mechanics version/evidence chain，先在
+authorization 前预注册并用 invented indexes 验证 Git index extension compatibility；它不是
+Phase-16 retry。只有新的 authored selection/final evidence 合法通过后，才可让真实模型在完全虚构、
+无私有数据的 Reply Brief 上生成
 候选。至少比较：
 
 - prompt-only baseline；
@@ -792,7 +846,8 @@ authored mechanics 通过后，下一阶段应让真实模型在完全虚构、�
 - “可自动学习任意群风格且无风险”；
 - “完全消除模仿和隐私问题”；
 - “在真实群聊中优于所有基线”；
-- “selection/final 已通过”（在实际 tracked evidence 产生前）；
+- “selection/final 已通过”（当前 retained evidence 明确是 selection pre-mechanics execution
+  failure，且 final 未授权）；
 - “complete-group 区间证明跨群泛化”；
 - “canonical compatibility 证明了语言质量”。
 
@@ -826,8 +881,9 @@ HCI/CSCW 方向：
 > 群风格，并加入过度模仿负对照和不可补偿硬不变量。为降低留出泄漏和结果导向重跑，我们使用
 > 统一 canonical owner、实质不同的三分区 benchmark、群/session 聚类重采样和 exact-once tracked
 > evaluation。当前 development 结果仅在 authored synthetic mechanics 层表明两个主因子按预期
-> 工作，L11 保持全部硬边界并优于过度 echo；selection、final、模型生成和真人证据仍待后续独立
-> 验证。
+> 工作，L11 保持全部硬边界并优于过度 echo；唯一 selection attempt 在读取 selection 前因冻结的
+> Git-index extension 兼容边界失败并被 exact-once 保留，因而没有 selection/final mechanics 证据，
+> 模型生成和真人证据也仍未开始。
 
 ## 二十、建议论文图表
 
@@ -846,8 +902,9 @@ Protocol → Canonical → Fixture → Development → Selection → Final → M
 
 ### Figure 4：三分区隔离与访问边界
 
-展示 development ordinary loader、tracked selection owner、receipt-first final owner 以及禁止的
-future pre-probe。
+展示 development ordinary loader、tracked selection owner、实际停在 index compatibility 的
+exact-once failure，以及原设计中存在但从未获 Phase-16 授权或实现的 receipt-first final boundary；
+同时标出禁止的 future pre-probe。
 
 ### Figure 5：软指标与硬不变量
 
@@ -910,7 +967,12 @@ authoring/evaluator 时间隔离、sealed partitions、negative controls 和 ret
 - `.trellis/tasks/07-20-language-mechanics-v2/research/phase-16a-canonical-contract-and-study-protocol.md`；
 - `.trellis/tasks/07-20-language-mechanics-v2/research/phase-16b-canonical-owner-and-conformance-implementation.md`；
 - `.trellis/tasks/07-20-language-mechanics-v2/research/phase-16c-v2-benchmark-freeze.md`；
-- `.trellis/tasks/07-20-language-mechanics-v2/research/phase-16d-development-evaluator-and-probe.md`。
+- `.trellis/tasks/07-20-language-mechanics-v2/research/phase-16d-development-evaluator-and-probe.md`；
+- `.trellis/tasks/07-20-language-mechanics-v2/research/phase-16e-tracked-selection-protocol.md`；
+- `.trellis/tasks/07-20-language-mechanics-v2/research/phase-16e-tracked-selection-wrapper-implementation.md`；
+- `.trellis/tasks/07-20-language-mechanics-v2/research/phase-16e-tracked-selection-source-freeze.md`；
+- `.trellis/tasks/07-20-language-mechanics-v2/research/phase-16e-tracked-selection-execution-failure.md`；
+- `.trellis/tasks/07-20-language-mechanics-v2/research/phase-16f-language-mechanics-v2-completion-audit.md`。
 
 核心实现：
 
@@ -918,9 +980,21 @@ authoring/evaluator 时间隔离、sealed partitions、negative controls 和 ret
 - `qq_hermes_bridge/language_mechanics_v2_conformance.py`；
 - `qq_hermes_bridge/language_mechanics_v2_fixture.py`；
 - `qq_hermes_bridge/language_mechanics_v2_study.py`；
+- `qq_hermes_bridge/language_mechanics_v2_selection.py`；
 - `tests/test_language_mechanics_v2_canonical.py`；
 - `tests/test_language_mechanics_v2_fixture.py`；
-- `tests/test_language_mechanics_v2_study.py`。
+- `tests/test_language_mechanics_v2_study.py`；
+- `tests/test_language_mechanics_v2_selection.py`；
+- `tests/test_language_mechanics_v2_selection_failure_result.py`。
+
+Phase-16E retained aggregate evidence identities：
+
+- unique source-freeze/execution commit：`5a6f7e31f2c9257db8546f62dd0a2801a5a89516`；
+- failure-evidence commit：`91bb638c8c87fd3253a1bed22eb9e6781e7a87b0`；
+- failure-record documentation anchor：`914c3fc3d7ac67504af54641a443f2b2765e2d1b`；
+- receipt Git blob：`fb21971073e0610075fa7b13c596aa964033b94d`；
+- failure Git blob：`d99e4dd29994d23b0c3f7def020a00aaff0d8089`；
+- read-only regression Git blob：`6baaf47f262f7eca10815f4ddf73aa60f4ad1adb`。
 
 冻结 artifact Git blobs：
 
@@ -963,5 +1037,7 @@ authoring/evaluator 时间隔离、sealed partitions、negative controls 和 ret
 > 群聊 Agent 不应通过无约束模仿来获得“像朋友”的感觉；更可靠的路线是先获得发言资格并固定
 > 社会与事实责任，再以可归因、可拒绝、可复核的方式优化语言实现。
 
-在当前证据层级，最准确的定位仍是：**一套已经完成 protocol、canonical、benchmark 和
-development mechanics 验证，正在等待 sealed selection/final 的候选研究创新框架。**
+在当前证据层级，最准确的定位是：**一套已经完成 protocol、canonical、benchmark 和 development
+mechanics 验证，并以可信 exact-once `source_index` failure 结束 Phase-16 生命周期的候选研究创新
+框架；它没有 selection mechanics result，final 未授权，substantive authored-final hypothesis
+未达成。**

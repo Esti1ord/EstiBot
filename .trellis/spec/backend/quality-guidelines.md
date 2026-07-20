@@ -1669,6 +1669,186 @@ result = evaluate_partition(
 The tracked owner owns authorization and bytes. The study owner owns mechanics;
 neither may silently acquire the other's capability.
 
+## Scenario: Phase-16 tracked selection, exact-once receipt, and retained execution failure
+
+### 1. Scope / Trigger
+
+- Trigger: adding or changing a source-bound selection/final wrapper, Git
+  provenance/index parsing, durable research receipts, no-replace evidence
+  publication, read-only retained-result regression, or advancement gates.
+- Why: future-partition access is irreversible once a durable receipt exists.
+  Execution compatibility failures must remain distinct from mechanics-gate
+  failures, and a failed one-shot owner cannot be repaired and rerun in place.
+
+### 2. Signatures
+
+```python
+compose_tracked_selection(
+    source_commit: str,
+    development_result: Mapping[str, object],
+    selection_result: Mapping[str, object],
+    *,
+    expected_development_bytes: bytes | None = None,
+    expected_selection_bytes: bytes | None = None,
+) -> LanguageMechanicsV2TrackedSelectionRun
+validate_outer_result(
+    payload: object,
+    *,
+    expected_canonical_bytes: object | None = None,
+    expected_development_bytes: object | None = None,
+) -> dict[str, object]
+run_tracked_selection(source_commit: str) -> LanguageMechanicsV2TrackedSelectionRun
+main(argv: Sequence[str] | None = None) -> int
+```
+
+The only CLI shape is:
+
+```text
+--execute --source-commit <40-lowercase-hex>
+```
+
+There is no output, partition, final, seed, threshold, retry, force, or path
+override.
+
+### 3. Contracts
+
+- Freeze protocol, canonical, fixture, evaluator, wrapper implementation, and
+  documentation anchors before authorization. The source-freeze may change only
+  the reviewed implementation-commit constant and authorization boolean.
+- Before receipt, validate source/ancestor/pre-receipt working-tree scope,
+  canonical conformance, manifest, development, and output absence. Do not
+  construct or inspect selection/final paths or index entries.
+- Publish one canonical private receipt before the first Git-index selection
+  lookup or selection locator construction. Receipt existence permanently blocks
+  another attempt, including after execution or publication failure.
+- After receipt, permit one logical selection access: one path construction, four
+  identity stats, one no-follow open, three bounded data reads plus one EOF read,
+  one in-memory SHA/Git-blob pass, and one canonical decode. Reuse the same bytes
+  for schema, isolation, and two deterministic evaluator calls.
+- All fourteen named gates are computed only after successful selection load and
+  two byte-identical nested evaluations. Interaction remains report-only.
+- A normal false gate publishes a complete aggregate result and exits one. A
+  receipt-after execution error publishes a content-free failure and exits two;
+  unexecuted gates must be absent, never synthesized as false.
+- Receipt/result/failure use same-directory `0600`, single-write, fsync,
+  hard-link no-replace publication and inode-bound cleanup. Existing or racing
+  targets are never overwritten.
+- Post-run regression reads only retained aggregate artifacts. It must pin
+  literal schemas, signature domains, permissions, anchors, counts, claims, and
+  result presence/absence, plus exact artifact byte identity through literal
+  size/SHA-256 and canonical replay. Do not derive expected evidence from
+  mutable wrapper helpers.
+- The retained Phase-16E attempt is source
+  `5a6f7e31f2c9257db8546f62dd0a2801a5a89516`: receipt SHA-256
+  `d6f0497ae53232c50e40f47c42c5f4fbb14790964997169c227a4e01b6bf02a8`,
+  failure SHA-256
+  `a5193bdb5298ff963e64234f3226d83613602ed14bb023a996f6242d68bfd35d`,
+  stage `source_index`, result absent, selection/final operations zero. No
+  mechanics result or final authorization exists.
+- Git index compatibility is part of the preregistered source contract. A future
+  version that accepts extensions must freeze an exact signature policy with
+  per-signature multiplicity, ordering, payload-validation/ignore semantics, and
+  maximum lengths. It must require a complete eight-byte extension header,
+  parse each big-endian declared length without overflow, prove the payload fits
+  before the checksum boundary, consume exactly that payload, and finish exactly
+  at the boundary. Reject malformed, duplicate/disallowed-order, oversized, or
+  unknown extensions. Test invented no-extension/allowed/multiple/duplicate/
+  disallowed-order/unknown/truncated-header/truncated-payload/overflow cases
+  before source-freeze.
+
+### 4. Validation & Error Matrix
+
+| Condition | Required outcome |
+|---|---|
+| Authorization false, zero anchor, wrong/non-HEAD source, or missing ancestor | Fixed pre-receipt failure; no receipt or research-input access |
+| Related pre-receipt file differs from HEAD/frozen blob | Fixed source failure; no receipt |
+| Any fixed artifact already exists or parent is unsafe | Fixed output failure; no receipt |
+| Receipt publication fails | Fixed failure; selection/final operations zero |
+| Git index checksum/version/stage/mode/entry contract fails after receipt | Retained `source_index` failure; no selection path construction/read |
+| Valid entries are followed by an unregistered extension | Retained `source_index`; never ignore trailing bytes silently |
+| Selection short read, race, hash, canonical, schema, or isolation fails | Retained stage-specific failure; no retry |
+| Two in-memory evaluator calls differ | Retained `nested_evaluation`; no result |
+| A mechanics gate is false after valid evaluation | Complete result with named false gate; CLI exit one |
+| Result publication fails after receipt | Retain receipt and content-free failure where possible; never retry |
+| Failure artifact contains condition metrics, contrasts, intervals, gates, pass, or evaluator output | Regression failure; mechanics was not executed |
+| Final path/stat/open/read/hash/decode is nonzero | Gate failure or execution-contract failure; final remains unauthorized |
+
+### 5. Good / Base / Bad Cases
+
+- Good: an invented index parser accepts no-extension and explicitly allowlisted
+  length-framed extensions, enforces frozen multiplicity/order/payload policy,
+  rejects duplicate/disallowed-order/unknown/truncated/oversized/overflow input,
+  and is frozen before any receipt can exist.
+- Base: the tracked owner publishes a receipt, reads one authorized selection
+  payload once, evaluates it twice in memory, and retains either the complete
+  fourteen-gate result or one content-free execution failure.
+- Bad: inspect the selection index before receipt, silently skip every index
+  extension, fix a post-receipt parser and rerun, delete a negative artifact, map
+  unexecuted gates to false, or let a retained regression import expected counts
+  from the mutable wrapper.
+
+### 6. Tests Required
+
+- Implementation phase: authorization false/zero anchor; default/help/import
+  inert; exact CLI; ancestor/source/index/blob hostile cases; receipt ordering;
+  one logical read/four bounded reads; byte reuse; two evaluator calls; exact
+  gates/symmetry/LM denominator; private writer race/alias/short-write; aggregate
+  privacy; sealed-final lexical denial; fixed artifacts absent.
+- Source-freeze phase: exact two-constant diff, source-freeze-aware focused suite,
+  compile/docs/Trellis/diff, fixed-artifact absence, no tracked command.
+- Evidence phase: exact receipt/failure byte identity through literal
+  size/SHA-256 plus canonical replay, literal signature/schema/domain/mode/link,
+  source/anchors/counts/claims, result absence, no mechanics fields,
+  synchronized re-sign rejection, forbidden owner guards, and invented
+  index-extension reproduction.
+- Repository-safe runs must exclude both future-partition fixture regressions.
+  After source-freeze, the three obsolete implementation-lock assertions are
+  explicitly deselected rather than rewritten after the one-shot source change.
+- Never rerun the Phase-16E tracked command in tests or diagnostics.
+
+### 7. Wrong vs Correct
+
+Wrong:
+
+```python
+entries = parse_entries(index_bytes)
+# Ignore anything after the last entry.
+return entries
+```
+
+Correct for a new preregistered version:
+
+```python
+entries, offset = parse_entries(index_bytes)
+seen = {}
+last_order_rank = -1
+while offset < checksum_boundary:
+    require(checksum_boundary - offset >= 8)
+    signature = index_bytes[offset:offset + 4]
+    declared_size = parse_u32_be(index_bytes[offset + 4:offset + 8])
+    offset += 8
+    require(signature in FROZEN_EXTENSION_POLICY)
+    policy = FROZEN_EXTENSION_POLICY[signature]
+    require(seen.get(signature, 0) < policy.max_occurrences)
+    require(policy.order_rank >= last_order_rank)
+    require(declared_size <= policy.max_payload_bytes)
+    require(declared_size <= checksum_boundary - offset)
+    payload = index_bytes[offset:offset + declared_size]
+    policy.validate_or_structurally_ignore(payload)
+    offset += declared_size
+    seen[signature] = seen.get(signature, 0) + 1
+    last_order_rank = policy.order_rank
+require(offset == checksum_boundary)
+```
+
+The policy must state whether an allowlisted payload is semantically parsed or
+ignored only after framing validation; structural acceptance must never consume
+its metadata as research input. Optional/mandatory Git naming conventions do
+not replace the frozen allowlist.
+
+The corrected policy belongs to a new evidence chain. It cannot reopen the
+retained Phase-16E receipt.
+
 ## Strict offline evaluator
 
 - `qq_hermes_bridge/search_eval.py` schema v2 is required.
