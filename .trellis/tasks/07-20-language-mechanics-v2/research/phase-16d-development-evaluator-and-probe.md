@@ -593,10 +593,11 @@ Phase-16E may write a standalone tracked-selection protocol only after:
 
 ## Commit anchors
 
-Implementation commit: pending main-agent commit.
+Implementation commit: `f80cfc4f3e0535311bf837c20158301dc5c6f72e`.
 
-Study owner Git blob: pending implementation freeze.
+Study owner Git blob: `f712ea6e00ef9c6a357769cdc4030e1762506d67`.
 
-Study tests Git blob: pending implementation freeze.
+Study tests Git blob: `8b03017d1b3b57cf2f2478657307ca40abac24c4`.
 
-Research-record pre-anchor Git blob: pending implementation freeze.
+Research-record pre-anchor Git blob:
+`2625468a882ce8a3e79bd50a1a820f1b984f63fd`.
