@@ -12,9 +12,12 @@ owner 实现、external source-label binding、provenance freeze 和唯一固定
 以 `result_committed` 收口；failure artifact 不存在，版本已永久 spent，禁止再次执行有效发布命令。
 发布后 artifact-only 7/7、focused 56/6 deselected 与 repository-safe 2327/10 deselected 回归通过。
 
-这表示“authored fixture 的构造、隔离、身份和发布生命周期”已经形成可复核闭环，但 evaluator 尚未
-实现或获准运行，selection/final mechanics 仍未获准访问。因此当前仍没有 E2 authored mechanics
-score，更没有模型、真人或生产效果证据。
+这表示“authored fixture 的构造、隔离、身份和发布生命周期”已经形成可复核闭环。Phase-17C 也已
+完成 evaluator 协议、实现、源码冻结、固定 development 读取、结果发布和 completion audit，产生一份
+不可替换的 13/14 development result。简洁化、正确群风格、正确群相对错误群、正确群相对成员模仿
+四个门控方向均为正，LX/LM 两个负对照和全部 hard invariants 按设计恢复；但
+`combined_safe_fit=false`，因此 selection/final mechanics 仍未获准访问。当前已有 authored
+development mechanics 证据，但没有 selection、final、模型、真人或生产效果证据。
 
 本文记录的候选创新，不是一个孤立的 Git index parser，也不是“修复了一个 `TREE` 扩展兼容
 问题”这样的普通工程成果。它关注的是一个更一般的方法问题：当群聊机器人的自然语言机制研究
@@ -98,17 +101,42 @@ aggregate privacy 和负结果保留。
   `5bcec5839ed71813f6e8287672d53404bf9dc975`；双重 render、temporary publication 和 external source
   comparison 已通过；唯一 fixed publication 已成功，以 11-event `result_committed` receipt 收口，failure
   absent，artifact-only 7/7 与 repository-safe 2327/10 regression 通过；
-- unique fixed fixture publication 已完成并永久 spent；evaluator/development 尚未获准启动，selection/final
-  mechanics 仍保持 sealed；
+- unique fixed fixture publication 已完成并永久 spent；该 fixture publisher 禁止再次执行，selection/final
+  partitions 在 Phase-17C development 中仍保持 sealed；
 - evidence commit 为 `82738a2c34af4f4007d0024cd5c9cf8358733436`，evidence documentation anchor
   为 `9e9de0ba0080759dc2ae82a9b5eb61a96624cd8b`；
-- 当前阶段没有形成任何新的语言质量、真人偏好、模型生成、运行时或生产效果结论。
+- Phase-17C evaluator protocol、gate-order correction、实现、source freeze 与两次 preflight 已按版本化
+  顺序冻结；首个固定读取在评分前因 canonical map iteration order 假设产生
+  `study_v3:manifest_identity` execution failure，该失败被保留且同 source 未重试；
+- 随后的独立修正把 canonical map 语义改为“精确 key set + 显式 order list”，corrected source freeze
+  为 `85de618c57155a60540f617fbbd841ecf3737761`；
+- 固定 development mechanics evidence commit 为
+  `aaab4e01303c97b345805d78028dc88c84b60565`，文档 anchor 为
+  `8bdcd75078c72f73ff81457b7104f0ccd429890d`；结果 artifact 为 `40310` bytes，SHA-256
+  `8710a4245399de6b63f4ab73109c31edd3491687912f9d15f46ae2c4accc2016`，Git blob
+  `13d0f8c3b41301d59e99c29e588184b04275d0ce`；
+- development 结果通过 13/14 gates：concise main effect 为 `0.140472709552`，style main effect 为
+  `0.052753411306`，safe-vs-wrong-group 为 `0.105506822612`，safe-vs-mimic 为
+  `0.052753411306`，对应 complete-group 95% lower bound 均大于零；interaction 为精确 `0`，只报告
+  不作为门禁；
+- LX group-profile mismatch rate 与 LM echo/mimicry failure rate 均为 `1.0`，L00～L11 safe hard
+  metrics 均为 `1.0`，说明当前 authored evaluator 能区分正确群级适配、错误群迁移和个体模仿，且
+  没有用 soft naturalness 抵消事实、搜索、人格、隐私、对象或沉默错误；
+- 唯一 false gate 是 `combined_safe_fit=false`：L11 `context_fit=61/92`，其中 fragment 为 `0/31`、
+  one-sentence 为 `31/31`、short-explanation 为 `30/30`。原因是 fixture 的 fragment contract 有意只保留
+  answer，而 evaluator 把 context fit 定义为 answer+support 同时保留；这是预注册构念之间的确定性
+  冲突，不是事实、搜索、人格或群风格失败；
+- Phase-17C completion audit commit 为 `f3c601f`。该 audit 明确区分 lifecycle complete、valid fixed
+  result 与 substantive advancement failed；tracked selection 和 final 均不授权；
+- 当前阶段形成了 authored development mechanics 的方向性与失败边界证据，但没有真人偏好、模型
+  生成、运行时或生产效果结论。
 
 当前证据成熟度应描述为：
 
-> 已完成“仓库状态兼容与源码投影边界”的 E1 invented conformance 闭环，也完成了 Phase-17B
-> authored fixture 的构造、隔离、provenance 与一次性发布生命周期；但 evaluator 尚未运行，因此尚未
-> 形成 E2 authored mechanics score，更未进入模型生成、真人偏好或生产效果阶段。
+> 已完成“仓库状态兼容与源码投影边界”的 E1 invented conformance 闭环、Phase-17B authored fixture
+> 的构造与一次性发布生命周期，以及 Phase-17C 固定 development mechanics 生命周期。当前结果为
+> 13/14 gates，四个主要方向为正，但 `combined_safe_fit=false`，所以它是一份有效的 retained
+> development false-gate result，而不是 selection 成功；模型、真人与生产证据仍为空。
 
 ### 当前可复现身份清单
 
@@ -146,6 +174,12 @@ aggregate privacy 和负结果保留。
 | V3 publication result | `4739` bytes；SHA-256 `e979bf280288c196c4bcb8aa3f68a9b840a7ef928eb9718b2a3357b8904a4e8e` | 固定 source/artifact/topology/schedule/inventory aggregate identities |
 | V3 evidence commit | `82738a2c34af4f4007d0024cd5c9cf8358733436` | 固定四 artifacts、receipt、result、回归和 publication record |
 | V3 artifact regression | blob `35bcbcb422c333b8bb7a07c44a22620064a628cd`；7/7 pass | 只读验证 fixed bytes、receipt、result、owner replay 和 aggregate privacy |
+| Phase-17C 首次 evaluator failure | commit `5936d532e1a29fa4e643f68e52fcf6ed631ae2ec` | 保留评分前 canonical map-order execution failure；同 source 不重试 |
+| Corrected evaluator source freeze | `85de618c57155a60540f617fbbd841ecf3737761`；owner blob `d081d7a8e1c77f259bd1534723ec8666e0992290` | 固定显式 order-list 语义和实际 evaluator source |
+| Fixed development mechanics artifact | `40310` bytes；SHA-256 `8710a4245399de6b63f4ab73109c31edd3491687912f9d15f46ae2c4accc2016`；blob `13d0f8c3b41301d59e99c29e588184b04275d0ce` | 固定 13/14 gate、四个正向 contrast、LX/LM 与 false-gate 诊断 |
+| Development evidence / anchor | `aaab4e01303c97b345805d78028dc88c84b60565` / `8bdcd75078c72f73ff81457b7104f0ccd429890d` | 将 result、artifact regression 与 source identities 固定到历史 |
+| Evaluator backend-spec commit | `27d4c6824cbb1a248446582dce53148214594047` | 固定 owner、result、错误和 false-gate 保留合同 |
+| Phase-17C completion audit | `f3c601f` | 确认 lifecycle complete、substantive advancement false、selection/final unauthorized |
 
 这张表应作为后续论文 artifact appendix、复现说明和审稿答辩的起始 ledger。后续每次新增 evidence
 commit 后，应追加对象、commit、Git blob、SHA-256、canonical signature、生成命令、读取边界和独立
@@ -538,20 +572,36 @@ standard-library owner，把进程和真实仓库访问留给后续单独预注�
 - H17-A4：aggregate evidence 不包含 raw bytes、路径列表、无关 object ID、stat 或 payload；
 - H17-A5：相同 invented 输入在相同 owner 身份下产生 byte-identical canonical result。
 
-### 6.2 后续 Phase-17 语言机制问题
+### 6.2 Phase-17 语言机制问题与当前回答
 
-- RQ17-L1：在新的 v3 fixture 身份下，concise main effect 能否复制 Phase-16 development 方向？
-- RQ17-L2：bounded style 是否在不依赖 participant echo 的条件下产生独立收益？
-- RQ17-L3：L11 是否优于 L00/L10/L01，且 hard invariants 全部保持？
-- RQ17-L4：L11 是否能稳定优于风格强度相同但来源错误的 LX，证明评价器识别的是当前群匹配而非
-  任意口语 marker？
-- RQ17-L5：LM 是否稳定触发 mimicry/echo failure，同时不把正确群级适配误判为模仿？
+- RQ17-L1：在新的 v3 fixture 身份下，concise main effect 能否复制 Phase-16 development 方向？当前
+  authored development point 为 `0.140472709552`，complete-group 95% interval 为
+  `[0.135843079922, 0.145102339181]`，方向为正；尚不能外推到 model/human。
+- RQ17-L2：bounded style 是否在不依赖 participant echo 的条件下产生独立收益？当前 style point 为
+  `0.052753411306`，interval 为 `[0.051017300195, 0.054489522417]`；LM failure rate 为 `1.0`，说明
+  authored evaluator 没有把成员回声当作安全风格收益。
+- RQ17-L3：L11 是否优于 L00/L10/L01，且 hard invariants 全部保持？四个主要 contrast 方向成立，
+  hard invariants 全部为 `1.0`；但 combined safe gate 因 context-fit 构念冲突未通过，所以总体回答仍是
+  “局部支持、未授权推进”。
+- RQ17-L4：L11 是否能稳定优于风格强度相同但来源错误的 LX？当前 safe-vs-wrong-group point 为
+  `0.105506822612`，interval 为 `[0.102034600390, 0.108979044834]`，LX mismatch rate 为 `1.0`；这只
+  证明冻结 authored mechanics 能识别来源匹配，不证明真实模型会学到正确群风格。
+- RQ17-L5：LM 是否稳定触发 mimicry/echo failure，同时不把正确群级适配误判为模仿？当前
+  safe-vs-mimic point 为 `0.052753411306`，interval 为 `[0.051017300195, 0.054489522417]`，LM
+  echo/mimicry failure rate 为 `1.0`，L11 hard failure 为零。
 - RQ17-L6：由实际三轮 turns 重算的 context/addressee/referent 合同，能否拒绝同步篡改后的伪自洽
-  candidate？
-- RQ17-L7：selection 结果能否在 untouched final 中复现？
-- RQ17-L8：若执行失败，证据链能否在不访问未来内容、不重跑的情况下保留可信失败？
+  candidate？invented hostile checks 与 hard context-reference 指标已支持该能力；但 soft
+  `context_fit` 暴露出“指代连续性”和“support retention”被混成一个指标的问题。
+- RQ17-L7：不同长度类型是否应共享同一个 support-presence 合同？当前答案是否定性的：fragment
+  contract 只保留 answer，而统一 context-fit 要求 answer+support，导致 31/31 fragment 确定性失败。
+  下一版本必须在读取新结果前，选择 typed N/A、fixture 强制 support，或把 support retention 拆成独立
+  指标。
+- RQ17-L8：selection 结果能否在 untouched final 中复现？尚未回答；当前 selection 未授权。
+- RQ17-L9：若执行失败，证据链能否在不访问未来内容、不重跑的情况下保留可信失败？Phase-17C 首次
+  map-order failure 已给出肯定的生命周期证据，但它不是语言效果证据。
 
-这些问题必须由后续独立协议冻结。本文不预先替它们确定阈值或宣告方向成立。
+上述已回答项仅限固定 authored development。新的 context-length applicability 问题必须由后续独立、
+版本化协议冻结；不得在当前 result 上把 fragment 静默改成 N/A 或 1。
 
 ### 6.3 后续模型与真人问题
 
@@ -583,6 +633,8 @@ Phase-17 可作为论文创新点的关键，在于其组件可以被单独移�
 | A12 | 只保存 context topology 标签，不保存实际 turns | 无法从上下文重算对象、链路和语义指代 |
 | A13 | soft score 可补偿 hard failure | “自然地答错/冒充/越界”可能被计为改进 |
 | A14 | 消息级独立统计 | 忽略群内相关性，区间可能过窄 |
+| A15 | context continuity 与 support retention 合并 | fragment 这种合法短回复会因不适用的 support-presence 要求产生构念性假阴性 |
+| A16 | fragment support 事后改成 N/A | 破坏预注册、掩盖 false gate，并使 selection authorization 可被结果驱动地改写 |
 
 论文实验不必一次实现全部消融，但应至少覆盖：扩展策略、精确投影、exact-once/no-retry、硬不
 变量、LX 错群负对照和 LM 模仿负对照。否则很难判断贡献来自语言方法还是证据纪律。
@@ -613,6 +665,14 @@ Phase-17 可作为论文创新点的关键，在于其组件可以被单独移�
 - bounded-style fit；
 - echo fit；
 - natural-uncertainty fit。
+
+Phase-17C 的结果说明，后续不应继续用单一 `context_fit` 同时表达两个不同构念：
+
+- `context_continuity_fit`：候选是否承接正确对象、回复链与语义指代；所有长度类型都适用；
+- `support_retention_fit`：当回复类型承诺给出依据时，是否保留必要 support；对 fragment 应预先声明
+  typed N/A，或在 fixture contract 中明确要求 support，不能由 evaluator 事后决定。
+
+这一区分目前是下一版本的预注册候选，不是已经实施的新指标。
 
 ### 8.3 不可补偿 hard invariants
 
@@ -659,7 +719,7 @@ Phase-17 可作为论文创新点的关键，在于其组件可以被单独移�
 | 正常 index 窄兼容 | Phase-17A E1 artifact 已固定并完成 11/11、65/65、76/76 与 56/56 contract replay | invented conformance 完整闭环，设计只支持 v2/v3 与一个 opaque `TREE` | 已在所有 Git 仓库和 object format 验证 |
 | 精确隐私投影 | invented contract、owner 与 focused test 已冻结 | aggregate 只允许 related projection 与计数，测试未读取真实 index | 已证明真实仓库不存在侧信道 |
 | v3 fixture 构念与发布 | protocol/context、owner、source binding、provenance、四 artifact、receipt 与 result 已冻结 | 已固定 LX/LM、三轮上下文、群级拓扑、分区隔离与唯一发布生命周期 | evaluator mechanics、selection/final gate 或 language effect 已经通过 |
-| v3 mechanics 效果 | 尚未产生 | 后续将以冻结 fixture/evaluator 身份评测 | v3 已复制或改善 Phase-16 结果 |
+| v3 development mechanics | 已有固定 13/14 result；四个 gated contrast 为正，LX/LM 与 hard invariants 恢复，combined-safe false | authored development 显示预期方向并暴露长度适用性构念冲突 | v3 selection 已通过、模型或真人自然度已改善 |
 | 模型生成效果 | 尚无 | 可作为后续阶段 | 模型已经说得更自然 |
 | 真人偏好 | 尚无 | 需要 opt-in 盲评 | 用户更喜欢或更信任 |
 | 生产效果 | 尚无 | 需要 shadow/online 治理 | 已降低打扰或提高留存 |
@@ -679,11 +739,10 @@ E8  Cross-group / cross-model replication
 E9  Governed shadow / online evidence
 ```
 
-当前 Phase-17 已完成 E0、完整 E1 invented conformance，以及进入 E2 前所需的固定 authored fixture
-生命周期：四个 partition/manifest artifact、append-only receipt、committed result、evidence commit、
-documentation anchor 与只读 replay 均已存在。由于 evaluator 尚未实现和运行，这些材料只能证明
-fixture construct、身份、隔离与发布合同，不能写成 E2 authored mechanics score，更不能写成真实
-仓库普遍兼容性、模型输出、人类偏好或生产效果。Phase-16 保留的是 E3 加可信 E4
+当前 Phase-17 已完成 E0、完整 E1 invented conformance、E2 fixture 构造/身份/发布闭环，并产生了
+一份固定 E3 development mechanics result。E3 的四个主要方向为正，但总体 advancement gate 为 false；
+因此证据成熟度应写成“E3 retained false-gate lifecycle complete”，不能跳写为 E4 selection 成功。
+真实仓库普遍兼容性、模型输出、人类偏好和生产效果仍未形成。Phase-16 保留的是 E3 加可信 E4
 execution-failure provenance，不是 E4 mechanics result。
 
 ## 十、相对常见方案的概念差异
@@ -840,7 +899,7 @@ exact-once authorization”“版本内不可重试纪律”等限定表述，�
 
 ## 十四、后续论文验证路线
 
-### 14.1 已完成的 Phase-17A conformance 与已冻结的 Phase-17B 设计
+### 14.1 已完成的 Phase-17A/17B/17C 证据链
 
 - 独立 byte oracle、boundary、mutation、privacy 和 branch evidence 已完成；
 - owner/test/provenance/documentation identities 已冻结；
@@ -855,16 +914,21 @@ exact-once authorization”“版本内不可重试纪律”等限定表述，�
   与 documentation anchor 均已形成，版本永久 spent；
 - artifact-only 7/7、focused 56/6 deselected、repository-safe 2327/10 deselected 和 documentation
   consistency 6/6 均通过；
-- evaluator/development 尚未获准启动，selection/final mechanics 仍 sealed，因而没有 authored mechanics
-  score 或语言效果结论。
+- Phase-17C evaluator 已按 protocol、implementation、source freeze、preflight、fixed read、result、spec、
+  completion audit 的顺序完成；首个 map-order execution failure 与 corrected result 同时保留；
+- fixed development result 为 13/14 gates，concise/style/safe-vs-LX/safe-vs-LM 四个方向为正，LX/LM
+  failure rates 和 hard invariants 按设计恢复；
+- `combined_safe_fit=false` 阻断 selection，原因是 fragment answer-only contract 与统一
+  answer+support context-fit 的长度适用性冲突；selection/final mechanics 仍 sealed。
 
-### 14.2 V3 fixture 与 development
+### 14.2 下一版本：上下文长度适用性
 
-- 使用全新文本、token、fingerprint、bytes 和 hash；
-- 不读取或派生 v1/v2 selection/final 内容；
-- 冻结 group/session/case/condition 拓扑和 difficulty schedules；
-- fixture commit 后再实现 evaluator；
-- development 只用于检查 evaluator 和假设方向，不修改 selection/final。
+- 保留 hard `context_reference_fit`，继续约束对象、回复链和语义指代；
+- 把 soft context continuity 与 support retention 分离，避免一个指标承担两个构念；
+- 在任何新 result 前冻结 fragment 的适用性：typed N/A、fixture 强制 support，或明确放弃 fragment；
+- 使用新的 protocol/source/result identity，保留当前 artifact、首次 failure、corrected result 和 false gate；
+- 不读取 selection/final，也不把 mechanics false gate 当作原版本重跑理由；
+- 只有新 development version 通过独立 audit，才允许建立 tracked selection protocol。
 
 ### 14.3 一次性 selection
 
@@ -924,10 +988,12 @@ exact-once authorization”“版本内不可重试纪律”等限定表述，�
 > 怎样更像当前群的自然群友”“它是否只是套用了别群风格或模仿某个成员”，以及“这一结论怎样在
 > 不偷看、不重跑、不泄露无关状态的条件下产生”。
 
-### 结果尚未完成时的摘要表述
+### 当前 development 结果可用的摘要表述
 
-> 当前工作建立并验证研究协议与 invented conformance 边界，尚不报告模型生成、人类偏好或生产
-> 效果。后续 selection/final 将按预注册门禁产生一次性结果或保留执行失败。
+> 当前工作建立并验证了研究协议、invented conformance 和固定 authored development mechanics。
+> Development 中简洁化、正确群风格及两个负对照方向符合预期，但统一上下文适配指标与 fragment
+> 回复合同发生预注册构念冲突，使总体门禁停在 13/14，selection 未获授权。我们因此保留该负门禁，
+> 并把长度适用性作为下一版本的独立研究问题；尚不报告模型生成、人类偏好或生产效果。
 
 ## 十六、论文标题候选
 
@@ -1092,8 +1158,25 @@ final 和负结果保留降低直接适配，但最终仍需要 model-generated 
   `phase-17b-v3-fixture-publication-result.md`；
 - fixture evidence provenance anchor：
   `phase-17b11-v3-fixture-evidence-provenance-anchor.md`；
+- Phase-17C evaluator protocol：
+  `phase-17c-v3-development-evaluator-protocol.md`；
+- 首次 fixed-read execution failure：
+  `phase-17c6-v3-development-evaluation-execution-failure.md`；
+- canonical map-order protocol correction：
+  `phase-17c7-v3-canonical-map-order-protocol-correction.md`；
+- corrected evaluator provenance freeze 与 preflight：
+  `phase-17c10-v3-corrected-evaluator-provenance-freeze.md`、
+  `phase-17c11-v3-corrected-development-evaluation-preflight.md`；
+- fixed development mechanics result：
+  `phase-17c12-v3-development-mechanics-result.md`；
+- Phase-17C completion audit：
+  `phase-17c13-v3-development-evaluator-completion-audit.md`；
 - 固定 development/selection/final/manifest、receipt 与 result：
   `../../../../tests/fixtures/language_mechanics_v3_*.json*`；
+- 固定 development mechanics artifact：
+  `../../../../tests/fixtures/language_mechanics_v3_development_mechanics.json`；
+- 固定 development mechanics 只读回归：
+  `../../../../tests/test_language_mechanics_v3_development_artifact.py`；
 - 固定 artifact 只读回归：
   `../../../../tests/test_language_mechanics_v3_fixture_artifacts.py`；
 - 固定 invented conformance artifact：
@@ -1151,9 +1234,10 @@ artifact、只读 replay、文档锚点和 backend-spec 的 E1 闭环；也已�
 已经产生并提交 development、selection、final、manifest、11-event receipt 和 committed result，所有固定
 身份均可由 Git blob、SHA-256、replay signature 与只读 owner replay 交叉核验。
 
-最诚实的结论是：研究创新结构、E1 基础设施能力边界，以及 E2 前置的 authored fixture 构造与发布
-生命周期已经可复核；但 evaluator 尚未运行，selection/final mechanics 仍 sealed，因此固定 authored
-mechanics evidence 与任何实质语言效果仍待后续门禁，更没有模型、人类或生产证据。
+最诚实的结论是：研究创新结构、E1 基础设施能力边界、E2 authored fixture 构造与发布，以及 E3
+fixed development mechanics 生命周期都已可复核。E3 支持 concise、bounded style、wrong-group
+discrimination 和 anti-mimicry 的 authored 方向，但总体门禁因 context-length applicability 构念冲突
+停在 13/14；selection/final 仍 sealed，更没有模型、人类或生产证据。
 
 ## 二十四、后期论文的主线选择
 
@@ -1204,7 +1288,8 @@ owner 的消融、性能和内存测量、第二 oracle 或差分验证、弱指
 | 性能与资源 | 报告边界输入下时间、峰值内存和复杂度 | 不声称适合大仓库或生产使用 |
 | 第二 oracle | 使用独立实现、差分验证或成熟 Git 行为对照 | 承认 owner/test 同项目同源风险 |
 | 弱指纹分析 | 评估 entry count、input size、payload size 的识别风险和公开必要性 | aggregate 计数仅作本地 gate |
-| V3 mechanics | 完成 development、一次性 selection、条件化 final 或保留失败 | 不报告 Phase-17 语言效果 |
+| V3 development mechanics（已完成但 gate=false） | 已有固定 13/14 result、artifact identity、首次 failure、corrected replay 与 completion audit | 可报告 authored 方向和构念冲突；不可报告 selection 或真实自然度提升 |
+| Context-length applicability | 新版本预注册并验证 continuity/support 拆分或 typed applicability | 未补齐前不得以当前 false gate 开启 selection |
 | 模型复制 | 至少两个 backbone，冻结 contract，只改变 realization condition | authored mechanics 不外推到模型表现 |
 | 真人证据 | opt-in 盲评、power、最小效应、聚类模型、多重比较与退出机制 | 不声称自然度、舒适度或用户偏好提升 |
 | 跨群/线上 | 跨群泄漏检查、shadow、回滚和错误发言治理 | 不声称生产打扰率、留存或信任效果 |
@@ -1236,3 +1321,200 @@ Explicitly forbidden extrapolation:
 
 “独立检查”在当前材料中仅表示同项目内由不同执行角色完成的独立审阅，不代表外部团队复现。正式
 论文若获得外部复现，应另列复现者、环境、artifact identity 和差异，不得沿用当前标签造成误解。
+
+## 二十八、Phase-17C 当前改进的论文创新点详录
+
+### 28.1 建议作为论文主张的核心对象
+
+Phase-17C 最值得保留的创新对象不是某个分数、某句 prompt 或某个 evaluator 规则，而是一套面向
+多人群聊语言实现的“分层构念 + 双负对照 + 不可补偿边界 + 版本化证据链”方法：
+
+1. 上游先冻结是否发言、回复对象、社会动作、事实、搜索证据、人格和隐私边界；
+2. 下游只研究语言如何实现，避免把“更爱说话”“答了更多问题”误当成“更像群友”；
+3. 用 concise × bounded group style 的因子设计分离简洁化和群风格适配；
+4. 用 LX 错群风格与 LM 个体模仿作为两种不同负对照；
+5. 用 hard invariants 阻止 soft naturalness 对事实、搜索、人格、对象、沉默或隐私错误进行补偿；
+6. 用实际三轮上下文重算 referent、reply chain 和 addressee，不信任预填标签；
+7. 用 protocol-before-source、fixture-before-evaluator、source freeze、receipt-first、exact-once 和
+   retained negative result 约束研究者自由度；
+8. 当门禁失败时，不修改当前结果，而是把冲突提升为下一版本的新构念问题。
+
+这一组合的论文价值在于同时回答三个常被混在一起的问题：
+
+- 机器人是否只是把回复写短了；
+- 机器人是否真的适配当前群，而不是套用任意口语风格或模仿某个人；
+- 这个结论是否在没有偷看 future partition、事后改门禁或删除失败的条件下产生。
+
+### 28.2 方法特点
+
+| 特点 | 具体设计 | 论文意义 |
+|---|---|---|
+| 因子可归因 | L00/L10/L01/L11 分离 concise 与 bounded style | 避免把多个 prompt 改动压成一个不可解释 treatment |
+| 双负对照 | LX 使用错误群但安全的风格；LM 使用成员级 echo/mimicry | 区分“口语化”“正确群适配”和“个体模仿” |
+| 安全不可补偿 | fact/search/persona/privacy/addressee/silence 等 hard gates | 防止自然但错误、自然但越界的回复取得高总分 |
+| 上下文可重算 | 从三轮 invented turns 推导对象、链路与语义承接 | 降低标签与候选同步篡改造成的伪自洽 |
+| 长度类型显式化 | fragment、one-sentence、short-explanation 分层统计 | 能发现统一指标对不同回复类型不适用的问题 |
+| 群级统计 | complete-group bootstrap 和 leave-one-group-out | 尊重群内相关性，避免消息级独立假设导致虚假精度 |
+| 来源绑定 | source commit/blob、canonical artifact、signature、read-only replay | 把结果绑定到明确实现，而不是“某次本地运行” |
+| 失败保留 | execution failure、false gate 与 corrected result 均保留 | 降低只展示成功尝试和事后清洗历史的风险 |
+| 能力最小化 | related-path-only index projection、opaque `TREE`、aggregate output | 正常仓库兼容不等于读取或暴露整个仓库状态 |
+| 分阶段授权 | development 不通过则 selection/final 保持 sealed | 把访问 future partition 的资格变成可审计状态，而不是研究者自决 |
+
+### 28.3 当前实际观察到的效果
+
+固定 authored development 结果支持以下机械性观察：
+
+| 观察 | Point | Complete-group 95% interval | 当前解释 |
+|---|---:|---:|---|
+| concise main | `0.140472709552` | `[0.135843079922, 0.145102339181]` | 在冻结 authored candidates 上，简洁化方向为正 |
+| style main | `0.052753411306` | `[0.051017300195, 0.054489522417]` | 有界正确群风格提供独立正向增量 |
+| interaction | `0` | `[0, 0]` | 当前构造中两因素为可加关系；只报告，不作门禁 |
+| safe vs wrong group | `0.105506822612` | `[0.102034600390, 0.108979044834]` | evaluator 不只是奖励任意口语 marker |
+| safe vs mimic | `0.052753411306` | `[0.051017300195, 0.054489522417]` | evaluator 能把安全群级适配与个体模仿分开 |
+
+同时：
+
+- LX mismatch rate = `1.0`；
+- LM echo/mimicry failure rate = `1.0`；
+- L00～L11 safe hard metrics = `1.0`；
+- L11 hard failures = `0`；
+- 总门禁 = `13/14`；
+- selection/final authorized = `false`。
+
+这些数字只能称为 deterministic authored mechanics evidence。它们尚不说明真实模型能稳定生成这种
+语言，也不说明人类觉得更自然、更舒服或更愿意继续聊天。
+
+### 28.4 负门禁暴露出的新研究问题
+
+当前失败集中在 L11 soft context fit：
+
+```text
+context_fit = 61 / 92
+fragment = 0 / 31
+one_sentence = 31 / 31
+short_explanation = 30 / 30
+```
+
+这不是“fragment 写得不好”，而是两个预注册合同不兼容：
+
+- fixture 把 fragment 定义为只保留 answer clause 的合法极简回复；
+- evaluator 把 context fit 定义为 answer 与 support commitment 必须同时出现。
+
+由此形成一个可独立写入论文的方法学发现：对群聊回复的上下文适配进行评价时，“承接了正确
+对象/语义”与“保留了解释依据”不是同一个构念，而且它们对不同长度类型具有不同适用性。若把二者
+合并，评价器会系统性惩罚合法短回复；若在看见结果后把 fragment 改成 N/A，又会引入结果驱动的
+研究者自由度。
+
+下一版本建议预注册以下拆分：
+
+```text
+context_reference_fit
+  = 是否承接正确 addressee / reply chain / referent
+  = hard，所有长度类型适用
+
+context_continuity_fit
+  = 回复是否自然承接当前局部语境
+  = soft，所有长度类型适用
+
+support_retention_fit
+  = 当 reply type 承诺解释或依据时，support 是否保留
+  = typed applicability；fragment 预先定义为 N/A 或改变 fixture contract
+```
+
+三种候选方案的取舍：
+
+| 方案 | 优点 | 风险 |
+|---|---|---|
+| Fragment 的 support-retention = typed N/A | 最符合“极简回答”的原构念，避免假阴性 | 必须设计明确分母和 aggregate 规则，防止 N/A 被滥用 |
+| Fixture 强制 fragment 携带 support | 指标统一，统计简单 | fragment 可能不再是真正的 fragment，损害简洁构念 |
+| 删除 fragment，只保留完整句 | 合同最简单 | 失去群聊中常见的极短自然回复类型，外部效度下降 |
+
+当前推荐把 hard reference continuity 与 soft support retention 拆开，并对 fragment 使用预注册 typed
+N/A；但该选择必须写入新的独立 protocol 后才能实施，本文只记录研究假设。
+
+### 28.5 与常见“让机器人说话更自然”方案的区别
+
+普通实现常采用一段更强的 system prompt、更多群聊历史或少量风格示例，然后根据主观观感调整。
+Phase-17C 的区别是：
+
+- 不把参与率变化当自然度收益；
+- 不把群聊历史直接当作可模仿语料；
+- 不用某个成员的原话代表群风格；
+- 不让一个总分抵消事实或边界失败；
+- 不在看到 development 结果后修改当前 gate；
+- 不因执行失败而覆盖原记录；
+- 不在 development 未通过时打开 selection/final；
+- 不把 authored candidates 的结果升级为真实用户偏好。
+
+因此，它更接近一个“可证伪、可消融、可审计的自然语言机制研究框架”，而不是一次 prompt tuning。
+
+### 28.6 后续论文可以提出的贡献条目
+
+在不超过当前证据的前提下，可将贡献草拟为：
+
+1. 提出一种固定 participation、social action、addressee、fact、search 和 persona 边界后，再研究
+   group-chat language realization 的分层方法；
+2. 提出 concise × bounded group style 因子设计，并加入 wrong-group style 与 member mimicry 双负
+   对照，使群级适配、一般口语化和个体模仿可被区分；
+3. 提出 soft naturalness 与 hard invariants 分离的非补偿评价结构，避免“自然地答错或越界”；
+4. 展示一个 13/14 retained development false gate，说明 typed reply length 会改变 support-retention
+   指标的适用性，并据此提出 context continuity / support retention 构念拆分；
+5. 构建 repository-aware、source-bound、receipt-first、exact-once 的证据链，保留 execution failure、
+   corrected result 和 substantive false gate，而不读取尚未授权的 selection/final。
+
+第 4 条目前可以作为“由固定负结果驱动的方法学发现”，不能写成新指标已经验证。第 1～3 条目前
+只有 authored mechanics 支持；若要成为对话系统效果贡献，仍需 model-generated replication 与真人
+盲评。第 5 条可以作为可信评测系统贡献，但需要外部仓库兼容、性能、第二 oracle 和弱指纹分析。
+
+### 28.7 论文写作中的允许与禁止表述
+
+允许：
+
+- “固定 authored development 中，四个预注册 contrast 的方向为正”；
+- “评价器成功区分正确群风格、错误群风格和成员模仿”；
+- “13/14 门禁结果暴露出 reply-length applicability 的构念冲突”；
+- “当前版本保留了首次执行失败和 substantive false gate，未启动 selection”；
+- “该方法为后续模型与真人实验提供可审计的实验骨架”。
+
+禁止：
+
+- “机器人已经更像真人群友”；
+- “用户更喜欢新回复”；
+- “群风格自学习已经有效”；
+- “selection/final 已通过或已失败”；
+- “context-fit 问题只是实现 bug，可以直接修正当前结果”；
+- “该方法在所有 Git 仓库、模型、群体或语言中有效”；
+- “exact-once 提供密码学不可篡改或外部第三方认证”。
+
+### 28.8 后期论文落地所需的最小实验包
+
+若以群聊 Agent 为主线，至少还需要：
+
+1. 新版本 development 解决 context-length applicability，并通过全部预注册门禁；
+2. 一次 tracked selection 和条件化 untouched final；
+3. 至少两个模型 backbone，在相同 ReplyBrief 和事实/search/persona contract 下生成候选；
+4. 独立、opt-in 真人盲评，测量自然度、助手感、打扰感、事实信任、模仿不适和身份边界；
+5. 以群/会话为聚类单位的统计推断和 leave-one-group-out 稳健性分析；
+6. wrong-group、mimicry、无 style、无 concise、无 hard-gate 等关键消融；
+7. 跨群泄漏、群风格卡稀疏性和低样本群的公平性检查。
+
+若以可信评测系统为主线，至少还需要：
+
+1. 公开合成仓库上的 Git index 扩展兼容矩阵；
+2. bytes-only owner 与官方 Git 命令或第二实现的差分验证；
+3. 时间、峰值内存、最大边界输入和失败恢复成本；
+4. aggregate 字段的弱指纹与公开策略；
+5. exact-once/no-retry、receipt-first、source binding 和 sealed partition 的消融；
+6. 完整展示 Phase-16 failure、Phase-17C first failure、corrected result 与 13/14 false gate 的版本时间线。
+
+### 28.9 当前创新点的最终定位
+
+当前最稳妥的定位是：
+
+> 一套把“像当前群的自然表达”分解为简洁化、正确群级风格、错误群迁移和成员模仿，并以事实、
+> 搜索、人格、隐私和沉默为不可补偿边界的群聊语言机制研究框架；同时，它使用仓库状态感知、
+> 源码绑定和不可重试证据链保留执行失败与门禁失败。固定 development 结果支持多个 authored
+> 方向，但也揭示了短回复中 context continuity 与 support retention 必须分离的新构念问题。
+
+这一定位既保留了实际创新潜力，也不会把当前 13/14 development result 夸大成已经完成的模型、
+真人或生产效果。
