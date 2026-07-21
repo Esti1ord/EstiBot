@@ -78,3 +78,5 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17e4-v3-selection-sealing-lifecycle-audit.md", "reason": "Predecessor retirement and forbidden reuse boundary"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f1a-v4-authoring-schedule-protocol-correction.md", "reason": "Exact authoring seed, schedules and capacity assignment"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f1b-v4-authoring-schedule-correction-anchor.md", "reason": "Frozen correction identities and implementation authorization"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f4a-v4-source-freeze-placeholder-protocol-correction.md", "reason": "Exact placeholder state and four-value freeze contract"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f4b-v4-source-freeze-placeholder-correction-anchor.md", "reason": "Authorized placeholder-capable owner implementation"}

@@ -45,6 +45,11 @@ def test_protocol_identities_public_api_and_error_order() -> None:
     assert fixture.INDEX_CONFORMANCE_SHA256 == "250e1077d9870a2d831d685e78502da8dd1af7f742efcce3b105e5de9048117a"
     assert fixture.INDEX_CONFORMANCE_GIT_BLOB == "9f754a4b144dded086cda74367e625279500c79e"
     assert fixture.AUTHORING_SEED == 2026072801
+    assert fixture.FIXED_PUBLICATION_AUTHORIZED is False
+    assert fixture._implementation_identity_state() in {
+        "implementation_pending",
+        "implementation_frozen",
+    }
     assert fixture.__all__ == (
         "LanguageMechanicsV4FixtureError",
         "VerifiedUpstreamContract",
@@ -109,6 +114,82 @@ def test_sha256_rank_is_a_deterministic_full_permutation() -> None:
         assert len(first) == 120
         assert set(first) == set(range(120))
         assert first != fixture._ranked_ordinals(partition, "context_topology")
+
+
+def test_implementation_identity_pending_frozen_and_hostile_states(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    names = (
+        "FIXTURE_IMPLEMENTATION_COMMIT",
+        "FIXTURE_IMPLEMENTATION_OWNER_GIT_BLOB",
+        "FIXTURE_IMPLEMENTATION_TEST_GIT_BLOB",
+        "FIXTURE_IMPLEMENTATION_DOCUMENTATION_ANCHOR_COMMIT",
+    )
+    current = tuple(getattr(fixture, name) for name in names)
+    state = fixture._implementation_identity_state()
+    if all(value == "0" * 40 for value in current):
+        assert state == "implementation_pending"
+    else:
+        assert state == "implementation_frozen"
+
+    for index, name in enumerate(names):
+        monkeypatch.setattr(fixture, name, f"{index + 1:x}" * 40)
+    assert fixture._implementation_identity_state() == "implementation_frozen"
+    assert fixture.verify_upstream_contract().implementation_identity_state == "implementation_frozen"
+
+    monkeypatch.setattr(fixture, names[0], "0" * 40)
+    with pytest.raises(fixture.LanguageMechanicsV4FixtureError, match="upstream"):
+        fixture._implementation_identity_state()
+
+    monkeypatch.setattr(fixture, names[0], "A" * 40)
+    with pytest.raises(fixture.LanguageMechanicsV4FixtureError, match="upstream"):
+        fixture._implementation_identity_state()
+
+    class Text(str):
+        pass
+
+    monkeypatch.setattr(fixture, names[0], Text("1" * 40))
+    with pytest.raises(fixture.LanguageMechanicsV4FixtureError, match="upstream"):
+        fixture._implementation_identity_state()
+
+    monkeypatch.setattr(fixture, names[0], "1" * 40)
+    monkeypatch.setattr(fixture, "FIXED_PUBLICATION_AUTHORIZED", True)
+    with pytest.raises(fixture.LanguageMechanicsV4FixtureError, match="upstream"):
+        fixture._implementation_identity_state()
+
+
+def test_pending_and_frozen_render_change_only_upstream_identity_projection(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    names = (
+        "FIXTURE_IMPLEMENTATION_COMMIT",
+        "FIXTURE_IMPLEMENTATION_OWNER_GIT_BLOB",
+        "FIXTURE_IMPLEMENTATION_TEST_GIT_BLOB",
+        "FIXTURE_IMPLEMENTATION_DOCUMENTATION_ANCHOR_COMMIT",
+    )
+    for name in names:
+        monkeypatch.setattr(fixture, name, "0" * 40)
+    pending = fixture.render_artifacts()
+    for index, name in enumerate(names):
+        monkeypatch.setattr(fixture, name, f"{index + 1:x}" * 40)
+    frozen = fixture.render_artifacts()
+    assert pending != frozen
+
+    for partition in fixture.PARTITIONS:
+        pending_payload = canonical.validate_canonical_bytes(pending[partition])
+        frozen_payload = canonical.validate_canonical_bytes(frozen[partition])
+        assert type(pending_payload) is dict and type(frozen_payload) is dict
+        pending_projection = copy.deepcopy(pending_payload)
+        frozen_projection = copy.deepcopy(frozen_payload)
+        for projection in (pending_projection, frozen_projection):
+            del projection["upstream_identities"]
+            del projection[canonical.SIGNATURE_FIELD]
+        assert pending_projection == frozen_projection
+
+    frozen_manifest = canonical.validate_canonical_bytes(frozen["manifest"])
+    assert type(frozen_manifest) is dict
+    assert frozen_manifest["upstream_identities"]["implementation_identity_state"] == "implementation_frozen"
+    assert frozen_manifest["upstream_identities"]["fixed_publication_authorized"] is False
 
 
 def test_exact_schedule_counts_capacity_and_axes() -> None:

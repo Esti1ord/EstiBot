@@ -78,3 +78,5 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17e4-v3-selection-sealing-lifecycle-audit.md", "reason": "Check no retired future identity is reused"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f1a-v4-authoring-schedule-protocol-correction.md", "reason": "Check exact deterministic schedules and freshness witness"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f1b-v4-authoring-schedule-correction-anchor.md", "reason": "Check correction identity and allowed implementation scope"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f4a-v4-source-freeze-placeholder-protocol-correction.md", "reason": "Check pending/frozen state and exact freeze diff"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f4b-v4-source-freeze-placeholder-correction-anchor.md", "reason": "Check authorized scope and no publisher capability"}

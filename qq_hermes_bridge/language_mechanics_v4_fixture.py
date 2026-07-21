@@ -31,6 +31,12 @@ INDEX_OWNER_GIT_BLOB = "8a0ac40aa745d628c9aa8b980a5c33f092dbd4af"
 INDEX_CONFORMANCE_SHA256 = "250e1077d9870a2d831d685e78502da8dd1af7f742efcce3b105e5de9048117a"
 INDEX_CONFORMANCE_GIT_BLOB = "9f754a4b144dded086cda74367e625279500c79e"
 
+FIXTURE_IMPLEMENTATION_COMMIT = "0" * 40
+FIXTURE_IMPLEMENTATION_OWNER_GIT_BLOB = "0" * 40
+FIXTURE_IMPLEMENTATION_TEST_GIT_BLOB = "0" * 40
+FIXTURE_IMPLEMENTATION_DOCUMENTATION_ANCHOR_COMMIT = "0" * 40
+FIXED_PUBLICATION_AUTHORIZED = False
+
 AUTHORING_SEED = 2026072801
 RANK_DOMAIN = "language-mechanics-v4|authoring-v1"
 
@@ -249,6 +255,12 @@ class VerifiedUpstreamContract:
     index_owner_blob: str
     index_conformance_sha256: str
     index_conformance_git_blob: str
+    fixture_implementation_commit: str
+    fixture_implementation_owner_blob: str
+    fixture_implementation_test_blob: str
+    fixture_implementation_anchor_commit: str
+    fixed_publication_authorized: bool
+    implementation_identity_state: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -358,6 +370,27 @@ __all__ = (
 )
 
 
+def _implementation_identity_state() -> str:
+    values = (
+        FIXTURE_IMPLEMENTATION_COMMIT,
+        FIXTURE_IMPLEMENTATION_OWNER_GIT_BLOB,
+        FIXTURE_IMPLEMENTATION_TEST_GIT_BLOB,
+        FIXTURE_IMPLEMENTATION_DOCUMENTATION_ANCHOR_COMMIT,
+    )
+    if type(FIXED_PUBLICATION_AUTHORIZED) is not bool or FIXED_PUBLICATION_AUTHORIZED is not False:
+        raise _fail("fixture_v4:upstream")
+    if all(type(value) is str and value == "0" * 40 for value in values):
+        return "implementation_pending"
+    if all(
+        type(value) is str
+        and value != "0" * 40
+        and re.fullmatch(r"[0-9a-f]{40}", value) is not None
+        for value in values
+    ):
+        return "implementation_frozen"
+    raise _fail("fixture_v4:upstream")
+
+
 def verify_upstream_contract() -> VerifiedUpstreamContract:
     hex40_values = (
         PROTOCOL_COMMIT,
@@ -382,10 +415,30 @@ def verify_upstream_contract() -> VerifiedUpstreamContract:
         raise _fail("fixture_v4:upstream")
     if AUTHORING_SEED != 2026072801 or RANK_DOMAIN != "language-mechanics-v4|authoring-v1":
         raise _fail("fixture_v4:upstream")
+    implementation_state = _implementation_identity_state()
     return VerifiedUpstreamContract(
-        *hex40_values[:-1],
-        INDEX_CONFORMANCE_SHA256,
-        INDEX_CONFORMANCE_GIT_BLOB,
+        protocol_commit=PROTOCOL_COMMIT,
+        protocol_blob=PROTOCOL_GIT_BLOB,
+        protocol_anchor_commit=PROTOCOL_ANCHOR_COMMIT,
+        protocol_anchor_blob=PROTOCOL_ANCHOR_GIT_BLOB,
+        correction_commit=CORRECTION_COMMIT,
+        correction_blob=CORRECTION_GIT_BLOB,
+        correction_anchor_commit=CORRECTION_ANCHOR_COMMIT,
+        correction_anchor_blob=CORRECTION_ANCHOR_GIT_BLOB,
+        lifecycle_audit_commit=LIFECYCLE_AUDIT_COMMIT,
+        lifecycle_audit_blob=LIFECYCLE_AUDIT_GIT_BLOB,
+        canonical_source_commit=CANONICAL_SOURCE_COMMIT,
+        canonical_owner_blob=CANONICAL_OWNER_GIT_BLOB,
+        index_source_commit=INDEX_SOURCE_COMMIT,
+        index_owner_blob=INDEX_OWNER_GIT_BLOB,
+        index_conformance_sha256=INDEX_CONFORMANCE_SHA256,
+        index_conformance_git_blob=INDEX_CONFORMANCE_GIT_BLOB,
+        fixture_implementation_commit=FIXTURE_IMPLEMENTATION_COMMIT,
+        fixture_implementation_owner_blob=FIXTURE_IMPLEMENTATION_OWNER_GIT_BLOB,
+        fixture_implementation_test_blob=FIXTURE_IMPLEMENTATION_TEST_GIT_BLOB,
+        fixture_implementation_anchor_commit=FIXTURE_IMPLEMENTATION_DOCUMENTATION_ANCHOR_COMMIT,
+        fixed_publication_authorized=FIXED_PUBLICATION_AUTHORIZED,
+        implementation_identity_state=implementation_state,
     )
 
 
