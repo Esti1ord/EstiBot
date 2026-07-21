@@ -109,7 +109,10 @@ publisher source freeze，不授权固定执行。完整 evaluator validator 在
 post-commit acceptance 仍为 false。
 
 ```text
-corrected implementation commit = pending
+corrected implementation commit = fea0535c9a4c0e54cc9c1586ff449df4e5f3831b
+corrected publisher source Git blob = e6e28b4971611b0e4d131c8423a4ef82fac2d9c6
+corrected focused-test Git blob = 69bd3ed489862751685523592eaeffcfb5c9aa42
+corrected implementation record first Git blob = 4cd0ac5370f59a0bbb00ebde1aa3a1803a120cde
 publisher source freeze = unauthorized
 fixed development execution = unauthorized
 ```

@@ -66,7 +66,8 @@ source/test。每个缺陷必须有回归测试；修正后仅运行同一 focus
 AST/import/capability scan、whitespace 和 Trellis context validation。
 
 ```text
-failure record commit = pending
+failure record first commit = fea0535c9a4c0e54cc9c1586ff449df4e5f3831b
+failure record first Git blob = c0a9f0bbaf313e0032199249d5f8c1ace68941cb
 publisher source freeze = unauthorized
 fixed development execution = unauthorized
 ```
