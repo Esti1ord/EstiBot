@@ -370,6 +370,54 @@ context_publication:invalid_arguments
   result, not be normalized to an execution error. It blocks final and cannot
   be retuned or retried under the same source/protocol identity.
 
+## Phase-17F V4 fixture publication and historical-regression error contract
+
+The pure V4 fixture owner retains this exact content-free order:
+
+```text
+fixture_v4:type
+fixture_v4:upstream
+fixture_v4:schema
+fixture_v4:canonical
+fixture_v4:token
+fixture_v4:topology
+fixture_v4:context
+fixture_v4:schedule
+fixture_v4:style
+fixture_v4:condition_isolation
+fixture_v4:partition_isolation
+fixture_v4:freshness
+fixture_v4:privacy
+fixture_v4:manifest
+fixture_v4:bytes_mismatch
+```
+
+The spent publisher retains this exact order:
+
+```text
+fixture_v4_publication:cli
+fixture_v4_publication:source
+fixture_v4_publication:index
+fixture_v4_publication:output
+fixture_v4_publication:receipt
+fixture_v4_publication:render
+fixture_v4_publication:write
+fixture_v4_publication:readback
+fixture_v4_publication:result
+fixture_v4_publication:failure
+```
+
+- The successful source `85e1896b6f7639869ee1f15eb455c1e27154b586` and frozen publisher are permanently
+  spent. The publisher must never be imported, opened, called, regenerated, or retried by regression or evaluator tests.
+- Retain the earlier wrong-source pre-receipt failure separately. It produced only `fixture_v4_publication:source`, no
+  receipt, no render, and no fixed target; it is not a substantive fixture failure.
+- Receipt/result/failure diagnostics are aggregate-only. They must not expose fixture text, tokens, turns, paths,
+  exception text, errno, prompts, URLs, secrets, QQ identifiers, model output, or evaluator metrics.
+- The historical artifact reader uses content-safe fixed assertion codes. A mismatch is retained as evidence drift and
+  cannot authorize deletion, overwrite, republishing, relaxed identities, or another publisher invocation.
+- Ordinary development verification must not collect the historical all-partition reader. Its module-level exact-target
+  gate executes before owner import and skips broad, mixed, repository-root, and node-selector collections.
+
 ## OCR contract
 
 - `OpenAICompatibleVisionProvider` is the canonical external OCR adapter.

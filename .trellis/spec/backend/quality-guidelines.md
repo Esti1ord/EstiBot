@@ -2187,6 +2187,44 @@ Required verification for a selection-safe implementation phase:
 - Preserve every scope failure and lifecycle decision independently before
   authorizing a new future-partition protocol.
 
+### 3F. Phase-17F V4 fixture evidence and spent-publisher boundary
+
+- The committed V4 fixture evidence is exactly six regular, single-link mode-0644 files at evidence commit
+  `adbd614a90b278ce9d964eb5c8a675dd72da953f`: manifest, development, selection, final, eleven-event receipt, and
+  terminal result. The failure artifact is absent.
+- Publication source is `85e1896b6f7639869ee1f15eb455c1e27154b586`. The receipt must preserve the exact order
+  `attempt_started`, four intent/published pairs, `result_intent`, `result_committed`; every line binds the previous
+  literal line digest and the result binds the actual first-ten-line prefix plus all four actual artifact bytes.
+- The publisher and its external authorization are permanently spent. Tests, helpers, docs tooling, evaluators, and
+  recovery paths must never import, open, call, or rerun the publisher. Existing-target refusal is not a safe probe.
+- `tests/test_language_mechanics_v4_fixture_artifacts.py` is the sole historical all-partition reader. It is allowed to
+  replay the pure owner and read selection/final only under its exact single-file positive allowlist. Its collection gate
+  runs before owner import and skips broad roots, mixed targets, repository roots, and node selectors.
+- The historical regression owns literal mode/link/size/SHA-256/Git-blob identities, receipt line hashes/signatures,
+  result and artifact binding, manifest/partition schemas and signatures, exact topology/schedules, zero/false claims,
+  cross-partition construction isolation, aggregate privacy, and byte-identical pure-owner replay.
+- Expected artifact, partition, family, condition, topology, schedule, source and provenance values must be local
+  literals. Mutable owner/publisher constants may validate current bytes but cannot define the expected evidence.
+- The regression must have zero publisher filesystem paths/imports/calls and zero runtime/model/search/OCR/OneBot/QQ/
+  network/process/private-input capability. Failure assertions use fixed codes and must not render retained fixture bytes
+  or sensitive leaf values.
+- Ordinary development tests may read only the literal manifest and development identities explicitly authorized by a
+  future evaluator protocol. They must not stat, open, read, hash, decode, name, locate, import, or transitively collect
+  the V4 selection/final files or this historical regression.
+- Fixture publication proves authored input and lifecycle integrity only. It does not prove mechanics effects, model
+  generation, human preference, real-group behavior, runtime behavior, or production improvement.
+
+Validation requirements:
+
+| Condition | Required outcome |
+|---|---|
+| Any of the six literal artifact identities, modes, links, signatures, receipt lines, or result bindings drifts | Artifact regression failure; retain finding; never regenerate |
+| Historical reader sees broad/mixed/root/node-selector collection | Skip before owner import; no fixed read |
+| Historical reader imports/opens/calls publisher or external capability | Regression failure |
+| Fixed publisher is invoked after success | Lifecycle violation; no result may authorize retry |
+| Development source/test can observe V4 selection/final or historical reader | Sealing failure; development remains unauthorized |
+| Artifact regression passes but fixture lifecycle audit/spec update is absent | Development evaluator remains unauthorized |
+
 ### 4. Validation & Error Matrix
 
 | Condition | Required outcome |
