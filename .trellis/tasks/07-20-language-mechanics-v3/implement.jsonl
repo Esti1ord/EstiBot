@@ -76,3 +76,5 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f-v4-fresh-language-mechanics-protocol.md", "reason": "Authoritative V4 protocol for pure fixture implementation"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f1-v4-protocol-documentation-anchor.md", "reason": "Frozen protocol commit/blob and allowed next paths"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17e4-v3-selection-sealing-lifecycle-audit.md", "reason": "Predecessor retirement and forbidden reuse boundary"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f1a-v4-authoring-schedule-protocol-correction.md", "reason": "Exact authoring seed, schedules and capacity assignment"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f1b-v4-authoring-schedule-correction-anchor.md", "reason": "Frozen correction identities and implementation authorization"}
