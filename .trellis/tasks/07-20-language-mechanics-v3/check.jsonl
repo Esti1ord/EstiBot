@@ -114,3 +114,5 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g4d-v4-evaluator-lifecycle-aware-focused-test-independent-check.md", "reason": "Audit 22-pass evidence, API-specific boundaries, source identity and next freeze authorization"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g4d1-v4-lifecycle-state-ast-checker-expression-failure.md", "reason": "Verify checker expression correction remains bounded and implementation finding stays false"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g4e-v4-evaluator-corrected-implementation-anchor.md", "reason": "Verify freeze uses new implementation/test lineage, one source file, four values and False authorization"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g5-v4-development-evaluator-source-freeze.md", "reason": "Verify one-file four-value final freeze, lineage, False authorization and unchanged test"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g5b-v4-development-evaluator-source-freeze-independent-check.md", "reason": "Verify post-freeze tests, reconstruction and publisher-only next authorization"}

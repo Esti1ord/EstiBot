@@ -114,3 +114,5 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g4d-v4-evaluator-lifecycle-aware-focused-test-independent-check.md", "reason": "Post-commit lifecycle/API-boundary acceptance and corrected-lineage freeze gate"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g4d1-v4-lifecycle-state-ast-checker-expression-failure.md", "reason": "Retain bounded AST checker expression failure and corrected no-implementation-finding result"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g4e-v4-evaluator-corrected-implementation-anchor.md", "reason": "Authorize only exact corrected-lineage source-only four-value freeze"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g5-v4-development-evaluator-source-freeze.md", "reason": "Consume final corrected-lineage freeze identities and publisher-authorization boundary"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g5b-v4-development-evaluator-source-freeze-independent-check.md", "reason": "Require independent freeze acceptance, fixed-read zero and context-gated publisher start"}
