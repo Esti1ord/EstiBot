@@ -1,0 +1,2 @@
+{"file":".trellis/spec/backend/chat-archive-guidelines.md","reason":"Audit the corrected root against path safety and private deployment requirements."}
+{"file":".trellis/tasks/07-22-fix-chat-archive-root/research/deployment-correction.md","reason":"Verify root mode, process configuration, restart health, temporary smoke, and rollback."}
