@@ -24,7 +24,9 @@ Before changing backend runtime, configuration, logging, or metrics:
    once populated.
 4. Read [Prompt Guidelines](./prompt-guidelines.md) if touching direct/proactive
    prompt construction, search-use rules, factuality, or metric-estimation behavior.
-5. Always read shared guides in `.trellis/spec/guides/index.md`.
+5. Read [Chat Archive Guidelines](./chat-archive-guidelines.md) if touching
+   local chat archiving, archive configuration, storage, or runtime archive hooks.
+6. Always read shared guides in `.trellis/spec/guides/index.md`.
 
 ---
 
@@ -38,6 +40,7 @@ Before changing backend runtime, configuration, logging, or metrics:
 | [Quality Guidelines](./quality-guidelines.md) | Code standards, forbidden patterns | Active |
 | [Logging Guidelines](./logging-guidelines.md) | JSONL runtime stats and Prometheus `/metrics` contracts | Active |
 | [Prompt Guidelines](./prompt-guidelines.md) | Direct/proactive prompt construction, search factuality, and external metric evidence gates | Active |
+| [Chat Archive Guidelines](./chat-archive-guidelines.md) | Private monthly chat archive schema, filesystem safety, runtime hooks, privacy, and rollback | Active |
 
 ---
 

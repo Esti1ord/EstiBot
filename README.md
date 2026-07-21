@@ -413,6 +413,23 @@ PROACTIVE_NAME_TRIGGERS=Esti,Estilord,Esti1ord,小E
 
 配置支持英文或中文逗号、自定义非通用别名，并按大小写不敏感去重；精确的通用词 `机器人` 和 `bot` 会被过滤，不再构成 direct 文本称呼或 proactive `name:*` 评分理由。QQ `@`、回复机器人消息以及其他主动发言信号不受影响。显式配置为空时保持空列表，不会自动恢复默认值。
 
+### 可选本地群聊归档
+
+本地归档默认关闭，只记录 allowlist 群中去重后的入站消息，以及 OneBot 确认发送成功的机器人消息；重复、未允许群、自身回声、失败发送和被抑制发送都不会进入归档。归档内容不进入 prompt、上下文、搜索、OCR、管理页、指标或风格学习；运行时只保留固定的成功/失败运维计数，失败时另有一个固定无内容错误事件。
+
+```dotenv
+CHAT_ARCHIVE_ENABLED=false
+CHAT_ARCHIVE_FORMAT=jsonl
+CHAT_ARCHIVE_ROOT=/absolute/private/archive
+CHAT_ARCHIVE_MAX_TEXT_CHARS=12000
+```
+
+格式可选 `jsonl`、`txt`、`both`，无效配置会保持关闭；`CHAT_ARCHIVE_ROOT` 必须是私有的绝对路径。目录固定为 `<root>/<group_id>/<YYYY-MM>/messages.jsonl` 和/或 `messages.txt`；目录权限为 `0700`，文件权限为 `0600`。归档只保存规范化文字和图片、表情、回复等占位符，不保存媒体 URL/文件、OCR、完整事件、prompt、搜索证据或模型内部信息。
+
+JSONL 字段为带时区的 `ts`、`direction`、数值 `group_id/user_id`（存在时）、有界 `message_id`、`name`、`text`、`segment_types`。TXT 每条消息占一行，换行、制表符、反斜线和分隔符会转义。
+
+按当前聚合流量估计，半年约 39.6 万条消息：JSONL 名义约 108.5 MiB，TXT 约 67.6 MiB，两者约 176.1 MiB。建议预留 JSONL 200–300 MiB、TXT 120–200 MiB、both 350–500 MiB。归档包含真实聊天内容，应保持私有且不要提交或分享。
+
 主动参与研究另有一条完全离线的旁路：`participation.py` 定义候选资格、
 A0–A5 typed feature snapshot、B0/B1/B2 和风险敏感消融策略；A5 在 A4 之后
 增加 helper、banter peer、companion、observer、unclear 五种当前社会角色，并

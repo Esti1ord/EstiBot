@@ -1,0 +1,7 @@
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Place archive ownership in a focused module and keep runtime wiring thin."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Ensure archive failures never block messages or expose raw errors."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Keep content, identifiers, and paths out of passive logs and metrics."}
+{"file":".trellis/spec/backend/database-guidelines.md","reason":"Keep raw chat archives separate from aggregate-only style SQLite databases."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Apply path safety, privacy, focused/full testing, and deployment checks."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Cover inbound/outbound/runtime/config/storage/documentation interactions."}
+{"file":".trellis/tasks/07-22-add-local-group-chat-archive/research/archive-design.md","reason":"Implement the approved schema, capacity model, privacy boundary, and rollout gate."}

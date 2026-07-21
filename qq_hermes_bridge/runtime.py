@@ -34,7 +34,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, group_registration, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, search_config, search_reply, self_learning, session_rhythm, style_learning, style_preview, text_utils, user_controls, vision
+from qq_hermes_bridge import admin_memory, admin_view, app_helpers, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, group_registration, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, search_config, search_reply, self_learning, session_rhythm, style_learning, style_preview, text_utils, user_controls, vision
 from qq_hermes_bridge.search import contracts as search_v2_contracts
 from qq_hermes_bridge.search import runtime as search_v2_runtime
 from qq_hermes_bridge.search import stack as search_v2_stack
@@ -83,6 +83,13 @@ BASE_PERSONA_FILE = Path(os.getenv("BASE_PERSONA_FILE", str(BASE_DIR / "qq_herme
 DEFAULT_PERSONA_FILE = GROUP_CONFIG_DIR / str(TARGET_GROUP_ID) / "persona.md"
 DEFAULT_PEOPLE_FILE = GROUP_CONFIG_DIR / str(TARGET_GROUP_ID) / "people.md"
 BOT_QQ = os.getenv("BOT_QQ", "").strip()
+CHAT_ARCHIVE_CONFIG = chat_archive.config_from_values(
+    os.getenv("CHAT_ARCHIVE_ENABLED", "false"),
+    os.getenv("CHAT_ARCHIVE_FORMAT", "jsonl"),
+    os.getenv("CHAT_ARCHIVE_ROOT", str(BASE_DIR / "archives")),
+    os.getenv("CHAT_ARCHIVE_MAX_TEXT_CHARS", "12000"),
+)
+CHAT_ARCHIVE_SERVICE = chat_archive.ChatArchive(CHAT_ARCHIVE_CONFIG)
 ONEBOT_HTTP_URL = os.getenv("ONEBOT_HTTP_URL", "http://127.0.0.1:3000").rstrip("/")
 ONEBOT_ACCESS_TOKEN = os.getenv("ONEBOT_ACCESS_TOKEN", "").strip()
 BRIDGE_INBOUND_TOKEN = os.getenv("BRIDGE_INBOUND_TOKEN", "").strip()
@@ -729,6 +736,32 @@ def reply_to_analysis_text(reply: str) -> dict[str, Any]:
 
 def segment_types_for_analysis(event: dict[str, Any]) -> dict[str, int]:
     return runtime_stats.segment_type_counts(event.get("message"))
+
+
+def observe_chat_archive_status(status: object) -> None:
+    if status == "stored":
+        increment_runtime_counter("chat_archive_stored")
+    elif status in {"error", "invalid"}:
+        increment_runtime_counter("chat_archive_errors")
+        log({"type": "chat_archive_error", "reason": "archive_unavailable"})
+
+
+def archive_inbound_event(event: object) -> str:
+    try:
+        status = CHAT_ARCHIVE_SERVICE.archive_inbound(event, bot_id=BOT_QQ)
+    except Exception:
+        status = "error"
+    observe_chat_archive_status(status)
+    return status
+
+
+def archive_outbound_message(group_id: object, message: object, response: object) -> str:
+    try:
+        status = CHAT_ARCHIVE_SERVICE.archive_outbound(group_id, BOT_QQ, message, response)
+    except Exception:
+        status = "error"
+    observe_chat_archive_status(status)
+    return status
 
 
 def message_to_text(message: Any, include_at: bool = True) -> str:
@@ -5559,6 +5592,8 @@ async def send_group_msg(group_id: int, message: str) -> dict[str, Any]:
             onebot_http_url=ONEBOT_HTTP_URL,
             access_token=ONEBOT_ACCESS_TOKEN,
         )
+        if send_group_msg_succeeded(data):
+            archive_outbound_message(group_id, message, data)
         status_code = data.get("status_code") if isinstance(data, dict) else None
         log({
             "type": "send_group_msg",
@@ -8570,6 +8605,7 @@ async def onebot_event(req: Request) -> dict[str, Any]:
         runtime_route_decision("ignored", interaction_id=interaction_id, group_id=None, user_hash=runtime_user_hash(event.get("user_id")), reason="missing_group_id", duration_ms=runtime_elapsed_ms(request_start))
         maybe_log_runtime_summary()
         return {"ok": True, "ignored": "missing_group_id"}
+    archive_inbound_event(event)
     content_analysis_log(
         "inbound_message",
         group_id,
