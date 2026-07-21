@@ -93,3 +93,7 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g0-v4-protocol-git-status-scope-disclosure.md", "reason": "Preserve metadata event without relaxing executable sealing"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g0a-v4-development-evaluator-protocol-independent-check.md", "reason": "Check resolved protocol ambiguities and exact allowlists"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g1-v4-development-protocol-documentation-anchor.md", "reason": "Check authorized implementation scope and fixed-read denial"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g3c-v4-development-evaluator-source-label-self-binding-protocol-finding.md", "reason": "Verify corrected implementation never reintroduces self-binding or Git capability"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g1a-v4-evaluator-external-source-label-protocol-correction.md", "reason": "Audit exact source-label precedence, governance map and publisher-preflight separation"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g1aa-v4-evaluator-external-source-label-correction-independent-check.md", "reason": "Audit independent type-binding-source-anchor order, label-free core and anchor non-self-reference findings"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g1b-v4-evaluator-external-source-label-correction-anchor.md", "reason": "Verify source-test delta stays within narrow authorization and later phases remain blocked"}
