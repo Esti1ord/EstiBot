@@ -2116,6 +2116,77 @@ override.
   gate. Model, human, runtime, QQ, search, network, and production claims remain
   false.
 
+### 3E. Sealed-partition verification scope and positive allowlists
+
+- Trigger: running tests, compile checks, repository-quality checks, evidence
+  regressions, or verification helpers while any selection/final partition is
+  sealed, unopened, access-counted, or conditionally authorized.
+- A sealed-phase verification command must be a reviewed positive allowlist of
+  exact test nodes or exact files whose transitive imports and runtime
+  capabilities are known. The allowlist is part of the research access
+  boundary, not merely a test-performance optimization.
+- A broad suite followed by a negative `--ignore` list is not a valid proof of
+  selection/final safety. Evidence-reader inventories grow over time, and one
+  omitted fixture/result/lifecycle reader can acquire future-partition
+  capability during collection or execution.
+- Before execution, the phase record must state the exact allowlisted command,
+  why each member is safe for the current phase, and which checks remain
+  intentionally unexecuted. Generated allowlists must be materialized and
+  reviewed before the test process starts; runtime discovery must not expand
+  them.
+- Selection-safe ordinary checks use invented in-memory or temporary payloads,
+  hostile spies, pure-owner tests, `py_compile`, documentation consistency,
+  Trellis validation, and diff checks only when each exact target has been
+  reviewed. A repository-wide `tests` target is never implicitly safe.
+- If a command may have collected or executed a future-partition reader and no
+  durable node-level transcript proves otherwise, selection/final zero access is
+  not proven. Missing output, quiet pytest progress, early termination, an absent
+  official receipt, or source-level purity of the intended test cannot restore
+  the zero-access claim.
+- Do not run another broad suite, inspect atime/stat metadata, or execute more
+  readers to infer that an earlier command did not access a sealed partition.
+  The uncertain command's pass/fail/progress/timing output is discarded and may
+  not support repository-safe, evidence, authorization, or paper claims.
+- Pure code that was independently checked through an exact invented-only
+  allowlist may be retained when the orchestration boundary fails. That does not
+  preserve the sealing status of current future identities and does not
+  authorize publisher implementation, source freeze, authorization manifest,
+  locator construction, tracked selection, or final access.
+- When zero access cannot be proved for a current future identity, a standalone
+  lifecycle audit must mark that identity ineligible for tracked evidence. Any
+  continuation requires a new versioned protocol and genuinely fresh
+  selection/final identities; silently reusing, copying, renaming, or rehashing
+  the possibly observed partitions is forbidden.
+- The retained Phase-17E verification-scope incident used an incomplete broad
+  negative-ignore command. Its visible progress and failures are invalid and
+  discarded. It proves neither that v3 selection/final were read nor that they
+  remained unread; it proves only that their zero-access status is unavailable
+  for that session and the current identities require lifecycle retirement.
+
+Validation requirements:
+
+| Condition | Required outcome |
+|---|---|
+| Command names a broad test root plus negative ignores during sealing | Invalid verification plan; do not execute or use its result |
+| Exact positive allowlist contains an unreviewed transitive reader | Remove it before execution; otherwise classify zero access as not proven |
+| Process terminates without a durable node transcript after a future reader may have run | Discard all run evidence; current future identity is not eligible |
+| Intended pure-owner file is safe but another collected test may read fixed data | Pure focused result may survive; session-level sealing does not |
+| A later command is proposed to prove the earlier command did not read | Forbidden retrospective proof attempt |
+| Lifecycle audit cannot prove zero future access | Retire current future identities and preregister fresh versioned partitions |
+
+Required verification for a selection-safe implementation phase:
+
+- Run only the exact new pure-owner test file or named test nodes reviewed for
+  invented-only inputs and zero filesystem/fixed-reader capability.
+- Run `py_compile` only on named implementation modules.
+- Run documentation consistency, Trellis validation, and `git diff --check`
+  without invoking fixture, result, publication, lifecycle, or historical
+  evidence readers.
+- Record the allowlist and exclusions positively in a standalone phase document;
+  do not describe an incomplete negative-ignore suite as repository-safe.
+- Preserve every scope failure and lifecycle decision independently before
+  authorizing a new future-partition protocol.
+
 ### 4. Validation & Error Matrix
 
 | Condition | Required outcome |
