@@ -13,10 +13,16 @@ Artifact Appendix 与审稿答辩的素材底稿。
 记录日期：2026-07-20。
 
 当前证据阶段：Phase-17D 唯一授权的 fixed development transaction 已完成，21/21 个预注册门禁通过；
-selection 和 final 仍未访问，模型生成、真人盲评、运行时和生产证据均为空。Receipt、result、artifact
-regression 与结果记录已由 evidence commit `1ec9edbf8e89890cdc46c08ba0a3bb18aa079f88` 固定，backend
-spec commit 为 `3b0367b03ac346ac53179faadc8ea270a8ce2cb6`；Phase-17D completion audit 已确认
-development 完成，但只授权起草新的 tracked-selection protocol，不直接授权 selection/final 读取。
+该 transaction 内 selection/final operation counts 为 `0/0`，模型生成、真人盲评、运行时和生产证据均为
+空。Receipt、result、artifact regression 与结果记录已由 evidence commit
+`1ec9edbf8e89890cdc46c08ba0a3bb18aa079f88` 固定，backend spec commit 为
+`3b0367b03ac346ac53179faadc8ea270a8ce2cb6`；Phase-17D completion audit 已确认 development 完成。
+
+2026-07-21 状态更新：后续 Phase-17E broad verification 因不完整的负向排除列表而无法证明 session-level
+selection/final 零访问。Phase-17E4 lifecycle audit 因此退休 current v3 selection/final identities，关闭
+current publisher/tracked branch，只允许起草真正新版本的 future-partition protocol。该后续事件不改变
+Phase-17D fixed transaction 的 `0/0`，但禁止把它外推成当前研究 session 的全局零访问主张。Lifecycle
+audit commit 为 `14bdd04293745cd8a17751a1055a51cbb12d73cb`。
 
 ## 一句话创新概括
 
@@ -459,7 +465,8 @@ legacy 恢复和 fragment-only sensitivity，再运行 fixed evidence。
 - “fragment-only 与 non-fragment 分析保持相同主要方向”；
 - “正确群风格、错误群风格和成员模仿在当前 evaluator 中可区分”；
 - “未授权读取失败被保留，并促成 evaluator/publisher 文件能力分离”；
-- “selection/final 仍保持零访问”。
+- “Phase-17D fixed development transaction 内 selection/final operation counts 为 `0/0`”；同时必须披露
+  Phase-17E session-level zero access 无法证明，current identities 已退休。
 
 ### 禁止
 
@@ -511,11 +518,11 @@ Phase-17D 已保留旧 false gate 和未授权读取失败，但后续论文仍�
 
 ## 十二、后续论文最小验证路线
 
-### 12.1 Tracked selection 与条件化 final
+### 12.1 Fresh tracked selection 与条件化 final
 
-只有 evidence commit、artifact-only regression、backend-spec update 和 completion audit 全部完成后，
-才能起草新的 tracked-selection protocol。Selection 只能执行一次；只有全部门禁通过才可单独授权
-final。
+原 Phase-17E current v3 selection/final identities 已因 verification-scope failure 退休，不能继续执行。
+下一步必须先提交 lifecycle audit，再起草新版本协议并创作与 current future bytes 无派生关系的新
+selection/final identities。Fresh selection 仍只能执行一次；只有全部门禁通过才可单独授权 fresh final。
 
 ### 12.2 模型生成实验
 
@@ -620,8 +627,9 @@ hard gate 的样本。
 不利样本。我们进一步将纯 evaluator 与固定数据 publisher 的文件能力分离，以 receipt-first、双源码
 绑定和不可重试发布保留失败与结果身份。在固定 authored development 上，全部 21 个预注册门禁通过，
 同时 legacy 消融精确恢复先前的 61/92 负门禁；fragment 和 non-fragment 子集保持一致的主要方向。
-这些结果验证的是确定性测量机制，而非模型生成、真人偏好或生产效果。后续工作将通过一次性
-selection、条件化 final、跨模型生成和群级真人盲评检验其外部有效性。
+这些结果验证的是确定性测量机制，而非模型生成、真人偏好或生产效果。后续工作将通过新版本的一次性
+selection、条件化 final、跨模型生成和群级真人盲评检验其外部有效性；已退休的 current v3 future
+identities 不得复用。
 
 ## 十六、当前创新判断
 
@@ -630,8 +638,9 @@ selection、条件化 final、跨模型生成和群级真人盲评检验其外�
 > Phase-17D 已形成一个具有论文潜力的方法创新组合：它不是单纯把回复写短，也不是事后放宽失败
 > 指标，而是把群聊回复的上下文正确性拆成具有不同适用范围的构念，用严格的 typed N/A、负对照、
 > 非补偿边界和多视图消融证明改进没有依赖删样本；同时通过 evaluator/publisher 能力分离和一次性
-> 证据链保留未授权读取与旧负门禁。固定 authored development 的 21/21 结果支持该测量机制继续
-> 进入 tracked selection，但尚不足以证明机器人在真实群聊中更自然。
+> 证据链保留未授权读取与旧负门禁。固定 authored development 的 21/21 结果支持该测量机制继续提出
+> fresh versioned tracked-selection 问题，但 current v3 selection/final identities 已退休；现有结果仍不足以
+> 证明机器人在真实群聊中更自然。
 
 这项工作的创新潜力来自“群聊语言构念”和“可信研究执行”两部分的结合。后续能否成为完整论文
 贡献，取决于 selection/final、模型生成、真人盲评、跨群泛化和外部复现是否支持同一方向。

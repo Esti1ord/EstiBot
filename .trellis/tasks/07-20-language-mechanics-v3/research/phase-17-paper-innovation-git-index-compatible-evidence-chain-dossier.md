@@ -10,6 +10,15 @@ evaluator/publisher 能力分离、论文贡献草案与后续验证路线，已
 `phase-17d-paper-innovation-typed-context-applicability.md`。该独立文档是后续起草当前改进论文内容的
 优先入口；本文保留跨 Phase-17 全链路的总览用途。
 
+2026-07-21 lifecycle 更新：Phase-17E pure owner 的 invented-only focused implementation 仍然有效，但
+一次不完整 negative-ignore broad verification 使 current v3 selection/final 的 session-level 零访问无法
+证明。Phase-17E3 已将 sealed verification 改为 reviewed positive allowlist；Phase-17E4 已不可逆退休
+current future identities，关闭 current publisher/source-freeze/manifest/tracked branch，只授权起草真正新
+版本的 future-partition protocol。Spec commit 为
+`310609610c7724582a381c20a1f783700437ddb2`，lifecycle audit commit 为
+`14bdd04293745cd8a17751a1055a51cbb12d73cb`。该事件不改变 Phase-17D fixed development transaction 的
+21/21 和 transaction-local selection/final `0/0`，但禁止把后者写成 Phase-17E session 的全局零访问。
+
 当前版本已回填 Phase-17A invented conformance 的固定 artifact、独立文档锚点与 backend-spec
 收口证据；E1 已形成完整闭环。Phase-17B 的六条件群级风格 fixture 协议、三轮上下文 schema 修正、
 owner 实现、external source-label binding、provenance freeze 和唯一固定发布也已依次冻结。固定发布
@@ -53,7 +62,7 @@ aggregate privacy 和负结果保留。
 
 ## 当前证据状态
 
-截至 2026-07-20：
+截至 2026-07-21：
 
 - Phase-15 已建立固定参与决策下的语言实现因子设计，把简洁化和有界群风格拆为 2×2 因子，
   并以过度模仿作为定向负对照；
@@ -64,6 +73,10 @@ aggregate privacy 和负结果保留。
 - Phase-16 唯一 selection 尝试在 durable receipt 后因正常 Git v2 index 中存在结构有效的
   `TREE` 扩展而产生 `selection:source_index` 失败；
 - 该失败被完整保留，没有修补原 owner 后重跑，也没有访问 selection/final 内容；
+- Phase-17E current v3 future identities 已因 verification-scope uncertainty 退休；没有证据证明其已读取，
+  也没有足够证据证明其保持未读取；
+- Phase-17E pure owner implementation 可作为历史 invented-only 算法证据保留，但不得为 current identity
+  source-freeze，不得实现 current publisher 或 authorization manifest；
 - Phase-17A 协议已经冻结，协议提交为
   `6f8e873f6a7610cffbdf7463b304413618649997`；
 - Phase-17A 冻结了 invented-input-only 的 Git-index owner：只接受 v2/v3、20-byte SHA-1 object
