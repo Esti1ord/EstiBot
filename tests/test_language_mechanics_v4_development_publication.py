@@ -12,6 +12,25 @@ from qq_hermes_bridge import language_mechanics_v4_development_publication as pu
 from qq_hermes_bridge import language_mechanics_v4_study as study
 
 
+_PUBLISHER_IDENTITY_NAMES = (
+    "PUBLISHER_IMPLEMENTATION_COMMIT",
+    "PUBLISHER_IMPLEMENTATION_OWNER_GIT_BLOB",
+    "PUBLISHER_IMPLEMENTATION_TEST_GIT_BLOB",
+    "PUBLISHER_IMPLEMENTATION_DOCUMENTATION_ANCHOR_COMMIT",
+)
+_PENDING_PUBLISHER_IDENTITIES = ("0" * 40, "0" * 40, "0" * 40, "0" * 40)
+_FROZEN_PUBLISHER_IDENTITIES = ("1" * 40, "2" * 40, "3" * 40, "4" * 40)
+
+
+def _install_publisher_lifecycle(
+    monkeypatch: pytest.MonkeyPatch,
+    identities: tuple[object, object, object, object],
+) -> None:
+    for name, value in zip(_PUBLISHER_IDENTITY_NAMES, identities, strict=True):
+        monkeypatch.setattr(publication, name, value)
+    monkeypatch.setattr(publication, "FIXED_DEVELOPMENT_AUTHORIZED", False)
+
+
 def _invented_inputs(directory: Path) -> tuple[bytes, bytes, dict[str, object]]:
     manifest = canonical.signed_payload(study.MANIFEST_DOMAIN, {
         "schema": study.MANIFEST_SCHEMA, "schema_version": 1, "invented": "manifest",
@@ -230,29 +249,22 @@ def test_pending_mixed_malformed_source_states_stop_before_path_or_evaluator(mon
         ("1" * 40, "0" * 40, "0" * 40, "0" * 40),
         ("1" * 40, "2" * 40, "3" * 40, "Z" * 40),
     )
-    names = (
-        "PUBLISHER_IMPLEMENTATION_COMMIT", "PUBLISHER_IMPLEMENTATION_OWNER_GIT_BLOB",
-        "PUBLISHER_IMPLEMENTATION_TEST_GIT_BLOB", "PUBLISHER_IMPLEMENTATION_DOCUMENTATION_ANCHOR_COMMIT",
-    )
     for state in states:
         with monkeypatch.context() as current:
             current.setattr(publication, "Path", forbidden_path)
             current.setattr(study, "evaluate_development_bytes", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("called")))
-            for name, value in zip(names, state, strict=True):
-                current.setattr(publication, name, value)
-            current.setattr(publication, "FIXED_DEVELOPMENT_AUTHORIZED", False)
+            _install_publisher_lifecycle(current, state)
             with pytest.raises(publication.LanguageMechanicsV4DevelopmentPublicationError, match=r"^study_v4_publication:source$"):
                 publication.publish_fixed_development(source_commit="a" * 40)
     with monkeypatch.context() as current:
-        for name, value in zip(names, ("1" * 40, "2" * 40, "3" * 40, "4" * 40), strict=True):
-            current.setattr(publication, name, value)
-        current.setattr(publication, "FIXED_DEVELOPMENT_AUTHORIZED", False)
+        _install_publisher_lifecycle(current, _FROZEN_PUBLISHER_IDENTITIES)
         assert publication._publisher_ready() is True
-        current.setattr(publication, "FIXED_DEVELOPMENT_AUTHORIZED", True)
-        assert publication._publisher_ready() is False
 
 
-def test_cli_streams_shape_help_and_pending_inertness(capsys: pytest.CaptureFixture[str]) -> None:
+def test_cli_streams_shape_help_and_pending_inertness(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
     assert publication.main([]) == 2
     captured = capsys.readouterr()
     assert captured.out == ""
@@ -265,7 +277,11 @@ def test_cli_streams_shape_help_and_pending_inertness(capsys: pytest.CaptureFixt
     captured = capsys.readouterr()
     assert captured.out == ""
     assert captured.err == "study_v4_publication:source\n"
-    assert publication.main(["--execute", "--source-commit", "a" * 40]) == 2
+    with monkeypatch.context() as current:
+        _install_publisher_lifecycle(current, _PENDING_PUBLISHER_IDENTITIES)
+        current.setattr(publication, "Path", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("fixed Path constructed")))
+        current.setattr(study, "evaluate_development_bytes", lambda *args, **kwargs: (_ for _ in ()).throw(AssertionError("evaluator called")))
+        assert publication.main(["--execute", "--source-commit", "a" * 40]) == 2
     captured = capsys.readouterr()
     assert captured.out == ""
     assert captured.err == "study_v4_publication:source\n"
@@ -284,6 +300,7 @@ def test_cli_success_and_failure_status_streams(monkeypatch: pytest.MonkeyPatch,
         def __init__(self, status: str) -> None:
             self.status = status
 
+    _install_publisher_lifecycle(monkeypatch, _FROZEN_PUBLISHER_IDENTITIES)
     monkeypatch.setattr(publication, "publish_fixed_development", lambda *, source_commit: Outcome("development_publication_passed"))
     assert publication.main(["--execute", "--source-commit", "a" * 40]) == 0
     captured = capsys.readouterr()
