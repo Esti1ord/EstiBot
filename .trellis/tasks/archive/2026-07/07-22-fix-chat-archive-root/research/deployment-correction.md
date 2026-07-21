@@ -58,3 +58,10 @@ no code implementation.
 Deployment rollback restores the previous ignored root setting and restarts the
 service. Neither the old empty root nor any private archive files are deleted
 automatically.
+
+## Revision metadata
+
+The non-sensitive task-record commit is `c4a47a3`; its task-record rollback
+point is `c4a47a3^`. Deployment rollback remains restoration of the prior
+ignored root configuration followed by a service restart. Private archive files
+are retained. This deployment-only task contains no tracked code change.
