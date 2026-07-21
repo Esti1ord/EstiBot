@@ -133,3 +133,14 @@ retry = forbidden
 development evaluator = unauthorized
 selection/final evaluator access = unauthorized
 ```
+
+## Superseding pre-receipt correction
+
+The first authorization commit `c4d713b211f2f7fb05340094b564cd97f96e0118` is retired by Phase-17F7A because an
+incorrect inferred source label was rejected with `fixture_v4_publication:source` before receipt, render or any fixed
+target. It is never reused.
+
+The commit that adds this section together with Phase-17F7B becomes the only replacement authorization. Exactly one
+replacement command may copy that commit's full `git rev-parse HEAD` value verbatim. This is not a post-receipt retry:
+all fixed targets remain absent and the publisher transaction count remains zero. Any outcome after the replacement
+command is terminal.
