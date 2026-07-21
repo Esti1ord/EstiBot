@@ -79,7 +79,24 @@ concurrent top-level `language_mechanics_v4` fixture publication importing
 `subprocess`. The archive runtime and migration owners do not import `subprocess`,
 and this task does not change those concurrent language-mechanics artifacts.
 
-No real archive migration, service stop/restart, private archive access, group
-lookup, network call, or other deployment action has been performed yet. The
-real stopped-service migration and health/new-layout verification remain
-deployment checks. Retained legacy backups must not be deleted automatically.
+## Deployment and migration result
+
+The stopped-service cutover completed and the bridge restarted healthy. A first
+migration attempt encountered daily files created after the service restart and
+failed closed before retiring the legacy source. Recovery stopped the service,
+retained the conflicting post-cutover daily file in a separate private backup,
+migrated the unchanged legacy monthly file, merged the post-cutover records by
+non-empty message identity, and restarted the bridge. Rollback remains possible
+from both retained backup forms; neither backup is deleted automatically.
+
+At the final aggregate-only verification snapshot, the active archive contained
+3 daily JSONL files and 70 records. There were no legacy `messages.jsonl`
+sources, no duplicate non-empty message identities, no schema/routing errors,
+and no path or permission findings. The 2 retained backup files contained 77
+records. Replayed records included 13 timestamp-only variants represented by the
+earlier active version. One additional replay reused the same non-empty message
+identity with differing message metadata; the earlier active version was kept
+to avoid an ambiguous duplicate, while the differing replay remains recoverable
+in the private cutover backup. No content, identifiers, or private paths were
+emitted during verification. The service and monitoring health endpoint were
+both healthy after cutover.
