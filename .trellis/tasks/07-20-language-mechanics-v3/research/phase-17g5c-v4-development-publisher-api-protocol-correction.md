@@ -101,10 +101,38 @@ publish_fixed_development(*, source_commit: object) -> DevelopmentPublicationOut
 main(argv: Sequence[str] | None = None) -> int
 ```
 
+Exact parameter kinds/defaults：
+
+```text
+DevelopmentPublicationOutcome.__init__
+  status/source_commit/receipt_event_count/receipt_bytes = POSITIONAL_OR_KEYWORD, required
+  result_bytes/failure_bytes = POSITIONAL_OR_KEYWORD, exact default None
+validate_receipt_bytes
+  receipt_bytes = POSITIONAL_OR_KEYWORD, required
+  source_commit = KEYWORD_ONLY, required
+  result_bytes/failure_bytes = KEYWORD_ONLY, exact default None
+validate_failure_bytes
+  failure_bytes = POSITIONAL_OR_KEYWORD, required
+  receipt_bytes/source_commit = KEYWORD_ONLY, required
+publish_fixed_development
+  source_commit = KEYWORD_ONLY, required
+main
+  argv = POSITIONAL_OR_KEYWORD, exact default None
+```
+
+`Sequence` is imported from `collections.abc` and used only for the annotation surface；runtime still applies the exact
+list/tuple rule below。No function has variadic positional/keyword parameters。
+
 No positional alternate、overload、alias、path/root/output argument、role/seed/draw/threshold argument、fault/retry/
 force/overwrite/callback seam or generic options mapping is public。`Sequence` is imported only for the CLI type surface；
 runtime argument validation still rejects non-list/tuple shapes through the fixed CLI path rather than invoking user
 conversion hooks。
+
+Python argument binding occurs before a function body。Unknown keyword、missing required argument、duplicate argument or
+wrong arity therefore raises ordinary built-in `TypeError` and is the exact evidence that no public seam exists；it cannot
+be normalized to a domain code without adding forbidden `*args/**kwargs`。The fixed `study_v4_publication:*` exception-text
+contract applies after successful Python signature binding。Tests must not include secret/content values in hostile
+unknown keyword names。
 
 ## `DevelopmentPublicationOutcome` exact contract
 
@@ -130,6 +158,10 @@ Constructor/`__post_init__` exact-type rules：
   invariant failures use `study_v4_publication:receipt`；
 - repr contains only class name、status、source_commit and receipt_event_count；all three bytes fields are absent from
   repr and exception text。
+
+After successful Python constructor binding, validation order is exact publisher source type/syntax -> status/count/
+bytes exact types -> receipt line/count validation -> status-specific terminal/incomplete invariants。Thus a malformed
+source wins over a simultaneously malformed status；all later outcome failures use `study_v4_publication:receipt`。
 
 For every status, `receipt_event_count` must equal the actual number of canonical LF-terminated lines in
 `receipt_bytes`；it is never trusted as an independent caller assertion。
@@ -172,6 +204,21 @@ main returns failure code
 source is permanently spent after durable attempt_started
 ```
 
+`receipt_bytes` is exactly the last prefix whose complete canonical LF-terminated lines were successfully appended、
+fsynced and read back；an unconfirmed partial write/append is excluded。If no durable/readback-valid `attempt_started` line
+can be established, no incomplete outcome may be fabricated：the public entry raises the earliest fixed receipt/failure
+code while preserving whatever external partial state exists for later audit。
+
+Retained artifact visibility must agree with prefix semantics and cumulative operation counts：
+
+- `result_bytes` may be non-None only after a valid `result_intent` prefix and an actual result create/write/fsync/readback
+  sequence；
+- `failure_bytes` may be non-None after any durable prefix only when an actual failure create/write/fsync/readback/
+  private-validation sequence completed but terminal receipt append did not；
+- a prefix before `result_intent` cannot carry result bytes；
+- bytes for a target whose completed operations are not represented by the privately validated state are rejected；
+- both artifact fields may be None when preservation stopped before either target became verifiably available。
+
 No other status exists。A terminal success cannot carry failure bytes；a terminal failure cannot carry result bytes；
 result/failure actual bytes cannot both be visible。A malformed outcome is never normalized to a plausible status。
 
@@ -199,6 +246,72 @@ Exact lifecycle states：
 The later publisher constants-only freeze replaces only these four prior identities。`FIXED_DEVELOPMENT_AUTHORIZED`
 remains false；a separate external preflight authorizes one exact source label/transaction without code edit。
 
+## Publisher correction governance identities
+
+G6 source is implemented only after this correction、its independent check and a separate anchor have committed。It
+must therefore embed two exact flat maps whose values all pre-exist implementation and are non-circular。
+
+`PUBLISHER_PROTOCOL_IDENTITIES` exact keys：
+
+```text
+phase17g_protocol_commit
+phase17g_protocol_git_blob
+phase17g_protocol_anchor_commit
+phase17g_protocol_anchor_git_blob
+phase17g_source_label_correction_commit
+phase17g_source_label_correction_git_blob
+phase17g_source_label_correction_anchor_commit
+phase17g_source_label_correction_anchor_git_blob
+phase17g_publisher_api_correction_commit
+phase17g_publisher_api_correction_git_blob
+phase17g_publisher_api_correction_check_commit
+phase17g_publisher_api_correction_check_git_blob
+phase17g_publisher_api_correction_anchor_commit
+phase17g_publisher_api_correction_anchor_git_blob
+```
+
+The first eight values are exact：
+
+```text
+e3d73318a38a511ba2a842439af5ef163cdb563b / fff51f876f18fe3a47244a1f26a5265151744710
+940691dcf53ace3338584c4012cde829bb3f4306 / b6dfd904c9ef0ded1d50297c79001f382e07579a
+4891a2e953f95a89f084891d678ea89adf57ab2f / 16b82b456428e06973e03da704013c43da4f5765
+bddba8e0b08329c458754b76b51640a74ac52d1e / 3c31713ef68e3c2d57f322bc17703b41ec31a40d
+```
+
+Publisher correction commit/blob are
+exactly `24eabd518a0af31092ae9fb628c14d979f9ef18e` / `76fd072cd0d6ff445c9c6bcde1a66e5c632eafee`；
+check and anchor identities remain pending until their separate commits form。G6 source may add them only as actual
+lowercase-40 literals after the anchor；it may not use zero placeholders、HEAD inference or self identities。
+
+`PUBLISHER_EVALUATOR_IDENTITIES` exact keys：
+
+```text
+evaluator_source_freeze_commit
+evaluator_source_freeze_git_blob
+evaluator_focused_test_git_blob
+evaluator_source_freeze_record_commit
+evaluator_source_freeze_record_git_blob
+evaluator_source_freeze_check_commit
+evaluator_source_freeze_check_git_blob
+```
+
+These exact values are the G5/G5B identities in the frozen baseline。G5B1/G5B2 remain retained negative checker
+evidence and are not normative map aliases。
+
+```text
+8ca8b6ac6aba0ae2f2f2ad59203a48637fc933fd / c07c885bf35108e8ac3df1bd734a511f3d049cc3
+focused test = f4b3ac449c9a204544441c1f76004c8d2287bc9c
+5d633736455b7f8703c3e3f0e2b2a8bbedfc6667 / f15d151af9d3888566440bdbf45b9ff1e53c17a6
+e62cd3821f4c2e279ff2a4d61c45ecfcba3280f9 / a7db783d86053ceeddf0a5731fb4dd1c57f05c13
+```
+
+Both maps require exact built-in dict、exact ordered key tuple and exact lowercase-40 values。Missing/extra/swap/
+subclass/wrong literal/coherently re-signed receipt mutation fails closed。Future
+`attempt_started.protocol_identities_sha256` is the canonical digest of the first map；
+`attempt_started.fixture_identities_sha256` binds the second map plus the committed literal manifest/development
+identities already frozen by Phase-17G。No receipt event key is added。
+
 ## Dual source ownership
 
 Publisher source embeds the already frozen evaluator identities：
@@ -220,8 +333,9 @@ source/index boundary before output、receipt、fixed input read or evaluator ca
 
 ## `validate_receipt_bytes` actual-byte binding
 
-Admission precedence：exact public argument types -> publisher source syntax -> receipt canonical/schema/signature/hash
-chain -> terminal sequence/details/counts -> actual terminal artifact binding。
+Admission precedence after Python signature binding：publisher source exact type/syntax -> receipt bytes exact type ->
+result/failure argument exact types and branch combination -> receipt canonical/schema/signature/hash chain -> terminal
+sequence/details/counts -> actual terminal artifact binding。
 
 Wrong source type/subclass/syntax uses `study_v4_publication:source`。Wrong receipt/result/failure argument type、branch
 combination、receipt source mismatch or terminal actual-byte mismatch uses `study_v4_publication:receipt`。
@@ -271,6 +385,10 @@ even coherently re-signed, cannot pass without matching actual terminal bytes。
 The validator requires exact built-in failure/receipt bytes and exact built-in lowercase publisher source label。It
 accepts only a terminal failure receipt and uses private non-recursive receipt parsing to avoid validator recursion。
 
+Admission precedence after Python signature binding is publisher source exact type/syntax -> failure/receipt bytes exact
+types -> failure canonical/schema/source semantics -> private terminal receipt parse/prefix binding -> actual failure
+identity。A bad source therefore wins over simultaneously bad bytes。
+
 Wrong caller source type/subclass/syntax uses `study_v4_publication:source`；all failure/receipt byte type、schema、source
 semantic mismatch、prefix or actual-byte binding failures use `study_v4_publication:failure`。
 
@@ -318,7 +436,9 @@ earliest fixed code。After durable `attempt_started`, the source/version is per
 - preserve exact receipt prefix；
 - on input/evaluation/result/readback failure, attempt one O_EXCL/no-follow canonical signed failure artifact and append
   `failure_committed`；
-- if receipt/failure preservation itself fails, return retained receipt-incomplete outcome with actual available bytes；
+- if receipt/failure preservation itself fails and at least one last durable/readback-valid canonical prefix is known,
+  return retained receipt-incomplete outcome with only actual verified available bytes；otherwise raise the earliest
+  fixed preservation code and do not fabricate an outcome；
 - a committed result and committed failure are mutually exclusive；
 - a second public call that sees the receipt performs zero fixed input reads and zero evaluator calls；
 - false mechanics gates produce a complete result, not an execution failure or automatic retry。
@@ -371,13 +491,18 @@ python -m qq_hermes_bridge.language_mechanics_v4_development_publication \
 - non-None `argv` must be an exact built-in `list` or `tuple` whose elements are exact built-in `str`；arbitrary
   `Sequence` subclasses、generators、bytes、string scalar and conversion hooks return 2 through `cli` without iteration
   beyond the exact container；
-- `--help` returns 0 and remains inert；
+- `--help` returns 0 and may print only fixed static parser usage/help；stderr is empty and no target/source/path/runtime
+  value is rendered；
 - default/no args、missing/extra/duplicate/unknown/invalid shape returns 2 without target construction/read/call；
+- a command with exact flag/order/cardinality but an uppercase、short、long or non-hex source value has valid CLI shape
+  and reaches the public `source` boundary；it is not relabeled `cli`；
 - syntactically valid command in pending/malformed publisher lifecycle returns 2 with fixed source code before fixed
   path/input；
-- passed outcome prints only `development_publication_passed` and returns 0；
-- terminal failed or receipt-incomplete outcome prints only its fixed status and returns 2；
-- exceptions print only fixed code and return 2；no path/source details、receipt bytes or artifact content is printed。
+- passed outcome writes only `development_publication_passed\n` to stdout、empty stderr and returns 0；
+- terminal failed or receipt-incomplete outcome writes only its fixed status plus LF to stdout、empty stderr and returns
+  2；
+- invalid CLI or caught publication exception writes only one fixed code plus LF to stderr、empty stdout and returns 2；
+  no path/source details、receipt bytes or artifact content is printed。
 
 ## Public/private seam boundary
 
