@@ -1,0 +1,5 @@
+{"file":".trellis/spec/backend/chat-archive-guidelines.md","reason":"Audit exact daily layout without weakening archive security or runtime semantics."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Verify migration failure leaves legacy data intact and emits fixed status."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Run daily routing, migration transaction, privacy, regression, and deployment checks."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Audit migration/service output for content, identifiers, and private paths."}
+{"file":".trellis/tasks/07-22-rotate-chat-archives-daily/research/daily-rotation-design.md","reason":"Check implementation and real migration against the approved design."}

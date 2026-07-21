@@ -115,7 +115,7 @@ def test_mixed_embedded_cq_and_outer_segments_stay_bounded_and_private(tmp_path)
     root = tmp_path / "archive"
     service = chat_archive.ChatArchive(config(root, "jsonl"), now_fn=lambda: FIXED_NOW)
     assert service.archive_inbound(event(message=message)) == "stored"
-    payload = json.loads((root / "101" / "2026-07" / "messages.jsonl").read_text(encoding="utf-8"))
+    payload = json.loads((root / "101" / "2026-07" / "2026-07-22.jsonl").read_text(encoding="utf-8"))
     assert len(payload["segment_types"]) == chat_archive.MAX_SEGMENTS
     assert "private.invalid" not in payload["text"]
 
@@ -157,18 +157,32 @@ def test_timestamp_converts_aware_nonlocal_time_before_month_routing(tmp_path):
     root = tmp_path / "archive"
     service = chat_archive.ChatArchive(config(root, "jsonl"), now_fn=lambda: nonlocal_now)
     assert service.archive_outbound(101, 999, "跨月", {}) == "stored"
-    assert (root / "101" / "2026-08" / "messages.jsonl").is_file()
-    payload = json.loads((root / "101" / "2026-08" / "messages.jsonl").read_text(encoding="utf-8"))
+    assert (root / "101" / "2026-08" / "2026-08-01.jsonl").is_file()
+    payload = json.loads((root / "101" / "2026-08" / "2026-08-01.jsonl").read_text(encoding="utf-8"))
     assert payload["ts"].endswith("+08:00")
 
 
-@pytest.mark.parametrize("month", ["2026-13", "2026-06"])
-def test_record_validation_rejects_impossible_or_timestamp_mismatched_month(month):
+@pytest.mark.parametrize(
+    ("month", "day"),
+    [
+        ("2026-13", "2026-07-22"),
+        ("2026-06", "2026-07-22"),
+        ("2026-07", "2026-07-21"),
+        ("2026-07", "2026-02-30"),
+    ],
+)
+def test_record_validation_rejects_impossible_or_timestamp_mismatched_date(month, day):
     record = chat_archive.ArchiveRecord(
-        "2026-07-22T21:14:15+08:00", month, "inbound", 101, 202, "1", "测试者", "你好", ("text",)
+        "2026-07-22T21:14:15+08:00", month, day, "inbound", 101, 202, "1", "测试者", "你好", ("text",)
     )
     with pytest.raises(ValueError):
         chat_archive.render_jsonl(record)
+
+
+def test_record_day_is_routing_only_and_not_added_to_json_schema():
+    record = chat_archive.inbound_record(event(), max_text_chars=12000, now_fn=lambda: FIXED_NOW)
+    assert record is not None and record.day == "2026-07-22"
+    assert "day" not in json.loads(chat_archive.render_jsonl(record))
 
 
 def test_group_month_layout_permissions_and_isolation(tmp_path):
@@ -177,15 +191,15 @@ def test_group_month_layout_permissions_and_isolation(tmp_path):
     assert service.archive_inbound(event(group_id=101)) == "stored"
     assert service.archive_inbound(event(group_id=202, message_id=304)) == "stored"
     july = root / "101" / "2026-07"
-    assert (july / "messages.jsonl").is_file()
-    assert (july / "messages.txt").is_file()
-    assert (root / "202" / "2026-07" / "messages.jsonl").is_file()
+    assert (july / "2026-07-22.jsonl").is_file()
+    assert (july / "2026-07-22.txt").is_file()
+    assert (root / "202" / "2026-07" / "2026-07-22.jsonl").is_file()
     assert stat.S_IMODE(root.stat().st_mode) == 0o700
     assert stat.S_IMODE(july.stat().st_mode) == 0o700
-    assert stat.S_IMODE((july / "messages.jsonl").stat().st_mode) == 0o600
+    assert stat.S_IMODE((july / "2026-07-22.jsonl").stat().st_mode) == 0o600
     august = chat_archive.ChatArchive(config(root), now_fn=lambda: datetime(2026, 8, 1, tzinfo=timezone.utc))
     assert august.archive_outbound(101, 999, "回复", {"data": {"message_id": 1}}) == "stored"
-    assert (root / "101" / "2026-08" / "messages.jsonl").is_file()
+    assert (root / "101" / "2026-08" / "2026-08-01.jsonl").is_file()
 
 
 @pytest.mark.parametrize("unsafe_kind", ["root_symlink", "file_symlink", "file_hardlink", "file_fifo", "writable_root", "wrong_owner"])
@@ -201,7 +215,7 @@ def test_unsafe_paths_are_rejected(tmp_path, monkeypatch, unsafe_kind):
         root.chmod(0o700)
         (root / "101").chmod(0o700)
         month.chmod(0o700)
-        target = month / "messages.jsonl"
+        target = month / "2026-07-22.jsonl"
         if unsafe_kind == "file_symlink":
             source = tmp_path / "source"
             source.write_text("safe", encoding="utf-8")
@@ -224,7 +238,7 @@ def test_partial_write_failure_restores_previous_bytes(tmp_path, monkeypatch):
     root = tmp_path / "archive"
     service = chat_archive.ChatArchive(config(root, "jsonl"), now_fn=lambda: FIXED_NOW)
     assert service.archive_inbound(event()) == "stored"
-    target = root / "101" / "2026-07" / "messages.jsonl"
+    target = root / "101" / "2026-07" / "2026-07-22.jsonl"
     previous = target.read_bytes()
     real_write = chat_archive.os.write
     calls = 0
@@ -256,7 +270,7 @@ def test_partial_write_failure_removes_same_inode_new_file(tmp_path, monkeypatch
 
     monkeypatch.setattr(chat_archive.os, "write", partial_then_fail)
     assert service.archive_inbound(event()) == "error"
-    assert not (root / "101" / "2026-07" / "messages.jsonl").exists()
+    assert not (root / "101" / "2026-07" / "2026-07-22.jsonl").exists()
 
 
 def test_both_format_second_write_failure_rolls_back_first_file(tmp_path, monkeypatch):
@@ -264,14 +278,14 @@ def test_both_format_second_write_failure_rolls_back_first_file(tmp_path, monkey
     service = chat_archive.ChatArchive(config(root, "both"), now_fn=lambda: FIXED_NOW)
     assert service.archive_inbound(event()) == "stored"
     month = root / "101" / "2026-07"
-    jsonl = month / "messages.jsonl"
-    txt = month / "messages.txt"
+    jsonl = month / "2026-07-22.jsonl"
+    txt = month / "2026-07-22.txt"
     previous_jsonl = jsonl.read_bytes()
     previous_txt = txt.read_bytes()
     real_append = chat_archive._append_one
 
     def fail_txt(path, raw):
-        if path.name == "messages.txt":
+        if path.name == "2026-07-22.txt":
             raise OSError("synthetic second format failure")
         return real_append(path, raw)
 
@@ -285,7 +299,7 @@ def test_existing_file_lstat_open_swap_is_rejected_without_touching_replacement(
     root = tmp_path / "archive"
     service = chat_archive.ChatArchive(config(root, "jsonl"), now_fn=lambda: FIXED_NOW)
     assert service.archive_inbound(event()) == "stored"
-    target = root / "101" / "2026-07" / "messages.jsonl"
+    target = root / "101" / "2026-07" / "2026-07-22.jsonl"
     replacement = tmp_path / "replacement"
     replacement_bytes = b"replacement-private-bytes"
     replacement.write_bytes(replacement_bytes)
@@ -309,15 +323,15 @@ def test_rollback_inode_swap_does_not_truncate_replacement(tmp_path, monkeypatch
     service = chat_archive.ChatArchive(config(root, "both"), now_fn=lambda: FIXED_NOW)
     assert service.archive_inbound(event()) == "stored"
     month = root / "101" / "2026-07"
-    jsonl = month / "messages.jsonl"
-    txt = month / "messages.txt"
+    jsonl = month / "2026-07-22.jsonl"
+    txt = month / "2026-07-22.txt"
     previous_txt = txt.read_bytes()
     replacement = tmp_path / "replacement"
     replacement_bytes = b"replacement-must-survive"
     real_append = chat_archive._append_one
 
     def swap_then_fail(path, raw):
-        if path.name == "messages.txt":
+        if path.name == "2026-07-22.txt":
             replacement.write_bytes(replacement_bytes)
             os.replace(replacement, jsonl)
             raise OSError("synthetic")
@@ -342,7 +356,7 @@ def test_concurrent_appends_produce_complete_json_lines(tmp_path):
         thread.start()
     for thread in threads:
         thread.join()
-    lines = (root / "101" / "2026-07" / "messages.jsonl").read_text(encoding="utf-8").splitlines()
+    lines = (root / "101" / "2026-07" / "2026-07-22.jsonl").read_text(encoding="utf-8").splitlines()
     assert statuses == ["stored"] * 20
     assert len(lines) == 20
     assert all(type(json.loads(line)) is dict for line in lines)
@@ -376,7 +390,7 @@ def test_runtime_inbound_dedupe_allowlist_and_self_echo(tmp_path):
     asyncio.run(bridge.onebot_event(Request(accepted)))
     asyncio.run(bridge.onebot_event(Request(event(group_id=202, message_id=2))))
     asyncio.run(bridge.onebot_event(Request(event(group_id=101, user_id=999, message_id=3))))
-    lines = (root / "101" / "2026-07" / "messages.jsonl").read_text(encoding="utf-8").splitlines()
+    lines = (root / "101" / "2026-07" / "2026-07-22.jsonl").read_text(encoding="utf-8").splitlines()
     assert len(lines) == 1
     assert json.loads(lines[0])["message_id"] == "1"
 
@@ -401,7 +415,7 @@ def test_runtime_archives_only_successful_unsuppressed_outbound(tmp_path, monkey
     bridge.remember_successful_outbound(101, "重复消息")
     result, suppressed = asyncio.run(bridge.send_group_msg_once(101, "重复消息"))
     assert suppressed is True and result.get("suppressed")
-    lines = (root / "101" / "2026-07" / "messages.jsonl").read_text(encoding="utf-8").splitlines()
+    lines = (root / "101" / "2026-07" / "2026-07-22.jsonl").read_text(encoding="utf-8").splitlines()
     assert len(lines) == 1
     assert json.loads(lines[0])["message_id"] == "10"
 

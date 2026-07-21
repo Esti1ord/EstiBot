@@ -1,4 +1,4 @@
-"""Private, append-only monthly group-chat archive."""
+"""Private, append-only daily group-chat archive."""
 from __future__ import annotations
 
 import json
@@ -48,6 +48,7 @@ class ArchiveConfig:
 class ArchiveRecord:
     ts: str
     month: str
+    day: str
     direction: Literal["inbound", "outbound"]
     group_id: int
     user_id: int | None
@@ -170,7 +171,7 @@ def normalize_message(message: object, max_chars: int) -> tuple[str, tuple[str, 
     return _bounded_text("".join(parts), max_chars), tuple(types[:MAX_SEGMENTS])
 
 
-def _timestamp(value: object, now_fn: Callable[[], datetime]) -> tuple[str, str] | None:
+def _timestamp(value: object, now_fn: Callable[[], datetime]) -> tuple[str, str, str] | None:
     try:
         if type(value) in {int, float} and math.isfinite(value) and 0 <= float(value) <= 4_102_444_800:
             dt = datetime.fromtimestamp(float(value)).astimezone()
@@ -179,7 +180,7 @@ def _timestamp(value: object, now_fn: Callable[[], datetime]) -> tuple[str, str]
         if type(dt) is not datetime:
             return None
         dt = dt.astimezone()
-        return dt.isoformat(timespec="seconds"), dt.strftime("%Y-%m")
+        return dt.isoformat(timespec="seconds"), dt.strftime("%Y-%m"), dt.strftime("%Y-%m-%d")
     except Exception:
         return None
 
@@ -210,13 +211,13 @@ def inbound_record(event: object, *, bot_id: object = None, max_text_chars: int,
     text, segment_types = normalize_message(event.get("message"), max_text_chars)
     if not text:
         text = "[非文本消息]"
-    ts, month = timestamp
+    ts, month, day = timestamp
     message_id = ""
     for key in ("message_id", "id", "message_seq", "real_id"):
         message_id = _safe_message_id(event.get(key))
         if message_id:
             break
-    return ArchiveRecord(ts, month, "inbound", group_id, user_id, message_id, _sender_name(event), text, segment_types)
+    return ArchiveRecord(ts, month, day, "inbound", group_id, user_id, message_id, _sender_name(event), text, segment_types)
 
 
 def outbound_message_id(response: object) -> str:
@@ -242,8 +243,8 @@ def outbound_record(group_id: object, user_id: object, message: object, response
     text, segment_types = normalize_message(message, max_text_chars)
     if not text:
         return None
-    ts, month = timestamp
-    return ArchiveRecord(ts, month, "outbound", safe_group, _safe_numeric_id(user_id), outbound_message_id(response), "Esti", text, segment_types)
+    ts, month, day = timestamp
+    return ArchiveRecord(ts, month, day, "outbound", safe_group, _safe_numeric_id(user_id), outbound_message_id(response), "Esti", text, segment_types)
 
 
 def _valid_record(record: object) -> bool:
@@ -254,6 +255,8 @@ def _valid_record(record: object) -> bool:
         and re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}", record.ts)
         and type(record.month) is str
         and re.fullmatch(r"\d{4}-\d{2}", record.month)
+        and type(record.day) is str
+        and re.fullmatch(r"\d{4}-\d{2}-\d{2}", record.day)
         and record.direction in {"inbound", "outbound"}
         and _safe_numeric_id(record.group_id) == record.group_id
         and (record.user_id is None or _safe_numeric_id(record.user_id) == record.user_id)
@@ -270,7 +273,10 @@ def _valid_record(record: object) -> bool:
         return False
     try:
         parsed = datetime.fromisoformat(record.ts)
-        return parsed.tzinfo is not None and record.month == parsed.astimezone().strftime("%Y-%m")
+        if parsed.tzinfo is None:
+            return False
+        local = parsed.astimezone()
+        return record.month == local.strftime("%Y-%m") and record.day == local.strftime("%Y-%m-%d")
     except (TypeError, ValueError, OverflowError):
         return False
 
@@ -462,9 +468,9 @@ class ChatArchive:
         try:
             outputs = []
             if "jsonl" in self.config.formats:
-                outputs.append(("messages.jsonl", render_jsonl(record)))
+                outputs.append((f"{record.day}.jsonl", render_jsonl(record)))
             if "txt" in self.config.formats:
-                outputs.append(("messages.txt", render_txt(record)))
+                outputs.append((f"{record.day}.txt", render_txt(record)))
             if not outputs:
                 return "invalid"
             with self._lock:

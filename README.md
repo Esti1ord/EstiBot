@@ -424,8 +424,15 @@ CHAT_ARCHIVE_ROOT=/absolute/private/archive
 CHAT_ARCHIVE_MAX_TEXT_CHARS=12000
 ```
 
-格式可选 `jsonl`、`txt`、`both`，无效配置会保持关闭；`CHAT_ARCHIVE_ROOT` 必须是私有的绝对路径。目录固定为 `<root>/<group_id>/<YYYY-MM>/messages.jsonl` 和/或 `messages.txt`；目录权限为 `0700`，文件权限为 `0600`。归档只保存规范化文字和图片、表情、回复等占位符，不保存媒体 URL/文件、OCR、完整事件、prompt、搜索证据或模型内部信息。
+格式可选 `jsonl`、`txt`、`both`，无效配置会保持关闭；`CHAT_ARCHIVE_ROOT` 必须是私有的绝对路径。目录固定为 `<root>/<group_id>/<YYYY-MM>/<YYYY-MM-DD>.jsonl` 和/或 `<YYYY-MM-DD>.txt`；目录权限为 `0700`，文件权限为 `0600`。归档只保存规范化文字和图片、表情、回复等占位符，不保存媒体 URL/文件、OCR、完整事件、prompt、搜索证据或模型内部信息。
 
+从旧版每月 `messages.jsonl` 升级时，必须先停止 bridge，再运行离线迁移工具：
+
+```bash
+./venv/bin/python scripts/migrate-chat-archives-daily.py /absolute/private/archive
+```
+
+工具会先完整预检全部旧文件，再按本地日期创建每日 JSONL；成功后把旧文件保留为同目录下的 `messages.pre-daily.jsonl`。目标文件或备份已存在、记录/权限/路径不安全、达到有界限制或任一步写入失败时都会 fail closed，并只输出不含路径、群号或聊天内容的聚合结果。不要在 bridge 运行时执行，也不要自动删除保留备份。
 JSONL 字段为带时区的 `ts`、`direction`、数值 `group_id/user_id`（存在时）、有界 `message_id`、`name`、`text`、`segment_types`。TXT 每条消息占一行，换行、制表符、反斜线和分隔符会转义。
 
 按当前聚合流量估计，半年约 39.6 万条消息：JSONL 名义约 108.5 MiB，TXT 约 67.6 MiB，两者约 176.1 MiB。建议预留 JSONL 200–300 MiB、TXT 120–200 MiB、both 350–500 MiB。归档包含真实聊天内容，应保持私有且不要提交或分享。

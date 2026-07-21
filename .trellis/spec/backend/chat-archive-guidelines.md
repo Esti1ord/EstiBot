@@ -13,8 +13,8 @@
 
 ## Layout and record contract
 
-- The exact layout is `<root>/<group_id>/<YYYY-MM>/messages.jsonl` and/or
-  `messages.txt`. Do not resolve or store group names and do not call group-info
+- The exact layout is `<root>/<group_id>/<YYYY-MM>/<YYYY-MM-DD>.jsonl` and/or
+  `<YYYY-MM-DD>.txt`. Do not resolve or store group names and do not call group-info
   APIs for archive layout.
 - JSONL uses one compact object per line with: ISO-8601 `ts` including an
   offset, `direction` (`inbound|outbound`), numeric `group_id` and optional
@@ -22,6 +22,9 @@
   `text`, and a bounded `segment_types` list.
 - TXT uses one escaped line shaped as
   `[YYYY-MM-DD HH:MM:SS] [收到|发出] [群:<id>] <name>(<user_id>): <text>`.
+- Runtime derives timestamp, month, and day from one operational-local datetime.
+  The typed `day` field is validated routing metadata only and is not added to
+  the public JSONL record schema.
 - Text, identifiers, sender names, segment counts, and serialized records remain
   within fixed module bounds. Invalid or hostile containers are rejected without
   invoking conversion, mapping, path, or attribute hooks.
@@ -59,13 +62,40 @@
 - Passive logs, runtime stats, metrics, admin, prompts, and style SQLite must
   contain no archive text, names, identifiers, paths, or file contents.
 
+## Offline legacy migration
+
+- `qq_hermes_bridge/chat_archive_migration.py` solely owns conversion of legacy
+  monthly `messages.jsonl`; its thin script has no runtime import or service
+  lifecycle side effects. Operators must stop the bridge before invoking it.
+- Complete bounded preflight precedes every write: numeric group, valid month,
+  exact private directory/file modes, regular single-link ownership, exact JSON
+  keys/types with duplicate-key rejection, group and operational-local timestamp
+  consistency, file/line/record/byte bounds, and absence of daily targets or
+  retained backup. Ordinary visible URLs remain valid; text matching the canonical
+  bounded raw CQ transport-code pattern is rejected because runtime ingestion
+  would have replaced that transport encoding before archival.
+- Preserve each accepted JSONL line byte-for-byte, group it by validated local
+  day, exclusively create `0600` daily files, and revalidate every target around
+  fsync and source retirement. Re-open each unchanged source with `O_NOFOLLOW`
+  and compare its exact bytes and identity metadata before using a same-directory
+  no-overwrite hard link for `messages.pre-daily.jsonl`; verify the linked pair,
+  unlink the legacy path, and fsync the directory.
+- Any creation, fsync, source-revalidation, link, unlink, or target-swap
+  failure removes only same-inode newly created daily files and restores safely
+  retired legacy source paths through the verified retained inode. Existing
+  targets/backups and reruns fail closed. Output is fixed aggregate status only;
+  never include paths, IDs, URLs, content, or raw exceptions.
+
 ## Required verification and rollback
 
 - Tests must cover configuration fail-close, schema/rendering/escaping, local
-  timezone month routing, group/month isolation, bounds, hostile containers,
-  permissions, unsafe paths, inode races, partial and cross-format rollback,
-  concurrency, inbound deduplication/allowlist/self-echo behavior, outbound
-  success/failure/suppression, disabled mode, and passive privacy.
+  timezone month/day routing, group/month/day isolation, bounds, hostile
+  containers, permissions, unsafe paths, inode races, partial and cross-format
+  rollback, concurrency, inbound deduplication/allowlist/self-echo behavior,
+  outbound success/failure/suppression, disabled mode, and passive privacy.
+- Migration tests use invented data and cover byte-exact multi-day splitting,
+  modes, schema/path conflicts, limits, retained backup, rerun, rollback, and
+  aggregate-output privacy.
 - Run Python compilation, focused archive and relevant routing/send tests,
   documentation/privacy scans, task validation, and `git diff --check`.
 - Rollback disables/removes archive wiring and leaves already-created private
