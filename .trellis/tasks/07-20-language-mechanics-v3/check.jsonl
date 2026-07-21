@@ -73,3 +73,6 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17e1-v3-context-selection-protocol-anchor.md", "reason": "Verify implementation starts after protocol anchor and keeps publisher/selection/final access unauthorized"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17e2-v3-context-selection-pure-owner-implementation.md", "reason": "Verify pure owner capability zeroes, nested gate/symmetry behavior and that no fixed selection authority is claimed"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17e2a-v3-selection-verification-scope-execution-failure.md", "reason": "Ensure possible unauthorized future read is not normalized to zero and blocks publisher/source-freeze progression"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f-v4-fresh-language-mechanics-protocol.md", "reason": "Check exact V4 topology, capability and allowlist contracts"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f1-v4-protocol-documentation-anchor.md", "reason": "Check protocol identities and authorized scope"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17e4-v3-selection-sealing-lifecycle-audit.md", "reason": "Check no retired future identity is reused"}
