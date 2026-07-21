@@ -80,3 +80,7 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f1b-v4-authoring-schedule-correction-anchor.md", "reason": "Check correction identity and allowed implementation scope"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f4a-v4-source-freeze-placeholder-protocol-correction.md", "reason": "Check pending/frozen state and exact freeze diff"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f4b-v4-source-freeze-placeholder-correction-anchor.md", "reason": "Check authorized scope and no publisher capability"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f5-v4-fixture-source-freeze.md", "reason": "Check frozen owner identity and no fixed artifact authorization"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f6-v4-fixture-publisher-implementation.md", "reason": "Check publisher event, error, CLI and lifecycle claims"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f6b-v4-fixture-publisher-independent-check.md", "reason": "Check corrected stable-dirfd and evidence-binding boundaries"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f6c-v4-fixture-publisher-implementation-anchor.md", "reason": "Check exact authorized freeze diff and next gate"}
