@@ -76,8 +76,8 @@ implementing the test correction。
 ## Lifecycle-aware test contract
 
 The corrected `test_source_label_type_binding_syntax_anchor_precedence` and any helper it uses must explicitly install
-all four implementation identity constants for every state under test。It must not infer expected behavior from their
-module-import base values。
+all four implementation identity constants and exact `FIXED_DEVELOPMENT_AUTHORIZED=False` for every state under test。
+It must not infer expected behavior from their module-import base values。
 
 Required exact states：
 
@@ -116,9 +116,24 @@ valid binding + valid lowercase source + invented noncanonical manifest/developm
 expected next result = study_v4:fixture_identity
 ```
 
-The same lifecycle assertions must cover both `evaluate_development_bytes` and `validate_result_bytes` where their
-public signatures apply。Each case must reset/install all four constants so pytest order、prior monkeypatch calls or
-pre-/post-freeze module base cannot affect the result。
+The same pending/mixed/malformed lifecycle assertions must cover both `evaluate_development_bytes` and
+`validate_result_bytes`。Each case must reset/install all four constants and the exact false authorization flag so pytest
+order、prior monkeypatch calls or pre-/post-freeze module base cannot affect the result。
+
+Frozen-state next-boundary evidence is API-specific：
+
+- `evaluate_development_bytes` with invented noncanonical manifest/development bytes must reach
+  `study_v4:fixture_identity`；
+- `validate_result_bytes` must receive an invented canonical、correctly signed result that already passes its own result
+  type/canonical/schema/signature/binding/source/governance prechecks, then use invented manifest/development bytes whose
+  identities are not monkeypatched to official values；only then must it reach `study_v4:fixture_identity` through the
+  recomputed evaluation；
+- passing a noncanonical `result_bytes` to the frozen validator legitimately stops earlier at `study_v4:canonical` and
+  is not evidence about the next manifest/development identity boundary。
+
+The preflight-valid invented result may be produced wholly in memory with the existing invented bundle and temporary
+test-only expected-input monkeypatches, followed by explicit restoration before the frozen validator assertion。It must
+not read fixed artifacts、reuse output from another test or depend on test order。
 
 The previously frozen collision precedence remains exact：
 
@@ -126,7 +141,8 @@ The previously frozen collision precedence remains exact：
 - wrong binding beats malformed exact-string source and fails as `study_v4:binding`；
 - valid binding + malformed exact-string source fails as `study_v4:source_identity` before anchor state；
 - valid binding/source + explicit pending/mixed/malformed anchor state fails as `study_v4:anchor_unpinned`；
-- valid binding/source + explicit frozen state advances to `study_v4:fixture_identity` for invented noncanonical input。
+- valid binding/source + explicit frozen state advances to `study_v4:fixture_identity` for evaluator invented
+  noncanonical inputs and for validator preflight-valid invented result plus mismatching invented input identities。
 
 Do not weaken the frozen-state expected result back to `anchor_unpinned` and do not change evaluator code to satisfy the
 old lifecycle-coupled assertion。
