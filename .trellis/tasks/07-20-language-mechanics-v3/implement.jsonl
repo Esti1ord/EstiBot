@@ -85,3 +85,7 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f6b-v4-fixture-publisher-independent-check.md", "reason": "Independent filesystem, receipt, source and preflight-boundary corrections"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f6c-v4-fixture-publisher-implementation-anchor.md", "reason": "Exact four-constant publisher source-freeze authorization"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f6d-v4-fixture-publisher-source-freeze.md", "reason": "Frozen publisher source identity and exact Phase-17F7 preflight gate"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f8a-v4-fixture-artifact-regression-implementation.md", "reason": "Historical artifact reader and permanent publisher exclusion"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f8b-v4-fixture-artifact-regression-independent-check.md", "reason": "Independent fixed evidence and exact-target isolation check"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f8c-v4-fixture-backend-spec-update.md", "reason": "Backend lifecycle and ordinary-suite exclusion contracts"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f9-v4-fixture-lifecycle-completion-audit.md", "reason": "Fixture completion audit and development-protocol authorization"}
