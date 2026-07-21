@@ -472,64 +472,158 @@ def test_binding_rejects_invented_heldout_probe_before_decode() -> None:
         )
 
 
+def _set_invented_evaluator_identity_state(
+    monkeypatch: pytest.MonkeyPatch,
+    values: tuple[str, str, str, str],
+) -> None:
+    for name, value in zip(
+        (
+            "EVALUATOR_IMPLEMENTATION_COMMIT",
+            "EVALUATOR_IMPLEMENTATION_OWNER_GIT_BLOB",
+            "EVALUATOR_IMPLEMENTATION_TEST_GIT_BLOB",
+            "EVALUATOR_IMPLEMENTATION_DOCUMENTATION_ANCHOR_COMMIT",
+        ),
+        values,
+        strict=True,
+    ):
+        monkeypatch.setattr(study, name, value)
+    monkeypatch.setattr(study, "FIXED_DEVELOPMENT_AUTHORIZED", False)
+
+
+def _invented_preflight_valid_result(source_commit: str) -> bytes:
+    payload = {
+        "schema": study.STUDY_RESULT_SCHEMA,
+        "schema_version": 1,
+        "binding": study.DEVELOPMENT_BINDING,
+        "source_commit": source_commit,
+        "protocol_identities": dict(study._EXPECTED_PROTOCOL_IDENTITIES),
+        "fixture_identities": {},
+        "input_identities": {},
+        "condition_order": [],
+        "soft_metric_order": [],
+        "hard_metric_order": [],
+        "support_metric": study.SUPPORT_METRIC,
+        "contrast_order": [],
+        "ablation_order": [],
+        "length_band_order": [],
+        "condition_metrics": {},
+        "typed_support": {},
+        "contrasts": {},
+        "ablations": {},
+        "bootstrap": {},
+        "leave_one_group_out": {},
+        "negative_controls": {},
+        "silence": {},
+        "schedules": {},
+        "inventory_digests": {},
+        "aggregate_symmetry_fingerprint": "0" * 64,
+        "development_gate_order": [],
+        "development_gates": {},
+        "development_advancement_passed": False,
+        "zero_counts": {},
+        "false_claims": {},
+    }
+    return canonical.canonical_bytes(canonical.signed_payload(study.RESULT_SIGNATURE_DOMAIN, payload))
+
+
 def test_source_label_type_binding_syntax_anchor_precedence(monkeypatch: pytest.MonkeyPatch) -> None:
     class SourceSubclass(str):
         pass
 
-    for function, first in (
-        (study.evaluate_development_bytes, b"invented_noncanonical"),
-        (study.validate_result_bytes, b"invented_noncanonical"),
-    ):
-        kwargs = {
-            "manifest_bytes": b"invented_noncanonical",
-            "development_bytes": b"invented_noncanonical",
-            "binding": "invented_wrong_binding",
-            "source_commit": SourceSubclass("a" * 40),
+    pending = ("0" * 40, "0" * 40, "0" * 40, "0" * 40)
+    mixed = ("1" * 40, "0" * 40, "0" * 40, "0" * 40)
+    malformed = ("1" * 40, "2" * 40, "3" * 40, "Z" * 40)
+    frozen = ("1" * 40, "2" * 40, "3" * 40, "4" * 40)
+    invalid_bytes = b"invented_noncanonical"
+    valid_source = "a" * 40
+
+    for function in (study.evaluate_development_bytes, study.validate_result_bytes):
+        base_kwargs: dict[str, object] = {
+            "manifest_bytes": invalid_bytes,
+            "development_bytes": invalid_bytes,
         }
         if function is study.validate_result_bytes:
-            kwargs["result_bytes"] = first
-        with pytest.raises(study.LanguageMechanicsV4StudyError, match=r"^study_v4:type$"):
-            function(**kwargs)  # type: ignore[arg-type]
+            base_kwargs["result_bytes"] = invalid_bytes
 
-        kwargs["source_commit"] = "A" * 40
-        with pytest.raises(study.LanguageMechanicsV4StudyError, match=r"^study_v4:binding$"):
-            function(**kwargs)  # type: ignore[arg-type]
+        with monkeypatch.context() as case_patch:
+            _set_invented_evaluator_identity_state(case_patch, pending)
+            with pytest.raises(study.LanguageMechanicsV4StudyError, match=r"^study_v4:type$"):
+                function(
+                    **base_kwargs,
+                    binding="invented_wrong_binding",
+                    source_commit=SourceSubclass(valid_source),
+                )
 
-        kwargs["binding"] = study.DEVELOPMENT_BINDING
-        with pytest.raises(study.LanguageMechanicsV4StudyError, match=r"^study_v4:source_identity$"):
-            function(**kwargs)  # type: ignore[arg-type]
+        with monkeypatch.context() as case_patch:
+            _set_invented_evaluator_identity_state(case_patch, pending)
+            with pytest.raises(study.LanguageMechanicsV4StudyError, match=r"^study_v4:binding$"):
+                function(
+                    **base_kwargs,
+                    binding="invented_wrong_binding",
+                    source_commit="A" * 40,
+                )
 
-        kwargs["source_commit"] = "a" * 40
-        with pytest.raises(study.LanguageMechanicsV4StudyError, match=r"^study_v4:anchor_unpinned$"):
-            function(**kwargs)  # type: ignore[arg-type]
+        with monkeypatch.context() as case_patch:
+            _set_invented_evaluator_identity_state(case_patch, pending)
+            with pytest.raises(study.LanguageMechanicsV4StudyError, match=r"^study_v4:source_identity$"):
+                function(
+                    **base_kwargs,
+                    binding=study.DEVELOPMENT_BINDING,
+                    source_commit="A" * 40,
+                )
 
-    for malformed in ("a" * 39, "a" * 41, "g" * 40, "A" * 40):
-        with pytest.raises(study.LanguageMechanicsV4StudyError, match=r"^study_v4:source_identity$"):
+        for identity_state in (pending, mixed, malformed):
+            with monkeypatch.context() as case_patch:
+                _set_invented_evaluator_identity_state(case_patch, identity_state)
+                with pytest.raises(study.LanguageMechanicsV4StudyError, match=r"^study_v4:anchor_unpinned$"):
+                    function(
+                        **base_kwargs,
+                        binding=study.DEVELOPMENT_BINDING,
+                        source_commit=valid_source,
+                    )
+
+    for invalid_source in ("a" * 39, "a" * 41, "g" * 40, "A" * 40):
+        with monkeypatch.context() as case_patch:
+            _set_invented_evaluator_identity_state(case_patch, pending)
+            with pytest.raises(study.LanguageMechanicsV4StudyError, match=r"^study_v4:source_identity$"):
+                study.evaluate_development_bytes(
+                    invalid_bytes,
+                    invalid_bytes,
+                    binding=study.DEVELOPMENT_BINDING,
+                    source_commit=invalid_source,
+                )
+
+    with monkeypatch.context() as case_patch:
+        _set_invented_evaluator_identity_state(case_patch, frozen)
+        with pytest.raises(study.LanguageMechanicsV4StudyError, match=r"^study_v4:fixture_identity$"):
             study.evaluate_development_bytes(
-                b"invented_noncanonical",
-                b"invented_noncanonical",
+                invalid_bytes,
+                invalid_bytes,
                 binding=study.DEVELOPMENT_BINDING,
-                source_commit=malformed,
+                source_commit=valid_source,
             )
 
-    monkeypatch.setattr(study, "EVALUATOR_IMPLEMENTATION_COMMIT", "1" * 40)
-    with pytest.raises(study.LanguageMechanicsV4StudyError, match=r"^study_v4:anchor_unpinned$"):
-        study.evaluate_development_bytes(
-            b"invented_noncanonical",
-            b"invented_noncanonical",
-            binding=study.DEVELOPMENT_BINDING,
-            source_commit="a" * 40,
-        )
-    monkeypatch.setattr(study, "EVALUATOR_IMPLEMENTATION_OWNER_GIT_BLOB", "2" * 40)
-    monkeypatch.setattr(study, "EVALUATOR_IMPLEMENTATION_TEST_GIT_BLOB", "3" * 40)
-    monkeypatch.setattr(study, "EVALUATOR_IMPLEMENTATION_DOCUMENTATION_ANCHOR_COMMIT", "Z" * 40)
-    with pytest.raises(study.LanguageMechanicsV4StudyError, match=r"^study_v4:anchor_unpinned$"):
-        study.evaluate_development_bytes(
-            b"invented_noncanonical",
-            b"invented_noncanonical",
-            binding=study.DEVELOPMENT_BINDING,
-            source_commit="a" * 40,
-        )
+    with monkeypatch.context() as case_patch:
+        _set_invented_evaluator_identity_state(case_patch, frozen)
+        with pytest.raises(study.LanguageMechanicsV4StudyError, match=r"^study_v4:fixture_identity$"):
+            study.validate_result_bytes(
+                _invented_preflight_valid_result(valid_source),
+                manifest_bytes=invalid_bytes,
+                development_bytes=invalid_bytes,
+                binding=study.DEVELOPMENT_BINDING,
+                source_commit=valid_source,
+            )
+
+    with monkeypatch.context() as case_patch:
+        _set_invented_evaluator_identity_state(case_patch, frozen)
+        with pytest.raises(study.LanguageMechanicsV4StudyError, match=r"^study_v4:canonical$"):
+            study.validate_result_bytes(
+                invalid_bytes,
+                manifest_bytes=invalid_bytes,
+                development_bytes=invalid_bytes,
+                binding=study.DEVELOPMENT_BINDING,
+                source_commit=valid_source,
+            )
 
 
 @pytest.mark.parametrize(
