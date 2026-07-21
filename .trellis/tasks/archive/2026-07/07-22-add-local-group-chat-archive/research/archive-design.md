@@ -130,3 +130,25 @@ a deployment-specific home path in its archive-root example. The example is now
 a generic absolute private path and explicitly states the absolute-path
 requirement. The remaining 17 failures belong to concurrent locked-state and
 artifact work in a separate research lane and were not modified by this task.
+
+## Deployment, revision, and rollback record
+
+Local JSONL mode is enabled through ignored deployment configuration. The
+private archive root is mode `0700`. After one bridge restart, the service was
+active and healthy with no archive startup error.
+
+A synthetic temporary smoke operation stored exactly one JSONL record in the
+expected monthly layout at mode `0600`, then removed the temporary smoke
+artifact automatically. No historical conversation was reconstructed or
+backfilled; persistent real archive files begin only with subsequent accepted
+inbound messages and successful outbound sends.
+
+The final relevant verification remains 51 passing archive, routing, send, and
+documentation tests. After the owned public-documentation failure was fixed,
+the known full-suite remainder is 17 unrelated concurrent research failures;
+those files and artifacts remain untouched.
+
+Implementation commit: `fccca3c`. The code rollback point is `fccca3c^`.
+Deployment rollback sets `CHAT_ARCHIVE_ENABLED=false` and restarts the bridge.
+Existing private archive files remain in place unless the user explicitly
+authorizes their deletion.
