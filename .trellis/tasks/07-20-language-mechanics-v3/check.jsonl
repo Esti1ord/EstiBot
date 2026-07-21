@@ -84,3 +84,4 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f6-v4-fixture-publisher-implementation.md", "reason": "Check publisher event, error, CLI and lifecycle claims"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f6b-v4-fixture-publisher-independent-check.md", "reason": "Check corrected stable-dirfd and evidence-binding boundaries"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f6c-v4-fixture-publisher-implementation-anchor.md", "reason": "Check exact authorized freeze diff and next gate"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17f6d-v4-fixture-publisher-source-freeze.md", "reason": "Check constants-only freeze, target absence and no fixed execution"}
