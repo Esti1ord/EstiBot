@@ -139,6 +139,25 @@ def _operation_counts() -> dict[str, int]:
     return {key: 0 for key in OPERATION_COUNT_KEYS}
 
 
+def _evaluation_counts() -> dict[str, int]:
+    counts = _operation_counts()
+    counts.update({
+        "manifest_open_calls": 1, "manifest_read_calls": 1, "manifest_decode_calls": 1,
+        "development_open_calls": 1, "development_read_calls": 1, "development_decode_calls": 1,
+        "evaluator_wrapper_calls": 1, "internal_core_evaluations": 2,
+    })
+    return counts
+
+
+def _success_counts() -> dict[str, int]:
+    counts = _evaluation_counts()
+    counts.update({
+        "result_create_calls": 1, "result_write_calls": 1, "result_fsync_calls": 1,
+        "result_readback_calls": 1, "result_validation_calls": 1,
+    })
+    return counts
+
+
 def _zero_counts() -> dict[str, int]:
     return {key: 0 for key in study.ZERO_COUNT_KEYS}
 
@@ -363,6 +382,73 @@ def _event_details_valid(event: str, value: object, code: str) -> dict[str, obje
     return value
 
 
+def _failure_counts_valid(events: list[dict[str, object]], details: dict[str, object], code: str) -> None:
+    sequence = len(events)
+    stage = details["failure_stage"]
+    state = details["result_target_state"]
+    actual = details["operation_counts"]
+    expected = _operation_counts()
+    for key in (
+        "failure_create_calls", "failure_write_calls", "failure_fsync_calls",
+        "failure_readback_calls", "failure_validation_calls",
+    ):
+        expected[key] = 1
+
+    if sequence == 1:
+        input_order = (
+            "manifest_open_calls", "manifest_read_calls", "development_open_calls",
+            "development_read_calls", "manifest_decode_calls", "development_decode_calls",
+        )
+        valid_inputs: list[dict[str, int]] = []
+        bounds = range(0, 5) if stage == "input_read" else range(4, 7) if stage == "input_identity" else ()
+        for completed in bounds:
+            candidate = dict(expected)
+            for key in input_order[:completed]:
+                candidate[key] = 1
+            valid_inputs.append(candidate)
+        if stage == "evaluation":
+            for core_count in (0, 2):
+                candidate = dict(expected)
+                for key, value in _evaluation_counts().items():
+                    if value:
+                        candidate[key] = value
+                candidate["internal_core_evaluations"] = core_count
+                valid_inputs.append(candidate)
+        if actual not in valid_inputs or state != "absent":
+            raise _fail(code)
+        return
+
+    for key, value in _evaluation_counts().items():
+        if value:
+            expected[key] = value
+    if sequence == 2:
+        if stage != "result_intent" or state != "absent" or actual != expected:
+            raise _fail(code)
+        return
+    if sequence != 3:
+        raise _fail(code)
+    progress_by_stage = {
+        "result_create": (0,),
+        "result_write": (1,),
+        "result_fsync": (2,),
+        "result_readback": (3, 4),
+        "result_validation": (4, 5),
+    }
+    progress_values = progress_by_stage.get(stage, ())
+    result_order = (
+        "result_create_calls", "result_write_calls", "result_fsync_calls",
+        "result_readback_calls", "result_validation_calls",
+    )
+    for progress in progress_values:
+        candidate = dict(expected)
+        for key in result_order[:progress]:
+            candidate[key] = 1
+        expected_state = "absent" if progress == 0 else "committed_without_receipt" if progress == 5 else "partial"
+        if actual == candidate and state == expected_state:
+            return
+    raise _fail(code)
+
+
 def _event_bytes(sequence: int, event: str, source: str, previous: str, details: dict[str, object]) -> bytes:
     unsigned = {
         "schema": RECEIPT_EVENT_SCHEMA, "schema_version": 1, "sequence": sequence, "event": event,
@@ -428,6 +514,10 @@ def _parse_receipt(data: object, source: str, *, require_terminal: bool, error_c
         counts = event["details"]["operation_counts"]  # type: ignore[index]
         if any(counts[key] < prior_counts[key] for key in OPERATION_COUNT_KEYS):
             raise _fail(error_code)
+        if name in ("evaluation_completed", "result_intent") and counts != _evaluation_counts():
+            raise _fail(error_code)
+        if name == "failure_committed":
+            _failure_counts_valid(events, event["details"], error_code)  # type: ignore[arg-type]
         prior_counts = counts
         events.append(event)
         previous = _sha256(line)
@@ -437,16 +527,7 @@ def _parse_receipt(data: object, source: str, *, require_terminal: bool, error_c
         raise _fail(error_code)
     if events[-1]["event"] == "result_committed":
         counts = events[-1]["details"]["operation_counts"]
-        success = {
-            "manifest_open_calls": 1, "manifest_read_calls": 1, "manifest_decode_calls": 1,
-            "development_open_calls": 1, "development_read_calls": 1, "development_decode_calls": 1,
-            "evaluator_wrapper_calls": 1, "internal_core_evaluations": 2,
-            "result_create_calls": 1, "result_write_calls": 1, "result_fsync_calls": 1,
-            "result_readback_calls": 1, "result_validation_calls": 1,
-            "failure_create_calls": 0, "failure_write_calls": 0, "failure_fsync_calls": 0,
-            "failure_readback_calls": 0, "failure_validation_calls": 0,
-        }
-        if counts != success:
+        if counts != _success_counts():
             raise _fail(error_code)
     return tuple(events)
 
@@ -551,7 +632,7 @@ class _FaultPlan:
         allowed_stages = {
             "receipt_create", "receipt_append", "receipt_fsync", "input_read", "input_identity", "evaluation",
             "result_intent", "result_create", "result_write", "result_fsync", "result_readback", "result_inode",
-            "result_validation", "failure_create", "failure_write", "failure_fsync", "failure_readback",
+            "result_validation", "result_receipt_append", "failure_create", "failure_write", "failure_fsync", "failure_readback",
             "failure_validation", "failure_receipt_append",
         }
         if type(self.stage) is not str or self.stage not in allowed_stages:
@@ -598,6 +679,33 @@ def _read_regular(parent_fd: int, name: str, maximum: int) -> tuple[bytes, os.st
         os.close(fd)
 
 
+def _read_input_regular(
+    parent_fd: int,
+    name: str,
+    maximum: int,
+    counts: dict[str, int],
+    role: str,
+) -> bytes:
+    fd = os.open(name, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0), dir_fd=parent_fd)
+    counts[f"{role}_open_calls"] = 1
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or stat.S_IMODE(info.st_mode) != 0o644 or info.st_size < 1 or info.st_size > maximum:
+            raise OSError
+        chunks: list[bytes] = []
+        remaining = info.st_size
+        while remaining:
+            chunk = os.read(fd, min(65536, remaining))
+            if not chunk:
+                raise OSError
+            chunks.append(chunk)
+            remaining -= len(chunk)
+        counts[f"{role}_read_calls"] = 1
+        return b"".join(chunks)
+    finally:
+        os.close(fd)
+
+
 def _absent(parent_fd: int, name: str) -> bool:
     try:
         os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
@@ -606,25 +714,42 @@ def _absent(parent_fd: int, name: str) -> bool:
     return False
 
 
-def _create_file(parent_fd: int, name: str, data: bytes, role: str, fault: _FaultPlan | None) -> tuple[bytes, os.stat_result]:
+def _create_file(
+    parent_fd: int,
+    name: str,
+    data: bytes,
+    role: str,
+    fault: _FaultPlan | None,
+    counts: dict[str, int] | None = None,
+) -> tuple[bytes, os.stat_result]:
     if fault is not None and fault.stage == f"{role}_create":
         raise OSError
     fd = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o644, dir_fd=parent_fd)
+    if counts is not None:
+        counts[f"{role}_create_calls"] = 1
     try:
         if fault is not None and fault.stage == f"{role}_write" and fault.write_behavior is None:
             raise OSError
         behavior = fault.write_behavior if fault is not None and fault.stage == f"{role}_write" else None
         _write_exact(fd, data, behavior)
+        if counts is not None:
+            counts[f"{role}_write_calls"] = 1
         if fault is not None and fault.stage == f"{role}_fsync":
             raise OSError
         os.fsync(fd)
+        if counts is not None:
+            counts[f"{role}_fsync_calls"] = 1
         written_info = os.fstat(fd)
     finally:
         os.close(fd)
     os.fsync(parent_fd)
-    if fault is not None and fault.stage in (f"{role}_readback", f"{role}_inode"):
+    if fault is not None and fault.stage == f"{role}_readback":
         raise OSError
     observed, read_info = _read_regular(parent_fd, name, max(len(data), 1) + 1)
+    if counts is not None:
+        counts[f"{role}_readback_calls"] = 1
+    if fault is not None and fault.stage == f"{role}_inode":
+        raise OSError
     if observed != data or (written_info.st_dev, written_info.st_ino) != (read_info.st_dev, read_info.st_ino):
         raise OSError
     return observed, read_info
@@ -632,15 +757,25 @@ def _create_file(parent_fd: int, name: str, data: bytes, role: str, fault: _Faul
 
 def _append_event(parent_fd: int, receipt_fd: int, prefix: bytes, source: str, event: str, details: dict[str, object], fault: _FaultPlan | None) -> bytes:
     line = _event_bytes(len(prefix.splitlines()), event, source, _sha256(prefix.splitlines(keepends=True)[-1]) if prefix else "0" * 64, details)
-    if fault is not None and fault.stage == "receipt_append":
+    if fault is not None and (
+        fault.stage == "receipt_append"
+        or fault.stage == "result_receipt_append" and event == "result_committed"
+    ):
         raise OSError
     _write_exact(receipt_fd, line, fault.write_behavior if fault is not None and fault.stage == "receipt_append" else None)
     if fault is not None and fault.stage == "receipt_fsync":
         raise OSError
     os.fsync(receipt_fd)
     expected = prefix + line
-    observed, _ = _read_regular(parent_fd, RECEIPT_NAME, 1_000_000)
-    if observed != expected:
+    writer_info = os.fstat(receipt_fd)
+    observed, read_info = _read_regular(parent_fd, RECEIPT_NAME, 1_000_000)
+    if (
+        observed != expected
+        or not stat.S_ISREG(writer_info.st_mode)
+        or writer_info.st_nlink != 1
+        or stat.S_IMODE(writer_info.st_mode) != 0o644
+        or (writer_info.st_dev, writer_info.st_ino) != (read_info.st_dev, read_info.st_ino)
+    ):
         raise OSError
     _parse_receipt(observed, source, require_terminal=False, error_code="study_v4_publication:receipt")
     return observed
@@ -681,6 +816,13 @@ def _failure_bytes(source: str, stage: str, prefix: bytes, result_state: str, co
         raise _fail("study_v4_publication:failure") from None
 
 
+def _close_quietly(fd: int) -> None:
+    try:
+        os.close(fd)
+    except OSError:
+        pass
+
+
 def _publish_in_directory(directory: Path, *, source_commit: object, fault_plan: object = None) -> DevelopmentPublicationOutcome:
     source = _source(source_commit)
     if type(directory) is not type(Path()) or fault_plan is not None and type(fault_plan) is not _FaultPlan:
@@ -688,9 +830,13 @@ def _publish_in_directory(directory: Path, *, source_commit: object, fault_plan:
     fault = fault_plan
     try:
         info = directory.lstat()
-        if not stat.S_ISDIR(info.st_mode) or directory.is_symlink():
+        if not stat.S_ISDIR(info.st_mode):
             raise OSError
         parent_fd = os.open(directory, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0))
+        opened_info = os.fstat(parent_fd)
+        if not stat.S_ISDIR(opened_info.st_mode) or (info.st_dev, info.st_ino) != (opened_info.st_dev, opened_info.st_ino):
+            _close_quietly(parent_fd)
+            raise OSError
     except OSError:
         raise _fail("study_v4_publication:output") from None
     receipt_fd = -1
@@ -701,27 +847,32 @@ def _publish_in_directory(directory: Path, *, source_commit: object, fault_plan:
     failure_bytes: bytes | None = None
     stage = "receipt"
     result_state = "absent"
+    receipt_identity: tuple[int, int] | None = None
     try:
         if not all(_absent(parent_fd, name) for name in (RECEIPT_NAME, RESULT_NAME, FAILURE_NAME)):
             raise _fail("study_v4_publication:output")
         if fault is not None and fault.stage == "receipt_create":
             raise OSError
         receipt_fd = os.open(RECEIPT_NAME, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o644, dir_fd=parent_fd)
+        receipt_info = os.fstat(receipt_fd)
+        if not stat.S_ISREG(receipt_info.st_mode) or receipt_info.st_nlink != 1 or stat.S_IMODE(receipt_info.st_mode) != 0o644:
+            raise OSError
+        receipt_identity = (receipt_info.st_dev, receipt_info.st_ino)
         prefix = _append_event(parent_fd, receipt_fd, prefix, source, "attempt_started", _attempt_details(source), fault)
         os.fsync(parent_fd)
 
         stage = "input_read"
         if fault is not None and fault.stage == "input_read":
             raise OSError
-        counts["manifest_open_calls"] = counts["manifest_read_calls"] = 1
-        manifest_bytes, _ = _read_regular(parent_fd, MANIFEST_NAME, 1_000_000)
-        counts["development_open_calls"] = counts["development_read_calls"] = 1
-        development_bytes, _ = _read_regular(parent_fd, DEVELOPMENT_NAME, 5_000_000)
+        manifest_bytes = _read_input_regular(parent_fd, MANIFEST_NAME, 1_000_000, counts, "manifest")
+        development_bytes = _read_input_regular(parent_fd, DEVELOPMENT_NAME, 5_000_000, counts, "development")
+        stage = "input_identity"
         if fault is not None and fault.stage == "input_identity":
             raise _fail("study_v4_publication:input")
         manifest_identity = _input_identity(manifest_bytes, study.MANIFEST_SCHEMA)
+        counts["manifest_decode_calls"] = 1
         development_identity = _input_identity(development_bytes, study.PARTITION_SCHEMA)
-        counts["manifest_decode_calls"] = counts["development_decode_calls"] = 1
+        counts["development_decode_calls"] = 1
 
         stage = "evaluation"
         if fault is not None and fault.stage == "evaluation":
@@ -733,8 +884,17 @@ def _publish_in_directory(directory: Path, *, source_commit: object, fault_plan:
         )
         result_bytes = study.render_result_bytes(evaluation)
         counts["internal_core_evaluations"] = evaluation.internal_core_evaluations
+        try:
+            result_payload = study.validate_result_bytes(
+                result_bytes,
+                manifest_bytes=manifest_bytes,
+                development_bytes=development_bytes,
+                binding=study.DEVELOPMENT_BINDING,
+                source_commit=EVALUATOR_SOURCE_FREEZE_COMMIT,
+            )
+        except study.LanguageMechanicsV4StudyError:
+            raise _fail("study_v4_publication:result") from None
         identity = _result_identity(result_bytes)
-        result_payload = _canonical_payload(result_bytes, "study_v4_publication:result")
         if result_payload.get("input_identities") != {"manifest": manifest_identity, "development": development_identity}:
             raise _fail("study_v4_publication:result")
         prefix = _append_event(parent_fd, receipt_fd, prefix, source, "evaluation_completed", {
@@ -755,14 +915,7 @@ def _publish_in_directory(directory: Path, *, source_commit: object, fault_plan:
         stage = "result_readback" if fault is not None and fault.stage in ("result_readback", "result_inode") else (
             fault.stage if fault is not None and fault.stage in ("result_create", "result_write", "result_fsync", "result_validation") else "result_create"
         )
-        counts["result_create_calls"] = 1
-        if fault is None or fault.stage != "result_create":
-            counts["result_write_calls"] = 1
-        write_recovered = fault is not None and fault.stage == "result_write" and fault.write_behavior in ("short_once", "eintr_once")
-        if fault is None or fault.stage not in ("result_create", "result_write") or write_recovered:
-            counts["result_fsync_calls"] = 1
-        observed, _ = _create_file(parent_fd, RESULT_NAME, result_bytes, "result", fault)
-        counts["result_readback_calls"] = 1
+        observed, _ = _create_file(parent_fd, RESULT_NAME, result_bytes, "result", fault, counts)
         stage = "result_validation"
         if fault is not None and fault.stage == "result_validation":
             raise _fail("study_v4_publication:result")
@@ -775,9 +928,9 @@ def _publish_in_directory(directory: Path, *, source_commit: object, fault_plan:
             "zero_counts": _zero_counts(), "false_claims": _false_claims(),
         }, fault)
         validate_receipt_bytes(prefix, source_commit=source, result_bytes=result_bytes)
-        os.close(receipt_fd)
+        _close_quietly(receipt_fd)
         receipt_fd = -1
-        os.close(parent_fd)
+        _close_quietly(parent_fd)
         return DevelopmentPublicationOutcome("development_publication_passed", source, 4, prefix, result_bytes)
     except LanguageMechanicsV4DevelopmentPublicationError as exc:
         code = exc.code
@@ -795,24 +948,29 @@ def _publish_in_directory(directory: Path, *, source_commit: object, fault_plan:
                 pass
 
     if not prefix:
-        os.close(parent_fd)
+        _close_quietly(parent_fd)
         raise _fail(code)
     failure_stage = stage if stage in FAILURE_STAGE_ORDER else "result_readback"
     if not _absent(parent_fd, RESULT_NAME):
         result_state = "committed_without_receipt" if result_available else "partial"
-    counts["failure_create_calls"] = counts["failure_write_calls"] = counts["failure_fsync_calls"] = 1
-    counts["failure_readback_calls"] = counts["failure_validation_calls"] = 1
-    failure_bytes = _failure_bytes(source, failure_stage, prefix, result_state, dict(counts))
+    prospective_counts = dict(counts)
+    for key in (
+        "failure_create_calls", "failure_write_calls", "failure_fsync_calls",
+        "failure_readback_calls", "failure_validation_calls",
+    ):
+        prospective_counts[key] = 1
+    failure_bytes = _failure_bytes(source, failure_stage, prefix, result_state, prospective_counts)
     failure_available = False
     try:
-        observed_failure, _ = _create_file(parent_fd, FAILURE_NAME, failure_bytes, "failure", fault)
+        observed_failure, _ = _create_file(parent_fd, FAILURE_NAME, failure_bytes, "failure", fault, counts)
         if fault is not None and fault.stage == "failure_validation":
             raise OSError
         _validate_failure_candidate(observed_failure, prefix, source)
+        counts["failure_validation_calls"] = 1
         failure_available = True
     except (OSError, LanguageMechanicsV4DevelopmentPublicationError):
         retained_failure = failure_bytes if failure_available else None
-        os.close(parent_fd)
+        _close_quietly(parent_fd)
         return DevelopmentPublicationOutcome(
             "development_publication_failed_receipt_incomplete", source, _line_count(prefix), prefix,
             result_bytes if result_available else None,
@@ -820,6 +978,9 @@ def _publish_in_directory(directory: Path, *, source_commit: object, fault_plan:
         )
     try:
         receipt_fd = os.open(RECEIPT_NAME, os.O_WRONLY | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0), dir_fd=parent_fd)
+        reopened_info = os.fstat(receipt_fd)
+        if receipt_identity is None or (reopened_info.st_dev, reopened_info.st_ino) != receipt_identity:
+            raise OSError
         if fault is not None and fault.stage == "failure_receipt_append":
             raise OSError
         prefix = _append_event(parent_fd, receipt_fd, prefix, source, "failure_committed", {
@@ -828,14 +989,14 @@ def _publish_in_directory(directory: Path, *, source_commit: object, fault_plan:
             "zero_counts": _zero_counts(), "false_claims": _false_claims(),
         }, None)
         validate_receipt_bytes(prefix, source_commit=source, failure_bytes=failure_bytes)
-        os.close(receipt_fd)
+        _close_quietly(receipt_fd)
         receipt_fd = -1
-        os.close(parent_fd)
+        _close_quietly(parent_fd)
         return DevelopmentPublicationOutcome("development_publication_failed", source, _line_count(prefix), prefix, None, failure_bytes)
     except (OSError, LanguageMechanicsV4DevelopmentPublicationError):
         if receipt_fd >= 0:
-            os.close(receipt_fd)
-        os.close(parent_fd)
+            _close_quietly(receipt_fd)
+        _close_quietly(parent_fd)
         return DevelopmentPublicationOutcome("development_publication_failed_receipt_incomplete", source, _line_count(prefix), prefix, None, failure_bytes)
 
 

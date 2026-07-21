@@ -89,6 +89,25 @@ def _install_invented_evaluator(
         return evaluation
 
     monkeypatch.setattr(study, "evaluate_development_bytes", evaluate)
+
+    def validate(
+        actual_result: object,
+        *,
+        manifest_bytes: object,
+        development_bytes: object,
+        binding: object,
+        source_commit: object,
+    ) -> dict[str, object]:
+        assert actual_result == result_bytes
+        assert manifest_bytes == manifest_bytes_expected
+        assert development_bytes == development_bytes_expected
+        assert binding == study.DEVELOPMENT_BINDING
+        assert source_commit == publication.EVALUATOR_SOURCE_FREEZE_COMMIT
+        return canonical.validate_canonical_bytes(result_bytes)
+
+    manifest_bytes_expected = manifest_bytes
+    development_bytes_expected = development_bytes
+    monkeypatch.setattr(study, "validate_result_bytes", validate)
     return calls
 
 
@@ -313,6 +332,217 @@ def test_coherently_resigned_receipt_governance_mutation_rejected(tmp_path: Path
         publication.validate_receipt_bytes(rebuilt, source_commit="b" * 40, result_bytes=outcome.result_bytes)
 
 
+@pytest.mark.parametrize("event_index", (1, 2))
+def test_success_prefix_cannot_pre_report_result_operations(
+    event_index: int,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    outcome, _ = _successful_transaction(tmp_path, monkeypatch)
+    events = list(publication.validate_receipt_bytes(
+        outcome.receipt_bytes,
+        source_commit="b" * 40,
+        result_bytes=outcome.result_bytes,
+    ))
+    mutated = [dict(event) for event in events]
+    for index in range(event_index, 3):
+        details = dict(mutated[index]["details"])
+        counts = dict(details["operation_counts"])
+        counts["result_create_calls"] = 1
+        details["operation_counts"] = counts
+        mutated[index]["details"] = details
+    rebuilt = _rebuild_receipt(tuple(mutated), "b" * 40)
+    with pytest.raises(publication.LanguageMechanicsV4DevelopmentPublicationError, match=r"^study_v4_publication:receipt$"):
+        publication.validate_receipt_bytes(rebuilt, source_commit="b" * 40, result_bytes=outcome.result_bytes)
+
+
+def test_publisher_calls_full_evaluator_result_replay_validation(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    manifest_bytes, development_bytes, identities = _invented_inputs(tmp_path)
+    result_bytes = _invented_result(identities)
+    _install_invented_evaluator(monkeypatch, manifest_bytes, development_bytes, result_bytes)
+    calls: list[tuple[object, object, object, object, object]] = []
+
+    def reject(
+        actual_result: object,
+        *,
+        manifest_bytes: object,
+        development_bytes: object,
+        binding: object,
+        source_commit: object,
+    ) -> dict[str, object]:
+        calls.append((actual_result, manifest_bytes, development_bytes, binding, source_commit))
+        raise study.LanguageMechanicsV4StudyError("study_v4:result_schema")
+
+    monkeypatch.setattr(study, "validate_result_bytes", reject)
+    outcome = publication._publish_in_directory(tmp_path, source_commit="b" * 40)
+    assert len(calls) == 1
+    assert outcome.status == "development_publication_failed"
+    assert outcome.failure_bytes is not None
+
+
+def test_input_identity_fault_records_exact_stage_and_counts(tmp_path: Path) -> None:
+    _invented_inputs(tmp_path)
+    outcome = publication._publish_in_directory(
+        tmp_path,
+        source_commit="a" * 40,
+        fault_plan=publication._FaultPlan("input_identity"),
+    )
+    assert outcome.failure_bytes is not None
+    failure = publication.validate_failure_bytes(
+        outcome.failure_bytes,
+        receipt_bytes=outcome.receipt_bytes,
+        source_commit="a" * 40,
+    )
+    assert failure["failure_stage"] == "input_identity"
+    counts = failure["operation_counts"]
+    assert counts["manifest_decode_calls"] == 0
+    assert counts["development_decode_calls"] == 0
+
+
+def test_parent_directory_open_is_bound_to_lstat_inode(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    intended = tmp_path / "intended"
+    alternate = tmp_path / "alternate"
+    intended.mkdir()
+    alternate.mkdir()
+    _invented_inputs(intended)
+    _invented_inputs(alternate)
+    original_open = publication.os.open
+    redirected = False
+
+    def opened(path: object, flags: int, *args: object, **kwargs: object) -> int:
+        nonlocal redirected
+        if not redirected and path == intended:
+            redirected = True
+            return original_open(alternate, flags, *args, **kwargs)
+        return original_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(publication.os, "open", opened)
+    with pytest.raises(publication.LanguageMechanicsV4DevelopmentPublicationError, match=r"^study_v4_publication:output$"):
+        publication._publish_in_directory(intended, source_commit="a" * 40)
+    assert not (alternate / publication.RECEIPT_NAME).exists()
+
+
+def test_receipt_readback_is_bound_to_writer_inode(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _invented_inputs(tmp_path)
+    original_read = publication._read_regular
+    replaced = False
+
+    def read(parent_fd: int, name: str, maximum: int) -> tuple[bytes, os.stat_result]:
+        nonlocal replaced
+        if name == publication.RECEIPT_NAME and not replaced:
+            replaced = True
+            receipt_path = tmp_path / publication.RECEIPT_NAME
+            data = receipt_path.read_bytes()
+            receipt_path.unlink()
+            receipt_path.write_bytes(data)
+            receipt_path.chmod(0o644)
+        return original_read(parent_fd, name, maximum)
+
+    monkeypatch.setattr(publication, "_read_regular", read)
+    with pytest.raises(publication.LanguageMechanicsV4DevelopmentPublicationError, match=r"^study_v4_publication:receipt$"):
+        publication._publish_in_directory(tmp_path, source_commit="a" * 40)
+    assert not (tmp_path / publication.FAILURE_NAME).exists()
+
+
+def test_failure_append_reopen_is_bound_to_original_receipt_inode(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _invented_inputs(tmp_path)
+    monkeypatch.setattr(
+        study,
+        "evaluate_development_bytes",
+        lambda *args, **kwargs: (_ for _ in ()).throw(study.LanguageMechanicsV4StudyError("study_v4:type")),
+    )
+    original_open = publication.os.open
+    original_close = publication.os.close
+    receipt_opens = 0
+    held_fds: list[int] = []
+
+    def opened(path: object, flags: int, *args: object, **kwargs: object) -> int:
+        nonlocal receipt_opens
+        if path == publication.RECEIPT_NAME:
+            receipt_opens += 1
+            if flags & os.O_APPEND and not flags & os.O_CREAT:
+                receipt_path = tmp_path / publication.RECEIPT_NAME
+                data = receipt_path.read_bytes()
+                held_fds.append(original_open(receipt_path, os.O_RDONLY))
+                receipt_path.unlink()
+                receipt_path.write_bytes(data)
+                receipt_path.chmod(0o644)
+        return original_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(publication.os, "open", opened)
+    try:
+        outcome = publication._publish_in_directory(tmp_path, source_commit="a" * 40)
+    finally:
+        for fd in held_fds:
+            original_close(fd)
+    assert outcome.status == "development_publication_failed_receipt_incomplete"
+    assert outcome.receipt_event_count == 1
+    assert outcome.failure_bytes is not None
+    assert len((tmp_path / publication.RECEIPT_NAME).read_bytes().splitlines()) == 1
+
+
+def test_result_commit_append_has_explicit_fault_seam(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    original_create = publication._create_file
+
+    def create(
+        parent_fd: int,
+        name: str,
+        data: bytes,
+        role: str,
+        fault: publication._FaultPlan | None,
+        counts: dict[str, int] | None = None,
+    ) -> tuple[bytes, os.stat_result]:
+        if role == "failure":
+            raise OSError
+        return original_create(parent_fd, name, data, role, fault, counts)
+
+    monkeypatch.setattr(publication, "_create_file", create)
+    outcome, _ = _successful_transaction(
+        tmp_path,
+        monkeypatch,
+        fault=publication._FaultPlan("result_receipt_append"),
+    )
+    assert outcome.status == "development_publication_failed_receipt_incomplete"
+    assert outcome.receipt_event_count == 3
+    assert outcome.result_bytes is not None
+
+
+def test_post_terminal_close_error_does_not_reverse_success(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    original_open = publication.os.open
+    original_close = publication.os.close
+    receipt_fd: int | None = None
+    injected = False
+
+    def opened(path: object, flags: int, *args: object, **kwargs: object) -> int:
+        nonlocal receipt_fd
+        fd = original_open(path, flags, *args, **kwargs)
+        if path == publication.RECEIPT_NAME and flags & os.O_CREAT:
+            receipt_fd = fd
+        return fd
+
+    def closed(fd: int) -> None:
+        nonlocal injected
+        if fd == receipt_fd and not injected:
+            receipt_path = tmp_path / publication.RECEIPT_NAME
+            if receipt_path.exists() and len(receipt_path.read_bytes().splitlines()) == 4:
+                injected = True
+                original_close(fd)
+                raise OSError
+        original_close(fd)
+
+    monkeypatch.setattr(publication.os, "open", opened)
+    monkeypatch.setattr(publication.os, "close", closed)
+    outcome, _ = _successful_transaction(tmp_path, monkeypatch)
+    assert injected is True
+    assert outcome.status == "development_publication_passed"
+
+
 def test_terminal_failure_binds_actual_failure_and_prefix(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _invented_inputs(tmp_path)
 
@@ -331,6 +561,68 @@ def test_terminal_failure_binds_actual_failure_and_prefix(tmp_path: Path, monkey
     mutated[-2] = ord(" ")
     with pytest.raises(publication.LanguageMechanicsV4DevelopmentPublicationError, match=r"^study_v4_publication:failure$"):
         publication.validate_failure_bytes(bytes(mutated), receipt_bytes=outcome.receipt_bytes, source_commit="c" * 40)
+
+
+def test_terminal_failure_cannot_coherently_claim_unperformed_result_operation(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _invented_inputs(tmp_path)
+    monkeypatch.setattr(
+        study,
+        "evaluate_development_bytes",
+        lambda *args, **kwargs: (_ for _ in ()).throw(study.LanguageMechanicsV4StudyError("study_v4:type")),
+    )
+    outcome = publication._publish_in_directory(tmp_path, source_commit="c" * 40)
+    assert outcome.failure_bytes is not None
+    failure = canonical.validate_canonical_bytes(outcome.failure_bytes)
+    failure_unsigned = {key: value for key, value in failure.items() if key != canonical.SIGNATURE_FIELD}
+    failure_counts = dict(failure_unsigned["operation_counts"])
+    failure_counts["result_create_calls"] = 1
+    failure_unsigned["operation_counts"] = failure_counts
+    forged_failure = canonical.canonical_bytes(canonical.signed_payload(publication.FAILURE_SIGNATURE_DOMAIN, failure_unsigned))
+    events = list(publication._parse_receipt(
+        outcome.receipt_bytes,
+        "c" * 40,
+        require_terminal=True,
+        error_code="study_v4_publication:receipt",
+    ))
+    terminal = dict(events[-1])
+    details = dict(terminal["details"])
+    details["operation_counts"] = failure_counts
+    details["failure_identity"] = publication._artifact_identity(forged_failure, result=False)
+    terminal["details"] = details
+    events[-1] = terminal
+    forged_receipt = _rebuild_receipt(tuple(events), "c" * 40)
+    with pytest.raises(publication.LanguageMechanicsV4DevelopmentPublicationError, match=r"^study_v4_publication:failure$"):
+        publication.validate_failure_bytes(
+            forged_failure,
+            receipt_bytes=forged_receipt,
+            source_commit="c" * 40,
+        )
+
+
+def test_failed_input_open_does_not_pre_report_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _invented_inputs(tmp_path)
+    original_open = publication.os.open
+
+    def opened(path: object, flags: int, *args: object, **kwargs: object) -> int:
+        if path == publication.MANIFEST_NAME:
+            raise OSError
+        return original_open(path, flags, *args, **kwargs)
+
+    monkeypatch.setattr(publication.os, "open", opened)
+    outcome = publication._publish_in_directory(tmp_path, source_commit="c" * 40)
+    assert outcome.failure_bytes is not None
+    failure = publication.validate_failure_bytes(
+        outcome.failure_bytes,
+        receipt_bytes=outcome.receipt_bytes,
+        source_commit="c" * 40,
+    )
+    counts = failure["operation_counts"]
+    assert counts["manifest_open_calls"] == 0
+    assert counts["manifest_read_calls"] == 0
+    assert counts["development_open_calls"] == 0
 
 
 def test_receipt_incomplete_preserves_actual_prefix_and_failure_bytes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -374,10 +666,11 @@ def test_partial_result_is_not_exposed_when_failure_preservation_stops(
         data: bytes,
         role: str,
         fault: publication._FaultPlan | None,
+        counts: dict[str, int] | None = None,
     ) -> tuple[bytes, os.stat_result]:
         if role == "failure":
             raise OSError
-        return original_create(parent_fd, name, data, role, fault)
+        return original_create(parent_fd, name, data, role, fault, counts)
 
     monkeypatch.setattr(publication, "_create_file", create)
     outcome, _ = _successful_transaction(
@@ -416,10 +709,11 @@ def test_verified_result_is_exposed_only_after_target_validation(
         data: bytes,
         role: str,
         fault: publication._FaultPlan | None,
+        counts: dict[str, int] | None = None,
     ) -> tuple[bytes, os.stat_result]:
         if role == "failure":
             raise OSError
-        return original_create(parent_fd, name, data, role, fault)
+        return original_create(parent_fd, name, data, role, fault, counts)
 
     monkeypatch.setattr(publication, "_append_event", append)
     monkeypatch.setattr(publication, "_create_file", create)

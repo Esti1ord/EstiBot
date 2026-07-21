@@ -120,3 +120,5 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g5c-v4-development-publisher-api-protocol-correction.md", "reason": "Audit exact public signatures, outcome invariants, actual-byte binding and governance maps"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g5d-v4-development-publisher-api-correction-independent-check.md", "reason": "Audit corrected G5C tree, TypeError boundary, prefix durability, CLI and map feasibility"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g5e-v4-development-publisher-api-correction-anchor.md", "reason": "Verify G6 scope, original correction pair, supporting final blob and fixed-entry denial"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g7a-v4-development-publisher-hostile-check-failure.md", "reason": "Verify all independently confirmed G7A defects remain covered without fixed access"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g7b-v4-development-publisher-corrected-implementation.md", "reason": "Verify the corrected implementation scope tests rollback and next independent gate"}
