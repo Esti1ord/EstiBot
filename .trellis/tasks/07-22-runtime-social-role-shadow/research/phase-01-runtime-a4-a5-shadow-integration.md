@@ -155,9 +155,16 @@ full-suite pass.
 
 ## Checkpoint and next gate
 
-Implementation is present in the working tree but is not committed by this
-implementation agent. The exact checkpoint commit must be added here by the main
-session after independent review and commit.
+The independently reviewed implementation, tests, configuration, architecture
+documentation, backend contracts, and phase records were committed by the main
+session at:
+
+```text
+a18ef623ebf68f2e91674d7e3760bfdc32ec7a63
+```
+
+This is the exact rollback point for the Phase-01 behavior change. The later
+record-only commit that stores this hash does not change runtime behavior.
 
 The next gate is not A5 production control. First collect sufficient explicitly
 opted-in Shadow coverage, confirm stable latency and zero privacy leakage, and

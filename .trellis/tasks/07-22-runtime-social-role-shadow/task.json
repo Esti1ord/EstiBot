@@ -15,12 +15,12 @@
   "branch": null,
   "base_branch": "main",
   "worktree_path": null,
-  "commit": null,
+  "commit": "a18ef623ebf68f2e91674d7e3760bfdc32ec7a63",
   "pr_url": null,
   "subtasks": [],
   "children": [],
   "parent": null,
   "relatedFiles": [],
-  "notes": "",
+  "notes": "Phase-01 implementation checkpoint committed; paused for user review before any opt-in runtime observation or sending-policy gate.",
   "meta": {}
 }
