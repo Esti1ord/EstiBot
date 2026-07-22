@@ -24,8 +24,11 @@ Pre-implementation protocol and frozen challenge commit:
 fb16acaea2dca023f0b10d61edc9fa8c5c172dc3
 ```
 
-The implementation remains uncommitted for independent checking. The main
-session must add the eventual implementation and rollback commit after review.
+Reviewed implementation commit and source rollback point:
+
+```text
+2cea549bf7f2269e20aa684ae05aaaabe3d3adfb
+```
 
 ## Frozen variable and experimental conditions
 
@@ -210,7 +213,7 @@ ROLE_ACTION_SHADOW_ENABLED=false
 ```
 
 This leaves both earlier Shadow stages intact. Source rollback should revert only
-the future Phase-03 implementation commit. The preimplementation freeze and
+`2cea549bf7f2269e20aa684ae05aaaabe3d3adfb`. The preimplementation freeze and
 challenge remain retained evidence and must not be deleted.
 
 ## Commands and results

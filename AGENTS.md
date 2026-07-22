@@ -56,26 +56,18 @@ Managed by Trellis. Edits outside this block are preserved; edits inside may be 
   记录提交 `3ba0688`；
 - Phase-02：fixed-speak social-action `ReplyBrief` runtime Shadow，实现提交
   `98a979d`，记录提交 `417dd6e`。
+- Phase-03：role→action reconciliation runtime Shadow，预实现冻结提交
+  `fb16aca`，实现提交 `2cea549`。
 
-当前唯一应优先推进的核心实验是 **Phase-03：role→action reconciliation Shadow**。
-Phase-02 已保留 `social role = helper` 但 `reply_act = proactive` 的负面证据；下一阶段要单独
-检验“角色约束社会动作”能否消除这类不一致，而不是直接进入提示词或语言生成。
+当前已到达 Phase-03 较大存档点，必须暂停新变量并等待用户审查。审查通过后，
+下一个允许规划的独立阶段是 **Phase-04：fixed-decision language realization Shadow**，
+目标是在 participation、social role、reconciled action、addressee 和事实条件全部冻结后，
+只比较最终语言实现是否更像真实群友。
 
-Phase-03 必须满足：
-
-- 创建新的独立 Trellis 任务和新研究文档，不继续向 Phase-02 记录追加；
-- 不修改已冻结的 A5 participation 结果；control 为当前 A5 `reply_act`，treatment 为
-  角色约束后的社会动作；
-- 初始 treatment 假设为 `helper → answer`、`banter_peer → banter`、
-  `companion → comfort`、`observer → no eligible action`，`unclear` 保留当前动作；
-- 实现前先冻结独立挑战集或 authored replay，不得只针对已见的
-  `helper/proactive` 案例调表；
-- 固定 candidate、snapshot、participation、addressee、事实条件、prompt、模型、搜索、
-  队列和发送，仅比较 role→action 调和结果；
-- 先以默认关闭、aggregate-only、不含原始聊天内容的 runtime Shadow 实现，不进入
-  prompt、生成或真实发送；
-- 保留所有失败和负面证据，通过自动化验证、独立审查、回放指标和可回滚提交后，
-  才能进入 language realization。
+Phase-04 在开始实现前必须先创建新 Trellis 任务和新研究文档，冻结基线、唯一语言
+变量、挑战集、自然度判据、事实/安全不退化门禁和人类评价边界。首轮仍必须
+默认关闭、不发送；不得同时修改参与、角色、动作、搜索、模型或生产路由，也不得仅凭
+模型自评宣称“更自然”。
 
 ### Research Priority and Anti-Drift Rules
 

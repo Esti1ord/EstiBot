@@ -48,10 +48,13 @@ The working-tree bytes match the bytes committed at `fb16aca`; `git diff
 passed. No case, expected outcome, role mapping, or technical-answer expectation
 was changed after implementation began.
 
-The implementation remains uncommitted at the time of this check. The main
-session must record the eventual implementation commit and rollback point after
-review. Until then, `fb16aca` is the exact clean source baseline, while the
-pre-implementation challenge remains retained evidence rather than rollback
+The independently reviewed implementation was committed after this check at:
+
+```text
+2cea549bf7f2269e20aa684ae05aaaabe3d3adfb
+```
+
+The pre-implementation challenge remains retained evidence rather than rollback
 debris.
 
 ## Verified runtime topology
@@ -422,7 +425,7 @@ ROLE_ACTION_SHADOW_ENABLED=false
 ```
 
 This leaves Phase-01 and Phase-02 available independently. Source rollback must
-revert only the eventual Phase-03 implementation commit and must retain the
+revert only `2cea549bf7f2269e20aa684ae05aaaabe3d3adfb` and must retain the
 `fb16aca` protocol/challenge freeze.
 
 Only after a reviewed implementation commit and checkpoint may a new standalone
