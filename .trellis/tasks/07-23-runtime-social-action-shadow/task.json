@@ -15,12 +15,12 @@
   "branch": null,
   "base_branch": "main",
   "worktree_path": null,
-  "commit": null,
+  "commit": "98a979d135c26e54370a1a50a35e634835c0e62c",
   "pr_url": null,
   "subtasks": [],
   "children": [],
   "parent": null,
   "relatedFiles": [],
-  "notes": "",
+  "notes": "Phase-02 social-action Shadow checkpoint committed; paused before any prompt realization or visible treatment rollout.",
   "meta": {}
 }

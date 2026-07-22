@@ -25,11 +25,16 @@ a18ef623ebf68f2e91674d7e3760bfdc32ec7a63
 3ba0688c7e8286bc3903c693c771a1c0f204b1dc
 ```
 
-The implementation is currently uncommitted at the request of the supervising
-session.  The exact implementation commit and rollback commit must be filled by
-the main session after independent checking.  Until then, rollback is the clean
-baseline `3ba0688c7e8286bc3903c693c771a1c0f204b1dc` plus removal of only the paths
-listed in this record; user-owned dirty paths are not part of the rollback.
+The independently reviewed implementation, tests, configuration, documentation,
+code-spec and phase records were committed by the main session at:
+
+```text
+98a979d135c26e54370a1a50a35e634835c0e62c
+```
+
+The clean baseline is `3ba0688c7e8286bc3903c693c771a1c0f204b1dc`.
+The implementation commit is the exact runtime rollback point; the later
+record-only commit that stores this hash does not change behavior.
 
 ## Baseline, variable, and conditions
 
