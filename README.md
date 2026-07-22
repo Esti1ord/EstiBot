@@ -13,6 +13,7 @@ bridge.py -> qq_hermes_bridge/runtime.py
         +-> event/queue/proactive routing
         +-> typed SearchRuntime v2 -> bounded evidence
         +-> conversation_state -> ReplyBrief
+        +-> participation_shadow -> opt-in aggregate A4/A5 comparison
         +-> group/user/session style resolution
         +-> prompt_rollout -> live renderer + optional metadata-only shadow
         +-> prompt_service -> one model generation path
@@ -27,6 +28,7 @@ bridge.py -> qq_hermes_bridge/runtime.py
 - OCR 使用独立的图片模型路由，不继承文本模型的 provider、URL 或 API key。
 - 每个 direct 或 proactive intent 最多发送一条最终回复；搜索失败不会先发送“稍后告诉你”。
 - prompt rollout 只决定 renderer、阶段与学习层是否生效，不改变搜索、模型或发送预算。shadow 只在本地编译候选 prompt 元数据，不发起第二次搜索、模型生成或 QQ 消息。
+- 参与决策 Shadow 默认关闭且要求显式群白名单；它用同一有界窗口比较阈值 16 的 A4 与 revised-role-only A5，只输出聚合计数，生产主动评分仍独占排队和发送决定。
 - 日志、runtime stats、metrics 和 admin state 不记录 prompt、聊天内容、搜索查询/结果、OCR 文本、provider URL、API key 或响应正文。
 
 完整模块关系、信任边界、持久化和回滚路径见
@@ -74,6 +76,7 @@ qq-hermes/
 │   ├── vision.py                     # OpenAI-compatible OCR/图片理解
 │   ├── conversation_state.py         # ReplyBrief 与 direct/proactive social state
 │   ├── participation.py              # offline candidate/features/A0-A5 ablation contracts
+│   ├── participation_shadow.py       # opt-in runtime A4/A5 aggregate-only Shadow adapter
 │   ├── participation_eval.py         # schema-v1/v2/v3/v4/v5 aggregate synthetic evaluator
 │   ├── participation_study.py        # calibration split / held-out / cluster-bootstrap study
 │   ├── participation_role_study.py   # fixed-threshold paired A4/A5 role evaluation
@@ -455,6 +458,13 @@ speak，不运行 A5、revised-role 或 full 条件。
 `participation_role_robustness_study.py` 只解码 Phase-08 schema-v3 的 train/calibration
 前缀，比较六条件并拒绝任何 held-out assignment/candidate；`participation_final_study.py`
 已在 Phase-09C 完成一次盲开，之后只允许按固定哈希复现只读聚合结果。
+运行时只通过独立的 `participation_shadow.py` 受控接入这套纯策略：功能默认关闭，
+必须同时设置 `PARTICIPATION_SHADOW_ENABLED=true` 和非空
+`PARTICIPATION_SHADOW_ALLOWED_GROUP_IDS`。每个窗口只在内存中保留最多 16 条、每条
+最多 300 字，并先把参与者改成窗口内别名；A4 与 revised-role-only A5 共用同一快照和
+阈值 `16`。Shadow 的返回值不会参与生产路由，admin/Prometheus 只暴露固定枚举、计数
+和有界延迟。当前阶段没有启用 recent rejection，也没有收集真实群聊数据或允许 A5
+控制发送。
 `participation_probability_fixture.py` 在任何概率模型输出之前冻结 900 条 schema-v5
 合成案例，按完整群拆成 train、calibration-fit、selection 和 untouched final 四个文件，
 并用独立 manifest 固定 30 群、90 个全局唯一嵌套 session、family/risk Latin 排布、

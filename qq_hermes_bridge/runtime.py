@@ -34,7 +34,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, group_registration, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, search_config, search_reply, self_learning, session_rhythm, style_learning, style_preview, text_utils, user_controls, vision
+from qq_hermes_bridge import admin_memory, admin_view, app_helpers, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, group_registration, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, participation_shadow, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, search_config, search_reply, self_learning, session_rhythm, style_learning, style_preview, text_utils, user_controls, vision
 from qq_hermes_bridge.search import contracts as search_v2_contracts
 from qq_hermes_bridge.search import runtime as search_v2_runtime
 from qq_hermes_bridge.search import stack as search_v2_stack
@@ -381,6 +381,22 @@ RUNTIME_STATS_SUMMARY_INTERVAL_SECONDS = float(os.getenv("RUNTIME_STATS_SUMMARY_
 PROMETHEUS_ENABLED = config_utils.parse_bool(os.getenv("PROMETHEUS_ENABLED", "true"))
 PROMETHEUS_INCLUDE_GROUP_ID_LABEL = config_utils.parse_bool(os.getenv("PROMETHEUS_INCLUDE_GROUP_ID_LABEL", "false"))
 metrics.configure(enabled=PROMETHEUS_ENABLED, include_group_id_label=PROMETHEUS_INCLUDE_GROUP_ID_LABEL)
+PARTICIPATION_SHADOW_ENABLED = config_utils.parse_bool(os.getenv("PARTICIPATION_SHADOW_ENABLED", "false"))
+PARTICIPATION_SHADOW_ALLOWED_GROUP_IDS = frozenset(
+    group_id
+    for group_id in analysis_log_utils.parse_group_ids(
+        os.getenv("PARTICIPATION_SHADOW_ALLOWED_GROUP_IDS", "")
+    )
+    if group_id > 0
+)
+PARTICIPATION_SHADOW = participation_shadow.ParticipationShadowObserver(
+    participation_shadow.ParticipationShadowConfig(
+        enabled=PARTICIPATION_SHADOW_ENABLED,
+        allowed_group_ids=PARTICIPATION_SHADOW_ALLOWED_GROUP_IDS,
+    ),
+    on_observation=metrics.record_participation_shadow_observation,
+    on_error=metrics.record_participation_shadow_error,
+)
 PERF_OBS_ENABLED = config_utils.parse_bool(os.getenv("PERF_OBS_ENABLED", "true"))
 PERF_OBS_SAMPLE_RATE = max(0.0, min(1.0, float(os.getenv("PERF_OBS_SAMPLE_RATE", "1.0"))))
 PERF_OBS_INTERACTION_TTL_SECONDS = float(os.getenv("PERF_OBS_INTERACTION_TTL_SECONDS", "3600"))
@@ -7496,6 +7512,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         "memory_management": _admin_memory_summary_for_group(selected_group_id),
         "style_learning": _admin_style_learning_summary_for_group(selected_group_id),
         "session_rhythm": _admin_session_rhythm_summary_for_group(selected_group_id),
+        "participation_shadow": PARTICIPATION_SHADOW.summary(),
         "naturalness_guard": _admin_naturalness_guard_summary(),
         "prompt_rollout": _admin_rollout_summary(),
         "context_composition": prompt_composition,
@@ -8512,9 +8529,34 @@ async def execute_command_action(group_id: int | None, event: dict[str, Any], co
 
 def select_proactive_route_action(event: dict[str, Any], group_id: int | None = None) -> dict[str, Any]:
     route_group_id = group_id if group_id is not None else group_id_from_event(event)
+    production_result = update_proactive_score(event, group_id=route_group_id)
+    if route_group_id is not None:
+        try:
+            if PARTICIPATION_SHADOW.allows(route_group_id):
+                last_reply_at = _last_reply_at_by_group.get(route_group_id)
+                seconds_since_bot_reply = None
+                if type(last_reply_at) in {int, float} and float(last_reply_at) > 0.0:
+                    seconds_since_bot_reply = max(0.0, time.time() - float(last_reply_at))
+                PARTICIPATION_SHADOW.observe(
+                    group_id=route_group_id,
+                    event=event,
+                    current_text=message_to_text(event.get("message"), include_at=False),
+                    recent_items=list(recent_messages_for_group(route_group_id)),
+                    production_result=production_result,
+                    seconds_since_bot_reply=seconds_since_bot_reply,
+                    direct_pending=(
+                        route_group_id in _direct_reply_inflight_groups
+                        or reply_queue_size_by_kind(route_group_id, "direct") > 0
+                    ),
+                )
+        except Exception:
+            try:
+                PARTICIPATION_SHADOW.record_error()
+            except Exception:
+                pass
     return handlers.proactive_action_for_non_direct_reply(
         event,
-        proactive=update_proactive_score(event, group_id=route_group_id),
+        proactive=production_result,
         group_id=route_group_id,
         enqueue_reply_intent_fn=enqueue_reply_intent,
         log_fn=log,

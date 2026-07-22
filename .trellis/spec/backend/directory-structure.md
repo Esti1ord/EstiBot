@@ -25,6 +25,7 @@ qq-hermes/
 │   ├── search_reply.py               # natural visible reply and trace policy
 │   ├── feedback_learning_eval.py      # offline aggregate-only recovery replay
 │   ├── participation.py               # pure offline participation policy/contracts
+│   ├── participation_shadow.py        # opt-in aggregate-only A4/A5 runtime adapter
 │   ├── participation_eval.py          # schema-v1/v2/v3/v4/v5 aggregate synthetic evaluator
 │   ├── participation_study.py         # hash-pinned split/threshold/bootstrap study
 │   ├── participation_role_study.py    # fixed-threshold paired A4/A5 role study
@@ -151,8 +152,15 @@ versioned previous tracked artifact/config contract.
   freezes the disjoint schema-v4 bytes and six-condition manifest before revised
   role development. During authoring it may call only A4 at threshold `16`, and
   only to prove every rejection/observer target is an A4 speak; it must not run
-  A5, a revised role resolver, rejection-only, legacy-full or revised-full. None
-  may be imported by runtime before a separately approved shadow phase.
+  A5, a revised role resolver, rejection-only, legacy-full or revised-full.
+  Evaluators, fixtures and studies remain runtime-forbidden. The separately
+  approved `participation_shadow.py` adapter may import only the pure
+  `participation.py` contracts under explicit default-off and group-opt-in gates.
+- `participation_shadow.py` owns the sole approved runtime A4/A5 comparison.
+  It builds at most 16 turns of 300 characters, replaces source identities with
+  per-window aliases, shares one snapshot between threshold-16 A4 and revised
+  role-only A5, disables recent rejection, stores aggregate process-local state,
+  and cannot influence production queue/generation/search/send decisions.
 - The role-robustness study verifies the full schema-v3 dataset hash but decodes
   only the 180-case train/calibration prefix. A held-out assignment or candidate
   fails before snapshot construction. The final-study owner verifies both

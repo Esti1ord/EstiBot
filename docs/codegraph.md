@@ -266,10 +266,13 @@ tracked synthetic candidate window
        all P0-P6 recommendations not_reached; P0@20=.5725; human/pilot/runtime false
 ```
 
-This is an offline-only research lane. `runtime.py` does not import it, and it
-does not read `.env`, logs, group files, databases, private identifiers or live
-chat. It cannot call search, model, OCR, OneBot/QQ, queues, context mutation or
-outbound sending. Synthetic results are not production, human-rating, natural-
+The evaluators, fixtures and study owners above remain an offline-only research
+lane. They do not read `.env`, logs, group files, databases, private identifiers
+or live chat, and cannot call search, model, OCR, OneBot/QQ, queues, context
+mutation or outbound sending. `runtime.py` imports only the separately approved
+`participation_shadow.py` adapter, which calls the pure `participation.py`
+snapshot/decision owner under explicit opt-in gates and exports aggregate-only
+comparisons. Synthetic results are not production, human-rating, natural-
 prevalence or probability-calibration evidence. The expanded blind-open found
 the rejection pattern at `15/15` in every split but the observer pattern at
 `0/15` because A4 was already silent. Calibration failed observer, recall and
@@ -453,6 +456,30 @@ run passed 12/12 mechanics gates, but no condition reached joint power `.80` by
 null controls stayed at zero. The result does not estimate real ICC, prevalence
 or final sample size and runtime imports neither Phase-14 owner.
 
+## 3.2 Approved runtime participation Shadow
+
+```text
+allowed non-direct group event
+  -> existing production proactive score -----------------> handlers / queue / send
+  -> explicit Shadow enabled + group opt-in gate
+       -> copy existing bounded recent context in memory
+       -> remove current-turn duplicate
+       -> replace speaker identities with pN/bot aliases
+       -> participation.build_snapshot (one shared snapshot)
+            -> A4 agent-state, threshold 16
+            -> revised role-only A5, threshold 16
+       -> participation_shadow aggregate
+            agreement / interventions / fixed roles + reasons / bounded latency
+       -> authenticated admin state + no-group-label Prometheus metrics
+```
+
+The lower Shadow branch is default-off, process-local and fail-open. It does not
+return a policy result to the upper production branch, does not enable recent
+rejection, and cannot call model, search, OCR, OneBot, filesystem persistence or
+content-bearing logs. A Shadow exception increments only a fixed aggregate error
+counter; the exact production proactive object continues to the existing
+handler.
+
 ## 4. Search graph and trust boundary
 
 ```text
@@ -482,6 +509,7 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Prompt/message IR | `prompt_envelope.py` | none |
 | Reply act/addressee/state | `conversation_state.py` | none |
 | Participation research contracts | `participation.py` | none |
+| Participation runtime Shadow | `participation_shadow.py` | bounded process-local aggregate only; default off |
 | Participation synthetic evaluator | `participation_eval.py` | tracked synthetic fixture only |
 | Participation split/threshold study | `participation_study.py` | tracked hash-pinned manifest only |
 | Participation social-role study | `participation_role_study.py` | tracked schema-v2 fixture/manifest only |

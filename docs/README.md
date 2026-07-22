@@ -29,6 +29,12 @@
   participation and abstention.
 - `qq_hermes_bridge/participation.py` — pure candidate eligibility, A0–A5
   feature snapshots, frozen baselines and deterministic ablation arms.
+- `qq_hermes_bridge/participation_shadow.py` — default-off, explicitly
+  allowlisted runtime adapter that compares threshold-16 A4 with the revised
+  role-only A5 treatment from one bounded snapshot. It exports aggregate-only
+  admin/Prometheus evidence and never controls production routing.
+- `.trellis/tasks/07-22-runtime-social-role-shadow/research/` — implementation
+  and independent-check records for the first approved runtime Shadow phase.
 - `qq_hermes_bridge/participation_eval.py` — strict aggregate-only evaluator for
   the tracked synthetic participation fixtures, including schema-v5 structural
   validation with a fixed unopened result and no arm execution.

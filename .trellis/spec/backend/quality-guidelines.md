@@ -596,8 +596,13 @@ CLI:
   it does not add a recall-noninferiority check after the blind open. Any revised
   study must decide and freeze that additional gate before its new final test is
   evaluated.
-- Runtime must not import or invoke the participation research modules until a
-  separately approved shadow task defines its own side-effect and privacy gates.
+- Runtime must not import evaluators, fixtures, studies, parameter artifacts or
+  final-test owners. The approved `participation_shadow.py` adapter may invoke
+  only pure `participation.py` snapshot/decision contracts after explicit
+  default-off plus non-empty group-opt-in gates. It must share one snapshot for
+  threshold-16 A4 and revised role-only A5, keep recent rejection disabled, emit
+  aggregate-only evidence, and return the exact production result object on
+  success and every failure path.
 - Phase-12 external annotation remains a separate standard-library-only lane.
   `ExternalAnnotation` may describe observable structure and perceived
   normative-risk only; it cannot populate `ParticipantSelfReport`, whose only

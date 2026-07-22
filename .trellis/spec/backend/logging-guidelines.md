@@ -136,10 +136,15 @@ Environment keys:
 |---|---:|---|
 | `PROMETHEUS_ENABLED` | `true` | Enables `GET /metrics`; disabled endpoint returns HTTP 404 |
 | `PROMETHEUS_INCLUDE_GROUP_ID_LABEL` | `false` | When false, omit `group_id` labels from all metrics |
+| `PARTICIPATION_SHADOW_ENABLED` | `false` | Enables only the local aggregate A4/A5 observer; never changes routing |
+| `PARTICIPATION_SHADOW_ALLOWED_GROUP_IDS` | empty | Mandatory explicit opt-in allowlist; empty keeps Shadow inactive |
 
 Metric contracts:
 
 - Metric names are prefixed with `qq_hermes_`.
+- Participation Shadow metrics contain only fixed arm/agreement/role/reason/
+  intervention labels and bounded latency. They never include group/user IDs,
+  speaker aliases, text, URLs, prompts, exceptions or per-window records.
 - Labels are allowlisted and low-cardinality only:
   `route`, `result`, `type`, `status`, `component`, `error_type`, optionally
   `group_id`; search reply quality may additionally use fixed assessment,
@@ -785,6 +790,8 @@ Runtime stats and metrics contracts:
 | Runtime stat contains `prompt_profile`, prompt budget, prompt chars, truncation fields | Sanitizer keeps these safe metadata fields |
 | Metrics observation receives unsafe labels/values, URLs, secrets, or high-cardinality fields | Label filtering/sanitization omits or normalizes them; message processing continues |
 | `PROMETHEUS_INCLUDE_GROUP_ID_LABEL=false` | No metric line contains `group_id` |
+| Participation Shadow disabled or allowlist empty | No context inspection and no A4/A5 observation |
+| Participation Shadow decision/clock/metrics callback fails | Increment only a fixed error counter; original production proactive object continues unchanged |
 | `DIRECT_COALESCE_WINDOW_MS=0` | Direct intents stay separate and queue behavior is legacy-compatible |
 | Safe same-sender direct text arrives within `DIRECT_COALESCE_WINDOW_MS` | Pending tail direct intent may merge; prompt sees ordered merged text and reply targets the latest message |
 | Direct coalescing sees reply/media/OCR/command/proactive/different sender or route | Do not merge; process as separate intent or route |

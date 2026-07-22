@@ -1,0 +1,10 @@
+{"file":".trellis/spec/backend/index.md","reason":"Backend pre-development and quality routing for runtime changes."}
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Module ownership and the existing offline-only participation boundary that this approved shadow phase must update carefully."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Content-safe aggregate observability, metrics labels, admin state, and runtime privacy requirements."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Testing, frozen participation evidence, and runtime quality contracts."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Fail-open shadow failure and production-path preservation requirements."}
+{"file":".trellis/spec/guides/index.md","reason":"Required shared thinking-guide entry point."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Trace event, adapter, observer, metrics, admin, and test boundaries."}
+{"file":"docs/calibrated-group-chat-participation-research-protocol.md","reason":"Authoritative research scope, shadow phase, privacy, and ablation protocol."}
+{"file":"docs/paper-innovation-social-role-participation.md","reason":"A4/A5 evidence history, revised resolver selection, limitations, and forbidden claims."}
+{"file":".trellis/tasks/07-22-runtime-social-role-shadow/prd.md","reason":"Exact single-variable runtime Shadow implementation contract."}

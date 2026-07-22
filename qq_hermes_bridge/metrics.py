@@ -91,6 +91,21 @@ _NATURALNESS_REASONS = frozenset({
 _NATURALNESS_ACTIONS = frozenset({"accept", "retry", "suppress", "unknown"})
 _NATURALNESS_STAGES = frozenset({"first", "retry", "proactive", "unknown"})
 _NATURALNESS_REPAIR_BUCKETS = frozenset({"none", "low", "moderate", "high", "unknown"})
+_PARTICIPATION_SHADOW_ARMS = frozenset({"a4", "a5"})
+_PARTICIPATION_SHADOW_AGREEMENTS = frozenset({
+    "a4_silence_a5_silence", "a4_silence_a5_speak",
+    "a4_speak_a5_silence", "a4_speak_a5_speak",
+})
+_PARTICIPATION_SHADOW_ROLES = frozenset({
+    "helper", "banter_peer", "companion", "observer", "unclear",
+})
+_PARTICIPATION_SHADOW_REASONS = frozenset({
+    "always_silent", "always_speak", "heuristic_threshold", "heuristic_low",
+    "direct_pending", "cooldown", "stale", "recent_bot_participation",
+    "recent_bot_rejection", "role_observer", "sensitive_context",
+    "hostile_context", "high_interruption", "ambiguous", "low_utility",
+    "utility_threshold",
+})
 
 
 def parse_bool(value: Any, default: bool = False) -> bool:
@@ -809,6 +824,110 @@ def record_session_rhythm(status: Any) -> None:
         "Aggregate ephemeral session-rhythm events by fixed status.",
         1,
         status=safe_status,
+    )
+
+
+def record_participation_shadow_error() -> None:
+    """Record one fixed Shadow failure without content or identifiers."""
+    _registry.counter(
+        "participation_shadow_errors_total",
+        "Aggregate participation Shadow observer or telemetry failures.",
+        1,
+    )
+
+
+def record_participation_shadow_observation(value: Any) -> None:
+    """Export one trusted aggregate-only A4/A5 Shadow comparison."""
+    a4 = getattr(value, "a4", None)
+    a5 = getattr(value, "a5", None)
+    role = getattr(value, "social_role", None)
+    production_speak = getattr(value, "production_speak", None)
+    latency_ms = getattr(value, "latency_ms", None)
+    agreement = _enum_label(
+        getattr(value, "agreement_cell", None),
+        _PARTICIPATION_SHADOW_AGREEMENTS,
+    )
+    if production_speak is not True and production_speak is not False:
+        return
+    if a4 is None or a5 is None:
+        return
+    decisions = (("a4", a4), ("a5", a5))
+    _registry.counter(
+        "participation_shadow_observations_total",
+        "Aggregate opt-in participation Shadow observations.",
+        1,
+    )
+    _registry.counter(
+        "participation_shadow_agreement_total",
+        "A4/A5 speak-silence agreement cells.",
+        1,
+        status=agreement,
+    )
+    for arm, decision in decisions:
+        safe_arm = _enum_label(arm, _PARTICIPATION_SHADOW_ARMS)
+        speak = getattr(decision, "speak", None) is True
+        _registry.counter(
+            "participation_shadow_speak_total",
+            "Participation Shadow speak decisions by fixed arm.",
+            1 if speak else 0,
+            type=safe_arm,
+        )
+        _registry.counter(
+            "participation_shadow_production_alignment_total",
+            "Shadow-arm alignment with the unchanged production heuristic.",
+            1,
+            type=safe_arm,
+            status="aligned" if speak is production_speak else "misaligned",
+        )
+        _registry.counter(
+            "participation_shadow_reason_total",
+            "Participation Shadow fixed decision reasons by arm.",
+            1,
+            type=safe_arm,
+            reason=_enum_label(
+                getattr(getattr(decision, "reason", None), "value", None),
+                _PARTICIPATION_SHADOW_REASONS,
+            ),
+        )
+    _registry.counter(
+        "participation_shadow_role_total",
+        "Revised immediate social roles observed in Shadow.",
+        1,
+        status=_enum_label(getattr(role, "value", None), _PARTICIPATION_SHADOW_ROLES),
+    )
+    if getattr(a4, "speak", None) is True and getattr(a5, "speak", None) is False:
+        _registry.counter(
+            "participation_shadow_interventions_total",
+            "A5 interventions relative to A4.",
+            1,
+            action="silence",
+        )
+    if getattr(a4, "speak", None) is False and getattr(a5, "speak", None) is True:
+        _registry.counter(
+            "participation_shadow_interventions_total",
+            "A5 interventions relative to A4.",
+            1,
+            action="addition",
+        )
+    if getattr(a4, "reply_act", None) is not getattr(a5, "reply_act", None):
+        _registry.counter(
+            "participation_shadow_decision_disagreements_total",
+            "A4/A5 structured decision disagreements.",
+            1,
+            type="reply_act",
+        )
+    if getattr(a4, "addressee", None) is not getattr(a5, "addressee", None):
+        _registry.counter(
+            "participation_shadow_decision_disagreements_total",
+            "A4/A5 structured decision disagreements.",
+            1,
+            type="addressee",
+        )
+    _registry.histogram(
+        "participation_shadow_decision_latency_seconds",
+        "Bounded participation Shadow decision latency.",
+        min(60.0, _milliseconds_to_seconds(latency_ms)),
+        buckets=(0.001, 0.002, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 1.0, 60.0),
     )
 
 

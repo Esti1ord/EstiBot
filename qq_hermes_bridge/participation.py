@@ -960,6 +960,18 @@ def _resolved_social_role(
     return SocialRole.UNCLEAR
 
 
+def resolved_social_role(
+    snapshot: ParticipationSnapshot,
+    config: SocialRoleResolverConfig = SocialRoleResolverConfig(),
+) -> SocialRole:
+    """Return the fixed immediate role selected by one resolver configuration."""
+    if type(snapshot) is not ParticipationSnapshot:
+        raise TypeError("snapshot must be typed")
+    if type(config) is not SocialRoleResolverConfig:
+        raise TypeError("social role resolver config must be typed")
+    return _resolved_social_role(snapshot, config)
+
+
 def _decision(
     *,
     arm: AblationArm,
