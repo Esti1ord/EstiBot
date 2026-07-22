@@ -1,0 +1,14 @@
+{"file":".trellis/spec/backend/index.md","reason":"Backend pre-development routing and documentation language contract."}
+{"file":".trellis/spec/backend/directory-structure.md","reason":"Focused runtime module ownership and bridge import compatibility."}
+{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Aggregate-only admin and Prometheus privacy contracts."}
+{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Testing and runtime behavior invariants."}
+{"file":".trellis/spec/backend/error-handling.md","reason":"Fail-open observer and callback isolation."}
+{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"ReplyBrief boundaries and prohibition on prompt or generation changes."}
+{"file":".trellis/spec/backend/participation-shadow-guidelines.md","reason":"Frozen Phase-01/02 topology, object-reuse, privacy, and no-send contracts."}
+{"file":".trellis/spec/guides/index.md","reason":"Required shared thinking-guide entry point."}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Reuse the Phase-02 stance/detail realization without copying its table."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Trace the structured callback through observer, metrics, admin, and runtime gates."}
+{"file":"docs/calibrated-group-chat-participation-research-protocol.md","reason":"Authoritative layered participation/social-action research protocol."}
+{"file":".trellis/tasks/07-23-runtime-social-action-shadow/prd.md","reason":"Frozen Phase-02 control/treatment and exact object-reuse boundary."}
+{"file":".trellis/tasks/07-23-runtime-social-action-shadow/research/phase-02-checkpoint-completion.md","reason":"Exact baseline checkpoint, retained negative evidence, and next gate."}
+{"file":".trellis/tasks/07-23-runtime-role-action-reconciliation-shadow/research/phase-03-preimplementation-freeze.md","reason":"Frozen Phase-03 variable, mapping, challenge, metrics, and non-goals."}

@@ -20,29 +20,62 @@ Managed by Trellis. Edits outside this block are preserved; edits inside may be 
 
 <!-- TRELLIS:END -->
 
-## Project Core Research Goal
+## Project Core Research Goal (Authoritative)
 
-除非用户明确改变研究方向，项目的长期核心任务是：以当前
-`qq-hermes` 平台为基础，逐步减少并最终清零对 Hermes 的功能依赖，构建一个能像
-真实群聊好友一样自然参与多人对话的独立聊天 Agent。当前第一优先级研究主线是
-`docs/calibrated-group-chat-participation-research-protocol.md` 定义的“校准主动参与与
-沉默”，而不是一般性的工程完备性或证据链扩建。
+除非用户明确改变方向，后续 Agent 必须把本节视为项目的核心任务和防偏航
+约束。
 
-核心行为目标按以下顺序推进：
+项目的长期工程目标是：以 `qq-hermes` 为独立运行平台，逐步减少并最终清零
+对 Hermes 的功能依赖。当前的首要研究任务则是：严格按
+`docs/calibrated-group-chat-participation-research-protocol.md` 改进群聊 Agent，使它能像真实
+群友一样判断何时说、何时沉默、对谁说、采取什么社会动作，最后才用简短、
+自然、贴合关系和当前语境的语言表达。
 
-1. 判断未被直接点名时是否出现合适的社会介入窗口；
-2. 在参与收益高于打断风险时发言，在不确定或高风险时把沉默作为正式动作；
-3. 分离并校准 `speak/silence`、社会动作、被回复对象与最终语言生成；
-4. 让最终回复简短、自然、贴合当前群聊关系和语境，减少引经据典、报告腔、客服腔
-   和自我解释式的 AI 痕迹；
-5. 通过单变量消融、可复现测试、Shadow 运行和受控在线验证，确认改动确实改善真实
-   群聊行为，而不只是在离线夹具上得分更高。
+去 Hermes 依赖是长期平台边界，不是当前消融实验中可以任意加入的变量。除非现有
+依赖直接阻塞当前行为实验，不得以大范围解耦、通用基础设施重构或能力扩建代替
+当前群聊行为主线。
 
-当前最近的直接研究缺口是：已有 A5 社会角色参与控制器仍停留在离线评估，没有
-进入真实运行链路。下一项有意义的实验应优先把 A4 与 A5 接入有界、默认不影响发送
-结果的运行时 Shadow 对照，记录不含聊天内容的聚合差异；通过门禁后，才在独立阶段
-研究 A5 对实际发送决策的控制。不要在同一首轮实验中同时修改参与决策和语言实现，
-以免消融变量不可识别。
+### Required Research Topology
+
+研究必须按以下拓扑关系逐层推进，不得跳层或在同一阶段混入多个变量：
+
+1. `participation`：未被直接点名时判断 `speak/silence`，把沉默视为正式动作；
+2. `social role/action`：在参与结果固定后，选择角色、社会动作和被回复对象；
+3. `language realization`：在前两层冻结后，才研究如何生成像真实群友的自然口语；
+4. `controlled online validation`：离线回放与 Shadow 门禁通过后，才允许独立、可回滚的小范围
+   可见实验。
+
+联网搜索、提示词风格学习和 Hermes 解耦只能在它们对当前层构成明确、独立且可识别的
+实验变量时引入，不得与参与、社会动作或语言实现的首轮消融混合。
+
+### Frozen Checkpoints and Current Required Step
+
+以下已完成存档点必须视为冻结基线，不得为了让后续结果更好看而回头调参：
+
+- Phase-01：A4/A5 participation social-role runtime Shadow，实现提交 `a18ef62`，
+  记录提交 `3ba0688`；
+- Phase-02：fixed-speak social-action `ReplyBrief` runtime Shadow，实现提交
+  `98a979d`，记录提交 `417dd6e`。
+
+当前唯一应优先推进的核心实验是 **Phase-03：role→action reconciliation Shadow**。
+Phase-02 已保留 `social role = helper` 但 `reply_act = proactive` 的负面证据；下一阶段要单独
+检验“角色约束社会动作”能否消除这类不一致，而不是直接进入提示词或语言生成。
+
+Phase-03 必须满足：
+
+- 创建新的独立 Trellis 任务和新研究文档，不继续向 Phase-02 记录追加；
+- 不修改已冻结的 A5 participation 结果；control 为当前 A5 `reply_act`，treatment 为
+  角色约束后的社会动作；
+- 初始 treatment 假设为 `helper → answer`、`banter_peer → banter`、
+  `companion → comfort`、`observer → no eligible action`，`unclear` 保留当前动作；
+- 实现前先冻结独立挑战集或 authored replay，不得只针对已见的
+  `helper/proactive` 案例调表；
+- 固定 candidate、snapshot、participation、addressee、事实条件、prompt、模型、搜索、
+  队列和发送，仅比较 role→action 调和结果；
+- 先以默认关闭、aggregate-only、不含原始聊天内容的 runtime Shadow 实现，不进入
+  prompt、生成或真实发送；
+- 保留所有失败和负面证据，通过自动化验证、独立审查、回放指标和可回滚提交后，
+  才能进入 language realization。
 
 ### Research Priority and Anti-Drift Rules
 
@@ -61,14 +94,12 @@ Managed by Trellis. Edits outside this block are preserved; edits inside may be 
   对应消融或对照、自动化验证、实测或回放指标、独立研究记录以及可回滚提交。
 - 每到一个较大存档点，暂停后续变量引入，向用户总结相对上一个存档点的行为变化、
   数据、限制和提交位置，等待审查。
+- 当前根 goal 保持 `active`。不得因单一 Phase 完成、测试通过或文档完整而停止；
+  只有用户明确要求或核心研究目标已完成时才能将其结束。
 - 不得因为局部测试通过、研究文档完整或基础设施证据充分而宣告根 goal 完成。只有
   核心行为目标已经进入实际链路并经过协议要求的验证，才可以停止或完成 goal。
 - 每次开始或恢复研究前，先用一句话检查当前工作是否直接服务上述核心目标；发现
   偏航时，停止继续扩展偏航链，保留现有证据，并把下一步重定向到最近的行为缺口。
-
-联网搜索、提示词风格学习和其他能力仍是项目的重要方向，但在当前参与研究中应作为
-受控的后续变量：只有当它们服务于 `fact_mode/search_required` 或自然语言实现等明确
-实验问题时才引入，不能与首轮参与控制变量混合，避免研究结论失去可解释性。
 
 ## Research Implementation Records
 
