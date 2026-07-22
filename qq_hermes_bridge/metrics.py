@@ -106,6 +106,15 @@ _PARTICIPATION_SHADOW_REASONS = frozenset({
     "hostile_context", "high_interruption", "ambiguous", "low_utility",
     "utility_threshold",
 })
+_SOCIAL_ACTION_SHADOW_ELIGIBILITY = frozenset({"a5_speak", "a5_silence"})
+_SOCIAL_ACTION_SHADOW_STRATA = frozenset({"production_speak", "production_silence"})
+_SOCIAL_ACTION_SHADOW_MODES = frozenset({
+    "answer", "acknowledge", "banter", "comfort", "clarify", "disagree", "proactive",
+})
+_SOCIAL_ACTION_SHADOW_FIELDS = frozenset({
+    "mode", "addressee", "topic", "stance", "detail", "social_risk",
+    "fact_mode", "continuity", "confidence", "reasons",
+})
 
 
 def parse_bool(value: Any, default: bool = False) -> bool:
@@ -928,6 +937,99 @@ def record_participation_shadow_observation(value: Any) -> None:
         "Bounded participation Shadow decision latency.",
         min(60.0, _milliseconds_to_seconds(latency_ms)),
         buckets=(0.001, 0.002, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 1.0, 60.0),
+    )
+
+
+def record_social_action_shadow_error() -> None:
+    """Record one fixed social-action Shadow failure."""
+    _registry.counter(
+        "social_action_shadow_errors_total",
+        "Aggregate social-action Shadow projection or telemetry failures.",
+        1,
+    )
+
+
+def record_social_action_shadow_observation(value: Any) -> None:
+    """Export one trusted content-free fixed-speak brief comparison."""
+    eligible = getattr(value, "eligible", None)
+    production_speak = getattr(value, "production_speak", None)
+    eligibility = _enum_label(
+        getattr(value, "eligibility_reason", None),
+        _SOCIAL_ACTION_SHADOW_ELIGIBILITY,
+    )
+    latency_ms = getattr(value, "latency_ms", None)
+    if type(eligible) is not bool or type(production_speak) is not bool:
+        return
+    _registry.counter(
+        "social_action_shadow_observations_total",
+        "Aggregate fixed-speak social-action Shadow observations.",
+        1,
+    )
+    _registry.counter(
+        "social_action_shadow_eligibility_total",
+        "A5 speak eligibility for social-action projection.",
+        1,
+        status=eligibility,
+    )
+    _registry.histogram(
+        "social_action_shadow_latency_seconds",
+        "Bounded social-action Shadow comparison latency.",
+        min(60.0, _milliseconds_to_seconds(latency_ms)),
+        buckets=(0.001, 0.002, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 1.0, 60.0),
+    )
+    if not eligible:
+        return
+    stratum = _enum_label(
+        getattr(value, "production_stratum", None),
+        _SOCIAL_ACTION_SHADOW_STRATA,
+    )
+    _registry.counter(
+        "social_action_shadow_production_stratum_total",
+        "Unchanged production-speak stratum among A5-speak windows.",
+        1,
+        status=stratum,
+    )
+    for arm, attribute in (("control", "control_mode"), ("treatment", "treatment_mode")):
+        mode = getattr(getattr(value, attribute, None), "value", None)
+        _registry.counter(
+            "social_action_shadow_mode_total",
+            "Control and treatment reply-mode distributions.",
+            1,
+            type=arm,
+            mode=_enum_label(mode, _SOCIAL_ACTION_SHADOW_MODES),
+        )
+    changed_fields = getattr(value, "changed_fields", ())
+    if type(changed_fields) is tuple:
+        for name in changed_fields:
+            safe_name = _enum_label(name, _SOCIAL_ACTION_SHADOW_FIELDS)
+            if safe_name != "unknown":
+                _registry.counter(
+                    "social_action_shadow_field_changes_total",
+                    "ReplyBrief fields changed by the social-action projection.",
+                    1,
+                    type=safe_name,
+                )
+    for name, attribute in (
+        ("brief", "brief_exact_match"),
+        ("social_action", "social_action_exact_match"),
+    ):
+        matched = getattr(value, attribute, None) is True
+        _registry.counter(
+            "social_action_shadow_exact_match_total",
+            "Exact control/treatment equality by fixed comparison scope.",
+            1,
+            type=name,
+            status="match" if matched else "mismatch",
+        )
+    _registry.counter(
+        "social_action_shadow_role_action_consistency_total",
+        "Frozen immediate-role and projected-action consistency.",
+        1,
+        status=(
+            "consistent"
+            if getattr(value, "role_action_consistent", None) is True
+            else "inconsistent"
+        ),
     )
 
 

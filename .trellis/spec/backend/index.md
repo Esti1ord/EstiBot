@@ -26,7 +26,10 @@ Before changing backend runtime, configuration, logging, or metrics:
    prompt construction, search-use rules, factuality, or metric-estimation behavior.
 5. Read [Chat Archive Guidelines](./chat-archive-guidelines.md) if touching
    local chat archiving, archive configuration, storage, or runtime archive hooks.
-6. Always read shared guides in `.trellis/spec/guides/index.md`.
+6. Read [Participation Shadow Guidelines](./participation-shadow-guidelines.md)
+   if touching A4/A5 runtime observation, structured callbacks, social-action
+   projection, or their aggregate admin/metrics state.
+7. Always read shared guides in `.trellis/spec/guides/index.md`.
 
 ---
 
@@ -41,6 +44,7 @@ Before changing backend runtime, configuration, logging, or metrics:
 | [Logging Guidelines](./logging-guidelines.md) | JSONL runtime stats and Prometheus `/metrics` contracts | Active |
 | [Prompt Guidelines](./prompt-guidelines.md) | Direct/proactive prompt construction, search factuality, and external metric evidence gates | Active |
 | [Chat Archive Guidelines](./chat-archive-guidelines.md) | Private monthly chat archive schema, filesystem safety, runtime hooks, privacy, and rollback | Active |
+| [Participation Shadow Guidelines](./participation-shadow-guidelines.md) | Default-off A4/A5 and fixed-speak ReplyBrief Shadow contracts | Active |
 
 ---
 

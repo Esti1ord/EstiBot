@@ -14,6 +14,7 @@ bridge.py -> qq_hermes_bridge/runtime.py
         +-> typed SearchRuntime v2 -> bounded evidence
         +-> conversation_state -> ReplyBrief
         +-> participation_shadow -> opt-in aggregate A4/A5 comparison
+        +-> social_action_shadow -> fixed-speak ReplyBrief comparison
         +-> group/user/session style resolution
         +-> prompt_rollout -> live renderer + optional metadata-only shadow
         +-> prompt_service -> one model generation path
@@ -77,6 +78,7 @@ qq-hermes/
 │   ├── conversation_state.py         # ReplyBrief 与 direct/proactive social state
 │   ├── participation.py              # offline candidate/features/A0-A5 ablation contracts
 │   ├── participation_shadow.py       # opt-in runtime A4/A5 aggregate-only Shadow adapter
+│   ├── social_action_shadow.py        # fixed-A5-speak aggregate ReplyBrief Shadow
 │   ├── participation_eval.py         # schema-v1/v2/v3/v4/v5 aggregate synthetic evaluator
 │   ├── participation_study.py        # calibration split / held-out / cluster-bootstrap study
 │   ├── participation_role_study.py   # fixed-threshold paired A4/A5 role evaluation
@@ -464,7 +466,9 @@ speak，不运行 A5、revised-role 或 full 条件。
 最多 300 字，并先把参与者改成窗口内别名；A4 与 revised-role-only A5 共用同一快照和
 阈值 `16`。Shadow 的返回值不会参与生产路由，admin/Prometheus 只暴露固定枚举、计数
 和有界延迟。当前阶段没有启用 recent rejection，也没有收集真实群聊数据或允许 A5
-控制发送。
+控制发送。可再显式设置 `SOCIAL_ACTION_SHADOW_ENABLED=true`，在同一已获准窗口上
+比较现有 generic proactive `ReplyBrief` 与 A5 社会动作映射；该层复用同一候选、快照
+和 A5 决策，不再次运行参与策略，也不改变 prompt、模型生成、搜索、队列或发送。
 `participation_probability_fixture.py` 在任何概率模型输出之前冻结 900 条 schema-v5
 合成案例，按完整群拆成 train、calibration-fit、selection 和 untouched final 四个文件，
 并用独立 manifest 固定 30 群、90 个全局唯一嵌套 session、family/risk Latin 排布、
@@ -474,8 +478,9 @@ speak，不运行 A5、revised-role 或 full 条件。
 tracked attempt：第一次在写入前因精确 reload/recompute 不一致失败；修复后的第二次
 完成 12 位 canonical replay，但得到有效 `selection_failed`。Final 未访问，Phase-10C
 保持阻断。
-当前 runtime 不导入或调用这些模块，因此它们不会采集真实群聊、改变主动发言、触发
-搜索/模型/QQ 请求或影响现有 prompt rollout。
+离线 evaluator、fixture 和 study owner 仍不被 runtime 导入。runtime 只导入上述两个
+默认关闭的 Shadow adapter；它们不会持久化真实群聊、改变主动发言、触发搜索/模型/QQ
+请求或影响现有 prompt rollout。
 
 Phase-10B 的负面结果之后，`participation_risk_construct_fixture.py` 进一步把“可观测
 结构性打断风险”和“需要真人标注的规范性伤害”分开。Phase-11A 在任何新测量实现前

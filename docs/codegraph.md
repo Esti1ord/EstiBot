@@ -470,6 +470,11 @@ allowed non-direct group event
             -> revised role-only A5, threshold 16
        -> participation_shadow aggregate
             agreement / interventions / fixed roles + reasons / bounded latency
+       -> optional social-action gate
+            exact candidate + snapshot + A5 observation (no recomputation)
+            -> generic proactive ReplyBrief control
+            -> mode/addressee/stance/detail treatment
+            -> fixed field-delta / consistency / latency aggregate
        -> authenticated admin state + no-group-label Prometheus metrics
 ```
 
@@ -478,7 +483,8 @@ return a policy result to the upper production branch, does not enable recent
 rejection, and cannot call model, search, OCR, OneBot, filesystem persistence or
 content-bearing logs. A Shadow exception increments only a fixed aggregate error
 counter; the exact production proactive object continues to the existing
-handler.
+handler. The social-action branch is independently default-off, runs only on A5
+speak windows, and cannot pass its treatment brief to prompt generation.
 
 ## 4. Search graph and trust boundary
 
@@ -510,6 +516,7 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Reply act/addressee/state | `conversation_state.py` | none |
 | Participation research contracts | `participation.py` | none |
 | Participation runtime Shadow | `participation_shadow.py` | bounded process-local aggregate only; default off |
+| Social-action runtime Shadow | `social_action_shadow.py` | fixed-speak brief comparison aggregate only; default off |
 | Participation synthetic evaluator | `participation_eval.py` | tracked synthetic fixture only |
 | Participation split/threshold study | `participation_study.py` | tracked hash-pinned manifest only |
 | Participation social-role study | `participation_role_study.py` | tracked schema-v2 fixture/manifest only |

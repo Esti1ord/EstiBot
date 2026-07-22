@@ -362,6 +362,14 @@ class ParticipationShadowObserver:
         config: ParticipationShadowConfig = ParticipationShadowConfig(),
         *,
         on_observation: Callable[[ParticipationShadowObservation], None] | None = None,
+        on_structured_observation: Callable[
+            [
+                participation.CandidateInput,
+                participation.ParticipationSnapshot,
+                ParticipationShadowObservation,
+            ],
+            None,
+        ] | None = None,
         on_error: Callable[[], None] | None = None,
         monotonic: Callable[[], float] = time.perf_counter,
     ) -> None:
@@ -370,6 +378,7 @@ class ParticipationShadowObserver:
         self.config = config
         self.aggregate = ParticipationShadowAggregate()
         self._on_observation = on_observation
+        self._on_structured_observation = on_structured_observation
         self._on_error = on_error
         self._monotonic = monotonic
 
@@ -450,6 +459,11 @@ class ParticipationShadowObserver:
             try:
                 if self._on_observation is not None:
                     self._on_observation(observation)
+            except Exception:
+                self.record_error()
+            try:
+                if self._on_structured_observation is not None:
+                    self._on_structured_observation(candidate, snapshot, observation)
             except Exception:
                 self.record_error()
         except Exception:

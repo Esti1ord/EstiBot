@@ -33,8 +33,14 @@
   allowlisted runtime adapter that compares threshold-16 A4 with the revised
   role-only A5 treatment from one bounded snapshot. It exports aggregate-only
   admin/Prometheus evidence and never controls production routing.
+- `qq_hermes_bridge/social_action_shadow.py` — independently gated fixed-A5-
+  speak comparison between the current generic proactive brief and the frozen
+  participation-derived mode/addressee/stance/detail treatment. It reuses the
+  exact upstream objects, emits aggregates only, and never reaches prompts.
 - `.trellis/tasks/07-22-runtime-social-role-shadow/research/` — implementation
   and independent-check records for the first approved runtime Shadow phase.
+- `.trellis/tasks/07-23-runtime-social-action-shadow/research/` — implementation
+  and independent-check records for the fixed-speak social-action phase.
 - `qq_hermes_bridge/participation_eval.py` — strict aggregate-only evaluator for
   the tracked synthetic participation fixtures, including schema-v5 structural
   validation with a fixed unopened result and no arm execution.

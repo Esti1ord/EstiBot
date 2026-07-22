@@ -138,6 +138,7 @@ Environment keys:
 | `PROMETHEUS_INCLUDE_GROUP_ID_LABEL` | `false` | When false, omit `group_id` labels from all metrics |
 | `PARTICIPATION_SHADOW_ENABLED` | `false` | Enables only the local aggregate A4/A5 observer; never changes routing |
 | `PARTICIPATION_SHADOW_ALLOWED_GROUP_IDS` | empty | Mandatory explicit opt-in allowlist; empty keeps Shadow inactive |
+| `SOCIAL_ACTION_SHADOW_ENABLED` | `false` | Enables fixed-A5-speak ReplyBrief comparison only when participation Shadow is active |
 
 Metric contracts:
 
@@ -145,6 +146,10 @@ Metric contracts:
 - Participation Shadow metrics contain only fixed arm/agreement/role/reason/
   intervention labels and bounded latency. They never include group/user IDs,
   speaker aliases, text, URLs, prompts, exceptions or per-window records.
+- Social-action Shadow metrics contain only eligibility/production strata,
+  control/treatment mode, changed field names, exact-match/role-consistency
+  status and bounded latency. They never export a `ReplyBrief`, topic or group
+  label.
 - Labels are allowlisted and low-cardinality only:
   `route`, `result`, `type`, `status`, `component`, `error_type`, optionally
   `group_id`; search reply quality may additionally use fixed assessment,

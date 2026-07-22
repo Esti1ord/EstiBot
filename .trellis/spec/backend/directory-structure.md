@@ -26,6 +26,7 @@ qq-hermes/
 │   ├── feedback_learning_eval.py      # offline aggregate-only recovery replay
 │   ├── participation.py               # pure offline participation policy/contracts
 │   ├── participation_shadow.py        # opt-in aggregate-only A4/A5 runtime adapter
+│   ├── social_action_shadow.py         # fixed-A5-speak aggregate ReplyBrief comparison
 │   ├── participation_eval.py          # schema-v1/v2/v3/v4/v5 aggregate synthetic evaluator
 │   ├── participation_study.py         # hash-pinned split/threshold/bootstrap study
 │   ├── participation_role_study.py    # fixed-threshold paired A4/A5 role study
@@ -161,6 +162,10 @@ versioned previous tracked artifact/config contract.
   per-window aliases, shares one snapshot between threshold-16 A4 and revised
   role-only A5, disables recent rejection, stores aggregate process-local state,
   and cannot influence production queue/generation/search/send decisions.
+- `social_action_shadow.py` owns the only approved fixed-speak `ReplyBrief`
+  comparison. It consumes the exact transient candidate/snapshot/A5 observation
+  from `participation_shadow.py`, never recomputes participation, changes only
+  mode/addressee/stance/detail in its treatment, and stores no brief or topic.
 - The role-robustness study verifies the full schema-v3 dataset hash but decodes
   only the 180-case train/calibration prefix. A held-out assignment or candidate
   fails before snapshot construction. The final-study owner verifies both

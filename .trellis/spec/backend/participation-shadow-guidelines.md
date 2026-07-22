@@ -1,0 +1,174 @@
+# Participation and Social-Action Shadow Guidelines
+
+## Scenario: Fixed-Speak Social-Action Shadow
+
+### 1. Scope / Trigger
+
+Use this contract when runtime code observes participation decisions or projects
+their social action into `ReplyBrief` without authorizing a visible reply.
+
+The approved topology has two independently gated stages:
+
+1. threshold-16 A4 versus revised role-only A5 participation Shadow;
+2. fixed-A5-speak generic-control versus structured-treatment `ReplyBrief`
+   comparison.
+
+Neither stage owns production routing, prompts, model calls, search, queues or
+sending. A new stage must use a new standalone research record and cannot silently
+turn Shadow output into live behavior.
+
+### 2. Signatures
+
+```python
+ParticipationShadowObserver(
+    config: ParticipationShadowConfig,
+    *,
+    on_observation: Callable[[ParticipationShadowObservation], None] | None,
+    on_structured_observation: Callable[
+        [CandidateInput, ParticipationSnapshot, ParticipationShadowObservation],
+        None,
+    ] | None,
+    on_error: Callable[[], None] | None,
+)
+
+SocialActionShadowObserver(
+    config: SocialActionShadowConfig,
+    *,
+    on_observation: Callable[[SocialActionShadowObservation], None] | None,
+    on_error: Callable[[], None] | None,
+)
+
+SocialActionShadowObserver.observe(
+    candidate: CandidateInput,
+    snapshot: ParticipationSnapshot,
+    upstream: ParticipationShadowObservation,
+) -> None
+
+project_treatment_brief(
+    control: ReplyBrief,
+    a5: ParticipationDecision,
+    *,
+    technical_question: bool,
+) -> ReplyBrief
+```
+
+The structured callback is transient and internal. It may carry bounded text to
+the next pure Shadow stage, but must never be registered as a logger, serializer,
+background queue or persistent store.
+
+### 3. Contracts
+
+Environment:
+
+| Key | Default | Contract |
+|---|---:|---|
+| `PARTICIPATION_SHADOW_ENABLED` | `false` | Enables A4/A5 observation only |
+| `PARTICIPATION_SHADOW_ALLOWED_GROUP_IDS` | empty | Mandatory positive-ID opt-in allowlist |
+| `SOCIAL_ACTION_SHADOW_ENABLED` | `false` | Enables social-action comparison only when upstream Shadow is active |
+
+Participation Shadow:
+
+- at most 16 turns and 300 characters per turn;
+- source identities become per-window `pN`/`bot` aliases before typed research
+  construction;
+- one shared snapshot; A4 and revised role-only A5 both use threshold `16`;
+- recent rejection remains disabled;
+- `observe()` returns the exact production proactive object on every path.
+
+Social-action Shadow:
+
+- consumes the exact upstream candidate, snapshot and A5 observation by object
+  identity; it never calls `build_snapshot()` or `decide()`;
+- A5 silence is ineligible and does not construct a control brief;
+- control uses pure `conversation_state.resolve_reply()` with proactive
+  candidate/insertion fixed true and emits no per-window log;
+- treatment may change only `mode`, `addressee`, `stance`, and `detail`;
+- `topic`, `social_risk`, `fact_mode`, `continuity`, `confidence`, and `reasons`
+  remain exactly equal;
+- technical-answer detail is `short_explanation` only when the current turn is
+  both a question and technical;
+- aggregate output contains fixed enums, booleans, counts and bounded latency
+  only. Topic text, messages, aliases, IDs, URLs, prompts, replies and exceptions
+  are forbidden.
+
+The frozen stance/detail mapping is:
+
+| Mode | Stance | Detail |
+|---|---|---|
+| `answer` | `direct` | `short_explanation` for technical questions, else `one_sentence` |
+| `acknowledge` | `neutral` | `fragment` |
+| `banter` | `playful` | `fragment` |
+| `comfort` | `empathetic` | `one_sentence` |
+| `clarify` | `tentative` | `one_sentence` |
+| `disagree` | `direct` | `one_sentence` |
+| `proactive` | `neutral` | `one_sentence` |
+
+Role/action consistency is diagnostic negative evidence, not a policy gate or
+human-quality label. A mismatch must be retained rather than used to tune the
+mapping inside the same phase.
+
+### 4. Validation & Error Matrix
+
+| Condition | Required behavior |
+|---|---|
+| Participation disabled or allowlist empty | No candidate/context inspection |
+| Social-action enabled but upstream inactive | No control brief construction |
+| Allowlist contains zero, negative or invalid items | Ignore invalid items; bridge import continues |
+| Structured callback throws | Count a fixed participation error; return original production object |
+| Social-action clock/projection/aggregate/metrics throws | Count only fixed error state; production and upstream observation remain valid |
+| A5 says silence | Record fixed `a5_silence`; do not call `resolve_reply()` |
+| Treatment changes a protected field | Fail the observation and increment fixed error state |
+| Technical statement is not a question | `answer` detail does not become `short_explanation` through the technical flag |
+| Metrics/admin receives content or identifiers | Output omits them; only allowlisted aggregate fields remain |
+| Prompt/model/search/send probe is installed | Shadow evaluation never invokes it |
+
+### 5. Good/Base/Bad Cases
+
+- Good: A5 `banter` projects `playful + fragment`, while facts, topic and
+  continuity remain identical to the control.
+- Good: helper plus generic `proactive` is retained as an aggregate inconsistency
+  for later analysis rather than repaired post hoc.
+- Base: control and treatment are both `proactive`; exact-match counters record a
+  match and no visible behavior changes.
+- Bad: calling `participation.decide()` again inside `social_action_shadow.py`.
+- Bad: serializing the candidate, topic or treatment brief into runtime stats.
+- Bad: passing the treatment brief into `build_proactive_prompt()` during a
+  Shadow-only phase.
+
+### 6. Tests Required
+
+- Disabled/upstream-inactive paths do not construct control state.
+- Candidate, snapshot and A5 decision object identities are reused, with exactly
+  one upstream snapshot and two upstream decisions.
+- All seven mode mappings, all four addressees and technical question/non-question
+  behavior are covered.
+- A5 silence skips `conversation_state.resolve_reply()`.
+- Every protected field remains equal; reset clears every aggregate field.
+- Projection, first/second clock, aggregate, callback and metrics failures remain
+  fail open.
+- Admin/Prometheus sentinel tests exclude content, topic, URL, group/user/message
+  IDs and aliases even when global group-label metrics are enabled elsewhere.
+- Runtime probes prove no prompt, model, search, queue or send call and preserve
+  the exact production proactive object.
+
+### 7. Wrong vs Correct
+
+#### Wrong
+
+```python
+# Recomputes upstream policy and lets treatment leak toward production.
+a5 = participation.decide(participation.AblationArm.A5_SOCIAL_ROLE, candidate)
+prompt = build_proactive_prompt(event, reply_brief=project_treatment_brief(...))
+```
+
+#### Correct
+
+```python
+# Reuse the already computed transient objects and aggregate only.
+def observe(candidate, snapshot, upstream):
+    if not config.active or not upstream.a5.speak:
+        return
+    control = pure_control_brief(candidate, snapshot)
+    treatment = project_treatment_brief(control, upstream.a5, technical_question=...)
+    aggregate.record(compare(control, treatment))
+```

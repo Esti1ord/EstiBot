@@ -34,7 +34,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, group_registration, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, participation_shadow, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, search_config, search_reply, self_learning, session_rhythm, style_learning, style_preview, text_utils, user_controls, vision
+from qq_hermes_bridge import admin_memory, admin_view, app_helpers, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, group_registration, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, participation_shadow, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
 from qq_hermes_bridge.search import contracts as search_v2_contracts
 from qq_hermes_bridge.search import runtime as search_v2_runtime
 from qq_hermes_bridge.search import stack as search_v2_stack
@@ -389,12 +389,27 @@ PARTICIPATION_SHADOW_ALLOWED_GROUP_IDS = frozenset(
     )
     if group_id > 0
 )
+SOCIAL_ACTION_SHADOW_ENABLED = config_utils.parse_bool(
+    os.getenv("SOCIAL_ACTION_SHADOW_ENABLED", "false")
+)
+SOCIAL_ACTION_SHADOW = social_action_shadow.SocialActionShadowObserver(
+    social_action_shadow.SocialActionShadowConfig(
+        enabled=SOCIAL_ACTION_SHADOW_ENABLED,
+        upstream_active=(
+            PARTICIPATION_SHADOW_ENABLED
+            and bool(PARTICIPATION_SHADOW_ALLOWED_GROUP_IDS)
+        ),
+    ),
+    on_observation=metrics.record_social_action_shadow_observation,
+    on_error=metrics.record_social_action_shadow_error,
+)
 PARTICIPATION_SHADOW = participation_shadow.ParticipationShadowObserver(
     participation_shadow.ParticipationShadowConfig(
         enabled=PARTICIPATION_SHADOW_ENABLED,
         allowed_group_ids=PARTICIPATION_SHADOW_ALLOWED_GROUP_IDS,
     ),
     on_observation=metrics.record_participation_shadow_observation,
+    on_structured_observation=SOCIAL_ACTION_SHADOW.observe,
     on_error=metrics.record_participation_shadow_error,
 )
 PERF_OBS_ENABLED = config_utils.parse_bool(os.getenv("PERF_OBS_ENABLED", "true"))
@@ -7513,6 +7528,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         "style_learning": _admin_style_learning_summary_for_group(selected_group_id),
         "session_rhythm": _admin_session_rhythm_summary_for_group(selected_group_id),
         "participation_shadow": PARTICIPATION_SHADOW.summary(),
+        "social_action_shadow": SOCIAL_ACTION_SHADOW.summary(),
         "naturalness_guard": _admin_naturalness_guard_summary(),
         "prompt_rollout": _admin_rollout_summary(),
         "context_composition": prompt_composition,

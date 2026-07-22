@@ -603,6 +603,12 @@ CLI:
   threshold-16 A4 and revised role-only A5, keep recent rejection disabled, emit
   aggregate-only evidence, and return the exact production result object on
   success and every failure path.
+- The optional structured callback may pass the exact transient candidate,
+  snapshot and A5 observation only to `social_action_shadow.py`. That owner must
+  not call participation again. On A5-speak windows it compares the current
+  generic proactive brief with a treatment that changes only
+  mode/addressee/stance/detail; all other fields are exact invariants. A5 silence
+  skips control construction. No treatment brief may enter prompt generation.
 - Phase-12 external annotation remains a separate standard-library-only lane.
   `ExternalAnnotation` may describe observable structure and perceived
   normative-risk only; it cannot populate `ParticipantSelfReport`, whose only
