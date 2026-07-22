@@ -127,6 +127,24 @@ def _first_claim(expression, prelude=()):
     )
 
 
+def _wide_expression(kind, count):
+    if kind == "call_args":
+        return "factory(" + ",".join("0" for _ in range(count)) + ")"
+    if kind == "call_keywords":
+        return "factory(" + ",".join(f"key{index}=0" for index in range(count)) + ")"
+    if kind == "bool_values":
+        return " or ".join("True" for _ in range(count))
+    if kind == "compare_values":
+        return "0" + " < 0" * count
+    if kind == "listcomp_generators":
+        return "[0 " + " ".join(f"for item{index} in values" for index in range(count)) + "]"
+    if kind == "listcomp_ifs":
+        return "[0 for item in values " + " ".join("if True" for _ in range(count)) + "]"
+    if kind == "generator_generators":
+        return "(0 " + " ".join(f"for item{index} in values" for index in range(count)) + ")"
+    return "(0 for item in values " + " ".join("if True" for _ in range(count)) + ")"
+
+
 def _contains(value, needle):
     if type(value) is str:
         return value == needle
@@ -230,6 +248,35 @@ def test_literal_tags_signed_zero_key_order_and_shared_schedule_projection():
     assert _contains(schedule_exact, "short")
     assert not _contains(schedule_schema, "short")
     assert _contains(schedule_schema, "str")
+
+
+def test_nested_projection_preserves_composite_tuple_key_and_redacts_non_key_values():
+    original = b'{"alpha": [True, 1, -0.0, +2.5], "nested": {"leaf": "PRIVATE_LEAF_A"}}'
+    replacement = (
+        b'{(1, ("nested-key", -0.0)): {"payload": ("RAW_TUPLE", ["RAW_LIST"], {"RAW_SET"})}, '
+        b'"alpha": [True, 1, -0.0, +2.5], "nested": {"leaf": "PRIVATE_LEAF_A"}}'
+    )
+    result = _extract(_complete_source().replace(original, replacement))
+    assert result["terminal_code"] == "G11L_EXTRACTION_PASSED"
+    projected = result["groups"]["nested_aggregate_schema_contracts"]["literal_value_contract"]
+    condition = projected["condition_metrics"]
+    tuple_key = condition["entries"][0]["key"]
+    assert tuple_key["kind"] == "sequence"
+    assert tuple_key["builtin_type"] == "tuple"
+    assert tuple_key["items"][0]["value"] == 1
+    nested_key = tuple_key["items"][1]
+    assert nested_key["items"][0]["value"] == "nested-key"
+    assert nested_key["items"][1] == {
+        "kind": "scalar",
+        "builtin_type": "float",
+        "value_hex": "-0x0.0p+0",
+    }
+    assert not _contains(condition, "RAW_TUPLE")
+    assert not _contains(condition, "RAW_LIST")
+    assert not _contains(condition, "RAW_SET")
+    payload = condition["entries"][0]["value"]["entries"][0]["value"]
+    assert payload["items"][0] == {"kind": "scalar_type", "builtin_type": "str"}
+    assert owner._sanitize_public_result(result) == result
 
 
 @pytest.mark.parametrize(
@@ -519,6 +566,61 @@ def test_later_outer_namedexpr_competes_but_later_local_namedexpr_does_not():
 
 
 @pytest.mark.parametrize(
+    "header_statement",
+    [
+        "@((N := decorator))\ndef function():\n    pass",
+        "def function(arg=(N := 1)):\n    pass",
+        "def function(*, arg=(N := 1)):\n    pass",
+        "def function(arg: (N := Type), /):\n    pass",
+        "def function(arg: (N := Type)):\n    pass",
+        "def function(*arg: (N := Type)):\n    pass",
+        "def function(*, arg: (N := Type)):\n    pass",
+        "def function(**arg: (N := Type)):\n    pass",
+        "def function() -> (N := Type):\n    pass",
+        "async def function(arg=(N := 1)):\n    pass",
+        "@((N := decorator))\nclass Example:\n    pass",
+        "class Example((N := Base)):\n    pass",
+        "class Example(metaclass=(N := Meta)):\n    pass",
+    ],
+)
+def test_function_and_class_header_namedexpr_targets_compete(header_statement):
+    source = _source(
+        ["import N", header_statement]
+        + _study_bind()
+        + ['assert study["schema_version"] == N']
+    )
+    assert _extract(source)["classification"] == "runtime_dependent"
+
+
+def test_later_function_header_target_still_competes_by_full_scope_scan():
+    source = _source(
+        ["import N"]
+        + _study_bind()
+        + [
+            'assert study["schema_version"] == N',
+            "def later(arg=(N := 1)):\n    pass",
+        ]
+    )
+    assert _extract(source)["classification"] == "runtime_dependent"
+
+
+@pytest.mark.parametrize(
+    "header_statement",
+    [
+        "def function(arg=(lambda: (N := 1))):\n    pass",
+        "class Example([(N := 1) for item in ()]):\n    pass",
+    ],
+)
+def test_expression_local_namedexpr_in_headers_does_not_compete_with_sibling_import(header_statement):
+    source = _source(
+        ["import N", header_statement]
+        + _study_bind()
+        + ['assert study["schema_version"] == N']
+    )
+    assert _extract(source)["classification"] == "source_referenced"
+
+
+@pytest.mark.parametrize(
     "expression",
     [
         "(lambda VALUE=outer: VALUE)",
@@ -657,6 +759,44 @@ def test_combined_candidate_node_limit_sanitizes():
 
 
 @pytest.mark.parametrize(
+    ("kind", "semantic"),
+    [
+        ("call_args", "runtime_dependent"),
+        ("call_keywords", "runtime_dependent"),
+        ("bool_values", "derived"),
+        ("compare_values", "derived"),
+        ("listcomp_generators", "runtime_dependent"),
+        ("listcomp_ifs", "runtime_dependent"),
+        ("generator_generators", "runtime_dependent"),
+        ("generator_ifs", "runtime_dependent"),
+    ],
+)
+def test_every_candidate_ast_list_field_accepts_2048_items(kind, semantic):
+    result = _extract(_first_claim(_wide_expression(kind, 2048)))
+    assert result["classification"] == semantic
+    assert result["terminal_code"] == "G11L_EXTRACTION_FAILED:" + semantic
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "call_args",
+        "call_keywords",
+        "bool_values",
+        "compare_values",
+        "listcomp_generators",
+        "listcomp_ifs",
+        "generator_generators",
+        "generator_ifs",
+    ],
+)
+def test_every_candidate_ast_list_field_rejects_2049_items(kind):
+    result = _extract(_first_claim(_wide_expression(kind, 2049)))
+    assert result["terminal_code"] == "G11L_EXTRACTION_FAILED:sanitization"
+    assert all(item["classification"] == "not_evaluated" for item in result["groups"].values())
+
+
+@pytest.mark.parametrize(
     "lines",
     [
         [
@@ -720,6 +860,26 @@ def test_each_private_stage_exception_becomes_minimal_internal(monkeypatch, seam
         assert result["metadata_attestation"] is None
     else:
         assert result["metadata_attestation"] == _metadata()
+
+
+@pytest.mark.parametrize(
+    "seam",
+    [
+        "_collect_and_sanitize_candidate_graph",
+        "_build_public_result",
+        "_sanitize_public_result",
+    ],
+)
+def test_escaping_private_sanitization_exception_from_seam_is_internal(monkeypatch, seam):
+    def explode(*_args):
+        raise owner._SanitizationError()
+
+    monkeypatch.setattr(owner, seam, explode)
+    result = owner.extract_frozen_test_provenance(_complete_source(), b"", _metadata())
+    assert result["terminal_code"] == "G11L_EXTRACTION_FAILED:internal"
+    assert result["failed_group"] == "internal"
+    assert result["metadata_attestation"] == _metadata()
+    assert all(item["classification"] == "not_evaluated" for item in result["groups"].values())
 
 
 @pytest.mark.parametrize("source", [b"", _complete_source()])

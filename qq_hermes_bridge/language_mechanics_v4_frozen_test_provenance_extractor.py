@@ -399,6 +399,42 @@ def _function_parameter_names(arguments):
     return names
 
 
+def _scan_function_header_expressions(statement, scope, branch_local):
+    for decorator in statement.decorator_list:
+        _scan_expression_headers(decorator, scope, branch_local, False)
+    for default in statement.args.defaults:
+        _scan_expression_headers(default, scope, branch_local, False)
+    for default in statement.args.kw_defaults:
+        if default is not None:
+            _scan_expression_headers(default, scope, branch_local, False)
+    arguments = list(statement.args.posonlyargs) + list(statement.args.args)
+    arguments += list(statement.args.kwonlyargs)
+    if statement.args.vararg is not None:
+        arguments.append(statement.args.vararg)
+    if statement.args.kwarg is not None:
+        arguments.append(statement.args.kwarg)
+    for argument in arguments:
+        if argument.annotation is not None:
+            _scan_expression_headers(argument.annotation, scope, branch_local, False)
+    if statement.returns is not None:
+        _scan_expression_headers(statement.returns, scope, branch_local, False)
+    for field_name, value in ast.iter_fields(statement):
+        if field_name == "type_params":
+            _scan_header_value(value, scope, branch_local, False)
+
+
+def _scan_class_header_expressions(statement, scope, branch_local):
+    for decorator in statement.decorator_list:
+        _scan_expression_headers(decorator, scope, branch_local, False)
+    for base in statement.bases:
+        _scan_expression_headers(base, scope, branch_local, False)
+    for keyword in statement.keywords:
+        _scan_expression_headers(keyword.value, scope, branch_local, False)
+    for field_name, value in ast.iter_fields(statement):
+        if field_name == "type_params":
+            _scan_header_value(value, scope, branch_local, False)
+
+
 def _scan_expression_headers(node, scope, branch_local, expression_local):
     local = expression_local or type(node) in (
         ast.Lambda,
@@ -512,6 +548,7 @@ def _scan_statements(statements, scope, branch_local=False, direct_body=True):
                     _binding(scope, name, "delete", order, branch_local)
         elif exact in (ast.FunctionDef, ast.AsyncFunctionDef):
             _binding(scope, statement.name, "definition", order, branch_local)
+            _scan_function_header_expressions(statement, scope, branch_local)
             child = _new_scope(scope, "async_function" if exact is ast.AsyncFunctionDef else "function")
             scope["children"].append(child)
             for name in _function_parameter_names(statement.args):
@@ -519,6 +556,7 @@ def _scan_statements(statements, scope, branch_local=False, direct_body=True):
             _scan_statements(statement.body, child, False, True)
         elif exact is ast.ClassDef:
             _binding(scope, statement.name, "definition", order, branch_local)
+            _scan_class_header_expressions(statement, scope, branch_local)
             child = _new_scope(scope, "class")
             scope["children"].append(child)
             _scan_statements(statement.body, child, False, True)
@@ -731,6 +769,8 @@ def _scan_candidate_limit_value(value, counter, depth):
     if isinstance(value, ast.expr):
         _scan_candidate_limits(value, counter, depth)
     elif type(value) is list:
+        if len(value) > _MAX_CONTAINER:
+            raise _SanitizationError()
         for child in value:
             _scan_candidate_limit_value(child, counter, depth)
     elif isinstance(value, ast.AST) and not isinstance(value, (ast.operator, ast.unaryop, ast.boolop, ast.cmpop, ast.expr_context)):
@@ -778,13 +818,16 @@ def _build_scope_tree(tree):
 
 
 def _collect_and_sanitize_candidate_graph(evaluator_tree, publisher_tree):
-    counter = [0]
-    candidates = []
-    evaluator_scope = _build_scope_tree(evaluator_tree)
-    publisher_scope = _build_scope_tree(publisher_tree)
-    _collect_scope_candidates(evaluator_scope, "evaluator", counter, candidates)
-    _collect_scope_candidates(publisher_scope, "publisher", counter, candidates)
-    return {"candidates": candidates}
+    try:
+        counter = [0]
+        candidates = []
+        evaluator_scope = _build_scope_tree(evaluator_tree)
+        publisher_scope = _build_scope_tree(publisher_tree)
+        _collect_scope_candidates(evaluator_scope, "evaluator", counter, candidates)
+        _collect_scope_candidates(publisher_scope, "publisher", counter, candidates)
+        return {"candidates": candidates}
+    except _SanitizationError:
+        return None
 
 
 def _state(name, value=None):
@@ -1228,10 +1271,14 @@ def _schema_projection(value, key_position=False):
             return _deep_copy_literal(value)
         return {"kind": "scalar_type", "builtin_type": value["builtin_type"]}
     if kind == "sequence":
+        descendant_key_position = key_position and value["builtin_type"] == "tuple"
         return {
             "kind": "sequence",
             "builtin_type": value["builtin_type"],
-            "items": [_schema_projection(item, False) for item in value["items"]],
+            "items": [
+                _schema_projection(item, descendant_key_position)
+                for item in value["items"]
+            ],
         }
     if kind == "mapping":
         return {
@@ -1509,7 +1556,7 @@ def _validate_group_record(group, record, success):
     return True
 
 
-def _sanitize_public_result(result):
+def _sanitize_public_result_checks(result):
     _scan_public_limits(result, [0])
     if type(result) is not dict or tuple(result.keys()) != _RESULT_KEYS:
         raise _SanitizationError()
@@ -1566,6 +1613,13 @@ def _sanitize_public_result(result):
     return result
 
 
+def _sanitize_public_result(result):
+    try:
+        return _sanitize_public_result_checks(result)
+    except _SanitizationError:
+        return None
+
+
 def extract_frozen_test_provenance(
     evaluator_blob: bytes,
     publisher_blob: bytes,
@@ -1594,6 +1648,8 @@ def extract_frozen_test_provenance(
             return _early_result("publisher_blob_syntax", "publisher_blob", metadata)
         stage = 5
         graph = _collect_and_sanitize_candidate_graph(evaluator_tree, publisher_tree)
+        if graph is None:
+            return _minimal_result("sanitization", metadata)
         stage = 6
         resolved = _resolve_evidence(graph)
         stage = 7
@@ -1603,11 +1659,9 @@ def extract_frozen_test_provenance(
         stage = 9
         result = _build_public_result(pending, metadata)
         result = _sanitize_public_result(result)
+        if result is None:
+            return _minimal_result("sanitization", metadata)
         stage = 10
         return result
-    except _SanitizationError:
-        if stage in (5, 9):
-            return _minimal_result("sanitization", metadata)
-        return _minimal_result("internal", metadata)
     except Exception:
         return _minimal_result("internal", metadata)
