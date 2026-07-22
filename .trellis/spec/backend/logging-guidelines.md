@@ -139,6 +139,7 @@ Environment keys:
 | `PARTICIPATION_SHADOW_ENABLED` | `false` | Enables only the local aggregate A4/A5 observer; never changes routing |
 | `PARTICIPATION_SHADOW_ALLOWED_GROUP_IDS` | empty | Mandatory explicit opt-in allowlist; empty keeps Shadow inactive |
 | `SOCIAL_ACTION_SHADOW_ENABLED` | `false` | Enables fixed-A5-speak ReplyBrief comparison only when participation Shadow is active |
+| `ROLE_ACTION_SHADOW_ENABLED` | `false` | Enables role/action comparison only when participation and social-action Shadows are active |
 
 Metric contracts:
 
@@ -150,6 +151,10 @@ Metric contracts:
   control/treatment mode, changed field names, exact-match/role-consistency
   status and bounded latency. They never export a `ReplyBrief`, topic or group
   label.
+- Role-action Shadow metrics contain only fixed production strata, immediate
+  role, control/treatment mode, reconciliation outcome, changed field,
+  before/after consistency and bounded latency. They never export a brief,
+  content, identifier, exception or group label.
 - Labels are allowlisted and low-cardinality only:
   `route`, `result`, `type`, `status`, `component`, `error_type`, optionally
   `group_id`; search reply quality may additionally use fixed assessment,
@@ -797,6 +802,8 @@ Runtime stats and metrics contracts:
 | `PROMETHEUS_INCLUDE_GROUP_ID_LABEL=false` | No metric line contains `group_id` |
 | Participation Shadow disabled or allowlist empty | No context inspection and no A4/A5 observation |
 | Participation Shadow decision/clock/metrics callback fails | Increment only a fixed error counter; original production proactive object continues unchanged |
+| Role-action Shadow receives wrong arm or A5 silence | No observation; increment only a fixed error counter |
+| Role-action aggregate/admin summary throws | Return the full fixed content-free empty schema with a fixed error; `/admin/state` remains available |
 | `DIRECT_COALESCE_WINDOW_MS=0` | Direct intents stay separate and queue behavior is legacy-compatible |
 | Safe same-sender direct text arrives within `DIRECT_COALESCE_WINDOW_MS` | Pending tail direct intent may merge; prompt sees ordered merged text and reply targets the latest message |
 | Direct coalescing sees reply/media/OCR/command/proactive/different sender or route | Do not merge; process as separate intent or route |

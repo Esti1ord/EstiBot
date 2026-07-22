@@ -3,7 +3,7 @@
   "name": "runtime-role-action-reconciliation-shadow",
   "title": "Runtime role-action reconciliation shadow",
   "description": "On fixed A5-speak and fixed Phase-02 ReplyBrief observations, compare the current A5 reply act with a role-constrained action without changing participation, addressee, prompts, generation, search, queues, or sending.",
-  "status": "planning",
+  "status": "in_progress",
   "dev_type": null,
   "scope": null,
   "package": null,

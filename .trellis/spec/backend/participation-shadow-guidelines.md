@@ -1,19 +1,22 @@
-# Participation and Social-Action Shadow Guidelines
+# Participation, Social-Action, and Role-Action Shadow Guidelines
 
-## Scenario: Fixed-Speak Social-Action Shadow
+## Scenario: Layered Fixed-Speak Action Shadows
 
 ### 1. Scope / Trigger
 
-Use this contract when runtime code observes participation decisions or projects
-their social action into `ReplyBrief` without authorizing a visible reply.
+Use this contract when runtime code observes participation decisions, projects
+their social action into `ReplyBrief`, or reconciles that action with an
+immediate social role without authorizing a visible reply.
 
-The approved topology has two independently gated stages:
+The approved topology has three independently gated stages:
 
 1. threshold-16 A4 versus revised role-only A5 participation Shadow;
 2. fixed-A5-speak generic-control versus structured-treatment `ReplyBrief`
+   comparison;
+3. fixed-Phase-02-treatment current-action versus role-constrained-action
    comparison.
 
-Neither stage owns production routing, prompts, model calls, search, queues or
+No stage owns production routing, prompts, model calls, search, queues or
 sending. A new stage must use a new standalone research record and cannot silently
 turn Shadow output into live behavior.
 
@@ -35,6 +38,17 @@ SocialActionShadowObserver(
     config: SocialActionShadowConfig,
     *,
     on_observation: Callable[[SocialActionShadowObservation], None] | None,
+    on_structured_observation: Callable[
+        [
+            CandidateInput,
+            ParticipationSnapshot,
+            ParticipationShadowObservation,
+            ReplyBrief,
+            ReplyBrief,
+            bool,
+        ],
+        None,
+    ] | None,
     on_error: Callable[[], None] | None,
 )
 
@@ -50,11 +64,42 @@ project_treatment_brief(
     *,
     technical_question: bool,
 ) -> ReplyBrief
+
+realize_action_brief(
+    control: ReplyBrief,
+    action: ReplyMode,
+    *,
+    addressee: Addressee,
+    technical_question: bool,
+) -> ReplyBrief
+
+RoleActionShadowObserver(
+    config: RoleActionShadowConfig,
+    *,
+    on_observation: Callable[[RoleActionShadowObservation], None] | None,
+    on_error: Callable[[], None] | None,
+)
+
+RoleActionShadowObserver.observe(
+    candidate: CandidateInput,
+    snapshot: ParticipationSnapshot,
+    upstream: ParticipationShadowObservation,
+    phase2_control: ReplyBrief,
+    phase2_treatment: ReplyBrief,
+    technical_question: bool,
+) -> None
+
+reconcile_role_action(
+    role: SocialRole,
+    control: ReplyBrief,
+    *,
+    technical_question: bool,
+) -> ReconciliationResult
 ```
 
-The structured callback is transient and internal. It may carry bounded text to
-the next pure Shadow stage, but must never be registered as a logger, serializer,
-background queue or persistent store.
+Both structured callbacks are transient and internal. They may carry bounded
+text or complete typed briefs to the next pure Shadow stage, but must never be
+registered as a logger, serializer, background queue or persistent store.
 
 ### 3. Contracts
 
@@ -65,6 +110,7 @@ Environment:
 | `PARTICIPATION_SHADOW_ENABLED` | `false` | Enables A4/A5 observation only |
 | `PARTICIPATION_SHADOW_ALLOWED_GROUP_IDS` | empty | Mandatory positive-ID opt-in allowlist |
 | `SOCIAL_ACTION_SHADOW_ENABLED` | `false` | Enables social-action comparison only when upstream Shadow is active |
+| `ROLE_ACTION_SHADOW_ENABLED` | `false` | Enables role-action reconciliation only when both upstream Shadows are active |
 
 Participation Shadow:
 
@@ -107,17 +153,43 @@ Role/action consistency is diagnostic negative evidence, not a policy gate or
 human-quality label. A mismatch must be retained rather than used to tune the
 mapping inside the same phase.
 
+Role-action Shadow:
+
+- consumes the exact candidate, snapshot, participation observation, Phase-02
+  control, Phase-02 treatment and technical-question flag by object identity;
+- independently requires `upstream.a5.arm == A5_SOCIAL_ROLE` and
+  `upstream.a5.speak == true`; correct upstream wiring is not a substitute for
+  validating the downstream experiment population;
+- never calls `build_snapshot()`, `decide()`, `resolve_reply()` or another role
+  resolver;
+- treats the exact Phase-02 treatment as control and applies only the frozen
+  mapping `helper->answer`, `banter_peer->banter`, `companion->comfort`,
+  `observer->no_eligible_action`, and `unclear->preserve exact brief`;
+- reuses `realize_action_brief()` as the only stance/detail owner; it must not
+  copy the Phase-02 realization table;
+- a remap may change only `mode`, `stance` and `detail`; addressee and every
+  non-action field remain exact;
+- observer abstention is aggregate evidence only. It does not rewrite A5 speak,
+  suppress production, or create a downstream silence instruction;
+- summary/admin failures return a fixed-schema content-free empty aggregate and
+  record a fixed error rather than failing `/admin/state`;
+- exports only fixed role/mode/outcome/field/consistency/stratum labels, counts
+  and bounded latency. No group label or typed brief is retained.
+
 ### 4. Validation & Error Matrix
 
 | Condition | Required behavior |
 |---|---|
 | Participation disabled or allowlist empty | No candidate/context inspection |
 | Social-action enabled but upstream inactive | No control brief construction |
+| Role-action enabled but either upstream stage inactive | No Phase-03 callback registration or observation |
 | Allowlist contains zero, negative or invalid items | Ignore invalid items; bridge import continues |
 | Structured callback throws | Count a fixed participation error; return original production object |
 | Social-action clock/projection/aggregate/metrics throws | Count only fixed error state; production and upstream observation remain valid |
 | A5 says silence | Record fixed `a5_silence`; do not call `resolve_reply()` |
+| Phase-03 receives A5 silence or a non-A5 arm | Record one fixed error and no observation |
 | Treatment changes a protected field | Fail the observation and increment fixed error state |
+| Phase-03 aggregate snapshot/admin summary throws | Return the complete fixed empty schema with a fixed error; do not expose exception text |
 | Technical statement is not a question | `answer` detail does not become `short_explanation` through the technical flag |
 | Metrics/admin receives content or identifiers | Output omits them; only allowlisted aggregate fields remain |
 | Prompt/model/search/send probe is installed | Shadow evaluation never invokes it |
@@ -127,10 +199,18 @@ mapping inside the same phase.
 - Good: A5 `banter` projects `playful + fragment`, while facts, topic and
   continuity remain identical to the control.
 - Good: helper plus generic `proactive` is retained as an aggregate inconsistency
-  for later analysis rather than repaired post hoc.
+  in Phase-02, then independently remapped to `answer` in Phase-03 using the
+  precommitted challenge.
+- Good: an `unclear/answer` mismatch remains the exact same brief and remains
+  diagnostically inconsistent after Phase-03; negative evidence is not tuned
+  away.
+- Good: observer produces `no_eligible_action` without changing A5 speak or the
+  production object.
 - Base: control and treatment are both `proactive`; exact-match counters record a
   match and no visible behavior changes.
 - Bad: calling `participation.decide()` again inside `social_action_shadow.py`.
+- Bad: relying on Phase-02 wiring and accepting A5 silence inside the Phase-03
+  owner.
 - Bad: serializing the candidate, topic or treatment brief into runtime stats.
 - Bad: passing the treatment brief into `build_proactive_prompt()` during a
   Shadow-only phase.
@@ -140,12 +220,20 @@ mapping inside the same phase.
 - Disabled/upstream-inactive paths do not construct control state.
 - Candidate, snapshot and A5 decision object identities are reused, with exactly
   one upstream snapshot and two upstream decisions.
+- The Phase-03 callback receives the exact Phase-02 control and treatment objects
+  with exactly one total `conversation_state.resolve_reply()` call.
 - All seven mode mappings, all four addressees and technical question/non-question
   behavior are covered.
 - A5 silence skips `conversation_state.resolve_reply()`.
+- A5 silence and wrong-arm direct Phase-03 calls produce zero observations and a
+  fixed error.
+- The precommitted role-action challenge covers aligned, discordant, observer,
+  unclear, technical and protected-field cases without post-hoc fixture edits.
 - Every protected field remains equal; reset clears every aggregate field.
 - Projection, first/second clock, aggregate, callback and metrics failures remain
   fail open.
+- Aggregate snapshot/admin failure returns the fixed content-free schema and
+  cannot fail the complete admin route.
 - Admin/Prometheus sentinel tests exclude content, topic, URL, group/user/message
   IDs and aliases even when global group-label metrics are enabled elsewhere.
 - Runtime probes prove no prompt, model, search, queue or send call and preserve
@@ -171,4 +259,12 @@ def observe(candidate, snapshot, upstream):
     control = pure_control_brief(candidate, snapshot)
     treatment = project_treatment_brief(control, upstream.a5, technical_question=...)
     aggregate.record(compare(control, treatment))
+    role_action_observer.observe(
+        candidate,
+        snapshot,
+        upstream,
+        control,
+        treatment,
+        technical_question,
+    )
 ```

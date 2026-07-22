@@ -37,10 +37,17 @@
   speak comparison between the current generic proactive brief and the frozen
   participation-derived mode/addressee/stance/detail treatment. It reuses the
   exact upstream objects, emits aggregates only, and never reaches prompts.
+- `qq_hermes_bridge/role_action_shadow.py` — independently gated comparison
+  between the exact Phase-02 action and a precommitted immediate-role constraint.
+  It preserves unclear-role negative evidence, represents observer as an
+  aggregate-only no-action outcome, and never changes A5 speak or production.
 - `.trellis/tasks/07-22-runtime-social-role-shadow/research/` — implementation
   and independent-check records for the first approved runtime Shadow phase.
 - `.trellis/tasks/07-23-runtime-social-action-shadow/research/` — implementation
   and independent-check records for the fixed-speak social-action phase.
+- `.trellis/tasks/07-23-runtime-role-action-reconciliation-shadow/research/` —
+  preimplementation freeze, implementation, independent-check, and checkpoint
+  records for the role/action reconciliation phase.
 - `qq_hermes_bridge/participation_eval.py` — strict aggregate-only evaluator for
   the tracked synthetic participation fixtures, including schema-v5 structural
   validation with a fixed unopened result and no arm execution.

@@ -326,19 +326,39 @@ def project_treatment_brief(
     technical_question: bool,
 ) -> conversation_state.ReplyBrief:
     """Apply only the frozen social-action projection to one control brief."""
-    if type(control) is not conversation_state.ReplyBrief:
-        raise TypeError("control brief must be typed")
     if type(a5) is not participation.ParticipationDecision:
         raise TypeError("A5 decision must be typed")
+    return realize_action_brief(
+        control,
+        a5.reply_act,
+        addressee=a5.addressee,
+        technical_question=technical_question,
+    )
+
+
+def realize_action_brief(
+    control: conversation_state.ReplyBrief,
+    action: conversation_state.ReplyMode,
+    *,
+    addressee: conversation_state.Addressee,
+    technical_question: bool,
+) -> conversation_state.ReplyBrief:
+    """Realize one frozen action while preserving all non-social-action fields."""
+    if type(control) is not conversation_state.ReplyBrief:
+        raise TypeError("control brief must be typed")
+    if type(action) is not conversation_state.ReplyMode:
+        raise TypeError("action must be typed")
+    if type(addressee) is not conversation_state.Addressee:
+        raise TypeError("addressee must be typed")
     if type(technical_question) is not bool:
         raise TypeError("technical question flag must be boolean")
-    stance, detail = _STANCE_DETAIL_BY_MODE[a5.reply_act]
-    if a5.reply_act is conversation_state.ReplyMode.ANSWER and technical_question:
+    stance, detail = _STANCE_DETAIL_BY_MODE[action]
+    if action is conversation_state.ReplyMode.ANSWER and technical_question:
         detail = conversation_state.DetailLevel.SHORT_EXPLANATION
     treatment = replace(
         control,
-        mode=a5.reply_act,
-        addressee=a5.addressee,
+        mode=action,
+        addressee=addressee,
         stance=stance,
         detail=detail,
     )
@@ -357,10 +377,15 @@ def _changed_fields(
     )
 
 
-def _role_action_consistent(
+def role_action_consistent(
     role: participation.SocialRole,
     action: conversation_state.ReplyMode,
 ) -> bool:
+    """Return the frozen Phase-02 diagnostic without applying policy."""
+    if type(role) is not participation.SocialRole:
+        raise TypeError("social role must be typed")
+    if type(action) is not conversation_state.ReplyMode:
+        raise TypeError("action must be typed")
     return action in _ROLE_ACTIONS[role]
 
 
@@ -372,6 +397,17 @@ class SocialActionShadowObserver:
         config: SocialActionShadowConfig = SocialActionShadowConfig(),
         *,
         on_observation: Callable[[SocialActionShadowObservation], None] | None = None,
+        on_structured_observation: Callable[
+            [
+                participation.CandidateInput,
+                participation.ParticipationSnapshot,
+                participation_shadow.ParticipationShadowObservation,
+                conversation_state.ReplyBrief,
+                conversation_state.ReplyBrief,
+                bool,
+            ],
+            None,
+        ] | None = None,
         on_error: Callable[[], None] | None = None,
         monotonic: Callable[[], float] = time.perf_counter,
     ) -> None:
@@ -380,6 +416,7 @@ class SocialActionShadowObserver:
         self.config = config
         self.aggregate = SocialActionShadowAggregate()
         self._on_observation = on_observation
+        self._on_structured_observation = on_structured_observation
         self._on_error = on_error
         self._monotonic = monotonic
 
@@ -457,7 +494,7 @@ class SocialActionShadowObserver:
                     changed_fields=changed,
                     brief_exact_match=control == treatment,
                     social_action_exact_match=not bool(SOCIAL_ACTION_FIELDS.intersection(changed)),
-                    role_action_consistent=_role_action_consistent(
+                    role_action_consistent=role_action_consistent(
                         upstream.social_role,
                         treatment.mode,
                     ),
@@ -469,5 +506,18 @@ class SocialActionShadowObserver:
                     self._on_observation(observation)
             except Exception:
                 self.record_error()
+            if a5.speak:
+                try:
+                    if self._on_structured_observation is not None:
+                        self._on_structured_observation(
+                            candidate,
+                            snapshot,
+                            upstream,
+                            control,
+                            treatment,
+                            technical_question,
+                        )
+                except Exception:
+                    self.record_error()
         except Exception:
             self.record_error()

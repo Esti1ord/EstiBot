@@ -115,6 +115,13 @@ _SOCIAL_ACTION_SHADOW_FIELDS = frozenset({
     "mode", "addressee", "topic", "stance", "detail", "social_risk",
     "fact_mode", "continuity", "confidence", "reasons",
 })
+_ROLE_ACTION_SHADOW_ROLES = _PARTICIPATION_SHADOW_ROLES
+_ROLE_ACTION_SHADOW_MODES = _SOCIAL_ACTION_SHADOW_MODES
+_ROLE_ACTION_SHADOW_OUTCOMES = frozenset({
+    "unchanged", "remapped", "no_eligible_action",
+})
+_ROLE_ACTION_SHADOW_FIELDS = frozenset({"mode", "stance", "detail"})
+_ROLE_ACTION_SHADOW_STRATA = _SOCIAL_ACTION_SHADOW_STRATA
 
 
 def parse_bool(value: Any, default: bool = False) -> bool:
@@ -1030,6 +1037,94 @@ def record_social_action_shadow_observation(value: Any) -> None:
             if getattr(value, "role_action_consistent", None) is True
             else "inconsistent"
         ),
+    )
+
+
+def record_role_action_shadow_error() -> None:
+    """Record one fixed role-action reconciliation Shadow failure."""
+    _registry.counter(
+        "role_action_shadow_errors_total",
+        "Aggregate role-action Shadow projection or telemetry failures.",
+        1,
+    )
+
+
+def record_role_action_shadow_observation(value: Any) -> None:
+    """Export one trusted aggregate-only role-action comparison."""
+    production_speak = getattr(value, "production_speak", None)
+    role = getattr(getattr(value, "social_role", None), "value", None)
+    outcome = getattr(value, "outcome", None)
+    latency_ms = getattr(value, "latency_ms", None)
+    if type(production_speak) is not bool:
+        return
+    _registry.counter(
+        "role_action_shadow_observations_total",
+        "Aggregate role-action reconciliation Shadow observations.",
+        1,
+    )
+    _registry.counter(
+        "role_action_shadow_production_stratum_total",
+        "Unchanged production-speak stratum for role-action observations.",
+        1,
+        status=_enum_label(
+            getattr(value, "production_stratum", None),
+            _ROLE_ACTION_SHADOW_STRATA,
+        ),
+    )
+    _registry.counter(
+        "role_action_shadow_role_total",
+        "Fixed immediate social roles in role-action observations.",
+        1,
+        status=_enum_label(role, _ROLE_ACTION_SHADOW_ROLES),
+    )
+    _registry.counter(
+        "role_action_shadow_outcome_total",
+        "Frozen role-action reconciliation outcomes.",
+        1,
+        status=_enum_label(outcome, _ROLE_ACTION_SHADOW_OUTCOMES),
+    )
+    for arm, attribute in (("control", "control_mode"), ("treatment", "treatment_mode")):
+        mode = getattr(getattr(value, attribute, None), "value", None)
+        if arm == "treatment" and mode is None:
+            continue
+        _registry.counter(
+            "role_action_shadow_mode_total",
+            "Control and reconciled treatment mode distributions.",
+            1,
+            type=arm,
+            mode=_enum_label(mode, _ROLE_ACTION_SHADOW_MODES),
+        )
+    changed_fields = getattr(value, "changed_fields", ())
+    if type(changed_fields) is tuple:
+        for name in changed_fields:
+            safe_name = _enum_label(name, _ROLE_ACTION_SHADOW_FIELDS)
+            if safe_name != "unknown":
+                _registry.counter(
+                    "role_action_shadow_field_changes_total",
+                    "ReplyBrief fields changed by role-action reconciliation.",
+                    1,
+                    type=safe_name,
+                )
+    for stage, attribute in (
+        ("before", "before_consistent"),
+        ("after", "after_consistent"),
+    ):
+        _registry.counter(
+            "role_action_shadow_consistency_total",
+            "Role-action consistency before and after reconciliation.",
+            1,
+            stage=stage,
+            status=(
+                "consistent"
+                if getattr(value, attribute, None) is True
+                else "inconsistent"
+            ),
+        )
+    _registry.histogram(
+        "role_action_shadow_latency_seconds",
+        "Bounded role-action reconciliation Shadow latency.",
+        min(60.0, _milliseconds_to_seconds(latency_ms)),
+        buckets=(0.001, 0.002, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 1.0, 60.0),
     )
 
 

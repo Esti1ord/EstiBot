@@ -609,6 +609,14 @@ CLI:
   generic proactive brief with a treatment that changes only
   mode/addressee/stance/detail; all other fields are exact invariants. A5 silence
   skips control construction. No treatment brief may enter prompt generation.
+- A second transient callback may pass those same exact objects plus the exact
+  Phase-02 control/treatment and technical-question flag to
+  `role_action_shadow.py`. That owner must independently require typed A5-speak,
+  treat the Phase-02 treatment as control, reuse the single Phase-02 action
+  realization helper, and change only mode/stance/detail under the precommitted
+  role mapping. Wrong-arm/A5-silence input is an error with zero observations;
+  aggregate-summary failure returns a fixed content-free schema. No Phase-03
+  treatment may enter prompt generation or production routing.
 - Phase-12 external annotation remains a separate standard-library-only lane.
   `ExternalAnnotation` may describe observable structure and perceived
   normative-risk only; it cannot populate `ParticipantSelfReport`, whose only
