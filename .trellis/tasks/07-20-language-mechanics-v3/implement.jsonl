@@ -1,4 +1,3 @@
-{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `python3 .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
 {"file": ".trellis/spec/backend/index.md", "reason": "Backend pre-development checklist and offline research ownership"}
 {"file": ".trellis/spec/backend/directory-structure.md", "reason": "Canonical, fixture, study, spent-selection and future owner boundaries"}
 {"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Exact index-extension, receipt-first, retained-evidence and hostile-test contracts"}
@@ -147,3 +146,7 @@
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g10-v4-development-publication-preflight.md", "reason": "Bind the corrected three-class preflight dual labels exact one-shot command and transaction-local disclosures"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g10a6-v4-development-preflight-document-check-command-quoting-failure.md", "reason": "Retain the zero-nested-execution quoting failure while accepting the corrected document check"}
 {"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g10b-v4-development-publication-preflight-independent-check.md", "reason": "Adopt the independently checked exact-five candidate and reviewed-head composition before publication"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g11a-v4-development-publication-attempt-input-binding-audit-failure.md", "reason": "Retain the first output-audit stop, bounded read counts, checker-only failure and unreached validation gates"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g11b-v4-development-output-audit-read-recovery-protocol-correction.md", "reason": "Apply the expected-three observed-five projection and one post-anchor complete read-only recovery contract"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g11c-v4-development-output-audit-recovery-independent-check.md", "reason": "Adopt the independent acceptance of capability closure, replay shape-only validation and failure consumption"}
+{"file": ".trellis/tasks/07-20-language-mechanics-v3/research/phase-17g11d-v4-development-output-audit-recovery-anchor.md", "reason": "Require the committed anchor before exactly one corrected audit and preserve G11 success and G12 gates"}
