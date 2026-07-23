@@ -86,6 +86,95 @@
   targets/backups and reruns fail closed. Output is fixed aggregate status only;
   never include paths, IDs, URLs, content, or raw exceptions.
 
+## Scenario: Authorized historical record deletion
+
+### 1. Scope / Trigger
+
+- Trigger: the user explicitly authorizes deletion of identified historical
+  archive records, such as synthetic test contamination.
+- Runtime retention, ordinary maintenance, research convenience, or a heuristic
+  suspicion is not deletion authority.
+
+### 2. Signatures
+
+```python
+cleanup_private_archive(
+    root: Path,
+    selector: Callable[[ArchiveRecord], bool],
+    expected_counts: Mapping[str, int],
+    *,
+    apply: bool = False,
+) -> CleanupSummary
+```
+
+This is an offline operational owner, not a runtime API. The selector and exact
+inventory must be reviewed for one authorized cleanup before `apply=True`.
+
+### 3. Contracts
+
+- Stop the bridge and confirm it is inactive before final preflight or mutation;
+  restart and health-check it after success or rollback.
+- Complete preflight precedes every write: exact root/file inventory, regular
+  single-link current-owner `0600` files, private `0700` directory chain, strict
+  JSONL schema, exact selector inventory, and zero unexplained candidates.
+- Do not delete by ordinary text or timestamp alone. Bind selection to typed
+  transport/identity fields or exact pre-audited record signatures, with fixed
+  per-file and global counts.
+- Preserve every non-candidate raw line byte-for-byte and in original order.
+- Stage exclusive same-directory cleaned files plus no-overwrite temporary
+  rollback links, fsync them, revalidate original inodes/bytes, replace all
+  targets, and verify the complete result before removing rollback links.
+- A successful deletion leaves no content-bearing cleanup backup. Any failure
+  restores every original inode before service restart.
+- Output is aggregate-only and contains no paths, hashes, content, names,
+  identifiers, URLs, prompts, or raw exceptions.
+
+### 4. Validation & Error Matrix
+
+| Condition | Required outcome |
+|---|---|
+| Service is active or restarts during preflight | Abort before mutation |
+| File inventory, count, signature, schema, owner, mode, link, or inode differs | Abort before replacement |
+| Selector would remove an outbound or unexplained record | Abort |
+| Temporary write/fsync/read-back/revalidation fails | Remove staged files; originals remain |
+| Replacement or final verification fails | Restore all original inodes; restart service |
+| Cleanup succeeds | Exact counts reconcile, residuals/artifacts are zero, service is healthy |
+
+### 5. Good / Base / Bad Cases
+
+- Good: a fixed audited selector removes only synthetic inbound rows while all
+  retained lines replay byte-identically and the stopped service returns healthy.
+- Base: dry-run reports exact per-file/global counts and performs no filesystem
+  mutation.
+- Bad: delete every row containing a common phrase, rewrite while the bridge is
+  appending, retain a permanent plaintext backup, or broaden the selector after a
+  count mismatch.
+
+### 6. Tests Required
+
+- Synthetic temporary-root tests cover dry-run, exact apply, zero-candidate
+  idempotence/refusal, count drift, malformed JSON, symlink/hardlink/mode/owner
+  rejection, short write/fsync/replace failure, complete rollback, and no
+  transaction artifacts.
+- Operational verification covers inactive service during mutation, exact
+  before/removed/after reconciliation, zero outbound removal, byte-identical kept
+  lines, zero selector residue, private path metadata, and active healthy restart.
+
+### 7. Wrong vs Correct
+
+Wrong:
+
+```python
+kept = [row for row in rows if "common phrase" not in row["text"]]
+```
+
+Correct:
+
+```python
+assert actual_counts == reviewed_expected_counts
+kept_raw_lines = [raw for raw, record in parsed if not audited_selector(record)]
+```
+
 ## Required verification and rollback
 
 - Tests must cover configuration fail-close, schema/rendering/escaping, local
