@@ -157,7 +157,14 @@ behavior is correct for genuine accepted events under an enabled deployment.
 
 ## Rollback point and next gate
 
-The exact implementation commit and rollback parent will be recorded after the
-code is committed. The next gate is focused and full-suite evidence that ordinary
-event-routing tests leave the authorized private archive byte-identical while
-explicit `tmp_path` archive tests still pass.
+Implementation commit:
+`8fc8052ce0fc1943478dc95ccfb2fb4c8b72e96b`.
+
+Code rollback parent:
+`d8f2b84eee6ed8a2e62855bbd03ef6d49cf62598`.
+
+Rollback reverts the implementation commit and does not delete or rewrite any
+existing private archive. The completed gate is exact positive-allowlist evidence
+that ordinary event-routing tests leave the authorized private archive
+byte-identical while explicit `tmp_path` archive tests still pass. Historical
+cleanup remains a separately authorized operation.
