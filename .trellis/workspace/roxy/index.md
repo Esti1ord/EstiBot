@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 46
+- **Total Sessions**: 47
 - **Last Active**: 2026-07-23
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~1547 | Active |
+| `journal-1.md` | ~1581 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 47 | 2026-07-23 | Remove synthetic test records from private chat archive | `b7f49971895dfe8a569213289af0423225c9507a`, `ee1aae7a0a187dbab7c96d455565d514d1a1a470` | `main` |
 | 46 | 2026-07-23 | Isolate pytest from live chat archive | `8fc8052ce0fc1943478dc95ccfb2fb4c8b72e96b`, `db9c9cf` | `main` |
 | 45 | 2026-07-20 | Phase-16 language mechanics v2 retained negative completion | `5a6f7e31f2c9257db8546f62dd0a2801a5a89516`, `91bb638c8c87fd3253a1bed22eb9e6781e7a87b0`, `8f4970a` | `main` |
 | 44 | 2026-07-15 | Independent social-role participation challenge | `eb2769b` | `main` |

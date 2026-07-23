@@ -1545,3 +1545,37 @@ Disabled chat archiving before pytest bridge imports, retained explicit tmp_path
 ### Next Steps
 
 - None - task complete
+
+
+## Session 47: Remove synthetic test records from private chat archive
+
+**Date**: 2026-07-23
+**Task**: Remove synthetic test records from private chat archive
+**Branch**: `main`
+
+### Summary
+
+Stopped the bridge, transactionally removed 656 audited synthetic inbound rows from eight private JSONL archives, preserved 1,306 rows and all outbound records, verified zero residue/artifacts, restarted healthy, and documented the authorized deletion contract.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `b7f49971895dfe8a569213289af0423225c9507a` | (see git log) |
+| `ee1aae7a0a187dbab7c96d455565d514d1a1a470` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
