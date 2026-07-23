@@ -93,6 +93,9 @@
   containers, permissions, unsafe paths, inode races, partial and cross-format
   rollback, concurrency, inbound deduplication/allowlist/self-echo behavior,
   outbound success/failure/suppression, disabled mode, and passive privacy.
+- Shared pytest configuration disables archiving before bridge imports;
+  persistence-focused tests opt in only by installing an enabled `tmp_path`
+  service. Never add pytest detection or fixture fingerprints to runtime code.
 - Migration tests use invented data and cover byte-exact multi-day splitting,
   modes, schema/path conflicts, limits, retained backup, rerun, rollback, and
   aggregate-output privacy.

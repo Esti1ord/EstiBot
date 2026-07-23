@@ -19,3 +19,8 @@ os.environ["PROMPT_ROLLOUT_ENABLED"] = "false"
 # Apart from making results order-dependent, that would expose private runtime
 # state to prompt/proactive fixtures and can suppress expected synthetic turns.
 os.environ["CONTEXT_PERSIST_ENABLED"] = "false"
+# Synthetic routing tests execute the real archive hooks.  Disable the public
+# archive switch before bridge imports so a developer's live .env cannot turn
+# invented events into private runtime records.  Focused archive tests install
+# an enabled tmp_path-backed service explicitly.
+os.environ["CHAT_ARCHIVE_ENABLED"] = "false"

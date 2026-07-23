@@ -8,6 +8,87 @@ Core behavior must work from a normal checkout without private gitignored data.
 Local runtime data may customize behavior but must not be the only source of a
 command or routing contract.
 
+## Scenario: Pytest isolation for private runtime persistence
+
+### 1. Scope / Trigger
+
+- Trigger: a runtime feature can persist private or deployment-owned state and
+  ordinary tests import `bridge.py` or call real runtime routing hooks.
+- Why: runtime imports intentionally read the ignored deployment `.env`; without
+  a shared test override, invented events can mutate live local storage.
+
+### 2. Signatures
+
+```python
+# tests/conftest.py, before test-module bridge imports
+os.environ["CHAT_ARCHIVE_ENABLED"] = "false"
+
+# Focused integration tests opt in explicitly.
+bridge.CHAT_ARCHIVE_SERVICE = chat_archive.ChatArchive(
+    tmp_path_config,
+    now_fn=fixed_clock,
+)
+```
+
+### 3. Contracts
+
+- Shared pytest configuration must set the public disable switch before test
+  modules import the runtime. `config_utils.load_dotenv()` uses missing-only
+  assignment, so the test process value remains authoritative over `.env`.
+- Ordinary synthetic routing tests must use the disabled default service. Tests
+  that exercise persistence must replace the service explicitly with storage
+  rooted below `tmp_path`.
+- Archive production code must not inspect `PYTEST_CURRENT_TEST`, import pytest,
+  recognize fixture text/identifiers, or maintain a test-only archive deny list.
+- Adding another private persistent runtime feature requires the same shared
+  default-off and explicit temporary opt-in review.
+
+### 4. Validation & Error Matrix
+
+| Condition | Required outcome |
+|---|---|
+| Deployment `.env` enables chat archiving during pytest | Shared environment wins; runtime archive config is disabled |
+| Ordinary synthetic event reaches the real archive hook | Status is `disabled`; no archive path is created or changed |
+| Focused archive integration test installs a `tmp_path` service | Enabled write behavior is exercised only below that temporary root |
+| Test depends on a production pytest branch or fixture fingerprint | Review failure; use the public switch and explicit service replacement |
+
+### 5. Good / Base / Bad Cases
+
+- Good: shared configuration disables the archive, while a focused runtime test
+  installs an enabled `tmp_path` service and proves inbound/outbound semantics.
+- Base: a pure archive unit test constructs `ChatArchive(ArchiveConfig())` and
+  observes `disabled` with no filesystem side effect.
+- Bad: an event-routing test inherits a developer's enabled archive root, or
+  production code drops messages whose text resembles a known test fixture.
+
+### 6. Tests Required
+
+- Load the bridge through the ordinary test helper and assert
+  `CHAT_ARCHIVE_CONFIG == ArchiveConfig()`.
+- Invoke the default runtime archive hook with invented input and assert
+  `disabled` plus absence of the configured temporary root.
+- Retain explicit `tmp_path` integration coverage for inbound deduplication,
+  allowlist/self-echo behavior and successful/failed/suppressed outbound sends.
+- For regressions involving known live-local pollution, compare authorized
+  private targets before/after a positive allowlist test run and emit only an
+  aggregate unchanged/changed result, never content, paths, or hashes.
+
+### 7. Wrong vs Correct
+
+Wrong:
+
+```python
+if os.getenv("PYTEST_CURRENT_TEST"):
+    return "disabled"
+```
+
+Correct:
+
+```python
+# tests/conftest.py
+os.environ["CHAT_ARCHIVE_ENABLED"] = "false"
+```
+
 ## Offline group-chat naturalness baseline
 
 - `qq_hermes_bridge/chat_naturalness_eval.py` and

@@ -368,6 +368,18 @@ def test_disabled_service_has_no_side_effect(tmp_path):
     assert not (tmp_path / "archive").exists()
 
 
+def test_shared_pytest_config_disables_runtime_archive_before_bridge_import(tmp_path, monkeypatch):
+    root = tmp_path / "must-not-exist"
+    monkeypatch.setenv("CHAT_ARCHIVE_ROOT", str(root))
+
+    bridge = load_bridge_module()
+
+    assert os.environ["CHAT_ARCHIVE_ENABLED"] == "false"
+    assert bridge.CHAT_ARCHIVE_CONFIG == chat_archive.ArchiveConfig()
+    assert bridge.archive_inbound_event(event()) == "disabled"
+    assert not root.exists()
+
+
 def test_runtime_inbound_dedupe_allowlist_and_self_echo(tmp_path):
     bridge = load_bridge_module()
     root = tmp_path / "archive"
