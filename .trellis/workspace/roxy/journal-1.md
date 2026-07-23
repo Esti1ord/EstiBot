@@ -1511,3 +1511,37 @@ Completed canonical-compatible v2 authored mechanics lifecycle; unique selection
 ### Next Steps
 
 - None - task complete
+
+
+## Session 46: Isolate pytest from live chat archive
+
+**Date**: 2026-07-23
+**Task**: Isolate pytest from live chat archive
+**Branch**: `main`
+
+### Summary
+
+Disabled chat archiving before pytest bridge imports, retained explicit tmp_path archive integration coverage, added regression/spec/research records, and verified 233 focused tests without changing private archives.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `8fc8052ce0fc1943478dc95ccfb2fb4c8b72e96b` | (see git log) |
+| `db9c9cf` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
