@@ -115,5 +115,13 @@ artifacts, and 130 retained outbound rows. The service returned to
 Transactional rollback was available until final verification and was not
 needed. After verified success the no-overwrite rollback links were deleted, so
 the 656 removed private rows are intentionally not recoverable from a persistent
-cleanup backup. This matches the user's explicit deletion request. Repository
-record commit and its parent rollback point remain pending.
+cleanup backup. This matches the user's explicit deletion request.
+
+Repository record commit:
+`b7f49971895dfe8a569213289af0423225c9507a`.
+
+Repository record parent:
+`9426a47bd874162b50f068c099b0aedcf03ae4af`.
+
+Reverting the repository commit removes only the tracked spec/task record. It
+does not and cannot restore the deleted private archive rows.
