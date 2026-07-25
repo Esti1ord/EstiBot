@@ -1579,3 +1579,37 @@ Stopped the bridge, transactionally removed 656 audited synthetic inbound rows f
 ### Next Steps
 
 - None - task complete
+
+
+## Session 48: Fix primary model total timeout
+
+**Date**: 2026-07-25
+**Task**: Fix primary model total timeout
+**Branch**: `main`
+
+### Summary
+
+Added cancellable end-to-end model deadlines, set the direct default to 30 seconds, made the local probe exercise the direct route, added regressions, restarted the service, and verified a 1.52-second live no-send probe.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `485ab43ef4218e38ef63c39eb85a8b637171f9f5` | (see git log) |
+| `9d18ee4` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
