@@ -92,8 +92,7 @@ Implementation results:
   and the no-send direct probe returned HTTP 200 with a nonempty four-character reply
   in 1.521 seconds. Runtime telemetry recorded 1,509 ms, phase `primary`, success, and
   `timeout_s=30`; no fallback was needed.
-- Exact implementation commit: pending at this stage; it will be recorded in a
-  follow-up documentation commit without amending history.
+- Exact implementation and rollback commit: `485ab43ef4218e38ef63c39eb85a8b637171f9f5`.
 
 ## Break-the-Loop Analysis
 
