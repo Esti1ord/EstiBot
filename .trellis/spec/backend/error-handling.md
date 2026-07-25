@@ -68,6 +68,96 @@ secret value is read only at call time. Canonical provider aliases are
   pending placeholder and is not stored as ordinary bot conversation. Proactive
   guard failure is silent and never regenerated.
 
+### Scenario: End-to-end model deadlines and direct readiness probe
+
+#### 1. Scope / Trigger
+
+- Trigger: changing text-model HTTP transport, `MODEL_TIMEOUT_SECONDS`,
+  `DIRECT_MODEL_TIMEOUT_SECONDS`, primary/fallback sequencing, or the local `/test`
+  readiness probe.
+- Why: HTTPX operation timeouts do not form one wall-clock budget, and a probe that
+  bypasses the direct route can report healthy while real @ replies remain stalled.
+
+#### 2. Signatures
+
+```python
+class OpenAICompatibleTextConfig:
+    timeout: float
+
+def run_openai_compatible_chat_completion(..., timeout: float, ...) -> dict[str, Any]: ...
+def run_text_http_result(..., timeout_s: int | None = None, ...) -> dict[str, Any]: ...
+
+@app.post("/test")
+async def test(request: Request, req: TestRequest) -> dict[str, Any]: ...
+```
+
+#### 3. Contracts
+
+- `timeout` and `timeout_s` are end-to-end request deadlines, not separate budgets
+  for connect, pool, write, and read phases.
+- The normal production path uses a cancellable async request inside an outer
+  deadline. Runtime must not inject a shared synchronous client into that path.
+- Deadline expiry maps to the fixed content-safe `timeout` reason and then uses the
+  existing primary-to-distinct-fallback sequence; it does not add an attempt.
+- The default direct deadline is 30 seconds. Explicit
+  `DIRECT_MODEL_TIMEOUT_SECONDS=0` retains compatibility by inheriting
+  `MODEL_TIMEOUT_SECONDS`.
+- `/test` invokes `generate_direct_text_raw()` and never enqueues a reply or calls a
+  QQ send function. Its prompt/output remain subject to the normal private endpoint
+  authorization and logging rules.
+
+#### 4. Validation & Error Matrix
+
+| Condition | Required result |
+|---|---|
+| Deadline is zero, negative, non-finite, or non-numeric | Fixed `timeout`; no prompt or secret in result |
+| Production request exceeds its wall-clock deadline | Cancel/close request and return fixed `timeout` near the configured bound |
+| Primary times out and fallback is configured, ready, and distinct | Run exactly the existing one fallback attempt |
+| Primary and fallback identities normalize equal | Do not dispatch duplicate fallback |
+| `/test` succeeds | Return one bounded reply without queue or QQ send side effects |
+| `/test` model output is empty | Return the existing safe model-error template |
+
+#### 5. Good / Base / Bad Cases
+
+- Good: direct primary exceeds 30 seconds, is cancelled, and the distinct fallback is
+  admitted by the existing attempt budget.
+- Base: a healthy direct primary returns normally under 30 seconds and no fallback
+  runs.
+- Bad: pass `timeout=30` only to synchronous `Client.post()` and assume total latency
+  cannot exceed 30 seconds.
+- Bad: construct an @-style prompt in `/test` but call standard `generate_text()`,
+  bypassing the direct route being certified.
+
+#### 6. Tests Required
+
+- `tests/test_model_client_module.py` must use a slow async mock transport and assert
+  fixed `timeout`, prompt cancellation, and a small wall-clock margin.
+- `tests/test_config_utils_module.py` must pin the 30-second default and explicit
+  override behavior.
+- `tests/test_text_transport_http.py` must assert production does not inject a sync
+  client and direct calls use the direct profile.
+- `tests/test_inbound_auth.py` must assert `/test` calls `generate_direct_text_raw()`
+  with the requested group and `purpose="test_endpoint"`.
+- Direct-route integration fakes must accept the profile keyword used by the neutral
+  generation API.
+
+#### 7. Wrong vs Correct
+
+Wrong:
+
+```python
+with httpx.Client() as client:
+    response = client.post(url, timeout=30)  # per-operation, not one total deadline
+```
+
+Correct:
+
+```python
+async with asyncio.timeout(30):
+    async with httpx.AsyncClient(trust_env=False) as client:
+        response = await client.post(url, timeout=30)
+```
+
 ## Feedback-learning failure contract
 
 - Feedback classification, pending matching, echo tracking, and persistence never
@@ -672,6 +762,9 @@ fixture_v4_publication:failure
 - Canonical env precedence and hard-coded defaults in
   `tests/test_config_utils_module.py`.
 - Primary/fallback/direct HTTP behavior in `tests/test_text_transport_http.py`.
+- End-to-end model deadline cancellation and invalid-timeout safety in
+  `tests/test_model_client_module.py`.
+- The no-send local probe direct-route contract in `tests/test_inbound_auth.py`.
 - Direct HTTP OCR and failure mapping in `tests/test_bridge_ocr.py` and
   `tests/test_vision_module.py`.
 - Safe admin/metrics output in `tests/test_admin_routes.py` and

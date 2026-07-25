@@ -85,7 +85,7 @@ def test_runtime_http_path_uses_neutral_model_client(monkeypatch):
     assert result == {"ok": True, "text": "neutral client answer", "reason": ""}
     assert calls[0][0] == "prompt"
     assert calls[0][1]["model"] == "test-model"
-    assert calls[0][1]["client"] is bridge.text_http_client()
+    assert "client" not in calls[0][1]
 
 
 def test_strict_http_missing_primary_and_fallback_config_fail_safely(monkeypatch):
@@ -261,7 +261,7 @@ def test_neutral_apis_forward_profiles_and_context(monkeypatch):
     assert bridge.generate_text("text", 3, use_context=False, purpose="text_test") == "wrapped answer"
     assert calls == [
         ("raw", 1, {"use_context": False, "purpose": "raw_test", "profile": "standard"}),
-        ("direct", 2, {"use_context": False, "purpose": "direct_test", "profile": "standard"}),
+        ("direct", 2, {"use_context": False, "purpose": "direct_test", "profile": "direct"}),
         ("text", 3, {"use_context": False, "purpose": "text_test", "profile": "standard"}),
     ]
 
@@ -427,12 +427,12 @@ def test_direct_http_skips_duplicate_fallback_after_provider_normalization(monke
     assert fallback_calls == []
 
 
-def test_text_http_client_is_reused_and_closed(monkeypatch):
+def test_runtime_uses_cancellable_per_request_transport(monkeypatch):
     bridge = load_bridge_module()
-    clients = []
+    calls = []
 
     def fake_http(_prompt, **kwargs):
-        clients.append(kwargs["client"])
+        calls.append(kwargs)
         return {"ok": True, "text": "answer", "reason": ""}
 
     monkeypatch.setattr(bridge.model_client, "run_openai_compatible_chat_completion", fake_http)
@@ -445,8 +445,6 @@ def test_text_http_client_is_reused_and_closed(monkeypatch):
 
     bridge.run_text_http_result("one", config=config)
     bridge.run_text_http_result("two", config=config)
-    bridge.close_text_http_client()
 
-    assert len(clients) == 2
-    assert clients[0] is clients[1]
-    assert clients[0].is_closed is True
+    assert len(calls) == 2
+    assert all("client" not in call for call in calls)

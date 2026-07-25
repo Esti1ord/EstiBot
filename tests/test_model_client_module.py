@@ -1,4 +1,6 @@
+import asyncio
 import json
+import time
 
 import httpx
 import pytest
@@ -116,6 +118,33 @@ def test_openai_compatible_client_treats_host_root_as_openai_v1_base(monkeypatch
     assert urls == ["https://chat.example.test/v1/chat/completions"]
 
 
+def test_production_transport_enforces_one_total_request_deadline(monkeypatch):
+    monkeypatch.setenv("TEXT_API_KEY", "test-secret-key")
+    cancellations = []
+
+    async def handler(_request: httpx.Request) -> httpx.Response:
+        try:
+            await asyncio.sleep(5)
+        finally:
+            cancellations.append(True)
+        return httpx.Response(200, json={"choices": [{"message": {"content": "late"}}]})
+
+    started = time.monotonic()
+    result = model_client.run_openai_compatible_chat_completion(
+        "prompt",
+        base_url="https://chat.example.test/v1",
+        model="model",
+        api_key_env="TEXT_API_KEY",
+        timeout=0.05,
+        transport=httpx.MockTransport(handler),
+    )
+    elapsed = time.monotonic() - started
+
+    assert result == {"ok": False, "text": "", "reason": "timeout"}
+    assert elapsed < 0.5
+    assert cancellations == [True]
+
+
 def test_run_openai_compatible_chat_completion_errors_do_not_expose_secrets(monkeypatch):
     monkeypatch.setenv("TEXT_API_KEY", "secret-api-key")
 
@@ -153,3 +182,19 @@ def test_missing_configuration_returns_safe_reasons(monkeypatch):
     assert model_client.run_openai_compatible_chat_completion(
         "prompt", base_url="https://chat.example.test/v1", model="model", api_key_env="TEXT_API_KEY", timeout=5
     )["reason"] == "missing_api_key"
+
+
+@pytest.mark.parametrize("timeout", (0, -1, float("nan"), float("inf"), "invalid"))
+def test_invalid_total_timeout_fails_content_safely(monkeypatch, timeout):
+    monkeypatch.setenv("TEXT_API_KEY", "test-secret-key")
+
+    result = model_client.run_openai_compatible_chat_completion(
+        "secret prompt",
+        base_url="https://chat.example.test/v1",
+        model="model",
+        api_key_env="TEXT_API_KEY",
+        timeout=timeout,
+    )
+
+    assert result == {"ok": False, "text": "", "reason": "timeout"}
+    assert "secret prompt" not in repr(result)

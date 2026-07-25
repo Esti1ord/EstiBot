@@ -542,7 +542,6 @@ WEB_SEARCH_RUNTIME = search_v2_runtime.SearchRuntime(
     v2_stack=WEB_SEARCH_V2_STACK,
     observer=lambda stat, fields: _observe_search_runtime(stat, fields),
 )
-_text_http_client: httpx.Client | None = None
 
 
 def log(obj: Any) -> None:
@@ -4954,25 +4953,6 @@ def text_http_config_status(config: dict[str, str] | None, *, enabled: bool = Tr
     }
 
 
-def text_http_client() -> httpx.Client:
-    global _text_http_client
-    if _text_http_client is None or _text_http_client.is_closed:
-        _text_http_client = httpx.Client(trust_env=False)
-    return _text_http_client
-
-
-def close_text_http_client() -> None:
-    global _text_http_client
-    client = _text_http_client
-    _text_http_client = None
-    if client is None:
-        return
-    try:
-        client.close()
-    except Exception as exc:
-        log({"type": "text_http_client_close_error", "error": type(exc).__name__})
-
-
 def run_text_http_result(
     prompt: str,
     *,
@@ -5012,7 +4992,6 @@ def run_text_http_result(
         api_key_env=config.get("api_key_env", ""),
         timeout=effective_timeout_s,
         max_reply_chars=effective_max_reply_chars,
-        client=text_http_client(),
     )
     duration = runtime_stats.duration_ms(start)
     ok = bool(result.get("ok") and str(result.get("text") or "").strip())
@@ -6706,7 +6685,6 @@ async def app_lifespan(app: FastAPI):
             done, pending = await asyncio.wait(tuple(_admin_operation_tasks), timeout=ADMIN_OPERATION_TIMEOUT_SECONDS)
             for task in pending:
                 task.cancel()
-        close_text_http_client()
 
 
 app = FastAPI(title="QQ Bot Bridge", lifespan=app_lifespan)
@@ -8778,5 +8756,11 @@ async def test(request: Request, req: TestRequest) -> dict[str, Any]:
         "message": [{"type": "at", "data": {"qq": BOT_QQ or "0"}}, {"type": "text", "data": {"text": req.text}}],
     }
     prompt = build_prompt(fake, req.text)
-    reply = await asyncio.to_thread(generate_text, prompt, purpose="test_endpoint")
+    raw = await asyncio.to_thread(
+        generate_direct_text_raw,
+        prompt,
+        req.group_id,
+        purpose="test_endpoint",
+    )
+    reply = finalize_reply(raw) if raw else pick_template("model_error", str(req.group_id))
     return {"ok": True, "reply": reply}

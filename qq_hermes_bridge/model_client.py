@@ -1,6 +1,8 @@
 """Provider-neutral text model clients."""
 from __future__ import annotations
 
+import asyncio
+import math
 import os
 from dataclasses import dataclass
 from typing import Any, Iterable
@@ -88,7 +90,7 @@ class OpenAICompatibleTextConfig:
 
 
 class OpenAICompatibleTextClient:
-    """Small synchronous client for OpenAI-compatible chat completion APIs."""
+    """Synchronous facade over bounded OpenAI-compatible HTTP requests."""
 
     def __init__(
         self,
@@ -98,6 +100,26 @@ class OpenAICompatibleTextClient:
     ) -> None:
         self._transport = transport
         self._client = client
+
+    async def _post_with_total_deadline(
+        self,
+        url: str,
+        *,
+        headers: dict[str, str],
+        body: dict[str, Any],
+        timeout: float,
+    ) -> httpx.Response:
+        async with asyncio.timeout(timeout):
+            async with httpx.AsyncClient(
+                trust_env=False,
+                transport=self._transport,
+            ) as client:
+                return await client.post(
+                    url,
+                    headers=headers,
+                    json=body,
+                    timeout=timeout,
+                )
 
     def generate(
         self,
@@ -126,12 +148,24 @@ class OpenAICompatibleTextClient:
         )
         headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
         try:
+            total_timeout = float(config.timeout)
+        except (TypeError, ValueError):
+            return {"ok": False, "text": "", "reason": "timeout"}
+        if not math.isfinite(total_timeout) or total_timeout <= 0:
+            return {"ok": False, "text": "", "reason": "timeout"}
+        try:
             if self._client is not None:
-                response = self._client.post(url, headers=headers, json=body, timeout=config.timeout)
+                response = self._client.post(url, headers=headers, json=body, timeout=total_timeout)
             else:
-                with httpx.Client(trust_env=False, transport=self._transport) as client:
-                    response = client.post(url, headers=headers, json=body, timeout=config.timeout)
-        except httpx.TimeoutException:
+                response = asyncio.run(
+                    self._post_with_total_deadline(
+                        url,
+                        headers=headers,
+                        body=body,
+                        timeout=total_timeout,
+                    )
+                )
+        except (TimeoutError, httpx.TimeoutException):
             return {"ok": False, "text": "", "reason": "timeout"}
         except httpx.HTTPError:
             return {"ok": False, "text": "", "reason": "http_error"}

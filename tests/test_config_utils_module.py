@@ -166,6 +166,15 @@ def test_model_routing_uses_hard_coded_fallback_defaults(monkeypatch):
     assert routing.fallback_image_model == config_utils.DEFAULT_FALLBACK_OCR_MODEL
 
 
+def test_model_routing_defaults_direct_timeout_to_30_seconds(monkeypatch):
+    mask_routing_env(monkeypatch)
+    monkeypatch.delenv("DIRECT_MODEL_TIMEOUT_SECONDS")
+
+    routing = model_routing.load_model_routing_config()
+
+    assert routing.direct_timeout_seconds == 30
+
+
 def test_env_example_has_unique_keys_and_only_canonical_daily_model_values():
     rows = []
     for raw in ENV_EXAMPLE_PATH.read_text(encoding="utf-8").splitlines():

@@ -58,11 +58,18 @@ def test_test_endpoint_rejects_missing_inbound_token_when_configured():
 def test_test_endpoint_allows_valid_inbound_token(monkeypatch):
     bridge = load_bridge_module()
     bridge.BRIDGE_INBOUND_TOKEN = "secret"
-    monkeypatch.setattr(bridge, "generate_text", lambda prompt, **kwargs: "ok reply")
+    calls = []
+    monkeypatch.setattr(
+        bridge,
+        "generate_direct_text_raw",
+        lambda prompt, group_id, **kwargs: calls.append((prompt, group_id, kwargs)) or "ok reply",
+    )
 
     result = asyncio.run(bridge.test(FakeRequest(headers={"X-Bridge-Token": "secret"}), bridge.TestRequest(text="hi")))
 
     assert result == {"ok": True, "reply": "ok reply"}
+    assert calls[0][1] == bridge.TARGET_GROUP_ID
+    assert calls[0][2] == {"purpose": "test_endpoint"}
 
 
 def test_health_is_minimal_without_auth_and_detailed_with_auth():

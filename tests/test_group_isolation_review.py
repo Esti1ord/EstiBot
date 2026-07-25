@@ -201,7 +201,7 @@ def test_non_allowlisted_group_ignored_then_allowlisted_direct_reply_still_enque
     sent = []
     prompts = []
 
-    def fake_generate_text_raw(prompt, group_id=None, use_context=True, purpose="unknown"):
+    def fake_generate_text_raw(prompt, group_id=None, use_context=True, purpose="unknown", **_kwargs):
         prompts.append((group_id, prompt))
         return "允许群回答"
 

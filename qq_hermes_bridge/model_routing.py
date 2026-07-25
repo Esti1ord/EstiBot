@@ -102,7 +102,7 @@ def load_model_routing_config() -> ModelRoutingConfig:
             )
         ),
         direct_timeout_seconds=max(
-            0, int(os.getenv("DIRECT_MODEL_TIMEOUT_SECONDS", "0"))
+            0, int(os.getenv("DIRECT_MODEL_TIMEOUT_SECONDS", "30"))
         ),
         direct_max_output_chars=max(
             0, int(os.getenv("DIRECT_MAX_OUTPUT_CHARS", "0"))
