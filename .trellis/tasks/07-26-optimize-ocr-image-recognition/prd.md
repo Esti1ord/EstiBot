@@ -243,6 +243,23 @@ participation controller or final reply style in the same experiment.
   prompt, participation, language, OneBot and sends.
 - Require a later 100-sample/seven-day/Wilson gate before any real suppression.
 
+### Phase 17: cross-restart background-confidence live-gate auditability
+
+- Preserve the exact deployed Phase-16 control/treatment and every OCR/runtime
+  behavior; change only whether its frozen live gate can be audited across
+  process restarts.
+- Persist fixed candidate-owner/completion-owner error-stage evidence through the
+  existing content-safe Phase-16 runtime stat and expose a separate Prometheus
+  error counter that cannot be mistaken for a completion.
+- Add a standard-library streaming evaluator over sanitized runtime-stat JSONL
+  with exact 100-success, 604800-second, Wilson-0.95, control-only-zero,
+  observer-error-zero and anonymous candidate/completion-balance gates.
+- Emit aggregate counts, elapsed duration, Wilson values and booleans only; never
+  emit paths, exact timestamps, per-event records, content, identifiers or route
+  identity.
+- Treat the expected initial insufficient-evidence result as a retained negative;
+  it cannot lower the gate or authorize suppression.
+
 ### Later phases
 
 - After the Phase-5 live gate, decide whether eligible requests may actually skip
@@ -441,6 +458,19 @@ participation controller or final reply style in the same experiment.
 - [x] Only the no-effect flag is deployed; actual suppression remains blocked by
       the 100-sample, seven-day and Wilson lower-bound gate.
 
+### Phase 17 gate
+
+- [ ] Phase-16 candidate-owner and completion-owner failures produce persistent
+      fixed error-stage evidence without changing semantic control.
+- [ ] Error metrics are separate from candidate/completion metrics and every new
+      stat/label value is allowlisted and content-safe.
+- [ ] The streaming evaluator deterministically enforces sample, elapsed-span,
+      Wilson, control-only, error and anonymous pairing gates across restarts.
+- [ ] Hostile/malformed files and records fail closed without path, timestamp,
+      content, identifier or exception leakage.
+- [ ] Focused/adjacent verification, compile/diff, committed-source live JSONL
+      evaluation and service health pass; actual suppression remains blocked.
+
 ### Architecture gates for later phases
 
 - [x] Anonymous metrics expose fetch, preprocess, queue, local OCR, provider,
@@ -507,6 +537,13 @@ independent metrics, tests, rollback, and an explicit gate.
   rollback controls.
 - Each phase must be independently revertible and must not combine
   participation-decision changes with image-language changes.
+
+## Out of Scope for Phase 17
+
+- Changing Phase-13/16 thresholds, context-group scope, OCR/local/semantic/provider
+  behavior, actual suppression, prompt/model/route/payload/token/deadline/cache,
+  participation, language, sends, raw/private log review, synthetic live-sample
+  injection, per-event identity, exact timestamp output, or weakening any gate.
 
 ## Out of Scope for Phase 16
 
@@ -676,6 +713,9 @@ independent metrics, tests, rollback, and an explicit gate.
   records the paired 0.80/0.60 background confidence Shadow, treatment-only
   attribution, unchanged semantic control, deployment health, rollback and the
   still-blocking sample/time/Wilson gate.
+- [`research/phase-17-background-confidence-live-gate-auditability.md`](research/phase-17-background-confidence-live-gate-auditability.md)
+  freezes persistent fixed error evidence and a content-safe cross-restart
+  evaluator for the unchanged Phase-16 sample/time/Wilson gate.
 
 ## Technical Notes
 
