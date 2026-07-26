@@ -155,20 +155,20 @@ The authoritative output is `status=confirmation_gate_failed`,
 compression branch is closed: no rerun, fixture deletion, gate rewrite, C2 retry,
 or production D1 implementation is authorized.
 
-## Priority Boundary and Next Direction
+## Active Goal Alignment and Next Direction
 
-This terminal record closes the current OCR experiment but does not authorize a
-new OCR phase. The repository's P0 research goal is calibrated group-chat
-participation, and the nearest direct gap is the bounded, send-neutral A4/A5
-runtime Shadow comparison. Continuing immediately with another P2 OCR variable
-would therefore violate the anti-drift priority rule.
+This terminal record closes only the semantic-payload compression branch. The
+thread's explicit active goal remains OCR/image-recognition latency and
+reliability, which overrides the repository's default research ordering for this
+work. Continuing that goal must use a different identifiable variable and must
+not reopen D1/C2, rewrite the failed gate, or mix participation/language changes.
 
-Progressive local OCR for background/context images remains a deferred candidate:
-local extraction is already approximately sub-second and independent from the
-semantic provider, while the semantic call can continue unchanged. If the P0
-behavior line later releases capacity, a standalone phase must define context
-mutation, replacement/deduplication, stale-result, CPU capacity, privacy,
-rollback, tests, and deployment gates before implementation.
+The next bounded candidate is progressive local OCR for background/context
+images: local extraction is already approximately sub-second and independent
+from the semantic provider, while semantic recognition can continue unchanged.
+A standalone phase must define context mutation, replacement/deduplication,
+stale-result policy, independent CPU capacity, privacy, rollback, tests, and
+deployment gates before implementation.
 
 ## Commit / Rollback Point
 
