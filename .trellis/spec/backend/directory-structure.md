@@ -24,6 +24,7 @@ qq-hermes/
 │   ├── runtime_stat_snapshot.py        # shared bounded read-only JSONL snapshot owner for offline gates
 │   ├── ocr_background_confidence_gate.py # cross-restart aggregate-only Phase-16 live-gate evaluator
 │   ├── ocr_direct_visual_grace_gate.py # cross-restart no-effect direct visual grace projection gate
+│   ├── ocr_direct_local_inclusion_gate.py # cross-restart direct local/cache inclusion projection gate
 │   ├── ocr_payload_benchmark.py       # invented-only semantic payload size ablation owner
 │   ├── ocr_output_budget_benchmark.py # invented-only semantic output-token ablation owner
 │   ├── ocr_model_benchmark.py         # same-transport semantic model-only ablation owner
@@ -163,6 +164,12 @@ versioned previous tracked artifact/config contract.
   questions. It consumes only the existing sanitized direct Shadow stat, emits
   aggregate sample/span/capture/reliability/wait/pairing gates, imports no runtime
   or external owner and cannot change prompt timing or sends.
+- `ocr_direct_local_inclusion_gate.py` owns the Phase-20 cross-restart evaluation
+  of the default-off direct local/cache inclusion Shadow. It consumes only the
+  sanitized candidate/prompt-outcome/late-completion lifecycle, pairs records by
+  bounded process-local counts rather than identifiers, emits aggregate C0/C1
+  capture/gain/Wilson/wait/error gates, imports no runtime/provider/media/prompt/
+  network/storage/outbound owner, writes nothing and cannot return a runtime wait.
 - `ocr_payload_benchmark.py` owns the invented-only C0/C1/C2 semantic image
   payload ablation. Default execution is offline and zero-network; explicit live
   execution uses one canonical primary image route, no fallback or production

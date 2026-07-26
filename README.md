@@ -432,6 +432,7 @@ OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_CONFIDENCE=0.80
 OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_SIMILARITY=0.80
 OCR_BACKGROUND_CONFIDENCE_SHADOW_ENABLED=false
 OCR_DIRECT_PROMPT_WAIT_MS=1200
+OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENABLED=false
 OCR_INCLUDE_IN_PROMPT=true
 OCR_INCLUDE_IN_CONTEXT=true
 OCR_PERSIST_TEXT_IN_CONTEXT=false
@@ -473,6 +474,26 @@ cache”投影一个固定额外 6000 ms grace。当前回复仍只使用原 120
 
 ~~~bash
 ./venv/bin/python -m qq_hermes_bridge.ocr_direct_visual_grace_gate \
+  logs/runtime_stats.jsonl
+~~~
+
+`OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENABLED` 是默认关闭的 Phase 20 Shadow。只有该开关、
+`OCR_LOCAL_ENABLED`、`OCR_INCLUDE_IN_PROMPT` 同时为 true，且生产
+`OCR_DIRECT_PROMPT_WAIT_MS` 精确保持 1200 时才 active。它在原 wait 前记录匿名 candidate，
+原 wait 后记录 control outcome；仅当原 wait timeout 时，才给同一个已运行 task 添加
+fail-open done callback，投影该 local/semantic-cache 信号能否在总计 1600 ms 内完成。
+它不创建 task、不下载图片、不运行 OCR/provider、不重试、不改变 prompt/context/send，
+也不把 evaluator 结果返回给运行时。回滚只需把新开关恢复为 false，生产 wait 始终保持
+1200 ms。
+
+跨重启 evaluator 只读清洗后的 runtime-stat JSONL，输出 C0/C1 捕获率、绝对增益、
+treatment-only 数量、Wilson 95% 下界、额外等待 median/P90、错误和匿名生命周期配对。
+至少 30 个真实 direct candidates、7 天跨度且所有门禁满足前，结果保持
+`insufficient_evidence`；只有 `treatment_gate_passed` 才能授权后续独立、默认关闭的真实
+1600 ms 实验：
+
+~~~bash
+./venv/bin/python -m qq_hermes_bridge.ocr_direct_local_inclusion_gate \
   logs/runtime_stats.jsonl
 ~~~
 
@@ -848,6 +869,11 @@ Prometheus metric 保留 `qq_hermes_` 项目 namespace，例如：
 - `qq_hermes_ocr_semantic_continuations_total`
 - `qq_hermes_ocr_semantic_skip_shadow_candidates_total`
 - `qq_hermes_ocr_semantic_skip_shadow_completions_total`
+- `qq_hermes_ocr_direct_local_inclusion_shadow_events_total`
+- `qq_hermes_ocr_direct_local_inclusion_shadow_captures_total`
+- `qq_hermes_ocr_direct_local_inclusion_shadow_duration_seconds`
+- `qq_hermes_ocr_direct_local_inclusion_shadow_additional_wait_seconds`
+- `qq_hermes_ocr_direct_local_inclusion_shadow_errors_total`
 - `qq_hermes_queue_size`
 - `qq_hermes_feedback_learning_events_total`
 - `qq_hermes_feedback_learning_pending`

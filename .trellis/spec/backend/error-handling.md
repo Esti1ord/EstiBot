@@ -2723,3 +2723,100 @@ ready_for_separate_experiment = result["passed"]
 - [ ] User-visible failure behavior is short and sends at most one reply.
 - [ ] Logs, stats, metrics, and admin output contain no sensitive content.
 - [ ] No process execution, external session database, or external home-state access exists in the runtime package.
+## Scenario: Direct local OCR inclusion Shadow and cross-restart gate
+
+### 1. Scope / Trigger
+
+- Trigger: changing `wait_direct_ocr_task()`, the Phase-20 lifecycle stat,
+  projected 1200/1600 ms boundaries, or the cross-restart inclusion evaluator.
+- Why: a naive second wait, new task or identifier-based pairing would change
+  reply latency, duplicate OCR work or persist private request identity.
+
+### 2. Signatures
+
+```python
+def ocr_direct_local_inclusion_shadow_active() -> bool: ...
+def ocr_direct_local_inclusion_shadow_summary() -> dict[str, Any]: ...
+def complete_ocr_direct_local_inclusion_shadow_late(
+    task: asyncio.Task,
+    *,
+    wait_start: float,
+) -> None: ...
+
+def ocr_direct_local_inclusion_gate.evaluate_file(path: object) -> dict[str, Any]: ...
+```
+
+Environment key:
+
+```text
+OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENABLED=false
+```
+
+### 3. Contracts
+
+- Active state requires the new flag, `OCR_LOCAL_ENABLED=true`,
+  `OCR_INCLUDE_IN_PROMPT=true`, and exact production
+  `OCR_DIRECT_PROMPT_WAIT_MS=1200`.
+- Runtime emits one `candidate` before the unchanged wait and one
+  `prompt_outcome` after it. Only a timeout attaches one fail-open callback to
+  the same existing task; it creates no task, wait, fetch, OCR/provider call,
+  retry, cache entry, context mutation or send action.
+- C0 capture is an actually included `local|semantic_cache` result. C1 adds only
+  the same task completing after 1200 ms and at or before 1600 ms. A completion
+  at 1200 ms is not treatment-only; 1600 ms is included; 1601 ms is excluded.
+- Lifecycle pairing is anonymous: candidate ownership and timeout ownership are
+  bounded counts reset at each `bridge_start`. Records carry no request/task ID.
+- Observer failures never change the wait return object or task ownership. The
+  evaluator is read-only and has no runtime configuration return path.
+
+### 4. Validation & Error Matrix
+
+| Condition | Required result |
+|---|---|
+| Shadow flag false or any prerequisite drifts | No Phase-20 lifecycle event |
+| Control completes with usable local/cache context | C0 and C1 captured; unchanged return |
+| Control times out and same task completes by 1600 ms | Original timeout return; one treatment-only late completion |
+| Same task completes after 1600 ms, empty, cancelled or errors | No projected capture; fixed lifecycle status/error |
+| Candidate/outcome or timeout/late ownership is unbalanced | Evaluator pairing gate fails |
+| Malformed target record or unsafe file state | Fixed `invalid_evidence` or `gate_error:*`; no content echo |
+| Observer/stat/metric exception | Fail open; production wait, prompt, context and send remain exact |
+
+### 5. Good / Base / Bad Cases
+
+- Good: the 1200 ms wait times out, the existing local task completes at
+  1400 ms, and only a content-free treatment-only record is added.
+- Base: local OCR completes inside 1200 ms and the control capture is recorded
+  without any late callback.
+- Bad: call `asyncio.wait_for()` again for another 400 ms, create a replacement
+  task, store message/task IDs, or let evaluator output set the production wait.
+
+### 6. Tests Required
+
+- `tests/test_bridge_ocr.py`: exact prerequisites, completed/timeout/late/error/
+  cancellation behavior, same-task ownership, unchanged return and observer
+  fail-open behavior.
+- `tests/test_ocr_direct_local_inclusion_gate.py`: 1200/1600 boundaries, sample/
+  span/control/treatment/gain/Wilson/median/P90 gates, restart pairing, hostile
+  JSONL/file state, aggregate-only CLI and forbidden imports.
+- `tests/test_runtime_stats_module.py`, `tests/test_metrics_module.py` and
+  `tests/test_admin_routes.py`: fixed allowlists, bounded numbers, low-cardinality
+  labels and configured-versus-active summary.
+
+### 7. Wrong vs Correct
+
+Wrong:
+
+```python
+try:
+    return await asyncio.wait_for(task, timeout=1.6)
+finally:
+    runtime_wait_ms = 1600
+```
+
+Correct:
+
+```python
+result = await asyncio.wait_for(asyncio.shield(task), timeout=1.2)
+# On the existing timeout path only:
+task.add_done_callback(record_same_task_projection_fail_open)
+```

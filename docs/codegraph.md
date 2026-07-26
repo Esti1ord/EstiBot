@@ -20,7 +20,7 @@ qq_hermes_bridge/runtime.py
         +-- direct/proactive policy --> conversation_state.py / proactive.py
         +-- offline participation ----> participation.py / participation_eval.py / participation_*_study.py
         +-- media/OCR --------------> media.py / media_fetch.py / vision.py / image_preprocess.py / local_ocr.py / ocr_dispatch_shadow.py / ocr_background_confidence_shadow.py / ocr_scheduler.py
-        +-- offline OCR research ----> ocr_payload_*.py / ocr_output_budget_benchmark.py / ocr_model_benchmark.py / ocr_prompt_benchmark.py / ocr_local_angle_benchmark.py / runtime_stat_snapshot.py / ocr_background_confidence_gate.py / ocr_direct_visual_grace_gate.py
+        +-- offline OCR research ----> ocr_payload_*.py / ocr_output_budget_benchmark.py / ocr_model_benchmark.py / ocr_prompt_benchmark.py / ocr_local_angle_benchmark.py / runtime_stat_snapshot.py / ocr_background_confidence_gate.py / ocr_direct_visual_grace_gate.py / ocr_direct_local_inclusion_gate.py
         +-- search -------------------> search/runtime.py
         +-- prompt rollout -----------> prompt_rollout*.py
         +-- prompt compilation -------> prompt_envelope.py / prompt_service.py
@@ -706,6 +706,9 @@ credential, endpoint, assignment, private identifier or private filesystem path.
 - Search: use the versioned search release drill; there is no runtime engine
   selector that silently resurrects deleted search code.
 - Direct OCR semantic-skip Shadow: set OCR_SEMANTIC_SKIP_SHADOW_ENABLED=false.
+- Direct local inclusion Shadow: set
+  `OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENABLED=false`; the production direct wait
+  remains 1200 ms and the evaluator has no runtime decision return path.
 - Background OCR semantic-skip Shadow: set
   OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENABLED=false.
   Both Shadows preserve production semantic dispatch and keep evidence separate.

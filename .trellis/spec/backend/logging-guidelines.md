@@ -1222,3 +1222,28 @@ Never log or export:
   timestamps, provider/model identity, or exception text.
 - Shadow compiler failure is a fixed aggregate failure reason. Candidate content
   is neither logged nor retained for diagnostics.
+## Phase-20 direct local inclusion Shadow observability
+
+- The sole lifecycle stat is `ocr_direct_local_inclusion_shadow`. Its fixed
+  fields are `stage`, `status`, `inclusion_source`, `control_captured`,
+  `projected_captured`, `duration_ms`, `additional_wait_ms`, and `error_stage`.
+- Fixed stages are `candidate|prompt_outcome|late_completion|error`; fixed
+  sources are `local|semantic_cache|none|unknown`; fixed owner errors are
+  `candidate_owner|outcome_owner|late_owner|unknown`.
+- JSONL may persist only the sanitized lifecycle plus framework `uptime_s` and
+  outer timestamp. Runtime retains no content, identifier, task identity or
+  candidate object. Exact timestamps are used transiently by the evaluator and
+  omitted from aggregate output.
+- Prometheus surfaces are
+  `ocr_direct_local_inclusion_shadow_events_total`,
+  `ocr_direct_local_inclusion_shadow_captures_total`,
+  `ocr_direct_local_inclusion_shadow_duration_seconds`,
+  `ocr_direct_local_inclusion_shadow_additional_wait_seconds`, and
+  `ocr_direct_local_inclusion_shadow_errors_total`. Labels are fixed stage,
+  status, inclusion source, `control|projected` type and owner-error stage only.
+- Never emit chat/OCR text, media context/reference/hash/URL, group/user/message/
+  interaction/task identity, prompt, provider/model/endpoint/credential,
+  exception text, exact timestamp, PID or runtime-stat path.
+- Admin exposes configured/active, control/projected/additional wait constants,
+  current production wait and fixed privacy/no-effect booleans only. It does not
+  expose per-event records or evaluator input/output.

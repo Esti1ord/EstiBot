@@ -264,6 +264,22 @@ OCR_BACKGROUND_CONFIDENCE_SHADOW_ENUMS = {
         "candidate_owner", "completion_owner", "unknown",
     }),
 }
+OCR_DIRECT_LOCAL_INCLUSION_SHADOW_SAFE_FIELDS = frozenset({
+    "stage", "status", "inclusion_source", "control_captured",
+    "projected_captured", "duration_ms", "additional_wait_ms", "error_stage",
+})
+OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENUMS = {
+    "stage": frozenset({
+        "candidate", "prompt_outcome", "late_completion", "error", "unknown",
+    }),
+    "status": frozenset({
+        "pending", "completed", "timeout", "empty", "error", "cancelled", "unknown",
+    }),
+    "inclusion_source": OCR_LOCAL_DIRECT_ENUMS["inclusion_source"],
+    "error_stage": frozenset({
+        "candidate_owner", "outcome_owner", "late_owner", "unknown",
+    }),
+}
 NATURALNESS_GUARD_SAFE_FIELDS = frozenset({
     "reason", "action", "stage", "acceptable", "safe_to_finalize", "repair_rate_bucket",
 })
@@ -579,6 +595,7 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "ocr_semantic_skip_shadow": OCR_SEMANTIC_SKIP_SHADOW_SAFE_FIELDS,
         "ocr_background_semantic_skip_shadow": OCR_SEMANTIC_SKIP_SHADOW_SAFE_FIELDS,
         "ocr_background_confidence_shadow": OCR_BACKGROUND_CONFIDENCE_SHADOW_SAFE_FIELDS,
+        "ocr_direct_local_inclusion_shadow": OCR_DIRECT_LOCAL_INCLUSION_SHADOW_SAFE_FIELDS,
     }
     enum_allowlists = {
         "web_search_reply_quality": SEARCH_REPLY_QUALITY_ENUMS,
@@ -598,6 +615,7 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "ocr_semantic_skip_shadow": OCR_SEMANTIC_SKIP_SHADOW_ENUMS,
         "ocr_background_semantic_skip_shadow": OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENUMS,
         "ocr_background_confidence_shadow": OCR_BACKGROUND_CONFIDENCE_SHADOW_ENUMS,
+        "ocr_direct_local_inclusion_shadow": OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENUMS,
     }
     for key, value in list(fields.items())[:80]:
         if type(key) is not str:
@@ -687,6 +705,16 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
                 safe[clean_key] = _bounded_ocr_scheduler_numeric("queue_wait_ms", value)
                 continue
             if clean_key == "description_present":
+                safe[clean_key] = value if type(value) is bool else False
+                continue
+        if stat == "ocr_direct_local_inclusion_shadow":
+            if clean_key in {"duration_ms", "additional_wait_ms"}:
+                safe[clean_key] = _bounded_ocr_scheduler_numeric(
+                    "queue_wait_ms",
+                    value,
+                )
+                continue
+            if clean_key in {"control_captured", "projected_captured"}:
                 safe[clean_key] = value if type(value) is bool else False
                 continue
         if stat == "web_search_reply_quality":

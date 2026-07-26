@@ -35,7 +35,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, language_realization_shadow, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, ocr_background_confidence_shadow, ocr_dispatch_shadow, onebot, outbound, participation_shadow, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
+from qq_hermes_bridge import admin_memory, admin_view, app_helpers, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, language_realization_shadow, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, ocr_background_confidence_shadow, ocr_direct_local_inclusion_gate, ocr_dispatch_shadow, onebot, outbound, participation_shadow, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
 from qq_hermes_bridge.search import contracts as search_v2_contracts
 from qq_hermes_bridge.search import runtime as search_v2_runtime
 from qq_hermes_bridge.search import stack as search_v2_stack
@@ -186,6 +186,9 @@ OCR_PROVIDER_TIMEOUT = float(os.getenv("OCR_PROVIDER_TIMEOUT", "30"))
 OCR_MAX_RESULT_CHARS = int(os.getenv("OCR_MAX_RESULT_CHARS", "800"))
 OCR_INCLUDE_IN_PROMPT = config_utils.parse_bool(os.getenv("OCR_INCLUDE_IN_PROMPT", "true"))
 OCR_DIRECT_PROMPT_WAIT_MS = max(0, int(os.getenv("OCR_DIRECT_PROMPT_WAIT_MS", "1200")))
+OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENABLED = config_utils.parse_bool(
+    os.getenv("OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENABLED", "false")
+)
 OCR_INCLUDE_IN_CONTEXT = config_utils.parse_bool(os.getenv("OCR_INCLUDE_IN_CONTEXT", "true"))
 OCR_PERSIST_TEXT_IN_CONTEXT = config_utils.parse_bool(os.getenv("OCR_PERSIST_TEXT_IN_CONTEXT", "false"))
 OCR_MODEL = MODEL_ROUTING_CONFIG.primary_image_model
@@ -8473,6 +8476,119 @@ def record_direct_reply_runtime_result(group_id: int, event: dict[str, Any], *, 
     )
 
 
+def ocr_direct_local_inclusion_shadow_active() -> bool:
+    return bool(
+        OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENABLED
+        and OCR_LOCAL_ENABLED
+        and OCR_INCLUDE_IN_PROMPT
+        and OCR_DIRECT_PROMPT_WAIT_MS
+        == ocr_direct_local_inclusion_gate.CONTROL_WAIT_MS
+    )
+
+
+def ocr_direct_local_inclusion_shadow_summary() -> dict[str, Any]:
+    return {
+        "configured": OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENABLED,
+        "active": ocr_direct_local_inclusion_shadow_active(),
+        "control_wait_ms": ocr_direct_local_inclusion_gate.CONTROL_WAIT_MS,
+        "projected_wait_ms": ocr_direct_local_inclusion_gate.TREATMENT_WAIT_MS,
+        "additional_wait_ms": ocr_direct_local_inclusion_gate.ADDITIONAL_WAIT_MS,
+        "production_wait_ms": OCR_DIRECT_PROMPT_WAIT_MS,
+        "production_wait_unchanged": True,
+        "content_hidden": True,
+        "identifiers_hidden": True,
+        "runtime_candidate_state_retained": False,
+        "persistent_sanitized_lifecycle_stats": True,
+    }
+
+
+def emit_ocr_direct_local_inclusion_shadow(**fields: Any) -> bool:
+    try:
+        emit_perf_stat("ocr_direct_local_inclusion_shadow", **fields)
+    except Exception:
+        return False
+    return True
+
+
+def direct_local_inclusion_shadow_result(
+    value: object,
+) -> tuple[str, bool, str]:
+    if type(value) is not dict:
+        return "unknown", False, "unknown"
+    raw_source = value.get("inclusion_source")
+    inclusion_source = (
+        raw_source
+        if type(raw_source) is str
+        and raw_source in {"local", "semantic_cache", "none"}
+        else "unknown"
+    )
+    media_context = str(
+        value.get("media_context") or "（当前消息没有图片识别结果）"
+    )
+    captured = bool(
+        inclusion_source in {"local", "semantic_cache"}
+        and media_context != "（当前消息没有图片识别结果）"
+    )
+    return inclusion_source, captured, "completed" if captured else "empty"
+
+
+def complete_ocr_direct_local_inclusion_shadow_late(
+    task: asyncio.Task,
+    *,
+    wait_start: float,
+) -> None:
+    duration_ms = max(
+        ocr_direct_local_inclusion_gate.CONTROL_WAIT_MS + 1,
+        runtime_elapsed_ms(wait_start),
+    )
+    additional_wait_ms = max(
+        0,
+        duration_ms - ocr_direct_local_inclusion_gate.CONTROL_WAIT_MS,
+    )
+    try:
+        if task.cancelled():
+            emit_ocr_direct_local_inclusion_shadow(
+                stage="late_completion",
+                status="cancelled",
+                inclusion_source="none",
+                control_captured=False,
+                projected_captured=False,
+                duration_ms=duration_ms,
+                additional_wait_ms=additional_wait_ms,
+                error_stage="unknown",
+            )
+            return
+        result = task.result()
+        inclusion_source, captured, result_status = (
+            direct_local_inclusion_shadow_result(result)
+        )
+        projected_captured = bool(
+            captured
+            and duration_ms <= ocr_direct_local_inclusion_gate.TREATMENT_WAIT_MS
+        )
+        emit_ocr_direct_local_inclusion_shadow(
+            stage="late_completion",
+            status=result_status,
+            inclusion_source=inclusion_source,
+            control_captured=False,
+            projected_captured=projected_captured,
+            duration_ms=duration_ms,
+            additional_wait_ms=additional_wait_ms,
+            error_stage="unknown",
+        )
+    except BaseException:
+        emit_ocr_direct_local_inclusion_shadow(
+            stage="error",
+            status="error",
+            inclusion_source="unknown",
+            control_captured=False,
+            projected_captured=False,
+            duration_ms=duration_ms,
+            additional_wait_ms=additional_wait_ms,
+            error_stage="late_owner",
+        )
+
+
 async def wait_direct_ocr_task(queued_intent: dict[str, Any], *, wait_ms: int) -> dict[str, Any]:
     task = queued_intent.get("ocr_task")
     if not isinstance(task, asyncio.Task):
@@ -8483,7 +8599,23 @@ async def wait_direct_ocr_task(queued_intent: dict[str, Any], *, wait_ms: int) -
             "wait_ms": 0,
         }
     start = runtime_now()
+    shadow_active = bool(
+        ocr_direct_local_inclusion_shadow_active()
+        and wait_ms == ocr_direct_local_inclusion_gate.CONTROL_WAIT_MS
+    )
+    if shadow_active:
+        emit_ocr_direct_local_inclusion_shadow(
+            stage="candidate",
+            status="pending",
+            inclusion_source="none",
+            control_captured=False,
+            projected_captured=False,
+            duration_ms=0,
+            additional_wait_ms=0,
+            error_stage="unknown",
+        )
     status = "completed"
+    media_data: object = None
     try:
         if task.done():
             media_data = task.result()
@@ -8508,6 +8640,64 @@ async def wait_direct_ocr_task(queued_intent: dict[str, Any], *, wait_ms: int) -
         status=runtime_stats.normalize_label(status),
         pending=not task.done(),
     )
+    if shadow_active:
+        inclusion_source, source_captured, _ = (
+            direct_local_inclusion_shadow_result(media_data)
+        )
+        control_captured = bool(included and source_captured)
+        if status == "timeout":
+            emit_ocr_direct_local_inclusion_shadow(
+                stage="prompt_outcome",
+                status="timeout",
+                inclusion_source="none",
+                control_captured=False,
+                projected_captured=False,
+                duration_ms=actual_wait_ms,
+                additional_wait_ms=0,
+                error_stage="unknown",
+            )
+            try:
+                task.add_done_callback(
+                    lambda done, wait_start=start: (
+                        complete_ocr_direct_local_inclusion_shadow_late(
+                            done,
+                            wait_start=wait_start,
+                        )
+                    )
+                )
+            except Exception:
+                emit_ocr_direct_local_inclusion_shadow(
+                    stage="error",
+                    status="error",
+                    inclusion_source="unknown",
+                    control_captured=False,
+                    projected_captured=False,
+                    duration_ms=actual_wait_ms,
+                    additional_wait_ms=0,
+                    error_stage="late_owner",
+                )
+        elif status == "completed":
+            emit_ocr_direct_local_inclusion_shadow(
+                stage="prompt_outcome",
+                status="completed",
+                inclusion_source=inclusion_source,
+                control_captured=control_captured,
+                projected_captured=control_captured,
+                duration_ms=actual_wait_ms,
+                additional_wait_ms=0,
+                error_stage="unknown",
+            )
+        else:
+            emit_ocr_direct_local_inclusion_shadow(
+                stage="error",
+                status="error",
+                inclusion_source="unknown",
+                control_captured=False,
+                projected_captured=False,
+                duration_ms=actual_wait_ms,
+                additional_wait_ms=0,
+                error_stage="outcome_owner",
+            )
     return {"media_context": media_context, "included": included, "status": status, "wait_ms": actual_wait_ms}
 
 async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, Any]) -> dict[str, Any]:
@@ -10183,6 +10373,9 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             ),
             "background_confidence_shadow": (
                 ocr_background_confidence_shadow_summary()
+            ),
+            "direct_local_inclusion_shadow": (
+                ocr_direct_local_inclusion_shadow_summary()
             ),
             "fallback": {
                 **ocr_fallback,

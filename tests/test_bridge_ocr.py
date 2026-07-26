@@ -66,6 +66,7 @@ def configure_bridge(bridge):
     bridge.OCR_LOCAL_ENABLED = False
     bridge.OCR_LOCAL_CONTEXT_ENABLED = False
     bridge.OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED = False
+    bridge.OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENABLED = False
     bridge.OCR_LOCAL_PREWARM = False
     bridge.OCR_LOCAL_MAX_IMAGES_DIRECT = 1
     bridge.OCR_LOCAL_DET_MAX_SIDE = 1024
@@ -4077,3 +4078,282 @@ def test_context_media_update_skips_exact_duplicate_and_second_persistence(monke
         bridge.recent_messages_for_group(975688631)[0]["text"].count("图片1")
         == 1
     )
+
+
+def test_direct_local_inclusion_shadow_active_requires_exact_control_prerequisites():
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENABLED = True
+    bridge.OCR_LOCAL_ENABLED = True
+    bridge.OCR_INCLUDE_IN_PROMPT = True
+    bridge.OCR_DIRECT_PROMPT_WAIT_MS = 1200
+
+    assert bridge.ocr_direct_local_inclusion_shadow_active() is True
+    assert bridge.ocr_direct_local_inclusion_shadow_summary() == {
+        "configured": True,
+        "active": True,
+        "control_wait_ms": 1200,
+        "projected_wait_ms": 1600,
+        "additional_wait_ms": 400,
+        "production_wait_ms": 1200,
+        "production_wait_unchanged": True,
+        "content_hidden": True,
+        "identifiers_hidden": True,
+        "runtime_candidate_state_retained": False,
+        "persistent_sanitized_lifecycle_stats": True,
+    }
+
+    bridge.OCR_LOCAL_ENABLED = False
+    assert bridge.ocr_direct_local_inclusion_shadow_active() is False
+    bridge.OCR_LOCAL_ENABLED = True
+    bridge.OCR_INCLUDE_IN_PROMPT = False
+    assert bridge.ocr_direct_local_inclusion_shadow_active() is False
+    bridge.OCR_INCLUDE_IN_PROMPT = True
+    bridge.OCR_DIRECT_PROMPT_WAIT_MS = 1199
+    assert bridge.ocr_direct_local_inclusion_shadow_active() is False
+
+
+def test_direct_local_inclusion_shadow_completed_control_keeps_exact_wait_result(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENABLED = True
+    bridge.OCR_LOCAL_ENABLED = True
+    bridge.OCR_DIRECT_PROMPT_WAIT_MS = 1200
+    observed = []
+    monkeypatch.setattr(
+        bridge,
+        "emit_perf_stat",
+        lambda stat, **fields: observed.append((stat, fields)),
+    )
+
+    async def run():
+        task = asyncio.create_task(
+            asyncio.sleep(
+                0,
+                result={
+                    "media_context": "【图片1】可见文字：本地结果",
+                    "inclusion_source": "local",
+                },
+            )
+        )
+        return await bridge.wait_direct_ocr_task(
+            {"ocr_task": task, "event": {}},
+            wait_ms=1200,
+        )
+
+    result = asyncio.run(run())
+    shadow = [
+        fields
+        for stat, fields in observed
+        if stat == "ocr_direct_local_inclusion_shadow"
+    ]
+
+    assert result["media_context"] == "【图片1】可见文字：本地结果"
+    assert result["included"] is True
+    assert result["status"] == "completed"
+    assert [item["stage"] for item in shadow] == ["candidate", "prompt_outcome"]
+    assert shadow[1]["inclusion_source"] == "local"
+    assert shadow[1]["control_captured"] is True
+    assert shadow[1]["projected_captured"] is True
+
+
+def test_direct_local_inclusion_shadow_timeout_observes_same_task_late_without_wait_change(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENABLED = True
+    bridge.OCR_LOCAL_ENABLED = True
+    bridge.OCR_DIRECT_PROMPT_WAIT_MS = 1200
+    observed = []
+    elapsed = iter((1200, 1400))
+
+    async def immediate_timeout(_awaitable, *, timeout):
+        assert timeout == 1.2
+        raise asyncio.TimeoutError
+
+    monkeypatch.setattr(bridge.asyncio, "wait_for", immediate_timeout)
+    monkeypatch.setattr(bridge, "runtime_elapsed_ms", lambda _start: next(elapsed))
+    monkeypatch.setattr(
+        bridge,
+        "emit_perf_stat",
+        lambda stat, **fields: observed.append((stat, fields)),
+    )
+
+    async def run():
+        release = asyncio.Event()
+
+        async def work():
+            await release.wait()
+            return {
+                "media_context": "【图片1】可见文字：稍晚本地结果",
+                "inclusion_source": "semantic_cache",
+            }
+
+        task = asyncio.create_task(work())
+        result = await bridge.wait_direct_ocr_task(
+            {"ocr_task": task, "event": {}},
+            wait_ms=1200,
+        )
+        assert task.done() is False
+        release.set()
+        await task
+        await asyncio.sleep(0)
+        return result
+
+    result = asyncio.run(run())
+    shadow = [
+        fields
+        for stat, fields in observed
+        if stat == "ocr_direct_local_inclusion_shadow"
+    ]
+
+    assert result == {
+        "media_context": "（当前消息没有图片识别结果）",
+        "included": False,
+        "status": "timeout",
+        "wait_ms": 1200,
+    }
+    assert [item["stage"] for item in shadow] == [
+        "candidate", "prompt_outcome", "late_completion",
+    ]
+    assert shadow[1]["status"] == "timeout"
+    assert shadow[2]["inclusion_source"] == "semantic_cache"
+    assert shadow[2]["projected_captured"] is True
+    assert shadow[2]["duration_ms"] == 1400
+    assert shadow[2]["additional_wait_ms"] == 200
+
+
+def test_direct_local_inclusion_shadow_observer_failure_is_fail_open(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENABLED = True
+    bridge.OCR_LOCAL_ENABLED = True
+    bridge.OCR_DIRECT_PROMPT_WAIT_MS = 1200
+
+    def failing_observer(stat, **_fields):
+        if stat == "ocr_direct_local_inclusion_shadow":
+            raise RuntimeError("PRIVATE OBSERVER FAILURE")
+
+    monkeypatch.setattr(bridge, "emit_perf_stat", failing_observer)
+
+    async def run():
+        task = asyncio.create_task(
+            asyncio.sleep(
+                0,
+                result={
+                    "media_context": "【图片1】可见文字：仍然返回",
+                    "inclusion_source": "local",
+                },
+            )
+        )
+        return await bridge.wait_direct_ocr_task(
+            {"ocr_task": task, "event": {}},
+            wait_ms=1200,
+        )
+
+    result = asyncio.run(run())
+
+    assert result["media_context"] == "【图片1】可见文字：仍然返回"
+    assert result["included"] is True
+    assert result["status"] == "completed"
+
+
+def test_direct_local_inclusion_shadow_disabled_or_control_drift_emits_nothing(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_LOCAL_ENABLED = True
+    observed = []
+    monkeypatch.setattr(
+        bridge,
+        "emit_perf_stat",
+        lambda stat, **fields: observed.append((stat, fields)),
+    )
+
+    async def run_once():
+        task = asyncio.create_task(
+            asyncio.sleep(
+                0,
+                result={
+                    "media_context": "【图片1】可见文字：控制",
+                    "inclusion_source": "local",
+                },
+            )
+        )
+        return await bridge.wait_direct_ocr_task(
+            {"ocr_task": task, "event": {}},
+            wait_ms=1200,
+        )
+
+    bridge.OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENABLED = False
+    first = asyncio.run(run_once())
+    bridge.OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENABLED = True
+    bridge.OCR_DIRECT_PROMPT_WAIT_MS = 1600
+    second = asyncio.run(run_once())
+
+    assert first["media_context"] == second["media_context"]
+    assert not any(
+        stat == "ocr_direct_local_inclusion_shadow"
+        for stat, _fields in observed
+    )
+
+
+def test_direct_local_inclusion_shadow_late_cancel_and_error_are_fixed(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    observed = []
+    elapsed = iter((1500, 1700))
+    monkeypatch.setattr(bridge, "runtime_elapsed_ms", lambda _start: next(elapsed))
+    monkeypatch.setattr(
+        bridge,
+        "emit_perf_stat",
+        lambda stat, **fields: observed.append((stat, fields)),
+    )
+
+    async def run():
+        cancelled = asyncio.create_task(asyncio.sleep(10))
+        cancelled.cancel()
+        await asyncio.gather(cancelled, return_exceptions=True)
+        bridge.complete_ocr_direct_local_inclusion_shadow_late(
+            cancelled,
+            wait_start=0.0,
+        )
+
+        async def fail():
+            raise RuntimeError("PRIVATE TASK ERROR")
+
+        failed = asyncio.create_task(fail())
+        await asyncio.gather(failed, return_exceptions=True)
+        bridge.complete_ocr_direct_local_inclusion_shadow_late(
+            failed,
+            wait_start=0.0,
+        )
+
+    asyncio.run(run())
+    shadow = [
+        fields
+        for stat, fields in observed
+        if stat == "ocr_direct_local_inclusion_shadow"
+    ]
+
+    assert shadow == [
+        {
+            "stage": "late_completion",
+            "status": "cancelled",
+            "inclusion_source": "none",
+            "control_captured": False,
+            "projected_captured": False,
+            "duration_ms": 1500,
+            "additional_wait_ms": 300,
+            "error_stage": "unknown",
+        },
+        {
+            "stage": "error",
+            "status": "error",
+            "inclusion_source": "unknown",
+            "control_captured": False,
+            "projected_captured": False,
+            "duration_ms": 1700,
+            "additional_wait_ms": 500,
+            "error_stage": "late_owner",
+        },
+    ]
+    assert "PRIVATE" not in repr(shadow)

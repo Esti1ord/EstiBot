@@ -141,6 +141,15 @@ _OCR_BACKGROUND_CONFIDENCE_PAIRS = frozenset({
 _OCR_BACKGROUND_CONFIDENCE_ERROR_STAGES = frozenset({
     "candidate_owner", "completion_owner", "unknown",
 })
+_OCR_DIRECT_LOCAL_INCLUSION_STAGES = frozenset({
+    "candidate", "prompt_outcome", "late_completion", "error", "unknown",
+})
+_OCR_DIRECT_LOCAL_INCLUSION_STATUSES = frozenset({
+    "pending", "completed", "timeout", "empty", "error", "cancelled", "unknown",
+})
+_OCR_DIRECT_LOCAL_INCLUSION_ERROR_STAGES = frozenset({
+    "candidate_owner", "outcome_owner", "late_owner", "unknown",
+})
 _OCR_SEMANTIC_SKIP_CHAR_BUCKETS = frozenset({"0", "1-11", "12-40", "41-120", "121-400", "401+", "unknown"})
 _OCR_SEMANTIC_SKIP_LINE_BUCKETS = frozenset({"0", "1", "2-4", "5-16", "17-64", "65+", "unknown"})
 _OCR_SEMANTIC_SKIP_CONFIDENCE_BUCKETS = frozenset({"none", "low", "medium", "high", "unknown"})
@@ -1073,6 +1082,78 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
                 _OCR_BACKGROUND_CONFIDENCE_ERROR_STAGES,
             ),
         )
+        return
+
+    if stat_name == "ocr_direct_local_inclusion_shadow":
+        stage = _enum_label(
+            safe_fields.get("stage"),
+            _OCR_DIRECT_LOCAL_INCLUSION_STAGES,
+        )
+        status = _enum_label(
+            safe_fields.get("status"),
+            _OCR_DIRECT_LOCAL_INCLUSION_STATUSES,
+        )
+        inclusion_source = _enum_label(
+            safe_fields.get("inclusion_source"),
+            _OCR_LOCAL_INCLUSION_SOURCES,
+        )
+        _registry.counter(
+            "ocr_direct_local_inclusion_shadow_events_total",
+            "No-effect direct local OCR inclusion lifecycle events.",
+            1,
+            stage=stage,
+            status=status,
+            inclusion_source=inclusion_source,
+        )
+        if stage in {"prompt_outcome", "late_completion"}:
+            if stage == "prompt_outcome":
+                _registry.counter(
+                    "ocr_direct_local_inclusion_shadow_captures_total",
+                    "Observed control and projected local/cache OCR captures.",
+                    1,
+                    type="control",
+                    status=(
+                        "captured"
+                        if safe_fields.get("control_captured") is True
+                        else "missed"
+                    ),
+                )
+            if stage == "late_completion" or status == "completed":
+                _registry.counter(
+                    "ocr_direct_local_inclusion_shadow_captures_total",
+                    "Observed control and projected local/cache OCR captures.",
+                    1,
+                    type="projected",
+                    status=(
+                        "captured"
+                        if safe_fields.get("projected_captured") is True
+                        else "missed"
+                    ),
+                )
+            _registry.histogram(
+                "ocr_direct_local_inclusion_shadow_duration_seconds",
+                "Total elapsed time from the unchanged direct OCR wait start.",
+                _milliseconds_to_seconds(safe_fields.get("duration_ms")),
+                stage=stage,
+                status=status,
+            )
+            if safe_fields.get("projected_captured") is True:
+                _registry.histogram(
+                    "ocr_direct_local_inclusion_shadow_additional_wait_seconds",
+                    "Projected treatment-only wait beyond the 1200ms control.",
+                    _milliseconds_to_seconds(safe_fields.get("additional_wait_ms")),
+                    inclusion_source=inclusion_source,
+                )
+        if stage == "error":
+            _registry.counter(
+                "ocr_direct_local_inclusion_shadow_errors_total",
+                "Fixed owner failures in the no-effect inclusion Shadow.",
+                1,
+                error_stage=_enum_label(
+                    safe_fields.get("error_stage"),
+                    _OCR_DIRECT_LOCAL_INCLUSION_ERROR_STAGES,
+                ),
+            )
         return
 
     if stat_name in {

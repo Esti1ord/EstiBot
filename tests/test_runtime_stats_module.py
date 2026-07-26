@@ -650,6 +650,69 @@ def test_local_ocr_stats_are_fixed_bounded_and_content_free():
     assert "private.example" not in rendered
 
 
+def test_direct_local_inclusion_shadow_stats_are_fixed_bounded_and_content_free():
+    value = runtime_stats.sanitize_stat_fields(
+        "ocr_direct_local_inclusion_shadow",
+        {
+            "stage": "late_completion",
+            "status": "completed",
+            "inclusion_source": "semantic_cache",
+            "control_captured": False,
+            "projected_captured": True,
+            "duration_ms": 10**12,
+            "additional_wait_ms": 10**12,
+            "error_stage": "unknown",
+            "ocr_text": "PRIVATE OCR",
+            "media_context": "PRIVATE CONTEXT",
+            "image_url": "https://private.example",
+            "group_id": 975688631,
+            "message_id": "PRIVATE_MESSAGE",
+        },
+    )
+    hostile = runtime_stats.sanitize_stat_fields(
+        "ocr_direct_local_inclusion_shadow",
+        {
+            "stage": "private-stage",
+            "status": "private-status",
+            "inclusion_source": "private-source",
+            "control_captured": "yes",
+            "projected_captured": "yes",
+            "duration_ms": float("inf"),
+            "additional_wait_ms": float("nan"),
+            "error_stage": "private-owner",
+        },
+    )
+
+    assert value == {
+        "type": "runtime_stat",
+        "stat": "ocr_direct_local_inclusion_shadow",
+        "stage": "late_completion",
+        "status": "completed",
+        "inclusion_source": "semantic_cache",
+        "control_captured": False,
+        "projected_captured": True,
+        "duration_ms": 3_600_000,
+        "additional_wait_ms": 3_600_000,
+        "error_stage": "unknown",
+    }
+    assert hostile == {
+        "type": "runtime_stat",
+        "stat": "ocr_direct_local_inclusion_shadow",
+        "stage": "unknown",
+        "status": "unknown",
+        "inclusion_source": "unknown",
+        "control_captured": False,
+        "projected_captured": False,
+        "duration_ms": 0,
+        "additional_wait_ms": 0,
+        "error_stage": "unknown",
+    }
+    rendered = repr((value, hostile))
+    assert "PRIVATE" not in rendered
+    assert "975688631" not in rendered
+    assert "private.example" not in rendered
+
+
 def test_local_ocr_stats_normalize_unapproved_enums_and_booleans():
     local = runtime_stats.sanitize_stat_fields(
         "ocr_local_result",

@@ -1005,3 +1005,91 @@ def test_phase9_metrics_expose_only_local_context_update_aggregates():
     assert "PRIVATE" not in rendered
     assert "private.example" not in rendered
     assert "private-status" not in rendered
+
+
+def test_metrics_expose_direct_local_inclusion_shadow_lifecycle_without_content():
+    for fields in (
+        {
+            "stage": "candidate",
+            "status": "pending",
+            "inclusion_source": "none",
+            "control_captured": False,
+            "projected_captured": False,
+            "duration_ms": 0,
+            "additional_wait_ms": 0,
+            "error_stage": "unknown",
+        },
+        {
+            "stage": "prompt_outcome",
+            "status": "timeout",
+            "inclusion_source": "none",
+            "control_captured": False,
+            "projected_captured": False,
+            "duration_ms": 1200,
+            "additional_wait_ms": 0,
+            "error_stage": "unknown",
+        },
+        {
+            "stage": "late_completion",
+            "status": "completed",
+            "inclusion_source": "local",
+            "control_captured": False,
+            "projected_captured": True,
+            "duration_ms": 1400,
+            "additional_wait_ms": 200,
+            "error_stage": "unknown",
+            "ocr_text": "PRIVATE OCR",
+            "group_id": 975688631,
+        },
+        {
+            "stage": "error",
+            "status": "error",
+            "inclusion_source": "unknown",
+            "control_captured": False,
+            "projected_captured": False,
+            "duration_ms": 1400,
+            "additional_wait_ms": 200,
+            "error_stage": "late_owner",
+        },
+    ):
+        metrics.observe_runtime_stat("ocr_direct_local_inclusion_shadow", fields)
+
+    rendered = metrics.generate_latest()
+
+    assert (
+        'qq_hermes_ocr_direct_local_inclusion_shadow_events_total'
+        '{inclusion_source="none",stage="candidate",status="pending"} 1'
+        in rendered
+    )
+    assert (
+        'qq_hermes_ocr_direct_local_inclusion_shadow_captures_total'
+        '{status="captured",type="projected"} 1'
+        in rendered
+    )
+    assert (
+        'qq_hermes_ocr_direct_local_inclusion_shadow_captures_total'
+        '{status="missed",type="control"} 1'
+        in rendered
+    )
+    assert (
+        'qq_hermes_ocr_direct_local_inclusion_shadow_captures_total'
+        '{status="missed",type="projected"}'
+        not in rendered
+    )
+    assert (
+        'qq_hermes_ocr_direct_local_inclusion_shadow_duration_seconds_count'
+        '{stage="late_completion",status="completed"} 1'
+        in rendered
+    )
+    assert (
+        'qq_hermes_ocr_direct_local_inclusion_shadow_additional_wait_seconds_count'
+        '{inclusion_source="local"} 1'
+        in rendered
+    )
+    assert (
+        'qq_hermes_ocr_direct_local_inclusion_shadow_errors_total'
+        '{error_stage="late_owner"} 1'
+        in rendered
+    )
+    assert "PRIVATE" not in rendered
+    assert "975688631" not in rendered

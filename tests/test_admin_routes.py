@@ -1434,6 +1434,9 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     bridge.OCR_LOCAL_ENABLED = True
     bridge.OCR_LOCAL_CONTEXT_ENABLED = True
     bridge.OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED = True
+    bridge.OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENABLED = True
+    bridge.OCR_INCLUDE_IN_PROMPT = True
+    bridge.OCR_DIRECT_PROMPT_WAIT_MS = 1200
     bridge.OCR_INCLUDE_IN_CONTEXT = True
     bridge.OCR_TRIGGER_MODE = "direct_and_context"
     bridge.OCR_LOCAL_MAX_IMAGES_DIRECT = 1
@@ -1532,6 +1535,7 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     shadow = ocr_state["semantic_skip_shadow"]
     background_shadow = ocr_state["background_semantic_skip_shadow"]
     confidence_shadow = ocr_state["background_confidence_shadow"]
+    inclusion_shadow = ocr_state["direct_local_inclusion_shadow"]
 
     assert status["provider_limit"] == 3
     assert status["fetch_limit"] == 5
@@ -1608,6 +1612,19 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     assert confidence_shadow["config"]["control_min_confidence"] == 0.80
     assert confidence_shadow["config"]["treatment_min_confidence"] == 0.60
     assert "PRIVATE" not in repr(confidence_shadow)
+    assert inclusion_shadow == {
+        "configured": True,
+        "active": True,
+        "control_wait_ms": 1200,
+        "projected_wait_ms": 1600,
+        "additional_wait_ms": 400,
+        "production_wait_ms": 1200,
+        "production_wait_unchanged": True,
+        "content_hidden": True,
+        "identifiers_hidden": True,
+        "runtime_candidate_state_retained": False,
+        "persistent_sanitized_lifecycle_stats": True,
+    }
     assert status["content_cache_enabled"] is True
     assert status["content_cache_ttl_seconds"] == 1800
     assert status["content_cache_max_entries"] == 256
