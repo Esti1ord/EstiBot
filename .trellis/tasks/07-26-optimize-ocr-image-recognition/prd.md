@@ -381,15 +381,15 @@ participation controller or final reply style in the same experiment.
 
 ### Phase 14 gate
 
-- [ ] M0/M1 live preflight proves both routes ready and every transport, credential,
+- [x] M0/M1 live preflight proves both routes ready and every transport, credential,
       deadline, result-cap, token, prompt and payload control equal except model.
-- [ ] Six Phase-7/8/11/12-disjoint fixtures and the 24-call alternating schedule
+- [x] Six Phase-7/8/11/12-disjoint fixtures and the 24-call alternating schedule
       are deterministic and default execution makes zero external calls.
-- [ ] Aggregate/per-fixture text and visual non-inferiority, zero forbidden claims,
+- [x] Aggregate/per-fixture text and visual non-inferiority, zero forbidden claims,
       late sentinels, call success and latency gates are conjunctive and content-safe.
-- [ ] The one live run executes from committed source, preserves service health,
+- [x] The one live run executes from committed source, preserves service health,
       and records either selected M1 or selected none without production mutation.
-- [ ] A pass authorizes only a separate rollout; a failure closes this candidate.
+- [x] A pass authorizes only a separate rollout; a failure closes this candidate.
 
 ### Architecture gates for later phases
 

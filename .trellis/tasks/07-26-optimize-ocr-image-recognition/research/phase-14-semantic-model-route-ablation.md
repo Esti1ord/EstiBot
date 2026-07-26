@@ -144,3 +144,88 @@ Freeze and commit this protocol before implementation and before any live reques
 Run the live schedule exactly once after implementation is committed and all
 preflight/tests pass. Preserve positive or negative evidence. A failed gate ends
 this candidate. A passed gate permits only a later model-rollout phase.
+
+## Implementation and Verification Results
+
+Protocol freeze commit:
+1baf83810f904eecac43b3dc07638bf3eb3cc63e.
+
+Implementation/spec/test commit:
+057191a3e4dd439a2e96ef4d2f7a9e74d8d77c0d.
+
+The implementation adds a focused offline benchmark owner with six deterministic
+invented fixtures, fixed M0/M1 rotation, exact same-transport/model-only
+preflight, transient scoring, aggregate-only output, and no return path into
+runtime model selection.
+
+Verification from the final committed source:
+
+- focused benchmark gate: 21 passed;
+- adjacent OCR provider/payload/preprocess/config gate: 92 passed;
+- Python compile and diff checks: passed;
+- full repository: 2994 passed, 1 skipped, and the same 19 unrelated retained
+  language-mechanics, Git-object/repository-state, and runtime-independence
+  failures;
+- default benchmark: offline_ready with 24 scheduled calls and zero provider,
+  network, OneBot, QQ, send, or persistence calls;
+- committed-source live preflight: both arms ready, model identities different,
+  endpoint/credential/deadline/result-cap/token override equal, prompt nonempty,
+  and zero dispatch;
+- pre-live and post-live service state: active, health ok, ExecMainStatus 0,
+  NRestarts 0.
+
+## One-Shot Live Result
+
+The frozen 24-call schedule executed exactly once from 057191a. Every call in
+both conditions succeeded. No raw provider output, model/route identity, prompt,
+fixture content, image identity, or private identifier was retained.
+
+| Metric | M0 | M1 |
+|---|---:|---:|
+| Calls / successes | 12 / 12 | 12 / 12 |
+| Fixed errors | 0 | 0 |
+| Provider latency P50 ms | 6865 | 4950 |
+| Provider latency P90 ms | 8436 | 7540 |
+| Provider latency max ms | 8448 | 10976 |
+| Paired median latency reduction | control | 22.33% |
+| Returned chars P50/P90/max | 83 / 97 / 98 | 91 / 111 / 123 |
+| Exact-text found / required | 50 / 50 | 48 / 50 |
+| Exact-text recall | 1.0000 | 0.9600 |
+| Visual found / required | 17 / 48 | 16 / 48 |
+| Visual recall | 0.3542 | 0.3333 |
+| Late sentinels | 12 / 12 | 12 / 12 |
+| Forbidden claims | 0 | 0 |
+| Per-fixture non-inferior | control | false |
+| Frozen gate passed | false | false |
+
+M1 met the 20 percent paired median latency target and improved P90, but failed
+the conjunctive quality gate. In F1 it found zero visual groups versus M0's one.
+In F3 it found ten exact-text items versus M0's twelve. Aggregate text recall
+fell below both M0 and the frozen 0.97 floor; aggregate visual recall fell below
+M0 and the 0.90 floor.
+
+The authoritative result is benchmark_gate_failed,
+selected_condition=none, and branch_terminated=true.
+
+## Interpretation and Stop Decision
+
+The configured secondary model is materially faster on this controlled workload,
+but the speedup is not safe enough for production replacement because it loses
+exact text and one additional visual relation under the unchanged production
+prompt and payload.
+
+Both arms had low absolute visual-proxy recall. This indicates that the effective
+production prompt favors concise group-context summaries over exhaustive
+enumeration of every benchmark relation. That limitation does not rescue M1:
+the candidate also regressed relative to M0 and failed per-fixture
+non-inferiority. The preregistered gate remains authoritative and must not be
+rewritten after opening.
+
+Production remains on M0. No model, endpoint, credential, deadline, token,
+payload, fallback, cache, context, participation, language, or send configuration
+changed. Source rollback reverts 057191a; no operational rollback is required.
+
+This M1 candidate is closed. Do not rerun it, drop F1/F3, weaken the text/visual
+floors, or deploy it from the observed latency improvement. Phase 13 background
+suppression also remains blocked with zero live candidates/completions at this
+checkpoint.
