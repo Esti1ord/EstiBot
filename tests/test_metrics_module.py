@@ -600,6 +600,7 @@ def test_metrics_expose_content_safe_local_ocr_and_semantic_continuations():
             "local_limit": 1,
             "result_count": 1,
             "semantic_continuation": True,
+            "semantic_overlapped": True,
             "message_id": "PRIVATE_MESSAGE",
         },
     )
@@ -637,6 +638,7 @@ def test_metrics_expose_content_safe_local_ocr_and_semantic_continuations():
     assert 'qq_hermes_ocr_local_buckets_total{status="high",type="confidence"} 1' in rendered
     assert 'qq_hermes_ocr_local_direct_inclusions_total{inclusion_source="local",status="included"} 1' in rendered
     assert 'qq_hermes_ocr_local_direct_semantic_continuations_total{status="scheduled"} 1' in rendered
+    assert 'qq_hermes_ocr_local_direct_semantic_overlap_total{status="true"} 1' in rendered
     assert 'qq_hermes_ocr_semantic_continuations_total{status="completed"} 1' in rendered
     assert 'qq_hermes_ocr_semantic_continuation_pending_tasks_count{status="completed"} 1' in rendered
     assert 'qq_hermes_ocr_semantic_continuation_duration_seconds_count{status="completed"} 1' in rendered
@@ -663,6 +665,7 @@ def test_metrics_normalize_unapproved_local_ocr_values():
         {
             "status": "private-status",
             "inclusion_source": "private-source",
+            "semantic_overlapped": "yes",
         },
     )
     metrics.observe_runtime_stat(
@@ -674,6 +677,7 @@ def test_metrics_normalize_unapproved_local_ocr_values():
 
     assert 'qq_hermes_ocr_local_events_total{error_type="unknown",route="unknown",status="unknown"} 1' in rendered
     assert 'qq_hermes_ocr_local_direct_inclusions_total{inclusion_source="unknown",status="unknown"} 1' in rendered
+    assert 'qq_hermes_ocr_local_direct_semantic_overlap_total{status="false"} 1' in rendered
     assert 'qq_hermes_ocr_semantic_continuations_total{status="unknown"} 1' in rendered
     assert "private-route" not in rendered
     assert "private-source" not in rendered

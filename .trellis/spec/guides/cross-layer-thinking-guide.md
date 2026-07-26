@@ -93,6 +93,12 @@ After implementation:
       rejection is retained as safety evidence, not misclassified as feature failure
 - [ ] Capacity gates reserve admission before the first await/dispatch; counting
       only workers registered later does not bound concurrent bursts
+- [ ] When independent async stages are intended to overlap, test start ordering
+      with explicit barriers and compare fast-path return time versus total
+      completion time; exact call counts and final outputs do not prove concurrency
+- [ ] A task started before an await has an explicit ownership-transfer point;
+      cancellation/error before transfer must cancel and await it, including
+      inflight-map cleanup
 - [ ] A no-effect Shadow consumes the exact live control inputs/results and has no
       return path into routing; readiness or zero observations never authorizes rollout
 - [ ] Tested with edge cases (null, empty, invalid)

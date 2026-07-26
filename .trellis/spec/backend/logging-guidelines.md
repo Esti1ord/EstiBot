@@ -83,8 +83,9 @@ handles, UUIDs, keys, or identifier values embedded in field names.
   exceptions. Prometheus exports only those fixed labels and bounded histograms;
   Local OCR observations add only fixed status/error, duration, line/result/
   confidence buckets, prewarm boolean, `local|semantic_cache|none` inclusion
-  source, bounded local/result/pending counts, continuation status/age, and update
-  boolean. Background local context observations add only
+  source, bounded local/result/pending counts, continuation status/age/update
+  boolean, and one direct semantic-overlap boolean. Background local context
+  observations add only
   `updated|not_updated|stale|empty|error`, semantic-scheduled boolean, result-size
   bucket, result age, and duration. Semantic/local text, boxes, exact confidence,
   image identity, endpoint,
@@ -187,7 +188,9 @@ Metric contracts:
   content-bearing value are forbidden.
 - Local OCR metrics are `ocr_local_events_total`,
   `ocr_local_duration_seconds`, `ocr_local_buckets_total`,
-  `ocr_local_direct_inclusions_total`, `ocr_semantic_continuations_total`,
+  `ocr_local_direct_inclusions_total`,
+  `ocr_local_direct_semantic_overlap_total`,
+  `ocr_semantic_continuations_total`,
   `ocr_local_context_updates_total`,
   `ocr_local_context_semantic_continuations_total`,
   `ocr_local_context_result_buckets_total`,

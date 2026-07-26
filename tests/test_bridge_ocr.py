@@ -58,6 +58,7 @@ def configure_bridge(bridge):
     bridge.OCR_CONTENT_CACHE_MAX_ENTRIES = 512
     bridge.OCR_LOCAL_ENABLED = False
     bridge.OCR_LOCAL_CONTEXT_ENABLED = False
+    bridge.OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED = False
     bridge.OCR_LOCAL_PREWARM = False
     bridge.OCR_LOCAL_MAX_IMAGES_DIRECT = 1
     bridge.OCR_LOCAL_DET_MAX_SIDE = 1024
@@ -1905,6 +1906,7 @@ def test_local_ocr_enters_direct_prompt_before_slow_semantic_continuation(monkey
     bridge = load_bridge_module()
     configure_bridge(bridge)
     bridge.OCR_LOCAL_ENABLED = True
+    bridge.OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED = True
     bridge.OCR_DIRECT_PROMPT_WAIT_MS = 1200
     prompts = []
     sent = []
@@ -2392,6 +2394,7 @@ def test_semantic_continuation_capacity_is_reserved_before_local_work(monkeypatc
     bridge = load_bridge_module()
     configure_bridge(bridge)
     bridge.OCR_LOCAL_ENABLED = True
+    bridge.OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED = True
     bridge.OCR_MAX_PENDING_SEMANTIC_TASKS = 1
     local_started = asyncio.Event()
     release_local = asyncio.Event()
@@ -2486,6 +2489,7 @@ def test_ocr_scheduler_environment_values_fail_safe_before_runtime_start(monkeyp
     monkeypatch.setenv("OCR_LOCAL_MAX_CONCURRENT_TASKS", "invalid")
     monkeypatch.setenv("OCR_LOCAL_MAX_CONTEXT_TASKS", "invalid")
     monkeypatch.setenv("OCR_LOCAL_CONTEXT_ENABLED", "invalid")
+    monkeypatch.setenv("OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED", "invalid")
     monkeypatch.setenv("OCR_DIRECT_RESERVED_PREPROCESS_SLOTS", "invalid")
     monkeypatch.setenv("OCR_DIRECT_RESERVED_PROVIDER_SLOTS", "invalid")
     monkeypatch.setenv("OCR_CONTEXT_START_DELAY_MS", "999999")
@@ -2538,6 +2542,7 @@ def test_ocr_scheduler_environment_values_fail_safe_before_runtime_start(monkeyp
     assert bridge.OCR_LOCAL_MAX_CONCURRENT_TASKS == 1
     assert bridge.OCR_LOCAL_MAX_CONTEXT_TASKS == 1
     assert bridge.OCR_LOCAL_CONTEXT_ENABLED is False
+    assert bridge.OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED is False
     assert bridge.OCR_DIRECT_RESERVED_PREPROCESS_SLOTS == 1
     assert bridge.OCR_DIRECT_RESERVED_PROVIDER_SLOTS == 1
     assert bridge.OCR_CONTEXT_START_DELAY_MS == 60_000
@@ -2563,6 +2568,236 @@ def test_ocr_scheduler_environment_values_fail_safe_before_runtime_start(monkeyp
     assert bridge.OCR_SEMANTIC_SKIP_SHADOW_MIN_LINES == 1
     assert bridge.OCR_SEMANTIC_SKIP_SHADOW_MIN_CONFIDENCE == 0.8
     assert bridge.OCR_SEMANTIC_SKIP_SHADOW_SIMILARITY == 0.8
+
+
+def test_phase10_disabled_keeps_local_then_semantic_order(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_LOCAL_ENABLED = True
+    bridge.OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED = False
+    local_started = asyncio.Event()
+    release_local = asyncio.Event()
+    semantic_started = asyncio.Event()
+    semantic_calls = []
+
+    async def fake_fetch(ref, **_kwargs):
+        return media_fetch.MediaFetchResult(
+            ref=ref,
+            status="ok",
+            content=b"phase10-control",
+            content_type="image/png",
+        )
+
+    async def fake_local(prepared, **_kwargs):
+        local_started.set()
+        await release_local.wait()
+        return media.MediaRecognition(
+            index=prepared.ref.index,
+            type=prepared.ref.type,
+            status="ok",
+            text="control-local",
+            provider=local_ocr.LOCAL_PROVIDER_NAME,
+        )
+
+    async def fake_semantic(fetched, _provider):
+        semantic_calls.append(fetched.ref.index)
+        semantic_started.set()
+        return media.MediaRecognition(
+            index=fetched.ref.index,
+            type=fetched.ref.type,
+            status="ok",
+            text="control-semantic",
+            provider="mock",
+        )
+
+    monkeypatch.setattr(bridge.media_fetch, "fetch_onebot_image", fake_fetch)
+    monkeypatch.setattr(bridge, "recognize_local_prepared_ocr_image", fake_local)
+    monkeypatch.setattr(bridge, "recognize_image_with_fallback", fake_semantic)
+    monkeypatch.setattr(
+        bridge,
+        "build_ocr_provider",
+        lambda: vision.MockVisionProvider(text="unused"),
+    )
+
+    async def run():
+        task = asyncio.create_task(
+            bridge.recognize_media_for_event(
+                make_image_at_event(message_id=5001),
+                route="direct",
+            )
+        )
+        await asyncio.wait_for(local_started.wait(), timeout=1)
+        await asyncio.sleep(0)
+        assert semantic_started.is_set() is False
+        release_local.set()
+        result = await task
+        semantic = await result["_semantic_task"]
+        return result, semantic
+
+    result, semantic = asyncio.run(run())
+
+    assert result["results"][0].text == "control-local"
+    assert semantic[0].text == "control-semantic"
+    assert semantic_calls == [0]
+
+
+def test_phase10_enabled_starts_semantic_while_local_is_blocked(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_LOCAL_ENABLED = True
+    bridge.OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED = True
+    local_started = asyncio.Event()
+    release_local = asyncio.Event()
+    semantic_started = asyncio.Event()
+    semantic_calls = []
+    stats = []
+
+    async def fake_fetch(ref, **_kwargs):
+        return media_fetch.MediaFetchResult(
+            ref=ref,
+            status="ok",
+            content=b"phase10-treatment",
+            content_type="image/png",
+        )
+
+    async def fake_local(prepared, **_kwargs):
+        local_started.set()
+        await release_local.wait()
+        return media.MediaRecognition(
+            index=prepared.ref.index,
+            type=prepared.ref.type,
+            status="ok",
+            text="treatment-local",
+            provider=local_ocr.LOCAL_PROVIDER_NAME,
+        )
+
+    async def fake_semantic(fetched, _provider):
+        semantic_calls.append(fetched.ref.index)
+        semantic_started.set()
+        return media.MediaRecognition(
+            index=fetched.ref.index,
+            type=fetched.ref.type,
+            status="ok",
+            text="treatment-semantic",
+            provider="mock",
+        )
+
+    monkeypatch.setattr(bridge.media_fetch, "fetch_onebot_image", fake_fetch)
+    monkeypatch.setattr(bridge, "recognize_local_prepared_ocr_image", fake_local)
+    monkeypatch.setattr(bridge, "recognize_image_with_fallback", fake_semantic)
+    monkeypatch.setattr(
+        bridge,
+        "build_ocr_provider",
+        lambda: vision.MockVisionProvider(text="unused"),
+    )
+    monkeypatch.setattr(
+        bridge,
+        "runtime_stat",
+        lambda stat, **fields: stats.append({"stat": stat, **fields}),
+    )
+
+    async def run():
+        task = asyncio.create_task(
+            bridge.recognize_media_for_event(
+                make_image_at_event(message_id=5002),
+                route="direct",
+            )
+        )
+        await asyncio.wait_for(local_started.wait(), timeout=1)
+        await asyncio.wait_for(semantic_started.wait(), timeout=1)
+        assert task.done() is False
+        release_local.set()
+        result = await task
+        semantic = await result["_semantic_task"]
+        return result, semantic
+
+    result, semantic = asyncio.run(run())
+
+    assert result["results"][0].text == "treatment-local"
+    assert semantic[0].text == "treatment-semantic"
+    assert semantic_calls == [0]
+    direct_stat = next(
+        item
+        for item in stats
+        if item["stat"] == "ocr_local_direct_result"
+    )
+    assert direct_stat["semantic_overlapped"] is True
+
+
+def test_phase10_cancellation_cleans_started_semantic_task(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_LOCAL_ENABLED = True
+    bridge.OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED = True
+    local_started = asyncio.Event()
+    semantic_started = asyncio.Event()
+    semantic_cancelled = asyncio.Event()
+
+    async def fake_fetch(ref, **_kwargs):
+        return media_fetch.MediaFetchResult(
+            ref=ref,
+            status="ok",
+            content=b"phase10-cancel",
+            content_type="image/png",
+        )
+
+    async def fake_local(prepared, **_kwargs):
+        local_started.set()
+        await asyncio.Event().wait()
+        return media.MediaRecognition(
+            index=prepared.ref.index,
+            type=prepared.ref.type,
+            status="ok",
+            text="unreachable",
+            provider=local_ocr.LOCAL_PROVIDER_NAME,
+        )
+
+    async def fake_semantic(fetched, _provider):
+        semantic_started.set()
+        try:
+            await asyncio.Event().wait()
+        except asyncio.CancelledError:
+            semantic_cancelled.set()
+            raise
+        return media.MediaRecognition(
+            index=fetched.ref.index,
+            type=fetched.ref.type,
+            status="ok",
+            text="unreachable",
+            provider="mock",
+        )
+
+    monkeypatch.setattr(bridge.media_fetch, "fetch_onebot_image", fake_fetch)
+    monkeypatch.setattr(bridge, "recognize_local_prepared_ocr_image", fake_local)
+    monkeypatch.setattr(bridge, "recognize_image_with_fallback", fake_semantic)
+    monkeypatch.setattr(
+        bridge,
+        "build_ocr_provider",
+        lambda: vision.MockVisionProvider(text="unused"),
+    )
+
+    async def run():
+        task = asyncio.create_task(
+            bridge.recognize_media_for_event(
+                make_image_at_event(message_id=5003),
+                route="direct",
+            )
+        )
+        await asyncio.wait_for(local_started.wait(), timeout=1)
+        await asyncio.wait_for(semantic_started.wait(), timeout=1)
+        task.cancel()
+        cancelled = False
+        try:
+            await task
+        except asyncio.CancelledError:
+            cancelled = True
+        await asyncio.wait_for(semantic_cancelled.wait(), timeout=1)
+        await asyncio.sleep(0)
+        return cancelled
+
+    assert asyncio.run(run()) is True
+    assert bridge._ocr_inflight == {}
+    assert bridge._ocr_content_inflight == {}
 
 
 def test_phase9_background_local_updates_before_semantic_and_replaces(monkeypatch):

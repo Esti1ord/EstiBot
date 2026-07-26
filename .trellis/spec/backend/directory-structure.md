@@ -147,8 +147,9 @@ versioned previous tracked artifact/config contract.
   admission, queue/result age, the background-local admission cap, and content-safe
   stage observation. `runtime.py` owns lazy configuration wiring, bounded
   reference/content caches, lane-aware inflight maps, atomic semantic-continuation
-  reservations/task caps, first-background-image local/semantic ordering, and
-  base-derived deduplicated context mutation; provider transport remains in
+  reservations/task caps, direct pre-local semantic task ownership/cleanup,
+  first-background-image local/semantic ordering, and base-derived deduplicated
+  context mutation; provider transport remains in
   `vision.py` / `openai_compat.py`.
 - Search configuration has exactly `primary`, `assist`, and `fallback` role
   storage. There is no duplicate role alias or runtime engine selector.

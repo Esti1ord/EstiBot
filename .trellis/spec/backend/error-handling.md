@@ -1175,7 +1175,8 @@ Environment keys are `OCR_LOCAL_ENABLED`, `OCR_LOCAL_PREWARM`,
 `OCR_LOCAL_MAX_CONCURRENT_TASKS`, `OCR_LOCAL_MAX_IMAGES_DIRECT`,
 `OCR_LOCAL_DET_MAX_SIDE`, `OCR_LOCAL_USE_ANGLE_CLS`,
 `OCR_LOCAL_MIN_CONFIDENCE`, `OCR_LOCAL_MAX_LINES`,
-`OCR_LOCAL_MAX_RESULT_CHARS`, and `OCR_MAX_PENDING_SEMANTIC_TASKS`.
+`OCR_LOCAL_MAX_RESULT_CHARS`, `OCR_MAX_PENDING_SEMANTIC_TASKS`, and
+`OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED` (default `false`).
 
 #### 3. Contracts
 
@@ -1195,6 +1196,13 @@ Environment keys are `OCR_LOCAL_ENABLED`, `OCR_LOCAL_PREWARM`,
   semantic path runs exactly once or joins the existing content single-flight; a
   later successful result may replace local-only recent context but never changes
   an already-sent reply.
+- When `ocr_direct_semantic_overlap_active()` is true, each local-eligible
+  prepared image creates its exact semantic task before the local await. The task
+  is transferred unchanged to the aggregate continuation. Disabled mode retains
+  the prior local-then-semantic order.
+- Until ownership transfers, the direct progressive owner must cancel and await
+  every started semantic task on cancellation/error and close any unstarted
+  semantic coroutine. Orphan tasks and inflight entries are forbidden.
 - Semantic continuation capacity is reserved synchronously before the first local
   await. The reservation is released when no continuation exists or the result task
   finishes, or transferred atomically to the registered context-update worker.
@@ -1213,6 +1221,9 @@ Environment keys are `OCR_LOCAL_ENABLED`, `OCR_LOCAL_PREWARM`,
 | Result shape/confidence is malformed | Fixed `invalid_result`; no partial unsafe text |
 | No accepted lines | Fixed `no_text`/empty result; direct fallback preserved |
 | Local admission is stale | Fixed `stale_context_queue`; semantic path remains once |
+| Overlap disabled | Local completes before semantic task creation |
+| Overlap enabled, local blocked | Semantic task starts while local remains pending |
+| Direct operation cancelled during local | Started semantic tasks are cancelled/awaited; no inflight leak |
 | Semantic capacity is full | `capacity_fallback`; use Phase-3 direct semantic path |
 | Two direct tasks race while limit is one | Exactly one reservation; second cannot enter progressive local path |
 | Same content overlaps fallback and continuation | Content single-flight may choose either owner; provider dispatch remains once |
@@ -1220,8 +1231,8 @@ Environment keys are `OCR_LOCAL_ENABLED`, `OCR_LOCAL_PREWARM`,
 
 #### 5. Good / Base / Bad Cases
 
-- Good: prewarmed local text returns inside 1200 ms and semantic context arrives
-  later through one provider dispatch.
+- Good: prewarmed local text returns inside 1200 ms while the same semantic
+  provider task is already running and later updates context.
 - Good: a capacity fallback becomes content single-flight owner and the earlier
   continuation joins it without duplicate provider traffic.
 - Base: dependency is absent; service starts and Phase-3 semantic behavior remains.
@@ -1238,7 +1249,8 @@ Environment keys are `OCR_LOCAL_ENABLED`, `OCR_LOCAL_PREWARM`,
 - `tests/test_ocr_scheduler_module.py` covers independent local admission.
 - `tests/test_bridge_ocr.py` covers prompt inclusion, semantic-unavailable behavior,
   empty fallback, exactly-once semantic continuation/context update, first-image
-  policy, invalid env values, capacity reservation races, and content single-flight.
+  policy, disabled/enabled overlap ordering, cancellation cleanup, invalid env
+  values, capacity reservation races, and content single-flight.
 - `tests/test_runtime_stats_module.py`, `tests/test_metrics_module.py`, and
   `tests/test_admin_routes.py` inject private sentinels and assert only fixed
   aggregate local/continuation state survives.
@@ -1259,8 +1271,17 @@ Correct:
 reservation = reserve_ocr_semantic_continuation()
 if reservation is None:
     return await phase3_direct_semantic_path(refs)
-local = await run_local(prepared)
-semantic = asyncio.create_task(run_semantic(prepared))
+semantic = (
+    asyncio.create_task(run_semantic(prepared))
+    if overlap_enabled
+    else None
+)
+try:
+    local = await run_local(prepared)
+except BaseException:
+    cancel_and_await(semantic)
+    raise
+semantic = semantic or asyncio.create_task(run_semantic(prepared))
 transfer_or_release(reservation, semantic)
 ```
 

@@ -590,6 +590,7 @@ def test_local_ocr_stats_are_fixed_bounded_and_content_free():
             "local_limit": 10**9,
             "result_count": -1,
             "semantic_continuation": True,
+            "semantic_overlapped": True,
             "message_id": "PRIVATE_MESSAGE",
         },
     )
@@ -629,6 +630,7 @@ def test_local_ocr_stats_are_fixed_bounded_and_content_free():
         "local_limit": 10_000,
         "result_count": 0,
         "semantic_continuation": True,
+        "semantic_overlapped": True,
     }
     assert continuation == {
         "type": "runtime_stat",
@@ -667,6 +669,7 @@ def test_local_ocr_stats_normalize_unapproved_enums_and_booleans():
             "status": "private-status",
             "inclusion_source": "private-source",
             "semantic_continuation": "yes",
+            "semantic_overlapped": "yes",
         },
     )
 
@@ -680,6 +683,7 @@ def test_local_ocr_stats_normalize_unapproved_enums_and_booleans():
     assert direct["status"] == "unknown"
     assert direct["inclusion_source"] == "unknown"
     assert direct["semantic_continuation"] is False
+    assert direct["semantic_overlapped"] is False
 
 
 def test_semantic_skip_shadow_stats_are_fixed_bounded_and_content_free():

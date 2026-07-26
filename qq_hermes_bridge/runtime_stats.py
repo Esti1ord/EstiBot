@@ -187,7 +187,7 @@ OCR_LOCAL_ENUMS = {
 }
 OCR_LOCAL_DIRECT_SAFE_FIELDS = frozenset({
     "status", "inclusion_source", "local_limit", "result_count",
-    "semantic_continuation",
+    "semantic_continuation", "semantic_overlapped",
 })
 OCR_LOCAL_DIRECT_ENUMS = {
     "status": frozenset({"included", "empty", "unknown"}),
@@ -620,7 +620,7 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
             if clean_key in {"local_limit", "result_count"}:
                 safe[clean_key] = _bounded_ocr_scheduler_numeric(clean_key, value)
                 continue
-            if clean_key == "semantic_continuation":
+            if clean_key in {"semantic_continuation", "semantic_overlapped"}:
                 safe[clean_key] = value if type(value) is bool else False
                 continue
         if stat == "ocr_local_context_update":

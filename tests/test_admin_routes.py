@@ -1433,6 +1433,7 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     bridge.OCR_CONTENT_CACHE_MAX_ENTRIES = 256
     bridge.OCR_LOCAL_ENABLED = True
     bridge.OCR_LOCAL_CONTEXT_ENABLED = True
+    bridge.OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED = True
     bridge.OCR_INCLUDE_IN_CONTEXT = True
     bridge.OCR_TRIGGER_MODE = "direct_and_context"
     bridge.OCR_LOCAL_MAX_IMAGES_DIRECT = 1
@@ -1499,6 +1500,8 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     assert status["local_enabled"] is True
     assert status["local_context_enabled"] is True
     assert status["local_context_active"] is True
+    assert status["direct_semantic_overlap_enabled"] is True
+    assert status["direct_semantic_overlap_active"] is True
     assert status["local_dependency_available"] is True
     assert status["local_initialized"] is True
     assert status["local_prewarmed"] is True

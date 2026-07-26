@@ -867,6 +867,16 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
                 else "none"
             ),
         )
+        _registry.counter(
+            "ocr_local_direct_semantic_overlap_total",
+            "Whether direct semantic work started before local OCR completed.",
+            1,
+            status=(
+                "true"
+                if safe_fields.get("semantic_overlapped") is True
+                else "false"
+            ),
+        )
         return
 
     if stat_name == "ocr_local_context_update":

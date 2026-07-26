@@ -258,6 +258,9 @@ OCR_LOCAL_ENABLED = config_utils.parse_bool(os.getenv("OCR_LOCAL_ENABLED", "true
 OCR_LOCAL_CONTEXT_ENABLED = config_utils.parse_bool(
     os.getenv("OCR_LOCAL_CONTEXT_ENABLED", "false")
 )
+OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED = config_utils.parse_bool(
+    os.getenv("OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED", "false")
+)
 OCR_LOCAL_PREWARM = config_utils.parse_bool(os.getenv("OCR_LOCAL_PREWARM", "true"))
 OCR_LOCAL_MAX_IMAGES_DIRECT = _ocr_env_int(
     "OCR_LOCAL_MAX_IMAGES_DIRECT",
@@ -1411,6 +1414,14 @@ def ocr_local_context_active() -> bool:
         and OCR_LOCAL_CONTEXT_ENABLED
         and OCR_INCLUDE_IN_CONTEXT
         and ocr_enabled_for_route("context")
+    )
+
+
+def ocr_direct_semantic_overlap_active() -> bool:
+    return bool(
+        OCR_LOCAL_ENABLED
+        and OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED
+        and ocr_enabled_for_route("direct")
     )
 
 
@@ -5985,6 +5996,7 @@ async def recognize_direct_media_progressive(
     direct_results: list[media.MediaRecognition] = []
     semantic_seed: list[media.MediaRecognition] = []
     semantic_operations: list[Any] = []
+    owned_semantic_tasks: list[asyncio.Task] = []
     inclusion_source = "none"
     local_signal: local_ocr.LocalOCRResult | None = None
     local_limit = min(
@@ -5992,121 +6004,159 @@ async def recognize_direct_media_progressive(
         max(1, OCR_LOCAL_MAX_IMAGES_DIRECT),
     )
     semantic_available = semantic_ocr_available(provider)
+    overlap_enabled = ocr_direct_semantic_overlap_active()
+    semantic_overlapped = False
 
-    for position, ref in enumerate(refs):
-        if position >= local_limit:
-            if semantic_available:
-                semantic_operations.append(
-                    fetch_and_recognize_one_media_cached(
-                        ref,
-                        provider,
-                        route="direct",
-                        scheduled_at=scheduled_at,
+    try:
+        for position, ref in enumerate(refs):
+            if position >= local_limit:
+                if semantic_available:
+                    semantic_operations.append(
+                        fetch_and_recognize_one_media_cached(
+                            ref,
+                            provider,
+                            route="direct",
+                            scheduled_at=scheduled_at,
+                        )
                     )
-                )
-            continue
+                continue
 
-        policy_key = ocr_recognition_policy_key(provider)
-        reference_cached = cached_ocr_reference_result(
-            ref,
-            policy_key=policy_key,
-            route="direct",
-        )
-        if reference_cached is not None:
-            if reference_cached.status == "ok":
-                direct_results.append(reference_cached)
-                semantic_seed.append(reference_cached)
-                if inclusion_source == "none":
-                    inclusion_source = "semantic_cache"
-            continue
-
-        prepared, existing, effective_policy_key = (
-            await fetch_and_prepare_ocr_media(
+            policy_key = ocr_recognition_policy_key(provider)
+            reference_cached = cached_ocr_reference_result(
                 ref,
-                provider,
-                route="direct",
-                scheduled_at=scheduled_at,
                 policy_key=policy_key,
-            )
-        )
-        if existing is not None:
-            store_ocr_reference_result(
-                ref,
-                existing,
-                policy_key=effective_policy_key,
                 route="direct",
             )
-            if existing.status == "ok":
-                direct_results.append(existing)
-                semantic_seed.append(existing)
-                if inclusion_source == "none":
-                    inclusion_source = "semantic_cache"
-            continue
-        if prepared is None:
-            continue
+            if reference_cached is not None:
+                if reference_cached.status == "ok":
+                    direct_results.append(reference_cached)
+                    semantic_seed.append(reference_cached)
+                    if inclusion_source == "none":
+                        inclusion_source = "semantic_cache"
+                continue
 
-        def capture_local_signal(value: local_ocr.LocalOCRResult) -> None:
-            nonlocal local_signal
-            if local_signal is None and type(value) is local_ocr.LocalOCRResult:
-                local_signal = value
-
-        local_result = await recognize_local_prepared_ocr_image(
-            prepared,
-            route="direct",
-            scheduled_at=scheduled_at,
-            result_observer=capture_local_signal,
-        )
-        if local_result.status == "ok":
-            direct_results.append(local_result)
-            if inclusion_source == "none":
-                inclusion_source = "local"
-        if semantic_available:
-            semantic_operations.append(
-                recognize_prepared_ocr_image_cached_reference(
-                    prepared,
+            prepared, existing, effective_policy_key = (
+                await fetch_and_prepare_ocr_media(
+                    ref,
                     provider,
                     route="direct",
                     scheduled_at=scheduled_at,
-                    policy_key=effective_policy_key,
+                    policy_key=policy_key,
                 )
             )
+            if existing is not None:
+                store_ocr_reference_result(
+                    ref,
+                    existing,
+                    policy_key=effective_policy_key,
+                    route="direct",
+                )
+                if existing.status == "ok":
+                    direct_results.append(existing)
+                    semantic_seed.append(existing)
+                    if inclusion_source == "none":
+                        inclusion_source = "semantic_cache"
+                continue
+            if prepared is None:
+                continue
 
-    semantic_task = None
-    if semantic_operations:
-        semantic_task = asyncio.create_task(
-            _collect_progressive_semantic_results(
-                semantic_seed,
-                semantic_operations,
+            semantic_operation: Any = None
+            if semantic_available and overlap_enabled:
+                semantic_operation = asyncio.create_task(
+                    recognize_prepared_ocr_image_cached_reference(
+                        prepared,
+                        provider,
+                        route="direct",
+                        scheduled_at=scheduled_at,
+                        policy_key=effective_policy_key,
+                    )
+                )
+                semantic_operations.append(semantic_operation)
+                owned_semantic_tasks.append(semantic_operation)
+                semantic_overlapped = True
+
+            def capture_local_signal(value: local_ocr.LocalOCRResult) -> None:
+                nonlocal local_signal
+                if local_signal is None and type(value) is local_ocr.LocalOCRResult:
+                    local_signal = value
+
+            local_result = await recognize_local_prepared_ocr_image(
+                prepared,
+                route="direct",
+                scheduled_at=scheduled_at,
+                result_observer=capture_local_signal,
             )
-        )
+            if local_result.status == "ok":
+                direct_results.append(local_result)
+                if inclusion_source == "none":
+                    inclusion_source = "local"
+            if semantic_available and semantic_operation is None:
+                semantic_operations.append(
+                    recognize_prepared_ocr_image_cached_reference(
+                        prepared,
+                        provider,
+                        route="direct",
+                        scheduled_at=scheduled_at,
+                        policy_key=effective_policy_key,
+                    )
+                )
 
-    shadow_candidate = observe_ocr_semantic_skip_candidate(
-        request_text=request_text,
-        local_signal=local_signal,
-        image_count=len(refs),
-        inclusion_source=inclusion_source,
-    )
-    media_context = media.format_media_context(
-        direct_results,
-        max_chars=OCR_MAX_RESULT_CHARS,
-        include_failures=False,
-    )
-    emit_perf_stat(
-        "ocr_local_direct_result",
-        status="included" if direct_results else "empty",
-        inclusion_source=inclusion_source,
-        local_limit=local_limit,
-        result_count=len(direct_results),
-        semantic_continuation=semantic_task is not None,
-    )
-    return {
-        "refs": refs,
-        "results": direct_results,
-        "media_context": media_context,
-        "inclusion_source": inclusion_source,
-        "_semantic_task": semantic_task,
-        "_semantic_skip_candidate": shadow_candidate,
-    }
+        semantic_task = None
+        if semantic_operations:
+            operations = semantic_operations
+            semantic_operations = []
+            semantic_task = asyncio.create_task(
+                _collect_progressive_semantic_results(
+                    semantic_seed,
+                    operations,
+                )
+            )
+            owned_semantic_tasks.append(semantic_task)
+
+        shadow_candidate = observe_ocr_semantic_skip_candidate(
+            request_text=request_text,
+            local_signal=local_signal,
+            image_count=len(refs),
+            inclusion_source=inclusion_source,
+        )
+        media_context = media.format_media_context(
+            direct_results,
+            max_chars=OCR_MAX_RESULT_CHARS,
+            include_failures=False,
+        )
+        emit_perf_stat(
+            "ocr_local_direct_result",
+            status="included" if direct_results else "empty",
+            inclusion_source=inclusion_source,
+            local_limit=local_limit,
+            result_count=len(direct_results),
+            semantic_continuation=semantic_task is not None,
+            semantic_overlapped=semantic_overlapped,
+        )
+        result = {
+            "refs": refs,
+            "results": direct_results,
+            "media_context": media_context,
+            "inclusion_source": inclusion_source,
+            "_semantic_task": semantic_task,
+            "_semantic_skip_candidate": shadow_candidate,
+        }
+        owned_semantic_tasks.clear()
+        return result
+    except BaseException:
+        for operation in semantic_operations:
+            if isinstance(operation, asyncio.Task):
+                if not operation.done():
+                    operation.cancel()
+            elif asyncio.iscoroutine(operation):
+                operation.close()
+        unique_tasks = tuple(dict.fromkeys(owned_semantic_tasks))
+        for task in unique_tasks:
+            if not task.done():
+                task.cancel()
+        if unique_tasks:
+            await asyncio.gather(*unique_tasks, return_exceptions=True)
+        raise
 
 
 def ocr_semantic_pending_count() -> int:
@@ -9647,6 +9697,8 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
                 "local_enabled": OCR_LOCAL_ENABLED,
                 "local_context_enabled": OCR_LOCAL_CONTEXT_ENABLED,
                 "local_context_active": ocr_local_context_active(),
+                "direct_semantic_overlap_enabled": OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED,
+                "direct_semantic_overlap_active": ocr_direct_semantic_overlap_active(),
                 "local_dependency_available": bool(local_status.get("available")),
                 "local_initialized": bool(local_status.get("initialized")),
                 "local_prewarmed": bool(local_status.get("prewarmed")),
