@@ -327,7 +327,11 @@ required byte-identical safe pass-through rather than universal canonicalization
 
 ## Commit / Rollback Point
 
-Pending implementation commit.
+Implementation commit: `d6bdbc35499da2b8e7a5d60f07dcffee78a749f3`.
+
+Operational rollback keeps the commit deployed and sets both Phase-3 switches
+false. Source rollback reverts that exact implementation commit while retaining
+the Phase-1 deadline and Phase-2 scheduler commits.
 
 ## Next-Phase Gate
 
