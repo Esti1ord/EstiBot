@@ -142,6 +142,17 @@ participation controller or final reply style in the same experiment.
   remain perfect, forbidden claims stay zero, payload median drops at least 50%,
   and paired provider latency median drops at least 10%.
 
+### Phase 8: disjoint semantic payload non-inferiority confirmation
+
+- Run exactly one confirmatory D0 8 MP / 4 MiB versus D1 4 MP / 2 MiB experiment
+  on six new fixtures, including Chinese small text and screenshot/table/layout
+  families that do not reuse Phase-7 seeds or expected content.
+- Require aggregate absolute floors, control-relative quality, per-fixture
+  non-inferiority, zero forbidden claims, at least 50% payload reduction, and at
+  least 10% paired median latency reduction.
+- A failure terminates this payload-size branch. A pass authorizes only a
+  separate semantic-only runtime phase; production remains unchanged here.
+
 ### Later phases
 
 - After the Phase-5 live gate, decide whether eligible requests may actually skip
@@ -237,6 +248,15 @@ participation controller or final reply style in the same experiment.
       gate, so production implementation remains unauthorized.
 - [x] Production semantic payload and dispatch remain unchanged in this phase.
 
+### Phase 8 gate
+
+- [x] Six Phase-7-disjoint invented fixtures and D0/D1 payloads are reproducible.
+- [x] Default confirmation mode performs zero network/model/OneBot/QQ calls.
+- [x] Live output exposes only fixed aggregate/per-fixture count fields.
+- [x] The one frozen live confirmation evaluated every conjunctive gate and failed
+      on D0 call success plus D1 per-fixture visual non-inferiority.
+- [x] Production D0 remains unchanged; the payload-size branch is terminated.
+
 ### Architecture gates for later phases
 
 - [x] Anonymous metrics expose fetch, preprocess, queue, local OCR, provider,
@@ -324,6 +344,12 @@ independent metrics, tests, rollback, and an explicit gate.
   model, prompt, deadline, dispatch count, cache behavior, context, participation,
   reply language, or send behavior.
 
+## Out of Scope for Phase 8
+
+- Reusing or rescoring Phase-7 fixture outputs, retesting C2, changing production
+  payloads, shared local-OCR input, provider/prompt/deadline/dispatch/cache,
+  context, participation, language, or send behavior.
+
 ## Out of Scope for Phase 4
 
 - Suppressing semantic VLM calls based on local OCR output.
@@ -390,8 +416,11 @@ independent metrics, tests, rollback, and an explicit gate.
   records the production fetch-failure baseline, disproved file-ID hypothesis,
   bounded 16 MiB input experiment, unchanged downstream limits, and rollback.
 - [`research/phase-07-semantic-payload-size-ablation.md`](research/phase-07-semantic-payload-size-ablation.md)
-  preregisters the invented-only C0/C1/C2 semantic payload benchmark, fixed
-  quality proxies, privacy boundary, advancement gate, and rollback.
+  records the retained C0/C1/C2 negative gate, payload/latency effects, absolute
+  visual-quality failure, and prohibition on production rollout.
+- [`research/phase-08-disjoint-semantic-payload-confirmation.md`](research/phase-08-disjoint-semantic-payload-confirmation.md)
+  preregisters the one disjoint D0/D1 Chinese/text/layout confirmation,
+  control-relative non-inferiority gate, stop rule, privacy, and rollback.
 
 ## Technical Notes
 
