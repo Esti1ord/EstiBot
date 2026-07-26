@@ -3844,6 +3844,12 @@ def test_phase16_observer_failure_is_fail_open(monkeypatch):
     _enable_background_semantic_skip_shadow(bridge)
     bridge.OCR_BACKGROUND_CONFIDENCE_SHADOW_ENABLED = True
     semantic_calls = []
+    stats = []
+    monkeypatch.setattr(
+        bridge,
+        "emit_perf_stat",
+        lambda stat, **fields: stats.append({"stat": stat, **fields}),
+    )
 
     class FailingConfidenceShadow:
         config = type("Config", (), {"active": True})()
@@ -3908,7 +3914,92 @@ def test_phase16_observer_failure_is_fail_open(monkeypatch):
     assert result["results"][0].text == "semantic survives phase16 failure"
     summary = bridge.ocr_background_confidence_shadow_summary()
     assert summary["errors"] == 1
-    assert "PRIVATE" not in repr(summary)
+    error_stats = [
+        item
+        for item in stats
+        if item["stat"] == "ocr_background_confidence_shadow"
+        and item.get("status") == "error"
+    ]
+    assert len(error_stats) == 1
+    assert error_stats[0]["error_stage"] == "candidate_owner"
+    assert error_stats[0]["eligibility_pair"] == "unknown"
+    assert "PRIVATE" not in repr((summary, error_stats))
+
+
+def test_phase17_completion_owner_failure_emits_persistent_fixed_error(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_TRIGGER_MODE = "direct_and_context"
+    bridge.OCR_LOCAL_ENABLED = True
+    bridge.OCR_LOCAL_CONTEXT_ENABLED = True
+    _enable_background_confidence_shadow(bridge)
+    candidate = bridge.OCR_BACKGROUND_CONFIDENCE_SHADOW.candidate(
+        local_text="PRIVATE MEDIUM LOCAL TEXT " * 3,
+        local_line_count=3,
+        local_confidence=0.70,
+        image_count=1,
+        inclusion_source="local",
+    )
+    assert candidate is not None
+    stats = []
+
+    class FailingCompletionShadow:
+        config = type("Config", (), {"active": True})()
+
+        def __init__(self):
+            self.errors = 0
+
+        def complete(self, *_args, **_kwargs):
+            raise RuntimeError("PRIVATE COMPLETION")
+
+        def record_error(self):
+            self.errors += 1
+
+        def error_count(self):
+            return self.errors
+
+    failing = FailingCompletionShadow()
+    bridge.OCR_BACKGROUND_CONFIDENCE_SHADOW = failing
+    monkeypatch.setattr(
+        bridge,
+        "emit_perf_stat",
+        lambda stat, **fields: stats.append({"stat": stat, **fields}),
+    )
+
+    bridge.complete_ocr_background_confidence_shadow(
+        candidate,
+        semantic_status="ok",
+        results=[
+            media.MediaRecognition(
+                index=0,
+                type="image",
+                status="ok",
+                text="PRIVATE SEMANTIC CONTROL",
+                provider="mock",
+            )
+        ],
+        duration_ms=4200,
+    )
+
+    assert failing.errors == 1
+    assert stats == [
+        {
+            "stat": "ocr_background_confidence_shadow",
+            "status": "error",
+            "eligibility_pair": "treatment_only",
+            "control_reason": "local_low_confidence",
+            "treatment_reason": "eligible",
+            "local_char_bucket": "41-120",
+            "local_line_bucket": "2-4",
+            "local_confidence_bucket": "medium",
+            "semantic_status": "error",
+            "comparison": "semantic_error",
+            "description_present": False,
+            "duration_ms": 4200,
+            "error_stage": "completion_owner",
+        }
+    ]
+    assert "PRIVATE" not in repr(stats)
 
 
 def test_phase16_stat_failure_is_bounded_and_cannot_escape_completion(monkeypatch):

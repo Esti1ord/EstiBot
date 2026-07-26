@@ -453,6 +453,18 @@ OCR_PERSIST_TEXT_IN_CONTEXT=false
 
 `OCR_BACKGROUND_CONFIDENCE_SHADOW_ENABLED` 是默认关闭的 Phase 16 paired Shadow。它只在 Phase 13 精确保持 40 字、2 行、0.80 confidence 和 0.80 similarity 控制且 background local 路径 active 时生效；C1 唯一把 confidence 降到 0.60。两臂复用同一 local/semantic 结果，记录 `both_keep|treatment_only|both_eligible|control_only` 及 treatment-only agreement，不改变 semantic exactly-once、local→semantic 上下文替换或发送。回滚只需恢复为 false；达到 100 个 treatment-only semantic-success 样本、7 天和 Wilson 门禁前不得真实省略调用。
 
+Phase 17 提供只读的跨重启门禁审计。运行时 owner 错误只新增固定
+`candidate_owner|completion_owner` 证据和独立 error metric，不改变 OCR 结果；离线工具
+流式读取已有的 content-safe runtime-stat JSONL，计算 100 样本、7 天、Wilson 下界、
+control-only、错误和匿名 candidate/completion 配对门禁。输出不含日志路径、精确时间、
+逐事件记录或聊天/OCR/语义内容。退出码 0/1/2 分别表示全部通过、有效但证据不足或门禁
+失败、输入/评估错误。即使返回通过，也只能授权另一个独立的 dispatch 实验：
+
+~~~bash
+./venv/bin/python -m qq_hermes_bridge.ocr_background_confidence_gate \
+  logs/runtime_stats.jsonl
+~~~
+
 Phase 14 的 model-only benchmark 默认离线运行，生成六个 invented 图片并验证固定 payload、fixture 和 24-call schedule，外部调用数全部为零：
 
 ~~~bash

@@ -20,7 +20,7 @@ qq_hermes_bridge/runtime.py
         +-- direct/proactive policy --> conversation_state.py / proactive.py
         +-- offline participation ----> participation.py / participation_eval.py / participation_*_study.py
         +-- media/OCR --------------> media.py / media_fetch.py / vision.py / image_preprocess.py / local_ocr.py / ocr_dispatch_shadow.py / ocr_background_confidence_shadow.py / ocr_scheduler.py
-        +-- offline OCR research ----> ocr_payload_*.py / ocr_output_budget_benchmark.py / ocr_model_benchmark.py / ocr_prompt_benchmark.py
+        +-- offline OCR research ----> ocr_payload_*.py / ocr_output_budget_benchmark.py / ocr_model_benchmark.py / ocr_prompt_benchmark.py / ocr_background_confidence_gate.py
         +-- search -------------------> search/runtime.py
         +-- prompt rollout -----------> prompt_rollout*.py
         +-- prompt compilation -------> prompt_envelope.py / prompt_service.py
@@ -59,6 +59,8 @@ group event
               optional independent background redundancy Shadow
               optional paired 0.80/0.60 confidence-expansion Shadow
               fixed separate aggregates only; semantic task/result stays control
+              persistent sanitized stats -> offline cross-restart gate evaluator
+              aggregate sample/span/Wilson/error/pairing evidence only
          -> only an on-time/relevant result may update context
   -> per-group direct queue / coalescing
   -> OCR wait if the route explicitly allows it
