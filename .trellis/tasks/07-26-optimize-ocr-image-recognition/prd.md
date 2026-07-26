@@ -405,15 +405,15 @@ participation controller or final reply style in the same experiment.
 
 ### Phase 15 gate
 
-- [ ] P0 hash/length, P1 bounds, primary provider, token behavior, prompt-only
+- [x] P0 hash/length, P1 bounds, primary provider, token behavior, prompt-only
       isolation and production payload control pass with zero requests.
-- [ ] Six prior-phase-disjoint fixtures and the 24-call alternating schedule are
+- [x] Six prior-phase-disjoint fixtures and the 24-call alternating schedule are
       deterministic; default execution makes zero external calls.
-- [ ] Text, visual-improvement, per-fixture, forbidden, sentinel, output-length,
+- [x] Text, visual-improvement, per-fixture, forbidden, sentinel, output-length,
       latency, privacy and service-health gates are conjunctive.
-- [ ] The one live run executes from committed source and records selected P1 or
+- [x] The one live run executes from committed source and records selected P1 or
       selected none without production prompt mutation.
-- [ ] A pass authorizes only a separate rollout; a failure closes P1.
+- [x] A pass authorizes only a separate rollout; a failure closes P1.
 
 ### Architecture gates for later phases
 
