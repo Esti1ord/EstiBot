@@ -262,8 +262,11 @@ work, not infer admission from workers registered later.
 
 ## Commit / Rollback Point
 
-Pending implementation commit. Rollback remains `OCR_LOCAL_ENABLED=false`, which
-restores the committed Phase-3 path without changing semantic provider policy.
+Implementation commit: `edb56195b47d29e76abbac4d7e58c1c23430c9be`.
+
+Operational rollback is `OCR_LOCAL_ENABLED=false`, which restores the committed
+Phase-3 path without changing semantic provider policy. Code rollback may revert
+that implementation commit while retaining the Phase-1 through Phase-3 commits.
 
 ## Next-Phase Gate
 
