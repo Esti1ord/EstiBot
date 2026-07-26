@@ -164,6 +164,17 @@ participation controller or final reply style in the same experiment.
 - Preserve semantic dispatch count, payload, provider/model/fallback, direct
   prompt behavior, participation, reply language, and sends.
 
+### Phase 10: direct local/semantic overlap
+
+- Add a default-off `OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED` treatment.
+- For local-eligible prepared direct images, create the unchanged semantic task
+  before awaiting local OCR, then transfer that exact task to the existing
+  continuation worker.
+- Preserve local prompt inclusion, direct wait, provider count, payload,
+  model/fallback/cache/single-flight, context replacement, and sends.
+- Cancel and await newly owned semantic tasks if the direct operation exits
+  before ownership transfer.
+
 ### Later phases
 
 - After the Phase-5 live gate, decide whether eligible requests may actually skip
@@ -281,6 +292,15 @@ participation controller or final reply style in the same experiment.
 - [x] Background local admission, privacy-safe stats/metrics/admin, no-OneBot
       smoke, deployment health, and rollback checks pass.
 
+### Phase 10 gate
+
+- [ ] Disabled mode retains local-then-semantic ordering.
+- [ ] Enabled mode starts semantic work while local OCR is still blocked.
+- [ ] Local prompt inclusion and semantic exactly-once behavior remain unchanged.
+- [ ] Cancellation cleans all pre-local semantic tasks without inflight leaks.
+- [ ] Content-safe overlap metrics/admin, no-OneBot smoke, regression, deployment,
+      health, and rollback checks pass.
+
 ### Architecture gates for later phases
 
 - [x] Anonymous metrics expose fetch, preprocess, queue, local OCR, provider,
@@ -381,6 +401,13 @@ independent metrics, tests, rollback, and an explicit gate.
   participation, reply language, visible send changes, persistence of OCR text,
   file-ID expansion, tiling, or a local vision-language model.
 
+## Out of Scope for Phase 10
+
+- Provider concurrency changes, semantic suppression, payload/preprocess changes,
+  prompt/direct-wait/local-engine tuning, background OCR changes, fallback/cache/
+  single-flight changes, participation, reply language, sends, persistence,
+  file-ID expansion, tiling, or a local vision-language model.
+
 ## Out of Scope for Phase 4
 
 - Suppressing semantic VLM calls based on local OCR output.
@@ -455,6 +482,9 @@ independent metrics, tests, rollback, and an explicit gate.
 - [`research/phase-09-progressive-context-local-ocr.md`](research/phase-09-progressive-context-local-ocr.md)
   freezes the first-image background local signal, early/final replacement order,
   independent admission, privacy boundary, rollback, and deployment gate.
+- [`research/phase-10-direct-local-semantic-overlap.md`](research/phase-10-direct-local-semantic-overlap.md)
+  freezes direct semantic task creation before the local await, cancellation
+  ownership, content-safe overlap evidence, rollback, and deployment gate.
 
 ## Technical Notes
 
