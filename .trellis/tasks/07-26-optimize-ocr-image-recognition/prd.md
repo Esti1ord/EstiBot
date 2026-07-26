@@ -193,4 +193,3 @@ independent metrics, tests, rollback, and an explicit gate.
   `tests/test_media_fetch_module.py`.
 - The total-deadline implementation in `qq_hermes_bridge/model_client.py` is the
   nearest validated project pattern.
-

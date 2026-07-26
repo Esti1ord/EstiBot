@@ -177,8 +177,8 @@ old assumption to survive after the text fix.
 
 ## Commit / Rollback Point
 
-Pending. Record the exact work commit after the implementation commit is
-created.
+Work commit: `a44cc5eb40d9e9d8091e1beb590b3dae53198597`. This is the Phase 1 code/spec/test rollback point.
+The deployment-only `.env` timeout change is intentionally not tracked by Git.
 
 ## Next-Phase Gate
 

@@ -238,12 +238,12 @@ git diff --check
 
 ## Commit / Rollback Point
 
-This planning phase has no implementation commit yet. Record the exact Phase 1
-commit here after the bounded-provider experiment is implemented and verified.
+Phase 1 bounded-provider work commit: `a44cc5eb40d9e9d8091e1beb590b3dae53198597`. Revert this commit to
+restore the prior provider transport/fallback behavior, then restore the prior
+deployment-only timeout value if an operational rollback is required.
 
 ## Follow-up Gate
 
 Begin Phase 1 implementation only after the PRD preserves the single-variable
 scope: transport deadline and failure-domain-aware timeout fallback, with no
 prompt, language, participation, preprocessing, or local-OCR changes.
-
