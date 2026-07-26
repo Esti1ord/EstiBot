@@ -118,6 +118,19 @@ participation controller or final reply style in the same experiment.
   independently rollbackable.
 - Require a later explicit gate before actual semantic suppression.
 
+### Phase 6: bounded compressed-input acceptance expansion
+
+- Increase only the compressed image download admission limit from 6 MiB to
+  16 MiB after production evidence identified `max_bytes_exceeded` as the
+  dominant fetch failure.
+- Parse the limit fail-safely through the shared OCR integer parser and clamp
+  operator configuration to a 32 MiB hard maximum.
+- Preserve the existing 24 MP decoded-input, 8 MP output-pixel, 4 MiB normalized
+  output, content-type, redirect, timeout, concurrency, provider, prompt,
+  participation, and send contracts.
+- Retain no bytes on declared or streamed over-limit failures and expose only
+  coarse source-byte buckets.
+
 ### Later phases
 
 - After the Phase-5 live gate, decide whether eligible requests may actually skip
@@ -192,6 +205,17 @@ participation controller or final reply style in the same experiment.
 - [x] Stats, metrics, and admin expose only fixed aggregate fields.
 - [x] Controlled smoke proves an eligible case still dispatches semantic exactly once.
 - [x] Deployment is healthy with the Shadow enabled and production behavior unchanged.
+
+### Phase 6 gate
+
+- [x] Invalid compressed-input configuration fails safely; the default is
+      16 MiB and the hard maximum is 32 MiB.
+- [x] A body above 6 MiB and at or below 16 MiB reaches preprocessing.
+- [x] Declared and streamed bodies above 16 MiB fail without retaining bytes.
+- [x] An invented approximately 15 MiB JPEG normalizes inside the unchanged
+      8 MP / 4 MiB output bounds.
+- [x] Stats, metrics, and admin expose no exact byte value or image content.
+- [x] Deployment and no-send model/local-OCR readiness checks remain healthy.
 
 ### Architecture gates for later phases
 
@@ -268,6 +292,12 @@ independent metrics, tests, rollback, and an explicit gate.
   participation, or send behavior.
 - Persisting or rendering per-event request/local/semantic content.
 
+## Out of Scope for Phase 6
+
+- File-ID-only resolution, content-type expansion, redirect following, timeout
+  changes, concurrency changes, decoded/output limit changes, provider or cache
+  policy changes, semantic suppression, prompts, participation, and reply language.
+
 ## Out of Scope for Phase 4
 
 - Suppressing semantic VLM calls based on local OCR output.
@@ -330,6 +360,9 @@ independent metrics, tests, rollback, and an explicit gate.
 - [`research/phase-05-semantic-skip-policy-shadow.md`](research/phase-05-semantic-skip-policy-shadow.md)
   records the no-effect semantic-skip policy Shadow, conservative eligibility,
   privacy boundary, later actual-skip gate, and rollback.
+- [`research/phase-06-bounded-compressed-input-acceptance.md`](research/phase-06-bounded-compressed-input-acceptance.md)
+  records the production fetch-failure baseline, disproved file-ID hypothesis,
+  bounded 16 MiB input experiment, unchanged downstream limits, and rollback.
 
 ## Technical Notes
 
