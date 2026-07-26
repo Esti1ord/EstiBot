@@ -29,8 +29,9 @@ Managed by Trellis. Edits outside this block are preserved; edits inside may be 
 截至 2026-07-27，当前 07-26-optimize-ocr-image-recognition 任务及其
 Phase 13 background semantic redundancy Shadow、Phase 14 semantic model-only
 ablation、Phase 15 semantic prompt-only reliability ablation、Phase 16 paired
-background confidence-expansion Shadow 和 Phase 17 cross-restart live-gate
-auditability，与改进 OCR/识图的目标没有较大偏差，原因是：
+background confidence-expansion Shadow、Phase 17 cross-restart live-gate
+auditability 和 Phase 18 direct visual semantic-grace Shadow gate，与改进
+OCR/识图的目标没有较大偏差，原因是：
 
 - 生产证据已将主要剩余延迟定位到 semantic provider，而非 fetch、preprocess、
   queue 或 local OCR；
@@ -51,6 +52,10 @@ auditability，与改进 OCR/识图的目标没有较大偏差，原因是：
   证据，并用只读、内容安全的流式评估器计算样本量、时间跨度、Wilson 下界和匿名
   配对门禁；它不改变 OCR 阈值、群范围、local/semantic 调用、上下文或发送，也不能
   把评估结果直接变成 dispatch 决策；
+- Phase 18 只投影明确视觉提问在当前 local/cache 快路径之后额外等待固定 6 秒时，
+  已经在运行的同一 semantic 任务能否及时完成；它复用现有 direct Shadow 和内容安全
+  统计，本阶段不延迟回复、不新增 provider 调用、不修改提示词、上下文、语言或发送，
+  只有跨重启样本、时间、可靠性、Wilson 和延迟门禁通过后才允许规划独立可见实验；
 - 上述实现、测试、规范、受控 smoke/live、健康检查、研究记录和可回滚提交，均用于
   定位或改善 OCR/识图的延迟、召回、可靠性与安全降级，不修改群聊参与决策或语言
   实现，因此当前工作不构成对 OCR/识图 active goal 的较大偏离。

@@ -260,6 +260,23 @@ participation controller or final reply style in the same experiment.
 - Treat the expected initial insufficient-evidence result as a retained negative;
   it cannot lower the gate or authorize suppression.
 
+### Phase 18: direct visual semantic grace Shadow gate
+
+- Keep the current 1.2-second direct prompt wait and every production result
+  unchanged while projecting one fixed additional 6000-millisecond semantic
+  grace for explicit single-image visual questions.
+- Reuse the deployed direct semantic-skip Shadow completion duration measured
+  after the local/cache fast path; do not add provider calls, retries, models,
+  prompt changes or runtime decision returns.
+- Evaluate sanitized runtime-stat JSONL across restarts with fixed sample, span,
+  raw capture, Wilson, semantic-success, projected-median, malformed/error and
+  anonymous pairing gates.
+- Exclude text, ambiguous, background, semantic-cache and multiple-image cases
+  from treatment outcomes, and retain the expected initial insufficient-evidence
+  result without weakening gates or synthesizing traffic.
+- A pass may authorize only a separately frozen default-off actual grace phase;
+  this phase cannot change reply timing or sends.
+
 ### Later phases
 
 - After the Phase-5 live gate, decide whether eligible requests may actually skip
@@ -716,6 +733,10 @@ independent metrics, tests, rollback, and an explicit gate.
 - [`research/phase-17-background-confidence-live-gate-auditability.md`](research/phase-17-background-confidence-live-gate-auditability.md)
   freezes persistent fixed error evidence and a content-safe cross-restart
   evaluator for the unchanged Phase-16 sample/time/Wilson gate.
+- [`research/phase-18-direct-visual-semantic-grace-shadow-gate.md`](research/phase-18-direct-visual-semantic-grace-shadow-gate.md)
+  freezes a no-effect six-second direct visual semantic-grace projection over
+  the existing direct Shadow, with cross-restart evidence and a later actual-wait
+  gate.
 
 ## Technical Notes
 
