@@ -1,0 +1,196 @@
+# Optimize OCR and Image Recognition Pipeline
+
+## Goal
+
+Turn image recognition from a slow best-effort background operation into a
+bounded, useful input to group-chat replies. Direct replies should receive a
+fast image-derived signal when one is available, while slow semantic vision
+work must not occupy runtime capacity for minutes or write stale results into
+unrelated later context.
+
+This task supports the core group-chat behavior goal by improving whether a
+reply can understand the image that triggered it. It does not change the
+participation controller or final reply style in the same experiment.
+
+## What We Know
+
+- The current path is image reference -> constrained download -> one
+  OpenAI-compatible vision request -> formatted text context.
+- Recent anonymous runtime statistics show that download latency is normally
+  below one second, while provider latency dominates the route.
+- Since 2026-07-24, provider P50 is about 8.7 seconds and P90 about 280 seconds;
+  observed maximum latency exceeds 400 seconds.
+- On 2026-07-26, all 17 sampled provider calls eventually succeeded, but P50
+  was about 278 seconds. This is an availability failure expressed as latency,
+  not a normal recognition-quality failure.
+- Direct replies currently wait 1.2 seconds for OCR. All four sampled direct
+  waits on 2026-07-26 timed out, so none included image context in the prompt.
+- `httpx.Client(timeout=<scalar>)` applies phase timeouts rather than one total
+  request deadline. The deployed OCR timeout is 180 seconds, yet calls have
+  lasted 278-417 seconds.
+- Primary and fallback image models currently share the same HTTP transport
+  identity. Retrying the fallback after a transport timeout does not isolate
+  the failure domain.
+- One semaphore currently covers both download and provider work, so slow
+  provider calls can starve new direct requests.
+- Images are uploaded as full base64 data without normalization, resizing,
+  animated-image frame selection, long-image tiling, or content-hash caching.
+- Local `rapidocr_onnxruntime`, Pillow, and OpenCV are already available in the
+  current runtime environment, so a local text-extraction path is feasible.
+
+## Requirements
+
+### Overall architecture
+
+- Separate fast visible-text extraction from slower semantic image
+  understanding.
+- Use a progressive result: direct replies may use a local OCR result within a
+  small budget; semantic VLM output is included only if it finishes within its
+  route deadline.
+- Treat silence/no image context as safer than waiting indefinitely or adding a
+  stale result.
+- Preserve the existing plain-text `[图片]` fallback when recognition is
+  disabled, unavailable, unsafe, or over budget.
+- Keep direct and context-only work distinguishable in scheduling and metrics.
+
+### Phase 1: bounded provider transport
+
+- Enforce one real end-to-end deadline around each OpenAI-compatible vision
+  request, including connection, upload, server wait, and response body.
+- Reject invalid, non-finite, zero, or negative timeout values safely.
+- Do not invoke a fallback model after a primary timeout when both models use
+  the same normalized HTTP endpoint and credential identity.
+- Keep error values fixed and content-safe; never return response bodies,
+  prompts, image bytes, URLs, or credentials in errors or logs.
+- Align the deployed provider timeout with the documented bounded default.
+
+### Later phases
+
+- Split fetch capacity from provider capacity and prioritize direct work over
+  context-only work with bounded queues and queue-age deadlines.
+- Normalize images before recognition, bound decoded pixels, handle animated
+  images deliberately, and use downloaded content hashes for deduplication.
+- Add local RapidOCR as the direct fast path; call semantic VLM only when the
+  image or user request requires visual interpretation beyond visible text.
+- Resolve file-ID-only OneBot images through an explicit adapter API under the
+  same download safety policy.
+- Drop late context updates when the originating message is no longer relevant.
+
+## Acceptance Criteria
+
+### Phase 1 gate
+
+- [x] A simulated provider that stalls for several seconds is cancelled within
+      a sub-second test deadline.
+- [x] Invalid timeout values fail safely with `error=timeout` and do not expose
+      image or secret content.
+- [x] A primary timeout does not trigger a same-transport fallback request.
+- [x] A fallback on an independent transport remains available.
+- [x] Existing vision request/response compatibility tests pass.
+- [x] OCR-focused and affected text-transport tests pass (119 tests).
+- [ ] The full project suite retains 18 unrelated language-mechanics/repository
+      state failures; 2820 tests pass and one is skipped.
+- [x] Deployed configuration no longer permits multi-minute provider calls.
+
+### Architecture gates for later phases
+
+- [ ] Anonymous metrics expose fetch, preprocess, queue, local OCR, provider,
+      and total-route latency separately.
+- [ ] Direct OCR inclusion rate is measured and improves over the current zero
+      of four sampled waits without increasing reply latency beyond its budget.
+- [ ] Context-only work cannot consume all capacity reserved for direct work.
+- [ ] Raw images, image URLs, OCR text, model output, and private identifiers
+      are absent from observability artifacts.
+
+## Success Metrics
+
+- Direct image-context inclusion rate.
+- Fetch, preprocess, queue, local OCR, provider, and total-route P50/P90.
+- Total-deadline hit and timeout rates.
+- Local OCR usable-result rate.
+- Semantic VLM dispatch avoidance rate.
+- Reference-cache, content-cache, and inflight-join rates.
+- Stale context update/drop counts.
+- Fallback attempts grouped by error class and transport identity.
+- Coarse image byte, dimension, and media-type buckets only.
+
+## Technical Approach
+
+Adopt a hybrid progressive pipeline:
+
+1. Resolve a URL or file ID through a constrained OneBot adapter.
+2. Download under byte, type, redirect, and total-time limits.
+3. Decode and normalize under pixel/dimension limits; derive a content hash.
+4. Run local OCR within the direct-route budget.
+5. Decide whether semantic VLM understanding is necessary.
+6. Submit eligible VLM work through a bounded, priority-aware scheduler with a
+   real total deadline and a failure-domain-aware fallback.
+7. Include only on-time results in the direct prompt; write late results to
+   context only while the originating message remains relevant.
+
+Phase 1 intentionally changes only provider deadline/fallback behavior. It does
+not change image prompts, recognition output wording, reply style, or
+participation decisions.
+
+## Decision (ADR-lite)
+
+**Context:** A cloud-only VLM path provides broad image understanding but is far
+slower than the direct-reply budget. A purely local stack would improve latency
+and privacy but would not reliably understand scenes, memes, or conversational
+screenshots without adding a substantially larger model.
+
+**Decision:** Use local OCR for the fast visible-text signal and a bounded cloud
+VLM for semantic interpretation. Roll this out in isolated phases, beginning
+with correct total-deadline semantics.
+
+**Consequences:** Direct replies can eventually use image text without waiting
+for the cloud VLM, while semantic understanding remains available when useful.
+The system gains preprocessing and scheduling complexity, so every phase needs
+independent metrics, tests, rollback, and an explicit gate.
+
+## Privacy, Safety, and Rollback
+
+- Do not persist raw image bytes to disk as part of this pipeline.
+- Do not log raw media references, URLs, file IDs, OCR text, prompts, provider
+  output, response bodies, or credentials.
+- Use only hashes or coarse aggregate buckets for observability.
+- Preserve the global OCR enable switch and route switches as immediate
+  rollback controls.
+- Each phase must be independently revertible and must not combine
+  participation-decision changes with image-language changes.
+
+## Out of Scope for Phase 1
+
+- Changing the OCR/image prompt or final reply wording.
+- Changing speak/silence or social-action decisions.
+- Installing or activating local OCR in the live route.
+- Image resizing, re-encoding, tiling, or animated-image frame extraction.
+- File-ID-only OneBot resolution.
+- Replacing the semantic VLM with a fully local vision-language model.
+
+## Definition of Done
+
+- The current phase has an independent research record with hypothesis,
+  baseline, variables, privacy boundary, tests, results, limitations, rollback,
+  and exact commit once available.
+- Relevant unit and integration tests pass, followed by proportional regression
+  verification.
+- Runtime configuration and documentation agree on bounded timeout behavior.
+- The implementation is committed without unrelated dirty files.
+
+## Research References
+
+- [`research/phase-00-baseline-and-architecture.md`](research/phase-00-baseline-and-architecture.md)
+  records the measured baseline, alternatives, chosen architecture, and phased
+  experimental gates.
+
+## Technical Notes
+
+- Main modules: `qq_hermes_bridge/vision.py`,
+  `qq_hermes_bridge/media_fetch.py`, `qq_hermes_bridge/media.py`, and OCR
+  scheduling in `qq_hermes_bridge/runtime.py`.
+- Primary tests: `tests/test_vision_module.py`, `tests/test_bridge_ocr.py`, and
+  `tests/test_media_fetch_module.py`.
+- The total-deadline implementation in `qq_hermes_bridge/model_client.py` is the
+  nearest validated project pattern.
+

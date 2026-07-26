@@ -101,26 +101,6 @@ class OpenAICompatibleTextClient:
         self._transport = transport
         self._client = client
 
-    async def _post_with_total_deadline(
-        self,
-        url: str,
-        *,
-        headers: dict[str, str],
-        body: dict[str, Any],
-        timeout: float,
-    ) -> httpx.Response:
-        async with asyncio.timeout(timeout):
-            async with httpx.AsyncClient(
-                trust_env=False,
-                transport=self._transport,
-            ) as client:
-                return await client.post(
-                    url,
-                    headers=headers,
-                    json=body,
-                    timeout=timeout,
-                )
-
     def generate(
         self,
         prompt: str = "",
@@ -158,11 +138,12 @@ class OpenAICompatibleTextClient:
                 response = self._client.post(url, headers=headers, json=body, timeout=total_timeout)
             else:
                 response = asyncio.run(
-                    self._post_with_total_deadline(
+                    openai_compat.post_json_with_total_deadline(
                         url,
                         headers=headers,
                         body=body,
                         timeout=total_timeout,
+                        transport=self._transport,
                     )
                 )
         except (TimeoutError, httpx.TimeoutException):

@@ -1040,6 +1040,93 @@ def test_ocr_provider_error_uses_configured_fallback_provider(monkeypatch):
     assert "VISION_FALLBACK_API_KEY" not in repr(logs)
 
 
+def test_ocr_timeout_skips_fallback_on_same_transport(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_PROVIDER = "custom"
+    bridge.OCR_MODEL = "primary-vision"
+    bridge.OCR_PROVIDER_BASE_URL = "https://shared.example.test/v1"
+    bridge.OCR_API_KEY_ENV = "SHARED_VISION_KEY"
+    bridge.OCR_FALLBACK_ENABLED = True
+    bridge.OCR_FALLBACK_PROVIDER = "openai_compatible"
+    bridge.OCR_FALLBACK_MODEL = "fallback-vision"
+    bridge.OCR_FALLBACK_PROVIDER_BASE_URL = "https://shared.example.test/v1/chat/completions"
+    bridge.OCR_FALLBACK_API_KEY_ENV = "SHARED_VISION_KEY"
+    fallback_builds = []
+    logs = []
+
+    class TimeoutProvider:
+        name = "openai_compatible"
+
+        def recognize_image(self, image, *, prompt):
+            return media.MediaRecognition(
+                index=image.ref.index,
+                type=image.ref.type,
+                status="error",
+                provider=self.name,
+                error="timeout",
+            )
+
+    async def fake_fetch(ref, **kwargs):
+        return media_fetch.MediaFetchResult(ref=ref, status="ok", content=b"image", content_type="image/png")
+
+    monkeypatch.setattr(bridge.media_fetch, "fetch_onebot_image", fake_fetch)
+    monkeypatch.setattr(bridge, "build_ocr_provider", TimeoutProvider)
+    monkeypatch.setattr(
+        bridge,
+        "build_ocr_fallback_provider",
+        lambda: fallback_builds.append(True) or vision.MockVisionProvider(text="must not run"),
+    )
+    monkeypatch.setattr(bridge, "log", lambda event: logs.append(event))
+
+    result = asyncio.run(bridge.recognize_media_for_event(make_image_at_event(), route="direct"))
+
+    assert result["results"][0].status == "error"
+    assert result["results"][0].error == "timeout"
+    assert fallback_builds == []
+    assert any(item.get("type") == "ocr_fallback_skipped" and item.get("reason") == "same_transport_timeout" for item in logs)
+    assert "https://shared.example.test" not in repr(logs)
+    assert "SHARED_VISION_KEY" not in repr(logs)
+
+
+def test_ocr_timeout_keeps_fallback_on_independent_transport(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_PROVIDER = "custom"
+    bridge.OCR_MODEL = "primary-vision"
+    bridge.OCR_PROVIDER_BASE_URL = "https://primary.example.test/v1"
+    bridge.OCR_API_KEY_ENV = "PRIMARY_VISION_KEY"
+    bridge.OCR_FALLBACK_ENABLED = True
+    bridge.OCR_FALLBACK_PROVIDER = "openai_compatible"
+    bridge.OCR_FALLBACK_MODEL = "fallback-vision"
+    bridge.OCR_FALLBACK_PROVIDER_BASE_URL = "https://fallback.example.test/v1"
+    bridge.OCR_FALLBACK_API_KEY_ENV = "FALLBACK_VISION_KEY"
+
+    class TimeoutProvider:
+        name = "openai_compatible"
+
+        def recognize_image(self, image, *, prompt):
+            return media.MediaRecognition(
+                index=image.ref.index,
+                type=image.ref.type,
+                status="error",
+                provider=self.name,
+                error="timeout",
+            )
+
+    async def fake_fetch(ref, **kwargs):
+        return media_fetch.MediaFetchResult(ref=ref, status="ok", content=b"image", content_type="image/png")
+
+    monkeypatch.setattr(bridge.media_fetch, "fetch_onebot_image", fake_fetch)
+    monkeypatch.setattr(bridge, "build_ocr_provider", TimeoutProvider)
+    monkeypatch.setattr(bridge, "build_ocr_fallback_provider", lambda: vision.MockVisionProvider(text="independent fallback"))
+
+    result = asyncio.run(bridge.recognize_media_for_event(make_image_at_event(), route="direct"))
+
+    assert result["results"][0].status == "ok"
+    assert "independent fallback" in result["media_context"]
+
+
 def test_ocr_skipped_primary_provider_can_use_fallback_provider(monkeypatch):
     bridge = load_bridge_module()
     configure_bridge(bridge)

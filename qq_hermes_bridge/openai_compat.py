@@ -1,8 +1,34 @@
 """Shared OpenAI-compatible chat/completions response helpers."""
 from __future__ import annotations
 
+import asyncio
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
+
+import httpx
+
+
+async def post_json_with_total_deadline(
+    url: str,
+    *,
+    headers: dict[str, str],
+    body: dict[str, Any],
+    timeout: float,
+    transport: httpx.BaseTransport | None = None,
+) -> httpx.Response:
+    """POST JSON under one cancellable wall-clock deadline."""
+
+    async with asyncio.timeout(timeout):
+        async with httpx.AsyncClient(
+            trust_env=False,
+            transport=transport,
+        ) as client:
+            return await client.post(
+                url,
+                headers=headers,
+                json=body,
+                timeout=timeout,
+            )
 
 
 def normalize_chat_completions_url(base_url: str) -> str:

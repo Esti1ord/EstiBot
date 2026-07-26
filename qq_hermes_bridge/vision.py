@@ -1,8 +1,10 @@
 """Provider-neutral vision/OCR adapters for media recognition."""
 from __future__ import annotations
 
+import asyncio
 import base64
 from dataclasses import dataclass
+import math
 import os
 from typing import Any, Protocol
 
@@ -96,9 +98,23 @@ class OpenAICompatibleVisionProvider:
         }
 
         try:
-            with httpx.Client(timeout=self.timeout, trust_env=False, transport=self.transport) as client:
-                response = client.post(url, headers=headers, json=body)
-        except httpx.TimeoutException:
+            total_timeout = float(self.timeout)
+        except (TypeError, ValueError):
+            return MediaRecognition(index=image.ref.index, type=image.ref.type, status="error", provider=self.name, error="timeout")
+        if not math.isfinite(total_timeout) or total_timeout <= 0:
+            return MediaRecognition(index=image.ref.index, type=image.ref.type, status="error", provider=self.name, error="timeout")
+
+        try:
+            response = asyncio.run(
+                openai_compat.post_json_with_total_deadline(
+                    url,
+                    headers=headers,
+                    body=body,
+                    timeout=total_timeout,
+                    transport=self.transport,
+                )
+            )
+        except (TimeoutError, httpx.TimeoutException):
             return MediaRecognition(index=image.ref.index, type=image.ref.type, status="error", provider=self.name, error="timeout")
         except httpx.HTTPError:
             return MediaRecognition(index=image.ref.index, type=image.ref.type, status="error", provider=self.name, error="http_error")

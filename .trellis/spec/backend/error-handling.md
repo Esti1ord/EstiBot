@@ -523,6 +523,121 @@ fixture_v4_publication:failure
 - Timeouts, HTTP failures, invalid JSON, malformed response, and unexpected
   exceptions map to fixed reasons. Raw provider details never enter errors.
 
+### Scenario: End-to-end OCR provider deadlines
+
+#### 1. Scope / Trigger
+
+- Trigger: changing `OpenAICompatibleVisionProvider`, `OCR_PROVIDER_TIMEOUT`,
+  image primary/fallback sequencing, or the shared OpenAI-compatible POST
+  transport.
+- Why: HTTPX scalar timeouts bound individual I/O phases, not total wall-clock
+  request time. A provider can remain active for minutes while direct replies
+  have already continued without image context.
+
+#### 2. Signatures
+
+```python
+async def openai_compat.post_json_with_total_deadline(
+    url: str,
+    *,
+    headers: dict[str, str],
+    body: dict[str, Any],
+    timeout: float,
+    transport: httpx.BaseTransport | None = None,
+) -> httpx.Response: ...
+
+class OpenAICompatibleVisionProvider:
+    timeout: float
+
+    def recognize_image(
+        self,
+        image: MediaFetchResult,
+        *,
+        prompt: str = DEFAULT_IMAGE_PROMPT,
+    ) -> MediaRecognition: ...
+
+def ocr_fallback_shares_primary_transport() -> bool: ...
+```
+
+#### 3. Contracts
+
+- Text and image OpenAI-compatible production requests use the same
+  `post_json_with_total_deadline()` transport owner. Do not reintroduce separate
+  synchronous provider clients or per-adapter deadline implementations.
+- `OCR_PROVIDER_TIMEOUT` is one end-to-end provider deadline covering connect,
+  upload, server wait, and response download. The documented/deployed bounded
+  value is 30 seconds unless an explicit experiment records another value.
+- Invalid, non-finite, zero, or negative provider timeouts return an error
+  recognition with fixed `error=timeout` before dispatch.
+- Deadline expiry cancels/closes the request and maps to fixed `timeout`. Image
+  bytes, prompt, endpoint, credential identity/value, response body, and
+  exception text never cross the error/log boundary.
+- A primary timeout suppresses fallback when normalized provider kind, chat
+  endpoint, and API-key environment identity are equal. Model-only differences
+  do not isolate a transport failure.
+- A configured fallback with a distinct transport identity remains eligible for
+  the existing single fallback attempt. Non-timeout model/response failures keep
+  the existing fallback behavior.
+
+#### 4. Validation & Error Matrix
+
+| Condition | Required result |
+|---|---|
+| Timeout is zero, negative, non-finite, or non-numeric | Fixed error recognition with `timeout`; zero HTTP dispatch |
+| Provider exceeds the wall-clock deadline | Cancel request and return `timeout` near the configured bound |
+| Primary timeout and fallback transport identity is equal | Return primary timeout; no fallback construction or dispatch |
+| Primary timeout and fallback transport identity is distinct | Run at most the existing one fallback attempt |
+| Primary succeeds | Return recognition; no fallback |
+| HTTP/JSON/shape/internal failure | Return existing fixed content-safe error class |
+
+#### 5. Good / Base / Bad Cases
+
+- Good: a stalled image request is cancelled at 30 seconds and a same-endpoint
+  alternate model is not retried.
+- Base: a healthy image request completes under the deadline and the existing
+  response parser returns a bounded recognition.
+- Good: a distinct fallback endpoint may run once after primary timeout.
+- Bad: pass `timeout=30` only to `httpx.Client.post()` and claim the complete
+  request cannot exceed 30 seconds.
+- Bad: treat a different model name on the same endpoint/key as transport
+  isolation after timeout.
+
+#### 6. Tests Required
+
+- `tests/test_vision_module.py` must use a slow async mock transport and assert
+  request cancellation, fixed `timeout`, a small wall-clock margin, and no image
+  or prompt content in the result.
+- `tests/test_vision_module.py` must cover invalid/non-finite timeout values.
+- `tests/test_bridge_ocr.py` must assert a same-transport timeout does not build
+  or dispatch fallback and logs only fixed content-safe fields.
+- `tests/test_bridge_ocr.py` must assert an independent-transport fallback still
+  succeeds after a primary timeout.
+- `tests/test_model_client_module.py` remains the paired regression proving that
+  extraction to the shared transport preserves text-model deadline behavior.
+
+#### 7. Wrong vs Correct
+
+Wrong:
+
+```python
+with httpx.Client(timeout=timeout) as client:
+    response = client.post(url, json=body)
+```
+
+Correct:
+
+```python
+response = asyncio.run(
+    openai_compat.post_json_with_total_deadline(
+        url,
+        headers=headers,
+        body=body,
+        timeout=validated_total_timeout,
+        transport=transport,
+    )
+)
+```
+
 ## Search contract
 
 - Search policy runs before final generation and injects bounded, untrusted

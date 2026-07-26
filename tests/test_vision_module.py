@@ -1,5 +1,7 @@
+import asyncio
 import base64
 import json
+import time
 
 import httpx
 import pytest
@@ -213,6 +215,55 @@ def test_openai_compatible_vision_provider_uses_fixed_internal_error(monkeypatch
     assert result.error == "internal_error"
     assert "RuntimeError" not in repr(result)
     assert "secret provider detail" not in repr(result)
+
+
+def test_production_vision_transport_enforces_one_total_request_deadline(monkeypatch):
+    monkeypatch.setenv("VISION_API_KEY", "test-secret-key")
+    cancellations = []
+
+    async def handler(_request: httpx.Request) -> httpx.Response:
+        try:
+            await asyncio.sleep(5)
+        finally:
+            cancellations.append(True)
+        return httpx.Response(200, json={"choices": [{"message": {"content": "late"}}]})
+
+    provider = vision.OpenAICompatibleVisionProvider(
+        base_url="https://api.example.test/v1",
+        model="vision-model",
+        api_key_env="VISION_API_KEY",
+        timeout=0.05,
+        transport=httpx.MockTransport(handler),
+    )
+    started = time.monotonic()
+
+    result = provider.recognize_image(make_fetch_result(b"private-image-bytes"), prompt="private prompt")
+    elapsed = time.monotonic() - started
+
+    assert result.status == "error"
+    assert result.error == "timeout"
+    assert elapsed < 0.5
+    assert cancellations == [True]
+    assert "private-image-bytes" not in repr(result)
+    assert "private prompt" not in repr(result)
+
+
+@pytest.mark.parametrize("timeout", (0, -1, float("nan"), float("inf"), "invalid"))
+def test_invalid_total_vision_timeout_fails_content_safely(monkeypatch, timeout):
+    monkeypatch.setenv("VISION_API_KEY", "test-secret-key")
+    provider = vision.OpenAICompatibleVisionProvider(
+        base_url="https://api.example.test/v1",
+        model="vision-model",
+        api_key_env="VISION_API_KEY",
+        timeout=timeout,
+    )
+
+    result = provider.recognize_image(make_fetch_result(b"private-image-bytes"), prompt="private prompt")
+
+    assert result.status == "error"
+    assert result.error == "timeout"
+    assert "private-image-bytes" not in repr(result)
+    assert "private prompt" not in repr(result)
 
 
 def test_build_vision_provider_selects_http_model_or_noop():

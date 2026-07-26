@@ -4079,6 +4079,32 @@ def _ocr_provider_key(
     )
 
 
+def _ocr_transport_key(
+    provider: str | None,
+    base_url: str | None,
+    api_key_env: str | None,
+) -> tuple[str, str, str]:
+    provider_kind = vision.normalize_vision_provider_kind(provider)
+    normalized_base_url = str(base_url or "").strip()
+    if provider_kind == "openai_compatible":
+        normalized_base_url = vision.normalize_chat_completions_url(normalized_base_url)
+    return (
+        provider_kind,
+        normalized_base_url,
+        str(api_key_env or "").strip(),
+    )
+
+
+def ocr_fallback_shares_primary_transport() -> bool:
+    primary = _ocr_transport_key(OCR_PROVIDER, OCR_PROVIDER_BASE_URL, OCR_API_KEY_ENV)
+    fallback = _ocr_transport_key(
+        OCR_FALLBACK_PROVIDER,
+        OCR_FALLBACK_PROVIDER_BASE_URL,
+        OCR_FALLBACK_API_KEY_ENV,
+    )
+    return primary == fallback
+
+
 def ocr_http_config_status(
     provider: str | None,
     model: str | None,
@@ -4260,6 +4286,15 @@ async def recognize_image_with_fallback(fetched: media_fetch.MediaFetchResult, p
         phase="primary",
     )
     if primary.status == "ok":
+        return primary
+
+    if primary.error == "timeout" and ocr_fallback_shares_primary_transport():
+        log({
+            "type": "ocr_fallback_skipped",
+            "reason": "same_transport_timeout",
+            "status": primary.status,
+            "error": primary.error,
+        })
         return primary
 
     fallback_provider = build_ocr_fallback_provider()
