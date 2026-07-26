@@ -468,3 +468,51 @@ def test_naturalness_metrics_expose_only_fixed_reason_action_and_repair_bucket()
     assert 'stage="first"' in rendered
     assert 'qq_hermes_naturalness_repair_rate_bucket{status="low"} 1' in rendered
     assert "PRIVATE" not in rendered
+
+
+def test_metrics_expose_content_safe_ocr_scheduler_admission_and_drop_breakdowns():
+    metrics.observe_runtime_stat(
+        "ocr_scheduler_wait",
+        {
+            "stage": "provider",
+            "route": "direct",
+            "status": "admitted",
+            "queue_wait_ms": 12,
+            "url": "https://private.example/image",
+            "ocr_text": "PRIVATE OCR",
+        },
+    )
+    metrics.observe_runtime_stat(
+        "ocr_scheduler_task",
+        {"route": "background", "status": "queue_full", "pending_count": 32, "pending_limit": 32},
+    )
+    metrics.observe_runtime_stat(
+        "ocr_scheduler_context_update",
+        {"route": "background", "status": "stale", "result_age_ms": 46000},
+    )
+
+    rendered = metrics.generate_latest()
+
+    assert 'qq_hermes_ocr_scheduler_events_total{route="direct",stage="provider",status="admitted"} 1' in rendered
+    assert 'qq_hermes_ocr_scheduler_events_total{route="background",stage="task",status="queue_full"} 1' in rendered
+    assert 'qq_hermes_ocr_scheduler_events_total{route="background",stage="context_update",status="stale"} 1' in rendered
+    assert 'qq_hermes_ocr_scheduler_queue_wait_seconds_count{route="direct",stage="provider",status="admitted"} 1' in rendered
+    assert 'qq_hermes_ocr_scheduler_pending_tasks_count{route="background",status="queue_full"} 1' in rendered
+    assert 'qq_hermes_ocr_scheduler_context_result_age_seconds_count{route="background",status="stale"} 1' in rendered
+    assert "PRIVATE OCR" not in rendered
+    assert "private.example" not in rendered
+
+
+def test_metrics_normalize_unapproved_ocr_scheduler_labels():
+    metrics.observe_runtime_stat(
+        "ocr_scheduler_wait",
+        {"stage": "private-stage", "route": "private-route", "status": "private-status", "queue_wait_ms": 1},
+    )
+
+    rendered = metrics.generate_latest()
+
+    assert 'route="unknown"' in rendered
+    assert 'stage="unknown"' in rendered
+    assert 'status="unknown"' in rendered
+    assert "private-stage" not in rendered
+    assert "private-route" not in rendered

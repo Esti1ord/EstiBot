@@ -33,6 +33,13 @@ def configure_bridge(bridge):
     bridge.OCR_TRIGGER_MODE = "direct_only"
     bridge.OCR_CONTEXT_GROUP_IDS = set()
     bridge.OCR_MAX_CONCURRENT_TASKS = 2
+    bridge.OCR_MAX_CONCURRENT_FETCHES = 4
+    bridge.OCR_DIRECT_RESERVED_PROVIDER_SLOTS = 1
+    bridge.OCR_CONTEXT_START_DELAY_MS = 0
+    bridge.OCR_CONTEXT_QUEUE_TIMEOUT_SECONDS = 5
+    bridge.OCR_CONTEXT_RESULT_TTL_SECONDS = 45
+    bridge.OCR_MAX_PENDING_DIRECT_TASKS = 16
+    bridge.OCR_MAX_PENDING_CONTEXT_TASKS = 32
     bridge.OCR_CACHE_TTL_SECONDS = 3600
     bridge.OCR_CACHE_MAX_ENTRIES = 512
     bridge._ocr_result_cache.clear()
@@ -43,7 +50,7 @@ def configure_bridge(bridge):
         bridge._ocr_context_tasks_by_group.clear()
     if hasattr(bridge, "_ocr_direct_tasks_by_group"):
         bridge._ocr_direct_tasks_by_group.clear()
-    bridge._ocr_semaphore = None
+    bridge._ocr_scheduler_runtime = None
     bridge.CONTEXT_PERSIST_ENABLED = False
     bridge._recent_messages_by_group.clear()
     bridge._last_user_reply_at.clear()
@@ -843,7 +850,7 @@ def test_context_ocr_cache_does_not_reuse_failed_result(monkeypatch):
     configure_bridge(bridge)
     calls = []
 
-    async def fake_recognize(ref, provider):
+    async def fake_recognize(ref, provider, **_kwargs):
         calls.append(ref)
         status = "error" if len(calls) == 1 else "ok"
         return media.MediaRecognition(
@@ -1295,3 +1302,231 @@ def test_http_ocr_does_not_inherit_text_provider_or_http_config(monkeypatch):
     result = provider.recognize_image(fetched)
     assert result.status == "error"
     assert result.error == "missing_base_url"
+
+
+def test_direct_does_not_join_background_inflight_owner(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    ref = media.MediaRef(index=0, type="image", url="https://cdn.example.test/lane.png")
+    background_started = asyncio.Event()
+    release_background = asyncio.Event()
+    calls = []
+
+    async def fake_recognize(_ref, _provider, *, route, scheduled_at=None):
+        calls.append(route)
+        if route == "context":
+            background_started.set()
+            await release_background.wait()
+        return media.MediaRecognition(index=0, type="image", status="ok", text=route, provider="mock")
+
+    monkeypatch.setattr(bridge, "fetch_and_recognize_one_media", fake_recognize)
+
+    async def run():
+        background = asyncio.create_task(
+            bridge.fetch_and_recognize_one_media_cached(ref, vision.MockVisionProvider(), route="context")
+        )
+        await asyncio.wait_for(background_started.wait(), timeout=1)
+        direct = await asyncio.wait_for(
+            bridge.fetch_and_recognize_one_media_cached(ref, vision.MockVisionProvider(), route="direct"),
+            timeout=0.5,
+        )
+        assert not background.done()
+        release_background.set()
+        background_result = await background
+        return direct, background_result
+
+    direct, background = asyncio.run(run())
+
+    assert direct.text == "direct"
+    assert background.text == "context"
+    assert calls == ["context", "direct"]
+
+
+def test_background_joins_existing_direct_inflight_owner(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    ref = media.MediaRef(index=0, type="image", url="https://cdn.example.test/lane-join.png")
+    direct_started = asyncio.Event()
+    release_direct = asyncio.Event()
+    calls = []
+
+    async def fake_recognize(_ref, _provider, *, route, scheduled_at=None):
+        calls.append(route)
+        direct_started.set()
+        await release_direct.wait()
+        return media.MediaRecognition(index=0, type="image", status="ok", text="shared", provider="mock")
+
+    monkeypatch.setattr(bridge, "fetch_and_recognize_one_media", fake_recognize)
+
+    async def run():
+        direct = asyncio.create_task(
+            bridge.fetch_and_recognize_one_media_cached(ref, vision.MockVisionProvider(), route="direct")
+        )
+        await asyncio.wait_for(direct_started.wait(), timeout=1)
+        background = asyncio.create_task(
+            bridge.fetch_and_recognize_one_media_cached(ref, vision.MockVisionProvider(), route="context")
+        )
+        await asyncio.sleep(0)
+        release_direct.set()
+        return await direct, await background
+
+    direct, background = asyncio.run(run())
+
+    assert direct.text == "shared"
+    assert background.text == "shared"
+    assert calls == ["direct"]
+
+
+def test_scheduled_ocr_task_caps_reject_excess_work(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_TRIGGER_MODE = "direct_and_context"
+    bridge.OCR_CONTEXT_GROUP_IDS = {975688631}
+    bridge.OCR_MAX_PENDING_DIRECT_TASKS = 1
+    bridge.OCR_MAX_PENDING_CONTEXT_TASKS = 1
+    release = asyncio.Event()
+    stats = []
+
+    async def slow_direct(*_args, **_kwargs):
+        await release.wait()
+        return {"media_context": "（当前消息没有图片识别结果）"}
+
+    async def slow_context(*_args, **_kwargs):
+        await release.wait()
+
+    monkeypatch.setattr(bridge, "recognize_and_update_direct_context_for_event", slow_direct)
+    monkeypatch.setattr(bridge, "recognize_and_update_context_for_event", slow_context)
+    monkeypatch.setattr(bridge, "runtime_stat", lambda stat, **fields: stats.append({"stat": stat, **fields}))
+    event = make_image_at_event(message_id=3101)
+
+    async def run():
+        first_direct = bridge.schedule_direct_ocr_for_event(
+            event,
+            base_text="[图片]",
+            identity=bridge.message_identity_from_event(event),
+        )
+        second_direct = bridge.schedule_direct_ocr_for_event(
+            {**event, "message_id": 3102},
+            base_text="[图片]",
+            identity={"message_id": "3102"},
+        )
+        bridge.schedule_context_ocr_for_event(
+            event,
+            base_text="[图片]",
+            identity=bridge.message_identity_from_event(event),
+        )
+        bridge.schedule_context_ocr_for_event(
+            {**event, "message_id": 3103},
+            base_text="[图片]",
+            identity={"message_id": "3103"},
+        )
+        assert first_direct is not None
+        assert second_direct is None
+        assert len(bridge._ocr_direct_tasks) == 1
+        assert len(bridge._ocr_context_tasks) == 1
+        release.set()
+        await bridge.wait_ocr_direct_tasks()
+        await bridge.wait_ocr_context_tasks()
+
+    asyncio.run(run())
+
+    full = [item for item in stats if item["stat"] == "ocr_scheduler_task" and item["status"] == "queue_full"]
+    assert {item["route"] for item in full} == {"direct", "background"}
+    assert all("group_id" not in item and "message_id" not in item for item in full)
+
+
+def test_expired_context_result_does_not_mutate_recent_context(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_TRIGGER_MODE = "direct_and_context"
+    bridge.OCR_CONTEXT_GROUP_IDS = {975688631}
+    bridge.OCR_CONTEXT_RESULT_TTL_SECONDS = 0.01
+    bridge._ocr_scheduler_runtime = None
+    updates = []
+    stats = []
+
+    async def fake_recognize(*_args, **_kwargs):
+        return {"media_context": "- 图片1：文字：late"}
+
+    monkeypatch.setattr(bridge, "recognize_media_for_event", fake_recognize)
+    monkeypatch.setattr(
+        bridge,
+        "update_recent_message_media_context",
+        lambda *_args, **_kwargs: updates.append(True) or True,
+    )
+    monkeypatch.setattr(bridge, "runtime_stat", lambda stat, **fields: stats.append({"stat": stat, **fields}))
+    event = make_image_at_event(message_id=3201)
+
+    asyncio.run(
+        bridge.recognize_and_update_context_for_event(
+            event,
+            base_text="[图片]",
+            identity=bridge.message_identity_from_event(event),
+            scheduled_at=bridge.runtime_now() - 1,
+        )
+    )
+
+    assert updates == []
+    stale = next(item for item in stats if item["stat"] == "ocr_scheduler_context_update")
+    assert stale["status"] == "stale"
+    assert stale["route"] == "background"
+    assert "group_id" not in stale and "message_id" not in stale
+
+
+def test_current_context_result_records_admission_before_mutation(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_TRIGGER_MODE = "direct_and_context"
+    bridge.OCR_CONTEXT_GROUP_IDS = {975688631}
+    updates = []
+    stats = []
+
+    async def fake_recognize(*_args, **_kwargs):
+        return {"media_context": "- 图片1：文字：current"}
+
+    monkeypatch.setattr(bridge, "recognize_media_for_event", fake_recognize)
+    monkeypatch.setattr(
+        bridge,
+        "update_recent_message_media_context",
+        lambda *_args, **_kwargs: updates.append(True) or True,
+    )
+    monkeypatch.setattr(bridge, "runtime_stat", lambda stat, **fields: stats.append({"stat": stat, **fields}))
+    event = make_image_at_event(message_id=3202)
+
+    asyncio.run(
+        bridge.recognize_and_update_context_for_event(
+            event,
+            base_text="[图片]",
+            identity=bridge.message_identity_from_event(event),
+            scheduled_at=bridge.runtime_now(),
+        )
+    )
+
+    assert updates == [True]
+    admitted = next(item for item in stats if item["stat"] == "ocr_scheduler_context_update")
+    assert admitted["status"] == "admitted"
+    assert admitted["route"] == "background"
+    assert admitted["result_age_ms"] >= 0
+    assert "group_id" not in admitted and "message_id" not in admitted
+
+
+def test_ocr_scheduler_environment_values_fail_safe_before_runtime_start(monkeypatch):
+    monkeypatch.setenv("OCR_MAX_CONCURRENT_TASKS", "invalid")
+    monkeypatch.setenv("OCR_MAX_CONCURRENT_FETCHES", "invalid")
+    monkeypatch.setenv("OCR_DIRECT_RESERVED_PROVIDER_SLOTS", "invalid")
+    monkeypatch.setenv("OCR_CONTEXT_START_DELAY_MS", "999999")
+    monkeypatch.setenv("OCR_CONTEXT_QUEUE_TIMEOUT_SECONDS", "nan")
+    monkeypatch.setenv("OCR_CONTEXT_RESULT_TTL_SECONDS", "inf")
+    monkeypatch.setenv("OCR_MAX_PENDING_DIRECT_TASKS", "-5")
+    monkeypatch.setenv("OCR_MAX_PENDING_CONTEXT_TASKS", "invalid")
+
+    bridge = load_bridge_module()
+
+    assert bridge.OCR_MAX_CONCURRENT_TASKS == 2
+    assert bridge.OCR_MAX_CONCURRENT_FETCHES == 4
+    assert bridge.OCR_DIRECT_RESERVED_PROVIDER_SLOTS == 1
+    assert bridge.OCR_CONTEXT_START_DELAY_MS == 60_000
+    assert bridge.OCR_CONTEXT_QUEUE_TIMEOUT_SECONDS == 5
+    assert bridge.OCR_CONTEXT_RESULT_TTL_SECONDS == 45
+    assert bridge.OCR_MAX_PENDING_DIRECT_TASKS == 1
+    assert bridge.OCR_MAX_PENDING_CONTEXT_TASKS == 32

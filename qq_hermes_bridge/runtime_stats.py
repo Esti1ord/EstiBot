@@ -126,6 +126,15 @@ SEARCH_RESULT_SAFE_FIELDS = frozenset({
     "followup_attempted", "source_count", "page_fetched_count", "duration_ms",
     "duration_bucket",
 })
+OCR_SCHEDULER_SAFE_FIELDS = frozenset({
+    "stage", "route", "status", "queue_wait_ms",
+    "pending_count", "pending_limit", "result_age_ms",
+})
+OCR_SCHEDULER_ENUMS = {
+    "stage": frozenset({"fetch", "provider", "task", "context_update", "unknown"}),
+    "route": frozenset({"direct", "background", "unknown"}),
+    "status": frozenset({"admitted", "stale", "queue_full", "unknown"}),
+}
 NATURALNESS_GUARD_SAFE_FIELDS = frozenset({
     "reason", "action", "stage", "acceptable", "safe_to_finalize", "repair_rate_bucket",
 })
@@ -195,6 +204,15 @@ def _bounded_search_attempt_count(value: Any) -> int:
     except (TypeError, ValueError, OverflowError):
         parsed = 0
     return max(0, min(64, parsed))
+
+
+def _bounded_ocr_scheduler_numeric(key: str, value: Any) -> int:
+    try:
+        parsed = int(float(value or 0))
+    except (TypeError, ValueError, OverflowError):
+        parsed = 0
+    upper = 3_600_000 if key in {"queue_wait_ms", "result_age_ms"} else 10_000
+    return max(0, min(upper, parsed))
 
 
 def enabled_from_env(value: str) -> bool:
@@ -420,6 +438,9 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "web_search_orchestration": SEARCH_ORCHESTRATION_SAFE_FIELDS,
         "naturalness_guard": NATURALNESS_GUARD_SAFE_FIELDS,
         "feedback_learning": FEEDBACK_LEARNING_SAFE_FIELDS,
+        "ocr_scheduler_wait": OCR_SCHEDULER_SAFE_FIELDS,
+        "ocr_scheduler_task": OCR_SCHEDULER_SAFE_FIELDS,
+        "ocr_scheduler_context_update": OCR_SCHEDULER_SAFE_FIELDS,
     }
     enum_allowlists = {
         "web_search_reply_quality": SEARCH_REPLY_QUALITY_ENUMS,
@@ -427,6 +448,9 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "web_search_orchestration": SEARCH_ORCHESTRATION_ENUMS,
         "naturalness_guard": NATURALNESS_GUARD_ENUMS,
         "feedback_learning": FEEDBACK_LEARNING_ENUMS,
+        "ocr_scheduler_wait": OCR_SCHEDULER_ENUMS,
+        "ocr_scheduler_task": OCR_SCHEDULER_ENUMS,
+        "ocr_scheduler_context_update": OCR_SCHEDULER_ENUMS,
     }
     for key, value in list(fields.items())[:80]:
         if type(key) is not str:
@@ -449,6 +473,10 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
                     if normalized in enum_allowlists[stat][clean_key]
                     else "unknown"
                 )
+                continue
+        if stat in {"ocr_scheduler_wait", "ocr_scheduler_task", "ocr_scheduler_context_update"}:
+            if clean_key in {"queue_wait_ms", "result_age_ms", "pending_count", "pending_limit"}:
+                safe[clean_key] = _bounded_ocr_scheduler_numeric(clean_key, value)
                 continue
         if stat == "web_search_reply_quality":
             if clean_key in SEARCH_REPLY_QUALITY_BOOLEANS:

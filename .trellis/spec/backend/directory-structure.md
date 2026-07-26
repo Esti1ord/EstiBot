@@ -17,6 +17,7 @@ qq-hermes/
 │   ├── runtime.py                    # FastAPI app, routes, queues, runtime globals
 │   ├── group_registration.py         # safe atomic group defaults and registry persistence
 │   ├── model_routing.py              # canonical text/direct/OCR route config
+│   ├── ocr_scheduler.py              # route-aware bounded fetch/provider admission
 │   ├── metrics.py                    # dependency-free Prometheus exporter
 │   ├── runtime_stats.py              # content-safe stat sanitization
 │   ├── page_fetch.py                 # SSRF-safe bounded page fetcher
@@ -112,6 +113,10 @@ versioned previous tracked artifact/config contract.
 - Runtime model access is HTTP-only. Do not add external model CLI/session,
   subprocess fallback, or reads from an external model home directory.
 - `ModelRoutingConfig` remains the only typed whole-model-route configuration.
+- `ocr_scheduler.py` owns only OCR capacity, route admission, queue/result age,
+  and content-safe stage observation. `runtime.py` owns lazy configuration wiring,
+  task sets/caps, media cache/inflight lanes, and context mutation; provider
+  transport remains in `vision.py` / `openai_compat.py`.
 - Search configuration has exactly `primary`, `assist`, and `fallback` role
   storage. There is no duplicate role alias or runtime engine selector.
 - `SearchRuntime` owns search classification, planning, stack execution,

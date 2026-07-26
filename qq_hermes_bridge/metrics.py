@@ -83,6 +83,9 @@ _SEARCH_STOP_REASONS = frozenset({
 _SEARCH_ORCHESTRATOR_STATUSES = frozenset({
     "selected_v2", "v2_unavailable", "unknown",
 })
+_OCR_SCHEDULER_ROUTES = frozenset({"direct", "background", "unknown"})
+_OCR_SCHEDULER_STAGES = frozenset({"fetch", "provider", "task", "context_update", "unknown"})
+_OCR_SCHEDULER_STATUSES = frozenset({"admitted", "stale", "queue_full", "unknown"})
 _NATURALNESS_REASONS = frozenset({
     "accepted", "empty", "report_framing", "assistant_meta", "excessive_list",
     "excessive_paragraphs", "stacked_disclaimer", "silence_contract",
@@ -636,6 +639,51 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
                 1,
                 component="onebot",
                 error_type=_sanitize_label_value(safe_fields.get("onebot_status") or safe_fields.get("status_code") or "send_failed"),
+            )
+        return
+
+    if stat_name in {"ocr_scheduler_wait", "ocr_scheduler_task", "ocr_scheduler_context_update"}:
+        route = _enum_label(safe_fields.get("route"), _OCR_SCHEDULER_ROUTES)
+        default_stage = {
+            "ocr_scheduler_wait": "unknown",
+            "ocr_scheduler_task": "task",
+            "ocr_scheduler_context_update": "context_update",
+        }[stat_name]
+        stage = _enum_label(safe_fields.get("stage") or default_stage, _OCR_SCHEDULER_STAGES)
+        status = _enum_label(safe_fields.get("status"), _OCR_SCHEDULER_STATUSES)
+        _registry.counter(
+            "ocr_scheduler_events_total",
+            "Bounded OCR scheduler admissions and drops by stage, route, and status.",
+            1,
+            stage=stage,
+            route=route,
+            status=status,
+        )
+        if stat_name == "ocr_scheduler_wait":
+            _registry.histogram(
+                "ocr_scheduler_queue_wait_seconds",
+                "Time OCR work waited for bounded stage admission.",
+                _milliseconds_to_seconds(safe_fields.get("queue_wait_ms")),
+                stage=stage,
+                route=route,
+                status=status,
+            )
+        if stat_name == "ocr_scheduler_task":
+            _registry.histogram(
+                "ocr_scheduler_pending_tasks",
+                "Pending OCR event tasks observed when applying task admission.",
+                _float_value(safe_fields.get("pending_count")),
+                buckets=(0, 1, 2, 4, 8, 16, 32, 64),
+                route=route,
+                status=status,
+            )
+        if stat_name == "ocr_scheduler_context_update":
+            _registry.histogram(
+                "ocr_scheduler_context_result_age_seconds",
+                "Age of OCR context results rejected or admitted for mutation.",
+                _milliseconds_to_seconds(safe_fields.get("result_age_ms")),
+                route=route,
+                status=status,
             )
         return
 

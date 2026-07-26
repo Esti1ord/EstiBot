@@ -70,6 +70,12 @@ handles, UUIDs, keys, or identifier values embedded in field names.
   streak buckets. Never emit messages, replies, trace pairs, feature/preference
   names or values, HMAC/opaque keys, IDs, nicknames, topics, URLs, prompt/output,
   provider/model identity, SQLite paths, SQL, exact timestamps, or exception text.
+- OCR scheduler runtime stats use only fixed `fetch|provider|task|context_update`
+  stages, `direct|background` routes, `admitted|stale|queue_full` statuses, and
+  bounded queue-wait/pending/result-age numbers. Never emit media references,
+  image/OCR/model content, provider/model/credential identity, group/user/message
+  identifiers, or raw exceptions. Prometheus exports only those fixed labels and
+  bounded histograms; admin exposes capacity/TTL/pending limits and counts only.
 - `/admin/feedback` returns only queued/disabled/busy/error, action, target, and
   `content_hidden`; it never echoes submitted feature/value or user/group identity.
   Runtime stats use the strict `feedback_learning` allowlist, while Prometheus
@@ -144,6 +150,10 @@ Environment keys:
 Metric contracts:
 
 - Metric names are prefixed with `qq_hermes_`.
+- OCR scheduling metrics are `ocr_scheduler_events_total`,
+  `ocr_scheduler_queue_wait_seconds`, `ocr_scheduler_pending_tasks`, and
+  `ocr_scheduler_context_result_age_seconds`; labels are limited to fixed
+  stage/route/status enums.
 - Participation Shadow metrics contain only fixed arm/agreement/role/reason/
   intervention labels and bounded latency. They never include group/user IDs,
   speaker aliases, text, URLs, prompts, exceptions or per-window records.

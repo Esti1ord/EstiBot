@@ -1407,3 +1407,28 @@ def test_phase9_validation_error_never_echoes_admin_input():
     assert response.status_code == 422
     assert body == '{"detail":"invalid_admin_request"}'
     assert "private-synthetic-input" not in body
+
+
+def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
+    bridge = load_bridge_module()
+    bridge.OCR_MAX_CONCURRENT_TASKS = 3
+    bridge.OCR_MAX_CONCURRENT_FETCHES = 5
+    bridge.OCR_DIRECT_RESERVED_PROVIDER_SLOTS = 1
+    bridge.OCR_CONTEXT_QUEUE_TIMEOUT_SECONDS = 7
+    bridge.OCR_CONTEXT_RESULT_TTL_SECONDS = 50
+    bridge.OCR_MAX_PENDING_DIRECT_TASKS = 11
+    bridge.OCR_MAX_PENDING_CONTEXT_TASKS = 22
+    bridge._ocr_scheduler_runtime = None
+
+    status = bridge.build_admin_state(bridge.TARGET_GROUP_ID)["ocr"]["status"]
+
+    assert status["provider_limit"] == 3
+    assert status["fetch_limit"] == 5
+    assert status["direct_reserved_provider_slots"] == 1
+    assert status["background_provider_limit"] == 2
+    assert status["context_queue_timeout_seconds"] == 7
+    assert status["context_result_ttl_seconds"] == 50
+    assert status["max_pending_direct_tasks"] == 11
+    assert status["max_pending_context_tasks"] == 22
+    assert "endpoint" not in repr(status)
+    assert "provider" not in {key for key in status if key not in {"provider_limit", "background_provider_limit"}}

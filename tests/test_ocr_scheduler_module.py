@@ -1,0 +1,179 @@
+import asyncio
+import time
+
+from qq_hermes_bridge import ocr_scheduler
+
+
+def test_scheduler_config_clamps_reservation_and_invalid_times():
+    config = ocr_scheduler.OCRSchedulerConfig(
+        fetch_limit="invalid",
+        provider_limit=float("inf"),
+        direct_reserved_provider_slots=9,
+        context_queue_timeout_seconds=float("nan"),
+        context_result_ttl_seconds=-1,
+    )
+
+    assert config.fetch_limit == 4
+    assert config.provider_limit == 2
+    assert config.direct_reserved_provider_slots == 1
+    assert config.background_provider_limit == 1
+    assert config.context_queue_timeout_seconds == 5
+    assert config.context_result_ttl_seconds == 45
+
+
+def test_direct_provider_slot_remains_available_under_background_saturation():
+    async def run():
+        scheduler = ocr_scheduler.OCRScheduler(
+            ocr_scheduler.OCRSchedulerConfig(
+                fetch_limit=2,
+                provider_limit=2,
+                direct_reserved_provider_slots=1,
+                context_queue_timeout_seconds=1,
+            )
+        )
+        first_background_started = asyncio.Event()
+        second_background_started = asyncio.Event()
+        direct_started = asyncio.Event()
+        release_background = asyncio.Event()
+
+        async def first_background():
+            first_background_started.set()
+            await release_background.wait()
+            return "background-1"
+
+        async def second_background():
+            second_background_started.set()
+            return "background-2"
+
+        async def direct():
+            direct_started.set()
+            return "direct"
+
+        first = asyncio.create_task(scheduler.run_provider("context", None, first_background))
+        await asyncio.wait_for(first_background_started.wait(), timeout=1)
+        second = asyncio.create_task(scheduler.run_provider("context", None, second_background))
+        direct_result = await asyncio.wait_for(scheduler.run_provider("direct", None, direct), timeout=0.5)
+
+        assert direct_started.is_set()
+        assert not second_background_started.is_set()
+        release_background.set()
+        first_result, second_result = await asyncio.gather(first, second)
+        return direct_result, first_result, second_result
+
+    direct_result, first, second = asyncio.run(run())
+
+    assert direct_result.value == "direct"
+    assert first.value == "background-1"
+    assert second.value == "background-2"
+
+
+def test_fetch_capacity_is_independent_from_blocked_provider_capacity():
+    async def run():
+        scheduler = ocr_scheduler.OCRScheduler(
+            ocr_scheduler.OCRSchedulerConfig(fetch_limit=1, provider_limit=1, direct_reserved_provider_slots=0)
+        )
+        provider_started = asyncio.Event()
+        release_provider = asyncio.Event()
+        fetch_started = asyncio.Event()
+
+        async def provider():
+            provider_started.set()
+            await release_provider.wait()
+            return "provider"
+
+        async def fetch():
+            fetch_started.set()
+            return "fetch"
+
+        blocked = asyncio.create_task(scheduler.run_provider("direct", None, provider))
+        await asyncio.wait_for(provider_started.wait(), timeout=1)
+        fetched = await asyncio.wait_for(scheduler.run_fetch("direct", None, fetch), timeout=0.5)
+        assert fetch_started.is_set()
+        release_provider.set()
+        await blocked
+        return fetched
+
+    result = asyncio.run(run())
+
+    assert result.status == "admitted"
+    assert result.value == "fetch"
+
+
+def test_background_queue_deadline_drops_before_provider_dispatch():
+    async def run():
+        scheduler = ocr_scheduler.OCRScheduler(
+            ocr_scheduler.OCRSchedulerConfig(
+                fetch_limit=1,
+                provider_limit=1,
+                direct_reserved_provider_slots=0,
+                context_queue_timeout_seconds=0.05,
+            )
+        )
+        provider_started = asyncio.Event()
+        release_provider = asyncio.Event()
+        background_calls = []
+
+        async def direct():
+            provider_started.set()
+            await release_provider.wait()
+            return "direct"
+
+        async def background():
+            background_calls.append(True)
+            return "background"
+
+        direct_task = asyncio.create_task(scheduler.run_provider("direct", None, direct))
+        await asyncio.wait_for(provider_started.wait(), timeout=1)
+        background_result = await scheduler.run_provider("context", time.monotonic(), background)
+        release_provider.set()
+        await direct_task
+        return background_result, background_calls
+
+    result, calls = asyncio.run(run())
+
+    assert result.status == "stale"
+    assert result.value is None
+    assert calls == []
+
+
+def test_context_result_ttl_uses_monotonic_age_and_fails_closed():
+    current = [100.0]
+    scheduler = ocr_scheduler.OCRScheduler(
+        ocr_scheduler.OCRSchedulerConfig(context_result_ttl_seconds=5),
+        clock=lambda: current[0],
+    )
+
+    assert scheduler.context_result_expired(96.0) is False
+    current[0] = 102.0
+    assert scheduler.context_result_expired(96.0) is True
+    assert scheduler.context_result_expired(float("nan")) is True
+    current[0] = 90.0
+    assert scheduler.context_result_expired(96.0) is True
+
+
+def test_scheduler_observer_is_content_free_and_failure_is_non_blocking():
+    observations = []
+
+    def observer(stat, fields):
+        observations.append((stat, fields))
+        raise RuntimeError("observer failure")
+
+    async def run():
+        scheduler = ocr_scheduler.OCRScheduler(
+            ocr_scheduler.OCRSchedulerConfig(),
+            observer=observer,
+        )
+        return await scheduler.run_fetch("direct", None, lambda: asyncio.sleep(0, result="ok"))
+
+    result = asyncio.run(run())
+
+    assert result.value == "ok"
+    assert len(observations) == 1
+    stat, fields = observations[0]
+    assert stat == "ocr_scheduler_wait"
+    assert {key: fields[key] for key in ("stage", "route", "status")} == {
+        "stage": "fetch",
+        "route": "direct",
+        "status": "admitted",
+    }
+    assert fields["queue_wait_ms"] >= 0

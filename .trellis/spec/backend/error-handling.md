@@ -638,6 +638,119 @@ response = asyncio.run(
 )
 ```
 
+### Scenario: Route-aware bounded OCR scheduling
+
+#### 1. Scope / Trigger
+
+- Trigger: changing OCR fetch/provider concurrency, route admission, inflight
+  joining, scheduled-task caps, background queue expiry, or context-result TTL.
+- Why: one shared semaphore lets slow context providers block direct fetch and
+  provider work; one route-neutral inflight owner makes urgent work inherit a
+  background deadline.
+
+#### 2. Signatures
+
+```python
+@dataclass(frozen=True)
+class OCRSchedulerConfig:
+    fetch_limit: int
+    provider_limit: int
+    direct_reserved_provider_slots: int
+    context_queue_timeout_seconds: float
+    context_result_ttl_seconds: float
+
+class OCRScheduler:
+    async def run_fetch(route, enqueued_at, operation) -> OCRStageResult: ...
+    async def run_provider(route, enqueued_at, operation) -> OCRStageResult: ...
+    def context_result_expired(enqueued_at) -> bool: ...
+
+def fetch_and_recognize_one_media_cached(
+    ref: MediaRef,
+    provider: VisionProvider,
+    *,
+    route: str = "context",
+    scheduled_at: float | None = None,
+) -> MediaRecognition: ...
+```
+
+#### 3. Contracts
+
+- `ocr_scheduler.py` is the sole owner of OCR fetch/provider semaphores, route
+  admission, monotonic queue age, result TTL, and stage observer calls. It must
+  not import runtime, media, provider, prompt, group, storage, or outbound owners.
+- `OCR_MAX_CONCURRENT_TASKS` retains compatibility as total provider capacity.
+  Fetch uses independent `OCR_MAX_CONCURRENT_FETCHES` capacity.
+- The effective direct reservation is clamped to `0..provider_limit-1`.
+  Background provider capacity is total minus this reservation. Direct acquires
+  only total capacity; background acquires background then total capacity.
+- Background fetch/provider admission shares one queue deadline measured from
+  event scheduling. Expiry returns fixed `stale_context_queue` and performs no
+  later stage operation. Once provider work is admitted, Phase-1 provider
+  deadline remains its cancellation owner.
+- Inflight lanes are `direct|background`: direct joins only direct; background
+  prefers direct then background. Direct never joins a background owner.
+- Direct/context scheduled event-task sets reject new work at their independent
+  caps. A queue-full decision returns no task and performs no recognition.
+- Context mutation checks `OCR_CONTEXT_RESULT_TTL_SECONDS`; an expired result may
+  remain cacheable but cannot alter recent context.
+- A short `OCR_CONTEXT_START_DELAY_MS` gives the same-event direct route a chance
+  to become the shared inflight owner; it is part of the background queue age.
+
+#### 4. Validation & Error Matrix
+
+| Condition | Required result |
+|---|---|
+| Provider total is 2, reservation is 1, one background provider is blocked | Direct can enter the remaining provider slot |
+| Provider work is blocked | Independent fetch capacity remains usable |
+| Background admission exceeds queue deadline | Fixed stale result; zero provider dispatch |
+| Direct inflight exists for the reference | Background joins direct owner |
+| Background inflight exists for the reference | Direct creates a direct owner rather than joining |
+| Direct/context task count reaches its cap | Return no task; fixed `queue_full` observation |
+| Context result exceeds TTL | Do not call context mutation owner |
+| Invalid/non-finite scheduler limits/times | Clamp to documented safe defaults/bounds |
+
+#### 5. Good / Base / Bad Cases
+
+- Good: one slow context provider occupies only the background slot while a new
+  direct image downloads and enters the reserved provider slot.
+- Base: background-only traffic uses the non-reserved capacity and updates context
+  when it completes within the TTL.
+- Good: a background waiter joins an existing direct inflight and performs one
+  provider call.
+- Bad: wrap download and provider in the same semaphore.
+- Bad: make direct join a background owner merely to avoid one duplicate call.
+- Bad: cancel an already admitted synchronous provider thread with a queue timeout;
+  provider cancellation remains owned by the Phase-1 transport deadline.
+
+#### 6. Tests Required
+
+- `tests/test_ocr_scheduler_module.py` must cover direct reservation, independent
+  fetch capacity, queue expiry with zero operation call, result TTL, invalid
+  configuration, and observer failure isolation.
+- `tests/test_bridge_ocr.py` must cover route-aware inflight direction, direct and
+  context task caps, stale context mutation suppression, existing cache behavior,
+  group-filtered drains, and direct wait shielding.
+- `tests/test_runtime_stats_module.py`, `tests/test_metrics_module.py`, and
+  `tests/test_admin_routes.py` must cover fixed scheduler fields/enums, bounded
+  numeric samples, low-cardinality metrics, and content-safe capacity summaries.
+
+#### 7. Wrong vs Correct
+
+Wrong:
+
+```python
+async with shared_ocr_semaphore:
+    fetched = await fetch_image(ref)
+    return await recognize(fetched)
+```
+
+Correct:
+
+```python
+fetch = await scheduler.run_fetch(route, scheduled_at, fetch_operation)
+provider = await scheduler.run_provider(route, scheduled_at, provider_operation)
+```
+
 ## Search contract
 
 - Search policy runs before final generation and injects bounded, untrusted

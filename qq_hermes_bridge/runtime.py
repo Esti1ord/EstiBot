@@ -13,6 +13,7 @@ import hashlib
 import hmac
 import ipaddress
 import json
+import math
 import os
 import re
 import stat
@@ -34,7 +35,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, group_registration, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, participation_shadow, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
+from qq_hermes_bridge import admin_memory, admin_view, app_helpers, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, group_registration, handlers, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, participation_shadow, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
 from qq_hermes_bridge.search import contracts as search_v2_contracts
 from qq_hermes_bridge.search import runtime as search_v2_runtime
 from qq_hermes_bridge.search import stack as search_v2_stack
@@ -150,6 +151,24 @@ PUNCTUATION_STYLE_ENABLED = os.getenv("PUNCTUATION_STYLE_ENABLED", "false").lowe
 SKIP_UNCLEAR_MENTIONS = os.getenv("SKIP_UNCLEAR_MENTIONS", "true").lower() not in {"0", "false", "no"}
 CONTEXT_PERSIST_ENABLED = os.getenv("CONTEXT_PERSIST_ENABLED", "false").lower() in {"1", "true", "yes"}
 CONTEXT_CACHE_FILE = Path(os.getenv("CONTEXT_CACHE_FILE", str(BASE_DIR / "logs" / "recent_context.jsonl")))
+def _ocr_env_int(name: str, default: int, *, minimum: int = 0, maximum: int = 10_000) -> int:
+    try:
+        value = int(os.getenv(name, str(default)))
+    except (TypeError, ValueError, OverflowError):
+        value = default
+    return max(minimum, min(maximum, value))
+
+
+def _ocr_env_float(name: str, default: float, *, maximum: float = 3600.0) -> float:
+    try:
+        value = float(os.getenv(name, str(default)))
+    except (TypeError, ValueError, OverflowError):
+        value = default
+    if not math.isfinite(value) or value < 0:
+        value = default
+    return max(0.0, min(maximum, value))
+
+
 OCR_ENABLED = config_utils.parse_bool(os.getenv("OCR_ENABLED", "false"))
 OCR_TRIGGER_MODE = os.getenv("OCR_TRIGGER_MODE", "direct_only").strip() or "direct_only"
 OCR_PROVIDER = MODEL_ROUTING_CONFIG.primary_image_provider
@@ -174,7 +193,14 @@ OCR_FALLBACK_PROVIDER_BASE_URL = MODEL_ROUTING_CONFIG.fallback_image_base_url
 OCR_FALLBACK_API_KEY_ENV = MODEL_ROUTING_CONFIG.fallback_image_api_key_env
 OCR_IMAGE_PROMPT = os.getenv("OCR_IMAGE_PROMPT", vision.DEFAULT_IMAGE_PROMPT).strip() or vision.DEFAULT_IMAGE_PROMPT
 OCR_CONTEXT_GROUP_IDS = analysis_log_utils.parse_group_ids(os.getenv("OCR_CONTEXT_GROUP_IDS", ""))
-OCR_MAX_CONCURRENT_TASKS = max(1, int(os.getenv("OCR_MAX_CONCURRENT_TASKS", "2")))
+OCR_MAX_CONCURRENT_TASKS = _ocr_env_int("OCR_MAX_CONCURRENT_TASKS", 2, minimum=1)
+OCR_MAX_CONCURRENT_FETCHES = _ocr_env_int("OCR_MAX_CONCURRENT_FETCHES", 4, minimum=1)
+OCR_DIRECT_RESERVED_PROVIDER_SLOTS = _ocr_env_int("OCR_DIRECT_RESERVED_PROVIDER_SLOTS", 1)
+OCR_CONTEXT_START_DELAY_MS = _ocr_env_int("OCR_CONTEXT_START_DELAY_MS", 100, maximum=60_000)
+OCR_CONTEXT_QUEUE_TIMEOUT_SECONDS = _ocr_env_float("OCR_CONTEXT_QUEUE_TIMEOUT_SECONDS", 5.0)
+OCR_CONTEXT_RESULT_TTL_SECONDS = _ocr_env_float("OCR_CONTEXT_RESULT_TTL_SECONDS", 45.0)
+OCR_MAX_PENDING_DIRECT_TASKS = _ocr_env_int("OCR_MAX_PENDING_DIRECT_TASKS", 16, minimum=1)
+OCR_MAX_PENDING_CONTEXT_TASKS = _ocr_env_int("OCR_MAX_PENDING_CONTEXT_TASKS", 32, minimum=1)
 OCR_CACHE_TTL_SECONDS = max(0.0, float(os.getenv("OCR_CACHE_TTL_SECONDS", "3600")))
 OCR_CACHE_MAX_ENTRIES = max(0, int(os.getenv("OCR_CACHE_MAX_ENTRIES", "512")))
 SELF_LEARNING_ENABLED = config_utils.parse_bool(os.getenv("SELF_LEARNING_ENABLED", "false"))
@@ -529,12 +555,12 @@ _direct_provider_attempts_remaining: ContextVar[int | None] = ContextVar(
 _interaction_started_at: dict[str, float] = {}
 _interaction_order: deque[str] = deque(maxlen=max(1, PERF_OBS_MAX_INTERACTIONS))
 _ocr_result_cache: dict[str, tuple[float, media.MediaRecognition]] = {}
-_ocr_inflight: dict[str, asyncio.Task] = {}
+_ocr_inflight: dict[tuple[str, str], asyncio.Task] = {}
 _ocr_context_tasks: set[asyncio.Task] = set()
 _ocr_direct_tasks: set[asyncio.Task] = set()
 _ocr_context_tasks_by_group: dict[int, set[asyncio.Task]] = {}
 _ocr_direct_tasks_by_group: dict[int, set[asyncio.Task]] = {}
-_ocr_semaphore: asyncio.Semaphore | None = None
+_ocr_scheduler_runtime: ocr_scheduling.OCRScheduler | None = None
 _context_compaction_pending_by_group: dict[int, deque[list[dict[str, Any]]]] = {}
 _context_compaction_tasks_by_group: dict[int, asyncio.Task] = {}
 WEB_SEARCH_RUNTIME = search_v2_runtime.SearchRuntime(
@@ -4209,18 +4235,51 @@ def prune_ocr_cache(now: float | None = None) -> None:
             _ocr_result_cache.pop(key, None)
 
 
-def ocr_semaphore() -> asyncio.Semaphore:
-    global _ocr_semaphore
-    if _ocr_semaphore is None:
-        _ocr_semaphore = asyncio.Semaphore(OCR_MAX_CONCURRENT_TASKS)
-    return _ocr_semaphore
+def ocr_scheduler_config() -> ocr_scheduling.OCRSchedulerConfig:
+    return ocr_scheduling.OCRSchedulerConfig(
+        fetch_limit=OCR_MAX_CONCURRENT_FETCHES,
+        provider_limit=OCR_MAX_CONCURRENT_TASKS,
+        direct_reserved_provider_slots=OCR_DIRECT_RESERVED_PROVIDER_SLOTS,
+        context_queue_timeout_seconds=OCR_CONTEXT_QUEUE_TIMEOUT_SECONDS,
+        context_result_ttl_seconds=OCR_CONTEXT_RESULT_TTL_SECONDS,
+    )
 
 
-async def fetch_and_recognize_one_media(ref: media.MediaRef, provider: vision.VisionProvider) -> media.MediaRecognition:
-    started = runtime_now()
+def ocr_scheduler_runtime() -> ocr_scheduling.OCRScheduler:
+    global _ocr_scheduler_runtime
+    if _ocr_scheduler_runtime is None:
+        _ocr_scheduler_runtime = ocr_scheduling.OCRScheduler(
+            ocr_scheduler_config(),
+            observer=lambda stat, fields: emit_perf_stat(stat, **fields),
+        )
+    return _ocr_scheduler_runtime
+
+
+def stale_ocr_recognition(ref: media.MediaRef, provider_name: str, error: str) -> media.MediaRecognition:
+    return media.MediaRecognition(
+        index=ref.index,
+        type=ref.type,
+        status="skipped",
+        provider=provider_name,
+        error=error,
+    )
+
+
+async def fetch_and_recognize_one_media(
+    ref: media.MediaRef,
+    provider: vision.VisionProvider,
+    *,
+    route: str = "context",
+    scheduled_at: float | None = None,
+) -> media.MediaRecognition:
     provider_name = getattr(provider, "name", OCR_PROVIDER)
-    try:
-        fetched = await media_fetch.fetch_onebot_image(
+    scheduler = ocr_scheduler_runtime()
+    enqueued_at = runtime_now() if scheduled_at is None else scheduled_at
+    fetch_timing: dict[str, float] = {}
+
+    async def fetch_operation() -> media_fetch.MediaFetchResult:
+        fetch_timing["started"] = runtime_now()
+        return await media_fetch.fetch_onebot_image(
             ref,
             onebot_http_url=ONEBOT_HTTP_URL,
             access_token=ONEBOT_ACCESS_TOKEN,
@@ -4228,12 +4287,18 @@ async def fetch_and_recognize_one_media(ref: media.MediaRef, provider: vision.Vi
             max_bytes=OCR_MAX_BYTES_PER_IMAGE,
             allowed_content_types=OCR_ALLOWED_CONTENT_TYPES,
         )
+
+    try:
+        fetch_stage = await scheduler.run_fetch(route, enqueued_at, fetch_operation)
     except Exception as exc:
         log({"type": "ocr_fetch_error", "media": media_fetch.media_ref_log_summary(ref, include_url=False), "error": type(exc).__name__})
-        emit_perf_stat("ocr_fetch_result", status="exception", ok=False, error=type(exc).__name__, duration_ms=runtime_elapsed_ms(started), provider=provider_name)
+        emit_perf_stat("ocr_fetch_result", status="exception", ok=False, error=type(exc).__name__, duration_ms=runtime_elapsed_ms(fetch_timing.get("started")), provider=provider_name)
         return media.MediaRecognition(index=ref.index, type=ref.type, status="error", provider=provider_name, error=type(exc).__name__)
 
-    fetch_ms = runtime_elapsed_ms(started)
+    if fetch_stage.status != "admitted" or fetch_stage.value is None:
+        return stale_ocr_recognition(ref, provider_name, "stale_context_queue")
+    fetched = fetch_stage.value
+    fetch_ms = runtime_elapsed_ms(fetch_timing.get("started"))
     log({
         "type": "media_fetch_done",
         "media": media_fetch.media_ref_log_summary(ref, include_url=False),
@@ -4256,7 +4321,13 @@ async def fetch_and_recognize_one_media(ref: media.MediaRef, provider: vision.Vi
     if fetched.status != "ok":
         return media.MediaRecognition(index=ref.index, type=ref.type, status="error", provider=provider_name, error=fetched.error or fetched.status)
 
-    recognized = await recognize_image_with_fallback(fetched, provider)
+    async def provider_operation() -> media.MediaRecognition:
+        return await recognize_image_with_fallback(fetched, provider)
+
+    provider_stage = await scheduler.run_provider(route, enqueued_at, provider_operation)
+    if provider_stage.status != "admitted" or provider_stage.value is None:
+        return stale_ocr_recognition(ref, provider_name, "stale_context_queue")
+    recognized = provider_stage.value
     log_event = {
         "type": "ocr_done" if recognized.status == "ok" else "ocr_error",
         "media": media_fetch.media_ref_log_summary(ref, include_url=False),
@@ -4350,36 +4421,62 @@ def reindex_media_recognition(result: media.MediaRecognition, ref: media.MediaRe
     )
 
 
-async def fetch_and_recognize_one_media_cached(ref: media.MediaRef, provider: vision.VisionProvider) -> media.MediaRecognition:
+def ocr_inflight_lane(route: str) -> str:
+    return "direct" if ocr_scheduling.normalize_route(route) == "direct" else "background"
+
+
+def ocr_inflight_join_keys(cache_key: str, route: str) -> tuple[tuple[str, str], ...]:
+    lane = ocr_inflight_lane(route)
+    if lane == "direct":
+        return ((cache_key, "direct"),)
+    return ((cache_key, "direct"), (cache_key, "background"))
+
+
+async def fetch_and_recognize_one_media_cached(
+    ref: media.MediaRef,
+    provider: vision.VisionProvider,
+    *,
+    route: str = "context",
+    scheduled_at: float | None = None,
+) -> media.MediaRecognition:
     key = ocr_cache_key(ref)
+    lane = ocr_inflight_lane(route)
     start = runtime_now()
     now = time.monotonic()
     prune_ocr_cache(now)
     cached = _ocr_result_cache.get(key)
     if cached is not None and (OCR_CACHE_TTL_SECONDS <= 0 or now - cached[0] <= OCR_CACHE_TTL_SECONDS):
-        emit_perf_stat("ocr_cache_event", hit=True, inflight_joined=False, cache_size=len(_ocr_result_cache), duration_ms=runtime_elapsed_ms(start))
+        emit_perf_stat("ocr_cache_event", hit=True, inflight_joined=False, inflight_lane=lane, cache_size=len(_ocr_result_cache), duration_ms=runtime_elapsed_ms(start))
         return reindex_media_recognition(cached[1], ref)
-    inflight = _ocr_inflight.get(key)
-    if inflight is not None:
-        result = reindex_media_recognition(await inflight, ref)
-        emit_perf_stat("ocr_cache_event", hit=False, inflight_joined=True, cache_size=len(_ocr_result_cache), duration_ms=runtime_elapsed_ms(start))
+    for inflight_key in ocr_inflight_join_keys(key, route):
+        inflight = _ocr_inflight.get(inflight_key)
+        if inflight is None:
+            continue
+        result = reindex_media_recognition(await asyncio.shield(inflight), ref)
+        emit_perf_stat("ocr_cache_event", hit=False, inflight_joined=True, inflight_lane=inflight_key[1], cache_size=len(_ocr_result_cache), duration_ms=runtime_elapsed_ms(start))
         return result
 
     async def run() -> media.MediaRecognition:
-        async with ocr_semaphore():
-            return await fetch_and_recognize_one_media(ref, provider)
+        return await fetch_and_recognize_one_media(
+            ref,
+            provider,
+            route=route,
+            scheduled_at=scheduled_at,
+        )
 
+    owner_key = (key, lane)
     task = asyncio.create_task(run())
-    _ocr_inflight[key] = task
+    _ocr_inflight[owner_key] = task
     try:
         result = await task
         if OCR_CACHE_MAX_ENTRIES > 0 and result.status == "ok":
             _ocr_result_cache[key] = (time.monotonic(), result)
             prune_ocr_cache()
-        emit_perf_stat("ocr_cache_event", hit=False, inflight_joined=False, cache_size=len(_ocr_result_cache), duration_ms=runtime_elapsed_ms(start))
+        emit_perf_stat("ocr_cache_event", hit=False, inflight_joined=False, inflight_lane=lane, cache_size=len(_ocr_result_cache), duration_ms=runtime_elapsed_ms(start))
         return result
     finally:
-        _ocr_inflight.pop(key, None)
+        if _ocr_inflight.get(owner_key) is task:
+            _ocr_inflight.pop(owner_key, None)
 
 
 def reindex_media_ref(ref: media.MediaRef, index: int) -> media.MediaRef:
@@ -4455,7 +4552,13 @@ def media_refs_for_event(event: dict[str, Any], *, max_refs: int, include_reply_
     return refs
 
 
-async def recognize_media_for_event(event: dict[str, Any], *, route: str, include_failures: bool = True) -> dict[str, Any]:
+async def recognize_media_for_event(
+    event: dict[str, Any],
+    *,
+    route: str,
+    include_failures: bool = True,
+    scheduled_at: float | None = None,
+) -> dict[str, Any]:
     start = runtime_now()
     refs = media_refs_for_event(event, max_refs=OCR_MAX_IMAGES_PER_MESSAGE, include_reply_media=(route == "direct"))
     if not refs:
@@ -4480,7 +4583,15 @@ async def recognize_media_for_event(event: dict[str, Any], *, route: str, includ
             log({"type": "ocr_skipped", "group_id": event.get("group_id"), "message_id": message_id_from_event(event), "route": route, "reason": "provider_none"})
             emit_perf_stat("ocr_route_result", route=route, group_id=event.get("group_id"), media_count=len(refs), ok_count=0, error_count=0, skipped_count=len(refs), duration_ms=runtime_elapsed_ms(start), enabled=True, provider="none", reason="provider_none")
             return {"refs": refs, "results": [], "media_context": "（当前消息没有图片识别结果）"}
-    results = await asyncio.gather(*(fetch_and_recognize_one_media_cached(ref, provider) for ref in refs))
+    results = await asyncio.gather(*(
+        fetch_and_recognize_one_media_cached(
+            ref,
+            provider,
+            route=route,
+            scheduled_at=scheduled_at,
+        )
+        for ref in refs
+    ))
     ok_count = sum(1 for result in results if result.status == "ok")
     error_count = sum(1 for result in results if result.status == "error")
     skipped_count = sum(1 for result in results if result.status == "skipped")
@@ -4566,7 +4677,7 @@ def _consume_ocr_direct_task(task: asyncio.Task, group_id: int | None = None) ->
 async def recognize_and_update_direct_context_for_event(event: dict[str, Any], *, base_text: str, identity: dict[str, str], scheduled_at: float | None = None) -> dict[str, Any]:
     start = runtime_now()
     group_id = group_id_from_event(event)
-    media_data = await recognize_media_for_event(event, route="direct")
+    media_data = await recognize_media_for_event(event, route="direct", scheduled_at=scheduled_at)
     media_context = str(media_data.get("media_context") or "（当前消息没有图片识别结果）")
     updated = update_recent_message_media_context(group_id, identity, media_context, text_without_ocr=base_text)
     result_chars = 0 if media_context == "（当前消息没有图片识别结果）" else len(media_context)
@@ -4595,6 +4706,15 @@ def schedule_direct_ocr_for_event(event: dict[str, Any], *, base_text: str, iden
     refs = media_refs_for_event(event, max_refs=OCR_MAX_IMAGES_PER_MESSAGE, include_reply_media=True)
     if not refs:
         return None
+    if len(_ocr_direct_tasks) >= OCR_MAX_PENDING_DIRECT_TASKS:
+        emit_perf_stat(
+            "ocr_scheduler_task",
+            route="direct",
+            status="queue_full",
+            pending_count=len(_ocr_direct_tasks),
+            pending_limit=OCR_MAX_PENDING_DIRECT_TASKS,
+        )
+        return None
     scheduled_at = runtime_now()
     task = asyncio.create_task(recognize_and_update_direct_context_for_event(dict(event), base_text=base_text, identity=dict(identity), scheduled_at=scheduled_at))
     _register_ocr_task(task, group_id, _ocr_direct_tasks, _ocr_direct_tasks_by_group)
@@ -4608,8 +4728,29 @@ async def recognize_and_update_context_for_event(event: dict[str, Any], *, base_
     group_id = group_id_from_event(event)
     if not ocr_context_enabled_for_group(group_id):
         return
-    media_data = await recognize_media_for_event(event, route="context", include_failures=False)
+    if OCR_CONTEXT_START_DELAY_MS > 0:
+        await asyncio.sleep(OCR_CONTEXT_START_DELAY_MS / 1000.0)
+    media_data = await recognize_media_for_event(
+        event,
+        route="context",
+        include_failures=False,
+        scheduled_at=scheduled_at,
+    )
     media_context = str(media_data.get("media_context") or "（当前消息没有图片识别结果）")
+    if ocr_scheduler_runtime().context_result_expired(scheduled_at):
+        emit_perf_stat(
+            "ocr_scheduler_context_update",
+            route="background",
+            status="stale",
+            result_age_ms=runtime_elapsed_ms(scheduled_at),
+        )
+        return
+    emit_perf_stat(
+        "ocr_scheduler_context_update",
+        route="background",
+        status="admitted",
+        result_age_ms=runtime_elapsed_ms(scheduled_at),
+    )
     updated = update_recent_message_media_context(group_id, identity, media_context, text_without_ocr=base_text)
     result_chars = 0 if media_context == "（当前消息没有图片识别结果）" else len(media_context)
     log({
@@ -4646,6 +4787,15 @@ def schedule_context_ocr_for_event(event: dict[str, Any], *, base_text: str, ide
     if not ocr_enabled_for_route("context"):
         return
     if not media.has_processable_media(event.get("message")):
+        return
+    if len(_ocr_context_tasks) >= OCR_MAX_PENDING_CONTEXT_TASKS:
+        emit_perf_stat(
+            "ocr_scheduler_task",
+            route="background",
+            status="queue_full",
+            pending_count=len(_ocr_context_tasks),
+            pending_limit=OCR_MAX_PENDING_CONTEXT_TASKS,
+        )
         return
     scheduled_at = runtime_now()
     task = asyncio.create_task(recognize_and_update_context_for_event(dict(event), base_text=base_text, identity=dict(identity), scheduled_at=scheduled_at))
@@ -7433,6 +7583,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
     ocr_primary = admin_view.safe_model_provider_details(OCR_MODEL, OCR_PROVIDER)
     ocr_fallback = admin_view.safe_model_provider_details(OCR_FALLBACK_MODEL, OCR_FALLBACK_PROVIDER)
     ocr_route_enabled = OCR_ENABLED and OCR_EXTERNAL_PROVIDER_ALLOWED
+    scheduler_config = ocr_scheduler_config()
     queue_total = sum(int((group.get("queues") or {}).get("total") or 0) for group in group_states)
     active_worker_count = sum(1 for task in _reply_workers_by_group.values() if task is not None and not task.done())
     prompt_composition = admin_view.build_context_composition_overview(
@@ -7521,10 +7672,18 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "persist_text_in_context": OCR_PERSIST_TEXT_IN_CONTEXT,
             "status": {
                 "inflight_count": active_ocr_inflight_count,
+                "direct_task_count": sum(1 for task in _ocr_direct_tasks if not task.done()),
                 "context_task_count": active_ocr_context_tasks,
                 "cache_entries": len(_ocr_result_cache),
                 "cache_max_entries": OCR_CACHE_MAX_ENTRIES,
-                "max_concurrent_tasks": OCR_MAX_CONCURRENT_TASKS,
+                "provider_limit": scheduler_config.provider_limit,
+                "fetch_limit": scheduler_config.fetch_limit,
+                "direct_reserved_provider_slots": scheduler_config.direct_reserved_provider_slots,
+                "background_provider_limit": scheduler_config.background_provider_limit,
+                "context_queue_timeout_seconds": scheduler_config.context_queue_timeout_seconds,
+                "context_result_ttl_seconds": scheduler_config.context_result_ttl_seconds,
+                "max_pending_direct_tasks": OCR_MAX_PENDING_DIRECT_TASKS,
+                "max_pending_context_tasks": OCR_MAX_PENDING_CONTEXT_TASKS,
             },
             "fallback": {
                 **ocr_fallback,

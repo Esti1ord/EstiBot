@@ -64,10 +64,24 @@ participation controller or final reply style in the same experiment.
   prompts, image bytes, URLs, or credentials in errors or logs.
 - Align the deployed provider timeout with the documented bounded default.
 
+### Phase 2: route-aware bounded scheduling
+
+- Move reusable OCR stage admission into a focused scheduler module.
+- Separate fetch capacity from provider capacity so a slow provider cannot stop
+  new image downloads.
+- Reserve provider capacity for direct work; context-only work may use only the
+  non-reserved background capacity.
+- Give background work a queue-age deadline and drop it before provider dispatch
+  when it is no longer timely.
+- Bound the number of scheduled direct and context event tasks.
+- Use route-aware single-flight: background may join direct work, while direct
+  must never inherit a background owner's lower priority/deadline.
+- Drop context results that finish after their configured relevance TTL.
+- Emit content-safe aggregate scheduler observations for stage, route, status,
+  pending count, and queue wait only.
+
 ### Later phases
 
-- Split fetch capacity from provider capacity and prioritize direct work over
-  context-only work with bounded queues and queue-age deadlines.
 - Normalize images before recognition, bound decoded pixels, handle animated
   images deliberately, and use downloaded content hashes for deduplication.
 - Add local RapidOCR as the direct fast path; call semantic VLM only when the
@@ -92,15 +106,29 @@ participation controller or final reply style in the same experiment.
       state failures; 2820 tests pass and one is skipped.
 - [x] Deployed configuration no longer permits multi-minute provider calls.
 
+### Phase 2 gate
+
+- [x] Direct provider work starts while background provider capacity is
+      saturated, without waiting for background release.
+- [x] A second fetch can finish while another image is blocked in provider work.
+- [x] Background work that exceeds its queue-age deadline performs zero provider
+      calls and reports a fixed stale status.
+- [x] Background work joins an existing direct single-flight, while direct work
+      does not join a background owner.
+- [x] Direct/context task sets reject work at their configured pending caps.
+- [x] A context result older than its TTL does not mutate recent context.
+- [x] Scheduler observations contain no media/chat/provider content or private
+      identifiers.
+
 ### Architecture gates for later phases
 
 - [ ] Anonymous metrics expose fetch, preprocess, queue, local OCR, provider,
       and total-route latency separately.
 - [ ] Direct OCR inclusion rate is measured and improves over the current zero
       of four sampled waits without increasing reply latency beyond its budget.
-- [ ] Context-only work cannot consume all capacity reserved for direct work.
-- [ ] Raw images, image URLs, OCR text, model output, and private identifiers
-      are absent from observability artifacts.
+- [x] Context-only work cannot consume all capacity reserved for direct work.
+- [x] Raw images, image URLs, OCR text, model output, and private identifiers
+      are absent from scheduler observability artifacts.
 
 ## Success Metrics
 
@@ -159,6 +187,14 @@ independent metrics, tests, rollback, and an explicit gate.
 - Each phase must be independently revertible and must not combine
   participation-decision changes with image-language changes.
 
+## Out of Scope for Phase 2
+
+- Changing provider deadline semantics established in Phase 1.
+- Changing the OCR/image prompt, result format, or final reply wording.
+- Adding image preprocessing, content-hash caching, local OCR, or file-ID
+  resolution.
+- Changing speak/silence or social-action decisions.
+
 ## Out of Scope for Phase 1
 
 - Changing the OCR/image prompt or final reply wording.
@@ -183,6 +219,11 @@ independent metrics, tests, rollback, and an explicit gate.
 - [`research/phase-00-baseline-and-architecture.md`](research/phase-00-baseline-and-architecture.md)
   records the measured baseline, alternatives, chosen architecture, and phased
   experimental gates.
+- [`research/phase-01-bounded-provider-deadline.md`](research/phase-01-bounded-provider-deadline.md)
+  records the total-deadline repair and failure-domain-aware fallback.
+- [`research/phase-02-route-aware-bounded-scheduling.md`](research/phase-02-route-aware-bounded-scheduling.md)
+  records direct/background admission, expiry, single-flight, observability, and
+  the controlled online smoke.
 
 ## Technical Notes
 

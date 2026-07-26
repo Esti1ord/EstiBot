@@ -506,3 +506,59 @@ def test_naturalness_guard_stats_keep_only_fixed_content_safe_fields():
     assert hostile["reason"] == "unknown"
     assert hostile["action"] == "unknown"
     assert hostile["stage"] == "unknown"
+
+
+def test_ocr_scheduler_stats_use_fixed_allowlists_enums_and_bounded_numbers():
+    wait = runtime_stats.sanitize_stat_fields(
+        "ocr_scheduler_wait",
+        {
+            "stage": "provider",
+            "route": "direct",
+            "status": "admitted",
+            "queue_wait_ms": 10**12,
+            "url": "https://private.example/image",
+            "provider": "PRIVATE_PROVIDER",
+            "ocr_text": "PRIVATE OCR",
+        },
+    )
+    task = runtime_stats.sanitize_stat_fields(
+        "ocr_scheduler_task",
+        {
+            "route": "background",
+            "status": "queue_full",
+            "pending_count": 10**9,
+            "pending_limit": -5,
+            "group_id": 975688631,
+        },
+    )
+    hostile = runtime_stats.sanitize_stat_fields(
+        "ocr_scheduler_context_update",
+        {"stage": "private", "route": "private", "status": "private", "result_age_ms": float("inf")},
+    )
+
+    assert wait == {
+        "type": "runtime_stat",
+        "stat": "ocr_scheduler_wait",
+        "stage": "provider",
+        "route": "direct",
+        "status": "admitted",
+        "queue_wait_ms": 3_600_000,
+    }
+    assert task == {
+        "type": "runtime_stat",
+        "stat": "ocr_scheduler_task",
+        "route": "background",
+        "status": "queue_full",
+        "pending_count": 10_000,
+        "pending_limit": 0,
+    }
+    assert hostile == {
+        "type": "runtime_stat",
+        "stat": "ocr_scheduler_context_update",
+        "stage": "unknown",
+        "route": "unknown",
+        "status": "unknown",
+        "result_age_ms": 0,
+    }
+    assert "PRIVATE" not in repr((wait, task, hostile))
+    assert "975688631" not in repr((wait, task, hostile))

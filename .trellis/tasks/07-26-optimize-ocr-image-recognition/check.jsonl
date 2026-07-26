@@ -2,3 +2,4 @@
 {"file":".trellis/spec/backend/quality-guidelines.md","reason":"Verify code, regression, and privacy quality gates."}
 {"file":".trellis/spec/backend/logging-guidelines.md","reason":"Verify content-safe fixed-cardinality OCR observability."}
 {"file":".trellis/tasks/07-26-optimize-ocr-image-recognition/research/phase-01-bounded-provider-deadline.md","reason":"Verify the implementation against the isolated experiment and recorded results."}
+{"file":".trellis/tasks/07-26-optimize-ocr-image-recognition/research/phase-02-route-aware-bounded-scheduling.md","reason":"Phase 2 scheduling variable, privacy boundaries, concurrency gates, and rollback."}
