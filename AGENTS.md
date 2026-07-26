@@ -26,8 +26,10 @@ Managed by Trellis. Edits outside this block are preserved; edits inside may be 
 的 OCR 与图片识别延迟、可用性、可靠性和安全降级能力。在用户再次明确改变方向前，
 后续 Agent 必须把该目标视为当前 active goal。
 
-当前 07-26-optimize-ocr-image-recognition 任务及其 Phase 13
-background semantic redundancy Shadow 与该目标没有较大偏差，原因是：
+截至 2026-07-27，当前 07-26-optimize-ocr-image-recognition 任务及其
+Phase 13 background semantic redundancy Shadow、Phase 14 semantic model-only
+ablation 和 Phase 15 semantic prompt-only reliability ablation，与改进 OCR/识图
+的目标没有较大偏差，原因是：
 
 - 生产证据已将主要剩余延迟定位到 semantic provider，而非 fetch、preprocess、
   queue 或 local OCR；
@@ -35,8 +37,14 @@ background semantic redundancy Shadow 与该目标没有较大偏差，原因是
   门禁下减少不必要 semantic 调用提供真实流量证据；
 - 该阶段保持 provider 调用次数、返回结果、参与决策、语言生成和发送行为不变，
   并保留独立统计、隐私边界、回滚开关与后续实际省略门禁；
-- 因此，完成 Phase 13 的实现、测试、规范、受控 smoke、健康检查和可回滚提交，
-  属于 OCR/识图目标的直接收口工作，不应被判定为偏航。
+- Phase 14 只比较 semantic OCR 模型变量，并已如实冻结未通过可靠性门禁的负面
+  结果，没有为追求正向结论而重跑、放宽门禁或切换生产模型；
+- Phase 15 只比较 semantic OCR 提示词变量，固定模型、端点、凭据、预处理、
+  payload、deadline、token 和结果上限，通过离线夹具与唯一一次受控 live 消融评估
+  文本召回、视觉召回、延迟和安全边界，且本阶段不直接修改生产路由；
+- 上述实现、测试、规范、受控 smoke/live、健康检查、研究记录和可回滚提交，均用于
+  定位或改善 OCR/识图的延迟、召回、可靠性与安全降级，不修改群聊参与决策或语言
+  实现，因此当前工作不构成对 OCR/识图 active goal 的较大偏离。
 
 本节在当前 OCR goal active 期间优先于下文关于“当前首要研究任务”“Current
 Required Step”和参与研究优先级的冲突性表述。下文群聊参与/沉默研究仍是项目长期
