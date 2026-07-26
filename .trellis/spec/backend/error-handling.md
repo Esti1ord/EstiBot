@@ -784,8 +784,9 @@ class OCRScheduler:
 def ocr_recognition_policy_key(provider: VisionProvider) -> str: ...
 ```
 
-Environment keys are `OCR_MAX_CONCURRENT_PREPROCESSES`,
-`OCR_DIRECT_RESERVED_PREPROCESS_SLOTS`, `OCR_PREPROCESS_ENABLED`,
+Environment keys are `OCR_MAX_BYTES_PER_IMAGE`,
+`OCR_MAX_CONCURRENT_PREPROCESSES`, `OCR_DIRECT_RESERVED_PREPROCESS_SLOTS`,
+`OCR_PREPROCESS_ENABLED`,
 `OCR_PREPROCESS_MAX_INPUT_PIXELS`, `OCR_PREPROCESS_MAX_OUTPUT_PIXELS`,
 `OCR_PREPROCESS_MAX_DIMENSION`, `OCR_PREPROCESS_MAX_BYTES`,
 `OCR_PREPROCESS_JPEG_QUALITY`, `OCR_CONTENT_CACHE_ENABLED`,
@@ -793,6 +794,13 @@ Environment keys are `OCR_MAX_CONCURRENT_PREPROCESSES`,
 
 #### 3. Contracts
 
+- Compressed download admission is independent from decoded and normalized
+  image limits. `OCR_MAX_BYTES_PER_IMAGE` defaults to 16 MiB, parses through
+  the fail-safe OCR integer owner, clamps to 1 KiB..32 MiB, and is enforced on
+  both declared content length and streamed bytes before preprocessing.
+- A declared or streamed compressed input above the configured limit returns
+  fixed `max_bytes_exceeded` with empty result content; partial bytes must not
+  reach preprocessing, cache, provider, logs, stats, metrics, or admin.
 - Safe static JPEG/PNG/WebP/GIF input passes through byte-identically only when
   detected and claimed types match, EXIF orientation is normal, it is not
   animated, and every pixel/dimension/byte bound is satisfied.
@@ -821,6 +829,10 @@ Environment keys are `OCR_MAX_CONCURRENT_PREPROCESSES`,
 
 | Condition | Required result |
 |---|---|
+| Compressed body is at or below `OCR_MAX_BYTES_PER_IMAGE` | Fetch may succeed and downstream decoded/output limits remain authoritative |
+| Declared or streamed body exceeds the compressed limit | Fixed `max_bytes_exceeded`; result content empty; zero preprocessing/provider dispatch |
+| Invalid compressed-limit environment value | Use 16 MiB default before runtime start |
+| Compressed-limit value below 1 KiB or above 32 MiB | Clamp to the nearest hard bound before runtime start |
 | Empty input | Fixed `empty_image`; zero provider dispatch |
 | Pillow unavailable | Fixed `preprocess_unavailable`; zero provider dispatch |
 | Unsupported/corrupt image | Fixed `unsupported_image|decode_error`; no exception text |
@@ -834,10 +846,17 @@ Environment keys are `OCR_MAX_CONCURRENT_PREPROCESSES`,
 
 #### 5. Good / Base / Bad Cases
 
+- Good: a 15 MiB compressed image below 24 MP is fetched, then normalized
+  below the independent 8 MP / 4 MiB output bounds before provider use.
 - Good: a normal static PNG inside every bound reaches the provider unchanged.
 - Good: two refreshed CDN references with identical bytes reuse one successful
   recognition without exposing the content digest.
 - Base: an animated GIF becomes one bounded static frame before provider upload.
+- Base: rollback restores `OCR_MAX_BYTES_PER_IMAGE=6291456` without changing
+  preprocessing, provider, prompt, participation, or send behavior.
+- Bad: raise at import time with raw `int(os.getenv("OCR_MAX_BYTES_PER_IMAGE"))`.
+- Bad: increase the compressed limit and decoded/output/concurrency limits in the
+  same experiment, making reliability and resource effects unidentifiable.
 - Bad: decode every image before checking header dimensions.
 - Bad: always re-encode screenshots merely to create a canonical hash.
 - Bad: use a hash-only cache key that omits prompt/model/fallback/preprocess policy.
@@ -846,14 +865,19 @@ Environment keys are `OCR_MAX_CONCURRENT_PREPROCESSES`,
 
 #### 6. Tests Required
 
+- `tests/test_media_fetch_module.py` covers acceptance above 6 MiB through
+  16 MiB plus declared/streamed rejection above the configured limit with empty
+  result content.
 - `tests/test_image_preprocess_module.py` covers byte-identical pass-through,
-  EXIF, frame zero, resizing, corrupt/bomb/error handling, Pillow absence, and
-  repr privacy.
+  an invented approximately 15 MiB compressed input normalized within unchanged
+  output bounds, EXIF, frame zero, resizing, corrupt/bomb/error handling, Pillow
+  absence, and repr privacy.
 - `tests/test_ocr_scheduler_module.py` covers independent preprocessing
   capacity and direct reservation.
 - `tests/test_bridge_ocr.py` covers source/normalized reuse, cross-reference
-  single-flight direction, policy invalidation, invalid env values, and zero
-  provider dispatch after preprocessing failure.
+  single-flight direction, policy invalidation, invalid/default/min/max compressed
+  input configuration, coarse 4-8/8-16/16+ MiB buckets, and zero provider dispatch
+  after preprocessing failure.
 - `tests/test_runtime_stats_module.py`, `tests/test_metrics_module.py`, and
   `tests/test_admin_routes.py` assert fixed aggregate fields and absence of
   content/hash/reference/provider data.
@@ -877,6 +901,23 @@ source_hit = cached_ocr_content_result(
     policy_key=policy_key, route=route,
 )
 prepared = await scheduler.run_preprocess(route, scheduled_at, normalize)
+```
+
+Wrong:
+
+```python
+OCR_MAX_BYTES_PER_IMAGE = int(os.getenv("OCR_MAX_BYTES_PER_IMAGE", "6291456"))
+```
+
+Correct:
+
+```python
+OCR_MAX_BYTES_PER_IMAGE = _ocr_env_int(
+    "OCR_MAX_BYTES_PER_IMAGE",
+    16 * 1024 * 1024,
+    minimum=1024,
+    maximum=32 * 1024 * 1024,
+)
 ```
 
 ### Scenario: Progressive local OCR fast signal with semantic continuation

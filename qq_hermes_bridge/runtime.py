@@ -174,7 +174,12 @@ OCR_TRIGGER_MODE = os.getenv("OCR_TRIGGER_MODE", "direct_only").strip() or "dire
 OCR_PROVIDER = MODEL_ROUTING_CONFIG.primary_image_provider
 OCR_EXTERNAL_PROVIDER_ALLOWED = config_utils.parse_bool(os.getenv("OCR_EXTERNAL_PROVIDER_ALLOWED", "false"))
 OCR_MAX_IMAGES_PER_MESSAGE = int(os.getenv("OCR_MAX_IMAGES_PER_MESSAGE", "2"))
-OCR_MAX_BYTES_PER_IMAGE = int(os.getenv("OCR_MAX_BYTES_PER_IMAGE", "6291456"))
+OCR_MAX_BYTES_PER_IMAGE = _ocr_env_int(
+    "OCR_MAX_BYTES_PER_IMAGE",
+    16 * 1024 * 1024,
+    minimum=1024,
+    maximum=32 * 1024 * 1024,
+)
 OCR_ALLOWED_CONTENT_TYPES = set(config_utils.env_list("OCR_ALLOWED_CONTENT_TYPES", "image/jpeg,image/png,image/webp,image/gif"))
 OCR_DOWNLOAD_TIMEOUT = float(os.getenv("OCR_DOWNLOAD_TIMEOUT", "8"))
 OCR_PROVIDER_TIMEOUT = float(os.getenv("OCR_PROVIDER_TIMEOUT", "30"))
@@ -4653,7 +4658,11 @@ def _ocr_byte_bucket(value: int) -> str:
         return "256k-1m"
     if size <= 4 * 1024 * 1024:
         return "1-4m"
-    return "4m+"
+    if size <= 8 * 1024 * 1024:
+        return "4-8m"
+    if size <= 16 * 1024 * 1024:
+        return "8-16m"
+    return "16m+"
 
 
 def _ocr_pixel_bucket(width: int, height: int) -> str:

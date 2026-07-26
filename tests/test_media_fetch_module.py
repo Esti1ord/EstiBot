@@ -119,6 +119,49 @@ async def test_fetch_onebot_image_enforces_declared_and_streamed_byte_limits():
 
 
 @pytest.mark.anyio
+async def test_fetch_onebot_image_accepts_six_to_sixteen_mib_and_rejects_above():
+    expanded_limit = 16 * 1024 * 1024
+    accepted_body = b"x" * (6 * 1024 * 1024 + 1)
+    accepted_ref = media.MediaRef(index=0, type="image", url="https://cdn.example.test/accepted.png")
+    accepted = await media_fetch.fetch_onebot_image(
+        accepted_ref,
+        onebot_http_url="http://onebot.local",
+        timeout=1,
+        max_bytes=expanded_limit,
+        allowed_content_types={"image/png"},
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(
+                200,
+                headers={"content-type": "image/png"},
+                content=accepted_body,
+            )
+        ),
+    )
+
+    rejected_ref = media.MediaRef(index=0, type="image", url="https://cdn.example.test/rejected.png")
+    rejected = await media_fetch.fetch_onebot_image(
+        rejected_ref,
+        onebot_http_url="http://onebot.local",
+        timeout=1,
+        max_bytes=expanded_limit,
+        allowed_content_types={"image/png"},
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(
+                200,
+                headers={"content-type": "image/png"},
+                content=b"x" * (expanded_limit + 1),
+            )
+        ),
+    )
+
+    assert accepted.status == "ok"
+    assert accepted.content == accepted_body
+    assert rejected.status == "error"
+    assert rejected.error == "max_bytes_exceeded"
+    assert rejected.content == b""
+
+
+@pytest.mark.anyio
 async def test_fetch_onebot_image_refuses_redirects():
     ref = media.MediaRef(index=0, type="image", url="https://cdn.example.test/a.png")
 

@@ -384,7 +384,7 @@ OCR_TRIGGER_MODE=direct_only
 
 ```dotenv
 OCR_MAX_IMAGES_PER_MESSAGE=2
-OCR_MAX_BYTES_PER_IMAGE=6291456
+OCR_MAX_BYTES_PER_IMAGE=16_777_216
 OCR_DOWNLOAD_TIMEOUT=8
 OCR_PROVIDER_TIMEOUT=30
 OCR_MAX_RESULT_CHARS=800
@@ -428,7 +428,7 @@ OCR_INCLUDE_IN_CONTEXT=true
 OCR_PERSIST_TEXT_IN_CONTEXT=false
 ```
 
-主、备 OCR identity 归一化后相同会跳过重复 fallback。超时、HTTP 错误、无效 JSON、缺少模型/URL/API key 等都映射到固定低基数 reason，不包含响应正文。下载、Pillow 预处理和 provider 使用独立容量，并分别给 direct 保留预处理/provider slot；context 排队或结果过期时会安全丢弃，不再无限占用任务或写入过时上下文。
+主、备 OCR identity 归一化后相同会跳过重复 fallback。超时、HTTP 错误、无效 JSON、缺少模型/URL/API key 等都映射到固定低基数 reason，不包含响应正文。下载、Pillow 预处理和 provider 使用独立容量，并分别给 direct 保留预处理/provider slot；压缩输入默认限制为 16 MiB、配置硬上限为 32 MiB，随后仍受 24 MP 解码输入和 8 MP / 4 MiB 规范化输出硬限制；context 排队或结果过期时会安全丢弃，不再无限占用任务或写入过时上下文。
 
 预处理会在完整解码前限制输入像素，固定选择动画首帧、应用 EXIF 方向，并把输出限制在像素、单边和字节预算内；无需变换的安全静态 JPEG/PNG/WebP/GIF 保持原始 bytes 不变。成功识别结果可按下载源内容和规范化内容复用，cache identity 同时绑定模型、fallback、prompt 与预处理策略。内容 hash 只作为进程内 key，不进入日志、metrics、admin 或研究记录。紧急回滚可同时设置 `OCR_PREPROCESS_ENABLED=false` 和 `OCR_CONTENT_CACHE_ENABLED=false`，恢复 Phase 2 的原始 bytes/provider 路径。
 

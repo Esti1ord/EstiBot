@@ -99,7 +99,7 @@ _OCR_PREPROCESS_ERRORS = frozenset({
     "encode_error", "output_bytes_exceeded", "internal_error",
     "stale_context_queue", "unknown",
 })
-_OCR_PREPROCESS_BYTE_BUCKETS = frozenset({"0", "1-64k", "64-256k", "256k-1m", "1-4m", "4m+", "unknown"})
+_OCR_PREPROCESS_BYTE_BUCKETS = frozenset({"0", "1-64k", "64-256k", "256k-1m", "1-4m", "4-8m", "8-16m", "16m+", "unknown"})
 _OCR_PREPROCESS_PIXEL_BUCKETS = frozenset({"0", "1mp", "1-4mp", "4-8mp", "8-24mp", "24mp+", "unknown"})
 _OCR_PREPROCESS_DIMENSION_BUCKETS = frozenset({"0", "1k", "1-2k", "2-4k", "4-8k", "8k+", "unknown"})
 _OCR_PREPROCESS_FRAME_BUCKETS = frozenset({"0", "1", "2-4", "5-16", "17+", "unknown"})

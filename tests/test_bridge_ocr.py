@@ -31,6 +31,7 @@ def configure_bridge(bridge):
     bridge.OCR_INCLUDE_IN_CONTEXT = True
     bridge.OCR_PERSIST_TEXT_IN_CONTEXT = False
     bridge.OCR_MAX_IMAGES_PER_MESSAGE = 1
+    bridge.OCR_MAX_BYTES_PER_IMAGE = 16 * 1024 * 1024
     bridge.OCR_MAX_RESULT_CHARS = 500
     bridge.OCR_TRIGGER_MODE = "direct_only"
     bridge.OCR_CONTEXT_GROUP_IDS = set()
@@ -2476,6 +2477,7 @@ def test_semantic_continuation_capacity_is_reserved_before_local_work(monkeypatc
 
 
 def test_ocr_scheduler_environment_values_fail_safe_before_runtime_start(monkeypatch):
+    monkeypatch.setenv("OCR_MAX_BYTES_PER_IMAGE", "invalid")
     monkeypatch.setenv("OCR_MAX_CONCURRENT_TASKS", "invalid")
     monkeypatch.setenv("OCR_MAX_CONCURRENT_FETCHES", "invalid")
     monkeypatch.setenv("OCR_MAX_CONCURRENT_PREPROCESSES", "invalid")
@@ -2508,6 +2510,24 @@ def test_ocr_scheduler_environment_values_fail_safe_before_runtime_start(monkeyp
 
     bridge = load_bridge_module()
 
+    assert bridge.OCR_MAX_BYTES_PER_IMAGE == 16 * 1024 * 1024
+    monkeypatch.setenv("OCR_MAX_BYTES_PER_IMAGE", "-5")
+    assert bridge._ocr_env_int(
+        "OCR_MAX_BYTES_PER_IMAGE",
+        16 * 1024 * 1024,
+        minimum=1024,
+        maximum=32 * 1024 * 1024,
+    ) == 1024
+    monkeypatch.setenv("OCR_MAX_BYTES_PER_IMAGE", str(64 * 1024 * 1024))
+    assert bridge._ocr_env_int(
+        "OCR_MAX_BYTES_PER_IMAGE",
+        16 * 1024 * 1024,
+        minimum=1024,
+        maximum=32 * 1024 * 1024,
+    ) == 32 * 1024 * 1024
+    assert bridge._ocr_byte_bucket(6 * 1024 * 1024) == "4-8m"
+    assert bridge._ocr_byte_bucket(12 * 1024 * 1024) == "8-16m"
+    assert bridge._ocr_byte_bucket(17 * 1024 * 1024) == "16m+"
     assert bridge.OCR_MAX_CONCURRENT_TASKS == 2
     assert bridge.OCR_MAX_CONCURRENT_FETCHES == 4
     assert bridge.OCR_MAX_CONCURRENT_PREPROCESSES == 2

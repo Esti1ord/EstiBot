@@ -526,7 +526,7 @@ def test_metrics_expose_bounded_ocr_preprocess_and_content_cache_aggregates():
             "status": "ok",
             "error_type": "none",
             "duration_ms": 125,
-            "source_bytes_bucket": "1-4m",
+            "source_bytes_bucket": "8-16m",
             "output_bytes_bucket": "256k-1m",
             "source_pixels_bucket": "8-24mp",
             "output_pixels_bucket": "4-8mp",
@@ -566,6 +566,7 @@ def test_metrics_expose_bounded_ocr_preprocess_and_content_cache_aggregates():
 
     assert 'qq_hermes_ocr_preprocess_events_total{error_type="none",route="direct",status="ok"} 1' in rendered
     assert 'qq_hermes_ocr_preprocess_duration_seconds_count{route="direct",status="ok"} 1' in rendered
+    assert 'qq_hermes_ocr_preprocess_buckets_total{status="8-16m",type="source_bytes"} 1' in rendered
     assert 'qq_hermes_ocr_cache_events_total{route="background",status="hit",type="source_content"} 1' in rendered
     assert 'qq_hermes_ocr_cache_entries{type="source_content"} 12' in rendered
     assert 'qq_hermes_ocr_scheduler_events_total{route="direct",stage="preprocess",status="admitted"} 1' in rendered

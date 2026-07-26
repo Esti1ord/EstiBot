@@ -1,3 +1,4 @@
+import random
 from io import BytesIO
 
 import pytest
@@ -114,6 +115,24 @@ def test_oversized_image_is_resized_within_every_output_bound():
     assert result.width * result.height <= 20_000
     assert max(result.width, result.height) <= 180
     assert len(result.content) <= 20_000
+    assert result.resized is True
+    assert result.reencoded is True
+
+
+def test_expanded_compressed_input_normalizes_within_existing_output_bounds():
+    size = 3000
+    pixels = random.Random(20260726).randbytes(size * size * 3)
+    image = Image.frombytes("RGB", (size, size), pixels)
+    content = encoded_image(image, "JPEG", quality=96, subsampling=1)
+
+    assert 6 * 1024 * 1024 < len(content) <= 16 * 1024 * 1024
+
+    result = image_preprocess.prepare_image(fetched(content, "image/jpeg"))
+
+    assert result.status == "ok"
+    assert result.source_bytes == len(content)
+    assert result.width * result.height <= 8_000_000
+    assert result.output_bytes <= 4 * 1024 * 1024
     assert result.resized is True
     assert result.reencoded is True
 
