@@ -145,3 +145,64 @@ reuse Phase-15 outputs, or enable actual suppression in this phase. Preserve all
 negative and low-agreement observations. After implementation and proportional
 verification, enable only the new no-effect flag and report the initial healthy
 aggregate checkpoint; then wait for the frozen live sample/time gate.
+
+## Implementation Checkpoint
+
+Implementation commit: `3966ccfdd0765962541b72128e58fd561f44c75a`.
+The protocol freeze remains `71de6958f696f6abfefac9b9b42d17ce903ed369`.
+
+The implementation added a focused typed paired owner, dynamic upstream/control-
+ready gates, treatment-only aggregates, independent runtime-stat/Prometheus/admin
+surfaces, shared pytest isolation, and runtime wiring against the existing first-
+background-image local and semantic values. The semantic task ownership and final
+return path remain unchanged. The implementation also exposed a non-obvious
+observability constraint: new fixed Prometheus dimensions must be registered in
+both the runtime-stat enum allowlist and the metric registry low-cardinality
+label-name allowlist, or the registry silently drops them. That rule is now an
+executable logging-spec contract with hostile-value tests.
+
+## Verification Results
+
+- Directly affected owner/runtime/stats/metrics/admin suites: `204 passed`.
+- Adjacent dispatch-shadow, scheduler, local OCR, preprocessing, fetch, vision and
+  config suites: `104 passed`.
+- Python compilation of the bridge and all package modules passed; staged and
+  working-tree diff checks passed.
+- Full repository regression: `3052 passed`, `19 failed`, `1 skipped` in 465.66
+  seconds. The 19 failures exactly match the pre-existing language-mechanics,
+  unavailable Git-object/research-artifact and runtime-independence baseline; no
+  OCR or Phase-16 test failed.
+- The committed invented no-OneBot/no-send/no-archive/no-persistence runtime smoke
+  passed (`1 passed`, `74 deselected`). It proved one semantic call, unchanged
+  local-then-semantic context replacement, treatment-only attribution and no
+  outbound or persistence side effect.
+
+## Deployment and Rollback Verification
+
+Only `OCR_BACKGROUND_CONFIDENCE_SHADOW_ENABLED=true` was added to the private
+runtime configuration. Phase-13 remains exactly 40 characters, two lines,
+confidence 0.80 and similarity 0.80. After restart, the service was active with
+successful main status, zero automatic restarts and a healthy local endpoint.
+The content-safe admin summary reported enabled, effective-active, upstream-active
+and control-ready all true; C0 was 0.80, C1 was 0.60, both production-unchanged
+assertions were true, and the initial aggregate contained zero candidates,
+completions and errors.
+
+The rollback drill changed only the new flag to false and restarted the same
+service. The admin summary then reported enabled and active false while upstream
+and control readiness stayed true, with service health preserved. Restoring the
+flag to true and restarting returned the same healthy active state with zero
+observer errors. No Phase-13 threshold, provider, context, prompt, participation,
+language or send configuration changed.
+
+## Current Result and Remaining Gate
+
+The no-effect Shadow is deployed and healthy, so the Phase-16 implementation gate
+passes. This checkpoint saves zero semantic calls by design and does not authorize
+suppression. Initial zero counts are startup health only, not rollout evidence.
+The next phase remains blocked until at least 100 completed treatment-only
+semantic-success observations span seven days, the Wilson 95 percent lower bound
+for exact-or-high agreement is at least 0.95, all frozen negatives remain clean,
+control-only and unexplained pairing loss remain zero, and service/privacy/runtime
+behavior remains unchanged. A positive gate may authorize only a separately
+frozen dispatch-suppression experiment.

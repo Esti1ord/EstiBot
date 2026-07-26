@@ -430,15 +430,15 @@ participation controller or final reply style in the same experiment.
 
 ### Phase 16 gate
 
-- [ ] C0/C1 differ only by confidence 0.80 versus 0.60 and control drift disables
+- [x] C0/C1 differ only by confidence 0.80 versus 0.60 and control drift disables
       the treatment before observation.
-- [ ] Treatment-only, both-eligible, both-keep and defensive control-only pairing,
+- [x] Treatment-only, both-eligible, both-keep and defensive control-only pairing,
       comparison attribution and all negative fixtures are deterministic.
-- [ ] Runtime, stats, metrics and admin tests prove semantic exactly once, exact
+- [x] Runtime, stats, metrics and admin tests prove semantic exactly once, exact
       semantic return/context behavior, failure isolation and content privacy.
-- [ ] Focused/adjacent/full proportional verification, controlled no-send smoke,
+- [x] Focused/adjacent/full proportional verification, controlled no-send smoke,
       restart/health and rollback pass.
-- [ ] Only the no-effect flag is deployed; actual suppression remains blocked by
+- [x] Only the no-effect flag is deployed; actual suppression remains blocked by
       the 100-sample, seven-day and Wilson lower-bound gate.
 
 ### Architecture gates for later phases
@@ -672,6 +672,10 @@ independent metrics, tests, rollback, and an explicit gate.
 - [`research/phase-15-semantic-prompt-reliability-ablation.md`](research/phase-15-semantic-prompt-reliability-ablation.md)
   freezes the P0/P1 prompt-only reliability benchmark, new invented fixture bank,
   visual-improvement/text/latency gates, privacy and one-shot stop rule.
+- [`research/phase-16-background-confidence-expansion-shadow.md`](research/phase-16-background-confidence-expansion-shadow.md)
+  records the paired 0.80/0.60 background confidence Shadow, treatment-only
+  attribution, unchanged semantic control, deployment health, rollback and the
+  still-blocking sample/time/Wilson gate.
 
 ## Technical Notes
 
