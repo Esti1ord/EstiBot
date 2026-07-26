@@ -503,6 +503,21 @@ participation controller or final reply style in the same experiment.
 - [ ] Focused/adjacent verification, compile/diff, committed-source live JSONL
       evaluation and service health pass; actual suppression remains blocked.
 
+### Phase 19 gate
+
+- [x] Six disjoint invented direction fixtures are hash-pinned before engine
+      construction and the exact alternating schedule performs 36 local calls.
+- [x] A0/A1 differ only by `use_angle_cls=false/true`; detector, confidence,
+      result bounds, fixture bytes, scoring, warmup and installed dependency stay
+      fixed.
+- [x] The unique committed-source confirmation passed every recall,
+      non-regression, orthogonal-improvement and 250/400/<1200/100 ms latency gate.
+- [x] Benchmark output/imports are content-safe and perform zero network,
+      provider, OneBot, archive, persistence, context or send action.
+- [x] The existing private boolean alone rolled out; service health, safe admin,
+      invented local-only smoke and false-to-true rollback drill passed while
+      tracked defaults and semantic/runtime behavior remained unchanged.
+
 ### Architecture gates for later phases
 
 - [x] Anonymous metrics expose fetch, preprocess, queue, local OCR, provider,
