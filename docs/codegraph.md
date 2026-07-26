@@ -489,13 +489,21 @@ allowed non-direct group event
                  -> fixed immediate-role constraint
                  -> mode/stance/detail or no-eligible-action treatment
                  -> fixed outcome / consistency / latency aggregate
+                 -> optional fixed-decision language gate
+                      exact reconciled ReplyBrief + bounded aliased context
+                      -> same primary HTTP config, no fallback
+                      -> alternating control/treatment paired generation
+                      -> deterministic guard/hard-failure aggregate only
+                      -> neither candidate enters send/context/learning/storage
        -> authenticated admin state + no-group-label Prometheus metrics
 ```
 
 The lower Shadow branch is default-off, process-local and fail-open. It does not
-return a policy result to the upper production branch, does not enable recent
-rejection, and cannot call model, search, OCR, OneBot, filesystem persistence or
-content-bearing logs. A Shadow exception increments only a fixed aggregate error
+return a policy result to the upper production branch and does not enable recent
+rejection. Phase-01 through Phase-03 cannot call model, search, OCR, OneBot or
+filesystem persistence; the separately gated Phase-04 may call the same primary
+HTTP model twice in a bounded worker, but cannot use fallback, search, OneBot,
+content-bearing logs or persistence. A Shadow exception increments only a fixed aggregate error
 counter; the exact production proactive object continues to the existing
 handler. The social-action branch is independently default-off, runs only on A5
 speak windows, and cannot pass its treatment brief to prompt generation. The
@@ -536,6 +544,7 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Participation runtime Shadow | `participation_shadow.py` | bounded process-local aggregate only; default off |
 | Social-action runtime Shadow | `social_action_shadow.py` | fixed-speak brief comparison aggregate only; default off |
 | Role-action runtime Shadow | `role_action_shadow.py` | fixed Phase-02 action reconciliation aggregate only; default off |
+| Language-realization runtime Shadow | `language_realization_shadow.py` | transient same-model pair plus content-free aggregate only; default off, never sent |
 | Participation synthetic evaluator | `participation_eval.py` | tracked synthetic fixture only |
 | Participation split/threshold study | `participation_study.py` | tracked hash-pinned manifest only |
 | Participation social-role study | `participation_role_study.py` | tracked schema-v2 fixture/manifest only |

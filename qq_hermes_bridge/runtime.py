@@ -35,7 +35,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, participation_shadow, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
+from qq_hermes_bridge import admin_memory, admin_view, app_helpers, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, language_realization_shadow, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, participation_shadow, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
 from qq_hermes_bridge.search import contracts as search_v2_contracts
 from qq_hermes_bridge.search import runtime as search_v2_runtime
 from qq_hermes_bridge.search import stack as search_v2_stack
@@ -457,6 +457,169 @@ SOCIAL_ACTION_SHADOW_ENABLED = config_utils.parse_bool(
 ROLE_ACTION_SHADOW_ENABLED = config_utils.parse_bool(
     os.getenv("ROLE_ACTION_SHADOW_ENABLED", "false")
 )
+LANGUAGE_REALIZATION_SHADOW_ENABLED = config_utils.parse_bool(
+    os.getenv("LANGUAGE_REALIZATION_SHADOW_ENABLED", "false")
+)
+LANGUAGE_REALIZATION_SHADOW_MAX_PENDING = _ocr_env_int(
+    "LANGUAGE_REALIZATION_SHADOW_MAX_PENDING",
+    2,
+    minimum=1,
+    maximum=8,
+)
+LANGUAGE_REALIZATION_SHADOW_TIMEOUT_SECONDS = max(
+    1,
+    min(60, MODEL_TIMEOUT_SECONDS),
+)
+_language_realization_group_scope: ContextVar[int | None] = ContextVar(
+    "language_realization_group_scope",
+    default=None,
+)
+_language_realization_shadow_tasks: set[asyncio.Task] = set()
+
+
+def _run_language_realization_shadow_pair(
+    value: language_realization_shadow.LanguageRealizationCase,
+    config: dict[str, str],
+) -> None:
+    """Run one no-fallback pair in a worker thread and retain aggregates only."""
+    attempt_token = _direct_provider_attempts_remaining.set(None)
+    try:
+        def generate(
+            arm: language_realization_shadow.RealizationArm,
+            prompt: str,
+        ) -> language_realization_shadow.GenerationAttempt:
+            started = time.perf_counter()
+            result = run_text_http_result(
+                prompt,
+                config=config,
+                group_id=None,
+                purpose="language_realization_shadow",
+                phase=arm.value,
+                timeout_s=LANGUAGE_REALIZATION_SHADOW_TIMEOUT_SECONDS,
+                max_reply_chars=MAX_REPLY_CHARS,
+            )
+            latency_ms = (time.perf_counter() - started) * 1000.0
+            if type(result) is not dict:
+                return language_realization_shadow.GenerationAttempt(False, "", latency_ms)
+            text = str(result.get("text") or "")
+            return language_realization_shadow.GenerationAttempt(
+                bool(result.get("ok") and text.strip()),
+                text,
+                latency_ms,
+            )
+
+        LANGUAGE_REALIZATION_SHADOW.run(value, generate)
+    except Exception:
+        LANGUAGE_REALIZATION_SHADOW.record_error()
+    finally:
+        _direct_provider_attempts_remaining.reset(attempt_token)
+
+
+async def _language_realization_shadow_worker(
+    value: language_realization_shadow.LanguageRealizationCase,
+    config: dict[str, str],
+) -> None:
+    try:
+        await asyncio.to_thread(_run_language_realization_shadow_pair, value, config)
+    except Exception:
+        LANGUAGE_REALIZATION_SHADOW.record_error()
+
+
+def _schedule_language_realization_shadow(
+    candidate,
+    snapshot,
+    upstream,
+    phase2_control,
+    phase2_treatment,
+    technical_question,
+    reconciliation,
+) -> None:
+    """Admit one exact Phase-03 result to bounded no-send paired generation."""
+    if not LANGUAGE_REALIZATION_SHADOW.config.active:
+        return
+    value = LANGUAGE_REALIZATION_SHADOW.prepare(
+        candidate,
+        snapshot,
+        upstream,
+        reconciliation,
+    )
+    if value is None:
+        return
+    try:
+        loop = asyncio.get_running_loop()
+    except Exception:
+        LANGUAGE_REALIZATION_SHADOW.record_runtime_skip(
+            language_realization_shadow.SkipReason.SCHEDULER_UNAVAILABLE
+        )
+        return
+    group_id = _language_realization_group_scope.get()
+    config = primary_text_http_config_for_group(group_id)
+    if not text_http_config_status(config).get("ready"):
+        LANGUAGE_REALIZATION_SHADOW.record_runtime_skip(
+            language_realization_shadow.SkipReason.MODEL_UNAVAILABLE
+        )
+        return
+    if len(_language_realization_shadow_tasks) >= LANGUAGE_REALIZATION_SHADOW_MAX_PENDING:
+        LANGUAGE_REALIZATION_SHADOW.record_runtime_skip(
+            language_realization_shadow.SkipReason.CAPACITY_EXHAUSTED
+        )
+        return
+    worker = _language_realization_shadow_worker(value, dict(config))
+    scope_token = _language_realization_group_scope.set(None)
+    try:
+        task = loop.create_task(worker)
+    except Exception:
+        worker.close()
+        LANGUAGE_REALIZATION_SHADOW.record_runtime_skip(
+            language_realization_shadow.SkipReason.SCHEDULER_UNAVAILABLE
+        )
+        return
+    finally:
+        _language_realization_group_scope.reset(scope_token)
+    _language_realization_shadow_tasks.add(task)
+    task.add_done_callback(_language_realization_shadow_tasks.discard)
+
+
+def schedule_language_realization_shadow(
+    candidate,
+    snapshot,
+    upstream,
+    phase2_control,
+    phase2_treatment,
+    technical_question,
+    reconciliation,
+) -> None:
+    """Keep every Phase-04 failure inside its own aggregate boundary."""
+    try:
+        _schedule_language_realization_shadow(
+            candidate,
+            snapshot,
+            upstream,
+            phase2_control,
+            phase2_treatment,
+            technical_question,
+            reconciliation,
+        )
+    except Exception:
+        try:
+            LANGUAGE_REALIZATION_SHADOW.record_error()
+        except Exception:
+            pass
+
+
+LANGUAGE_REALIZATION_SHADOW = language_realization_shadow.LanguageRealizationShadowObserver(
+    language_realization_shadow.LanguageRealizationShadowConfig(
+        enabled=LANGUAGE_REALIZATION_SHADOW_ENABLED,
+        upstream_active=(
+            PARTICIPATION_SHADOW_ENABLED
+            and bool(PARTICIPATION_SHADOW_ALLOWED_GROUP_IDS)
+            and SOCIAL_ACTION_SHADOW_ENABLED
+            and ROLE_ACTION_SHADOW_ENABLED
+        ),
+    ),
+    on_observation=metrics.record_language_realization_shadow_observation,
+    on_error=metrics.record_language_realization_shadow_error,
+)
 ROLE_ACTION_SHADOW = role_action_shadow.RoleActionShadowObserver(
     role_action_shadow.RoleActionShadowConfig(
         enabled=ROLE_ACTION_SHADOW_ENABLED,
@@ -467,6 +630,11 @@ ROLE_ACTION_SHADOW = role_action_shadow.RoleActionShadowObserver(
         ),
     ),
     on_observation=metrics.record_role_action_shadow_observation,
+    on_structured_observation=(
+        schedule_language_realization_shadow
+        if LANGUAGE_REALIZATION_SHADOW.config.active
+        else None
+    ),
     on_error=metrics.record_role_action_shadow_error,
 )
 SOCIAL_ACTION_SHADOW = social_action_shadow.SocialActionShadowObserver(
@@ -8274,6 +8442,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         "participation_shadow": PARTICIPATION_SHADOW.summary(),
         "social_action_shadow": SOCIAL_ACTION_SHADOW.summary(),
         "role_action_shadow": ROLE_ACTION_SHADOW.summary(),
+        "language_realization_shadow": LANGUAGE_REALIZATION_SHADOW.summary(),
         "naturalness_guard": _admin_naturalness_guard_summary(),
         "prompt_rollout": _admin_rollout_summary(),
         "context_composition": prompt_composition,
@@ -9298,18 +9467,22 @@ def select_proactive_route_action(event: dict[str, Any], group_id: int | None = 
                 seconds_since_bot_reply = None
                 if type(last_reply_at) in {int, float} and float(last_reply_at) > 0.0:
                     seconds_since_bot_reply = max(0.0, time.time() - float(last_reply_at))
-                PARTICIPATION_SHADOW.observe(
-                    group_id=route_group_id,
-                    event=event,
-                    current_text=message_to_text(event.get("message"), include_at=False),
-                    recent_items=list(recent_messages_for_group(route_group_id)),
-                    production_result=production_result,
-                    seconds_since_bot_reply=seconds_since_bot_reply,
-                    direct_pending=(
-                        route_group_id in _direct_reply_inflight_groups
-                        or reply_queue_size_by_kind(route_group_id, "direct") > 0
-                    ),
-                )
+                scope_token = _language_realization_group_scope.set(route_group_id)
+                try:
+                    PARTICIPATION_SHADOW.observe(
+                        group_id=route_group_id,
+                        event=event,
+                        current_text=message_to_text(event.get("message"), include_at=False),
+                        recent_items=list(recent_messages_for_group(route_group_id)),
+                        production_result=production_result,
+                        seconds_since_bot_reply=seconds_since_bot_reply,
+                        direct_pending=(
+                            route_group_id in _direct_reply_inflight_groups
+                            or reply_queue_size_by_kind(route_group_id, "direct") > 0
+                        ),
+                    )
+                finally:
+                    _language_realization_group_scope.reset(scope_token)
         except Exception:
             try:
                 PARTICIPATION_SHADOW.record_error()

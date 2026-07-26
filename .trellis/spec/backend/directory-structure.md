@@ -30,6 +30,7 @@ qq-hermes/
 │   ├── participation_shadow.py        # opt-in aggregate-only A4/A5 runtime adapter
 │   ├── social_action_shadow.py         # fixed-A5-speak aggregate ReplyBrief comparison
 │   ├── role_action_shadow.py           # fixed-Phase-02 role/action reconciliation
+│   ├── language_realization_shadow.py  # fixed-decision paired no-send language realization
 │   ├── participation_eval.py          # schema-v1/v2/v3/v4/v5 aggregate synthetic evaluator
 │   ├── participation_study.py         # hash-pinned split/threshold/bootstrap study
 │   ├── participation_role_study.py    # fixed-threshold paired A4/A5 role study
@@ -184,6 +185,15 @@ versioned previous tracked artifact/config contract.
   stance/detail owner, changes only mode/stance/detail, and never returns a
   treatment to production. Its aggregate/admin summary must remain fixed-schema
   and content-free even when mutable aggregate state fails.
+- `language_realization_shadow.py` owns the only approved fixed-decision paired
+  language-realization runtime experiment. It consumes the exact transient
+  Phase-03 `ReconciliationResult`, admits only bounded local-context non-search
+  cases, localizes speakers to `P1...Pn/BOT`, and compares two prompts whose sole
+  difference is the realization instruction. It uses one resolved primary HTTP
+  configuration for both arms, forbids pair-local fallback, alternates arm order,
+  and retains only fixed content-free aggregates. Generated text remains in
+  memory until deterministic assessment completes and can never enter send,
+  context, learning, storage, admin, metrics labels, or ordinary content logs.
 - The role-robustness study verifies the full schema-v3 dataset hash but decodes
   only the 180-case train/calibration prefix. A held-out assignment or candidate
   fails before snapshot construction. The final-study owner verifies both

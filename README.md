@@ -16,6 +16,7 @@ bridge.py -> qq_hermes_bridge/runtime.py
         +-> participation_shadow -> opt-in aggregate A4/A5 comparison
         +-> social_action_shadow -> fixed-speak ReplyBrief comparison
         +-> role_action_shadow -> fixed role/action reconciliation
+        +-> language_realization_shadow -> same-model paired no-send generation
         +-> group/user/session style resolution
         +-> prompt_rollout -> live renderer + optional metadata-only shadow
         +-> prompt_service -> one model generation path
@@ -31,7 +32,8 @@ bridge.py -> qq_hermes_bridge/runtime.py
 - 每个 direct 或 proactive intent 最多发送一条最终回复；搜索失败不会先发送“稍后告诉你”。
 - prompt rollout 只决定 renderer、阶段与学习层是否生效，不改变搜索、模型或发送预算。shadow 只在本地编译候选 prompt 元数据，不发起第二次搜索、模型生成或 QQ 消息。
 - 参与决策 Shadow 默认关闭且要求显式群白名单；它用同一有界窗口比较阈值 16 的 A4 与 revised-role-only A5，只输出聚合计数，生产主动评分仍独占排队和发送决定。
-- 社会动作与角色调和 Shadow 也默认关闭；它们只复用上游精确对象并输出聚合差异，不将 treatment 传入 prompt、模型、搜索、队列或发送。
+- 社会动作与角色调和 Shadow 也默认关闭；它们只复用上游精确对象并输出聚合差异，不将 treatment 传入生产 prompt、模型、搜索、队列或发送。
+- 固定决策语言实现 Shadow 仅在前三层全部启用后运行：同一 reconciled `ReplyBrief`、上下文和 primary HTTP 配置生成 control/treatment pair，禁用 fallback，后台容量默认 2；两个候选只在内存中完成确定性评估，永不发送或持久化。
 - 日志、runtime stats、metrics 和 admin state 不记录 prompt、聊天内容、搜索查询/结果、OCR 文本、provider URL、API key 或响应正文。
 
 完整模块关系、信任边界、持久化和回滚路径见
@@ -84,6 +86,7 @@ qq-hermes/
 │   ├── participation_shadow.py       # opt-in runtime A4/A5 aggregate-only Shadow adapter
 │   ├── social_action_shadow.py        # fixed-A5-speak aggregate ReplyBrief Shadow
 │   ├── role_action_shadow.py          # fixed Phase-02 role/action reconciliation Shadow
+│   ├── language_realization_shadow.py # fixed-decision paired no-send language Shadow
 │   ├── participation_eval.py         # schema-v1/v2/v3/v4/v5 aggregate synthetic evaluator
 │   ├── participation_study.py        # calibration split / held-out / cluster-bootstrap study
 │   ├── participation_role_study.py   # fixed-threshold paired A4/A5 role evaluation
@@ -496,7 +499,12 @@ speak，不运行 A5、revised-role 或 full 条件。
 比较现有 generic proactive `ReplyBrief` 与 A5 社会动作映射；该层复用同一候选、快照
 和 A5 决策，不再次运行参与策略，也不改变 prompt、模型生成、搜索、队列或发送。
 可继续显式设置 `ROLE_ACTION_SHADOW_ENABLED=true`，仅在前两层均启用时聚合比较
-Phase-02 当前动作与冻结的即时角色约束；该协调结果同样不会进入 prompt 或生产路径。
+Phase-02 当前动作与冻结的即时角色约束；该协调结果同样不会进入生产 prompt 或生产路径。
+Phase-04 再通过 `LANGUAGE_REALIZATION_SHADOW_ENABLED=true` 独立开启固定决策语言实现
+pair：只接收 local-context、非搜索、非事实问答、非敏感冲突的 A5-speak 窗口，复用 exact
+Phase-03 treatment 和同一 primary HTTP 配置，交替 control-first/treatment-first，且 pair 内
+不走 fallback。`LANGUAGE_REALIZATION_SHADOW_MAX_PENDING` 默认 2、硬上限 8；生成结果只在
+后台内存中完成 guard/hard-failure 聚合，不写上下文、日志正文、学习存储或 QQ 发送。
 `participation_probability_fixture.py` 在任何概率模型输出之前冻结 900 条 schema-v5
 合成案例，按完整群拆成 train、calibration-fit、selection 和 untouched final 四个文件，
 并用独立 manifest 固定 30 群、90 个全局唯一嵌套 session、family/risk Latin 排布、
@@ -506,9 +514,10 @@ Phase-02 当前动作与冻结的即时角色约束；该协调结果同样不�
 tracked attempt：第一次在写入前因精确 reload/recompute 不一致失败；修复后的第二次
 完成 12 位 canonical replay，但得到有效 `selection_failed`。Final 未访问，Phase-10C
 保持阻断。
-离线 evaluator、fixture 和 study owner 仍不被 runtime 导入。runtime 只导入上述两个
-默认关闭的 Shadow adapter；它们不会持久化真实群聊、改变主动发言、触发搜索/模型/QQ
-请求或影响现有 prompt rollout。
+离线 evaluator、fixture 和 study owner 仍不被 runtime 导入。runtime 只导入上述四个
+默认关闭的 Shadow adapter；前三层不触发模型，Phase-04 仅在显式启用后发起有界 paired
+HTTP 生成。所有层都不会持久化真实群聊、改变主动发言、触发搜索/QQ 请求或影响现有
+production prompt rollout。
 
 Phase-10B 的负面结果之后，`participation_risk_construct_fixture.py` 进一步把“可观测
 结构性打断风险”和“需要真人标注的规范性伤害”分开。Phase-11A 在任何新测量实现前

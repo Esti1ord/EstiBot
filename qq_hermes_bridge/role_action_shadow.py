@@ -372,6 +372,20 @@ class RoleActionShadowAggregate:
             return result
 
 
+StructuredObservationCallback = Callable[
+    [
+        participation.CandidateInput,
+        participation.ParticipationSnapshot,
+        participation_shadow.ParticipationShadowObservation,
+        conversation_state.ReplyBrief,
+        conversation_state.ReplyBrief,
+        bool,
+        ReconciliationResult,
+    ],
+    None,
+]
+
+
 class RoleActionShadowObserver:
     """Observe exact Phase-02 treatments without altering any upstream path."""
 
@@ -380,6 +394,7 @@ class RoleActionShadowObserver:
         config: RoleActionShadowConfig = RoleActionShadowConfig(),
         *,
         on_observation: Callable[[RoleActionShadowObservation], None] | None = None,
+        on_structured_observation: StructuredObservationCallback | None = None,
         on_error: Callable[[], None] | None = None,
         monotonic: Callable[[], float] = time.perf_counter,
     ) -> None:
@@ -388,6 +403,7 @@ class RoleActionShadowObserver:
         self.config = config
         self.aggregate = RoleActionShadowAggregate()
         self._on_observation = on_observation
+        self._on_structured_observation = on_structured_observation
         self._on_error = on_error
         self._monotonic = monotonic
 
@@ -478,6 +494,19 @@ class RoleActionShadowObserver:
             try:
                 if self._on_observation is not None:
                     self._on_observation(observation)
+            except Exception:
+                self.record_error()
+            try:
+                if self._on_structured_observation is not None:
+                    self._on_structured_observation(
+                        candidate,
+                        snapshot,
+                        upstream,
+                        phase2_control,
+                        phase2_treatment,
+                        technical_question,
+                        result,
+                    )
             except Exception:
                 self.record_error()
         except Exception:

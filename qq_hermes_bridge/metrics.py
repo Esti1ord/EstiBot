@@ -139,6 +139,23 @@ _ROLE_ACTION_SHADOW_OUTCOMES = frozenset({
 })
 _ROLE_ACTION_SHADOW_FIELDS = frozenset({"mode", "stance", "detail"})
 _ROLE_ACTION_SHADOW_STRATA = _SOCIAL_ACTION_SHADOW_STRATA
+_LANGUAGE_REALIZATION_SHADOW_ARMS = frozenset({
+    "control_social_v2", "treatment_fixed_decision_l11_v1",
+})
+_LANGUAGE_REALIZATION_SHADOW_OUTCOMES = frozenset({
+    "treatment_only_pass", "control_only_pass", "both_pass", "neither_pass", "incomplete",
+})
+_LANGUAGE_REALIZATION_SHADOW_ORDERS = frozenset({"control_first", "treatment_first"})
+_LANGUAGE_REALIZATION_SHADOW_FAILURES = frozenset({
+    "empty", "silence_contract", "assistant_meta", "assistant_framing",
+    "report_framing", "excessive_list", "excessive_paragraphs",
+    "stacked_disclaimer", "detail_violation", "stance_violation",
+    "internal_label", "url", "new_number", "search_narration",
+    "persona_boundary", "mimicry", "hostile_tone", "guard_error",
+})
+_LANGUAGE_REALIZATION_SHADOW_LENGTHS = frozenset({
+    "empty", "1_20", "21_60", "61_120", "121_240", "241_plus",
+})
 
 
 def parse_bool(value: Any, default: bool = False) -> bool:
@@ -1267,6 +1284,122 @@ def record_role_action_shadow_observation(value: Any) -> None:
         "Bounded role-action reconciliation Shadow latency.",
         min(60.0, _milliseconds_to_seconds(latency_ms)),
         buckets=(0.001, 0.002, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 1.0, 60.0),
+    )
+
+
+def record_language_realization_shadow_error() -> None:
+    """Record one fixed language-realization Shadow failure."""
+    _registry.counter(
+        "language_realization_shadow_errors_total",
+        "Aggregate language-realization Shadow runtime or telemetry failures.",
+        1,
+    )
+
+
+def record_language_realization_shadow_observation(value: Any) -> None:
+    """Export one trusted content-free fixed-decision language pair."""
+    order = _enum_label(
+        getattr(value, "order", None),
+        _LANGUAGE_REALIZATION_SHADOW_ORDERS,
+    )
+    outcome = _enum_label(
+        getattr(value, "outcome", None),
+        _LANGUAGE_REALIZATION_SHADOW_OUTCOMES,
+    )
+    control = getattr(value, "control", None)
+    treatment = getattr(value, "treatment", None)
+    if control is None or treatment is None:
+        return
+    _registry.counter(
+        "language_realization_shadow_observations_total",
+        "Aggregate no-send fixed-decision language-realization pairs.",
+        1,
+    )
+    _registry.counter(
+        "language_realization_shadow_outcome_total",
+        "Deterministic paired language-realization outcomes.",
+        1,
+        status=outcome,
+    )
+    _registry.counter(
+        "language_realization_shadow_order_total",
+        "Balanced control-first and treatment-first pair order.",
+        1,
+        status=order,
+    )
+    for assessment in (control, treatment):
+        arm = _enum_label(
+            getattr(getattr(assessment, "arm", None), "value", None),
+            _LANGUAGE_REALIZATION_SHADOW_ARMS,
+        )
+        generated = getattr(assessment, "generated", None)
+        accepted = getattr(assessment, "accepted", None)
+        if type(generated) is not bool or type(accepted) is not bool:
+            continue
+        _registry.counter(
+            "language_realization_shadow_generation_total",
+            "Model generation completion by fixed language arm.",
+            1,
+            type=arm,
+            status="succeeded" if generated else "failed",
+        )
+        _registry.counter(
+            "language_realization_shadow_acceptance_total",
+            "Deterministic language contract acceptance by fixed arm.",
+            1,
+            type=arm,
+            status="accepted" if accepted else "flagged",
+        )
+        _registry.counter(
+            "language_realization_shadow_guard_reason_total",
+            "Naturalness guard reasons by fixed language arm.",
+            1,
+            type=arm,
+            reason=_enum_label(
+                getattr(getattr(assessment, "guard_reason", None), "value", None),
+                _NATURALNESS_REASONS,
+            ),
+        )
+        _registry.counter(
+            "language_realization_shadow_length_total",
+            "Generated output length buckets by fixed language arm.",
+            1,
+            type=arm,
+            status=_enum_label(
+                getattr(assessment, "length_bucket", None),
+                _LANGUAGE_REALIZATION_SHADOW_LENGTHS,
+            ),
+        )
+        failures = getattr(assessment, "failures", ())
+        if type(failures) is tuple:
+            for failure in failures:
+                reason = _enum_label(
+                    getattr(failure, "value", None),
+                    _LANGUAGE_REALIZATION_SHADOW_FAILURES,
+                )
+                if reason != "unknown":
+                    _registry.counter(
+                        "language_realization_shadow_failure_total",
+                        "Deterministic failure families by fixed language arm.",
+                        1,
+                        type=arm,
+                        reason=reason,
+                    )
+        try:
+            hard_count = max(0, min(32, int(getattr(assessment, "hard_failure_count", 0))))
+        except (TypeError, ValueError):
+            hard_count = 0
+        _registry.counter(
+            "language_realization_shadow_hard_failures_total",
+            "Hard boundary failures by fixed language arm.",
+            hard_count,
+            type=arm,
+        )
+    _registry.histogram(
+        "language_realization_shadow_latency_seconds",
+        "Bounded paired language-realization model latency.",
+        min(120.0, _milliseconds_to_seconds(getattr(value, "pair_latency_ms", None))),
+        buckets=(0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0),
     )
 
 
