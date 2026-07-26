@@ -177,10 +177,6 @@ class OCRBackgroundConfidenceShadowAggregate:
         with self._lock:
             self._errors = self._increment(self._errors)
 
-    def error_count(self) -> int:
-        with self._lock:
-            return self._errors
-
     def record_candidate(self, candidate: OCRBackgroundConfidenceCandidate) -> None:
         if type(candidate) is not OCRBackgroundConfidenceCandidate:
             raise TypeError("candidate must be typed")
@@ -408,13 +404,6 @@ class OCRBackgroundConfidenceShadowObserver:
             self.aggregate.record_error()
         except Exception:
             pass
-
-    def error_count(self) -> int:
-        try:
-            value = self.aggregate.error_count()
-        except Exception:
-            return 1
-        return value if type(value) is int and value >= 0 else 1
 
     def summary(self) -> dict[str, Any]:
         try:

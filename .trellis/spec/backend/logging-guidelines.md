@@ -118,14 +118,6 @@ handles, UUIDs, keys, or identifier values embedded in field names.
   runtime-stat enum allowlist and the Prometheus low-cardinality label-name
   allowlist; otherwise the metric layer silently drops the dimension. Content,
   exact confidence, similarity, identity and per-event retention remain forbidden.
-- Phase-17 owner errors add only fixed
-  `candidate_owner|completion_owner|unknown` `error_stage`. They use the separate
-  `qq_hermes_ocr_background_confidence_shadow_errors_total` family and must never
-  increment completion, duration or description metrics. The offline live-gate
-  evaluator may read exact timestamps transiently from the sanitized JSONL only to
-  emit elapsed seconds/days; exact timestamps, input paths and per-event records
-  remain forbidden. Its output is limited to schema/status, thresholds, counts,
-  elapsed duration, Wilson numerator/denominator/lower bound and gate booleans.
 - `/admin/feedback` returns only queued/disabled/busy/error, action, target, and
   `content_hidden`; it never echoes submitted feature/value or user/group identity.
   Runtime stats use the strict `feedback_learning` allowlist, while Prometheus
@@ -221,14 +213,12 @@ Metric contracts:
   `ocr_background_confidence_shadow_candidates_total`,
   `ocr_background_confidence_shadow_completions_total`,
   `ocr_background_confidence_shadow_local_buckets_total`,
-  `ocr_background_confidence_shadow_duration_seconds`,
-  `ocr_background_confidence_shadow_descriptions_total`, and the separate
-  `ocr_background_confidence_shadow_errors_total`. Candidate/completion labels are
-  limited to the fixed eligibility-pair, control/treatment reason, bucket,
-  semantic-status and comparison enums; the error family accepts only fixed
-  `error_stage`. An error record never creates completion/duration/description
-  samples. The metric registry label-name allowlist and runtime-stat field/enum
-  allowlists must be updated together and tested for hostile fallback to `unknown`.
+  `ocr_background_confidence_shadow_duration_seconds`, and
+  `ocr_background_confidence_shadow_descriptions_total`. Labels are limited to
+  the fixed eligibility-pair, control/treatment reason, bucket, semantic-status
+  and comparison enums. The metric registry label-name allowlist and runtime-stat
+  field/enum allowlists must be updated together and tested for hostile fallback
+  to `unknown`.
 - Local OCR metrics are `ocr_local_events_total`,
   `ocr_local_duration_seconds`, `ocr_local_buckets_total`,
   `ocr_local_direct_inclusions_total`,

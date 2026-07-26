@@ -71,7 +71,6 @@ _LOW_CARDINALITY_LABELS = {
     "eligibility_pair",
     "control_reason",
     "treatment_reason",
-    "error_stage",
 }
 
 _DEFAULT_BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0)
@@ -137,9 +136,6 @@ _OCR_SEMANTIC_SKIP_REQUEST_CLASSES = frozenset({"text_only", "visual", "ambiguou
 _OCR_BACKGROUND_SEMANTIC_SKIP_REQUEST_CLASSES = frozenset({"background", "unknown"})
 _OCR_BACKGROUND_CONFIDENCE_PAIRS = frozenset({
     "both_keep", "treatment_only", "both_eligible", "control_only", "unknown",
-})
-_OCR_BACKGROUND_CONFIDENCE_ERROR_STAGES = frozenset({
-    "candidate_owner", "completion_owner", "unknown",
 })
 _OCR_SEMANTIC_SKIP_CHAR_BUCKETS = frozenset({"0", "1-11", "12-40", "41-120", "121-400", "401+", "unknown"})
 _OCR_SEMANTIC_SKIP_LINE_BUCKETS = frozenset({"0", "1", "2-4", "5-16", "17-64", "65+", "unknown"})
@@ -1039,8 +1035,7 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
                     status=_enum_label(safe_fields.get(field), allowed),
                     eligibility_pair=eligibility_pair,
                 )
-            return
-        if phase == "completed":
+        else:
             _registry.counter(
                 "ocr_background_confidence_shadow_completions_total",
                 "Paired confidence comparisons after unchanged semantic dispatch.",
@@ -1063,16 +1058,6 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
                 status="true" if safe_fields.get("description_present") is True else "false",
                 eligibility_pair=eligibility_pair,
             )
-            return
-        _registry.counter(
-            "ocr_background_confidence_shadow_errors_total",
-            "Persistent fixed owner errors for the paired confidence Shadow.",
-            1,
-            error_stage=_enum_label(
-                safe_fields.get("error_stage"),
-                _OCR_BACKGROUND_CONFIDENCE_ERROR_STAGES,
-            ),
-        )
         return
 
     if stat_name in {

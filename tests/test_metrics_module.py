@@ -839,38 +839,10 @@ def test_metrics_normalize_unapproved_background_confidence_values():
     )
     rendered = metrics.generate_latest()
 
-    assert "qq_hermes_ocr_background_confidence_shadow_errors_total" in rendered
-    assert "error_stage=\"unknown\"" in rendered
-    assert "qq_hermes_ocr_background_confidence_shadow_completions_total" not in rendered
+    assert "qq_hermes_ocr_background_confidence_shadow_completions_total" in rendered
+    assert "comparison=\"unknown\"" in rendered
+    assert "eligibility_pair=\"unknown\"" in rendered
     assert "private-" not in rendered
-
-
-def test_metrics_keep_background_confidence_errors_separate_from_completions():
-    metrics.observe_runtime_stat(
-        "ocr_background_confidence_shadow",
-        {
-            "status": "error",
-            "eligibility_pair": "unknown",
-            "control_reason": "unknown",
-            "treatment_reason": "unknown",
-            "local_char_bucket": "unknown",
-            "local_line_bucket": "unknown",
-            "local_confidence_bucket": "unknown",
-            "semantic_status": "error",
-            "comparison": "semantic_error",
-            "description_present": False,
-            "duration_ms": 0,
-            "error_stage": "candidate_owner",
-            "semantic_text": "PRIVATE SEMANTIC",
-        },
-    )
-
-    rendered = metrics.generate_latest()
-
-    assert 'qq_hermes_ocr_background_confidence_shadow_errors_total{error_stage="candidate_owner"} 1' in rendered
-    assert "qq_hermes_ocr_background_confidence_shadow_completions_total" not in rendered
-    assert "qq_hermes_ocr_background_confidence_shadow_duration_seconds" not in rendered
-    assert "PRIVATE" not in rendered
 
 
 def test_metrics_keep_direct_and_background_request_classes_isolated():

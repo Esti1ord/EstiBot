@@ -258,6 +258,5 @@ def test_aggregate_rejects_wrong_types_and_observer_failure_is_bounded(monkeypat
         lambda *_args, **_kwargs: (_ for _ in ()).throw(RuntimeError("PRIVATE")),
     )
     assert candidate(observer) is None
-    assert observer.error_count() == 1
     assert observer.summary()["errors"] == 1
     assert "PRIVATE" not in repr(observer.summary())
