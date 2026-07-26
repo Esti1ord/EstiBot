@@ -130,5 +130,58 @@ be replaced with invented traffic.
 - This phase improves zero visible replies by design; it establishes whether the
   next user-visible latency/reliability tradeoff is justified.
 
-Protocol commit: unavailable before protocol freeze.
-Implementation commit: unavailable before implementation.
+Protocol commit: `0660d5f06c863ccd7bc7c9a758d2d8a88ccc89d8`.
+Implementation commit: `ece2b187025e5f4d237bddfc53908e3e87f703ad`.
+
+## Implementation Checkpoint
+
+The implementation adds a standard-library-only direct visual grace evaluator and
+extracts the already-tested Phase-17 regular-file snapshot logic into the neutral
+`runtime_stat_snapshot.py` owner. Phase 17 retains its public constants, error
+class, CLI exits and aggregate behavior through a fixed error-translation wrapper.
+The new evaluator uses a fixed 6001-entry capped-wait histogram, so exact projected
+median calculation remains bounded regardless of input size.
+
+Target validation rejects not only unknown enum values but also impossible
+decision/reason/request-class and decision/comparison combinations. This prevents
+individually allowlisted but policy-impossible fields from becoming valid gate
+evidence. No runtime import, flag, stat, metric, route, prompt wait or send path
+changed.
+
+## Verification Results
+
+- Phase-18 evaluator, shared snapshot owner, Phase-17 regression, direct Shadow
+  and runtime-stat schema suites: `99 passed`.
+- Python compilation of `bridge.py` and every `qq_hermes_bridge` module passed.
+- Working and staged diff checks passed.
+- Tests pin the 6000/6001 ms boundary, exact eligibility and excluded controls,
+  30-sample/seven-day gates, raw and Wilson capture, semantic success, projected
+  median, policy-impossible evidence, restarts, errors, hostile content, file/link/
+  size/UTF-8 safety, fixed CLI errors and Phase-17 reader compatibility.
+
+## Committed-Source Live Evaluation
+
+The committed evaluator scanned the existing sanitized runtime-stat JSONL
+read-only and returned CLI status 1 with `status=insufficient_evidence`. Its
+aggregate contained 502349 lines and 565 process-start boundaries, with zero
+direct Shadow candidates, completions, target errors, malformed lines, malformed
+target records or anonymous pairing loss. Evidence-valid, zero-error,
+pairing-balanced and projected-median gates were true; sample, elapsed, capture,
+Wilson and semantic-success gates remained false because no eligible direct
+visual sample exists.
+
+This is the preregistered healthy negative result. It prohibits changing the
+direct prompt wait, weakening thresholds or creating invented live traffic.
+
+## Runtime Health and Rollback
+
+Phase 18 is offline-only, so deployment required no service restart or environment
+change. During and after implementation the existing user service remained active
+with successful main status, zero automatic restarts and a healthy local endpoint.
+The running 1200 ms direct fast path, provider dispatch, local/semantic overlap,
+context continuation and sends are byte-unaffected by this implementation.
+
+Code rollback is exactly
+`git revert ece2b187025e5f4d237bddfc53908e3e87f703ad`. No configuration rollback
+is required. A later actual six-second grace experiment remains forbidden until
+the frozen cross-restart gate passes independently.
