@@ -126,6 +126,13 @@ handles, UUIDs, keys, or identifier values embedded in field names.
   emit elapsed seconds/days; exact timestamps, input paths and per-event records
   remain forbidden. Its output is limited to schema/status, thresholds, counts,
   elapsed duration, Wilson numerator/denominator/lower bound and gate booleans.
+- Phase-18 adds no runtime stat or metric. Its offline evaluator reads only the
+  existing direct `ocr_semantic_skip_shadow` candidate/completed/error fields and
+  `bridge_start` boundaries. Eligible outcomes are fixed visual, keep-semantic,
+  non-cache, non-multi-image reasons; text/ambiguous/background controls never
+  enter treatment counts. Output is limited to aggregate counts, elapsed duration,
+  capture/semantic rates, projected wait, Wilson values and gate booleans, with no
+  path, exact timestamp, content, ID or provider-route identity.
 - `/admin/feedback` returns only queued/disabled/busy/error, action, target, and
   `content_hidden`; it never echoes submitted feature/value or user/group identity.
   Runtime stats use the strict `feedback_learning` allowlist, while Prometheus

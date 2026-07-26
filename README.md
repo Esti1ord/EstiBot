@@ -465,6 +465,17 @@ control-only、错误和匿名 candidate/completion 配对门禁。输出不含�
   logs/runtime_stats.jsonl
 ~~~
 
+Phase 18 复用已启用的 direct semantic-skip Shadow，对“明确视觉提问、单图、非 semantic
+cache”投影一个固定额外 6000 ms grace。当前回复仍只使用原 1200 ms fast path，工具不会
+延迟回复、发起模型调用或修改上下文/发送；它只跨重启计算样本量、7 天跨度、semantic
+成功率、6 秒捕获率、Wilson 下界、投影等待中位数和匿名配对。退出码仍为 0/1/2；即使
+通过也只能授权另一个默认关闭的实际等待实验：
+
+~~~bash
+./venv/bin/python -m qq_hermes_bridge.ocr_direct_visual_grace_gate \
+  logs/runtime_stats.jsonl
+~~~
+
 Phase 14 的 model-only benchmark 默认离线运行，生成六个 invented 图片并验证固定 payload、fixture 和 24-call schedule，外部调用数全部为零：
 
 ~~~bash

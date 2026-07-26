@@ -2231,6 +2231,112 @@ ready = result["passed"]
 # ready is evidence for a separately frozen phase, never a runtime dispatch value.
 ~~~
 
+## Scenario: Direct visual semantic grace cross-restart gate
+
+### 1. Scope / Trigger
+
+- Trigger: deciding whether explicit direct visual questions should wait a bounded
+  extra interval for the already-running semantic continuation after the current
+  local/cache fast path.
+- Why: current local OCR can answer visible-text questions but not scene/person/
+  object questions, while a visible wait change needs real direct evidence rather
+  than route-level provider latency alone.
+
+### 2. Signatures
+
+~~~python
+runtime_stat_snapshot.iter_snapshot_lines(path: object) -> Iterator[bytes]
+
+ocr_direct_visual_grace_gate.wilson_lower_bound(
+    successes: int,
+    total: int,
+) -> float
+ocr_direct_visual_grace_gate.evaluate_lines(lines: object) -> dict[str, Any]
+ocr_direct_visual_grace_gate.evaluate_file(path: object) -> dict[str, Any]
+ocr_direct_visual_grace_gate.validate_result(value: object) -> dict[str, Any]
+ocr_direct_visual_grace_gate.main(argv: list[str] | None = None) -> int
+~~~
+
+The CLI accepts exactly one sanitized runtime-stat JSONL path. Exit zero means
+every frozen Phase-18 gate passes, one means valid insufficient/failed evidence,
+and two means a fixed content-free input/evaluation error.
+
+### 3. Contracts
+
+- C0 remains the current 1200 ms direct fast-path wait. C1 is projection only:
+  one additional fixed 6000 ms grace after the fast path transfers the same
+  semantic task to the continuation worker.
+- Eligible completed records are exactly `request_class=visual`,
+  `decision=keep_semantic`, and reason
+  `visual_request|not_local|local_unusable|local_too_short|local_low_confidence`.
+  Semantic-cache, multiple-image, text, ambiguous and background records are
+  controls and never enter treatment outcomes.
+- Capture success is semantic status `ok` with continuation duration at most
+  6000 ms. Projected wait is `min(duration_ms, 6000)`.
+- The conjunctive gate requires at least 30 eligible completions over 604800
+  seconds, raw capture at least 0.80, Wilson 95 percent lower bound at least 0.65,
+  semantic success at least 0.95, projected wait median at most 5000 ms, zero
+  target/error evidence failure and exact anonymous candidate/completion balance.
+- `runtime_stat_snapshot` is the sole file-safety owner for Phase-17 and
+  Phase-18 gates. Evaluators translate its fixed reason into their existing
+  `gate_error:*` contract.
+- A pass is evidence only. No evaluator may return a runtime wait, prompt, provider,
+  context or send decision.
+
+### 4. Validation & Error Matrix
+
+| Condition | Required result |
+|---|---|
+| 27/30 captures, all semantic-success, seven-day span and median 4000 ms | Gate may pass |
+| 24/30 captures | Raw rate reaches 0.80 but Wilson gate remains false |
+| Completion duration exactly 6000 ms | Capture success and projected wait 6000 ms |
+| Completion duration 6001 ms | Projected timeout and capped wait 6000 ms |
+| Semantic success below 0.95 or median above 5000 ms | Valid failed gate after sample/span maturity |
+| Text/ambiguous/background/cache/multiple-image completion | Excluded control; zero eligible increment |
+| Pending candidate at restart/end or completion without candidate | Pairing gate false |
+| Shadow error or malformed target/JSONL | Failed/invalid evidence |
+| Missing, linked, non-regular, oversized, partial or unreadable input | Fixed `gate_error:*`; no path echo |
+| Zero direct Shadow records | Valid `insufficient_evidence` |
+
+### 5. Good / Base / Bad Cases
+
+- Good: evaluate real content-safe direct Shadow records across restarts and keep
+  the initial zero-sample result without changing reply timing.
+- Base: a visual completion above six seconds contributes a capped projected wait
+  and a timeout, while the original continuation/context behavior remains exact.
+- Bad: use background provider latency as if it were direct visual evidence,
+  include semantic-cache or multi-image controls, synthesize traffic, or make the
+  evaluator set `OCR_DIRECT_PROMPT_WAIT_MS`.
+
+### 6. Tests Required
+
+- `tests/test_ocr_direct_visual_grace_gate.py` pins eligibility, exact six-second
+  boundary, sample/span/rate/Wilson/reliability/median gates, controls, restarts,
+  errors, hostile records, shared file safety, CLI privacy and result validation.
+- `tests/test_ocr_background_confidence_gate.py` must remain green after the
+  shared snapshot refactor, including its exception class, constants and CLI.
+- Compile all evaluator modules and run both committed evaluators against the
+  live sanitized JSONL; retain complete aggregate pass or insufficient results.
+- The evaluator/shared owner import graph must contain no runtime, provider,
+  media, prompt, model, network, OneBot, send, archive or persistence owner.
+
+### 7. Wrong vs Correct
+
+Wrong:
+
+~~~python
+if route_provider_p50_ms < 6000:
+    OCR_DIRECT_PROMPT_WAIT_MS = 7200
+~~~
+
+Correct:
+
+~~~python
+result = ocr_direct_visual_grace_gate.evaluate_file(runtime_stats_path)
+ready_for_separate_experiment = result["passed"]
+# Production wait remains unchanged in this phase.
+~~~
+
 ## Search contract
 
 - Search policy runs before final generation and injects bounded, untrusted
