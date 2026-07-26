@@ -1240,6 +1240,117 @@ _validate_live_control(provider)  # zero dispatch on any clip/control drift
 return run_benchmark(provider)
 ```
 
+
+### Scenario: Invented-only semantic OCR model ablation
+
+#### 1. Scope / Trigger
+
+- Trigger: comparing or changing the semantic image model after transport,
+  payload, output-token, scheduling, and local-OCR branches have been measured.
+- Why: provider time remains the dominant stage, but changing a model directly
+  would conflate latency with transcription/visual quality and route identity.
+
+#### 2. Signatures
+
+~~~python
+CONDITION_ORDER = ("M0", "M1")
+FIXTURE_ORDER = (
+    "schedule_board", "network_diagram", "weather_cards",
+    "inventory_table", "rotated_labels", "noisy_scene",
+)
+
+def offline_result() -> dict[str, object]: ...
+def run_benchmark(
+    providers: dict[str, VisionProvider],
+    *, prompt: str, invoker: ModelInvoker | None = None,
+) -> dict[str, object]: ...
+def live_conditions_from_env() -> tuple[dict[str, VisionProvider], str]: ...
+def run_live() -> dict[str, object]: ...
+~~~
+
+M0 is the effective primary image model. M1 is a dataclass clone of M0 with only
+the configured secondary model field replaced.
+
+#### 3. Contracts
+
+- Default execution is deterministic and performs zero provider, network,
+  OneBot, QQ, send, runtime mutation, or persistence calls.
+- Live preflight requires ready OpenAI-compatible primary and secondary routes,
+  the same normalized endpoint and credential environment identity, nonempty
+  different models, and M0 zero explicit token override. M1 inherits M0 endpoint,
+  credential, adapter, deadline, result cap, token override, transport and name.
+- Effective preprocess values must equal the frozen 24 MP input, 8 MP output,
+  dimension 8192, 4 MiB output and JPEG quality 88 control. The effective
+  production image prompt must be nonempty and is passed unchanged to both arms.
+- Six Phase-7/8/11/12-disjoint invented fixtures, two alternating repeats and two
+  conditions make exactly 24 no-fallback calls.
+- Provider text/description is transient, bounded to 4,000 comparison characters,
+  scored, and discarded. Output contains M0/M1 and F0...F5 aggregates only; model,
+  provider, endpoint, credential, prompt, fixture text, response, bytes/hash,
+  timestamp, PID, path, URL and private identifiers are forbidden.
+- M1 requires all calls, aggregate and per-fixture text/visual non-inferiority,
+  absolute text recall 0.97, visual recall 0.90, zero forbidden claims, every late
+  sentinel, at least 20% paired median latency reduction, and P90 no worse than M0.
+- A live false gate exits one, selects none, and closes this candidate. A pass
+  authorizes only a separate runtime rollout; this module cannot alter production.
+
+#### 4. Validation & Error Matrix
+
+| Condition | Required result |
+|---|---|
+| Default invocation | offline_ready and every external-call count zero |
+| Route readiness or any non-model field differs | benchmark_error:control_mismatch, zero dispatch, exit two |
+| Fixture/font/preprocess unavailable | Fixed content-safe error, zero or bounded completed calls |
+| Unexpected exception contains private content | benchmark_error:unknown without exception text |
+| Every M1 gate passes | benchmark_passed, selected M1, production unchanged |
+| One call, fixture, quality, forbidden, sentinel or latency gate fails | benchmark_gate_failed, selected none, exit one |
+| Live run already opened | Preserve result; do not rerun or rewrite gates |
+
+#### 5. Good / Base / Bad Cases
+
+- Good: clone the exact M0 provider and replace only model after same-transport
+  preflight.
+- Good: M1 is faster but loses one visual group in F2; select none.
+- Base: M1 matches quality but improves latency by only 15%; select none.
+- Bad: construct M1 from its own endpoint/credential values without proving
+  equality, or allow configured fallback sequencing inside each call.
+- Bad: print model output/identity, weaken the 20% gate, drop a fixture, or rerun
+  after a terminal negative result.
+- Bad: change production model directly from a synthetic-only pass.
+
+#### 6. Tests Required
+
+- tests/test_ocr_model_benchmark.py must cover deterministic disjoint fixtures,
+  exact payload bounds/schedule, zero-call offline output, content privacy,
+  fixed scoring, model-only clone equality, every control mismatch, aggregate and
+  per-fixture quality, call failure, latency failure, sentinel/forbidden gates,
+  fixed errors, and CLI exit behavior.
+- Adjacent payload/output/provider/preprocess/config tests, compile, full
+  proportional regression, diff checks, committed-source preflight, one-shot live
+  execution, and before/after service health are required.
+
+#### 7. Wrong vs Correct
+
+Wrong:
+
+~~~python
+candidate = build_vision_provider(
+    fallback_provider,
+    model=fallback_model,
+    base_url=fallback_url,
+    api_key_env=fallback_key,
+)
+~~~
+
+Correct:
+
+~~~python
+assert same_transport_and_controls(primary, configured_secondary)
+candidate = dataclasses.replace(primary, model=configured_secondary.model)
+result = run_benchmark({"M0": primary, "M1": candidate}, prompt=effective_prompt)
+# result has no return path into runtime model selection.
+~~~
+
 ### Scenario: Progressive local OCR fast signal with semantic continuation
 
 #### 1. Scope / Trigger

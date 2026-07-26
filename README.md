@@ -450,6 +450,19 @@ OCR_PERSIST_TEXT_IN_CONTEXT=false
 
 `OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENABLED` 是独立的默认关闭 Phase 13 Shadow。它只观察首张单图 background/context 路径中 local-only、至少 40 字、至少两行且置信度不低于 0.80 的结果，并在同一次语义调用完成后记录聚合冗余对照。它不改变 semantic 启动、调用次数、最终上下文替换或发送；不得与 direct Shadow 样本混合，也不得在后续独立门禁通过前真实省略语义调用。
 
+Phase 14 的 model-only benchmark 默认离线运行，生成六个 invented 图片并验证固定 payload、fixture 和 24-call schedule，外部调用数全部为零：
+
+~~~bash
+./venv/bin/python -m qq_hermes_bridge.ocr_model_benchmark
+~~~
+
+显式 live 模式只在 primary/secondary 图像路由共享 endpoint、credential、deadline、结果上限、token 行为、生产 prompt 和 8 MP / 4 MiB payload，且仅模型不同的情况下运行。它不使用 fallback、不修改生产配置、不输出模型/endpoint/响应或 fixture 内容；one-shot 结果未通过全部质量及至少 20% 配对中位延迟门禁时必须保留 selected none：
+
+~~~bash
+source scripts/load_env.sh .env
+./venv/bin/python -m qq_hermes_bridge.ocr_model_benchmark --live
+~~~
+
 ## 群配置、上下文与主动发言
 
 允许群配置：
