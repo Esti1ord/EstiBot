@@ -184,5 +184,67 @@ run the evaluator once against the live content-safe JSONL and retain the comple
 aggregate result whether it passes or remains insufficient. A later dispatch
 phase is forbidden until the original Phase-16 gate passes independently.
 
-Protocol commit: to be recorded after this document is committed.
-Implementation commit: unavailable at protocol freeze.
+Protocol commit: `d0bc02f06e50af1b794f2f3b96ccc7013456bb24`.
+Original implementation commit: `2fff8560734eba8eab7aadb8fc4a0d80d2d489be`.
+Current byte-identical source checkpoint: `4937239a02ab5f717055e66b925d7660d169025c`.
+
+## Implementation Checkpoint
+
+The implementation added the standard-library streaming gate owner, fixed
+candidate/completion owner-error persistence, a separate Prometheus error
+family, deep aggregate-result validation, and the documented CLI. Error records
+remain additive and fail-open; they do not enter completion, duration or
+description metrics and cannot affect semantic dispatch, OCR output, context or
+sends.
+
+The implementation also records the current goal-alignment conclusion in
+`AGENTS.md`: Phase 17 is a bounded auditability prerequisite for safely reducing
+slow semantic OCR calls and does not materially diverge from the active OCR/image
+recognition goal. The long-term group-chat behavior program remains paused as a
+conflicting current priority while this user-directed OCR goal is active.
+
+## Verification Results
+
+- Directly affected evaluator, owner, runtime, runtime-stat, metrics and admin
+  suites: `222 passed`.
+- Adjacent dispatch-shadow, scheduler, local OCR, preprocessing, fetch, vision
+  and configuration suites: `104 passed`.
+- Python compilation of `bridge.py` and all `qq_hermes_bridge` modules passed.
+- The working and staged diff checks passed, and the implementation commit
+  contains only the 16 Phase-17 implementation, test, spec and documentation
+  files.
+- A shell quoting error during research-record editing created revert commit
+  `909fb70a634b516cd1324d3296e0e79d275beefc`. It was immediately recovered
+  without history rewriting by `4937239a02ab5f717055e66b925d7660d169025c`.
+  A direct diff confirms the current checkpoint is byte-identical to the tested
+  original implementation commit.
+
+## Committed-Source Live Evaluation
+
+The committed evaluator scanned the existing content-safe runtime-stat JSONL
+read-only and returned CLI status 1 with `status=insufficient_evidence`, as
+expected. The aggregate contained 502339 lines and 565 process-start boundaries,
+with zero Phase-16 candidates, completions, owner errors, malformed lines,
+malformed target records or anonymous pairing loss. Consequently the evidence-
+valid, zero-error, zero-control-only and pairing gates passed, while sample,
+elapsed-span and Wilson gates remained false.
+
+This retained negative result is healthy: no post-deployment qualifying
+background image sample exists yet. It does not authorize threshold relaxation,
+synthetic samples or semantic suppression.
+
+## Deployment and Rollback Verification
+
+The user service was restarted from the implementation source and reported
+active state, successful main status, zero automatic restarts and a healthy local
+endpoint. The running content-safe admin aggregate retained Phase-16 enabled,
+effective-active, upstream-active and control-ready state; C0 remained `0.80`, C1
+remained `0.60`, observer errors remained zero, and both production-unchanged
+assertions remained true.
+
+No new environment variable, route or runtime rollout switch was introduced.
+From the current history, code rollback is exactly
+`git revert 4937239a02ab5f717055e66b925d7660d169025c`; the existing Phase-16
+deployment flag and Phase-13/16 thresholds require no configuration rollback.
+Actual semantic suppression remains forbidden until the independent frozen
+Phase-16 live gate passes.
