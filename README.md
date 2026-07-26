@@ -476,6 +476,22 @@ cache”投影一个固定额外 6000 ms grace。当前回复仍只使用原 120
   logs/runtime_stats.jsonl
 ~~~
 
+Phase 19 是一次性的本地 RapidOCR 角度分类确认。它在六个全新 invented 方向夹具上
+交替比较生产控制 `use_angle_cls=false` 与唯一 treatment `true`，每臂 18 次、共 36 次
+本地调用；固定夹具哈希在引擎构造前核验。命令不读取群聊、运行日志或 `.env`，不访问
+网络/provider/OneBot，不写文件，也不输出 fixture/OCR 文本、图片、路径或标识符：
+
+~~~bash
+./venv/bin/python -m qq_hermes_bridge.ocr_local_angle_benchmark
+~~~
+
+该命令只能从已提交的实现运行一次。只有 treatment 全部成功、文字召回完美、正置与
+轻斜不退化、至少两个正交旋转 family 严格改善、full-recall gain 不低于 0.20，且
+median/P90/max/median-overhead 分别满足 `250/400/<1200/100 ms` 门禁时，才允许仅把
+私有部署配置 `OCR_LOCAL_USE_ANGLE_CLS` 改为 `true`。失败必须保留 `selected=none`，
+不得调整夹具或阈值后重跑；回滚只把该布尔值恢复为 `false` 并重启服务。semantic
+provider、prompt、payload、deadline、direct wait、scheduler、context 和发送均不变。
+
 Phase 14 的 model-only benchmark 默认离线运行，生成六个 invented 图片并验证固定 payload、fixture 和 24-call schedule，外部调用数全部为零：
 
 ~~~bash

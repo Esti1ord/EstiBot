@@ -1462,6 +1462,127 @@ result = run_benchmark(provider, prompts=prompts)
 # The same provider/payload is used for P0/P1 and result cannot mutate runtime.
 ~~~
 
+### Scenario: One-shot local OCR angle-classifier confirmation
+
+#### 1. Scope / Trigger
+
+- Trigger: deciding whether the existing RapidOCR local owner should enable
+  `use_angle_cls` after rotated text was observed as a plausible local empty-
+  result cause.
+- Why: the direct prompt waits only 1200 ms, so rotation recall can improve the
+  fast signal only if the classifier remains well inside that budget. A direct
+  production toggle would otherwise mix recall benefit with unmeasured latency.
+
+#### 2. Signatures
+
+~~~python
+ARMS = ("control", "angle_cls")
+
+def fixture_definitions() -> tuple[AngleFixture, ...]: ...
+def render_fixtures() -> dict[str, bytes]: ...
+def fixed_schedule() -> tuple[ScheduledCall, ...]: ...
+def control_config() -> LocalOCRConfig: ...
+def treatment_config() -> LocalOCRConfig: ...
+def run_benchmark(
+    engine_factory: EngineFactory | None = None,
+    *,
+    clock: Clock = time.monotonic,
+) -> dict[str, Any]: ...
+def validate_result(value: object) -> dict[str, Any]: ...
+def main(argv: list[str] | None = None) -> int: ...
+~~~
+
+The control is the exact production local configuration with
+`use_angle_cls=false`; the treatment changes only that field to true. Six fixed
+F0...F5 fixtures cover 0, +12, -12, 90, 180 and 270 degrees. Three repeats per
+arm produce exactly 36 alternating calls after one engine warmup per arm.
+
+#### 3. Contracts
+
+- Fixture text/images are deterministic, invented and disjoint from the opened
+  exploratory probe. Exact SHA-256 values are checked before engine construction,
+  warmup or inference; drift performs zero OCR calls.
+- The owner imports only Pillow and `local_ocr`. It reads no runtime log, archive,
+  group data, `.env`, media reference or private input; it performs no network,
+  provider/model, OneBot/QQ, send, persistence or production mutation.
+- A0/A1 keep detector side 1024, confidence 0.50, 64 lines, 800 result characters,
+  font owner, fixture bytes, schedule, scoring and installed RapidOCR/ONNX version
+  fixed. Only `use_angle_cls` differs.
+- OCR text is transient and used only for invented marker scoring. Output contains
+  arm/family counts, recall, latency, contrasts, booleans and fixed errors only;
+  it excludes fixture/OCR text, image bytes/hash, font/input path, prompt,
+  provider/endpoint/credential, timestamp, PID and private identifiers.
+- A1 passes only with 18/18 successful calls, exact token/full recall 1.0, no
+  F0/F1/F2 full-recall regression, strict improvement on at least two F3/F4/F5
+  families, full-recall gain at least 0.20, median/P90/max at most
+  250/400/<1200 ms and median overhead at most 100 ms.
+- Run the benchmark once from committed implementation source. A false gate is a
+  valid retained result with `selected=none`; it cannot be rerun after changing
+  fixtures, thresholds or scoring.
+- A pass authorizes only the existing private
+  `OCR_LOCAL_USE_ANGLE_CLS=true` configuration change plus restart/health/smoke/
+  rollback verification. It cannot change semantic provider/model/prompt/payload/
+  deadline, direct wait, scheduler, cache, context, participation, language or send.
+
+#### 4. Validation & Error Matrix
+
+| Condition | Required result |
+|---|---|
+| Pillow/font unavailable or fixture hash drift | Fixed `angle_benchmark:font|fixture`; zero engine construction on hash drift; exit two |
+| Engine construction, warmup or inference raises | Fixed `angle_benchmark:execution` without exception/content text; exit two |
+| Invalid CLI arguments | Fixed `angle_benchmark:type`; zero benchmark calls; exit two |
+| Result schema/count/formula/gate/privacy is forged | Fixed `angle_benchmark:result`; no production decision |
+| Every frozen A1 gate passes | `status=passed`, `selected=angle_cls`, exit zero |
+| Any valid A1 gate fails | `status=gate_failed`, `selected=none`, exit one |
+| Confirmation already opened | Preserve the first result; do not rerun or rewrite fixtures/gates |
+
+#### 5. Good / Base / Bad Cases
+
+- Good: verify all six fixture hashes, alternate the same bytes across A0/A1,
+  discard transient text and publish only aggregate recall/latency.
+- Good: A1 recovers 90/180-degree text with 60 ms median overhead and remains
+  below every latency bound; only the existing private boolean may roll out.
+- Base: A1 improves aggregate recall but misses one upright/mild-tilt family or
+  exceeds one latency bound; retain `selected=none`.
+- Bad: enable the production flag from the exploratory probe, lower the threshold
+  after a failure, drop a rotation family, print OCR text, or rerun until passing.
+- Bad: modify semantic routing, prompt timing, scheduler or reply behavior in the
+  same confirmation.
+
+#### 6. Tests Required
+
+- `tests/test_ocr_local_angle_benchmark.py` must pin deterministic fixture hashes,
+  exploration disjointness, exact 36-call alternating schedule, classifier-only
+  config difference, every frozen gate, strict result validation, fixed CLI
+  errors, aggregate privacy, missing dependency/font behavior, zero external
+  imports/actions and hash-drift-before-engine construction.
+- `tests/test_local_ocr_module.py`, `tests/test_image_preprocess_module.py`,
+  `tests/test_bridge_ocr.py`, `tests/test_config_utils_module.py` and
+  `tests/test_admin_routes.py` remain green; compile and `git diff --check` are
+  required before the implementation commit.
+- The real installed-engine command is run exactly once after that commit:
+
+~~~bash
+./venv/bin/python -m qq_hermes_bridge.ocr_local_angle_benchmark
+~~~
+
+#### 7. Wrong vs Correct
+
+Wrong:
+
+~~~python
+os.environ["OCR_LOCAL_USE_ANGLE_CLS"] = "true"
+result = run_exploratory_probe_until_passed()
+~~~
+
+Correct:
+
+~~~python
+result = run_benchmark()  # once, from committed source
+selected = result["selected"]
+# Only a passing angle_cls result authorizes the existing private boolean rollout.
+~~~
+
 ### Scenario: Progressive local OCR fast signal with semantic continuation
 
 #### 1. Scope / Trigger

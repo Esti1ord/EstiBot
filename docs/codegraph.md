@@ -20,7 +20,7 @@ qq_hermes_bridge/runtime.py
         +-- direct/proactive policy --> conversation_state.py / proactive.py
         +-- offline participation ----> participation.py / participation_eval.py / participation_*_study.py
         +-- media/OCR --------------> media.py / media_fetch.py / vision.py / image_preprocess.py / local_ocr.py / ocr_dispatch_shadow.py / ocr_background_confidence_shadow.py / ocr_scheduler.py
-        +-- offline OCR research ----> ocr_payload_*.py / ocr_output_budget_benchmark.py / ocr_model_benchmark.py / ocr_prompt_benchmark.py / runtime_stat_snapshot.py / ocr_background_confidence_gate.py / ocr_direct_visual_grace_gate.py
+        +-- offline OCR research ----> ocr_payload_*.py / ocr_output_budget_benchmark.py / ocr_model_benchmark.py / ocr_prompt_benchmark.py / ocr_local_angle_benchmark.py / runtime_stat_snapshot.py / ocr_background_confidence_gate.py / ocr_direct_visual_grace_gate.py
         +-- search -------------------> search/runtime.py
         +-- prompt rollout -----------> prompt_rollout*.py
         +-- prompt compilation -------> prompt_envelope.py / prompt_service.py
@@ -50,6 +50,8 @@ group event
          -> normalized-content cache + direct/background inflight lane
          -> first direct image: independently admitted local_ocr.py fast signal
               one prewarmed engine, bounded text only, fail-open
+              offline angle confirmation may compare only its classifier boolean;
+              it has no runtime return path and rollout reuses existing config
          -> unchanged route-aware semantic provider admission exactly once
               direct may use local text; later semantic result may enrich context
          -> optional default-off direct semantic-skip policy Shadow
