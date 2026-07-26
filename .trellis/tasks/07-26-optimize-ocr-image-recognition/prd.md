@@ -230,6 +230,19 @@ participation controller or final reply style in the same experiment.
   no material latency regression.
 - Keep production unchanged; a pass authorizes only a separate rollout phase.
 
+### Phase 16: paired background confidence-expansion Shadow
+
+- Compare the exact Phase-13 0.80 confidence control C0 with one 0.60 treatment
+  C1 while length, lines, local source, image count, similarity, local/semantic
+  inputs and all runtime behavior stay fixed.
+- Attribute `treatment_only` comparisons separately so relaxed-only evidence
+  cannot be diluted by already-eligible high-confidence samples.
+- Keep the new observer default-off, content-free, process-local and effective
+  only when the exact Phase-13 control is active.
+- Preserve semantic start/call count/result, Phase-9 local-then-semantic context,
+  prompt, participation, language, OneBot and sends.
+- Require a later 100-sample/seven-day/Wilson gate before any real suppression.
+
 ### Later phases
 
 - After the Phase-5 live gate, decide whether eligible requests may actually skip
@@ -415,6 +428,19 @@ participation controller or final reply style in the same experiment.
       selected none without production prompt mutation.
 - [x] A pass authorizes only a separate rollout; a failure closes P1.
 
+### Phase 16 gate
+
+- [ ] C0/C1 differ only by confidence 0.80 versus 0.60 and control drift disables
+      the treatment before observation.
+- [ ] Treatment-only, both-eligible, both-keep and defensive control-only pairing,
+      comparison attribution and all negative fixtures are deterministic.
+- [ ] Runtime, stats, metrics and admin tests prove semantic exactly once, exact
+      semantic return/context behavior, failure isolation and content privacy.
+- [ ] Focused/adjacent/full proportional verification, controlled no-send smoke,
+      restart/health and rollback pass.
+- [ ] Only the no-effect flag is deployed; actual suppression remains blocked by
+      the 100-sample, seven-day and Wilson lower-bound gate.
+
 ### Architecture gates for later phases
 
 - [x] Anonymous metrics expose fetch, preprocess, queue, local OCR, provider,
@@ -481,6 +507,14 @@ independent metrics, tests, rollback, and an explicit gate.
   rollback controls.
 - Each phase must be independently revertible and must not combine
   participation-decision changes with image-language changes.
+
+## Out of Scope for Phase 16
+
+- Changing Phase-13 thresholds or counters, actual semantic suppression, provider
+  dispatch/order/count, local OCR settings, prompt/model/route/payload/token/
+  deadline/fallback/cache, context replacement, participation, language, sends,
+  private-image replay, treatment tuning after deployment, or weakening the live
+  sample/time/Wilson gate.
 
 ## Out of Scope for Phase 15
 
