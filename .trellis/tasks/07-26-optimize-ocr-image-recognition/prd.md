@@ -537,15 +537,15 @@ participation controller or final reply style in the same experiment.
 
 ### Phase 20 gate
 
-- [ ] Shadow is inert unless its own flag, local OCR, direct prompt inclusion and
+- [x] Shadow is inert unless its own flag, local OCR, direct prompt inclusion and
       exact 1200 ms control are all active.
-- [ ] Candidate, prompt outcome and late completion observe the unchanged task
+- [x] Candidate, prompt outcome and late completion observe the unchanged task
       without adding waits, tasks, fetches, OCR/provider calls or result mutation.
-- [ ] Cross-restart evaluation enforces sample, span, C0 adequacy, C1 capture/gain,
+- [x] Cross-restart evaluation enforces sample, span, C0 adequacy, C1 capture/gain,
       treatment-only, Wilson, latency, malformed/error and anonymous pairing gates.
-- [ ] Runtime stat, evaluator output, admin and metrics remain content- and
+- [x] Runtime stat, evaluator output, admin and metrics remain content- and
       identifier-free under hostile values and observer failures.
-- [ ] Focused/adjacent checks, controlled no-send smoke, deployment health,
+- [x] Focused/adjacent checks, controlled no-send smoke, deployment health,
       rollback and initial live evaluation pass while the actual wait stays 1200 ms.
 
 ### Architecture gates for later phases

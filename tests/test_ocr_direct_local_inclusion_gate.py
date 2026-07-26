@@ -346,4 +346,3 @@ def test_cli_errors_and_result_validation_are_fixed_and_content_free(capsys):
         match="gate_error:evaluation",
     ):
         gate.validate_result(forged)
-

@@ -158,4 +158,95 @@ Shadow after focused/adjacent tests, controlled no-send smoke, health and rollba
 pass. Retain the initial insufficient result without synthesizing traffic or
 weakening gates. Do not change the actual direct wait in this phase.
 
-Protocol commit: unavailable before protocol freeze.
+Protocol commit: `d5fa143`.
+
+## Implementation and Rollout Record
+
+Implementation commit: `30cc4e5`.
+
+The runtime now emits the fixed, sanitized
+`ocr_direct_local_inclusion_shadow` lifecycle only when all frozen active
+prerequisites hold. It records a candidate immediately before the unchanged
+wait, records the actual control outcome afterwards, and attaches a fail-open
+callback to the same existing task only after a timeout. The callback does not
+wait again, create or replace a task, fetch media, invoke local/semantic OCR,
+retry, mutate cache/context, generate text or send a message.
+
+The new pure evaluator module:
+
+- streams the shared bounded read-only runtime-stat snapshot;
+- uses anonymous prompt-pending and late-pending counts inside each process
+  boundary instead of identifiers;
+- excludes unmatched outcomes from capture numerators while retaining pairing
+  loss as a hard failure;
+- implements the exact control-adequate and treatment gates, including the
+  1200-exclusive/1600-inclusive treatment-only boundary;
+- emits aggregate counts, rates, Wilson values and median/P90 waits only;
+- has no runtime/provider/media/prompt/model/network/OneBot/archive/context/send
+  import or action and no production configuration return path.
+
+Runtime-stat sanitization, Prometheus metrics and admin state expose only fixed
+enums, booleans, bounded durations and aggregate configuration. Runtime keeps
+no candidate object or request/task identifier. Sanitized lifecycle records may
+persist in the existing JSONL; the earlier phrase “retains no per-event record”
+means no content-bearing or identifier-bearing in-memory candidate ledger, not
+that the content-safe lifecycle stat is ephemeral.
+
+## Verification
+
+The following checks passed after implementation:
+
+```text
+python -m py_compile bridge.py qq_hermes_bridge/*.py
+pytest Phase-20 focused/adjacent selection: 207 passed
+pytest complete OCR/media/image-recognition adjacency: 467 passed
+git diff --check
+```
+
+Mechanical coverage includes disabled and control-drift inertness, completed
+control capture, immediate timeout, same-task late local/cache capture, empty,
+cancelled and error completion, observer fail-open behavior, exact 1200/1600
+boundaries, C0 adequate, C1 gain/count/Wilson/median/P90 gates, restart
+interruptions, unmatched lifecycle records, hostile JSONL/file state, fixed CLI
+errors, strict stat sanitization, one-observation-per-arm metrics and safe admin
+state.
+
+The deployed private configuration enables only
+`OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENABLED=true`. The tracked example remains
+false and the effective production direct wait remains 1200 ms. Post-restart
+health returned true; the service reported successful main status, zero restart
+loops, local OCR initialized and prewarmed, angle classification still enabled,
+and direct semantic overlap still active. Admin reported configured/active true,
+control/projected/additional waits `1200/1600/400`, production wait unchanged,
+and content/identifier hiding true.
+
+An independent no-send smoke ran with runtime-stat persistence disabled. It
+confirmed the effective Shadow active state and preserved the completed wait
+return while performing no network, model, OneBot, context or send action. A
+real false-to-true rollback drill kept both endpoints healthy: false produced
+configured/active false, and restoring true returned configured/active true
+without changing the 1200 ms production wait.
+
+## Initial Live Evaluation and Limitation
+
+The committed evaluator was run once over the existing sanitized live JSONL
+after rollout. It found:
+
+- zero Phase-20 candidates and zero target lifecycle records;
+- zero malformed target records, observer errors and anonymous pairing loss;
+- zero control, projected and treatment-only captures;
+- status `insufficient_evidence` and treatment authorization false.
+
+This expected negative is retained. It proves only that the observer is newly
+deployed and has not yet seen a real direct image wait; it does not estimate the
+control capture rate and cannot authorize a wait change. No synthetic traffic
+was written to the live evidence stream.
+
+## Gate for the Next Phase
+
+Keep the no-effect Shadow enabled and the production wait at 1200 ms. Re-run the
+committed evaluator only after the frozen minimum of 30 real candidates and
+seven days can plausibly be met. A `control_adequate` result keeps 1200 ms. Only
+`treatment_gate_passed` may authorize a new standalone, default-off actual
+1600 ms experiment; `insufficient_evidence`, `invalid_evidence` or
+`gate_failed` authorizes no visible change.
