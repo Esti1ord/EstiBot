@@ -1264,6 +1264,137 @@ semantic = asyncio.create_task(run_semantic(prepared))
 transfer_or_release(reservation, semantic)
 ```
 
+### Scenario: Progressive background local OCR context update
+
+#### 1. Scope / Trigger
+
+- Trigger: enabling local visible-text extraction for non-direct/context images
+  before the unchanged semantic image result completes.
+- Why: background semantic recognition often takes several seconds, but an
+  unbounded local branch could starve direct OCR, duplicate provider calls, append
+  two OCR blocks, or write stale context.
+
+#### 2. Signatures
+
+```python
+@dataclass(frozen=True)
+class OCRSchedulerConfig:
+    local_limit: int = 1
+    background_local_limit: int = 1
+
+async def recognize_background_first_media_progressive(
+    ref: MediaRef,
+    provider: VisionProvider,
+    *,
+    scheduled_at: float | None,
+    result_observer: Any = None,
+) -> MediaRecognition: ...
+
+async def recognize_media_for_event(
+    event: dict[str, Any],
+    *,
+    route: str,
+    include_failures: bool = True,
+    scheduled_at: float | None = None,
+    local_context_observer: Any = None,
+) -> dict[str, Any]: ...
+```
+
+Environment keys are `OCR_LOCAL_CONTEXT_ENABLED` (default `false`) and
+`OCR_LOCAL_MAX_CONTEXT_TASKS` (default `1`, bounded `1..4`).
+`ocr_local_context_active()` is the sole effective-state owner and requires
+local OCR, the Phase-9 flag, context inclusion, and the context route together.
+
+#### 3. Contracts
+
+- The feature reuses `OCR_CONTEXT_GROUP_IDS`; it creates no new group
+  authorization and is inactive unless the ordinary context route is active.
+- Only the first ordered background image enters local OCR, and only when the
+  runtime supplies a callable early-context consumer. All images retain their
+  existing semantic recognition behavior; direct/library calls with no consumer
+  do not spend local CPU.
+- The first semantic task is created before awaiting local OCR and is awaited
+  exactly once. Local empty/error/stale/callback failure never cancels or retries
+  semantic recognition.
+- Background local work acquires both the background-only local semaphore and the
+  existing total local semaphore. Direct local work never acquires the background
+  semaphore.
+- The local callback checks the existing context result TTL before mutation.
+  Final semantic mutation retains the same TTL gate.
+- Local and semantic enrichment are each rebuilt from immutable
+  `text_without_ocr`; they never append to each other. Exact-equal enrichment
+  returns false before mutation or persistence.
+- Empty/error semantic completion preserves an earlier local context signal.
+- The new stat `ocr_local_context_update` permits only fixed update state,
+  semantic-scheduled boolean, content-free result-size bucket, result age, and
+  duration. Text, IDs, references, hashes, provider identity, and exceptions are
+  forbidden.
+- `OCR_LOCAL_CONTEXT_ENABLED=false` restores the Phase-8 background path.
+
+#### 4. Validation & Error Matrix
+
+| Condition | Required result |
+|---|---|
+| Feature disabled or prerequisite inactive | Zero background local calls; unchanged semantic-only path |
+| First local result usable/current | Early base-derived context update |
+| Local empty/error | No early mutation; semantic completes once |
+| Local callback throws | Fixed error aggregate; semantic completes once |
+| Local/background admission stale | No local inference/update; semantic path remains bounded |
+| Context result TTL expired | Fixed `stale`; no local or final context mutation |
+| Multiple images | One local call, one semantic result per image |
+| Semantic succeeds after local | Replace local-only context from base text |
+| Semantic empty/errors | Preserve existing local-only context |
+| Final enrichment equals current text | No second mutation or persistence write |
+| Observer/metrics throws | Production/background worker remains fail-open |
+
+#### 5. Good / Base / Bad Cases
+
+- Good: local text updates recent context in under a second, semantic description
+  replaces it later, and the message contains one image-context block.
+- Good: a two-image event runs one local call and two unchanged semantic calls.
+- Base: the flag is false and the old semantic-only worker is byte/behavior
+  equivalent.
+- Bad: launch a second fetch/preprocess/provider call solely for local OCR.
+- Bad: concatenate the semantic block onto text that already contains the local
+  block.
+- Bad: let background local tasks bypass a dedicated cap or broaden the context
+  group allowlist.
+
+#### 6. Tests Required
+
+- `tests/test_ocr_scheduler_module.py` proves the background local cap and total
+  local cap compose without consuming all direct capacity.
+- `tests/test_bridge_ocr.py` proves disabled equivalence, early-before-semantic
+  update, first-image-only behavior, exactly-once provider calls, local
+  empty/error/callback fail-open, stale drop, final replacement, and exact
+  deduplication.
+- `tests/test_runtime_stats_module.py`, `tests/test_metrics_module.py`, and
+  `tests/test_admin_routes.py` prove fixed aggregates and content/identifier
+  exclusion.
+- A controlled invented no-OneBot smoke proves update ordering, final replacement,
+  zero send, and zero persistence.
+
+#### 7. Wrong vs Correct
+
+Wrong:
+
+```python
+local = await fetch_prepare_and_ocr(ref)
+semantic = await fetch_prepare_and_recognize(ref)
+item["text"] += format(local) + format(semantic)
+```
+
+Correct:
+
+```python
+prepared = await fetch_and_prepare_once(ref)
+semantic_task = asyncio.create_task(recognize_semantic_once(prepared))
+local = await run_bounded_background_local(prepared)
+replace_from_base(local)
+semantic = await semantic_task
+replace_from_base(semantic)
+```
+
 ### Scenario: No-effect semantic dispatch avoidance policy Shadow
 
 #### 1. Scope / Trigger

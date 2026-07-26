@@ -392,6 +392,7 @@ OCR_MAX_CONCURRENT_TASKS=2
 OCR_MAX_CONCURRENT_FETCHES=4
 OCR_MAX_CONCURRENT_PREPROCESSES=2
 OCR_LOCAL_MAX_CONCURRENT_TASKS=1
+OCR_LOCAL_MAX_CONTEXT_TASKS=1
 OCR_DIRECT_RESERVED_PREPROCESS_SLOTS=1
 OCR_DIRECT_RESERVED_PROVIDER_SLOTS=1
 OCR_CONTEXT_START_DELAY_MS=100
@@ -409,6 +410,7 @@ OCR_CONTENT_CACHE_ENABLED=true
 OCR_CONTENT_CACHE_TTL_SECONDS=3600
 OCR_CONTENT_CACHE_MAX_ENTRIES=512
 OCR_LOCAL_ENABLED=true
+OCR_LOCAL_CONTEXT_ENABLED=false
 OCR_LOCAL_PREWARM=true
 OCR_LOCAL_MAX_IMAGES_DIRECT=1
 OCR_LOCAL_DET_MAX_SIDE=1024
@@ -433,6 +435,8 @@ OCR_PERSIST_TEXT_IN_CONTEXT=false
 预处理会在完整解码前限制输入像素，固定选择动画首帧、应用 EXIF 方向，并把输出限制在像素、单边和字节预算内；无需变换的安全静态 JPEG/PNG/WebP/GIF 保持原始 bytes 不变。成功识别结果可按下载源内容和规范化内容复用，cache identity 同时绑定模型、fallback、prompt 与预处理策略。内容 hash 只作为进程内 key，不进入日志、metrics、admin 或研究记录。紧急回滚可同时设置 `OCR_PREPROCESS_ENABLED=false` 和 `OCR_CONTENT_CACHE_ENABLED=false`，恢复 Phase 2 的原始 bytes/provider 路径。
 
 启用 `OCR_LOCAL_ENABLED` 后，服务会启动时预热一个 RapidOCR 1.2.3 引擎，只对 direct 路径按顺序的第一张已规范化图片运行本地文字提取，并通过独立的单槽 CPU admission 尝试在原有 1200 ms prompt wait 内提供文字。这个阶段不会省略或重复语义图片模型调用：语义请求仍恰好执行一次，完成后只可能补充最近上下文，不会改变已经发送的回复。依赖缺失、预热失败、本地结果为空或本地任务失败都会 fail-open 到原有行为。`OCR_LOCAL_ENABLED=false` 可立即恢复 Phase 3 路径。
+
+`OCR_LOCAL_CONTEXT_ENABLED` 是默认关闭的 Phase 9 开关，只复用既有 `OCR_CONTEXT_GROUP_IDS` 授权范围。它只有在 `OCR_LOCAL_ENABLED=true`、`OCR_INCLUDE_IN_CONTEXT=true` 且 context route 已启用时才是 active；admin 会分别显示 configured 与 active。启用后，后台/context 路径仅对第一张已规范化图片运行本地 OCR，在结果未过期且消息仍在最近上下文时先写入可见文字；原语义识图任务保持恰好一次并在完成后从原始消息基文替换本地结果，不会把两份 OCR 内容追加到一起。`OCR_LOCAL_MAX_CONTEXT_TASKS` 对后台 local admission 单独限流，并继续受总 `OCR_LOCAL_MAX_CONCURRENT_TASKS` 限制。紧急回滚只需设置 `OCR_LOCAL_CONTEXT_ENABLED=false`。
 
 `OCR_SEMANTIC_SKIP_SHADOW_ENABLED` 是默认关闭的无副作用评估器。它只把“明确要求读取文字、单图、本地结果长度和置信度达标、且没有人物/场景/颜色/梗图分析意图”的请求标为潜在省略候选；语义模型仍照常恰好调用一次。结果返回后只记录 fixed exact/high/low/empty/error、耗时和计数，不保存请求、OCR 文本、语义输出或标识符。Shadow 数据达到独立研究门禁前不得据此真实跳过语义模型。
 

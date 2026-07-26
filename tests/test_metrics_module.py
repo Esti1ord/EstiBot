@@ -776,3 +776,62 @@ def test_metrics_normalize_unapproved_ocr_preprocess_and_cache_values():
     assert "private-route" not in rendered
     assert "private-level" not in rendered
     assert "private-kind" not in rendered
+
+
+def test_phase9_metrics_expose_only_local_context_update_aggregates():
+    metrics.observe_runtime_stat(
+        "ocr_local_context_update",
+        {
+            "status": "updated",
+            "semantic_scheduled": True,
+            "result_len_bucket": "41-120",
+            "result_age_ms": 420,
+            "duration_ms": 3,
+            "ocr_text": "PRIVATE LOCAL",
+            "semantic_text": "PRIVATE SEMANTIC",
+            "message_id": "PRIVATE_MESSAGE",
+            "endpoint": "https://private.example",
+        },
+    )
+    metrics.observe_runtime_stat(
+        "ocr_local_context_update",
+        {
+            "status": "private-status",
+            "semantic_scheduled": "yes",
+            "result_len_bucket": "private-bucket",
+        },
+    )
+
+    rendered = metrics.generate_latest()
+
+    assert (
+        'qq_hermes_ocr_local_context_updates_total{status="updated"} 1'
+        in rendered
+    )
+    assert (
+        'qq_hermes_ocr_local_context_semantic_continuations_total'
+        '{status="scheduled"} 1'
+        in rendered
+    )
+    assert (
+        'qq_hermes_ocr_local_context_result_buckets_total'
+        '{status="41-120"} 1'
+        in rendered
+    )
+    assert (
+        'qq_hermes_ocr_local_context_update_duration_seconds_count'
+        '{status="updated"} 1'
+        in rendered
+    )
+    assert (
+        'qq_hermes_ocr_local_context_result_age_seconds_count'
+        '{status="updated"} 1'
+        in rendered
+    )
+    assert (
+        'qq_hermes_ocr_local_context_updates_total{status="unknown"} 1'
+        in rendered
+    )
+    assert "PRIVATE" not in rendered
+    assert "private.example" not in rendered
+    assert "private-status" not in rendered

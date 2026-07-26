@@ -193,6 +193,18 @@ OCR_LOCAL_DIRECT_ENUMS = {
     "status": frozenset({"included", "empty", "unknown"}),
     "inclusion_source": frozenset({"local", "semantic_cache", "none", "unknown"}),
 }
+OCR_LOCAL_CONTEXT_SAFE_FIELDS = frozenset({
+    "status", "semantic_scheduled", "result_len_bucket",
+    "result_age_ms", "duration_ms",
+})
+OCR_LOCAL_CONTEXT_ENUMS = {
+    "status": frozenset({
+        "updated", "not_updated", "stale", "empty", "error", "unknown",
+    }),
+    "result_len_bucket": frozenset({
+        "0", "1-40", "41-120", "121-400", "401-800", "801+", "unknown",
+    }),
+}
 OCR_SEMANTIC_CONTINUATION_SAFE_FIELDS = frozenset({
     "status", "pending_count", "pending_limit", "result_count", "ok_count",
     "duration_ms", "result_age_ms", "updated",
@@ -536,6 +548,7 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "ocr_preprocess_result": OCR_PREPROCESS_SAFE_FIELDS,
         "ocr_local_result": OCR_LOCAL_SAFE_FIELDS,
         "ocr_local_direct_result": OCR_LOCAL_DIRECT_SAFE_FIELDS,
+        "ocr_local_context_update": OCR_LOCAL_CONTEXT_SAFE_FIELDS,
         "ocr_semantic_continuation": OCR_SEMANTIC_CONTINUATION_SAFE_FIELDS,
         "ocr_semantic_skip_shadow": OCR_SEMANTIC_SKIP_SHADOW_SAFE_FIELDS,
     }
@@ -552,6 +565,7 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "ocr_preprocess_result": OCR_PREPROCESS_ENUMS,
         "ocr_local_result": OCR_LOCAL_ENUMS,
         "ocr_local_direct_result": OCR_LOCAL_DIRECT_ENUMS,
+        "ocr_local_context_update": OCR_LOCAL_CONTEXT_ENUMS,
         "ocr_semantic_continuation": OCR_SEMANTIC_CONTINUATION_ENUMS,
         "ocr_semantic_skip_shadow": OCR_SEMANTIC_SKIP_SHADOW_ENUMS,
     }
@@ -607,6 +621,16 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
                 safe[clean_key] = _bounded_ocr_scheduler_numeric(clean_key, value)
                 continue
             if clean_key == "semantic_continuation":
+                safe[clean_key] = value if type(value) is bool else False
+                continue
+        if stat == "ocr_local_context_update":
+            if clean_key in {"duration_ms", "result_age_ms"}:
+                safe[clean_key] = _bounded_ocr_scheduler_numeric(
+                    "queue_wait_ms",
+                    value,
+                )
+                continue
+            if clean_key == "semantic_scheduled":
                 safe[clean_key] = value if type(value) is bool else False
                 continue
         if stat == "ocr_semantic_continuation":

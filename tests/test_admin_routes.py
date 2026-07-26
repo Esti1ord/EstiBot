@@ -1414,7 +1414,8 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     bridge.OCR_MAX_CONCURRENT_TASKS = 3
     bridge.OCR_MAX_CONCURRENT_FETCHES = 5
     bridge.OCR_MAX_CONCURRENT_PREPROCESSES = 4
-    bridge.OCR_LOCAL_MAX_CONCURRENT_TASKS = 1
+    bridge.OCR_LOCAL_MAX_CONCURRENT_TASKS = 2
+    bridge.OCR_LOCAL_MAX_CONTEXT_TASKS = 1
     bridge.OCR_DIRECT_RESERVED_PREPROCESS_SLOTS = 1
     bridge.OCR_DIRECT_RESERVED_PROVIDER_SLOTS = 1
     bridge.OCR_CONTEXT_QUEUE_TIMEOUT_SECONDS = 7
@@ -1431,6 +1432,9 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     bridge.OCR_CONTENT_CACHE_TTL_SECONDS = 1800
     bridge.OCR_CONTENT_CACHE_MAX_ENTRIES = 256
     bridge.OCR_LOCAL_ENABLED = True
+    bridge.OCR_LOCAL_CONTEXT_ENABLED = True
+    bridge.OCR_INCLUDE_IN_CONTEXT = True
+    bridge.OCR_TRIGGER_MODE = "direct_and_context"
     bridge.OCR_LOCAL_MAX_IMAGES_DIRECT = 1
     bridge.OCR_LOCAL_DET_MAX_SIDE = 1024
     bridge.OCR_LOCAL_USE_ANGLE_CLS = False
@@ -1493,11 +1497,15 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     assert status["preprocess_max_bytes"] == 2_097_152
     assert status["preprocess_jpeg_quality"] == 84
     assert status["local_enabled"] is True
+    assert status["local_context_enabled"] is True
+    assert status["local_context_active"] is True
     assert status["local_dependency_available"] is True
     assert status["local_initialized"] is True
     assert status["local_prewarmed"] is True
     assert status["local_last_status"] == "ok"
-    assert status["local_limit"] == 1
+    assert status["local_limit"] == 2
+    assert status["background_local_limit"] == 1
+    assert status["local_max_context_tasks"] == 1
     assert status["local_max_images_direct"] == 1
     assert status["local_det_max_side"] == 1024
     assert status["local_use_angle_cls"] is False

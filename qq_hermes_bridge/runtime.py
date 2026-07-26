@@ -207,6 +207,12 @@ OCR_LOCAL_MAX_CONCURRENT_TASKS = _ocr_env_int(
     minimum=1,
     maximum=4,
 )
+OCR_LOCAL_MAX_CONTEXT_TASKS = _ocr_env_int(
+    "OCR_LOCAL_MAX_CONTEXT_TASKS",
+    1,
+    minimum=1,
+    maximum=4,
+)
 OCR_DIRECT_RESERVED_PREPROCESS_SLOTS = _ocr_env_int("OCR_DIRECT_RESERVED_PREPROCESS_SLOTS", 1)
 OCR_DIRECT_RESERVED_PROVIDER_SLOTS = _ocr_env_int("OCR_DIRECT_RESERVED_PROVIDER_SLOTS", 1)
 OCR_CONTEXT_START_DELAY_MS = _ocr_env_int("OCR_CONTEXT_START_DELAY_MS", 100, maximum=60_000)
@@ -249,6 +255,9 @@ OCR_CONTENT_CACHE_ENABLED = config_utils.parse_bool(os.getenv("OCR_CONTENT_CACHE
 OCR_CONTENT_CACHE_TTL_SECONDS = _ocr_env_float("OCR_CONTENT_CACHE_TTL_SECONDS", 3600.0)
 OCR_CONTENT_CACHE_MAX_ENTRIES = _ocr_env_int("OCR_CONTENT_CACHE_MAX_ENTRIES", 512)
 OCR_LOCAL_ENABLED = config_utils.parse_bool(os.getenv("OCR_LOCAL_ENABLED", "true"))
+OCR_LOCAL_CONTEXT_ENABLED = config_utils.parse_bool(
+    os.getenv("OCR_LOCAL_CONTEXT_ENABLED", "false")
+)
 OCR_LOCAL_PREWARM = config_utils.parse_bool(os.getenv("OCR_LOCAL_PREWARM", "true"))
 OCR_LOCAL_MAX_IMAGES_DIRECT = _ocr_env_int(
     "OCR_LOCAL_MAX_IMAGES_DIRECT",
@@ -1394,6 +1403,15 @@ def ocr_context_enabled_for_group(group_id: int | None) -> bool:
     if OCR_CONTEXT_GROUP_IDS and group_id not in OCR_CONTEXT_GROUP_IDS:
         return False
     return True
+
+
+def ocr_local_context_active() -> bool:
+    return bool(
+        OCR_LOCAL_ENABLED
+        and OCR_LOCAL_CONTEXT_ENABLED
+        and OCR_INCLUDE_IN_CONTEXT
+        and ocr_enabled_for_route("context")
+    )
 
 
 def persona_file_for_group(group_id: int) -> Path:
@@ -4840,6 +4858,24 @@ def emit_ocr_local_result(
     )
 
 
+def emit_ocr_local_context_update(
+    *,
+    status: str,
+    semantic_scheduled: bool,
+    result_chars: int,
+    result_age_ms: int,
+    duration_ms: int,
+) -> None:
+    emit_perf_stat(
+        "ocr_local_context_update",
+        status=status,
+        semantic_scheduled=semantic_scheduled,
+        result_len_bucket=_ocr_local_result_bucket(result_chars),
+        result_age_ms=max(0, int(result_age_ms)),
+        duration_ms=max(0, int(duration_ms)),
+    )
+
+
 async def warm_local_ocr_runtime() -> local_ocr.LocalOCRResult:
     if not OCR_LOCAL_ENABLED or not OCR_LOCAL_PREWARM:
         result = local_ocr.LocalOCRResult(
@@ -4869,6 +4905,7 @@ def ocr_scheduler_config() -> ocr_scheduling.OCRSchedulerConfig:
         fetch_limit=OCR_MAX_CONCURRENT_FETCHES,
         preprocess_limit=OCR_MAX_CONCURRENT_PREPROCESSES,
         local_limit=OCR_LOCAL_MAX_CONCURRENT_TASKS,
+        background_local_limit=OCR_LOCAL_MAX_CONTEXT_TASKS,
         provider_limit=OCR_MAX_CONCURRENT_TASKS,
         direct_reserved_preprocess_slots=OCR_DIRECT_RESERVED_PREPROCESS_SLOTS,
         direct_reserved_provider_slots=OCR_DIRECT_RESERVED_PROVIDER_SLOTS,
@@ -5866,6 +5903,78 @@ def complete_ocr_semantic_skip_shadow(
     )
 
 
+async def recognize_background_first_media_progressive(
+    ref: media.MediaRef,
+    provider: vision.VisionProvider,
+    *,
+    scheduled_at: float | None,
+    result_observer: Any = None,
+) -> media.MediaRecognition:
+    policy_key = ocr_recognition_policy_key(provider)
+    reference_cached = cached_ocr_reference_result(
+        ref,
+        policy_key=policy_key,
+        route="background",
+    )
+    if reference_cached is not None:
+        return reference_cached
+
+    prepared, existing, effective_policy_key = await fetch_and_prepare_ocr_media(
+        ref,
+        provider,
+        route="background",
+        scheduled_at=scheduled_at,
+        policy_key=policy_key,
+    )
+    if existing is not None:
+        store_ocr_reference_result(
+            ref,
+            existing,
+            policy_key=effective_policy_key,
+            route="background",
+        )
+        return existing
+    if prepared is None:
+        return stale_ocr_recognition(
+            ref,
+            getattr(provider, "name", OCR_PROVIDER),
+            "preprocess_error",
+        )
+
+    semantic_task = asyncio.create_task(
+        recognize_prepared_ocr_image_cached_reference(
+            prepared,
+            provider,
+            route="background",
+            scheduled_at=scheduled_at,
+            policy_key=effective_policy_key,
+        )
+    )
+    try:
+        local_result = await recognize_local_prepared_ocr_image(
+            prepared,
+            route="background",
+            scheduled_at=scheduled_at,
+        )
+        if callable(result_observer):
+            try:
+                result_observer(local_result, True)
+            except Exception:
+                emit_ocr_local_context_update(
+                    status="error",
+                    semantic_scheduled=True,
+                    result_chars=0,
+                    result_age_ms=runtime_elapsed_ms(scheduled_at),
+                    duration_ms=0,
+                )
+        return await semantic_task
+    except BaseException:
+        if not semantic_task.done():
+            semantic_task.cancel()
+        await asyncio.gather(semantic_task, return_exceptions=True)
+        raise
+
+
 async def recognize_direct_media_progressive(
     refs: list[media.MediaRef],
     provider: vision.VisionProvider,
@@ -6037,6 +6146,7 @@ async def recognize_media_for_event(
     route: str,
     include_failures: bool = True,
     scheduled_at: float | None = None,
+    local_context_observer: Any = None,
 ) -> dict[str, Any]:
     start = runtime_now()
     refs = media_refs_for_event(event, max_refs=OCR_MAX_IMAGES_PER_MESSAGE, include_reply_media=(route == "direct"))
@@ -6133,15 +6243,32 @@ async def recognize_media_for_event(
             log({"type": "ocr_skipped", "group_id": event.get("group_id"), "message_id": message_id_from_event(event), "route": route, "reason": "provider_none"})
             emit_perf_stat("ocr_route_result", route=route, group_id=event.get("group_id"), media_count=len(refs), ok_count=0, error_count=0, skipped_count=len(refs), duration_ms=runtime_elapsed_ms(start), enabled=True, provider="none", reason="provider_none")
             return {"refs": refs, "results": [], "media_context": "（当前消息没有图片识别结果）"}
-    results = await asyncio.gather(*(
-        fetch_and_recognize_one_media_cached(
-            ref,
-            provider,
-            route=route,
-            scheduled_at=scheduled_at,
-        )
-        for ref in refs
-    ))
+    operations = []
+    for position, ref in enumerate(refs):
+        if (
+            position == 0
+            and route != "direct"
+            and ocr_local_context_active()
+            and callable(local_context_observer)
+        ):
+            operations.append(
+                recognize_background_first_media_progressive(
+                    ref,
+                    provider,
+                    scheduled_at=scheduled_at,
+                    result_observer=local_context_observer,
+                )
+            )
+        else:
+            operations.append(
+                fetch_and_recognize_one_media_cached(
+                    ref,
+                    provider,
+                    route=route,
+                    scheduled_at=scheduled_at,
+                )
+            )
+    results = await asyncio.gather(*operations)
     ok_count = sum(1 for result in results if result.status == "ok")
     error_count = sum(1 for result in results if result.status == "error")
     skipped_count = sum(1 for result in results if result.status == "skipped")
@@ -6180,6 +6307,8 @@ def update_recent_message_media_context(group_id: int | None, identity: dict[str
     messages = recent_messages_for_group(group_id)
     for item in reversed(messages):
         if any(str(item.get(key)) == str(value) for key, value in identity.items() if value):
+            if str(item.get("text") or "") == enriched:
+                return False
             item["text"] = enriched
             item["text_without_ocr"] = text_without_ocr[:CONTEXT_MAX_CHARS_PER_MESSAGE]
             if OCR_INCLUDE_IN_CONTEXT and not OCR_PERSIST_TEXT_IN_CONTEXT:
@@ -6446,20 +6575,81 @@ def schedule_direct_ocr_for_event(event: dict[str, Any], *, base_text: str, iden
     return task
 
 
-async def recognize_and_update_context_for_event(event: dict[str, Any], *, base_text: str, identity: dict[str, str], scheduled_at: float | None = None) -> None:
+async def recognize_and_update_context_for_event(
+    event: dict[str, Any],
+    *,
+    base_text: str,
+    identity: dict[str, str],
+    scheduled_at: float | None = None,
+) -> None:
     start = runtime_now()
     group_id = group_id_from_event(event)
     if not ocr_context_enabled_for_group(group_id):
         return
     if OCR_CONTEXT_START_DELAY_MS > 0:
         await asyncio.sleep(OCR_CONTEXT_START_DELAY_MS / 1000.0)
+
+    def observe_local_context(
+        result: media.MediaRecognition,
+        semantic_scheduled: bool,
+    ) -> None:
+        local_started = runtime_now()
+        status = "error"
+        result_chars = 0
+        try:
+            if (
+                not isinstance(result, media.MediaRecognition)
+                or result.status != "ok"
+                or not str(result.text or "").strip()
+            ):
+                error = str(getattr(result, "error", "") or "")
+                status = "empty" if error in {"no_text", "empty"} else "error"
+            elif ocr_scheduler_runtime().context_result_expired(scheduled_at):
+                status = "stale"
+            else:
+                local_context = media.format_media_context(
+                    [result],
+                    max_chars=OCR_MAX_RESULT_CHARS,
+                    include_failures=False,
+                )
+                result_chars = (
+                    0
+                    if local_context == "（当前消息没有图片识别结果）"
+                    else len(local_context)
+                )
+                updated = update_recent_message_media_context(
+                    group_id,
+                    identity,
+                    local_context,
+                    text_without_ocr=base_text,
+                )
+                status = "updated" if updated else "not_updated"
+        except Exception:
+            status = "error"
+            result_chars = 0
+        emit_ocr_local_context_update(
+            status=status,
+            semantic_scheduled=semantic_scheduled,
+            result_chars=result_chars,
+            result_age_ms=runtime_elapsed_ms(scheduled_at),
+            duration_ms=runtime_elapsed_ms(local_started),
+        )
+
     media_data = await recognize_media_for_event(
         event,
         route="context",
         include_failures=False,
         scheduled_at=scheduled_at,
+        local_context_observer=(
+            observe_local_context
+            if ocr_local_context_active()
+            else None
+        ),
     )
-    media_context = str(media_data.get("media_context") or "（当前消息没有图片识别结果）")
+    media_context = str(
+        media_data.get("media_context")
+        or "（当前消息没有图片识别结果）"
+    )
     if ocr_scheduler_runtime().context_result_expired(scheduled_at):
         emit_perf_stat(
             "ocr_scheduler_context_update",
@@ -6474,8 +6664,17 @@ async def recognize_and_update_context_for_event(event: dict[str, Any], *, base_
         status="admitted",
         result_age_ms=runtime_elapsed_ms(scheduled_at),
     )
-    updated = update_recent_message_media_context(group_id, identity, media_context, text_without_ocr=base_text)
-    result_chars = 0 if media_context == "（当前消息没有图片识别结果）" else len(media_context)
+    updated = update_recent_message_media_context(
+        group_id,
+        identity,
+        media_context,
+        text_without_ocr=base_text,
+    )
+    result_chars = (
+        0
+        if media_context == "（当前消息没有图片识别结果）"
+        else len(media_context)
+    )
     log({
         "type": "ocr_context_update" if updated else "ocr_context_update_missed",
         "group_id": group_id,
@@ -9446,11 +9645,15 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
                 "preprocess_max_bytes": preprocess_config.max_output_bytes,
                 "preprocess_jpeg_quality": preprocess_config.jpeg_quality,
                 "local_enabled": OCR_LOCAL_ENABLED,
+                "local_context_enabled": OCR_LOCAL_CONTEXT_ENABLED,
+                "local_context_active": ocr_local_context_active(),
                 "local_dependency_available": bool(local_status.get("available")),
                 "local_initialized": bool(local_status.get("initialized")),
                 "local_prewarmed": bool(local_status.get("prewarmed")),
                 "local_last_status": str(local_status.get("last_status") or "uninitialized"),
                 "local_limit": scheduler_config.local_limit,
+                "background_local_limit": scheduler_config.background_local_limit,
+                "local_max_context_tasks": OCR_LOCAL_MAX_CONTEXT_TASKS,
                 "local_max_images_direct": OCR_LOCAL_MAX_IMAGES_DIRECT,
                 "local_det_max_side": local_config.det_max_side,
                 "local_use_angle_cls": local_config.use_angle_cls,

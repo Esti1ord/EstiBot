@@ -144,10 +144,12 @@ versioned previous tracked artifact/config contract.
   count-only diagnostics, and a terminal branch stop on any false gate. It cannot
   read Phase-7 provider outputs or return a production payload decision.
 - `ocr_scheduler.py` owns only OCR fetch/preprocess/local/provider capacity, route
-  admission, queue/result age, and content-safe stage observation. `runtime.py`
-  owns lazy configuration wiring, bounded reference/content caches, lane-aware
-  inflight maps, atomic semantic-continuation reservations/task caps, and context
-  mutation; provider transport remains in `vision.py` / `openai_compat.py`.
+  admission, queue/result age, the background-local admission cap, and content-safe
+  stage observation. `runtime.py` owns lazy configuration wiring, bounded
+  reference/content caches, lane-aware inflight maps, atomic semantic-continuation
+  reservations/task caps, first-background-image local/semantic ordering, and
+  base-derived deduplicated context mutation; provider transport remains in
+  `vision.py` / `openai_compat.py`.
 - Search configuration has exactly `primary`, `assist`, and `fallback` role
   storage. There is no duplicate role alias or runtime engine selector.
 - `SearchRuntime` owns search classification, planning, stack execution,

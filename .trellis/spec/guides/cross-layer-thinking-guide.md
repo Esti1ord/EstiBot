@@ -83,6 +83,14 @@ Before implementation:
 - [ ] Decided where validation happens
 
 After implementation:
+- [ ] For composed environment features, distinguish `configured` from
+      `active`: apply code defaults for absent keys, include prerequisite route/
+      storage/allowlist switches in one effective-state helper, expose that fixed
+      boolean in admin, and verify the running process rather than inferring state
+      from a partial `.env` parser
+- [ ] Controlled smokes explicitly satisfy authorization prerequisites and
+      explicitly disable unrelated persistence/send/network paths; a precondition
+      rejection is retained as safety evidence, not misclassified as feature failure
 - [ ] Capacity gates reserve admission before the first await/dispatch; counting
       only workers registered later does not bound concurrent bursts
 - [ ] A no-effect Shadow consumes the exact live control inputs/results and has no

@@ -9,6 +9,7 @@ def test_scheduler_config_clamps_reservation_and_invalid_times():
         fetch_limit="invalid",
         preprocess_limit=float("inf"),
         local_limit=float("inf"),
+        background_local_limit=float("inf"),
         provider_limit=float("inf"),
         direct_reserved_preprocess_slots=9,
         direct_reserved_provider_slots=9,
@@ -19,6 +20,7 @@ def test_scheduler_config_clamps_reservation_and_invalid_times():
     assert config.fetch_limit == 4
     assert config.preprocess_limit == 2
     assert config.local_limit == 1
+    assert config.background_local_limit == 1
     assert config.provider_limit == 2
     assert config.direct_reserved_preprocess_slots == 1
     assert config.background_preprocess_limit == 1
@@ -169,6 +171,58 @@ def test_local_capacity_is_independent_from_fetch_and_provider_capacity():
     assert local_result.value == "local"
     assert fetch_result.value == "fetch"
     assert provider_result.value == "provider"
+
+
+def test_background_local_cap_leaves_total_capacity_for_direct_work():
+    async def run():
+        scheduler = ocr_scheduler.OCRScheduler(
+            ocr_scheduler.OCRSchedulerConfig(
+                local_limit=2,
+                background_local_limit=1,
+                context_queue_timeout_seconds=1,
+            )
+        )
+        first_background_started = asyncio.Event()
+        second_background_started = asyncio.Event()
+        direct_started = asyncio.Event()
+        release_background = asyncio.Event()
+
+        async def first_background():
+            first_background_started.set()
+            await release_background.wait()
+            return "background-1"
+
+        async def second_background():
+            second_background_started.set()
+            return "background-2"
+
+        async def direct():
+            direct_started.set()
+            return "direct"
+
+        first = asyncio.create_task(
+            scheduler.run_local("context", None, first_background)
+        )
+        await asyncio.wait_for(first_background_started.wait(), timeout=1)
+        second = asyncio.create_task(
+            scheduler.run_local("context", None, second_background)
+        )
+        direct_result = await asyncio.wait_for(
+            scheduler.run_local("direct", None, direct),
+            timeout=0.5,
+        )
+
+        assert direct_started.is_set()
+        assert not second_background_started.is_set()
+        release_background.set()
+        first_result, second_result = await asyncio.gather(first, second)
+        return direct_result, first_result, second_result
+
+    direct_result, first, second = asyncio.run(run())
+
+    assert direct_result.value == "direct"
+    assert first.value == "background-1"
+    assert second.value == "background-2"
 
 
 def test_fetch_capacity_is_independent_from_blocked_provider_capacity():

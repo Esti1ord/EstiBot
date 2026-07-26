@@ -84,7 +84,10 @@ handles, UUIDs, keys, or identifier values embedded in field names.
   Local OCR observations add only fixed status/error, duration, line/result/
   confidence buckets, prewarm boolean, `local|semantic_cache|none` inclusion
   source, bounded local/result/pending counts, continuation status/age, and update
-  boolean. Semantic/local text, boxes, exact confidence, image identity, endpoint,
+  boolean. Background local context observations add only
+  `updated|not_updated|stale|empty|error`, semantic-scheduled boolean, result-size
+  bucket, result age, and duration. Semantic/local text, boxes, exact confidence,
+  image identity, endpoint,
   credential, provider identity, and private identifiers remain forbidden. Admin
   exposes enabled/dependency/initialized/prewarmed/fixed-last-status booleans/enums,
   safe config limits, capacity/TTL fields, and bounded task/cache counts only.
@@ -184,8 +187,13 @@ Metric contracts:
   content-bearing value are forbidden.
 - Local OCR metrics are `ocr_local_events_total`,
   `ocr_local_duration_seconds`, `ocr_local_buckets_total`,
-  `ocr_local_direct_inclusions_total`, and `ocr_semantic_continuations_total`
-  plus bounded continuation capacity/latency/result aggregates. Labels are fixed
+  `ocr_local_direct_inclusions_total`, `ocr_semantic_continuations_total`,
+  `ocr_local_context_updates_total`,
+  `ocr_local_context_semantic_continuations_total`,
+  `ocr_local_context_result_buckets_total`,
+  `ocr_local_context_update_duration_seconds`, and
+  `ocr_local_context_result_age_seconds` plus bounded continuation
+  capacity/latency/result aggregates. Labels are fixed
   route/status/error/bucket/inclusion enums only; text, boxes, hashes, references,
   exact dimensions/confidence, providers, endpoints, credentials, and IDs are
   forbidden.

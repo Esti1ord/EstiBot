@@ -867,3 +867,46 @@ def test_ocr_scheduler_stats_accept_preprocess_and_local_stages_as_fixed_enums()
 
     assert safe["stage"] == "preprocess"
     assert local["stage"] == "local"
+
+
+def test_phase9_local_context_update_stats_are_bounded_and_content_free():
+    safe = runtime_stats.sanitize_stat_fields(
+        "ocr_local_context_update",
+        {
+            "status": "updated",
+            "semantic_scheduled": True,
+            "result_len_bucket": "41-120",
+            "result_age_ms": 10**12,
+            "duration_ms": float("inf"),
+            "ocr_text": "PRIVATE LOCAL",
+            "semantic_text": "PRIVATE SEMANTIC",
+            "group_id": 975688631,
+            "message_id": "PRIVATE_MESSAGE",
+            "endpoint": "https://private.example",
+        },
+    )
+    hostile = runtime_stats.sanitize_stat_fields(
+        "ocr_local_context_update",
+        {
+            "status": "private-status",
+            "semantic_scheduled": "yes",
+            "result_len_bucket": "private-bucket",
+        },
+    )
+
+    assert safe == {
+        "type": "runtime_stat",
+        "stat": "ocr_local_context_update",
+        "status": "updated",
+        "semantic_scheduled": True,
+        "result_len_bucket": "41-120",
+        "result_age_ms": 3_600_000,
+        "duration_ms": 0,
+    }
+    assert hostile["status"] == "unknown"
+    assert hostile["semantic_scheduled"] is False
+    assert hostile["result_len_bucket"] == "unknown"
+    rendered = repr((safe, hostile))
+    assert "PRIVATE" not in rendered
+    assert "975688631" not in rendered
+    assert "private.example" not in rendered

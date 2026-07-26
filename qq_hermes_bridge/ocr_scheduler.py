@@ -19,6 +19,7 @@ class OCRSchedulerConfig:
     fetch_limit: int = 4
     preprocess_limit: int = 2
     local_limit: int = 1
+    background_local_limit: int = 1
     provider_limit: int = 2
     direct_reserved_preprocess_slots: int = 1
     direct_reserved_provider_slots: int = 1
@@ -29,6 +30,10 @@ class OCRSchedulerConfig:
         fetch_limit = _bounded_int(self.fetch_limit, minimum=1, default=4)
         preprocess_limit = _bounded_int(self.preprocess_limit, minimum=1, default=2)
         local_limit = _bounded_int(self.local_limit, minimum=1, default=1)
+        background_local_limit = min(
+            local_limit,
+            _bounded_int(self.background_local_limit, minimum=1, default=1),
+        )
         provider_limit = _bounded_int(self.provider_limit, minimum=1, default=2)
         requested_preprocess_reservation = _bounded_int(
             self.direct_reserved_preprocess_slots,
@@ -53,6 +58,11 @@ class OCRSchedulerConfig:
         object.__setattr__(self, "fetch_limit", fetch_limit)
         object.__setattr__(self, "preprocess_limit", preprocess_limit)
         object.__setattr__(self, "local_limit", local_limit)
+        object.__setattr__(
+            self,
+            "background_local_limit",
+            background_local_limit,
+        )
         object.__setattr__(self, "provider_limit", provider_limit)
         object.__setattr__(
             self,
@@ -124,6 +134,9 @@ class OCRScheduler:
             config.background_preprocess_limit
         )
         self._local_slots = asyncio.Semaphore(config.local_limit)
+        self._background_local_slots = asyncio.Semaphore(
+            config.background_local_limit
+        )
         self._provider_slots = asyncio.Semaphore(config.provider_limit)
         self._background_provider_slots = asyncio.Semaphore(config.background_provider_limit)
 
@@ -199,24 +212,47 @@ class OCRScheduler:
     ) -> OCRStageResult[T]:
         normalized_route = normalize_route(route)
         started = self._safe_clock()
-        admitted = await self._acquire(
-            self._local_slots,
-            normalized_route,
-            enqueued_at,
-        )
-        queue_wait_ms = self._elapsed_ms(started)
-        if not admitted:
-            self._observe("local", normalized_route, "stale", queue_wait_ms)
-            return OCRStageResult(status="stale", value=None, queue_wait_ms=queue_wait_ms)
-        self._observe("local", normalized_route, "admitted", queue_wait_ms)
+        background_acquired = False
+        if normalized_route == "background":
+            background_acquired = await self._acquire(
+                self._background_local_slots,
+                normalized_route,
+                enqueued_at,
+            )
+            if not background_acquired:
+                queue_wait_ms = self._elapsed_ms(started)
+                self._observe("local", normalized_route, "stale", queue_wait_ms)
+                return OCRStageResult(
+                    status="stale",
+                    value=None,
+                    queue_wait_ms=queue_wait_ms,
+                )
+        admitted = False
         try:
+            admitted = await self._acquire(
+                self._local_slots,
+                normalized_route,
+                enqueued_at,
+            )
+            queue_wait_ms = self._elapsed_ms(started)
+            if not admitted:
+                self._observe("local", normalized_route, "stale", queue_wait_ms)
+                return OCRStageResult(
+                    status="stale",
+                    value=None,
+                    queue_wait_ms=queue_wait_ms,
+                )
+            self._observe("local", normalized_route, "admitted", queue_wait_ms)
             return OCRStageResult(
                 status="admitted",
                 value=await operation(),
                 queue_wait_ms=queue_wait_ms,
             )
         finally:
-            self._local_slots.release()
+            if admitted:
+                self._local_slots.release()
+            if background_acquired:
+                self._background_local_slots.release()
 
     async def run_provider(
         self,

@@ -39,6 +39,7 @@ def configure_bridge(bridge):
     bridge.OCR_MAX_CONCURRENT_FETCHES = 4
     bridge.OCR_MAX_CONCURRENT_PREPROCESSES = 2
     bridge.OCR_LOCAL_MAX_CONCURRENT_TASKS = 1
+    bridge.OCR_LOCAL_MAX_CONTEXT_TASKS = 1
     bridge.OCR_DIRECT_RESERVED_PREPROCESS_SLOTS = 1
     bridge.OCR_DIRECT_RESERVED_PROVIDER_SLOTS = 1
     bridge.OCR_CONTEXT_START_DELAY_MS = 0
@@ -56,6 +57,7 @@ def configure_bridge(bridge):
     bridge.OCR_CONTENT_CACHE_TTL_SECONDS = 3600
     bridge.OCR_CONTENT_CACHE_MAX_ENTRIES = 512
     bridge.OCR_LOCAL_ENABLED = False
+    bridge.OCR_LOCAL_CONTEXT_ENABLED = False
     bridge.OCR_LOCAL_PREWARM = False
     bridge.OCR_LOCAL_MAX_IMAGES_DIRECT = 1
     bridge.OCR_LOCAL_DET_MAX_SIDE = 1024
@@ -2482,6 +2484,8 @@ def test_ocr_scheduler_environment_values_fail_safe_before_runtime_start(monkeyp
     monkeypatch.setenv("OCR_MAX_CONCURRENT_FETCHES", "invalid")
     monkeypatch.setenv("OCR_MAX_CONCURRENT_PREPROCESSES", "invalid")
     monkeypatch.setenv("OCR_LOCAL_MAX_CONCURRENT_TASKS", "invalid")
+    monkeypatch.setenv("OCR_LOCAL_MAX_CONTEXT_TASKS", "invalid")
+    monkeypatch.setenv("OCR_LOCAL_CONTEXT_ENABLED", "invalid")
     monkeypatch.setenv("OCR_DIRECT_RESERVED_PREPROCESS_SLOTS", "invalid")
     monkeypatch.setenv("OCR_DIRECT_RESERVED_PROVIDER_SLOTS", "invalid")
     monkeypatch.setenv("OCR_CONTEXT_START_DELAY_MS", "999999")
@@ -2532,6 +2536,8 @@ def test_ocr_scheduler_environment_values_fail_safe_before_runtime_start(monkeyp
     assert bridge.OCR_MAX_CONCURRENT_FETCHES == 4
     assert bridge.OCR_MAX_CONCURRENT_PREPROCESSES == 2
     assert bridge.OCR_LOCAL_MAX_CONCURRENT_TASKS == 1
+    assert bridge.OCR_LOCAL_MAX_CONTEXT_TASKS == 1
+    assert bridge.OCR_LOCAL_CONTEXT_ENABLED is False
     assert bridge.OCR_DIRECT_RESERVED_PREPROCESS_SLOTS == 1
     assert bridge.OCR_DIRECT_RESERVED_PROVIDER_SLOTS == 1
     assert bridge.OCR_CONTEXT_START_DELAY_MS == 60_000
@@ -2557,3 +2563,428 @@ def test_ocr_scheduler_environment_values_fail_safe_before_runtime_start(monkeyp
     assert bridge.OCR_SEMANTIC_SKIP_SHADOW_MIN_LINES == 1
     assert bridge.OCR_SEMANTIC_SKIP_SHADOW_MIN_CONFIDENCE == 0.8
     assert bridge.OCR_SEMANTIC_SKIP_SHADOW_SIMILARITY == 0.8
+
+
+def test_phase9_background_local_updates_before_semantic_and_replaces(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_TRIGGER_MODE = "direct_and_context"
+    bridge.OCR_CONTEXT_GROUP_IDS = {975688631}
+    bridge.OCR_LOCAL_ENABLED = True
+    bridge.OCR_LOCAL_CONTEXT_ENABLED = True
+    bridge.OCR_CONTEXT_RESULT_TTL_SECONDS = 45
+    bridge._ocr_scheduler_runtime = None
+    semantic_started = asyncio.Event()
+    release_semantic = asyncio.Event()
+    local_updated = asyncio.Event()
+    semantic_calls = []
+    stats = []
+
+    class FastLocalRuntime:
+        def recognize(self, _content):
+            return local_ocr.LocalOCRResult(
+                status="ok",
+                text="LOCAL-EARLY-731",
+                line_count=1,
+                mean_confidence=0.92,
+                initialized=True,
+                prewarmed=True,
+            )
+
+    async def fake_fetch(ref, **_kwargs):
+        return media_fetch.MediaFetchResult(
+            ref=ref,
+            status="ok",
+            content=b"phase9-prepared",
+            content_type="image/png",
+        )
+
+    async def fake_semantic(fetched, _provider):
+        semantic_calls.append(fetched.ref.index)
+        semantic_started.set()
+        await release_semantic.wait()
+        return media.MediaRecognition(
+            index=fetched.ref.index,
+            type=fetched.ref.type,
+            status="ok",
+            text="SEMANTIC-FINAL-842",
+            description="final semantic description",
+            provider="mock",
+        )
+
+    original_update = bridge.update_recent_message_media_context
+
+    def tracked_update(group_id, identity, media_context, *, text_without_ocr):
+        updated = original_update(
+            group_id,
+            identity,
+            media_context,
+            text_without_ocr=text_without_ocr,
+        )
+        if "LOCAL-EARLY-731" in media_context:
+            local_updated.set()
+        return updated
+
+    bridge._ocr_local_runtime = FastLocalRuntime()
+    monkeypatch.setattr(bridge.media_fetch, "fetch_onebot_image", fake_fetch)
+    monkeypatch.setattr(bridge, "recognize_image_with_fallback", fake_semantic)
+    monkeypatch.setattr(
+        bridge,
+        "build_ocr_provider",
+        lambda: vision.MockVisionProvider(text="unused"),
+    )
+    monkeypatch.setattr(
+        bridge,
+        "update_recent_message_media_context",
+        tracked_update,
+    )
+    monkeypatch.setattr(
+        bridge,
+        "runtime_stat",
+        lambda stat, **fields: stats.append({"stat": stat, **fields}),
+    )
+    event = make_image_at_event(message_id=4901)
+    base_text = "[图片]"
+    identity = bridge.message_identity_from_event(event)
+    bridge.remember_message(event, base_text)
+
+    async def run():
+        worker = asyncio.create_task(
+            bridge.recognize_and_update_context_for_event(
+                event,
+                base_text=base_text,
+                identity=identity,
+                scheduled_at=bridge.runtime_now(),
+            )
+        )
+        await asyncio.wait_for(semantic_started.wait(), timeout=1)
+        await asyncio.wait_for(local_updated.wait(), timeout=1)
+        before = bridge.recent_messages_for_group(975688631)[0]["text"]
+        assert not worker.done()
+        release_semantic.set()
+        await worker
+        after = bridge.recent_messages_for_group(975688631)[0]["text"]
+        return before, after
+
+    before, after = asyncio.run(run())
+
+    assert semantic_calls == [0]
+    assert "LOCAL-EARLY-731" in before
+    assert "SEMANTIC-FINAL-842" not in before
+    assert "SEMANTIC-FINAL-842" in after
+    assert "LOCAL-EARLY-731" not in after
+    assert after.count("图片1") == 1
+    update = next(
+        item
+        for item in stats
+        if item["stat"] == "ocr_local_context_update"
+    )
+    assert update["status"] == "updated"
+    assert update["semantic_scheduled"] is True
+    assert "group_id" not in update and "message_id" not in update
+
+
+def test_phase9_background_local_runs_only_for_first_image(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_TRIGGER_MODE = "direct_and_context"
+    bridge.OCR_CONTEXT_GROUP_IDS = {975688631}
+    bridge.OCR_LOCAL_ENABLED = True
+    bridge.OCR_LOCAL_CONTEXT_ENABLED = True
+    bridge.OCR_MAX_IMAGES_PER_MESSAGE = 2
+    local_calls = []
+    semantic_calls = []
+    observations = []
+
+    class CountingLocalRuntime:
+        def recognize(self, content):
+            local_calls.append(content)
+            return local_ocr.LocalOCRResult(
+                status="ok",
+                text="FIRST-LOCAL-953",
+                line_count=1,
+                mean_confidence=0.91,
+                initialized=True,
+                prewarmed=True,
+            )
+
+    async def fake_fetch(ref, **_kwargs):
+        return media_fetch.MediaFetchResult(
+            ref=ref,
+            status="ok",
+            content=f"phase9-{ref.index}".encode(),
+            content_type="image/png",
+        )
+
+    async def fake_semantic(fetched, _provider):
+        semantic_calls.append(fetched.ref.index)
+        return media.MediaRecognition(
+            index=fetched.ref.index,
+            type=fetched.ref.type,
+            status="ok",
+            text=f"semantic-{fetched.ref.index}",
+            provider="mock",
+        )
+
+    event = make_image_at_event(message_id=4902)
+    event["message"].append({
+        "type": "image",
+        "data": {
+            "file": "phase9-second.png",
+            "url": "https://cdn.example.test/phase9-second.png",
+        },
+    })
+    bridge._ocr_local_runtime = CountingLocalRuntime()
+    monkeypatch.setattr(bridge.media_fetch, "fetch_onebot_image", fake_fetch)
+    monkeypatch.setattr(bridge, "recognize_image_with_fallback", fake_semantic)
+    monkeypatch.setattr(
+        bridge,
+        "build_ocr_provider",
+        lambda: vision.MockVisionProvider(text="unused"),
+    )
+
+    result = asyncio.run(
+        bridge.recognize_media_for_event(
+            event,
+            route="context",
+            local_context_observer=lambda value, scheduled: observations.append(
+                (value, scheduled)
+            ),
+        )
+    )
+
+    assert len(local_calls) == 1
+    assert sorted(semantic_calls) == [0, 1]
+    assert len(observations) == 1
+    assert observations[0][0].text == "FIRST-LOCAL-953"
+    assert observations[0][1] is True
+    assert [item.text for item in result["results"]] == [
+        "semantic-0",
+        "semantic-1",
+    ]
+
+
+def test_phase9_background_without_early_context_consumer_makes_zero_local_calls(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_TRIGGER_MODE = "direct_and_context"
+    bridge.OCR_CONTEXT_GROUP_IDS = {975688631}
+    bridge.OCR_LOCAL_ENABLED = True
+    bridge.OCR_LOCAL_CONTEXT_ENABLED = True
+    local_calls = []
+    semantic_calls = []
+
+    class UnexpectedLocalRuntime:
+        def recognize(self, _content):
+            local_calls.append(True)
+            raise AssertionError("background local OCR must stay disabled")
+
+    async def fake_fetch(ref, **_kwargs):
+        return media_fetch.MediaFetchResult(
+            ref=ref,
+            status="ok",
+            content=b"phase9-disabled",
+            content_type="image/png",
+        )
+
+    async def fake_semantic(fetched, _provider):
+        semantic_calls.append(fetched.ref.index)
+        return media.MediaRecognition(
+            index=fetched.ref.index,
+            type=fetched.ref.type,
+            status="ok",
+            text="semantic-only",
+            provider="mock",
+        )
+
+    bridge._ocr_local_runtime = UnexpectedLocalRuntime()
+    monkeypatch.setattr(bridge.media_fetch, "fetch_onebot_image", fake_fetch)
+    monkeypatch.setattr(bridge, "recognize_image_with_fallback", fake_semantic)
+    monkeypatch.setattr(
+        bridge,
+        "build_ocr_provider",
+        lambda: vision.MockVisionProvider(text="unused"),
+    )
+
+    result = asyncio.run(
+        bridge.recognize_media_for_event(
+            make_image_at_event(message_id=4903),
+            route="context",
+        )
+    )
+
+    assert local_calls == []
+    assert semantic_calls == [0]
+    assert result["results"][0].text == "semantic-only"
+
+
+def test_phase9_local_empty_and_callback_failure_keep_semantic(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_TRIGGER_MODE = "direct_and_context"
+    bridge.OCR_CONTEXT_GROUP_IDS = {975688631}
+    bridge.OCR_LOCAL_ENABLED = True
+    bridge.OCR_LOCAL_CONTEXT_ENABLED = True
+    semantic_calls = []
+
+    class EmptyLocalRuntime:
+        def recognize(self, _content):
+            return local_ocr.LocalOCRResult(
+                status="empty",
+                error="no_text",
+                initialized=True,
+                prewarmed=True,
+            )
+
+    async def fake_fetch(ref, **_kwargs):
+        return media_fetch.MediaFetchResult(
+            ref=ref,
+            status="ok",
+            content=b"phase9-empty",
+            content_type="image/png",
+        )
+
+    async def fake_semantic(fetched, _provider):
+        semantic_calls.append(fetched.ref.index)
+        return media.MediaRecognition(
+            index=fetched.ref.index,
+            type=fetched.ref.type,
+            status="ok",
+            text="semantic-survives",
+            provider="mock",
+        )
+
+    bridge._ocr_local_runtime = EmptyLocalRuntime()
+    monkeypatch.setattr(bridge.media_fetch, "fetch_onebot_image", fake_fetch)
+    monkeypatch.setattr(bridge, "recognize_image_with_fallback", fake_semantic)
+    monkeypatch.setattr(
+        bridge,
+        "build_ocr_provider",
+        lambda: vision.MockVisionProvider(text="unused"),
+    )
+
+    result = asyncio.run(
+        bridge.recognize_media_for_event(
+            make_image_at_event(message_id=4906),
+            route="context",
+            local_context_observer=lambda *_args: (_ for _ in ()).throw(
+                RuntimeError("private callback failure")
+            ),
+        )
+    )
+
+    assert semantic_calls == [0]
+    assert result["results"][0].text == "semantic-survives"
+
+
+def test_phase9_stale_local_result_keeps_semantic_call_and_skips_context(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_TRIGGER_MODE = "direct_and_context"
+    bridge.OCR_CONTEXT_GROUP_IDS = {975688631}
+    bridge.OCR_LOCAL_ENABLED = True
+    bridge.OCR_LOCAL_CONTEXT_ENABLED = True
+    bridge.OCR_CONTEXT_QUEUE_TIMEOUT_SECONDS = 60
+    bridge.OCR_CONTEXT_RESULT_TTL_SECONDS = 0.01
+    bridge._ocr_scheduler_runtime = None
+    semantic_calls = []
+    stats = []
+
+    class FastLocalRuntime:
+        def recognize(self, _content):
+            return local_ocr.LocalOCRResult(
+                status="ok",
+                text="STALE-LOCAL-064",
+                line_count=1,
+                mean_confidence=0.9,
+                initialized=True,
+                prewarmed=True,
+            )
+
+    async def fake_fetch(ref, **_kwargs):
+        return media_fetch.MediaFetchResult(
+            ref=ref,
+            status="ok",
+            content=b"phase9-stale",
+            content_type="image/png",
+        )
+
+    async def fake_semantic(fetched, _provider):
+        semantic_calls.append(fetched.ref.index)
+        return media.MediaRecognition(
+            index=fetched.ref.index,
+            type=fetched.ref.type,
+            status="ok",
+            text="stale-semantic",
+            provider="mock",
+        )
+
+    bridge._ocr_local_runtime = FastLocalRuntime()
+    monkeypatch.setattr(bridge.media_fetch, "fetch_onebot_image", fake_fetch)
+    monkeypatch.setattr(bridge, "recognize_image_with_fallback", fake_semantic)
+    monkeypatch.setattr(
+        bridge,
+        "build_ocr_provider",
+        lambda: vision.MockVisionProvider(text="unused"),
+    )
+    monkeypatch.setattr(
+        bridge,
+        "runtime_stat",
+        lambda stat, **fields: stats.append({"stat": stat, **fields}),
+    )
+    event = make_image_at_event(message_id=4904)
+    base_text = "[图片]"
+    bridge.remember_message(event, base_text)
+
+    asyncio.run(
+        bridge.recognize_and_update_context_for_event(
+            event,
+            base_text=base_text,
+            identity=bridge.message_identity_from_event(event),
+            scheduled_at=bridge.runtime_now() - 1,
+        )
+    )
+
+    assert semantic_calls == [0]
+    assert bridge.recent_messages_for_group(975688631)[0]["text"] == base_text
+    local_update = next(
+        item
+        for item in stats
+        if item["stat"] == "ocr_local_context_update"
+    )
+    assert local_update["status"] == "stale"
+
+
+def test_context_media_update_skips_exact_duplicate_and_second_persistence(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.CONTEXT_PERSIST_ENABLED = True
+    saves = []
+    monkeypatch.setattr(bridge, "save_context_cache", lambda: saves.append(True))
+    event = make_image_at_event(message_id=4905)
+    base_text = "[图片]"
+    identity = bridge.message_identity_from_event(event)
+    bridge.remember_message(event, base_text)
+    saves.clear()
+    media_context = "- 图片1：文字：DEDUP-175"
+
+    first = bridge.update_recent_message_media_context(
+        975688631,
+        identity,
+        media_context,
+        text_without_ocr=base_text,
+    )
+    second = bridge.update_recent_message_media_context(
+        975688631,
+        identity,
+        media_context,
+        text_without_ocr=base_text,
+    )
+
+    assert first is True
+    assert second is False
+    assert saves == [True]
+    assert (
+        bridge.recent_messages_for_group(975688631)[0]["text"].count("图片1")
+        == 1
+    )

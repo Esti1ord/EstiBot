@@ -115,6 +115,9 @@ _OCR_LOCAL_RESULT_BUCKETS = frozenset({"0", "1-40", "41-120", "121-400", "401-80
 _OCR_LOCAL_CONFIDENCE_BUCKETS = frozenset({"none", "low", "medium", "high", "unknown"})
 _OCR_LOCAL_DIRECT_STATUSES = frozenset({"included", "empty", "unknown"})
 _OCR_LOCAL_INCLUSION_SOURCES = frozenset({"local", "semantic_cache", "none", "unknown"})
+_OCR_LOCAL_CONTEXT_STATUSES = frozenset({
+    "updated", "not_updated", "stale", "empty", "error", "unknown",
+})
 _OCR_SEMANTIC_CONTINUATION_STATUSES = frozenset({
     "scheduled", "completed", "empty", "error", "cancelled",
     "capacity_fallback", "unknown",
@@ -863,6 +866,50 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
                 if safe_fields.get("semantic_continuation") is True
                 else "none"
             ),
+        )
+        return
+
+    if stat_name == "ocr_local_context_update":
+        status = _enum_label(
+            safe_fields.get("status"),
+            _OCR_LOCAL_CONTEXT_STATUSES,
+        )
+        _registry.counter(
+            "ocr_local_context_updates_total",
+            "Early background local OCR context update outcomes.",
+            1,
+            status=status,
+        )
+        _registry.counter(
+            "ocr_local_context_semantic_continuations_total",
+            "Whether semantic recognition continued after background local OCR.",
+            1,
+            status=(
+                "scheduled"
+                if safe_fields.get("semantic_scheduled") is True
+                else "none"
+            ),
+        )
+        _registry.counter(
+            "ocr_local_context_result_buckets_total",
+            "Content-free background local OCR context size buckets.",
+            1,
+            status=_enum_label(
+                safe_fields.get("result_len_bucket"),
+                _OCR_LOCAL_RESULT_BUCKETS,
+            ),
+        )
+        _registry.histogram(
+            "ocr_local_context_update_duration_seconds",
+            "Early background local OCR context mutation duration.",
+            _milliseconds_to_seconds(safe_fields.get("duration_ms")),
+            status=status,
+        )
+        _registry.histogram(
+            "ocr_local_context_result_age_seconds",
+            "Age of an early background local OCR result at context mutation.",
+            _milliseconds_to_seconds(safe_fields.get("result_age_ms")),
+            status=status,
         )
         return
 
