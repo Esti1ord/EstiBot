@@ -356,15 +356,15 @@ participation controller or final reply style in the same experiment.
 
 ### Phase 13 gate
 
-- [ ] Separate background candidate/completion aggregates cannot mix with direct
+- [x] Separate background candidate/completion aggregates cannot mix with direct
       Phase-5 evidence.
-- [ ] Semantic dispatch remains exactly once and the returned/final context result
+- [x] Semantic dispatch remains exactly once and the returned/final context result
       is byte-for-byte the existing control.
-- [ ] Eligibility is single-image, local-only, text-dense, multi-line and
+- [x] Eligibility is single-image, local-only, text-dense, multi-line and
       high-confidence; visual/no-text/multi-image negatives remain ineligible.
-- [ ] Default-off, observer fail-open, aggregate privacy, tests, controlled smoke,
+- [x] Default-off, observer fail-open, aggregate privacy, tests, controlled smoke,
       restart/health and rollback checks pass.
-- [ ] Actual semantic suppression remains blocked behind 100 eligible observations,
+- [x] Actual semantic suppression remains blocked behind 100 eligible observations,
       seven days, Wilson lower bound and a separate phase.
 
 ### Architecture gates for later phases

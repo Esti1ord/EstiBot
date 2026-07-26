@@ -136,3 +136,85 @@ Deploy only the no-effect Shadow. Preserve all observations, including low agree
 and errors. Do not lower thresholds or enable actual skip to manufacture readiness.
 After the live sample/time gate, a standalone phase may evaluate real dispatch
 suppression; otherwise retain semantic control.
+
+## Goal Alignment Recheck
+
+The user explicitly confirmed OCR and image-recognition optimization as the
+current active project priority. AGENTS.md commit
+347790be06acbc6202f9a3d5d6d8fae8292e3661 records that this phase is not a
+material drift: it targets the measured semantic-provider bottleneck and changes
+only default-no-effect evidence collection needed for a later safe dispatch
+reduction.
+
+## Implementation and Important Review Corrections
+
+Implementation commit:
+412d164db501f262ead54664fc1d811917c90d48.
+
+The runtime now creates a separate background observer, candidate/completion stat,
+Prometheus family, admin summary, effective-active helper, and first-image
+progressive integration. The semantic task still starts before the local await,
+runs exactly once per image, and its exact result object remains the returned
+production control.
+
+Pre-commit review found and corrected two isolation defects:
+
+1. The first draft reused the direct request classifier by passing a magic ocr
+   string. That implicit dependency contradicted the background no-classifier
+   contract. The final implementation has one explicit shared local-sufficiency
+   owner with separate direct-classified and fixed-background entry points.
+2. The first draft allowed direct and background request-class labels through the
+   same stat/metric allowlist. The final implementation uses disjoint allowlists;
+   cross-surface labels normalize to unknown.
+
+The root cause category was a cross-layer contract and reuse-boundary ambiguity:
+shared comparison/local gates were appropriate, but request classification and
+evidence identity were not shared concepts. The prevention is now executable in
+backend error-handling, logging, directory-structure, codegraph, and regression
+tests.
+
+## Verification Results
+
+- Python compile: passed for bridge.py and all qq_hermes_bridge modules.
+- Focused Phase 13/runtime/stats/metrics/admin gate: 197 passed.
+- Adjacent OCR/provider/preprocess/scheduler/config gate: 128 passed.
+- Full suite: 2973 passed, 1 skipped, and 19 retained unrelated failures.
+  The failure set is confined to pre-existing language-mechanics lock/artifact,
+  Git-object/repository-state, and runtime-independence tests; no Phase 13 or
+  adjacent OCR test failed.
+- Post-deployment controlled smoke: 4 passed. It covered eligible exact control,
+  visual/layout disagreement, local no-text, and multiple-image rejection using
+  invented inputs and substituted local/semantic providers. The eligible runtime
+  smoke installed explicit forbidden send, archive, and context-cache persistence
+  callbacks and observed zero calls.
+- Whitespace/diff validation: passed.
+
+## Deployment and Runtime Validation
+
+The private production configuration enables only
+OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENABLED with the frozen 40-character,
+2-line, 0.80-confidence, and 0.80-similarity thresholds. The service restarted
+cleanly and reported active, ExecMainStatus 0, NRestarts 0, and health ok.
+
+The content-safe admin state reported enabled true, effective active true,
+production_dispatch_unchanged true, prompt_context_send_unchanged true,
+persistent false, and zero errors. Immediately after restart it had zero live
+candidates/completions, which is expected and does not authorize suppression.
+
+A local authenticated no-send main-model probe completed successfully in about
+1.64 seconds with a nonempty bounded reply. No QQ send was invoked.
+
+## Rollback Point and Remaining Gate
+
+Operational rollback sets
+OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENABLED=false and restarts the same user
+service. Code rollback point is the parent of
+412d164db501f262ead54664fc1d811917c90d48; the implementation commit itself is
+the exact forward checkpoint.
+
+Actual semantic suppression remains forbidden. The next OCR phase is blocked
+until at least 100 eligible completed live observations span at least seven days,
+the Wilson 95% lower bound for exact or high agreement is at least 0.95, frozen
+visual/mixed/no-text/multi-image negatives have zero eligible decisions, and
+provider-count, context, privacy, direct-route, queue, and service-health
+regressions remain zero.
