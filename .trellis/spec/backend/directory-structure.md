@@ -144,10 +144,10 @@ versioned previous tracked artifact/config contract.
   aggregate floors plus per-fixture control-relative non-inferiority, F0...F5
   count-only diagnostics, and a terminal branch stop on any false gate. It cannot
   read Phase-7 provider outputs or return a production payload decision.
-- `ocr_output_budget_benchmark.py` owns the invented-only U0/U1/U2 semantic
+- `ocr_output_budget_benchmark.py` owns the invented-only W0/W1/W2 semantic
   output-token ablation. It keeps one 8 MP / 4 MiB payload, clones only the
   canonical provider token ceiling, discards provider text after scoring, emits
-  U0/U1/U2 plus F0...F3 aggregate counts, and terminates the branch when any
+  W0/W1/W2 plus F0...F3 aggregate counts, and terminates the branch when any
   frozen quality, completion, latency, or privacy gate fails. It has no runtime
   configuration or production-selection return path.
 - `ocr_scheduler.py` owns only OCR fetch/preprocess/local/provider capacity, route

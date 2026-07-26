@@ -79,12 +79,12 @@ def test_schedule_is_fixed_rotated_and_balanced():
 
     assert len(schedule) == 24
     assert schedule[:6] == (
-        ("operations_board", 0, "U0"),
-        ("operations_board", 0, "U1"),
-        ("operations_board", 0, "U2"),
-        ("operations_board", 1, "U1"),
-        ("operations_board", 1, "U2"),
-        ("operations_board", 1, "U0"),
+        ("operations_board", 0, "W0"),
+        ("operations_board", 0, "W1"),
+        ("operations_board", 0, "W2"),
+        ("operations_board", 1, "W1"),
+        ("operations_board", 1, "W2"),
+        ("operations_board", 1, "W0"),
     )
     for condition in benchmark.CONDITION_ORDER:
         assert sum(1 for _, _, item in schedule if item == condition) == 8
@@ -98,7 +98,7 @@ def test_condition_provider_uses_only_frozen_token_override():
         model="private-model",
         api_key_env="PRIVATE_KEY",
         timeout=30,
-        max_result_chars=800,
+        max_result_chars=1600,
     )
     observed = []
 
@@ -113,39 +113,39 @@ def test_condition_provider_uses_only_frozen_token_override():
             )
         )
         return recognition(prepared, expected_response(fixture)), {
-            "U0": 1000,
-            "U1": 800,
-            "U2": 650,
+            "W0": 1000,
+            "W1": 800,
+            "W2": 650,
         }[condition]
 
     result = benchmark.run_benchmark(provider, invoker=invoke)
 
-    assert result["selected_condition"] == "U2"
-    assert {item[:2] for item in observed} == {("U0", 664), ("U1", 448), ("U2", 320)}
-    assert {item[2:] for item in observed} == {(800, 30)}
+    assert result["selected_condition"] == "W2"
+    assert {item[:2] for item in observed} == {("W0", 1264), ("W1", 832), ("W2", 640)}
+    assert {item[2:] for item in observed} == {(1600, 30)}
     assert provider.max_output_tokens == 0
 
 
-def test_aggregate_selects_u2_when_quality_and_latency_gates_pass():
+def test_aggregate_selects_w2_when_quality_and_latency_gates_pass():
     def invoke(_provider, prepared, fixture, condition, repeat):
         del repeat
         return recognition(prepared, expected_response(fixture)), {
-            "U0": 1000,
-            "U1": 820,
-            "U2": 650,
+            "W0": 1000,
+            "W1": 820,
+            "W2": 650,
         }[condition]
 
     result = benchmark.run_benchmark(object(), invoker=invoke)
 
     assert result["status"] == "benchmark_passed"
-    assert result["selected_condition"] == "U2"
+    assert result["selected_condition"] == "W2"
     assert result["branch_terminated"] is False
-    assert result["conditions"]["U1"]["gate_passed"] is True
-    assert result["conditions"]["U2"]["gate_passed"] is True
-    assert result["conditions"]["U2"]["per_fixture_noninferior"] is True
-    assert result["conditions"]["U2"]["returned_length_safe"] is True
-    assert result["conditions"]["U2"]["final_sentinels_complete"] is True
-    assert result["conditions"]["U2"]["paired_median_latency_reduction_vs_u0"] >= 0.10
+    assert result["conditions"]["W1"]["gate_passed"] is True
+    assert result["conditions"]["W2"]["gate_passed"] is True
+    assert result["conditions"]["W2"]["per_fixture_noninferior"] is True
+    assert result["conditions"]["W2"]["returned_length_safe"] is True
+    assert result["conditions"]["W2"]["final_sentinels_complete"] is True
+    assert result["conditions"]["W2"]["paired_median_latency_reduction_vs_w0"] >= 0.10
     assert tuple(result["fixture_counts"]) == ("F0", "F1", "F2", "F3")
     rendered = phase7.canonical_bytes(result).decode()
     assert "private-provider" not in rendered
@@ -157,48 +157,48 @@ def test_aggregate_selects_u2_when_quality_and_latency_gates_pass():
     )
 
 
-def test_u2_per_fixture_regression_falls_back_to_u1():
+def test_w2_per_fixture_regression_falls_back_to_w1():
     def invoke(_provider, prepared, fixture, condition, repeat):
         del repeat
         text = expected_response(fixture)
-        if condition == "U2" and fixture == "receipt_timeline":
+        if condition == "W2" and fixture == "receipt_timeline":
             text = text.replace("END-953", "")
-        return recognition(prepared, text), {"U0": 1000, "U1": 800, "U2": 650}[condition]
+        return recognition(prepared, text), {"W0": 1000, "W1": 800, "W2": 650}[condition]
 
     result = benchmark.run_benchmark(object(), invoker=invoke)
 
     assert result["status"] == "benchmark_passed"
-    assert result["selected_condition"] == "U1"
-    assert result["conditions"]["U1"]["gate_passed"] is True
-    assert result["conditions"]["U2"]["gate_passed"] is False
-    assert result["conditions"]["U2"]["per_fixture_noninferior"] is False
-    assert result["conditions"]["U2"]["final_sentinels_complete"] is False
+    assert result["selected_condition"] == "W1"
+    assert result["conditions"]["W1"]["gate_passed"] is True
+    assert result["conditions"]["W2"]["gate_passed"] is False
+    assert result["conditions"]["W2"]["per_fixture_noninferior"] is False
+    assert result["conditions"]["W2"]["final_sentinels_complete"] is False
 
 
 def test_length_boundary_forbidden_claim_and_latency_each_fail_closed():
     def long_invoke(_provider, prepared, fixture, condition, repeat):
         del repeat
         text = expected_response(fixture)
-        if condition in {"U1", "U2"}:
-            text += " x" * 300
-        return recognition(prepared, text), {"U0": 1000, "U1": 800, "U2": 650}[condition]
+        if condition in {"W1", "W2"}:
+            text += " x" * 600
+        return recognition(prepared, text), {"W0": 1000, "W1": 800, "W2": 650}[condition]
 
     length_result = benchmark.run_benchmark(object(), invoker=long_invoke)
     assert length_result["selected_condition"] == "none"
     assert length_result["branch_terminated"] is True
-    assert length_result["conditions"]["U1"]["returned_length_safe"] is False
-    assert length_result["conditions"]["U2"]["returned_length_safe"] is False
+    assert length_result["conditions"]["W1"]["returned_length_safe"] is False
+    assert length_result["conditions"]["W2"]["returned_length_safe"] is False
 
     def forbidden_invoke(_provider, prepared, fixture, condition, repeat):
         del repeat
         text = expected_response(fixture)
-        if condition in {"U1", "U2"}:
+        if condition in {"W1", "W2"}:
             text += " " + benchmark.FIXTURES[fixture].forbidden_terms[0]
-        return recognition(prepared, text), {"U0": 1000, "U1": 800, "U2": 650}[condition]
+        return recognition(prepared, text), {"W0": 1000, "W1": 800, "W2": 650}[condition]
 
     forbidden_result = benchmark.run_benchmark(object(), invoker=forbidden_invoke)
     assert forbidden_result["selected_condition"] == "none"
-    assert forbidden_result["conditions"]["U1"]["forbidden_hits"] > 0
+    assert forbidden_result["conditions"]["W1"]["forbidden_hits"] > 0
 
     def slow_invoke(_provider, prepared, fixture, condition, repeat):
         del repeat
@@ -206,12 +206,12 @@ def test_length_boundary_forbidden_claim_and_latency_each_fail_closed():
 
     slow_result = benchmark.run_benchmark(object(), invoker=slow_invoke)
     assert slow_result["selected_condition"] == "none"
-    assert slow_result["conditions"]["U1"]["paired_median_latency_reduction_vs_u0"] == 0.0
+    assert slow_result["conditions"]["W1"]["paired_median_latency_reduction_vs_w0"] == 0.0
 
 
 def test_call_failure_fails_treatment_and_uses_fixed_error_only():
     def invoke(_provider, prepared, fixture, condition, repeat):
-        if condition == "U1" and fixture == "operations_board" and repeat == 0:
+        if condition == "W1" and fixture == "operations_board" and repeat == 0:
             return recognition(
                 prepared,
                 "PRIVATE endpoint response",
@@ -219,15 +219,15 @@ def test_call_failure_fails_treatment_and_uses_fixed_error_only():
                 error="PRIVATE endpoint response",
             ), 700
         text = expected_response(fixture)
-        if condition == "U2":
+        if condition == "W2":
             text = text.replace(benchmark.FIXTURES[fixture].final_sentinel, "")
-        return recognition(prepared, text), {"U0": 1000, "U1": 800, "U2": 650}[condition]
+        return recognition(prepared, text), {"W0": 1000, "W1": 800, "W2": 650}[condition]
 
     result = benchmark.run_benchmark(object(), invoker=invoke)
 
     assert result["selected_condition"] == "none"
-    assert result["conditions"]["U1"]["successes"] == 7
-    assert result["conditions"]["U1"]["errors"] == {"unknown": 1}
+    assert result["conditions"]["W1"]["successes"] == 7
+    assert result["conditions"]["W1"]["errors"] == {"unknown": 1}
     rendered = phase7.canonical_bytes(result).decode()
     assert "PRIVATE" not in rendered
 
@@ -243,11 +243,58 @@ def test_offline_result_is_deterministic_zero_call_and_content_free():
     assert first["onebot_calls"] == 0
     assert first["qq_send_calls"] == 0
     assert first["scheduled_live_calls"] == 24
-    assert first["conditions"]["U0"]["max_output_tokens"] == 664
+    assert first["expected_max_result_chars"] == 1600
+    assert first["conditions"]["W0"]["max_output_tokens"] == 1264
     rendered = phase7.canonical_bytes(first).decode()
     assert "OPS-2611" not in rendered
     assert "api_key" not in rendered
     assert "base_url" not in rendered
+
+
+def test_live_control_mismatch_fails_before_benchmark_dispatch(monkeypatch, capsys):
+    provider = vision.OpenAICompatibleVisionProvider(
+        base_url="https://private.invalid/v1",
+        model="private-model",
+        api_key_env="PRIVATE_KEY",
+        timeout=30,
+        max_result_chars=800,
+    )
+    calls = []
+    monkeypatch.setattr(
+        phase7,
+        "live_provider_from_env",
+        lambda: provider,
+    )
+    monkeypatch.setattr(
+        benchmark,
+        "run_benchmark",
+        lambda _provider: calls.append(True),
+    )
+
+    assert benchmark.main(["--live"]) == 2
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == "benchmark_error:control_mismatch"
+    assert calls == []
+
+
+def test_live_control_accepts_exact_running_baseline(monkeypatch):
+    provider = vision.OpenAICompatibleVisionProvider(
+        base_url="https://private.invalid/v1",
+        model="private-model",
+        api_key_env="PRIVATE_KEY",
+        timeout=30,
+        max_result_chars=1600,
+    )
+    expected = {"status": "benchmark_gate_failed"}
+    monkeypatch.setattr(phase7, "live_provider_from_env", lambda: provider)
+    monkeypatch.setattr(
+        benchmark,
+        "run_benchmark",
+        lambda observed: expected if observed is provider else None,
+    )
+
+    assert benchmark.run_live() is expected
+    assert provider.max_output_tokens == 0
 
 
 def test_cli_defaults_offline_and_errors_are_content_safe(monkeypatch, capsys):

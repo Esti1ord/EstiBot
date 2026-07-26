@@ -32,16 +32,17 @@ except ImportError:  # pragma: no cover
     ImageFont = None
 
 
-SCHEMA = "ocr-semantic-output-budget-ablation-v1"
+SCHEMA = "ocr-semantic-output-budget-ablation-v2"
 FIXTURE_ORDER = (
     "operations_board",
     "flow_diagram",
     "status_grid",
     "receipt_timeline",
 )
-CONDITION_ORDER = ("U0", "U1", "U2")
+CONDITION_ORDER = ("W0", "W1", "W2")
 REPEAT_COUNT = 2
 EXPECTED_CALLS_PER_CONDITION = len(FIXTURE_ORDER) * REPEAT_COUNT
+EXPECTED_MAX_RESULT_CHARS = 1600
 CJK_FONT_PATH = Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc")
 CJK_FONT_INDEX = 2
 BENCHMARK_PROMPT = (
@@ -64,6 +65,7 @@ _FIXED_ERRORS = frozenset(
         "empty_image",
         "internal_error",
         "live_unavailable",
+        "control_mismatch",
         "preprocess_error",
         "font_unavailable",
         "unknown",
@@ -82,9 +84,9 @@ class OutputBudgetCondition:
 
 
 CONDITIONS = {
-    "U0": OutputBudgetCondition("U0", 664),
-    "U1": OutputBudgetCondition("U1", 448),
-    "U2": OutputBudgetCondition("U2", 320),
+    "W0": OutputBudgetCondition("W0", 1264),
+    "W1": OutputBudgetCondition("W1", 832),
+    "W2": OutputBudgetCondition("W2", 640),
 }
 
 
@@ -343,6 +345,7 @@ def offline_result() -> dict[str, object]:
         "condition_order": list(CONDITION_ORDER),
         "repeat_count": REPEAT_COUNT,
         "scheduled_live_calls": len(call_schedule()),
+        "expected_max_result_chars": EXPECTED_MAX_RESULT_CHARS,
         "provider_calls": 0,
         "network_calls": 0,
         "onebot_calls": 0,
@@ -408,7 +411,27 @@ def run_benchmark(
 
 
 def run_live() -> dict[str, object]:
-    return run_benchmark(ocr_payload_benchmark.live_provider_from_env())
+    provider = ocr_payload_benchmark.live_provider_from_env()
+    _validate_live_control(provider)
+    return run_benchmark(provider)
+
+
+def _validate_live_control(provider: vision.VisionProvider) -> None:
+    if not isinstance(provider, vision.OpenAICompatibleVisionProvider):
+        raise OutputBudgetBenchmarkError("control_mismatch")
+    if provider.max_output_tokens != 0:
+        raise OutputBudgetBenchmarkError("control_mismatch")
+    try:
+        max_result_chars = int(provider.max_result_chars)
+    except (TypeError, ValueError, OverflowError):
+        raise OutputBudgetBenchmarkError("control_mismatch")
+    if max_result_chars != EXPECTED_MAX_RESULT_CHARS:
+        raise OutputBudgetBenchmarkError("control_mismatch")
+    if (
+        vision.output_tokens_for_vision_request(max_result_chars, 0)
+        != CONDITIONS["W0"].max_output_tokens
+    ):
+        raise OutputBudgetBenchmarkError("control_mismatch")
 
 
 def _provider_for_condition(
@@ -429,7 +452,7 @@ def _aggregate(observations: list[OutputBudgetObservation]) -> dict[str, object]
         for condition in CONDITION_ORDER
     }
     control_latency = {
-        (item.fixture, item.repeat): item.duration_ms for item in by_condition["U0"]
+        (item.fixture, item.repeat): item.duration_ms for item in by_condition["W0"]
     }
     fixture_counts: dict[str, dict[str, dict[str, int]]] = {}
     for index, fixture in enumerate(FIXTURE_ORDER):
@@ -483,9 +506,9 @@ def _aggregate(observations: list[OutputBudgetObservation]) -> dict[str, object]
                 1 for item in items if item.score.final_sentinel_found
             ),
         }
-    control = conditions["U0"]
+    control = conditions["W0"]
     treatment_pass: dict[str, bool] = {}
-    for condition in ("U1", "U2"):
+    for condition in ("W1", "W2"):
         treatment = conditions[condition]
         paired_latency_reduction = _median_float(
             _reduction(item.duration_ms, control_latency[(item.fixture, item.repeat)])
@@ -493,9 +516,9 @@ def _aggregate(observations: list[OutputBudgetObservation]) -> dict[str, object]
         )
         per_fixture_noninferior = all(
             fixture_counts[alias][condition]["text_found"]
-            >= fixture_counts[alias]["U0"]["text_found"]
+            >= fixture_counts[alias]["W0"]["text_found"]
             and fixture_counts[alias][condition]["visual_found"]
-            >= fixture_counts[alias]["U0"]["visual_found"]
+            >= fixture_counts[alias]["W0"]["visual_found"]
             for alias in fixture_counts
         )
         length_safe = bool(
@@ -522,7 +545,7 @@ def _aggregate(observations: list[OutputBudgetObservation]) -> dict[str, object]
             and final_sentinels_complete
         )
         treatment.update(
-            paired_median_latency_reduction_vs_u0=round(
+            paired_median_latency_reduction_vs_w0=round(
                 paired_latency_reduction, 4
             ),
             per_fixture_noninferior=per_fixture_noninferior,
@@ -531,12 +554,12 @@ def _aggregate(observations: list[OutputBudgetObservation]) -> dict[str, object]
             gate_passed=passed,
         )
         treatment_pass[condition] = passed
-    conditions["U0"]["gate_passed"] = False
+    conditions["W0"]["gate_passed"] = False
     selected = (
-        "U2"
-        if treatment_pass.get("U2")
-        else "U1"
-        if treatment_pass.get("U1")
+        "W2"
+        if treatment_pass.get("W2")
+        else "W1"
+        if treatment_pass.get("W1")
         else "none"
     )
     return {
