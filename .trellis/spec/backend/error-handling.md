@@ -1637,6 +1637,140 @@ observation = await compare_after_control(candidate, semantic_task)
 # observation is aggregate-only and cannot influence this dispatch.
 ```
 
+
+### Scenario: No-effect background semantic redundancy Shadow
+
+#### 1. Scope / Trigger
+
+- Trigger: changing first-background-image local/semantic ordering, background
+  redundancy eligibility, its observer/stat/admin/metric surfaces, or proposing
+  semantic suppression for context-only image work.
+- Why: background traffic can provide live redundancy evidence that the direct
+  Shadow lacks, but it has no explicit user request classifier and must never
+  contaminate direct evidence or change final context.
+
+#### 2. Signatures
+
+~~~python
+def evaluate_background_candidate(
+    config: OCRSemanticSkipShadowConfig, *,
+    local_text: object,
+    local_line_count: object,
+    local_confidence: object,
+    image_count: object,
+    inclusion_source: object,
+) -> OCRSemanticSkipCandidate: ...
+
+class OCRSemanticSkipShadowObserver:
+    def background_candidate(...) -> OCRSemanticSkipCandidate | None: ...
+
+def ocr_background_semantic_skip_shadow_active() -> bool: ...
+def ocr_background_semantic_skip_shadow_summary() -> dict[str, Any]: ...
+
+async def recognize_background_first_media_progressive(
+    ref, provider, *, scheduled_at, result_observer=None, image_count: int = 1,
+) -> MediaRecognition: ...
+~~~
+
+Environment keys are OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENABLED,
+OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_CHARS,
+OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_LINES,
+OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_CONFIDENCE, and
+OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_SIMILARITY.
+
+#### 3. Contracts
+
+- The feature is default-off and effectively active only when both its own flag
+  and the progressive background local-OCR route are active.
+- The semantic task is created before awaiting local OCR and remains the sole
+  production result. Candidate/completion code cannot suppress, delay, replace,
+  duplicate, or reinterpret that task or its exact returned object.
+- Background eligibility bypasses direct request-cue classification explicitly.
+  It applies the shared local-sufficiency gates with fixed class background:
+  exactly one image, no semantic cache shortcut, inclusion source local, at
+  least 40 normalized characters, at least two lines, and confidence at least
+  0.80.
+- Direct and background observers are separate instances. Runtime stats,
+  Prometheus families, admin summaries, request-class allowlists, and aggregate
+  counters are separate; labels from one surface normalize to unknown on the
+  other.
+- Candidate and completion failures are fail-open. Cancellation/error still
+  follows the original task ownership and cleanup path; no observer exception
+  changes the semantic exception or result.
+- Actual background semantic suppression remains forbidden until a separate
+  phase has at least 100 eligible completions over seven days, Wilson 95% lower
+  bound at least 0.95 for exact or high agreement, zero frozen negative
+  eligibility, and no provider-count/context/privacy/health regression.
+
+#### 4. Validation & Error Matrix
+
+| Condition | Required result |
+|---|---|
+| Feature flag off or background local route inactive | No candidate/stat; semantic control unchanged |
+| Reference/content semantic cache hit | No background candidate; return cached control |
+| One local-only dense multi-line high-confidence image | eligible/background; semantic runs exactly once |
+| Multiple images | keep_semantic/multiple_images; every image keeps semantic control |
+| Empty, short, single-line, or low-confidence local result | Fixed local rejection; no retained text |
+| Direct class appears on background stat, or background class on direct stat | Normalize request class to unknown |
+| Semantic result differs, is empty, errors, or is cancelled | Fixed aggregate comparison; original result/error path preserved |
+| Observer/admin/metric raises | Bounded error if possible; production result remains unchanged |
+
+#### 5. Good / Base / Bad Cases
+
+- Good: one invented dense screenshot yields one background candidate, one
+  semantic completion, and the exact pre-existing semantic result object.
+- Good: an invented visual/layout disagreement records low while still keeping
+  the semantic result.
+- Base: no-text local OCR records local_unusable and one unchanged semantic call.
+- Bad: reuse a magic request string such as ocr to trick the direct classifier
+  into making a background candidate.
+- Bad: share one observer, stat name, request-class allowlist, or aggregate between
+  direct and background routes.
+- Bad: enable actual skip because the observer is healthy or the invented smoke passes.
+
+#### 6. Tests Required
+
+- tests/test_ocr_dispatch_shadow_module.py must prove background evaluation does
+  not call the direct classifier, covers dense/no-text/short/line/confidence/
+  multi-image cases, and keeps transient text out of repr.
+- tests/test_bridge_ocr.py must prove semantic starts before local, provider count
+  remains one per image, the exact semantic object is returned, cache hits create
+  no candidate, disagreement/no-text/multi-image controls remain safe, and
+  observer failures are fail-open.
+- tests/test_runtime_stats_module.py and tests/test_metrics_module.py must prove
+  separate names, fixed fields, content redaction, and cross-surface request-class
+  normalization.
+- tests/test_admin_routes.py must expose independent configured/effective state,
+  unchanged-dispatch booleans, thresholds, and fixed aggregates only.
+- Controlled smoke uses invented in-memory bytes plus substituted fetch/local/
+  semantic functions and asserts zero OneBot, QQ send, archive, and persistence calls.
+
+#### 7. Wrong vs Correct
+
+Wrong:
+
+~~~python
+candidate = direct_shadow.candidate(request_text="ocr", local_text=local.text, ...)
+if candidate.eligible:
+    return local_result
+~~~
+
+Correct:
+
+~~~python
+semantic_task = asyncio.create_task(run_semantic_control(prepared))
+candidate = background_shadow.background_candidate(
+    local_text=local.text,
+    local_line_count=local.line_count,
+    local_confidence=local.mean_confidence,
+    image_count=image_count,
+    inclusion_source="local",
+)
+semantic_result = await semantic_task
+background_shadow.complete(candidate, semantic_text=semantic_result.text, ...)
+return semantic_result
+~~~
+
 ## Search contract
 
 - Search policy runs before final generation and injects bounded, untrusted

@@ -19,7 +19,7 @@ qq-hermes/
 │   ├── model_routing.py              # canonical text/direct/OCR route config
 │   ├── image_preprocess.py            # bounded decode/normalization and content identity
 │   ├── local_ocr.py                   # optional bounded RapidOCR visible-text owner
-│   ├── ocr_dispatch_shadow.py         # no-effect semantic-skip policy/aggregate owner
+│   ├── ocr_dispatch_shadow.py         # separate direct/background no-effect semantic-skip policy/aggregate owner
 │   ├── ocr_payload_benchmark.py       # invented-only semantic payload size ablation owner
 │   ├── ocr_output_budget_benchmark.py # invented-only semantic output-token ablation owner
 │   ├── ocr_payload_confirmation.py    # one-shot disjoint D0/D1 non-inferiority owner
@@ -128,11 +128,14 @@ versioned previous tracked artifact/config contract.
   one engine/lock, fixed result sanitization, and repr-safe status. It accepts
   prepared bytes only and imports no runtime, provider, prompt, cache, group,
   storage, outbound, or observability owner.
-- `ocr_dispatch_shadow.py` owns the default-off semantic-skip eligibility policy,
-  transient repr-hidden candidate, post-semantic textual agreement proxy, and
-  fixed-size content-free aggregate. It imports no runtime, media/provider, prompt,
-  group, storage, outbound, metrics, or logging owner and cannot return a production
-  dispatch decision.
+- `ocr_dispatch_shadow.py` owns the default-off direct and background
+  semantic-skip eligibility policies, transient repr-hidden candidates,
+  post-semantic textual agreement proxy, and fixed-size content-free aggregates.
+  Direct request classification and background local-sufficiency evaluation are
+  explicit separate entry points that reuse one bounded comparison owner. Runtime
+  instantiates independent observers and observability surfaces so evidence cannot
+  mix. It imports no runtime, media/provider, prompt, group, storage, outbound,
+  metrics, or logging owner and cannot return a production dispatch decision.
 - `ocr_payload_benchmark.py` owns the invented-only C0/C1/C2 semantic image
   payload ablation. Default execution is offline and zero-network; explicit live
   execution uses one canonical primary image route, no fallback or production

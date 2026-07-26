@@ -51,9 +51,12 @@ group event
               one prewarmed engine, bounded text only, fail-open
          -> unchanged route-aware semantic provider admission exactly once
               direct may use local text; later semantic result may enrich context
-         -> optional default-off semantic-skip policy Shadow
+         -> optional default-off direct semantic-skip policy Shadow
               transient request/local signal + later semantic comparison
-              fixed aggregates only; cannot control provider/prompt/context/send
+              fixed direct aggregates only; cannot control provider/prompt/context/send
+         -> first background image may run progressive local OCR
+              optional independent background redundancy Shadow
+              fixed background aggregates only; semantic task/result stays control
          -> only an on-time/relevant result may update context
   -> per-group direct queue / coalescing
   -> OCR wait if the route explicitly allows it
@@ -677,7 +680,7 @@ Private local persistence
 Process memory
   queues, cooldowns, recent context, subject memory, session rhythm,
   pending feedback, rollout observer, one local OCR engine, bounded semantic continuations,
-  fixed-size OCR semantic-skip Shadow aggregates
+  separate fixed-size direct/background OCR semantic-skip Shadow aggregates
 
 External calls
   OneBot inbound/outbound, OpenAI-compatible text/OCR HTTP,
@@ -696,8 +699,10 @@ credential, endpoint, assignment, private identifier or private filesystem path.
 - Persona/admin: restore a non-content snapshot or reset the exact scope.
 - Search: use the versioned search release drill; there is no runtime engine
   selector that silently resurrects deleted search code.
-- OCR semantic-skip Shadow: set `OCR_SEMANTIC_SKIP_SHADOW_ENABLED=false`;
-  production semantic dispatch was never changed.
+- Direct OCR semantic-skip Shadow: set OCR_SEMANTIC_SKIP_SHADOW_ENABLED=false.
+- Background OCR semantic-skip Shadow: set
+  OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENABLED=false.
+  Both Shadows preserve production semantic dispatch and keep evidence separate.
 - Local OCR: set `OCR_LOCAL_ENABLED=false`; semantic dispatch and Phase-3
   preprocessing/cache behavior remain unchanged.
 - Transport failure: preserve the existing one-path failure semantics; rollback

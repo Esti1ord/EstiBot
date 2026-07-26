@@ -100,6 +100,14 @@ handles, UUIDs, keys, or identifier values embedded in field names.
   references/hashes, provider/model/endpoint/credential identity, timestamps, or IDs.
   Admin must state `production_dispatch_unchanged=true`, content/identifiers hidden,
   persistence false, thresholds, and fixed counters only.
+- Background semantic redundancy observations use the independent
+  ocr_background_semantic_skip_shadow stat and
+  qq_hermes_ocr_background_semantic_skip_shadow_* metric family. Their fixed
+  request class is only background; the direct surface permits only
+  text_only, visual, or ambiguous. Cross-surface values normalize to unknown.
+  The background admin panel exposes configured/effective-active booleans and its
+  own aggregate only. It never merges counters with the direct Shadow or emits
+  local/semantic text, image identity, provider identity, timestamps, or IDs.
 - `/admin/feedback` returns only queued/disabled/busy/error, action, target, and
   `content_hidden`; it never echoes submitted feature/value or user/group identity.
   Runtime stats use the strict `feedback_learning` allowlist, while Prometheus
@@ -186,6 +194,11 @@ Metric contracts:
   `ocr_semantic_skip_shadow_descriptions_total`. Labels are fixed decision/reason/
   request-class/status/comparison/bucket enums only; event identity and every
   content-bearing value are forbidden.
+- Background semantic redundancy metrics use the same fixed candidate,
+  completion, local-bucket, duration, and description suffixes under the separate
+  ocr_background_semantic_skip_shadow_* family. Direct and background request
+  classes have disjoint allowlists; event identity and every content-bearing
+  value are forbidden.
 - Local OCR metrics are `ocr_local_events_total`,
   `ocr_local_duration_seconds`, `ocr_local_buckets_total`,
   `ocr_local_direct_inclusions_total`,
@@ -347,8 +360,9 @@ Metric contracts:
   - `/metrics` returns plaintext when enabled and 404 when disabled.
   - local OCR and semantic continuation metrics expose only fixed buckets/statuses;
     injected text/hash/reference/provider/endpoint/identifier sentinels are absent.
-  - semantic-skip Shadow candidate/completion metrics normalize hostile enums and
-    omit injected request/local/semantic/description/identifier content.
+  - semantic-skip Shadow candidate/completion metrics normalize hostile enums,
+    keep direct/background metric families and request classes disjoint, and omit
+    injected request/local/semantic/description/identifier content.
 - Runtime privacy tests must fresh-import both `qq_hermes_bridge.runtime` and the
   root `bridge.py` exec/global module with sentinel PID/group values; capture
   startup and rendered logs and assert no sentinel/identifier field survives.

@@ -733,6 +733,76 @@ def test_metrics_expose_content_safe_semantic_skip_shadow_aggregates():
     assert "private.example" not in rendered
 
 
+def test_metrics_expose_separate_background_semantic_skip_shadow_aggregates():
+    metrics.observe_runtime_stat(
+        "ocr_background_semantic_skip_shadow",
+        {
+            "status": "candidate",
+            "decision": "eligible",
+            "reason": "eligible",
+            "request_class": "background",
+            "local_char_bucket": "41-120",
+            "local_line_bucket": "2-4",
+            "local_confidence_bucket": "high",
+            "semantic_status": "pending",
+            "comparison": "pending",
+            "description_present": False,
+            "duration_ms": 0,
+            "local_text": "PRIVATE LOCAL",
+        },
+    )
+    metrics.observe_runtime_stat(
+        "ocr_background_semantic_skip_shadow",
+        {
+            "status": "completed",
+            "decision": "eligible",
+            "reason": "eligible",
+            "request_class": "background",
+            "local_char_bucket": "41-120",
+            "local_line_bucket": "2-4",
+            "local_confidence_bucket": "high",
+            "semantic_status": "ok",
+            "comparison": "high",
+            "description_present": False,
+            "duration_ms": 4200,
+            "semantic_text": "PRIVATE SEMANTIC",
+        },
+    )
+
+    rendered = metrics.generate_latest()
+
+    assert 'qq_hermes_ocr_background_semantic_skip_shadow_candidates_total{decision="eligible",reason="eligible",request_class="background"} 1' in rendered
+    assert 'qq_hermes_ocr_background_semantic_skip_shadow_completions_total{comparison="high",decision="eligible",status="ok"} 1' in rendered
+    assert 'qq_hermes_ocr_background_semantic_skip_shadow_duration_seconds_count{comparison="high",decision="eligible"} 1' in rendered
+    assert "PRIVATE" not in rendered
+
+
+def test_metrics_keep_direct_and_background_request_classes_isolated():
+    metrics.observe_runtime_stat(
+        "ocr_semantic_skip_shadow",
+        {
+            "status": "candidate",
+            "decision": "eligible",
+            "reason": "eligible",
+            "request_class": "background",
+        },
+    )
+    metrics.observe_runtime_stat(
+        "ocr_background_semantic_skip_shadow",
+        {
+            "status": "candidate",
+            "decision": "eligible",
+            "reason": "eligible",
+            "request_class": "text_only",
+        },
+    )
+
+    rendered = metrics.generate_latest()
+
+    assert 'qq_hermes_ocr_semantic_skip_shadow_candidates_total{decision="eligible",reason="eligible",request_class="unknown"} 1' in rendered
+    assert 'qq_hermes_ocr_background_semantic_skip_shadow_candidates_total{decision="eligible",reason="eligible",request_class="unknown"} 1' in rendered
+
+
 def test_metrics_normalize_unapproved_semantic_skip_shadow_values():
     metrics.observe_runtime_stat(
         "ocr_semantic_skip_shadow",

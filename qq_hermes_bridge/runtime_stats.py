@@ -238,6 +238,10 @@ OCR_SEMANTIC_SKIP_SHADOW_ENUMS = {
         "semantic_error", "not_eligible", "unknown",
     }),
 }
+OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENUMS = {
+    **OCR_SEMANTIC_SKIP_SHADOW_ENUMS,
+    "request_class": frozenset({"background", "unknown"}),
+}
 NATURALNESS_GUARD_SAFE_FIELDS = frozenset({
     "reason", "action", "stage", "acceptable", "safe_to_finalize", "repair_rate_bucket",
 })
@@ -551,6 +555,7 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "ocr_local_context_update": OCR_LOCAL_CONTEXT_SAFE_FIELDS,
         "ocr_semantic_continuation": OCR_SEMANTIC_CONTINUATION_SAFE_FIELDS,
         "ocr_semantic_skip_shadow": OCR_SEMANTIC_SKIP_SHADOW_SAFE_FIELDS,
+        "ocr_background_semantic_skip_shadow": OCR_SEMANTIC_SKIP_SHADOW_SAFE_FIELDS,
     }
     enum_allowlists = {
         "web_search_reply_quality": SEARCH_REPLY_QUALITY_ENUMS,
@@ -568,6 +573,7 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "ocr_local_context_update": OCR_LOCAL_CONTEXT_ENUMS,
         "ocr_semantic_continuation": OCR_SEMANTIC_CONTINUATION_ENUMS,
         "ocr_semantic_skip_shadow": OCR_SEMANTIC_SKIP_SHADOW_ENUMS,
+        "ocr_background_semantic_skip_shadow": OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENUMS,
     }
     for key, value in list(fields.items())[:80]:
         if type(key) is not str:
@@ -648,7 +654,10 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
             if clean_key == "updated":
                 safe[clean_key] = value if type(value) is bool else False
                 continue
-        if stat == "ocr_semantic_skip_shadow":
+        if stat in {
+            "ocr_semantic_skip_shadow",
+            "ocr_background_semantic_skip_shadow",
+        }:
             if clean_key == "duration_ms":
                 safe[clean_key] = _bounded_ocr_scheduler_numeric("queue_wait_ms", value)
                 continue

@@ -324,6 +324,31 @@ OCR_SEMANTIC_SKIP_SHADOW_SIMILARITY = _ocr_env_float(
     0.80,
     maximum=1.0,
 )
+OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENABLED = config_utils.parse_bool(
+    os.getenv("OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENABLED", "false")
+)
+OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_CHARS = _ocr_env_int(
+    "OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_CHARS",
+    40,
+    minimum=1,
+    maximum=4000,
+)
+OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_LINES = _ocr_env_int(
+    "OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_LINES",
+    2,
+    minimum=1,
+    maximum=256,
+)
+OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_CONFIDENCE = _ocr_env_float(
+    "OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_CONFIDENCE",
+    0.80,
+    maximum=1.0,
+)
+OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_SIMILARITY = _ocr_env_float(
+    "OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_SIMILARITY",
+    0.80,
+    maximum=1.0,
+)
 OCR_CACHE_TTL_SECONDS = _ocr_env_float("OCR_CACHE_TTL_SECONDS", 3600.0)
 OCR_CACHE_MAX_ENTRIES = _ocr_env_int("OCR_CACHE_MAX_ENTRIES", 512)
 SELF_LEARNING_ENABLED = config_utils.parse_bool(os.getenv("SELF_LEARNING_ENABLED", "false"))
@@ -701,6 +726,19 @@ OCR_SEMANTIC_SKIP_SHADOW = ocr_dispatch_shadow.OCRSemanticSkipShadowObserver(
         min_lines=OCR_SEMANTIC_SKIP_SHADOW_MIN_LINES,
         min_confidence=OCR_SEMANTIC_SKIP_SHADOW_MIN_CONFIDENCE,
         similarity_threshold=OCR_SEMANTIC_SKIP_SHADOW_SIMILARITY,
+    )
+)
+
+
+OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW = (
+    ocr_dispatch_shadow.OCRSemanticSkipShadowObserver(
+        ocr_dispatch_shadow.OCRSemanticSkipShadowConfig(
+            enabled=OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENABLED,
+            min_chars=OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_CHARS,
+            min_lines=OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_LINES,
+            min_confidence=OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_CONFIDENCE,
+            similarity_threshold=OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_SIMILARITY,
+        )
     )
 )
 
@@ -5797,38 +5835,12 @@ def ocr_semantic_skip_request_text(event: object) -> str:
     return value if type(value) is str else ""
 
 
-def observe_ocr_semantic_skip_candidate(
-    *,
-    request_text: object,
-    local_signal: local_ocr.LocalOCRResult | None,
-    image_count: int,
-    inclusion_source: str,
-) -> ocr_dispatch_shadow.OCRSemanticSkipCandidate | None:
-    try:
-        if not OCR_SEMANTIC_SKIP_SHADOW.config.enabled:
-            return None
-    except Exception:
-        return None
-    signal = local_signal if type(local_signal) is local_ocr.LocalOCRResult else None
-    try:
-        candidate = OCR_SEMANTIC_SKIP_SHADOW.candidate(
-            request_text=request_text,
-            local_text=signal.text if signal is not None else "",
-            local_line_count=signal.line_count if signal is not None else 0,
-            local_confidence=signal.mean_confidence if signal is not None else 0.0,
-            image_count=image_count,
-            inclusion_source=inclusion_source,
-        )
-    except Exception:
-        try:
-            OCR_SEMANTIC_SKIP_SHADOW.aggregate.record_error()
-        except Exception:
-            pass
-        return None
-    if candidate is None:
-        return None
+def _emit_ocr_semantic_skip_candidate(
+    stat_name: str,
+    candidate: ocr_dispatch_shadow.OCRSemanticSkipCandidate,
+) -> None:
     emit_perf_stat(
-        "ocr_semantic_skip_shadow",
+        stat_name,
         status="candidate",
         decision=candidate.decision,
         reason=candidate.reason,
@@ -5841,10 +5853,101 @@ def observe_ocr_semantic_skip_candidate(
         description_present=False,
         duration_ms=0,
     )
+
+
+def _observe_ocr_semantic_skip_candidate(
+    observer: object,
+    stat_name: str,
+    method_name: str,
+    **kwargs: object,
+) -> ocr_dispatch_shadow.OCRSemanticSkipCandidate | None:
+    try:
+        if not observer.config.enabled:
+            return None
+        method = getattr(observer, method_name, None)
+        if not callable(method):
+            return None
+        candidate = method(**kwargs)
+    except Exception:
+        try:
+            observer.aggregate.record_error()
+        except Exception:
+            pass
+        return None
+    if type(candidate) is not ocr_dispatch_shadow.OCRSemanticSkipCandidate:
+        return None
+    _emit_ocr_semantic_skip_candidate(stat_name, candidate)
     return candidate
 
 
-def complete_ocr_semantic_skip_shadow(
+def observe_ocr_semantic_skip_candidate(
+    *,
+    request_text: object,
+    local_signal: local_ocr.LocalOCRResult | None,
+    image_count: int,
+    inclusion_source: str,
+) -> ocr_dispatch_shadow.OCRSemanticSkipCandidate | None:
+    signal = local_signal if type(local_signal) is local_ocr.LocalOCRResult else None
+    return _observe_ocr_semantic_skip_candidate(
+        OCR_SEMANTIC_SKIP_SHADOW,
+        "ocr_semantic_skip_shadow",
+        "candidate",
+        request_text=request_text,
+        local_text=signal.text if signal is not None else "",
+        local_line_count=signal.line_count if signal is not None else 0,
+        local_confidence=signal.mean_confidence if signal is not None else 0.0,
+        image_count=image_count,
+        inclusion_source=inclusion_source,
+    )
+
+
+def ocr_background_semantic_skip_shadow_active() -> bool:
+    return bool(
+        OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENABLED
+        and ocr_local_context_active()
+    )
+
+
+def ocr_background_semantic_skip_shadow_summary() -> dict[str, Any]:
+    try:
+        summary = dict(OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW.summary())
+    except Exception:
+        summary = {
+            "enabled": OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENABLED,
+            "content_hidden": True,
+            "identifiers_hidden": True,
+            "persistent": False,
+            "production_dispatch_unchanged": True,
+            "errors": 1,
+        }
+    summary["active"] = ocr_background_semantic_skip_shadow_active()
+    return summary
+
+
+def observe_ocr_background_semantic_skip_candidate(
+    *,
+    local_signal: local_ocr.LocalOCRResult | None,
+    image_count: int,
+    inclusion_source: str,
+) -> ocr_dispatch_shadow.OCRSemanticSkipCandidate | None:
+    if not ocr_background_semantic_skip_shadow_active():
+        return None
+    signal = local_signal if type(local_signal) is local_ocr.LocalOCRResult else None
+    return _observe_ocr_semantic_skip_candidate(
+        OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW,
+        "ocr_background_semantic_skip_shadow",
+        "background_candidate",
+        local_text=signal.text if signal is not None else "",
+        local_line_count=signal.line_count if signal is not None else 0,
+        local_confidence=signal.mean_confidence if signal is not None else 0.0,
+        image_count=image_count,
+        inclusion_source=inclusion_source,
+    )
+
+
+def _complete_ocr_semantic_skip_shadow(
+    observer: object,
+    stat_name: str,
     candidate: object,
     *,
     semantic_status: str,
@@ -5869,7 +5972,7 @@ def complete_ocr_semantic_skip_shadow(
         if type(value.description) is str and value.description
     )[:4000]
     try:
-        observation = OCR_SEMANTIC_SKIP_SHADOW.complete(
+        observation = observer.complete(
             candidate,
             semantic_status=semantic_status,
             semantic_text=semantic_text,
@@ -5878,13 +5981,13 @@ def complete_ocr_semantic_skip_shadow(
         )
     except Exception:
         try:
-            OCR_SEMANTIC_SKIP_SHADOW.aggregate.record_error()
+            observer.aggregate.record_error()
         except Exception:
             pass
         observation = None
     if observation is None:
         emit_perf_stat(
-            "ocr_semantic_skip_shadow",
+            stat_name,
             status="error",
             decision=candidate.decision,
             reason=candidate.reason,
@@ -5899,7 +6002,7 @@ def complete_ocr_semantic_skip_shadow(
         )
         return
     emit_perf_stat(
-        "ocr_semantic_skip_shadow",
+        stat_name,
         status="completed",
         decision=observation.decision,
         reason=observation.reason,
@@ -5914,12 +6017,47 @@ def complete_ocr_semantic_skip_shadow(
     )
 
 
+def complete_ocr_semantic_skip_shadow(
+    candidate: object,
+    *,
+    semantic_status: str,
+    results: object,
+    duration_ms: int,
+) -> None:
+    _complete_ocr_semantic_skip_shadow(
+        OCR_SEMANTIC_SKIP_SHADOW,
+        "ocr_semantic_skip_shadow",
+        candidate,
+        semantic_status=semantic_status,
+        results=results,
+        duration_ms=duration_ms,
+    )
+
+
+def complete_ocr_background_semantic_skip_shadow(
+    candidate: object,
+    *,
+    semantic_status: str,
+    results: object,
+    duration_ms: int,
+) -> None:
+    _complete_ocr_semantic_skip_shadow(
+        OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW,
+        "ocr_background_semantic_skip_shadow",
+        candidate,
+        semantic_status=semantic_status,
+        results=results,
+        duration_ms=duration_ms,
+    )
+
+
 async def recognize_background_first_media_progressive(
     ref: media.MediaRef,
     provider: vision.VisionProvider,
     *,
     scheduled_at: float | None,
     result_observer: Any = None,
+    image_count: int = 1,
 ) -> media.MediaRecognition:
     policy_key = ocr_recognition_policy_key(provider)
     reference_cached = cached_ocr_reference_result(
@@ -5952,6 +6090,7 @@ async def recognize_background_first_media_progressive(
             "preprocess_error",
         )
 
+    semantic_started = runtime_now()
     semantic_task = asyncio.create_task(
         recognize_prepared_ocr_image_cached_reference(
             prepared,
@@ -5961,11 +6100,25 @@ async def recognize_background_first_media_progressive(
             policy_key=effective_policy_key,
         )
     )
+    shadow_candidate = None
+    local_signal: local_ocr.LocalOCRResult | None = None
     try:
+        def capture_local_signal(value: local_ocr.LocalOCRResult) -> None:
+            nonlocal local_signal
+            if type(value) is local_ocr.LocalOCRResult:
+                local_signal = value
+
         local_result = await recognize_local_prepared_ocr_image(
             prepared,
             route="background",
             scheduled_at=scheduled_at,
+            result_observer=capture_local_signal,
+        )
+        inclusion_source = "local" if local_result.status == "ok" else "none"
+        shadow_candidate = observe_ocr_background_semantic_skip_candidate(
+            local_signal=local_signal,
+            image_count=image_count,
+            inclusion_source=inclusion_source,
         )
         if callable(result_observer):
             try:
@@ -5978,7 +6131,38 @@ async def recognize_background_first_media_progressive(
                     result_age_ms=runtime_elapsed_ms(scheduled_at),
                     duration_ms=0,
                 )
-        return await semantic_task
+        try:
+            semantic_result = await semantic_task
+        except asyncio.CancelledError:
+            complete_ocr_background_semantic_skip_shadow(
+                shadow_candidate,
+                semantic_status="cancelled",
+                results=[],
+                duration_ms=runtime_elapsed_ms(semantic_started),
+            )
+            raise
+        except Exception:
+            complete_ocr_background_semantic_skip_shadow(
+                shadow_candidate,
+                semantic_status="error",
+                results=[],
+                duration_ms=runtime_elapsed_ms(semantic_started),
+            )
+            raise
+        semantic_status = (
+            "ok"
+            if semantic_result.status == "ok"
+            else "error"
+            if semantic_result.status == "error"
+            else "empty"
+        )
+        complete_ocr_background_semantic_skip_shadow(
+            shadow_candidate,
+            semantic_status=semantic_status,
+            results=[semantic_result],
+            duration_ms=runtime_elapsed_ms(semantic_started),
+        )
+        return semantic_result
     except BaseException:
         if not semantic_task.done():
             semantic_task.cancel()
@@ -6307,6 +6491,7 @@ async def recognize_media_for_event(
                     provider,
                     scheduled_at=scheduled_at,
                     result_observer=local_context_observer,
+                    image_count=len(refs),
                 )
             )
         else:
@@ -9724,6 +9909,9 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
                 "max_pending_context_tasks": OCR_MAX_PENDING_CONTEXT_TASKS,
             },
             "semantic_skip_shadow": OCR_SEMANTIC_SKIP_SHADOW.summary(),
+            "background_semantic_skip_shadow": (
+                ocr_background_semantic_skip_shadow_summary()
+            ),
             "fallback": {
                 **ocr_fallback,
                 **ocr_backend_status(OCR_FALLBACK_PROVIDER),

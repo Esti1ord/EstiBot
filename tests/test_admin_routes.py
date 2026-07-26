@@ -1462,6 +1462,33 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
         semantic_description="PRIVATE DESCRIPTION",
         duration_ms=3000,
     )
+    bridge.OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENABLED = True
+    bridge.OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW = (
+        bridge.ocr_dispatch_shadow.OCRSemanticSkipShadowObserver(
+            bridge.ocr_dispatch_shadow.OCRSemanticSkipShadowConfig(
+                enabled=True,
+                min_chars=40,
+                min_lines=2,
+            )
+        )
+    )
+    background_candidate = (
+        bridge.OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW.background_candidate(
+            local_text="PRIVATE BACKGROUND LOCAL TEXT " * 3,
+            local_line_count=3,
+            local_confidence=0.95,
+            image_count=1,
+            inclusion_source="local",
+        )
+    )
+    assert background_candidate is not None
+    bridge.OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW.complete(
+        background_candidate,
+        semantic_status="ok",
+        semantic_text="PRIVATE BACKGROUND LOCAL TEXT " * 3,
+        semantic_description="",
+        duration_ms=4200,
+    )
 
     class SafeLocalRuntime:
         def safe_status(self):
@@ -1478,6 +1505,7 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     ocr_state = bridge.build_admin_state(bridge.TARGET_GROUP_ID)["ocr"]
     status = ocr_state["status"]
     shadow = ocr_state["semantic_skip_shadow"]
+    background_shadow = ocr_state["background_semantic_skip_shadow"]
 
     assert status["provider_limit"] == 3
     assert status["fetch_limit"] == 5
@@ -1529,6 +1557,17 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     assert shadow["decisions"]["eligible"] == 1
     assert shadow["comparisons"]["exact"] == 1
     assert "PRIVATE" not in repr(shadow)
+    assert background_shadow["enabled"] is True
+    assert background_shadow["active"] is True
+    assert background_shadow["production_dispatch_unchanged"] is True
+    assert background_shadow["content_hidden"] is True
+    assert background_shadow["identifiers_hidden"] is True
+    assert background_shadow["persistent"] is False
+    assert background_shadow["candidates"] == 1
+    assert background_shadow["completions"] == 1
+    assert background_shadow["request_classes"]["background"] == 1
+    assert background_shadow["comparisons"]["exact"] == 1
+    assert "PRIVATE" not in repr(background_shadow)
     assert status["content_cache_enabled"] is True
     assert status["content_cache_ttl_seconds"] == 1800
     assert status["content_cache_max_entries"] == 256

@@ -17,7 +17,7 @@ from typing import Any
 
 
 DECISIONS = ("eligible", "keep_semantic")
-REQUEST_CLASSES = ("text_only", "visual", "ambiguous")
+REQUEST_CLASSES = ("text_only", "visual", "ambiguous", "background")
 REASONS = (
     "eligible",
     "not_local",
@@ -219,10 +219,10 @@ def _confidence_bucket(value: float, *, usable: bool) -> str:
     return "high"
 
 
-def evaluate_candidate(
+def _evaluate_candidate_for_request_class(
     config: OCRSemanticSkipShadowConfig,
     *,
-    request_text: object,
+    request_class: str,
     local_text: object,
     local_line_count: object,
     local_confidence: object,
@@ -231,6 +231,8 @@ def evaluate_candidate(
 ) -> OCRSemanticSkipCandidate:
     if type(config) is not OCRSemanticSkipShadowConfig:
         raise TypeError("config must be typed")
+    if request_class not in REQUEST_CLASSES:
+        raise ValueError("invalid request class")
     source = inclusion_source if type(inclusion_source) is str else ""
     normalized_local = _normalize_text(local_text)
     local_compact = _comparison_text(local_text)
@@ -251,7 +253,6 @@ def evaluate_candidate(
     lines = max(0, lines)
     images = max(0, images)
     confidence = max(0.0, min(1.0, confidence))
-    request_class = classify_request(request_text)
     char_count = len(local_compact)
     char_bucket = _char_bucket(char_count)
     line_bucket = _line_bucket(lines)
@@ -272,7 +273,7 @@ def evaluate_candidate(
         reason = "local_low_confidence"
     elif request_class == "visual":
         reason = "visual_request"
-    elif request_class != "text_only":
+    elif request_class not in {"text_only", "background"}:
         reason = "ambiguous_request"
 
     eligible = reason == "eligible"
@@ -284,6 +285,49 @@ def evaluate_candidate(
         local_line_bucket=line_bucket,
         local_confidence_bucket=confidence_bucket,
         local_text=normalized_local if eligible else "",
+    )
+
+
+def evaluate_candidate(
+    config: OCRSemanticSkipShadowConfig,
+    *,
+    request_text: object,
+    local_text: object,
+    local_line_count: object,
+    local_confidence: object,
+    image_count: object,
+    inclusion_source: object,
+) -> OCRSemanticSkipCandidate:
+    return _evaluate_candidate_for_request_class(
+        config,
+        request_class=classify_request(request_text),
+        local_text=local_text,
+        local_line_count=local_line_count,
+        local_confidence=local_confidence,
+        image_count=image_count,
+        inclusion_source=inclusion_source,
+    )
+
+
+def evaluate_background_candidate(
+    config: OCRSemanticSkipShadowConfig,
+    *,
+    local_text: object,
+    local_line_count: object,
+    local_confidence: object,
+    image_count: object,
+    inclusion_source: object,
+) -> OCRSemanticSkipCandidate:
+    """Apply the shared local-sufficiency gates without a request classifier."""
+
+    return _evaluate_candidate_for_request_class(
+        config,
+        request_class="background",
+        local_text=local_text,
+        local_line_count=local_line_count,
+        local_confidence=local_confidence,
+        image_count=image_count,
+        inclusion_source=inclusion_source,
     )
 
 
@@ -484,6 +528,17 @@ class OCRSemanticSkipShadowObserver:
             return None
         try:
             candidate = evaluate_candidate(self.config, **kwargs)
+            self.aggregate.record_candidate(candidate)
+            return candidate
+        except Exception:
+            self.aggregate.record_error()
+            return None
+
+    def background_candidate(self, **kwargs: object) -> OCRSemanticSkipCandidate | None:
+        if not self.config.enabled:
+            return None
+        try:
+            candidate = evaluate_background_candidate(self.config, **kwargs)
             self.aggregate.record_candidate(candidate)
             return candidate
         except Exception:

@@ -762,6 +762,63 @@ def test_semantic_skip_shadow_stats_are_fixed_bounded_and_content_free():
     assert "private.example" not in rendered
 
 
+def test_background_semantic_skip_shadow_stats_are_separate_and_content_free():
+    value = runtime_stats.sanitize_stat_fields(
+        "ocr_background_semantic_skip_shadow",
+        {
+            "status": "completed",
+            "decision": "eligible",
+            "reason": "eligible",
+            "request_class": "background",
+            "local_char_bucket": "41-120",
+            "local_line_bucket": "2-4",
+            "local_confidence_bucket": "high",
+            "semantic_status": "ok",
+            "comparison": "high",
+            "description_present": False,
+            "duration_ms": 4200,
+            "local_text": "PRIVATE LOCAL",
+            "semantic_text": "PRIVATE SEMANTIC",
+            "image_url": "https://private.example",
+            "group_id": 975688631,
+        },
+    )
+
+    assert value == {
+        "type": "runtime_stat",
+        "stat": "ocr_background_semantic_skip_shadow",
+        "status": "completed",
+        "decision": "eligible",
+        "reason": "eligible",
+        "request_class": "background",
+        "local_char_bucket": "41-120",
+        "local_line_bucket": "2-4",
+        "local_confidence_bucket": "high",
+        "semantic_status": "ok",
+        "comparison": "high",
+        "description_present": False,
+        "duration_ms": 4200,
+    }
+    rendered = repr(value)
+    assert "PRIVATE" not in rendered
+    assert "975688631" not in rendered
+    assert "private.example" not in rendered
+
+
+def test_semantic_skip_shadow_request_classes_cannot_cross_stat_surfaces():
+    direct = runtime_stats.sanitize_stat_fields(
+        "ocr_semantic_skip_shadow",
+        {"request_class": "background"},
+    )
+    background = runtime_stats.sanitize_stat_fields(
+        "ocr_background_semantic_skip_shadow",
+        {"request_class": "text_only"},
+    )
+
+    assert direct["request_class"] == "unknown"
+    assert background["request_class"] == "unknown"
+
+
 def test_ocr_preprocess_and_content_cache_stats_are_fixed_bounded_and_hash_free():
     preprocess = runtime_stats.sanitize_stat_fields(
         "ocr_preprocess_result",

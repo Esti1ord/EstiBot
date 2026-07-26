@@ -425,6 +425,11 @@ OCR_SEMANTIC_SKIP_SHADOW_MIN_CHARS=12
 OCR_SEMANTIC_SKIP_SHADOW_MIN_LINES=1
 OCR_SEMANTIC_SKIP_SHADOW_MIN_CONFIDENCE=0.80
 OCR_SEMANTIC_SKIP_SHADOW_SIMILARITY=0.80
+OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENABLED=false
+OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_CHARS=40
+OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_LINES=2
+OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_CONFIDENCE=0.80
+OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_SIMILARITY=0.80
 OCR_DIRECT_PROMPT_WAIT_MS=1200
 OCR_INCLUDE_IN_PROMPT=true
 OCR_INCLUDE_IN_CONTEXT=true
@@ -442,6 +447,8 @@ OCR_PERSIST_TEXT_IN_CONTEXT=false
 `OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED` 是默认关闭的 Phase 10 时序开关。启用后，direct 路径在已完成一次 fetch/preprocess 后先创建原有语义识图任务，再等待本地 OCR；本地结果仍进入原 1200 ms prompt wait，语义任务仍恰好一次并交给原 continuation worker。取消或异常会清理尚未转移所有权的任务。该开关不改变 provider、payload、prompt、fallback、cache、发送或后台/context 路径，回滚只需恢复为 false。
 
 `OCR_SEMANTIC_SKIP_SHADOW_ENABLED` 是默认关闭的无副作用评估器。它只把“明确要求读取文字、单图、本地结果长度和置信度达标、且没有人物/场景/颜色/梗图分析意图”的请求标为潜在省略候选；语义模型仍照常恰好调用一次。结果返回后只记录 fixed exact/high/low/empty/error、耗时和计数，不保存请求、OCR 文本、语义输出或标识符。Shadow 数据达到独立研究门禁前不得据此真实跳过语义模型。
+
+`OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENABLED` 是独立的默认关闭 Phase 13 Shadow。它只观察首张单图 background/context 路径中 local-only、至少 40 字、至少两行且置信度不低于 0.80 的结果，并在同一次语义调用完成后记录聚合冗余对照。它不改变 semantic 启动、调用次数、最终上下文替换或发送；不得与 direct Shadow 样本混合，也不得在后续独立门禁通过前真实省略语义调用。
 
 ## 群配置、上下文与主动发言
 

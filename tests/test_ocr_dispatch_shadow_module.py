@@ -247,6 +247,107 @@ def test_frozen_invented_policy_cases_cover_positive_and_visual_negatives():
     assert all(case["expected_reason"] != "eligible" for case in negative)
 
 
+def test_background_candidate_reuses_local_sufficiency_without_request_classification():
+    value = shadow.evaluate_background_candidate(
+        config(min_chars=40, min_lines=2),
+        local_text="PRIVATE BACKGROUND LOCAL TEXT " * 3,
+        local_line_count=3,
+        local_confidence=0.94,
+        image_count=1,
+        inclusion_source="local",
+    )
+
+    assert value.eligible is True
+    assert value.request_class == "background"
+    assert value.reason == "eligible"
+    assert value.local_char_bucket == "41-120"
+    assert value.local_line_bucket == "2-4"
+    assert value.local_confidence_bucket == "high"
+    assert "PRIVATE" not in repr(value)
+
+
+def test_background_candidate_does_not_depend_on_direct_request_cues(monkeypatch):
+    monkeypatch.setattr(
+        shadow,
+        "classify_request",
+        lambda _value: (_ for _ in ()).throw(AssertionError("classifier must not run")),
+    )
+
+    value = shadow.evaluate_background_candidate(
+        config(min_chars=40, min_lines=2),
+        local_text="BACKGROUND LOCAL TEXT LONG ENOUGH " * 3,
+        local_line_count=3,
+        local_confidence=0.94,
+        image_count=1,
+        inclusion_source="local",
+    )
+
+    assert value.eligible is True
+    assert value.request_class == "background"
+
+
+@pytest.mark.parametrize(
+    ("changes", "reason"),
+    [
+        ({"image_count": 2}, "multiple_images"),
+        ({"inclusion_source": "semantic_cache"}, "semantic_cache"),
+        ({"local_text": "", "local_line_count": 0}, "local_unusable"),
+        ({"local_text": "short"}, "local_too_short"),
+        ({"local_line_count": 1}, "local_too_short"),
+        ({"local_confidence": 0.79}, "local_low_confidence"),
+    ],
+)
+def test_background_candidate_rejections_are_content_free(changes, reason):
+    values = {
+        "local_text": "BACKGROUND LOCAL TEXT LONG ENOUGH " * 3,
+        "local_line_count": 3,
+        "local_confidence": 0.94,
+        "image_count": 1,
+        "inclusion_source": "local",
+    }
+    values.update(changes)
+
+    value = shadow.evaluate_background_candidate(
+        config(min_chars=40, min_lines=2),
+        **values,
+    )
+
+    assert value.eligible is False
+    assert value.request_class == "background"
+    assert value.reason == reason
+    assert value.local_text == ""
+
+
+def test_separate_background_observer_records_visual_layout_disagreement():
+    observer = shadow.OCRSemanticSkipShadowObserver(
+        config(min_chars=40, min_lines=2)
+    )
+    value = observer.background_candidate(
+        local_text="PRIVATE BACKGROUND LOCAL TEXT " * 3,
+        local_line_count=3,
+        local_confidence=0.95,
+        image_count=1,
+        inclusion_source="local",
+    )
+    assert value is not None
+    result = observer.complete(
+        value,
+        semantic_status="ok",
+        semantic_text="UNRELATED VISUAL LAYOUT DESCRIPTION",
+        semantic_description="",
+        duration_ms=4200,
+    )
+    summary = observer.summary()
+
+    assert result is not None
+    assert result.comparison == "low"
+    assert summary["candidates"] == 1
+    assert summary["completions"] == 1
+    assert summary["request_classes"]["background"] == 1
+    assert summary["comparisons"]["low"] == 1
+    assert "PRIVATE" not in repr(summary)
+
+
 def test_disabled_observer_is_inert():
     observer = shadow.OCRSemanticSkipShadowObserver()
     assert observer.candidate(

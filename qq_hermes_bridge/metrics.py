@@ -130,6 +130,7 @@ _OCR_SEMANTIC_SKIP_REASONS = frozenset({
     "visual_request", "ambiguous_request", "unknown",
 })
 _OCR_SEMANTIC_SKIP_REQUEST_CLASSES = frozenset({"text_only", "visual", "ambiguous", "unknown"})
+_OCR_BACKGROUND_SEMANTIC_SKIP_REQUEST_CLASSES = frozenset({"background", "unknown"})
 _OCR_SEMANTIC_SKIP_CHAR_BUCKETS = frozenset({"0", "1-11", "12-40", "41-120", "121-400", "401+", "unknown"})
 _OCR_SEMANTIC_SKIP_LINE_BUCKETS = frozenset({"0", "1", "2-4", "5-16", "17-64", "65+", "unknown"})
 _OCR_SEMANTIC_SKIP_CONFIDENCE_BUCKETS = frozenset({"none", "low", "medium", "high", "unknown"})
@@ -981,13 +982,26 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
             )
         return
 
-    if stat_name == "ocr_semantic_skip_shadow":
+    if stat_name in {
+        "ocr_semantic_skip_shadow",
+        "ocr_background_semantic_skip_shadow",
+    }:
+        metric_base = (
+            "ocr_background_semantic_skip_shadow"
+            if stat_name == "ocr_background_semantic_skip_shadow"
+            else "ocr_semantic_skip_shadow"
+        )
         phase = _enum_label(safe_fields.get("status"), _OCR_SEMANTIC_SKIP_SHADOW_STATUSES)
         decision = _enum_label(safe_fields.get("decision"), _OCR_SEMANTIC_SKIP_DECISIONS)
         reason = _enum_label(safe_fields.get("reason"), _OCR_SEMANTIC_SKIP_REASONS)
+        request_classes = (
+            _OCR_BACKGROUND_SEMANTIC_SKIP_REQUEST_CLASSES
+            if stat_name == "ocr_background_semantic_skip_shadow"
+            else _OCR_SEMANTIC_SKIP_REQUEST_CLASSES
+        )
         request_class = _enum_label(
             safe_fields.get("request_class"),
-            _OCR_SEMANTIC_SKIP_REQUEST_CLASSES,
+            request_classes,
         )
         semantic_status = _enum_label(
             safe_fields.get("semantic_status"),
@@ -999,7 +1013,7 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
         )
         if phase == "candidate":
             _registry.counter(
-                "ocr_semantic_skip_shadow_candidates_total",
+                f"{metric_base}_candidates_total",
                 "No-effect semantic skip Shadow candidates by fixed decision and reason.",
                 1,
                 decision=decision,
@@ -1012,7 +1026,7 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
                 ("confidence", "local_confidence_bucket", _OCR_SEMANTIC_SKIP_CONFIDENCE_BUCKETS),
             ):
                 _registry.counter(
-                    "ocr_semantic_skip_shadow_local_buckets_total",
+                    f"{metric_base}_local_buckets_total",
                     "Content-free local-signal buckets for semantic skip Shadow.",
                     1,
                     type=kind,
@@ -1021,7 +1035,7 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
                 )
         else:
             _registry.counter(
-                "ocr_semantic_skip_shadow_completions_total",
+                f"{metric_base}_completions_total",
                 "No-effect semantic skip Shadow comparisons after unchanged semantic dispatch.",
                 1,
                 decision=decision,
@@ -1029,14 +1043,14 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
                 comparison=comparison,
             )
             _registry.histogram(
-                "ocr_semantic_skip_shadow_duration_seconds",
+                f"{metric_base}_duration_seconds",
                 "Observed semantic continuation duration for Shadow candidates.",
                 _milliseconds_to_seconds(safe_fields.get("duration_ms")),
                 decision=decision,
                 comparison=comparison,
             )
             _registry.counter(
-                "ocr_semantic_skip_shadow_descriptions_total",
+                f"{metric_base}_descriptions_total",
                 "Whether the unchanged semantic result contained a description.",
                 1,
                 status="true" if safe_fields.get("description_present") is True else "false",
