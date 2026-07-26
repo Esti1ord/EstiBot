@@ -1351,6 +1351,117 @@ result = run_benchmark({"M0": primary, "M1": candidate}, prompt=effective_prompt
 # result has no return path into runtime model selection.
 ~~~
 
+### Scenario: Invented-only semantic OCR prompt reliability ablation
+
+#### 1. Scope / Trigger
+
+- Trigger: comparing a candidate semantic image prompt after the model-only
+  branch failed its frozen reliability gate.
+- Why: prompt wording may improve visible-text completeness and visual-relation
+  coverage, but a direct production edit would conflate quality, latency and
+  provider-load effects without a reproducible control.
+
+#### 2. Signatures
+
+~~~python
+CONDITION_ORDER = ("P0", "P1")
+FIXTURE_ORDER = (
+    "transit_map", "line_chart", "message_meme",
+    "device_dashboard", "menu_poster", "object_shelf",
+)
+
+def validate_prompt_controls(control: object, treatment: object) -> dict[str, str]: ...
+def offline_result() -> dict[str, object]: ...
+def run_benchmark(
+    provider: VisionProvider,
+    *, prompts: dict[str, str], invoker: PromptInvoker | None = None,
+) -> dict[str, object]: ...
+def live_inputs_from_env() -> tuple[VisionProvider, dict[str, str]]: ...
+def run_live() -> dict[str, object]: ...
+~~~
+
+P0 is the exact effective production image prompt. P1 is one frozen compact
+structured prompt. Both conditions use the same provider object and prepared
+image object; only the `prompt=` argument changes.
+
+#### 3. Contracts
+
+- Default execution is deterministic and performs zero provider, network,
+  OneBot, QQ, send, runtime mutation or persistence calls.
+- Live preflight requires a ready OpenAI-compatible effective primary provider,
+  zero explicit output-token override, P0 length 41 and the frozen P0 SHA-256,
+  nonempty/different P1 of at most 240 characters, and the exact 24 MP input,
+  8 MP output, dimension 8192, 4 MiB output and JPEG quality 88 preprocess control.
+- Six prior-benchmark-disjoint invented fixtures, two alternating repeats and
+  two prompt conditions make exactly 24 calls with no fallback, retry, cache,
+  single-flight or production mutation.
+- Provider text/description is transient, bounded to 4,000 comparison characters,
+  scored and discarded. Output contains P0/P1 and F0...F5 aggregate counts,
+  fixed errors, latency/length summaries and booleans only; prompt text, fixture
+  text, provider response/identity, endpoint, credential, model, bytes/hash, URL,
+  path, PID, timestamp and private identifiers are forbidden.
+- P1 requires all calls; text recall at least P0 and 0.97; per-fixture text and
+  visual non-inferiority; visual recall at least P0 plus 0.20 and at least 0.80;
+  strict visual improvement on at least four fixtures; zero forbidden claims;
+  every late sentinel; returned-character P90 at most 600; paired median latency
+  no more than 5% slower; and latency P90 no more than 10% slower than P0.
+- A false live gate exits one, selects none and closes P1. A pass authorizes only
+  a separate default-off rollout; this module cannot alter the production prompt.
+
+#### 4. Validation & Error Matrix
+
+| Condition | Required result |
+|---|---|
+| Default invocation | `offline_ready` and every external-call count zero |
+| P0 hash/length mismatch, invalid P1, provider/token/preprocess drift | `benchmark_error:control_mismatch`, zero dispatch, exit two |
+| Fixture/font/preprocess unavailable | Fixed content-safe error, zero dispatch before live schedule |
+| Unexpected exception contains private content | `benchmark_error:unknown` without exception text |
+| Every P1 gate passes | `benchmark_passed`, selected P1, production unchanged |
+| Any call, quality, fixture, forbidden, sentinel, length or latency gate fails | `benchmark_gate_failed`, selected none, exit one |
+| Live run already opened | Preserve result; do not rerun, replace fixtures or rewrite gates |
+
+#### 5. Good / Base / Bad Cases
+
+- Good: validate the effective P0 identity, then alternate P0/P1 on the same
+  provider and same six prepared payloads.
+- Good: P1 improves aggregate visual recall but regresses one fixture; select none.
+- Base: P1 preserves quality but paired median latency is 6% slower; select none.
+- Bad: build a second provider for P1, change payload/token/model with the prompt,
+  or let production fallback execute inside each benchmark call.
+- Bad: print prompt/fixture/provider output, weaken the gate, drop a fixture, or
+  rerun after a terminal negative result.
+- Bad: write P1 to `OCR_IMAGE_PROMPT` directly from an invented-only pass.
+
+#### 6. Tests Required
+
+- `tests/test_ocr_prompt_benchmark.py` must cover frozen P0 hash/length and P1
+  bounds, deterministic disjoint fixtures, exact payload/schedule, zero-call
+  offline output, prompt/content/provider privacy, scoring, same-provider
+  prompt-only isolation, every preflight mismatch, aggregate and per-fixture
+  text/visual gates, strict-improvement count, call/forbidden/sentinel/length/
+  median/P90 latency failures, fixed errors and CLI exits.
+- Adjacent OCR benchmark/provider/preprocess/config tests, compile, full
+  proportional regression, diff checks, committed-source preflight, one-shot live
+  execution and before/after service health are required.
+
+#### 7. Wrong vs Correct
+
+Wrong:
+
+~~~python
+treatment_provider = build_vision_provider(model="faster-model")
+result = run_benchmark(treatment_provider, prompts={"P0": old, "P1": new})
+os.environ["OCR_IMAGE_PROMPT"] = new
+~~~
+
+Correct:
+
+~~~python
+provider, prompts = live_inputs_from_env()  # zero-request frozen-control check
+result = run_benchmark(provider, prompts=prompts)
+# The same provider/payload is used for P0/P1 and result cannot mutate runtime.
+~~~
+
 ### Scenario: Progressive local OCR fast signal with semantic continuation
 
 #### 1. Scope / Trigger

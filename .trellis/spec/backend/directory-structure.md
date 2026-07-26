@@ -23,6 +23,7 @@ qq-hermes/
 │   ├── ocr_payload_benchmark.py       # invented-only semantic payload size ablation owner
 │   ├── ocr_output_budget_benchmark.py # invented-only semantic output-token ablation owner
 │   ├── ocr_model_benchmark.py         # same-transport semantic model-only ablation owner
+│   ├── ocr_prompt_benchmark.py        # same-route semantic prompt-only reliability ablation owner
 │   ├── ocr_payload_confirmation.py    # one-shot disjoint D0/D1 non-inferiority owner
 │   ├── ocr_scheduler.py              # route-aware bounded fetch/preprocess/local/provider admission
 │   ├── metrics.py                    # dependency-free Prometheus exporter
@@ -159,6 +160,13 @@ versioned previous tracked artifact/config contract.
   adapter, deadline, result cap, token behavior, prompt and 8 MP / 4 MiB payload,
   then clones only the model field. It emits aggregate F0...F5 quality/latency
   gates, performs no runtime selection, and cannot expose model or route identity.
+- `ocr_prompt_benchmark.py` owns the invented-only P0/P1 semantic prompt
+  reliability ablation. It uses one effective primary provider object and one
+  frozen 8 MP / 4 MiB prepared fixture bank for both arms, validates the exact
+  production prompt control by length and SHA-256 before dispatch, and changes
+  only the per-call prompt. It emits aggregate P0/P1 and F0...F5 count/latency
+  gates, discards provider output after bounded scoring, performs no runtime
+  prompt selection, and cannot expose either prompt or provider/route identity.
 - `ocr_scheduler.py` owns only OCR fetch/preprocess/local/provider capacity, route
   admission, queue/result age, the background-local admission cap, and content-safe
   stage observation. `runtime.py` owns lazy configuration wiring, bounded

@@ -463,6 +463,25 @@ source scripts/load_env.sh .env
 ./venv/bin/python -m qq_hermes_bridge.ocr_model_benchmark --live
 ~~~
 
+Phase 15 的 prompt-only reliability benchmark 默认离线运行，生成六个与前序
+benchmark 不重叠的 invented 图片，验证 P0 哈希/长度、P1 上限、固定 8 MP / 4 MiB
+payload 和 24-call 交替 schedule；默认模式不会访问 provider、网络、OneBot 或发送：
+
+~~~bash
+./venv/bin/python -m qq_hermes_bridge.ocr_prompt_benchmark
+~~~
+
+显式 live 模式只复用同一个 effective primary provider 和同一批 prepared payload，
+每次调用只改变 prompt。零请求 preflight 会验证生产 P0、P1 上限、token 行为与
+preprocess control；输出不会包含 prompt、fixture、provider/endpoint/model/响应内容。
+one-shot 结果必须同时满足文本/视觉、逐 fixture、严格改善数量、禁止断言、末尾
+sentinel、输出长度和延迟门禁，否则保留 selected none，且本阶段不修改生产 prompt：
+
+~~~bash
+source scripts/load_env.sh .env
+./venv/bin/python -m qq_hermes_bridge.ocr_prompt_benchmark --live
+~~~
+
 ## 群配置、上下文与主动发言
 
 允许群配置：
