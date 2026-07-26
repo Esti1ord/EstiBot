@@ -6026,6 +6026,54 @@ def ocr_background_confidence_shadow_summary() -> dict[str, Any]:
     return summary
 
 
+def _ocr_background_confidence_error_count() -> int:
+    try:
+        value = OCR_BACKGROUND_CONFIDENCE_SHADOW.error_count()
+    except Exception:
+        return 0
+    return value if type(value) is int and value >= 0 else 0
+
+
+def _emit_ocr_background_confidence_error(
+    error_stage: str,
+    *,
+    candidate: object = None,
+    duration_ms: object = 0,
+) -> None:
+    typed = (
+        candidate
+        if type(candidate)
+        is ocr_background_confidence_shadow.OCRBackgroundConfidenceCandidate
+        else None
+    )
+    bounded_duration = (
+        max(0, min(3_600_000, duration_ms))
+        if type(duration_ms) is int
+        else 0
+    )
+    emit_perf_stat(
+        "ocr_background_confidence_shadow",
+        status="error",
+        eligibility_pair=typed.eligibility_pair if typed is not None else "unknown",
+        control_reason=typed.control_reason if typed is not None else "unknown",
+        treatment_reason=typed.treatment_reason if typed is not None else "unknown",
+        local_char_bucket=typed.local_char_bucket if typed is not None else "unknown",
+        local_line_bucket=typed.local_line_bucket if typed is not None else "unknown",
+        local_confidence_bucket=(
+            typed.local_confidence_bucket if typed is not None else "unknown"
+        ),
+        semantic_status="error",
+        comparison="semantic_error",
+        description_present=False,
+        duration_ms=bounded_duration,
+        error_stage=(
+            error_stage
+            if error_stage in {"candidate_owner", "completion_owner"}
+            else "unknown"
+        ),
+    )
+
+
 def _emit_ocr_background_confidence_candidate(
     candidate: ocr_background_confidence_shadow.OCRBackgroundConfidenceCandidate,
 ) -> None:
@@ -6054,6 +6102,7 @@ def observe_ocr_background_confidence_candidate(
     if not ocr_background_confidence_shadow_active():
         return None
     signal = local_signal if type(local_signal) is local_ocr.LocalOCRResult else None
+    errors_before = _ocr_background_confidence_error_count()
     try:
         candidate = OCR_BACKGROUND_CONFIDENCE_SHADOW.candidate(
             local_text=signal.text if signal is not None else "",
@@ -6064,8 +6113,14 @@ def observe_ocr_background_confidence_candidate(
         )
     except Exception:
         OCR_BACKGROUND_CONFIDENCE_SHADOW.record_error()
-        return None
+        candidate = None
     if type(candidate) is not ocr_background_confidence_shadow.OCRBackgroundConfidenceCandidate:
+        if _ocr_background_confidence_error_count() <= errors_before:
+            OCR_BACKGROUND_CONFIDENCE_SHADOW.record_error()
+        try:
+            _emit_ocr_background_confidence_error("candidate_owner")
+        except Exception:
+            pass
         return None
     try:
         _emit_ocr_background_confidence_candidate(candidate)
@@ -6195,6 +6250,7 @@ def complete_ocr_background_confidence_shadow(
     if type(candidate) is not ocr_background_confidence_shadow.OCRBackgroundConfidenceCandidate:
         return
     semantic_text, semantic_description = _ocr_semantic_shadow_text_parts(results)
+    errors_before = _ocr_background_confidence_error_count()
     try:
         observation = OCR_BACKGROUND_CONFIDENCE_SHADOW.complete(
             candidate,
@@ -6207,20 +6263,13 @@ def complete_ocr_background_confidence_shadow(
         OCR_BACKGROUND_CONFIDENCE_SHADOW.record_error()
         observation = None
     if observation is None:
+        if _ocr_background_confidence_error_count() <= errors_before:
+            OCR_BACKGROUND_CONFIDENCE_SHADOW.record_error()
         try:
-            emit_perf_stat(
-                "ocr_background_confidence_shadow",
-                status="error",
-                eligibility_pair=candidate.eligibility_pair,
-                control_reason=candidate.control_reason,
-                treatment_reason=candidate.treatment_reason,
-                local_char_bucket=candidate.local_char_bucket,
-                local_line_bucket=candidate.local_line_bucket,
-                local_confidence_bucket=candidate.local_confidence_bucket,
-                semantic_status="error",
-                comparison="semantic_error",
-                description_present=False,
-                duration_ms=max(0, int(duration_ms or 0)),
+            _emit_ocr_background_confidence_error(
+                "completion_owner",
+                candidate=candidate,
+                duration_ms=duration_ms,
             )
         except Exception:
             OCR_BACKGROUND_CONFIDENCE_SHADOW.record_error()

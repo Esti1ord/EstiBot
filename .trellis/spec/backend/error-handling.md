@@ -2117,6 +2117,120 @@ confidence_shadow.complete(paired, semantic_text=semantic_result.text, ...)
 return semantic_result
 ~~~
 
+### Scenario: Cross-restart background confidence live-gate auditability
+
+#### 1. Scope / Trigger
+
+- Trigger: evaluating the Phase-16 100-success/seven-day/Wilson gate after one
+  or more service restarts.
+- Why: the admin aggregate is process-local, and candidate-owner failures were not
+  previously durable, so manual snapshots could not prove the frozen error and
+  pairing conditions across the evidence span.
+
+#### 2. Signatures
+
+~~~python
+class OCRBackgroundConfidenceShadowAggregate:
+    def error_count() -> int: ...
+
+class OCRBackgroundConfidenceShadowObserver:
+    def error_count() -> int: ...
+
+ocr_background_confidence_gate.wilson_lower_bound(
+    successes: int,
+    total: int,
+) -> float
+ocr_background_confidence_gate.evaluate_lines(lines: object) -> dict[str, Any]
+ocr_background_confidence_gate.evaluate_file(path: object) -> dict[str, Any]
+ocr_background_confidence_gate.validate_result(value: object) -> dict[str, Any]
+ocr_background_confidence_gate.main(argv: list[str] | None = None) -> int
+~~~
+
+The CLI accepts exactly one sanitized runtime-stat JSONL path. It exits zero only
+when every frozen Phase-16 gate passes, one for valid insufficient/failed evidence,
+and two for a fixed content-free input/evaluation error.
+
+#### 3. Contracts
+
+- Phase-16 owner failures emit one fixed `status=error` record with
+  `error_stage=candidate_owner|completion_owner`. They keep the existing stat
+  name and fixed unknown/candidate buckets but use a separate Prometheus error
+  family. Error records never count as semantic completions.
+- The evaluator reads only `bridge_start` boundaries and
+  `ocr_background_confidence_shadow` records from the existing sanitized JSONL.
+  It streams a regular single-link snapshot and performs no write, network,
+  provider, OCR, OneBot/QQ, archive, environment or runtime import/action.
+- A treatment-only semantic success is exactly a completed treatment-only record
+  with semantic status `ok`. Exact/high are Wilson successes; low remains in the
+  denominator. The two-sided 95 percent Wilson z value is
+  `1.959963984540054`.
+- The pass gate is conjunctive: at least 100 semantic successes, elapsed span at
+  least 604800 seconds, Wilson lower bound at least 0.95, zero control-only
+  candidates, zero owner errors/malformed evidence, and anonymous candidate/
+  completion balance across every process boundary and evaluator end.
+- Exact timestamps are parsed transiently and discarded. Output exposes elapsed
+  seconds/days only. It never exposes input path, timestamp, event, content, IDs,
+  hashes, provider/model/endpoint/credential identity or exception text.
+- A pass is evidence only and cannot return or mutate provider admission, context,
+  prompt, participation, language or send behavior.
+
+#### 4. Validation & Error Matrix
+
+| Condition | Required result |
+|---|---|
+| 100/100 exact/high over at least seven days, no safety failure | Wilson lower bound about 0.963; gate may pass |
+| 99/100 exact/high | Wilson lower bound about 0.9455; agreement gate false |
+| Fewer than 100 successes or span below 604800 seconds | Valid `insufficient_evidence` |
+| Control-only, owner error, malformed line/target or pairing loss | Fixed failed/invalid evidence; no dispatch authorization |
+| Candidate remains pending at `bridge_start` or evaluator end | Anonymous pairing gate false |
+| Completion/error arrives without a pending candidate | Anonymous pairing gate false |
+| Unrelated runtime stat contains private values | Ignore the record; never reproduce a value |
+| Input is missing, symlinked, multi-linked, non-regular, oversized, partial or unreadable | Fixed `gate_error:*`; no path/exception echo |
+| Candidate/completion owner raises | Fixed durable error where the stat writer remains available; semantic control unchanged |
+| Stat writer itself fails | Main path stays fail-open; missing pair/error evidence keeps the later gate false |
+
+#### 5. Good / Base / Bad Cases
+
+- Good: scan an append-only sanitized JSONL after quiescence and retain a complete
+  aggregate insufficient result with zero timestamps and zero private content.
+- Good: a candidate-owner exception produces one fixed error counter while the
+  unchanged semantic task still completes and returns its exact result.
+- Base: zero Phase-16 traffic yields valid insufficient evidence, not a tool error.
+- Bad: sum process-local admin snapshots, ignore restarts/pending work, treat error
+  metrics as completions, print the log path/timestamps, or lower the gate because
+  traffic is sparse.
+
+#### 6. Tests Required
+
+- `tests/test_ocr_background_confidence_gate.py` pins the formula and all sample,
+  span, agreement, error, control-only, restart/pairing, hostile-record, file-
+  safety, CLI/privacy and forbidden-import boundaries.
+- `tests/test_ocr_background_confidence_shadow.py` pins the content-free error
+  count accessor.
+- `tests/test_bridge_ocr.py` proves candidate/completion owner errors produce one
+  fixed stat while semantic call/result/context behavior remains unchanged.
+- `tests/test_runtime_stats_module.py` and `tests/test_metrics_module.py` prove
+  `error_stage` allowlisting, hostile fallback, separate error metrics and zero
+  error-to-completion contamination.
+- Run the committed evaluator once on the live JSONL and retain the aggregate
+  result plus service health; do not count invented test/smoke records.
+
+#### 7. Wrong vs Correct
+
+Wrong:
+
+~~~python
+ready = admin_summary["treatment_only_comparisons"]["exact"] >= 100
+~~~
+
+Correct:
+
+~~~python
+result = ocr_background_confidence_gate.evaluate_file(runtime_stats_path)
+ready = result["passed"]
+# ready is evidence for a separately frozen phase, never a runtime dispatch value.
+~~~
+
 ## Search contract
 
 - Search policy runs before final generation and injects bounded, untrusted

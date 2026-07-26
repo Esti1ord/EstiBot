@@ -246,6 +246,7 @@ OCR_BACKGROUND_CONFIDENCE_SHADOW_SAFE_FIELDS = frozenset({
     "status", "eligibility_pair", "control_reason", "treatment_reason",
     "local_char_bucket", "local_line_bucket", "local_confidence_bucket",
     "semantic_status", "comparison", "description_present", "duration_ms",
+    "error_stage",
 })
 OCR_BACKGROUND_CONFIDENCE_SHADOW_ENUMS = {
     "status": OCR_SEMANTIC_SKIP_SHADOW_ENUMS["status"],
@@ -259,6 +260,9 @@ OCR_BACKGROUND_CONFIDENCE_SHADOW_ENUMS = {
     "local_confidence_bucket": OCR_SEMANTIC_SKIP_SHADOW_ENUMS["local_confidence_bucket"],
     "semantic_status": OCR_SEMANTIC_SKIP_SHADOW_ENUMS["semantic_status"],
     "comparison": OCR_SEMANTIC_SKIP_SHADOW_ENUMS["comparison"],
+    "error_stage": frozenset({
+        "candidate_owner", "completion_owner", "unknown",
+    }),
 }
 NATURALNESS_GUARD_SAFE_FIELDS = frozenset({
     "reason", "action", "stage", "acceptable", "safe_to_finalize", "repair_rate_bucket",

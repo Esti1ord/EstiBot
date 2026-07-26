@@ -878,6 +878,57 @@ def test_background_confidence_shadow_stats_are_paired_bounded_and_content_free(
     assert "975688631" not in rendered
 
 
+def test_background_confidence_shadow_error_stage_is_fixed_and_content_free():
+    value = runtime_stats.sanitize_stat_fields(
+        "ocr_background_confidence_shadow",
+        {
+            "status": "error",
+            "eligibility_pair": "unknown",
+            "control_reason": "unknown",
+            "treatment_reason": "unknown",
+            "local_char_bucket": "unknown",
+            "local_line_bucket": "unknown",
+            "local_confidence_bucket": "unknown",
+            "semantic_status": "error",
+            "comparison": "semantic_error",
+            "description_present": False,
+            "duration_ms": 0,
+            "error_stage": "candidate_owner",
+            "exception": "PRIVATE OWNER ERROR",
+            "input_path": "/private/runtime_stats.jsonl",
+        },
+    )
+    hostile = runtime_stats.sanitize_stat_fields(
+        "ocr_background_confidence_shadow",
+        {"status": "error", "error_stage": "PRIVATE STAGE"},
+    )
+
+    assert value == {
+        "type": "runtime_stat",
+        "stat": "ocr_background_confidence_shadow",
+        "status": "error",
+        "eligibility_pair": "unknown",
+        "control_reason": "unknown",
+        "treatment_reason": "unknown",
+        "local_char_bucket": "unknown",
+        "local_line_bucket": "unknown",
+        "local_confidence_bucket": "unknown",
+        "semantic_status": "error",
+        "comparison": "semantic_error",
+        "description_present": False,
+        "duration_ms": 0,
+        "error_stage": "candidate_owner",
+    }
+    assert hostile == {
+        "type": "runtime_stat",
+        "stat": "ocr_background_confidence_shadow",
+        "status": "error",
+        "error_stage": "unknown",
+    }
+    assert "PRIVATE" not in repr((value, hostile))
+    assert "runtime_stats.jsonl" not in repr((value, hostile))
+
+
 def test_semantic_skip_shadow_request_classes_cannot_cross_stat_surfaces():
     direct = runtime_stats.sanitize_stat_fields(
         "ocr_semantic_skip_shadow",
