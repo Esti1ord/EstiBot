@@ -1032,6 +1032,111 @@ passed = (
 selected = condition if passed else "none"
 ```
 
+### Scenario: One-shot disjoint semantic payload confirmation
+
+#### 1. Scope / Trigger
+
+- Trigger: Phase-7 payload ablation reduces latency/bytes and matches aggregate
+  control quality but fails its absolute gate.
+- Why: a post-hoc gate rewrite would invalidate the evidence. One disjoint
+  confirmation may test control-relative non-inferiority; any failure must stop
+  the payload-compression branch.
+
+#### 2. Signatures
+
+```python
+CONDITION_ORDER = ("D0", "D1")
+FIXTURE_ORDER = (
+    "chinese_small_text", "tall_chat_panel", "bar_chart",
+    "rotated_notice", "icon_grid", "receipt_table",
+)
+
+def offline_result() -> dict[str, object]: ...
+def run_confirmation(
+    provider: VisionProvider,
+    *,
+    invoker: ConfirmationInvoker | None = None,
+) -> dict[str, object]: ...
+def run_live() -> dict[str, object]: ...
+```
+
+D0 remains 8 MP / 4 MiB; D1 is 4 MP / 2 MiB. Two alternating repeats over six
+fixtures produce exactly 24 live calls.
+
+#### 3. Contracts
+
+- Phase-8 seeds, expected text, fixtures, and output aliases are disjoint from
+  Phase 7. The owner may reuse canonical provider readiness/JSON mechanics but
+  never Phase-7 provider responses or scores.
+- Chinese fixtures require the fixed Noto Sans CJK SC collection face; absence
+  returns `confirmation_error:font_unavailable` without a local path.
+- Default execution is offline and zero-network. `--live` is explicit, primary-
+  route-only, 30-second-total-deadline, no-fallback, no-production-mutation.
+- D1 must meet aggregate text/visual floors, equal-or-better aggregate control
+  recall, equal-or-better text and visual counts for every F0...F5 fixture,
+  zero forbidden claims, at least 50% payload reduction, and at least 10% paired
+  median latency reduction.
+- Output may expose only D0/D1 aggregates and F0...F5 required/found counts.
+  Expected text, fixture meaning, prompt, provider response/identity, endpoint,
+  credential, image bytes/hash, timestamp, PID, and private IDs remain hidden.
+- Any false gate returns `confirmation_gate_failed`, `selected_condition=none`,
+  `branch_terminated=true`, exit one. No third confirmation is allowed.
+
+#### 4. Validation & Error Matrix
+
+| Condition | Required result |
+|---|---|
+| Default invocation | Deterministic `offline_ready` and all external-call counts zero |
+| Font unavailable | Fixed `confirmation_error:font_unavailable`, exit two |
+| Live route unavailable | Fixed `confirmation_error:live_unavailable`, exit two |
+| Unexpected private exception | Fixed `confirmation_error:unknown` without exception text |
+| Every conjunctive D1 gate passes | `confirmation_passed`; later runtime phase authorized only |
+| One D0/D1 call fails or one fixture regresses | Terminal `confirmation_gate_failed` |
+| Control timeout inflates paired latency benefit | Gate still fails on call success; do not claim clean latency causality |
+
+#### 5. Good / Base / Bad Cases
+
+- Good: D1 improves aggregate recall yet one fixture loses a visual group; stop
+  the branch because per-fixture non-inferiority is false.
+- Good: retain a control timeout as evidence rather than deleting the pair.
+- Base: a valid terminal negative result still proves D1 payload and latency
+  mechanics, but authorizes no runtime change.
+- Bad: rerun until the stochastic fixture passes.
+- Bad: drop the regressed F2 fixture or remove its visual group after opening.
+- Bad: use D1 in production because aggregate visual recall equals D0.
+
+#### 6. Tests Required
+
+- `tests/test_ocr_payload_confirmation.py` covers Phase-7 disjointness,
+  deterministic CJK fixtures, exact bounds/schedule, positive mechanics, a
+  one-fixture regression stop, offline zero calls, and exception redaction.
+- Phase-7 benchmark regression must stay green after exposing the shared
+  canonical live-provider builder.
+- Affected/full verification, service health, and `git diff --check` are required.
+
+#### 7. Wrong vs Correct
+
+Wrong:
+
+```python
+passed = treatment_visual_recall >= control_visual_recall
+```
+
+Correct:
+
+```python
+passed = (
+    every_call_succeeded
+    and treatment_text_recall >= max(control_text_recall, 0.95)
+    and treatment_visual_recall >= max(control_visual_recall, 0.85)
+    and every_fixture_is_noninferior
+    and forbidden_hits == 0
+    and payload_reduction >= 0.50
+    and paired_latency_reduction >= 0.10
+)
+branch_terminated = not passed
+```
+
 ### Scenario: Progressive local OCR fast signal with semantic continuation
 
 #### 1. Scope / Trigger

@@ -21,6 +21,7 @@ qq-hermes/
 │   ├── local_ocr.py                   # optional bounded RapidOCR visible-text owner
 │   ├── ocr_dispatch_shadow.py         # no-effect semantic-skip policy/aggregate owner
 │   ├── ocr_payload_benchmark.py       # invented-only semantic payload size ablation owner
+│   ├── ocr_payload_confirmation.py    # one-shot disjoint D0/D1 non-inferiority owner
 │   ├── ocr_scheduler.py              # route-aware bounded fetch/preprocess/local/provider admission
 │   ├── metrics.py                    # dependency-free Prometheus exporter
 │   ├── runtime_stats.py              # content-safe stat sanitization
@@ -137,6 +138,11 @@ versioned previous tracked artifact/config contract.
   mutation, discards provider text after deterministic scoring, and emits only
   fixed aggregate size/latency/quality gates. A failed frozen gate cannot return
   a production payload decision.
+- `ocr_payload_confirmation.py` owns the sole disjoint D0/D1 confirmation after
+  the Phase-7 negative gate. It uses six new Chinese/text/layout fixtures,
+  aggregate floors plus per-fixture control-relative non-inferiority, F0...F5
+  count-only diagnostics, and a terminal branch stop on any false gate. It cannot
+  read Phase-7 provider outputs or return a production payload decision.
 - `ocr_scheduler.py` owns only OCR fetch/preprocess/local/provider capacity, route
   admission, queue/result age, and content-safe stage observation. `runtime.py`
   owns lazy configuration wiring, bounded reference/content caches, lane-aware

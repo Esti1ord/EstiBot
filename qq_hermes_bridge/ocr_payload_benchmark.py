@@ -430,6 +430,12 @@ def _aggregate_observations(
     }
 
 
+def live_provider_from_env() -> vision.VisionProvider:
+    """Build the canonical ready primary image route without exposing identity."""
+
+    return _live_provider_from_env()
+
+
 def _live_provider_from_env() -> vision.VisionProvider:
     from .model_routing import load_model_routing_config
 
