@@ -131,6 +131,17 @@ participation controller or final reply style in the same experiment.
 - Retain no bytes on declared or streamed over-limit failures and expose only
   coarse source-byte buckets.
 
+### Phase 7: semantic payload size controlled ablation
+
+- Compare the unchanged 8 MP / 4 MiB semantic payload with invented-only
+  4 MP / 2 MiB and 2 MP / 1 MiB derivatives under one fixed provider route,
+  prompt, deadline, output cap, fixture set, call schedule, and scoring policy.
+- Keep production provider bytes, local OCR input, dispatch count, context,
+  prompt wait, participation, language, and send unchanged.
+- Advance a treatment only if every call succeeds, fixed text/visual proxies
+  remain perfect, forbidden claims stay zero, payload median drops at least 50%,
+  and paired provider latency median drops at least 10%.
+
 ### Later phases
 
 - After the Phase-5 live gate, decide whether eligible requests may actually skip
@@ -217,6 +228,15 @@ participation controller or final reply style in the same experiment.
 - [x] Stats, metrics, and admin expose no exact byte value or image content.
 - [x] Deployment and no-send model/local-OCR readiness checks remain healthy.
 
+### Phase 7 gate
+
+- [x] Three deterministic invented fixtures and C0/C1/C2 payloads are reproducible.
+- [x] Default benchmark mode performs zero network/model/OneBot/QQ calls.
+- [x] Live output contains only fixed aggregate latency, size, quality, and gate fields.
+- [x] Advancement gate evaluated: no treatment passed the absolute visual-quality
+      gate, so production implementation remains unauthorized.
+- [x] Production semantic payload and dispatch remain unchanged in this phase.
+
 ### Architecture gates for later phases
 
 - [x] Anonymous metrics expose fetch, preprocess, queue, local OCR, provider,
@@ -298,6 +318,12 @@ independent metrics, tests, rollback, and an explicit gate.
   changes, concurrency changes, decoded/output limit changes, provider or cache
   policy changes, semantic suppression, prompts, participation, and reply language.
 
+## Out of Scope for Phase 7
+
+- Changing production payloads, shared local-OCR preprocessing, provider route,
+  model, prompt, deadline, dispatch count, cache behavior, context, participation,
+  reply language, or send behavior.
+
 ## Out of Scope for Phase 4
 
 - Suppressing semantic VLM calls based on local OCR output.
@@ -363,6 +389,9 @@ independent metrics, tests, rollback, and an explicit gate.
 - [`research/phase-06-bounded-compressed-input-acceptance.md`](research/phase-06-bounded-compressed-input-acceptance.md)
   records the production fetch-failure baseline, disproved file-ID hypothesis,
   bounded 16 MiB input experiment, unchanged downstream limits, and rollback.
+- [`research/phase-07-semantic-payload-size-ablation.md`](research/phase-07-semantic-payload-size-ablation.md)
+  preregisters the invented-only C0/C1/C2 semantic payload benchmark, fixed
+  quality proxies, privacy boundary, advancement gate, and rollback.
 
 ## Technical Notes
 
