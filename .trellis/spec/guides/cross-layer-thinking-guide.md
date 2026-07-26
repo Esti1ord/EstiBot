@@ -88,6 +88,10 @@ After implementation:
       storage/allowlist switches in one effective-state helper, expose that fixed
       boolean in admin, and verify the running process rather than inferring state
       from a partial `.env` parser
+- [ ] Before a live ablation, derive the frozen control from the effective running
+      object and final request builder, not README/example/default configuration;
+      assert exact equality before the first external dispatch and fail with zero
+      calls when deployment state has drifted
 - [ ] Controlled smokes explicitly satisfy authorization prerequisites and
       explicitly disable unrelated persistence/send/network paths; a precondition
       rejection is retained as safety evidence, not misclassified as feature failure

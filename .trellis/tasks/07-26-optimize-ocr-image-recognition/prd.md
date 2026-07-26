@@ -335,14 +335,14 @@ participation controller or final reply style in the same experiment.
 
 ### Phase 12 gate
 
-- [ ] Live provider zero override, 1,600-character clip, and 1,264-token derived
-      control are asserted before the first request.
-- [ ] W0/W1/W2 conditions are the only changed variable and the 24-call fixture
-      bank remains provider-unopened before execution.
-- [ ] Focused/adjacent/full proportional checks and aggregate privacy pass.
-- [ ] The live ablation is run once from committed source and service health is
-      preserved.
-- [ ] Only a passing treatment may authorize a separate rollout phase.
+- [x] Live provider zero override, 1,600-character clip, and 1,264-token derived
+      control were asserted before the first request.
+- [x] W0/W1/W2 conditions were the only changed variable and the 24-call fixture
+      bank remained provider-unopened before execution.
+- [x] Focused/adjacent/full proportional checks and aggregate privacy passed.
+- [x] The live ablation ran once from committed source and service health remained
+      valid.
+- [x] Neither treatment passed; no rollout is authorized and the branch is closed.
 
 ### Architecture gates for later phases
 

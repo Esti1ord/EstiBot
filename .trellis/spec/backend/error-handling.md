@@ -1223,6 +1223,23 @@ W0 is 1,264 tokens, W1 is 832, and W2 is 640. All use the same prepared
 - Payload benchmark/confirmation, image preprocess, OCR routing, compile, full
   regression, service health, and `git diff --check` remain required.
 
+#### 7. Wrong vs Correct
+
+Wrong:
+
+```python
+# A documented default is not proof that this is the live control.
+return run_benchmark(live_provider_from_env())
+```
+
+Correct:
+
+```python
+provider = live_provider_from_env()
+_validate_live_control(provider)  # zero dispatch on any clip/control drift
+return run_benchmark(provider)
+```
+
 ### Scenario: Progressive local OCR fast signal with semantic continuation
 
 #### 1. Scope / Trigger
