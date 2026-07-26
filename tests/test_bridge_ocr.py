@@ -7,7 +7,7 @@ from pathlib import Path
 import httpx
 from PIL import Image
 
-from qq_hermes_bridge import media, media_fetch, vision
+from qq_hermes_bridge import local_ocr, media, media_fetch, vision
 
 BRIDGE_PATH = Path(__file__).resolve().parents[1] / "bridge.py"
 
@@ -37,6 +37,7 @@ def configure_bridge(bridge):
     bridge.OCR_MAX_CONCURRENT_TASKS = 2
     bridge.OCR_MAX_CONCURRENT_FETCHES = 4
     bridge.OCR_MAX_CONCURRENT_PREPROCESSES = 2
+    bridge.OCR_LOCAL_MAX_CONCURRENT_TASKS = 1
     bridge.OCR_DIRECT_RESERVED_PREPROCESS_SLOTS = 1
     bridge.OCR_DIRECT_RESERVED_PROVIDER_SLOTS = 1
     bridge.OCR_CONTEXT_START_DELAY_MS = 0
@@ -53,6 +54,15 @@ def configure_bridge(bridge):
     bridge.OCR_CONTENT_CACHE_ENABLED = False
     bridge.OCR_CONTENT_CACHE_TTL_SECONDS = 3600
     bridge.OCR_CONTENT_CACHE_MAX_ENTRIES = 512
+    bridge.OCR_LOCAL_ENABLED = False
+    bridge.OCR_LOCAL_PREWARM = False
+    bridge.OCR_LOCAL_MAX_IMAGES_DIRECT = 1
+    bridge.OCR_LOCAL_DET_MAX_SIDE = 1024
+    bridge.OCR_LOCAL_USE_ANGLE_CLS = False
+    bridge.OCR_LOCAL_MIN_CONFIDENCE = 0.5
+    bridge.OCR_LOCAL_MAX_LINES = 64
+    bridge.OCR_LOCAL_MAX_RESULT_CHARS = 500
+    bridge.OCR_MAX_PENDING_SEMANTIC_TASKS = 16
     bridge.OCR_CACHE_TTL_SECONDS = 3600
     bridge.OCR_CACHE_MAX_ENTRIES = 512
     bridge._ocr_result_cache.clear()
@@ -61,11 +71,16 @@ def configure_bridge(bridge):
     bridge._ocr_content_inflight.clear()
     bridge._ocr_context_tasks.clear()
     bridge._ocr_direct_tasks.clear()
+    bridge._ocr_semantic_tasks.clear()
+    bridge._ocr_semantic_reservations = 0
     if hasattr(bridge, "_ocr_context_tasks_by_group"):
         bridge._ocr_context_tasks_by_group.clear()
     if hasattr(bridge, "_ocr_direct_tasks_by_group"):
         bridge._ocr_direct_tasks_by_group.clear()
+    if hasattr(bridge, "_ocr_semantic_tasks_by_group"):
+        bridge._ocr_semantic_tasks_by_group.clear()
     bridge._ocr_scheduler_runtime = None
+    bridge._ocr_local_runtime = None
     bridge.CONTEXT_PERSIST_ENABLED = False
     bridge._recent_messages_by_group.clear()
     bridge._last_user_reply_at.clear()
@@ -1876,10 +1891,368 @@ def test_preprocess_failure_performs_zero_provider_dispatch(monkeypatch):
     assert provider_calls == []
 
 
+
+def test_local_ocr_enters_direct_prompt_before_slow_semantic_continuation(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_LOCAL_ENABLED = True
+    bridge.OCR_DIRECT_PROMPT_WAIT_MS = 1200
+    prompts = []
+    sent = []
+    semantic_calls = []
+    semantic_started = asyncio.Event()
+    release_semantic = asyncio.Event()
+
+    class FakeLocalRuntime:
+        def recognize(self, _content):
+            return local_ocr.LocalOCRResult(
+                status="ok",
+                text="本地快速文字 2026",
+                line_count=1,
+                mean_confidence=0.9,
+                initialized=True,
+                prewarmed=True,
+            )
+
+        def safe_status(self):
+            return {
+                "available": True,
+                "initialized": True,
+                "prewarmed": True,
+                "last_status": "ok",
+            }
+
+    async def fake_fetch(ref, **_kwargs):
+        return media_fetch.MediaFetchResult(
+            ref=ref,
+            status="ok",
+            content=b"prepared-local",
+            content_type="image/png",
+        )
+
+    async def fake_semantic(fetched, _provider):
+        semantic_calls.append(fetched.ref.index)
+        semantic_started.set()
+        await release_semantic.wait()
+        return media.MediaRecognition(
+            index=fetched.ref.index,
+            type=fetched.ref.type,
+            status="ok",
+            text="后续语义文字",
+            description="后续语义描述",
+            provider="mock",
+        )
+
+    def fake_generate_text_raw(prompt, group_id=None, use_context=True, **_kwargs):
+        prompts.append(prompt)
+        return "先用本地文字回复"
+
+    async def fake_send(group_id, message):
+        sent.append((group_id, message))
+        return {"ok": True}
+
+    bridge._ocr_local_runtime = FakeLocalRuntime()
+    monkeypatch.setattr(bridge.media_fetch, "fetch_onebot_image", fake_fetch)
+    monkeypatch.setattr(bridge, "recognize_image_with_fallback", fake_semantic)
+    monkeypatch.setattr(
+        bridge,
+        "build_ocr_provider",
+        lambda: vision.MockVisionProvider(text="unused"),
+    )
+    monkeypatch.setattr(bridge, "generate_text_raw", fake_generate_text_raw)
+    monkeypatch.setattr(bridge, "send_group_msg", fake_send)
+
+    async def run():
+        result = await bridge.onebot_event(FakeRequest(make_image_at_event(message_id=3901)))
+        await asyncio.wait_for(semantic_started.wait(), timeout=1)
+        await bridge.wait_reply_worker(975688631)
+        before = list(bridge.recent_messages_for_group(975688631))[0]["text"]
+        release_semantic.set()
+        await bridge.wait_ocr_semantic_tasks(975688631)
+        after = list(bridge.recent_messages_for_group(975688631))[0]["text"]
+        return result, before, after
+
+    result, before, after = asyncio.run(run())
+
+    assert result["queued"] is True
+    assert semantic_calls == [0]
+    assert sent == [(975688631, "[CQ:reply,id=3901]先用本地文字回复")]
+    assert "本地快速文字 2026" in prompts[0]
+    assert "后续语义文字" not in prompts[0]
+    assert "本地快速文字 2026" in before
+    assert "后续语义文字" in after
+
+
+def test_local_ocr_works_when_semantic_provider_is_unavailable(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_LOCAL_ENABLED = True
+
+    class FakeLocalRuntime:
+        def recognize(self, _content):
+            return local_ocr.LocalOCRResult(
+                status="ok",
+                text="离线本地文字",
+                line_count=1,
+                mean_confidence=0.88,
+                initialized=True,
+                prewarmed=True,
+            )
+
+    async def fake_fetch(ref, **_kwargs):
+        return media_fetch.MediaFetchResult(
+            ref=ref,
+            status="ok",
+            content=b"prepared-local",
+            content_type="image/png",
+        )
+
+    bridge._ocr_local_runtime = FakeLocalRuntime()
+    monkeypatch.setattr(bridge.media_fetch, "fetch_onebot_image", fake_fetch)
+    monkeypatch.setattr(
+        bridge,
+        "build_ocr_provider",
+        lambda: vision.NoopVisionProvider(),
+    )
+    monkeypatch.setattr(
+        bridge,
+        "build_ocr_fallback_provider",
+        lambda: vision.NoopVisionProvider(),
+    )
+
+    result = asyncio.run(
+        bridge.recognize_media_for_event(
+            make_image_at_event(message_id=3902),
+            route="direct",
+        )
+    )
+
+    assert result["inclusion_source"] == "local"
+    assert result["_semantic_task"] is None
+    assert "离线本地文字" in result["media_context"]
+
+
+def test_local_empty_preserves_safe_direct_fallback_and_semantic_continuation(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_LOCAL_ENABLED = True
+    semantic_calls = []
+
+    class EmptyLocalRuntime:
+        def recognize(self, _content):
+            return local_ocr.LocalOCRResult(
+                status="empty",
+                error="no_text",
+                initialized=True,
+                prewarmed=True,
+            )
+
+    async def fake_fetch(ref, **_kwargs):
+        return media_fetch.MediaFetchResult(
+            ref=ref,
+            status="ok",
+            content=b"prepared-local",
+            content_type="image/png",
+        )
+
+    async def fake_semantic(fetched, _provider):
+        semantic_calls.append(fetched.ref.index)
+        return media.MediaRecognition(
+            index=fetched.ref.index,
+            type=fetched.ref.type,
+            status="ok",
+            text="语义后续",
+            provider="mock",
+        )
+
+    bridge._ocr_local_runtime = EmptyLocalRuntime()
+    monkeypatch.setattr(bridge.media_fetch, "fetch_onebot_image", fake_fetch)
+    monkeypatch.setattr(bridge, "recognize_image_with_fallback", fake_semantic)
+    monkeypatch.setattr(
+        bridge,
+        "build_ocr_provider",
+        lambda: vision.MockVisionProvider(text="unused"),
+    )
+
+    async def run():
+        result = await bridge.recognize_media_for_event(
+            make_image_at_event(message_id=3903),
+            route="direct",
+        )
+        semantic = await result["_semantic_task"]
+        return result, semantic
+
+    result, semantic = asyncio.run(run())
+
+    assert result["inclusion_source"] == "none"
+    assert result["media_context"] == "（当前消息没有图片识别结果）"
+    assert semantic_calls == [0]
+    assert semantic[0].text == "语义后续"
+
+
+def test_phase4_runs_local_only_for_first_ordered_direct_image(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_LOCAL_ENABLED = True
+    bridge.OCR_MAX_IMAGES_PER_MESSAGE = 2
+    bridge.OCR_LOCAL_MAX_IMAGES_DIRECT = 1
+    local_calls = []
+    semantic_calls = []
+
+    class CountingLocalRuntime:
+        def recognize(self, content):
+            local_calls.append(content)
+            return local_ocr.LocalOCRResult(
+                status="ok",
+                text="第一张本地文字",
+                line_count=1,
+                mean_confidence=0.9,
+                initialized=True,
+                prewarmed=True,
+            )
+
+    async def fake_fetch(ref, **_kwargs):
+        return media_fetch.MediaFetchResult(
+            ref=ref,
+            status="ok",
+            content=f"prepared-{ref.index}".encode(),
+            content_type="image/png",
+        )
+
+    async def fake_semantic(fetched, _provider):
+        semantic_calls.append(fetched.ref.index)
+        return media.MediaRecognition(
+            index=fetched.ref.index,
+            type=fetched.ref.type,
+            status="ok",
+            text=f"semantic-{fetched.ref.index}",
+            provider="mock",
+        )
+
+    event = make_image_at_event(message_id=3904)
+    event["message"].append({
+        "type": "image",
+        "data": {
+            "file": "second.png",
+            "url": "https://cdn.example.test/second.png",
+        },
+    })
+    bridge._ocr_local_runtime = CountingLocalRuntime()
+    monkeypatch.setattr(bridge.media_fetch, "fetch_onebot_image", fake_fetch)
+    monkeypatch.setattr(bridge, "recognize_image_with_fallback", fake_semantic)
+    monkeypatch.setattr(
+        bridge,
+        "build_ocr_provider",
+        lambda: vision.MockVisionProvider(text="unused"),
+    )
+
+    async def run():
+        result = await bridge.recognize_media_for_event(event, route="direct")
+        semantic = await result["_semantic_task"]
+        return result, semantic
+
+    result, semantic = asyncio.run(run())
+
+    assert local_calls == [b"prepared-0"]
+    assert "第一张本地文字" in result["media_context"]
+    assert semantic_calls == [0, 1]
+    assert [item.index for item in semantic] == [0, 1]
+
+def test_semantic_continuation_capacity_is_reserved_before_local_work(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_LOCAL_ENABLED = True
+    bridge.OCR_MAX_PENDING_SEMANTIC_TASKS = 1
+    local_started = asyncio.Event()
+    release_local = asyncio.Event()
+    semantic_calls = []
+
+    class SlowLocalRuntime:
+        def recognize(self, _content):
+            return local_ocr.LocalOCRResult(
+                status="ok",
+                text="本地文字",
+                line_count=1,
+                mean_confidence=0.9,
+                initialized=True,
+                prewarmed=True,
+            )
+
+    async def fake_local(prepared, **_kwargs):
+        local_started.set()
+        await release_local.wait()
+        return media.MediaRecognition(
+            index=prepared.ref.index,
+            type=prepared.ref.type,
+            status="ok",
+            text="本地文字",
+            provider=local_ocr.LOCAL_PROVIDER_NAME,
+        )
+
+    async def fake_fetch(ref, **_kwargs):
+        return media_fetch.MediaFetchResult(
+            ref=ref,
+            status="ok",
+            content=f"prepared-{ref.index}".encode(),
+            content_type="image/png",
+        )
+
+    async def fake_semantic(fetched, _provider):
+        semantic_calls.append(fetched.ref.index)
+        return media.MediaRecognition(
+            index=fetched.ref.index,
+            type=fetched.ref.type,
+            status="ok",
+            text="语义文字",
+            provider="mock",
+        )
+
+    bridge._ocr_local_runtime = SlowLocalRuntime()
+    monkeypatch.setattr(bridge.media_fetch, "fetch_onebot_image", fake_fetch)
+    monkeypatch.setattr(bridge, "recognize_local_prepared_ocr_image", fake_local)
+    monkeypatch.setattr(bridge, "recognize_image_with_fallback", fake_semantic)
+    monkeypatch.setattr(
+        bridge,
+        "build_ocr_provider",
+        lambda: vision.MockVisionProvider(text="unused"),
+    )
+
+    async def run():
+        first = asyncio.create_task(
+            bridge.recognize_media_for_event(
+                make_image_at_event(message_id=3905),
+                route="direct",
+            )
+        )
+        await asyncio.wait_for(local_started.wait(), timeout=1)
+        assert bridge.ocr_semantic_pending_count() == 1
+        second = await bridge.recognize_media_for_event(
+            make_image_at_event(message_id=3906),
+            route="direct",
+        )
+        release_local.set()
+        first_result = await first
+        semantic = await first_result["_semantic_task"]
+        await asyncio.sleep(0)
+        return first_result, second, semantic
+
+    first_result, second, semantic = asyncio.run(run())
+
+    assert first_result["inclusion_source"] == "local"
+    assert second.get("_semantic_task") is None
+    assert "inclusion_source" not in second
+    # The capacity fallback may become the content single-flight owner; the first
+    # continuation then joins it, so the semantic provider still dispatches once.
+    assert semantic_calls == [0]
+    assert semantic[0].text == "语义文字"
+    assert bridge._ocr_semantic_reservations == 0
+
+
 def test_ocr_scheduler_environment_values_fail_safe_before_runtime_start(monkeypatch):
     monkeypatch.setenv("OCR_MAX_CONCURRENT_TASKS", "invalid")
     monkeypatch.setenv("OCR_MAX_CONCURRENT_FETCHES", "invalid")
     monkeypatch.setenv("OCR_MAX_CONCURRENT_PREPROCESSES", "invalid")
+    monkeypatch.setenv("OCR_LOCAL_MAX_CONCURRENT_TASKS", "invalid")
     monkeypatch.setenv("OCR_DIRECT_RESERVED_PREPROCESS_SLOTS", "invalid")
     monkeypatch.setenv("OCR_DIRECT_RESERVED_PROVIDER_SLOTS", "invalid")
     monkeypatch.setenv("OCR_CONTEXT_START_DELAY_MS", "999999")
@@ -1894,12 +2267,19 @@ def test_ocr_scheduler_environment_values_fail_safe_before_runtime_start(monkeyp
     monkeypatch.setenv("OCR_PREPROCESS_JPEG_QUALITY", "999")
     monkeypatch.setenv("OCR_CONTENT_CACHE_TTL_SECONDS", "inf")
     monkeypatch.setenv("OCR_CONTENT_CACHE_MAX_ENTRIES", "-1")
+    monkeypatch.setenv("OCR_LOCAL_MAX_IMAGES_DIRECT", "0")
+    monkeypatch.setenv("OCR_LOCAL_DET_MAX_SIDE", "inf")
+    monkeypatch.setenv("OCR_LOCAL_MIN_CONFIDENCE", "nan")
+    monkeypatch.setenv("OCR_LOCAL_MAX_LINES", "9999")
+    monkeypatch.setenv("OCR_LOCAL_MAX_RESULT_CHARS", "0")
+    monkeypatch.setenv("OCR_MAX_PENDING_SEMANTIC_TASKS", "-1")
 
     bridge = load_bridge_module()
 
     assert bridge.OCR_MAX_CONCURRENT_TASKS == 2
     assert bridge.OCR_MAX_CONCURRENT_FETCHES == 4
     assert bridge.OCR_MAX_CONCURRENT_PREPROCESSES == 2
+    assert bridge.OCR_LOCAL_MAX_CONCURRENT_TASKS == 1
     assert bridge.OCR_DIRECT_RESERVED_PREPROCESS_SLOTS == 1
     assert bridge.OCR_DIRECT_RESERVED_PROVIDER_SLOTS == 1
     assert bridge.OCR_CONTEXT_START_DELAY_MS == 60_000
@@ -1914,3 +2294,9 @@ def test_ocr_scheduler_environment_values_fail_safe_before_runtime_start(monkeyp
     assert bridge.OCR_PREPROCESS_JPEG_QUALITY == 95
     assert bridge.OCR_CONTENT_CACHE_TTL_SECONDS == 3600
     assert bridge.OCR_CONTENT_CACHE_MAX_ENTRIES == 0
+    assert bridge.OCR_LOCAL_MAX_IMAGES_DIRECT == 1
+    assert bridge.OCR_LOCAL_DET_MAX_SIDE == 1024
+    assert bridge.OCR_LOCAL_MIN_CONFIDENCE == 0.5
+    assert bridge.OCR_LOCAL_MAX_LINES == 256
+    assert bridge.OCR_LOCAL_MAX_RESULT_CHARS == 1
+    assert bridge.OCR_MAX_PENDING_SEMANTIC_TASKS == 1

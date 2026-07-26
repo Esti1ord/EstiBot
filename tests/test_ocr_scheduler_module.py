@@ -8,6 +8,7 @@ def test_scheduler_config_clamps_reservation_and_invalid_times():
     config = ocr_scheduler.OCRSchedulerConfig(
         fetch_limit="invalid",
         preprocess_limit=float("inf"),
+        local_limit=float("inf"),
         provider_limit=float("inf"),
         direct_reserved_preprocess_slots=9,
         direct_reserved_provider_slots=9,
@@ -17,6 +18,7 @@ def test_scheduler_config_clamps_reservation_and_invalid_times():
 
     assert config.fetch_limit == 4
     assert config.preprocess_limit == 2
+    assert config.local_limit == 1
     assert config.provider_limit == 2
     assert config.direct_reserved_preprocess_slots == 1
     assert config.background_preprocess_limit == 1
@@ -118,6 +120,55 @@ def test_direct_preprocess_slot_remains_available_under_background_saturation():
     assert direct_result.value == "direct"
     assert first.value == "background-1"
     assert second.value == "background-2"
+
+
+def test_local_capacity_is_independent_from_fetch_and_provider_capacity():
+    async def run():
+        scheduler = ocr_scheduler.OCRScheduler(
+            ocr_scheduler.OCRSchedulerConfig(
+                fetch_limit=1,
+                local_limit=1,
+                provider_limit=1,
+                direct_reserved_provider_slots=0,
+            )
+        )
+        local_started = asyncio.Event()
+        release_local = asyncio.Event()
+        fetch_started = asyncio.Event()
+        provider_started = asyncio.Event()
+
+        async def local():
+            local_started.set()
+            await release_local.wait()
+            return "local"
+
+        async def fetch():
+            fetch_started.set()
+            return "fetch"
+
+        async def provider():
+            provider_started.set()
+            return "provider"
+
+        local_task = asyncio.create_task(
+            scheduler.run_local("direct", None, local)
+        )
+        await asyncio.wait_for(local_started.wait(), timeout=1)
+        fetch_result, provider_result = await asyncio.gather(
+            scheduler.run_fetch("direct", None, fetch),
+            scheduler.run_provider("direct", None, provider),
+        )
+        assert fetch_started.is_set()
+        assert provider_started.is_set()
+        release_local.set()
+        local_result = await local_task
+        return local_result, fetch_result, provider_result
+
+    local_result, fetch_result, provider_result = asyncio.run(run())
+
+    assert local_result.value == "local"
+    assert fetch_result.value == "fetch"
+    assert provider_result.value == "provider"
 
 
 def test_fetch_capacity_is_independent_from_blocked_provider_capacity():

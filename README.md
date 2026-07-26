@@ -141,6 +141,8 @@ qq-hermes/
 ```bash
 python3 -m venv venv
 ./venv/bin/pip install fastapi uvicorn httpx pydantic Pillow pytest
+# 启用本地 OCR 快速信号时安装已验证版本：
+./venv/bin/pip install rapidocr-onnxruntime==1.2.3 onnxruntime==1.27.0
 cp .env.example .env
 ```
 
@@ -389,6 +391,7 @@ OCR_MAX_RESULT_CHARS=800
 OCR_MAX_CONCURRENT_TASKS=2
 OCR_MAX_CONCURRENT_FETCHES=4
 OCR_MAX_CONCURRENT_PREPROCESSES=2
+OCR_LOCAL_MAX_CONCURRENT_TASKS=1
 OCR_DIRECT_RESERVED_PREPROCESS_SLOTS=1
 OCR_DIRECT_RESERVED_PROVIDER_SLOTS=1
 OCR_CONTEXT_START_DELAY_MS=100
@@ -405,6 +408,15 @@ OCR_PREPROCESS_JPEG_QUALITY=88
 OCR_CONTENT_CACHE_ENABLED=true
 OCR_CONTENT_CACHE_TTL_SECONDS=3600
 OCR_CONTENT_CACHE_MAX_ENTRIES=512
+OCR_LOCAL_ENABLED=true
+OCR_LOCAL_PREWARM=true
+OCR_LOCAL_MAX_IMAGES_DIRECT=1
+OCR_LOCAL_DET_MAX_SIDE=1024
+OCR_LOCAL_USE_ANGLE_CLS=false
+OCR_LOCAL_MIN_CONFIDENCE=0.50
+OCR_LOCAL_MAX_LINES=64
+OCR_LOCAL_MAX_RESULT_CHARS=800
+OCR_MAX_PENDING_SEMANTIC_TASKS=16
 OCR_DIRECT_PROMPT_WAIT_MS=1200
 OCR_INCLUDE_IN_PROMPT=true
 OCR_INCLUDE_IN_CONTEXT=true
@@ -414,6 +426,8 @@ OCR_PERSIST_TEXT_IN_CONTEXT=false
 主、备 OCR identity 归一化后相同会跳过重复 fallback。超时、HTTP 错误、无效 JSON、缺少模型/URL/API key 等都映射到固定低基数 reason，不包含响应正文。下载、Pillow 预处理和 provider 使用独立容量，并分别给 direct 保留预处理/provider slot；context 排队或结果过期时会安全丢弃，不再无限占用任务或写入过时上下文。
 
 预处理会在完整解码前限制输入像素，固定选择动画首帧、应用 EXIF 方向，并把输出限制在像素、单边和字节预算内；无需变换的安全静态 JPEG/PNG/WebP/GIF 保持原始 bytes 不变。成功识别结果可按下载源内容和规范化内容复用，cache identity 同时绑定模型、fallback、prompt 与预处理策略。内容 hash 只作为进程内 key，不进入日志、metrics、admin 或研究记录。紧急回滚可同时设置 `OCR_PREPROCESS_ENABLED=false` 和 `OCR_CONTENT_CACHE_ENABLED=false`，恢复 Phase 2 的原始 bytes/provider 路径。
+
+启用 `OCR_LOCAL_ENABLED` 后，服务会启动时预热一个 RapidOCR 1.2.3 引擎，只对 direct 路径按顺序的第一张已规范化图片运行本地文字提取，并通过独立的单槽 CPU admission 尝试在原有 1200 ms prompt wait 内提供文字。这个阶段不会省略或重复语义图片模型调用：语义请求仍恰好执行一次，完成后只可能补充最近上下文，不会改变已经发送的回复。依赖缺失、预热失败、本地结果为空或本地任务失败都会 fail-open 到原有行为。`OCR_LOCAL_ENABLED=false` 可立即恢复 Phase 3 路径。
 
 ## 群配置、上下文与主动发言
 
@@ -733,6 +747,10 @@ Prometheus metric 保留 `qq_hermes_` 项目 namespace，例如：
 - `qq_hermes_web_search_stops_total`
 - `qq_hermes_web_search_basic_credit_equivalent_attempts_total`
 - `qq_hermes_ocr_duration_seconds`
+- `qq_hermes_ocr_local_events_total`
+- `qq_hermes_ocr_local_duration_seconds`
+- `qq_hermes_ocr_local_direct_inclusions_total`
+- `qq_hermes_ocr_semantic_continuations_total`
 - `qq_hermes_queue_size`
 - `qq_hermes_feedback_learning_events_total`
 - `qq_hermes_feedback_learning_pending`

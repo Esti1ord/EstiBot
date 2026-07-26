@@ -71,7 +71,7 @@ handles, UUIDs, keys, or identifier values embedded in field names.
   names or values, HMAC/opaque keys, IDs, nicknames, topics, URLs, prompt/output,
   provider/model identity, SQLite paths, SQL, exact timestamps, or exception text.
 - OCR scheduler runtime stats use only fixed
-  `fetch|preprocess|provider|task|context_update` stages,
+  `fetch|preprocess|local|provider|task|context_update` stages,
   `direct|background` routes, `admitted|stale|queue_full` statuses, and bounded
   queue-wait/pending/result-age numbers. Preprocess observations use fixed status/
   error/media enums, booleans, durations, and coarse byte/pixel/dimension/frame
@@ -81,7 +81,13 @@ handles, UUIDs, keys, or identifier values embedded in field names.
   emit media references, hashes, exact dimensions, image/OCR/model content,
   provider/model/credential identity, group/user/message identifiers, or raw
   exceptions. Prometheus exports only those fixed labels and bounded histograms;
-  admin exposes enabled/available booleans, capacity/TTL/limit fields, and counts.
+  Local OCR observations add only fixed status/error, duration, line/result/
+  confidence buckets, prewarm boolean, `local|semantic_cache|none` inclusion
+  source, bounded local/result/pending counts, continuation status/age, and update
+  boolean. Semantic/local text, boxes, exact confidence, image identity, endpoint,
+  credential, provider identity, and private identifiers remain forbidden. Admin
+  exposes enabled/dependency/initialized/prewarmed/fixed-last-status booleans/enums,
+  safe config limits, capacity/TTL fields, and bounded task/cache counts only.
 - `/admin/feedback` returns only queued/disabled/busy/error, action, target, and
   `content_hidden`; it never echoes submitted feature/value or user/group identity.
   Runtime stats use the strict `feedback_learning` allowlist, while Prometheus
@@ -160,6 +166,13 @@ Metric contracts:
   `ocr_scheduler_queue_wait_seconds`, `ocr_scheduler_pending_tasks`, and
   `ocr_scheduler_context_result_age_seconds`; labels are limited to fixed
   stage/route/status enums.
+- Local OCR metrics are `ocr_local_events_total`,
+  `ocr_local_duration_seconds`, `ocr_local_buckets_total`,
+  `ocr_local_direct_inclusions_total`, and `ocr_semantic_continuations_total`
+  plus bounded continuation capacity/latency/result aggregates. Labels are fixed
+  route/status/error/bucket/inclusion enums only; text, boxes, hashes, references,
+  exact dimensions/confidence, providers, endpoints, credentials, and IDs are
+  forbidden.
 - OCR normalization/cache metrics are `ocr_preprocess_events_total`,
   `ocr_preprocess_duration_seconds`, `ocr_preprocess_buckets_total`,
   `ocr_preprocess_media_total`, `ocr_preprocess_flags_total`,
@@ -243,6 +256,8 @@ Metric contracts:
 | `PROMETHEUS_INCLUDE_GROUP_ID_LABEL=false` | Output contains no `group_id` label |
 | `PROMETHEUS_INCLUDE_GROUP_ID_LABEL=true` | Safe numeric group IDs may appear as labels |
 | Unsafe label field like `token` or `url` | Field is not exported |
+| Local OCR field contains text/hash/reference/provider/endpoint/ID | Field is absent from JSONL, metrics, and admin |
+| Local/continuation enum is outside its allowlist | Normalize to `unknown`; never export raw value |
 | Unsafe label value like URL/token text | Value becomes `unknown` or is omitted |
 | Metrics observation raises internally | Runtime logs a safe `metrics_*_error`; main path continues |
 | Search stage/outcome/stop/v2-readiness value is outside its allowlist | Normalize to `unknown` or omit according to the field contract; never export the raw value |
@@ -301,6 +316,8 @@ Metric contracts:
   - search stages, stop reasons, v2 readiness states, and local credit-equivalent
     attempts accept only their explicit allowlists.
   - `/metrics` returns plaintext when enabled and 404 when disabled.
+  - local OCR and semantic continuation metrics expose only fixed buckets/statuses;
+    injected text/hash/reference/provider/endpoint/identifier sentinels are absent.
 - Runtime privacy tests must fresh-import both `qq_hermes_bridge.runtime` and the
   root `bridge.py` exec/global module with sentinel PID/group values; capture
   startup and rendered logs and assert no sentinel/identifier field survives.

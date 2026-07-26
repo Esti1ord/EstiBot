@@ -95,10 +95,23 @@ participation controller or final reply style in the same experiment.
   prompt, fallback, or preprocessing changes invalidate old results.
 - Expose only coarse preprocessing/cache aggregates; never emit image hashes.
 
+### Phase 4: local RapidOCR direct fast signal
+
+- Run optional local RapidOCR only on the bounded Phase-3 prepared image.
+- Prewarm one version-compatible engine and bound local CPU admission separately.
+- Let the first ordered direct image provide visible text inside the unchanged
+  prompt wait when local OCR finishes in time.
+- Continue the configured semantic provider exactly once and allow its later
+  result to enrich recent context.
+- Keep semantic dispatch suppression, prompt changes, and reply-language changes
+  out of this phase.
+- Emit only fixed aggregate local availability, latency, usable-result, line/
+  length/confidence bucket, inclusion-source, and continuation observations.
+
 ### Later phases
 
-- Add local RapidOCR as the direct fast path; call semantic VLM only when the
-  image or user request requires visual interpretation beyond visible text.
+- Decide when local text is sufficient and semantic VLM dispatch can be avoided
+  in a separate measured policy experiment.
 - Resolve file-ID-only OneBot images through an explicit adapter API under the
   same download safety policy.
 - Drop late context updates when the originating message is no longer relevant.
@@ -147,9 +160,21 @@ participation controller or final reply style in the same experiment.
 - [x] Preprocess/cache observations contain no bytes, hash, reference, chat,
       provider, prompt, or identifier content.
 
+### Phase 4 gate
+
+- [x] A prewarmed installed RapidOCR engine recovers expected invented screenshot
+      tokens within the bounded local stage.
+- [x] Local text from the first direct image can enter the existing 1200-ms
+      prompt wait while a slow semantic provider continues later.
+- [x] Local success does not suppress or duplicate the semantic provider call.
+- [x] Local unavailable, empty, malformed, or failed output preserves fallback.
+- [x] One local engine and independent admission bound CPU/thread pressure.
+- [x] Local/continuation observability exposes no text, image identity, endpoint,
+      credential, or private identifier.
+
 ### Architecture gates for later phases
 
-- [ ] Anonymous metrics expose fetch, preprocess, queue, local OCR, provider,
+- [x] Anonymous metrics expose fetch, preprocess, queue, local OCR, provider,
       and total-route latency separately.
 - [ ] Direct OCR inclusion rate is measured and improves over the current zero
       of four sampled waits without increasing reply latency beyond its budget.
@@ -214,6 +239,14 @@ independent metrics, tests, rollback, and an explicit gate.
 - Each phase must be independently revertible and must not combine
   participation-decision changes with image-language changes.
 
+## Out of Scope for Phase 4
+
+- Suppressing semantic VLM calls based on local OCR output.
+- Changing prompt, provider/fallback, result wording, direct wait, text model,
+  reply language, or participation behavior.
+- Running local OCR on more than the first ordered direct image.
+- File-ID resolution, tiling, multi-crop, or a local VLM.
+
 ## Out of Scope for Phase 3
 
 - Enabling RapidOCR or any other local text extractor.
@@ -262,6 +295,9 @@ independent metrics, tests, rollback, and an explicit gate.
 - [`research/phase-03-bounded-image-normalization-content-cache.md`](research/phase-03-bounded-image-normalization-content-cache.md)
   records bounded decode/normalization, two-level content reuse, privacy, and
   the Phase-3 gates.
+- [`research/phase-04-local-rapidocr-direct-fast-signal.md`](research/phase-04-local-rapidocr-direct-fast-signal.md)
+  records the dependency probe, progressive direct design, resource bounds,
+  privacy, rollback, and Phase-4 gates.
 
 ## Technical Notes
 

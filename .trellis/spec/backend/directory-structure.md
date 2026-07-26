@@ -18,7 +18,8 @@ qq-hermes/
 │   ├── group_registration.py         # safe atomic group defaults and registry persistence
 │   ├── model_routing.py              # canonical text/direct/OCR route config
 │   ├── image_preprocess.py            # bounded decode/normalization and content identity
-│   ├── ocr_scheduler.py              # route-aware bounded fetch/preprocess/provider admission
+│   ├── local_ocr.py                   # optional bounded RapidOCR visible-text owner
+│   ├── ocr_scheduler.py              # route-aware bounded fetch/preprocess/local/provider admission
 │   ├── metrics.py                    # dependency-free Prometheus exporter
 │   ├── runtime_stats.py              # content-safe stat sanitization
 │   ├── page_fetch.py                 # SSRF-safe bounded page fetcher
@@ -119,11 +120,15 @@ versioned previous tracked artifact/config contract.
   frame-zero/resize/encode policy, internal content hashes, and fixed preprocessing
   failures. It imports no runtime, provider, prompt, group, storage, outbound, or
   cache owner and never persists bytes.
-- `ocr_scheduler.py` owns only OCR fetch/preprocess/provider capacity, route
+- `local_ocr.py` owns the optional RapidOCR import, exact tested constructor,
+  one engine/lock, fixed result sanitization, and repr-safe status. It accepts
+  prepared bytes only and imports no runtime, provider, prompt, cache, group,
+  storage, outbound, or observability owner.
+- `ocr_scheduler.py` owns only OCR fetch/preprocess/local/provider capacity, route
   admission, queue/result age, and content-safe stage observation. `runtime.py`
   owns lazy configuration wiring, bounded reference/content caches, lane-aware
-  inflight maps, task sets/caps, and context mutation; provider transport remains
-  in `vision.py` / `openai_compat.py`.
+  inflight maps, atomic semantic-continuation reservations/task caps, and context
+  mutation; provider transport remains in `vision.py` / `openai_compat.py`.
 - Search configuration has exactly `primary`, `assist`, and `fallback` role
   storage. There is no duplicate role alias or runtime engine selector.
 - `SearchRuntime` owns search classification, planning, stack execution,

@@ -564,6 +564,124 @@ def test_ocr_scheduler_stats_use_fixed_allowlists_enums_and_bounded_numbers():
     assert "975688631" not in repr((wait, task, hostile))
 
 
+def test_local_ocr_stats_are_fixed_bounded_and_content_free():
+    local = runtime_stats.sanitize_stat_fields(
+        "ocr_local_result",
+        {
+            "route": "direct",
+            "status": "ok",
+            "error_type": "none",
+            "duration_ms": 10**12,
+            "line_count_bucket": "5-16",
+            "result_len_bucket": "121-400",
+            "confidence_bucket": "high",
+            "prewarmed": True,
+            "ocr_text": "PRIVATE OCR",
+            "image_hash": "PRIVATE_HASH",
+            "endpoint": "https://private.example",
+            "group_id": 975688631,
+        },
+    )
+    direct = runtime_stats.sanitize_stat_fields(
+        "ocr_local_direct_result",
+        {
+            "status": "included",
+            "inclusion_source": "local",
+            "local_limit": 10**9,
+            "result_count": -1,
+            "semantic_continuation": True,
+            "message_id": "PRIVATE_MESSAGE",
+        },
+    )
+    continuation = runtime_stats.sanitize_stat_fields(
+        "ocr_semantic_continuation",
+        {
+            "status": "completed",
+            "pending_count": 10**9,
+            "pending_limit": -1,
+            "result_count": 3,
+            "ok_count": 2,
+            "duration_ms": float("inf"),
+            "result_age_ms": 10**12,
+            "updated": True,
+            "provider": "PRIVATE_PROVIDER",
+            "result_text": "PRIVATE RESULT",
+        },
+    )
+
+    assert local == {
+        "type": "runtime_stat",
+        "stat": "ocr_local_result",
+        "route": "direct",
+        "status": "ok",
+        "error_type": "none",
+        "duration_ms": 3_600_000,
+        "line_count_bucket": "5-16",
+        "result_len_bucket": "121-400",
+        "confidence_bucket": "high",
+        "prewarmed": True,
+    }
+    assert direct == {
+        "type": "runtime_stat",
+        "stat": "ocr_local_direct_result",
+        "status": "included",
+        "inclusion_source": "local",
+        "local_limit": 10_000,
+        "result_count": 0,
+        "semantic_continuation": True,
+    }
+    assert continuation == {
+        "type": "runtime_stat",
+        "stat": "ocr_semantic_continuation",
+        "status": "completed",
+        "pending_count": 10_000,
+        "pending_limit": 0,
+        "result_count": 3,
+        "ok_count": 2,
+        "duration_ms": 0,
+        "result_age_ms": 3_600_000,
+        "updated": True,
+    }
+    rendered = repr((local, direct, continuation))
+    assert "PRIVATE" not in rendered
+    assert "975688631" not in rendered
+    assert "private.example" not in rendered
+
+
+def test_local_ocr_stats_normalize_unapproved_enums_and_booleans():
+    local = runtime_stats.sanitize_stat_fields(
+        "ocr_local_result",
+        {
+            "route": "private-route",
+            "status": "private-status",
+            "error_type": "private-error",
+            "line_count_bucket": "private-lines",
+            "result_len_bucket": "private-length",
+            "confidence_bucket": "private-confidence",
+            "prewarmed": "yes",
+        },
+    )
+    direct = runtime_stats.sanitize_stat_fields(
+        "ocr_local_direct_result",
+        {
+            "status": "private-status",
+            "inclusion_source": "private-source",
+            "semantic_continuation": "yes",
+        },
+    )
+
+    assert local["route"] == "unknown"
+    assert local["status"] == "unknown"
+    assert local["error_type"] == "unknown"
+    assert local["line_count_bucket"] == "unknown"
+    assert local["result_len_bucket"] == "unknown"
+    assert local["confidence_bucket"] == "unknown"
+    assert local["prewarmed"] is False
+    assert direct["status"] == "unknown"
+    assert direct["inclusion_source"] == "unknown"
+    assert direct["semantic_continuation"] is False
+
+
 def test_ocr_preprocess_and_content_cache_stats_are_fixed_bounded_and_hash_free():
     preprocess = runtime_stats.sanitize_stat_fields(
         "ocr_preprocess_result",
@@ -650,7 +768,7 @@ def test_ocr_preprocess_and_content_cache_stats_are_fixed_bounded_and_hash_free(
     assert "private.example" not in repr((preprocess, cache, hostile))
 
 
-def test_ocr_scheduler_stats_accept_preprocess_stage_only_as_fixed_enum():
+def test_ocr_scheduler_stats_accept_preprocess_and_local_stages_as_fixed_enums():
     safe = runtime_stats.sanitize_stat_fields(
         "ocr_scheduler_wait",
         {
@@ -661,4 +779,15 @@ def test_ocr_scheduler_stats_accept_preprocess_stage_only_as_fixed_enum():
         },
     )
 
+    local = runtime_stats.sanitize_stat_fields(
+        "ocr_scheduler_wait",
+        {
+            "stage": "local",
+            "route": "direct",
+            "status": "admitted",
+            "queue_wait_ms": 2,
+        },
+    )
+
     assert safe["stage"] == "preprocess"
+    assert local["stage"] == "local"

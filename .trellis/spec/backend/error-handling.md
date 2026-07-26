@@ -879,6 +879,133 @@ source_hit = cached_ocr_content_result(
 prepared = await scheduler.run_preprocess(route, scheduled_at, normalize)
 ```
 
+### Scenario: Progressive local OCR fast signal with semantic continuation
+
+#### 1. Scope / Trigger
+
+- Trigger: changing local visible-text extraction, direct image prompt timing,
+  semantic continuation admission, startup prewarm, or local OCR dependency/config.
+- Why: cloud semantic recognition exceeds the direct prompt budget, while an
+  unbounded local engine or a non-atomic continuation cap can overload CPU or let
+  concurrent bursts exceed their configured pending bound.
+
+#### 2. Signatures
+
+```python
+@dataclass(frozen=True)
+class LocalOCRConfig:
+    det_max_side: int
+    use_angle_cls: bool
+    min_confidence: float
+    max_lines: int
+    max_result_chars: int
+
+class RapidOCRLocalEngine:
+    def warmup(self) -> LocalOCRResult: ...
+    def recognize(self, content: bytes) -> LocalOCRResult: ...
+    def safe_status(self) -> dict[str, object]: ...
+
+class OCRScheduler:
+    async def run_local(route, enqueued_at, operation) -> OCRStageResult: ...
+
+def recognize_direct_media_progressive(...) -> dict[str, Any]: ...
+def reserve_ocr_semantic_continuation() -> dict[str, bool] | None: ...
+def schedule_direct_semantic_context_update(..., reservation: object = None) -> None: ...
+```
+
+Environment keys are `OCR_LOCAL_ENABLED`, `OCR_LOCAL_PREWARM`,
+`OCR_LOCAL_MAX_CONCURRENT_TASKS`, `OCR_LOCAL_MAX_IMAGES_DIRECT`,
+`OCR_LOCAL_DET_MAX_SIDE`, `OCR_LOCAL_USE_ANGLE_CLS`,
+`OCR_LOCAL_MIN_CONFIDENCE`, `OCR_LOCAL_MAX_LINES`,
+`OCR_LOCAL_MAX_RESULT_CHARS`, and `OCR_MAX_PENDING_SEMANTIC_TASKS`.
+
+#### 3. Contracts
+
+- Local OCR receives only a successful bounded `PreparedImage`; it never downloads,
+  persists, logs, or sends bytes and never resolves media references.
+- One lazy engine and one synchronous lock own third-party state. The tested
+  RapidOCR 1.2.3 constructor must set `det_model_path=None`,
+  `det_limit_type="max"`, the bounded long side, and the fixed classifier flag.
+  Arbitrary environment mappings must never be forwarded to the dependency.
+- Startup prewarm runs in a worker thread and fails open. Missing dependency, init,
+  inference, shape, confidence, empty, and stale-admission failures map to fixed
+  errors without exception/content text.
+- Only the first ordered direct image enters local OCR. A usable local result may
+  enter the unchanged direct wait; empty/error/unavailable preserves the ordinary
+  no-image-context fallback.
+- Local success never suppresses or duplicates semantic recognition. The configured
+  semantic path runs exactly once or joins the existing content single-flight; a
+  later successful result may replace local-only recent context but never changes
+  an already-sent reply.
+- Semantic continuation capacity is reserved synchronously before the first local
+  await. The reservation is released when no continuation exists or the result task
+  finishes, or transferred atomically to the registered context-update worker.
+  Counting only later-registered workers is forbidden because concurrent local work
+  could all pass the cap.
+- Capacity exhaustion uses the existing Phase-3 direct semantic path instead of
+  dropping a provider call. `OCR_LOCAL_ENABLED=false` restores Phase-3 behavior.
+
+#### 4. Validation & Error Matrix
+
+| Condition | Required result |
+|---|---|
+| Dependency missing | Fixed `dependency_unavailable`; semantic path remains available |
+| Engine construction fails | Fixed `engine_init_error`; startup and direct route continue |
+| Inference raises | Fixed `inference_error`; no exception text or bytes leave owner |
+| Result shape/confidence is malformed | Fixed `invalid_result`; no partial unsafe text |
+| No accepted lines | Fixed `no_text`/empty result; direct fallback preserved |
+| Local admission is stale | Fixed `stale_context_queue`; semantic path remains once |
+| Semantic capacity is full | `capacity_fallback`; use Phase-3 direct semantic path |
+| Two direct tasks race while limit is one | Exactly one reservation; second cannot enter progressive local path |
+| Same content overlaps fallback and continuation | Content single-flight may choose either owner; provider dispatch remains once |
+| Invalid/non-finite local env value | Clamp to documented default/hard bound before startup |
+
+#### 5. Good / Base / Bad Cases
+
+- Good: prewarmed local text returns inside 1200 ms and semantic context arrives
+  later through one provider dispatch.
+- Good: a capacity fallback becomes content single-flight owner and the earlier
+  continuation joins it without duplicate provider traffic.
+- Base: dependency is absent; service starts and Phase-3 semantic behavior remains.
+- Bad: initialize one RapidOCR engine per image or allow concurrent calls into one
+  engine without its lock.
+- Bad: treat local text as permission to skip semantic dispatch in this phase.
+- Bad: check `len(registered_workers)` before local awaits without reserving a slot.
+
+#### 6. Tests Required
+
+- `tests/test_local_ocr_module.py` covers config clamps, exact constructor, lazy/
+  idempotent prewarm, fixed failures, result bounds, repr privacy, engine locking,
+  and an installed-engine invented-image probe.
+- `tests/test_ocr_scheduler_module.py` covers independent local admission.
+- `tests/test_bridge_ocr.py` covers prompt inclusion, semantic-unavailable behavior,
+  empty fallback, exactly-once semantic continuation/context update, first-image
+  policy, invalid env values, capacity reservation races, and content single-flight.
+- `tests/test_runtime_stats_module.py`, `tests/test_metrics_module.py`, and
+  `tests/test_admin_routes.py` inject private sentinels and assert only fixed
+  aggregate local/continuation state survives.
+
+#### 7. Wrong vs Correct
+
+Wrong:
+
+```python
+if len(_ocr_semantic_tasks) < limit:
+    local = await run_local(prepared)
+    semantic = asyncio.create_task(run_semantic(prepared))
+```
+
+Correct:
+
+```python
+reservation = reserve_ocr_semantic_continuation()
+if reservation is None:
+    return await phase3_direct_semantic_path(refs)
+local = await run_local(prepared)
+semantic = asyncio.create_task(run_semantic(prepared))
+transfer_or_release(reservation, semantic)
+```
+
 ## Search contract
 
 - Search policy runs before final generation and injects bounded, untrusted

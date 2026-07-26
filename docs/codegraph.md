@@ -19,7 +19,7 @@ qq_hermes_bridge/runtime.py
         +-- group isolation ----------> reply_queue.py / context_store.py
         +-- direct/proactive policy --> conversation_state.py / proactive.py
         +-- offline participation ----> participation.py / participation_eval.py / participation_*_study.py
-        +-- media/OCR --------------> media.py / media_fetch.py / vision.py / image_preprocess.py / ocr_scheduler.py
+        +-- media/OCR --------------> media.py / media_fetch.py / vision.py / image_preprocess.py / local_ocr.py / ocr_scheduler.py
         +-- search -------------------> search/runtime.py
         +-- prompt rollout -----------> prompt_rollout*.py
         +-- prompt compilation -------> prompt_envelope.py / prompt_service.py
@@ -47,8 +47,11 @@ group event
          -> route-aware bounded image preprocessing
               static safe pass-through or EXIF/frame-zero/resize/re-encode
          -> normalized-content cache + direct/background inflight lane
-         -> route-aware provider admission
-         -> only an on-time result may update context
+         -> first direct image: independently admitted local_ocr.py fast signal
+              one prewarmed engine, bounded text only, fail-open
+         -> unchanged route-aware semantic provider admission exactly once
+              direct may use local text; later semantic result may enrich context
+         -> only an on-time/relevant result may update context
   -> per-group direct queue / coalescing
   -> OCR wait if the route explicitly allows it
   -> SearchRuntime.resolve_subject + one typed search execution
@@ -670,7 +673,7 @@ Private local persistence
 
 Process memory
   queues, cooldowns, recent context, subject memory, session rhythm,
-  pending feedback, rollout observer
+  pending feedback, rollout observer, one local OCR engine, bounded semantic continuations
 
 External calls
   OneBot inbound/outbound, OpenAI-compatible text/OCR HTTP,
@@ -689,5 +692,7 @@ credential, endpoint, assignment, private identifier or private filesystem path.
 - Persona/admin: restore a non-content snapshot or reset the exact scope.
 - Search: use the versioned search release drill; there is no runtime engine
   selector that silently resurrects deleted search code.
+- Local OCR: set `OCR_LOCAL_ENABLED=false`; semantic dispatch and Phase-3
+  preprocessing/cache behavior remain unchanged.
 - Transport failure: preserve the existing one-path failure semantics; rollback
   never adds a second model, search or send attempt.

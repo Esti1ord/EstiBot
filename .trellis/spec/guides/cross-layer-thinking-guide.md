@@ -83,6 +83,8 @@ Before implementation:
 - [ ] Decided where validation happens
 
 After implementation:
+- [ ] Capacity gates reserve admission before the first await/dispatch; counting
+      only workers registered later does not bound concurrent bursts
 - [ ] Tested with edge cases (null, empty, invalid)
 - [ ] Verified error handling at each boundary
 - [ ] Checked data survives round-trip

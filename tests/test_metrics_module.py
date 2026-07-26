@@ -574,6 +574,111 @@ def test_metrics_expose_bounded_ocr_preprocess_and_content_cache_aggregates():
     assert "private.example" not in rendered
 
 
+def test_metrics_expose_content_safe_local_ocr_and_semantic_continuations():
+    metrics.observe_runtime_stat(
+        "ocr_local_result",
+        {
+            "route": "direct",
+            "status": "ok",
+            "error_type": "none",
+            "duration_ms": 125,
+            "line_count_bucket": "2-4",
+            "result_len_bucket": "41-120",
+            "confidence_bucket": "high",
+            "prewarmed": True,
+            "ocr_text": "PRIVATE OCR",
+            "image_hash": "PRIVATE_HASH",
+            "endpoint": "https://private.example",
+        },
+    )
+    metrics.observe_runtime_stat(
+        "ocr_local_direct_result",
+        {
+            "status": "included",
+            "inclusion_source": "local",
+            "local_limit": 1,
+            "result_count": 1,
+            "semantic_continuation": True,
+            "message_id": "PRIVATE_MESSAGE",
+        },
+    )
+    metrics.observe_runtime_stat(
+        "ocr_semantic_continuation",
+        {
+            "status": "completed",
+            "pending_count": 2,
+            "pending_limit": 16,
+            "result_count": 2,
+            "ok_count": 1,
+            "duration_ms": 3100,
+            "result_age_ms": 3300,
+            "updated": True,
+            "provider": "PRIVATE_PROVIDER",
+            "result_text": "PRIVATE RESULT",
+        },
+    )
+    metrics.observe_runtime_stat(
+        "ocr_scheduler_wait",
+        {
+            "stage": "local",
+            "route": "direct",
+            "status": "admitted",
+            "queue_wait_ms": 4,
+        },
+    )
+
+    rendered = metrics.generate_latest()
+
+    assert 'qq_hermes_ocr_local_events_total{error_type="none",route="direct",status="ok"} 1' in rendered
+    assert 'qq_hermes_ocr_local_duration_seconds_count{route="direct",status="ok"} 1' in rendered
+    assert 'qq_hermes_ocr_local_buckets_total{status="2-4",type="lines"} 1' in rendered
+    assert 'qq_hermes_ocr_local_buckets_total{status="41-120",type="result_chars"} 1' in rendered
+    assert 'qq_hermes_ocr_local_buckets_total{status="high",type="confidence"} 1' in rendered
+    assert 'qq_hermes_ocr_local_direct_inclusions_total{inclusion_source="local",status="included"} 1' in rendered
+    assert 'qq_hermes_ocr_local_direct_semantic_continuations_total{status="scheduled"} 1' in rendered
+    assert 'qq_hermes_ocr_semantic_continuations_total{status="completed"} 1' in rendered
+    assert 'qq_hermes_ocr_semantic_continuation_pending_tasks_count{status="completed"} 1' in rendered
+    assert 'qq_hermes_ocr_semantic_continuation_duration_seconds_count{status="completed"} 1' in rendered
+    assert 'qq_hermes_ocr_semantic_continuation_updates_total{status="true"} 1' in rendered
+    assert 'qq_hermes_ocr_scheduler_events_total{route="direct",stage="local",status="admitted"} 1' in rendered
+    assert "PRIVATE" not in rendered
+    assert "private.example" not in rendered
+
+
+def test_metrics_normalize_unapproved_local_ocr_values():
+    metrics.observe_runtime_stat(
+        "ocr_local_result",
+        {
+            "route": "private-route",
+            "status": "private-status",
+            "error_type": "private-error",
+            "line_count_bucket": "private-lines",
+            "result_len_bucket": "private-result",
+            "confidence_bucket": "private-confidence",
+        },
+    )
+    metrics.observe_runtime_stat(
+        "ocr_local_direct_result",
+        {
+            "status": "private-status",
+            "inclusion_source": "private-source",
+        },
+    )
+    metrics.observe_runtime_stat(
+        "ocr_semantic_continuation",
+        {"status": "private-continuation"},
+    )
+
+    rendered = metrics.generate_latest()
+
+    assert 'qq_hermes_ocr_local_events_total{error_type="unknown",route="unknown",status="unknown"} 1' in rendered
+    assert 'qq_hermes_ocr_local_direct_inclusions_total{inclusion_source="unknown",status="unknown"} 1' in rendered
+    assert 'qq_hermes_ocr_semantic_continuations_total{status="unknown"} 1' in rendered
+    assert "private-route" not in rendered
+    assert "private-source" not in rendered
+    assert "private-continuation" not in rendered
+
+
 def test_metrics_normalize_unapproved_ocr_preprocess_and_cache_values():
     metrics.observe_runtime_stat(
         "ocr_preprocess_result",

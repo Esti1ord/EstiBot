@@ -64,6 +64,7 @@ _LOW_CARDINALITY_LABELS = {
     "reason",
     "action",
     "signal",
+    "inclusion_source",
 }
 
 _DEFAULT_BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0)
@@ -84,7 +85,7 @@ _SEARCH_ORCHESTRATOR_STATUSES = frozenset({
     "selected_v2", "v2_unavailable", "unknown",
 })
 _OCR_SCHEDULER_ROUTES = frozenset({"direct", "background", "unknown"})
-_OCR_SCHEDULER_STAGES = frozenset({"fetch", "preprocess", "provider", "task", "context_update", "unknown"})
+_OCR_SCHEDULER_STAGES = frozenset({"fetch", "preprocess", "local", "provider", "task", "context_update", "unknown"})
 _OCR_SCHEDULER_STATUSES = frozenset({"admitted", "stale", "queue_full", "unknown"})
 _OCR_CACHE_LEVELS = frozenset({"reference", "source_content", "normalized_content", "unknown"})
 _OCR_CACHE_STATUSES = frozenset({"hit", "miss", "joined", "stored", "unknown"})
@@ -100,6 +101,21 @@ _OCR_PREPROCESS_PIXEL_BUCKETS = frozenset({"0", "1mp", "1-4mp", "4-8mp", "8-24mp
 _OCR_PREPROCESS_DIMENSION_BUCKETS = frozenset({"0", "1k", "1-2k", "2-4k", "4-8k", "8k+", "unknown"})
 _OCR_PREPROCESS_FRAME_BUCKETS = frozenset({"0", "1", "2-4", "5-16", "17+", "unknown"})
 _OCR_PREPROCESS_MEDIA_KINDS = frozenset({"jpeg", "png", "webp", "gif", "unknown"})
+_OCR_LOCAL_STATUSES = frozenset({"ok", "empty", "error", "unavailable", "disabled", "unknown"})
+_OCR_LOCAL_ERRORS = frozenset({
+    "none", "disabled", "dependency_unavailable", "engine_init_error",
+    "inference_error", "invalid_result", "empty_image", "no_text",
+    "internal_error", "stale_context_queue", "unknown",
+})
+_OCR_LOCAL_LINE_BUCKETS = frozenset({"0", "1", "2-4", "5-16", "17-64", "65+", "unknown"})
+_OCR_LOCAL_RESULT_BUCKETS = frozenset({"0", "1-40", "41-120", "121-400", "401-800", "801+", "unknown"})
+_OCR_LOCAL_CONFIDENCE_BUCKETS = frozenset({"none", "low", "medium", "high", "unknown"})
+_OCR_LOCAL_DIRECT_STATUSES = frozenset({"included", "empty", "unknown"})
+_OCR_LOCAL_INCLUSION_SOURCES = frozenset({"local", "semantic_cache", "none", "unknown"})
+_OCR_SEMANTIC_CONTINUATION_STATUSES = frozenset({
+    "scheduled", "completed", "empty", "error", "cancelled",
+    "capacity_fallback", "unknown",
+})
 _NATURALNESS_REASONS = frozenset({
     "accepted", "empty", "report_framing", "assistant_meta", "excessive_list",
     "excessive_paragraphs", "stacked_disclaimer", "silence_contract",
@@ -750,6 +766,142 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
                 1,
                 type=flag,
                 status="true" if safe_fields.get(flag) is True else "false",
+            )
+        return
+
+    if stat_name == "ocr_local_result":
+        route = _enum_label(safe_fields.get("route"), _OCR_SCHEDULER_ROUTES)
+        status = _enum_label(safe_fields.get("status"), _OCR_LOCAL_STATUSES)
+        error = _enum_label(safe_fields.get("error_type"), _OCR_LOCAL_ERRORS)
+        _registry.counter(
+            "ocr_local_events_total",
+            "Bounded local OCR outcomes by fixed route, status, and error.",
+            1,
+            route=route,
+            status=status,
+            error_type=error,
+        )
+        _registry.histogram(
+            "ocr_local_duration_seconds",
+            "Local OCR execution or prewarm duration.",
+            _milliseconds_to_seconds(safe_fields.get("duration_ms")),
+            route=route,
+            status=status,
+        )
+        for kind, field, allowed in (
+            ("lines", "line_count_bucket", _OCR_LOCAL_LINE_BUCKETS),
+            ("result_chars", "result_len_bucket", _OCR_LOCAL_RESULT_BUCKETS),
+            ("confidence", "confidence_bucket", _OCR_LOCAL_CONFIDENCE_BUCKETS),
+        ):
+            _registry.counter(
+                "ocr_local_buckets_total",
+                "Content-free local OCR result buckets.",
+                1,
+                type=kind,
+                status=_enum_label(safe_fields.get(field), allowed),
+            )
+        _registry.counter(
+            "ocr_local_prewarm_state_total",
+            "Observed local OCR prewarm state.",
+            1,
+            status="true" if safe_fields.get("prewarmed") is True else "false",
+        )
+        return
+
+    if stat_name == "ocr_local_direct_result":
+        status = _enum_label(safe_fields.get("status"), _OCR_LOCAL_DIRECT_STATUSES)
+        source = _enum_label(
+            safe_fields.get("inclusion_source"),
+            _OCR_LOCAL_INCLUSION_SOURCES,
+        )
+        _registry.counter(
+            "ocr_local_direct_inclusions_total",
+            "Direct prompt local OCR inclusion outcomes by fixed source.",
+            1,
+            status=status,
+            inclusion_source=source,
+        )
+        _registry.histogram(
+            "ocr_local_direct_limits",
+            "Bounded local image limit observed for a direct OCR result.",
+            _float_value(safe_fields.get("local_limit")),
+            buckets=(0, 1, 2, 3, 4),
+            status=status,
+        )
+        _registry.histogram(
+            "ocr_local_direct_results",
+            "Bounded direct OCR results available inside the prompt wait.",
+            _float_value(safe_fields.get("result_count")),
+            buckets=(0, 1, 2, 3, 4),
+            status=status,
+        )
+        _registry.counter(
+            "ocr_local_direct_semantic_continuations_total",
+            "Whether a semantic continuation accompanied the direct local result.",
+            1,
+            status=(
+                "scheduled"
+                if safe_fields.get("semantic_continuation") is True
+                else "none"
+            ),
+        )
+        return
+
+    if stat_name == "ocr_semantic_continuation":
+        status = _enum_label(
+            safe_fields.get("status"),
+            _OCR_SEMANTIC_CONTINUATION_STATUSES,
+        )
+        _registry.counter(
+            "ocr_semantic_continuations_total",
+            "Progressive direct semantic continuation outcomes.",
+            1,
+            status=status,
+        )
+        if "pending_count" in safe_fields:
+            _registry.histogram(
+                "ocr_semantic_continuation_pending_tasks",
+                "Pending semantic continuation tasks at admission.",
+                _float_value(safe_fields.get("pending_count")),
+                buckets=(0, 1, 2, 4, 8, 16, 32, 64),
+                status=status,
+            )
+        if "result_count" in safe_fields:
+            _registry.histogram(
+                "ocr_semantic_continuation_results",
+                "Bounded semantic continuation result count.",
+                _float_value(safe_fields.get("result_count")),
+                buckets=(0, 1, 2, 4, 8, 16),
+                status=status,
+            )
+        if "ok_count" in safe_fields:
+            _registry.histogram(
+                "ocr_semantic_continuation_ok_results",
+                "Bounded successful semantic continuation result count.",
+                _float_value(safe_fields.get("ok_count")),
+                buckets=(0, 1, 2, 4, 8, 16),
+                status=status,
+            )
+        if "duration_ms" in safe_fields:
+            _registry.histogram(
+                "ocr_semantic_continuation_duration_seconds",
+                "Semantic continuation processing duration.",
+                _milliseconds_to_seconds(safe_fields.get("duration_ms")),
+                status=status,
+            )
+        if "result_age_ms" in safe_fields:
+            _registry.histogram(
+                "ocr_semantic_continuation_result_age_seconds",
+                "Age of a semantic continuation result at context mutation.",
+                _milliseconds_to_seconds(safe_fields.get("result_age_ms")),
+                status=status,
+            )
+        if "updated" in safe_fields:
+            _registry.counter(
+                "ocr_semantic_continuation_updates_total",
+                "Whether semantic continuation updated recent context.",
+                1,
+                status="true" if safe_fields.get("updated") is True else "false",
             )
         return
 

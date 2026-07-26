@@ -1414,6 +1414,7 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     bridge.OCR_MAX_CONCURRENT_TASKS = 3
     bridge.OCR_MAX_CONCURRENT_FETCHES = 5
     bridge.OCR_MAX_CONCURRENT_PREPROCESSES = 4
+    bridge.OCR_LOCAL_MAX_CONCURRENT_TASKS = 1
     bridge.OCR_DIRECT_RESERVED_PREPROCESS_SLOTS = 1
     bridge.OCR_DIRECT_RESERVED_PROVIDER_SLOTS = 1
     bridge.OCR_CONTEXT_QUEUE_TIMEOUT_SECONDS = 7
@@ -1429,7 +1430,26 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     bridge.OCR_CONTENT_CACHE_ENABLED = True
     bridge.OCR_CONTENT_CACHE_TTL_SECONDS = 1800
     bridge.OCR_CONTENT_CACHE_MAX_ENTRIES = 256
+    bridge.OCR_LOCAL_ENABLED = True
+    bridge.OCR_LOCAL_MAX_IMAGES_DIRECT = 1
+    bridge.OCR_LOCAL_DET_MAX_SIDE = 1024
+    bridge.OCR_LOCAL_USE_ANGLE_CLS = False
+    bridge.OCR_LOCAL_MIN_CONFIDENCE = 0.5
+    bridge.OCR_LOCAL_MAX_LINES = 64
+    bridge.OCR_LOCAL_MAX_RESULT_CHARS = 700
+    bridge.OCR_MAX_PENDING_SEMANTIC_TASKS = 16
+
+    class SafeLocalRuntime:
+        def safe_status(self):
+            return {
+                "available": True,
+                "initialized": True,
+                "prewarmed": True,
+                "last_status": "ok",
+            }
+
     bridge._ocr_scheduler_runtime = None
+    bridge._ocr_local_runtime = SafeLocalRuntime()
 
     status = bridge.build_admin_state(bridge.TARGET_GROUP_ID)["ocr"]["status"]
 
@@ -1451,11 +1471,27 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     assert status["preprocess_max_dimension"] == 4096
     assert status["preprocess_max_bytes"] == 2_097_152
     assert status["preprocess_jpeg_quality"] == 84
+    assert status["local_enabled"] is True
+    assert status["local_dependency_available"] is True
+    assert status["local_initialized"] is True
+    assert status["local_prewarmed"] is True
+    assert status["local_last_status"] == "ok"
+    assert status["local_limit"] == 1
+    assert status["local_max_images_direct"] == 1
+    assert status["local_det_max_side"] == 1024
+    assert status["local_use_angle_cls"] is False
+    assert status["local_min_confidence"] == 0.5
+    assert status["local_max_lines"] == 64
+    assert status["local_max_result_chars"] == 700
+    assert status["semantic_task_count"] == 0
+    assert status["semantic_task_max"] == 16
     assert status["content_cache_enabled"] is True
     assert status["content_cache_ttl_seconds"] == 1800
     assert status["content_cache_max_entries"] == 256
     assert status["reference_cache_entries"] == status["cache_entries"]
     assert status["reference_cache_max_entries"] == status["cache_max_entries"]
-    assert "endpoint" not in repr(status)
-    assert "hash" not in repr(status)
+    rendered = repr(status)
+    assert "endpoint" not in rendered
+    assert "hash" not in rendered
+    assert "PRIVATE" not in rendered
     assert "provider" not in {key for key in status if key not in {"provider_limit", "background_provider_limit"}}
