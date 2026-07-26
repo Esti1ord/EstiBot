@@ -67,6 +67,7 @@ class OpenAICompatibleVisionProvider:
     max_result_chars: int = 1200
     transport: httpx.BaseTransport | None = None
     name: str = "openai_compatible"
+    max_output_tokens: int = 0
 
     def recognize_image(self, image: MediaFetchResult, *, prompt: str = DEFAULT_IMAGE_PROMPT) -> MediaRecognition:
         if image.status != "ok":
@@ -91,6 +92,7 @@ class OpenAICompatibleVisionProvider:
             prompt=prompt,
             image=image,
             max_result_chars=self.max_result_chars,
+            max_output_tokens=self.max_output_tokens,
         )
         headers = {
             "Authorization": f"Bearer {api_key}",
@@ -174,6 +176,7 @@ def build_vision_provider(
     api_key_env: str = "",
     timeout: float = 60.0,
     max_result_chars: int = 1200,
+    max_output_tokens: int = 0,
     transport: httpx.BaseTransport | None = None,
 ) -> VisionProvider:
     name = str(provider or "none").strip().lower()
@@ -185,6 +188,7 @@ def build_vision_provider(
             api_key_env=api_key_env,
             timeout=timeout,
             max_result_chars=max_result_chars,
+            max_output_tokens=max_output_tokens,
             transport=transport,
         )
     if provider_kind == "mock":
@@ -198,6 +202,7 @@ def build_openai_compatible_vision_request(
     prompt: str,
     image: MediaFetchResult,
     max_result_chars: int,
+    max_output_tokens: int = 0,
 ) -> dict[str, Any]:
     content_type = _data_url_content_type(image.content_type)
     encoded = base64.b64encode(image.content).decode("ascii")
@@ -212,7 +217,10 @@ def build_openai_compatible_vision_request(
                 ],
             }
         ],
-        "max_tokens": max_tokens_for_result_chars(max_result_chars),
+        "max_tokens": output_tokens_for_vision_request(
+            max_result_chars,
+            max_output_tokens,
+        ),
     }
 
 
@@ -232,6 +240,21 @@ def max_tokens_for_result_chars(max_chars: int) -> int:
     if chars <= 0:
         return 1024
     return max(64, min(4096, int(chars * 0.75) + 64))
+
+
+def output_tokens_for_vision_request(
+    max_result_chars: int,
+    max_output_tokens: int = 0,
+) -> int:
+    """Resolve a bounded explicit budget or retain the derived default."""
+
+    try:
+        explicit = int(max_output_tokens)
+    except (TypeError, ValueError, OverflowError):
+        explicit = 0
+    if explicit == 0:
+        return max_tokens_for_result_chars(max_result_chars)
+    return max(64, min(4096, explicit))
 
 
 def clip_result(text: str, max_chars: int) -> str:

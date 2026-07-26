@@ -1137,6 +1137,89 @@ passed = (
 branch_terminated = not passed
 ```
 
+### Scenario: Invented-only semantic output-token budget ablation
+
+#### 1. Scope / Trigger
+
+- Trigger: benchmarking an explicit OpenAI-compatible vision generation ceiling
+  while the semantic payload and post-response character clip remain fixed.
+- Why: median OCR responses may leave token headroom, but production has a long
+  result-length tail. A direct cap change would conflate latency with truncation.
+
+#### 2. Signatures
+
+```python
+class OpenAICompatibleVisionProvider:
+    max_output_tokens: int = 0
+
+def build_openai_compatible_vision_request(
+    *, max_result_chars: int, max_output_tokens: int = 0, ...
+) -> dict[str, Any]: ...
+
+CONDITION_ORDER = ("U0", "U1", "U2")
+
+def run_benchmark(
+    provider: VisionProvider,
+    *, invoker: BenchmarkInvoker | None = None,
+) -> dict[str, object]: ...
+```
+
+U0 is 664 tokens, U1 is 448, and U2 is 320. All use the same prepared
+8 MP / 4 MiB image and the same 800-character post-response clip.
+
+#### 3. Contracts
+
+- Provider `max_output_tokens=0` preserves the existing ceiling derived from
+  `max_result_chars`. A nonzero explicit value is clamped to `64..4096`; every
+  production provider builder keeps the zero default.
+- Default benchmark execution is deterministic and performs zero network, model,
+  OneBot, QQ, send, runtime mutation, or persistence operations. `--live` alone
+  may clone the canonical ready primary provider with U0/U1/U2 overrides.
+- Four Phase-7/8-disjoint invented fixtures, two repeats, and a fixed rotated
+  schedule produce exactly 24 live calls. Prompt, payload, provider route, model,
+  endpoint, credential route, deadline, fallback absence, and scoring remain fixed.
+- Provider text is transient, bounded before scoring, never persisted, and never
+  returned. Output may contain only U0/U1/U2 aggregate latency/length/quality,
+  F0...F3 required/found counts, fixed errors, and gate booleans.
+- A treatment requires every call, aggregate and per-fixture text/visual
+  non-inferiority, absolute recall floors, zero forbidden claims, complete final
+  sentinels, a safe returned-length P90, and at least 10% paired median latency
+  reduction. U2 has priority, then U1. Any all-treatment failure selects `none`
+  and terminates this branch without changing production.
+
+#### 4. Validation & Error Matrix
+
+| Condition | Required result |
+|---|---|
+| Provider override is zero | Existing derived token ceiling, byte-identical request budget |
+| Explicit override is below/above bounds | Clamp to 64/4096 without exception |
+| Default benchmark invocation | `offline_ready`; all external-call counts zero |
+| Fixture/font/preprocess/live route unavailable | Fixed content-safe benchmark error, exit two |
+| One call, fixture, sentinel, length, forbidden, or latency gate fails | Treatment false; no production selection |
+| Both treatments pass | Select U2; a later rollout phase is still required |
+| Only U1 passes | Select U1; a later rollout phase is still required |
+
+#### 5. Good / Base / Bad Cases
+
+- Good: clone the ready provider with one explicit ceiling per scheduled call and
+  leave the original provider at zero.
+- Good: retain a terminal negative result when shorter output loses the final row.
+- Base: U1 matches quality but has no latency benefit; select none.
+- Bad: lower `OCR_MAX_RESULT_CHARS`, change the prompt, or compress the payload in
+  the same experiment.
+- Bad: print model text or rerun after a stochastic gate failure.
+
+#### 6. Tests Required
+
+- `tests/test_vision_module.py` covers derived behavior, explicit override, clamps,
+  and the production-builder zero default.
+- `tests/test_ocr_output_budget_benchmark.py` covers disjoint deterministic
+  fixtures, exact rotation, provider cloning, positive selection, U2-to-U1
+  fallback, every terminal gate family, fixed errors, offline zero calls, and
+  content-hidden output.
+- Payload benchmark/confirmation, image preprocess, OCR routing, compile, full
+  regression, service health, and `git diff --check` remain required.
+
 ### Scenario: Progressive local OCR fast signal with semantic continuation
 
 #### 1. Scope / Trigger

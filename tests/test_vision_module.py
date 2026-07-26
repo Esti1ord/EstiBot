@@ -79,6 +79,53 @@ def test_model_vision_provider_sends_openai_compatible_image_request(monkeypatch
     assert 64 <= body["max_tokens"] <= 4096
 
 
+def test_vision_request_output_budget_defaults_to_derived_and_clamps_explicit():
+    image = make_fetch_result(b"fixture-bytes")
+
+    derived = vision.build_openai_compatible_vision_request(
+        model="vision-model",
+        prompt="look",
+        image=image,
+        max_result_chars=800,
+    )
+    explicit = vision.build_openai_compatible_vision_request(
+        model="vision-model",
+        prompt="look",
+        image=image,
+        max_result_chars=800,
+        max_output_tokens=448,
+    )
+
+    assert derived["max_tokens"] == 664
+    assert explicit["max_tokens"] == 448
+    assert vision.output_tokens_for_vision_request(800, 0) == 664
+    assert vision.output_tokens_for_vision_request(800, 1) == 64
+    assert vision.output_tokens_for_vision_request(800, -9) == 64
+    assert vision.output_tokens_for_vision_request(800, 9999) == 4096
+    assert vision.output_tokens_for_vision_request(800, "invalid") == 664
+
+
+def test_model_vision_provider_sends_explicit_output_budget(monkeypatch):
+    monkeypatch.setenv("VISION_API_KEY", "test-api-key")
+    bodies = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}]})
+
+    provider = vision.OpenAICompatibleVisionProvider(
+        base_url="https://api.example.test/v1",
+        model="vision-model",
+        api_key_env="VISION_API_KEY",
+        max_result_chars=800,
+        max_output_tokens=320,
+        transport=httpx.MockTransport(handler),
+    )
+
+    assert provider.recognize_image(make_fetch_result()).status == "ok"
+    assert bodies[0]["max_tokens"] == 320
+
+
 def test_model_vision_provider_normalizes_root_and_endpoint_urls():
     assert vision.normalize_chat_completions_url("https://api.example.test/v1") == "https://api.example.test/v1/chat/completions"
     assert vision.normalize_chat_completions_url("https://api.example.test/v1/") == "https://api.example.test/v1/chat/completions"
@@ -284,6 +331,7 @@ def test_build_vision_provider_selects_http_model_or_noop():
     assert model_provider.api_key_env == "VISION_API_KEY"
     assert model_provider.timeout == 9
     assert model_provider.max_result_chars == 321
+    assert model_provider.max_output_tokens == 0
 
 
 def test_build_vision_provider_keeps_builtin_provider_names_out_of_model_aliases():
