@@ -120,3 +120,24 @@ drop fixtures, or rerun until stochastic success.
 Run the frozen live ablation once. Preserve either positive or negative evidence.
 Only a passing treatment may authorize a separate Phase-12 rollout with its own
 flag, rollback, deployment and aggregate monitoring.
+
+## Pre-Live Abort Result
+
+Phase 11 was not opened against the provider. The zero-request readiness preflight
+after implementation commit `55de4e4` found that both the deployment file and
+the running service used a 1,600-character result clip. The canonical provider
+therefore derived a 1,264-token ceiling, not the preregistered 664-token control.
+Service health was valid, the provider was ready, the total deadline remained 30
+seconds, and the explicit override remained zero. Provider/model/OneBot/QQ calls
+for this phase remained exactly zero.
+
+Running U0=664 would have changed both control and treatment relative to the live
+route, invalidating the single-variable comparison. Phase 11 is therefore
+terminally classified as `aborted_pre_live_control_mismatch`; it selects no
+treatment and makes no production change. This is not a failed stochastic live
+ablation and does not authorize a rerun of the Phase-11 conditions.
+
+The prevention requirement is an executable preflight that compares the live
+provider's current result clip and derived request ceiling with the frozen
+control before any request. A separately frozen Phase 12 may use the actual
+1,264-token control and provider-unopened invented fixtures.

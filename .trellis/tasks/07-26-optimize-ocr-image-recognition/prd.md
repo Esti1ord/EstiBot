@@ -186,6 +186,16 @@ participation controller or final reply style in the same experiment.
   claims, all calls successful and at least 10% paired median latency reduction.
 - A failed frozen ablation selects none and closes this token-budget branch.
 
+### Phase 12: live-control-aligned output-token ablation
+
+- Phase 11 is aborted before live execution because the effective 1,600-character
+  provider clip derives 1,264 tokens rather than its frozen 664-token control.
+- Compare W0=1264 with W1=832 and W2=640 using the still-provider-unopened four
+  fixtures and fixed 24-call rotated schedule.
+- Require an executable zero-request control preflight before any live call; a
+  clip/derived-budget mismatch fails with no dispatch.
+- Keep production configuration and all non-token variables unchanged.
+
 ### Later phases
 
 - After the Phase-5 live gate, decide whether eligible requests may actually skip
@@ -322,6 +332,17 @@ participation controller or final reply style in the same experiment.
 - [ ] The one frozen live ablation evaluates every quality, latency, call-success
       and privacy conjunct without production mutation.
 - [ ] Only a passing treatment may authorize a later production rollout phase.
+
+### Phase 12 gate
+
+- [ ] Live provider zero override, 1,600-character clip, and 1,264-token derived
+      control are asserted before the first request.
+- [ ] W0/W1/W2 conditions are the only changed variable and the 24-call fixture
+      bank remains provider-unopened before execution.
+- [ ] Focused/adjacent/full proportional checks and aggregate privacy pass.
+- [ ] The live ablation is run once from committed source and service health is
+      preserved.
+- [ ] Only a passing treatment may authorize a separate rollout phase.
 
 ### Architecture gates for later phases
 
@@ -517,6 +538,11 @@ independent metrics, tests, rollback, and an explicit gate.
 - [`research/phase-11-semantic-output-token-budget-ablation.md`](research/phase-11-semantic-output-token-budget-ablation.md)
   freezes the U0/U1/U2 token-only ablation, disjoint dense fixtures, rotated
   schedule, quality/latency gate, privacy boundary and branch stop rule.
+
+- [`research/phase-12-live-control-aligned-output-budget-ablation.md`](research/phase-12-live-control-aligned-output-budget-ablation.md)
+  freezes the effective 1,264-token control, W1/W2 treatments, executable
+  no-request control mismatch gate, retained provider-unopened fixtures, privacy
+  boundary, and one-shot stop rule.
 
 ## Technical Notes
 
