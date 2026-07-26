@@ -294,12 +294,12 @@ participation controller or final reply style in the same experiment.
 
 ### Phase 10 gate
 
-- [ ] Disabled mode retains local-then-semantic ordering.
-- [ ] Enabled mode starts semantic work while local OCR is still blocked.
-- [ ] Local prompt inclusion and semantic exactly-once behavior remain unchanged.
-- [ ] Cancellation cleans all pre-local semantic tasks without inflight leaks.
-- [ ] Content-safe overlap metrics/admin, no-OneBot smoke, regression, deployment,
-      health, and rollback checks pass.
+- [x] Disabled mode retains local-then-semantic ordering.
+- [x] Enabled mode starts semantic work while local OCR is still blocked.
+- [x] Local prompt inclusion and semantic exactly-once behavior remain unchanged.
+- [x] Cancellation cleans all pre-local semantic tasks without inflight leaks.
+- [x] Content-safe overlap metrics/admin, fake and real-provider invented
+      no-OneBot smokes, regression, deployment, health, and rollback checks pass.
 
 ### Architecture gates for later phases
 
