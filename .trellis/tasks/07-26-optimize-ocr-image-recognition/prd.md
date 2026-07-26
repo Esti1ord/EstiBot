@@ -153,6 +153,17 @@ participation controller or final reply style in the same experiment.
 - A failure terminates this payload-size branch. A pass authorizes only a
   separate semantic-only runtime phase; production remains unchanged here.
 
+### Phase 9: progressive local OCR for background context
+
+- Add a default-off `OCR_LOCAL_CONTEXT_ENABLED` treatment that runs local OCR
+  only on the first ordered background image.
+- Publish a usable, non-stale local result to recent context before the unchanged
+  semantic task completes, then replace local-only context with the later
+  semantic result without appending duplicate OCR blocks.
+- Layer a background-only local admission cap over the existing total local cap.
+- Preserve semantic dispatch count, payload, provider/model/fallback, direct
+  prompt behavior, participation, reply language, and sends.
+
 ### Later phases
 
 - After the Phase-5 live gate, decide whether eligible requests may actually skip
@@ -257,6 +268,18 @@ participation controller or final reply style in the same experiment.
       on D0 call success plus D1 per-fixture visual non-inferiority.
 - [x] Production D0 remains unchanged; the payload-size branch is terminated.
 
+### Phase 9 gate
+
+- [ ] Disabled mode makes zero background local calls and preserves E0 behavior.
+- [ ] Enabled mode updates eligible recent context before semantic completion.
+- [ ] Semantic dispatch remains exactly once per image; only the first background
+      image enters local OCR.
+- [ ] Local empty/error/stale/callback failures preserve semantic completion.
+- [ ] Semantic replacement is base-derived, duplicate-free, TTL-bound, and does
+      not rewrite exact-equal context.
+- [ ] Background local admission, privacy-safe stats/metrics/admin, no-OneBot
+      smoke, deployment health, and rollback checks pass.
+
 ### Architecture gates for later phases
 
 - [x] Anonymous metrics expose fetch, preprocess, queue, local OCR, provider,
@@ -350,6 +373,13 @@ independent metrics, tests, rollback, and an explicit gate.
   payloads, shared local-OCR input, provider/prompt/deadline/dispatch/cache,
   context, participation, language, or send behavior.
 
+## Out of Scope for Phase 9
+
+- Semantic suppression, payload compression, provider/model/prompt/fallback/cache
+  changes, direct prompt timing, local OCR beyond the first background image,
+  participation, reply language, visible send changes, persistence of OCR text,
+  file-ID expansion, tiling, or a local vision-language model.
+
 ## Out of Scope for Phase 4
 
 - Suppressing semantic VLM calls based on local OCR output.
@@ -421,6 +451,9 @@ independent metrics, tests, rollback, and an explicit gate.
 - [`research/phase-08-disjoint-semantic-payload-confirmation.md`](research/phase-08-disjoint-semantic-payload-confirmation.md)
   preregisters the one disjoint D0/D1 Chinese/text/layout confirmation,
   control-relative non-inferiority gate, stop rule, privacy, and rollback.
+- [`research/phase-09-progressive-context-local-ocr.md`](research/phase-09-progressive-context-local-ocr.md)
+  freezes the first-image background local signal, early/final replacement order,
+  independent admission, privacy boundary, rollback, and deployment gate.
 
 ## Technical Notes
 
