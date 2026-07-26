@@ -206,6 +206,18 @@ participation controller or final reply style in the same experiment.
   visible behavior unchanged.
 - Use a separate aggregate/stat/admin/metric surface from the direct Phase-5 Shadow.
 
+### Phase 14: semantic OCR model-only ablation
+
+- Compare the effective primary image model M0 with the configured secondary
+  image model M1 while endpoint, credential route, provider adapter, deadline,
+  result cap, token derivation, prompt, 8 MP / 4 MiB payload, fixtures, schedule,
+  scoring, fallback absence, context, participation, language and sends stay fixed.
+- Require a zero-request control preflight proving the route differs only by model.
+- Use six new deterministic invented fixtures, two alternating repeats, exact and
+  visual non-inferiority, zero forbidden claims, complete late sentinels, and at
+  least 20% paired median provider latency reduction.
+- Keep production unchanged; a pass may authorize only a separate rollout phase.
+
 ### Later phases
 
 - After the Phase-5 live gate, decide whether eligible requests may actually skip
@@ -367,6 +379,18 @@ participation controller or final reply style in the same experiment.
 - [x] Actual semantic suppression remains blocked behind 100 eligible observations,
       seven days, Wilson lower bound and a separate phase.
 
+### Phase 14 gate
+
+- [ ] M0/M1 live preflight proves both routes ready and every transport, credential,
+      deadline, result-cap, token, prompt and payload control equal except model.
+- [ ] Six Phase-7/8/11/12-disjoint fixtures and the 24-call alternating schedule
+      are deterministic and default execution makes zero external calls.
+- [ ] Aggregate/per-fixture text and visual non-inferiority, zero forbidden claims,
+      late sentinels, call success and latency gates are conjunctive and content-safe.
+- [ ] The one live run executes from committed source, preserves service health,
+      and records either selected M1 or selected none without production mutation.
+- [ ] A pass authorizes only a separate rollout; a failure closes this candidate.
+
 ### Architecture gates for later phases
 
 - [x] Anonymous metrics expose fetch, preprocess, queue, local OCR, provider,
@@ -433,6 +457,13 @@ independent metrics, tests, rollback, and an explicit gate.
   rollback controls.
 - Each phase must be independently revertible and must not combine
   participation-decision changes with image-language changes.
+
+## Out of Scope for Phase 14
+
+- Production model/config/cache changes, actual semantic suppression, retries,
+  fallback sequencing, endpoint/credential/deadline/result-cap/token/payload/prompt
+  changes, local OCR, context behavior, participation, language, sends, private
+  images, gate edits after live execution, or rerunning a failed candidate.
 
 ## Out of Scope for Phase 5
 
@@ -571,6 +602,9 @@ independent metrics, tests, rollback, and an explicit gate.
   freezes the separate first-background-image no-effect redundancy Shadow, strict
   local sufficiency policy, unchanged semantic control, privacy boundary, later
   actual-skip gate and rollback.
+- [`research/phase-14-semantic-model-route-ablation.md`](research/phase-14-semantic-model-route-ablation.md)
+  freezes the same-transport M0/M1 model-only benchmark, disjoint invented fixture
+  bank, zero-request preflight, quality/latency gate, privacy and one-shot stop rule.
 
 ## Technical Notes
 
