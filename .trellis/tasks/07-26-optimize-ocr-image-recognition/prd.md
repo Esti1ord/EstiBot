@@ -277,6 +277,21 @@ participation controller or final reply style in the same experiment.
 - A pass may authorize only a separately frozen default-off actual grace phase;
   this phase cannot change reply timing or sends.
 
+### Phase 19: local OCR angle-classifier confirmation
+
+- Compare the exact production local OCR control with only
+  `use_angle_cls=true` on a disjoint invented six-family, 36-call confirmation.
+- Keep RapidOCR/ONNX versions, detector side, confidence/line/result limits,
+  fixture bytes, warmup, schedule and scoring fixed.
+- Require perfect treatment recall, no upright/mild-tilt regression, strict
+  orthogonal-rotation improvement, at least 0.20 full-recall gain, median/P90/max
+  latency within 250/400/1200 ms and median overhead at most 100 ms.
+- Run the committed confirmation once. Failure selects none; success authorizes
+  only the existing private `OCR_LOCAL_USE_ANGLE_CLS=true` configuration change.
+- Rollout must preserve semantic/provider/prompt/payload/deadline, direct wait,
+  scheduler, context, participation, language and sends, with false as immediate
+  rollback.
+
 ### Later phases
 
 - After the Phase-5 live gate, decide whether eligible requests may actually skip
@@ -737,6 +752,9 @@ independent metrics, tests, rollback, and an explicit gate.
   freezes a no-effect six-second direct visual semantic-grace projection over
   the existing direct Shadow, with cross-restart evidence and a later actual-wait
   gate.
+- [`research/phase-19-local-angle-classifier-confirmation.md`](research/phase-19-local-angle-classifier-confirmation.md)
+  freezes a disjoint local RapidOCR angle-classifier confirmation, latency/recall
+  gates, single-config rollout and false rollback.
 
 ## Technical Notes
 
