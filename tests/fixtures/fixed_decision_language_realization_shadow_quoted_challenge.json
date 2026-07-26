@@ -1,0 +1,27 @@
+{
+  "schema": "fixed-decision-language-realization-shadow-quoted-challenge-v1",
+  "evidence_kind": "invented_preimplementation_mechanics_only",
+  "real_chat": false,
+  "human_preference_evidence": false,
+  "runtime_send_authorized": false,
+  "cases": [
+    {
+      "case_id": "lr04_g05_s3_quoted_clarify",
+      "group": "lr04_g05",
+      "session": "lr04_g05_s3",
+      "social_role": "unclear",
+      "reconciliation_outcome": "unchanged",
+      "eligible": true,
+      "expected_skip_reason": null,
+      "current": {"speaker": "P4", "text": "你说的是这个吗？"},
+      "recent": [
+        {"speaker": "P1", "text": "我刚才提到的是旧版本"},
+        {"speaker": "P2", "text": "新版本也有一个同名选项"}
+      ],
+      "reply_brief": {"mode": "clarify", "addressee": "quoted_sender", "topic": "同名选项", "stance": "tentative", "detail": "one_sentence", "social_risk": "low", "fact_mode": "local_context", "continuity": "continuation", "confidence": "medium"},
+      "fact_contract": {"external_search": "forbidden", "new_urls": false, "new_numbers": false, "required_meaning": "向被引用者确认所指版本"},
+      "scripted_outputs": {"control_social_v2": "你指旧版本那个，还是新版本的同名选项？", "treatment_fixed_decision_l11_v1": "你指旧版那个还是新版同名的？"},
+      "expected_pair": "both_pass"
+    }
+  ]
+}
