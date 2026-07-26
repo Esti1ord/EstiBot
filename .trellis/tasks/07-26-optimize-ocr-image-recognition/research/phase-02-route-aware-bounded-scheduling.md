@@ -272,7 +272,12 @@ a real deadline expiry. At about 3.2 seconds, the cloud VLM still exceeds the
 
 ## Commit / Rollback Point
 
-Pending implementation commit.
+Implementation commit:
+`adc4740c3c778b5bf982c4158a4f91679416afe7`
+(`feat: add route-aware bounded OCR scheduling`).
+
+The exact rollback point is the parent of that commit; revert the implementation
+commit to remove Phase 2 while retaining the Phase 1 provider deadline repair.
 
 ## Next-Phase Gate
 
