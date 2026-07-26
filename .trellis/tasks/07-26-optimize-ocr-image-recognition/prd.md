@@ -270,14 +270,15 @@ participation controller or final reply style in the same experiment.
 
 ### Phase 9 gate
 
-- [ ] Disabled mode makes zero background local calls and preserves E0 behavior.
-- [ ] Enabled mode updates eligible recent context before semantic completion.
-- [ ] Semantic dispatch remains exactly once per image; only the first background
+- [x] Disabled/inactive/no-consumer mode makes zero background local calls and
+      preserves E0 behavior.
+- [x] Enabled mode updates eligible recent context before semantic completion.
+- [x] Semantic dispatch remains exactly once per image; only the first background
       image enters local OCR.
-- [ ] Local empty/error/stale/callback failures preserve semantic completion.
-- [ ] Semantic replacement is base-derived, duplicate-free, TTL-bound, and does
+- [x] Local empty/error/stale/callback failures preserve semantic completion.
+- [x] Semantic replacement is base-derived, duplicate-free, TTL-bound, and does
       not rewrite exact-equal context.
-- [ ] Background local admission, privacy-safe stats/metrics/admin, no-OneBot
+- [x] Background local admission, privacy-safe stats/metrics/admin, no-OneBot
       smoke, deployment health, and rollback checks pass.
 
 ### Architecture gates for later phases

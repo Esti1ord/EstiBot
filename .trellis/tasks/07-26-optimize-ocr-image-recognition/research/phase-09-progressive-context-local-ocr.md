@@ -133,9 +133,145 @@ health, and fixed aggregate inspection.
   context and only configured OCR context groups.
 - This phase does not reduce semantic provider cost.
 
-## Stop Rule and Next Gate
+## Implementation
 
-If the implementation duplicates provider calls, appends local and semantic text,
-leaks content, changes direct/send behavior, or cannot keep background admission
-bounded, do not deploy E1. After a passing checkpoint, the next phase must use a
-different single variable and may not reopen semantic payload compression.
+Implementation checkpoint:
+
+`e276acd793f05e76ce8c096421d74a8151a00001`.
+
+The checkpoint adds:
+
+- `OCR_LOCAL_CONTEXT_ENABLED` and
+  `OCR_LOCAL_MAX_CONTEXT_TASKS`;
+- one background-only local semaphore layered on the total local semaphore;
+- `ocr_local_context_active()` as the sole configured-versus-active owner;
+- a first-image wrapper that fetches/prepares once, schedules semantic once,
+  runs bounded local OCR, calls one transient early-context consumer, then awaits
+  the semantic task;
+- base-derived exact deduplication before mutation/persistence;
+- fixed content-free runtime stats, Prometheus aggregates, and admin capacity/
+  effective-state fields;
+- focused tests for ordering, first-image scope, no-consumer zero work,
+  local/callback fail-open, stale drop, semantic replacement, exact deduplication,
+  privacy, and capacity.
+
+No production prompt, provider, payload, fallback, direct wait, participation,
+reply language, send, semantic-skip decision, or cache identity changed.
+
+## Verification Results
+
+- final focused scheduler/runtime/privacy/admin suite: `168 passed`;
+- adjacent OCR/media/config/observability suite: `235 passed`;
+- full repository suite: `2,939 passed, 1 skipped, 19 failed` in 427.19 seconds;
+- all 19 failures are the retained unrelated language-mechanics locked-state/
+  missing-record failures, one loose-Git-object dependency, and the existing
+  runtime-independence subprocess assertion;
+- compilation and `git diff --check` passed;
+- service restart completed with `NRestarts=0`, healthy `/health`, and running
+  admin state.
+
+The nine additional passing tests relative to the Phase-8 full-suite baseline
+account for the increase from 2,930 to 2,939 passes.
+
+## Controlled No-OneBot Smoke
+
+Three attempts are retained rather than collapsed into the final pass:
+
+1. The first invented group was present only in the OCR context set, not the
+   ordinary allowed-group set. Runtime correctly rejected the worker before
+   provider dispatch. This is positive authorization-boundary evidence.
+2. The second attempt satisfied authorization and proved early update, one
+   provider call, final replacement, one context block, and zero send/OneBot, but
+   the harness had not disabled ordinary context persistence. It recorded three
+   cache-hook calls and was rejected as a valid zero-persistence smoke.
+3. The final attempt explicitly disabled unrelated context persistence and passed:
+   authorization gate true, early local update true, provider calls one, final
+   semantic replacement true, context blocks one, and OneBot/send/persistence
+   calls all zero.
+
+No image, local text, semantic output, prompt, provider identity, endpoint,
+credential, URL, or private identifier is retained in this record.
+
+## Deployment
+
+The gitignored production configuration now explicitly sets:
+
+- Phase-9 background local context enabled;
+- background local cap one.
+
+The existing context route, context-group authorization, local OCR, and context
+inclusion prerequisites were already active. Running admin state reports the
+Phase-9 configured and effective-active booleans true and background cap one.
+The service remained healthy after restart.
+
+Immediate operational rollback is to set the Phase-9 enable flag false and
+restart. Source rollback reverts
+`e276acd793f05e76ce8c096421d74a8151a00001`; the preimplementation freeze
+`b6b787c` and all retained Phase-7/8 negative evidence remain.
+
+## Bug Analysis: Composed OCR Configuration and Smoke Preconditions
+
+### 1. Root Cause Category
+
+- **Category C — Change propagation failure:** the first audit script read only
+  explicit `.env` assignments and did not apply runtime defaults.
+- **Category E — Implicit assumption:** the smoke initially assumed the OCR
+  context allowlist alone authorized a group and assumed context persistence was
+  off because OCR text persistence was off.
+- **Specific cause:** configured values, effective runtime state, authorization
+  prerequisites, and unrelated persistence controls crossed env/runtime/admin/
+  smoke layers without one explicit verification step.
+
+### 2. Why Earlier Attempts Failed
+
+1. **Partial authorization model:** the first smoke omitted the ordinary allowed
+   group prerequisite, so the safety gate correctly stopped execution.
+2. **Incomplete isolation scope:** the second smoke disabled OCR text persistence
+   but not the ordinary context cache hook, so it could not prove zero
+   persistence.
+3. **Default propagation error:** the config audit interpreted an absent
+   `OCR_INCLUDE_IN_CONTEXT` key as false even though runtime defaults it to true.
+   The exact-write assertion prevented a mistaken production edit.
+
+### 3. Prevention Mechanisms
+
+| Priority | Mechanism | Specific action | Status |
+|---|---|---|---|
+| P0 | Architecture | One `ocr_local_context_active()` owner combines all runtime prerequisites | Done |
+| P0 | Runtime visibility | Admin exposes configured and effective-active booleans plus bounded capacity | Done |
+| P0 | Test coverage | Zero work without a consumer; authorization, stale, fail-open, dedup and privacy cases | Done |
+| P1 | Deployment verification | Query the running admin state instead of inferring state from partial env parsing | Done |
+| P1 | Smoke isolation | Explicit authorization plus zero send/OneBot/persistence controls | Done |
+| P1 | Documentation | Backend spec and cross-layer guide record composed-default/effective-state rules | Done |
+
+### 4. Systematic Expansion
+
+- Similar risk exists for every feature composed from a primary flag, route mode,
+  allowlist, persistence mode, and dependency readiness.
+- Admin should continue to distinguish configured from active rather than expose
+  only raw environment flags.
+- Controlled smokes must list all authorization and side-effect prerequisites;
+  a safe precondition rejection is evidence, not a reason to weaken the gate.
+
+### 5. Knowledge Capture
+
+- Backend error-handling, directory, logging, README, example config, and
+  cross-layer checklist were updated in the implementation checkpoint.
+- No `src/templates/markdown/spec/` mirror exists in this repository, so no
+  template sync target was available.
+
+## Result, Limitations, and Next Gate
+
+The mechanics gate passes and E1 is deployed. The phase proves that a background
+local signal can enter context before semantic completion without duplicate
+provider calls, duplicate context blocks, sends, or persistent smoke output.
+
+It does not yet prove a live-population latency or usefulness improvement:
+post-deployment real-group aggregate coverage is still initially empty, local OCR
+remains visible-text-only, and a running background inference can occupy the
+single shared engine briefly. Semantic cost is unchanged.
+
+This is a larger OCR checkpoint. Pause new variable introduction for review.
+Any next phase must use a standalone record, preserve this rollback point, and
+must not reopen semantic payload compression or mix semantic suppression with
+another variable.
