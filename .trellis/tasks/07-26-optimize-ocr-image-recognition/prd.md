@@ -292,6 +292,23 @@ participation controller or final reply style in the same experiment.
   scheduler, context, participation, language and sends, with false as immediate
   rollback.
 
+### Phase 20: direct local fast-path inclusion Shadow gate
+
+- Keep the exact 1200 ms direct prompt wait and every production result unchanged
+  while projecting the same already-running local/cache task through one fixed
+  1600 ms total treatment window.
+- Add a default-off, content-free candidate/prompt-outcome/late-completion
+  lifecycle only for real direct intents that reach the existing OCR wait.
+- Pair lifecycle counts anonymously across process restarts and evaluate only
+  sanitized runtime-stat JSONL through the shared safe snapshot owner.
+- Distinguish an adequate 1200 ms control from a treatment worth testing: require
+  30 samples, seven days, projected capture at least 0.80, at least 0.15 absolute
+  gain, five treatment-only captures, Wilson lower bound 0.65, bounded additional
+  wait and zero privacy/error/pairing failure.
+- A pass may authorize only a separately frozen default-off actual 1600 ms wait
+  phase; this Shadow cannot change prompt timing, OCR/provider dispatch, context,
+  participation, language or sends.
+
 ### Later phases
 
 - After the Phase-5 live gate, decide whether eligible requests may actually skip
@@ -517,6 +534,19 @@ participation controller or final reply style in the same experiment.
 - [x] The existing private boolean alone rolled out; service health, safe admin,
       invented local-only smoke and false-to-true rollback drill passed while
       tracked defaults and semantic/runtime behavior remained unchanged.
+
+### Phase 20 gate
+
+- [ ] Shadow is inert unless its own flag, local OCR, direct prompt inclusion and
+      exact 1200 ms control are all active.
+- [ ] Candidate, prompt outcome and late completion observe the unchanged task
+      without adding waits, tasks, fetches, OCR/provider calls or result mutation.
+- [ ] Cross-restart evaluation enforces sample, span, C0 adequacy, C1 capture/gain,
+      treatment-only, Wilson, latency, malformed/error and anonymous pairing gates.
+- [ ] Runtime stat, evaluator output, admin and metrics remain content- and
+      identifier-free under hostile values and observer failures.
+- [ ] Focused/adjacent checks, controlled no-send smoke, deployment health,
+      rollback and initial live evaluation pass while the actual wait stays 1200 ms.
 
 ### Architecture gates for later phases
 
@@ -770,6 +800,9 @@ independent metrics, tests, rollback, and an explicit gate.
 - [`research/phase-19-local-angle-classifier-confirmation.md`](research/phase-19-local-angle-classifier-confirmation.md)
   freezes a disjoint local RapidOCR angle-classifier confirmation, latency/recall
   gates, single-config rollout and false rollback.
+- [`research/phase-20-direct-local-inclusion-shadow-gate.md`](research/phase-20-direct-local-inclusion-shadow-gate.md)
+  freezes an unchanged-wait direct local/cache inclusion lifecycle, fixed 400 ms
+  projection, cross-restart evaluator, privacy boundary and later visible gate.
 
 ## Technical Notes
 

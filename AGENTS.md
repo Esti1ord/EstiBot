@@ -30,9 +30,9 @@ Managed by Trellis. Edits outside this block are preserved; edits inside may be 
 Phase 13 background semantic redundancy Shadow、Phase 14 semantic model-only
 ablation、Phase 15 semantic prompt-only reliability ablation、Phase 16 paired
 background confidence-expansion Shadow、Phase 17 cross-restart live-gate
-auditability、Phase 18 direct visual semantic-grace Shadow gate 和 Phase 19
-local OCR angle-classifier confirmation，与改进 OCR/识图的目标没有较大偏差，
-原因是：
+auditability、Phase 18 direct visual semantic-grace Shadow gate、Phase 19
+local OCR angle-classifier confirmation 和 Phase 20 direct local fast-path
+inclusion Shadow gate，与改进 OCR/识图的目标没有较大偏差，原因是：
 
 - 生产证据已将主要剩余延迟定位到 semantic provider，而非 fetch、preprocess、
   queue 或 local OCR；
@@ -60,6 +60,10 @@ local OCR angle-classifier confirmation，与改进 OCR/识图的目标没有较
 - Phase 19 只比较 local RapidOCR 的 `use_angle_cls=false/true`，用与探索探针不重叠
   的 invented 方向夹具确认旋转文字召回和 1.2 秒预算内延迟；只有一次性确认门禁通过
   才修改现有私有布尔配置，provider、semantic 调用、提示词、上下文和发送保持不变；
+- Phase 20 只在真实 direct OCR wait 上配对观察现有 1200 ms control，并投影同一已运行
+  local/cache 任务若总等待 1600 ms 的捕获差异；本阶段不延迟回复、不新增任务、下载、
+  OCR/provider 调用或重试，只有样本、跨度、Wilson、增益、额外等待、错误和匿名配对
+  门禁通过后才允许规划独立可见实验；
 - 上述实现、测试、规范、受控 smoke/live、健康检查、研究记录和可回滚提交，均用于
   定位或改善 OCR/识图的延迟、召回、可靠性与安全降级，不修改群聊参与决策或语言
   实现，因此当前工作不构成对 OCR/识图 active goal 的较大偏离。
