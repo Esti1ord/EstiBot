@@ -920,6 +920,118 @@ OCR_MAX_BYTES_PER_IMAGE = _ocr_env_int(
 )
 ```
 
+### Scenario: Invented-only semantic provider payload size ablation
+
+#### 1. Scope / Trigger
+
+- Trigger: benchmarking or changing the pixels/encoded bytes sent from bounded
+  preprocessing to the semantic vision provider.
+- Why: local OCR and semantic understanding have different resolution needs;
+  lowering their shared image would confound fast text quality with provider
+  latency, while payload reduction alone is not evidence of semantic safety.
+
+#### 2. Signatures
+
+```python
+CONDITION_ORDER = ("C0", "C1", "C2")
+
+def offline_result() -> dict[str, object]: ...
+def run_benchmark(
+    provider: VisionProvider,
+    *,
+    invoker: BenchmarkInvoker | None = None,
+) -> dict[str, object]: ...
+def run_live() -> dict[str, object]: ...
+def main(argv: list[str] | None = None) -> int: ...
+```
+
+C0 is 8 MP / 4 MiB, C1 is 4 MP / 2 MiB, and C2 is 2 MP / 1 MiB.
+Every derivative delegates decode, resize, and encode behavior to
+`image_preprocess.prepare_image()` with the frozen condition config.
+
+#### 3. Contracts
+
+- Default CLI execution is offline, deterministic, and performs zero network,
+  provider, OneBot, QQ, send, runtime mutation, or persistence operations.
+- `--live` is the only network-capable shape. It requires the canonical ready
+  primary image route, uses its 30-second total deadline, makes exactly 18 calls
+  over three invented fixtures/two repeats/three conditions, and has no fallback.
+- Repeat order is C0/C1/C2 then C2/C1/C0 for every fixture. Fixture and condition
+  definitions are frozen before the live open.
+- Provider text is bounded to 4,000 characters for scoring, never enters result
+  objects or output, and is discarded after exact-token/visual/forbidden scoring.
+- Output may contain condition names, counts, fixed error classes, latency,
+  invented payload bytes/pixels, recall ratios, gate booleans, and zero-side-effect
+  claims only. It must not contain prompt, fixture text, provider response,
+  endpoint/model/provider identity, credential name/value, image bytes/hash,
+  PID, timestamp, or private identifier.
+- A live gate failure exits one and selects `none`. Payload/latency improvement
+  cannot override any frozen quality failure, including when C1 matches C0.
+- This benchmark has no return path into runtime payload selection, cache identity,
+  provider dispatch, prompt/context, participation, language, or send.
+
+#### 4. Validation & Error Matrix
+
+| Condition | Required result |
+|---|---|
+| Default invocation | `offline_ready`, provider/network/OneBot/QQ counts all zero |
+| Invalid/unready live route | Fixed `benchmark_error:live_unavailable`, exit two |
+| Fixture/normalization unavailable | Fixed `benchmark_error:preprocess_error`, exit two |
+| Unexpected exception contains private content | Fixed `benchmark_error:unknown` without exception text, exit two |
+| Valid live run with every gate true | `benchmark_passed` and selected C2 then C1 priority, exit zero |
+| Valid live run with any treatment gate false | `benchmark_gate_failed`, selected `none`, exit one |
+| C1 reduces size/latency but misses frozen visual gate | Retain negative result; production remains unchanged |
+
+#### 5. Good / Base / Bad Cases
+
+- Good: run the default offline CLI in tests and assert exact zero-call fields.
+- Good: alternate treatment order and require fixed text/visual/forbidden gates
+  before interpreting latency.
+- Base: C1 equals C0 quality but both miss an absolute preregistered gate; record
+  the result as failed rather than silently changing to post-hoc non-inferiority.
+- Bad: lower `OCR_PREPROCESS_MAX_OUTPUT_PIXELS` globally, which also degrades the
+  local OCR fast signal.
+- Bad: print raw model text to diagnose a failed quality group.
+- Bad: approve C1 because payload fell by 50% while a quality gate is false.
+
+#### 6. Tests Required
+
+- `tests/test_ocr_payload_benchmark.py` must cover deterministic invented bytes,
+  every condition bound, fixed alternating schedule, content-hidden scoring,
+  offline zero-call output, treatment selection mechanics, gate-failure exit, and
+  unknown-exception redaction.
+- Affected verification includes image preprocessing, vision provider, canonical
+  model routing/config, model deadline, compilation, and `git diff --check`.
+- Live execution command:
+
+```bash
+source scripts/load_env.sh .env
+./venv/bin/python -m qq_hermes_bridge.ocr_payload_benchmark --live
+```
+
+#### 7. Wrong vs Correct
+
+Wrong:
+
+```python
+if payload_reduction >= 0.50:
+    return "C1"
+```
+
+Correct:
+
+```python
+passed = (
+    all_calls_succeeded
+    and token_recall == 1.0
+    and visual_recall == 1.0
+    and forbidden_hits == 0
+    and payload_reduction >= 0.50
+    and paired_latency_reduction >= 0.10
+)
+selected = condition if passed else "none"
+```
+
 ### Scenario: Progressive local OCR fast signal with semantic continuation
 
 #### 1. Scope / Trigger
