@@ -516,3 +516,88 @@ def test_metrics_normalize_unapproved_ocr_scheduler_labels():
     assert 'status="unknown"' in rendered
     assert "private-stage" not in rendered
     assert "private-route" not in rendered
+
+
+def test_metrics_expose_bounded_ocr_preprocess_and_content_cache_aggregates():
+    metrics.observe_runtime_stat(
+        "ocr_preprocess_result",
+        {
+            "route": "direct",
+            "status": "ok",
+            "error_type": "none",
+            "duration_ms": 125,
+            "source_bytes_bucket": "1-4m",
+            "output_bytes_bucket": "256k-1m",
+            "source_pixels_bucket": "8-24mp",
+            "output_pixels_bucket": "4-8mp",
+            "dimension_bucket": "4-8k",
+            "frame_count_bucket": "2-4",
+            "media_kind": "png",
+            "animated": True,
+            "resized": True,
+            "reencoded": True,
+            "content_sha256": "PRIVATE_HASH",
+            "ocr_text": "PRIVATE OCR",
+        },
+    )
+    metrics.observe_runtime_stat(
+        "ocr_cache_event",
+        {
+            "cache_level": "source_content",
+            "route": "background",
+            "status": "hit",
+            "cache_size": 12,
+            "duration_ms": 2,
+            "hash": "PRIVATE_HASH",
+            "url": "https://private.example/image",
+        },
+    )
+    metrics.observe_runtime_stat(
+        "ocr_scheduler_wait",
+        {
+            "stage": "preprocess",
+            "route": "direct",
+            "status": "admitted",
+            "queue_wait_ms": 3,
+        },
+    )
+
+    rendered = metrics.generate_latest()
+
+    assert 'qq_hermes_ocr_preprocess_events_total{error_type="none",route="direct",status="ok"} 1' in rendered
+    assert 'qq_hermes_ocr_preprocess_duration_seconds_count{route="direct",status="ok"} 1' in rendered
+    assert 'qq_hermes_ocr_cache_events_total{route="background",status="hit",type="source_content"} 1' in rendered
+    assert 'qq_hermes_ocr_cache_entries{type="source_content"} 12' in rendered
+    assert 'qq_hermes_ocr_scheduler_events_total{route="direct",stage="preprocess",status="admitted"} 1' in rendered
+    assert "PRIVATE_HASH" not in rendered
+    assert "PRIVATE OCR" not in rendered
+    assert "private.example" not in rendered
+
+
+def test_metrics_normalize_unapproved_ocr_preprocess_and_cache_values():
+    metrics.observe_runtime_stat(
+        "ocr_preprocess_result",
+        {
+            "route": "private-route",
+            "status": "private-status",
+            "error_type": "private-error",
+            "source_bytes_bucket": "private-bucket",
+            "media_kind": "private-kind",
+        },
+    )
+    metrics.observe_runtime_stat(
+        "ocr_cache_event",
+        {
+            "cache_level": "private-level",
+            "route": "private-route",
+            "status": "private-status",
+        },
+    )
+
+    rendered = metrics.generate_latest()
+
+    assert 'qq_hermes_ocr_preprocess_events_total{error_type="unknown",route="unknown",status="unknown"} 1' in rendered
+    assert 'qq_hermes_ocr_cache_events_total{route="unknown",status="unknown",type="unknown"} 1' in rendered
+    assert "private-route" not in rendered
+    assert "private-level" not in rendered
+    assert "private-kind" not in rendered

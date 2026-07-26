@@ -3,3 +3,4 @@
 {"file":".trellis/tasks/07-26-optimize-ocr-image-recognition/research/phase-00-baseline-and-architecture.md","reason":"Measured latency baseline, selected architecture, and experimental gates."}
 {"file":".trellis/tasks/07-26-optimize-ocr-image-recognition/research/phase-01-bounded-provider-deadline.md","reason":"Phase 1 variable, implementation decisions, validation, and rollback."}
 {"file":".trellis/tasks/07-26-optimize-ocr-image-recognition/research/phase-02-route-aware-bounded-scheduling.md","reason":"Phase 2 scheduling variable, privacy boundaries, concurrency gates, and rollback."}
+{"file":".trellis/tasks/07-26-optimize-ocr-image-recognition/research/phase-03-bounded-image-normalization-content-cache.md","reason":"Phase 3 normalization/content-cache variable, design, privacy boundaries, and rollback."}

@@ -751,6 +751,134 @@ fetch = await scheduler.run_fetch(route, scheduled_at, fetch_operation)
 provider = await scheduler.run_provider(route, scheduled_at, provider_operation)
 ```
 
+### Scenario: Bounded OCR image normalization and content reuse
+
+#### 1. Scope / Trigger
+
+- Trigger: changing downloaded-image decoding, orientation/animation handling,
+  provider upload bytes, preprocessing capacity, OCR result cache identity, or
+  content-level inflight joining.
+- Why: downloaded byte limits do not bound decoded pixels, transient media
+  references do not identify duplicate content, and unconditional re-encoding
+  can inflate ordinary screenshots and direct-route latency.
+
+#### 2. Signatures
+
+```python
+@dataclass(frozen=True)
+class ImagePreprocessConfig:
+    max_input_pixels: int
+    max_output_pixels: int
+    max_dimension: int
+    max_output_bytes: int
+    jpeg_quality: int
+
+def prepare_image(
+    fetched: MediaFetchResult,
+    config: ImagePreprocessConfig | None = None,
+) -> PreparedImage: ...
+
+class OCRScheduler:
+    async def run_preprocess(route, enqueued_at, operation) -> OCRStageResult: ...
+
+def ocr_recognition_policy_key(provider: VisionProvider) -> str: ...
+```
+
+Environment keys are `OCR_MAX_CONCURRENT_PREPROCESSES`,
+`OCR_DIRECT_RESERVED_PREPROCESS_SLOTS`, `OCR_PREPROCESS_ENABLED`,
+`OCR_PREPROCESS_MAX_INPUT_PIXELS`, `OCR_PREPROCESS_MAX_OUTPUT_PIXELS`,
+`OCR_PREPROCESS_MAX_DIMENSION`, `OCR_PREPROCESS_MAX_BYTES`,
+`OCR_PREPROCESS_JPEG_QUALITY`, `OCR_CONTENT_CACHE_ENABLED`,
+`OCR_CONTENT_CACHE_TTL_SECONDS`, and `OCR_CONTENT_CACHE_MAX_ENTRIES`.
+
+#### 3. Contracts
+
+- Safe static JPEG/PNG/WebP/GIF input passes through byte-identically only when
+  detected and claimed types match, EXIF orientation is normal, it is not
+  animated, and every pixel/dimension/byte bound is satisfied.
+- Other accepted images deliberately select frame zero, apply EXIF orientation,
+  composite transparency on white, resize within output pixel/dimension limits,
+  and encode to bounded PNG or JPEG. More than the input-pixel limit is rejected
+  before full decode/provider dispatch.
+- Preprocessing has independent total/background capacity. Direct acquires total
+  capacity; background acquires background then total capacity and shares the
+  existing context queue deadline.
+- Reference cache identity and source/normalized content cache identity bind the
+  complete recognition policy: primary/fallback route identity, prompt, result
+  bound, preprocessing enabled state, normalization version, and normalization
+  limits. Credential values never enter the identity.
+- Source-content cache is checked before decode; normalized-content cache and
+  lane-aware single-flight are checked after preprocessing. Background may join
+  direct; direct never joins background.
+- Only successful recognition is cached. Raw/normalized bytes and hashes remain
+  process-local and never enter logs, runtime stats, Prometheus, admin, research,
+  filesystem storage, or exception text.
+- Operational rollback sets both `OCR_PREPROCESS_ENABLED=false` and
+  `OCR_CONTENT_CACHE_ENABLED=false`; provider deadline and route scheduling
+  remain active.
+
+#### 4. Validation & Error Matrix
+
+| Condition | Required result |
+|---|---|
+| Empty input | Fixed `empty_image`; zero provider dispatch |
+| Pillow unavailable | Fixed `preprocess_unavailable`; zero provider dispatch |
+| Unsupported/corrupt image | Fixed `unsupported_image|decode_error`; no exception text |
+| Decoded pixels exceed bound or Pillow bomb guard fires | Fixed `input_pixels_exceeded`; zero provider dispatch |
+| Final encoding cannot meet byte bound | Fixed `output_bytes_exceeded`; never send source bytes as fallback |
+| Different references contain identical source bytes | Source-content hit skips preprocessing/provider |
+| Different encodings normalize identically | One normalized provider owner/result |
+| Direct arrives behind background owner | Create a direct owner; do not join background |
+| Prompt/model/fallback/preprocess policy changes | Reference and content cache miss |
+| Invalid/non-finite env limits | Clamp to documented defaults/hard bounds before runtime start |
+
+#### 5. Good / Base / Bad Cases
+
+- Good: a normal static PNG inside every bound reaches the provider unchanged.
+- Good: two refreshed CDN references with identical bytes reuse one successful
+  recognition without exposing the content digest.
+- Base: an animated GIF becomes one bounded static frame before provider upload.
+- Bad: decode every image before checking header dimensions.
+- Bad: always re-encode screenshots merely to create a canonical hash.
+- Bad: use a hash-only cache key that omits prompt/model/fallback/preprocess policy.
+- Bad: publish exact dimensions, hashes, references, or provider identities in
+  admin or metrics.
+
+#### 6. Tests Required
+
+- `tests/test_image_preprocess_module.py` covers byte-identical pass-through,
+  EXIF, frame zero, resizing, corrupt/bomb/error handling, Pillow absence, and
+  repr privacy.
+- `tests/test_ocr_scheduler_module.py` covers independent preprocessing
+  capacity and direct reservation.
+- `tests/test_bridge_ocr.py` covers source/normalized reuse, cross-reference
+  single-flight direction, policy invalidation, invalid env values, and zero
+  provider dispatch after preprocessing failure.
+- `tests/test_runtime_stats_module.py`, `tests/test_metrics_module.py`, and
+  `tests/test_admin_routes.py` assert fixed aggregate fields and absence of
+  content/hash/reference/provider data.
+
+#### 7. Wrong vs Correct
+
+Wrong:
+
+```python
+key = sha256(image_bytes).hexdigest()
+result = cache.get(key)
+normalized = Image.open(BytesIO(image_bytes)).convert("RGB")
+```
+
+Correct:
+
+```python
+policy_key = ocr_recognition_policy_key(provider)
+source_hit = cached_ocr_content_result(
+    ref, digest=source_digest, cache_level="source_content",
+    policy_key=policy_key, route=route,
+)
+prepared = await scheduler.run_preprocess(route, scheduled_at, normalize)
+```
+
 ## Search contract
 
 - Search policy runs before final generation and injects bounded, untrusted

@@ -1413,22 +1413,49 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     bridge = load_bridge_module()
     bridge.OCR_MAX_CONCURRENT_TASKS = 3
     bridge.OCR_MAX_CONCURRENT_FETCHES = 5
+    bridge.OCR_MAX_CONCURRENT_PREPROCESSES = 4
+    bridge.OCR_DIRECT_RESERVED_PREPROCESS_SLOTS = 1
     bridge.OCR_DIRECT_RESERVED_PROVIDER_SLOTS = 1
     bridge.OCR_CONTEXT_QUEUE_TIMEOUT_SECONDS = 7
     bridge.OCR_CONTEXT_RESULT_TTL_SECONDS = 50
     bridge.OCR_MAX_PENDING_DIRECT_TASKS = 11
     bridge.OCR_MAX_PENDING_CONTEXT_TASKS = 22
+    bridge.OCR_PREPROCESS_ENABLED = True
+    bridge.OCR_PREPROCESS_MAX_INPUT_PIXELS = 12_000_000
+    bridge.OCR_PREPROCESS_MAX_OUTPUT_PIXELS = 6_000_000
+    bridge.OCR_PREPROCESS_MAX_DIMENSION = 4096
+    bridge.OCR_PREPROCESS_MAX_BYTES = 2_097_152
+    bridge.OCR_PREPROCESS_JPEG_QUALITY = 84
+    bridge.OCR_CONTENT_CACHE_ENABLED = True
+    bridge.OCR_CONTENT_CACHE_TTL_SECONDS = 1800
+    bridge.OCR_CONTENT_CACHE_MAX_ENTRIES = 256
     bridge._ocr_scheduler_runtime = None
 
     status = bridge.build_admin_state(bridge.TARGET_GROUP_ID)["ocr"]["status"]
 
     assert status["provider_limit"] == 3
     assert status["fetch_limit"] == 5
+    assert status["preprocess_limit"] == 4
+    assert status["direct_reserved_preprocess_slots"] == 1
+    assert status["background_preprocess_limit"] == 3
     assert status["direct_reserved_provider_slots"] == 1
     assert status["background_provider_limit"] == 2
     assert status["context_queue_timeout_seconds"] == 7
     assert status["context_result_ttl_seconds"] == 50
     assert status["max_pending_direct_tasks"] == 11
     assert status["max_pending_context_tasks"] == 22
+    assert status["preprocess_enabled"] is True
+    assert status["preprocess_available"] is bridge.image_preprocess.pillow_available()
+    assert status["preprocess_max_input_pixels"] == 12_000_000
+    assert status["preprocess_max_output_pixels"] == 6_000_000
+    assert status["preprocess_max_dimension"] == 4096
+    assert status["preprocess_max_bytes"] == 2_097_152
+    assert status["preprocess_jpeg_quality"] == 84
+    assert status["content_cache_enabled"] is True
+    assert status["content_cache_ttl_seconds"] == 1800
+    assert status["content_cache_max_entries"] == 256
+    assert status["reference_cache_entries"] == status["cache_entries"]
+    assert status["reference_cache_max_entries"] == status["cache_max_entries"]
     assert "endpoint" not in repr(status)
+    assert "hash" not in repr(status)
     assert "provider" not in {key for key in status if key not in {"provider_limit", "background_provider_limit"}}

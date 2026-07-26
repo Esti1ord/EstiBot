@@ -80,10 +80,23 @@ participation controller or final reply style in the same experiment.
 - Emit content-safe aggregate scheduler observations for stage, route, status,
   pending count, and queue wait only.
 
+### Phase 3: bounded image normalization and content cache
+
+- Add a focused, optional Pillow preprocessing owner with bounded decoded pixels,
+  output pixels, dimensions, and normalized bytes.
+- Preserve byte-identical pass-through for safe static images so normalization
+  does not inflate ordinary screenshots or add needless CPU latency.
+- Apply EXIF orientation and select the first frame of animated images
+  deliberately.
+- Reserve independent preprocessing capacity for direct work.
+- Add source-content and normalized-content recognition caches plus route-aware
+  content-level single-flight.
+- Bind reference/content cache reuse to the complete recognition policy so model,
+  prompt, fallback, or preprocessing changes invalidate old results.
+- Expose only coarse preprocessing/cache aggregates; never emit image hashes.
+
 ### Later phases
 
-- Normalize images before recognition, bound decoded pixels, handle animated
-  images deliberately, and use downloaded content hashes for deduplication.
 - Add local RapidOCR as the direct fast path; call semantic VLM only when the
   image or user request requires visual interpretation beyond visible text.
 - Resolve file-ID-only OneBot images through an explicit adapter API under the
@@ -119,6 +132,20 @@ participation controller or final reply style in the same experiment.
 - [x] A context result older than its TTL does not mutate recent context.
 - [x] Scheduler observations contain no media/chat/provider content or private
       identifiers.
+
+### Phase 3 gate
+
+- [x] Safe static images pass through byte-identically.
+- [x] Oversized, oriented, animated, corrupt, and decompression-bomb inputs follow
+      the fixed bounded normalization/error policy.
+- [x] Source-content cache reuse skips preprocessing/provider work across
+      different media references.
+- [x] Normalized-content reuse and inflight joining work across different source
+      encodings without making direct inherit a background owner.
+- [x] Cache policy changes invalidate reference and content results.
+- [x] Preprocessing is independently bounded and reserves capacity for direct.
+- [x] Preprocess/cache observations contain no bytes, hash, reference, chat,
+      provider, prompt, or identifier content.
 
 ### Architecture gates for later phases
 
@@ -187,6 +214,14 @@ independent metrics, tests, rollback, and an explicit gate.
 - Each phase must be independently revertible and must not combine
   participation-decision changes with image-language changes.
 
+## Out of Scope for Phase 3
+
+- Enabling RapidOCR or any other local text extractor.
+- Changing semantic-VLM dispatch policy, prompt, provider, or result wording.
+- Resolving file-ID-only OneBot media.
+- Long-image tiling or multi-crop provider requests.
+- Changing speak/silence, social action, or final reply language.
+
 ## Out of Scope for Phase 2
 
 - Changing provider deadline semantics established in Phase 1.
@@ -224,6 +259,9 @@ independent metrics, tests, rollback, and an explicit gate.
 - [`research/phase-02-route-aware-bounded-scheduling.md`](research/phase-02-route-aware-bounded-scheduling.md)
   records direct/background admission, expiry, single-flight, observability, and
   the controlled online smoke.
+- [`research/phase-03-bounded-image-normalization-content-cache.md`](research/phase-03-bounded-image-normalization-content-cache.md)
+  records bounded decode/normalization, two-level content reuse, privacy, and
+  the Phase-3 gates.
 
 ## Technical Notes
 

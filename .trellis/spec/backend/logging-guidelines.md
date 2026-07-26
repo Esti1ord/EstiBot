@@ -70,12 +70,18 @@ handles, UUIDs, keys, or identifier values embedded in field names.
   streak buckets. Never emit messages, replies, trace pairs, feature/preference
   names or values, HMAC/opaque keys, IDs, nicknames, topics, URLs, prompt/output,
   provider/model identity, SQLite paths, SQL, exact timestamps, or exception text.
-- OCR scheduler runtime stats use only fixed `fetch|provider|task|context_update`
-  stages, `direct|background` routes, `admitted|stale|queue_full` statuses, and
-  bounded queue-wait/pending/result-age numbers. Never emit media references,
-  image/OCR/model content, provider/model/credential identity, group/user/message
-  identifiers, or raw exceptions. Prometheus exports only those fixed labels and
-  bounded histograms; admin exposes capacity/TTL/pending limits and counts only.
+- OCR scheduler runtime stats use only fixed
+  `fetch|preprocess|provider|task|context_update` stages,
+  `direct|background` routes, `admitted|stale|queue_full` statuses, and bounded
+  queue-wait/pending/result-age numbers. Preprocess observations use fixed status/
+  error/media enums, booleans, durations, and coarse byte/pixel/dimension/frame
+  buckets only. Cache observations use fixed
+  `reference|source_content|normalized_content` levels and
+  `hit|miss|joined|stored` statuses plus bounded entry counts/durations. Never
+  emit media references, hashes, exact dimensions, image/OCR/model content,
+  provider/model/credential identity, group/user/message identifiers, or raw
+  exceptions. Prometheus exports only those fixed labels and bounded histograms;
+  admin exposes enabled/available booleans, capacity/TTL/limit fields, and counts.
 - `/admin/feedback` returns only queued/disabled/busy/error, action, target, and
   `content_hidden`; it never echoes submitted feature/value or user/group identity.
   Runtime stats use the strict `feedback_learning` allowlist, while Prometheus
@@ -154,6 +160,13 @@ Metric contracts:
   `ocr_scheduler_queue_wait_seconds`, `ocr_scheduler_pending_tasks`, and
   `ocr_scheduler_context_result_age_seconds`; labels are limited to fixed
   stage/route/status enums.
+- OCR normalization/cache metrics are `ocr_preprocess_events_total`,
+  `ocr_preprocess_duration_seconds`, `ocr_preprocess_buckets_total`,
+  `ocr_preprocess_media_total`, `ocr_preprocess_flags_total`,
+  `ocr_cache_events_total`, `ocr_cache_duration_seconds`, and
+  `ocr_cache_entries`. They use only fixed enums/coarse buckets and never
+  expose hashes, bytes, references, exact dimensions, prompts, provider identity,
+  or OCR text.
 - Participation Shadow metrics contain only fixed arm/agreement/role/reason/
   intervention labels and bounded latency. They never include group/user IDs,
   speaker aliases, text, URLs, prompts, exceptions or per-window records.
@@ -376,8 +389,9 @@ Admin access contract:
     `configured`/`ready` booleans;
   - primary/selected/fallback model/provider display labels after redaction;
   - OCR enabled/configured booleans, safe model/provider labels, and safe OCR
-    status counts such as active inflight tasks, context task count, and cache
-    entry count;
+    status fields such as active reference/content inflight counts, task/cache
+    counts, preprocess availability, bounded preprocess/provider capacity,
+    normalization limits, and cache TTL/max-entry limits;
   - web-search enabled/configured/ready booleans and configured provider count,
     without provider endpoints, API-key env names, queries, URLs, evidence,
     provenance, or ranking scores;

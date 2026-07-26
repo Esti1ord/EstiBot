@@ -1,9 +1,11 @@
 import asyncio
 from dataclasses import replace
 import importlib.util
+from io import BytesIO
 from pathlib import Path
 
 import httpx
+from PIL import Image
 
 from qq_hermes_bridge import media, media_fetch, vision
 
@@ -34,16 +36,29 @@ def configure_bridge(bridge):
     bridge.OCR_CONTEXT_GROUP_IDS = set()
     bridge.OCR_MAX_CONCURRENT_TASKS = 2
     bridge.OCR_MAX_CONCURRENT_FETCHES = 4
+    bridge.OCR_MAX_CONCURRENT_PREPROCESSES = 2
+    bridge.OCR_DIRECT_RESERVED_PREPROCESS_SLOTS = 1
     bridge.OCR_DIRECT_RESERVED_PROVIDER_SLOTS = 1
     bridge.OCR_CONTEXT_START_DELAY_MS = 0
     bridge.OCR_CONTEXT_QUEUE_TIMEOUT_SECONDS = 5
     bridge.OCR_CONTEXT_RESULT_TTL_SECONDS = 45
     bridge.OCR_MAX_PENDING_DIRECT_TASKS = 16
     bridge.OCR_MAX_PENDING_CONTEXT_TASKS = 32
+    bridge.OCR_PREPROCESS_ENABLED = False
+    bridge.OCR_PREPROCESS_MAX_INPUT_PIXELS = 24_000_000
+    bridge.OCR_PREPROCESS_MAX_OUTPUT_PIXELS = 8_000_000
+    bridge.OCR_PREPROCESS_MAX_DIMENSION = 8192
+    bridge.OCR_PREPROCESS_MAX_BYTES = 4_194_304
+    bridge.OCR_PREPROCESS_JPEG_QUALITY = 88
+    bridge.OCR_CONTENT_CACHE_ENABLED = False
+    bridge.OCR_CONTENT_CACHE_TTL_SECONDS = 3600
+    bridge.OCR_CONTENT_CACHE_MAX_ENTRIES = 512
     bridge.OCR_CACHE_TTL_SECONDS = 3600
     bridge.OCR_CACHE_MAX_ENTRIES = 512
     bridge._ocr_result_cache.clear()
+    bridge._ocr_content_result_cache.clear()
     bridge._ocr_inflight.clear()
+    bridge._ocr_content_inflight.clear()
     bridge._ocr_context_tasks.clear()
     bridge._ocr_direct_tasks.clear()
     if hasattr(bridge, "_ocr_context_tasks_by_group"):
@@ -75,6 +90,13 @@ def configure_bridge(bridge):
     if hasattr(bridge, "_last_reply_at"):
         bridge._last_reply_at = 0.0
     bridge._outbound_inflight_by_group.clear()
+
+
+def make_image_bytes(format_name: str = "PNG", *, size: tuple[int, int] = (40, 30)) -> bytes:
+    image = Image.new("RGB", size, "white")
+    output = BytesIO()
+    image.save(output, format=format_name)
+    return output.getvalue()
 
 
 class FakeRequest:
@@ -1312,7 +1334,7 @@ def test_direct_does_not_join_background_inflight_owner(monkeypatch):
     release_background = asyncio.Event()
     calls = []
 
-    async def fake_recognize(_ref, _provider, *, route, scheduled_at=None):
+    async def fake_recognize(_ref, _provider, *, route, scheduled_at=None, **_kwargs):
         calls.append(route)
         if route == "context":
             background_started.set()
@@ -1350,7 +1372,7 @@ def test_background_joins_existing_direct_inflight_owner(monkeypatch):
     release_direct = asyncio.Event()
     calls = []
 
-    async def fake_recognize(_ref, _provider, *, route, scheduled_at=None):
+    async def fake_recognize(_ref, _provider, *, route, scheduled_at=None, **_kwargs):
         calls.append(route)
         direct_started.set()
         await release_direct.wait()
@@ -1510,23 +1532,385 @@ def test_current_context_result_records_admission_before_mutation(monkeypatch):
     assert "group_id" not in admitted and "message_id" not in admitted
 
 
+def test_source_content_cache_reuses_success_across_different_references(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_PREPROCESS_ENABLED = True
+    bridge.OCR_CONTENT_CACHE_ENABLED = True
+    bridge._ocr_scheduler_runtime = None
+    content = make_image_bytes("PNG")
+    fetch_calls = []
+    preprocess_calls = []
+    provider_calls = []
+    original_prepare = bridge.image_preprocess.prepare_image
+
+    async def fake_fetch(ref, **_kwargs):
+        fetch_calls.append(ref.url)
+        return media_fetch.MediaFetchResult(
+            ref=ref,
+            status="ok",
+            content=content,
+            content_type="image/png",
+        )
+
+    def wrapped_prepare(*args, **kwargs):
+        preprocess_calls.append(True)
+        return original_prepare(*args, **kwargs)
+
+    class CountingProvider:
+        name = "counting"
+
+        def recognize_image(self, image, *, prompt):
+            provider_calls.append(image.content)
+            return media.MediaRecognition(
+                index=image.ref.index,
+                type=image.ref.type,
+                status="ok",
+                text="shared",
+                provider=self.name,
+            )
+
+    monkeypatch.setattr(bridge.media_fetch, "fetch_onebot_image", fake_fetch)
+    monkeypatch.setattr(bridge.image_preprocess, "prepare_image", wrapped_prepare)
+    first = media.MediaRef(index=0, type="image", url="https://cdn.example.test/a.png")
+    second = media.MediaRef(index=0, type="image", url="https://cdn.example.test/b.png")
+
+    async def run():
+        return (
+            await bridge.fetch_and_recognize_one_media_cached(first, CountingProvider(), route="direct"),
+            await bridge.fetch_and_recognize_one_media_cached(second, CountingProvider(), route="direct"),
+        )
+
+    first_result, second_result = asyncio.run(run())
+
+    assert first_result.text == second_result.text == "shared"
+    assert len(fetch_calls) == 2
+    assert len(preprocess_calls) == 1
+    assert len(provider_calls) == 1
+    assert len(bridge._ocr_content_result_cache) == 2
+
+
+def test_normalized_content_cache_reuses_different_source_encodings(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_PREPROCESS_ENABLED = True
+    bridge.OCR_CONTENT_CACHE_ENABLED = True
+    bridge._ocr_scheduler_runtime = None
+    sources = {
+        "a": (make_image_bytes("PNG"), "image/jpeg"),
+        "b": (make_image_bytes("BMP"), "image/png"),
+    }
+    provider_calls = []
+
+    async def fake_fetch(ref, **_kwargs):
+        content, content_type = sources[ref.summary]
+        return media_fetch.MediaFetchResult(
+            ref=ref,
+            status="ok",
+            content=content,
+            content_type=content_type,
+        )
+
+    class CountingProvider:
+        name = "counting"
+
+        def recognize_image(self, image, *, prompt):
+            provider_calls.append(image.content)
+            return media.MediaRecognition(
+                index=image.ref.index,
+                type=image.ref.type,
+                status="ok",
+                text="normalized-shared",
+                provider=self.name,
+            )
+
+    monkeypatch.setattr(bridge.media_fetch, "fetch_onebot_image", fake_fetch)
+    first = media.MediaRef(index=0, type="image", url="https://cdn.example.test/a", summary="a")
+    second = media.MediaRef(index=0, type="image", url="https://cdn.example.test/b", summary="b")
+
+    async def run():
+        first_result = await bridge.fetch_and_recognize_one_media_cached(
+            first,
+            CountingProvider(),
+            route="direct",
+        )
+        second_result = await bridge.fetch_and_recognize_one_media_cached(
+            second,
+            CountingProvider(),
+            route="direct",
+        )
+        return first_result, second_result
+
+    first_result, second_result = asyncio.run(run())
+
+    assert first_result.text == second_result.text == "normalized-shared"
+    assert len(provider_calls) == 1
+
+
+def test_content_singleflight_joins_different_references(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_PREPROCESS_ENABLED = True
+    bridge.OCR_CONTENT_CACHE_ENABLED = True
+    bridge._ocr_scheduler_runtime = None
+    content = make_image_bytes("PNG")
+    provider_started = asyncio.Event()
+    release_provider = asyncio.Event()
+    provider_calls = []
+
+    async def fake_fetch(ref, **_kwargs):
+        return media_fetch.MediaFetchResult(
+            ref=ref,
+            status="ok",
+            content=content,
+            content_type="image/png",
+        )
+
+    async def fake_recognize(fetched, _provider):
+        provider_calls.append(True)
+        provider_started.set()
+        await release_provider.wait()
+        return media.MediaRecognition(
+            index=fetched.ref.index,
+            type=fetched.ref.type,
+            status="ok",
+            text="joined",
+            provider="mock",
+        )
+
+    monkeypatch.setattr(bridge.media_fetch, "fetch_onebot_image", fake_fetch)
+    monkeypatch.setattr(bridge, "recognize_image_with_fallback", fake_recognize)
+    first = media.MediaRef(index=0, type="image", url="https://cdn.example.test/a.png")
+    second = media.MediaRef(index=0, type="image", url="https://cdn.example.test/b.png")
+
+    async def run():
+        owner = asyncio.create_task(
+            bridge.fetch_and_recognize_one_media_cached(
+                first,
+                vision.MockVisionProvider(),
+                route="direct",
+            )
+        )
+        await asyncio.wait_for(provider_started.wait(), timeout=1)
+        waiter = asyncio.create_task(
+            bridge.fetch_and_recognize_one_media_cached(
+                second,
+                vision.MockVisionProvider(),
+                route="context",
+            )
+        )
+        await asyncio.sleep(0.05)
+        release_provider.set()
+        return await owner, await waiter
+
+    owner, waiter = asyncio.run(run())
+
+    assert owner.text == waiter.text == "joined"
+    assert provider_calls == [True]
+
+
+def test_direct_content_owner_does_not_join_background_owner(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_PREPROCESS_ENABLED = True
+    bridge.OCR_CONTENT_CACHE_ENABLED = True
+    bridge._ocr_scheduler_runtime = None
+    content = make_image_bytes("PNG")
+    first_started = asyncio.Event()
+    second_started = asyncio.Event()
+    release = asyncio.Event()
+    provider_calls = []
+
+    async def fake_fetch(ref, **_kwargs):
+        return media_fetch.MediaFetchResult(
+            ref=ref,
+            status="ok",
+            content=content,
+            content_type="image/png",
+        )
+
+    async def fake_recognize(fetched, _provider):
+        provider_calls.append(fetched.ref.url)
+        if len(provider_calls) == 1:
+            first_started.set()
+        else:
+            second_started.set()
+        await release.wait()
+        return media.MediaRecognition(
+            index=fetched.ref.index,
+            type=fetched.ref.type,
+            status="ok",
+            text="lane",
+            provider="mock",
+        )
+
+    monkeypatch.setattr(bridge.media_fetch, "fetch_onebot_image", fake_fetch)
+    monkeypatch.setattr(bridge, "recognize_image_with_fallback", fake_recognize)
+    background_ref = media.MediaRef(index=0, type="image", url="https://cdn.example.test/background.png")
+    direct_ref = media.MediaRef(index=0, type="image", url="https://cdn.example.test/direct.png")
+
+    async def run():
+        background = asyncio.create_task(
+            bridge.fetch_and_recognize_one_media_cached(
+                background_ref,
+                vision.MockVisionProvider(),
+                route="context",
+            )
+        )
+        await asyncio.wait_for(first_started.wait(), timeout=1)
+        direct = asyncio.create_task(
+            bridge.fetch_and_recognize_one_media_cached(
+                direct_ref,
+                vision.MockVisionProvider(),
+                route="direct",
+            )
+        )
+        await asyncio.wait_for(second_started.wait(), timeout=1)
+        release.set()
+        return await background, await direct
+
+    background, direct = asyncio.run(run())
+
+    assert background.text == direct.text == "lane"
+    assert len(provider_calls) == 2
+
+
+def test_cache_policy_change_invalidates_reference_and_content_results(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_PREPROCESS_ENABLED = True
+    bridge.OCR_CONTENT_CACHE_ENABLED = True
+    bridge._ocr_scheduler_runtime = None
+    content = make_image_bytes("PNG")
+    provider_calls = []
+
+    async def fake_fetch(ref, **_kwargs):
+        return media_fetch.MediaFetchResult(
+            ref=ref,
+            status="ok",
+            content=content,
+            content_type="image/png",
+        )
+
+    class CountingProvider:
+        name = "counting"
+
+        def recognize_image(self, image, *, prompt):
+            provider_calls.append(prompt)
+            return media.MediaRecognition(
+                index=image.ref.index,
+                type=image.ref.type,
+                status="ok",
+                text=prompt,
+                provider=self.name,
+            )
+
+    monkeypatch.setattr(bridge.media_fetch, "fetch_onebot_image", fake_fetch)
+    ref = media.MediaRef(index=0, type="image", url="https://cdn.example.test/policy.png")
+
+    async def run():
+        first = await bridge.fetch_and_recognize_one_media_cached(
+            ref,
+            CountingProvider(),
+            route="direct",
+        )
+        bridge.OCR_IMAGE_PROMPT = "changed prompt"
+        second = await bridge.fetch_and_recognize_one_media_cached(
+            ref,
+            CountingProvider(),
+            route="direct",
+        )
+        return first, second
+
+    first, second = asyncio.run(run())
+
+    assert first.text != second.text
+    assert len(provider_calls) == 2
+
+
+def test_preprocess_failure_performs_zero_provider_dispatch(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_PREPROCESS_ENABLED = True
+    bridge.OCR_CONTENT_CACHE_ENABLED = True
+    bridge.OCR_PREPROCESS_MAX_INPUT_PIXELS = 100
+    bridge.OCR_PREPROCESS_MAX_OUTPUT_PIXELS = 100
+    bridge._ocr_scheduler_runtime = None
+    content = make_image_bytes("PNG", size=(20, 20))
+    provider_calls = []
+
+    async def fake_fetch(ref, **_kwargs):
+        return media_fetch.MediaFetchResult(
+            ref=ref,
+            status="ok",
+            content=content,
+            content_type="image/png",
+        )
+
+    class CountingProvider:
+        name = "counting"
+
+        def recognize_image(self, image, *, prompt):
+            provider_calls.append(True)
+            return media.MediaRecognition(
+                index=image.ref.index,
+                type=image.ref.type,
+                status="ok",
+                text="unexpected",
+                provider=self.name,
+            )
+
+    monkeypatch.setattr(bridge.media_fetch, "fetch_onebot_image", fake_fetch)
+    ref = media.MediaRef(index=0, type="image", url="https://cdn.example.test/large.png")
+
+    result = asyncio.run(
+        bridge.fetch_and_recognize_one_media_cached(
+            ref,
+            CountingProvider(),
+            route="direct",
+        )
+    )
+
+    assert result.status == "error"
+    assert result.error == "input_pixels_exceeded"
+    assert provider_calls == []
+
+
 def test_ocr_scheduler_environment_values_fail_safe_before_runtime_start(monkeypatch):
     monkeypatch.setenv("OCR_MAX_CONCURRENT_TASKS", "invalid")
     monkeypatch.setenv("OCR_MAX_CONCURRENT_FETCHES", "invalid")
+    monkeypatch.setenv("OCR_MAX_CONCURRENT_PREPROCESSES", "invalid")
+    monkeypatch.setenv("OCR_DIRECT_RESERVED_PREPROCESS_SLOTS", "invalid")
     monkeypatch.setenv("OCR_DIRECT_RESERVED_PROVIDER_SLOTS", "invalid")
     monkeypatch.setenv("OCR_CONTEXT_START_DELAY_MS", "999999")
     monkeypatch.setenv("OCR_CONTEXT_QUEUE_TIMEOUT_SECONDS", "nan")
     monkeypatch.setenv("OCR_CONTEXT_RESULT_TTL_SECONDS", "inf")
     monkeypatch.setenv("OCR_MAX_PENDING_DIRECT_TASKS", "-5")
     monkeypatch.setenv("OCR_MAX_PENDING_CONTEXT_TASKS", "invalid")
+    monkeypatch.setenv("OCR_PREPROCESS_MAX_INPUT_PIXELS", "nan")
+    monkeypatch.setenv("OCR_PREPROCESS_MAX_OUTPUT_PIXELS", "-1")
+    monkeypatch.setenv("OCR_PREPROCESS_MAX_DIMENSION", "inf")
+    monkeypatch.setenv("OCR_PREPROCESS_MAX_BYTES", "0")
+    monkeypatch.setenv("OCR_PREPROCESS_JPEG_QUALITY", "999")
+    monkeypatch.setenv("OCR_CONTENT_CACHE_TTL_SECONDS", "inf")
+    monkeypatch.setenv("OCR_CONTENT_CACHE_MAX_ENTRIES", "-1")
 
     bridge = load_bridge_module()
 
     assert bridge.OCR_MAX_CONCURRENT_TASKS == 2
     assert bridge.OCR_MAX_CONCURRENT_FETCHES == 4
+    assert bridge.OCR_MAX_CONCURRENT_PREPROCESSES == 2
+    assert bridge.OCR_DIRECT_RESERVED_PREPROCESS_SLOTS == 1
     assert bridge.OCR_DIRECT_RESERVED_PROVIDER_SLOTS == 1
     assert bridge.OCR_CONTEXT_START_DELAY_MS == 60_000
     assert bridge.OCR_CONTEXT_QUEUE_TIMEOUT_SECONDS == 5
     assert bridge.OCR_CONTEXT_RESULT_TTL_SECONDS == 45
     assert bridge.OCR_MAX_PENDING_DIRECT_TASKS == 1
     assert bridge.OCR_MAX_PENDING_CONTEXT_TASKS == 32
+    assert bridge.OCR_PREPROCESS_MAX_INPUT_PIXELS == 24_000_000
+    assert bridge.OCR_PREPROCESS_MAX_OUTPUT_PIXELS == 1
+    assert bridge.OCR_PREPROCESS_MAX_DIMENSION == 8192
+    assert bridge.OCR_PREPROCESS_MAX_BYTES == 1024
+    assert bridge.OCR_PREPROCESS_JPEG_QUALITY == 95
+    assert bridge.OCR_CONTENT_CACHE_TTL_SECONDS == 3600
+    assert bridge.OCR_CONTENT_CACHE_MAX_ENTRIES == 0

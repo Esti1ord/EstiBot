@@ -17,27 +17,56 @@ Operation = Callable[[], Awaitable[T]]
 @dataclass(frozen=True)
 class OCRSchedulerConfig:
     fetch_limit: int = 4
+    preprocess_limit: int = 2
     provider_limit: int = 2
+    direct_reserved_preprocess_slots: int = 1
     direct_reserved_provider_slots: int = 1
     context_queue_timeout_seconds: float = 5.0
     context_result_ttl_seconds: float = 45.0
 
     def __post_init__(self) -> None:
         fetch_limit = _bounded_int(self.fetch_limit, minimum=1, default=4)
+        preprocess_limit = _bounded_int(self.preprocess_limit, minimum=1, default=2)
         provider_limit = _bounded_int(self.provider_limit, minimum=1, default=2)
-        requested_reservation = _bounded_int(
+        requested_preprocess_reservation = _bounded_int(
+            self.direct_reserved_preprocess_slots,
+            minimum=0,
+            default=1,
+        )
+        effective_preprocess_reservation = min(
+            requested_preprocess_reservation,
+            max(0, preprocess_limit - 1),
+        )
+        requested_provider_reservation = _bounded_int(
             self.direct_reserved_provider_slots,
             minimum=0,
             default=1,
         )
-        effective_reservation = min(requested_reservation, max(0, provider_limit - 1))
+        effective_provider_reservation = min(
+            requested_provider_reservation,
+            max(0, provider_limit - 1),
+        )
         queue_timeout = _finite_nonnegative(self.context_queue_timeout_seconds, default=5.0)
         result_ttl = _finite_nonnegative(self.context_result_ttl_seconds, default=45.0)
         object.__setattr__(self, "fetch_limit", fetch_limit)
+        object.__setattr__(self, "preprocess_limit", preprocess_limit)
         object.__setattr__(self, "provider_limit", provider_limit)
-        object.__setattr__(self, "direct_reserved_provider_slots", effective_reservation)
+        object.__setattr__(
+            self,
+            "direct_reserved_preprocess_slots",
+            effective_preprocess_reservation,
+        )
+        object.__setattr__(
+            self,
+            "direct_reserved_provider_slots",
+            effective_provider_reservation,
+        )
         object.__setattr__(self, "context_queue_timeout_seconds", queue_timeout)
         object.__setattr__(self, "context_result_ttl_seconds", result_ttl)
+
+    @property
+    def background_preprocess_limit(self) -> int:
+        return self.preprocess_limit - self.direct_reserved_preprocess_slots
 
     @property
     def background_provider_limit(self) -> int:
@@ -74,7 +103,7 @@ def normalize_route(route: object) -> str:
 
 
 class OCRScheduler:
-    """Own fetch/provider admission without retaining content-bearing work."""
+    """Own fetch/preprocess/provider admission without retaining content-bearing work."""
 
     def __init__(
         self,
@@ -87,6 +116,10 @@ class OCRScheduler:
         self._observer = observer
         self._clock = clock
         self._fetch_slots = asyncio.Semaphore(config.fetch_limit)
+        self._preprocess_slots = asyncio.Semaphore(config.preprocess_limit)
+        self._background_preprocess_slots = asyncio.Semaphore(
+            config.background_preprocess_limit
+        )
         self._provider_slots = asyncio.Semaphore(config.provider_limit)
         self._background_provider_slots = asyncio.Semaphore(config.background_provider_limit)
 
@@ -115,6 +148,44 @@ class OCRScheduler:
             return OCRStageResult(status="admitted", value=await operation(), queue_wait_ms=queue_wait_ms)
         finally:
             self._fetch_slots.release()
+
+    async def run_preprocess(
+        self,
+        route: object,
+        enqueued_at: float | None,
+        operation: Operation[T],
+    ) -> OCRStageResult[T]:
+        normalized_route = normalize_route(route)
+        started = self._safe_clock()
+        background_acquired = False
+        if normalized_route == "background":
+            background_acquired = await self._acquire(
+                self._background_preprocess_slots,
+                normalized_route,
+                enqueued_at,
+            )
+            if not background_acquired:
+                queue_wait_ms = self._elapsed_ms(started)
+                self._observe("preprocess", normalized_route, "stale", queue_wait_ms)
+                return OCRStageResult(status="stale", value=None, queue_wait_ms=queue_wait_ms)
+        preprocess_acquired = False
+        try:
+            preprocess_acquired = await self._acquire(
+                self._preprocess_slots,
+                normalized_route,
+                enqueued_at,
+            )
+            queue_wait_ms = self._elapsed_ms(started)
+            if not preprocess_acquired:
+                self._observe("preprocess", normalized_route, "stale", queue_wait_ms)
+                return OCRStageResult(status="stale", value=None, queue_wait_ms=queue_wait_ms)
+            self._observe("preprocess", normalized_route, "admitted", queue_wait_ms)
+            return OCRStageResult(status="admitted", value=await operation(), queue_wait_ms=queue_wait_ms)
+        finally:
+            if preprocess_acquired:
+                self._preprocess_slots.release()
+            if background_acquired:
+                self._background_preprocess_slots.release()
 
     async def run_provider(
         self,

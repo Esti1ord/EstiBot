@@ -84,8 +84,22 @@ _SEARCH_ORCHESTRATOR_STATUSES = frozenset({
     "selected_v2", "v2_unavailable", "unknown",
 })
 _OCR_SCHEDULER_ROUTES = frozenset({"direct", "background", "unknown"})
-_OCR_SCHEDULER_STAGES = frozenset({"fetch", "provider", "task", "context_update", "unknown"})
+_OCR_SCHEDULER_STAGES = frozenset({"fetch", "preprocess", "provider", "task", "context_update", "unknown"})
 _OCR_SCHEDULER_STATUSES = frozenset({"admitted", "stale", "queue_full", "unknown"})
+_OCR_CACHE_LEVELS = frozenset({"reference", "source_content", "normalized_content", "unknown"})
+_OCR_CACHE_STATUSES = frozenset({"hit", "miss", "joined", "stored", "unknown"})
+_OCR_PREPROCESS_STATUSES = frozenset({"ok", "error", "disabled", "stale", "unknown"})
+_OCR_PREPROCESS_ERRORS = frozenset({
+    "none", "empty_image", "preprocess_unavailable", "unsupported_image",
+    "decode_error", "invalid_dimensions", "input_pixels_exceeded",
+    "encode_error", "output_bytes_exceeded", "internal_error",
+    "stale_context_queue", "unknown",
+})
+_OCR_PREPROCESS_BYTE_BUCKETS = frozenset({"0", "1-64k", "64-256k", "256k-1m", "1-4m", "4m+", "unknown"})
+_OCR_PREPROCESS_PIXEL_BUCKETS = frozenset({"0", "1mp", "1-4mp", "4-8mp", "8-24mp", "24mp+", "unknown"})
+_OCR_PREPROCESS_DIMENSION_BUCKETS = frozenset({"0", "1k", "1-2k", "2-4k", "4-8k", "8k+", "unknown"})
+_OCR_PREPROCESS_FRAME_BUCKETS = frozenset({"0", "1", "2-4", "5-16", "17+", "unknown"})
+_OCR_PREPROCESS_MEDIA_KINDS = frozenset({"jpeg", "png", "webp", "gif", "unknown"})
 _NATURALNESS_REASONS = frozenset({
     "accepted", "empty", "report_framing", "assistant_meta", "excessive_list",
     "excessive_paragraphs", "stacked_disclaimer", "silence_contract",
@@ -639,6 +653,86 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
                 1,
                 component="onebot",
                 error_type=_sanitize_label_value(safe_fields.get("onebot_status") or safe_fields.get("status_code") or "send_failed"),
+            )
+        return
+
+    if stat_name == "ocr_cache_event":
+        cache_level = _enum_label(safe_fields.get("cache_level"), _OCR_CACHE_LEVELS)
+        route = _enum_label(safe_fields.get("route"), _OCR_SCHEDULER_ROUTES)
+        status = _enum_label(safe_fields.get("status"), _OCR_CACHE_STATUSES)
+        _registry.counter(
+            "ocr_cache_events_total",
+            "OCR recognition cache events by safe cache level, route, and status.",
+            1,
+            type=cache_level,
+            route=route,
+            status=status,
+        )
+        _registry.histogram(
+            "ocr_cache_duration_seconds",
+            "OCR recognition cache lookup or store duration.",
+            _milliseconds_to_seconds(safe_fields.get("duration_ms")),
+            type=cache_level,
+            status=status,
+        )
+        _registry.gauge(
+            "ocr_cache_entries",
+            "Current bounded OCR recognition cache entries observed at an event.",
+            _float_value(safe_fields.get("cache_size")),
+            type=cache_level,
+        )
+        return
+
+    if stat_name == "ocr_preprocess_result":
+        route = _enum_label(safe_fields.get("route"), _OCR_SCHEDULER_ROUTES)
+        status = _enum_label(safe_fields.get("status"), _OCR_PREPROCESS_STATUSES)
+        error = _enum_label(safe_fields.get("error_type"), _OCR_PREPROCESS_ERRORS)
+        _registry.counter(
+            "ocr_preprocess_events_total",
+            "Bounded image preprocessing outcomes.",
+            1,
+            route=route,
+            status=status,
+            error_type=error,
+        )
+        _registry.histogram(
+            "ocr_preprocess_duration_seconds",
+            "Image preprocessing execution duration.",
+            _milliseconds_to_seconds(safe_fields.get("duration_ms")),
+            route=route,
+            status=status,
+        )
+        for kind, field, allowed in (
+            ("source_bytes", "source_bytes_bucket", _OCR_PREPROCESS_BYTE_BUCKETS),
+            ("output_bytes", "output_bytes_bucket", _OCR_PREPROCESS_BYTE_BUCKETS),
+            ("source_pixels", "source_pixels_bucket", _OCR_PREPROCESS_PIXEL_BUCKETS),
+            ("output_pixels", "output_pixels_bucket", _OCR_PREPROCESS_PIXEL_BUCKETS),
+            ("dimension", "dimension_bucket", _OCR_PREPROCESS_DIMENSION_BUCKETS),
+            ("frames", "frame_count_bucket", _OCR_PREPROCESS_FRAME_BUCKETS),
+        ):
+            _registry.counter(
+                "ocr_preprocess_buckets_total",
+                "Coarse bounded image preprocessing input/output buckets.",
+                1,
+                type=kind,
+                status=_enum_label(safe_fields.get(field), allowed),
+            )
+        _registry.counter(
+            "ocr_preprocess_media_total",
+            "Normalized image media kinds.",
+            1,
+            type=_enum_label(
+                safe_fields.get("media_kind"),
+                _OCR_PREPROCESS_MEDIA_KINDS,
+            ),
+        )
+        for flag in ("animated", "resized", "reencoded"):
+            _registry.counter(
+                "ocr_preprocess_flags_total",
+                "Bounded image preprocessing transformation flags.",
+                1,
+                type=flag,
+                status="true" if safe_fields.get(flag) is True else "false",
             )
         return
 

@@ -562,3 +562,103 @@ def test_ocr_scheduler_stats_use_fixed_allowlists_enums_and_bounded_numbers():
     }
     assert "PRIVATE" not in repr((wait, task, hostile))
     assert "975688631" not in repr((wait, task, hostile))
+
+
+def test_ocr_preprocess_and_content_cache_stats_are_fixed_bounded_and_hash_free():
+    preprocess = runtime_stats.sanitize_stat_fields(
+        "ocr_preprocess_result",
+        {
+            "route": "direct",
+            "status": "ok",
+            "error_type": "none",
+            "duration_ms": 10**12,
+            "source_bytes_bucket": "1-4m",
+            "output_bytes_bucket": "256k-1m",
+            "source_pixels_bucket": "8-24mp",
+            "output_pixels_bucket": "4-8mp",
+            "dimension_bucket": "4-8k",
+            "frame_count_bucket": "2-4",
+            "media_kind": "png",
+            "animated": True,
+            "resized": True,
+            "reencoded": True,
+            "content_sha256": "PRIVATE_HASH",
+            "width": 1234,
+            "url": "https://private.example/image",
+        },
+    )
+    cache = runtime_stats.sanitize_stat_fields(
+        "ocr_cache_event",
+        {
+            "cache_level": "normalized_content",
+            "route": "background",
+            "status": "hit",
+            "cache_size": 10**9,
+            "duration_ms": float("inf"),
+            "hash": "PRIVATE_HASH",
+            "file_id": "PRIVATE_FILE",
+        },
+    )
+    hostile = runtime_stats.sanitize_stat_fields(
+        "ocr_preprocess_result",
+        {
+            "route": "private",
+            "status": "private",
+            "error_type": "private",
+            "source_bytes_bucket": "private",
+            "animated": "yes",
+        },
+    )
+
+    assert preprocess == {
+        "type": "runtime_stat",
+        "stat": "ocr_preprocess_result",
+        "route": "direct",
+        "status": "ok",
+        "error_type": "none",
+        "duration_ms": 3_600_000,
+        "source_bytes_bucket": "1-4m",
+        "output_bytes_bucket": "256k-1m",
+        "source_pixels_bucket": "8-24mp",
+        "output_pixels_bucket": "4-8mp",
+        "dimension_bucket": "4-8k",
+        "frame_count_bucket": "2-4",
+        "media_kind": "png",
+        "animated": True,
+        "resized": True,
+        "reencoded": True,
+    }
+    assert cache == {
+        "type": "runtime_stat",
+        "stat": "ocr_cache_event",
+        "cache_level": "normalized_content",
+        "route": "background",
+        "status": "hit",
+        "cache_size": 10_000,
+        "duration_ms": 0,
+    }
+    assert hostile == {
+        "type": "runtime_stat",
+        "stat": "ocr_preprocess_result",
+        "route": "unknown",
+        "status": "unknown",
+        "error_type": "unknown",
+        "source_bytes_bucket": "unknown",
+        "animated": False,
+    }
+    assert "PRIVATE" not in repr((preprocess, cache, hostile))
+    assert "private.example" not in repr((preprocess, cache, hostile))
+
+
+def test_ocr_scheduler_stats_accept_preprocess_stage_only_as_fixed_enum():
+    safe = runtime_stats.sanitize_stat_fields(
+        "ocr_scheduler_wait",
+        {
+            "stage": "preprocess",
+            "route": "direct",
+            "status": "admitted",
+            "queue_wait_ms": 5,
+        },
+    )
+
+    assert safe["stage"] == "preprocess"

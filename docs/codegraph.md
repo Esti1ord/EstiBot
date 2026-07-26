@@ -19,7 +19,7 @@ qq_hermes_bridge/runtime.py
         +-- group isolation ----------> reply_queue.py / context_store.py
         +-- direct/proactive policy --> conversation_state.py / proactive.py
         +-- offline participation ----> participation.py / participation_eval.py / participation_*_study.py
-        +-- media/OCR --------------> media.py / media_fetch.py / vision.py / ocr_scheduler.py
+        +-- media/OCR --------------> media.py / media_fetch.py / vision.py / image_preprocess.py / ocr_scheduler.py
         +-- search -------------------> search/runtime.py
         +-- prompt rollout -----------> prompt_rollout*.py
         +-- prompt compilation -------> prompt_envelope.py / prompt_service.py
@@ -42,7 +42,12 @@ group event
   -> authorization + allowed-group check
   -> bounded OCR event-task admission
        async OCR branch: independent fetch admission
-         -> route-aware direct/background provider admission + inflight lane
+         -> policy-bound reference cache
+         -> source-content cache before decode
+         -> route-aware bounded image preprocessing
+              static safe pass-through or EXIF/frame-zero/resize/re-encode
+         -> normalized-content cache + direct/background inflight lane
+         -> route-aware provider admission
          -> only an on-time result may update context
   -> per-group direct queue / coalescing
   -> OCR wait if the route explicitly allows it

@@ -131,9 +131,43 @@ OCR_SCHEDULER_SAFE_FIELDS = frozenset({
     "pending_count", "pending_limit", "result_age_ms",
 })
 OCR_SCHEDULER_ENUMS = {
-    "stage": frozenset({"fetch", "provider", "task", "context_update", "unknown"}),
+    "stage": frozenset({"fetch", "preprocess", "provider", "task", "context_update", "unknown"}),
     "route": frozenset({"direct", "background", "unknown"}),
     "status": frozenset({"admitted", "stale", "queue_full", "unknown"}),
+}
+OCR_CACHE_SAFE_FIELDS = frozenset({
+    "cache_level", "route", "status", "cache_size", "duration_ms",
+})
+OCR_CACHE_ENUMS = {
+    "cache_level": frozenset({
+        "reference", "source_content", "normalized_content", "unknown",
+    }),
+    "route": frozenset({"direct", "background", "unknown"}),
+    "status": frozenset({"hit", "miss", "joined", "stored", "unknown"}),
+}
+OCR_PREPROCESS_SAFE_FIELDS = frozenset({
+    "route", "status", "error_type", "duration_ms",
+    "source_bytes_bucket", "output_bytes_bucket",
+    "source_pixels_bucket", "output_pixels_bucket",
+    "dimension_bucket", "frame_count_bucket", "media_kind",
+    "animated", "resized", "reencoded",
+})
+OCR_PREPROCESS_ENUMS = {
+    "route": frozenset({"direct", "background", "unknown"}),
+    "status": frozenset({"ok", "error", "disabled", "stale", "unknown"}),
+    "error_type": frozenset({
+        "none", "empty_image", "preprocess_unavailable", "unsupported_image",
+        "decode_error", "invalid_dimensions", "input_pixels_exceeded",
+        "encode_error", "output_bytes_exceeded", "internal_error",
+        "stale_context_queue", "unknown",
+    }),
+    "source_bytes_bucket": frozenset({"0", "1-64k", "64-256k", "256k-1m", "1-4m", "4m+", "unknown"}),
+    "output_bytes_bucket": frozenset({"0", "1-64k", "64-256k", "256k-1m", "1-4m", "4m+", "unknown"}),
+    "source_pixels_bucket": frozenset({"0", "1mp", "1-4mp", "4-8mp", "8-24mp", "24mp+", "unknown"}),
+    "output_pixels_bucket": frozenset({"0", "1mp", "1-4mp", "4-8mp", "8-24mp", "24mp+", "unknown"}),
+    "dimension_bucket": frozenset({"0", "1k", "1-2k", "2-4k", "4-8k", "8k+", "unknown"}),
+    "frame_count_bucket": frozenset({"0", "1", "2-4", "5-16", "17+", "unknown"}),
+    "media_kind": frozenset({"jpeg", "png", "webp", "gif", "unknown"}),
 }
 NATURALNESS_GUARD_SAFE_FIELDS = frozenset({
     "reason", "action", "stage", "acceptable", "safe_to_finalize", "repair_rate_bucket",
@@ -441,6 +475,8 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "ocr_scheduler_wait": OCR_SCHEDULER_SAFE_FIELDS,
         "ocr_scheduler_task": OCR_SCHEDULER_SAFE_FIELDS,
         "ocr_scheduler_context_update": OCR_SCHEDULER_SAFE_FIELDS,
+        "ocr_cache_event": OCR_CACHE_SAFE_FIELDS,
+        "ocr_preprocess_result": OCR_PREPROCESS_SAFE_FIELDS,
     }
     enum_allowlists = {
         "web_search_reply_quality": SEARCH_REPLY_QUALITY_ENUMS,
@@ -451,6 +487,8 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "ocr_scheduler_wait": OCR_SCHEDULER_ENUMS,
         "ocr_scheduler_task": OCR_SCHEDULER_ENUMS,
         "ocr_scheduler_context_update": OCR_SCHEDULER_ENUMS,
+        "ocr_cache_event": OCR_CACHE_ENUMS,
+        "ocr_preprocess_result": OCR_PREPROCESS_ENUMS,
     }
     for key, value in list(fields.items())[:80]:
         if type(key) is not str:
@@ -477,6 +515,20 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         if stat in {"ocr_scheduler_wait", "ocr_scheduler_task", "ocr_scheduler_context_update"}:
             if clean_key in {"queue_wait_ms", "result_age_ms", "pending_count", "pending_limit"}:
                 safe[clean_key] = _bounded_ocr_scheduler_numeric(clean_key, value)
+                continue
+        if stat == "ocr_cache_event":
+            if clean_key == "cache_size":
+                safe[clean_key] = _bounded_ocr_scheduler_numeric(clean_key, value)
+                continue
+            if clean_key == "duration_ms":
+                safe[clean_key] = _bounded_ocr_scheduler_numeric("queue_wait_ms", value)
+                continue
+        if stat == "ocr_preprocess_result":
+            if clean_key == "duration_ms":
+                safe[clean_key] = _bounded_ocr_scheduler_numeric("queue_wait_ms", value)
+                continue
+            if clean_key in {"animated", "resized", "reencoded"}:
+                safe[clean_key] = value if type(value) is bool else False
                 continue
         if stat == "web_search_reply_quality":
             if clean_key in SEARCH_REPLY_QUALITY_BOOLEANS:

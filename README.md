@@ -77,6 +77,8 @@ qq-hermes/
 │   ├── search/circuit.py              # per-route classed circuit/backoff/recovery
 │   ├── search/providers/             # Tavily / AnySearch / loopback SearXNG adapters
 │   ├── vision.py                     # OpenAI-compatible OCR/图片理解
+│   ├── image_preprocess.py            # 有界图片解码、规范化与内容 identity
+│   ├── ocr_scheduler.py               # fetch/preprocess/provider 分阶段容量与优先级
 │   ├── conversation_state.py         # ReplyBrief 与 direct/proactive social state
 │   ├── participation.py              # offline candidate/features/A0-A5 ablation contracts
 │   ├── participation_shadow.py       # opt-in runtime A4/A5 aggregate-only Shadow adapter
@@ -135,7 +137,7 @@ qq-hermes/
 
 ```bash
 python3 -m venv venv
-./venv/bin/pip install fastapi uvicorn httpx pydantic pytest
+./venv/bin/pip install fastapi uvicorn httpx pydantic Pillow pytest
 cp .env.example .env
 ```
 
@@ -383,19 +385,32 @@ OCR_PROVIDER_TIMEOUT=30
 OCR_MAX_RESULT_CHARS=800
 OCR_MAX_CONCURRENT_TASKS=2
 OCR_MAX_CONCURRENT_FETCHES=4
+OCR_MAX_CONCURRENT_PREPROCESSES=2
+OCR_DIRECT_RESERVED_PREPROCESS_SLOTS=1
 OCR_DIRECT_RESERVED_PROVIDER_SLOTS=1
 OCR_CONTEXT_START_DELAY_MS=100
 OCR_CONTEXT_QUEUE_TIMEOUT_SECONDS=5
 OCR_CONTEXT_RESULT_TTL_SECONDS=45
 OCR_MAX_PENDING_DIRECT_TASKS=16
 OCR_MAX_PENDING_CONTEXT_TASKS=32
+OCR_PREPROCESS_ENABLED=true
+OCR_PREPROCESS_MAX_INPUT_PIXELS=24_000_000
+OCR_PREPROCESS_MAX_OUTPUT_PIXELS=8_000_000
+OCR_PREPROCESS_MAX_DIMENSION=8192
+OCR_PREPROCESS_MAX_BYTES=4194304
+OCR_PREPROCESS_JPEG_QUALITY=88
+OCR_CONTENT_CACHE_ENABLED=true
+OCR_CONTENT_CACHE_TTL_SECONDS=3600
+OCR_CONTENT_CACHE_MAX_ENTRIES=512
 OCR_DIRECT_PROMPT_WAIT_MS=1200
 OCR_INCLUDE_IN_PROMPT=true
 OCR_INCLUDE_IN_CONTEXT=true
 OCR_PERSIST_TEXT_IN_CONTEXT=false
 ```
 
-主、备 OCR identity 归一化后相同会跳过重复 fallback。超时、HTTP 错误、无效 JSON、缺少模型/URL/API key 等都映射到固定低基数 reason，不包含响应正文。下载和 provider 使用独立容量；默认给 direct 保留一个 provider slot，context 排队或结果过期时会安全丢弃，不再无限占用任务或写入过时上下文。
+主、备 OCR identity 归一化后相同会跳过重复 fallback。超时、HTTP 错误、无效 JSON、缺少模型/URL/API key 等都映射到固定低基数 reason，不包含响应正文。下载、Pillow 预处理和 provider 使用独立容量，并分别给 direct 保留预处理/provider slot；context 排队或结果过期时会安全丢弃，不再无限占用任务或写入过时上下文。
+
+预处理会在完整解码前限制输入像素，固定选择动画首帧、应用 EXIF 方向，并把输出限制在像素、单边和字节预算内；无需变换的安全静态 JPEG/PNG/WebP/GIF 保持原始 bytes 不变。成功识别结果可按下载源内容和规范化内容复用，cache identity 同时绑定模型、fallback、prompt 与预处理策略。内容 hash 只作为进程内 key，不进入日志、metrics、admin 或研究记录。紧急回滚可同时设置 `OCR_PREPROCESS_ENABLED=false` 和 `OCR_CONTENT_CACHE_ENABLED=false`，恢复 Phase 2 的原始 bytes/provider 路径。
 
 ## 群配置、上下文与主动发言
 
