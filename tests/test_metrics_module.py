@@ -777,6 +777,74 @@ def test_metrics_expose_separate_background_semantic_skip_shadow_aggregates():
     assert "PRIVATE" not in rendered
 
 
+def test_metrics_expose_separate_background_confidence_shadow_aggregates():
+    metrics.observe_runtime_stat(
+        "ocr_background_confidence_shadow",
+        {
+            "status": "candidate",
+            "eligibility_pair": "treatment_only",
+            "control_reason": "local_low_confidence",
+            "treatment_reason": "eligible",
+            "local_char_bucket": "41-120",
+            "local_line_bucket": "5-16",
+            "local_confidence_bucket": "medium",
+            "semantic_status": "pending",
+            "comparison": "pending",
+            "description_present": False,
+            "duration_ms": 0,
+            "local_text": "PRIVATE LOCAL",
+        },
+    )
+    metrics.observe_runtime_stat(
+        "ocr_background_confidence_shadow",
+        {
+            "status": "completed",
+            "eligibility_pair": "treatment_only",
+            "control_reason": "local_low_confidence",
+            "treatment_reason": "eligible",
+            "local_char_bucket": "41-120",
+            "local_line_bucket": "5-16",
+            "local_confidence_bucket": "medium",
+            "semantic_status": "ok",
+            "comparison": "high",
+            "description_present": True,
+            "duration_ms": 4200,
+            "semantic_text": "PRIVATE SEMANTIC",
+        },
+    )
+
+    rendered = metrics.generate_latest()
+
+    assert "qq_hermes_ocr_background_confidence_shadow_candidates_total" in rendered
+    assert "control_reason=\"local_low_confidence\"" in rendered
+    assert "eligibility_pair=\"treatment_only\"" in rendered
+    assert "treatment_reason=\"eligible\"" in rendered
+    assert "qq_hermes_ocr_background_confidence_shadow_completions_total" in rendered
+    assert "qq_hermes_ocr_background_confidence_shadow_duration_seconds_count" in rendered
+    assert "qq_hermes_ocr_background_confidence_shadow_descriptions_total" in rendered
+    assert "PRIVATE" not in rendered
+
+
+def test_metrics_normalize_unapproved_background_confidence_values():
+    metrics.observe_runtime_stat(
+        "ocr_background_confidence_shadow",
+        {
+            "status": "private-phase",
+            "eligibility_pair": "private-pair",
+            "control_reason": "private-control",
+            "treatment_reason": "private-treatment",
+            "semantic_status": "private-status",
+            "comparison": "private-comparison",
+        },
+    )
+    rendered = metrics.generate_latest()
+
+    assert "qq_hermes_ocr_background_confidence_shadow_completions_total" in rendered
+    assert "comparison=\"unknown\"" in rendered
+    assert "eligibility_pair=\"unknown\"" in rendered
+    assert "private-" not in rendered
+
+
 def test_metrics_keep_direct_and_background_request_classes_isolated():
     metrics.observe_runtime_stat(
         "ocr_semantic_skip_shadow",

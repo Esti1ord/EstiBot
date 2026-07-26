@@ -20,6 +20,7 @@ qq-hermes/
 │   ├── image_preprocess.py            # bounded decode/normalization and content identity
 │   ├── local_ocr.py                   # optional bounded RapidOCR visible-text owner
 │   ├── ocr_dispatch_shadow.py         # separate direct/background no-effect semantic-skip policy/aggregate owner
+│   ├── ocr_background_confidence_shadow.py # paired no-effect 0.80/0.60 background confidence owner
 │   ├── ocr_payload_benchmark.py       # invented-only semantic payload size ablation owner
 │   ├── ocr_output_budget_benchmark.py # invented-only semantic output-token ablation owner
 │   ├── ocr_model_benchmark.py         # same-transport semantic model-only ablation owner
@@ -138,6 +139,12 @@ versioned previous tracked artifact/config contract.
   instantiates independent observers and observability surfaces so evidence cannot
   mix. It imports no runtime, media/provider, prompt, group, storage, outbound,
   metrics, or logging owner and cannot return a production dispatch decision.
+- `ocr_background_confidence_shadow.py` owns the paired Phase-16 C0/C1
+  background confidence experiment. It reuses the shared background eligibility
+  and comparison owners, changes only 0.80 versus 0.60 confidence, retains
+  treatment-only comparisons separately, stores fixed process-local aggregates,
+  and cannot return a provider, context, prompt or send decision. Runtime keeps
+  its stat, metric and admin surfaces independent from Phase 5 and Phase 13.
 - `ocr_payload_benchmark.py` owns the invented-only C0/C1/C2 semantic image
   payload ablation. Default execution is offline and zero-network; explicit live
   execution uses one canonical primary image route, no fallback or production

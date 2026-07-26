@@ -1993,6 +1993,130 @@ background_shadow.complete(candidate, semantic_text=semantic_result.text, ...)
 return semantic_result
 ~~~
 
+### Scenario: Paired background OCR confidence-expansion Shadow
+
+#### 1. Scope / Trigger
+
+- Trigger: evaluating a lower local-OCR confidence floor after the frozen
+  Phase-13 background Shadow produces insufficient candidates.
+- Why: changing the Phase-13 threshold in place would destroy the control and
+  mix already-eligible high-confidence evidence with newly admitted medium-
+  confidence evidence.
+
+#### 2. Signatures
+
+~~~python
+@dataclass(frozen=True, slots=True)
+class OCRBackgroundConfidenceShadowConfig:
+    enabled: bool = False
+    upstream_active: bool = False
+    control_ready: bool = False
+
+class OCRBackgroundConfidenceShadowObserver:
+    def candidate(...) -> OCRBackgroundConfidenceCandidate | None: ...
+    def complete(candidate, ...) -> OCRBackgroundConfidenceObservation | None: ...
+    def summary() -> dict[str, Any]: ...
+
+def ocr_background_confidence_shadow_control_ready() -> bool: ...
+def ocr_background_confidence_shadow_active() -> bool: ...
+def ocr_background_confidence_shadow_summary() -> dict[str, Any]: ...
+~~~
+
+The only environment key is OCR_BACKGROUND_CONFIDENCE_SHADOW_ENABLED=false. C0
+is fixed at 40 characters, two lines, confidence 0.80 and similarity 0.80. C1
+differs only by confidence 0.60.
+
+#### 3. Contracts
+
+- Effective active state requires the new flag, Phase-9 background local OCR,
+  the Phase-13 observer, and exact C0 configuration. Any Phase-13 control drift
+  disables Phase 16 before candidate construction.
+- One typed owner evaluates C0 and C1 from the exact same transient local signal,
+  image count and inclusion source through the existing background policy. It
+  records both_keep|treatment_only|both_eligible|control_only; control-only is
+  defensive and must remain zero.
+- Completion uses the exact same unchanged semantic result and duration. The
+  semantic task starts once before local OCR, and its exact result/error ownership,
+  Phase-9 local update and later semantic replacement remain production control.
+- Treatment-only comparisons are retained separately from aggregate/all-pair
+  comparisons so baseline-eligible samples cannot dilute relaxed-only evidence.
+- The owner imports no runtime, provider, prompt, group, storage, outbound,
+  metrics or logging owner and cannot return a dispatch/context/prompt/send decision.
+- Candidate/completion/stat/metric/admin failures are fail-open. Actual semantic
+  suppression remains forbidden until the separate 100-success/seven-day/Wilson
+  gate passes and a later dispatch-only phase is frozen.
+- Runtime stats and metrics expose only fixed stage/pair/reason/bucket/status/
+  comparison/description/duration fields. New label names must be added to both
+  the runtime-stat enum allowlist and Prometheus low-cardinality label allowlist.
+
+#### 4. Validation & Error Matrix
+
+| Condition | Required result |
+|---|---|
+| Flag off, upstream inactive or control drift | No Phase-16 candidate/stat; semantic control unchanged |
+| Confidence below 0.60 | both_keep/local_low_confidence |
+| Confidence 0.60 through below 0.80 with other gates passing | treatment_only; one semantic completion |
+| Confidence at least 0.80 with other gates passing | both_eligible |
+| Empty, short, single-line, cached or multi-image | both_keep with the shared fixed reason |
+| Semantic exact/high/low/empty/error/cancelled | Fixed comparison/status; original result/error path preserved |
+| Candidate or completion owner raises | Bounded aggregate error; provider/result/context unchanged |
+| Unapproved stat/metric enum or label name | Enum becomes unknown; content label is dropped |
+
+#### 5. Good / Base / Bad Cases
+
+- Good: a medium-confidence dense screenshot is treatment-only, records exact
+  after one semantic call, and still returns the semantic object.
+- Good: a treatment-only disagreement records low and blocks the later Wilson gate.
+- Base: a high-confidence sample is both-eligible and cannot count as treatment-only.
+- Bad: mutate OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_CONFIDENCE from 0.80 to
+  0.60 instead of preserving a paired control.
+- Bad: combine Phase-13 and Phase-16 counters, infer relaxed agreement by
+  subtracting unpaired totals, or omit the treatment-only comparison aggregate.
+- Bad: skip semantic, merge local context differently, or enable production from
+  initial zero/healthy counters.
+
+#### 6. Tests Required
+
+- tests/test_ocr_background_confidence_shadow.py must pin the sole confidence
+  difference, exact boundaries, all eligibility pairs, negative reasons,
+  treatment-only comparison attribution, repr privacy and observer error bounds.
+- tests/test_bridge_ocr.py must prove semantic starts before local and runs once,
+  local-then-semantic context remains unchanged, control drift disables treatment,
+  exact semantic output survives and observer failures fail open.
+- tests/test_runtime_stats_module.py, tests/test_metrics_module.py and
+  tests/test_admin_routes.py must pin independent allowlists/families, hostile
+  enum normalization, paired labels, configured/active/control-ready state,
+  fixed thresholds and absence of injected content/identifiers.
+- Controlled smoke must use invented local/semantic values and forbid OneBot, QQ
+  send, archive and persistence. Focused/adjacent/full regression, compile,
+  restart/health and rollback checks remain required.
+
+#### 7. Wrong vs Correct
+
+Wrong:
+
+~~~python
+OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_CONFIDENCE = 0.60
+if relaxed_candidate.eligible:
+    return local_result
+~~~
+
+Correct:
+
+~~~python
+semantic_task = asyncio.create_task(run_unchanged_semantic(prepared))
+paired = confidence_shadow.candidate(
+    local_text=local.text,
+    local_line_count=local.line_count,
+    local_confidence=local.mean_confidence,
+    image_count=image_count,
+    inclusion_source="local",
+)
+semantic_result = await semantic_task
+confidence_shadow.complete(paired, semantic_text=semantic_result.text, ...)
+return semantic_result
+~~~
+
 ## Search contract
 
 - Search policy runs before final generation and injects bounded, untrusted

@@ -1489,6 +1489,31 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
         semantic_description="",
         duration_ms=4200,
     )
+    bridge.OCR_BACKGROUND_CONFIDENCE_SHADOW_ENABLED = True
+    bridge.OCR_BACKGROUND_CONFIDENCE_SHADOW = (
+        bridge.ocr_background_confidence_shadow.OCRBackgroundConfidenceShadowObserver(
+            bridge.ocr_background_confidence_shadow.OCRBackgroundConfidenceShadowConfig(
+                enabled=True,
+                upstream_active=True,
+                control_ready=True,
+            )
+        )
+    )
+    confidence_candidate = bridge.OCR_BACKGROUND_CONFIDENCE_SHADOW.candidate(
+        local_text="PRIVATE MEDIUM BACKGROUND LOCAL TEXT " * 3,
+        local_line_count=3,
+        local_confidence=0.70,
+        image_count=1,
+        inclusion_source="local",
+    )
+    assert confidence_candidate is not None
+    bridge.OCR_BACKGROUND_CONFIDENCE_SHADOW.complete(
+        confidence_candidate,
+        semantic_status="ok",
+        semantic_text="PRIVATE MEDIUM BACKGROUND LOCAL TEXT " * 3,
+        semantic_description="",
+        duration_ms=4300,
+    )
 
     class SafeLocalRuntime:
         def safe_status(self):
@@ -1506,6 +1531,7 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     status = ocr_state["status"]
     shadow = ocr_state["semantic_skip_shadow"]
     background_shadow = ocr_state["background_semantic_skip_shadow"]
+    confidence_shadow = ocr_state["background_confidence_shadow"]
 
     assert status["provider_limit"] == 3
     assert status["fetch_limit"] == 5
@@ -1568,6 +1594,20 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     assert background_shadow["request_classes"]["background"] == 1
     assert background_shadow["comparisons"]["exact"] == 1
     assert "PRIVATE" not in repr(background_shadow)
+    assert confidence_shadow["enabled"] is True
+    assert confidence_shadow["active"] is True
+    assert confidence_shadow["upstream_active"] is True
+    assert confidence_shadow["control_ready"] is True
+    assert confidence_shadow["production_dispatch_unchanged"] is True
+    assert confidence_shadow["prompt_context_send_unchanged"] is True
+    assert confidence_shadow["content_hidden"] is True
+    assert confidence_shadow["identifiers_hidden"] is True
+    assert confidence_shadow["persistent"] is False
+    assert confidence_shadow["eligibility_pairs"]["treatment_only"] == 1
+    assert confidence_shadow["treatment_only_comparisons"]["exact"] == 1
+    assert confidence_shadow["config"]["control_min_confidence"] == 0.80
+    assert confidence_shadow["config"]["treatment_min_confidence"] == 0.60
+    assert "PRIVATE" not in repr(confidence_shadow)
     assert status["content_cache_enabled"] is True
     assert status["content_cache_ttl_seconds"] == 1800
     assert status["content_cache_max_entries"] == 256

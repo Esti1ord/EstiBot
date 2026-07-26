@@ -108,6 +108,16 @@ handles, UUIDs, keys, or identifier values embedded in field names.
   The background admin panel exposes configured/effective-active booleans and its
   own aggregate only. It never merges counters with the direct Shadow or emits
   local/semantic text, image identity, provider identity, timestamps, or IDs.
+- Paired background confidence observations use the independent
+  `ocr_background_confidence_shadow` stat and
+  `qq_hermes_ocr_background_confidence_shadow_*` metric family. Allowed labels
+  are only candidate/completed/error, `both_keep|treatment_only|both_eligible|control_only`,
+  fixed control/treatment reasons, local buckets, semantic status/comparison and
+  description boolean. Treatment-only comparison counts must remain separately
+  attributable. Every new fixed label name must be registered in both the
+  runtime-stat enum allowlist and the Prometheus low-cardinality label-name
+  allowlist; otherwise the metric layer silently drops the dimension. Content,
+  exact confidence, similarity, identity and per-event retention remain forbidden.
 - `/admin/feedback` returns only queued/disabled/busy/error, action, target, and
   `content_hidden`; it never echoes submitted feature/value or user/group identity.
   Runtime stats use the strict `feedback_learning` allowlist, while Prometheus
@@ -199,6 +209,16 @@ Metric contracts:
   ocr_background_semantic_skip_shadow_* family. Direct and background request
   classes have disjoint allowlists; event identity and every content-bearing
   value are forbidden.
+- Paired confidence metrics are
+  `ocr_background_confidence_shadow_candidates_total`,
+  `ocr_background_confidence_shadow_completions_total`,
+  `ocr_background_confidence_shadow_local_buckets_total`,
+  `ocr_background_confidence_shadow_duration_seconds`, and
+  `ocr_background_confidence_shadow_descriptions_total`. Labels are limited to
+  the fixed eligibility-pair, control/treatment reason, bucket, semantic-status
+  and comparison enums. The metric registry label-name allowlist and runtime-stat
+  field/enum allowlists must be updated together and tested for hostile fallback
+  to `unknown`.
 - Local OCR metrics are `ocr_local_events_total`,
   `ocr_local_duration_seconds`, `ocr_local_buckets_total`,
   `ocr_local_direct_inclusions_total`,

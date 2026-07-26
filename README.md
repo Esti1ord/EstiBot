@@ -430,6 +430,7 @@ OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_CHARS=40
 OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_LINES=2
 OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_CONFIDENCE=0.80
 OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_SIMILARITY=0.80
+OCR_BACKGROUND_CONFIDENCE_SHADOW_ENABLED=false
 OCR_DIRECT_PROMPT_WAIT_MS=1200
 OCR_INCLUDE_IN_PROMPT=true
 OCR_INCLUDE_IN_CONTEXT=true
@@ -449,6 +450,8 @@ OCR_PERSIST_TEXT_IN_CONTEXT=false
 `OCR_SEMANTIC_SKIP_SHADOW_ENABLED` 是默认关闭的无副作用评估器。它只把“明确要求读取文字、单图、本地结果长度和置信度达标、且没有人物/场景/颜色/梗图分析意图”的请求标为潜在省略候选；语义模型仍照常恰好调用一次。结果返回后只记录 fixed exact/high/low/empty/error、耗时和计数，不保存请求、OCR 文本、语义输出或标识符。Shadow 数据达到独立研究门禁前不得据此真实跳过语义模型。
 
 `OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENABLED` 是独立的默认关闭 Phase 13 Shadow。它只观察首张单图 background/context 路径中 local-only、至少 40 字、至少两行且置信度不低于 0.80 的结果，并在同一次语义调用完成后记录聚合冗余对照。它不改变 semantic 启动、调用次数、最终上下文替换或发送；不得与 direct Shadow 样本混合，也不得在后续独立门禁通过前真实省略语义调用。
+
+`OCR_BACKGROUND_CONFIDENCE_SHADOW_ENABLED` 是默认关闭的 Phase 16 paired Shadow。它只在 Phase 13 精确保持 40 字、2 行、0.80 confidence 和 0.80 similarity 控制且 background local 路径 active 时生效；C1 唯一把 confidence 降到 0.60。两臂复用同一 local/semantic 结果，记录 `both_keep|treatment_only|both_eligible|control_only` 及 treatment-only agreement，不改变 semantic exactly-once、local→semantic 上下文替换或发送。回滚只需恢复为 false；达到 100 个 treatment-only semantic-success 样本、7 天和 Wilson 门禁前不得真实省略调用。
 
 Phase 14 的 model-only benchmark 默认离线运行，生成六个 invented 图片并验证固定 payload、fixture 和 24-call schedule，外部调用数全部为零：
 

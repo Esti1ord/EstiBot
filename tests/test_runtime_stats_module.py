@@ -805,6 +805,79 @@ def test_background_semantic_skip_shadow_stats_are_separate_and_content_free():
     assert "private.example" not in rendered
 
 
+def test_background_confidence_shadow_stats_are_paired_bounded_and_content_free():
+    value = runtime_stats.sanitize_stat_fields(
+        "ocr_background_confidence_shadow",
+        {
+            "status": "completed",
+            "eligibility_pair": "treatment_only",
+            "control_reason": "local_low_confidence",
+            "treatment_reason": "eligible",
+            "local_char_bucket": "41-120",
+            "local_line_bucket": "5-16",
+            "local_confidence_bucket": "medium",
+            "semantic_status": "ok",
+            "comparison": "high",
+            "description_present": True,
+            "duration_ms": 10**12,
+            "local_text": "PRIVATE LOCAL",
+            "semantic_text": "PRIVATE SEMANTIC",
+            "provider": "PRIVATE PROVIDER",
+            "group_id": 975688631,
+        },
+    )
+    hostile = runtime_stats.sanitize_stat_fields(
+        "ocr_background_confidence_shadow",
+        {
+            "status": "PRIVATE",
+            "eligibility_pair": "PRIVATE",
+            "control_reason": "PRIVATE",
+            "treatment_reason": "PRIVATE",
+            "local_char_bucket": "PRIVATE",
+            "local_line_bucket": "PRIVATE",
+            "local_confidence_bucket": "PRIVATE",
+            "semantic_status": "PRIVATE",
+            "comparison": "PRIVATE",
+            "description_present": "yes",
+            "duration_ms": float("inf"),
+        },
+    )
+
+    assert value == {
+        "type": "runtime_stat",
+        "stat": "ocr_background_confidence_shadow",
+        "status": "completed",
+        "eligibility_pair": "treatment_only",
+        "control_reason": "local_low_confidence",
+        "treatment_reason": "eligible",
+        "local_char_bucket": "41-120",
+        "local_line_bucket": "5-16",
+        "local_confidence_bucket": "medium",
+        "semantic_status": "ok",
+        "comparison": "high",
+        "description_present": True,
+        "duration_ms": 3_600_000,
+    }
+    assert hostile == {
+        "type": "runtime_stat",
+        "stat": "ocr_background_confidence_shadow",
+        "status": "unknown",
+        "eligibility_pair": "unknown",
+        "control_reason": "unknown",
+        "treatment_reason": "unknown",
+        "local_char_bucket": "unknown",
+        "local_line_bucket": "unknown",
+        "local_confidence_bucket": "unknown",
+        "semantic_status": "unknown",
+        "comparison": "unknown",
+        "description_present": False,
+        "duration_ms": 0,
+    }
+    rendered = repr((value, hostile))
+    assert "PRIVATE" not in rendered
+    assert "975688631" not in rendered
+
+
 def test_semantic_skip_shadow_request_classes_cannot_cross_stat_surfaces():
     direct = runtime_stats.sanitize_stat_fields(
         "ocr_semantic_skip_shadow",

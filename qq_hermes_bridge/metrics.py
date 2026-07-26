@@ -68,6 +68,9 @@ _LOW_CARDINALITY_LABELS = {
     "decision",
     "request_class",
     "comparison",
+    "eligibility_pair",
+    "control_reason",
+    "treatment_reason",
 }
 
 _DEFAULT_BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0)
@@ -131,6 +134,9 @@ _OCR_SEMANTIC_SKIP_REASONS = frozenset({
 })
 _OCR_SEMANTIC_SKIP_REQUEST_CLASSES = frozenset({"text_only", "visual", "ambiguous", "unknown"})
 _OCR_BACKGROUND_SEMANTIC_SKIP_REQUEST_CLASSES = frozenset({"background", "unknown"})
+_OCR_BACKGROUND_CONFIDENCE_PAIRS = frozenset({
+    "both_keep", "treatment_only", "both_eligible", "control_only", "unknown",
+})
 _OCR_SEMANTIC_SKIP_CHAR_BUCKETS = frozenset({"0", "1-11", "12-40", "41-120", "121-400", "401+", "unknown"})
 _OCR_SEMANTIC_SKIP_LINE_BUCKETS = frozenset({"0", "1", "2-4", "5-16", "17-64", "65+", "unknown"})
 _OCR_SEMANTIC_SKIP_CONFIDENCE_BUCKETS = frozenset({"none", "low", "medium", "high", "unknown"})
@@ -979,6 +985,78 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
                 "Whether semantic continuation updated recent context.",
                 1,
                 status="true" if safe_fields.get("updated") is True else "false",
+            )
+        return
+
+    if stat_name == "ocr_background_confidence_shadow":
+        phase = _enum_label(
+            safe_fields.get("status"),
+            _OCR_SEMANTIC_SKIP_SHADOW_STATUSES,
+        )
+        eligibility_pair = _enum_label(
+            safe_fields.get("eligibility_pair"),
+            _OCR_BACKGROUND_CONFIDENCE_PAIRS,
+        )
+        control_reason = _enum_label(
+            safe_fields.get("control_reason"),
+            _OCR_SEMANTIC_SKIP_REASONS,
+        )
+        treatment_reason = _enum_label(
+            safe_fields.get("treatment_reason"),
+            _OCR_SEMANTIC_SKIP_REASONS,
+        )
+        semantic_status = _enum_label(
+            safe_fields.get("semantic_status"),
+            _OCR_SEMANTIC_SKIP_SEMANTIC_STATUSES,
+        )
+        comparison = _enum_label(
+            safe_fields.get("comparison"),
+            _OCR_SEMANTIC_SKIP_COMPARISONS,
+        )
+        if phase == "candidate":
+            _registry.counter(
+                "ocr_background_confidence_shadow_candidates_total",
+                "Paired no-effect background confidence Shadow candidates.",
+                1,
+                eligibility_pair=eligibility_pair,
+                control_reason=control_reason,
+                treatment_reason=treatment_reason,
+            )
+            for kind, field, allowed in (
+                ("chars", "local_char_bucket", _OCR_SEMANTIC_SKIP_CHAR_BUCKETS),
+                ("lines", "local_line_bucket", _OCR_SEMANTIC_SKIP_LINE_BUCKETS),
+                ("confidence", "local_confidence_bucket", _OCR_SEMANTIC_SKIP_CONFIDENCE_BUCKETS),
+            ):
+                _registry.counter(
+                    "ocr_background_confidence_shadow_local_buckets_total",
+                    "Content-free local buckets for paired confidence Shadow.",
+                    1,
+                    type=kind,
+                    status=_enum_label(safe_fields.get(field), allowed),
+                    eligibility_pair=eligibility_pair,
+                )
+        else:
+            _registry.counter(
+                "ocr_background_confidence_shadow_completions_total",
+                "Paired confidence comparisons after unchanged semantic dispatch.",
+                1,
+                eligibility_pair=eligibility_pair,
+                status=semantic_status,
+                comparison=comparison,
+            )
+            _registry.histogram(
+                "ocr_background_confidence_shadow_duration_seconds",
+                "Observed semantic duration for paired confidence Shadow.",
+                _milliseconds_to_seconds(safe_fields.get("duration_ms")),
+                eligibility_pair=eligibility_pair,
+                comparison=comparison,
+            )
+            _registry.counter(
+                "ocr_background_confidence_shadow_descriptions_total",
+                "Whether the unchanged semantic result contained a description.",
+                1,
+                status="true" if safe_fields.get("description_present") is True else "false",
+                eligibility_pair=eligibility_pair,
             )
         return
 

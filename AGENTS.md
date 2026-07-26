@@ -28,8 +28,9 @@ Managed by Trellis. Edits outside this block are preserved; edits inside may be 
 
 截至 2026-07-27，当前 07-26-optimize-ocr-image-recognition 任务及其
 Phase 13 background semantic redundancy Shadow、Phase 14 semantic model-only
-ablation 和 Phase 15 semantic prompt-only reliability ablation，与改进 OCR/识图
-的目标没有较大偏差，原因是：
+ablation、Phase 15 semantic prompt-only reliability ablation 和 Phase 16 paired
+background confidence-expansion Shadow，与改进 OCR/识图的目标没有较大偏差，
+原因是：
 
 - 生产证据已将主要剩余延迟定位到 semantic provider，而非 fetch、preprocess、
   queue 或 local OCR；
@@ -42,6 +43,10 @@ ablation 和 Phase 15 semantic prompt-only reliability ablation，与改进 OCR/
 - Phase 15 只比较 semantic OCR 提示词变量，固定模型、端点、凭据、预处理、
   payload、deadline、token 和结果上限，通过离线夹具与唯一一次受控 live 消融评估
   文本召回、视觉召回、延迟和安全边界，且本阶段不直接修改生产路由；
+- Phase 16 只在同一后台 local/semantic 信号上比较冻结的 `0.80` 置信度控制与
+  `0.60` treatment，单独聚合 treatment-only 一致性证据；它不省略、延迟或重复
+  semantic 调用，不改变最终上下文、提示词、参与决策、语言生成或发送结果，并把
+  任何实际调用抑制留给满足样本量、时间跨度和 Wilson 下界门禁后的独立阶段；
 - 上述实现、测试、规范、受控 smoke/live、健康检查、研究记录和可回滚提交，均用于
   定位或改善 OCR/识图的延迟、召回、可靠性与安全降级，不修改群聊参与决策或语言
   实现，因此当前工作不构成对 OCR/识图 active goal 的较大偏离。

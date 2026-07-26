@@ -24,3 +24,6 @@ os.environ["CONTEXT_PERSIST_ENABLED"] = "false"
 # invented events into private runtime records.  Focused archive tests install
 # an enabled tmp_path-backed service explicitly.
 os.environ["CHAT_ARCHIVE_ENABLED"] = "false"
+# Paired OCR confidence research is explicitly enabled only in focused tests;
+# a deployed private flag must not alter ordinary synthetic runtime imports.
+os.environ["OCR_BACKGROUND_CONFIDENCE_SHADOW_ENABLED"] = "false"
