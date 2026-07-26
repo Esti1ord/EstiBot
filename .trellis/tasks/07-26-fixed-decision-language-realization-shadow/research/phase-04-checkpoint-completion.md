@@ -15,6 +15,7 @@ Phase-03 只输出 role→action reconciliation aggregate，不触发模型。Ph
 - deterministic naturalness/hard gates、固定 admin/Prometheus aggregate；
 - no send/context/search/learning/persistence 与 Phase-01～03 异常隔离；
 - 15 个 Phase-04 聚焦测试、60 个 Phase-01～04 相邻测试、编译和差异检查；
+- 提交后 metrics/admin/runtime-independence 组合回归为 65 passed、1 个既有基线失败；
 - 干净 clone 综合与全仓失败分类；
 - 12-pair 真实模型 no-send replay 和 4-pair 次要调试 replay。
 
@@ -30,13 +31,14 @@ Phase-03 只输出 role→action reconciliation aggregate，不触发模型。Ph
 - 样本小、虚构且模型随机性未冻结；
 - 没有真人偏好、真实群分布、跨模型或可见 online 证据；
 - Phase-04 默认关闭，运行回滚是保持或恢复 `LANGUAGE_REALIZATION_SHADOW_ENABLED=false`；
-- 源码基线回滚点是 `2171c80`；Phase-04-only 实现提交将在提交完成后写入本文件；
+- 预实现研究冻结是 `2171c80`，Phase-04-only 实现提交是 `3a8d71c`；
+- 冻结之后已有独立 OCR 提交进入 main，安全回滚是反做 `3a8d71c`，不得整体重置到 `2171c80`；
 - 下一阶段只能是单独授权的人类盲评准备，不得直接启用可见 treatment，也不得在同一阶段调整 prompt、搜索或上游决策。
 
 ## 提交位置
 
 - 预实现冻结：`2171c80`；
-- Phase-04-only 实现：待生成；
-- checkpoint 研究记录：待生成。
+- Phase-04-only 实现：`3a8d71c`；
+- checkpoint 研究记录：本文件的后续独立记录提交。
 
 到达本存档点后暂停引入新变量，等待用户审查。根 goal 保持 active。

@@ -27,6 +27,7 @@
 4. 差异空白检查通过。
 5. 干净 Phase-04 clone 综合门禁：108 passed、1 failed。唯一失败是 HEAD 既有 runtime-independence 规则命中非 Phase-04 模块中的 `subprocess` 导入。
 6. 干净 Phase-04 clone 全仓：2837 passed、1 skipped、32 failed。失败分类均属于冻结基线或受锁定工件影响，没有 Phase-04 测试失败。
+7. 实现提交后的 metrics/admin/runtime-independence 组合回归：65 passed、1 failed；唯一失败仍是同一个既有 `subprocess` independence 基线。
 
 ## Good、Base、Bad 检查
 
@@ -38,4 +39,4 @@
 
 Phase-04 实现满足 default-off、same-model、no-fallback、no-send、aggregate-only 和异常隔离门禁。独立检查只能证明工程与机械合同成立，不能证明 treatment 比 control 更自然，也不能消除随机采样噪声。
 
-源码回滚基线为 `2171c80`。Phase-04-only 实现提交将在 checkpoint 记录生成后作为精确回滚锚点列出。
+预实现研究冻结为 `2171c80`，Phase-04-only 实现提交为 `3a8d71c`。由于两者之间包含独立 OCR 提交，安全回滚是反做 `3a8d71c`，而不是重置 main 到预实现冻结。
