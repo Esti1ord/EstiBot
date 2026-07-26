@@ -175,6 +175,17 @@ participation controller or final reply style in the same experiment.
 - Cancel and await newly owned semantic tasks if the direct operation exits
   before ownership transfer.
 
+### Phase 11: semantic output-token budget ablation
+
+- Compare current 664 tokens with 448 and 320 token treatments using four new
+  deterministic invented dense-text/layout fixtures and 24 rotated provider calls.
+- Keep the 800-character result clip, prepared payload, provider/model/prompt/
+  deadline, fallback behavior, context, cache, direct wait, participation,
+  language and sends fixed.
+- Require aggregate and per-fixture text/visual non-inferiority, zero forbidden
+  claims, all calls successful and at least 10% paired median latency reduction.
+- A failed frozen ablation selects none and closes this token-budget branch.
+
 ### Later phases
 
 - After the Phase-5 live gate, decide whether eligible requests may actually skip
@@ -301,6 +312,17 @@ participation controller or final reply style in the same experiment.
 - [x] Content-safe overlap metrics/admin, fake and real-provider invented
       no-OneBot smokes, regression, deployment, health, and rollback checks pass.
 
+### Phase 11 gate
+
+- [ ] New Phase-7/8-disjoint fixtures, U0/U1/U2 conditions and rotated schedule
+      are deterministic.
+- [ ] Default mode performs zero network/model/OneBot/QQ calls and emits no content.
+- [ ] Explicit token ceilings are bounded while zero preserves production-derived
+      behavior.
+- [ ] The one frozen live ablation evaluates every quality, latency, call-success
+      and privacy conjunct without production mutation.
+- [ ] Only a passing treatment may authorize a later production rollout phase.
+
 ### Architecture gates for later phases
 
 - [x] Anonymous metrics expose fetch, preprocess, queue, local OCR, provider,
@@ -408,6 +430,13 @@ independent metrics, tests, rollback, and an explicit gate.
   single-flight changes, participation, reply language, sends, persistence,
   file-ID expansion, tiling, or a local vision-language model.
 
+## Out of Scope for Phase 11
+
+- Production token/config changes, result character-cap changes, prompt/payload/
+  provider/model/deadline/fallback/cache changes, semantic suppression, direct/
+  background timing, local OCR, context, participation, language, sends, retries,
+  fixture/gate edits after live execution, or a local vision-language model.
+
 ## Out of Scope for Phase 4
 
 - Suppressing semantic VLM calls based on local OCR output.
@@ -485,6 +514,9 @@ independent metrics, tests, rollback, and an explicit gate.
 - [`research/phase-10-direct-local-semantic-overlap.md`](research/phase-10-direct-local-semantic-overlap.md)
   freezes direct semantic task creation before the local await, cancellation
   ownership, content-safe overlap evidence, rollback, and deployment gate.
+- [`research/phase-11-semantic-output-token-budget-ablation.md`](research/phase-11-semantic-output-token-budget-ablation.md)
+  freezes the U0/U1/U2 token-only ablation, disjoint dense fixtures, rotated
+  schedule, quality/latency gate, privacy boundary and branch stop rule.
 
 ## Technical Notes
 
