@@ -213,6 +213,9 @@ phase because changing that research lane would mix scope and variables.
 
 ## Commit / Rollback Point
 
-Pending implementation commit. Operational rollback is
-`OCR_SEMANTIC_SKIP_SHADOW_ENABLED=false`; Phase 4 remains active and production
-semantic dispatch was never modified.
+Implementation commit: `2489d246bc3fd959baae5aabed8213d500ee7219`.
+
+Operational rollback is `OCR_SEMANTIC_SKIP_SHADOW_ENABLED=false`; Phase 4 remains
+active and production semantic dispatch was never modified. Code rollback may
+revert that implementation commit while retaining the Phase-1 through Phase-4
+checkpoints.
