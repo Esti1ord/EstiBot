@@ -196,6 +196,16 @@ participation controller or final reply style in the same experiment.
   clip/derived-budget mismatch fails with no dispatch.
 - Keep production configuration and all non-token variables unchanged.
 
+### Phase 13: background semantic redundancy Shadow
+
+- Extend no-effect local-versus-semantic redundancy observation to the first
+  single background/context image, where real traffic exists.
+- Require local-only, at least 40 characters, at least two lines, confidence at
+  least 0.80, and no cache/multiple-image ambiguity for eligibility.
+- Keep semantic start, provider call count, final context replacement and all
+  visible behavior unchanged.
+- Use a separate aggregate/stat/admin/metric surface from the direct Phase-5 Shadow.
+
 ### Later phases
 
 - After the Phase-5 live gate, decide whether eligible requests may actually skip
@@ -343,6 +353,19 @@ participation controller or final reply style in the same experiment.
 - [x] The live ablation ran once from committed source and service health remained
       valid.
 - [x] Neither treatment passed; no rollout is authorized and the branch is closed.
+
+### Phase 13 gate
+
+- [ ] Separate background candidate/completion aggregates cannot mix with direct
+      Phase-5 evidence.
+- [ ] Semantic dispatch remains exactly once and the returned/final context result
+      is byte-for-byte the existing control.
+- [ ] Eligibility is single-image, local-only, text-dense, multi-line and
+      high-confidence; visual/no-text/multi-image negatives remain ineligible.
+- [ ] Default-off, observer fail-open, aggregate privacy, tests, controlled smoke,
+      restart/health and rollback checks pass.
+- [ ] Actual semantic suppression remains blocked behind 100 eligible observations,
+      seven days, Wilson lower bound and a separate phase.
 
 ### Architecture gates for later phases
 
@@ -543,6 +566,11 @@ independent metrics, tests, rollback, and an explicit gate.
   freezes the effective 1,264-token control, W1/W2 treatments, executable
   no-request control mismatch gate, retained provider-unopened fixtures, privacy
   boundary, and one-shot stop rule.
+
+- [`research/phase-13-background-semantic-redundancy-shadow.md`](research/phase-13-background-semantic-redundancy-shadow.md)
+  freezes the separate first-background-image no-effect redundancy Shadow, strict
+  local sufficiency policy, unchanged semantic control, privacy boundary, later
+  actual-skip gate and rollback.
 
 ## Technical Notes
 
