@@ -19,6 +19,7 @@ qq-hermes/
 │   ├── model_routing.py              # canonical text/direct/OCR route config
 │   ├── image_preprocess.py            # bounded decode/normalization and content identity
 │   ├── local_ocr.py                   # optional bounded RapidOCR visible-text owner
+│   ├── ocr_dispatch_shadow.py         # no-effect semantic-skip policy/aggregate owner
 │   ├── ocr_scheduler.py              # route-aware bounded fetch/preprocess/local/provider admission
 │   ├── metrics.py                    # dependency-free Prometheus exporter
 │   ├── runtime_stats.py              # content-safe stat sanitization
@@ -124,6 +125,11 @@ versioned previous tracked artifact/config contract.
   one engine/lock, fixed result sanitization, and repr-safe status. It accepts
   prepared bytes only and imports no runtime, provider, prompt, cache, group,
   storage, outbound, or observability owner.
+- `ocr_dispatch_shadow.py` owns the default-off semantic-skip eligibility policy,
+  transient repr-hidden candidate, post-semantic textual agreement proxy, and
+  fixed-size content-free aggregate. It imports no runtime, media/provider, prompt,
+  group, storage, outbound, metrics, or logging owner and cannot return a production
+  dispatch decision.
 - `ocr_scheduler.py` owns only OCR fetch/preprocess/local/provider capacity, route
   admission, queue/result age, and content-safe stage observation. `runtime.py`
   owns lazy configuration wiring, bounded reference/content caches, lane-aware

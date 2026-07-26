@@ -1006,6 +1006,124 @@ semantic = asyncio.create_task(run_semantic(prepared))
 transfer_or_release(reservation, semantic)
 ```
 
+### Scenario: No-effect semantic dispatch avoidance policy Shadow
+
+#### 1. Scope / Trigger
+
+- Trigger: changing the local-text sufficiency policy, request cue classification,
+  post-semantic comparison, Shadow rollout, or any proposal to suppress semantic OCR.
+- Why: Phase 4 improves direct text latency but still pays semantic latency/failure
+  on every uncached image; startup readiness and synthetic success are not evidence
+  that semantic understanding is safely redundant for real visual/mixed requests.
+
+#### 2. Signatures
+
+```python
+@dataclass(frozen=True, slots=True)
+class OCRSemanticSkipShadowConfig:
+    enabled: bool
+    min_chars: int
+    min_lines: int
+    min_confidence: float
+    similarity_threshold: float
+
+class OCRSemanticSkipShadowObserver:
+    def candidate(...) -> OCRSemanticSkipCandidate | None: ...
+    def complete(candidate, ...) -> OCRSemanticSkipObservation | None: ...
+    def summary() -> dict[str, object]: ...
+
+def complete_direct_semantic_context(
+    results_task, *, shadow_candidate: object = None, ...
+) -> None: ...
+```
+
+Environment keys are `OCR_SEMANTIC_SKIP_SHADOW_ENABLED`,
+`OCR_SEMANTIC_SKIP_SHADOW_MIN_CHARS`,
+`OCR_SEMANTIC_SKIP_SHADOW_MIN_LINES`,
+`OCR_SEMANTIC_SKIP_SHADOW_MIN_CONFIDENCE`, and
+`OCR_SEMANTIC_SKIP_SHADOW_SIMILARITY`.
+
+#### 3. Contracts
+
+- The Shadow is default-off and has no return path into provider admission, prompt,
+  context, generation, participation, outbound send, cache, or task scheduling.
+- It consumes the exact Phase-4 transient request/local signal and the unchanged
+  later semantic result. Runtime must still dispatch semantic recognition exactly
+  once or join the existing content single-flight for every candidate.
+- Eligibility is conservative: direct, one image, local inclusion, usable local
+  text, bounded minimum chars/lines/confidence, explicit text/transcription cue, and
+  no visual/person/scene/object/color/location/meme-analysis cue. Visual cues win.
+- Rejected candidates retain no local text. Eligible candidates retain normalized
+  local text only in a frozen repr-hidden process-local object until comparison.
+- Completion emits only `exact|high|low|semantic_empty|semantic_error|not_eligible`,
+  fixed semantic status, description-present boolean, and bounded latency. Text is
+  normalized and capped to 1200 comparison characters before the standard-library
+  matcher. Exact scores, cues, texts, and per-event records are forbidden.
+- Observer/classifier/comparison/admin/metric exceptions are fail-open and cannot
+  affect the existing semantic/context/reply path.
+- Readiness, synthetic success, zero errors, or zero observations never authorizes
+  actual suppression. A later phase requires the research gate and a separate flag/
+  rollback that changes only dispatch.
+
+#### 4. Validation & Error Matrix
+
+| Condition | Required result |
+|---|---|
+| Shadow disabled | No candidate/aggregate work; Phase-4 bytes and behavior unchanged |
+| Explicit text request, one image, sufficient local signal | Fixed `eligible`; semantic still dispatches once |
+| Text and visual cues coexist | `keep_semantic/visual_request` |
+| Ambiguous request | `keep_semantic/ambiguous_request` |
+| Multiple images | `keep_semantic/multiple_images` |
+| Local text empty/short/low-confidence | Fixed local rejection reason |
+| Semantic cache supplied direct result | `keep_semantic/semantic_cache`; no savings claim |
+| Semantic result agrees | Fixed `exact|high`; no score emitted |
+| Semantic result disagrees/empty/errors/cancels | Fixed `low|semantic_empty|semantic_error` |
+| Observer raises or receives hostile types | Record bounded error if possible; production continues |
+| No live completed observations | Gate remains blocked regardless of readiness |
+
+#### 5. Good / Base / Bad Cases
+
+- Good: an explicit invented transcription request is eligible, returns local text
+  inside the direct budget, and still produces one semantic control completion.
+- Good: a mixed meme/person/text request is rejected before any savings claim.
+- Base: Shadow active with zero image traffic reports zero candidates and no errors.
+- Bad: skip semantic merely because RapidOCR returned any non-empty string.
+- Bad: classify `看看这个` as text-only or let a text cue override visual analysis.
+- Bad: store raw candidates/results for later review or export a similarity score.
+- Bad: activate real suppression from startup readiness or synthetic-only evidence.
+
+#### 6. Tests Required
+
+- `tests/test_ocr_dispatch_shadow_module.py` covers config validation, cue precedence,
+  eligibility/rejection reasons, repr privacy, fixed comparisons, aggregate schema,
+  disabled inertness, and the frozen invented positive/visual/mixed fixture.
+- `tests/test_bridge_ocr.py` covers eligible and visual runtime cases, exactly-one
+  semantic dispatch, candidate removal before return, completion aggregation,
+  observer fail-open, and invalid environment values.
+- `tests/test_runtime_stats_module.py`, `tests/test_metrics_module.py`, and
+  `tests/test_admin_routes.py` inject request/local/semantic/description/hash/endpoint/
+  identifier sentinels and assert only fixed aggregate fields survive.
+- Controlled smoke must use invented in-memory images and substituted download/
+  semantic functions, invoke no OneBot/archive/send, and prove provider count one.
+
+#### 7. Wrong vs Correct
+
+Wrong:
+
+```python
+if local_text:
+    semantic_task = None
+```
+
+Correct:
+
+```python
+candidate = shadow.candidate(request_text=request, local_text=local_text, ...)
+semantic_task = create_unchanged_semantic_task(prepared)
+observation = await compare_after_control(candidate, semantic_task)
+# observation is aggregate-only and cannot influence this dispatch.
+```
+
 ## Search contract
 
 - Search policy runs before final generation and injects bounded, untrusted

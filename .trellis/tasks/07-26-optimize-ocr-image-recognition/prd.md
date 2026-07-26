@@ -108,10 +108,20 @@ participation controller or final reply style in the same experiment.
 - Emit only fixed aggregate local availability, latency, usable-result, line/
   length/confidence bucket, inclusion-source, and continuation observations.
 
+### Phase 5: semantic dispatch avoidance policy Shadow
+
+- Evaluate a conservative `text_only` local-sufficiency policy in the live direct
+  chain without changing semantic provider dispatch or any reply/context result.
+- Compare eligible local text with the unchanged later semantic result using only
+  fixed aggregate agreement/failure/latency proxies.
+- Keep the observer default-off, content-free, identifier-free, process-local, and
+  independently rollbackable.
+- Require a later explicit gate before actual semantic suppression.
+
 ### Later phases
 
-- Decide when local text is sufficient and semantic VLM dispatch can be avoided
-  in a separate measured policy experiment.
+- After the Phase-5 live gate, decide whether eligible requests may actually skip
+  semantic VLM dispatch in a separate single-variable experiment.
 - Resolve file-ID-only OneBot images through an explicit adapter API under the
   same download safety policy.
 - Drop late context updates when the originating message is no longer relevant.
@@ -171,6 +181,17 @@ participation controller or final reply style in the same experiment.
 - [x] One local engine and independent admission bound CPU/thread pressure.
 - [x] Local/continuation observability exposes no text, image identity, endpoint,
       credential, or private identifier.
+
+### Phase 5 gate
+
+- [x] Default-off Shadow runs in the direct progressive chain without changing
+      semantic dispatch, prompt, context, generation, or send.
+- [x] Conservative text-only/visual/ambiguous classification and local sufficiency
+      gates pass invented positive and negative fixtures.
+- [x] Post-semantic exact/high/low/empty/error proxies retain no content.
+- [x] Stats, metrics, and admin expose only fixed aggregate fields.
+- [x] Controlled smoke proves an eligible case still dispatches semantic exactly once.
+- [x] Deployment is healthy with the Shadow enabled and production behavior unchanged.
 
 ### Architecture gates for later phases
 
@@ -239,6 +260,14 @@ independent metrics, tests, rollback, and an explicit gate.
 - Each phase must be independently revertible and must not combine
   participation-decision changes with image-language changes.
 
+## Out of Scope for Phase 5
+
+- Actually suppressing, delaying, changing, or duplicating semantic VLM dispatch.
+- Expanding local OCR beyond the first ordered direct image.
+- Changing prompt, context wording, provider/fallback, direct wait, reply language,
+  participation, or send behavior.
+- Persisting or rendering per-event request/local/semantic content.
+
 ## Out of Scope for Phase 4
 
 - Suppressing semantic VLM calls based on local OCR output.
@@ -298,6 +327,9 @@ independent metrics, tests, rollback, and an explicit gate.
 - [`research/phase-04-local-rapidocr-direct-fast-signal.md`](research/phase-04-local-rapidocr-direct-fast-signal.md)
   records the dependency probe, progressive direct design, resource bounds,
   privacy, rollback, and Phase-4 gates.
+- [`research/phase-05-semantic-skip-policy-shadow.md`](research/phase-05-semantic-skip-policy-shadow.md)
+  records the no-effect semantic-skip policy Shadow, conservative eligibility,
+  privacy boundary, later actual-skip gate, and rollback.
 
 ## Technical Notes
 

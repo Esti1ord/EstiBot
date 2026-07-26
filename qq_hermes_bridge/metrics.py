@@ -65,6 +65,9 @@ _LOW_CARDINALITY_LABELS = {
     "action",
     "signal",
     "inclusion_source",
+    "decision",
+    "request_class",
+    "comparison",
 }
 
 _DEFAULT_BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0)
@@ -115,6 +118,22 @@ _OCR_LOCAL_INCLUSION_SOURCES = frozenset({"local", "semantic_cache", "none", "un
 _OCR_SEMANTIC_CONTINUATION_STATUSES = frozenset({
     "scheduled", "completed", "empty", "error", "cancelled",
     "capacity_fallback", "unknown",
+})
+_OCR_SEMANTIC_SKIP_SHADOW_STATUSES = frozenset({"candidate", "completed", "error", "unknown"})
+_OCR_SEMANTIC_SKIP_DECISIONS = frozenset({"eligible", "keep_semantic", "unknown"})
+_OCR_SEMANTIC_SKIP_REASONS = frozenset({
+    "eligible", "not_local", "semantic_cache", "multiple_images",
+    "local_unusable", "local_too_short", "local_low_confidence",
+    "visual_request", "ambiguous_request", "unknown",
+})
+_OCR_SEMANTIC_SKIP_REQUEST_CLASSES = frozenset({"text_only", "visual", "ambiguous", "unknown"})
+_OCR_SEMANTIC_SKIP_CHAR_BUCKETS = frozenset({"0", "1-11", "12-40", "41-120", "121-400", "401+", "unknown"})
+_OCR_SEMANTIC_SKIP_LINE_BUCKETS = frozenset({"0", "1", "2-4", "5-16", "17-64", "65+", "unknown"})
+_OCR_SEMANTIC_SKIP_CONFIDENCE_BUCKETS = frozenset({"none", "low", "medium", "high", "unknown"})
+_OCR_SEMANTIC_SKIP_SEMANTIC_STATUSES = frozenset({"pending", "ok", "empty", "error", "cancelled", "unavailable", "unknown"})
+_OCR_SEMANTIC_SKIP_COMPARISONS = frozenset({
+    "pending", "exact", "high", "low", "semantic_empty",
+    "semantic_error", "not_eligible", "unknown",
 })
 _NATURALNESS_REASONS = frozenset({
     "accepted", "empty", "report_framing", "assistant_meta", "excessive_list",
@@ -902,6 +921,69 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
                 "Whether semantic continuation updated recent context.",
                 1,
                 status="true" if safe_fields.get("updated") is True else "false",
+            )
+        return
+
+    if stat_name == "ocr_semantic_skip_shadow":
+        phase = _enum_label(safe_fields.get("status"), _OCR_SEMANTIC_SKIP_SHADOW_STATUSES)
+        decision = _enum_label(safe_fields.get("decision"), _OCR_SEMANTIC_SKIP_DECISIONS)
+        reason = _enum_label(safe_fields.get("reason"), _OCR_SEMANTIC_SKIP_REASONS)
+        request_class = _enum_label(
+            safe_fields.get("request_class"),
+            _OCR_SEMANTIC_SKIP_REQUEST_CLASSES,
+        )
+        semantic_status = _enum_label(
+            safe_fields.get("semantic_status"),
+            _OCR_SEMANTIC_SKIP_SEMANTIC_STATUSES,
+        )
+        comparison = _enum_label(
+            safe_fields.get("comparison"),
+            _OCR_SEMANTIC_SKIP_COMPARISONS,
+        )
+        if phase == "candidate":
+            _registry.counter(
+                "ocr_semantic_skip_shadow_candidates_total",
+                "No-effect semantic skip Shadow candidates by fixed decision and reason.",
+                1,
+                decision=decision,
+                reason=reason,
+                request_class=request_class,
+            )
+            for kind, field, allowed in (
+                ("chars", "local_char_bucket", _OCR_SEMANTIC_SKIP_CHAR_BUCKETS),
+                ("lines", "local_line_bucket", _OCR_SEMANTIC_SKIP_LINE_BUCKETS),
+                ("confidence", "local_confidence_bucket", _OCR_SEMANTIC_SKIP_CONFIDENCE_BUCKETS),
+            ):
+                _registry.counter(
+                    "ocr_semantic_skip_shadow_local_buckets_total",
+                    "Content-free local-signal buckets for semantic skip Shadow.",
+                    1,
+                    type=kind,
+                    status=_enum_label(safe_fields.get(field), allowed),
+                    decision=decision,
+                )
+        else:
+            _registry.counter(
+                "ocr_semantic_skip_shadow_completions_total",
+                "No-effect semantic skip Shadow comparisons after unchanged semantic dispatch.",
+                1,
+                decision=decision,
+                status=semantic_status,
+                comparison=comparison,
+            )
+            _registry.histogram(
+                "ocr_semantic_skip_shadow_duration_seconds",
+                "Observed semantic continuation duration for Shadow candidates.",
+                _milliseconds_to_seconds(safe_fields.get("duration_ms")),
+                decision=decision,
+                comparison=comparison,
+            )
+            _registry.counter(
+                "ocr_semantic_skip_shadow_descriptions_total",
+                "Whether the unchanged semantic result contained a description.",
+                1,
+                status="true" if safe_fields.get("description_present") is True else "false",
+                decision=decision,
             )
         return
 

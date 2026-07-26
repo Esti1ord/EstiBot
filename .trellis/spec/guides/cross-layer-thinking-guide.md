@@ -85,6 +85,8 @@ Before implementation:
 After implementation:
 - [ ] Capacity gates reserve admission before the first await/dispatch; counting
       only workers registered later does not bound concurrent bursts
+- [ ] A no-effect Shadow consumes the exact live control inputs/results and has no
+      return path into routing; readiness or zero observations never authorizes rollout
 - [ ] Tested with edge cases (null, empty, invalid)
 - [ ] Verified error handling at each boundary
 - [ ] Checked data survives round-trip

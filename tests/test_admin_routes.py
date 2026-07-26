@@ -1438,6 +1438,25 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     bridge.OCR_LOCAL_MAX_LINES = 64
     bridge.OCR_LOCAL_MAX_RESULT_CHARS = 700
     bridge.OCR_MAX_PENDING_SEMANTIC_TASKS = 16
+    bridge.OCR_SEMANTIC_SKIP_SHADOW = bridge.ocr_dispatch_shadow.OCRSemanticSkipShadowObserver(
+        bridge.ocr_dispatch_shadow.OCRSemanticSkipShadowConfig(enabled=True)
+    )
+    candidate = bridge.OCR_SEMANTIC_SKIP_SHADOW.candidate(
+        request_text="PRIVATE REQUEST 请识别文字",
+        local_text="PRIVATE LOCAL VISIBLE TEXT 2026",
+        local_line_count=2,
+        local_confidence=0.95,
+        image_count=1,
+        inclusion_source="local",
+    )
+    assert candidate is not None
+    bridge.OCR_SEMANTIC_SKIP_SHADOW.complete(
+        candidate,
+        semantic_status="ok",
+        semantic_text="PRIVATE LOCAL VISIBLE TEXT 2026",
+        semantic_description="PRIVATE DESCRIPTION",
+        duration_ms=3000,
+    )
 
     class SafeLocalRuntime:
         def safe_status(self):
@@ -1451,7 +1470,9 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     bridge._ocr_scheduler_runtime = None
     bridge._ocr_local_runtime = SafeLocalRuntime()
 
-    status = bridge.build_admin_state(bridge.TARGET_GROUP_ID)["ocr"]["status"]
+    ocr_state = bridge.build_admin_state(bridge.TARGET_GROUP_ID)["ocr"]
+    status = ocr_state["status"]
+    shadow = ocr_state["semantic_skip_shadow"]
 
     assert status["provider_limit"] == 3
     assert status["fetch_limit"] == 5
@@ -1485,6 +1506,18 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     assert status["local_max_result_chars"] == 700
     assert status["semantic_task_count"] == 0
     assert status["semantic_task_max"] == 16
+    assert shadow["enabled"] is True
+    assert shadow["active"] is True
+    assert shadow["production_dispatch_unchanged"] is True
+    assert shadow["prompt_context_send_unchanged"] is True
+    assert shadow["content_hidden"] is True
+    assert shadow["identifiers_hidden"] is True
+    assert shadow["persistent"] is False
+    assert shadow["candidates"] == 1
+    assert shadow["completions"] == 1
+    assert shadow["decisions"]["eligible"] == 1
+    assert shadow["comparisons"]["exact"] == 1
+    assert "PRIVATE" not in repr(shadow)
     assert status["content_cache_enabled"] is True
     assert status["content_cache_ttl_seconds"] == 1800
     assert status["content_cache_max_entries"] == 256

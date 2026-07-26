@@ -88,6 +88,14 @@ handles, UUIDs, keys, or identifier values embedded in field names.
   credential, provider identity, and private identifiers remain forbidden. Admin
   exposes enabled/dependency/initialized/prewarmed/fixed-last-status booleans/enums,
   safe config limits, capacity/TTL fields, and bounded task/cache counts only.
+- OCR semantic-skip Shadow observations may expose only fixed candidate/completed/
+  error phase, `eligible|keep_semantic`, fixed rejection reason/request class, local
+  char/line/confidence buckets, semantic status, exact/high/low/empty/error proxy,
+  description-present boolean, bounded duration, and fixed aggregate counts. Never
+  emit request/local/semantic text, descriptions, similarity scores, cue matches,
+  references/hashes, provider/model/endpoint/credential identity, timestamps, or IDs.
+  Admin must state `production_dispatch_unchanged=true`, content/identifiers hidden,
+  persistence false, thresholds, and fixed counters only.
 - `/admin/feedback` returns only queued/disabled/busy/error, action, target, and
   `content_hidden`; it never echoes submitted feature/value or user/group identity.
   Runtime stats use the strict `feedback_learning` allowlist, while Prometheus
@@ -166,6 +174,14 @@ Metric contracts:
   `ocr_scheduler_queue_wait_seconds`, `ocr_scheduler_pending_tasks`, and
   `ocr_scheduler_context_result_age_seconds`; labels are limited to fixed
   stage/route/status enums.
+- OCR semantic-skip Shadow metrics are
+  `ocr_semantic_skip_shadow_candidates_total`,
+  `ocr_semantic_skip_shadow_completions_total`,
+  `ocr_semantic_skip_shadow_local_buckets_total`,
+  `ocr_semantic_skip_shadow_duration_seconds`, and
+  `ocr_semantic_skip_shadow_descriptions_total`. Labels are fixed decision/reason/
+  request-class/status/comparison/bucket enums only; event identity and every
+  content-bearing value are forbidden.
 - Local OCR metrics are `ocr_local_events_total`,
   `ocr_local_duration_seconds`, `ocr_local_buckets_total`,
   `ocr_local_direct_inclusions_total`, and `ocr_semantic_continuations_total`
@@ -258,6 +274,8 @@ Metric contracts:
 | Unsafe label field like `token` or `url` | Field is not exported |
 | Local OCR field contains text/hash/reference/provider/endpoint/ID | Field is absent from JSONL, metrics, and admin |
 | Local/continuation enum is outside its allowlist | Normalize to `unknown`; never export raw value |
+| Semantic-skip Shadow receives a private request/local/semantic sentinel | Only fixed decision/bucket/comparison survives |
+| Shadow is disabled or observer raises | No candidate/control effect; semantic dispatch and reply path continue |
 | Unsafe label value like URL/token text | Value becomes `unknown` or is omitted |
 | Metrics observation raises internally | Runtime logs a safe `metrics_*_error`; main path continues |
 | Search stage/outcome/stop/v2-readiness value is outside its allowlist | Normalize to `unknown` or omit according to the field contract; never export the raw value |
@@ -318,6 +336,8 @@ Metric contracts:
   - `/metrics` returns plaintext when enabled and 404 when disabled.
   - local OCR and semantic continuation metrics expose only fixed buckets/statuses;
     injected text/hash/reference/provider/endpoint/identifier sentinels are absent.
+  - semantic-skip Shadow candidate/completion metrics normalize hostile enums and
+    omit injected request/local/semantic/description/identifier content.
 - Runtime privacy tests must fresh-import both `qq_hermes_bridge.runtime` and the
   root `bridge.py` exec/global module with sentinel PID/group values; capture
   startup and rendered logs and assert no sentinel/identifier field survives.

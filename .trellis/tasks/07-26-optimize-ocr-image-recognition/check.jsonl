@@ -5,3 +5,4 @@
 {"file":".trellis/tasks/07-26-optimize-ocr-image-recognition/research/phase-02-route-aware-bounded-scheduling.md","reason":"Phase 2 scheduling variable, privacy boundaries, concurrency gates, and rollback."}
 {"file":".trellis/tasks/07-26-optimize-ocr-image-recognition/research/phase-03-bounded-image-normalization-content-cache.md","reason":"Phase 3 normalization/content-cache gates, observability safety, and verification."}
 {"file":".trellis/tasks/07-26-optimize-ocr-image-recognition/research/phase-04-local-rapidocr-direct-fast-signal.md","reason":"Phase 4 local OCR gates, semantic-dispatch invariant, resource bounds, and privacy verification."}
+{"file":".trellis/tasks/07-26-optimize-ocr-image-recognition/research/phase-05-semantic-skip-policy-shadow.md","reason":"Phase 5 default-off semantic-skip policy Shadow, privacy boundaries, gates, and rollback."}

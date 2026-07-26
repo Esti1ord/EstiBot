@@ -203,6 +203,29 @@ OCR_SEMANTIC_CONTINUATION_ENUMS = {
         "capacity_fallback", "unknown",
     }),
 }
+OCR_SEMANTIC_SKIP_SHADOW_SAFE_FIELDS = frozenset({
+    "status", "decision", "reason", "request_class",
+    "local_char_bucket", "local_line_bucket", "local_confidence_bucket",
+    "semantic_status", "comparison", "description_present", "duration_ms",
+})
+OCR_SEMANTIC_SKIP_SHADOW_ENUMS = {
+    "status": frozenset({"candidate", "completed", "error", "unknown"}),
+    "decision": frozenset({"eligible", "keep_semantic", "unknown"}),
+    "reason": frozenset({
+        "eligible", "not_local", "semantic_cache", "multiple_images",
+        "local_unusable", "local_too_short", "local_low_confidence",
+        "visual_request", "ambiguous_request", "unknown",
+    }),
+    "request_class": frozenset({"text_only", "visual", "ambiguous", "unknown"}),
+    "local_char_bucket": frozenset({"0", "1-11", "12-40", "41-120", "121-400", "401+", "unknown"}),
+    "local_line_bucket": frozenset({"0", "1", "2-4", "5-16", "17-64", "65+", "unknown"}),
+    "local_confidence_bucket": frozenset({"none", "low", "medium", "high", "unknown"}),
+    "semantic_status": frozenset({"pending", "ok", "empty", "error", "cancelled", "unavailable", "unknown"}),
+    "comparison": frozenset({
+        "pending", "exact", "high", "low", "semantic_empty",
+        "semantic_error", "not_eligible", "unknown",
+    }),
+}
 NATURALNESS_GUARD_SAFE_FIELDS = frozenset({
     "reason", "action", "stage", "acceptable", "safe_to_finalize", "repair_rate_bucket",
 })
@@ -514,6 +537,7 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "ocr_local_result": OCR_LOCAL_SAFE_FIELDS,
         "ocr_local_direct_result": OCR_LOCAL_DIRECT_SAFE_FIELDS,
         "ocr_semantic_continuation": OCR_SEMANTIC_CONTINUATION_SAFE_FIELDS,
+        "ocr_semantic_skip_shadow": OCR_SEMANTIC_SKIP_SHADOW_SAFE_FIELDS,
     }
     enum_allowlists = {
         "web_search_reply_quality": SEARCH_REPLY_QUALITY_ENUMS,
@@ -529,6 +553,7 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "ocr_local_result": OCR_LOCAL_ENUMS,
         "ocr_local_direct_result": OCR_LOCAL_DIRECT_ENUMS,
         "ocr_semantic_continuation": OCR_SEMANTIC_CONTINUATION_ENUMS,
+        "ocr_semantic_skip_shadow": OCR_SEMANTIC_SKIP_SHADOW_ENUMS,
     }
     for key, value in list(fields.items())[:80]:
         if type(key) is not str:
@@ -597,6 +622,13 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
                 safe[clean_key] = _bounded_ocr_scheduler_numeric(numeric_key, value)
                 continue
             if clean_key == "updated":
+                safe[clean_key] = value if type(value) is bool else False
+                continue
+        if stat == "ocr_semantic_skip_shadow":
+            if clean_key == "duration_ms":
+                safe[clean_key] = _bounded_ocr_scheduler_numeric("queue_wait_ms", value)
+                continue
+            if clean_key == "description_present":
                 safe[clean_key] = value if type(value) is bool else False
                 continue
         if stat == "web_search_reply_quality":

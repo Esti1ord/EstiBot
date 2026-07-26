@@ -682,6 +682,82 @@ def test_local_ocr_stats_normalize_unapproved_enums_and_booleans():
     assert direct["semantic_continuation"] is False
 
 
+def test_semantic_skip_shadow_stats_are_fixed_bounded_and_content_free():
+    candidate = runtime_stats.sanitize_stat_fields(
+        "ocr_semantic_skip_shadow",
+        {
+            "status": "candidate",
+            "decision": "eligible",
+            "reason": "eligible",
+            "request_class": "text_only",
+            "local_char_bucket": "12-40",
+            "local_line_bucket": "2-4",
+            "local_confidence_bucket": "high",
+            "semantic_status": "pending",
+            "comparison": "pending",
+            "description_present": False,
+            "duration_ms": 10**12,
+            "request_text": "PRIVATE REQUEST",
+            "local_text": "PRIVATE LOCAL",
+            "semantic_text": "PRIVATE SEMANTIC",
+            "image_hash": "PRIVATE_HASH",
+            "endpoint": "https://private.example",
+            "group_id": 975688631,
+        },
+    )
+    hostile = runtime_stats.sanitize_stat_fields(
+        "ocr_semantic_skip_shadow",
+        {
+            "status": "private-status",
+            "decision": "private-decision",
+            "reason": "private-reason",
+            "request_class": "private-class",
+            "local_char_bucket": "private-chars",
+            "local_line_bucket": "private-lines",
+            "local_confidence_bucket": "private-confidence",
+            "semantic_status": "private-semantic",
+            "comparison": "private-comparison",
+            "description_present": "yes",
+            "duration_ms": float("inf"),
+        },
+    )
+
+    assert candidate == {
+        "type": "runtime_stat",
+        "stat": "ocr_semantic_skip_shadow",
+        "status": "candidate",
+        "decision": "eligible",
+        "reason": "eligible",
+        "request_class": "text_only",
+        "local_char_bucket": "12-40",
+        "local_line_bucket": "2-4",
+        "local_confidence_bucket": "high",
+        "semantic_status": "pending",
+        "comparison": "pending",
+        "description_present": False,
+        "duration_ms": 3_600_000,
+    }
+    assert hostile == {
+        "type": "runtime_stat",
+        "stat": "ocr_semantic_skip_shadow",
+        "status": "unknown",
+        "decision": "unknown",
+        "reason": "unknown",
+        "request_class": "unknown",
+        "local_char_bucket": "unknown",
+        "local_line_bucket": "unknown",
+        "local_confidence_bucket": "unknown",
+        "semantic_status": "unknown",
+        "comparison": "unknown",
+        "description_present": False,
+        "duration_ms": 0,
+    }
+    rendered = repr((candidate, hostile))
+    assert "PRIVATE" not in rendered
+    assert "975688631" not in rendered
+    assert "private.example" not in rendered
+
+
 def test_ocr_preprocess_and_content_cache_stats_are_fixed_bounded_and_hash_free():
     preprocess = runtime_stats.sanitize_stat_fields(
         "ocr_preprocess_result",

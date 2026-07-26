@@ -417,6 +417,11 @@ OCR_LOCAL_MIN_CONFIDENCE=0.50
 OCR_LOCAL_MAX_LINES=64
 OCR_LOCAL_MAX_RESULT_CHARS=800
 OCR_MAX_PENDING_SEMANTIC_TASKS=16
+OCR_SEMANTIC_SKIP_SHADOW_ENABLED=false
+OCR_SEMANTIC_SKIP_SHADOW_MIN_CHARS=12
+OCR_SEMANTIC_SKIP_SHADOW_MIN_LINES=1
+OCR_SEMANTIC_SKIP_SHADOW_MIN_CONFIDENCE=0.80
+OCR_SEMANTIC_SKIP_SHADOW_SIMILARITY=0.80
 OCR_DIRECT_PROMPT_WAIT_MS=1200
 OCR_INCLUDE_IN_PROMPT=true
 OCR_INCLUDE_IN_CONTEXT=true
@@ -428,6 +433,8 @@ OCR_PERSIST_TEXT_IN_CONTEXT=false
 预处理会在完整解码前限制输入像素，固定选择动画首帧、应用 EXIF 方向，并把输出限制在像素、单边和字节预算内；无需变换的安全静态 JPEG/PNG/WebP/GIF 保持原始 bytes 不变。成功识别结果可按下载源内容和规范化内容复用，cache identity 同时绑定模型、fallback、prompt 与预处理策略。内容 hash 只作为进程内 key，不进入日志、metrics、admin 或研究记录。紧急回滚可同时设置 `OCR_PREPROCESS_ENABLED=false` 和 `OCR_CONTENT_CACHE_ENABLED=false`，恢复 Phase 2 的原始 bytes/provider 路径。
 
 启用 `OCR_LOCAL_ENABLED` 后，服务会启动时预热一个 RapidOCR 1.2.3 引擎，只对 direct 路径按顺序的第一张已规范化图片运行本地文字提取，并通过独立的单槽 CPU admission 尝试在原有 1200 ms prompt wait 内提供文字。这个阶段不会省略或重复语义图片模型调用：语义请求仍恰好执行一次，完成后只可能补充最近上下文，不会改变已经发送的回复。依赖缺失、预热失败、本地结果为空或本地任务失败都会 fail-open 到原有行为。`OCR_LOCAL_ENABLED=false` 可立即恢复 Phase 3 路径。
+
+`OCR_SEMANTIC_SKIP_SHADOW_ENABLED` 是默认关闭的无副作用评估器。它只把“明确要求读取文字、单图、本地结果长度和置信度达标、且没有人物/场景/颜色/梗图分析意图”的请求标为潜在省略候选；语义模型仍照常恰好调用一次。结果返回后只记录 fixed exact/high/low/empty/error、耗时和计数，不保存请求、OCR 文本、语义输出或标识符。Shadow 数据达到独立研究门禁前不得据此真实跳过语义模型。
 
 ## 群配置、上下文与主动发言
 
@@ -751,6 +758,8 @@ Prometheus metric 保留 `qq_hermes_` 项目 namespace，例如：
 - `qq_hermes_ocr_local_duration_seconds`
 - `qq_hermes_ocr_local_direct_inclusions_total`
 - `qq_hermes_ocr_semantic_continuations_total`
+- `qq_hermes_ocr_semantic_skip_shadow_candidates_total`
+- `qq_hermes_ocr_semantic_skip_shadow_completions_total`
 - `qq_hermes_queue_size`
 - `qq_hermes_feedback_learning_events_total`
 - `qq_hermes_feedback_learning_pending`

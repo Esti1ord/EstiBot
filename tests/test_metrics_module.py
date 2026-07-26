@@ -679,6 +679,75 @@ def test_metrics_normalize_unapproved_local_ocr_values():
     assert "private-continuation" not in rendered
 
 
+def test_metrics_expose_content_safe_semantic_skip_shadow_aggregates():
+    metrics.observe_runtime_stat(
+        "ocr_semantic_skip_shadow",
+        {
+            "status": "candidate",
+            "decision": "eligible",
+            "reason": "eligible",
+            "request_class": "text_only",
+            "local_char_bucket": "12-40",
+            "local_line_bucket": "2-4",
+            "local_confidence_bucket": "high",
+            "semantic_status": "pending",
+            "comparison": "pending",
+            "description_present": False,
+            "duration_ms": 0,
+            "request_text": "PRIVATE REQUEST",
+            "local_text": "PRIVATE LOCAL",
+        },
+    )
+    metrics.observe_runtime_stat(
+        "ocr_semantic_skip_shadow",
+        {
+            "status": "completed",
+            "decision": "eligible",
+            "reason": "eligible",
+            "request_class": "text_only",
+            "local_char_bucket": "12-40",
+            "local_line_bucket": "2-4",
+            "local_confidence_bucket": "high",
+            "semantic_status": "ok",
+            "comparison": "high",
+            "description_present": True,
+            "duration_ms": 3200,
+            "semantic_text": "PRIVATE SEMANTIC",
+            "endpoint": "https://private.example",
+        },
+    )
+
+    rendered = metrics.generate_latest()
+
+    assert 'qq_hermes_ocr_semantic_skip_shadow_candidates_total{decision="eligible",reason="eligible",request_class="text_only"} 1' in rendered
+    assert 'qq_hermes_ocr_semantic_skip_shadow_local_buckets_total{decision="eligible",status="12-40",type="chars"} 1' in rendered
+    assert 'qq_hermes_ocr_semantic_skip_shadow_completions_total{comparison="high",decision="eligible",status="ok"} 1' in rendered
+    assert 'qq_hermes_ocr_semantic_skip_shadow_duration_seconds_count{comparison="high",decision="eligible"} 1' in rendered
+    assert 'qq_hermes_ocr_semantic_skip_shadow_descriptions_total{decision="eligible",status="true"} 1' in rendered
+    assert "PRIVATE" not in rendered
+    assert "private.example" not in rendered
+
+
+def test_metrics_normalize_unapproved_semantic_skip_shadow_values():
+    metrics.observe_runtime_stat(
+        "ocr_semantic_skip_shadow",
+        {
+            "status": "private-phase",
+            "decision": "private-decision",
+            "reason": "private-reason",
+            "request_class": "private-class",
+            "semantic_status": "private-status",
+            "comparison": "private-comparison",
+        },
+    )
+    rendered = metrics.generate_latest()
+
+    assert 'qq_hermes_ocr_semantic_skip_shadow_completions_total{comparison="unknown",decision="unknown",status="unknown"} 1' in rendered
+    assert "private-decision" not in rendered
+    assert "private-reason" not in rendered
+    assert "private-comparison" not in rendered
+
+
 def test_metrics_normalize_unapproved_ocr_preprocess_and_cache_values():
     metrics.observe_runtime_stat(
         "ocr_preprocess_result",
