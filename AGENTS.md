@@ -20,7 +20,31 @@ Managed by Trellis. Edits outside this block are preserved; edits inside may be 
 
 <!-- TRELLIS:END -->
 
-## Project Core Research Goal (Authoritative)
+## Current User-Directed Research Priority: OCR and Image Recognition (Authoritative Override)
+
+自 2026-07-26 起，用户已明确把当前研究优先级调整为：持续改进 QQ Hermes
+的 OCR 与图片识别延迟、可用性、可靠性和安全降级能力。在用户再次明确改变方向前，
+后续 Agent 必须把该目标视为当前 active goal。
+
+当前 07-26-optimize-ocr-image-recognition 任务及其 Phase 13
+background semantic redundancy Shadow 与该目标没有较大偏差，原因是：
+
+- 生产证据已将主要剩余延迟定位到 semantic provider，而非 fetch、preprocess、
+  queue 或 local OCR；
+- Phase 13 只增加默认关闭、对发送和最终上下文无副作用的冗余观测，为后续在严格
+  门禁下减少不必要 semantic 调用提供真实流量证据；
+- 该阶段保持 provider 调用次数、返回结果、参与决策、语言生成和发送行为不变，
+  并保留独立统计、隐私边界、回滚开关与后续实际省略门禁；
+- 因此，完成 Phase 13 的实现、测试、规范、受控 smoke、健康检查和可回滚提交，
+  属于 OCR/识图目标的直接收口工作，不应被判定为偏航。
+
+本节在当前 OCR goal active 期间优先于下文关于“当前首要研究任务”“Current
+Required Step”和参与研究优先级的冲突性表述。下文群聊参与/沉默研究仍是项目长期
+行为方向和后续候选主线，但不得用来中断已经由用户明确授权的 OCR/识图优化任务。
+OCR 阶段仍须遵守单变量实验、默认无副作用、隐私、负面证据保留、独立研究记录、
+门禁、回滚和较大存档点审查要求。
+
+## Project Core Research Goal (Long-Term)
 
 除非用户明确改变方向，后续 Agent 必须把本节视为项目的核心任务和防偏航
 约束。
