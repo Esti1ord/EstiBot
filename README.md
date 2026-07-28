@@ -477,6 +477,17 @@ cache”投影一个固定额外 6000 ms grace。当前回复仍只使用原 120
   logs/runtime_stats.jsonl
 ~~~
 
+Phase 21 复用完全相同的 direct Shadow 记录、匿名配对和 6000 ms 投影，只把
+`request_class=ambiguous` 且 semantic 被保留的固定原因作为独立 treatment 分层。
+明确视觉 G0 与 ambiguous G1 分开统计，视觉样本不能满足、稀释或隐藏 G1 的 30 样本、
+7 天、捕获率、Wilson、semantic-success 和等待中位数门禁。工具不新增运行时开关、
+等待、模型调用、prompt/context/send 变化；只有 G1 自身通过才能授权另一个独立实验：
+
+~~~bash
+./venv/bin/python -m qq_hermes_bridge.ocr_direct_ambiguous_grace_gate \
+  logs/runtime_stats.jsonl
+~~~
+
 `OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENABLED` 是默认关闭的 Phase 20 Shadow。只有该开关、
 `OCR_LOCAL_ENABLED`、`OCR_INCLUDE_IN_PROMPT` 同时为 true，且生产
 `OCR_DIRECT_PROMPT_WAIT_MS` 精确保持 1200 时才 active。它在原 wait 前记录匿名 candidate，

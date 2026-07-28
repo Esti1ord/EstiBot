@@ -142,3 +142,5 @@ Commit this protocol before implementation. Do not change production wait or
 deploy a new flag in this phase. After the committed-source evaluation and
 research record are complete, pause new variables at the checkpoint. A visible
 ambiguous semantic grace remains forbidden unless the exact frozen gate passes.
+
+Protocol commit: `54f75daaf27875b997a9da163425ef95a84e80b0`.

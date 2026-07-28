@@ -24,6 +24,7 @@ qq-hermes/
 │   ├── runtime_stat_snapshot.py        # shared bounded read-only JSONL snapshot owner for offline gates
 │   ├── ocr_background_confidence_gate.py # cross-restart aggregate-only Phase-16 live-gate evaluator
 │   ├── ocr_direct_visual_grace_gate.py # cross-restart no-effect direct visual grace projection gate
+│   ├── ocr_direct_ambiguous_grace_gate.py # independent ambiguous/local-miss projection gate
 │   ├── ocr_direct_local_inclusion_gate.py # cross-restart direct local/cache inclusion projection gate
 │   ├── ocr_payload_benchmark.py       # invented-only semantic payload size ablation owner
 │   ├── ocr_output_budget_benchmark.py # invented-only semantic output-token ablation owner
@@ -164,6 +165,12 @@ versioned previous tracked artifact/config contract.
   questions. It consumes only the existing sanitized direct Shadow stat, emits
   aggregate sample/span/capture/reliability/wait/pairing gates, imports no runtime
   or external owner and cannot change prompt timing or sends.
+- `ocr_direct_ambiguous_grace_gate.py` owns the Phase-21 read-only eligibility
+  expansion over the same Phase-18 records and six-second projection. It reuses
+  the Phase-18 validator/pairing accumulator, attributes visual reference and
+  ambiguous treatment separately, and authorizes from the ambiguous arm only.
+  It adds no runtime flag/stat/metric, imports no external owner and cannot return
+  or mutate a production wait, prompt, context or send decision.
 - `ocr_direct_local_inclusion_gate.py` owns the Phase-20 cross-restart evaluation
   of the default-off direct local/cache inclusion Shadow. It consumes only the
   sanitized candidate/prompt-outcome/late-completion lifecycle, pairs records by

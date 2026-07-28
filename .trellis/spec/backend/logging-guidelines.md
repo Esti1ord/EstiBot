@@ -133,6 +133,12 @@ handles, UUIDs, keys, or identifier values embedded in field names.
   enter treatment counts. Output is limited to aggregate counts, elapsed duration,
   capture/semantic rates, projected wait, Wilson values and gate booleans, with no
   path, exact timestamp, content, ID or provider-route identity.
+- Phase-21 also adds no runtime stat or metric. It reuses the exact Phase-18
+  target-record and anonymous-pairing owner, emits visual-reference and
+  ambiguous-treatment aggregates separately, and applies authorization only to
+  the ambiguous arm. Visual samples cannot enter that arm's numerator,
+  denominator, span or gate; output retains the same content/identity/path/time
+  exclusions.
 - `/admin/feedback` returns only queued/disabled/busy/error, action, target, and
   `content_hidden`; it never echoes submitted feature/value or user/group identity.
   Runtime stats use the strict `feedback_learning` allowlist, while Prometheus

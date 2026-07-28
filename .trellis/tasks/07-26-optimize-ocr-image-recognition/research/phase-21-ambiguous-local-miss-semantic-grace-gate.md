@@ -1,5 +1,11 @@
 # Phase 21: Ambiguous Local-Miss Semantic Grace Gate
 
+> Status: non-authoritative concurrent duplicate retained for audit. The earlier
+> committed protocol at `54f75daaf27875b997a9da163425ef95a84e80b0` and
+> `phase-21-ambiguous-local-miss-semantic-grace-eligibility.md` is authoritative.
+> In particular, its frozen treatment includes `ambiguous_request`; no gate in
+> this later duplicate may override or narrow that earlier freeze.
+
 ## Phase Goal
 
 Determine whether the existing six-second projected semantic grace would capture

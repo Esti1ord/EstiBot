@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 import json
 import math
 import sys
-from typing import Any
+from typing import Any, Callable
 
 from . import ocr_dispatch_shadow
 from . import runtime_stat_snapshot
@@ -59,6 +59,9 @@ class OCRDirectVisualGraceGateError(RuntimeError):
         self.code = safe
 
 
+EligibilityPredicate = Callable[[str, str, str], bool]
+
+
 class _Accumulator:
     __slots__ = (
         "lines_seen",
@@ -82,9 +85,15 @@ class _Accumulator:
         "wait_histogram",
         "wait_total_ms",
         "wait_max_ms",
+        "_eligible_completion",
     )
 
-    def __init__(self) -> None:
+    def __init__(self, eligibility: EligibilityPredicate | None = None) -> None:
+        if eligibility is not None and not callable(eligibility):
+            raise TypeError("eligibility predicate required")
+        self._eligible_completion = (
+            _eligible_visual_completion if eligibility is None else eligibility
+        )
         self.lines_seen = 0
         self.bridge_starts = 0
         self.target_records = 0
@@ -171,7 +180,7 @@ class _Accumulator:
 
         self.completions = self._increment(self.completions)
         self._consume_pending()
-        if not _eligible_visual_completion(decision, reason, request_class):
+        if not self._eligible_completion(decision, reason, request_class):
             self.excluded_completions = self._increment(
                 self.excluded_completions
             )

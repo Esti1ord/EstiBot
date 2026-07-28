@@ -2376,6 +2376,11 @@ ocr_direct_visual_grace_gate.evaluate_lines(lines: object) -> dict[str, Any]
 ocr_direct_visual_grace_gate.evaluate_file(path: object) -> dict[str, Any]
 ocr_direct_visual_grace_gate.validate_result(value: object) -> dict[str, Any]
 ocr_direct_visual_grace_gate.main(argv: list[str] | None = None) -> int
+
+ocr_direct_ambiguous_grace_gate.evaluate_lines(lines: object) -> dict[str, Any]
+ocr_direct_ambiguous_grace_gate.evaluate_file(path: object) -> dict[str, Any]
+ocr_direct_ambiguous_grace_gate.validate_result(value: object) -> dict[str, Any]
+ocr_direct_ambiguous_grace_gate.main(argv: list[str] | None = None) -> int
 ~~~
 
 The CLI accepts exactly one sanitized runtime-stat JSONL path. Exit zero means
@@ -2403,6 +2408,16 @@ and two means a fixed content-free input/evaluation error.
   `gate_error:*` contract.
 - A pass is evidence only. No evaluator may return a runtime wait, prompt, provider,
   context or send decision.
+- Phase-21 changes only evaluator eligibility. Its treatment is exactly
+  `request_class=ambiguous`, `decision=keep_semantic`, and reason
+  `ambiguous_request|not_local|local_unusable|local_too_short|local_low_confidence`.
+  It uses the same six-second/sample/span/capture/Wilson/reliability/median gates,
+  reports the Phase-18 visual population separately, and authorizes from the
+  ambiguous population only.
+- The Phase-18 accumulator accepts an optional exact callable eligibility
+  predicate for Phase-21 reuse. Default construction must retain the original
+  visual predicate and canonical result bytes; non-callable overrides fail before
+  any input is consumed.
 
 ### 4. Validation & Error Matrix
 
@@ -2418,6 +2433,8 @@ and two means a fixed content-free input/evaluation error.
 | Shadow error or malformed target/JSONL | Failed/invalid evidence |
 | Missing, linked, non-regular, oversized, partial or unreadable input | Fixed `gate_error:*`; no path echo |
 | Zero direct Shadow records | Valid `insufficient_evidence` |
+| 30 passing visual records but fewer than 30 ambiguous records | Phase-21 treatment remains `insufficient_evidence` |
+| Ambiguous semantic-cache or multiple-image completion | Excluded from Phase-21 treatment |
 
 ### 5. Good / Base / Bad Cases
 
@@ -2434,6 +2451,10 @@ and two means a fixed content-free input/evaluation error.
 - `tests/test_ocr_direct_visual_grace_gate.py` pins eligibility, exact six-second
   boundary, sample/span/rate/Wilson/reliability/median gates, controls, restarts,
   errors, hostile records, shared file safety, CLI privacy and result validation.
+- `tests/test_ocr_direct_ambiguous_grace_gate.py` pins Phase-18 canonical-byte
+  compatibility, all fixed ambiguous reasons, visual/treatment separation,
+  treatment-only gates, owner/pairing failures, hostile input, CLI privacy and
+  one-pass iterable consumption.
 - `tests/test_ocr_background_confidence_gate.py` must remain green after the
   shared snapshot refactor, including its exception class, constants and CLI.
 - Compile all evaluator modules and run both committed evaluators against the
