@@ -242,6 +242,37 @@ deployed and has not yet seen a real direct image wait; it does not estimate the
 control capture rate and cannot authorize a wait change. No synthetic traffic
 was written to the live evidence stream.
 
+## First Real Candidate Audit
+
+The next read-only audit found the first real Phase-20 candidate. The frozen
+evaluator reported one candidate, one balanced prompt outcome, zero malformed
+records, zero owner errors and zero pairing loss. Neither C0 nor C1 captured a
+local/cache signal, so the result remains `insufficient_evidence` and treatment
+authorization remains false.
+
+A content-safe stage correlation, using fixed enums and coarse latency bands
+only, found:
+
+- reference/source/normalized caches missed;
+- fetch and preprocessing were admitted normally, with preprocessing below
+  10 ms;
+- local OCR completed below 100 ms with fixed `empty/no_text` status;
+- the complete fast task returned `none` below 500 ms, well inside the 1200 ms
+  control, so a 1600 ms wait on that same task cannot help this candidate;
+- the separately running semantic continuation succeeded in the `5-10s` band
+  and later updated context;
+- the existing direct semantic policy classified the request with the fixed
+  `ambiguous/not_local` enums, so it was not a Phase-18 explicit-visual grace
+  candidate.
+
+This single observation is not a rate estimate and does not justify changing
+local OCR, semantic eligibility, the direct wait or reply timing. It does show
+that the observed miss was not caused by download, preprocessing, scheduler or
+the 1200 ms control budget. For this candidate the unresolved behavior gap was
+local no-text coverage plus a much slower, separately owned semantic result.
+That hypothesis must remain separate from Phase 20 until the current sample/span
+gate matures or a reviewed new phase freezes one identifiable variable.
+
 ## Gate for the Next Phase
 
 Keep the no-effect Shadow enabled and the production wait at 1200 ms. Re-run the
