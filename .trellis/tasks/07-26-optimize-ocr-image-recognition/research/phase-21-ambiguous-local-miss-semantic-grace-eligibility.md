@@ -144,3 +144,96 @@ research record are complete, pause new variables at the checkpoint. A visible
 ambiguous semantic grace remains forbidden unless the exact frozen gate passes.
 
 Protocol commit: `54f75daaf27875b997a9da163425ef95a84e80b0`.
+
+## Implementation and Compatibility Result
+
+Implementation commit: `b931f4e`.
+
+The implementation adds one standard-library evaluator and no runtime flag,
+callback, stat, metric, admin field or environment key. The Phase-18 accumulator
+now accepts one optional callable eligibility predicate; default construction
+still selects the exact visual predicate. Phase 21 streams every input line once
+and feeds the same sanitized record to two instances of that canonical Phase-18
+validator/pairing owner:
+
+- the unchanged visual-reference predicate;
+- the frozen ambiguous-treatment predicate.
+
+Both arms therefore share target validation, policy-combination checks,
+candidate/completion/error ownership, restart interruption and counter bounds.
+Their eligible outcomes, span, capture, semantic success, Wilson and projected
+wait are calculated separately. Only the ambiguous arm can authorize treatment.
+
+A canonical aggregate-byte regression pins the unchanged Phase-18 default result.
+The new evaluator imports no runtime, provider, media, prompt, model, network,
+OneBot, outbound, archive, context, storage, threading or process-control owner.
+
+## Verification Result
+
+All pre-open checks were run after implementation:
+
+- Phase-18 plus Phase-21 focused tests: 51 passed;
+- Phase-17/18/20/21 gate adjacency: 77 passed;
+- OCR bridge, media fetch, vision, configuration and all related gate adjacency:
+  206 passed;
+- every bridge/package Python module compiled;
+- staged and working-tree whitespace checks passed.
+
+A full repository run was attempted but the external command session terminated
+with status 143 after reaching 38 percent. It had already encountered the known
+unrelated repository-state/language-mechanics failures. This incomplete run is
+retained and is not represented as a pass; the complete proportional OCR gate is
+the 206-test result above.
+
+## Committed-Source Live Evaluation
+
+The evaluator opened the existing sanitized aggregate snapshot once from
+implementation commit `b931f4e`. It read 512080 lines across 574 process-start
+boundaries and found one balanced direct Shadow candidate/completion pair.
+
+Global evidence health was clean:
+
+- malformed input lines: 0;
+- malformed target records: 0;
+- Shadow owner errors: 0;
+- anonymous pairing loss: 0.
+
+Arm attribution was exact:
+
+- visual-reference eligible completions: 0;
+- ambiguous-treatment eligible completions: 1;
+- excluded completions: 0.
+
+The one ambiguous completion had semantic success but completed after the fixed
+6000 ms grace boundary. Its capped projected wait was 6000 ms, capture was 0/1,
+and the projected median-wait gate was false against the frozen 5000 ms ceiling.
+The result is therefore `status=insufficient_evidence` with
+`treatment_authorized=false`. Phase 18 independently remains zero-sample, and
+Phase 20 independently remains one candidate with no 1200/1600 local/cache
+capture. No sample is moved between those experiments.
+
+The service remained active with successful main status, zero automatic restart
+count and healthy endpoint response. No service restart, private configuration
+mutation, model call, prompt/context change or send action was performed by this
+phase.
+
+## Interpretation, Rollback and Next Gate
+
+Phase 21 successfully closes the measurement blind spot: the first observed
+ambiguous/local-miss completion is now attributed without weakening Phase 18.
+Its outcome is negative for the proposed six-second grace on that sample: the
+semantic result eventually succeeded but was still too late for the frozen
+capture and median-wait gates. One sample cannot estimate a rate, and it cannot
+authorize a visible wait.
+
+Production remains unchanged. Code rollback is the parent of implementation
+commit `b931f4e`; the Phase-18 canonical-byte regression is the immediate
+compatibility check. No operational rollback drill is applicable because no
+service configuration or runtime behavior changed.
+
+Keep collecting natural sanitized evidence. Do not synthesize traffic or lower
+the gate. A visible ambiguous grace remains forbidden until at least 30 eligible
+completions over seven days pass every frozen conjunct. The closest separate
+future variable is local detector resolution for small-text coverage, but it
+must be a new standalone phase and cannot be mixed with this grace eligibility
+experiment.

@@ -568,18 +568,18 @@ participation controller or final reply style in the same experiment.
 
 ### Phase 21 gate
 
-- [ ] G0/G1 differ only by explicit-visual versus ambiguous/local-miss projected
+- [x] G0/G1 differ only by explicit-visual versus ambiguous/local-miss projected
       eligibility; grace, target records, model work and all production behavior
       remain exact.
-- [ ] Phase-18 public API, CLI, result schema and regression vectors remain
+- [x] Phase-18 public API, CLI, result schema and regression vectors remain
       unchanged after shared record-validation reuse.
-- [ ] The evaluator attributes visual reference and treatment-only ambiguous
+- [x] The evaluator attributes visual reference and treatment-only ambiguous
       completions separately and enforces the frozen 30-sample/seven-day,
       capture/Wilson, semantic-success, median-wait and hard-failure gates.
-- [ ] Hostile input, malformed target records, restart interruption, owner errors
+- [x] Hostile input, malformed target records, restart interruption, owner errors
       and privacy sentinels fail closed without content, identity, path or exact
       timestamp output.
-- [ ] Focused/adjacent tests, committed-source live evaluation and service health
+- [x] Focused/adjacent tests, committed-source live evaluation and service health
       pass while no runtime flag, wait, provider call, prompt, context or send
       behavior changes.
 
