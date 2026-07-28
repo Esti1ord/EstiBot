@@ -838,6 +838,9 @@ independent metrics, tests, rollback, and an explicit gate.
 - [`research/phase-20-direct-local-inclusion-shadow-gate.md`](research/phase-20-direct-local-inclusion-shadow-gate.md)
   freezes an unchanged-wait direct local/cache inclusion lifecycle, fixed 400 ms
   projection, cross-restart evaluator, privacy boundary and later visible gate.
+- [`research/phase-21-ambiguous-local-miss-semantic-grace-gate.md`](research/phase-21-ambiguous-local-miss-semantic-grace-gate.md)
+  freezes a no-effect eligibility expansion over the existing six-second semantic
+  grace projection, with independent ambiguous/local-miss attribution and gate.
 
 ## Technical Notes
 
