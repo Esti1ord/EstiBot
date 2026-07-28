@@ -26,13 +26,14 @@ Managed by Trellis. Edits outside this block are preserved; edits inside may be 
 的 OCR 与图片识别延迟、可用性、可靠性和安全降级能力。在用户再次明确改变方向前，
 后续 Agent 必须把该目标视为当前 active goal。
 
-截至 2026-07-27，当前 07-26-optimize-ocr-image-recognition 任务及其
+截至 2026-07-28，当前 07-26-optimize-ocr-image-recognition 任务及其
 Phase 13 background semantic redundancy Shadow、Phase 14 semantic model-only
 ablation、Phase 15 semantic prompt-only reliability ablation、Phase 16 paired
 background confidence-expansion Shadow、Phase 17 cross-restart live-gate
 auditability、Phase 18 direct visual semantic-grace Shadow gate、Phase 19
 local OCR angle-classifier confirmation 和 Phase 20 direct local fast-path
-inclusion Shadow gate，与改进 OCR/识图的目标没有较大偏差，原因是：
+inclusion Shadow gate，以及 Phase 21 ambiguous local-miss semantic-grace
+eligibility expansion，与改进 OCR/识图的目标没有较大偏差，原因是：
 
 - 生产证据已将主要剩余延迟定位到 semantic provider，而非 fetch、preprocess、
   queue 或 local OCR；
@@ -64,17 +65,22 @@ inclusion Shadow gate，与改进 OCR/识图的目标没有较大偏差，原因
   local/cache 任务若总等待 1600 ms 的捕获差异；本阶段不延迟回复、不新增任务、下载、
   OCR/provider 调用或重试，只有样本、跨度、Wilson、增益、额外等待、错误和匿名配对
   门禁通过后才允许规划独立可见实验；
+- Phase 21 固定 Phase 18 的 6000 ms semantic grace、既有 provider 任务、成功判据和
+  全部门禁，只把 projected eligibility 从明确 visual 扩展到 ambiguous 且 local 不可用的
+  treatment-only 人群；它复用既有内容安全 completion，不新增运行时调用、不改变 1200 ms
+  prompt wait、上下文或发送，并要求新旧人群分开聚合，不能用 visual 样本稀释新门禁；
 - 上述实现、测试、规范、受控 smoke/live、健康检查、研究记录和可回滚提交，均用于
   定位或改善 OCR/识图的延迟、召回、可靠性与安全降级，不修改群聊参与决策或语言
   实现，因此当前工作不构成对 OCR/识图 active goal 的较大偏离。
 
-本次复核声明（2026-07-27）：当前工作停留在 Phase 19 已完成上线验证、Phase 20
-已冻结协议并准备实现默认关闭的 direct local inclusion Shadow。前者已经用受控确认
-提升旋转文字召回，后者直接补齐“真实 direct OCR 信号能否在提示词等待预算内可用”
-这一尚未完成的行为指标；两者都直接服务 OCR/识图速度与可靠性，未扩展到群聊参与、
-社会动作、语言实现或无关基础设施，因此确认目前工作与改进 OCR/识图的目标没有较大
-偏差。后续若工作不能直接改善或测量 OCR/识图的延迟、捕获率、召回、可靠性或安全
-降级，应停止该分支并回到最近的 OCR 行为缺口；本声明本身不算完成一次行为改进。
+本次复核声明（2026-07-28）：Phase 20 已实现并部署无副作用 Shadow，首个真实
+candidate 证明 local OCR 在预算内返回 no-text，而同一 semantic continuation 数秒后成功；
+该 miss 不是 fetch、preprocess、scheduler 或 1200 ms local wait 导致。用户已要求继续推进，
+因此 Phase 21 只冻结一个新的 eligibility 变量，用既有 direct semantic completion 测量
+ambiguous/local-miss 人群是否值得同一 6000 ms grace。它不改 Phase 20 门禁，也不扩展到
+群聊参与、社会动作、语言实现或无关基础设施。后续若工作不能直接改善或测量 OCR/识图
+的延迟、捕获率、召回、可靠性或安全降级，应停止该分支并回到最近的 OCR 行为缺口；
+本声明本身不算完成一次行为改进。
 
 本节在当前 OCR goal active 期间优先于下文关于“当前首要研究任务”“Current
 Required Step”和参与研究优先级的冲突性表述。下文群聊参与/沉默研究仍是项目长期

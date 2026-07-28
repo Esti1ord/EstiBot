@@ -309,6 +309,24 @@ participation controller or final reply style in the same experiment.
   phase; this Shadow cannot change prompt timing, OCR/provider dispatch, context,
   participation, language or sends.
 
+### Phase 21: ambiguous local-miss semantic-grace eligibility expansion
+
+- Keep the exact Phase-18 6000 ms projected semantic grace, existing direct
+  semantic Shadow records, provider task, prompt wait and every production result
+  unchanged.
+- Change only projected eligibility: G0 remains explicit `visual`; G1 adds the
+  treatment-only `ambiguous` stratum when semantic is kept because local evidence
+  is unavailable, unusable, too short or low-confidence.
+- Reuse one canonical content-safe target-record validator and cross-restart
+  anonymous pairing owner; Phase-18 public API, CLI and aggregate bytes must not
+  change.
+- Gate the ambiguous stratum independently with the frozen Phase-18 sample,
+  seven-day, capture, Wilson, semantic-success, median-wait, privacy, error and
+  pairing thresholds. Visual samples cannot dilute or satisfy the new gate.
+- A pass may authorize only a separate default-off actual grace experiment for
+  the ambiguous/local-miss stratum. This phase cannot delay replies or modify
+  local OCR, semantic dispatch, prompt, context, participation, language or sends.
+
 ### Later phases
 
 - After the Phase-5 live gate, decide whether eligible requests may actually skip
@@ -547,6 +565,23 @@ participation controller or final reply style in the same experiment.
       identifier-free under hostile values and observer failures.
 - [x] Focused/adjacent checks, controlled no-send smoke, deployment health,
       rollback and initial live evaluation pass while the actual wait stays 1200 ms.
+
+### Phase 21 gate
+
+- [ ] G0/G1 differ only by explicit-visual versus ambiguous/local-miss projected
+      eligibility; grace, target records, model work and all production behavior
+      remain exact.
+- [ ] Phase-18 public API, CLI, result schema and regression vectors remain
+      unchanged after shared record-validation reuse.
+- [ ] The evaluator attributes visual reference and treatment-only ambiguous
+      completions separately and enforces the frozen 30-sample/seven-day,
+      capture/Wilson, semantic-success, median-wait and hard-failure gates.
+- [ ] Hostile input, malformed target records, restart interruption, owner errors
+      and privacy sentinels fail closed without content, identity, path or exact
+      timestamp output.
+- [ ] Focused/adjacent tests, committed-source live evaluation and service health
+      pass while no runtime flag, wait, provider call, prompt, context or send
+      behavior changes.
 
 ### Architecture gates for later phases
 
