@@ -26,14 +26,15 @@ Managed by Trellis. Edits outside this block are preserved; edits inside may be 
 的 OCR 与图片识别延迟、可用性、可靠性和安全降级能力。在用户再次明确改变方向前，
 后续 Agent 必须把该目标视为当前 active goal。
 
-截至 2026-07-28，当前 07-26-optimize-ocr-image-recognition 任务及其
+截至 2026-07-29，当前 07-26-optimize-ocr-image-recognition 任务及其
 Phase 13 background semantic redundancy Shadow、Phase 14 semantic model-only
 ablation、Phase 15 semantic prompt-only reliability ablation、Phase 16 paired
 background confidence-expansion Shadow、Phase 17 cross-restart live-gate
 auditability、Phase 18 direct visual semantic-grace Shadow gate、Phase 19
 local OCR angle-classifier confirmation 和 Phase 20 direct local fast-path
-inclusion Shadow gate，以及 Phase 21 ambiguous local-miss semantic-grace
-eligibility expansion，与改进 OCR/识图的目标没有较大偏差，原因是：
+inclusion Shadow gate、Phase 21 ambiguous local-miss semantic-grace
+eligibility expansion，以及 Phase 22 local detector max-side confirmation，
+与改进 OCR/识图的目标没有较大偏差，原因是：
 
 - 生产证据已将主要剩余延迟定位到 semantic provider，而非 fetch、preprocess、
   queue 或 local OCR；
@@ -69,6 +70,11 @@ eligibility expansion，与改进 OCR/识图的目标没有较大偏差，原因
   全部门禁，只把 projected eligibility 从明确 visual 扩展到 ambiguous 且 local 不可用的
   treatment-only 人群；它复用既有内容安全 completion，不新增运行时调用、不改变 1200 ms
   prompt wait、上下文或发送，并要求新旧人群分开聚合，不能用 visual 样本稀释新门禁；
+- Phase 22 只比较 local RapidOCR 的 detector max-side `1024/1600`，固定已部署的
+  angle classifier、置信度、模型文件、图片字节、warmup、调用顺序、结果限制和 1200 ms
+  预算，用全新 invented 小字、长截图和密集布局夹具做一次性召回/延迟确认；只有冻结
+  门禁通过才允许修改既有私有配置，`1024` 是立即回滚，不触及 semantic、prompt、
+  context、参与、语言或发送；
 - 上述实现、测试、规范、受控 smoke/live、健康检查、研究记录和可回滚提交，均用于
   定位或改善 OCR/识图的延迟、召回、可靠性与安全降级，不修改群聊参与决策或语言
   实现，因此当前工作不构成对 OCR/识图 active goal 的较大偏离。
@@ -81,6 +87,13 @@ ambiguous/local-miss 人群是否值得同一 6000 ms grace。它不改 Phase 20
 群聊参与、社会动作、语言实现或无关基础设施。后续若工作不能直接改善或测量 OCR/识图
 的延迟、捕获率、召回、可靠性或安全降级，应停止该分支并回到最近的 OCR 行为缺口；
 本声明本身不算完成一次行为改进。
+
+本次复核声明（2026-07-29）：Phase 21 的首个 ambiguous/local-miss 样本证明既有
+semantic continuation 即使成功也超过冻结的 6000 ms grace，因此继续扩大 semantic wait
+不是最近的有效行为缺口。Phase 22 转向本地 detector 分辨率，只测量 `1024/1600` 对小字、
+长截图和密集布局召回及 1200 ms 内延迟的影响；它不改变群聊参与、社会动作、语言实现、
+semantic provider 或发送链。该阶段若门禁失败将保留负面证据并停止该变量，不以调参、
+重跑或放宽门禁制造正向结论，因此当前工作仍直接服务 OCR/识图 active goal，没有较大偏离。
 
 本节在当前 OCR goal active 期间优先于下文关于“当前首要研究任务”“Current
 Required Step”和参与研究优先级的冲突性表述。下文群聊参与/沉默研究仍是项目长期

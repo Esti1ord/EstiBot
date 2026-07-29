@@ -327,6 +327,27 @@ participation controller or final reply style in the same experiment.
   the ambiguous/local-miss stratum. This phase cannot delay replies or modify
   local OCR, semantic dispatch, prompt, context, participation, language or sends.
 
+### Phase 22: local detector max-side confirmation
+
+- Compare the deployed local RapidOCR control `det_limit_side_len=1024` with
+  exactly one treatment `1600` on a new deterministic invented small-text,
+  dense-layout and long-screenshot fixture bank.
+- Keep installed model files, `use_angle_cls=true`, confidence, line/result
+  limits, image bytes, warmup, engine lifetime, schedule, scoring and the 1200 ms
+  direct budget fixed.
+- Hash-pin all fixtures before engine construction and alternate the two arms for
+  exactly 36 calls after one warmup per arm; emit aggregate recall/latency only.
+- Require treatment reliability and recall floors, no easy-family regression,
+  strict improvement on at least two resolution-sensitive families, at least
+  0.15 absolute full-recall gain, median/P90/max latency within
+  450/900/<1200 ms and median overhead at most 300 ms.
+- Run the committed confirmation exactly once. Failure selects none and closes
+  this variable; success authorizes only the existing private
+  `OCR_LOCAL_DET_MAX_SIDE=1600` change, with `1024` as immediate rollback.
+- Preserve semantic/provider/prompt/payload/deadline, direct wait, scheduler,
+  cache, context, participation, language and sends; tracked example defaults
+  remain unchanged.
+
 ### Later phases
 
 - After the Phase-5 live gate, decide whether eligible requests may actually skip
@@ -582,6 +603,21 @@ participation controller or final reply style in the same experiment.
 - [x] Focused/adjacent tests, committed-source live evaluation and service health
       pass while no runtime flag, wait, provider call, prompt, context or send
       behavior changes.
+
+### Phase 22 gate
+
+- [ ] Six new invented resolution-sensitive fixtures are hash-pinned before any
+      engine construction and the exact alternating schedule performs 36 calls.
+- [ ] L0/L1 differ only by detector max-side `1024/1600`; angle classification,
+      confidence, result bounds, fixture bytes, scoring, warmup and installed
+      dependency remain fixed.
+- [ ] The unique committed-source confirmation satisfies every frozen recall,
+      non-regression, improvement and 450/900/<1200/300 ms latency gate.
+- [ ] Benchmark output/imports are content-safe and perform zero network,
+      provider, OneBot, archive, persistence, context or send action.
+- [ ] A pass changes only the existing private max-side value; service health,
+      safe admin, invented local-only smoke and 1024-to-1600 rollback drill pass
+      while tracked defaults and semantic/runtime behavior remain unchanged.
 
 ### Architecture gates for later phases
 
@@ -841,6 +877,9 @@ independent metrics, tests, rollback, and an explicit gate.
 - [`research/phase-21-ambiguous-local-miss-semantic-grace-eligibility.md`](research/phase-21-ambiguous-local-miss-semantic-grace-eligibility.md)
   freezes a no-effect eligibility expansion over the existing six-second semantic
   grace projection, with independent ambiguous/local-miss attribution and gate.
+- [`research/phase-22-local-detector-max-side-confirmation.md`](research/phase-22-local-detector-max-side-confirmation.md)
+  freezes a one-shot local RapidOCR detector max-side confirmation on disjoint
+  invented small-text, dense-layout and long-screenshot fixtures.
 
 ## Technical Notes
 
