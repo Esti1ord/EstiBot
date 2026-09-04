@@ -361,6 +361,99 @@ The real human gate remains pending. It still requires two people to complete th
 separate blind packets independently and an independent adjudicator to complete the
 derived adjudication artifact. The test rehearsal cannot satisfy or weaken that gate.
 
+## Human-study operational entry
+
+The frozen study now exposes one standard-library CLI so the pending human work can be
+performed without importing project internals in an ad-hoc script. It does not contact
+annotators, fill a label, set an attestation, enable runtime Shadow or claim evidence.
+
+Create two different output directories and generate one packet for each annotator:
+
+```bash
+./venv/bin/python -m qq_hermes_bridge.dialogue_planner_study \
+  packet \
+  tests/fixtures/dialogue_planner_challenge.json \
+  tests/fixtures/dialogue_planner_annotation_assignments.json \
+  annotator-a \
+  <annotator-a-output.json>
+
+./venv/bin/python -m qq_hermes_bridge.dialogue_planner_study \
+  packet \
+  tests/fixtures/dialogue_planner_challenge.json \
+  tests/fixtures/dialogue_planner_annotation_assignments.json \
+  annotator-b \
+  <annotator-b-output.json>
+```
+
+Give each person only their own packet. They must change only the six `labels` values
+in every case. They must not consult the challenge development `gold`, planner source,
+planner predictions, each other's packet or the later adjudication. After both files
+are returned, calculate and freeze their SHA-256 values before generating adjudication.
+
+```bash
+sha256sum <completed-a.json> <completed-b.json>
+
+./venv/bin/python -m qq_hermes_bridge.dialogue_planner_study \
+  adjudication \
+  tests/fixtures/dialogue_planner_challenge.json \
+  tests/fixtures/dialogue_planner_annotation_assignments.json \
+  <completed-a.json> <completed-a-sha256> \
+  <completed-b.json> <completed-b-sha256> \
+  <adjudication-output.json>
+```
+
+Give the resulting file to an independent adjudicator. They may inspect both label
+sets and the invented dialogue, must fill every `gold` field, and may set
+`independent_annotation_attested` and `adjudication_attested` to true only after
+checking those process facts. Freeze the returned file hash and evaluate it:
+
+```bash
+sha256sum <completed-adjudication.json>
+
+./venv/bin/python -m qq_hermes_bridge.dialogue_planner_study \
+  evaluate \
+  tests/fixtures/dialogue_planner_challenge.json \
+  tests/fixtures/dialogue_planner_annotation_assignments.json \
+  <completed-a.json> <completed-a-sha256> \
+  <completed-b.json> <completed-b-sha256> \
+  <completed-adjudication.json> <completed-adjudication-sha256>
+```
+
+Generation uses canonical JSON, mode `0600` and no-replace creation. Existing output
+paths, symlinks, stale hashes, drifted visible dialogue, incomplete labels and altered
+adjudication inputs fail with fixed content-free errors. CLI stdout contains only a
+safe receipt or aggregate evaluation result; it never prints the output path or
+invented dialogue.
+
+Focused CLI and study verification after adding the operational entry:
+
+```bash
+./venv/bin/python -m pytest tests/test_dialogue_planner_study.py -q
+# 15 passed
+
+./venv/bin/python -m pytest \
+  tests/test_dialogue_planner_shadow.py \
+  tests/test_dialogue_planner_study.py \
+  tests/test_dialogue_planner_gate.py \
+  tests/test_dialogue_frame_runtime.py \
+  tests/test_dialogue_turn_trace.py \
+  tests/test_dialogue_turn_trace_outcomes.py \
+  tests/test_direct_reply_inflight.py \
+  tests/test_proactive_speaking.py \
+  tests/test_runtime_stats_module.py -q
+# 202 passed
+
+./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py
+git diff --check
+# passed with no output
+
+./venv/bin/python -m pytest tests -q
+# 3268 passed, 1 skipped, 19 failed in 446.31 seconds
+```
+
+The full-suite failure count and ownership are unchanged from the pre-CLI run. No
+planner, study, gate, frame, trace, direct/proactive or runtime-stat test failed.
+
 ### Rollback and commit evidence
 
 Immediate rollback is setting `DIALOGUE_PLANNER_SHADOW_ENABLED=false` or

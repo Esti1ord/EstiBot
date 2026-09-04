@@ -477,6 +477,189 @@ def test_human_adjudication_rejects_unpinned_or_drifted_content(tmp_path):
         )
 
 
+def test_human_study_cli_writes_blind_packet_once_with_safe_receipt(
+    tmp_path,
+    capsys,
+):
+    output = tmp_path / "packet-a.json"
+    assert dialogue_planner_study.main([
+        "packet",
+        str(CHALLENGE),
+        str(ASSIGNMENTS),
+        "annotator-a",
+        str(output),
+    ]) == 0
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt == {
+        "schema": dialogue_planner_study.CLI_SCHEMA,
+        "status": "packet_written",
+        "assignment_id": "annotator-a",
+        "sha256": dialogue_planner_study.challenge_sha256(output),
+        "content_hidden": True,
+        "identifiers_hidden": True,
+    }
+    assert json.loads(output.read_bytes()) == (
+        dialogue_planner_study.build_annotation_packet(
+            CHALLENGE,
+            ASSIGNMENTS,
+            "annotator-a",
+        )
+    )
+    assert output.stat().st_mode & 0o777 == 0o600
+    assert str(output) not in repr(receipt)
+
+    assert dialogue_planner_study.main([
+        "packet",
+        str(CHALLENGE),
+        str(ASSIGNMENTS),
+        "annotator-a",
+        str(output),
+    ]) == 2
+    failure = json.loads(capsys.readouterr().out)
+    assert failure["error"] == "study:output"
+    assert str(output) not in repr(failure)
+
+    target = tmp_path / "existing-target.json"
+    target.write_text("sentinel", encoding="utf-8")
+    link = tmp_path / "packet-link.json"
+    link.symlink_to(target)
+    assert dialogue_planner_study.main([
+        "packet",
+        str(CHALLENGE),
+        str(ASSIGNMENTS),
+        "annotator-a",
+        str(link),
+    ]) == 2
+    assert json.loads(capsys.readouterr().out)["error"] == "study:output"
+    assert target.read_text(encoding="utf-8") == "sentinel"
+
+
+def test_human_study_cli_builds_and_evaluates_attested_adjudication(
+    tmp_path,
+    capsys,
+):
+    packet_paths, packet_hashes = _completed_annotation_packets(
+        tmp_path,
+        with_disagreement=True,
+    )
+    adjudication_path = tmp_path / "adjudication.json"
+    assert dialogue_planner_study.main([
+        "adjudication",
+        str(CHALLENGE),
+        str(ASSIGNMENTS),
+        str(packet_paths["annotator-a"]),
+        packet_hashes["annotator-a"],
+        str(packet_paths["annotator-b"]),
+        packet_hashes["annotator-b"],
+        str(adjudication_path),
+    ]) == 0
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["status"] == "adjudication_written"
+    assert receipt["sha256"] == dialogue_planner_study.challenge_sha256(
+        adjudication_path
+    )
+
+    adjudication = json.loads(adjudication_path.read_bytes())
+    challenge = json.loads(CHALLENGE.read_bytes())
+    gold_by_id = {
+        case["case_id"]: case["gold"]
+        for case in challenge["cases"]
+    }
+    adjudication["independent_annotation_attested"] = True
+    adjudication["adjudication_attested"] = True
+    for case in adjudication["cases"]:
+        case["gold"] = dict(gold_by_id[case["case_id"]])
+    _write_json(adjudication_path, adjudication)
+    adjudication_hash = dialogue_planner_study.challenge_sha256(
+        adjudication_path
+    )
+
+    assert dialogue_planner_study.main([
+        "evaluate",
+        str(CHALLENGE),
+        str(ASSIGNMENTS),
+        str(packet_paths["annotator-a"]),
+        packet_hashes["annotator-a"],
+        str(packet_paths["annotator-b"]),
+        packet_hashes["annotator-b"],
+        str(adjudication_path),
+        adjudication_hash,
+    ]) == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["offline_gate_passed"] is True
+    assert result["annotator_disagreement_cases"] == 1
+    assert "cases" not in result
+    assert "current" not in repr(result)
+    assert challenge["cases"][0]["current"] not in repr(result)
+
+
+def test_human_study_cli_rejects_invalid_shape_and_stale_hash_content_safely(
+    tmp_path,
+    capsys,
+):
+    assert dialogue_planner_study.main([]) == 2
+    invalid = json.loads(capsys.readouterr().out)
+    assert invalid["error"] == "study:invalid_arguments"
+
+    packet_paths, packet_hashes = _completed_annotation_packets(tmp_path)
+    output = tmp_path / "adjudication.json"
+    assert dialogue_planner_study.main([
+        "adjudication",
+        str(CHALLENGE),
+        str(ASSIGNMENTS),
+        str(packet_paths["annotator-a"]),
+        "0" * 64,
+        str(packet_paths["annotator-b"]),
+        packet_hashes["annotator-b"],
+        str(output),
+    ]) == 2
+    failure = json.loads(capsys.readouterr().out)
+    assert failure["error"] == "study:hash"
+    rendered = repr(failure)
+    assert str(output) not in rendered
+    assert not output.exists()
+
+    assert dialogue_planner_study.main([
+        "packet",
+        "bad\x00challenge",
+        str(ASSIGNMENTS),
+        "annotator-a",
+        str(output),
+    ]) == 2
+    assert json.loads(capsys.readouterr().out)["error"] == "study:read"
+
+    assert dialogue_planner_study.main([
+        "packet",
+        str(CHALLENGE),
+        str(ASSIGNMENTS),
+        "annotator-a",
+        "bad\x00output",
+    ]) == 2
+    assert json.loads(capsys.readouterr().out)["error"] == "study:output"
+
+
+def test_human_study_cli_sanitizes_unexpected_internal_failure(
+    tmp_path,
+    capsys,
+    monkeypatch,
+):
+    def fail(*_args, **_kwargs):
+        raise RuntimeError("private path and dialogue must stay hidden")
+
+    monkeypatch.setattr(dialogue_planner_study, "build_annotation_packet", fail)
+    assert dialogue_planner_study.main([
+        "packet",
+        str(CHALLENGE),
+        str(ASSIGNMENTS),
+        "annotator-a",
+        str(tmp_path / "packet.json"),
+    ]) == 2
+    failure = json.loads(capsys.readouterr().out)
+    assert failure["error"] == "study:invalid_arguments"
+    assert "private" not in repr(failure)
+    assert "must stay hidden" not in repr(failure)
+
+
 def test_planner_owner_has_no_forbidden_runtime_or_io_dependencies():
     module_path = Path(dialogue_planner_shadow.__file__)
     tree = ast.parse(module_path.read_text(encoding="utf-8"))

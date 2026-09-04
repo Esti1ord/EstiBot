@@ -60,6 +60,18 @@ def evaluate_human_adjudication(
 def evaluate_lines(lines: object) -> dict[str, Any]: ...
 def evaluate_file(path: object) -> dict[str, Any]: ...
 def validate_result(value: object) -> dict[str, Any]: ...
+
+python -m qq_hermes_bridge.dialogue_planner_study \
+  packet <challenge> <assignments> <annotator-a|annotator-b> <output>
+
+python -m qq_hermes_bridge.dialogue_planner_study \
+  adjudication <challenge> <assignments> \
+  <packet-a> <sha-a> <packet-b> <sha-b> <output>
+
+python -m qq_hermes_bridge.dialogue_planner_study \
+  evaluate <challenge> <assignments> \
+  <packet-a> <sha-a> <packet-b> <sha-b> \
+  <adjudication> <adjudication-sha>
 ```
 
 ### 3. Contracts
@@ -103,6 +115,12 @@ def validate_result(value: object) -> dict[str, Any]: ...
 - Human scoring uses only adjudicated gold, never the challenge's development
   gold. Its public result adds aggregate disagreement counts by critical field
   and total disagreement cases, without case IDs or dialogue content.
+- The human-study CLI is a thin owner adapter around these exact functions. Packet
+  and adjudication outputs use canonical UTF-8 JSON, mode `0600` and exclusive
+  create; an existing path is never overwritten. Success receipts contain only
+  the fixed schema/status, assignment enum when applicable, SHA-256 and privacy
+  booleans. Errors use allowlisted `study:*` codes and never echo paths, dialogue
+  or exception text. `evaluate` writes nothing and returns the aggregate result.
 - The live gate requires at least 100 eligible observations across seven UTC
   dates, error rate at most 1%, nearest-rank p95 latency at most 5 ms, at least
   95% fallback among eligible low-confidence observations, valid evidence and
@@ -131,6 +149,8 @@ def validate_result(value: object) -> dict[str, Any]: ...
 | Completed packet hash, assignment, order, visible dialogue or schema drifts | Reject before adjudication generation |
 | Completed packet labels are absent, partial or invalid | Reject before adjudication generation |
 | Human adjudication is unpinned, incomplete, unattested or differs from its generated template outside gold/attestation | Reject before planner scoring |
+| CLI output path already exists, is a symlink or cannot be created/written/fsynced | Fixed `study:output`; do not overwrite it or print the path |
+| CLI arguments or an unexpected error code are malformed | Fixed content-safe `study:invalid_arguments` |
 
 ### 5. Good / Base / Bad Cases
 
@@ -161,6 +181,9 @@ def validate_result(value: object) -> dict[str, Any]: ...
   dialogue, altered annotator labels inside adjudication and duplicate hashes.
   Test-authored labels remain rehearsal evidence only and are never recorded as
   real human annotation.
+- CLI tests prove exact packet/adjudication/evaluate shapes, canonical output
+  hashes, `0600` mode, no-overwrite behavior, fixed failures and absence of paths,
+  invented dialogue and case collections from stdout.
 - Runtime golden tests prove one direct/proactive observation before existing
   retrieval or queue suppression, unchanged prompt/model/send arguments and
   fail-open observer callbacks.

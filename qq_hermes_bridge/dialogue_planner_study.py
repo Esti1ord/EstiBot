@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
+import sys
 from collections import Counter
 from pathlib import Path
 
@@ -40,6 +42,33 @@ FROZEN_ASSIGNMENTS_SHA256 = (
 )
 _ANNOTATOR_IDS = ("annotator-a", "annotator-b")
 _SHA256_RE = re.compile(r"[0-9a-f]{64}")
+CLI_SCHEMA = "dialogue-planner-human-study-cli-v1"
+_STUDY_ERROR_CODES = frozenset({
+    "study:assignment",
+    "study:case",
+    "study:case_id",
+    "study:cases",
+    "study:category",
+    "study:category_count",
+    "study:current",
+    "study:gold",
+    "study:hash",
+    "study:high_risk",
+    "study:human_protocol",
+    "study:invalid_arguments",
+    "study:label_source",
+    "study:output",
+    "study:path",
+    "study:plan",
+    "study:read",
+    "study:recent",
+    "study:reply_context",
+    "study:reply_to_bot",
+    "study:root",
+    "study:route",
+    "study:schema",
+    "study:turn",
+})
 
 
 class DialoguePlannerStudyError(ValueError):
@@ -102,7 +131,7 @@ def challenge_sha256(path: Path) -> str:
         raise _error("study:path")
     try:
         return hashlib.sha256(path.read_bytes()).hexdigest()
-    except OSError:
+    except (OSError, ValueError):
         raise _error("study:read") from None
 
 
@@ -111,7 +140,7 @@ def _load_json(path: Path) -> dict[str, object]:
         raise _error("study:path")
     try:
         value = json.loads(path.read_bytes())
-    except (OSError, json.JSONDecodeError):
+    except (OSError, ValueError, json.JSONDecodeError):
         raise _error("study:read") from None
     if type(value) is not dict:
         raise _error("study:root")
@@ -699,3 +728,155 @@ def evaluate_human_adjudication(
         "human_process_attested": True,
     })
     return result
+
+
+def _canonical_json_bytes(value: object) -> bytes:
+    return (
+        json.dumps(
+            value,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+        + "\n"
+    ).encode("utf-8")
+
+
+def _write_new_json(path: Path, value: object) -> str:
+    if not isinstance(path, Path):
+        raise _error("study:path")
+    payload = _canonical_json_bytes(value)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    descriptor: int | None = None
+    created = False
+    try:
+        descriptor = os.open(path, flags, 0o600)
+        created = True
+        view = memoryview(payload)
+        while view:
+            written = os.write(descriptor, view)
+            if written <= 0:
+                raise OSError
+            view = view[written:]
+        os.fsync(descriptor)
+    except (OSError, ValueError):
+        if descriptor is not None:
+            try:
+                os.close(descriptor)
+            except OSError:
+                pass
+            descriptor = None
+        if created:
+            try:
+                path.unlink()
+            except OSError:
+                pass
+        raise _error("study:output") from None
+    finally:
+        if descriptor is not None:
+            try:
+                os.close(descriptor)
+            except OSError:
+                pass
+    return hashlib.sha256(payload).hexdigest()
+
+
+def _cli_result(value: dict[str, object]) -> str:
+    return json.dumps(
+        value,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+
+
+def _cli_error(code: str) -> str:
+    safe = code if code in _STUDY_ERROR_CODES else "study:invalid_arguments"
+    return _cli_result({
+        "schema": CLI_SCHEMA,
+        "status": "error",
+        "error": safe,
+        "content_hidden": True,
+        "identifiers_hidden": True,
+    })
+
+
+def main(argv: list[str] | None = None) -> int:
+    arguments = list(sys.argv[1:] if argv is None else argv)
+    if any(type(item) is not str for item in arguments):
+        print(_cli_error("study:invalid_arguments"))
+        return 2
+    try:
+        operation = arguments[0] if arguments else ""
+        if operation == "packet" and len(arguments) == 5:
+            assignment_id = arguments[3]
+            packet = build_annotation_packet(
+                Path(arguments[1]),
+                Path(arguments[2]),
+                assignment_id,
+            )
+            digest = _write_new_json(Path(arguments[4]), packet)
+            print(_cli_result({
+                "schema": CLI_SCHEMA,
+                "status": "packet_written",
+                "assignment_id": assignment_id,
+                "sha256": digest,
+                "content_hidden": True,
+                "identifiers_hidden": True,
+            }))
+            return 0
+        if operation == "adjudication" and len(arguments) == 8:
+            packet_paths = {
+                "annotator-a": Path(arguments[3]),
+                "annotator-b": Path(arguments[5]),
+            }
+            packet_hashes = {
+                "annotator-a": arguments[4],
+                "annotator-b": arguments[6],
+            }
+            template = build_adjudication_template(
+                Path(arguments[1]),
+                Path(arguments[2]),
+                packet_paths,
+                expected_annotation_packet_sha256s=packet_hashes,
+            )
+            digest = _write_new_json(Path(arguments[7]), template)
+            print(_cli_result({
+                "schema": CLI_SCHEMA,
+                "status": "adjudication_written",
+                "sha256": digest,
+                "content_hidden": True,
+                "identifiers_hidden": True,
+            }))
+            return 0
+        if operation == "evaluate" and len(arguments) == 9:
+            result = evaluate_human_adjudication(
+                Path(arguments[1]),
+                Path(arguments[2]),
+                {
+                    "annotator-a": Path(arguments[3]),
+                    "annotator-b": Path(arguments[5]),
+                },
+                Path(arguments[7]),
+                expected_annotation_packet_sha256s={
+                    "annotator-a": arguments[4],
+                    "annotator-b": arguments[6],
+                },
+                expected_adjudication_sha256=arguments[8],
+            )
+            print(_cli_result(result))
+            return 0 if result["offline_gate_passed"] is True else 1
+    except DialoguePlannerStudyError as exc:
+        print(_cli_error(str(exc)))
+        return 2
+    except Exception:
+        print(_cli_error("study:invalid_arguments"))
+        return 2
+    print(_cli_error("study:invalid_arguments"))
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
