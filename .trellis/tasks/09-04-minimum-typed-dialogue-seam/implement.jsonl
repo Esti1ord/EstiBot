@@ -1,0 +1,12 @@
+{"file": ".trellis/spec/backend/index.md", "reason": "Backend pre-development and quality-check routing."}
+{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Focused module ownership and bridge exec/globals compatibility."}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Fixed typed validation and fail-open observer boundaries."}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Typed contract, regression and forbidden-dependency quality requirements."}
+{"file": ".trellis/spec/backend/logging-guidelines.md", "reason": "Private in-memory frame and no-persistence/no-observability boundaries."}
+{"file": ".trellis/spec/guides/index.md", "reason": "Shared thinking-guide routing."}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Inbound-to-queue-to-processing data-flow and equivalence audit."}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "Reuse canonical OneBot, context and Phase 0 owners."}
+{"file": ".trellis/tasks/09-04-minimum-typed-dialogue-seam/research/phase-01-minimum-typed-dialogue-seam.md", "reason": "Frozen Phase 1 scope, selected boundary, privacy, tests and rollback."}
+{"file": ".trellis/tasks/09-04-structural-dialogue-capability-refactor/research/architecture-diagnosis-and-refactor-roadmap.md", "reason": "Parent target architecture and Phase 0-2 ordering."}
+{"file": ".trellis/tasks/09-04-structural-dialogue-capability-refactor/research/program-completion-matrix.md", "reason": "Full-program completion and non-completion boundaries."}
+{"file": ".trellis/tasks/archive/2026-09/09-04-dialogue-turn-attribution-replay/research/phase-00-turn-attribution-replay-foundation.md", "reason": "Frozen Phase 0 trace/privacy/equivalence baseline."}

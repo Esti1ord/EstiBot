@@ -19,7 +19,8 @@
   "pr_url": null,
   "subtasks": [],
   "children": [
-    "09-04-dialogue-turn-attribution-replay"
+    "09-04-dialogue-turn-attribution-replay",
+    "09-04-minimum-typed-dialogue-seam"
   ],
   "parent": null,
   "relatedFiles": [],
