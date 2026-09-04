@@ -475,3 +475,17 @@ Immediate rollback is setting `DIALOGUE_PLANNER_SHADOW_ENABLED=false` or
 removing the focused modules, runtime/stat/admin wiring, fixtures and tests.
 The legacy reply path and Phase-1 frame require no migration. The implementation
 rollback point is `544f31e1f86ab1151d926ea1f3af59a48a65220c`.
+
+Post-checkpoint evidence commits are:
+
+- completed-packet/adjudication binding fix:
+  `a7be43e4d1274ca6303b2b730c876a068fed5421`;
+- no-overwrite content-safe human-study CLI:
+  `befc22b4fa88f8d334c3d6ad2d3c840e044c5cf6`;
+- distributable blank packets and answer-free rubric:
+  `6f3725260eb7b7c99ee8c575a277c3c771a1ec7d`.
+
+All three are removal-only relative to runtime behavior. Reverting the CLI or blank
+materials does not alter planner projections, runtime observation, prompts, provider
+calls or sends. Reverting the completed-packet binding would reopen an evidence bypass
+and must not be treated as an acceptable production rollback.
