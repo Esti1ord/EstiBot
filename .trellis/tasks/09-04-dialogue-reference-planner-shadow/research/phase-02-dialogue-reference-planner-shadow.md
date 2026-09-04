@@ -454,6 +454,21 @@ git diff --check
 The full-suite failure count and ownership are unchanged from the pre-CLI run. No
 planner, study, gate, frame, trace, direct/proactive or runtime-stat test failed.
 
+Two distributable blank packets and one answer-free shared rubric were then created
+under `human-study/`:
+
+- `annotator-a.packet.json`, initial empty-template SHA-256
+  `3348c8d7b4f86af3c2999d3368e2d3d0c18f345bf91bdb0e78ae5d437a1bf083`;
+- `annotator-b.packet.json`, initial empty-template SHA-256
+  `f7ccf5d9ca4b546ce18034793aabcc4fb9d30f26729eda8297bfa3cdfeb4136d`;
+- `ANNOTATION-RUBRIC.md`, containing only ontology, offset and process guidance.
+
+Each packet has 28 cases, 168 null label values, hidden predictions, hidden
+development gold and no control/treatment field. Both were created with mode `0600`.
+These hashes identify blank templates only. They must not be passed as completed-packet
+evidence; each independently completed file must receive a new frozen SHA-256 before
+adjudication.
+
 ### Rollback and commit evidence
 
 Immediate rollback is setting `DIALOGUE_PLANNER_SHADOW_ENABLED=false` or
