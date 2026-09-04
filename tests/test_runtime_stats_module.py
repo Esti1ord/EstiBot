@@ -1,4 +1,4 @@
-from qq_hermes_bridge import runtime_stats
+from qq_hermes_bridge import dialogue_planner_shadow, runtime_stats
 
 
 def test_safe_event_record_excludes_raw_message_and_sender_names():
@@ -61,6 +61,84 @@ def test_duration_bucket_ranges():
     assert runtime_stats.duration_bucket(10000) == "3-10s"
     assert runtime_stats.duration_bucket(30000) == "10-30s"
     assert runtime_stats.duration_bucket(30001) == "30s+"
+
+
+def test_dialogue_planner_shadow_stat_is_fixed_enum_only_and_content_safe():
+    stat = runtime_stats.sanitize_stat_fields(
+        "dialogue_planner_shadow",
+        {
+            "status": "observed",
+            "route": "direct",
+            "eligible": True,
+            "thread_match": False,
+            "reference_match": False,
+            "addressee_match": True,
+            "intent_match": False,
+            "projected_fallback": True,
+            "confidence": "low",
+            "thread_relation": "callback",
+            "reference_kind": "ambiguous",
+            "speech_act": "rhetorical",
+            "intent": "comfort",
+            "duration_ms": 1.25,
+            "current_text": "PRIVATE MESSAGE",
+            "speaker_name": "PRIVATE NAME",
+            "turn_offset": 3,
+            "group_id": 123,
+        },
+    )
+
+    assert stat == {
+        "type": "runtime_stat",
+        "stat": "dialogue_planner_shadow",
+        "status": "observed",
+        "route": "direct",
+        "eligible": True,
+        "thread_match": False,
+        "reference_match": False,
+        "addressee_match": True,
+        "intent_match": False,
+        "projected_fallback": True,
+        "confidence": "low",
+        "thread_relation": "callback",
+        "reference_kind": "ambiguous",
+        "speech_act": "rhetorical",
+        "intent": "comfort",
+        "duration_ms": 1.25,
+    }
+    assert "PRIVATE" not in repr(stat)
+
+
+def test_dialogue_planner_shadow_latency_preserves_gate_boundary_precision():
+    for raw, expected in (
+        (5.999, 5.999),
+        (60_001, 60_000.0),
+        (-1, 0.0),
+        (float("nan"), 0.0),
+        (True, 0.0),
+        ("5.999", 0.0),
+    ):
+        stat = runtime_stats.sanitize_stat_fields(
+            "dialogue_planner_shadow",
+            {"duration_ms": raw},
+        )
+        assert stat["duration_ms"] == expected
+
+
+def test_dialogue_planner_shadow_runtime_enum_allowlists_match_typed_owner():
+    expected = {
+        "route": {item.value for item in dialogue_planner_shadow.dialogue_frame.DialogueRoute},
+        "confidence": {item.value for item in dialogue_planner_shadow.PlannerConfidence},
+        "thread_relation": {item.value for item in dialogue_planner_shadow.ThreadRelation},
+        "reference_kind": {item.value for item in dialogue_planner_shadow.ReferenceKind},
+        "speech_act": {item.value for item in dialogue_planner_shadow.SpeechAct},
+        "intent": {item.value for item in dialogue_planner_shadow.DialogueIntent},
+    }
+
+    for field, values in expected.items():
+        assert runtime_stats.DIALOGUE_PLANNER_SHADOW_ENUMS[field] == frozenset(
+            {"unknown", *values}
+        )
 
 
 def test_safe_hash_and_interaction_hash_are_stable_and_salted():

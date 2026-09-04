@@ -320,3 +320,110 @@ def test_proactive_entry_attempts_one_frame_before_queue_skip(monkeypatch):
     assert intent["_conversation_frame"].route is bridge.dialogue_frame.DialogueRoute.PROACTIVE
     assert intent["_conversation_frame"].current.text_without_mentions == "PRIVATE PROACTIVE"
     assert result["ignored"] == "stale"
+
+
+def test_direct_planner_shadow_observes_once_before_search_without_call_drift(monkeypatch):
+    bridge = load_bridge_module("bridge_under_test_dialogue_planner_direct")
+    calls = new_calls()
+    configure_direct_success(bridge, monkeypatch, calls)
+    order = []
+
+    class Observer:
+        def observe(self, *, group_id, frame):
+            order.append(("observe", group_id, frame))
+            return frame
+
+        def record_error(self):
+            order.append(("error",))
+
+    original_search = bridge.orchestrate_direct_search
+
+    async def ordered_search(group_id, text):
+        assert order and order[0][0] == "observe"
+        order.append(("search", group_id, text))
+        return await original_search(group_id, text)
+
+    monkeypatch.setattr(bridge, "DIALOGUE_PLANNER_SHADOW", Observer())
+    monkeypatch.setattr(bridge, "orchestrate_direct_search", ordered_search)
+    intent = {
+        "event": direct_event(text="PRIVATE FINAL", message_id=201),
+        "user_text": "PRIVATE FINAL",
+        "trigger": "at",
+        "_perf_interaction_id": "a" * 20,
+    }
+
+    result = asyncio.run(bridge.process_direct_reply_intent(123, intent))
+
+    assert result == {
+        "ok": True,
+        "replied": True,
+        "trigger": "at",
+        "queue_remaining": 0,
+    }
+    assert [item[0] for item in order] == ["observe", "search"]
+    assert order[0][1] == 123
+    assert order[0][2] is intent["_conversation_frame"]
+    assert calls["prompt"][0][1] == "PRIVATE FINAL"
+    assert calls["generate"] == [("PRIVATE COMPILED PROMPT", 123, False)]
+    assert calls["send"] == [(123, "[CQ:reply,id=201]visible answer", True)]
+
+
+def test_runtime_planner_shadow_failure_cannot_change_direct_reply(monkeypatch):
+    bridge = load_bridge_module("bridge_under_test_dialogue_planner_failure")
+    calls = new_calls()
+    configure_direct_success(bridge, monkeypatch, calls)
+
+    class FailingObserver:
+        def observe(self, **_kwargs):
+            raise RuntimeError("PRIVATE OBSERVER FAILURE")
+
+        def record_error(self):
+            raise RuntimeError("PRIVATE ERROR CALLBACK FAILURE")
+
+    monkeypatch.setattr(bridge, "DIALOGUE_PLANNER_SHADOW", FailingObserver())
+    intent = {
+        "event": direct_event(text="PRIVATE FINAL", message_id=202),
+        "user_text": "PRIVATE FINAL",
+        "trigger": "at",
+        "_perf_interaction_id": "b" * 20,
+    }
+
+    result = asyncio.run(bridge.process_direct_reply_intent(123, intent))
+
+    assert result["replied"] is True
+    assert calls["search"] == [(123, "PRIVATE FINAL")]
+    assert calls["prompt"][0][1] == "PRIVATE FINAL"
+    assert calls["generate"] == [("PRIVATE COMPILED PROMPT", 123, False)]
+    assert calls["send"] == [(123, "[CQ:reply,id=202]visible answer", True)]
+
+
+def test_proactive_planner_shadow_observes_before_existing_queue_skip(monkeypatch):
+    bridge = load_bridge_module("bridge_under_test_dialogue_planner_proactive")
+    observed = []
+
+    class Observer:
+        def observe(self, *, group_id, frame):
+            observed.append((group_id, frame))
+            return frame
+
+        def record_error(self):
+            raise AssertionError("observer must not fail")
+
+    monkeypatch.setattr(bridge, "DIALOGUE_PLANNER_SHADOW", Observer())
+    monkeypatch.setattr(bridge, "proactive_queue_skip_reason", lambda *args, **kwargs: "stale")
+    monkeypatch.setattr(bridge, "content_analysis_log", lambda *args, **kwargs: None)
+    monkeypatch.setattr(bridge, "increment_runtime_counter", lambda *args, **kwargs: None)
+    monkeypatch.setattr(bridge, "emit_perf_stat", lambda *args, **kwargs: None)
+    event = direct_event(text="PRIVATE PROACTIVE")
+    intent = {
+        "event": event,
+        "proactive": {"score": 10.0, "reasons": ["burst"]},
+        "_perf_interaction_id": "c" * 20,
+    }
+
+    result = asyncio.run(bridge.process_proactive_reply_intent(123, intent))
+
+    assert len(observed) == 1
+    assert observed[0][0] == 123
+    assert observed[0][1] is intent["_conversation_frame"]
+    assert result["ignored"] == "stale"

@@ -35,7 +35,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, language_realization_shadow, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, ocr_background_confidence_shadow, ocr_direct_local_inclusion_gate, ocr_dispatch_shadow, onebot, outbound, participation_shadow, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
+from qq_hermes_bridge import admin_memory, admin_view, app_helpers, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, dialogue_planner_shadow, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, language_realization_shadow, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, ocr_background_confidence_shadow, ocr_direct_local_inclusion_gate, ocr_dispatch_shadow, onebot, outbound, participation_shadow, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
 from qq_hermes_bridge import dialogue_frame, dialogue_turn_trace
 from qq_hermes_bridge.search import contracts as search_v2_contracts
 from qq_hermes_bridge.search import runtime as search_v2_runtime
@@ -570,6 +570,16 @@ PARTICIPATION_SHADOW_ALLOWED_GROUP_IDS = frozenset(
     )
     if group_id > 0
 )
+DIALOGUE_PLANNER_SHADOW_ENABLED = config_utils.parse_bool(
+    os.getenv("DIALOGUE_PLANNER_SHADOW_ENABLED", "false")
+)
+DIALOGUE_PLANNER_SHADOW_ALLOWED_GROUP_IDS = frozenset(
+    group_id
+    for group_id in analysis_log_utils.parse_group_ids(
+        os.getenv("DIALOGUE_PLANNER_SHADOW_ALLOWED_GROUP_IDS", "")
+    )
+    if group_id > 0
+)
 SOCIAL_ACTION_SHADOW_ENABLED = config_utils.parse_bool(
     os.getenv("SOCIAL_ACTION_SHADOW_ENABLED", "false")
 )
@@ -594,6 +604,36 @@ _language_realization_group_scope: ContextVar[int | None] = ContextVar(
     default=None,
 )
 _language_realization_shadow_tasks: set[asyncio.Task] = set()
+
+
+def _record_dialogue_planner_shadow_observation(
+    value: dialogue_planner_shadow.DialoguePlannerShadowObservation,
+) -> None:
+    emit_perf_stat(
+        "dialogue_planner_shadow",
+        status="observed",
+        **value.stat_fields(),
+    )
+
+
+def _record_dialogue_planner_shadow_error() -> None:
+    emit_perf_stat(
+        "dialogue_planner_shadow",
+        status="error",
+        route="unknown",
+        eligible=False,
+        thread_match=False,
+        reference_match=False,
+        addressee_match=False,
+        intent_match=False,
+        projected_fallback=True,
+        confidence="unknown",
+        thread_relation="unknown",
+        reference_kind="unknown",
+        speech_act="unknown",
+        intent="unknown",
+        duration_ms=0,
+    )
 
 
 def _run_language_realization_shadow_pair(
@@ -830,6 +870,14 @@ PARTICIPATION_SHADOW = participation_shadow.ParticipationShadowObserver(
     on_observation=metrics.record_participation_shadow_observation,
     on_structured_observation=SOCIAL_ACTION_SHADOW.observe,
     on_error=metrics.record_participation_shadow_error,
+)
+DIALOGUE_PLANNER_SHADOW = dialogue_planner_shadow.DialoguePlannerShadowObserver(
+    dialogue_planner_shadow.DialoguePlannerShadowConfig(
+        enabled=DIALOGUE_PLANNER_SHADOW_ENABLED,
+        allowed_group_ids=DIALOGUE_PLANNER_SHADOW_ALLOWED_GROUP_IDS,
+    ),
+    on_observation=_record_dialogue_planner_shadow_observation,
+    on_error=_record_dialogue_planner_shadow_error,
 )
 PERF_OBS_ENABLED = config_utils.parse_bool(os.getenv("PERF_OBS_ENABLED", "true"))
 PERF_OBS_SAMPLE_RATE = max(0.0, min(1.0, float(os.getenv("PERF_OBS_SAMPLE_RATE", "1.0"))))
@@ -8554,6 +8602,23 @@ def build_runtime_conversation_frame(
         return None
 
 
+def observe_runtime_dialogue_planner_shadow(
+    group_id: object,
+    frame: dialogue_frame.ConversationFrame | None,
+) -> dialogue_frame.ConversationFrame | None:
+    """Keep the local planner experiment isolated from production control."""
+    if type(frame) is not dialogue_frame.ConversationFrame:
+        return frame
+    try:
+        DIALOGUE_PLANNER_SHADOW.observe(group_id=group_id, frame=frame)
+    except Exception:
+        try:
+            DIALOGUE_PLANNER_SHADOW.record_error()
+        except Exception:
+            pass
+    return frame
+
+
 def record_direct_reply_runtime_result(group_id: int, event: dict[str, Any], *, trigger: str, result: dict[str, Any], output_len: int, duration_start: float, perf: dict[str, Any] | None = None) -> None:
     perf = perf or {}
     interaction_id = str(perf.get("interaction_id") or "")
@@ -8881,7 +8946,7 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
     prompt_build_ms = 0
     generation_ms = 0
     search_ms = 0
-    build_runtime_conversation_frame(
+    conversation_frame = build_runtime_conversation_frame(
         queued_intent,
         route=dialogue_frame.DialogueRoute.DIRECT,
         trigger=trigger,
@@ -8892,6 +8957,7 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
         initial_media_context=media_context,
         media_pending=queued_intent.get("ocr_task") is not None,
     )
+    observe_runtime_dialogue_planner_shadow(group_id, conversation_frame)
     perf: dict[str, Any] = {
         "interaction_id": interaction_id,
         "queue_wait_ms": queue_wait_ms,
@@ -9371,11 +9437,12 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
     event_received_at = queued_intent.get("_perf_event_received_at")
     generation_ms = 0
     search_ms = 0
-    build_runtime_conversation_frame(
+    conversation_frame = build_runtime_conversation_frame(
         queued_intent,
         route=dialogue_frame.DialogueRoute.PROACTIVE,
         trigger="proactive",
     )
+    observe_runtime_dialogue_planner_shadow(group_id, conversation_frame)
     perf: dict[str, Any] = {
         "interaction_id": interaction_id,
         "queue_wait_ms": queue_wait_ms,
@@ -10761,6 +10828,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         "style_learning": _admin_style_learning_summary_for_group(selected_group_id),
         "session_rhythm": _admin_session_rhythm_summary_for_group(selected_group_id),
         "participation_shadow": PARTICIPATION_SHADOW.summary(),
+        "dialogue_planner_shadow": DIALOGUE_PLANNER_SHADOW.summary(),
         "social_action_shadow": SOCIAL_ACTION_SHADOW.summary(),
         "role_action_shadow": ROLE_ACTION_SHADOW.summary(),
         "language_realization_shadow": LANGUAGE_REALIZATION_SHADOW.summary(),

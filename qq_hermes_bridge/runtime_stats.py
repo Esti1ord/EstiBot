@@ -320,6 +320,32 @@ DIALOGUE_TURN_TRACE_ENUMS = {
     },
 }
 
+DIALOGUE_PLANNER_SHADOW_SAFE_FIELDS = frozenset({
+    "status", "route", "eligible", "thread_match", "reference_match",
+    "addressee_match", "intent_match", "projected_fallback", "confidence",
+    "thread_relation", "reference_kind", "speech_act", "intent", "duration_ms",
+})
+DIALOGUE_PLANNER_SHADOW_ENUMS = {
+    "status": frozenset({"observed", "error", "unknown"}),
+    "route": frozenset({"direct", "proactive", "unknown"}),
+    "confidence": frozenset({"low", "medium", "high", "unknown"}),
+    "thread_relation": frozenset({
+        "new_topic", "continuation", "correction", "callback", "unknown",
+    }),
+    "reference_kind": frozenset({
+        "none", "bot_reply", "quoted_turn", "deictic_turn",
+        "named_participant", "multi_participant", "ambiguous", "unknown",
+    }),
+    "speech_act": frozenset({
+        "question", "request", "clarification", "correction", "disagreement",
+        "acknowledgement", "vent", "joke", "rhetorical", "statement", "unknown",
+    }),
+    "intent": frozenset({
+        "information", "help", "clarify", "correct", "disagree", "comfort",
+        "banter", "acknowledge", "share", "unknown",
+    }),
+}
+
 _IDENTIFIER_KEY_ALIASES = frozenset({
     "gid", "group", "groups", "groupno", "groupnumber", "groupid",
     "groupidentifier", "groupids", "groupidentifiers", "qqgroup", "qqgroups",
@@ -394,6 +420,15 @@ def _bounded_dialogue_trace_numeric(value: Any, *, upper: int) -> int:
     if not math.isfinite(numeric):
         return 0
     return max(0, min(upper, int(numeric)))
+
+
+def _bounded_dialogue_planner_latency_ms(value: Any) -> float:
+    if type(value) not in {int, float}:
+        return 0.0
+    numeric = float(value)
+    if not math.isfinite(numeric):
+        return 0.0
+    return round(max(0.0, min(60_000.0, numeric)), 3)
 
 
 def enabled_from_env(value: str) -> bool:
@@ -638,6 +673,7 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "ocr_background_confidence_shadow": OCR_BACKGROUND_CONFIDENCE_SHADOW_SAFE_FIELDS,
         "ocr_direct_local_inclusion_shadow": OCR_DIRECT_LOCAL_INCLUSION_SHADOW_SAFE_FIELDS,
         "dialogue_turn_trace": DIALOGUE_TURN_TRACE_SAFE_FIELDS,
+        "dialogue_planner_shadow": DIALOGUE_PLANNER_SHADOW_SAFE_FIELDS,
     }
     enum_allowlists = {
         "web_search_reply_quality": SEARCH_REPLY_QUALITY_ENUMS,
@@ -659,6 +695,7 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "ocr_background_confidence_shadow": OCR_BACKGROUND_CONFIDENCE_SHADOW_ENUMS,
         "ocr_direct_local_inclusion_shadow": OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENUMS,
         "dialogue_turn_trace": DIALOGUE_TURN_TRACE_ENUMS,
+        "dialogue_planner_shadow": DIALOGUE_PLANNER_SHADOW_ENUMS,
     }
     for key, value in list(fields.items())[:80]:
         if type(key) is not str:
@@ -786,6 +823,16 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
                     value,
                     upper=3_600_000,
                 )
+                continue
+        if stat == "dialogue_planner_shadow":
+            if clean_key == "duration_ms":
+                safe[clean_key] = _bounded_dialogue_planner_latency_ms(value)
+                continue
+            if clean_key in {
+                "eligible", "thread_match", "reference_match",
+                "addressee_match", "intent_match", "projected_fallback",
+            }:
+                safe[clean_key] = value if type(value) is bool else False
                 continue
         if stat == "web_search_reply_quality":
             if clean_key in SEARCH_REPLY_QUALITY_BOOLEANS:

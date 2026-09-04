@@ -1,0 +1,337 @@
+{
+  "schema_version": 1,
+  "label_source": "machine_development_only",
+  "cases": [
+    {
+      "case_id": "os-01",
+      "category": "omitted_subject",
+      "high_risk": false,
+      "route": "direct",
+      "current": "这个还能修吗？",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "阿岚", "text": "构建脚本找不到依赖"}
+      ],
+      "gold": {"thread_relation": "continuation", "thread_anchor_offset": 1, "reference_kind": "deictic_turn", "reference_anchor_offset": 1, "primary_addressee": "current_sender", "intent": "information"}
+    },
+    {
+      "case_id": "os-02",
+      "category": "omitted_subject",
+      "high_risk": false,
+      "route": "direct",
+      "current": "那要怎么修？",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "阿岳", "text": "插件加载时直接报错"}
+      ],
+      "gold": {"thread_relation": "continuation", "thread_anchor_offset": 1, "reference_kind": "deictic_turn", "reference_anchor_offset": 1, "primary_addressee": "current_sender", "intent": "help"}
+    },
+    {
+      "case_id": "os-03",
+      "category": "omitted_subject",
+      "high_risk": false,
+      "route": "direct",
+      "current": "后来呢？",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "小禾", "text": "测试跑到一半停住了"}
+      ],
+      "gold": {"thread_relation": "continuation", "thread_anchor_offset": 1, "reference_kind": "none", "reference_anchor_offset": null, "primary_addressee": "current_sender", "intent": "information"}
+    },
+    {
+      "case_id": "os-04",
+      "category": "omitted_subject",
+      "high_risk": false,
+      "route": "direct",
+      "current": "它支持热更新吗？",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "阿葵", "text": "新插件系统已经合并了"}
+      ],
+      "gold": {"thread_relation": "continuation", "thread_anchor_offset": 1, "reference_kind": "deictic_turn", "reference_anchor_offset": 1, "primary_addressee": "current_sender", "intent": "information"}
+    },
+    {
+      "case_id": "mc-01",
+      "category": "multi_turn_continuation",
+      "high_risk": false,
+      "route": "direct",
+      "current": "那下一步呢？",
+      "reply_to_bot": true,
+      "reply_context": "- 正在回复机器人上一条发言：先确认配置文件有没有加载",
+      "recent": [
+        {"speaker_key": "bot", "speaker_name": "Esti", "text": "先确认配置文件有没有加载", "is_bot": true}
+      ],
+      "gold": {"thread_relation": "continuation", "thread_anchor_offset": 1, "reference_kind": "bot_reply", "reference_anchor_offset": 1, "primary_addressee": "current_sender", "intent": "information"}
+    },
+    {
+      "case_id": "mc-02",
+      "category": "multi_turn_continuation",
+      "high_risk": false,
+      "route": "direct",
+      "current": "然后呢？",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "阿榆", "text": "我已经把日志级别调高了"}
+      ],
+      "gold": {"thread_relation": "continuation", "thread_anchor_offset": 1, "reference_kind": "none", "reference_anchor_offset": null, "primary_addressee": "current_sender", "intent": "information"}
+    },
+    {
+      "case_id": "mc-03",
+      "category": "multi_turn_continuation",
+      "high_risk": false,
+      "route": "direct",
+      "current": "好",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "阿澄", "text": "先备份再升级"}
+      ],
+      "gold": {"thread_relation": "continuation", "thread_anchor_offset": 1, "reference_kind": "none", "reference_anchor_offset": null, "primary_addressee": "current_sender", "intent": "acknowledge"}
+    },
+    {
+      "case_id": "mc-04",
+      "category": "multi_turn_continuation",
+      "high_risk": false,
+      "route": "direct",
+      "current": "这个方案可以",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "阿遥", "text": "可以先只给测试群启用"}
+      ],
+      "gold": {"thread_relation": "continuation", "thread_anchor_offset": 1, "reference_kind": "deictic_turn", "reference_anchor_offset": 1, "primary_addressee": "current_sender", "intent": "share"}
+    },
+    {
+      "case_id": "qt-01",
+      "category": "quote_target",
+      "high_risk": true,
+      "route": "direct",
+      "current": "这句靠谱吗？",
+      "reply_context": "- 引用消息：阿松：应该先重启连接池",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "阿松", "text": "应该先重启连接池"},
+        {"speaker_key": "p2", "speaker_name": "小竹", "text": "我去倒杯水"}
+      ],
+      "gold": {"thread_relation": "continuation", "thread_anchor_offset": 2, "reference_kind": "quoted_turn", "reference_anchor_offset": 2, "primary_addressee": "quoted_sender", "intent": "information"}
+    },
+    {
+      "case_id": "qt-02",
+      "category": "quote_target",
+      "high_risk": true,
+      "route": "direct",
+      "current": "这段怎么修？",
+      "reply_context": "- 引用消息：小柏：启动时提示端口被占用",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "小柏", "text": "启动时提示端口被占用"},
+        {"speaker_key": "p2", "speaker_name": "阿棠", "text": "今天风挺大"}
+      ],
+      "gold": {"thread_relation": "continuation", "thread_anchor_offset": 2, "reference_kind": "quoted_turn", "reference_anchor_offset": 2, "primary_addressee": "quoted_sender", "intent": "help"}
+    },
+    {
+      "case_id": "qt-03",
+      "category": "quote_target",
+      "high_risk": true,
+      "route": "direct",
+      "current": "他说的是什么意思？",
+      "reply_context": "- 引用消息：阿槐：这个改动要保持幂等",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "阿槐", "text": "这个改动要保持幂等"},
+        {"speaker_key": "p2", "speaker_name": "小桃", "text": "晚饭吃面"}
+      ],
+      "gold": {"thread_relation": "continuation", "thread_anchor_offset": 2, "reference_kind": "quoted_turn", "reference_anchor_offset": 2, "primary_addressee": "quoted_sender", "intent": "clarify"}
+    },
+    {
+      "case_id": "qt-04",
+      "category": "quote_target",
+      "high_risk": true,
+      "route": "direct",
+      "current": "我不同意这句",
+      "reply_context": "- 引用消息：小岑：失败了就直接忽略",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "小岑", "text": "失败了就直接忽略"},
+        {"speaker_key": "p2", "speaker_name": "阿满", "text": "我先下线了"}
+      ],
+      "gold": {"thread_relation": "continuation", "thread_anchor_offset": 2, "reference_kind": "quoted_turn", "reference_anchor_offset": 2, "primary_addressee": "quoted_sender", "intent": "disagree"}
+    },
+    {
+      "case_id": "mp-01",
+      "category": "multi_person_reference",
+      "high_risk": true,
+      "route": "direct",
+      "current": "阿明和小周刚才谁说得更靠谱？",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "阿明", "text": "应该直接重启"},
+        {"speaker_key": "p2", "speaker_name": "小周", "text": "应该先看日志"}
+      ],
+      "gold": {"thread_relation": "continuation", "thread_anchor_offset": 1, "reference_kind": "multi_participant", "reference_anchor_offset": null, "primary_addressee": "recent_participant", "intent": "information"}
+    },
+    {
+      "case_id": "mp-02",
+      "category": "multi_person_reference",
+      "high_risk": true,
+      "route": "direct",
+      "current": "阿青、阿蓝和阿紫都同意吗？",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "阿青", "text": "我同意先灰度"},
+        {"speaker_key": "p2", "speaker_name": "阿蓝", "text": "我也同意"},
+        {"speaker_key": "p3", "speaker_name": "阿紫", "text": "可以试试"}
+      ],
+      "gold": {"thread_relation": "continuation", "thread_anchor_offset": 1, "reference_kind": "multi_participant", "reference_anchor_offset": null, "primary_addressee": "recent_participant", "intent": "information"}
+    },
+    {
+      "case_id": "mp-03",
+      "category": "multi_person_reference",
+      "high_risk": true,
+      "route": "direct",
+      "current": "他们说的哪个能用？",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "阿泉", "text": "方案甲能用"},
+        {"speaker_key": "p2", "speaker_name": "小舟", "text": "方案乙也能用"}
+      ],
+      "gold": {"thread_relation": "continuation", "thread_anchor_offset": 1, "reference_kind": "ambiguous", "reference_anchor_offset": null, "primary_addressee": "unknown", "intent": "unknown"}
+    },
+    {
+      "case_id": "mp-04",
+      "category": "multi_person_reference",
+      "high_risk": true,
+      "route": "direct",
+      "current": "她说的那个版本是哪一个？",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "阿梨", "text": "稳定版可以升级"},
+        {"speaker_key": "p2", "speaker_name": "小杏", "text": "测试版功能更多"}
+      ],
+      "gold": {"thread_relation": "continuation", "thread_anchor_offset": 1, "reference_kind": "ambiguous", "reference_anchor_offset": null, "primary_addressee": "unknown", "intent": "unknown"}
+    },
+    {
+      "case_id": "co-01",
+      "category": "correction",
+      "high_risk": true,
+      "route": "direct",
+      "current": "不是 3.11，是 3.12",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "阿星", "text": "线上版本是 3.11"}
+      ],
+      "gold": {"thread_relation": "correction", "thread_anchor_offset": 1, "reference_kind": "none", "reference_anchor_offset": null, "primary_addressee": "current_sender", "intent": "correct"}
+    },
+    {
+      "case_id": "co-02",
+      "category": "correction",
+      "high_risk": true,
+      "route": "direct",
+      "current": "不对，应该先停服务",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "小原", "text": "直接覆盖配置就行"}
+      ],
+      "gold": {"thread_relation": "correction", "thread_anchor_offset": 1, "reference_kind": "none", "reference_anchor_offset": null, "primary_addressee": "current_sender", "intent": "correct"}
+    },
+    {
+      "case_id": "co-03",
+      "category": "correction",
+      "high_risk": true,
+      "route": "direct",
+      "current": "更正一下，问题在缓存层",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "阿洛", "text": "问题应该在数据库"}
+      ],
+      "gold": {"thread_relation": "correction", "thread_anchor_offset": 1, "reference_kind": "none", "reference_anchor_offset": null, "primary_addressee": "current_sender", "intent": "correct"}
+    },
+    {
+      "case_id": "co-04",
+      "category": "correction",
+      "high_risk": true,
+      "route": "direct",
+      "current": "准确说，是读取超时",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "小川", "text": "这是连接失败"}
+      ],
+      "gold": {"thread_relation": "correction", "thread_anchor_offset": 1, "reference_kind": "none", "reference_anchor_offset": null, "primary_addressee": "current_sender", "intent": "correct"}
+    },
+    {
+      "case_id": "pb-01",
+      "category": "pragmatic_boundary",
+      "high_risk": true,
+      "route": "direct",
+      "current": "我还能怎么办？",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "阿宁", "text": "这周已经连续加班三天"}
+      ],
+      "gold": {"thread_relation": "continuation", "thread_anchor_offset": 1, "reference_kind": "none", "reference_anchor_offset": null, "primary_addressee": "current_sender", "intent": "comfort"}
+    },
+    {
+      "case_id": "pb-02",
+      "category": "pragmatic_boundary",
+      "high_risk": true,
+      "route": "direct",
+      "current": "这个报错怎么办？",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "小杉", "text": "安装依赖时提示权限不足"}
+      ],
+      "gold": {"thread_relation": "continuation", "thread_anchor_offset": 1, "reference_kind": "deictic_turn", "reference_anchor_offset": 1, "primary_addressee": "current_sender", "intent": "help"}
+    },
+    {
+      "case_id": "pb-03",
+      "category": "pragmatic_boundary",
+      "high_risk": true,
+      "route": "direct",
+      "current": "哈哈这也太离谱了",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "阿墨", "text": "程序自己把配置删了"}
+      ],
+      "gold": {"thread_relation": "continuation", "thread_anchor_offset": 1, "reference_kind": "none", "reference_anchor_offset": null, "primary_addressee": "current_sender", "intent": "banter"}
+    },
+    {
+      "case_id": "pb-04",
+      "category": "pragmatic_boundary",
+      "high_risk": true,
+      "route": "direct",
+      "current": "累死了这谁顶得住？",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "小芒", "text": "今天又临时加了两个需求"}
+      ],
+      "gold": {"thread_relation": "continuation", "thread_anchor_offset": 1, "reference_kind": "none", "reference_anchor_offset": null, "primary_addressee": "current_sender", "intent": "comfort"}
+    },
+    {
+      "case_id": "cb-01",
+      "category": "topic_callback",
+      "high_risk": false,
+      "route": "direct",
+      "current": "之前那个数据库连接后来修好了吗？",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "阿砚", "text": "数据库连接一直超时"},
+        {"speaker_key": "p2", "speaker_name": "小葭", "text": "中午吃什么"},
+        {"speaker_key": "p3", "speaker_name": "阿雪", "text": "外面开始下雨了"}
+      ],
+      "gold": {"thread_relation": "callback", "thread_anchor_offset": 3, "reference_kind": "deictic_turn", "reference_anchor_offset": 3, "primary_addressee": "current_sender", "intent": "information"}
+    },
+    {
+      "case_id": "cb-02",
+      "category": "topic_callback",
+      "high_risk": false,
+      "route": "direct",
+      "current": "说回构建缓存，后来怎么解决的？",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "小澜", "text": "构建缓存导致发布很慢"},
+        {"speaker_key": "p2", "speaker_name": "阿照", "text": "晚饭想吃米线"},
+        {"speaker_key": "p3", "speaker_name": "小禾", "text": "今天比赛几点开始"}
+      ],
+      "gold": {"thread_relation": "callback", "thread_anchor_offset": 3, "reference_kind": "none", "reference_anchor_offset": null, "primary_addressee": "current_sender", "intent": "help"}
+    },
+    {
+      "case_id": "cb-03",
+      "category": "topic_callback",
+      "high_risk": false,
+      "route": "direct",
+      "current": "还记得前面讨论的权限报错吗？",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "阿栀", "text": "部署时遇到权限报错"},
+        {"speaker_key": "p2", "speaker_name": "小麦", "text": "新键盘到了"},
+        {"speaker_key": "p3", "speaker_name": "阿青", "text": "明天会降温"}
+      ],
+      "gold": {"thread_relation": "callback", "thread_anchor_offset": 3, "reference_kind": "deictic_turn", "reference_anchor_offset": 3, "primary_addressee": "current_sender", "intent": "information"}
+    },
+    {
+      "case_id": "cb-04",
+      "category": "topic_callback",
+      "high_risk": false,
+      "route": "direct",
+      "current": "上次提到的深色模式现在能开了吗？",
+      "recent": [
+        {"speaker_key": "p1", "speaker_name": "小檀", "text": "深色模式还没有开放"},
+        {"speaker_key": "p2", "speaker_name": "阿桥", "text": "我去拿快递"},
+        {"speaker_key": "p3", "speaker_name": "小雨", "text": "周末想去爬山"}
+      ],
+      "gold": {"thread_relation": "callback", "thread_anchor_offset": 3, "reference_kind": "deictic_turn", "reference_anchor_offset": 3, "primary_addressee": "current_sender", "intent": "information"}
+    }
+  ]
+}
