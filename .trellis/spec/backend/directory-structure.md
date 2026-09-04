@@ -37,6 +37,9 @@ qq-hermes/
 │   ├── runtime_stats.py              # content-safe stat sanitization
 │   ├── dialogue_turn_trace.py        # immutable content-free turn-stage contracts
 │   ├── dialogue_frame.py             # immutable private processing-entry frame
+│   ├── dialogue_planner_shadow.py    # same-frame local ambiguity/reference Shadow
+│   ├── dialogue_planner_study.py     # frozen invented challenge and blind packet owner
+│   ├── dialogue_planner_gate.py      # read-only cross-restart planner-stat gate
 │   ├── page_fetch.py                 # SSRF-safe bounded page fetcher
 │   ├── search_config.py              # one canonical field per search role
 │   ├── search_preflight.py           # no-request readiness/count summary
@@ -175,6 +178,18 @@ versioned previous tracked artifact/config contract.
   logging or metrics owner. Runtime builds one frame after final queue
   coalescing and before retrieval/generation, but the frame remains private,
   in-memory and observer-only until a separately gated phase consumes it.
+- `dialogue_planner_shadow.py` owns the Phase-2 local control/treatment plans,
+  derived comparison invariants and fixed-size process aggregate. Both arms
+  deeply revalidate the same `ConversationFrame`; neither can return a
+  production decision or import runtime/provider/search/OCR/prompt/storage/
+  logging owners.
+- `dialogue_planner_study.py` owns the hash-pinned invented challenge scorer
+  and mutually blind annotation packets. Machine development labels cannot
+  satisfy its human gate.
+- `dialogue_planner_gate.py` streams only sanitized
+  `dialogue_planner_shadow` JSONL, rederives all summary gates and emits
+  aggregate-only evidence. It imports no runtime/provider/prompt/outbound owner,
+  writes nothing and cannot authorize behavior directly.
 - `ocr_direct_visual_grace_gate.py` owns the Phase-18 cross-restart no-effect
   projection of one fixed six-second semantic grace for explicit direct visual
   questions. It consumes only the existing sanitized direct Shadow stat, emits

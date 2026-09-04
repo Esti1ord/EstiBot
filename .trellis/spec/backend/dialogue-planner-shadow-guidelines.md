@@ -1,0 +1,151 @@
+# Dialogue Planner Shadow Guidelines
+
+## Scenario: Same-frame ambiguity and reference planning
+
+### 1. Scope / Trigger
+
+- Trigger: changing `dialogue_planner_shadow.py`,
+  `dialogue_planner_study.py`, `dialogue_planner_gate.py`, the runtime
+  observer wiring, or the `dialogue_planner_shadow` runtime-stat schema.
+- Why: reference resolution, thread continuity and intent classification can
+  change who or what the bot answers. They must be evaluated independently from
+  prompt, model, participation, retrieval and sending changes.
+- Phase 2 is a default-off, allowlisted, observer-only comparison. It cannot
+  authorize Phase 3 or visible behavior until both the human-label and
+  cross-restart runtime gates pass.
+
+### 2. Signatures
+
+```python
+def legacy_control_plan(frame: object) -> DialogueSemanticPlan: ...
+
+def relation_aware_treatment_plan(frame: object) -> DialogueSemanticPlan: ...
+
+def compare_planners(frame: object) -> PlannerComparison: ...
+
+def is_shadow_candidate(frame: object) -> bool: ...
+
+class DialoguePlannerShadowObserver:
+    def observe(
+        self,
+        *,
+        group_id: object,
+        frame: ConversationFrame,
+    ) -> ConversationFrame: ...
+
+def evaluate_challenge(
+    path: Path,
+    *,
+    expected_sha256: str | None = FROZEN_CHALLENGE_SHA256,
+) -> dict[str, object]: ...
+
+def evaluate_lines(lines: object) -> dict[str, Any]: ...
+def evaluate_file(path: object) -> dict[str, Any]: ...
+def validate_result(value: object) -> dict[str, Any]: ...
+```
+
+### 3. Contracts
+
+- The frozen experimental arms are `legacy_flat_v1` and
+  `relation_aware_v1`. Both consume the exact same deeply revalidated,
+  immutable `ConversationFrame`.
+- Plans use fixed enums for thread relation, reference kind, speech act, intent,
+  addressee kind, confidence and reasons. Private anchors are bounded relative
+  turn offsets only. Plans, comparisons, summaries and persisted stats contain
+  no text, names, IDs, hashes or precise turn timestamps.
+- `PlannerComparison` recomputes its agreement and fallback fields from the
+  two validated plans. Callers cannot provide contradictory derived booleans.
+- Low-confidence or unresolved treatment projects control fallback. Runtime
+  production always remains on the legacy path, including high-confidence
+  treatment cases.
+- Runtime observes at most once after entry-frame construction and before
+  search, OCR wait, prompt or generation. Disabled, disallowed, missing-frame,
+  malformed and callback-failure paths are fail-open.
+- Environment:
+  - `DIALOGUE_PLANNER_SHADOW_ENABLED=false`
+  - `DIALOGUE_PLANNER_SHADOW_ALLOWED_GROUP_IDS=`
+  Both a true flag and a positive explicit allowlist are required.
+- The persisted `dialogue_planner_shadow` stat has exactly:
+  `status`, `route`, `eligible`, four match booleans,
+  `projected_fallback`, `confidence`, `thread_relation`,
+  `reference_kind`, `speech_act`, `intent`, and `duration_ms`.
+  `duration_ms` is an exact built-in finite number, clamped to
+  `0..60000` and rounded to three decimals. Do not truncate it to an integer:
+  `5.999 ms` must remain above the `5 ms` live threshold.
+- Offline development labels are machine-authored and may verify mechanics only.
+  Human evidence requires independent blind annotation and adjudication.
+- The live gate requires at least 100 eligible observations across seven UTC
+  dates, error rate at most 1%, nearest-rank p95 latency at most 5 ms, at least
+  95% fallback among eligible low-confidence observations, valid evidence and
+  zero remote calls.
+- `validate_result()` must rederive count invariants, rates, gates, pass state
+  and status. It must not trust serialized summary booleans.
+
+### 4. Validation & Error Matrix
+
+| Condition | Required behavior |
+|---|---|
+| Frame or nested frozen value is forged | Fixed `planner:frame`; runtime continues legacy behavior |
+| Plan enum, anchor, candidate or reason is malformed | Fixed content-free planner error |
+| Comparison booleans disagree with its plans | Reject with `planner:comparison` |
+| Observer is disabled or group is not allowlisted | Return the exact input frame; inspect no private context |
+| Planner, clock, aggregate or callback raises | Count only a fixed error where possible; return the exact frame |
+| Runtime-stat field is unknown or content-bearing | Sanitizer drops it |
+| Runtime-stat enum is hostile | Normalize to fixed `unknown` |
+| Latency is a subclass, string, nonfinite or negative | Persist bounded `0.0`; never coerce hostile objects |
+| Target JSONL record is malformed | Count invalid target evidence; gate cannot pass |
+| Summary counts, rates, gates or status are forged | `validate_result()` raises `gate_error:evaluation` |
+| Fewer than 100 eligible samples or seven dates | Valid `insufficient_evidence`, never rollout authorization |
+| Machine development labels pass | Mechanical gate may pass; human/offline gate remains pending |
+
+### 5. Good / Base / Bad Cases
+
+- Good: an explicit quote of another participant yields a quoted-turn treatment
+  plan while the current sender remains separate; only anonymous agreement
+  fields are persisted.
+- Good: an ambiguous pronoun with multiple plausible speakers becomes
+  low-confidence, unresolved and projects control fallback.
+- Good: six of 100 observations above 5 ms produce nearest-rank p95 above the
+  live threshold and fail the latency gate.
+- Base: a low-ambiguity message is observed locally, adds no awaited work or
+  remote call, and production still uses legacy interpretation.
+- Bad: pass treatment into prompt construction, tune rules after reading the
+  frozen result, record names/text/offsets, round 5.9 ms down to 5 ms, or treat
+  disagreement frequency as correctness without human labels.
+
+### 6. Tests Required
+
+- Typed owner tests cover exact built-in types, forged nested values, immutable
+  copies, relative-anchor bounds, repr/privacy and derived comparison fields.
+- Frozen challenge tests pin the challenge and assignment SHA-256 values, all
+  seven categories, mechanical errors, retained treatment errors, blinding and
+  the absence of human-evidence claims.
+- Runtime golden tests prove one direct/proactive observation before existing
+  retrieval or queue suppression, unchanged prompt/model/send arguments and
+  fail-open observer callbacks.
+- Sanitizer tests prove exact field allowlisting, enum parity with the typed
+  owner, hostile-value handling and sub-millisecond threshold precision.
+- Gate tests cover sample/date/error/fallback/p95 boundaries, invalid JSONL,
+  fixed CLI failures, read-only input, privacy and forged-result rejection.
+- Run affected direct/proactive/frame/trace/runtime-stat regressions, Python
+  compilation, the full suite and `git diff --check`. Attribute unrelated
+  dirty-worktree failures explicitly rather than changing other experiments.
+
+### 7. Wrong vs Correct
+
+#### Wrong
+
+```python
+plan = relation_aware_treatment_plan(frame)
+prompt = build_prompt(event, intent=plan.intent)
+safe_duration_ms = int(float(duration_ms))
+```
+
+#### Correct
+
+```python
+original = observe_runtime_dialogue_planner_shadow(group_id, frame)
+assert original is frame
+prompt = build_prompt(event)  # unchanged production owner
+safe_duration_ms = round(max(0.0, min(60_000.0, duration_ms)), 3)
+```

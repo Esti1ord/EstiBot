@@ -20,7 +20,8 @@
   "subtasks": [],
   "children": [
     "09-04-dialogue-turn-attribution-replay",
-    "09-04-minimum-typed-dialogue-seam"
+    "09-04-minimum-typed-dialogue-seam",
+    "09-04-dialogue-reference-planner-shadow"
   ],
   "parent": null,
   "relatedFiles": [],

@@ -34,7 +34,7 @@ and reversible.
 | --- | --- | --- | --- |
 | 0 | Content-safe per-turn stage attribution and deterministic trace replay | Typed trace contract, direct/proactive integration, privacy and output-equivalence tests, runtime smoke, phase research record, rollback commit `caa41d6` | Complete |
 | 1 | Minimum NormalizedEvent, ConversationFrame and ApplicationContext seam | Immutable contracts, compatibility adapters, direct/proactive golden replay equivalence, no call/prompt/send drift, phase record and rollback commit `6563798b6310b33c69d9583b123a2b7fa1efbde2` | Complete |
-| 2 | Ambiguity, reference, addressee and topic-continuity planner Shadow | Frozen labeled challenge, same-frame control/treatment, critical-submetric gain, no high-risk regression, cross-time anonymous Shadow gate, safe fallback | Not started |
+| 2 | Ambiguity, reference, addressee and topic-continuity planner Shadow | Frozen labeled challenge, same-frame control/treatment, critical-submetric gain, no high-risk regression, cross-time anonymous Shadow gate, safe fallback | In progress: implementation and machine-label mechanics pass; human-adjudicated labels and >=7-day runtime gate pending |
 | 3 | Topic-thread and episodic retrieval Shadow | Provenance/TTL retrieval contracts, flat-history control, thread-aware treatment, recall and false-retrieval gates, privacy deletion and latency evidence | Not started |
 | 4 | Unified ReplyPlan and plan-consistency validation | Participation/action/addressee/tool contracts connected through one plan, separated plan/realization/validator experiments, visible path gated and reversible | Not started |
 | 5 | Capability-based model routing and common budgets | Explicit capability route, deadline/cancellation contracts, one-call normal path, p50/p95, factuality, fallback, cost and tail-latency gates | Not started |
@@ -55,5 +55,6 @@ The following do not complete a row by themselves:
 
 ## Current child
 
-The Phase 1 child is `09-04-minimum-typed-dialogue-seam`. It owns Phase 1 only;
-Phase 2 remains the next incomplete row and the full program remains active.
+The active child is `09-04-dialogue-reference-planner-shadow`. It owns Phase 2
+only. Phase 2 and the full program remain incomplete until the frozen human and
+runtime gates pass.

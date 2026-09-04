@@ -1387,6 +1387,21 @@ Never log or export:
   hash to frame telemetry. A construction failure is silently fail-open rather
   than logged with exception text.
 
+## Dialogue planner Shadow observability
+
+- The sole per-observation stat is `dialogue_planner_shadow`. Its safe fields
+  are fixed route/status/planner enums, eligibility, four agreement booleans,
+  projected fallback and bounded `duration_ms`.
+- Do not persist plan anchors, reason codes, candidate count, group/user/message
+  identity, names, text, hashes, model/provider fields or exception text.
+- Planner latency remains a finite float rounded to three decimals and clamped
+  to `0..60000`. Integer truncation is forbidden because it can turn a real
+  `>5 ms` value into evidence that passes the `p95 <= 5 ms` gate.
+- The cross-restart evaluator may consume the outer JSONL timestamp transiently
+  to count UTC dates, but its result hides exact timestamps and input paths.
+- Enum allowlists in `runtime_stats.py` must have a parity test against the
+  typed planner owner plus the fixed `unknown` fallback.
+
 ## Prompt rollout telemetry
 
 - Rollout observation is process-local and keyed only by fixed variant, stage,
