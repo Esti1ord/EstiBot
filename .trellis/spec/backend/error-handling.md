@@ -2744,6 +2744,23 @@ ready_for_separate_experiment = result["passed"]
 - [ ] User-visible failure behavior is short and sends at most one reply.
 - [ ] Logs, stats, metrics, and admin output contain no sensitive content.
 - [ ] No process execution, external session database, or external home-state access exists in the runtime package.
+
+## Private dialogue-frame failure boundary
+
+- `dialogue_frame.py` accepts exact built-in values only and raises fixed
+  `DialogueFrameError("frame:<code>")` failures. Never interpolate a value,
+  exception, identifier or content fragment into these errors.
+- Port exceptions are normalized with `raise DialogueFrameError("frame:port")
+  from None`. Hostile `__str__`, `__bool__`, `__float__`, `__eq__`, `__iter__`
+  and `__repr__` hooks must not run during validation.
+- `build_runtime_conversation_frame()` is the fail-open boundary. It removes a
+  stale `_conversation_frame`, catches ordinary construction/port failures and
+  returns `None`; it must not catch, replace or otherwise change exceptions from
+  the subsequent legacy retrieval/generation/send owners.
+- Do not pre-coerce observer arguments outside the fail-open helper. In
+  particular, `str(trigger)` or `str(base_context_text)` before the helper can
+  introduce a new escaping exception that did not exist in the control path.
+
 ## Scenario: Direct local OCR inclusion Shadow and cross-restart gate
 
 ### 1. Scope / Trigger

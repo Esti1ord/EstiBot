@@ -36,6 +36,7 @@ qq-hermes/
 │   ├── metrics.py                    # dependency-free Prometheus exporter
 │   ├── runtime_stats.py              # content-safe stat sanitization
 │   ├── dialogue_turn_trace.py        # immutable content-free turn-stage contracts
+│   ├── dialogue_frame.py             # immutable private processing-entry frame
 │   ├── page_fetch.py                 # SSRF-safe bounded page fetcher
 │   ├── search_config.py              # one canonical field per search role
 │   ├── search_preflight.py           # no-request readiness/count summary
@@ -168,6 +169,12 @@ versioned previous tracked artifact/config contract.
   runtime, environment, model, search, OCR, prompt, OneBot, storage, network or
   logging owner. Runtime may accumulate existing timings and emit one finalized
   record, but must not move reply decisions or provider calls into this module.
+- `dialogue_frame.py` owns the immutable schema-v1 direct/proactive processing-
+  entry frame and injected `ApplicationContext` port bundle. It imports no
+  runtime, environment, model, search, OCR, prompt, OneBot, storage, network,
+  logging or metrics owner. Runtime builds one frame after final queue
+  coalescing and before retrieval/generation, but the frame remains private,
+  in-memory and observer-only until a separately gated phase consumes it.
 - `ocr_direct_visual_grace_gate.py` owns the Phase-18 cross-restart no-effect
   projection of one fixed six-second semantic grace for explicit direct visual
   questions. It consumes only the existing sanitized direct Shadow stat, emits
@@ -932,3 +939,154 @@ current turn
 - Runtime environment globals in `runtime.py` remain uppercase where they are
   active external/deployment contracts.
 - Typed dataclass fields use lowercase snake_case.
+
+## Scenario: Private typed dialogue processing-entry seam
+
+### 1. Scope / Trigger
+
+- Trigger: adding or changing `dialogue_frame.py`, its runtime adapter, the
+  direct/proactive processing-entry build points, or a future consumer of
+  `ConversationFrame`.
+- Why: queue coalescing can replace the final event and maintain different
+  prompt/search text projections. Building earlier, retaining raw dictionaries,
+  or feeding a partially migrated frame into production decisions makes turn
+  semantics inconsistent and couples structural migration to behavior changes.
+
+### 2. Signatures
+
+```python
+class DialogueRoute(str, Enum):
+    DIRECT = "direct"
+    PROACTIVE = "proactive"
+
+class Availability(str, Enum):
+    UNAVAILABLE = "unavailable"
+    PENDING = "pending"
+    AVAILABLE = "available"
+
+@dataclass(frozen=True, slots=True, repr=False)
+class NormalizedEvent: ...
+
+@dataclass(frozen=True, slots=True, repr=False)
+class ConversationTurn: ...
+
+@dataclass(frozen=True, slots=True, repr=False)
+class ApplicationContext: ...
+
+@dataclass(frozen=True, slots=True, repr=False)
+class ConversationFrame: ...
+
+def build_conversation_frame(
+    app: ApplicationContext,
+    *,
+    event: dict[str, object],
+    route: DialogueRoute,
+    trigger: str,
+    current_user_text: str,
+    prompt_user_text: str,
+    search_user_text: str,
+    base_context_text: str,
+    initial_media_context: str,
+    media_pending: bool,
+) -> ConversationFrame: ...
+
+def runtime_dialogue_application_context() -> ApplicationContext: ...
+
+def build_runtime_conversation_frame(
+    queued_intent: dict[str, Any],
+    *,
+    route: DialogueRoute,
+    trigger: object,
+    current_user_text: object | None = None,
+    prompt_user_text: object | None = None,
+    search_user_text: object | None = None,
+    base_context_text: object | None = None,
+    initial_media_context: object = "（当前消息没有图片识别结果）",
+    media_pending: object = False,
+) -> ConversationFrame | None: ...
+```
+
+### 3. Contracts
+
+- `dialogue_frame.py` is the sole owner of schema/builder versions, frame enums,
+  immutable event/turn/frame values, exact-type validation, fixed errors and the
+  content-free safe summary. It retains no raw event or recent-context mapping.
+- Content and identifiers are bounded private fields with `repr=False` or a
+  content-free custom `repr`. `safe_summary()` exposes only fixed versions,
+  route/media enums, bounded counts and targeting booleans; it contains no
+  identifiers, content lengths, timestamps, hashes or arbitrary labels.
+- Builders accept exact built-in scalars and containers. They copy bounded recent
+  context into tuples, canonicalize segment order and deeply revalidate frozen
+  nested values so `object.__setattr__`-forged instances cannot cross the seam.
+- Runtime injects canonical parsing/context owners through call-time wrappers.
+  The wrappers must resolve current `runtime.py` globals when invoked so the
+  `bridge.py` `exec(..., globals())` monkeypatch contract remains intact.
+- Direct builds exactly once after coalescing has finalized the event,
+  `current_user_text`, prompt projection and search projection. Proactive builds
+  exactly once at its dequeued processing entry, before queue-policy suppression.
+- The frame represents entry state only. OCR/search completion belongs in future
+  immutable evidence contracts; never mutate the entry frame.
+- Phase 1 is observer-only. Do not pass the frame into search, prompt, model,
+  participation, action, validation, send or result owners. Do not add a second
+  cache, setting, persistence path or provider call.
+
+### 4. Validation & Error Matrix
+
+| Condition | Required behavior |
+|---|---|
+| Event, route, scalar or container uses a subclass/arbitrary object | Fixed `frame:<field>` error without coercion |
+| Injected port raises or returns an invalid type | Fixed `frame:port` or field error with no private cause |
+| Recent source is not exact tuple/list/deque or exceeds 128 items | Fixed `frame:recent_source`; do not consume an arbitrary iterable |
+| More than 24 valid recent turns exist | Copy only the final 24 into a tuple |
+| Frozen event/turn/segment/application context is forged | Deep revalidation rejects it with a fixed content-free error |
+| Runtime build fails or final event is invalid | Remove any stale private frame and continue the exact legacy path |
+| Runtime globals are monkeypatched after adapter creation | Port invocation observes the current replacement |
+| OCR/search finishes after entry | Leave the frame unchanged; future evidence owns completion |
+
+### 5. Good / Base / Bad Cases
+
+- Good: two safe direct messages coalesce; one frame captures the newest event,
+  the numbered prompt projection and the newline-only search projection, while
+  the legacy prompt/model/send path receives the same values as before.
+- Base: a proactive intent is stale at dequeue; one entry frame is built, then
+  the existing queue policy suppresses it without generation or send.
+- Bad: build at `/onebot` receipt, retain the raw event, stringify hostile values,
+  log the frame, serialize it, update it after OCR, build twice, or let a frame
+  failure change prompt bytes, provider calls, outbound text or return values.
+
+### 6. Tests Required
+
+- `tests/test_dialogue_frame.py`: exact types, bounds, immutable copies,
+  deterministic equality, hostile scalars/iterables/ports, forged frozen values,
+  repr/privacy, safe-summary allowlist, media state and forbidden imports.
+- `tests/test_dialogue_frame_runtime.py`: late-bound bridge globals, final-event
+  copying, exact coalesced prompt/search projections, one direct/proactive build,
+  stale-frame cleanup, builder failure fail-open, unchanged search/prompt/model/
+  send arguments and no frame in logs/stats.
+- Regression verification includes reply queue, context, direct, proactive, OCR,
+  Phase-0 dialogue trace, Python compilation, full tests and `git diff --check`.
+
+### 7. Wrong vs Correct
+
+#### Wrong
+
+```python
+frame = build_conversation_frame(event_at_onebot_receipt)
+log({"frame": frame})
+prompt = build_prompt(frame)
+```
+
+#### Correct
+
+```python
+# After dequeue/coalescing, before retrieval; observer-only in Phase 1.
+build_runtime_conversation_frame(
+    queued_intent,
+    route=DialogueRoute.DIRECT,
+    trigger=trigger,
+    current_user_text=user_text,
+    prompt_user_text=coalesced_prompt_text,
+    search_user_text=coalesced_search_text,
+)
+# The unchanged legacy dictionary path remains authoritative.
+```

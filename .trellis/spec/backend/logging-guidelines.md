@@ -1372,6 +1372,21 @@ Never log or export:
 - Image URLs, full HTTP responses, stdout/stderr dumps in metrics.
 - Unbounded IDs as Prometheus labels.
 
+## Private dialogue-frame observability boundary
+
+- `_conversation_frame`, `ConversationFrame`, `NormalizedEvent`,
+  `ConversationTurn` and `ApplicationContext` are private in-memory migration
+  values. Do not write them or their fields to ordinary logs, content-analysis
+  logs, runtime-stat JSONL, metrics, admin responses, traces, hashes or outbound
+  payloads.
+- The only safe diagnostic view is `ConversationFrame.safe_summary()`, whose
+  exact fields are fixed versions, route/media enums, recent/segment counts and
+  targeting booleans. Phase 1 does not emit even that summary passively.
+- Never add group/user/message identity, event time, content length, prompt/search
+  projections, reply context, media context, recent-turn content or a content
+  hash to frame telemetry. A construction failure is silently fail-open rather
+  than logged with exception text.
+
 ## Prompt rollout telemetry
 
 - Rollout observation is process-local and keyed only by fixed variant, stage,

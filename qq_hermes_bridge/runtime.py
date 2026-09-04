@@ -36,7 +36,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from qq_hermes_bridge import admin_memory, admin_view, app_helpers, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, language_realization_shadow, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, ocr_background_confidence_shadow, ocr_direct_local_inclusion_gate, ocr_dispatch_shadow, onebot, outbound, participation_shadow, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
-from qq_hermes_bridge import dialogue_turn_trace
+from qq_hermes_bridge import dialogue_frame, dialogue_turn_trace
 from qq_hermes_bridge.search import contracts as search_v2_contracts
 from qq_hermes_bridge.search import runtime as search_v2_runtime
 from qq_hermes_bridge.search import stack as search_v2_stack
@@ -8480,6 +8480,80 @@ def emit_escaped_dialogue_turn_trace(
         return False
 
 
+def runtime_dialogue_application_context() -> dialogue_frame.ApplicationContext:
+    """Inject current runtime owners without freezing bridge globals."""
+    return dialogue_frame.ApplicationContext(
+        message_to_text=lambda message, include_at: message_to_text(
+            message,
+            include_at=include_at,
+        ),
+        group_id_from_event=lambda event: group_id_from_event(event, default=None),
+        sender_name_from_event=lambda event: _sender_name(event),
+        message_id_from_event=lambda event: message_id_from_event(event),
+        reply_context_from_event=lambda event: reply_context_from_event(event),
+        segment_type_counts_from_event=lambda event: segment_types_for_analysis(event),
+        recent_messages_for_group=lambda group_id: recent_messages_for_group(group_id),
+        is_bot_context_item=lambda item: context_store.is_bot_context_item(item),
+        is_pending_bot_context_item=lambda item: (
+            context_store.is_pending_bot_context_item(item)
+        ),
+        is_at_bot=lambda event: is_at_me(event),
+        is_reply_to_bot=lambda event: is_reply_to_me(event),
+        is_name_mention=lambda event: is_name_mention(event),
+        media_context_available=lambda value: direct_media_context_available(value),
+        bot_id=BOT_QQ if type(BOT_QQ) in {str, int} else "",
+    )
+
+
+def build_runtime_conversation_frame(
+    queued_intent: dict[str, Any],
+    *,
+    route: dialogue_frame.DialogueRoute,
+    trigger: object,
+    current_user_text: object | None = None,
+    prompt_user_text: object | None = None,
+    search_user_text: object | None = None,
+    base_context_text: object | None = None,
+    initial_media_context: object = "（当前消息没有图片识别结果）",
+    media_pending: object = False,
+) -> dialogue_frame.ConversationFrame | None:
+    """Attach one private typed entry frame without affecting legacy control."""
+    try:
+        queued_intent.pop("_conversation_frame", None)
+        event = queued_intent.get("event")
+        if type(event) is not dict:
+            return None
+        if current_user_text is None:
+            derived_text = message_to_text(event.get("message"), include_at=False)
+            current_user_text = derived_text
+            prompt_user_text = derived_text
+            search_user_text = derived_text
+            base_context_text = derived_text or "（非文本消息）"
+        frame = dialogue_frame.build_conversation_frame(
+            runtime_dialogue_application_context(),
+            event=event,
+            route=route,
+            trigger=trigger,
+            current_user_text=current_user_text,
+            prompt_user_text=(
+                current_user_text if prompt_user_text is None else prompt_user_text
+            ),
+            search_user_text=(
+                current_user_text if search_user_text is None else search_user_text
+            ),
+            base_context_text=(
+                current_user_text if base_context_text is None else base_context_text
+            ),
+            initial_media_context=initial_media_context,
+            media_pending=media_pending,
+        )
+        queued_intent["_conversation_frame"] = frame
+        return frame
+    except Exception:
+        queued_intent.pop("_conversation_frame", None)
+        return None
+
+
 def record_direct_reply_runtime_result(group_id: int, event: dict[str, Any], *, trigger: str, result: dict[str, Any], output_len: int, duration_start: float, perf: dict[str, Any] | None = None) -> None:
     perf = perf or {}
     interaction_id = str(perf.get("interaction_id") or "")
@@ -8807,6 +8881,17 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
     prompt_build_ms = 0
     generation_ms = 0
     search_ms = 0
+    build_runtime_conversation_frame(
+        queued_intent,
+        route=dialogue_frame.DialogueRoute.DIRECT,
+        trigger=trigger,
+        current_user_text=user_text,
+        prompt_user_text=prompt_user_text,
+        search_user_text=search_user_text,
+        base_context_text=queued_intent.get("base_context_text") or user_text,
+        initial_media_context=media_context,
+        media_pending=queued_intent.get("ocr_task") is not None,
+    )
     perf: dict[str, Any] = {
         "interaction_id": interaction_id,
         "queue_wait_ms": queue_wait_ms,
@@ -9286,6 +9371,11 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
     event_received_at = queued_intent.get("_perf_event_received_at")
     generation_ms = 0
     search_ms = 0
+    build_runtime_conversation_frame(
+        queued_intent,
+        route=dialogue_frame.DialogueRoute.PROACTIVE,
+        trigger="proactive",
+    )
     perf: dict[str, Any] = {
         "interaction_id": interaction_id,
         "queue_wait_ms": queue_wait_ms,

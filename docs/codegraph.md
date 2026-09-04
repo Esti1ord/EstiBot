@@ -17,6 +17,8 @@ qq_hermes_bridge/runtime.py
         |
         +-- ingress parsing ----------> onebot.py / events.py / handlers.py
         +-- group isolation ----------> reply_queue.py / context_store.py
+        +-- dialogue entry seam ------> dialogue_frame.py
+        +-- turn attribution ---------> dialogue_turn_trace.py / runtime_stats.py
         +-- direct/proactive policy --> conversation_state.py / proactive.py
         +-- offline participation ----> participation.py / participation_eval.py / participation_*_study.py
         +-- media/OCR --------------> media.py / media_fetch.py / vision.py / image_preprocess.py / local_ocr.py / ocr_dispatch_shadow.py / ocr_background_confidence_shadow.py / ocr_scheduler.py
@@ -65,6 +67,9 @@ group event
               aggregate sample/span/Wilson/error/pairing evidence only
          -> only an on-time/relevant result may update context
   -> per-group direct queue / coalescing
+  -> immutable dialogue_frame entry snapshot
+       final queued event + exact prompt/search text projections
+       private in-memory observer only; legacy control remains authoritative
   -> OCR wait if the route explicitly allows it
   -> SearchRuntime.resolve_subject + one typed search execution
   -> one immutable conversation/search/context snapshot
@@ -92,7 +97,10 @@ change the live control prompt or outbound result.
 ```text
 allowed group activity
   -> proactive.py bounded heat/opening score
-  -> per-group cooldown, queue and dequeue revalidation
+  -> per-group queue and dequeue
+  -> immutable dialogue_frame entry snapshot
+       private in-memory observer only; built before dequeue suppression
+  -> cooldown and dequeue revalidation
   -> one typed search execution when current facts require it
        insufficient/conflicting evidence -> silence before model
   -> resolve live rollout plan

@@ -2503,3 +2503,19 @@ bash -n start-bridge.sh scripts/*.sh
 - [ ] Are all passive outputs content- and identifier-safe?
 - [ ] Do full/evaluator/compile/static/service/rollback gates pass at the correct
       committed-artifact boundary?
+
+## Typed dialogue-frame verification
+
+- New private dialogue input contracts require hostile-object tests for scalar,
+  mapping, callable, iterable and forged frozen-object boundaries. Exact class
+  checks alone are insufficient when `object.__setattr__` can corrupt nested
+  dataclass fields after construction.
+- Runtime integration tests must prove exactly one build attempt at each dequeued
+  direct/proactive entry and compare the existing search text, prompt arguments,
+  model count/arguments, send text/count and returned dictionary.
+- Coalescing tests must assert the final queued event plus both distinct text
+  projections: numbered/prefaced text for the prompt and newline-only active
+  user text for search.
+- Failure tests must seed a stale `_conversation_frame`, force a pure builder or
+  port failure, and assert cleanup plus unchanged legacy behavior. Passive log/
+  stat captures must contain no frame object or private frame key.
