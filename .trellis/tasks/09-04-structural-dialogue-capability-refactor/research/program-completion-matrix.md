@@ -32,7 +32,7 @@ and reversible.
 
 | Phase | Required result | Authoritative completion evidence | Status |
 | --- | --- | --- | --- |
-| 0 | Content-safe per-turn stage attribution and deterministic trace replay | Typed trace contract, direct/proactive integration, privacy and output-equivalence tests, runtime smoke, phase research record, rollback commit | In progress |
+| 0 | Content-safe per-turn stage attribution and deterministic trace replay | Typed trace contract, direct/proactive integration, privacy and output-equivalence tests, runtime smoke, phase research record, rollback commit `caa41d6` | Complete |
 | 1 | Minimum NormalizedEvent, ConversationFrame and ApplicationContext seam | Immutable contracts, compatibility adapters, direct/proactive golden replay equivalence, no call/prompt/send drift, phase record and rollback commit | Not started |
 | 2 | Ambiguity, reference, addressee and topic-continuity planner Shadow | Frozen labeled challenge, same-frame control/treatment, critical-submetric gain, no high-risk regression, cross-time anonymous Shadow gate, safe fallback | Not started |
 | 3 | Topic-thread and episodic retrieval Shadow | Provenance/TTL retrieval contracts, flat-history control, thread-aware treatment, recall and false-retrieval gates, privacy deletion and latency evidence | Not started |
@@ -55,5 +55,5 @@ The following do not complete a row by themselves:
 
 ## Current child
 
-The active child is 09-04-dialogue-turn-attribution-replay. It owns Phase 0 only.
-
+The Phase 0 child is 09-04-dialogue-turn-attribution-replay. It owns Phase 0 only;
+Phase 1 remains the next incomplete row and the full program remains active.

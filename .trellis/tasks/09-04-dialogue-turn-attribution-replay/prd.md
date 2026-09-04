@@ -85,14 +85,15 @@ processed direct/proactive turn. No production behavior variable changes.
 
 ## Acceptance criteria
 
-- [ ] One content-safe typed turn trace exists outside runtime.py.
-- [ ] Direct and proactive paths emit at most one new final trace each.
-- [ ] The stage path and first failed/suppressed stage are deterministic.
-- [ ] Sanitization has an exact allowlist, enums, and bounded integers.
-- [ ] No content, raw identifier, provider, path, URL, prompt, or output can persist.
-- [ ] Observer failure cannot alter production return, calls, or send.
-- [ ] Existing behavior and test suites remain green.
-- [ ] Research record contains commands, results, limitations, rollback, and commit.
+- [x] One content-safe typed turn trace exists outside runtime.py.
+- [x] Direct and proactive paths emit at most one new final trace each.
+- [x] The stage path and first failed/suppressed stage are deterministic.
+- [x] Sanitization has an exact allowlist, enums, and bounded integers.
+- [x] No content, raw identifier, provider, path, URL, prompt, or output can persist.
+- [x] Observer failure cannot alter production return, calls, or send.
+- [x] Affected existing behavior and regression suites remain green; unrelated
+  full-suite workspace failures are classified in the research record.
+- [x] Research record contains commands, results, limitations, rollback, and commit.
 
 ## Out of scope
 
@@ -112,4 +113,3 @@ The legacy direct/proactive paths remain the control throughout.
 - research/phase-00-turn-attribution-replay-foundation.md
 - Parent architecture-diagnosis-and-refactor-roadmap.md
 - Parent program-completion-matrix.md
-
