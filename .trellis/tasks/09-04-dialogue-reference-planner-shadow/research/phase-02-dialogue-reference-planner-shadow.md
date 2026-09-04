@@ -272,6 +272,95 @@ git diff --check
 - Do not start Phase 3, tune the treatment, add a remote parser or modify
   production behavior while either gate remains pending or failed.
 
+## Human-evidence entry hardening after the initial checkpoint
+
+### Discovered bypass
+
+The first post-checkpoint human-adjudication draft separated development scoring
+from human scoring and required two distinct packet-hash strings. That was not a
+sufficient evidence boundary: it did not open the two completed annotation packet
+files, prove that their hashes matched those files, or prove that their assignment,
+case order and visible dialogue still matched the frozen packet generator. A caller
+could therefore present structurally plausible hash strings and an attested
+adjudication file without supplying the independent completed inputs those claims
+were meant to bind.
+
+This was an evaluator-design defect, not a planner-quality result. No real human gate
+was claimed or persisted through the incomplete entry.
+
+### Fix
+
+- `evaluate_challenge()` now accepts only the frozen development label source and a
+  valid pinned SHA-256. Passing `None` or relabelling a development file as human
+  evidence is rejected.
+- Human adjudication now takes the frozen challenge and assignment files, two actual
+  completed packet paths, two caller-pinned distinct packet hashes, the completed
+  adjudication path and its separately pinned hash.
+- Each completed packet is regenerated from the frozen inputs. Its top-level schema,
+  assignment identity, shuffled case order and every visible invented dialogue field
+  must match exactly; only `labels` may differ, and all six critical labels must be
+  complete and valid. Extra planner/control/treatment fields are rejected.
+- The adjudication template is constructed only after both packets validate. Every
+  row includes the frozen invented dialogue and both annotator label sets, while
+  adjudicated gold is empty and both attestations are false.
+- Final evaluation regenerates that template and permits changes only to complete
+  adjudicated gold and the two true attestations. It scores only adjudicated gold;
+  development gold is excluded when the scoring cases are assembled.
+- The public result remains aggregate-only and adds per-field disagreement counts and
+  a total count of cases with any annotator disagreement. It exposes no case ID or
+  dialogue text.
+
+### Verification and evidence boundary
+
+The tests create completed packet and adjudication files only below pytest `tmp_path`.
+Their labels are programmatically derived and deliberately include one valid intent
+disagreement to exercise aggregation. This is a mechanical rehearsal of the file and
+scoring contracts, not independent human annotation, and no generated test artifact is
+retained as human evidence.
+
+Verified commands after hardening:
+
+```bash
+./venv/bin/python -m pytest tests/test_dialogue_planner_study.py -q
+# 11 passed
+
+./venv/bin/python -m pytest \
+  tests/test_dialogue_planner_shadow.py \
+  tests/test_dialogue_planner_study.py \
+  tests/test_dialogue_planner_gate.py \
+  tests/test_dialogue_frame_runtime.py \
+  tests/test_dialogue_turn_trace.py \
+  tests/test_dialogue_turn_trace_outcomes.py \
+  tests/test_direct_reply_inflight.py \
+  tests/test_proactive_speaking.py \
+  tests/test_runtime_stats_module.py -q
+# 198 passed
+
+./venv/bin/python -m py_compile bridge.py qq_hermes_bridge/*.py
+git diff --check
+# passed with no output
+
+./venv/bin/python -m pytest tests -q
+# 3264 passed, 1 skipped, 19 failed in 453.15 seconds
+```
+
+Coverage includes stale packet hashes, recomputed hashes over altered packet content,
+missing packet files, incomplete packet labels, injected planner predictions, stale
+adjudication hashes, altered adjudication dialogue, altered embedded annotator labels,
+false adjudication attestation, incomplete adjudicated gold and duplicate packet
+hashes.
+
+The 19 full-suite failures are the same unrelated failure count recorded before this
+hardening. They are confined to unfinished language-mechanics v2/v3 fixed-anchor and
+artifact states, one language-realization Git-object preflight, and the package-wide
+runtime-independence check that observes an existing `subprocess` import. No planner,
+study, gate, frame, trace, direct/proactive or runtime-stat test failed. Those unrelated
+experiments and dirty files were not changed.
+
+The real human gate remains pending. It still requires two people to complete the
+separate blind packets independently and an independent adjudicator to complete the
+derived adjudication artifact. The test rehearsal cannot satisfy or weaken that gate.
+
 ### Rollback and commit evidence
 
 Immediate rollback is setting `DIALOGUE_PLANNER_SHADOW_ENABLED=false` or

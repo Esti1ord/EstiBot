@@ -36,7 +36,25 @@ class DialoguePlannerShadowObserver:
 def evaluate_challenge(
     path: Path,
     *,
-    expected_sha256: str | None = FROZEN_CHALLENGE_SHA256,
+    expected_sha256: str = FROZEN_CHALLENGE_SHA256,
+) -> dict[str, object]: ...
+
+def build_adjudication_template(
+    challenge_path: Path,
+    assignments_path: Path,
+    annotation_packet_paths: object,
+    *,
+    expected_annotation_packet_sha256s: object,
+) -> dict[str, object]: ...
+
+def evaluate_human_adjudication(
+    challenge_path: Path,
+    assignments_path: Path,
+    annotation_packet_paths: object,
+    adjudication_path: Path,
+    *,
+    expected_annotation_packet_sha256s: object,
+    expected_adjudication_sha256: str,
 ) -> dict[str, object]: ...
 
 def evaluate_lines(lines: object) -> dict[str, Any]: ...
@@ -73,7 +91,18 @@ def validate_result(value: object) -> dict[str, Any]: ...
   `0..60000` and rounded to three decimals. Do not truncate it to an integer:
   `5.999 ms` must remain above the `5 ms` live threshold.
 - Offline development labels are machine-authored and may verify mechanics only.
-  Human evidence requires independent blind annotation and adjudication.
+  The development entry accepts only its frozen hash and cannot evaluate a
+  relabelled file or a `None` hash. Human evidence requires two actual completed
+  annotation-packet files whose hashes are pinned and distinct. Each file must
+  retain the exact generated schema, assignment, case order and visible invented
+  dialogue; only complete valid `labels` may differ. The adjudication template is
+  derived from those verified packets, includes both label sets and the frozen
+  invented dialogue, and starts with empty gold plus false attestations. Scoring
+  requires a separately hash-pinned adjudication file that differs from the
+  template only in complete gold and two true attestations.
+- Human scoring uses only adjudicated gold, never the challenge's development
+  gold. Its public result adds aggregate disagreement counts by critical field
+  and total disagreement cases, without case IDs or dialogue content.
 - The live gate requires at least 100 eligible observations across seven UTC
   dates, error rate at most 1%, nearest-rank p95 latency at most 5 ms, at least
   95% fallback among eligible low-confidence observations, valid evidence and
@@ -97,6 +126,11 @@ def validate_result(value: object) -> dict[str, Any]: ...
 | Summary counts, rates, gates or status are forged | `validate_result()` raises `gate_error:evaluation` |
 | Fewer than 100 eligible samples or seven dates | Valid `insufficient_evidence`, never rollout authorization |
 | Machine development labels pass | Mechanical gate may pass; human/offline gate remains pending |
+| Development evaluator receives `None` hash or a relabelled human file | Reject; it cannot certify human evidence |
+| Human packet paths/hashes are missing, malformed or equal | Reject before reading labels |
+| Completed packet hash, assignment, order, visible dialogue or schema drifts | Reject before adjudication generation |
+| Completed packet labels are absent, partial or invalid | Reject before adjudication generation |
+| Human adjudication is unpinned, incomplete, unattested or differs from its generated template outside gold/attestation | Reject before planner scoring |
 
 ### 5. Good / Base / Bad Cases
 
@@ -120,6 +154,13 @@ def validate_result(value: object) -> dict[str, Any]: ...
 - Frozen challenge tests pin the challenge and assignment SHA-256 values, all
   seven categories, mechanical errors, retained treatment errors, blinding and
   the absence of human-evidence claims.
+- Human-protocol tests write two actual completed temporary packets, pin both
+  hashes, generate the adjudication template from their verified content and
+  exercise an attested mechanical rehearsal. They reject stale and recomputed
+  hashes over drifted packets, missing files, incomplete labels, altered visible
+  dialogue, altered annotator labels inside adjudication and duplicate hashes.
+  Test-authored labels remain rehearsal evidence only and are never recorded as
+  real human annotation.
 - Runtime golden tests prove one direct/proactive observation before existing
   retrieval or queue suppression, unchanged prompt/model/send arguments and
   fail-open observer callbacks.
@@ -139,6 +180,11 @@ def validate_result(value: object) -> dict[str, Any]: ...
 plan = relation_aware_treatment_plan(frame)
 prompt = build_prompt(event, intent=plan.intent)
 safe_duration_ms = int(float(duration_ms))
+human = evaluate_human_adjudication(
+    challenge_path,
+    adjudication_path,
+    expected_adjudication_sha256=declared_hash,
+)
 ```
 
 #### Correct
@@ -148,4 +194,15 @@ original = observe_runtime_dialogue_planner_shadow(group_id, frame)
 assert original is frame
 prompt = build_prompt(event)  # unchanged production owner
 safe_duration_ms = round(max(0.0, min(60_000.0, duration_ms)), 3)
+human = evaluate_human_adjudication(
+    challenge_path,
+    assignments_path,
+    {
+        "annotator-a": completed_a_path,
+        "annotator-b": completed_b_path,
+    },
+    adjudication_path,
+    expected_annotation_packet_sha256s=pinned_packet_hashes,
+    expected_adjudication_sha256=pinned_adjudication_hash,
+)
 ```

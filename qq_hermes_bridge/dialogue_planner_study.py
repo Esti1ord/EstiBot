@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -37,6 +38,8 @@ FROZEN_CHALLENGE_SHA256 = (
 FROZEN_ASSIGNMENTS_SHA256 = (
     "da3732a74e537ec89482594b2f61a3056069cb2dce6c095caf61e84ff9cfbf72"
 )
+_ANNOTATOR_IDS = ("annotator-a", "annotator-b")
+_SHA256_RE = re.compile(r"[0-9a-f]{64}")
 
 
 class DialoguePlannerStudyError(ValueError):
@@ -62,6 +65,36 @@ def _optional_anchor(value: object, code: str) -> int | None:
     if type(value) is not int or not 1 <= value <= dialogue_frame.MAX_RECENT_TURNS:
         raise _error(code)
     return value
+
+
+def _sha256(value: object, code: str = "study:hash") -> str:
+    if type(value) is not str or _SHA256_RE.fullmatch(value) is None:
+        raise _error(code)
+    return value
+
+
+def _annotation_packet_hashes(value: object) -> dict[str, str]:
+    if type(value) is not dict or set(value) != set(_ANNOTATOR_IDS):
+        raise _error("study:human_protocol")
+    result = {
+        assignment_id: _sha256(value[assignment_id], "study:human_protocol")
+        for assignment_id in _ANNOTATOR_IDS
+    }
+    if len(set(result.values())) != len(result):
+        raise _error("study:human_protocol")
+    return result
+
+
+def _annotation_packet_paths(value: object) -> dict[str, Path]:
+    if type(value) is not dict or set(value) != set(_ANNOTATOR_IDS):
+        raise _error("study:human_protocol")
+    result: dict[str, Path] = {}
+    for assignment_id in _ANNOTATOR_IDS:
+        path = value[assignment_id]
+        if not isinstance(path, Path):
+            raise _error("study:human_protocol")
+        result[assignment_id] = path
+    return result
 
 
 def challenge_sha256(path: Path) -> str:
@@ -125,21 +158,7 @@ def build_annotation_packet(
         case = by_id.get(case_id)
         if type(case) is not dict:
             raise _error("study:assignment")
-        visible = {
-            key: case[key]
-            for key in (
-                "case_id",
-                "category",
-                "high_risk",
-                "route",
-                "current",
-                "recent",
-            )
-        }
-        if "reply_context" in case:
-            visible["reply_context"] = case["reply_context"]
-        if "reply_to_bot" in case:
-            visible["reply_to_bot"] = case["reply_to_bot"]
+        visible = _visible_case(case)
         visible["labels"] = {field: None for field in CRITICAL_FIELDS}
         packet_cases.append(visible)
     if len(packet_cases) != MIN_TOTAL_CASES:
@@ -152,6 +171,143 @@ def build_annotation_packet(
         "independent_annotation_required": True,
         "adjudication_required": True,
         "cases": packet_cases,
+    }
+
+
+def _visible_case(case: dict[str, object]) -> dict[str, object]:
+    try:
+        visible = {
+            key: case[key]
+            for key in (
+                "case_id",
+                "category",
+                "high_risk",
+                "route",
+                "current",
+                "recent",
+            )
+        }
+    except KeyError:
+        raise _error("study:case") from None
+    if "reply_context" in case:
+        visible["reply_context"] = case["reply_context"]
+    if "reply_to_bot" in case:
+        visible["reply_to_bot"] = case["reply_to_bot"]
+    return visible
+
+
+def _completed_annotation_packets(
+    challenge_path: Path,
+    assignments_path: Path,
+    annotation_packet_paths: object,
+    expected_annotation_packet_sha256s: object,
+) -> tuple[dict[str, dict[str, dict[str, object]]], dict[str, str]]:
+    packet_paths = _annotation_packet_paths(annotation_packet_paths)
+    packet_hashes = _annotation_packet_hashes(
+        expected_annotation_packet_sha256s
+    )
+    labels_by_annotator: dict[str, dict[str, dict[str, object]]] = {}
+    for assignment_id in _ANNOTATOR_IDS:
+        path = packet_paths[assignment_id]
+        if challenge_sha256(path) != packet_hashes[assignment_id]:
+            raise _error("study:hash")
+        actual = _load_json(path)
+        expected = build_annotation_packet(
+            challenge_path,
+            assignments_path,
+            assignment_id,
+        )
+        if set(actual) != set(expected):
+            raise _error("study:human_protocol")
+        for key in expected:
+            if key != "cases" and actual[key] != expected[key]:
+                raise _error("study:human_protocol")
+        actual_cases = actual.get("cases")
+        expected_cases = expected["cases"]
+        if (
+            type(actual_cases) is not list
+            or type(expected_cases) is not list
+            or len(actual_cases) != len(expected_cases)
+        ):
+            raise _error("study:human_protocol")
+        packet_labels: dict[str, dict[str, object]] = {}
+        for actual_case, expected_case in zip(actual_cases, expected_cases):
+            if (
+                type(actual_case) is not dict
+                or type(expected_case) is not dict
+                or set(actual_case) != set(expected_case)
+            ):
+                raise _error("study:human_protocol")
+            for key in expected_case:
+                if key != "labels" and actual_case[key] != expected_case[key]:
+                    raise _error("study:human_protocol")
+            case_id = _text(
+                actual_case.get("case_id"),
+                maximum=48,
+                code="study:human_protocol",
+            )
+            if case_id in packet_labels:
+                raise _error("study:human_protocol")
+            packet_labels[case_id] = _gold(actual_case.get("labels"))
+        if len(packet_labels) != MIN_TOTAL_CASES:
+            raise _error("study:human_protocol")
+        labels_by_annotator[assignment_id] = packet_labels
+    return labels_by_annotator, packet_hashes
+
+
+def build_adjudication_template(
+    challenge_path: Path,
+    assignments_path: Path,
+    annotation_packet_paths: object,
+    *,
+    expected_annotation_packet_sha256s: object,
+) -> dict[str, object]:
+    if challenge_sha256(challenge_path) != FROZEN_CHALLENGE_SHA256:
+        raise _error("study:hash")
+    if challenge_sha256(assignments_path) != FROZEN_ASSIGNMENTS_SHA256:
+        raise _error("study:hash")
+    labels_by_annotator, packet_hashes = _completed_annotation_packets(
+        challenge_path,
+        assignments_path,
+        annotation_packet_paths,
+        expected_annotation_packet_sha256s,
+    )
+    challenge = _load_json(challenge_path)
+    cases = challenge.get("cases")
+    if type(cases) is not list or len(cases) != MIN_TOTAL_CASES:
+        raise _error("study:cases")
+    adjudication_cases: list[dict[str, object]] = []
+    case_ids: set[str] = set()
+    for case in cases:
+        if type(case) is not dict:
+            raise _error("study:case")
+        case_id = _text(case.get("case_id"), maximum=48, code="study:case_id")
+        if case_id in case_ids:
+            raise _error("study:case_id")
+        case_ids.add(case_id)
+        try:
+            annotations = {
+                assignment_id: labels_by_annotator[assignment_id][case_id]
+                for assignment_id in _ANNOTATOR_IDS
+            }
+        except KeyError:
+            raise _error("study:human_protocol") from None
+        adjudication_case = _visible_case(case)
+        adjudication_case["annotations"] = annotations
+        adjudication_case["gold"] = {
+            field: None for field in CRITICAL_FIELDS
+        }
+        adjudication_cases.append(adjudication_case)
+    return {
+        "schema_version": SCHEMA_VERSION,
+        "label_source": HUMAN_LABEL_SOURCE,
+        "source_challenge_sha256": FROZEN_CHALLENGE_SHA256,
+        "source_assignments_sha256": FROZEN_ASSIGNMENTS_SHA256,
+        "annotation_packet_sha256s": packet_hashes,
+        "predictions_hidden": True,
+        "independent_annotation_attested": False,
+        "adjudication_attested": False,
+        "cases": adjudication_cases,
     }
 
 
@@ -272,18 +428,30 @@ def _plan_values(
 def evaluate_challenge(
     path: Path,
     *,
-    expected_sha256: str | None = FROZEN_CHALLENGE_SHA256,
+    expected_sha256: str = FROZEN_CHALLENGE_SHA256,
 ) -> dict[str, object]:
     root = _load_json(path)
     if root.get("schema_version") != SCHEMA_VERSION:
         raise _error("study:schema")
     fixture_hash = challenge_sha256(path)
-    if expected_sha256 is not None:
-        if type(expected_sha256) is not str or fixture_hash != expected_sha256:
-            raise _error("study:hash")
+    if fixture_hash != _sha256(expected_sha256):
+        raise _error("study:hash")
     label_source = root.get("label_source")
-    if label_source not in {HUMAN_LABEL_SOURCE, DEVELOPMENT_LABEL_SOURCE}:
+    if label_source != DEVELOPMENT_LABEL_SOURCE:
         raise _error("study:label_source")
+    return _evaluate_root(
+        root,
+        fixture_hash=fixture_hash,
+        label_source=DEVELOPMENT_LABEL_SOURCE,
+    )
+
+
+def _evaluate_root(
+    root: dict[str, object],
+    *,
+    fixture_hash: str,
+    label_source: str,
+) -> dict[str, object]:
     cases = root.get("cases")
     if type(cases) is not list or len(cases) < MIN_TOTAL_CASES:
         raise _error("study:cases")
@@ -404,3 +572,130 @@ def evaluate_challenge(
         "content_hidden": True,
         "identifiers_hidden": True,
     }
+
+
+def evaluate_human_adjudication(
+    challenge_path: Path,
+    assignments_path: Path,
+    annotation_packet_paths: object,
+    adjudication_path: Path,
+    *,
+    expected_annotation_packet_sha256s: object,
+    expected_adjudication_sha256: str,
+) -> dict[str, object]:
+    if challenge_sha256(challenge_path) != FROZEN_CHALLENGE_SHA256:
+        raise _error("study:hash")
+    if challenge_sha256(assignments_path) != FROZEN_ASSIGNMENTS_SHA256:
+        raise _error("study:hash")
+    adjudication_hash = challenge_sha256(adjudication_path)
+    if adjudication_hash != _sha256(expected_adjudication_sha256):
+        raise _error("study:hash")
+    challenge = _load_json(challenge_path)
+    if (
+        challenge.get("schema_version") != SCHEMA_VERSION
+        or challenge.get("label_source") != DEVELOPMENT_LABEL_SOURCE
+    ):
+        raise _error("study:schema")
+    source_cases = challenge.get("cases")
+    if type(source_cases) is not list or len(source_cases) != MIN_TOTAL_CASES:
+        raise _error("study:cases")
+
+    adjudication = _load_json(adjudication_path)
+    template = build_adjudication_template(
+        challenge_path,
+        assignments_path,
+        annotation_packet_paths,
+        expected_annotation_packet_sha256s=(
+            expected_annotation_packet_sha256s
+        ),
+    )
+    if (
+        set(adjudication) != set(template)
+        or adjudication.get("independent_annotation_attested") is not True
+        or adjudication.get("adjudication_attested") is not True
+    ):
+        raise _error("study:human_protocol")
+    for key in template:
+        if key not in {
+            "cases",
+            "independent_annotation_attested",
+            "adjudication_attested",
+        } and adjudication[key] != template[key]:
+            raise _error("study:human_protocol")
+    rows = adjudication.get("cases")
+    template_rows = template["cases"]
+    if (
+        type(rows) is not list
+        or type(template_rows) is not list
+        or len(rows) != len(template_rows)
+    ):
+        raise _error("study:human_protocol")
+    human_gold: dict[str, dict[str, object]] = {}
+    disagreement_counts = Counter({field: 0 for field in CRITICAL_FIELDS})
+    disagreement_cases = 0
+    for row, template_row in zip(rows, template_rows):
+        if (
+            type(row) is not dict
+            or type(template_row) is not dict
+            or set(row) != set(template_row)
+        ):
+            raise _error("study:human_protocol")
+        for key in template_row:
+            if key != "gold" and row[key] != template_row[key]:
+                raise _error("study:human_protocol")
+        case_id = _text(
+            row.get("case_id"),
+            maximum=48,
+            code="study:human_protocol",
+        )
+        if case_id in human_gold:
+            raise _error("study:human_protocol")
+        human_gold[case_id] = _gold(row.get("gold"))
+        annotations = template_row.get("annotations")
+        if type(annotations) is not dict or set(annotations) != set(_ANNOTATOR_IDS):
+            raise _error("study:human_protocol")
+        case_disagreed = False
+        for field in CRITICAL_FIELDS:
+            if (
+                annotations["annotator-a"][field]
+                != annotations["annotator-b"][field]
+            ):
+                disagreement_counts[field] += 1
+                case_disagreed = True
+        if case_disagreed:
+            disagreement_cases += 1
+
+    merged_cases: list[dict[str, object]] = []
+    source_ids: set[str] = set()
+    for raw in source_cases:
+        if type(raw) is not dict:
+            raise _error("study:case")
+        case_id = _text(raw.get("case_id"), maximum=48, code="study:case_id")
+        if case_id in source_ids:
+            raise _error("study:case_id")
+        source_ids.add(case_id)
+        if case_id not in human_gold:
+            raise _error("study:human_protocol")
+        merged = _visible_case(raw)
+        merged["gold"] = human_gold[case_id]
+        merged_cases.append(merged)
+    if set(human_gold) != source_ids:
+        raise _error("study:human_protocol")
+
+    result = _evaluate_root(
+        {"cases": merged_cases},
+        fixture_hash=adjudication_hash,
+        label_source=HUMAN_LABEL_SOURCE,
+    )
+    result.update({
+        "source_challenge_sha256": FROZEN_CHALLENGE_SHA256,
+        "source_assignments_sha256": FROZEN_ASSIGNMENTS_SHA256,
+        "annotation_packet_hashes_distinct": True,
+        "annotator_disagreements": {
+            field: disagreement_counts[field]
+            for field in CRITICAL_FIELDS
+        },
+        "annotator_disagreement_cases": disagreement_cases,
+        "human_process_attested": True,
+    })
+    return result
