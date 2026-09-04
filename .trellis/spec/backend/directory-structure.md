@@ -35,6 +35,7 @@ qq-hermes/
 │   ├── ocr_scheduler.py              # route-aware bounded fetch/preprocess/local/provider admission
 │   ├── metrics.py                    # dependency-free Prometheus exporter
 │   ├── runtime_stats.py              # content-safe stat sanitization
+│   ├── dialogue_turn_trace.py        # immutable content-free turn-stage contracts
 │   ├── page_fetch.py                 # SSRF-safe bounded page fetcher
 │   ├── search_config.py              # one canonical field per search role
 │   ├── search_preflight.py           # no-request readiness/count summary
@@ -160,6 +161,13 @@ versioned previous tracked artifact/config contract.
   parent-chain-safe, bounded-line, bounded-size read-only snapshot used by offline
   runtime-stat gates. It exposes bytes only, performs no JSON/domain evaluation,
   writes nothing and raises fixed content-free reasons.
+- `dialogue_turn_trace.py` owns the immutable schema-v1 direct/proactive route,
+  stage, status, outcome, observation, canonical serialization and replay-signature
+  contracts. It accepts only exact fixed enums, bounded durations and an interaction
+  hash validated by the injected canonical `runtime_stats` owner. It imports no
+  runtime, environment, model, search, OCR, prompt, OneBot, storage, network or
+  logging owner. Runtime may accumulate existing timings and emit one finalized
+  record, but must not move reply decisions or provider calls into this module.
 - `ocr_direct_visual_grace_gate.py` owns the Phase-18 cross-restart no-effect
   projection of one fixed six-second semantic grace for explicit direct visual
   questions. It consumes only the existing sanitized direct Shadow stat, emits

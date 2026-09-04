@@ -36,6 +36,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from qq_hermes_bridge import admin_memory, admin_view, app_helpers, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, language_realization_shadow, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, ocr_background_confidence_shadow, ocr_direct_local_inclusion_gate, ocr_dispatch_shadow, onebot, outbound, participation_shadow, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
+from qq_hermes_bridge import dialogue_turn_trace
 from qq_hermes_bridge.search import contracts as search_v2_contracts
 from qq_hermes_bridge.search import runtime as search_v2_runtime
 from qq_hermes_bridge.search import stack as search_v2_stack
@@ -8410,6 +8411,75 @@ async def send_immediate_reply(group_id: int, reply: str, event: dict[str, Any],
     return {"ok": True, "replied": True, "trigger": trigger, **extra}
 
 
+def emit_dialogue_turn_trace(
+    *,
+    interaction_id: object,
+    route: object,
+    perf: dict[str, Any],
+    outcome: object,
+    outcome_status: object,
+) -> bool:
+    """Emit one content-free finalized trace without affecting reply behavior."""
+    try:
+        duration_keys = {
+            dialogue_turn_trace.TurnStage.QUEUE: "queue_wait_ms",
+            dialogue_turn_trace.TurnStage.CONTEXT: "trace_context_ms",
+            dialogue_turn_trace.TurnStage.RETRIEVAL: "search_ms",
+            dialogue_turn_trace.TurnStage.PLANNING: "prompt_build_ms",
+            dialogue_turn_trace.TurnStage.GENERATION: "generation_ms",
+            dialogue_turn_trace.TurnStage.VALIDATION: "trace_validation_ms",
+            dialogue_turn_trace.TurnStage.SEND: "trace_send_ms",
+            dialogue_turn_trace.TurnStage.OUTCOME: "trace_outcome_ms",
+        }
+        observations = tuple(
+            dialogue_turn_trace.TurnStageObservation.normalized(
+                stage,
+                outcome_status
+                if stage is dialogue_turn_trace.TurnStage.OUTCOME
+                else perf.get(f"trace_{stage.value}_status", "not_reached"),
+                perf.get(duration_keys[stage], 0),
+            )
+            for stage in dialogue_turn_trace.STAGE_ORDER
+        )
+        trace = dialogue_turn_trace.finalize_turn_trace(
+            interaction_id=interaction_id,
+            validate_interaction_id=runtime_stats.validated_interaction_hash,
+            route=route,
+            observations=observations,
+            outcome=outcome,
+        )
+        return dialogue_turn_trace.observe_finalized_trace(
+            trace,
+            lambda fields: emit_perf_stat(
+                "dialogue_turn_trace",
+                **dict(fields),
+            ),
+        )
+    except Exception:
+        return False
+
+
+def emit_escaped_dialogue_turn_trace(
+    *,
+    interaction_id: object,
+    route: dialogue_turn_trace.TurnRoute,
+    perf: dict[str, Any],
+    failed_stage: dialogue_turn_trace.TurnStage,
+) -> bool:
+    """Record an escaping owner failure without changing exception semantics."""
+    try:
+        perf[f"trace_{failed_stage.value}_status"] = "failed"
+        return emit_dialogue_turn_trace(
+            interaction_id=interaction_id,
+            route=route,
+            perf=perf,
+            outcome=dialogue_turn_trace.TurnOutcome.FAILED,
+            outcome_status=dialogue_turn_trace.TurnStatus.FAILED,
+        )
+    except Exception:
+        return False
+
+
 def record_direct_reply_runtime_result(group_id: int, event: dict[str, Any], *, trigger: str, result: dict[str, Any], output_len: int, duration_start: float, perf: dict[str, Any] | None = None) -> None:
     perf = perf or {}
     interaction_id = str(perf.get("interaction_id") or "")
@@ -8473,6 +8543,28 @@ def record_direct_reply_runtime_result(group_id: int, event: dict[str, Any], *, 
         generation_ms=perf.get("generation_ms", 0),
         e2e_ms=perf.get("e2e_ms", 0),
         duration_ms=runtime_stats.duration_ms(duration_start),
+    )
+    if result.get("ignored") == "duplicate_outbound":
+        trace_outcome = dialogue_turn_trace.TurnOutcome.SUPPRESSED
+        trace_outcome_status = dialogue_turn_trace.TurnStatus.SUPPRESSED
+    elif result.get("error") == "send_failed":
+        trace_outcome = dialogue_turn_trace.TurnOutcome.FAILED
+        trace_outcome_status = dialogue_turn_trace.TurnStatus.FAILED
+    elif result.get("generation_failed") and result.get("failure_notice_sent"):
+        trace_outcome = dialogue_turn_trace.TurnOutcome.FAILURE_NOTICE
+        trace_outcome_status = dialogue_turn_trace.TurnStatus.OK
+    elif result.get("replied"):
+        trace_outcome = dialogue_turn_trace.TurnOutcome.REPLIED
+        trace_outcome_status = dialogue_turn_trace.TurnStatus.OK
+    else:
+        trace_outcome = dialogue_turn_trace.TurnOutcome.FAILED
+        trace_outcome_status = dialogue_turn_trace.TurnStatus.FAILED
+    emit_dialogue_turn_trace(
+        interaction_id=interaction_id,
+        route=dialogue_turn_trace.TurnRoute.DIRECT,
+        perf=perf,
+        outcome=trace_outcome,
+        outcome_status=trace_outcome_status,
     )
 
 
@@ -8721,7 +8813,18 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
         "event_received_at": event_received_at,
         "coalesced_count": reply_queue.coalesced_count(queued_intent),
         "coalesce_window_ms": int(queued_intent.get("_coalesced_window_ms") or 0),
+        "trace_queue_status": "ok",
+        "trace_context_status": "not_reached",
+        "trace_retrieval_status": "not_reached",
+        "trace_planning_status": "not_reached",
+        "trace_generation_status": "not_reached",
+        "trace_validation_status": "not_reached",
+        "trace_send_status": "not_reached",
+        "trace_context_ms": 0,
+        "trace_validation_ms": 0,
+        "trace_send_ms": 0,
     }
+    trace_current_stage = "context"
     search_result: dict[str, Any] = {}
     application_trace: style_learning.StyleApplicationTrace | None = None
     try:
@@ -8740,8 +8843,19 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
             ocr_prompt_wait = await wait_direct_ocr_task(queued_intent, wait_ms=OCR_DIRECT_PROMPT_WAIT_MS)
             media_context = str(ocr_prompt_wait.get("media_context") or media_context)
             prompt_media_context = media_context
+            perf["trace_context_ms"] = ocr_prompt_wait.get("wait_ms", 0)
+            context_wait_status = str(ocr_prompt_wait.get("status") or "unknown")
+            perf["trace_context_status"] = (
+                "ok"
+                if ocr_prompt_wait.get("included")
+                else "skipped"
+                if context_wait_status in {"completed", "timeout", "not_scheduled"}
+                else "failed"
+            )
         else:
             prompt_media_context = "（当前消息没有图片识别结果）"
+            perf["trace_context_status"] = "skipped"
+        trace_current_stage = "retrieval"
         search_user_text, inherited_search_subject = WEB_SEARCH_RUNTIME.resolve_subject(
             group_id,
             event.get("user_id"),
@@ -8756,6 +8870,13 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
         if not inherited_search_subject:
             WEB_SEARCH_RUNTIME.remember_subject(group_id, event.get("user_id"), search_user_text)
         search_ms = int(search_result.get("duration_ms") or 0)
+        search_status = str(search_result.get("status") or "unknown")
+        perf["trace_retrieval_status"] = (
+            "ok" if search_status == "ok"
+            else "skipped" if search_status == "not_required"
+            else "failed"
+        )
+        trace_current_stage = "planning"
         prompt_event = dict(event)
         prompt_event["_conversation_fact_mode"] = search_fact_mode_for_result(search_result)
         prompt = build_prompt(
@@ -8770,14 +8891,18 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
         # Keep search latency separately observable instead of double-counting it
         # inside prompt construction (OCR wait remains part of prompt_build_ms).
         prompt_build_ms = max(0, runtime_elapsed_ms(prompt_start) - search_ms)
+        perf["trace_planning_status"] = "ok"
         direct_model_profile = direct_profile_for_intent(queued_intent, media_context=media_context)
         direct_model_strong = direct_model_profile == "strong" and bool(DIRECT_STRONG_MODEL_ALIAS)
         perf["direct_model_profile"] = direct_model_profile
         perf["direct_model_override"] = direct_model_strong
+        trace_current_stage = "generation"
         generation_start = runtime_now()
         generated = await asyncio.to_thread(generate_direct_reply, prompt, group_id, strong=direct_model_strong)
         generation_ms = runtime_elapsed_ms(generation_start)
+        perf["trace_generation_status"] = "ok"
     except Exception as exc:
+        perf[f"trace_{trace_current_stage}_status"] = "failed"
         log({"type": "direct_reply_error", "group_id": group_id, "user_id": event.get("user_id"), "error": type(exc).__name__})
         generated = {
             "ok": False,
@@ -8810,6 +8935,14 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
         reason = reason or "direct_model_empty"
         generation_failed = True
     if generation_failed:
+        if reason == "direct_naturalness_failed":
+            if perf["trace_generation_status"] == "ok":
+                perf["trace_validation_status"] = "failed"
+        elif perf["trace_generation_status"] == "ok":
+            perf["trace_generation_status"] = "failed"
+    else:
+        perf["trace_validation_status"] = "ok"
+    if generation_failed:
         reply = direct_failure_notice_for_event(event)
     elif reply:
         search_backed = search_result_has_usable_evidence(search_result)
@@ -8838,9 +8971,30 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
         if REPLY_PREFIX:
             reply = REPLY_PREFIX + reply
         outbound_reply = reply_message_for_event(event, reply)
-    data, suppressed = await send_group_msg_rate_limited(group_id, outbound_reply, once=not generation_failed)
+    send_start = runtime_now()
+    try:
+        data, suppressed = await send_group_msg_rate_limited(
+            group_id,
+            outbound_reply,
+            once=not generation_failed,
+        )
+    except Exception:
+        try:
+            perf["trace_send_ms"] = runtime_elapsed_ms(send_start)
+            perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
+        except Exception:
+            pass
+        emit_escaped_dialogue_turn_trace(
+            interaction_id=interaction_id,
+            route=dialogue_turn_trace.TurnRoute.DIRECT,
+            perf=perf,
+            failed_stage=dialogue_turn_trace.TurnStage.SEND,
+        )
+        raise
+    perf["trace_send_ms"] = runtime_elapsed_ms(send_start)
     perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
     if suppressed:
+        perf["trace_send_status"] = "suppressed"
         drop_last_bot_pending_reply(group_id)
         result = reply_processing.direct_reply_duplicate_result(
             trigger=trigger,
@@ -8858,6 +9012,7 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
         record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result, output_len=len(reply), duration_start=start, perf=perf)
         return result
     if not send_group_msg_succeeded(data):
+        perf["trace_send_status"] = "failed"
         drop_last_bot_pending_reply(group_id)
         log({
             "type": "direct_reply_send_failed",
@@ -8893,6 +9048,7 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
         )
         record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result, output_len=len(reply), duration_start=start, perf=perf)
         return result
+    perf["trace_send_status"] = "ok"
     if generation_failed:
         drop_last_bot_pending_reply(group_id)
         log({"type": "direct_generation_failed_notice_sent", "group_id": group_id, "user_id": event.get("user_id"), "reason": reason})
@@ -9018,6 +9174,25 @@ def record_proactive_runtime_result(group_id: int, event: dict[str, Any], proact
         e2e_ms=perf.get("e2e_ms", 0),
         duration_ms=runtime_stats.duration_ms(duration_start),
     )
+    if result.get("proactive_replied"):
+        trace_outcome = dialogue_turn_trace.TurnOutcome.REPLIED
+        trace_outcome_status = dialogue_turn_trace.TurnStatus.OK
+    elif result.get("ignored") == "proactive_model_skipped":
+        trace_outcome = dialogue_turn_trace.TurnOutcome.SILENT
+        trace_outcome_status = dialogue_turn_trace.TurnStatus.SUPPRESSED
+    elif result.get("ignored"):
+        trace_outcome = dialogue_turn_trace.TurnOutcome.SUPPRESSED
+        trace_outcome_status = dialogue_turn_trace.TurnStatus.SUPPRESSED
+    else:
+        trace_outcome = dialogue_turn_trace.TurnOutcome.FAILED
+        trace_outcome_status = dialogue_turn_trace.TurnStatus.FAILED
+    emit_dialogue_turn_trace(
+        interaction_id=interaction_id,
+        route=dialogue_turn_trace.TurnRoute.PROACTIVE,
+        perf=perf,
+        outcome=trace_outcome,
+        outcome_status=trace_outcome_status,
+    )
 
 
 def complete_proactive_skip(
@@ -9111,10 +9286,25 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
     event_received_at = queued_intent.get("_perf_event_received_at")
     generation_ms = 0
     search_ms = 0
-    perf: dict[str, Any] = {"interaction_id": interaction_id, "queue_wait_ms": queue_wait_ms, "event_received_at": event_received_at}
+    perf: dict[str, Any] = {
+        "interaction_id": interaction_id,
+        "queue_wait_ms": queue_wait_ms,
+        "event_received_at": event_received_at,
+        "trace_queue_status": "ok",
+        "trace_context_status": "not_reached",
+        "trace_retrieval_status": "not_reached",
+        "trace_planning_status": "not_reached",
+        "trace_generation_status": "not_reached",
+        "trace_validation_status": "not_reached",
+        "trace_send_status": "not_reached",
+        "trace_context_ms": 0,
+        "trace_validation_ms": 0,
+        "trace_send_ms": 0,
+    }
     perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
     queue_skip_reason = proactive_queue_skip_reason(group_id, queued_intent)
     if queue_skip_reason:
+        perf["trace_queue_status"] = "suppressed"
         return complete_proactive_skip(
             group_id,
             event,
@@ -9126,8 +9316,10 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
             perf=perf,
         )
     revalidated = revalidate_proactive_score(group_id, proactive, time.time())
+    perf["trace_context_status"] = "ok"
     revalidate_block = str(revalidated.get("blocked") or "")
     if revalidate_block:
+        perf["trace_planning_status"] = "suppressed"
         return complete_proactive_skip(
             group_id,
             event,
@@ -9140,6 +9332,7 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
             perf=perf,
         )
     if not revalidated.get("should_trigger"):
+        perf["trace_planning_status"] = "suppressed"
         return complete_proactive_skip(
             group_id,
             event,
@@ -9150,6 +9343,7 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
             duration_start=start,
             perf=perf,
         )
+    perf["trace_planning_status"] = "ok"
     proactive = revalidated
     proactive_user_text = message_to_text(event.get("message"), include_at=False)
     perf["rollout_candidate"] = True
@@ -9158,7 +9352,20 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
         route=prompt_rollout.RolloutRoute.PROACTIVE,
         outcome=prompt_rollout_runtime.RolloutOutcome.PROACTIVE_CANDIDATE,
     )
-    search_result = await orchestrate_search(group_id, proactive_user_text, route="proactive")
+    try:
+        search_result = await orchestrate_search(
+            group_id,
+            proactive_user_text,
+            route="proactive",
+        )
+    except Exception:
+        emit_escaped_dialogue_turn_trace(
+            interaction_id=interaction_id,
+            route=dialogue_turn_trace.TurnRoute.PROACTIVE,
+            perf=perf,
+            failed_stage=dialogue_turn_trace.TurnStage.RETRIEVAL,
+        )
+        raise
     _observe_rollout_search_result(
         event,
         search_result,
@@ -9166,6 +9373,12 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
     )
     search_ms = int(search_result.get("duration_ms") or 0)
     perf["search_ms"] = search_ms
+    search_status = str(search_result.get("status") or "unknown")
+    perf["trace_retrieval_status"] = (
+        "ok" if search_status == "ok"
+        else "skipped" if search_status == "not_required"
+        else "failed"
+    )
     search_decision = search_result.get("decision")
     search_assessment = search_result.get("assessment")
     evidence_status = str(getattr(search_assessment, "status", "") or "")
@@ -9175,6 +9388,8 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
     ):
         search_status = str(search_result.get("status") or "failed")
         blocked_status = search_status if search_status != "ok" else evidence_status
+        if search_status == "ok" and required_evidence_unusable:
+            perf["trace_retrieval_status"] = "suppressed"
         return complete_proactive_skip(
             group_id,
             event,
@@ -9200,14 +9415,30 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
     generation_start = runtime_now()
     generation_event = dict(event)
     generation_event["_conversation_fact_mode"] = search_fact_mode_for_result(search_result)
-    reply = await asyncio.to_thread(
-        run_proactive_reply,
-        generation_event,
-        proactive.get("reasons", []),
-        str(search_result.get("context") or ""),
-    )
+    try:
+        reply = await asyncio.to_thread(
+            run_proactive_reply,
+            generation_event,
+            proactive.get("reasons", []),
+            str(search_result.get("context") or ""),
+        )
+    except Exception:
+        try:
+            perf["generation_ms"] = runtime_elapsed_ms(generation_start)
+            perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
+        except Exception:
+            pass
+        emit_escaped_dialogue_turn_trace(
+            interaction_id=interaction_id,
+            route=dialogue_turn_trace.TurnRoute.PROACTIVE,
+            perf=perf,
+            failed_stage=dialogue_turn_trace.TurnStage.GENERATION,
+        )
+        raise
     generation_ms = runtime_elapsed_ms(generation_start)
-    if generation_event.pop("_rollout_safety_failure", False):
+    perf["trace_generation_status"] = "ok"
+    safety_failure = bool(generation_event.pop("_rollout_safety_failure", False))
+    if safety_failure:
         _observe_rollout_runtime_outcome(
             event,
             route=prompt_rollout.RolloutRoute.PROACTIVE,
@@ -9217,6 +9448,7 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
     perf["generation_ms"] = generation_ms
     perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
     if reply:
+        perf["trace_validation_status"] = "ok"
         search_backed = search_result_has_usable_evidence(search_result)
         visible_prefix, _, visible_body_budget = search_reply_visible_envelope(
             event,
@@ -9232,6 +9464,10 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
             rollout_event=event,
         )
     else:
+        if safety_failure:
+            perf["trace_validation_status"] = "suppressed"
+        else:
+            perf["trace_generation_status"] = "suppressed"
         search_backed = False
         visible_prefix = ""
     if reply:
@@ -9239,9 +9475,30 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
             reply = visible_prefix + reply
         elif REPLY_PREFIX:
             reply = REPLY_PREFIX + reply
-        data, suppressed = await send_group_msg_rate_limited(group_id, reply, once=True)
+        send_start = runtime_now()
+        try:
+            data, suppressed = await send_group_msg_rate_limited(
+                group_id,
+                reply,
+                once=True,
+            )
+        except Exception:
+            try:
+                perf["trace_send_ms"] = runtime_elapsed_ms(send_start)
+                perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
+            except Exception:
+                pass
+            emit_escaped_dialogue_turn_trace(
+                interaction_id=interaction_id,
+                route=dialogue_turn_trace.TurnRoute.PROACTIVE,
+                perf=perf,
+                failed_stage=dialogue_turn_trace.TurnStage.SEND,
+            )
+            raise
+        perf["trace_send_ms"] = runtime_elapsed_ms(send_start)
         perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
         if suppressed:
+            perf["trace_send_status"] = "suppressed"
             mark_proactive_skipped(group_id)
             log({"type": "proactive_duplicate_outbound_suppressed", "group_id": group_id, "score": proactive.get("score"), "reasons": proactive.get("reasons", [])})
             result = reply_processing.proactive_duplicate_result(
@@ -9260,6 +9517,7 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
             record_proactive_runtime_result(group_id, event, proactive, result=result, output_len=len(reply), suppressed_duplicate=True, duration_start=start, perf=perf)
             return result
         if not send_group_msg_succeeded(data):
+            perf["trace_send_status"] = "failed"
             log({
                 "type": "proactive_send_failed",
                 "group_id": group_id,
@@ -9279,6 +9537,7 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
             )
             record_proactive_runtime_result(group_id, event, proactive, result=result, output_len=len(reply), suppressed_duplicate=False, duration_start=start, perf=perf)
             return result
+        perf["trace_send_status"] = "ok"
         remember_bot_reply(group_id, reply, event.get("self_id"))
         trace_candidate = generation_event.get("_style_application_trace")
         if type(trace_candidate) is style_learning.StyleApplicationTrace:

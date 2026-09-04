@@ -7,6 +7,7 @@ not enter the runtime analytics stream.
 from __future__ import annotations
 
 import hashlib
+import math
 import re
 import time
 from collections import Counter
@@ -294,6 +295,31 @@ NATURALNESS_GUARD_ENUMS = {
     "repair_rate_bucket": frozenset({"none", "low", "moderate", "high", "unknown"}),
 }
 
+DIALOGUE_TURN_TRACE_STAGES = (
+    "queue", "context", "retrieval", "planning",
+    "generation", "validation", "send", "outcome",
+)
+DIALOGUE_TURN_TRACE_SAFE_FIELDS = frozenset({
+    "schema_version", "interaction_id", "route", "outcome", "failed_stage",
+    "stage_count", "replay_signature",
+    *(f"{stage}_status" for stage in DIALOGUE_TURN_TRACE_STAGES),
+    *(f"{stage}_duration_ms" for stage in DIALOGUE_TURN_TRACE_STAGES),
+})
+_DIALOGUE_TURN_TRACE_STATUSES = frozenset({
+    "not_reached", "ok", "skipped", "suppressed", "failed", "unknown",
+})
+DIALOGUE_TURN_TRACE_ENUMS = {
+    "route": frozenset({"direct", "proactive", "unknown"}),
+    "outcome": frozenset({
+        "replied", "failure_notice", "suppressed", "failed", "silent", "unknown",
+    }),
+    "failed_stage": frozenset({"none", "unknown", *DIALOGUE_TURN_TRACE_STAGES}),
+    **{
+        f"{stage}_status": _DIALOGUE_TURN_TRACE_STATUSES
+        for stage in DIALOGUE_TURN_TRACE_STAGES
+    },
+}
+
 _IDENTIFIER_KEY_ALIASES = frozenset({
     "gid", "group", "groups", "groupno", "groupnumber", "groupid",
     "groupidentifier", "groupids", "groupidentifiers", "qqgroup", "qqgroups",
@@ -311,10 +337,11 @@ _IDENTIFIER_KEY_ALIASES = frozenset({
     "processnumber", "grouphandle", "groupkey", "groupuuid", "groupguid",
     "processhandle", "threadhandle", "workerid", "workeridentifier",
 })
-_EXPLICIT_SAFE_HASH_FIELDS = frozenset({"interaction_id", "user_hash"})
+_EXPLICIT_SAFE_HASH_FIELDS = frozenset({"interaction_id", "user_hash", "replay_signature"})
 _SAFE_HASH_PATTERNS = {
     "interaction_id": re.compile(r"[0-9a-f]{20}\Z"),
     "user_hash": re.compile(r"[0-9a-f]{16}\Z"),
+    "replay_signature": re.compile(r"[0-9a-f]{64}\Z"),
 }
 _FIELD_TOKEN_RE = re.compile(r"[A-Z]+(?=[A-Z][a-z]|\d|$)|[A-Z]?[a-z]+|\d+")
 _IDENTITY_ROOT_TOKENS = frozenset({
@@ -360,6 +387,15 @@ def _bounded_ocr_scheduler_numeric(key: str, value: Any) -> int:
     return max(0, min(upper, parsed))
 
 
+def _bounded_dialogue_trace_numeric(value: Any, *, upper: int) -> int:
+    if type(value) not in {int, float}:
+        return 0
+    numeric = float(value)
+    if not math.isfinite(numeric):
+        return 0
+    return max(0, min(upper, int(numeric)))
+
+
 def enabled_from_env(value: str) -> bool:
     return str(value or "").strip().lower() in {"1", "true", "yes", "on"}
 
@@ -378,6 +414,11 @@ def safe_hash(value: Any, *, salt: str, length: int = 16) -> str:
 def safe_interaction_hash(parts: list[Any] | tuple[Any, ...], *, salt: str) -> str:
     raw = "\0".join(str(part) for part in parts if part not in (None, ""))
     return safe_hash(raw or "unknown", salt=salt, length=20)
+
+
+def validated_interaction_hash(value: Any) -> str | None:
+    """Return only an interaction hash accepted by the canonical sanitizer owner."""
+    return _validated_safe_hash("interaction_id", value)
 
 
 def normalize_label(value: Any, *, default: str = "unknown", max_len: int = 48) -> str:
@@ -596,6 +637,7 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "ocr_background_semantic_skip_shadow": OCR_SEMANTIC_SKIP_SHADOW_SAFE_FIELDS,
         "ocr_background_confidence_shadow": OCR_BACKGROUND_CONFIDENCE_SHADOW_SAFE_FIELDS,
         "ocr_direct_local_inclusion_shadow": OCR_DIRECT_LOCAL_INCLUSION_SHADOW_SAFE_FIELDS,
+        "dialogue_turn_trace": DIALOGUE_TURN_TRACE_SAFE_FIELDS,
     }
     enum_allowlists = {
         "web_search_reply_quality": SEARCH_REPLY_QUALITY_ENUMS,
@@ -616,6 +658,7 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "ocr_background_semantic_skip_shadow": OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENUMS,
         "ocr_background_confidence_shadow": OCR_BACKGROUND_CONFIDENCE_SHADOW_ENUMS,
         "ocr_direct_local_inclusion_shadow": OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENUMS,
+        "dialogue_turn_trace": DIALOGUE_TURN_TRACE_ENUMS,
     }
     for key, value in list(fields.items())[:80]:
         if type(key) is not str:
@@ -623,7 +666,11 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         clean_key = str(key or "")[:80]
         if stat in stat_allowlists and clean_key not in stat_allowlists[stat]:
             continue
-        if _field_is_unsafe(clean_key):
+        exact_trace_field = (
+            stat == "dialogue_turn_trace"
+            and clean_key in DIALOGUE_TURN_TRACE_SAFE_FIELDS
+        )
+        if _field_is_unsafe(clean_key) and not exact_trace_field:
             continue
         if clean_key in _EXPLICIT_SAFE_HASH_FIELDS:
             hashed = _validated_safe_hash(clean_key, value)
@@ -632,7 +679,14 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
             continue
         if stat in enum_allowlists:
             if clean_key in enum_allowlists[stat]:
-                normalized = str(value or "unknown").strip().casefold()
+                if stat == "dialogue_turn_trace":
+                    normalized = (
+                        value.strip().casefold()
+                        if type(value) is str and len(value) <= 80
+                        else "unknown"
+                    )
+                else:
+                    normalized = str(value or "unknown").strip().casefold()
                 safe[clean_key] = (
                     normalized
                     if normalized in enum_allowlists[stat][clean_key]
@@ -716,6 +770,22 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
                 continue
             if clean_key in {"control_captured", "projected_captured"}:
                 safe[clean_key] = value if type(value) is bool else False
+                continue
+        if stat == "dialogue_turn_trace":
+            if clean_key == "schema_version":
+                safe[clean_key] = 1
+                continue
+            if clean_key == "stage_count":
+                safe[clean_key] = _bounded_dialogue_trace_numeric(
+                    value,
+                    upper=len(DIALOGUE_TURN_TRACE_STAGES),
+                )
+                continue
+            if clean_key.endswith("_duration_ms"):
+                safe[clean_key] = _bounded_dialogue_trace_numeric(
+                    value,
+                    upper=3_600_000,
+                )
                 continue
         if stat == "web_search_reply_quality":
             if clean_key in SEARCH_REPLY_QUALITY_BOOLEANS:

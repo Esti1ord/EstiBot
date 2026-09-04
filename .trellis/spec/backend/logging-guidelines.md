@@ -1014,6 +1014,161 @@ emit_perf_stat(
 
 ---
 
+## Scenario: Content-safe dialogue turn attribution trace
+
+### 1. Scope / Trigger
+
+- Trigger: Adding or changing the typed direct/proactive turn-stage trace, its
+  runtime integration, deterministic replay signature, or the
+  `dialogue_turn_trace` runtime-stat sanitizer.
+- Why: Later dialogue refactors need stage-level attribution without retaining
+  message content or changing production behavior. A per-stage log stream, loose
+  dictionaries, or permissive coercion would create privacy, cardinality and
+  exception-semantics risks.
+
+### 2. Signatures
+
+```python
+dialogue_turn_trace.TurnStageObservation.normalized(
+    stage: object,
+    status: object,
+    duration_ms: object = 0,
+) -> TurnStageObservation
+
+dialogue_turn_trace.finalize_turn_trace(
+    *,
+    interaction_id: object,
+    validate_interaction_id: Callable[[object], str | None],
+    route: object,
+    observations: Iterable[TurnStageObservation],
+    outcome: object,
+) -> FinalizedTurnTrace
+
+dialogue_turn_trace.observe_finalized_trace(
+    trace: FinalizedTurnTrace,
+    observer: Callable[[Mapping[str, object]], object],
+) -> bool
+
+runtime_stats.validated_interaction_hash(value: Any) -> str | None
+
+emit_dialogue_turn_trace(
+    *,
+    interaction_id: object,
+    route: object,
+    perf: dict[str, Any],
+    outcome: object,
+    outcome_status: object,
+) -> bool
+```
+
+### 3. Contracts
+
+- `dialogue_turn_trace.py` is the sole typed/canonical trace owner;
+  `runtime_stats.py` remains the sole interaction-hash validation and persistent
+  sanitizer owner; `runtime.py` only maps existing lifecycle state and timings.
+- Schema version 1 has the fixed order `queue`, `context`, `retrieval`, `planning`,
+  `generation`, `validation`, `send`, `outcome`. Missing stages canonicalize to
+  `not_reached` with zero duration.
+- Persist exactly one flat `dialogue_turn_trace` record per completed direct or
+  proactive turn. An escaping retrieval/generation/send owner exception may emit
+  one failed record immediately before the same exception object is re-raised;
+  the ordinary result recorder must not run afterwards.
+- Safe persistent fields are exactly `schema_version`, `interaction_id`, `route`,
+  `outcome`, `failed_stage`, `stage_count`, `replay_signature`, plus one fixed
+  `<stage>_status` and `<stage>_duration_ms` pair for each stage. No arbitrary
+  field is accepted.
+- `interaction_id` is an exact built-in string matching the existing lowercase
+  20-hex contract. `replay_signature` is an exact built-in lowercase 64-hex SHA-256
+  of the canonical content-free trace. Do not create a second hash validator.
+- Routes are `direct|proactive|unknown`; statuses are
+  `not_reached|ok|skipped|suppressed|failed|unknown`; outcomes are
+  `replied|failure_notice|suppressed|failed|silent|unknown`.
+- `failed_stage` is the first canonical stage whose status is `suppressed` or
+  `failed`; otherwise it is `none`. Stage count is bounded to `0..8`; every
+  duration is finite and bounded to `0..3_600_000` milliseconds.
+- Trace enum/numeric sanitization accepts exact built-in types only. It must not
+  call hostile subclass or arbitrary-object `str`, `bool` or `float` methods.
+  Unknown values normalize to fixed fallbacks or zero.
+- The trace contains no raw chat, prompt, OCR/search evidence, output, exception
+  text, group/user/message identity, model/provider identity, URL, path or
+  arbitrary label. Prometheus ignores this event in Phase 0; do not add
+  interaction-level labels.
+- Trace construction, validation, sanitization and observer failures are fail-open
+  and return/drop locally. They must not change queue policy, context, provider
+  calls, prompt bytes, generation count, visible reply, send call, return value or
+  existing owner-exception semantics.
+
+### 4. Validation & Error Matrix
+
+| Condition | Expected behavior |
+|---|---|
+| Interaction hash is absent, malformed, a string subclass, or validator raises | Finalization raises only `ValueError("invalid_trace")` with no chained private exception; runtime observer drops it |
+| Route/outcome/status is unknown, too long, subclassed, or hostile | Normalize to the fixed `unknown` enum without invoking user coercion |
+| Duration/count is boolean, string, nonfinite, hostile, negative or too large | Persist zero or the fixed upper bound according to the exact numeric contract |
+| Observation is duplicated, forged, wrong-type, or more than eight are supplied | Reject with fixed `invalid_trace`; do not persist a partial record |
+| Trace observer or runtime-stat sink raises | Return `False`; the production reply path continues unchanged |
+| Retrieval/generation/send owner raises on an explicitly traced escaping path | Emit at most one content-free failed trace, then re-raise the identical exception object |
+| Proactive search returns `ok` but required evidence is `insufficient` or `conflicting` | Mark retrieval `suppressed`; do not misattribute the skip to generation |
+
+### 5. Good/Base/Bad Cases
+
+- Good: A successful direct reply emits one ordered trace with retrieval `skipped`,
+  generation/validation/send `ok`, outcome `replied`, and no content-bearing field.
+- Good: A proactive send exception emits one failed trace whose first failed stage
+  is `send`, then preserves the original exception and traceback semantics.
+- Base: Runtime stats are disabled or trace validation fails; no trace persists,
+  while the existing direct/proactive result, calls and outbound text remain equal.
+- Bad: Emit one JSONL record per stage, include reason/exception/prompt/reply/IDs,
+  accept arbitrary scalar coercion, mint another interaction hash, swallow an
+  owner exception, or feed trace results back into routing.
+
+### 6. Tests Required
+
+- `tests/test_dialogue_turn_trace.py` must cover immutable canonical contracts,
+  deterministic replay, repr/content privacy, duration bounds, exact hash and enum
+  types, hostile validator/scalar behavior, exact sanitizer fields, fail-open
+  observer behavior, and unchanged direct/proactive success calls and output.
+- `tests/test_dialogue_turn_trace_bounds.py` must prove an unbounded observation
+  iterable is stopped and rejected after the fixed prefix.
+- `tests/test_dialogue_turn_trace_outcomes.py` must cover generation silence/failure,
+  duplicate suppression, send failure, weak-evidence retrieval suppression, and
+  retrieval/generation/send exceptions with one trace plus identical re-raise.
+- Regression verification must include the existing runtime-stat, direct,
+  proactive and OCR suites, Python compilation and `git diff --check`.
+
+### 7. Wrong vs Correct
+
+#### Wrong
+
+```python
+for stage, details in mutable_stage_dict.items():
+    emit_perf_stat(
+        "dialogue_stage",
+        stage=stage,
+        group_id=group_id,
+        prompt=prompt,
+        error=str(details.get("exception")),
+    )
+```
+
+#### Correct
+
+```python
+trace = finalize_turn_trace(
+    interaction_id=interaction_id,
+    validate_interaction_id=runtime_stats.validated_interaction_hash,
+    route=TurnRoute.DIRECT,
+    observations=bounded_fixed_enum_observations,
+    outcome=TurnOutcome.REPLIED,
+)
+observe_finalized_trace(
+    trace,
+    lambda fields: emit_perf_stat("dialogue_turn_trace", **dict(fields)),
+)
+```
+
+---
+
 ## Scenario: Group-scoped reply isolation runtime state
 
 ### 1. Scope / Trigger
