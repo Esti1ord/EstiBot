@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 48
-- **Last Active**: 2026-07-25
+- **Total Sessions**: 49
+- **Last Active**: 2026-09-04
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~1615 | Active |
+| `journal-1.md` | ~1650 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 49 | 2026-09-04 | Dialogue turn attribution foundation | `3f964b4`, `caa41d6`, `4367bb9` | `main` |
 | 48 | 2026-07-25 | Fix primary model total timeout | `485ab43ef4218e38ef63c39eb85a8b637171f9f5`, `9d18ee4` | `main` |
 | 47 | 2026-07-23 | Remove synthetic test records from private chat archive | `b7f49971895dfe8a569213289af0423225c9507a`, `ee1aae7a0a187dbab7c96d455565d514d1a1a470` | `main` |
 | 46 | 2026-07-23 | Isolate pytest from live chat archive | `8fc8052ce0fc1943478dc95ccfb2fb4c8b72e96b`, `db9c9cf` | `main` |

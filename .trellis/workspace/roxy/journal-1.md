@@ -1613,3 +1613,38 @@ Added cancellable end-to-end model deadlines, set the direct default to 30 secon
 ### Next Steps
 
 - None - task complete
+
+
+## Session 49: Dialogue turn attribution foundation
+
+**Date**: 2026-09-04
+**Task**: Dialogue turn attribution foundation
+**Branch**: `main`
+
+### Summary
+
+Designed the staged structural dialogue refactor and completed Phase 0 with a typed content-safe direct/proactive turn trace, deterministic replay signature, fail-open runtime integration, focused and regression verification, specs, research evidence, and rollback commits. The full refactor remains active; Phase 1 is next.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `3f964b4` | (see git log) |
+| `caa41d6` | (see git log) |
+| `4367bb9` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
