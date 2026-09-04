@@ -1648,3 +1648,37 @@ Designed the staged structural dialogue refactor and completed Phase 0 with a ty
 ### Next Steps
 
 - None - task complete
+
+
+## Session 50: Complete Phase 1 typed dialogue seam
+
+**Date**: 2026-09-04
+**Task**: Complete Phase 1 typed dialogue seam
+**Branch**: `main`
+
+### Summary
+
+Added an immutable private NormalizedEvent/ConversationFrame/ApplicationContext seam at final direct/proactive processing entry, preserved legacy prompt/model/send behavior, verified 14 focused and 241 affected tests, matched the existing 19-failure full-suite baseline, updated executable specs and codegraph, and left Phase 2 as the next active structural-dialogue stage.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `6563798b6310b33c69d9583b123a2b7fa1efbde2` | (see git log) |
+| `8ae2206` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
