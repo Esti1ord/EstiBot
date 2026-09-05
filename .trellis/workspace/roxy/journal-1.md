@@ -1682,3 +1682,38 @@ Added an immutable private NormalizedEvent/ConversationFrame/ApplicationContext 
 ### Next Steps
 
 - None - task complete
+
+
+## Session 51: Complete group background fact architecture
+
+**Date**: 2026-09-05
+**Task**: Complete group background fact architecture
+**Branch**: `main`
+
+### Summary
+
+Implemented and deployed group-isolated automatic background fact learning, local confidence gating at 0.60, deterministic retrieval, prompt consumption, administration, observability, tests, and auditable rollout records for the three active groups.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `e76e3c9145b7442c43b0036e018fd6d3d4ebae76` | (see git log) |
+| `e6e9f8b4a5710a9ee6f29b6812f3264c9f46f243` | (see git log) |
+| `89db1ab` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

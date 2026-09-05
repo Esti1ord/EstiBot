@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 50
-- **Last Active**: 2026-09-04
+- **Total Sessions**: 51
+- **Last Active**: 2026-09-05
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~1684 | Active |
+| `journal-1.md` | ~1719 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 51 | 2026-09-05 | Complete group background fact architecture | `e76e3c9145b7442c43b0036e018fd6d3d4ebae76`, `e6e9f8b4a5710a9ee6f29b6812f3264c9f46f243`, `89db1ab` | `main` |
 | 50 | 2026-09-04 | Complete Phase 1 typed dialogue seam | `6563798b6310b33c69d9583b123a2b7fa1efbde2`, `8ae2206` | `main` |
 | 49 | 2026-09-04 | Dialogue turn attribution foundation | `3f964b4`, `caa41d6`, `4367bb9` | `main` |
 | 48 | 2026-07-25 | Fix primary model total timeout | `485ab43ef4218e38ef63c39eb85a8b637171f9f5`, `9d18ee4` | `main` |
