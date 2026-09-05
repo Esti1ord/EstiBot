@@ -35,7 +35,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, dialogue_planner_shadow, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, language_realization_shadow, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, ocr_background_confidence_shadow, ocr_direct_local_inclusion_gate, ocr_dispatch_shadow, onebot, outbound, participation_shadow, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
+from qq_hermes_bridge import admin_memory, admin_view, app_helpers, background_facts_adapters, background_facts_contracts, background_facts_extractor, background_facts_repository, background_facts_runtime, background_facts_service, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, dialogue_planner_shadow, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, language_realization_shadow, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, ocr_background_confidence_shadow, ocr_direct_local_inclusion_gate, ocr_dispatch_shadow, onebot, outbound, participation_shadow, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
 from qq_hermes_bridge import dialogue_frame, dialogue_turn_trace
 from qq_hermes_bridge.search import contracts as search_v2_contracts
 from qq_hermes_bridge.search import runtime as search_v2_runtime
@@ -75,11 +75,16 @@ def load_group_ids() -> set[int]:
             line = raw_line.split("#", 1)[0].strip()
             if line:
                 ids.add(int(line))
-    ids.add(TARGET_GROUP_ID)
+    if TARGET_GROUP_ID > 0:
+        ids.add(TARGET_GROUP_ID)
     return ids
 
 
 ALLOWED_GROUP_IDS = load_group_ids()
+BACKGROUND_FACT_SETTINGS = background_facts_runtime.load_background_fact_settings(
+    {key: os.environ[key] for key in background_facts_runtime.ENV_KEYS if key in os.environ},
+    allowed_group_ids=ALLOWED_GROUP_IDS,
+)
 DEFAULT_GROUP_CONFIG_DIR = GROUP_CONFIG_DIR
 BASE_PERSONA_FILE = Path(os.getenv("BASE_PERSONA_FILE", str(BASE_DIR / "qq_hermes_bridge" / "base_persona.md")))
 DEFAULT_PERSONA_FILE = GROUP_CONFIG_DIR / str(TARGET_GROUP_ID) / "persona.md"
@@ -508,6 +513,9 @@ STYLE_LEARNING_CARD_CACHE_SECONDS = max(
 )
 _STYLE_LEARNING_SPEAKER_SECRET: bytes | None = None
 _STYLE_LEARNING_SPEAKER_SECRET_LOCK = threading.Lock()
+_BACKGROUND_FACT_SERVICE: background_facts_service.BackgroundFactService | None = None
+_BACKGROUND_FACT_COORDINATOR: background_facts_service.BackgroundFactCoordinator | None = None
+_BACKGROUND_FACT_LOCK = threading.RLock()
 _style_learning_tasks: set[asyncio.Task] = set()
 _style_learning_card_cache: dict[int, style_learning.StyleCard] = {}
 _style_learning_card_cached_at: dict[int, float] = {}
@@ -2793,6 +2801,178 @@ def feedback_opaque_key(group_id: object, namespace: str, value: object = "") ->
     return hmac.new(secret, payload, hashlib.sha256).hexdigest()[:32]
 
 
+def _background_fact_observer(fields: dict[str, object]) -> None:
+    try:
+        emit_perf_stat("background_fact_learning", **fields)
+    except Exception:
+        return
+
+
+def background_fact_service_runtime() -> background_facts_service.BackgroundFactService:
+    """Create the fact service lazily so disabled test/runtime imports stay side-effect free."""
+    global _BACKGROUND_FACT_SERVICE
+    if _BACKGROUND_FACT_SERVICE is not None:
+        return _BACKGROUND_FACT_SERVICE
+    with _BACKGROUND_FACT_LOCK:
+        if _BACKGROUND_FACT_SERVICE is not None:
+            return _BACKGROUND_FACT_SERVICE
+        secret = _style_learning_secret()
+        if len(secret) < 16:
+            raise RuntimeError("background fact key unavailable")
+        policy = background_facts_service.BackgroundFactPolicy(
+            max_candidate_chars=BACKGROUND_FACT_SETTINGS.max_candidate_chars,
+            max_pending_global=BACKGROUND_FACT_SETTINGS.max_pending_global,
+            max_pending_per_group=BACKGROUND_FACT_SETTINGS.max_pending_per_group,
+            extraction_timeout_seconds=BACKGROUND_FACT_SETTINGS.extraction_timeout_seconds,
+            batch_window_seconds=BACKGROUND_FACT_SETTINGS.batch_window_seconds,
+            retrieval_max_facts=BACKGROUND_FACT_SETTINGS.retrieval_max_facts,
+            retrieval_max_chars=BACKGROUND_FACT_SETTINGS.retrieval_max_chars,
+        )
+        extractor = background_facts_extractor.SemanticFactExtractor(
+            lambda prompt, group_id: generate_text_raw(
+                prompt,
+                group_id,
+                use_context=False,
+                purpose="background_fact_extraction",
+            )
+        )
+        _BACKGROUND_FACT_SERVICE = background_facts_service.BackgroundFactService(
+            GROUP_CONFIG_DIR,
+            extractor,
+            key_secret=secret,
+            policy=policy,
+        )
+        return _BACKGROUND_FACT_SERVICE
+
+
+def background_fact_coordinator_runtime() -> background_facts_service.BackgroundFactCoordinator:
+    global _BACKGROUND_FACT_COORDINATOR
+    if _BACKGROUND_FACT_COORDINATOR is not None:
+        return _BACKGROUND_FACT_COORDINATOR
+    with _BACKGROUND_FACT_LOCK:
+        if _BACKGROUND_FACT_COORDINATOR is None:
+            _BACKGROUND_FACT_COORDINATOR = background_facts_service.BackgroundFactCoordinator(
+                background_fact_service_runtime(),
+                enabled=BACKGROUND_FACT_SETTINGS.learning_enabled,
+                allowed_group_ids=BACKGROUND_FACT_SETTINGS.allowed_group_ids,
+                observer=_background_fact_observer,
+            )
+        return _BACKGROUND_FACT_COORDINATOR
+
+
+def schedule_background_fact_learning(event: object, text: object) -> str:
+    """Queue one accepted non-command group turn without affecting its route result."""
+    def finish(status: str) -> str:
+        emit_perf_stat("background_fact_candidate", status=status)
+        return status
+
+    if type(event) is not dict or type(text) is not str:
+        return finish("filtered")
+    group_id = required_group_id_from_event(event)
+    if not BACKGROUND_FACT_SETTINGS.learning_active(group_id):
+        return finish("disabled")
+    if is_context_command(text) or is_jrrp_command(text):
+        return finish("filtered")
+    if event.get("user_id") in {event.get("self_id"), BOT_QQ}:
+        return finish("filtered")
+    if background_facts_extractor.contains_authentication_secret(text):
+        return finish("filtered")
+    try:
+        service = background_fact_service_runtime()
+        candidate = service.candidate(
+            group_id=group_id,
+            turn_id=message_id_from_event(event) or runtime_interaction_id(event),
+            user_id=event.get("user_id"),
+            speaker_label=_sender_name(event),
+            text=text,
+            observed_at=(float(event["time"]) if type(event.get("time")) in {int, float} else time.time()),
+        )
+        status = background_fact_coordinator_runtime().schedule(candidate)
+    except Exception:
+        status = "error"
+    return finish(status)
+
+
+def background_fact_context_for_prompt(
+    event: object,
+    current_text: object,
+    *,
+    route: str,
+    frame: object = None,
+) -> str:
+    """Run local retrieval once; Shadow observes the same bundle the gated consumer uses."""
+    if type(event) is not dict or type(current_text) is not str:
+        return ""
+    group_id = required_group_id_from_event(event)
+    shadow = BACKGROUND_FACT_SETTINGS.retrieval_shadow_active(group_id)
+    consume = BACKGROUND_FACT_SETTINGS.prompt_active(group_id)
+    if not shadow and not consume:
+        return ""
+    started = runtime_now()
+    try:
+        service = background_fact_service_runtime()
+        if type(frame) is dialogue_frame.ConversationFrame:
+            if frame.current.group_id != group_id:
+                raise ValueError("background frame group mismatch")
+            query = background_facts_adapters.query_from_conversation_frame(
+                frame,
+                opaque_key=service.opaque_key,
+                max_facts=BACKGROUND_FACT_SETTINGS.retrieval_max_facts,
+                max_chars=BACKGROUND_FACT_SETTINGS.retrieval_max_chars,
+            )
+        else:
+            participant_keys: list[str] = []
+            user_id = event.get("user_id")
+            if user_id not in (None, ""):
+                participant_keys.append(service.opaque_key(group_id, "speaker", user_id))
+            message = event.get("message")
+            if type(message) is list:
+                for segment in message[:32]:
+                    if type(segment) is not dict or segment.get("type") != "at":
+                        continue
+                    data = segment.get("data")
+                    mentioned = data.get("qq") if type(data) is dict else None
+                    if mentioned not in (None, "", "all", BOT_QQ):
+                        key = service.opaque_key(group_id, "speaker", mentioned)
+                        if key:
+                            participant_keys.append(key)
+            query = background_facts_contracts.BackgroundQuery(
+                group_id=group_id,
+                text=current_text[:1200],
+                participant_keys=tuple(dict.fromkeys(key for key in participant_keys if key)),
+                max_facts=BACKGROUND_FACT_SETTINGS.retrieval_max_facts,
+                max_chars=BACKGROUND_FACT_SETTINGS.retrieval_max_chars,
+            )
+        bundle = service.retrieve(query)
+        emit_perf_stat(
+            "background_fact_retrieval",
+            route=route if route in {"direct", "proactive"} else "unknown",
+            status=bundle.status,
+            candidate_count=bundle.candidate_count,
+            selected_count=bundle.selected_count,
+            rendered_chars=bundle.rendered_chars,
+            consumed=consume,
+            duration_ms=runtime_elapsed_ms(started),
+        )
+        return (
+            background_facts_service.render_evidence_bundle(
+                bundle,
+                max_chars=BACKGROUND_FACT_SETTINGS.retrieval_max_chars,
+            )
+            if consume
+            else ""
+        )
+    except Exception:
+        emit_perf_stat(
+            "background_fact_retrieval",
+            route=route if route in {"direct", "proactive"} else "unknown",
+            status="error",
+            consumed=False,
+            duration_ms=runtime_elapsed_ms(started),
+        )
+        return ""
+
+
 def feedback_mode_for_group(group_id: object) -> style_learning.FeedbackMode:
     try:
         mode = STYLE_LEARNING_SERVICE.feedback_mode_for_group(group_id)
@@ -4011,6 +4191,12 @@ def build_prompt(
             else session_rhythm.resolve_session_style(session_rhythm.SessionRhythmState(), reply_decision.brief)
         )
     reply_brief = session_resolution.brief
+    background_context = background_fact_context_for_prompt(
+        event,
+        clipped,
+        route="direct",
+        frame=event.get("_conversation_frame"),
+    )
     prompt_kwargs = dict(
         group_id=group_id,
         date_context=current_date_context(),
@@ -4034,6 +4220,7 @@ def build_prompt(
         ),
         media_context=media_context,
         learning_context=self_learning_context_for_prompt(group_id),
+        background_context=background_context,
         external_search_context=external_search_context,
         direct_prompt_profile=DIRECT_PROMPT_PROFILE,
         total_budget_chars=DIRECT_PROMPT_TOTAL_BUDGET_CHARS,
@@ -4389,6 +4576,13 @@ def build_proactive_prompt(
             if reply_decision is not None and reply_decision.brief is not None
             else None
         )
+    proactive_text = message_to_text(event.get("message"), include_at=False)
+    background_context = background_fact_context_for_prompt(
+        event,
+        proactive_text,
+        route="proactive",
+        frame=event.get("_conversation_frame"),
+    )
     prompt_kwargs = dict(
         group_id=group_id,
         date_context=current_date_context(),
@@ -4397,6 +4591,7 @@ def build_proactive_prompt(
         persona=normal_chat_persona_bundle_for_prompt(group_id),
         reasons=reasons,
         external_search_context=external_search_context,
+        background_context=background_context,
         reply_brief=(
             session_resolution.brief
             if session_resolution is not None
@@ -9029,6 +9224,8 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
         )
         trace_current_stage = "planning"
         prompt_event = dict(event)
+        if type(conversation_frame) is dialogue_frame.ConversationFrame:
+            prompt_event["_conversation_frame"] = conversation_frame
         prompt_event["_conversation_fact_mode"] = search_fact_mode_for_result(search_result)
         prompt = build_prompt(
             prompt_event,
@@ -9571,6 +9768,8 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
     )
     generation_start = runtime_now()
     generation_event = dict(event)
+    if type(conversation_frame) is dialogue_frame.ConversationFrame:
+        generation_event["_conversation_frame"] = conversation_frame
     generation_event["_conversation_fact_mode"] = search_fact_mode_for_result(search_result)
     try:
         reply = await asyncio.to_thread(
@@ -9907,6 +10106,10 @@ async def app_lifespan(app: FastAPI):
         await warm_local_ocr_runtime()
         yield
     finally:
+        if _BACKGROUND_FACT_COORDINATOR is not None:
+            await _BACKGROUND_FACT_COORDINATOR.shutdown(
+                timeout_seconds=BACKGROUND_FACT_SETTINGS.shutdown_timeout_seconds,
+            )
         await wait_ocr_semantic_tasks()
         await wait_feedback_learning_tasks()
         await wait_style_learning_tasks()
@@ -9937,6 +10140,7 @@ async def content_safe_admin_body_guard(req: Request, call_next):
     path = str(getattr(getattr(req, "url", None), "path", "") or "")
     guarded = (
         path.startswith("/admin/style-learning/")
+        or path.startswith("/admin/background-facts")
         or path == "/admin/persona"
         or path.startswith("/admin/persona/")
         or path == "/admin/groups"
@@ -10344,6 +10548,7 @@ def _admin_group_state(group_id: int, now: float) -> dict[str, Any]:
         "model_override": group_id in PRIMARY_MODEL_BY_GROUP,
         "provider_override": group_id in PRIMARY_MODEL_PROVIDER_BY_GROUP,
         "context": _admin_context_stats_for_group(group_id),
+        "background_facts": _admin_background_fact_summary_for_group(group_id),
         "queues": {
             "direct": direct_queue_size,
             "proactive": proactive_queue_size,
@@ -10379,6 +10584,42 @@ def _admin_memory_summary_for_group(group_id: int) -> dict[str, Any]:
             "content_hidden": True,
             "error": type(exc).__name__,
         }
+
+
+def _admin_background_fact_summary_for_group(group_id: int) -> dict[str, Any]:
+    diagnostics = background_facts_repository.BackgroundFactRepository(
+        GROUP_CONFIG_DIR / str(group_id)
+    ).diagnostics()
+    coordinator = (
+        _BACKGROUND_FACT_COORDINATOR.health()
+        if _BACKGROUND_FACT_COORDINATOR is not None
+        else {
+            "enabled": BACKGROUND_FACT_SETTINGS.learning_enabled,
+            "allowlist_count": len(BACKGROUND_FACT_SETTINGS.allowed_group_ids),
+            "pending_count": 0,
+            "active_group_count": 0,
+            "counters": {},
+        }
+    )
+    return {
+        **BACKGROUND_FACT_SETTINGS.safe_summary(),
+        "learning_active": BACKGROUND_FACT_SETTINGS.learning_active(group_id),
+        "retrieval_shadow_active": BACKGROUND_FACT_SETTINGS.retrieval_shadow_active(group_id),
+        "prompt_active": BACKGROUND_FACT_SETTINGS.prompt_active(group_id),
+        "store_status": diagnostics.status,
+        "schema_version": diagnostics.schema_version,
+        "fact_count": diagnostics.fact_count,
+        "observation_count": diagnostics.observation_count,
+        "eligible_count": diagnostics.eligible_count,
+        "contradicted_count": diagnostics.contradicted_count,
+        "disabled_count": diagnostics.disabled_count,
+        "deleted_count": diagnostics.deleted_count,
+        "tombstone_count": diagnostics.tombstone_count,
+        "queue": coordinator,
+        "content_hidden": True,
+        "identifiers_hidden": True,
+        "storage_path_hidden": True,
+    }
 
 
 def _admin_style_learning_summary_for_group(group_id: int) -> dict[str, Any]:
@@ -10825,6 +11066,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         "groups": group_states,
         "reply_errors": reply_errors,
         "memory_management": _admin_memory_summary_for_group(selected_group_id),
+        "background_facts": _admin_background_fact_summary_for_group(selected_group_id),
         "style_learning": _admin_style_learning_summary_for_group(selected_group_id),
         "session_rhythm": _admin_session_rhythm_summary_for_group(selected_group_id),
         "participation_shadow": PARTICIPATION_SHADOW.summary(),
@@ -11062,17 +11304,179 @@ class AdminPreviewRequest(_StrictAdminModel):
     rollout_stage: int = Field(default=0, ge=0, le=4)
 
 
+class AdminBackgroundFactActionRequest(_StrictAdminModel):
+    group_id: int
+    fact_key: str = Field(pattern=r"^[0-9a-f]{64}$", min_length=64, max_length=64)
+    action: Literal["enable", "disable", "delete"]
+
+
+class AdminBackgroundSubjectDeleteRequest(_StrictAdminModel):
+    group_id: int
+    subject_key: str = Field(pattern=r"^[0-9a-f]{40}$", min_length=40, max_length=40)
+
+
+class AdminBackgroundGroupRequest(_StrictAdminModel):
+    group_id: int
+
+
 for _phase9_model in (
     AdminModeRequest, AdminFeatureRequest, AdminUserPreferenceRequest,
     AdminLearnedResetRequest, AdminExportFeatureModel, AdminExportUserModel,
     AdminRestoreRequest, AdminPersonaReplaceRequest, AdminPersonaResetRequest,
-    AdminPreviewRequest,
+    AdminPreviewRequest, AdminBackgroundFactActionRequest,
+    AdminBackgroundSubjectDeleteRequest, AdminBackgroundGroupRequest,
 ):
     _phase9_model.model_rebuild(_types_namespace=globals())
 
 
 def _admin_memory_group_id(group_id: int | None) -> int:
     return admin_memory.group_id_or_default(group_id, target_group_id=TARGET_GROUP_ID)
+
+
+def _background_fact_admin_repository(group_id: int) -> background_facts_repository.BackgroundFactRepository:
+    _phase9_group_id(group_id)
+    if _BACKGROUND_FACT_SERVICE is not None:
+        return _BACKGROUND_FACT_SERVICE.repository_for_group(group_id)
+    return background_facts_repository.BackgroundFactRepository(GROUP_CONFIG_DIR / str(group_id))
+
+
+@app.get("/admin/background-facts")
+async def admin_background_facts_list(
+    req: Request,
+    group_id: int,
+    lifecycle: str | None = None,
+    limit: int = 100,
+) -> dict[str, Any]:
+    require_admin_access(req)
+    repository = _background_fact_admin_repository(group_id)
+    if not repository.database_path.is_file():
+        return {"ok": True, "facts": [], "summary": _admin_background_fact_summary_for_group(group_id)}
+    selected_lifecycle = None
+    if lifecycle is not None:
+        try:
+            selected_lifecycle = background_facts_contracts.FactLifecycle(lifecycle)
+        except ValueError:
+            raise HTTPException(status_code=422, detail="invalid_admin_request") from None
+    try:
+        facts = await asyncio.wait_for(
+            asyncio.to_thread(repository.list_private, lifecycle=selected_lifecycle, limit=limit),
+            timeout=ADMIN_OPERATION_TIMEOUT_SECONDS,
+        )
+    except Exception:
+        raise HTTPException(status_code=503, detail="background_fact_operation_failed") from None
+    return {"ok": True, "facts": facts, "summary": _admin_background_fact_summary_for_group(group_id)}
+
+
+@app.post("/admin/background-facts/action")
+async def admin_background_fact_action(
+    req: Request,
+    payload: AdminBackgroundFactActionRequest,
+) -> dict[str, Any]:
+    require_admin_access(req)
+    repository = _background_fact_admin_repository(payload.group_id)
+    try:
+        if payload.action == "delete":
+            status = await asyncio.wait_for(
+                asyncio.to_thread(repository.delete_fact, payload.fact_key),
+                timeout=ADMIN_OPERATION_TIMEOUT_SECONDS,
+            )
+        else:
+            status = await asyncio.wait_for(
+                asyncio.to_thread(repository.set_enabled, payload.fact_key, payload.action == "enable"),
+                timeout=ADMIN_OPERATION_TIMEOUT_SECONDS,
+            )
+    except Exception:
+        raise HTTPException(status_code=503, detail="background_fact_operation_failed") from None
+    return {"ok": status in {"enabled", "disabled", "deleted"}, "status": status, "content_hidden": True}
+
+
+@app.post("/admin/background-facts/delete-subject")
+async def admin_background_subject_delete(
+    req: Request,
+    payload: AdminBackgroundSubjectDeleteRequest,
+) -> dict[str, Any]:
+    require_admin_access(req)
+    repository = _background_fact_admin_repository(payload.group_id)
+    try:
+        count = await asyncio.wait_for(
+            asyncio.to_thread(repository.delete_subject, payload.subject_key),
+            timeout=ADMIN_OPERATION_TIMEOUT_SECONDS,
+        )
+    except Exception:
+        raise HTTPException(status_code=503, detail="background_fact_operation_failed") from None
+    return {"ok": True, "deleted_count": count, "content_hidden": True}
+
+
+@app.post("/admin/background-facts/rebuild-index")
+async def admin_background_rebuild_index(
+    req: Request,
+    payload: AdminBackgroundGroupRequest,
+) -> dict[str, Any]:
+    require_admin_access(req)
+    repository = _background_fact_admin_repository(payload.group_id)
+    try:
+        count = await asyncio.wait_for(
+            asyncio.to_thread(repository.rebuild_index),
+            timeout=ADMIN_OPERATION_TIMEOUT_SECONDS,
+        )
+    except Exception:
+        raise HTTPException(status_code=503, detail="background_fact_operation_failed") from None
+    return {"ok": True, "indexed_count": count, "content_hidden": True}
+
+
+@app.get("/admin/background-facts/export")
+async def admin_background_facts_export(req: Request, group_id: int) -> dict[str, Any]:
+    require_admin_access(req)
+    repository = _background_fact_admin_repository(group_id)
+    if not repository.database_path.is_file():
+        raise HTTPException(status_code=404, detail="background_fact_store_missing")
+    try:
+        content = await asyncio.wait_for(
+            asyncio.to_thread(repository.export_private),
+            timeout=ADMIN_OPERATION_TIMEOUT_SECONDS,
+        )
+    except Exception:
+        raise HTTPException(status_code=503, detail="background_fact_operation_failed") from None
+    return {"ok": True, "private": True, "data": content}
+
+
+@app.post("/admin/background-facts/backup")
+async def admin_background_facts_backup(
+    req: Request,
+    payload: AdminBackgroundGroupRequest,
+) -> dict[str, Any]:
+    require_admin_access(req)
+    repository = _background_fact_admin_repository(payload.group_id)
+    try:
+        await asyncio.wait_for(
+            asyncio.to_thread(
+                repository.backup_to,
+                GROUP_CONFIG_DIR / str(payload.group_id) / "background_facts.backup.sqlite3",
+            ),
+            timeout=ADMIN_OPERATION_TIMEOUT_SECONDS,
+        )
+    except ValueError:
+        raise HTTPException(status_code=409, detail="background_fact_backup_exists") from None
+    except Exception:
+        raise HTTPException(status_code=503, detail="background_fact_operation_failed") from None
+    return {"ok": True, "content_hidden": True, "path_hidden": True}
+
+
+@app.post("/admin/background-facts/reset")
+async def admin_background_facts_reset(
+    req: Request,
+    payload: AdminBackgroundGroupRequest,
+) -> dict[str, Any]:
+    require_admin_access(req)
+    repository = _background_fact_admin_repository(payload.group_id)
+    try:
+        status = await asyncio.wait_for(
+            asyncio.to_thread(repository.reset),
+            timeout=ADMIN_OPERATION_TIMEOUT_SECONDS,
+        )
+    except Exception:
+        raise HTTPException(status_code=503, detail="background_fact_operation_failed") from None
+    return {"ok": status in {"reset", "missing"}, "status": status, "content_hidden": True}
 
 
 def _raise_admin_memory_error(exc: Exception) -> None:
@@ -11970,7 +12374,7 @@ async def onebot_event(req: Request) -> dict[str, Any]:
         runtime_route_decision("ignored", interaction_id=interaction_id, group_id=None, user_hash=runtime_user_hash(event.get("user_id")), reason="missing_group_id", duration_ms=runtime_elapsed_ms(request_start))
         maybe_log_runtime_summary()
         return {"ok": True, "ignored": "missing_group_id"}
-    archive_inbound_event(event)
+    archive_status = archive_inbound_event(event)
     content_analysis_log(
         "inbound_message",
         group_id,
@@ -11988,6 +12392,12 @@ async def onebot_event(req: Request) -> dict[str, Any]:
         result = await execute_command_action(group_id, event, command_action)
         maybe_log_runtime_summary()
         return result
+
+    if archive_status not in {"error", "invalid"}:
+        schedule_background_fact_learning(
+            event,
+            message_to_text(event.get("message"), include_at=False),
+        )
 
     direct_trigger = should_trigger_direct_reply(event)
     schedule_feedback_for_inbound_event(

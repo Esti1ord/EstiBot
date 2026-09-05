@@ -133,6 +133,26 @@ def test_build_direct_prompt_request_sections_and_metadata():
     assert request.output_contract == "只输出要发到群里的正文。"
 
 
+def test_background_fact_section_exists_only_when_nonempty_and_is_untrusted_everywhere():
+    kwargs = dict(DIRECT_PROMPT_KWARGS)
+    kwargs["background_context"] = "达到门槛的相关背景事实"
+    request = prompt_service.build_direct_prompt_request(**kwargs)
+    background = next(section for section in request.sections if section.key == "background_facts")
+    assert (background.source, background.priority) == ("background_facts", "medium")
+
+    legacy = prompt_service.build_rendered_chat_prompt(**kwargs)
+    envelope = prompt_service.build_rendered_chat_envelope(**kwargs)
+    social = prompt_service.build_rendered_chat_social_v2(**kwargs)
+    assert "达到门槛的相关背景事实" in legacy.text
+    assert "达到门槛的相关背景事实" in envelope.compatibility_text
+    assert "达到门槛的相关背景事实" in social.compatibility_text
+    assert next(part for part in envelope.diagnostics if part.key == "background_facts").trust == "untrusted"
+    assert next(part for part in social.diagnostics if part.key == "background_facts").trust == "untrusted"
+
+    empty = prompt_service.build_direct_prompt_request(**DIRECT_PROMPT_KWARGS)
+    assert "background_facts" not in {section.key for section in empty.sections}
+
+
 def test_build_direct_prompt_renders_existing_direct_guidance():
     prompt = prompt_service.build_rendered_chat_prompt(**DIRECT_PROMPT_KWARGS).text
 
@@ -233,6 +253,18 @@ def test_build_proactive_prompt_request_sections_and_metadata():
     assert metadata["proactive_examples"] == ("runtime_policy", "low")
     assert metadata["persona"] == ("persona", "medium")
     assert request.output_contract == "只输出要发到群里的内容；如果不发言，只输出 <SILENT> 这个标记。"
+
+
+def test_proactive_background_fact_section_is_gated_and_bounded():
+    kwargs = dict(PROACTIVE_PROMPT_KWARGS)
+    kwargs["background_context"] = "相关背景" * 500
+    request = prompt_service.build_proactive_prompt_request(**kwargs)
+    assert "background_facts" in {section.key for section in request.sections}
+    rendered = prompt_service.build_rendered_proactive_prompt(**kwargs)
+    background = rendered_section_by_key(rendered, "background_facts")
+    assert background.budget_chars == 700
+    assert background.rendered_char_count <= 700
+    assert background.truncated is True
 
 
 def test_proactive_prompt_includes_external_metric_evidence_gate_and_silence_preference():
@@ -467,6 +499,25 @@ def test_direct_total_budget_can_reduce_optional_sections_to_zero():
     assert rendered.total_truncated is True
     assert rendered.char_count <= 2700
     assert rendered_section_by_key(rendered, "current_message").budget_chars is None
+    assert rendered_section_by_key(rendered, "current_message").rendered_char_count > 0
+
+
+def test_direct_total_budget_can_omit_background_section_scaffolding():
+    kwargs = dict(DIRECT_PROMPT_KWARGS)
+    kwargs.update({
+        "background_context": "背景" * 1000,
+        "context_summaries": "摘" * 1000,
+        "recent_context": "注意：最近上下文有时间权重\n" + "近" * 3000,
+        "reply_context": "引用" * 900,
+        "persona": "人" * 1400,
+    })
+
+    rendered = prompt_service.build_rendered_chat_prompt(**kwargs, total_budget_chars=2700)
+
+    assert rendered.char_count <= 2700
+    assert rendered.total_truncated is True
+    assert rendered_section_by_key(rendered, "background_facts").rendered_char_count == 0
+    assert "## 与当前消息相关的群聊背景事实" not in rendered.text
     assert rendered_section_by_key(rendered, "current_message").rendered_char_count > 0
 
 

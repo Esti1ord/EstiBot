@@ -24,6 +24,7 @@ PromptSource = Literal[
     "external_search",
     "group_profile",
     "self_learning",
+    "background_facts",
     "persona",
     "internal_diagnostic",
 ]
@@ -120,6 +121,7 @@ DIRECT_SECTION_BUDGETS = {
     "mentioned_profiles": 600,
     "related_profiles": 400,
     "self_learning": 500,
+    "background_facts": 1000,
     "style_examples": 700,
     "persona": 1000,
 }
@@ -136,6 +138,7 @@ DIRECT_FAST_SECTION_BUDGETS = {
     "mentioned_profiles": 350,
     "related_profiles": 240,
     "self_learning": 350,
+    "background_facts": 600,
     "persona": 700,
 }
 
@@ -152,6 +155,7 @@ DIRECT_FAST_SECTION_KEYS = {
     "mentioned_profiles",
     "related_profiles",
     "self_learning",
+    "background_facts",
     "persona",
 }
 
@@ -196,6 +200,7 @@ PROACTIVE_SECTION_BUDGETS = {
     "trigger_reasons": 300,
     "proactive_examples": 650,
     "persona": 900,
+    "background_facts": 700,
 }
 
 PRIORITY_FALLBACK_BUDGETS = {
@@ -329,6 +334,7 @@ def _render_prompt_text_and_sections(
     *,
     profile: str,
     budget_overrides: dict[str, int | None] | None = None,
+    omitted_keys: frozenset[str] = frozenset(),
 ) -> tuple[str, tuple[RenderedSection, ...]]:
     diagnostics: list[RenderedSection] = []
     lines: list[str] = [
@@ -339,7 +345,29 @@ def _render_prompt_text_and_sections(
     ]
     for section in request.sections:
         clean_body = _clean_body(section.body)
+        if section.key in omitted_keys:
+            diagnostics.append(RenderedSection(
+                key=section.key,
+                source=section.source,
+                priority=section.priority,
+                original_char_count=len(clean_body),
+                rendered_char_count=0,
+                budget_chars=0,
+                truncated=True,
+            ))
+            continue
         budget = _budget_for_section(request.kind, section, profile=profile, budget_overrides=budget_overrides)
+        if budget == 0:
+            diagnostics.append(RenderedSection(
+                key=section.key,
+                source=section.source,
+                priority=section.priority,
+                original_char_count=len(clean_body),
+                rendered_char_count=0,
+                budget_chars=0,
+                truncated=True,
+            ))
+            continue
         rendered_body, truncated = _truncate_section_body(request.kind, section, clean_body, budget)
         diagnostics.append(RenderedSection(
             key=section.key,
@@ -420,6 +448,22 @@ def render_prompt(request: PromptRequest) -> RenderedPrompt:
         if overrides:
             text, sections = _render_prompt_text_and_sections(request, profile=profile, budget_overrides=overrides)
             total_truncated = True
+        if len(text) > total_budget:
+            omitted: set[str] = set()
+            for priority in ("low", "medium", "high"):
+                for section in reversed([item for item in sections if item.priority == priority]):
+                    omitted.add(section.key)
+                    text, sections = _render_prompt_text_and_sections(
+                        request,
+                        profile=profile,
+                        budget_overrides=overrides,
+                        omitted_keys=frozenset(omitted),
+                    )
+                    total_truncated = True
+                    if len(text) <= total_budget:
+                        break
+                if len(text) <= total_budget:
+                    break
 
     return RenderedPrompt(
         text=text,
@@ -441,6 +485,7 @@ _UNTRUSTED_PROMPT_SOURCES = {
     "external_search",
     "group_profile",
     "self_learning",
+    "background_facts",
     "internal_diagnostic",
 }
 _SAFE_ENVELOPE_SECTION_KEY_RE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")
@@ -477,6 +522,7 @@ def _validate_envelope_request(request: object) -> PromptRequest:
             "runtime_policy", "current_message", "recent_context", "quoted_context",
             "generated_summary", "media_recognition", "external_search", "group_profile",
             "self_learning", "persona", "internal_diagnostic",
+            "background_facts",
         }:
             raise ValueError("invalid prompt request section source")
         if section.priority not in {"critical", "high", "medium", "low"}:
@@ -501,6 +547,8 @@ def _validate_envelope_request(request: object) -> PromptRequest:
 
 def _envelope_layer_for_section(section: PromptSection) -> prompt_envelope.EnvelopeLayer:
     if section.key == "summary_context":
+        return "old_summary"
+    if section.key == "background_facts":
         return "old_summary"
     if section.key in {"sender_profile", "mentioned_profiles", "related_profiles"}:
         return "user_preference"
@@ -624,6 +672,7 @@ _ENVELOPE_PART_TITLES = {
     "mentioned_profiles": "被提及成员背景",
     "related_profiles": "可能相关的成员背景",
     "self_learning": "群聊表达偏好",
+    "background_facts": "相关群聊背景事实",
     "style_examples": "表达样例",
     "proactive_examples": "主动发言样例",
     "trigger_reasons": "候选触发信号",
@@ -721,6 +770,7 @@ _SOCIAL_PART_TITLES = {
     "sender_profile": "当前成员背景",
     "mentioned_profiles": "被提及成员背景",
     "related_profiles": "可能相关的成员背景",
+    "background_facts": "相关群聊背景事实",
     "external_search": "外部证据",
     "factual_policy": "事实边界",
     "persona": "管理员设定",
@@ -965,6 +1015,12 @@ def build_social_prompt_envelope(request: PromptRequest) -> prompt_envelope.Prom
                 key=key, layer="user_preference", trust="untrusted",
                 content=bounded(key),
             ))
+    background = sections.get("background_facts")
+    if background is not None and _social_nonempty(background.body):
+        parts.append(_social_part(
+            key="background_facts", layer="old_summary", trust="untrusted",
+            content=bounded("background_facts"),
+        ))
     if branch in {"searched", "uncertain"}:
         external = sections.get("external_search")
         if external is not None and _social_nonempty(external.body):
@@ -1210,6 +1266,7 @@ def build_direct_prompt_request(
     style_hint: str,
     media_context: str = "（当前消息没有图片识别结果）",
     learning_context: str = "（暂无群内用语/风格学习提示）",
+    background_context: str = "",
     external_search_context: str = "状态：本次问题无需联网搜索。不要声称搜索过。",
     direct_prompt_profile: str = "rich",
     total_budget_chars: int | None = None,
@@ -1338,6 +1395,18 @@ def build_direct_prompt_request(
             priority="low",
             instruction="低权重理解线索；当前消息、基础人设和 Esti 原始语气优先。不得主动复刻群友话术/梗，不要暴露学习数据。",
         ),
+        *(
+            [PromptSection(
+                key="background_facts",
+                title="与当前消息相关的群聊背景事实",
+                body=background_context,
+                source="background_facts",
+                priority="medium",
+                instruction="仅在直接相关时使用；当前消息、引用消息和最近上下文优先，冲突时忽略旧事实。",
+            )]
+            if str(background_context or "").strip()
+            else []
+        ),
         PromptSection(
             key="style_examples",
             title="回复风格样例与反例",
@@ -1394,6 +1463,7 @@ def build_rendered_chat_prompt(
     style_hint: str,
     media_context: str = "（当前消息没有图片识别结果）",
     learning_context: str = "（暂无群内用语/风格学习提示）",
+    background_context: str = "",
     external_search_context: str = "状态：本次问题无需联网搜索。不要声称搜索过。",
     direct_prompt_profile: str = "rich",
     total_budget_chars: int | None = None,
@@ -1422,6 +1492,7 @@ def build_rendered_chat_prompt(
         style_hint=style_hint,
         media_context=media_context,
         learning_context=learning_context,
+        background_context=background_context,
         external_search_context=external_search_context,
         direct_prompt_profile=direct_prompt_profile,
         total_budget_chars=total_budget_chars,
@@ -1474,6 +1545,7 @@ def build_proactive_prompt_request(
     persona: str,
     reasons: list[str],
     external_search_context: str = "状态：本次主动候选无需联网搜索。不要声称搜索过。",
+    background_context: str = "",
     reply_brief: conversation_state.ReplyBrief | None = None,
     reply_strategy: str = "legacy",
     group_style_card: str = "",
@@ -1513,6 +1585,18 @@ def build_proactive_prompt_request(
             source="recent_context",
             priority="critical",
             instruction="带权重衰减；逐条理解，不要合并不同发言人。",
+        ),
+        *(
+            [PromptSection(
+                key="background_facts",
+                title="与当前话题相关的群聊背景事实",
+                body=background_context,
+                source="background_facts",
+                priority="medium",
+                instruction="只作低权重背景；没有自然接话点时不能因为记得旧事实而主动发言。",
+            )]
+            if str(background_context or "").strip()
+            else []
         ),
         PromptSection(
             key="external_search",
@@ -1586,6 +1670,7 @@ def build_rendered_proactive_prompt(
     persona: str,
     reasons: list[str],
     external_search_context: str = "状态：本次主动候选无需联网搜索。不要声称搜索过。",
+    background_context: str = "",
     reply_brief: conversation_state.ReplyBrief | None = None,
     reply_strategy: str = "legacy",
     group_style_card: str = "",
@@ -1599,6 +1684,7 @@ def build_rendered_proactive_prompt(
         persona=persona,
         reasons=reasons,
         external_search_context=external_search_context,
+        background_context=background_context,
         reply_brief=reply_brief,
         reply_strategy=reply_strategy,
         group_style_card=group_style_card,

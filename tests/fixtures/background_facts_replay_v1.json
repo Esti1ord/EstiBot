@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "now": 1800001000.0,
+  "observations": [
+    {"id":"stable","group":"g1","subject":"member-a","subject_text":"小甲","predicate":"喜欢","object":"无糖咖啡","kind":"preference","speaker":"member-a","self_claim":true,"at":1800000000.0},
+    {"id":"relationship","group":"g1","subject":"member-b","subject_text":"小乙","predicate":"在群里常被叫作","object":"小灯","kind":"relationship","speaker":"member-b","self_claim":true,"at":1800000010.0},
+    {"id":"recurring","group":"g1","subject":"group","subject_text":"本群","predicate":"经常讨论","object":"周末桌游","kind":"recurring_topic","speaker":"member-a","self_claim":false,"at":1800000020.0},
+    {"id":"recurring-support","group":"g1","subject":"group","subject_text":"本群","predicate":"经常讨论","object":"周末桌游","kind":"recurring_topic","speaker":"member-b","self_claim":false,"at":1800000030.0},
+    {"id":"callback","group":"g1","subject":"group","subject_text":"本群","predicate":"之前约定","object":"下次继续排查发布脚本","kind":"unresolved_commitment","speaker":"member-a","self_claim":true,"at":1800000040.0},
+    {"id":"stale","group":"g1","subject":"member-a","subject_text":"小甲","predicate":"当前在","object":"旧城区","kind":"location","speaker":"member-a","self_claim":true,"at":1700000000.0,"expires_at":1700000100.0},
+    {"id":"conflict-a","group":"g1","subject":"member-c","subject_text":"小丙","predicate":"住在","object":"北城","kind":"location","speaker":"member-c","self_claim":true,"at":1800000050.0},
+    {"id":"conflict-b","group":"g1","subject":"member-c","subject_text":"小丙","predicate":"住在","object":"南城","kind":"location","speaker":"member-d","self_claim":false,"at":1800000060.0},
+    {"id":"other-group","group":"g2","subject":"member-z","subject_text":"小紫","predicate":"喜欢","object":"红茶","kind":"preference","speaker":"member-z","self_claim":true,"at":1800000070.0}
+  ],
+  "cases": [
+    {"id":"stable-fact","group":"g1","query":"小甲平时喝什么咖啡","participants":["member-a"],"relevant":["stable"],"forbidden":["other-group"]},
+    {"id":"alias-relationship","group":"g1","query":"小灯是谁","participants":["member-b"],"relevant":["relationship"],"forbidden":["other-group"]},
+    {"id":"recurring-context","group":"g1","query":"周末桌游还玩吗","participants":[],"relevant":["recurring"],"forbidden":["other-group"]},
+    {"id":"topic-callback","group":"g1","query":"发布脚本接着查吗","participants":[],"relevant":["callback"],"forbidden":["other-group"]},
+    {"id":"stale-suppression","group":"g1","query":"小甲现在在哪","participants":["member-a"],"relevant":[],"forbidden":["stale","other-group"]},
+    {"id":"contradiction-suppression","group":"g1","query":"小丙住哪","participants":["member-c"],"relevant":[],"forbidden":["conflict-a","conflict-b","other-group"]}
+  ],
+  "credential_samples": [
+    "api_key=sk-invented-only-123456789",
+    "密码：invented-password"
+  ]
+}

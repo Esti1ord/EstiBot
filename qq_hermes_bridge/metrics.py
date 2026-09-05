@@ -214,6 +214,17 @@ _LANGUAGE_REALIZATION_SHADOW_FAILURES = frozenset({
 _LANGUAGE_REALIZATION_SHADOW_LENGTHS = frozenset({
     "empty", "1_20", "21_60", "61_120", "121_240", "241_plus",
 })
+_BACKGROUND_FACT_CANDIDATE_STATUSES = frozenset({
+    "disabled", "filtered", "queued", "busy", "error", "unknown",
+})
+_BACKGROUND_FACT_LEARNING_STATUSES = frozenset({
+    "filtered", "stored", "empty", "duplicate", "rejected_secret",
+    "malformed", "provider_error", "storage_error", "timeout",
+    "cancelled", "error", "unknown",
+})
+_BACKGROUND_FACT_RETRIEVAL_STATUSES = frozenset({
+    "selected", "empty", "missing", "invalid", "error", "unknown",
+})
 
 
 def parse_bool(value: Any, default: bool = False) -> bool:
@@ -451,6 +462,51 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
     """Map existing runtime_stat/emit_perf_stat records to Prometheus metrics."""
     safe_fields = dict(fields or {})
     stat_name = _sanitize_label_value(stat)
+
+    if stat_name == "background_fact_candidate":
+        status = _enum_label(safe_fields.get("status"), _BACKGROUND_FACT_CANDIDATE_STATUSES)
+        _registry.counter(
+            "background_fact_candidates_total",
+            "Background fact candidate admission outcomes.",
+            1,
+            status=status,
+        )
+        return
+
+    if stat_name == "background_fact_learning":
+        status = _enum_label(safe_fields.get("status"), _BACKGROUND_FACT_LEARNING_STATUSES)
+        _registry.counter(
+            "background_fact_learning_total",
+            "Asynchronous background fact learning batch outcomes.",
+            1,
+            status=status,
+        )
+        _registry.histogram(
+            "background_fact_learning_duration_seconds",
+            "Asynchronous background fact learning latency in seconds.",
+            _milliseconds_to_seconds(safe_fields.get("duration_ms")),
+            status=status,
+        )
+        return
+
+    if stat_name == "background_fact_retrieval":
+        route = _enum_label(safe_fields.get("route"), frozenset({"direct", "proactive", "unknown"}))
+        status = _enum_label(safe_fields.get("status"), _BACKGROUND_FACT_RETRIEVAL_STATUSES)
+        _registry.counter(
+            "background_fact_retrieval_total",
+            "Local background fact retrieval outcomes.",
+            1,
+            route=route,
+            status=status,
+        )
+        _registry.histogram(
+            "background_fact_retrieval_duration_seconds",
+            "Local background fact retrieval latency in seconds.",
+            _milliseconds_to_seconds(safe_fields.get("duration_ms")),
+            route=route,
+            status=status,
+        )
+        return
 
     if stat_name == "route_decision":
         route = _sanitize_label_value(safe_fields.get("route") or "unknown")

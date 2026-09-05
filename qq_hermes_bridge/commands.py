@@ -52,6 +52,7 @@ def build_rendered_chat_prompt(
     style_hint: str,
     media_context: str = "（当前消息没有图片识别结果）",
     learning_context: str = "（暂无群内用语/风格学习提示）",
+    background_context: str = "",
     external_search_context: str = "状态：本次问题无需联网搜索。不要声称搜索过。",
     direct_prompt_profile: str = "rich",
     total_budget_chars: int | None = None,
@@ -77,6 +78,7 @@ def build_rendered_chat_prompt(
         style_hint=style_hint,
         media_context=media_context,
         learning_context=learning_context,
+        background_context=background_context,
         external_search_context=external_search_context,
         direct_prompt_profile=direct_prompt_profile,
         total_budget_chars=total_budget_chars,
@@ -94,6 +96,7 @@ def build_rendered_proactive_prompt(
     persona: str,
     reasons: list[str],
     external_search_context: str = "状态：本次主动候选无需联网搜索。不要声称搜索过。",
+    background_context: str = "",
     reply_brief: conversation_state.ReplyBrief | None = None,
     reply_strategy: str = "legacy",
 ) -> prompt_service.RenderedPrompt:
@@ -105,6 +108,7 @@ def build_rendered_proactive_prompt(
         persona=persona,
         reasons=reasons,
         external_search_context=external_search_context,
+        background_context=background_context,
         reply_brief=reply_brief,
         reply_strategy=reply_strategy,
     )

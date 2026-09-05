@@ -56,6 +56,13 @@ def test_admin_html_endpoint_renders_local_page():
     assert "/admin/memory/delete" in route_paths
     assert "/admin/memory/strengthen" in route_paths
     assert "/admin/feedback" in route_paths
+    assert "/admin/background-facts" in route_paths
+    assert "/admin/background-facts/action" in route_paths
+    assert "/admin/background-facts/delete-subject" in route_paths
+    assert "/admin/background-facts/rebuild-index" in route_paths
+    assert "/admin/background-facts/export" in route_paths
+    assert "/admin/background-facts/backup" in route_paths
+    assert "/admin/background-facts/reset" in route_paths
     assert response.media_type == "text/html"
     assert "QQ 机器人运行监视" in body
     assert "回复结果" in body
@@ -147,6 +154,150 @@ def test_admin_group_registration_persists_activates_and_preserves_existing_file
     assert (partial / "knowledge.md").is_file()
     state = bridge.build_admin_state(new_group)
     assert any(item["group_id"] == new_group and item["allowed"] for item in state["groups"])
+
+
+def test_load_group_ids_allows_explicitly_disabled_target(tmp_path, monkeypatch):
+    bridge = load_bridge_module()
+    monkeypatch.setenv("GROUP_IDS", "")
+    monkeypatch.delenv("ALLOWED_GROUP_IDS", raising=False)
+    bridge.TARGET_GROUP_ID = 0
+    bridge.GROUP_LIST_FILE = tmp_path / "missing-groups.txt"
+
+    assert bridge.load_group_ids() == set()
+
+
+def test_background_fact_admin_routes_are_authenticated_and_cover_lifecycle(tmp_path):
+    bridge = load_bridge_module()
+    group_id = 123456789
+    bridge.GROUP_CONFIG_DIR = tmp_path / "groups"
+    bridge.ALLOWED_GROUP_IDS = {group_id}
+    bridge._BACKGROUND_FACT_SERVICE = None
+    bridge._BACKGROUND_FACT_COORDINATOR = None
+    remote = FakeRequest(host="203.0.113.10")
+
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(bridge.admin_background_facts_list(remote, group_id))
+    assert exc.value.status_code == 403
+
+    missing = asyncio.run(bridge.admin_background_facts_list(FakeRequest(), group_id))
+    assert missing["ok"] is True
+    assert missing["facts"] == []
+    assert missing["summary"]["store_status"] == "missing"
+
+    repository = bridge.background_facts_repository.BackgroundFactRepository(
+        bridge.GROUP_CONFIG_DIR / str(group_id)
+    )
+    observation = bridge.background_facts_contracts.FactObservation(
+        observation_key="observation-one",
+        subject_key="subject-one",
+        subject_text="小甲",
+        predicate="喜欢",
+        object_text="无糖咖啡",
+        kind=bridge.background_facts_contracts.FactKind.PREFERENCE,
+        polarity=bridge.background_facts_contracts.ClaimPolarity.SUPPORTS,
+        speaker_key="subject-one",
+        source_turn_key="turn-one",
+        observed_at=1_800_000_000.0,
+        extractor_confidence=0.9,
+        certainty=bridge.background_facts_contracts.ExtractionCertainty.EXPLICIT,
+        self_claim=True,
+        correction=False,
+        extractor_version="test-v1",
+    )
+    stored = repository.store_observation(observation)
+    listed = asyncio.run(bridge.admin_background_facts_list(FakeRequest(), group_id))
+    assert listed["ok"] is True
+    assert len(listed["facts"]) == 1
+    assert listed["summary"]["eligible_count"] == 1
+
+    disabled = asyncio.run(bridge.admin_background_fact_action(
+        FakeRequest(), bridge.AdminBackgroundFactActionRequest(
+            group_id=group_id, fact_key=stored.fact_key, action="disable",
+        ),
+    ))
+    assert disabled == {"ok": True, "status": "disabled", "content_hidden": True}
+    enabled = asyncio.run(bridge.admin_background_fact_action(
+        FakeRequest(), bridge.AdminBackgroundFactActionRequest(
+            group_id=group_id, fact_key=stored.fact_key, action="enable",
+        ),
+    ))
+    assert enabled["status"] == "enabled"
+
+    rebuilt = asyncio.run(bridge.admin_background_rebuild_index(
+        FakeRequest(), bridge.AdminBackgroundGroupRequest(group_id=group_id),
+    ))
+    assert rebuilt["ok"] is True
+    assert rebuilt["indexed_count"] == 1
+    exported = asyncio.run(bridge.admin_background_facts_export(FakeRequest(), group_id))
+    assert exported["ok"] is True and exported["private"] is True
+    assert exported["data"]["schema_version"] == 1
+
+    backed_up = asyncio.run(bridge.admin_background_facts_backup(
+        FakeRequest(), bridge.AdminBackgroundGroupRequest(group_id=group_id),
+    ))
+    assert backed_up == {"ok": True, "content_hidden": True, "path_hidden": True}
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(bridge.admin_background_facts_backup(
+            FakeRequest(), bridge.AdminBackgroundGroupRequest(group_id=group_id),
+        ))
+    assert exc.value.status_code == 409
+
+    deleted_fact = asyncio.run(bridge.admin_background_fact_action(
+        FakeRequest(), bridge.AdminBackgroundFactActionRequest(
+            group_id=group_id, fact_key=stored.fact_key, action="delete",
+        ),
+    ))
+    assert deleted_fact == {"ok": True, "status": "deleted", "content_hidden": True}
+    assert (
+        repository.get_fact(stored.fact_key).lifecycle
+        is bridge.background_facts_contracts.FactLifecycle.DELETED
+    )
+
+    subject_observation = bridge.background_facts_contracts.FactObservation(
+        observation_key="observation-two",
+        subject_key="a" * 40,
+        subject_text="小乙",
+        predicate="负责",
+        object_text="发布流程",
+        kind=bridge.background_facts_contracts.FactKind.PERSON_ATTRIBUTE,
+        polarity=bridge.background_facts_contracts.ClaimPolarity.SUPPORTS,
+        speaker_key="a" * 40,
+        source_turn_key="turn-two",
+        observed_at=1_800_000_100.0,
+        extractor_confidence=0.9,
+        certainty=bridge.background_facts_contracts.ExtractionCertainty.EXPLICIT,
+        self_claim=True,
+        correction=False,
+        extractor_version="test-v1",
+    )
+    subject_fact = repository.store_observation(subject_observation)
+    deleted = asyncio.run(bridge.admin_background_subject_delete(
+        FakeRequest(), bridge.AdminBackgroundSubjectDeleteRequest(
+            group_id=group_id, subject_key="a" * 40,
+        ),
+    ))
+    assert deleted == {"ok": True, "deleted_count": 1, "content_hidden": True}
+    assert (
+        repository.get_fact(subject_fact.fact_key).lifecycle
+        is bridge.background_facts_contracts.FactLifecycle.DELETED
+    )
+    reset = asyncio.run(bridge.admin_background_facts_reset(
+        FakeRequest(), bridge.AdminBackgroundGroupRequest(group_id=group_id),
+    ))
+    assert reset["ok"] is True
+    assert reset["status"] == "reset"
+
+
+def test_background_fact_admin_models_are_strict():
+    bridge = load_bridge_module()
+    with pytest.raises(ValidationError):
+        bridge.AdminBackgroundGroupRequest(group_id="123")
+    with pytest.raises(ValidationError):
+        bridge.AdminBackgroundGroupRequest(group_id=123, extra=True)
+    with pytest.raises(ValidationError):
+        bridge.AdminBackgroundFactActionRequest(
+            group_id=123, fact_key="not-a-key", action="delete",
+        )
 
 
 def test_admin_group_registration_rejects_duplicate_remote_and_invalid_payload(tmp_path):

@@ -207,6 +207,7 @@ def test_direct_entry_builds_once_after_coalescing_without_changing_calls(monkey
     assert frame.current.message_id == "99"
     assert frame.prompt_user_text == expected_prompt
     assert frame.search_user_text == expected_search
+    assert calls["prompt"][0][0]["_conversation_frame"] is frame
     assert calls["search"] == [(123, expected_search)]
     assert calls["prompt"][0][1:] == (
         expected_prompt,

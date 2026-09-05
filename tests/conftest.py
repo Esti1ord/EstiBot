@@ -27,3 +27,10 @@ os.environ["CHAT_ARCHIVE_ENABLED"] = "false"
 # Paired OCR confidence research is explicitly enabled only in focused tests;
 # a deployed private flag must not alter ordinary synthetic runtime imports.
 os.environ["OCR_BACKGROUND_CONFIDENCE_SHADOW_ENABLED"] = "false"
+# Automatic background learning and retrieval are production-controlled. Keep
+# ordinary synthetic imports on the unchanged prompt/write path; focused tests
+# install explicit settings and tmp_path-backed repositories.
+os.environ["BACKGROUND_FACT_LEARNING_ENABLED"] = "false"
+os.environ["BACKGROUND_FACT_RETRIEVAL_SHADOW_ENABLED"] = "false"
+os.environ["BACKGROUND_FACT_PROMPT_ENABLED"] = "false"
+os.environ["BACKGROUND_FACT_ALLOWED_GROUP_IDS"] = ""

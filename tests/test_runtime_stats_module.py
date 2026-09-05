@@ -185,6 +185,43 @@ def test_sanitize_stat_fields_drops_unsafe_keys_and_keeps_safe_scalars():
     assert stat["segment_types"] == {"text": 1, "image": 2}
 
 
+def test_background_fact_stats_are_strict_content_safe_allowlists():
+    candidate = runtime_stats.sanitize_stat_fields(
+        "background_fact_candidate",
+        {"status": "queued", "group_id": 101, "message": "PRIVATE", "path": "/private"},
+    )
+    learning = runtime_stats.sanitize_stat_fields(
+        "background_fact_learning",
+        {
+            "status": "stored", "batch_size": 3, "proposal_count": 2,
+            "stored_count": 1, "rejected_count": 1, "eligible_count": 1,
+            "duration_ms": 12.5, "model_output": "PRIVATE", "exception": "PRIVATE",
+        },
+    )
+    retrieval = runtime_stats.sanitize_stat_fields(
+        "background_fact_retrieval",
+        {
+            "route": "direct", "status": "selected", "candidate_count": 4,
+            "selected_count": 2, "rendered_chars": 88, "consumed": True,
+            "duration_ms": 1.25, "query": "PRIVATE", "fact_text": "PRIVATE",
+        },
+    )
+
+    assert candidate == {"type": "runtime_stat", "stat": "background_fact_candidate", "status": "queued"}
+    assert learning == {
+        "type": "runtime_stat", "stat": "background_fact_learning", "status": "stored",
+        "batch_size": 3, "proposal_count": 2, "stored_count": 1,
+        "rejected_count": 1, "eligible_count": 1, "duration_ms": 12.5,
+    }
+    assert retrieval == {
+        "type": "runtime_stat", "stat": "background_fact_retrieval",
+        "route": "direct", "status": "selected", "candidate_count": 4,
+        "selected_count": 2, "rendered_chars": 88, "consumed": True,
+        "duration_ms": 1.25,
+    }
+    assert "PRIVATE" not in repr((candidate, learning, retrieval))
+
+
 def test_sanitize_stat_fields_drops_identifier_aliases_at_every_nested_level():
     stat = runtime_stats.sanitize_stat_fields(
         "hostile_identifiers",

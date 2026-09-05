@@ -1243,6 +1243,30 @@ Prompt rollout 聚焦验证：
 
 `tests/test_runtime_independence.py` 会在临时 `BASE_DIR`、无仓库 `.env`、清空历史前缀变量的子进程中导入 runtime，并验证文本与 OCR 路由只使用本服务的 HTTP 配置。
 
+## 群聊背景事实自动学习
+
+背景事实模块把符合条件的普通群消息异步抽取为可审计 observation，并按群分别写入
+`groups/<group_id>/background_facts.sqlite3`。完整聊天记录仍由 archive 所有；事实库只保存
+有来源关系的结构化主张、支持/矛盾状态和本地重算置信度。记录默认长期保留，过期或被
+supersede 的历史仍可审计，但只有 lifecycle 可用、未过期且置信度 `>= 0.60` 的事实才能
+进入检索结果。
+
+三个开关相互独立：
+
+- `BACKGROUND_FACT_LEARNING_ENABLED`：开启异步学习写入；
+- `BACKGROUND_FACT_RETRIEVAL_SHADOW_ENABLED`：执行本地检索并只记录内容安全指标；
+- `BACKGROUND_FACT_PROMPT_ENABLED`：把同一个检索 bundle 作为不可信、低权重且有字符预算的
+  背景 section 交给提示词。关闭后不会留下空 section，原提示词路径保持不变。
+
+`BACKGROUND_FACT_ALLOWED_GROUP_IDS` 必须非空，且只对同时存在于当前可用群注册表的群生效。
+建议依次开启 learning、retrieval Shadow、prompt consumer；任何一步都可独立关闭，无需迁移
+persona、people、knowledge、style 或 archive 数据。运行时统计和 `/metrics` 只含固定状态、
+计数和延迟，不含群号、聊天文本、事实正文、模型输出、路径或异常内容。
+
+本地或带 Bearer token 的管理接口提供 `/admin/background-facts` 查询，以及 enable/disable、
+删除事实、删除主体、重建索引、私有导出、备份和 reset。导出与 list 是显式管理操作，可能
+返回私有事实正文；不要把结果复制到日志或提交到 Git。
+
 ## 安全清单
 
 - 不提交 `.env`、QQ cookie/token、API key、QR code、群聊日志或私有群资料。

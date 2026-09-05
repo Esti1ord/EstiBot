@@ -40,6 +40,13 @@ qq-hermes/
 │   ├── dialogue_planner_shadow.py    # same-frame local ambiguity/reference Shadow
 │   ├── dialogue_planner_study.py     # frozen invented challenge and blind packet owner
 │   ├── dialogue_planner_gate.py      # read-only cross-restart planner-stat gate
+│   ├── background_facts_contracts.py # immutable fact/provenance/query/bundle contracts
+│   ├── background_facts_repository.py # private per-group SQLite fact owner
+│   ├── background_facts_extractor.py # strict untrusted semantic proposal boundary
+│   ├── background_facts_service.py   # async admission, consolidation and retrieval
+│   ├── background_facts_runtime.py   # independent runtime switch/config owner
+│   ├── background_facts_adapters.py  # read-only existing-owner EvidenceBundle seam
+│   ├── background_facts_replay.py    # invented no-send retrieval gate
 │   ├── page_fetch.py                 # SSRF-safe bounded page fetcher
 │   ├── search_config.py              # one canonical field per search role
 │   ├── search_preflight.py           # no-request readiness/count summary

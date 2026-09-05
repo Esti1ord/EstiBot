@@ -32,7 +32,10 @@ Before changing backend runtime, configuration, logging, or metrics:
 7. Read [Dialogue Planner Shadow Guidelines](./dialogue-planner-shadow-guidelines.md)
    if touching same-frame ambiguity/reference planning, its frozen challenge,
    runtime observer/stat wiring, or cross-restart gate.
-8. Always read shared guides in `.trellis/spec/guides/index.md`.
+8. Read [Background Facts Guidelines](./background-facts-guidelines.md) if
+   touching automatic group facts, their SQLite store, extraction queue,
+   EvidenceBundle retrieval, prompt consumption, or admin lifecycle operations.
+9. Always read shared guides in `.trellis/spec/guides/index.md`.
 
 ---
 
@@ -49,6 +52,7 @@ Before changing backend runtime, configuration, logging, or metrics:
 | [Chat Archive Guidelines](./chat-archive-guidelines.md) | Private monthly chat archive schema, filesystem safety, runtime hooks, privacy, and rollback | Active |
 | [Participation Shadow Guidelines](./participation-shadow-guidelines.md) | Default-off A4/A5, fixed-speak ReplyBrief, and role-action Shadow contracts | Active |
 | [Dialogue Planner Shadow Guidelines](./dialogue-planner-shadow-guidelines.md) | Same-frame ambiguity/reference treatment, aggregate-only runtime Shadow and frozen gates | Active |
+| [Background Facts Guidelines](./background-facts-guidelines.md) | Group-isolated automatic facts, confidence/lifecycle gates, retrieval, prompts, observability, and admin contracts | Active |
 
 ---
 

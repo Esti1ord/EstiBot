@@ -18,6 +18,7 @@ qq_hermes_bridge/runtime.py
         +-- ingress parsing ----------> onebot.py / events.py / handlers.py
         +-- group isolation ----------> reply_queue.py / context_store.py
         +-- dialogue entry seam ------> dialogue_frame.py
+        +-- background memory --------> background_facts_*.py
         +-- turn attribution ---------> dialogue_turn_trace.py / runtime_stats.py
         +-- direct/proactive policy --> conversation_state.py / proactive.py
         +-- offline participation ----> participation.py / participation_eval.py / participation_*_study.py
@@ -69,7 +70,11 @@ group event
   -> per-group direct queue / coalescing
   -> immutable dialogue_frame entry snapshot
        final queued event + exact prompt/search text projections
-       private in-memory observer only; legacy control remains authoritative
+       private in-memory snapshot shared by planner observation and background query
+  -> background_facts_adapters.query_from_conversation_frame
+       frozen direct prompt projection + current participant + bounded recent topic
+       -> group-local SQLite retrieval; confidence/lifecycle/freshness >= 0.60 gate
+       -> optional untrusted bounded prompt section under an independent switch
   -> OCR wait if the route explicitly allows it
   -> SearchRuntime.resolve_subject + one typed search execution
   -> one immutable conversation/search/context snapshot
@@ -99,7 +104,10 @@ allowed group activity
   -> proactive.py bounded heat/opening score
   -> per-group queue and dequeue
   -> immutable dialogue_frame entry snapshot
-       private in-memory observer only; built before dequeue suppression
+       private in-memory snapshot built before dequeue suppression
+  -> background query from the same frame after dequeue/search eligibility
+       frozen current projection + current participant + bounded recent topic
+       -> group-local eligible facts or an empty fail-open bundle
   -> cooldown and dequeue revalidation
   -> one typed search execution when current facts require it
        insufficient/conflicting evidence -> silence before model
@@ -614,6 +622,10 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Phase-14C/D tracked power wrapper | `participation_power_rehearsal.py` | source/commit/cleanliness binding, one canonical nested invocation, fixed private output and disabled-by-default CLI |
 | Phase-14E tracked power result | aggregate fixture + `test_participation_power_rehearsal_result.py` + task-local result record | unique 12/12 mechanics pass; exact P0-P6 curves and all recommendations `not_reached`; invented planning evidence only |
 | Compiler/renderers | `prompt_service.py`, `commands.py` compatibility | none |
+| Background fact contracts/query adapters | `background_facts_contracts.py`, `background_facts_adapters.py` | none |
+| Automatic fact extraction/coordinator | `background_facts_extractor.py`, `background_facts_service.py`, `background_facts_runtime.py` | bounded process queues plus async text-provider calls |
+| Learned group facts | `background_facts_repository.py` | private `groups/<group_id>/background_facts.sqlite3` |
+| Background retrieval replay | `background_facts_replay.py` | tracked invented fixture only |
 | Group culture | `style_learning/contracts.py`, `service.py`, `repository.py` | per-group SQLite |
 | User interaction preferences | `style_learning` user contracts/repository | per-group SQLite |
 | Session rhythm | `session_rhythm.py` | bounded process memory only |
@@ -671,6 +683,8 @@ authenticated admin request
        -> style mode / feature / user preference controls
        -> precise reset / export / restore / migration retry
        -> persona replace / reset
+       -> background fact list / enable / disable / delete / subject delete
+       -> background fact index rebuild / private export / backup / reset
        -> side-effect-free synthetic preview
   -> content-safe DTO
   -> admin_view.py DOM text nodes only
@@ -689,7 +703,7 @@ Tracked repository
 
 Private local persistence
   deployment environment, per-group configuration, optional context cache,
-  style SQLite, runtime logs/stats
+  style SQLite, per-group background-fact SQLite, runtime logs/stats
 
 Process memory
   queues, cooldowns, recent context, subject memory, session rhythm,
@@ -698,6 +712,7 @@ Process memory
 
 External calls
   OneBot inbound/outbound, OpenAI-compatible text/OCR HTTP,
+  asynchronous background fact extraction through the configured text route,
   configured search providers and optional public-page fetch
 ```
 
@@ -710,6 +725,8 @@ credential, endpoint, assignment, private identifier or private filesystem path.
 - Stage 0 rollback: select the pinned legacy renderer/reply strategy/generation
   for the explicitly enrolled allowed group.
 - Learning: independently disable group, user, session or feedback application.
+- Background facts: independently disable learning, retrieval Shadow, or prompt
+  consumption; retained per-group databases remain inert and need no migration.
 - Persona/admin: restore a non-content snapshot or reset the exact scope.
 - Search: use the versioned search release drill; there is no runtime engine
   selector that silently resurrects deleted search code.

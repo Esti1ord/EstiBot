@@ -521,10 +521,12 @@ def test_proactive_no_search_fast_path_does_not_call_provider(monkeypatch):
     bridge.MIN_SECONDS_BETWEEN_REPLIES = 0.0
     bridge.WEB_SEARCH_ENABLED = True
     contexts = []
+    frames = []
     sent = []
 
     def fake_proactive(event, reasons, external_search_context):
         contexts.append(external_search_context)
+        frames.append(event.get("_conversation_frame"))
         return "这群确实集体低电量"
 
     async def fake_send(group_id, message):
@@ -541,6 +543,7 @@ def test_proactive_no_search_fast_path_does_not_call_provider(monkeypatch):
     asyncio.run(run_event_and_drain(bridge, FakeRequest()))
 
     assert "无需联网搜索" in contexts[0]
+    assert type(frames[0]) is bridge.dialogue_frame.ConversationFrame
     assert sent == [(975688631, "这群确实集体低电量")]
 
 

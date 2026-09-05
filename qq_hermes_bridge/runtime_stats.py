@@ -97,6 +97,29 @@ FEEDBACK_LEARNING_ENUMS = {
         "ambiguous_activity", "unknown",
     }),
 }
+BACKGROUND_FACT_CANDIDATE_SAFE_FIELDS = frozenset({"status"})
+BACKGROUND_FACT_CANDIDATE_ENUMS = {
+    "status": frozenset({"disabled", "filtered", "queued", "busy", "error", "unknown"}),
+}
+BACKGROUND_FACT_LEARNING_SAFE_FIELDS = frozenset({
+    "status", "batch_size", "proposal_count", "stored_count",
+    "rejected_count", "eligible_count", "duration_ms", "duration_bucket",
+})
+BACKGROUND_FACT_LEARNING_ENUMS = {
+    "status": frozenset({
+        "filtered", "stored", "empty", "duplicate", "rejected_secret",
+        "malformed", "provider_error", "storage_error", "timeout",
+        "cancelled", "error", "unknown",
+    }),
+}
+BACKGROUND_FACT_RETRIEVAL_SAFE_FIELDS = frozenset({
+    "route", "status", "candidate_count", "selected_count",
+    "rendered_chars", "consumed", "duration_ms", "duration_bucket",
+})
+BACKGROUND_FACT_RETRIEVAL_ENUMS = {
+    "route": frozenset({"direct", "proactive", "unknown"}),
+    "status": frozenset({"selected", "empty", "missing", "invalid", "error", "unknown"}),
+}
 SEARCH_STAGE_SAFE_FIELDS = frozenset({"stage", "outcome", "attempt_count", "attempt_count_bucket"})
 SEARCH_STAGE_ENUMS = {
     "stage": frozenset({"primary", "assist", "fallback", "page_fetch", "followup", "final", "unknown"}),
@@ -659,6 +682,9 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "web_search_orchestration": SEARCH_ORCHESTRATION_SAFE_FIELDS,
         "naturalness_guard": NATURALNESS_GUARD_SAFE_FIELDS,
         "feedback_learning": FEEDBACK_LEARNING_SAFE_FIELDS,
+        "background_fact_candidate": BACKGROUND_FACT_CANDIDATE_SAFE_FIELDS,
+        "background_fact_learning": BACKGROUND_FACT_LEARNING_SAFE_FIELDS,
+        "background_fact_retrieval": BACKGROUND_FACT_RETRIEVAL_SAFE_FIELDS,
         "ocr_scheduler_wait": OCR_SCHEDULER_SAFE_FIELDS,
         "ocr_scheduler_task": OCR_SCHEDULER_SAFE_FIELDS,
         "ocr_scheduler_context_update": OCR_SCHEDULER_SAFE_FIELDS,
@@ -681,6 +707,9 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "web_search_orchestration": SEARCH_ORCHESTRATION_ENUMS,
         "naturalness_guard": NATURALNESS_GUARD_ENUMS,
         "feedback_learning": FEEDBACK_LEARNING_ENUMS,
+        "background_fact_candidate": BACKGROUND_FACT_CANDIDATE_ENUMS,
+        "background_fact_learning": BACKGROUND_FACT_LEARNING_ENUMS,
+        "background_fact_retrieval": BACKGROUND_FACT_RETRIEVAL_ENUMS,
         "ocr_scheduler_wait": OCR_SCHEDULER_ENUMS,
         "ocr_scheduler_task": OCR_SCHEDULER_ENUMS,
         "ocr_scheduler_context_update": OCR_SCHEDULER_ENUMS,
@@ -832,6 +861,19 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
                 "eligible", "thread_match", "reference_match",
                 "addressee_match", "intent_match", "projected_fallback",
             }:
+                safe[clean_key] = value if type(value) is bool else False
+                continue
+        if stat in {"background_fact_learning", "background_fact_retrieval"}:
+            if clean_key in {
+                "batch_size", "proposal_count", "stored_count", "rejected_count",
+                "eligible_count", "candidate_count", "selected_count", "rendered_chars",
+            }:
+                safe[clean_key] = _bounded_ocr_scheduler_numeric("result_count", value)
+                continue
+            if clean_key == "duration_ms":
+                safe[clean_key] = _bounded_dialogue_planner_latency_ms(value)
+                continue
+            if clean_key == "consumed":
                 safe[clean_key] = value if type(value) is bool else False
                 continue
         if stat == "web_search_reply_quality":
