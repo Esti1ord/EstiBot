@@ -20,6 +20,10 @@ Stores are group-isolated and private. Historical, expired, contradicted, disabl
 
 Invented tests cover 0.599999/0.60, nonfinite values, permissions, future schema rejection, idempotency, contradiction, correction, expiry, deletion, and group isolation. This stage does not prove semantic extraction quality on real chat.
 
+## Commit and rollback point
+
+The implementation is frozen at `e76e3c9145b7442c43b0036e018fd6d3d4ebae76`; the initial standalone research record is frozen at `e6e9f8b4a5710a9ee6f29b6812f3264c9f46f243`. Disable all background-fact runtime switches for immediate behavioral rollback; the implementation commit is the code rollback reference.
+
 ## Next gate
 
 Proceed only when repository tests and content-safe repr checks pass.

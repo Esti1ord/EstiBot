@@ -20,6 +20,10 @@ The model proposes observations only. It cannot choose group scope, final confid
 
 Invented tests cover valid self-claims, third-party claims, malformed JSON, duplicate keys, secrets, source/subject mapping, provider errors, and private repr. No raw model result is retained in passive evidence.
 
+## Commit and rollback point
+
+The implementation is frozen at `e76e3c9145b7442c43b0036e018fd6d3d4ebae76`; the initial standalone research record is frozen at `e6e9f8b4a5710a9ee6f29b6812f3264c9f46f243`. Disabling learning removes the extractor from the runtime path; the implementation commit is the code rollback reference.
+
 ## Next gate
 
 Proceed when malformed and credential fixtures fail closed and local confidence remains authoritative.

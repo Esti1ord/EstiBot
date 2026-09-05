@@ -20,6 +20,10 @@ Shadow and visible consumption read the same typed bundle. Shadow emits only rou
 
 Tests cover group isolation, read-only current-owner adaptation, source authority/freshness, local bounds, deduplication, missing/corrupt fail-open behavior, Shadow non-consumption, immutable-frame precedence over later event mutation, and identity-preserving frame propagation through direct and proactive queue workers. The first version uses lexical relevance and may miss paraphrases.
 
+## Commit and rollback point
+
+The implementation is frozen at `e76e3c9145b7442c43b0036e018fd6d3d4ebae76`; the initial standalone research record is frozen at `e6e9f8b4a5710a9ee6f29b6812f3264c9f46f243`. `BACKGROUND_FACT_RETRIEVAL_SHADOW_ENABLED=false` removes Shadow retrieval; the implementation commit is the code rollback reference.
+
 ## Next gate
 
 Proceed to replay only when local p95 and false-retrieval checks pass.

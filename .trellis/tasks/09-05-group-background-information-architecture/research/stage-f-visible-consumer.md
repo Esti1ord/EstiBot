@@ -22,6 +22,10 @@ Tests cover all three renderers, trust marking, direct/proactive budgets, empty-
 
 Final verification on 2026-09-05 passed Python compilation and 267 focused tests spanning the fact repository/service/runtime, immutable dialogue frame, direct/proactive processing, all three prompt renderers, administration, runtime-stat sanitization, and Prometheus metrics. Dedicated regressions confirm that production retrieval uses the exact frozen frame rather than a later-mutated event, cross-group frame mismatch performs no query, both routes propagate the same frame, and a background body reduced to zero loses its title and source/priority scaffolding. The complete repository suite reached 3,295 passing and one skipped test; its 19 failures are pre-existing language-mechanics freeze/artifact state and the unrelated untracked local OCR benchmark importing `subprocess`, so they were retained rather than changed as part of this phase.
 
+## Commit and rollback point
+
+The implementation is frozen at `e76e3c9145b7442c43b0036e018fd6d3d4ebae76`; the initial standalone research record is frozen at `e6e9f8b4a5710a9ee6f29b6812f3264c9f46f243`. `BACKGROUND_FACT_PROMPT_ENABLED=false` is the immediate visible-behavior rollback; the implementation commit is the code rollback reference.
+
 ## Next gate
 
 Observe production learning first, then retrieval Shadow, before deciding whether to keep prompt consumption enabled broadly.

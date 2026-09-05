@@ -49,7 +49,9 @@ identifiers or fact text are recorded here.
 ## Completion judgment
 
 The implementation and documentation satisfy the frozen architecture and PRD.
-The remaining workflow action is the already-presented Git commit plan, which is
-still awaiting explicit user confirmation. It is operational bookkeeping rather
-than an implementation gap. Exact commit identifiers must be appended to the
-phase records after those commits exist.
+The user approved the Git plan, and it was executed without push or amendment.
+The implementation rollback point is
+`e76e3c9145b7442c43b0036e018fd6d3d4ebae76`; the initial standalone research
+record is `e6e9f8b4a5710a9ee6f29b6812f3264c9f46f243`. The follow-up SHA annotations
+are intentionally recorded in a later bookkeeping commit so neither frozen
+commit is rewritten.
