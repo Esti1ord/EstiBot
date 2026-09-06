@@ -631,19 +631,26 @@ the conditional rollout/rollback item did not activate.
 
 ### Phase 23 gate
 
-- [ ] Six Phase-19/22-disjoint invented small-text and long-layout fixtures are
+- [x] Six Phase-19/22-disjoint invented small-text and long-layout fixtures are
       hash-pinned before engine construction.
-- [ ] T0/T1 use identical local OCR configuration and source bytes; only one
+- [x] T0/T1 use identical local OCR configuration and source bytes; only one
       full-image call versus two overlapping long-axis tile calls differs.
-- [ ] The exact alternating schedule performs 18 control strategies, 18 treatment
+- [x] The exact alternating schedule performs 18 control strategies, 18 treatment
       strategies and 54 measured engine calls after one warmup per arm.
-- [ ] Tile decode, crop and encoding are included in treatment latency, and every
+- [x] Tile decode, crop and encoding are included in treatment latency, and every
       frozen recall/non-regression/800/1100/<1200/650 ms gate is conjunctive.
-- [ ] Default/CLI execution is invented-only, aggregate-safe, and performs zero
+- [x] Default/CLI execution is invented-only, aggregate-safe, and performs zero
       runtime, provider, network, OneBot, archive, persistence, context or send
       action.
-- [ ] A passing committed-source confirmation authorizes only a separately frozen,
+- [x] A passing committed-source confirmation authorizes only a separately frozen,
       default-off real local-miss Shadow; a failure closes two-tile recovery.
+
+The unique committed-source confirmation was a valid negative result. T1
+improved token recall from 0.875 to 0.958333 and full-recall rate from 0.50 to
+0.833333 while remaining inside every latency gate, but it improved only two
+recovery families against the frozen requirement of three. The treatment is
+therefore closed with `selected=none`; production remains unchanged and the
+benchmark will not be rerun.
 
 ### Architecture gates for later phases
 
@@ -914,6 +921,9 @@ independent metrics, tests, rollback, and an explicit gate.
 - [`research/phase-23-local-two-tile-recovery-confirmation.md`](research/phase-23-local-two-tile-recovery-confirmation.md)
   freezes a one-shot full-frame versus two-overlapping-long-axis-tile local OCR
   confirmation before any real-miss Shadow or prompt behavior is allowed.
+- [`research/phase-23-local-two-tile-recovery-confirmation-result.md`](research/phase-23-local-two-tile-recovery-confirmation-result.md)
+  retains the valid negative result: recall and latency floors passed, but only
+  two recovery families improved, so `selected=none` closes the tiling branch.
 
 ## Technical Notes
 
