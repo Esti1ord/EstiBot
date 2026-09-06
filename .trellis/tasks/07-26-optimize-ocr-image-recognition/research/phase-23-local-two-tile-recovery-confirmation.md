@@ -160,4 +160,4 @@ later phase must prove it does not delay direct control work. A failure closes
 two-tile recovery and redirects research to another independently justified OCR
 gap.
 
-Protocol commit: pending.
+Protocol commit: `1f4625b`.
