@@ -83,4 +83,4 @@ for most observed candidates; remaining work should target the small local-miss
 tail with an independently frozen local-recognition variable rather than adding
 global reply latency.
 
-Evidence record commit: pending.
+Evidence record commit: `e5bf1f2`.
