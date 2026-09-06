@@ -102,4 +102,4 @@ remaining real local-miss behavior. It must not use this result to deploy tiling
 increase direct wait, reopen detector max-side, or mix preprocessing and runtime
 capacity changes in one experiment.
 
-Result record commit: pending.
+Result record commit: `6bc38f2`.
