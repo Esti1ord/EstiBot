@@ -177,4 +177,4 @@ The next phase is blocked until the fixed sample, span, availability, dominance
 and Wilson gates are evaluated on natural traffic. Negative or mixed evidence is
 retained without changing the taxonomy or thresholds.
 
-Protocol commit: pending.
+Protocol commit: `ff71093`.
