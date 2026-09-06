@@ -1,0 +1,25 @@
+{"file": ".trellis/spec/backend/index.md", "reason": "Verify the implementation against the backend contract index."}
+{"file": ".trellis/spec/backend/database-guidelines.md", "reason": "Check exact schema, permissions, transactions, migration, corruption, and group-isolation behavior."}
+{"file": ".trellis/spec/backend/chat-archive-guidelines.md", "reason": "Confirm raw-message ownership and rebuild behavior did not drift."}
+{"file": ".trellis/spec/backend/background-facts-guidelines.md", "reason": "Check semantic separation from fact confidence and shared storage patterns."}
+{"file": ".trellis/spec/backend/dialogue-planner-shadow-guidelines.md", "reason": "Confirm no premature Planner treatment dependency or consumer was introduced."}
+{"file": ".trellis/spec/backend/prompt-guidelines.md", "reason": "Verify no prompt influence during Shadow and equal-budget boundaries for later visible use."}
+{"file": ".trellis/spec/backend/error-handling.md", "reason": "Check fail-open reply behavior and fail-closed invalid data behavior."}
+{"file": ".trellis/spec/backend/logging-guidelines.md", "reason": "Audit content-safe observability and administration output."}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Run required quality, equivalence, concurrency, and regression checks."}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Verify complete ingress-to-storage-to-retrieval data flow and rollback."}
+{"file": ".trellis/tasks/09-05-topic-aware-episodic-dialogue-memory/research/target-architecture-and-staged-plan.md", "reason": "Check implementation against frozen ownership, contracts, bounds, stages, and rollback."}
+{"file": ".trellis/tasks/09-05-topic-aware-episodic-dialogue-memory/research/phase-3-evaluation-and-rollout-protocol.md", "reason": "Check exact controls, metrics, gates, negative-evidence policy, and visible-rollout prerequisites."}
+{"file": ".trellis/tasks/09-05-topic-aware-episodic-dialogue-memory/research/stage-c-write-only-runtime-learning.md", "reason": "Verify Stage D does not regress the completed Stage C route, call-count, persistence, and observability invariants."}
+{"file": ".trellis/tasks/09-05-topic-aware-episodic-dialogue-memory/research/stage-d-asynchronous-semantic-projection-design.md", "reason": "Check Stage D against its frozen source, parser, provenance, failure, privacy, and evaluation gates."}
+{"file": ".trellis/tasks/09-05-topic-aware-episodic-dialogue-memory/research/goal-ready-architecture-and-implementation-blueprint.md", "reason": "Verify implementation against frozen goal-entry invariants and pass gates"}
+{"file": ".trellis/tasks/09-05-topic-aware-episodic-dialogue-memory/research/stage-d4-projection-fidelity-fixture-and-v1-result.md", "reason": "Verify the v1 negative evidence, frozen fixture, and prompt-only v2 boundary are preserved."}
+{"file": ".trellis/tasks/09-05-topic-aware-episodic-dialogue-memory/research/stage-d5-projector-v2-prompt-only-negative-result.md", "reason": "Verify negative evidence is retained and no tuning reuses the opened v1 fixture as confirmation."}
+{"file": ".trellis/tasks/09-05-topic-aware-episodic-dialogue-memory/research/stage-d6-disjoint-semantic-scoring-contract-v2-design.md", "reason": "Verify the corrected scoring contract and prior negative evidence remain unchanged."}
+{"file": ".trellis/tasks/09-05-topic-aware-episodic-dialogue-memory/research/stage-d7-projector-v2-disjoint-scoring-negative-result.md", "reason": "Verify no rerun, threshold repair, or opened-data reuse occurred."}
+{"file": ".trellis/tasks/09-05-topic-aware-episodic-dialogue-memory/research/stage-d8-host-owned-projection-skeleton-design.md", "reason": "Verify exact host authority, abstention, V3 sealing, hostile mutations, privacy, and no runtime behavior change."}
+{"file": ".trellis/tasks/09-05-topic-aware-episodic-dialogue-memory/research/stage-d8-host-owned-projection-skeleton-preflight.md", "reason": "Verify the sealed V3 preflight and no-output boundary remain auditable."}
+{"file": ".trellis/tasks/09-05-topic-aware-episodic-dialogue-memory/research/stage-d9-host-skeleton-projector-v3-negative-result.md", "reason": "Verify V3 negative evidence remains frozen and is not tuned or rerun."}
+{"file": ".trellis/tasks/09-05-topic-aware-episodic-dialogue-memory/research/stage-d10-deterministic-extractive-projection-design.md", "reason": "Check D10 implementation and replay against its zero-provider extractive contracts."}
+{"file": ".trellis/tasks/09-05-topic-aware-episodic-dialogue-memory/research/stage-d10-deterministic-extractive-projection-negative-result.md", "reason": "Verify the V4 disjointness failure and exact negative metrics are retained."}
+{"file": ".trellis/tasks/09-05-topic-aware-episodic-dialogue-memory/research/stage-d11-outcome-anchored-extractive-projection-design.md", "reason": "Verify no D11 service/runtime work begins before a valid V5 offline gate."}
