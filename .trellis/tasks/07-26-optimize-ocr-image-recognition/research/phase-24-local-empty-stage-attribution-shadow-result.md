@@ -80,6 +80,7 @@ state.
 - Protocol freeze: `ff71093`.
 - Protocol anchor: `a289066`.
 - Implementation, tests, code-spec and operator documentation: `5e2a831`.
+- Initial pre-activation result record: `66f1e33`.
 
 ## Deployment State
 
