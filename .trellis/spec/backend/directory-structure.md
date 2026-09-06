@@ -31,6 +31,7 @@ qq-hermes/
 │   ├── ocr_model_benchmark.py         # same-transport semantic model-only ablation owner
 │   ├── ocr_prompt_benchmark.py        # same-route semantic prompt-only reliability ablation owner
 │   ├── ocr_local_angle_benchmark.py   # one-shot invented local angle-classifier confirmation owner
+│   ├── ocr_local_det_side_benchmark.py # one-shot invented local detector max-side confirmation owner
 │   ├── ocr_payload_confirmation.py    # one-shot disjoint D0/D1 non-inferiority owner
 │   ├── ocr_scheduler.py              # route-aware bounded fetch/preprocess/local/provider admission
 │   ├── metrics.py                    # dependency-free Prometheus exporter
@@ -251,6 +252,14 @@ versioned previous tracked artifact/config contract.
   return a production configuration decision. A passing result authorizes only
   the existing private `OCR_LOCAL_USE_ANGLE_CLS=true` deployment change; false
   remains the rollback and the tracked example default.
+- `ocr_local_det_side_benchmark.py` owns the one-shot invented-only local
+  RapidOCR detector max-side confirmation. It verifies six new fixed fixture
+  hashes before engine construction, alternates exact 1024/1600 arms for 36
+  bounded calls, emits only aggregate F0...F5 recall/latency gates, imports no
+  runtime/provider/media/network/storage/outbound owner, and cannot mutate or
+  return a production configuration decision. A passing result authorizes only
+  the private `OCR_LOCAL_DET_MAX_SIDE=1600` deployment change; 1024 remains the
+  rollback and tracked example default.
 - `ocr_scheduler.py` owns only OCR fetch/preprocess/local/provider capacity, route
   admission, queue/result age, the background-local admission cap, and content-safe
   stage observation. `runtime.py` owns lazy configuration wiring, bounded

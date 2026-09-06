@@ -1583,6 +1583,121 @@ selected = result["selected"]
 # Only a passing angle_cls result authorizes the existing private boolean rollout.
 ~~~
 
+### Scenario: One-shot local OCR detector max-side confirmation
+
+#### 1. Scope / Trigger
+
+- Trigger: deciding whether the existing RapidOCR local owner should change
+  detector max-side from 1024 to 1600 after a real direct local miss completed
+  inside the unchanged 1200 ms wait.
+- Why: a larger detector input can recover small or dense text, but it is useful
+  to the direct fast path only when recall improves without crossing its latency
+  budget. A direct production change would otherwise mix benefit and cost.
+
+#### 2. Signatures
+
+~~~python
+ARMS = ("side_1024", "side_1600")
+
+def fixture_definitions() -> tuple[DetSideFixture, ...]: ...
+def render_fixtures() -> dict[str, bytes]: ...
+def fixed_schedule() -> tuple[ScheduledCall, ...]: ...
+def control_config() -> LocalOCRConfig: ...
+def treatment_config() -> LocalOCRConfig: ...
+def run_benchmark(
+    engine_factory: EngineFactory | None = None,
+    *,
+    clock: Clock = time.monotonic,
+) -> dict[str, Any]: ...
+def validate_result(value: object) -> dict[str, Any]: ...
+def main(argv: list[str] | None = None) -> int: ...
+~~~
+
+The control is the exact deployed local configuration with detector max-side
+1024. The treatment changes only that field to 1600. Six fixed F0...F5 invented
+fixtures cover an easy landscape control, small labels, dense columns, a long
+screenshot, a wide board and a compact grid. Three repeats per arm produce
+exactly 36 alternating measured calls after one warmup per arm.
+
+#### 3. Contracts
+
+- Exact SHA-256 values for all deterministic invented PNG fixtures are checked
+  before engine construction, warmup or inference. Drift performs zero OCR calls.
+- The owner imports only Pillow and `local_ocr`. It reads no `.env`, runtime log,
+  archive, group data, real image, media reference or private input and performs
+  no network, provider/model, OneBot/QQ, send, persistence or production mutation.
+- L0/L1 keep angle classification true, confidence 0.50, 64 lines, 800 result
+  characters, prepared bytes, font owner, schedule, scoring and installed
+  RapidOCR/ONNX model files fixed. Only detector max-side differs.
+- OCR text is transient and used only for invented-marker scoring. Output contains
+  arm/family counts, recall, latency, contrasts, booleans and fixed errors only;
+  it excludes fixture/OCR text, image bytes/hash, paths, dependency identity,
+  prompt, provider/endpoint/credential, timestamp, PID and private identifiers.
+- L1 passes only with 18/18 successful calls, token recall at least 0.95, full
+  recall at least 0.833333, no F0 regression, strict full-recall improvement on
+  at least two F2...F5 families, absolute full-recall gain at least 0.15,
+  median/P90/max at most 450/900/<1200 ms and median overhead at most 300 ms.
+- Run the benchmark once from committed implementation source. A false gate is a
+  valid retained result with `selected=none`; do not rerun after changing fixtures,
+  thresholds, treatment value, schedule or scoring.
+- A pass authorizes only private `OCR_LOCAL_DET_MAX_SIDE=1600` plus restart,
+  health, admin, invented local-only smoke and 1024 rollback verification. It
+  cannot change tracked defaults, semantic behavior, direct wait, prompt/context,
+  scheduler, participation, language or send behavior.
+
+#### 4. Validation & Error Matrix
+
+| Condition | Required result |
+|---|---|
+| Pillow/font unavailable or fixture hash drift | Fixed `det_side_benchmark:font|fixture`; zero engine construction on hash drift; exit two |
+| Engine construction, warmup or inference raises | Fixed `det_side_benchmark:execution` without exception/content text; exit two |
+| Invalid CLI arguments | Fixed `det_side_benchmark:type`; zero benchmark calls; exit two |
+| Result schema/count/formula/gate/privacy is forged | Fixed `det_side_benchmark:result`; no production decision |
+| Every frozen L1 gate passes | `status=passed`, `selected=det_max_side_1600`, exit zero |
+| Any valid L1 gate fails | `status=gate_failed`, `selected=none`, exit one |
+| Confirmation already opened | Preserve the first result; do not rerun or rewrite fixtures/gates |
+
+#### 5. Good / Base / Bad Cases
+
+- Good: verify all six hashes, alternate identical bytes across L0/L1, discard
+  transient text and publish only aggregate recall/latency.
+- Base: L1 improves recall but crosses one frozen latency bound; retain
+  `selected=none` and close this treatment.
+- Bad: try larger sides after failure, lower a threshold, print OCR text, read a
+  real image, or alter direct wait/semantic behavior in the same confirmation.
+
+#### 6. Tests Required
+
+- `tests/test_ocr_local_det_side_benchmark.py` pins deterministic disjoint fixture
+  hashes, exact 36-call alternation, detector-only config difference, scoring,
+  every frozen gate, strict result validation, fixed CLI errors, aggregate privacy,
+  forbidden imports/actions and hash-drift-before-engine construction.
+- Local OCR, angle benchmark, preprocessing, bridge OCR, configuration and admin
+  regressions remain green; compile and `git diff --check` are required before
+  the implementation commit.
+- Run the installed-engine command exactly once after that commit:
+
+~~~bash
+./venv/bin/python -m qq_hermes_bridge.ocr_local_det_side_benchmark
+~~~
+
+#### 7. Wrong vs Correct
+
+Wrong:
+
+~~~python
+os.environ["OCR_LOCAL_DET_MAX_SIDE"] = "1600"
+result = run_benchmark_until_passed()
+~~~
+
+Correct:
+
+~~~python
+result = run_benchmark()  # once, from committed source
+selected = result["selected"]
+# Only a passing result authorizes the separate private config rollout.
+~~~
+
 ### Scenario: Progressive local OCR fast signal with semantic continuation
 
 #### 1. Scope / Trigger
