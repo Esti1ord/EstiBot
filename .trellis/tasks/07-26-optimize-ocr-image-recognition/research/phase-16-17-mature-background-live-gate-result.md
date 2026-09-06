@@ -70,4 +70,4 @@ outcomes. A default-off, no-reply-effect bounded tile-recovery Shadow can measur
 whether a second local input strategy recovers those misses before any production
 prompt or wait change is considered.
 
-Evidence record commit: pending.
+Evidence record commit: `b17c612`.
