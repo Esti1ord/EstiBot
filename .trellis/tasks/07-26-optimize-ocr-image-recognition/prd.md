@@ -629,6 +629,22 @@ fixture recall, so the frozen gain and resolution-improvement gates failed.
 The 1600 treatment is closed, no private or tracked configuration changed, and
 the conditional rollout/rollback item did not activate.
 
+### Phase 23 gate
+
+- [ ] Six Phase-19/22-disjoint invented small-text and long-layout fixtures are
+      hash-pinned before engine construction.
+- [ ] T0/T1 use identical local OCR configuration and source bytes; only one
+      full-image call versus two overlapping long-axis tile calls differs.
+- [ ] The exact alternating schedule performs 18 control strategies, 18 treatment
+      strategies and 54 measured engine calls after one warmup per arm.
+- [ ] Tile decode, crop and encoding are included in treatment latency, and every
+      frozen recall/non-regression/800/1100/<1200/650 ms gate is conjunctive.
+- [ ] Default/CLI execution is invented-only, aggregate-safe, and performs zero
+      runtime, provider, network, OneBot, archive, persistence, context or send
+      action.
+- [ ] A passing committed-source confirmation authorizes only a separately frozen,
+      default-off real local-miss Shadow; a failure closes two-tile recovery.
+
 ### Architecture gates for later phases
 
 - [x] Anonymous metrics expose fetch, preprocess, queue, local OCR, provider,
@@ -895,6 +911,9 @@ independent metrics, tests, rollback, and an explicit gate.
 - [`research/phase-22-local-detector-max-side-confirmation.md`](research/phase-22-local-detector-max-side-confirmation.md)
   freezes a one-shot local RapidOCR detector max-side confirmation on disjoint
   invented small-text, dense-layout and long-screenshot fixtures.
+- [`research/phase-23-local-two-tile-recovery-confirmation.md`](research/phase-23-local-two-tile-recovery-confirmation.md)
+  freezes a one-shot full-frame versus two-overlapping-long-axis-tile local OCR
+  confirmation before any real-miss Shadow or prompt behavior is allowed.
 
 ## Technical Notes
 

@@ -75,6 +75,11 @@ eligibility expansion，以及 Phase 22 local detector max-side confirmation，
   预算，用全新 invented 小字、长截图和密集布局夹具做一次性召回/延迟确认；只有冻结
   门禁通过才允许修改既有私有配置，`1024` 是立即回滚，不触及 semantic、prompt、
   context、参与、语言或发送；
+- Phase 23 只比较相同 1024 detector 下的完整图单次 local OCR 与两块重叠长轴切片
+  后合并，固定 angle classifier、置信度、模型文件、源图片、评分和结果限制，并把切片
+  解码/编码时间计入 1200 ms；它先做 committed-source invented-only 一次性确认，即使
+  通过也只能授权后续默认关闭、无 prompt/context/send 副作用的真实 miss Shadow，不能
+  直接改变生产回复；
 - 上述实现、测试、规范、受控 smoke/live、健康检查、研究记录和可回滚提交，均用于
   定位或改善 OCR/识图的延迟、召回、可靠性与安全降级，不修改群聊参与决策或语言
   实现，因此当前工作不构成对 OCR/识图 active goal 的较大偏离。
@@ -94,6 +99,13 @@ semantic continuation 即使成功也超过冻结的 6000 ms grace，因此继�
 长截图和密集布局召回及 1200 ms 内延迟的影响；它不改变群聊参与、社会动作、语言实现、
 semantic provider 或发送链。该阶段若门禁失败将保留负面证据并停止该变量，不以调参、
 重跑或放宽门禁制造正向结论，因此当前工作仍直接服务 OCR/识图 active goal，没有较大偏离。
+
+本次复核声明（2026-09-06）：Phase 20 已积累 48 个跨 38 天真实候选，现有 1200 ms
+控制捕获 45 个且 1600 ms 投影没有新增捕获；Phase 16/17 的 0.60 背景置信度扩展也在
+195 个成功样本上因 Wilson agreement 远低于门禁而终止。Phase 22 的 1600 detector
+在冻结夹具上没有召回增益并增加延迟，因此不部署。Phase 23 转向相同 detector 的
+两块重叠长轴切片，只验证是否值得后续真实 no-text Shadow，不延长回复等待、不修改
+semantic/provider/prompt/context/参与/语言/发送，仍直接服务 local-miss 捕获缺口。
 
 本节在当前 OCR goal active 期间优先于下文关于“当前首要研究任务”“Current
 Required Step”和参与研究优先级的冲突性表述。下文群聊参与/沉默研究仍是项目长期
