@@ -1698,6 +1698,121 @@ selected = result["selected"]
 # Only a passing result authorizes the separate private config rollout.
 ~~~
 
+### Scenario: One-shot local OCR two-tile recovery confirmation
+
+#### 1. Scope / Trigger
+
+- Trigger: testing whether two overlapping crops can recover the remaining
+  local no-text tail after the deployed 1024 detector and 1200 ms direct wait
+  have already been frozen.
+- This is an invented-only offline confirmation. It must not import or mutate
+  runtime, scheduler, provider, media fetch, prompt, context, participation,
+  generation, outbound, persistence or production configuration.
+
+#### 2. Signatures
+
+~~~python
+SCHEMA = "ocr-local-two-tile-confirmation-v1"
+ARMS = ("full_frame", "two_tiles")
+
+def fixture_definitions() -> tuple[TileFixture, ...]: ...
+def render_fixtures() -> dict[str, bytes]: ...
+def tile_boxes(width: int, height: int) -> tuple[tuple[int, int, int, int], ...]: ...
+def render_two_tiles(content: bytes) -> tuple[bytes, bytes]: ...
+def fixed_schedule() -> tuple[ScheduledStrategy, ...]: ...
+def control_config() -> LocalOCRConfig: ...
+def treatment_config() -> LocalOCRConfig: ...
+def run_benchmark(
+    engine_factory: EngineFactory | None = None,
+    *,
+    clock: Clock = time.monotonic,
+    tile_renderer: TileRenderer = render_two_tiles,
+) -> dict[str, Any]: ...
+def validate_result(value: object) -> dict[str, Any]: ...
+def main(argv: list[str] | None = None) -> int: ...
+~~~
+
+#### 3. Contracts
+
+- Verify all six deterministic invented source PNG hashes before constructing
+  either engine. Each fixture has exactly four scored markers distributed across
+  the two non-overlap regions; source bytes, tile bytes, OCR text and markers are
+  transient and absent from output and repr.
+- T0 performs one full-frame call. T1 splits along the long axis with one eighth
+  overlap on each side of the midpoint, renders tile zero then tile one as PNG,
+  and includes decode, crop and encoding in the measured strategy latency.
+- Both engines receive equal `LocalOCRConfig(det_max_side=1024,
+  use_angle_cls=True, min_confidence=0.50, max_lines=64,
+  max_result_chars=800)`. Three repeats over F0...F5 alternate strategy order,
+  yielding exactly 36 strategies and 54 measured engine calls.
+- Any failed tile invalidates the complete T1 strategy and contributes zero
+  marker hits. Successful tile text is combined transiently; repeated overlap
+  markers count once.
+- T1 selection requires both warmups, 18 valid treatment strategies, token
+  recall at least 0.95, full recall at least 0.833333, no F0 regression,
+  improvement on at least three F1...F5 families, full-recall gain at least
+  0.25, median/P90/max at most 800/1100/<1200 ms and median overhead at most
+  650 ms.
+- The installed-engine command runs exactly once from committed implementation
+  source. A pass selects only `two_tile_shadow`; it never authorizes direct
+  rollout. A valid false gate selects `none` and closes this branch without
+  tuning or rerunning.
+
+#### 4. Validation & Error Matrix
+
+| Condition | Required result |
+|---|---|
+| Pillow/font unavailable | Fixed `two_tile_benchmark:font`; exit two |
+| Fixture hash drift | Fixed `two_tile_benchmark:fixture`; zero engine construction; exit two |
+| Invalid image, split geometry, renderer exception/shape or tile over 4 MiB | Fixed `two_tile_benchmark:tile`; no private detail; exit two |
+| Engine construction, invalid warmup result or inference exception/type failure | Fixed `two_tile_benchmark:execution`; exit two |
+| Invalid CLI arguments | Fixed `two_tile_benchmark:type`; zero benchmark calls; exit two |
+| Forged schema, count/formula/gate/internal consistency or private field | Fixed `two_tile_benchmark:result`; no selection |
+| Every frozen gate passes | `status=passed`, `selected=two_tile_shadow`; exit zero |
+| Any valid gate fails | `status=gate_failed`, `selected=none`; exit one |
+| Confirmation already opened | Preserve the first result; never rerun or rewrite source/gates |
+
+#### 5. Good / Base / Bad Cases
+
+- Good: both tiles are bounded, execute in fixed order, jointly recover markers
+  from both non-overlap regions and remain inside every latency gate.
+- Base: treatment improves recall but crosses one latency or reliability gate;
+  retain `selected=none` and close the branch.
+- Bad: score the surviving tile after its peer fails, omit tile-render time,
+  retry until pass, inspect real images, or feed the result into runtime routing.
+
+#### 6. Tests Required
+
+- `tests/test_ocr_local_two_tile_benchmark.py` pins hashes, cross-region marker
+  placement, exact geometry/overlap, equal configs, alternating strategy order,
+  tile-zero/tile-one order, 18/36/54 counts, union/deduplication, included render
+  latency, every gate, strict result validation, fixed CLI exits, privacy,
+  forbidden imports, hash drift before engine construction and fixed malformed
+  tile/engine failures.
+- Compile the module and run local OCR, detector-side, angle, preprocessing,
+  vision, media-fetch, config, admin and bridge OCR adjacency before the
+  implementation commit. Run the installed-engine command only after that
+  commit and exactly once.
+
+#### 7. Wrong vs Correct
+
+Wrong:
+
+~~~python
+for attempt in range(3):
+    result = run_benchmark()
+    if result["passed"]:
+        enable_two_tiles_in_runtime()
+~~~
+
+Correct:
+
+~~~python
+result = run_benchmark()  # one execution from committed source
+if result["selected"] == "two_tile_shadow":
+    plan_a_separate_default_off_shadow()
+~~~
+
 ### Scenario: Progressive local OCR fast signal with semantic continuation
 
 #### 1. Scope / Trigger

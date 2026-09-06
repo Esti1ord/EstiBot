@@ -32,6 +32,7 @@ qq-hermes/
 │   ├── ocr_prompt_benchmark.py        # same-route semantic prompt-only reliability ablation owner
 │   ├── ocr_local_angle_benchmark.py   # one-shot invented local angle-classifier confirmation owner
 │   ├── ocr_local_det_side_benchmark.py # one-shot invented local detector max-side confirmation owner
+│   ├── ocr_local_two_tile_benchmark.py # one-shot invented full-frame/two-tile recovery owner
 │   ├── ocr_payload_confirmation.py    # one-shot disjoint D0/D1 non-inferiority owner
 │   ├── ocr_scheduler.py              # route-aware bounded fetch/preprocess/local/provider admission
 │   ├── metrics.py                    # dependency-free Prometheus exporter
@@ -260,6 +261,14 @@ versioned previous tracked artifact/config contract.
   return a production configuration decision. A passing result authorizes only
   the private `OCR_LOCAL_DET_MAX_SIDE=1600` deployment change; 1024 remains the
   rollback and tracked example default.
+- `ocr_local_two_tile_benchmark.py` owns the one-shot invented-only full-frame
+  versus two-overlapping-long-axis-tile confirmation. It hash-verifies six fixed
+  fixtures before engine construction, uses byte-identical deployed local OCR
+  configs, includes tile decode/crop/PNG encoding in treatment latency, and
+  emits only aggregate F0...F5 recall/latency gates. It imports no runtime,
+  provider, network, storage or outbound owner and has no production return
+  path. A pass authorizes only a separately frozen, default-off real local-miss
+  Shadow with independent capacity; a false gate closes the two-tile branch.
 - `ocr_scheduler.py` owns only OCR fetch/preprocess/local/provider capacity, route
   admission, queue/result age, the background-local admission cap, and content-safe
   stage observation. `runtime.py` owns lazy configuration wiring, bounded
