@@ -652,6 +652,27 @@ recovery families against the frozen requirement of three. The treatment is
 therefore closed with `selected=none`; production remains unchanged and the
 benchmark will not be rerun.
 
+### Phase 24 gate
+
+- [ ] A default-off local empty-stage observer distinguishes only fixed
+      `detector_empty`, `recognizer_empty`, `below_confidence`,
+      `sanitizer_empty` and `diagnostic_unavailable` outcomes from the existing
+      RapidOCR call.
+- [ ] The observer invokes the original vendor filter exactly once, preserves
+      its return and the complete visible `LocalOCRResult`, and adds no OCR,
+      provider, network, prompt, context, participation or send action.
+- [ ] A separate content-safe aggregate/stat/admin/metric surface exposes only
+      route, fixed stage, availability, counts and unchanged-result booleans.
+- [ ] A bounded read-only evaluator reports direct/background strata separately
+      and enforces the frozen 30-sample, seven-day, 0.99 availability, 0.70
+      dominance and 0.50 Wilson-lower-bound gate.
+- [ ] Tests cover every stage, disabled/incompatible/throwing probes, lock-local
+      state, unchanged result parity, privacy, strict evaluator validation and
+      fixed CLI failures.
+- [ ] After committed implementation, the private flag is enabled, service
+      health and invented no-side-effect smoke pass, and only natural traffic is
+      used for the later gate.
+
 ### Architecture gates for later phases
 
 - [x] Anonymous metrics expose fetch, preprocess, queue, local OCR, provider,
@@ -924,6 +945,9 @@ independent metrics, tests, rollback, and an explicit gate.
 - [`research/phase-23-local-two-tile-recovery-confirmation-result.md`](research/phase-23-local-two-tile-recovery-confirmation-result.md)
   retains the valid negative result: recall and latency floors passed, but only
   two recovery families improved, so `selected=none` closes the tiling branch.
+- [`research/phase-24-local-empty-stage-attribution-shadow.md`](research/phase-24-local-empty-stage-attribution-shadow.md)
+  freezes a default-off, same-call empty-stage observer and cross-restart gate
+  that can select only the next invented-only OCR variable.
 
 ## Technical Notes
 

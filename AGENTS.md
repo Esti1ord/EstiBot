@@ -26,14 +26,16 @@ Managed by Trellis. Edits outside this block are preserved; edits inside may be 
 的 OCR 与图片识别延迟、可用性、可靠性和安全降级能力。在用户再次明确改变方向前，
 后续 Agent 必须把该目标视为当前 active goal。
 
-截至 2026-07-29，当前 07-26-optimize-ocr-image-recognition 任务及其
+截至 2026-09-06，当前 07-26-optimize-ocr-image-recognition 任务及其
 Phase 13 background semantic redundancy Shadow、Phase 14 semantic model-only
 ablation、Phase 15 semantic prompt-only reliability ablation、Phase 16 paired
 background confidence-expansion Shadow、Phase 17 cross-restart live-gate
 auditability、Phase 18 direct visual semantic-grace Shadow gate、Phase 19
 local OCR angle-classifier confirmation 和 Phase 20 direct local fast-path
 inclusion Shadow gate、Phase 21 ambiguous local-miss semantic-grace
-eligibility expansion，以及 Phase 22 local detector max-side confirmation，
+eligibility expansion、Phase 22 local detector max-side confirmation、Phase 23
+local two-tile recovery confirmation，以及 Phase 24 local empty-stage
+attribution Shadow，
 与改进 OCR/识图的目标没有较大偏差，原因是：
 
 - 生产证据已将主要剩余延迟定位到 semantic provider，而非 fetch、preprocess、
@@ -77,9 +79,13 @@ eligibility expansion，以及 Phase 22 local detector max-side confirmation，
   context、参与、语言或发送；
 - Phase 23 只比较相同 1024 detector 下的完整图单次 local OCR 与两块重叠长轴切片
   后合并，固定 angle classifier、置信度、模型文件、源图片、评分和结果限制，并把切片
-  解码/编码时间计入 1200 ms；它先做 committed-source invented-only 一次性确认，即使
-  通过也只能授权后续默认关闭、无 prompt/context/send 副作用的真实 miss Shadow，不能
-  直接改变生产回复；
+  解码/编码时间计入 1200 ms；唯一运行虽提升召回并满足全部延迟门禁，但只改善两个而非
+  冻结要求的三个恢复族，因此以 `selected=none` 关闭，不允许调参、重跑、真实 miss
+  Shadow 或直接改变生产回复；
+- Phase 24 只在默认关闭时观察同一次 RapidOCR 调用既有 score-filter 边界，把
+  `no_text` 归因到固定 detector/recognizer/below-confidence/sanitizer/unavailable
+  阶段；它不新增 OCR/provider 调用，不改变阈值、结果、prompt、context、参与、语言
+  或发送，跨重启门禁只允许选择下一项 invented-only 实验，不能直接授权生产行为；
 - 上述实现、测试、规范、受控 smoke/live、健康检查、研究记录和可回滚提交，均用于
   定位或改善 OCR/识图的延迟、召回、可靠性与安全降级，不修改群聊参与决策或语言
   实现，因此当前工作不构成对 OCR/识图 active goal 的较大偏离。
@@ -103,9 +109,11 @@ semantic provider 或发送链。该阶段若门禁失败将保留负面证据�
 本次复核声明（2026-09-06）：Phase 20 已积累 48 个跨 38 天真实候选，现有 1200 ms
 控制捕获 45 个且 1600 ms 投影没有新增捕获；Phase 16/17 的 0.60 背景置信度扩展也在
 195 个成功样本上因 Wilson agreement 远低于门禁而终止。Phase 22 的 1600 detector
-在冻结夹具上没有召回增益并增加延迟，因此不部署。Phase 23 转向相同 detector 的
-两块重叠长轴切片，只验证是否值得后续真实 no-text Shadow，不延长回复等待、不修改
-semantic/provider/prompt/context/参与/语言/发送，仍直接服务 local-miss 捕获缺口。
+没有召回增益，Phase 23 的两块切片虽提升召回并满足延迟门禁，却未满足冻结的恢复族
+广度，因此两者都不部署。现有安全统计仍把 360 次 background 与 3 次 direct local
+empty 折叠为 `no_text`，Phase 24 因而只补齐同一次推理内部阶段的无副作用归因，禁止
+第二次 OCR、私有图片回放或阈值变化；其自然流量门禁只能规划与主导原因严格对应的
+独立离线变量，不能改变生产回复，所以仍直接服务 OCR/识图可靠性目标。
 
 本节在当前 OCR goal active 期间优先于下文关于“当前首要研究任务”“Current
 Required Step”和参与研究优先级的冲突性表述。下文群聊参与/沉默研究仍是项目长期
