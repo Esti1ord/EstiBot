@@ -559,6 +559,11 @@ participation controller or final reply style in the same experiment.
 - [x] Focused/adjacent verification, compile/diff, committed-source live JSONL
       evaluation and service health pass; actual suppression remains blocked.
 
+The mature cross-restart evaluation later reached 195 successful
+treatment-only completions over 40.86 days, but only 20 had exact/high textual
+agreement. Its 0.0674 Wilson lower bound failed the frozen 0.95 gate, so the
+0.60-confidence suppression treatment is terminally rejected.
+
 ### Phase 19 gate
 
 - [x] Six disjoint invented direction fixtures are hash-pinned before engine
