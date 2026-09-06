@@ -159,4 +159,4 @@ or rerun after opening it. After implementation, confirmation, deployment or
 negative retention, rollback verification and research recording, stop this
 variable at the checkpoint and return to the nearest remaining OCR behavior gap.
 
-Protocol commit: pending.
+Protocol commit: `4f74af0`.

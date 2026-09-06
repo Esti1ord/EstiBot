@@ -606,18 +606,23 @@ participation controller or final reply style in the same experiment.
 
 ### Phase 22 gate
 
-- [ ] Six new invented resolution-sensitive fixtures are hash-pinned before any
-      engine construction and the exact alternating schedule performs 36 calls.
-- [ ] L0/L1 differ only by detector max-side `1024/1600`; angle classification,
-      confidence, result bounds, fixture bytes, scoring, warmup and installed
-      dependency remain fixed.
+- [x] Six new invented resolution-sensitive fixtures are hash-pinned before any
+  engine construction and the exact alternating schedule performs 36 calls.
+- [x] L0/L1 differ only by detector max-side `1024/1600`; angle classification,
+  confidence, result bounds, fixture bytes, scoring, warmup and installed
+  dependency remain fixed.
 - [ ] The unique committed-source confirmation satisfies every frozen recall,
-      non-regression, improvement and 450/900/<1200/300 ms latency gate.
-- [ ] Benchmark output/imports are content-safe and perform zero network,
-      provider, OneBot, archive, persistence, context or send action.
+  non-regression, improvement and 450/900/<1200/300 ms latency gate.
+- [x] Benchmark output/imports are content-safe and perform zero network,
+  provider, OneBot, archive, persistence, context or send action.
 - [ ] A pass changes only the existing private max-side value; service health,
-      safe admin, invented local-only smoke and 1024-to-1600 rollback drill pass
-      while tracked defaults and semantic/runtime behavior remain unchanged.
+  safe admin, invented local-only smoke and 1024-to-1600 rollback drill pass
+  while tracked defaults and semantic/runtime behavior remain unchanged.
+
+The unique confirmation was a valid negative result: both arms had perfect
+fixture recall, so the frozen gain and resolution-improvement gates failed.
+The 1600 treatment is closed, no private or tracked configuration changed, and
+the conditional rollout/rollback item did not activate.
 
 ### Architecture gates for later phases
 
