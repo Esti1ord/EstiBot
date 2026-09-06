@@ -120,6 +120,36 @@ BACKGROUND_FACT_RETRIEVAL_ENUMS = {
     "route": frozenset({"direct", "proactive", "unknown"}),
     "status": frozenset({"selected", "empty", "missing", "invalid", "error", "unknown"}),
 }
+EPISODIC_MEMORY_CANDIDATE_SAFE_FIELDS = frozenset({"status"})
+EPISODIC_MEMORY_CANDIDATE_ENUMS = {
+    "status": frozenset({"disabled", "filtered", "queued", "busy", "error", "unknown"}),
+}
+EPISODIC_MEMORY_LEARNING_SAFE_FIELDS = frozenset({
+    "status", "batch_size", "stored_count", "duplicate_count",
+    "abstained_count", "rejected_count", "error_count", "duration_ms",
+    "duration_bucket",
+})
+EPISODIC_MEMORY_LEARNING_ENUMS = {
+    "status": frozenset({
+        "stored", "duplicate", "abstained", "rejected", "cancelled",
+        "error", "unknown",
+    }),
+}
+EPISODIC_MEMORY_PROJECTION_CANDIDATE_SAFE_FIELDS = frozenset({"status"})
+EPISODIC_MEMORY_PROJECTION_CANDIDATE_ENUMS = {
+    "status": frozenset({"disabled", "filtered", "queued", "busy", "error", "unknown"}),
+}
+EPISODIC_MEMORY_PROJECTION_SAFE_FIELDS = frozenset({
+    "status", "candidate_count", "attempted_count", "stored_count",
+    "duplicate_count", "rejected_count", "error_count", "source_count",
+    "item_count", "duration_ms", "duration_bucket",
+})
+EPISODIC_MEMORY_PROJECTION_ENUMS = {
+    "status": frozenset({
+        "stored", "duplicate", "rejected", "empty", "cancelled", "error",
+        "unknown",
+    }),
+}
 SEARCH_STAGE_SAFE_FIELDS = frozenset({"stage", "outcome", "attempt_count", "attempt_count_bucket"})
 SEARCH_STAGE_ENUMS = {
     "stage": frozenset({"primary", "assist", "fallback", "page_fetch", "followup", "final", "unknown"}),
@@ -685,6 +715,10 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "background_fact_candidate": BACKGROUND_FACT_CANDIDATE_SAFE_FIELDS,
         "background_fact_learning": BACKGROUND_FACT_LEARNING_SAFE_FIELDS,
         "background_fact_retrieval": BACKGROUND_FACT_RETRIEVAL_SAFE_FIELDS,
+        "episodic_memory_candidate": EPISODIC_MEMORY_CANDIDATE_SAFE_FIELDS,
+        "episodic_memory_learning": EPISODIC_MEMORY_LEARNING_SAFE_FIELDS,
+        "episodic_memory_projection_candidate": EPISODIC_MEMORY_PROJECTION_CANDIDATE_SAFE_FIELDS,
+        "episodic_memory_projection": EPISODIC_MEMORY_PROJECTION_SAFE_FIELDS,
         "ocr_scheduler_wait": OCR_SCHEDULER_SAFE_FIELDS,
         "ocr_scheduler_task": OCR_SCHEDULER_SAFE_FIELDS,
         "ocr_scheduler_context_update": OCR_SCHEDULER_SAFE_FIELDS,
@@ -710,6 +744,10 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "background_fact_candidate": BACKGROUND_FACT_CANDIDATE_ENUMS,
         "background_fact_learning": BACKGROUND_FACT_LEARNING_ENUMS,
         "background_fact_retrieval": BACKGROUND_FACT_RETRIEVAL_ENUMS,
+        "episodic_memory_candidate": EPISODIC_MEMORY_CANDIDATE_ENUMS,
+        "episodic_memory_learning": EPISODIC_MEMORY_LEARNING_ENUMS,
+        "episodic_memory_projection_candidate": EPISODIC_MEMORY_PROJECTION_CANDIDATE_ENUMS,
+        "episodic_memory_projection": EPISODIC_MEMORY_PROJECTION_ENUMS,
         "ocr_scheduler_wait": OCR_SCHEDULER_ENUMS,
         "ocr_scheduler_task": OCR_SCHEDULER_ENUMS,
         "ocr_scheduler_context_update": OCR_SCHEDULER_ENUMS,
@@ -863,10 +901,17 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
             }:
                 safe[clean_key] = value if type(value) is bool else False
                 continue
-        if stat in {"background_fact_learning", "background_fact_retrieval"}:
+        if stat in {
+            "background_fact_learning",
+            "background_fact_retrieval",
+            "episodic_memory_learning",
+            "episodic_memory_projection",
+        }:
             if clean_key in {
                 "batch_size", "proposal_count", "stored_count", "rejected_count",
                 "eligible_count", "candidate_count", "selected_count", "rendered_chars",
+                "duplicate_count", "abstained_count", "error_count",
+                "attempted_count", "source_count", "item_count",
             }:
                 safe[clean_key] = _bounded_ocr_scheduler_numeric("result_count", value)
                 continue

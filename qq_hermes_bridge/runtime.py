@@ -37,6 +37,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from qq_hermes_bridge import admin_memory, admin_view, app_helpers, background_facts_adapters, background_facts_contracts, background_facts_extractor, background_facts_repository, background_facts_runtime, background_facts_service, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, dialogue_planner_shadow, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, language_realization_shadow, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, ocr_background_confidence_shadow, ocr_direct_local_inclusion_gate, ocr_dispatch_shadow, onebot, outbound, participation_shadow, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
 from qq_hermes_bridge import dialogue_frame, dialogue_turn_trace
+from qq_hermes_bridge import episodic_memory_outcome_projector, episodic_memory_projector, episodic_memory_projection_service, episodic_memory_runtime, episodic_memory_service, episodic_memory_source_reader
 from qq_hermes_bridge.search import contracts as search_v2_contracts
 from qq_hermes_bridge.search import runtime as search_v2_runtime
 from qq_hermes_bridge.search import stack as search_v2_stack
@@ -83,6 +84,10 @@ def load_group_ids() -> set[int]:
 ALLOWED_GROUP_IDS = load_group_ids()
 BACKGROUND_FACT_SETTINGS = background_facts_runtime.load_background_fact_settings(
     {key: os.environ[key] for key in background_facts_runtime.ENV_KEYS if key in os.environ},
+    allowed_group_ids=ALLOWED_GROUP_IDS,
+)
+EPISODIC_MEMORY_SETTINGS = episodic_memory_runtime.load_episodic_memory_settings(
+    {key: os.environ[key] for key in episodic_memory_runtime.ENV_KEYS if key in os.environ},
     allowed_group_ids=ALLOWED_GROUP_IDS,
 )
 DEFAULT_GROUP_CONFIG_DIR = GROUP_CONFIG_DIR
@@ -516,6 +521,11 @@ _STYLE_LEARNING_SPEAKER_SECRET_LOCK = threading.Lock()
 _BACKGROUND_FACT_SERVICE: background_facts_service.BackgroundFactService | None = None
 _BACKGROUND_FACT_COORDINATOR: background_facts_service.BackgroundFactCoordinator | None = None
 _BACKGROUND_FACT_LOCK = threading.RLock()
+_EPISODIC_MEMORY_SERVICE: episodic_memory_service.EpisodicMemoryService | None = None
+_EPISODIC_MEMORY_COORDINATOR: episodic_memory_service.EpisodicMemoryCoordinator | None = None
+_EPISODIC_MEMORY_PROJECTION_SERVICE: episodic_memory_projection_service.EpisodicMemoryProjectionService | None = None
+_EPISODIC_MEMORY_PROJECTION_COORDINATOR: episodic_memory_projection_service.EpisodicMemoryProjectionCoordinator | None = None
+_EPISODIC_MEMORY_LOCK = threading.RLock()
 _style_learning_tasks: set[asyncio.Task] = set()
 _style_learning_card_cache: dict[int, style_learning.StyleCard] = {}
 _style_learning_card_cached_at: dict[int, float] = {}
@@ -2888,6 +2898,281 @@ def schedule_background_fact_learning(event: object, text: object) -> str:
             observed_at=(float(event["time"]) if type(event.get("time")) in {int, float} else time.time()),
         )
         status = background_fact_coordinator_runtime().schedule(candidate)
+    except Exception:
+        status = "error"
+    return finish(status)
+
+
+def _episodic_memory_observer(fields: dict[str, object]) -> None:
+    try:
+        emit_perf_stat("episodic_memory_learning", **fields)
+    except Exception:
+        return
+
+
+
+def _episodic_projection_observer(fields: dict[str, object]) -> None:
+    try:
+        emit_perf_stat("episodic_memory_projection", **fields)
+    except Exception:
+        return
+
+
+def _episodic_projection_generate(
+    prompt: str,
+    group_id: int,
+) -> episodic_memory_projector.ProjectionProviderResult:
+    config = primary_text_http_config_for_group(group_id)
+    if config is None:
+        return episodic_memory_projector.ProjectionProviderResult("unavailable")
+    result = run_text_http_result(
+        prompt,
+        config=config,
+        group_id=group_id,
+        purpose="episodic_projection",
+        phase="primary",
+        timeout_s=max(
+            1,
+            int(EPISODIC_MEMORY_SETTINGS.projection_timeout_seconds),
+        ),
+        max_reply_chars=12_000,
+    )
+    if result.get("ok") and type(result.get("text")) is str:
+        return episodic_memory_projector.ProjectionProviderResult(
+            "ok",
+            str(result["text"]),
+        )
+    if result.get("reason") == "timeout":
+        return episodic_memory_projector.ProjectionProviderResult("timeout")
+    return episodic_memory_projector.ProjectionProviderResult("error")
+
+
+def episodic_memory_projection_service_runtime(
+) -> episodic_memory_projection_service.EpisodicMemoryProjectionService:
+    global _EPISODIC_MEMORY_PROJECTION_SERVICE
+    if _EPISODIC_MEMORY_PROJECTION_SERVICE is not None:
+        return _EPISODIC_MEMORY_PROJECTION_SERVICE
+    with _EPISODIC_MEMORY_LOCK:
+        if _EPISODIC_MEMORY_PROJECTION_SERVICE is not None:
+            return _EPISODIC_MEMORY_PROJECTION_SERVICE
+        settings = EPISODIC_MEMORY_SETTINGS
+        episodic = episodic_memory_service_runtime()
+        source_reader = episodic_memory_source_reader.EpisodicMemorySourceReader(
+            CHAT_ARCHIVE_CONFIG,
+            keyer=episodic.opaque_key,
+            max_source_turns=settings.projection_max_source_turns,
+            max_source_chars=settings.projection_max_source_chars,
+        )
+        projector = (
+            episodic_memory_outcome_projector.OutcomeAnchoredExtractiveEpisodeProjector()
+            if settings.outcome_projector_enabled
+            else episodic_memory_projector.SemanticEpisodeProjector(
+                _episodic_projection_generate,
+            )
+        )
+        policy = episodic_memory_projection_service.EpisodicProjectionPolicy(
+            max_pending_global=settings.projection_max_pending_global,
+            max_pending_per_group=settings.projection_max_pending_per_group,
+            max_candidates_per_scan=settings.projection_max_candidates_per_scan,
+            max_projections_per_scan=settings.projection_max_per_scan,
+        )
+        _EPISODIC_MEMORY_PROJECTION_SERVICE = (
+            episodic_memory_projection_service.EpisodicMemoryProjectionService(
+                episodic,
+                source_reader,
+                projector,
+                policy=policy,
+            )
+        )
+        return _EPISODIC_MEMORY_PROJECTION_SERVICE
+
+
+def episodic_memory_projection_coordinator_runtime(
+) -> episodic_memory_projection_service.EpisodicMemoryProjectionCoordinator:
+    global _EPISODIC_MEMORY_PROJECTION_COORDINATOR
+    if _EPISODIC_MEMORY_PROJECTION_COORDINATOR is not None:
+        return _EPISODIC_MEMORY_PROJECTION_COORDINATOR
+    with _EPISODIC_MEMORY_LOCK:
+        if _EPISODIC_MEMORY_PROJECTION_COORDINATOR is None:
+            _EPISODIC_MEMORY_PROJECTION_COORDINATOR = (
+                episodic_memory_projection_service.EpisodicMemoryProjectionCoordinator(
+                    episodic_memory_projection_service_runtime(),
+                    enabled=EPISODIC_MEMORY_SETTINGS.projection_enabled,
+                    allowed_group_ids=EPISODIC_MEMORY_SETTINGS.allowed_group_ids,
+                    observer=_episodic_projection_observer,
+                )
+            )
+        return _EPISODIC_MEMORY_PROJECTION_COORDINATOR
+
+
+def schedule_episodic_memory_projection(group_id: int) -> str:
+    status = "filtered"
+    try:
+        if not EPISODIC_MEMORY_SETTINGS.projection_active(group_id):
+            status = "disabled"
+        else:
+            status = episodic_memory_projection_coordinator_runtime().schedule(
+                group_id
+            )
+    except Exception:
+        status = "error"
+    emit_perf_stat("episodic_memory_projection_candidate", status=status)
+    return status
+
+
+def episodic_memory_service_runtime() -> episodic_memory_service.EpisodicMemoryService:
+    """Create episodic storage lazily; disabled imports create no group files."""
+    global _EPISODIC_MEMORY_SERVICE
+    if _EPISODIC_MEMORY_SERVICE is not None:
+        return _EPISODIC_MEMORY_SERVICE
+    with _EPISODIC_MEMORY_LOCK:
+        if _EPISODIC_MEMORY_SERVICE is not None:
+            return _EPISODIC_MEMORY_SERVICE
+        secret = _style_learning_secret()
+        if len(secret) < 16:
+            raise RuntimeError("episodic memory key unavailable")
+        settings = EPISODIC_MEMORY_SETTINGS
+        policy = episodic_memory_service.EpisodicMemoryPolicy(
+            max_candidate_chars=settings.max_candidate_chars,
+            max_pending_global=settings.max_pending_global,
+            max_pending_per_group=settings.max_pending_per_group,
+            max_batch_turns=settings.max_batch_turns,
+            max_batch_chars=settings.max_batch_chars,
+            batch_window_seconds=settings.batch_window_seconds,
+        )
+        _EPISODIC_MEMORY_SERVICE = episodic_memory_service.EpisodicMemoryService(
+            GROUP_CONFIG_DIR,
+            key_secret=secret,
+            policy=policy,
+        )
+        return _EPISODIC_MEMORY_SERVICE
+
+
+def episodic_memory_coordinator_runtime() -> episodic_memory_service.EpisodicMemoryCoordinator:
+    global _EPISODIC_MEMORY_COORDINATOR
+    if _EPISODIC_MEMORY_COORDINATOR is not None:
+        return _EPISODIC_MEMORY_COORDINATOR
+    with _EPISODIC_MEMORY_LOCK:
+        if _EPISODIC_MEMORY_COORDINATOR is None:
+            _EPISODIC_MEMORY_COORDINATOR = episodic_memory_service.EpisodicMemoryCoordinator(
+                episodic_memory_service_runtime(),
+                enabled=EPISODIC_MEMORY_SETTINGS.learning_enabled,
+                allowed_group_ids=EPISODIC_MEMORY_SETTINGS.allowed_group_ids,
+                observer=_episodic_memory_observer,
+                projection_scheduler=(
+                    schedule_episodic_memory_projection
+                    if EPISODIC_MEMORY_SETTINGS.projection_enabled
+                    else None
+                ),
+            )
+        return _EPISODIC_MEMORY_COORDINATOR
+
+
+def episodic_reply_target_id(event: object) -> str:
+    if type(event) is not dict:
+        return ""
+    anchors = {
+        reply_segment_message_id(segment.get("data") or {})
+        for segment in reply_segments(event)[:8]
+        if type(segment.get("data")) is dict
+    }
+    anchors.discard("")
+    return next(iter(anchors)) if len(anchors) == 1 else ""
+
+
+def episodic_segment_types(event: object) -> tuple[str, ...]:
+    if type(event) is not dict:
+        return ()
+    counts = runtime_stats.segment_type_counts(event.get("message"))
+    if type(counts) is not dict:
+        return ()
+    return tuple(
+        sorted(
+            key
+            for key in counts
+            if type(key) is str and key and len(key) <= 40
+        )
+    )[:16]
+
+
+def schedule_episodic_memory_learning(
+    event: object,
+    text: object,
+    source_record: object = None,
+) -> str:
+    """Queue accepted structural learning without changing the route result."""
+    def finish(status: str) -> str:
+        emit_perf_stat("episodic_memory_candidate", status=status)
+        return status
+
+    if type(event) is not dict or type(text) is not str:
+        return finish("filtered")
+    group_id = required_group_id_from_event(event)
+    if not EPISODIC_MEMORY_SETTINGS.learning_active(group_id):
+        return finish("disabled")
+    if is_context_command(text) or is_jrrp_command(text):
+        return finish("filtered")
+    if event.get("user_id") in {event.get("self_id"), BOT_QQ}:
+        return finish("filtered")
+    if background_facts_extractor.contains_authentication_secret(text):
+        return finish("filtered")
+    try:
+        service = episodic_memory_service_runtime()
+        archive_record = (
+            source_record
+            if type(source_record) is chat_archive.ArchiveRecord
+            and source_record.direction == "inbound"
+            and source_record.group_id == group_id
+            and type(source_record.user_id) is int
+            and bool(source_record.message_id)
+            else None
+        )
+        observed_at = (
+            datetime.fromisoformat(archive_record.ts).timestamp()
+            if archive_record is not None
+            else (
+                float(event["time"])
+                if type(event.get("time")) in {int, float}
+                else time.time()
+            )
+        )
+        candidate = service.candidate(
+            group_id=group_id,
+            turn_id=(
+                archive_record.message_id
+                if archive_record is not None
+                else message_id_from_event(event) or runtime_interaction_id(event)
+            ),
+            user_id=(
+                archive_record.user_id
+                if archive_record is not None
+                else event.get("user_id")
+            ),
+            speaker_label=(
+                archive_record.name
+                if archive_record is not None
+                else _sender_name(event)
+            ),
+            text=text,
+            observed_at=observed_at,
+            reply_target_id=episodic_reply_target_id(event),
+            segment_types=(
+                archive_record.segment_types
+                if archive_record is not None
+                else episodic_segment_types(event)
+            ),
+            source_text=(
+                archive_record.text
+                if archive_record is not None
+                else None
+            ),
+            source_segment_types=(
+                archive_record.segment_types
+                if archive_record is not None
+                else ()
+            ),
+        )
+        status = episodic_memory_coordinator_runtime().schedule(candidate)
     except Exception:
         status = "error"
     return finish(status)
@@ -10110,6 +10395,14 @@ async def app_lifespan(app: FastAPI):
             await _BACKGROUND_FACT_COORDINATOR.shutdown(
                 timeout_seconds=BACKGROUND_FACT_SETTINGS.shutdown_timeout_seconds,
             )
+        if _EPISODIC_MEMORY_COORDINATOR is not None:
+            await _EPISODIC_MEMORY_COORDINATOR.shutdown(
+                timeout_seconds=EPISODIC_MEMORY_SETTINGS.shutdown_timeout_seconds,
+            )
+        if _EPISODIC_MEMORY_PROJECTION_COORDINATOR is not None:
+            await _EPISODIC_MEMORY_PROJECTION_COORDINATOR.shutdown(
+                timeout_seconds=EPISODIC_MEMORY_SETTINGS.shutdown_timeout_seconds,
+            )
         await wait_ocr_semantic_tasks()
         await wait_feedback_learning_tasks()
         await wait_style_learning_tasks()
@@ -12375,6 +12668,22 @@ async def onebot_event(req: Request) -> dict[str, Any]:
         maybe_log_runtime_summary()
         return {"ok": True, "ignored": "missing_group_id"}
     archive_status = archive_inbound_event(event)
+    episodic_source_record = None
+    if (
+        archive_status == "stored"
+        and CHAT_ARCHIVE_CONFIG.enabled
+        and "jsonl" in CHAT_ARCHIVE_CONFIG.formats
+        and type(event.get("time")) in {int, float}
+    ):
+        try:
+            episodic_source_record = chat_archive.inbound_record(
+                event,
+                bot_id=BOT_QQ,
+                max_text_chars=CHAT_ARCHIVE_CONFIG.max_text_chars,
+                now_fn=lambda: datetime.now().astimezone(),
+            )
+        except Exception:
+            episodic_source_record = None
     content_analysis_log(
         "inbound_message",
         group_id,
@@ -12397,6 +12706,11 @@ async def onebot_event(req: Request) -> dict[str, Any]:
         schedule_background_fact_learning(
             event,
             message_to_text(event.get("message"), include_at=False),
+        )
+        schedule_episodic_memory_learning(
+            event,
+            message_to_text(event.get("message"), include_at=False),
+            episodic_source_record,
         )
 
     direct_trigger = should_trigger_direct_reply(event)

@@ -1273,3 +1273,101 @@ def test_phase9_local_context_update_stats_are_bounded_and_content_free():
     assert "PRIVATE" not in rendered
     assert "975688631" not in rendered
     assert "private.example" not in rendered
+
+
+def test_episodic_memory_stats_are_strict_aggregate_allowlists():
+    candidate = runtime_stats.sanitize_stat_fields(
+        "episodic_memory_candidate",
+        {
+            "status": "queued",
+            "group_id": 101,
+            "message": "PRIVATE",
+            "episode_key": "PRIVATE",
+        },
+    )
+    learning = runtime_stats.sanitize_stat_fields(
+        "episodic_memory_learning",
+        {
+            "status": "stored",
+            "batch_size": 3,
+            "stored_count": 2,
+            "duplicate_count": 1,
+            "abstained_count": 0,
+            "rejected_count": 0,
+            "error_count": 0,
+            "duration_ms": 4.5,
+            "topic": "PRIVATE",
+            "turn_key": "PRIVATE",
+        },
+    )
+
+    assert candidate == {
+        "type": "runtime_stat",
+        "stat": "episodic_memory_candidate",
+        "status": "queued",
+    }
+    assert learning == {
+        "type": "runtime_stat",
+        "stat": "episodic_memory_learning",
+        "status": "stored",
+        "batch_size": 3,
+        "stored_count": 2,
+        "duplicate_count": 1,
+        "abstained_count": 0,
+        "rejected_count": 0,
+        "error_count": 0,
+        "duration_ms": 4.5,
+    }
+    assert "PRIVATE" not in repr((candidate, learning))
+
+def test_episodic_projection_stats_are_strict_aggregate_allowlists():
+    candidate = runtime_stats.sanitize_stat_fields(
+        "episodic_memory_projection_candidate",
+        {
+            "status": "queued",
+            "group_id": 975688631,
+            "episode_key": "PRIVATE",
+            "prompt": "PRIVATE",
+        },
+    )
+    projection = runtime_stats.sanitize_stat_fields(
+        "episodic_memory_projection",
+        {
+            "status": "stored",
+            "candidate_count": 4,
+            "attempted_count": 2,
+            "stored_count": 1,
+            "duplicate_count": 1,
+            "rejected_count": 0,
+            "error_count": 0,
+            "source_count": 3,
+            "item_count": 2,
+            "duration_ms": 12.5,
+            "group_id": 975688631,
+            "topic": "PRIVATE",
+            "model": "PRIVATE",
+            "exception": "PRIVATE",
+        },
+    )
+
+    assert candidate == {
+        "type": "runtime_stat",
+        "stat": "episodic_memory_projection_candidate",
+        "status": "queued",
+    }
+    assert projection == {
+        "type": "runtime_stat",
+        "stat": "episodic_memory_projection",
+        "status": "stored",
+        "candidate_count": 4,
+        "attempted_count": 2,
+        "stored_count": 1,
+        "duplicate_count": 1,
+        "rejected_count": 0,
+        "error_count": 0,
+        "source_count": 3,
+        "item_count": 2,
+        "duration_ms": 12.5,
+    }
+    assert "PRIVATE" not in repr((candidate, projection))
+    assert "975688631" not in repr((candidate, projection))

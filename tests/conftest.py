@@ -34,3 +34,11 @@ os.environ["BACKGROUND_FACT_LEARNING_ENABLED"] = "false"
 os.environ["BACKGROUND_FACT_RETRIEVAL_SHADOW_ENABLED"] = "false"
 os.environ["BACKGROUND_FACT_PROMPT_ENABLED"] = "false"
 os.environ["BACKGROUND_FACT_ALLOWED_GROUP_IDS"] = ""
+# Episodic stages are independently gated. Ordinary tests must remain write-
+# free even when a developer's private deployment enables learning.
+os.environ["EPISODIC_MEMORY_LEARNING_ENABLED"] = "false"
+os.environ["EPISODIC_MEMORY_PROJECTION_ENABLED"] = "false"
+os.environ["EPISODIC_MEMORY_OUTCOME_PROJECTOR_ENABLED"] = "false"
+os.environ["EPISODIC_MEMORY_RETRIEVAL_SHADOW_ENABLED"] = "false"
+os.environ["EPISODIC_MEMORY_PROMPT_ENABLED"] = "false"
+os.environ["EPISODIC_MEMORY_ALLOWED_GROUP_IDS"] = ""
