@@ -139,6 +139,13 @@ handles, UUIDs, keys, or identifier values embedded in field names.
   the ambiguous arm. Visual samples cannot enter that arm's numerator,
   denominator, span or gate; output retains the same content/identity/path/time
   exclusions.
+- Phase-24 local empty-stage attribution uses only the separate
+  `ocr_local_empty_stage_shadow` stat with fixed `direct|background|unknown`
+  route, `detector_empty|recognizer_empty|below_confidence|sanitizer_empty|
+  diagnostic_unavailable` stage, diagnostic-availability boolean and
+  `production_result_unchanged=true`. No OCR text, boxes, coordinates, exact
+  confidence, image identity, private identifier, provider identity or exception
+  may enter the stat, admin aggregate, metric or evaluator result.
 - `/admin/feedback` returns only queued/disabled/busy/error, action, target, and
   `content_hidden`; it never echoes submitted feature/value or user/group identity.
   Runtime stats use the strict `feedback_learning` allowlist, while Prometheus
@@ -209,6 +216,7 @@ Environment keys:
 | `PARTICIPATION_SHADOW_ALLOWED_GROUP_IDS` | empty | Mandatory explicit opt-in allowlist; empty keeps Shadow inactive |
 | `SOCIAL_ACTION_SHADOW_ENABLED` | `false` | Enables fixed-A5-speak ReplyBrief comparison only when participation Shadow is active |
 | `ROLE_ACTION_SHADOW_ENABLED` | `false` | Enables role/action comparison only when participation and social-action Shadows are active |
+| `OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED` | `false` | Enables only same-call local empty-stage attribution when local OCR is active |
 
 Metric contracts:
 
@@ -256,6 +264,10 @@ Metric contracts:
   route/status/error/bucket/inclusion enums only; text, boxes, hashes, references,
   exact dimensions/confidence, providers, endpoints, credentials, and IDs are
   forbidden.
+- Phase-24 adds only
+  `ocr_local_empty_stage_shadow_events_total`, labeled by fixed route, fixed
+  stage and `available|unavailable`. It is independent from ordinary local OCR
+  success/error metrics and cannot be used as a runtime dispatch decision.
 - OCR normalization/cache metrics are `ocr_preprocess_events_total`,
   `ocr_preprocess_duration_seconds`, `ocr_preprocess_buckets_total`,
   `ocr_preprocess_media_total`, `ocr_preprocess_flags_total`,
@@ -341,6 +353,8 @@ Metric contracts:
 | Unsafe label field like `token` or `url` | Field is not exported |
 | Local OCR field contains text/hash/reference/provider/endpoint/ID | Field is absent from JSONL, metrics, and admin |
 | Local/continuation enum is outside its allowlist | Normalize to `unknown`; never export raw value |
+| Local empty-stage Shadow is disabled or local OCR is disabled | Emit no Phase-24 event and do not attach the vendor probe |
+| Empty-stage probe/observer is unavailable or raises | Preserve the exact local OCR result; use fixed unavailable/error accounting only |
 | Semantic-skip Shadow receives a private request/local/semantic sentinel | Only fixed decision/bucket/comparison survives |
 | Shadow is disabled or observer raises | No candidate/control effect; semantic dispatch and reply path continue |
 | Unsafe label value like URL/token text | Value becomes `unknown` or is omitted |

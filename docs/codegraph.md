@@ -22,8 +22,8 @@ qq_hermes_bridge/runtime.py
         +-- turn attribution ---------> dialogue_turn_trace.py / runtime_stats.py
         +-- direct/proactive policy --> conversation_state.py / proactive.py
         +-- offline participation ----> participation.py / participation_eval.py / participation_*_study.py
-        +-- media/OCR --------------> media.py / media_fetch.py / vision.py / image_preprocess.py / local_ocr.py / ocr_dispatch_shadow.py / ocr_background_confidence_shadow.py / ocr_scheduler.py
-        +-- offline OCR research ----> ocr_payload_*.py / ocr_output_budget_benchmark.py / ocr_model_benchmark.py / ocr_prompt_benchmark.py / ocr_local_angle_benchmark.py / ocr_local_det_side_benchmark.py / ocr_local_two_tile_benchmark.py / runtime_stat_snapshot.py / ocr_background_confidence_gate.py / ocr_direct_visual_grace_gate.py / ocr_direct_ambiguous_grace_gate.py / ocr_direct_local_inclusion_gate.py
+        +-- media/OCR --------------> media.py / media_fetch.py / vision.py / image_preprocess.py / local_ocr.py / ocr_dispatch_shadow.py / ocr_background_confidence_shadow.py / ocr_local_empty_shadow.py / ocr_scheduler.py
+        +-- offline OCR research ----> ocr_payload_*.py / ocr_output_budget_benchmark.py / ocr_model_benchmark.py / ocr_prompt_benchmark.py / ocr_local_angle_benchmark.py / ocr_local_det_side_benchmark.py / ocr_local_two_tile_benchmark.py / runtime_stat_snapshot.py / ocr_background_confidence_gate.py / ocr_direct_visual_grace_gate.py / ocr_direct_ambiguous_grace_gate.py / ocr_direct_local_inclusion_gate.py / ocr_local_empty_gate.py
         +-- search -------------------> search/runtime.py
         +-- prompt rollout -----------> prompt_rollout*.py
         +-- prompt compilation -------> prompt_envelope.py / prompt_service.py
@@ -55,6 +55,8 @@ group event
               one prewarmed engine, bounded text only, fail-open
               offline angle confirmation may compare only its classifier boolean;
               it has no runtime return path and rollout reuses existing config
+              optional empty-stage Shadow observes the same filter call only;
+              no second OCR call and no result/routing return path
          -> unchanged route-aware semantic provider admission exactly once
               direct may use local text; later semantic result may enrich context
          -> optional default-off direct semantic-skip policy Shadow
@@ -708,7 +710,8 @@ Private local persistence
 Process memory
   queues, cooldowns, recent context, subject memory, session rhythm,
   pending feedback, rollout observer, one local OCR engine, bounded semantic continuations,
-  separate fixed-size direct/background OCR semantic-skip Shadow aggregates
+  separate fixed-size direct/background OCR semantic-skip and local empty-stage
+  Shadow aggregates
 
 External calls
   OneBot inbound/outbound, OpenAI-compatible text/OCR HTTP,
@@ -737,6 +740,9 @@ credential, endpoint, assignment, private identifier or private filesystem path.
 - Background OCR semantic-skip Shadow: set
   OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENABLED=false.
   Both Shadows preserve production semantic dispatch and keep evidence separate.
+- Local OCR empty-stage Shadow: set
+  `OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED=false`; the wrapper is absent after
+  restart and local OCR results remain unchanged.
 - Local OCR: set `OCR_LOCAL_ENABLED=false`; semantic dispatch and Phase-3
   preprocessing/cache behavior remain unchanged.
 - Transport failure: preserve the existing one-path failure semantics; rollback

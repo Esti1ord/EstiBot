@@ -117,6 +117,10 @@ _OCR_LOCAL_ERRORS = frozenset({
 _OCR_LOCAL_LINE_BUCKETS = frozenset({"0", "1", "2-4", "5-16", "17-64", "65+", "unknown"})
 _OCR_LOCAL_RESULT_BUCKETS = frozenset({"0", "1-40", "41-120", "121-400", "401-800", "801+", "unknown"})
 _OCR_LOCAL_CONFIDENCE_BUCKETS = frozenset({"none", "low", "medium", "high", "unknown"})
+_OCR_LOCAL_EMPTY_STAGES = frozenset({
+    "detector_empty", "recognizer_empty", "below_confidence",
+    "sanitizer_empty", "diagnostic_unavailable", "unknown",
+})
 _OCR_LOCAL_DIRECT_STATUSES = frozenset({"included", "empty", "unknown"})
 _OCR_LOCAL_INCLUSION_SOURCES = frozenset({"local", "semantic_cache", "none", "unknown"})
 _OCR_LOCAL_CONTEXT_STATUSES = frozenset({
@@ -903,6 +907,27 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
             "Observed local OCR prewarm state.",
             1,
             status="true" if safe_fields.get("prewarmed") is True else "false",
+        )
+        return
+
+    if stat_name == "ocr_local_empty_stage_shadow":
+        _registry.counter(
+            "ocr_local_empty_stage_shadow_events_total",
+            "No-effect local OCR empty-stage observations by fixed route and stage.",
+            1,
+            route=_enum_label(
+                safe_fields.get("route"),
+                _OCR_SCHEDULER_ROUTES,
+            ),
+            stage=_enum_label(
+                safe_fields.get("stage"),
+                _OCR_LOCAL_EMPTY_STAGES,
+            ),
+            status=(
+                "available"
+                if safe_fields.get("diagnostic_available") is True
+                else "unavailable"
+            ),
         )
         return
 

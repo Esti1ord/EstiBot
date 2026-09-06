@@ -708,6 +708,43 @@ def test_metrics_normalize_unapproved_local_ocr_values():
     assert "private-continuation" not in rendered
 
 
+def test_metrics_expose_local_empty_stage_shadow_without_content():
+    metrics.observe_runtime_stat(
+        "ocr_local_empty_stage_shadow",
+        {
+            "route": "background",
+            "stage": "recognizer_empty",
+            "diagnostic_available": True,
+            "production_result_unchanged": True,
+            "ocr_text": "PRIVATE OCR",
+            "group_id": 975688631,
+        },
+    )
+    metrics.observe_runtime_stat(
+        "ocr_local_empty_stage_shadow",
+        {
+            "route": "PRIVATE",
+            "stage": "PRIVATE",
+            "diagnostic_available": "yes",
+        },
+    )
+
+    rendered = metrics.generate_latest()
+
+    assert (
+        'qq_hermes_ocr_local_empty_stage_shadow_events_total'
+        '{route="background",stage="recognizer_empty",status="available"} 1'
+        in rendered
+    )
+    assert (
+        'qq_hermes_ocr_local_empty_stage_shadow_events_total'
+        '{route="unknown",stage="unknown",status="unavailable"} 1'
+        in rendered
+    )
+    assert "PRIVATE" not in rendered
+    assert "975688631" not in rendered
+
+
 def test_metrics_expose_content_safe_semantic_skip_shadow_aggregates():
     metrics.observe_runtime_stat(
         "ocr_semantic_skip_shadow",

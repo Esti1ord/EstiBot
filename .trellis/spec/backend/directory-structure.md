@@ -33,6 +33,8 @@ qq-hermes/
 │   ├── ocr_local_angle_benchmark.py   # one-shot invented local angle-classifier confirmation owner
 │   ├── ocr_local_det_side_benchmark.py # one-shot invented local detector max-side confirmation owner
 │   ├── ocr_local_two_tile_benchmark.py # one-shot invented full-frame/two-tile recovery owner
+│   ├── ocr_local_empty_shadow.py    # no-effect fixed-stage local empty attribution owner
+│   ├── ocr_local_empty_gate.py      # read-only cross-restart local empty-stage gate
 │   ├── ocr_payload_confirmation.py    # one-shot disjoint D0/D1 non-inferiority owner
 │   ├── ocr_scheduler.py              # route-aware bounded fetch/preprocess/local/provider admission
 │   ├── metrics.py                    # dependency-free Prometheus exporter
@@ -269,6 +271,16 @@ versioned previous tracked artifact/config contract.
   provider, network, storage or outbound owner and has no production return
   path. A pass authorizes only a separately frozen, default-off real local-miss
   Shadow with independent capacity; a false gate closes the two-tile branch.
+- `ocr_local_empty_shadow.py` owns the default-off content-free attribution of
+  existing local OCR empty results. It accepts only the fixed route/stage and
+  diagnostic-availability contract, keeps one bounded process aggregate, imports
+  no runtime/provider/media/prompt/storage/outbound owner, and cannot return a
+  production OCR, prompt, context or send decision.
+- `ocr_local_empty_gate.py` streams only sanitized
+  `ocr_local_empty_stage_shadow` JSONL through `runtime_stat_snapshot.py`,
+  reports direct/background stages separately, applies fixed sample/span/
+  availability/dominance/Wilson/error gates, writes nothing, and may select only
+  the matching invented offline experiment.
 - `ocr_scheduler.py` owns only OCR fetch/preprocess/local/provider capacity, route
   admission, queue/result age, the background-local admission cap, and content-safe
   stage observation. `runtime.py` owns lazy configuration wiring, bounded

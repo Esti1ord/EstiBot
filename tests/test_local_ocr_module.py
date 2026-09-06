@@ -16,6 +16,7 @@ def test_config_clamps_invalid_and_nonfinite_values():
         min_confidence=float("nan"),
         max_lines=-1,
         max_result_chars=999999,
+        empty_stage_shadow_enabled="yes",
     )
 
     assert config.det_max_side == 1024
@@ -23,6 +24,7 @@ def test_config_clamps_invalid_and_nonfinite_values():
     assert config.min_confidence == 0.5
     assert config.max_lines == 1
     assert config.max_result_chars == 4000
+    assert config.empty_stage_shadow_enabled is False
 
 
 def test_engine_is_lazy_exact_and_warmup_is_idempotent():
@@ -63,6 +65,8 @@ def test_engine_is_lazy_exact_and_warmup_is_idempotent():
         "initialized": True,
         "prewarmed": True,
         "last_status": "ok",
+        "empty_stage_shadow_enabled": False,
+        "empty_stage_probe_attached": False,
     }
 
 
@@ -166,6 +170,204 @@ def test_single_engine_lock_serializes_calls():
 
     assert [result.status for result in results] == ["ok", "ok"]
     assert max_active == 1
+
+
+class DiagnosticEngine:
+    def __init__(self, mode):
+        self.mode = mode
+        self.filter_calls = 0
+        self.last_filter_result = None
+
+    def filter_boxes_rec_by_score(self, boxes, rec_res):
+        self.filter_calls += 1
+        result = (
+            [box for box, rec in zip(boxes, rec_res) if rec[1] >= 0.5],
+            [rec for rec in rec_res if rec[1] >= 0.5],
+        )
+        self.last_filter_result = result
+        return result
+
+    def __call__(self, _content):
+        if self.mode == "detector_empty":
+            return None, None
+        if self.mode == "recognizer_empty":
+            self.filter_boxes_rec_by_score([], [])
+            return None, None
+        if self.mode == "below_confidence":
+            boxes, rec_res = self.filter_boxes_rec_by_score(
+                [[0]], [["PRIVATE", 0.49]]
+            )
+            return (None, None) if not boxes else ([boxes, rec_res], None)
+        if self.mode == "sanitizer_empty":
+            self.filter_boxes_rec_by_score([[0]], [["PRIVATE", 0.9]])
+            return [[[0], " \n ", 0.9]], None
+        boxes, rec_res = self.filter_boxes_rec_by_score(
+            [[0]], [["visible", 0.9]]
+        )
+        return [
+            [box, rec[0], rec[1]]
+            for box, rec in zip(boxes, rec_res)
+        ], None
+
+
+@pytest.mark.parametrize(
+    "mode",
+    (
+        "detector_empty",
+        "recognizer_empty",
+        "below_confidence",
+        "sanitizer_empty",
+    ),
+)
+def test_empty_stage_probe_classifies_without_changing_empty_contract(mode):
+    vendor = DiagnosticEngine(mode)
+    engine = local_ocr.RapidOCRLocalEngine(
+        local_ocr.LocalOCRConfig(empty_stage_shadow_enabled=True),
+        engine_factory=lambda **_kwargs: vendor,
+    )
+
+    result = engine.recognize(b"invented")
+
+    assert result.status == "empty"
+    assert result.error == "no_text"
+    assert result.text == ""
+    assert result.line_count == 0
+    assert result.mean_confidence == 0.0
+    assert result.empty_stage == mode
+    assert result.diagnostic_available is True
+    assert vendor.filter_calls == (0 if mode == "detector_empty" else 1)
+    assert "PRIVATE" not in repr(result)
+
+
+def test_empty_stage_probe_preserves_filter_return_and_success_result():
+    vendor = DiagnosticEngine("ok")
+    engine = local_ocr.RapidOCRLocalEngine(
+        local_ocr.LocalOCRConfig(empty_stage_shadow_enabled=True),
+        engine_factory=lambda **_kwargs: vendor,
+    )
+
+    result = engine.recognize(b"invented")
+
+    assert vendor.filter_calls == 1
+    assert vendor.last_filter_result == ([[0]], [["visible", 0.9]])
+    assert result.status == "ok"
+    assert result.text == "visible"
+    assert result.empty_stage == local_ocr.EMPTY_STAGE_NOT_APPLICABLE
+    assert result.diagnostic_available is False
+    assert engine.safe_status()["empty_stage_probe_attached"] is True
+
+
+def test_empty_stage_probe_is_default_off_and_incompatible_engines_fail_open():
+    class NoBoundaryEngine:
+        def __call__(self, _content):
+            return None, None
+
+    disabled = local_ocr.RapidOCRLocalEngine(
+        engine_factory=lambda **_kwargs: NoBoundaryEngine(),
+    ).recognize(b"invented")
+    enabled = local_ocr.RapidOCRLocalEngine(
+        local_ocr.LocalOCRConfig(empty_stage_shadow_enabled=True),
+        engine_factory=lambda **_kwargs: NoBoundaryEngine(),
+    ).recognize(b"invented")
+
+    for result in (disabled, enabled):
+        assert result.status == "empty"
+        assert result.error == "no_text"
+        assert result.empty_stage == "diagnostic_unavailable"
+        assert result.diagnostic_available is False
+
+
+def test_invalid_probe_data_does_not_change_engine_result():
+    class InvalidProbeEngine(DiagnosticEngine):
+        def filter_boxes_rec_by_score(self, _boxes, _rec_res):
+            self.filter_calls += 1
+            return [], []
+
+        def __call__(self, _content):
+            self.filter_boxes_rec_by_score([[0]], [["PRIVATE", object()]])
+            return None, None
+
+    vendor = InvalidProbeEngine("invalid")
+    engine = local_ocr.RapidOCRLocalEngine(
+        local_ocr.LocalOCRConfig(empty_stage_shadow_enabled=True),
+        engine_factory=lambda **_kwargs: vendor,
+    )
+
+    result = engine.recognize(b"invented")
+
+    assert result.status == "empty"
+    assert result.error == "no_text"
+    assert result.empty_stage == "diagnostic_unavailable"
+    assert result.diagnostic_available is False
+    assert vendor.filter_calls == 1
+
+
+def test_disabled_probe_does_not_replace_vendor_filter():
+    vendor = DiagnosticEngine("below_confidence")
+    original_function = vendor.filter_boxes_rec_by_score.__func__
+    engine = local_ocr.RapidOCRLocalEngine(
+        local_ocr.LocalOCRConfig(empty_stage_shadow_enabled=False),
+        engine_factory=lambda **_kwargs: vendor,
+    )
+
+    result = engine.recognize(b"invented")
+
+    assert vendor.filter_boxes_rec_by_score.__func__ is original_function
+    assert vendor.filter_calls == 1
+    assert result.status == "empty"
+    assert result.empty_stage == "diagnostic_unavailable"
+    assert result.diagnostic_available is False
+
+
+def test_throwing_vendor_boundary_lookup_fails_open():
+    class RaisingBoundaryEngine:
+        @property
+        def filter_boxes_rec_by_score(self):
+            raise RuntimeError("PRIVATE")
+
+        def __call__(self, _content):
+            return None, None
+
+    result = local_ocr.RapidOCRLocalEngine(
+        local_ocr.LocalOCRConfig(empty_stage_shadow_enabled=True),
+        engine_factory=lambda **_kwargs: RaisingBoundaryEngine(),
+    ).recognize(b"invented")
+
+    assert result.status == "empty"
+    assert result.error == "no_text"
+    assert result.empty_stage == "diagnostic_unavailable"
+    assert result.diagnostic_available is False
+    assert "PRIVATE" not in repr(result)
+
+
+def test_empty_probe_state_does_not_leak_between_concurrent_calls():
+    class ContentEngine(DiagnosticEngine):
+        def __init__(self):
+            super().__init__("dynamic")
+
+        def __call__(self, content):
+            time.sleep(0.02)
+            if content == b"low":
+                boxes, _rec_res = self.filter_boxes_rec_by_score(
+                    [[0]], [["PRIVATE", 0.49]]
+                )
+                assert boxes == []
+            return None, None
+
+    vendor = ContentEngine()
+    engine = local_ocr.RapidOCRLocalEngine(
+        local_ocr.LocalOCRConfig(empty_stage_shadow_enabled=True),
+        engine_factory=lambda **_kwargs: vendor,
+    )
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        low, detector = list(pool.map(engine.recognize, (b"low", b"detector")))
+
+    assert low.empty_stage == "below_confidence"
+    assert detector.empty_stage == "detector_empty"
+    assert low.diagnostic_available is True
+    assert detector.diagnostic_available is True
+    assert vendor.filter_calls == 1
 
 
 def test_installed_engine_recovers_invented_tokens_with_bounded_latency():

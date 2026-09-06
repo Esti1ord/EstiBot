@@ -1583,6 +1583,21 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     bridge.OCR_CONTENT_CACHE_TTL_SECONDS = 1800
     bridge.OCR_CONTENT_CACHE_MAX_ENTRIES = 256
     bridge.OCR_LOCAL_ENABLED = True
+    bridge.OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED = True
+    bridge.OCR_LOCAL_EMPTY_STAGE_SHADOW = (
+        bridge.ocr_local_empty_shadow.OCRLocalEmptyShadowObserver(
+            bridge.ocr_local_empty_shadow.OCRLocalEmptyShadowConfig(enabled=True)
+        )
+    )
+    bridge.OCR_LOCAL_EMPTY_STAGE_SHADOW.observe(
+        bridge.local_ocr.LocalOCRResult(
+            status="empty",
+            error="no_text",
+            empty_stage="detector_empty",
+            diagnostic_available=True,
+        ),
+        route="background",
+    )
     bridge.OCR_LOCAL_CONTEXT_ENABLED = True
     bridge.OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED = True
     bridge.OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENABLED = True
@@ -1687,6 +1702,7 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     background_shadow = ocr_state["background_semantic_skip_shadow"]
     confidence_shadow = ocr_state["background_confidence_shadow"]
     inclusion_shadow = ocr_state["direct_local_inclusion_shadow"]
+    local_empty_shadow = ocr_state["local_empty_stage_shadow"]
 
     assert status["provider_limit"] == 3
     assert status["fetch_limit"] == 5
@@ -1763,6 +1779,15 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     assert confidence_shadow["config"]["control_min_confidence"] == 0.80
     assert confidence_shadow["config"]["treatment_min_confidence"] == 0.60
     assert "PRIVATE" not in repr(confidence_shadow)
+    assert local_empty_shadow["configured"] is True
+    assert local_empty_shadow["active"] is True
+    assert local_empty_shadow["production_result_unchanged"] is True
+    assert local_empty_shadow["content_hidden"] is True
+    assert local_empty_shadow["identifiers_hidden"] is True
+    assert local_empty_shadow["persistent_runtime_stat"] is True
+    assert local_empty_shadow["observations"] == 1
+    assert local_empty_shadow["routes"]["background"] == 1
+    assert local_empty_shadow["stages"]["detector_empty"] == 1
     assert inclusion_shadow == {
         "configured": True,
         "active": True,

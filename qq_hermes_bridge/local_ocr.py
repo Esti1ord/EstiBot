@@ -14,6 +14,14 @@ LOCAL_OCR_VERSION = "rapidocr-phase4-v1"
 LOCAL_PROVIDER_NAME = "rapidocr_local"
 _MAX_RAW_LINES = 512
 _WHITESPACE_RE = re.compile(r"\s+")
+EMPTY_STAGES = frozenset({
+    "detector_empty",
+    "recognizer_empty",
+    "below_confidence",
+    "sanitizer_empty",
+    "diagnostic_unavailable",
+})
+EMPTY_STAGE_NOT_APPLICABLE = "not_applicable"
 
 
 @dataclass(frozen=True)
@@ -23,6 +31,7 @@ class LocalOCRConfig:
     min_confidence: float = 0.50
     max_lines: int = 64
     max_result_chars: int = 800
+    empty_stage_shadow_enabled: bool = False
 
     def __post_init__(self) -> None:
         object.__setattr__(
@@ -70,6 +79,13 @@ class LocalOCRConfig:
                 default=800,
             ),
         )
+        object.__setattr__(
+            self,
+            "empty_stage_shadow_enabled",
+            self.empty_stage_shadow_enabled
+            if type(self.empty_stage_shadow_enabled) is bool
+            else False,
+        )
 
     def cache_identity(self) -> tuple[object, ...]:
         return (
@@ -91,6 +107,8 @@ class LocalOCRResult:
     mean_confidence: float = 0.0
     initialized: bool = False
     prewarmed: bool = False
+    empty_stage: str = EMPTY_STAGE_NOT_APPLICABLE
+    diagnostic_available: bool = False
 
 
 EngineFactory = Callable[..., Any]
@@ -118,6 +136,11 @@ class RapidOCRLocalEngine:
         self._engine: Any = None
         self._prewarmed = False
         self._last_status = "uninitialized"
+        self._empty_probe_attached = False
+        self._empty_probe_called = False
+        self._empty_probe_valid = False
+        self._empty_probe_candidates = 0
+        self._empty_probe_above_threshold = 0
 
     def dependency_available(self) -> bool:
         if self._engine_factory is not None:
@@ -161,6 +184,7 @@ class RapidOCRLocalEngine:
                     initialized=False,
                     prewarmed=False,
                 )
+            self._reset_empty_probe()
             try:
                 raw = engine(content)
             except Exception:
@@ -183,6 +207,8 @@ class RapidOCRLocalEngine:
             "last_status": self._last_status
             if self._last_status in {"uninitialized", "ok", "empty", "error", "unavailable"}
             else "error",
+            "empty_stage_shadow_enabled": self.config.empty_stage_shadow_enabled,
+            "empty_stage_probe_attached": self._empty_probe_attached,
         }
 
     def _ensure_engine(self) -> tuple[Any | None, str]:
@@ -203,17 +229,82 @@ class RapidOCRLocalEngine:
                 det_limit_type="max",
                 det_limit_side_len=self.config.det_max_side,
             )
+            if self.config.empty_stage_shadow_enabled:
+                self._attach_empty_stage_probe(self._engine)
         except Exception:
             self._engine = None
             return None, "engine_init_error"
         return self._engine, ""
+
+    def _attach_empty_stage_probe(self, engine: object) -> None:
+        try:
+            original = getattr(engine, "filter_boxes_rec_by_score", None)
+        except Exception:
+            return
+        if not callable(original):
+            return
+
+        def observed_filter(dt_boxes: object, rec_res: object):
+            self._capture_empty_probe(rec_res)
+            return original(dt_boxes, rec_res)
+
+        try:
+            setattr(engine, "filter_boxes_rec_by_score", observed_filter)
+        except Exception:
+            return
+        self._empty_probe_attached = True
+
+    def _reset_empty_probe(self) -> None:
+        self._empty_probe_called = False
+        self._empty_probe_valid = self._empty_probe_attached
+        self._empty_probe_candidates = 0
+        self._empty_probe_above_threshold = 0
+
+    def _capture_empty_probe(self, rec_res: object) -> None:
+        self._empty_probe_called = True
+        if type(rec_res) not in {list, tuple} or len(rec_res) > _MAX_RAW_LINES:
+            self._empty_probe_valid = False
+            return
+        candidates = 0
+        above_threshold = 0
+        for candidate in rec_res:
+            if type(candidate) not in {list, tuple} or len(candidate) < 2:
+                self._empty_probe_valid = False
+                return
+            confidence = _safe_confidence(candidate[1])
+            if confidence is None:
+                self._empty_probe_valid = False
+                return
+            candidates += 1
+            if confidence >= self.config.min_confidence:
+                above_threshold += 1
+        self._empty_probe_candidates = candidates
+        self._empty_probe_above_threshold = above_threshold
+
+    def _empty_stage(self, *, engine_returned_lines: bool) -> tuple[str, bool]:
+        if (
+            not self.config.empty_stage_shadow_enabled
+            or not self._empty_probe_attached
+            or not self._empty_probe_valid
+        ):
+            return "diagnostic_unavailable", False
+        if engine_returned_lines:
+            return "sanitizer_empty", True
+        if not self._empty_probe_called:
+            return "detector_empty", True
+        if self._empty_probe_candidates <= 0:
+            return "recognizer_empty", True
+        if self._empty_probe_above_threshold <= 0:
+            return "below_confidence", True
+        return "diagnostic_unavailable", False
 
     def _sanitize_result(self, raw: object) -> LocalOCRResult:
         if type(raw) not in {tuple, list} or len(raw) != 2:
             return self._fixed_error("invalid_result")
         raw_lines = raw[0]
         if raw_lines is None:
-            return self._empty()
+            stage, available = self._empty_stage(engine_returned_lines=False)
+            return self._empty(stage=stage, diagnostic_available=available)
         if type(raw_lines) is not list or len(raw_lines) > _MAX_RAW_LINES:
             return self._fixed_error("invalid_result")
 
@@ -244,7 +335,8 @@ class RapidOCRLocalEngine:
                 break
 
         if not accepted:
-            return self._empty()
+            stage, available = self._empty_stage(engine_returned_lines=True)
+            return self._empty(stage=stage, diagnostic_available=available)
         text = "\n".join(accepted)[: self.config.max_result_chars]
         return LocalOCRResult(
             status="ok",
@@ -255,12 +347,22 @@ class RapidOCRLocalEngine:
             prewarmed=self._prewarmed,
         )
 
-    def _empty(self) -> LocalOCRResult:
+    def _empty(
+        self,
+        *,
+        stage: str = "diagnostic_unavailable",
+        diagnostic_available: bool = False,
+    ) -> LocalOCRResult:
+        safe_stage = stage if stage in EMPTY_STAGES else "diagnostic_unavailable"
         return LocalOCRResult(
             status="empty",
             error="no_text",
             initialized=True,
             prewarmed=self._prewarmed,
+            empty_stage=safe_stage,
+            diagnostic_available=(
+                diagnostic_available and safe_stage != "diagnostic_unavailable"
+            ),
         )
 
     def _fixed_error(self, error: str) -> LocalOCRResult:

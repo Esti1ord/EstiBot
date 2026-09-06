@@ -13,6 +13,7 @@ from qq_hermes_bridge import (
     media_fetch,
     ocr_background_confidence_shadow,
     ocr_dispatch_shadow,
+    ocr_local_empty_shadow,
     vision,
 )
 
@@ -64,6 +65,10 @@ def configure_bridge(bridge):
     bridge.OCR_CONTENT_CACHE_TTL_SECONDS = 3600
     bridge.OCR_CONTENT_CACHE_MAX_ENTRIES = 512
     bridge.OCR_LOCAL_ENABLED = False
+    bridge.OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED = False
+    bridge.OCR_LOCAL_EMPTY_STAGE_SHADOW = (
+        ocr_local_empty_shadow.OCRLocalEmptyShadowObserver()
+    )
     bridge.OCR_LOCAL_CONTEXT_ENABLED = False
     bridge.OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED = False
     bridge.OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENABLED = False
@@ -2509,6 +2514,7 @@ def test_ocr_scheduler_environment_values_fail_safe_before_runtime_start(monkeyp
     monkeypatch.setenv("OCR_LOCAL_MAX_CONCURRENT_TASKS", "invalid")
     monkeypatch.setenv("OCR_LOCAL_MAX_CONTEXT_TASKS", "invalid")
     monkeypatch.setenv("OCR_LOCAL_CONTEXT_ENABLED", "invalid")
+    monkeypatch.setenv("OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED", "invalid")
     monkeypatch.setenv("OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED", "invalid")
     monkeypatch.setenv("OCR_DIRECT_RESERVED_PREPROCESS_SLOTS", "invalid")
     monkeypatch.setenv("OCR_DIRECT_RESERVED_PROVIDER_SLOTS", "invalid")
@@ -2568,6 +2574,7 @@ def test_ocr_scheduler_environment_values_fail_safe_before_runtime_start(monkeyp
     assert bridge.OCR_LOCAL_MAX_CONCURRENT_TASKS == 1
     assert bridge.OCR_LOCAL_MAX_CONTEXT_TASKS == 1
     assert bridge.OCR_LOCAL_CONTEXT_ENABLED is False
+    assert bridge.OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED is False
     assert bridge.OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED is False
     assert bridge.OCR_DIRECT_RESERVED_PREPROCESS_SLOTS == 1
     assert bridge.OCR_DIRECT_RESERVED_PROVIDER_SLOTS == 1
@@ -2600,6 +2607,119 @@ def test_ocr_scheduler_environment_values_fail_safe_before_runtime_start(monkeyp
     assert bridge.OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_CONFIDENCE == 0.8
     assert bridge.OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_SIMILARITY == 0.8
     assert bridge.OCR_BACKGROUND_CONFIDENCE_SHADOW_ENABLED is False
+
+
+def test_local_empty_stage_shadow_emits_separate_unchanged_empty_stat(monkeypatch):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    bridge.OCR_LOCAL_ENABLED = True
+    bridge.OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED = True
+    bridge.OCR_LOCAL_EMPTY_STAGE_SHADOW = (
+        ocr_local_empty_shadow.OCRLocalEmptyShadowObserver(
+            ocr_local_empty_shadow.OCRLocalEmptyShadowConfig(enabled=True)
+        )
+    )
+    observed = []
+
+    class EmptyLocalRuntime:
+        def recognize(self, _content):
+            return local_ocr.LocalOCRResult(
+                status="empty",
+                error="no_text",
+                initialized=True,
+                empty_stage="below_confidence",
+                diagnostic_available=True,
+            )
+
+    bridge._ocr_local_runtime = EmptyLocalRuntime()
+    monkeypatch.setattr(
+        bridge,
+        "emit_perf_stat",
+        lambda stat, **fields: observed.append((stat, fields)),
+    )
+    prepared = bridge.image_preprocess.PreparedImage(
+        ref=media.MediaRef(index=0, type="image", url="invented://local"),
+        status="ok",
+        content=b"invented",
+        content_type="image/png",
+        source_bytes=8,
+        output_bytes=8,
+        source_width=1,
+        source_height=1,
+        width=1,
+        height=1,
+    )
+
+    result = asyncio.run(
+        bridge.recognize_local_prepared_ocr_image(
+            prepared,
+            route="background",
+            scheduled_at=None,
+        )
+    )
+
+    assert result.status == "error"
+    assert result.error == "no_text"
+    assert [stat for stat, _fields in observed] == [
+        "ocr_scheduler_wait",
+        "ocr_local_result",
+        "ocr_local_empty_stage_shadow",
+    ]
+    assert observed[-1][1] == {
+        "route": "background",
+        "stage": "below_confidence",
+        "diagnostic_available": True,
+        "production_result_unchanged": True,
+    }
+    summary = bridge.ocr_local_empty_stage_shadow_summary()
+    assert summary["configured"] is True
+    assert summary["active"] is True
+    assert summary["observations"] == 1
+
+
+def test_local_empty_stage_shadow_disabled_and_observer_failure_are_fail_open(
+    monkeypatch,
+):
+    bridge = load_bridge_module()
+    configure_bridge(bridge)
+    empty = local_ocr.LocalOCRResult(
+        status="empty",
+        error="no_text",
+        empty_stage="detector_empty",
+        diagnostic_available=True,
+    )
+    observed = []
+    monkeypatch.setattr(
+        bridge,
+        "emit_perf_stat",
+        lambda stat, **fields: observed.append((stat, fields)),
+    )
+
+    assert bridge.emit_ocr_local_empty_stage_shadow(empty, route="direct") is False
+    assert observed == []
+
+    bridge.OCR_LOCAL_ENABLED = True
+    bridge.OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED = True
+    assert bridge.emit_ocr_local_empty_stage_shadow(
+        local_ocr.LocalOCRResult(status="ok", text="invented"),
+        route="direct",
+    ) is False
+    assert bridge.emit_ocr_local_empty_stage_shadow(
+        local_ocr.LocalOCRResult(status="error", error="inference_error"),
+        route="direct",
+    ) is False
+    assert observed == []
+
+    class FailingObserver:
+        def observe(self, _result, *, route):
+            raise RuntimeError("PRIVATE")
+
+        def record_error(self):
+            return None
+
+    bridge.OCR_LOCAL_EMPTY_STAGE_SHADOW = FailingObserver()
+    assert bridge.emit_ocr_local_empty_stage_shadow(empty, route="direct") is False
+    assert observed == []
 
 
 def test_phase10_disabled_keeps_local_then_semantic_order(monkeypatch):

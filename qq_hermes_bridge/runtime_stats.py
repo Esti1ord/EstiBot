@@ -239,6 +239,16 @@ OCR_LOCAL_ENUMS = {
     "result_len_bucket": frozenset({"0", "1-40", "41-120", "121-400", "401-800", "801+", "unknown"}),
     "confidence_bucket": frozenset({"none", "low", "medium", "high", "unknown"}),
 }
+OCR_LOCAL_EMPTY_STAGE_SHADOW_SAFE_FIELDS = frozenset({
+    "route", "stage", "diagnostic_available", "production_result_unchanged",
+})
+OCR_LOCAL_EMPTY_STAGE_SHADOW_ENUMS = {
+    "route": frozenset({"direct", "background", "unknown"}),
+    "stage": frozenset({
+        "detector_empty", "recognizer_empty", "below_confidence",
+        "sanitizer_empty", "diagnostic_unavailable", "unknown",
+    }),
+}
 OCR_LOCAL_DIRECT_SAFE_FIELDS = frozenset({
     "status", "inclusion_source", "local_limit", "result_count",
     "semantic_continuation", "semantic_overlapped",
@@ -725,6 +735,7 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "ocr_cache_event": OCR_CACHE_SAFE_FIELDS,
         "ocr_preprocess_result": OCR_PREPROCESS_SAFE_FIELDS,
         "ocr_local_result": OCR_LOCAL_SAFE_FIELDS,
+        "ocr_local_empty_stage_shadow": OCR_LOCAL_EMPTY_STAGE_SHADOW_SAFE_FIELDS,
         "ocr_local_direct_result": OCR_LOCAL_DIRECT_SAFE_FIELDS,
         "ocr_local_context_update": OCR_LOCAL_CONTEXT_SAFE_FIELDS,
         "ocr_semantic_continuation": OCR_SEMANTIC_CONTINUATION_SAFE_FIELDS,
@@ -754,6 +765,7 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "ocr_cache_event": OCR_CACHE_ENUMS,
         "ocr_preprocess_result": OCR_PREPROCESS_ENUMS,
         "ocr_local_result": OCR_LOCAL_ENUMS,
+        "ocr_local_empty_stage_shadow": OCR_LOCAL_EMPTY_STAGE_SHADOW_ENUMS,
         "ocr_local_direct_result": OCR_LOCAL_DIRECT_ENUMS,
         "ocr_local_context_update": OCR_LOCAL_CONTEXT_ENUMS,
         "ocr_semantic_continuation": OCR_SEMANTIC_CONTINUATION_ENUMS,
@@ -820,6 +832,12 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
                 safe[clean_key] = _bounded_ocr_scheduler_numeric("queue_wait_ms", value)
                 continue
             if clean_key == "prewarmed":
+                safe[clean_key] = value if type(value) is bool else False
+                continue
+        if stat == "ocr_local_empty_stage_shadow":
+            if clean_key in {
+                "diagnostic_available", "production_result_unchanged",
+            }:
                 safe[clean_key] = value if type(value) is bool else False
                 continue
         if stat == "ocr_local_direct_result":

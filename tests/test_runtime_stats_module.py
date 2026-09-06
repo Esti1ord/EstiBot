@@ -765,6 +765,50 @@ def test_local_ocr_stats_are_fixed_bounded_and_content_free():
     assert "private.example" not in rendered
 
 
+def test_local_empty_stage_shadow_stat_is_fixed_and_content_free():
+    value = runtime_stats.sanitize_stat_fields(
+        "ocr_local_empty_stage_shadow",
+        {
+            "route": "background",
+            "stage": "below_confidence",
+            "diagnostic_available": True,
+            "production_result_unchanged": True,
+            "ocr_text": "PRIVATE OCR",
+            "coordinates": "PRIVATE COORDINATES",
+            "confidence_value": 0.49,
+            "group_id": 975688631,
+        },
+    )
+    hostile = runtime_stats.sanitize_stat_fields(
+        "ocr_local_empty_stage_shadow",
+        {
+            "route": "PRIVATE",
+            "stage": "PRIVATE",
+            "diagnostic_available": "yes",
+            "production_result_unchanged": "yes",
+        },
+    )
+
+    assert value == {
+        "type": "runtime_stat",
+        "stat": "ocr_local_empty_stage_shadow",
+        "route": "background",
+        "stage": "below_confidence",
+        "diagnostic_available": True,
+        "production_result_unchanged": True,
+    }
+    assert hostile == {
+        "type": "runtime_stat",
+        "stat": "ocr_local_empty_stage_shadow",
+        "route": "unknown",
+        "stage": "unknown",
+        "diagnostic_available": False,
+        "production_result_unchanged": False,
+    }
+    assert "PRIVATE" not in repr((value, hostile))
+    assert "975688631" not in repr((value, hostile))
+
+
 def test_direct_local_inclusion_shadow_stats_are_fixed_bounded_and_content_free():
     value = runtime_stats.sanitize_stat_fields(
         "ocr_direct_local_inclusion_shadow",

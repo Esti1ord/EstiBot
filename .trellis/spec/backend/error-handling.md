@@ -1813,6 +1813,87 @@ if result["selected"] == "two_tile_shadow":
     plan_a_separate_default_off_shadow()
 ~~~
 
+### Scenario: Local OCR empty-stage attribution Shadow
+
+#### 1. Scope / Trigger
+
+- Trigger: attributing existing local `no_text` results after the detector-side
+  and two-tile branches have closed without changing production OCR behavior.
+- The only variable is default-off observation around the installed RapidOCR
+  score-filter boundary. It performs no second inference, network/provider call,
+  prompt/context mutation, participation/generation action or send.
+
+#### 2. Signatures
+
+~~~python
+@dataclass(frozen=True)
+class LocalOCRConfig:
+    empty_stage_shadow_enabled: bool = False
+
+@dataclass(frozen=True)
+class LocalOCRResult:
+    empty_stage: str = "not_applicable"
+    diagnostic_available: bool = False
+
+class OCRLocalEmptyShadowObserver:
+    def observe(result: LocalOCRResult, *, route: object) -> OCRLocalEmptyShadowEvent | None: ...
+
+def evaluate_file(path: object) -> dict[str, Any]: ...
+~~~
+
+The environment key is
+`OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED=false`. Effective active state also
+requires `OCR_LOCAL_ENABLED=true`.
+
+#### 3. Contracts
+
+- `local_ocr.py` alone attaches the optional vendor wrapper under the existing
+  engine lock. The wrapper calls the original bound filter exactly once with the
+  original arguments and returns its value unchanged.
+- Per-call counters reset before inference under the same lock. Only bounded
+  collection lengths and finite numeric scores are counted; text and coordinates
+  are never inspected, retained or emitted.
+- Empty results map to exactly one of `detector_empty`, `recognizer_empty`,
+  `below_confidence`, `sanitizer_empty`, or `diagnostic_unavailable`.
+  Non-empty/error/unavailable results retain backward-compatible defaults and
+  emit no Phase-24 event.
+- Missing, incompatible, invalid or throwing diagnostics fail open as
+  `diagnostic_unavailable`; they never turn a successful or empty OCR result
+  into an error.
+- The observer flag is excluded from `LocalOCRConfig.cache_identity()` because
+  it cannot change accepted text. Restart rebuilds the process-local engine and
+  is the attachment/rollback boundary.
+- The read-only gate consumes sanitized JSONL only and requires 30 background
+  samples, seven days, at least 0.99 diagnostic availability, one actionable
+  stage at least 0.70, Wilson lower bound at least 0.50, and zero invalid/error
+  evidence. A pass selects only a matching invented offline experiment.
+
+#### 4. Validation & Error Matrix
+
+| Condition | Required result |
+|---|---|
+| Flag false | Engine boundary is untouched; no Phase-24 event |
+| Boundary missing/incompatible/throws during attachment | Exact OCR call continues; fixed `diagnostic_unavailable` |
+| Diagnostic payload is malformed/non-finite/oversized | Exact filter return and OCR result survive; fixed unavailable attribution |
+| Empty after no filter call | `detector_empty` |
+| Filter sees no scored candidates | `recognizer_empty` |
+| Candidates exist but none meet unchanged threshold | `below_confidence` |
+| Filtered lines exist but sanitizer accepts none | `sanitizer_empty` |
+| Observer/stat/metric fails | Reply/OCR path continues unchanged |
+| Gate is immature, mixed or invalid | `selected=none`; no runtime change |
+
+#### 5. Tests Required
+
+- Local owner tests cover default-off identity, exact once-through filter return,
+  every fixed stage, hostile/incompatible diagnostics, concurrent per-call state
+  isolation and unchanged success/empty/error contracts.
+- Runtime/stats/metrics/admin tests prove configured versus active state,
+  empty-only emission, fixed allowlists, hostile-value normalization, content/
+  identifier absence and observer fail-open behavior.
+- Gate tests cover strict schemas, route separation, sample/span/availability/
+  dominance/Wilson boundaries, fixed CLI exits, safe snapshot reads and
+  path/timestamp/content privacy.
+
 ### Scenario: Progressive local OCR fast signal with semantic continuation
 
 #### 1. Scope / Trigger

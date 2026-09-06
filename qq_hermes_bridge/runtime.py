@@ -35,7 +35,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, background_facts_adapters, background_facts_contracts, background_facts_extractor, background_facts_repository, background_facts_runtime, background_facts_service, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, dialogue_planner_shadow, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, language_realization_shadow, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, ocr_background_confidence_shadow, ocr_direct_local_inclusion_gate, ocr_dispatch_shadow, onebot, outbound, participation_shadow, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
+from qq_hermes_bridge import admin_memory, admin_view, app_helpers, background_facts_adapters, background_facts_contracts, background_facts_extractor, background_facts_repository, background_facts_runtime, background_facts_service, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, dialogue_planner_shadow, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, language_realization_shadow, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, ocr_background_confidence_shadow, ocr_direct_local_inclusion_gate, ocr_dispatch_shadow, ocr_local_empty_shadow, onebot, outbound, participation_shadow, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
 from qq_hermes_bridge import dialogue_frame, dialogue_turn_trace
 from qq_hermes_bridge import episodic_memory_outcome_projector, episodic_memory_projector, episodic_memory_projection_service, episodic_memory_runtime, episodic_memory_service, episodic_memory_source_reader
 from qq_hermes_bridge.search import contracts as search_v2_contracts
@@ -269,6 +269,9 @@ OCR_CONTENT_CACHE_ENABLED = config_utils.parse_bool(os.getenv("OCR_CONTENT_CACHE
 OCR_CONTENT_CACHE_TTL_SECONDS = _ocr_env_float("OCR_CONTENT_CACHE_TTL_SECONDS", 3600.0)
 OCR_CONTENT_CACHE_MAX_ENTRIES = _ocr_env_int("OCR_CONTENT_CACHE_MAX_ENTRIES", 512)
 OCR_LOCAL_ENABLED = config_utils.parse_bool(os.getenv("OCR_LOCAL_ENABLED", "true"))
+OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED = config_utils.parse_bool(
+    os.getenv("OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED", "false")
+)
 OCR_LOCAL_CONTEXT_ENABLED = config_utils.parse_bool(
     os.getenv("OCR_LOCAL_CONTEXT_ENABLED", "false")
 )
@@ -829,6 +832,15 @@ OCR_BACKGROUND_CONFIDENCE_SHADOW = (
                 and OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_SIMILARITY
                 == ocr_background_confidence_shadow.SIMILARITY_THRESHOLD
             ),
+        )
+    )
+)
+
+
+OCR_LOCAL_EMPTY_STAGE_SHADOW = (
+    ocr_local_empty_shadow.OCRLocalEmptyShadowObserver(
+        ocr_local_empty_shadow.OCRLocalEmptyShadowConfig(
+            enabled=OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED,
         )
     )
 )
@@ -5392,6 +5404,7 @@ def ocr_local_config() -> local_ocr.LocalOCRConfig:
             OCR_LOCAL_MAX_RESULT_CHARS,
             max(1, OCR_MAX_RESULT_CHARS),
         ),
+        empty_stage_shadow_enabled=ocr_local_empty_stage_shadow_active(),
     )
 
 
@@ -5466,6 +5479,57 @@ def emit_ocr_local_result(
         ),
         prewarmed=result.prewarmed,
     )
+
+
+def ocr_local_empty_stage_shadow_active() -> bool:
+    return bool(
+        OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED
+        and OCR_LOCAL_ENABLED
+    )
+
+
+def ocr_local_empty_stage_shadow_summary() -> dict[str, Any]:
+    try:
+        summary = OCR_LOCAL_EMPTY_STAGE_SHADOW.summary()
+    except Exception:
+        summary = ocr_local_empty_shadow.OCRLocalEmptyShadowAggregate().summary(
+            configured=OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED,
+        )
+        summary["errors"] = 1
+    summary["configured"] = OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED
+    summary["active"] = ocr_local_empty_stage_shadow_active()
+    return summary
+
+
+def emit_ocr_local_empty_stage_shadow(
+    result: local_ocr.LocalOCRResult,
+    *,
+    route: str,
+) -> bool:
+    if not ocr_local_empty_stage_shadow_active() or result.status != "empty":
+        return False
+    try:
+        event = OCR_LOCAL_EMPTY_STAGE_SHADOW.observe(
+            result,
+            route=ocr_inflight_lane(route),
+        )
+    except Exception:
+        try:
+            OCR_LOCAL_EMPTY_STAGE_SHADOW.record_error()
+        except Exception:
+            pass
+        return False
+    if event is None:
+        return False
+    try:
+        emit_perf_stat("ocr_local_empty_stage_shadow", **event.stat_fields())
+    except Exception:
+        try:
+            OCR_LOCAL_EMPTY_STAGE_SHADOW.record_error()
+        except Exception:
+            pass
+        return False
+    return True
 
 
 def emit_ocr_local_context_update(
@@ -5734,6 +5798,7 @@ async def recognize_local_prepared_ocr_image(
         route=route,
         duration_ms=runtime_elapsed_ms(started.get("value")),
     )
+    emit_ocr_local_empty_stage_shadow(result, route=route)
     if callable(result_observer):
         try:
             result_observer(result)
@@ -11326,6 +11391,9 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             ),
             "direct_local_inclusion_shadow": (
                 ocr_direct_local_inclusion_shadow_summary()
+            ),
+            "local_empty_stage_shadow": (
+                ocr_local_empty_stage_shadow_summary()
             ),
             "fallback": {
                 **ocr_fallback,
