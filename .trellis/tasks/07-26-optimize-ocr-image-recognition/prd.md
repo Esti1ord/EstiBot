@@ -548,15 +548,15 @@ participation controller or final reply style in the same experiment.
 
 ### Phase 17 gate
 
-- [ ] Phase-16 candidate-owner and completion-owner failures produce persistent
+- [x] Phase-16 candidate-owner and completion-owner failures produce persistent
       fixed error-stage evidence without changing semantic control.
-- [ ] Error metrics are separate from candidate/completion metrics and every new
+- [x] Error metrics are separate from candidate/completion metrics and every new
       stat/label value is allowlisted and content-safe.
-- [ ] The streaming evaluator deterministically enforces sample, elapsed-span,
+- [x] The streaming evaluator deterministically enforces sample, elapsed-span,
       Wilson, control-only, error and anonymous pairing gates across restarts.
-- [ ] Hostile/malformed files and records fail closed without path, timestamp,
+- [x] Hostile/malformed files and records fail closed without path, timestamp,
       content, identifier or exception leakage.
-- [ ] Focused/adjacent verification, compile/diff, committed-source live JSONL
+- [x] Focused/adjacent verification, compile/diff, committed-source live JSONL
       evaluation and service health pass; actual suppression remains blocked.
 
 ### Phase 19 gate
@@ -628,11 +628,16 @@ the conditional rollout/rollback item did not activate.
 
 - [x] Anonymous metrics expose fetch, preprocess, queue, local OCR, provider,
       and total-route latency separately.
-- [ ] Direct OCR inclusion rate is measured and improves over the current zero
+- [x] Direct OCR inclusion rate is measured and improves over the current zero
       of four sampled waits without increasing reply latency beyond its budget.
 - [x] Context-only work cannot consume all capacity reserved for direct work.
 - [x] Raw images, image URLs, OCR text, model output, and private identifiers
       are absent from scheduler observability artifacts.
+
+The mature Phase-20 read-only evaluation observed 45 captures in 48 real direct
+candidates inside the unchanged 1200 ms control over 38.38 days, with a 0.9375
+capture rate and 0.8316 Wilson lower bound. The projected 1600 ms arm added zero
+captures, so the control is adequate and no reply-latency increase is authorized.
 
 ## Success Metrics
 
