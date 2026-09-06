@@ -2,10 +2,10 @@
 
 ## Status
 
-Implementation and isolated verification are complete. Production activation is
-pending the separately required approval to change the private deployment
-configuration and restart the service. No production behavior or configuration
-was changed while that approval remained unavailable.
+Implementation, isolated verification and the default-off Shadow's private
+production activation are complete. The service restarted cleanly and the
+observer is active with zero initial errors. Natural evidence remains immature,
+so no later experiment or production OCR behavior change is authorized.
 
 ## Goal and Hypothesis
 
@@ -69,6 +69,11 @@ uncommitted parallel work could not satisfy imports or tests accidentally.
   state and evaluator gates/privacy.
 - The Git index was audited before commit; no episodic-memory, language,
   search, service-name or unrelated report changes were included.
+- A local-only smoke used an invented in-memory blank image with the installed
+  RapidOCR engine. The probe attached successfully, preserved cache identity,
+  returned the unchanged `empty/no_text` result and attributed
+  `detector_empty`. A process audit hook observed zero network connections,
+  filesystem writes and sends.
 
 An initial read-only evaluation of the existing sanitized runtime-stat history
 returned `insufficient_evidence` with zero Phase-24 observations. This is the
@@ -82,13 +87,23 @@ state.
 - Implementation, tests, code-spec and operator documentation: `5e2a831`.
 - Initial pre-activation result record: `66f1e33`.
 
-## Deployment State
+## Deployment Result
 
-The tracked implementation is ready, but the private flag has not been enabled
-and the production service has not been restarted in this result snapshot. The
-deployment step requires explicit approval for that concrete private-state
-change. Until then, the observer remains inactive and natural evidence cannot
-accumulate.
+After explicit operator approval, the private deployment configuration enabled
+`OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED=true` and `qq-bot.service` was restarted.
+Post-restart verification established:
+
+- systemd state `active`, successful health response and zero recent error-level
+  journal records;
+- admin `configured=true`, `active=true`, `content_hidden=true`,
+  `identifiers_hidden=true`, `production_result_unchanged=true`;
+- zero initial observations and zero observer errors, as expected before new
+  natural local-empty traffic;
+- a healthy metrics endpoint. The Phase-24 counter has no rendered series before
+  its first observation because the dependency-free registry is intentionally
+  lazy; unit coverage proves the fixed labels emitted after an observation.
+
+The private `.env` remains untracked and was not added to Git.
 
 ## Limitations and Next Gate
 
@@ -96,10 +111,8 @@ The hook is vendor-version-specific, and detector absence is inferred from the
 filter boundary not being reached. Compatibility failure therefore remains an
 explicit first-class outcome.
 
-After approved activation, completion of this phase requires service health,
-admin and metric verification plus one invented local-only smoke with no
-network, persistence or outbound effect. The evaluator must then remain read
-only. No Phase 25 behavior variable may be selected until natural background
-evidence reaches all frozen gates: 30 samples, seven days, 0.99 diagnostic
-availability, 0.70 dominant-stage rate, 0.50 Wilson lower bound, and zero
-invalid/error evidence.
+Phase 24 implementation and activation are complete. The evaluator remains read
+only and currently reports `insufficient_evidence`. No Phase 25 behavior variable
+may be selected until natural background evidence reaches all frozen gates:
+30 samples, seven days, 0.99 diagnostic availability, 0.70 dominant-stage rate,
+0.50 Wilson lower bound, and zero invalid/error evidence.
