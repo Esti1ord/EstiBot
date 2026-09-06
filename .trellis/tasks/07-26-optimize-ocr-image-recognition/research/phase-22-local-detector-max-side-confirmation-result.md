@@ -88,4 +88,4 @@ independently preregistered variable tied to the remaining direct local-miss
 behavior and must not reuse this result as permission to raise detector side,
 extend semantic wait or change multiple OCR variables together.
 
-Result record commit: pending.
+Result record commit: `76459d0`.
