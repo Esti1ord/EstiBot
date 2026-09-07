@@ -649,6 +649,9 @@ section; exact quote and bounded snapshot history replace mutable deque rereads
 at the compiler boundary. Current direct text remains authoritative unchanged.
 All projected content is untrusted and boundary-neutralized; only FOCUS_RULE is
 trusted. Bounds: sender 100, current 3500, quote 1000, recent 1200 characters.
+Required focus policy is admitted by the typed feature contract even when
+history is empty or omitted. Never gate a required interpretation rule on its
+optional data section; cover empty-history and budget-reduced cases separately.
 
 Matrix: disabled/missing/mismatched/forged frame -> original prompt;
 enabled valid frame -> explicit current anchor and conservative relationship
