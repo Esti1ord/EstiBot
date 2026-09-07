@@ -1,5 +1,6 @@
 """Runtime prompt seam tests with invented state and no external effects."""
 import importlib.util
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -122,6 +123,34 @@ def test_frozen_rollout_live_and_shadow_never_receive_identity(bridge, monkeypat
         assert len(shadow_seen) == 2
         assert shadow_seen[0] == shadow_seen[1]
         assert "self_aliases" not in shadow_seen[0].compatibility_text
+
+
+@pytest.mark.parametrize("route", ["direct", "proactive"])
+@pytest.mark.parametrize("percent,stage,eligible", [(0, 0, True), (1, 0, False), (0, 1, False)])
+def test_paused_compiler_control_identity_gate(bridge, monkeypatch, route, percent, stage, eligible):
+    config = prompt_rollout.RolloutConfig(
+        enabled=True, mode=prompt_rollout.RolloutMode.EXPERIMENT,
+        percent=percent, stage=prompt_rollout.FeatureStage(stage), secret_configured=True,
+    )
+    plan = prompt_rollout.resolve_rollout(
+        config, enrolled=True, route=prompt_rollout.RolloutRoute(route),
+        secret=b"invented-identity-rollout-key-0000", group_key="101", user_key="2",
+    )
+    assert plan.reason is prompt_rollout.RolloutReason.EXPERIMENT_CONTROL
+    monkeypatch.setattr(bridge, "PROMPT_ROLLOUT_SETTINGS", replace(bridge.PROMPT_ROLLOUT_SETTINGS, policy=config))
+    monkeypatch.setattr(bridge, "rollout_plan_for_event", lambda *a, **kw: plan)
+    control = build(bridge, route)
+    monkeypatch.setattr(bridge, "SPEAKER_IDENTITY_PROMPT_ENABLED", True)
+    treatment = build(bridge, route)
+    assert ("self_aliases" in treatment) is eligible
+    assert (speaker_identity.ATTRIBUTION_RULE in treatment) is eligible
+    assert plan.live_renderer is prompt_rollout.RolloutRenderer.LEGACY
+    assert plan.live_reply_strategy is prompt_rollout.RolloutReplyStrategy.LEGACY
+    assert not plan.shadow_enabled
+    if not eligible:
+        assert treatment == control
+    monkeypatch.setattr(bridge, "SPEAKER_IDENTITY_PROMPT_ENABLED", False)
+    assert build(bridge, route) == control
 
 
 def test_identity_adapter_never_uses_bool_as_group_or_truthy_enable(bridge, monkeypatch):

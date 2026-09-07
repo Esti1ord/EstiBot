@@ -551,6 +551,7 @@ speaker_identity.validate(identity: object) -> SpeakerIdentity
 speaker_identity.render_data(identity: SpeakerIdentity) -> str
 runtime.speaker_identity_context_for_prompt(
     group_id: int | None, *, use_current_configuration: bool,
+    rollout_plan: prompt_rollout.RolloutPlan | None = None,
 ) -> SpeakerIdentity | None
 # Optional keyword on direct/proactive request and rendering builders:
 speaker_identity_context: SpeakerIdentity | None = None
@@ -567,9 +568,13 @@ speaker_identity_context: SpeakerIdentity | None = None
   configuration returns `None` without affecting the original prompt.
 - `SPEAKER_IDENTITY_PROMPT_ENABLED=false` and empty
   `SPEAKER_IDENTITY_PROMPT_GROUP_IDS` are defaults. Injection requires exact true,
-  a valid current group in both normal and explicit allowlists, and the existing
-  rollout plan's `use_current_configuration`. Pinned live/shadow/rollback paths
-  never receive the new unit, even with the identity switch on.
+  a valid current group in both normal and explicit allowlists, and either the
+  plan's `use_current_configuration` or the explicitly authorized paused-control
+  exception: typed non-Shadow Stage 0 `EXPERIMENT_CONTROL`, valid enabled
+  experiment policy at exactly zero percent. Shadow, treatment, positive-percent
+  experiments and rollback remain excluded. Keep existing renderer/strategy;
+  advance config/control generation for the new deployment and do not merge
+  its evidence into the suspended compiler comparison.
 - Alias JSON is neutralized untrusted `runtime_identity` data. Only the shared
   fixed ownership instruction is trusted. Apply both through legacy, envelope
   and social_v2 direct/proactive paths; disabled paths are byte-identical.
@@ -581,13 +586,16 @@ speaker_identity_context: SpeakerIdentity | None = None
 - The identity unit is critical and bounded; fast/social budgets retain it while
   optional context may shrink under existing rules. No alias enters diagnostics.
 - Passing contract tests is not model adherence, human preference or production
-  quality evidence. Visible rollout requires separate effect evaluation/review.
+  quality evidence. The September 7 user explicitly approved direct rollout and
+  natural-flow evaluation, waiving the proposed extra offline effect gate.
+  This is not a passing effect result; retain health checks and switch rollback.
 
 ### 4. Validation & Error Matrix
 
 | Condition | Outcome |
 |---|---|
-| Disabled, unenrolled, disallowed or pinned rollout | Exact original prompt; no identity keyword forwarded |
+| Disabled, unlisted, disallowed or protected pinned rollout | Exact original prompt; no identity keyword forwarded |
+| Explicitly enabled zero-percent Stage 0 experiment control | Identity unit only; renderer/strategy unchanged, no compiler Shadow |
 | Config aliases change between prompts | Next prompt sees a new canonical immutable snapshot |
 | Malformed source or alias limits fail | Runtime `None`; no coercion hook or partial alias set |
 | Forged nested snapshot crosses renderer | Fixed `speaker_identity:*` error without content |
@@ -608,7 +616,8 @@ speaker_identity_context: SpeakerIdentity | None = None
 copy/pickle/forgery, six route/compiler combinations, unchanged content/briefs,
 trust, budgets and diagnostic privacy. `tests/test_speaker_identity_runtime.py`
 checks late binding, exact disabled rollback, group intersection, external-call
-prohibition and pinned live plus Shadow candidate byte equality. Prompt service,
+prohibition, protected pinned live/Shadow byte equality, and zero-percent Stage 0
+control eligibility versus positive-percent/later-stage rejection. Prompt service,
 social compiler and envelope regression files are the positive allowlist.
 
 ### 7. Wrong vs Correct

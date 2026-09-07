@@ -4450,15 +4450,31 @@ def log_prompt_render(kind: str, group_id: int | None, rendered: Any) -> None:
 
 def speaker_identity_context_for_prompt(
     group_id: int | None, *, use_current_configuration: bool,
+    rollout_plan: prompt_rollout.RolloutPlan | None = None,
 ) -> speaker_identity.SpeakerIdentity | None:
     if (
         SPEAKER_IDENTITY_PROMPT_ENABLED is not True
-        or use_current_configuration is not True
+        or type(use_current_configuration) is not bool
         or type(group_id) is not int
         or group_id not in ALLOWED_GROUP_IDS
         or group_id not in SPEAKER_IDENTITY_PROMPT_GROUP_IDS
     ):
         return None
+    if not use_current_configuration:
+        # A separately authorized live identity phase may reuse the old control
+        # only with its compiler comparison paused; never alter active Shadow.
+        policy = PROMPT_ROLLOUT_SETTINGS.policy
+        if not (
+            type(rollout_plan) is prompt_rollout.RolloutPlan
+            and rollout_plan.reason is prompt_rollout.RolloutReason.EXPERIMENT_CONTROL
+            and rollout_plan.mode is prompt_rollout.RolloutMode.EXPERIMENT
+            and rollout_plan.stage is prompt_rollout.FeatureStage.COMPILER_ONLY
+            and not rollout_plan.shadow_enabled
+            and policy.enabled and policy.valid
+            and policy.mode is prompt_rollout.RolloutMode.EXPERIMENT
+            and policy.percent == 0
+        ):
+            return None
     return speaker_identity.from_name_triggers(PROACTIVE_NAME_TRIGGERS)
 
 
@@ -4549,6 +4565,7 @@ def build_prompt(
     )
     identity_context = speaker_identity_context_for_prompt(
         group_id, use_current_configuration=use_current_prompt_config,
+        rollout_plan=rollout_plan,
     )
     if identity_context is not None:
         prompt_kwargs["speaker_identity_context"] = identity_context
@@ -4926,6 +4943,7 @@ def build_proactive_prompt(
     )
     identity_context = speaker_identity_context_for_prompt(
         group_id, use_current_configuration=use_current_prompt_config,
+        rollout_plan=rollout_plan,
     )
     if identity_context is not None:
         prompt_kwargs["speaker_identity_context"] = identity_context
