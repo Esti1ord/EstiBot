@@ -34,9 +34,13 @@ OCR experiments and existing frozen planner experiments without modification.
 
 ## Current checkpoint
 
-Input-contract implementation committed as `306fe35`. Await checkpoint review
-and a separately frozen generated-output comparison before production enablement.
-The task remains in progress; full identity/author correctness is not yet proven.
+Input-contract implementation committed as `306fe35`. The user's subsequent
+September 7 instruction approves direct live rollout without an additional
+offline effect-test gate. Phase 02 records that amendment separately; the old
+proposed gate is waived, not passed. Keep existing renderers/strategies and pause
+the old compiler Shadow before admitting its zero-percent Stage 0 control.
+The task remains in progress for natural-flow observation; full identity/author
+correctness is not yet proven.
 
 ## Decisions and scope
 
