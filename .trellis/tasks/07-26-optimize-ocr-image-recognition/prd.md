@@ -40,6 +40,15 @@ participation controller or final reply style in the same experiment.
 
 ## Requirements
 
+### Current continuation: Phase 24C native diagnostic cohort
+
+- Independently measure the repaired same-call diagnostic through the fixed
+  default-off native cohort, without reusing or clearing old failed evidence.
+- Reuse all Phase-24 formulas and gates; no recognition or reply variable is
+  authorized by measurement activation alone.
+- Follow `research/phase-24c-native-diagnostic-cohort.md` for the frozen protocol,
+  exact verification allowlist and independent rollback.
+
 ### Current continuation: Phase 24B diagnostic compatibility repair
 
 - Repair the enabled same-call probe's NumPy scalar compatibility and exception
