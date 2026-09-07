@@ -96,7 +96,26 @@ no detector, recognition, threshold or prompt change is authorized here.
   nonfinite and out-of-range values remain unavailable without arbitrary hooks.
 - No project lint/type-check configuration was found; the named Python compile
   check is reported as compilation, not as an unexecuted lint/type-check pass.
-- Production deployment and commit anchors are pending below.
+- Implementation/spec/test commit: `f060077`.
+- The authorized user-level `qq-bot.service` restart completed with
+  `active/running`, zero automatic restarts, healthy bridge and healthy online
+  OneBot. Actual process flags keep OCR, local OCR and the empty-stage observer
+  enabled. No deployment environment value was changed.
+- The authenticated aggregate admin state confirms observer configured/active,
+  content/identifier hiding and unchanged production result, with zero initial
+  observations and errors. Zero initial errors are startup health only, not a
+  natural reliability result or a reset of persisted historical evidence.
+- An installed-engine smoke compared observer off/on for two invented in-memory
+  images (blank and text). All public result fields matched, probe attachment
+  succeeded, four total local smoke inferences ran, and a network audit observed
+  zero connection/name-resolution attempts. It imported no bridge runtime and
+  performed no provider or QQ send. It is not a recognition-quality ablation.
+- The cumulative gate remains failed; no new cohort, threshold or recognition
+  variable has been activated. Historical observations remain in place.
+- The root goal and OCR task remain active. Do not archive them on the strength
+  of this bounded repair. A later independently registered measurement must
+  distinguish repaired diagnostics from the retained incompatible cohort before
+  it can support any recognition-parameter decision.
 
 ## Bug Analysis
 
