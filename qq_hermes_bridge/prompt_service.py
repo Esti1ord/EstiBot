@@ -1034,12 +1034,13 @@ def build_social_prompt_envelope(request: PromptRequest) -> prompt_envelope.Prom
             content=bounded("quoted_context"),
         ))
     recent = sections.get("recent_context")
-    if recent is not None and _social_nonempty(recent.body):
+    if request.turn_focus is not None or (recent is not None and _social_nonempty(recent.body)):
         parts.append(_social_part(
             key="conversation_guidance", layer="conversation_state", trust="trusted",
             content=(dialogue_focus.FOCUS_RULE if request.turn_focus is not None
                      else "按发言人逐条理解最近消息，优先较新的内容。"),
         ))
+    if recent is not None and _social_nonempty(recent.body):
         parts.append(_social_part(
             key="recent_context", layer="conversation_state", trust="untrusted",
             content=bounded("recent_context"),

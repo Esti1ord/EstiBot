@@ -54,6 +54,17 @@ def test_malformed_and_forged_frames_fail_back_without_partial_projection():
         dialogue_focus.validate(focus)
 
 
+def test_social_focus_rule_survives_empty_history():
+    focus = dialogue_focus.TurnFocus("p1", "当前独立问题", "", "（暂无可关联前文）")
+    request = prompt_service.build_proactive_prompt_request(
+        group_id=101, date_context="", context_summaries="", recent_context="",
+        persona="", reasons=[], dialogue_focus_context=focus,
+    )
+    output = prompt_service.build_rendered_social_prompt(request).compatibility_text
+    assert dialogue_focus.FOCUS_RULE in output
+    assert "当前独立问题" in output
+
+
 @pytest.mark.parametrize("route", ["direct", "proactive"])
 @pytest.mark.parametrize("renderer", ["legacy", "envelope", "social_v2"])
 def test_focus_survives_every_compiler_and_disabled_call_is_unchanged(route, renderer):
