@@ -30,7 +30,13 @@ OCR experiments and existing frozen planner experiments without modification.
 - [x] Invented cases cover own alias, another bot, another person's first-person
   statement/resource, ambiguous identity, and adversarial display names.
 - [x] Direct/proactive, budget, privacy and rollback regressions pass.
-- [ ] Record checks, limitations, exact commit and next-stage gate honestly.
+- [x] Record checks, limitations, exact commit and next-stage gate honestly.
+
+## Current checkpoint
+
+Input-contract implementation committed as `306fe35`. Await checkpoint review
+and a separately frozen generated-output comparison before production enablement.
+The task remains in progress; full identity/author correctness is not yet proven.
 
 ## Decisions and scope
 

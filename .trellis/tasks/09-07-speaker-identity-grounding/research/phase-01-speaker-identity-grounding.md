@@ -122,3 +122,20 @@ readers. No historical fixture/evaluator/publication suite is collected.
 - Production switch remains absent/off. No service restart, visible send, remote
   generation, peer-text learning, archive write or sealed-fixture access was part
   of the verification. Generated-reply effectiveness remains unmeasured.
+
+## Checkpoint and next step
+
+Implementation: `306fe35` (`feat: add opt-in speaker identity grounding`). The
+shared runtime, example environment and pytest config were staged using only
+the owned additions against HEAD; pre-existing work remains uncommitted and
+untouched. Tests describe the current working-tree verification, not a clean
+whole-release certification. Disable the switch for exact behavioral rollback;
+the prior code baseline is `17e2191`.
+
+This is the first bounded slice of priority 1, not completion of identity
+resolution or the full ordered roadmap. In particular, nickname collision
+resolution and model compliance are not implemented/proven by an alias card.
+Keep this task active at checkpoint review. Next: separately freeze and run an
+invented paired generation check of this exact candidate before any visible
+activation. Only then assess remaining identity/author failures; do not jump to
+thread, factuality, participation or style changes merely because tests passed.
