@@ -8,10 +8,10 @@ source and priority stay testable.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
-from . import conversation_state, prompt_envelope, speaker_identity
+from . import dialogue_focus, conversation_state, prompt_envelope, speaker_identity
 
 PromptKind = Literal["direct", "proactive"]
 PromptSource = Literal[
@@ -59,6 +59,7 @@ class PromptRequest:
     user_style_card: str = field(default="", repr=False)
     session_style_card: str = field(default="", repr=False)
     speaker_identity: speaker_identity.SpeakerIdentity | None = field(default=None, repr=False)
+    turn_focus: dialogue_focus.TurnFocus | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
@@ -548,6 +549,8 @@ def _validate_envelope_request(request: object) -> PromptRequest:
         raise TypeError("prompt request session style card must be bounded text")
     if request.speaker_identity is not None:
         speaker_identity.validate(request.speaker_identity)
+    if request.turn_focus is not None:
+        dialogue_focus.validate(request.turn_focus)
     return request
 
 
@@ -661,6 +664,7 @@ _ENVELOPE_LAYER_TITLES = {
 }
 
 _ENVELOPE_PART_TITLES = {
+    "turn_focus": "本次对话锚点",
     "speaker_identity": "身份对照",
     "hard_invariant_policy": "始终遵守",
     "stable_identity": "稳定身份",
@@ -768,6 +772,7 @@ _SOCIAL_EMPTY_MARKERS = (
     "（本群没有配置", "（当前消息没有",
 )
 _SOCIAL_PART_TITLES = {
+    "turn_focus": "本次对话锚点",
     "speaker_identity": "身份对照",
     "reply_brief": "这次怎么回",
     "runtime_date": "当前时间",
@@ -1003,6 +1008,12 @@ def build_social_prompt_envelope(request: PromptRequest) -> prompt_envelope.Prom
             key="current_message", layer="current_task", trust="untrusted",
             content=bounded("current_message", _social_current_message(current)),
         ))
+    focus_section = sections.get("turn_focus")
+    if focus_section is not None:
+        parts.append(_social_part(
+            key="turn_focus", layer="current_task", trust="untrusted",
+            content=bounded("turn_focus"),
+        ))
     quoted = sections.get("quoted_context")
     if quoted is not None and _social_nonempty(quoted.body):
         parts.append(_social_part(
@@ -1013,7 +1024,8 @@ def build_social_prompt_envelope(request: PromptRequest) -> prompt_envelope.Prom
     if recent is not None and _social_nonempty(recent.body):
         parts.append(_social_part(
             key="conversation_guidance", layer="conversation_state", trust="trusted",
-            content="按发言人逐条理解最近消息，优先较新的内容。",
+            content=(dialogue_focus.FOCUS_RULE if request.turn_focus is not None
+                     else "按发言人逐条理解最近消息，优先较新的内容。"),
         ))
         parts.append(_social_part(
             key="recent_context", layer="conversation_state", trust="untrusted",
@@ -1263,6 +1275,39 @@ PROACTIVE_STYLE_EXAMPLES = [
 ]
 
 
+def _apply_turn_focus(request: PromptRequest, value: dialogue_focus.TurnFocus | None) -> PromptRequest:
+    if value is None:
+        return request
+    focus = dialogue_focus.validate(value)
+    sections = [
+        replace(section, body=focus.recent, instruction="关系标签不是语义线程判定；当前消息优先。")
+        if section.key == "recent_context" else
+        replace(section, body=focus.quote)
+        if section.key == "quoted_context" else section
+        for section in request.sections
+    ]
+    sections.insert(0, PromptSection(
+        key="turn_focus", title="本次对话锚点",
+        body=f"当前发言人局部标签：{neutralize_untrusted_prompt_text(focus.sender)}；p 标签仅在本次请求有效，同名不代表同一人。",
+        source="current_message", priority="critical",
+    ))
+    if request.kind == "proactive":
+        sections.insert(1, PromptSection(
+            key="current_message", title="本次触发消息",
+            body=neutralize_untrusted_prompt_text(f"发送者：{focus.sender}\n内容：{focus.current_text}"),
+            source="current_message", priority="critical",
+        ))
+        sections.insert(2, PromptSection(
+            key="quoted_context", title="本次引用消息",
+            body=neutralize_untrusted_prompt_text(focus.quote),
+            source="quoted_context", priority="high",
+        ))
+    sections = [replace(section, body=neutralize_untrusted_prompt_text(section.body))
+                if section.key in {"recent_context", "quoted_context"} else section
+                for section in sections]
+    return replace(request, sections=sections, rules=[*request.rules, dialogue_focus.FOCUS_RULE], turn_focus=focus)
+
+
 def _identity_sections(identity: speaker_identity.SpeakerIdentity | None) -> list[PromptSection]:
     if identity is None:
         return []
@@ -1303,6 +1348,7 @@ def build_direct_prompt_request(
     user_style_card: str = "",
     session_style_card: str = "",
     speaker_identity_context: speaker_identity.SpeakerIdentity | None = None,
+    dialogue_focus_context: dialogue_focus.TurnFocus | None = None,
 ) -> PromptRequest:
     clipped = str(user_text or "")[:max_prompt_chars]
     profile = resolve_direct_prompt_profile(direct_prompt_profile, user_text=clipped)
@@ -1457,7 +1503,7 @@ def build_direct_prompt_request(
     ]
     if profile == "fast":
         sections = [section for section in sections if section.key in DIRECT_FAST_SECTION_KEYS]
-    return PromptRequest(
+    return _apply_turn_focus(PromptRequest(
         kind="direct",
         group_id=group_id,
         date_context=date_context,
@@ -1472,7 +1518,7 @@ def build_direct_prompt_request(
         user_style_card=user_style_card if type(user_style_card) is str else "",
         session_style_card=session_style_card if type(session_style_card) is str else "",
         speaker_identity=speaker_identity_context,
-    )
+    ), dialogue_focus_context)
 
 
 def build_rendered_chat_prompt(
@@ -1505,6 +1551,7 @@ def build_rendered_chat_prompt(
     user_style_card: str = "",
     session_style_card: str = "",
     speaker_identity_context: speaker_identity.SpeakerIdentity | None = None,
+    dialogue_focus_context: dialogue_focus.TurnFocus | None = None,
 ) -> RenderedPrompt:
     request = build_direct_prompt_request(
         group_id=group_id,
@@ -1535,6 +1582,7 @@ def build_rendered_chat_prompt(
         user_style_card=user_style_card,
         session_style_card=session_style_card,
         speaker_identity_context=speaker_identity_context,
+        dialogue_focus_context=dialogue_focus_context,
     )
     return _replace_render_intro(render_prompt(request), DIRECT_RENDER_INTRO)
 
@@ -1585,6 +1633,7 @@ def build_proactive_prompt_request(
     group_style_card: str = "",
     session_style_card: str = "",
     speaker_identity_context: speaker_identity.SpeakerIdentity | None = None,
+    dialogue_focus_context: dialogue_focus.TurnFocus | None = None,
 ) -> PromptRequest:
     strategy = normalize_reply_strategy(reply_strategy)
     active_brief = reply_brief if strategy == "reply_brief" else None
@@ -1684,7 +1733,7 @@ def build_proactive_prompt_request(
             instruction="弱约束；最近群友消息和自然接话点优先。",
         ),
     ]
-    return PromptRequest(
+    return _apply_turn_focus(PromptRequest(
         kind="proactive",
         group_id=group_id,
         date_context=date_context,
@@ -1697,7 +1746,7 @@ def build_proactive_prompt_request(
         group_style_card=group_style_card if type(group_style_card) is str else "",
         session_style_card=session_style_card if type(session_style_card) is str else "",
         speaker_identity=speaker_identity_context,
-    )
+    ), dialogue_focus_context)
 
 
 def build_rendered_proactive_prompt(
@@ -1715,6 +1764,7 @@ def build_rendered_proactive_prompt(
     group_style_card: str = "",
     session_style_card: str = "",
     speaker_identity_context: speaker_identity.SpeakerIdentity | None = None,
+    dialogue_focus_context: dialogue_focus.TurnFocus | None = None,
 ) -> RenderedPrompt:
     request = build_proactive_prompt_request(
         group_id=group_id,
@@ -1730,6 +1780,7 @@ def build_rendered_proactive_prompt(
         group_style_card=group_style_card,
         session_style_card=session_style_card,
         speaker_identity_context=speaker_identity_context,
+        dialogue_focus_context=dialogue_focus_context,
     )
     return _replace_render_intro(render_prompt(request), PROACTIVE_RENDER_INTRO)
 

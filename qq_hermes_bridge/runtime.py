@@ -37,7 +37,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from qq_hermes_bridge import admin_memory, admin_view, app_helpers, background_facts_adapters, background_facts_contracts, background_facts_extractor, background_facts_repository, background_facts_runtime, background_facts_service, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, dialogue_planner_shadow, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, language_realization_shadow, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, ocr_background_confidence_shadow, ocr_direct_local_inclusion_gate, ocr_dispatch_shadow, ocr_local_empty_shadow, onebot, outbound, participation_shadow, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
 from qq_hermes_bridge import dialogue_frame, dialogue_turn_trace
-from qq_hermes_bridge import speaker_identity
+from qq_hermes_bridge import speaker_identity, dialogue_focus
 from qq_hermes_bridge import episodic_memory_outcome_projector, episodic_memory_projector, episodic_memory_projection_service, episodic_memory_runtime, episodic_memory_service, episodic_memory_source_reader
 from qq_hermes_bridge.search import contracts as search_v2_contracts
 from qq_hermes_bridge.search import runtime as search_v2_runtime
@@ -941,6 +941,9 @@ PROACTIVE_NAME_TRIGGERS = proactive.normalize_name_triggers(
 )
 SPEAKER_IDENTITY_PROMPT_ENABLED = config_utils.parse_bool(
     os.getenv("SPEAKER_IDENTITY_PROMPT_ENABLED", "false")
+)
+DIALOGUE_FOCUS_PROMPT_ENABLED = config_utils.parse_bool(
+    os.getenv("DIALOGUE_FOCUS_PROMPT_ENABLED", "false")
 )
 SPEAKER_IDENTITY_PROMPT_GROUP_IDS = frozenset(
     gid for gid in analysis_log_utils.parse_group_ids(
@@ -4478,6 +4481,35 @@ def speaker_identity_context_for_prompt(
     return speaker_identity.from_name_triggers(PROACTIVE_NAME_TRIGGERS)
 
 
+def dialogue_focus_context_for_prompt(
+    event: dict[str, Any], plan: prompt_rollout.RolloutPlan,
+    *, route: dialogue_frame.DialogueRoute,
+) -> dialogue_focus.TurnFocus | None:
+    if DIALOGUE_FOCUS_PROMPT_ENABLED is not True:
+        return None
+    group_id = group_id_from_event(event)
+    if speaker_identity_context_for_prompt(
+        group_id, use_current_configuration=plan.use_current_configuration,
+        rollout_plan=plan,
+    ) is None:
+        return None
+    frame = event.get("_conversation_frame")
+    if type(frame) is not dialogue_frame.ConversationFrame:
+        return None
+    try:
+        frame = replace(frame)
+        if (
+            frame.current.group_id != group_id or frame.route is not route
+            or frame.current.user_id != str(event.get("user_id") or "")
+            or frame.current.message_id != str(message_id_from_event(event) or "")
+        ):
+            return None
+        quoted = [reply_segment_message_id(seg.get("data") or {}) for seg in reply_segments(event)]
+        return dialogue_focus.project(frame, quoted_message_id=quoted[0] if len(quoted) == 1 else "")
+    except (TypeError, ValueError):
+        return None
+
+
 def build_prompt(
     event: dict[str, Any],
     user_text: str,
@@ -4563,6 +4595,9 @@ def build_prompt(
         reply_brief=reply_brief,
         reply_strategy=live_reply_strategy,
     )
+    focus_context = dialogue_focus_context_for_prompt(event, rollout_plan, route=dialogue_frame.DialogueRoute.DIRECT)
+    if focus_context is not None:
+        prompt_kwargs["dialogue_focus_context"] = focus_context
     identity_context = speaker_identity_context_for_prompt(
         group_id, use_current_configuration=use_current_prompt_config,
         rollout_plan=rollout_plan,
@@ -4941,6 +4976,9 @@ def build_proactive_prompt(
         ),
         reply_strategy=live_reply_strategy,
     )
+    focus_context = dialogue_focus_context_for_prompt(event, rollout_plan, route=dialogue_frame.DialogueRoute.PROACTIVE)
+    if focus_context is not None:
+        prompt_kwargs["dialogue_focus_context"] = focus_context
     identity_context = speaker_identity_context_for_prompt(
         group_id, use_current_configuration=use_current_prompt_config,
         rollout_plan=rollout_plan,

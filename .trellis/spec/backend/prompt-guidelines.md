@@ -628,6 +628,46 @@ participant's first-person statement as the bot's own experience.
 Correct: build one snapshot from the canonical routing alias owner, keep it
 untrusted as data, and preserve author-attributed context under a fixed rule.
 
+## Current-turn focus projection (September 7 live authorization)
+
+Scope: the new optional `dialogue_focus_context: TurnFocus | None` on all
+direct/proactive builders projects the existing immutable entry frame. It does
+not change the historical observer-only frame baseline or frozen planner.
+
+Signatures: `dialogue_focus.project(frame, quoted_message_id="") -> TurnFocus | None`;
+`dialogue_focus.validate(value) -> TurnFocus`; runtime
+`dialogue_focus_context_for_prompt(event, plan, route=...) -> TurnFocus | None`.
+
+Contracts: default-off `DIALOGUE_FOCUS_PROMPT_ENABLED`, with the existing enabled
+identity allowlists/rollout gate as prerequisite. Match group, sender, message and
+route; deep frame revalidation or matching failure preserves the old prompt.
+No second frame, provider call, persistent thread store or semantic classifier.
+Same author/adjacency are possible relationships, never confirmed shared topics.
+Request-local participant labels preserve same-name distinctions without IDs.
+Pending bot markers are excluded. Current proactive turn gets its own critical
+section; exact quote and bounded snapshot history replace mutable deque rereads
+at the compiler boundary. Current direct text remains authoritative unchanged.
+All projected content is untrusted and boundary-neutralized; only FOCUS_RULE is
+trusted. Bounds: sender 100, current 3500, quote 1000, recent 1200 characters.
+
+Matrix: disabled/missing/mismatched/forged frame -> original prompt;
+enabled valid frame -> explicit current anchor and conservative relationship
+labels; unresolved quote -> no guessed target; duplicate message IDs -> no exact
+match claim. Shadow/treatment/rollback remain excluded by deployment gating.
+
+Good: answer the current follow-up while another conversation arrives in queue.
+Base: absent switch reproduces old rendering. Bad: declare all same-author turns
+one thread, replace current question with the newest queue item, or promote a
+prior bot answer to independently verified fact.
+
+Regressions: `tests/test_dialogue_focus.py` covers six compiler/route combinations,
+same-name authors, pending/history/after-current separation, forged input,
+trust boundary, bounded output and disabled equivalence. Deployment health is
+not measured language effectiveness; the user waived a separate offline phase.
+
+Wrong: use time rank as certain thread membership. Correct: preserve the current
+task and distinguish observed relations from uncertain semantic relevance.
+
 ## General review checklist
 
 - [ ] Does the bridge decide and execute search without model tool/skill state?
