@@ -35,6 +35,7 @@ qq-hermes/
 │   ├── ocr_local_two_tile_benchmark.py # one-shot invented full-frame/two-tile recovery owner
 │   ├── ocr_local_empty_shadow.py    # no-effect fixed-stage local empty attribution owner
 │   ├── ocr_local_empty_gate.py      # read-only cross-restart local empty-stage gate
+│   ├── ocr_local_empty_native_gate.py # repaired-native cohort wrapper over the same fixed gates
 │   ├── ocr_payload_confirmation.py    # one-shot disjoint D0/D1 non-inferiority owner
 │   ├── ocr_scheduler.py              # route-aware bounded fetch/preprocess/local/provider admission
 │   ├── metrics.py                    # dependency-free Prometheus exporter
@@ -281,6 +282,10 @@ versioned previous tracked artifact/config contract.
   reports direct/background stages separately, applies fixed sample/span/
   availability/dominance/Wilson/error gates, writes nothing, and may select only
   the matching invented offline experiment.
+- `ocr_local_empty_native_gate.py` selects only the independent repaired-native
+  stat through the same gate accumulator and validator. Its distinct envelope
+  binds the fixed repair commit and declares no legacy-evidence reuse. Runtime
+  must not import either evaluator, and neither can change OCR/reply behavior.
 - `ocr_scheduler.py` owns only OCR fetch/preprocess/local/provider capacity, route
   admission, queue/result age, the background-local admission cap, and content-safe
   stage observation. `runtime.py` owns lazy configuration wiring, bounded

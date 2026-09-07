@@ -146,6 +146,18 @@ handles, UUIDs, keys, or identifier values embedded in field names.
   `production_result_unchanged=true`. No OCR text, boxes, coordinates, exact
   confidence, image identity, private identifier, provider identity or exception
   may enter the stat, admin aggregate, metric or evaluator result.
+- Phase 24C adds only `ocr_local_empty_native_shadow`, with the identical safe
+  field/enum contract, beside the retained Phase-24 stat. It requires the
+  default-off native-cohort flag, active local/legacy Shadow and enabled perf
+  persistence. Reuse one observation; an observer exception or missing event
+  becomes a fixed native unavailable sample. New emission failures cannot alter
+  the legacy return or the OCR result. No new label values, image calls or
+  duplicate old Prometheus counts are allowed.
+- Native cohort evaluation uses only its fixed stat, with a distinct schema and
+  repair anchor around the unchanged legacy formulas. No date filter, threshold
+  override, old-sample backfill or silent evidence reset is allowed. Keep the
+  cumulative legacy gate failed when historical errors remain. Admin exposes
+  native configured/active booleans, not a second copy of the legacy counts.
 - `/admin/feedback` returns only queued/disabled/busy/error, action, target, and
   `content_hidden`; it never echoes submitted feature/value or user/group identity.
   Runtime stats use the strict `feedback_learning` allowlist, while Prometheus
@@ -217,6 +229,7 @@ Environment keys:
 | `SOCIAL_ACTION_SHADOW_ENABLED` | `false` | Enables fixed-A5-speak ReplyBrief comparison only when participation Shadow is active |
 | `ROLE_ACTION_SHADOW_ENABLED` | `false` | Enables role/action comparison only when participation and social-action Shadows are active |
 | `OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED` | `false` | Enables only same-call local empty-stage attribution when local OCR is active |
+| `OCR_LOCAL_EMPTY_NATIVE_COHORT_ENABLED` | `false` | Enables the repaired-score cohort only with active legacy attribution and persistent perf stats; no OCR/reply change |
 
 Metric contracts:
 

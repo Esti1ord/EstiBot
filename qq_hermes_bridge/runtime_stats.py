@@ -13,6 +13,8 @@ import time
 from collections import Counter
 from typing import Any, Callable
 
+from .ocr_local_empty_shadow import NATIVE_COHORT_STAT
+
 UNSAFE_FIELD_FRAGMENTS = {
     "message",
     "text",
@@ -736,6 +738,7 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "ocr_preprocess_result": OCR_PREPROCESS_SAFE_FIELDS,
         "ocr_local_result": OCR_LOCAL_SAFE_FIELDS,
         "ocr_local_empty_stage_shadow": OCR_LOCAL_EMPTY_STAGE_SHADOW_SAFE_FIELDS,
+        NATIVE_COHORT_STAT: OCR_LOCAL_EMPTY_STAGE_SHADOW_SAFE_FIELDS,
         "ocr_local_direct_result": OCR_LOCAL_DIRECT_SAFE_FIELDS,
         "ocr_local_context_update": OCR_LOCAL_CONTEXT_SAFE_FIELDS,
         "ocr_semantic_continuation": OCR_SEMANTIC_CONTINUATION_SAFE_FIELDS,
@@ -766,6 +769,7 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "ocr_preprocess_result": OCR_PREPROCESS_ENUMS,
         "ocr_local_result": OCR_LOCAL_ENUMS,
         "ocr_local_empty_stage_shadow": OCR_LOCAL_EMPTY_STAGE_SHADOW_ENUMS,
+        NATIVE_COHORT_STAT: OCR_LOCAL_EMPTY_STAGE_SHADOW_ENUMS,
         "ocr_local_direct_result": OCR_LOCAL_DIRECT_ENUMS,
         "ocr_local_context_update": OCR_LOCAL_CONTEXT_ENUMS,
         "ocr_semantic_continuation": OCR_SEMANTIC_CONTINUATION_ENUMS,
@@ -834,7 +838,7 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
             if clean_key == "prewarmed":
                 safe[clean_key] = value if type(value) is bool else False
                 continue
-        if stat == "ocr_local_empty_stage_shadow":
+        if stat in {"ocr_local_empty_stage_shadow", NATIVE_COHORT_STAT}:
             if clean_key in {
                 "diagnostic_available", "production_result_unchanged",
             }:

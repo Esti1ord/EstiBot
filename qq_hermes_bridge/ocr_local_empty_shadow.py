@@ -9,6 +9,7 @@ from . import local_ocr
 
 ROUTES = ("direct", "background", "unknown")
 STAGES = tuple(sorted(local_ocr.EMPTY_STAGES))
+NATIVE_COHORT_STAT = "ocr_local_empty_native_shadow"
 
 
 @dataclass(frozen=True, slots=True)

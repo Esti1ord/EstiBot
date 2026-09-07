@@ -273,6 +273,9 @@ OCR_LOCAL_ENABLED = config_utils.parse_bool(os.getenv("OCR_LOCAL_ENABLED", "true
 OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED = config_utils.parse_bool(
     os.getenv("OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED", "false")
 )
+OCR_LOCAL_EMPTY_NATIVE_COHORT_ENABLED = config_utils.parse_bool(
+    os.getenv("OCR_LOCAL_EMPTY_NATIVE_COHORT_ENABLED", "false")
+)
 OCR_LOCAL_CONTEXT_ENABLED = config_utils.parse_bool(
     os.getenv("OCR_LOCAL_CONTEXT_ENABLED", "false")
 )
@@ -5618,7 +5621,37 @@ def ocr_local_empty_stage_shadow_summary() -> dict[str, Any]:
         summary["errors"] = 1
     summary["configured"] = OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED
     summary["active"] = ocr_local_empty_stage_shadow_active()
+    summary["native_cohort_configured"] = OCR_LOCAL_EMPTY_NATIVE_COHORT_ENABLED
+    summary["native_cohort_active"] = ocr_local_empty_native_cohort_active()
     return summary
+
+
+def ocr_local_empty_native_cohort_active() -> bool:
+    return bool(
+        OCR_LOCAL_EMPTY_NATIVE_COHORT_ENABLED
+        and ocr_local_empty_stage_shadow_active()
+        and runtime_perf_enabled()
+    )
+
+
+def _emit_ocr_local_empty_native_cohort(
+    event: ocr_local_empty_shadow.OCRLocalEmptyShadowEvent | None,
+    *,
+    route: str,
+) -> None:
+    try:
+        if not ocr_local_empty_native_cohort_active():
+            return
+        if type(event) is not ocr_local_empty_shadow.OCRLocalEmptyShadowEvent:
+            event = ocr_local_empty_shadow.OCRLocalEmptyShadowEvent(
+                route=ocr_inflight_lane(route),
+                stage="diagnostic_unavailable",
+                diagnostic_available=False,
+            )
+        emit_perf_stat(ocr_local_empty_shadow.NATIVE_COHORT_STAT, **event.stat_fields())
+    except Exception:
+        # Diagnostic persistence cannot alter the existing OCR/reply result.
+        return
 
 
 def emit_ocr_local_empty_stage_shadow(
@@ -5628,28 +5661,32 @@ def emit_ocr_local_empty_stage_shadow(
 ) -> bool:
     if not ocr_local_empty_stage_shadow_active() or result.status != "empty":
         return False
+    event = None
     try:
-        event = OCR_LOCAL_EMPTY_STAGE_SHADOW.observe(
-            result,
-            route=ocr_inflight_lane(route),
-        )
-    except Exception:
         try:
-            OCR_LOCAL_EMPTY_STAGE_SHADOW.record_error()
+            event = OCR_LOCAL_EMPTY_STAGE_SHADOW.observe(
+                result,
+                route=ocr_inflight_lane(route),
+            )
         except Exception:
-            pass
-        return False
-    if event is None:
-        return False
-    try:
-        emit_perf_stat("ocr_local_empty_stage_shadow", **event.stat_fields())
-    except Exception:
+            try:
+                OCR_LOCAL_EMPTY_STAGE_SHADOW.record_error()
+            except Exception:
+                pass
+            return False
+        if event is None:
+            return False
         try:
-            OCR_LOCAL_EMPTY_STAGE_SHADOW.record_error()
+            emit_perf_stat("ocr_local_empty_stage_shadow", **event.stat_fields())
         except Exception:
-            pass
-        return False
-    return True
+            try:
+                OCR_LOCAL_EMPTY_STAGE_SHADOW.record_error()
+            except Exception:
+                pass
+            return False
+        return True
+    finally:
+        _emit_ocr_local_empty_native_cohort(event, route=route)
 
 
 def emit_ocr_local_context_update(

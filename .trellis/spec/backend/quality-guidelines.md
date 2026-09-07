@@ -2567,3 +2567,21 @@ checks, and never reset failed cumulative gates to make the repair pass.
 Wrong: call diagnostic capture unguarded before the original filter.
 Correct: catch diagnostic failures locally, mark unavailable, and always invoke
 the original filter once outside that catch block.
+
+### Repaired-native cohort verification
+
+`ocr_local_empty_native_gate.evaluate_file(str) -> dict` is read-only and wraps
+the canonical Phase-24 gates with a distinct schema and fixed repair anchor.
+The shared accumulator accepts only the original and native stat names; the
+original public evaluator stays bound to the original stat. Test mixed streams
+to prove old errors remain failed and old successes cannot satisfy new sample
+counts. New unavailable/invalid records must fail, not be discarded.
+
+The exact native gate/runtime test files use invented records and mocked emitters
+only. Verify native default-off and prerequisite failures, same-observation
+reuse, no extra legacy aggregate/metric count, empty-only emission, native
+unavailable on observer failure, writer fail-open behavior, safe stat schema,
+unchanged gate arithmetic, nested result validation and path/time-free CLI errors.
+Disabled persistence must report native active false; configuration alone is
+not evidence of active collection. Never reinterpret initial zero observations
+as a passing reliability result or silently create another cohort after failure.

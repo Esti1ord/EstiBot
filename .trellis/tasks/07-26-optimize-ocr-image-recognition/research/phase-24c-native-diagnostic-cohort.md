@@ -31,6 +31,11 @@ not invoke OCR, a provider, fetch, preprocessing, a model or a sender.
 - `OCR_LOCAL_EMPTY_NATIVE_COHORT_ENABLED=false` is the public default. Active
   requires the flag plus existing local OCR and empty-stage Shadow enablement.
   It does not attach a second vendor probe or change cache identity.
+- Active additionally requires the existing `runtime_perf_enabled()` persistence
+  prerequisite (runtime stats, performance observations and positive configured
+  sample rate). `emit_perf_stat` does not randomly subsample these events. This
+  pre-deployment refinement prevents admin from reporting active when the
+  existing emitter cannot write; it changes no sampling or OCR setting.
 - New fixed stat: `ocr_local_empty_native_shadow`. Its fields are exactly the
   original fixed route, stage, diagnostic-availability and unchanged-result
   booleans. There is no timestamp selector, user/group/image key or free-text

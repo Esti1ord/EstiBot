@@ -51,7 +51,12 @@ class OCRLocalEmptyGateError(RuntimeError):
 
 
 class _Accumulator:
-    def __init__(self) -> None:
+    def __init__(self, *, target_stat: str = TARGET_STAT) -> None:
+        if type(target_stat) is not str or target_stat not in {
+            TARGET_STAT, empty_shadow.NATIVE_COHORT_STAT,
+        }:
+            raise OCRLocalEmptyGateError("empty_gate_error:type")
+        self.target_stat = target_stat
         self.lines_seen = 0
         self.target_records = 0
         self.invalid_lines = 0
@@ -85,7 +90,7 @@ class _Accumulator:
         if type(stat_name) is not str:
             self.invalid_lines += 1
             return
-        if stat_name != TARGET_STAT:
+        if stat_name != self.target_stat:
             return
         self.target_records += 1
         validated = _validated_target_record(payload, event)
@@ -127,11 +132,15 @@ def wilson_lower_bound(successes: object, total: object) -> float:
 
 
 def evaluate_lines(lines: object) -> dict[str, Any]:
+    return _evaluate_target_lines(lines, target_stat=TARGET_STAT)
+
+
+def _evaluate_target_lines(lines: object, *, target_stat: str) -> dict[str, Any]:
     if not isinstance(lines, Iterable) or isinstance(
         lines, (str, bytes, bytearray)
     ):
         raise OCRLocalEmptyGateError("empty_gate_error:type")
-    accumulator = _Accumulator()
+    accumulator = _Accumulator(target_stat=target_stat)
     try:
         for line in lines:
             accumulator.process(line)
