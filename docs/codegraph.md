@@ -571,6 +571,7 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Concern | Canonical owner | Persistence |
 |---|---|---|
 | Stable identity | `base_persona.md`, `persona_service.py` | tracked/admin-managed text |
+| Self-alias/statement ownership grounding | `speaker_identity.py` -> `prompt_service.py`; aliases from `proactive.normalize_name_triggers` | none; default off and explicit group opt-in; pinned rollout paths unchanged |
 | Prompt/message IR | `prompt_envelope.py` | none |
 | Reply act/addressee/state | `conversation_state.py` | none |
 | Participation research contracts | `participation.py` | none |

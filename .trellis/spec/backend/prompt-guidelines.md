@@ -535,7 +535,91 @@ Group/session/user/feedback rollout features remain off, and the release gate is
 `insufficient_evidence`. Initial healthy shadow counters are deployment smoke,
 not permission to enable Stage 1–4 or claim human/live improvement.
 
-## Review checklist
+## Scenario: configured speaker identity at the generation boundary
+
+### 1. Scope / Trigger
+
+Use when changing configured bot aliases, their prompt projection, or first-person
+ownership instructions. A routing alias is not automatically visible to the model.
+This is an input-contract repair, not an addressee classifier or peer-persona copy.
+
+### 2. Signatures
+
+```python
+speaker_identity.from_name_triggers(values: object) -> SpeakerIdentity | None
+speaker_identity.validate(identity: object) -> SpeakerIdentity
+speaker_identity.render_data(identity: SpeakerIdentity) -> str
+runtime.speaker_identity_context_for_prompt(
+    group_id: int | None, *, use_current_configuration: bool,
+) -> SpeakerIdentity | None
+# Optional keyword on direct/proactive request and rendering builders:
+speaker_identity_context: SpeakerIdentity | None = None
+```
+
+### 3. Contracts
+
+- `SpeakerIdentity.aliases` is an immutable repr-hidden tuple, at most 16 names,
+  40 characters each and 160 total. Reuse `proactive.normalize_name_triggers`,
+  preserving its generic-name exclusion, case-insensitive deduplication and
+  explicit empty configuration. No second alias environment variable exists.
+- Exact types only; reject oversized sources, control/format/surrogate characters,
+  long numeric IDs and URLs. Revalidate frozen fields on use. Invalid runtime
+  configuration returns `None` without affecting the original prompt.
+- `SPEAKER_IDENTITY_PROMPT_ENABLED=false` and empty
+  `SPEAKER_IDENTITY_PROMPT_GROUP_IDS` are defaults. Injection requires exact true,
+  a valid current group in both normal and explicit allowlists, and the existing
+  rollout plan's `use_current_configuration`. Pinned live/shadow/rollback paths
+  never receive the new unit, even with the identity switch on.
+- Alias JSON is neutralized untrusted `runtime_identity` data. Only the shared
+  fixed ownership instruction is trusted. Apply both through legacy, envelope
+  and social_v2 direct/proactive paths; disabled paths are byte-identical.
+- First-person words belong to their original author, including quotations.
+  Another bot's statements are not self history. Alias presence may mean address
+  or discussion, and does not collapse multiple targets or nickname collisions.
+- Keep current/quote/recent content and ReplyBrief unchanged. Add no parser,
+  model/search/OCR call, output rewrite, persistence, or participation decision.
+- The identity unit is critical and bounded; fast/social budgets retain it while
+  optional context may shrink under existing rules. No alias enters diagnostics.
+- Passing contract tests is not model adherence, human preference or production
+  quality evidence. Visible rollout requires separate effect evaluation/review.
+
+### 4. Validation & Error Matrix
+
+| Condition | Outcome |
+|---|---|
+| Disabled, unenrolled, disallowed or pinned rollout | Exact original prompt; no identity keyword forwarded |
+| Config aliases change between prompts | Next prompt sees a new canonical immutable snapshot |
+| Malformed source or alias limits fail | Runtime `None`; no coercion hook or partial alias set |
+| Forged nested snapshot crosses renderer | Fixed `speaker_identity:*` error without content |
+| Alias contains role/output tags | Untrusted neutralized data, never system instructions |
+| Multi-person reference or same-name participants | Preserve ambiguity; no identity guessed by this owner |
+
+### 5. Good / Base / Bad Cases
+
+- Good: the existing routing aliases reach the same reply compiler as bounded
+  data while each context author retains ownership of their first-person words.
+- Base: absent switch produces the unchanged prior compiler output.
+- Bad: copy a peer bot's biography, infer self from fluent text, hardcode another
+  alias list in persona, or enable a frozen planner without its own gates.
+
+### 6. Tests Required
+
+`tests/test_speaker_identity.py` covers canonical normalization, types/bounds,
+copy/pickle/forgery, six route/compiler combinations, unchanged content/briefs,
+trust, budgets and diagnostic privacy. `tests/test_speaker_identity_runtime.py`
+checks late binding, exact disabled rollback, group intersection, external-call
+prohibition and pinned live plus Shadow candidate byte equality. Prompt service,
+social compiler and envelope regression files are the positive allowlist.
+
+### 7. Wrong vs Correct
+
+Wrong: add a second hand-maintained alias list to persona and relabel another
+participant's first-person statement as the bot's own experience.
+
+Correct: build one snapshot from the canonical routing alias owner, keep it
+untrusted as data, and preserve author-attributed context under a fixed rule.
+
+## General review checklist
 
 - [ ] Does the bridge decide and execute search without model tool/skill state?
 - [ ] Are all provider inputs sanitized and all prompt evidence bounded?

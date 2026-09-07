@@ -11,11 +11,12 @@ import re
 from dataclasses import dataclass, field
 from typing import Literal
 
-from . import conversation_state, prompt_envelope
+from . import conversation_state, prompt_envelope, speaker_identity
 
 PromptKind = Literal["direct", "proactive"]
 PromptSource = Literal[
     "runtime_policy",
+    "runtime_identity",
     "current_message",
     "recent_context",
     "quoted_context",
@@ -57,6 +58,7 @@ class PromptRequest:
     group_style_card: str = field(default="", repr=False)
     user_style_card: str = field(default="", repr=False)
     session_style_card: str = field(default="", repr=False)
+    speaker_identity: speaker_identity.SpeakerIdentity | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
@@ -143,6 +145,7 @@ DIRECT_FAST_SECTION_BUDGETS = {
 }
 
 DIRECT_FAST_SECTION_KEYS = {
+    "speaker_identity",
     "runtime_date",
     "summary_context",
     "recent_context",
@@ -477,6 +480,7 @@ def render_prompt(request: PromptRequest) -> RenderedPrompt:
 
 
 _UNTRUSTED_PROMPT_SOURCES = {
+    "runtime_identity",
     "current_message",
     "recent_context",
     "quoted_context",
@@ -519,7 +523,7 @@ def _validate_envelope_request(request: object) -> PromptRequest:
         if not _SAFE_ENVELOPE_SECTION_KEY_RE.fullmatch(section.key) or section.key in seen:
             raise ValueError("invalid or duplicate prompt request section key")
         if section.source not in {
-            "runtime_policy", "current_message", "recent_context", "quoted_context",
+            "runtime_policy", "runtime_identity", "current_message", "recent_context", "quoted_context",
             "generated_summary", "media_recognition", "external_search", "group_profile",
             "self_learning", "persona", "internal_diagnostic",
             "background_facts",
@@ -542,6 +546,8 @@ def _validate_envelope_request(request: object) -> PromptRequest:
         raise TypeError("prompt request user style card must be bounded text")
     if type(request.session_style_card) is not str or len(request.session_style_card) > 180:
         raise TypeError("prompt request session style card must be bounded text")
+    if request.speaker_identity is not None:
+        speaker_identity.validate(request.speaker_identity)
     return request
 
 
@@ -554,7 +560,7 @@ def _envelope_layer_for_section(section: PromptSection) -> prompt_envelope.Envel
         return "user_preference"
     if section.key in {"self_learning", "style_examples", "proactive_examples"}:
         return "group_style"
-    if section.key == "persona":
+    if section.key in {"persona", "speaker_identity"}:
         return "stable_identity"
     if section.key in {"recent_context", "quoted_context"}:
         return "conversation_state"
@@ -655,6 +661,7 @@ _ENVELOPE_LAYER_TITLES = {
 }
 
 _ENVELOPE_PART_TITLES = {
+    "speaker_identity": "身份对照",
     "hard_invariant_policy": "始终遵守",
     "stable_identity": "稳定身份",
     "reply_brief": "本次回复决定",
@@ -761,6 +768,7 @@ _SOCIAL_EMPTY_MARKERS = (
     "（本群没有配置", "（当前消息没有",
 )
 _SOCIAL_PART_TITLES = {
+    "speaker_identity": "身份对照",
     "reply_brief": "这次怎么回",
     "runtime_date": "当前时间",
     "current_message": "当前消息",
@@ -950,7 +958,10 @@ def build_social_prompt_envelope(request: PromptRequest) -> prompt_envelope.Prom
     parts: list[prompt_envelope.PromptEnvelopePart] = [
         _social_part(
             key="hard_invariant_policy", layer="hard_invariant", trust="trusted",
-            content=_SOCIAL_HARD_INVARIANTS,
+            content=_SOCIAL_HARD_INVARIANTS + (
+                "\n" + speaker_identity.ATTRIBUTION_RULE
+                if request.speaker_identity is not None else ""
+            ),
         ),
         prompt_envelope.PromptEnvelopePart(
             key="output_contract", layer="hard_invariant", trust="trusted", content=output,
@@ -963,6 +974,12 @@ def build_social_prompt_envelope(request: PromptRequest) -> prompt_envelope.Prom
             key="style_card", layer="group_style", trust="untrusted", content=style_card,
         ),
     ]
+
+    if request.speaker_identity is not None:
+        parts.append(_social_part(
+            key="speaker_identity", layer="stable_identity", trust="untrusted",
+            content=speaker_identity.render_data(request.speaker_identity),
+        ))
 
     if request.session_style_card.strip():
         parts.append(_social_part(
@@ -1246,6 +1263,16 @@ PROACTIVE_STYLE_EXAMPLES = [
 ]
 
 
+def _identity_sections(identity: speaker_identity.SpeakerIdentity | None) -> list[PromptSection]:
+    if identity is None:
+        return []
+    return [PromptSection(
+        key="speaker_identity", title="身份对照",
+        body=neutralize_untrusted_prompt_text(speaker_identity.render_data(identity)),
+        source="runtime_identity", priority="critical",
+    )]
+
+
 def build_direct_prompt_request(
     *,
     group_id: int | None,
@@ -1275,6 +1302,7 @@ def build_direct_prompt_request(
     group_style_card: str = "",
     user_style_card: str = "",
     session_style_card: str = "",
+    speaker_identity_context: speaker_identity.SpeakerIdentity | None = None,
 ) -> PromptRequest:
     clipped = str(user_text or "")[:max_prompt_chars]
     profile = resolve_direct_prompt_profile(direct_prompt_profile, user_text=clipped)
@@ -1288,7 +1316,10 @@ def build_direct_prompt_request(
         else style_hint
     )
     rules = list(DIRECT_RULES)
+    if speaker_identity_context is not None:
+        rules.append(speaker_identity.ATTRIBUTION_RULE)
     sections = [
+        *_identity_sections(speaker_identity_context),
         PromptSection(
             key="runtime_date",
             title="当前日期",
@@ -1440,6 +1471,7 @@ def build_direct_prompt_request(
         group_style_card=group_style_card if type(group_style_card) is str else "",
         user_style_card=user_style_card if type(user_style_card) is str else "",
         session_style_card=session_style_card if type(session_style_card) is str else "",
+        speaker_identity=speaker_identity_context,
     )
 
 
@@ -1472,6 +1504,7 @@ def build_rendered_chat_prompt(
     group_style_card: str = "",
     user_style_card: str = "",
     session_style_card: str = "",
+    speaker_identity_context: speaker_identity.SpeakerIdentity | None = None,
 ) -> RenderedPrompt:
     request = build_direct_prompt_request(
         group_id=group_id,
@@ -1501,6 +1534,7 @@ def build_rendered_chat_prompt(
         group_style_card=group_style_card,
         user_style_card=user_style_card,
         session_style_card=session_style_card,
+        speaker_identity_context=speaker_identity_context,
     )
     return _replace_render_intro(render_prompt(request), DIRECT_RENDER_INTRO)
 
@@ -1550,6 +1584,7 @@ def build_proactive_prompt_request(
     reply_strategy: str = "legacy",
     group_style_card: str = "",
     session_style_card: str = "",
+    speaker_identity_context: speaker_identity.SpeakerIdentity | None = None,
 ) -> PromptRequest:
     strategy = normalize_reply_strategy(reply_strategy)
     active_brief = reply_brief if strategy == "reply_brief" else None
@@ -1570,6 +1605,7 @@ def build_proactive_prompt_request(
             priority="high",
             instruction="用于解释今天、昨天、最近等相对时间。",
         ),
+        *_identity_sections(speaker_identity_context),
         PromptSection(
             key="summary_context",
             title="群聊近况摘要",
@@ -1653,11 +1689,14 @@ def build_proactive_prompt_request(
         group_id=group_id,
         date_context=date_context,
         sections=sections,
-        rules=list(PROACTIVE_RULES),
+        rules=list(PROACTIVE_RULES) + (
+            [speaker_identity.ATTRIBUTION_RULE] if speaker_identity_context is not None else []
+        ),
         output_contract="只输出要发到群里的内容；如果不发言，只输出 <SILENT> 这个标记。",
         reply_brief=active_brief,
         group_style_card=group_style_card if type(group_style_card) is str else "",
         session_style_card=session_style_card if type(session_style_card) is str else "",
+        speaker_identity=speaker_identity_context,
     )
 
 
@@ -1675,6 +1714,7 @@ def build_rendered_proactive_prompt(
     reply_strategy: str = "legacy",
     group_style_card: str = "",
     session_style_card: str = "",
+    speaker_identity_context: speaker_identity.SpeakerIdentity | None = None,
 ) -> RenderedPrompt:
     request = build_proactive_prompt_request(
         group_id=group_id,
@@ -1689,6 +1729,7 @@ def build_rendered_proactive_prompt(
         reply_strategy=reply_strategy,
         group_style_card=group_style_card,
         session_style_card=session_style_card,
+        speaker_identity_context=speaker_identity_context,
     )
     return _replace_render_intro(render_prompt(request), PROACTIVE_RENDER_INTRO)
 

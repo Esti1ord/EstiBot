@@ -37,6 +37,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from qq_hermes_bridge import admin_memory, admin_view, app_helpers, background_facts_adapters, background_facts_contracts, background_facts_extractor, background_facts_repository, background_facts_runtime, background_facts_service, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, dialogue_planner_shadow, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, language_realization_shadow, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, ocr_background_confidence_shadow, ocr_direct_local_inclusion_gate, ocr_dispatch_shadow, ocr_local_empty_shadow, onebot, outbound, participation_shadow, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
 from qq_hermes_bridge import dialogue_frame, dialogue_turn_trace
+from qq_hermes_bridge import speaker_identity
 from qq_hermes_bridge import episodic_memory_outcome_projector, episodic_memory_projector, episodic_memory_projection_service, episodic_memory_runtime, episodic_memory_service, episodic_memory_source_reader
 from qq_hermes_bridge.search import contracts as search_v2_contracts
 from qq_hermes_bridge.search import runtime as search_v2_runtime
@@ -937,6 +938,14 @@ PROACTIVE_BURST_MESSAGE_THRESHOLD = int(os.getenv("PROACTIVE_BURST_MESSAGE_THRES
 PROACTIVE_BURST_USER_THRESHOLD = int(os.getenv("PROACTIVE_BURST_USER_THRESHOLD", "3"))
 PROACTIVE_NAME_TRIGGERS = proactive.normalize_name_triggers(
     env_list("PROACTIVE_NAME_TRIGGERS", "Esti,Estilord,Esti1ord,小E")
+)
+SPEAKER_IDENTITY_PROMPT_ENABLED = config_utils.parse_bool(
+    os.getenv("SPEAKER_IDENTITY_PROMPT_ENABLED", "false")
+)
+SPEAKER_IDENTITY_PROMPT_GROUP_IDS = frozenset(
+    gid for gid in analysis_log_utils.parse_group_ids(
+        os.getenv("SPEAKER_IDENTITY_PROMPT_GROUP_IDS", "")
+    ) if gid > 0
 )
 PROACTIVE_TOPIC_KEYWORDS = env_list("PROACTIVE_TOPIC_KEYWORDS", "精神状态,吃什么,南航,中大,联谊,实习,秋招,保研,考研,游戏,开黑")
 PROACTIVE_LIGHT_KEYWORDS = env_list("PROACTIVE_LIGHT_KEYWORDS", "笑死,绷不住,服了,寄,困,累,无聊")
@@ -4439,6 +4448,20 @@ def log_prompt_render(kind: str, group_id: int | None, rendered: Any) -> None:
     )
 
 
+def speaker_identity_context_for_prompt(
+    group_id: int | None, *, use_current_configuration: bool,
+) -> speaker_identity.SpeakerIdentity | None:
+    if (
+        SPEAKER_IDENTITY_PROMPT_ENABLED is not True
+        or use_current_configuration is not True
+        or type(group_id) is not int
+        or group_id not in ALLOWED_GROUP_IDS
+        or group_id not in SPEAKER_IDENTITY_PROMPT_GROUP_IDS
+    ):
+        return None
+    return speaker_identity.from_name_triggers(PROACTIVE_NAME_TRIGGERS)
+
+
 def build_prompt(
     event: dict[str, Any],
     user_text: str,
@@ -4524,6 +4547,11 @@ def build_prompt(
         reply_brief=reply_brief,
         reply_strategy=live_reply_strategy,
     )
+    identity_context = speaker_identity_context_for_prompt(
+        group_id, use_current_configuration=use_current_prompt_config,
+    )
+    if identity_context is not None:
+        prompt_kwargs["speaker_identity_context"] = identity_context
     group_style_card = style_learning.StyleCard()
     user_style_card = style_learning.UserStyleCard()
     needs_group_style = bool(
@@ -4896,6 +4924,11 @@ def build_proactive_prompt(
         ),
         reply_strategy=live_reply_strategy,
     )
+    identity_context = speaker_identity_context_for_prompt(
+        group_id, use_current_configuration=use_current_prompt_config,
+    )
+    if identity_context is not None:
+        prompt_kwargs["speaker_identity_context"] = identity_context
     group_style_card = style_learning.StyleCard()
     needs_group_style = bool(
         (live_renderer == "social_v2" and live_features.group_style)

@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from typing import Any, Callable
 
-from . import conversation_state, prompt_service
+from . import conversation_state, prompt_service, speaker_identity
 
 
 def is_context_command_bot_output(item: dict[str, Any], *, reply_prefix: str = "") -> bool:
@@ -58,6 +58,7 @@ def build_rendered_chat_prompt(
     total_budget_chars: int | None = None,
     reply_brief: conversation_state.ReplyBrief | None = None,
     reply_strategy: str = "legacy",
+    speaker_identity_context: speaker_identity.SpeakerIdentity | None = None,
 ) -> prompt_service.RenderedPrompt:
     return prompt_service.build_rendered_chat_prompt(
         group_id=group_id,
@@ -84,6 +85,7 @@ def build_rendered_chat_prompt(
         total_budget_chars=total_budget_chars,
         reply_brief=reply_brief,
         reply_strategy=reply_strategy,
+        speaker_identity_context=speaker_identity_context,
     )
 
 
@@ -99,6 +101,7 @@ def build_rendered_proactive_prompt(
     background_context: str = "",
     reply_brief: conversation_state.ReplyBrief | None = None,
     reply_strategy: str = "legacy",
+    speaker_identity_context: speaker_identity.SpeakerIdentity | None = None,
 ) -> prompt_service.RenderedPrompt:
     return prompt_service.build_rendered_proactive_prompt(
         group_id=group_id,
@@ -111,6 +114,7 @@ def build_rendered_proactive_prompt(
         background_context=background_context,
         reply_brief=reply_brief,
         reply_strategy=reply_strategy,
+        speaker_identity_context=speaker_identity_context,
     )
 
 
