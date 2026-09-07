@@ -951,6 +951,9 @@ DIALOGUE_EVIDENCE_PROMPT_ENABLED = config_utils.parse_bool(
 DIALOGUE_VALUE_GUARD_ENABLED = config_utils.parse_bool(
     os.getenv("DIALOGUE_VALUE_GUARD_ENABLED", "false")
 )
+DIALOGUE_REALIZATION_PROMPT_ENABLED = config_utils.parse_bool(
+    os.getenv("DIALOGUE_REALIZATION_PROMPT_ENABLED", "false")
+)
 SPEAKER_IDENTITY_PROMPT_GROUP_IDS = frozenset(
     gid for gid in analysis_log_utils.parse_group_ids(
         os.getenv("SPEAKER_IDENTITY_PROMPT_GROUP_IDS", "")
@@ -4490,14 +4493,17 @@ def speaker_identity_context_for_prompt(
 def response_discipline_context_for_prompt(
     event: dict[str, Any], plan: prompt_rollout.RolloutPlan,
 ) -> response_discipline.ResponseDiscipline | None:
-    if DIALOGUE_EVIDENCE_PROMPT_ENABLED is not True:
+    if DIALOGUE_EVIDENCE_PROMPT_ENABLED is not True and DIALOGUE_REALIZATION_PROMPT_ENABLED is not True:
         return None
     if speaker_identity_context_for_prompt(
         group_id_from_event(event), use_current_configuration=plan.use_current_configuration,
         rollout_plan=plan,
     ) is None:
         return None
-    return response_discipline.ResponseDiscipline(evidence=True)
+    return response_discipline.ResponseDiscipline(
+        evidence=DIALOGUE_EVIDENCE_PROMPT_ENABLED is True,
+        realization=DIALOGUE_REALIZATION_PROMPT_ENABLED is True,
+    )
 
 
 def dialogue_focus_context_for_prompt(

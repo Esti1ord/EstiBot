@@ -13,6 +13,13 @@ def test_policy_only_accepts_exact_flags_and_revalidates_forged_values():
         response_discipline.rules(policy)
 
 
+@pytest.mark.parametrize("evidence,realization", [(False, False), (True, False), (False, True), (True, True)])
+def test_evidence_and_realization_switches_are_independent(evidence, realization):
+    rules = response_discipline.rules(response_discipline.ResponseDiscipline(evidence=evidence, realization=realization))
+    assert (response_discipline.EVIDENCE_RULE in rules) is evidence
+    assert (response_discipline.REALIZATION_RULE in rules) is realization
+
+
 @pytest.mark.parametrize("route", ["direct", "proactive"])
 @pytest.mark.parametrize("renderer", ["legacy", "envelope", "social_v2"])
 def test_evidence_rule_is_shared_trusted_and_absent_when_disabled(route, renderer):

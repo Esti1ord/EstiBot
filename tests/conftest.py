@@ -20,6 +20,7 @@ os.environ["SPEAKER_IDENTITY_PROMPT_ENABLED"] = "false"
 os.environ["DIALOGUE_FOCUS_PROMPT_ENABLED"] = "false"
 os.environ["DIALOGUE_EVIDENCE_PROMPT_ENABLED"] = "false"
 os.environ["DIALOGUE_VALUE_GUARD_ENABLED"] = "false"
+os.environ["DIALOGUE_REALIZATION_PROMPT_ENABLED"] = "false"
 # Synthetic tests must not load a live service's persisted recent conversation.
 # Apart from making results order-dependent, that would expose private runtime
 # state to prompt/proactive fixtures and can suppress expected synthetic turns.

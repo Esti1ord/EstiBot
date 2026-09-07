@@ -29,12 +29,12 @@ change any frozen OCR/planner experiment or retroactively rewrite its results.
 
 ## Acceptance and live evaluation
 
-- [ ] Phase 01 current-turn focus is connected to both routes and all compilers.
-- [ ] Phase 02 evidence discipline is connected with independent rollback.
-- [ ] Phase 03 low-value participation repair uses an existing decision owner.
-- [ ] Phase 04 realization repair preserves explicit detail and fact boundaries.
-- [ ] Each deployed phase has syntax/config/health verification and a commit.
-- [ ] Natural-flow observations and unproven outcomes are explicitly separated.
+- [x] Phase 01 current-turn focus is connected to both routes and all compilers.
+- [x] Phase 02 evidence discipline is connected with independent rollback.
+- [x] Phase 03 low-value participation repair uses an existing decision owner.
+- [x] Phase 04 realization instruction preserves explicit detail and fact boundaries.
+- [x] Each deployed phase has syntax/config/health verification and a commit.
+- [x] Natural-flow observations and unproven outcomes are explicitly separated.
 
 The user waived a separate offline test phase. Add maintainable invented
 regressions where code changes, but do not report unexecuted tests as passing.
@@ -56,3 +56,11 @@ back to the original prompt, and pending bot turns never become answers.
 
 Independent records under research/ freeze each phase before implementation.
 Baseline HEAD: c263a36. Prior identity task remains open for natural observation.
+
+## Deployment checkpoint
+
+Four bounded implementation slices are live. Focus: 156796f; evidence: a69c505;
+contribution floor: 787c929; empty-history repair: aea006a (spec b0d0b1f).
+Final realization commit is recorded in the deployment checkpoint document.
+The task stays in progress for real conversation review, not further speculative
+variables. The broader dialogue-quality objective is not declared complete.

@@ -13,12 +13,22 @@ EVIDENCE_RULE = (
 )
 
 
+REALIZATION_RULE = (
+    "先直接接当前那一点，不先复述对方的话或宣布理解了。普通闲聊说够就停，不额外扩成建议清单、"
+    "总结或连续追问；需要帮助时给具体有用的一步，缺关键条件才问一个必要问题。"
+    "对方明确要详细分析、列表或代码就按要求展开，必要的事实限定和安全提醒不能为简短而省略。"
+    "语气随情境：吐槽可以轻接，认真求助认真答，接梗不解释梗；不硬加口头禅、不刻意装熟，"
+    "也不必每次都用反问句收尾。"
+)
+
+
 @dataclass(frozen=True, slots=True)
 class ResponseDiscipline:
     evidence: bool = False
+    realization: bool = False
 
     def __post_init__(self) -> None:
-        if type(self.evidence) is not bool:
+        if type(self.evidence) is not bool or type(self.realization) is not bool:
             raise ValueError("discipline:invalid_flag")
 
 
@@ -26,4 +36,7 @@ def rules(value: object) -> tuple[str, ...]:
     if type(value) is not ResponseDiscipline:
         raise ValueError("discipline:invalid_type")
     validated = replace(value)
-    return (EVIDENCE_RULE,) if validated.evidence else ()
+    return tuple(rule for enabled, rule in (
+        (validated.evidence, EVIDENCE_RULE),
+        (validated.realization, REALIZATION_RULE),
+    ) if enabled)

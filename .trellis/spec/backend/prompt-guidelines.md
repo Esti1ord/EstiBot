@@ -681,6 +681,13 @@ Contract: default-off `DIALOGUE_EVIDENCE_PROMPT_ENABLED` uses enabled identity
 scope/rollout gating. It adds one evidence rule to legacy/envelope rules and the
 social compiler's trusted response-discipline part, including local branches.
 No changes to source confidence, learning, search/OCR, model/retry, output or sends.
+Independent exact `realization` selects REALIZATION_RULE using default-off
+`DIALOGUE_REALIZATION_PROMPT_ENABLED` with the same scope. It asks for current-point
+first, context-appropriate language without mandatory sentence counts, copied
+persona or output rewriting. Explicit detail/list/code needs and necessary
+fact/safety qualifiers outrank casual brevity. Each flag can roll back alone;
+both off preserves prior policy. This instruction does not change the existing
+naturalness guard or prove human-rated naturalness.
 
 Matrix: None/off -> unchanged prior prompt; exact evidence true -> one trusted
 unit; truthy/forged flag -> fixed `discipline:*` error. Current/user/history/media
