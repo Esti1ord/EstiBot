@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
-from . import dialogue_focus, conversation_state, prompt_envelope, speaker_identity
+from . import response_discipline, dialogue_focus, conversation_state, prompt_envelope, speaker_identity
 
 PromptKind = Literal["direct", "proactive"]
 PromptSource = Literal[
@@ -60,6 +60,7 @@ class PromptRequest:
     session_style_card: str = field(default="", repr=False)
     speaker_identity: speaker_identity.SpeakerIdentity | None = field(default=None, repr=False)
     turn_focus: dialogue_focus.TurnFocus | None = field(default=None, repr=False)
+    response_policy: response_discipline.ResponseDiscipline | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True)
@@ -551,6 +552,8 @@ def _validate_envelope_request(request: object) -> PromptRequest:
         speaker_identity.validate(request.speaker_identity)
     if request.turn_focus is not None:
         dialogue_focus.validate(request.turn_focus)
+    if request.response_policy is not None:
+        response_discipline.rules(request.response_policy)
     return request
 
 
@@ -664,6 +667,7 @@ _ENVELOPE_LAYER_TITLES = {
 }
 
 _ENVELOPE_PART_TITLES = {
+    "response_discipline": "回应边界",
     "turn_focus": "本次对话锚点",
     "speaker_identity": "身份对照",
     "hard_invariant_policy": "始终遵守",
@@ -772,6 +776,7 @@ _SOCIAL_EMPTY_MARKERS = (
     "（本群没有配置", "（当前消息没有",
 )
 _SOCIAL_PART_TITLES = {
+    "response_discipline": "回应边界",
     "turn_focus": "本次对话锚点",
     "speaker_identity": "身份对照",
     "reply_brief": "这次怎么回",
@@ -985,6 +990,14 @@ def build_social_prompt_envelope(request: PromptRequest) -> prompt_envelope.Prom
             key="speaker_identity", layer="stable_identity", trust="untrusted",
             content=speaker_identity.render_data(request.speaker_identity),
         ))
+
+    if request.response_policy is not None:
+        policy_rules = response_discipline.rules(request.response_policy)
+        if policy_rules:
+            parts.append(_social_part(
+                key="response_discipline", layer="hard_invariant", trust="trusted",
+                content="\n".join(policy_rules),
+            ))
 
     if request.session_style_card.strip():
         parts.append(_social_part(
@@ -1275,7 +1288,12 @@ PROACTIVE_STYLE_EXAMPLES = [
 ]
 
 
-def _apply_turn_focus(request: PromptRequest, value: dialogue_focus.TurnFocus | None) -> PromptRequest:
+def _apply_turn_focus(
+    request: PromptRequest, value: dialogue_focus.TurnFocus | None,
+    policy: response_discipline.ResponseDiscipline | None = None,
+) -> PromptRequest:
+    if policy is not None:
+        request = replace(request, rules=[*request.rules, *response_discipline.rules(policy)], response_policy=policy)
     if value is None:
         return request
     focus = dialogue_focus.validate(value)
@@ -1349,6 +1367,7 @@ def build_direct_prompt_request(
     session_style_card: str = "",
     speaker_identity_context: speaker_identity.SpeakerIdentity | None = None,
     dialogue_focus_context: dialogue_focus.TurnFocus | None = None,
+    response_discipline_context: response_discipline.ResponseDiscipline | None = None,
 ) -> PromptRequest:
     clipped = str(user_text or "")[:max_prompt_chars]
     profile = resolve_direct_prompt_profile(direct_prompt_profile, user_text=clipped)
@@ -1518,7 +1537,7 @@ def build_direct_prompt_request(
         user_style_card=user_style_card if type(user_style_card) is str else "",
         session_style_card=session_style_card if type(session_style_card) is str else "",
         speaker_identity=speaker_identity_context,
-    ), dialogue_focus_context)
+    ), dialogue_focus_context, response_discipline_context)
 
 
 def build_rendered_chat_prompt(
@@ -1552,6 +1571,7 @@ def build_rendered_chat_prompt(
     session_style_card: str = "",
     speaker_identity_context: speaker_identity.SpeakerIdentity | None = None,
     dialogue_focus_context: dialogue_focus.TurnFocus | None = None,
+    response_discipline_context: response_discipline.ResponseDiscipline | None = None,
 ) -> RenderedPrompt:
     request = build_direct_prompt_request(
         group_id=group_id,
@@ -1583,6 +1603,7 @@ def build_rendered_chat_prompt(
         session_style_card=session_style_card,
         speaker_identity_context=speaker_identity_context,
         dialogue_focus_context=dialogue_focus_context,
+        response_discipline_context=response_discipline_context,
     )
     return _replace_render_intro(render_prompt(request), DIRECT_RENDER_INTRO)
 
@@ -1634,6 +1655,7 @@ def build_proactive_prompt_request(
     session_style_card: str = "",
     speaker_identity_context: speaker_identity.SpeakerIdentity | None = None,
     dialogue_focus_context: dialogue_focus.TurnFocus | None = None,
+    response_discipline_context: response_discipline.ResponseDiscipline | None = None,
 ) -> PromptRequest:
     strategy = normalize_reply_strategy(reply_strategy)
     active_brief = reply_brief if strategy == "reply_brief" else None
@@ -1746,7 +1768,7 @@ def build_proactive_prompt_request(
         group_style_card=group_style_card if type(group_style_card) is str else "",
         session_style_card=session_style_card if type(session_style_card) is str else "",
         speaker_identity=speaker_identity_context,
-    ), dialogue_focus_context)
+    ), dialogue_focus_context, response_discipline_context)
 
 
 def build_rendered_proactive_prompt(
@@ -1765,6 +1787,7 @@ def build_rendered_proactive_prompt(
     session_style_card: str = "",
     speaker_identity_context: speaker_identity.SpeakerIdentity | None = None,
     dialogue_focus_context: dialogue_focus.TurnFocus | None = None,
+    response_discipline_context: response_discipline.ResponseDiscipline | None = None,
 ) -> RenderedPrompt:
     request = build_proactive_prompt_request(
         group_id=group_id,
@@ -1781,6 +1804,7 @@ def build_rendered_proactive_prompt(
         session_style_card=session_style_card,
         speaker_identity_context=speaker_identity_context,
         dialogue_focus_context=dialogue_focus_context,
+        response_discipline_context=response_discipline_context,
     )
     return _replace_render_intro(render_prompt(request), PROACTIVE_RENDER_INTRO)
 

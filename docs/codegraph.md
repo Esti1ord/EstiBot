@@ -573,6 +573,7 @@ system policy, rollout assignment, style learning, model routing, or transport.
 | Stable identity | `base_persona.md`, `persona_service.py` | tracked/admin-managed text |
 | Self-alias/statement ownership grounding | `speaker_identity.py` -> `prompt_service.py`; aliases from `proactive.normalize_name_triggers` | none; explicit group opt-in; paused zero-percent Stage 0 control supported |
 | Current-turn focus projection | `dialogue_frame.py` -> `dialogue_focus.py` -> `prompt_service.py` | existing snapshot only; opt-in identity scope; no persistent thread inference |
+| Fixed evidence discipline | `response_discipline.py` -> `prompt_service.py` | exact policy flags only; no runtime text, truth classifier or extra provider calls |
 | Prompt/message IR | `prompt_envelope.py` | none |
 | Reply act/addressee/state | `conversation_state.py` | none |
 | Participation research contracts | `participation.py` | none |

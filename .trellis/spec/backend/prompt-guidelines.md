@@ -668,6 +668,32 @@ not measured language effectiveness; the user waived a separate offline phase.
 Wrong: use time rank as certain thread membership. Correct: preserve the current
 task and distinguish observed relations from uncertain semantic relevance.
 
+## Fixed response discipline
+
+Scope/signature: optional `response_discipline_context: ResponseDiscipline | None`
+on every direct/proactive builder. `response_discipline.rules(value)` validates
+exact immutable flags and returns fixed trusted rules, never runtime text.
+
+Contract: default-off `DIALOGUE_EVIDENCE_PROMPT_ENABLED` uses enabled identity
+scope/rollout gating. It adds one evidence rule to legacy/envelope rules and the
+social compiler's trusted response-discipline part, including local branches.
+No changes to source confidence, learning, search/OCR, model/retry, output or sends.
+
+Matrix: None/off -> unchanged prior prompt; exact evidence true -> one trusted
+unit; truthy/forged flag -> fixed `discipline:*` error. Current/user/history/media
+content stays untrusted and cannot configure policy. Good: correct a supported
+claim while retaining uncertainty elsewhere. Bad: treat another assertion or a
+previous bot answer as independent confirmation. Known stable facts remain
+answerable; this is not a truth verifier or blanket refusal requirement.
+
+Regressions: `tests/test_response_discipline.py` covers six routes/compilers,
+exact types, forged flags, source preservation, trusted placement and None
+rollback. User-approved live evaluation replaces a separate offline effects
+gate, not the distinction between healthy deployment and measured correctness.
+
+Wrong: append runtime prose to trusted policy. Correct: fixed rules selected by
+validated booleans, existing content retained under its source boundary.
+
 ## General review checklist
 
 - [ ] Does the bridge decide and execute search without model tool/skill state?
