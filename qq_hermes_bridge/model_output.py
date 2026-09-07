@@ -469,6 +469,22 @@ def proactive_output_should_suppress(output: str) -> bool:
     return output_is_fallback(output) or proactive_output_is_silence_decision(output)
 
 
+_PROACTIVE_EMPTY_CONTRIBUTIONS = frozenset({
+    "确实", "确实如此", "有道理", "说得对", "你说得对", "原来如此",
+    "懂了", "这下懂了", "学到了", "好家伙", "总结得很好",
+    "大家理性一点", "建议理性讨论", "建议大家理性讨论", "大家保持理性",
+})
+
+
+def proactive_output_has_no_contribution(output: object, *, response_requested: bool = False) -> bool:
+    """Only whole-output empty assent; never substring-filter useful content."""
+    if type(output) is not str or type(response_requested) is not bool:
+        return False
+    if response_requested or len(output) > 80:
+        return False
+    return matching.compact_text_key(output) in _PROACTIVE_EMPTY_CONTRIBUTIONS
+
+
 def normalize_repetition_text(text: str) -> str:
     """Normalize generated text for conservative repeated-wording checks."""
     return matching.compact_text_key(text)

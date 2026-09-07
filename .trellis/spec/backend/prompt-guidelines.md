@@ -694,6 +694,27 @@ gate, not the distinction between healthy deployment and measured correctness.
 Wrong: append runtime prose to trusted policy. Correct: fixed rules selected by
 validated booleans, existing content retained under its source boundary.
 
+## Conservative proactive contribution floor
+
+Signature: `model_output.proactive_output_has_no_contribution(output,
+response_requested=False) -> bool`. Default-off `DIALOGUE_VALUE_GUARD_ENABLED`
+uses identity scope/rollout gating, only in proactive generation after normal
+finalization and before existing repeated-wording suppression.
+
+Contract/matrix: whole normalized output in a fixed empty-assent/moderation set
+and no requested response -> existing silent result; content beyond the whole
+phrase, emotional support, question/direct address or explicit acknowledgement/
+repeat request -> unchanged. Wrong types or over 80 characters -> not classified
+by this narrow filter. No substring/fuzzy advice detector, rewrite or retry.
+Log only fixed `proactive_no_contribution_suppressed` type, no private fields.
+
+Good: omit unsolicited bare assent. Base: switch off preserves old behavior.
+Bad: silence a direct answer, emotional support, concrete advice or requested
+acknowledgement merely for being short. `tests/test_proactive_contribution.py`
+covers the pure positive/negative/type/boundary matrix; natural-flow impact is
+not established by deployment health. Wrong: delete any sentence containing an
+assent phrase. Correct: whole-output matching plus explicit-request exemptions.
+
 ## General review checklist
 
 - [ ] Does the bridge decide and execute search without model tool/skill state?

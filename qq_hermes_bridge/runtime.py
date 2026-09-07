@@ -948,6 +948,9 @@ DIALOGUE_FOCUS_PROMPT_ENABLED = config_utils.parse_bool(
 DIALOGUE_EVIDENCE_PROMPT_ENABLED = config_utils.parse_bool(
     os.getenv("DIALOGUE_EVIDENCE_PROMPT_ENABLED", "false")
 )
+DIALOGUE_VALUE_GUARD_ENABLED = config_utils.parse_bool(
+    os.getenv("DIALOGUE_VALUE_GUARD_ENABLED", "false")
+)
 SPEAKER_IDENTITY_PROMPT_GROUP_IDS = frozenset(
     gid for gid in analysis_log_utils.parse_group_ids(
         os.getenv("SPEAKER_IDENTITY_PROMPT_GROUP_IDS", "")
@@ -8117,6 +8120,26 @@ def _proactive_output_repeats_recent_bot_wording(group_id: int | None, output: s
     )
 
 
+def proactive_reply_has_no_contribution(
+    event: dict[str, Any], plan: prompt_rollout.RolloutPlan, reply: str,
+) -> bool:
+    if DIALOGUE_VALUE_GUARD_ENABLED is not True:
+        return False
+    if speaker_identity_context_for_prompt(
+        group_id_from_event(event), use_current_configuration=plan.use_current_configuration,
+        rollout_plan=plan,
+    ) is None:
+        return False
+    current_text = message_to_text(event.get("message"), include_at=False)[:300]
+    response_requested = (
+        should_trigger_direct_reply(event)
+        or conversation_state.classify_turn_signals(current_text).is_question
+        or bool(_NATURALNESS_REPEAT_REQUEST_RE.search(current_text))
+        or any(term in current_text for term in ("回应一下", "说句话", "收到请", "报个到", "有人在", "赞同", "认同", "同意", "听到了", "听得见"))
+    )
+    return model_output.proactive_output_has_no_contribution(reply, response_requested=response_requested)
+
+
 def run_proactive_reply(
     event: dict[str, Any],
     reasons: list[str],
@@ -8170,6 +8193,9 @@ def run_proactive_reply(
     if _proactive_output_should_suppress(raw):
         return ""
     reply = finalize_reply(raw)
+    if proactive_reply_has_no_contribution(event, rollout_plan, reply):
+        log({"type": "proactive_no_contribution_suppressed"})
+        return ""
     if _proactive_output_repeats_recent_bot_wording(group_id, reply):
         log({"type": "proactive_repeated_bot_wording_suppressed", "group_id": group_id, "reply_len": len(reply or "")})
         return ""
