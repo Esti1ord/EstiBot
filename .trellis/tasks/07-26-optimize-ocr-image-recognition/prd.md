@@ -40,6 +40,16 @@ participation controller or final reply style in the same experiment.
 
 ## Requirements
 
+### Current continuation: Phase 24B diagnostic compatibility repair
+
+- Repair the enabled same-call probe's NumPy scalar compatibility and exception
+  isolation without changing accepted OCR results, confidence, provider calls,
+  prompt timing, context or replies.
+- Preserve Phase-24 negative evidence and all frozen gates. This repair does not
+  authorize a Phase-25 recognition experiment or a silent evidence reset.
+- Follow `research/phase-24b-local-empty-probe-compatibility-repair.md` for the
+  exact verification allowlist, deployment boundaries and rollback.
+
 ### Overall architecture
 
 - Separate fast visible-text extraction from slower semantic image

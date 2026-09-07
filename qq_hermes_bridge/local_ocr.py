@@ -141,6 +141,8 @@ class RapidOCRLocalEngine:
         self._empty_probe_valid = False
         self._empty_probe_candidates = 0
         self._empty_probe_above_threshold = 0
+        # Internal scores differ from the vendor's public string-score results.
+        self._empty_probe_float_types: tuple[type, ...] = ()
 
     def dependency_available(self) -> bool:
         if self._engine_factory is not None:
@@ -244,8 +246,17 @@ class RapidOCRLocalEngine:
         if not callable(original):
             return
 
+        try:
+            numpy = importlib.import_module("numpy")
+            self._empty_probe_float_types = (numpy.float32, numpy.float64)
+        except Exception:
+            self._empty_probe_float_types = ()
+
         def observed_filter(dt_boxes: object, rec_res: object):
-            self._capture_empty_probe(rec_res)
+            try:
+                self._capture_empty_probe(rec_res)
+            except Exception:
+                self._empty_probe_valid = False
             return original(dt_boxes, rec_res)
 
         try:
@@ -271,7 +282,10 @@ class RapidOCRLocalEngine:
             if type(candidate) not in {list, tuple} or len(candidate) < 2:
                 self._empty_probe_valid = False
                 return
-            confidence = _safe_confidence(candidate[1])
+            score = candidate[1]
+            if type(score) in self._empty_probe_float_types:
+                score = float(score)
+            confidence = _safe_confidence(score)
             if confidence is None:
                 self._empty_probe_valid = False
                 return

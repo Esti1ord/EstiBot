@@ -2519,3 +2519,51 @@ bash -n start-bridge.sh scripts/*.sh
 - Failure tests must seed a stale `_conversation_frame`, force a pure builder or
   port failure, and assert cleanup plus unchanged legacy behavior. Passive log/
   stat captures must contain no frame object or private frame key.
+
+## Local OCR diagnostic compatibility and fail-open verification
+
+### Scope and signatures
+
+When changing `RapidOCRLocalEngine._attach_empty_stage_probe()` or
+`_capture_empty_probe()`, distinguish the vendor's internal NumPy scores from
+its external string-score result contract. `recognize(bytes) -> LocalOCRResult`
+and `_safe_confidence(object) -> float | None` must remain unchanged.
+
+### Contracts
+
+- Resolve optional exact `numpy.float32/float64` types only on enabled probe
+  attachment. Convert only those exact internal scalar types and reuse the
+  existing finite/range validation; do not broaden the public sanitizer.
+- Capture exceptions mark diagnostics unavailable, then the original filter is
+  called exactly once with the original arguments and its return identity is
+  preserved. Vendor exceptions retain the existing fixed inference error.
+- No extra inference, threshold change, cache identity change, raw diagnostic
+  output or silent historical-evidence reset is allowed.
+
+### Validation matrix and examples
+
+- Exact finite native low score -> `below_confidence`, unchanged empty result.
+- NaN, infinity, out-of-range value, array, boolean or numeric subclass ->
+  diagnostic unavailable; no foreign conversion hook.
+- Throwing capture -> original vendor still runs once; non-empty stays usable.
+- Missing optional NumPy -> built-in score diagnostics continue to work.
+- Good: test the installed decoder on invented arrays, then compare probe-on/off
+  public result fields and filter identities.
+- Base: existing fake Python-float vendor remains compatible.
+- Bad: test only blank images, or reuse a public scalar parser unchanged at an
+  internal vendor boundary and assume the installed integration is covered.
+
+### Required checks
+
+Use the exact positive allowlist `tests/test_local_ocr_module.py` and
+`tests/test_local_ocr_probe_compatibility.py`. Include native low/boundary/high
+scores, installed decoding, hostile inputs, capture failure, vendor failure,
+optional dependency failure, unchanged cache and public sanitizer contracts.
+Never infer OCR recall or natural production reliability from these mechanical
+checks, and never reset failed cumulative gates to make the repair pass.
+
+### Wrong versus correct
+
+Wrong: call diagnostic capture unguarded before the original filter.
+Correct: catch diagnostic failures locally, mark unavailable, and always invoke
+the original filter once outside that catch block.
