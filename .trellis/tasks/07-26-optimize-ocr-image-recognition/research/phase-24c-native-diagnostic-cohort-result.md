@@ -38,7 +38,40 @@ The pre-activation new evaluator reports zero observations, zero invalid lines,
 has 14 observations and two errors. Neither startup readiness nor unit-test
 success is a natural reliability result or a recognition improvement.
 
-Committed-artifact verification and production activation are pending below.
+Implementation commit: `6fd8e8f`.
+
+## Committed Artifact and Live Activation
+
+An isolated temporary export contained only committed bridge/package source and
+the exact allowlisted tests. It excluded private configuration, runtime storage,
+uncommitted drafts and every sealed research fixture. The five-file suite passed
+93 checks and the exact legacy nodes passed two more in that artifact. The
+shared-file working-tree diffs retained exactly their original unrelated hunk
+counts after the OCR commit.
+
+The only private configuration edit enabled
+`OCR_LOCAL_EMPTY_NATIVE_COHORT_ENABLED=true`. The authorized user-service restart
+completed with active/running state and zero automatic restarts; bridge and
+OneBot checks were healthy. Admin confirms native configured/active true, legacy
+observer still active and initial observation/error counts zero.
+
+Effective configuration checking applies code defaults for missing process-env
+keys. Runtime stats and perf observation keys are absent from the explicit
+environment but default true; an initial helper displayed false for those absent
+keys because it used a universal false fallback. That helper was corrected and
+the true effective values agree with the actual admin active result. No private
+stats/perf configuration was changed in response to the reporting mistake.
+
+Post-activation read-only evaluation keeps the legacy cohort at 14 observations,
+two errors and `gate_failed`. The native cohort has zero initial observations,
+zero invalid lines and `insufficient_evidence`; both select no next experiment.
+These results are the start of collection, not evidence of improved recall.
+
+The next action is a verified natural-flow wait on the live user service and
+its admin observer, then read-only evaluation of this exact new cohort. No
+additional diagnostic version, recognition parameter or reply change is
+authorized by this checkpoint. Only the existing frozen gate can select the
+matching next invented-only OCR hypothesis.
 
 ## Privacy, Rollback and Follow-Up Gate
 
