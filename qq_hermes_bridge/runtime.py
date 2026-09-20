@@ -28,6 +28,8 @@ from pathlib import Path
 from typing import Any, Literal
 from zoneinfo import ZoneInfo
 
+from qq_hermes_bridge import episodic_recall
+
 import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exception_handlers import request_validation_exception_handler
@@ -3214,6 +3216,27 @@ def schedule_episodic_memory_learning(
     return finish(status)
 
 
+def episodic_context_for_prompt(event: dict[str, Any], text: str) -> str:
+    """Direct-only local recall, enabled by the existing consumer switch."""
+    settings = EPISODIC_MEMORY_SETTINGS
+    group_id = required_group_id_from_event(event)
+    if not settings.prompt_enabled or group_id not in settings.allowed_group_ids:
+        return ""
+    frame = event.get("_conversation_frame")
+    if type(frame) is dialogue_frame.ConversationFrame:
+        if frame.current.group_id != group_id or frame.route is not dialogue_frame.DialogueRoute.DIRECT:
+            return ""
+        text = frame.prompt_user_text
+    if not episodic_recall.requested(text):
+        return ""
+    try:
+        repository = episodic_memory_service_runtime().repository_for_group(group_id)
+        return episodic_recall.retrieve_context(repository, text, now=time.time())
+    except Exception:
+        # A broken optional memory lookup must not turn a normal question into silence.
+        return episodic_recall.UNAVAILABLE
+
+
 def background_fact_context_for_prompt(
     event: object,
     current_text: object,
@@ -4617,6 +4640,7 @@ def build_prompt(
         media_context=media_context,
         learning_context=self_learning_context_for_prompt(group_id),
         background_context=background_context,
+        episodic_context=episodic_context_for_prompt(event, clipped),
         external_search_context=external_search_context,
         direct_prompt_profile=DIRECT_PROMPT_PROFILE,
         total_budget_chars=DIRECT_PROMPT_TOTAL_BUDGET_CHARS,

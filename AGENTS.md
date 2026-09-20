@@ -20,7 +20,22 @@ Managed by Trellis. Edits outside this block are preserved; edits inside may be 
 
 <!-- TRELLIS:END -->
 
-## Current User-Directed Research Priority: OCR and Image Recognition (Authoritative Override)
+## Current User-Directed Priority (2026-09-20)
+
+The user explicitly reprioritized improvements as memory first, web search
+second, and image recognition third, and approved phased implementation inspired
+by WeiJingBot. This overrides the earlier OCR-only active-priority text below;
+preserve its frozen evidence but do not let it interrupt the approved memory work.
+The first task is `09-20-small-group-memory-recall`. Prefer simple small-group
+solutions: reuse existing storage, switches and prompt owners; avoid redundant
+defensive layers and needless refusal. Retain group isolation, secret protection,
+effective deletion, bounded spending and rollback. The user explicitly consented
+to sending minimal relevant history from the new test group to the configured
+official DeepSeek API for memory answers. This does not authorize cross-group
+history transfer or restoring proactive speech. Stop at meaningful checkpoints
+for review before adding the next variable.
+
+## Earlier User-Directed Research Priority: OCR and Image Recognition
 
 自 2026-07-26 起，用户已明确把当前研究优先级调整为：持续改进 QQ Hermes
 的 OCR 与图片识别延迟、可用性、可靠性和安全降级能力。在用户再次明确改变方向前，

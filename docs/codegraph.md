@@ -19,6 +19,7 @@ qq_hermes_bridge/runtime.py
         +-- group isolation ----------> reply_queue.py / context_store.py
         +-- dialogue entry seam ------> dialogue_frame.py
         +-- background memory --------> background_facts_*.py
+        +-- requested past events ----> episodic_recall.py -> existing episodic repository
         +-- turn attribution ---------> dialogue_turn_trace.py / runtime_stats.py
         +-- direct/proactive policy --> conversation_state.py / proactive.py
         +-- offline participation ----> participation.py / participation_eval.py / participation_*_study.py
