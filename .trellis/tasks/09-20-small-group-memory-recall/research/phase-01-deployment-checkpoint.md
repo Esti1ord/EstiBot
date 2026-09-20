@@ -67,3 +67,9 @@ paraphrases; only validated dormant/closed episodes are returned. This phase add
 no raw-history search fallback, periodic idle finalizer, vector recall or new
 model tool loop. Review this checkpoint before changing those variables or
 starting the search/vision phases.
+
+Implementation checkpoint: `5007f10` (scoped recall code, tests and contracts).
+The immediate runtime rollback is the existing prompt switch; the code-level
+rollback is reverting this implementation commit while preserving unrelated WIP.
+Checkpoint awaits user review and natural-group recall evidence, not completion
+of the broader memory/search/image program.

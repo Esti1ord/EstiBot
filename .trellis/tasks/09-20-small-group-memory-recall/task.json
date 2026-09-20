@@ -15,12 +15,12 @@
   "branch": null,
   "base_branch": "main",
   "worktree_path": null,
-  "commit": null,
+  "commit": "5007f10",
   "pr_url": null,
   "subtasks": [],
   "children": [],
   "parent": null,
   "relatedFiles": [],
-  "notes": "",
+  "notes": "Phase 01 deployed; 184 focused tests and 104 isolated-index tests passed. Two-call invented official-provider recall control/treatment passed. Awaiting review and natural-group recall evidence; search and vision remain subsequent phases.",
   "meta": {}
 }
