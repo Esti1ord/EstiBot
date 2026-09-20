@@ -25,13 +25,16 @@ _SPACE_RE = re.compile(r"\s+")
 _WORD_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9.+_-]{1,31}")
 _CJK_RUN_RE = re.compile(r"[\u3400-\u9fff]{2,}")
 
+DEFAULT_MAX_PAGE_BYTES = 5_000_000
+MAX_PAGE_BYTES = 10_000_000
+
 
 @dataclass(frozen=True)
 class PageFetchConfig:
     enabled: bool = False
     max_pages: int = 3
     max_redirects: int = 3
-    max_bytes: int = 512_000
+    max_bytes: int = DEFAULT_MAX_PAGE_BYTES
     max_excerpt_chars: int = 1200
 
 
@@ -107,7 +110,7 @@ def normalized_page_fetch_config(config: PageFetchConfig) -> PageFetchConfig:
         enabled=bool(config.enabled),
         max_pages=_bounded_int(config.max_pages, default=3, minimum=2, maximum=4),
         max_redirects=_bounded_int(config.max_redirects, default=3, minimum=0, maximum=5),
-        max_bytes=_bounded_int(config.max_bytes, default=512_000, minimum=32_768, maximum=2_000_000),
+        max_bytes=_bounded_int(config.max_bytes, default=DEFAULT_MAX_PAGE_BYTES, minimum=32_768, maximum=MAX_PAGE_BYTES),
         max_excerpt_chars=_bounded_int(config.max_excerpt_chars, default=1200, minimum=240, maximum=2400),
     )
 
@@ -123,7 +126,7 @@ def _query_terms(value: object) -> set[str]:
 def extract_relevant_text(html: str, query: object, *, max_chars: int = 1200) -> str:
     parser = _TextExtractor()
     try:
-        parser.feed(str(html or "")[:2_000_000])
+        parser.feed(str(html or "")[:MAX_PAGE_BYTES])
         parser.close()
     except Exception:
         return ""
@@ -182,7 +185,7 @@ def extract_published_date(html: str, excerpt: object = "") -> str:
     """Return one bounded explicit publication date, never a bare year/version."""
     parser = _TextExtractor()
     try:
-        parser.feed(str(html or "")[:2_000_000])
+        parser.feed(str(html or "")[:MAX_PAGE_BYTES])
         parser.close()
     except Exception:
         return ""
@@ -365,7 +368,7 @@ class SafePageFetcher:
         self._transport = transport
         self._resolver = resolver
 
-    def fetch(self, url: object, query: object, *, deadline: float) -> PageFetchResult:
+    def fetch(self, url: object, query: object, *, deadline: float, allow_truncated: bool = False) -> PageFetchResult:
         if not self.config.enabled:
             return PageFetchResult(ok=False, error_type="disabled")
         current = str(url or "")
@@ -415,20 +418,25 @@ class SafePageFetcher:
                             content_length = response.headers.get("content-length", "")
                             if content_length:
                                 try:
-                                    if int(content_length) > self.config.max_bytes:
+                                    if int(content_length) > self.config.max_bytes and not allow_truncated:
                                         return PageFetchResult(ok=False, error_type="too_large")
                                 except ValueError:
                                     pass
                             body = bytearray()
+                            truncated = False
                             chunks = (
                                 (response.content,)
                                 if response.is_stream_consumed
                                 else response.iter_raw()
                             )
                             for chunk in chunks:
+                                if len(body) + len(chunk) > self.config.max_bytes:
+                                    if not allow_truncated:
+                                        return PageFetchResult(ok=False, error_type="too_large")
+                                    body.extend(chunk[:self.config.max_bytes - len(body)])
+                                    truncated = True
+                                    break
                                 body.extend(chunk)
-                                if len(body) > self.config.max_bytes:
-                                    return PageFetchResult(ok=False, error_type="too_large")
                                 if time.monotonic() >= deadline:
                                     return PageFetchResult(ok=False, error_type="timeout")
                             encoding = response.encoding or "utf-8"
@@ -443,6 +451,9 @@ class SafePageFetcher:
                             )
                             if not excerpt:
                                 return PageFetchResult(ok=False, error_type="empty_content")
+                            if truncated:
+                                note = "（网页过长，仅截取已读取部分，后续正文未读取）"
+                                excerpt = note + excerpt[:max(0, self.config.max_excerpt_chars - len(note))]
                             return PageFetchResult(
                                 ok=True,
                                 excerpt=excerpt,

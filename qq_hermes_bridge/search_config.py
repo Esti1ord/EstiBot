@@ -6,6 +6,7 @@ import os
 from dataclasses import dataclass, field
 
 from . import config_utils
+from .page_fetch import DEFAULT_MAX_PAGE_BYTES, MAX_PAGE_BYTES
 
 
 DEFAULT_ANYSEARCH_ENDPOINT = "https://api.anysearch.com/mcp"
@@ -33,7 +34,7 @@ class SearchConfig:
     page_fetch_enabled: bool = False
     page_fetch_max_pages: int = 3
     page_fetch_max_redirects: int = 3
-    page_fetch_max_bytes: int = 512_000
+    page_fetch_max_bytes: int = DEFAULT_MAX_PAGE_BYTES
     page_fetch_max_excerpt_chars: int = 1200
 
 
@@ -87,6 +88,6 @@ def load_search_config() -> SearchConfig:
         page_fetch_enabled=config_utils.parse_bool(os.getenv("WEB_SEARCH_PAGE_FETCH_ENABLED", "false")),
         page_fetch_max_pages=_bounded_int(os.getenv("WEB_SEARCH_PAGE_FETCH_MAX_PAGES", "3"), default=3, minimum=2, maximum=4),
         page_fetch_max_redirects=_bounded_int(os.getenv("WEB_SEARCH_PAGE_FETCH_MAX_REDIRECTS", "3"), default=3, minimum=0, maximum=5),
-        page_fetch_max_bytes=_bounded_int(os.getenv("WEB_SEARCH_PAGE_FETCH_MAX_BYTES", "512000"), default=512_000, minimum=32_768, maximum=2_000_000),
+        page_fetch_max_bytes=_bounded_int(os.getenv("WEB_SEARCH_PAGE_FETCH_MAX_BYTES", str(DEFAULT_MAX_PAGE_BYTES)), default=DEFAULT_MAX_PAGE_BYTES, minimum=32_768, maximum=MAX_PAGE_BYTES),
         page_fetch_max_excerpt_chars=_bounded_int(os.getenv("WEB_SEARCH_PAGE_FETCH_MAX_EXCERPT_CHARS", "1200"), default=1200, minimum=240, maximum=2400),
     )

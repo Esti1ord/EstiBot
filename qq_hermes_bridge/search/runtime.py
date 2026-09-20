@@ -11,9 +11,9 @@ from zoneinfo import ZoneInfo
 
 from qq_hermes_bridge import search_config
 
-from . import planner, policy, rendering
+from . import autonomous, planner, policy, rendering
 from .contracts import (
-    EvidenceAssessment, RetrievalPlan, SearchExecutionSummary, SearchIntent,
+    Evidence, EvidenceAssessment, PageVerification, RetrievalPlan, SearchExecutionSummary, SearchIntent, SearchRequest,
     SearchOutcome, SearchResponse, SearchTurn,
 )
 from .orchestrator import OrchestrationResult
@@ -113,6 +113,64 @@ class SearchRuntime:
     async def search_planned(self, turn: SearchTurn, query: str | None, timeout: float) -> SearchOutcome:
         """Execute a model-proposed public query using the existing providers."""
         return await self._search(turn, route="direct", query=query, timeout=timeout)
+
+    async def search_tool(self, turn: SearchTurn, query: str, timeout: float) -> SearchOutcome:
+        """Exactly one model-selected query, without planner/ranking/assessment."""
+        started = time.monotonic()
+        query = policy.sanitize_search_query(query)
+        response = SearchResponse(False, error_type="disabled")
+        attempted = False
+        if self._config.enabled and query and self._stack.primary is not None:
+            try:
+                attempted = True
+                response = await asyncio.to_thread(
+                    self._stack.primary.search,
+                    SearchRequest(query, max_results=self._config.max_results,
+                                  timeout_seconds=timeout, cache_policy="live"),
+                )
+            except Exception:
+                response = SearchResponse(False, error_type="transport_error")
+        if not isinstance(response, SearchResponse):
+            response = SearchResponse(False, error_type="invalid_response")
+        return self._finish(SearchOutcome(
+            "ok" if response.ok and response.results else "failed",
+            SearchIntent("search", "unknown", query), response, None,
+            autonomous.evidence_context(response, attempted=True),
+            duration_ms=int((time.monotonic() - started) * 1000),
+            execution_summary=SearchExecutionSummary(
+                primary_attempts=int(attempted and not response.cached),
+                primary_outcome="cache_hit" if response.cached else "skipped" if not attempted else "ok" if response.ok else "failed",
+                tavily_basic_credit_equivalent_attempts=int(attempted and not response.cached),
+            ),
+        ), "direct")
+
+    async def read_url_tool(self, turn: SearchTurn, url: str, timeout: float) -> SearchOutcome:
+        """Read a model-selected public HTML page with the existing SSRF owner."""
+        started = time.monotonic()
+        response = SearchResponse(False, error_type="disabled")
+        fetcher = self._stack.fetcher
+        if self._config.enabled and fetcher is not None:
+            try:
+                result = await asyncio.to_thread(
+                    fetcher.fetch, url, policy.sanitize_search_query(turn.user_text),
+                    deadline=started + max(0.1, min(10.0, timeout)),
+                    allow_truncated=True,
+                )
+                if result.ok and result.excerpt:
+                    response = SearchResponse(True, (Evidence(
+                        "网页正文摘录", url, result.excerpt, published_at=result.published_at,
+                        page_verification=PageVerification("verified", result.excerpt, result.published_at),
+                    ),))
+                else:
+                    response = SearchResponse(False, error_type=result.error_type)
+            except Exception:
+                response = SearchResponse(False, error_type="transport_error")
+        return self._finish(SearchOutcome(
+            "ok" if response.ok and response.results else "failed",
+            SearchIntent("search", "unknown", ""), response, None,
+            autonomous.evidence_context(response, attempted=True),
+            duration_ms=int((time.monotonic() - started) * 1000),
+        ), "direct")
 
     async def _search(self, turn: SearchTurn, *, route: str, query: str | None = None, timeout: float | None = None) -> SearchOutcome:
         started = time.monotonic()

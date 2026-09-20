@@ -43,7 +43,7 @@ from qq_hermes_bridge import speaker_identity, dialogue_focus, response_discipli
 from qq_hermes_bridge import episodic_memory_outcome_projector, episodic_memory_projector, episodic_memory_projection_service, episodic_memory_runtime, episodic_memory_service, episodic_memory_source_reader
 from qq_hermes_bridge.search import contracts as search_v2_contracts
 from qq_hermes_bridge.search import runtime as search_v2_runtime
-from qq_hermes_bridge.search import assisted as search_assisted
+from qq_hermes_bridge.search import autonomous as search_autonomous
 from qq_hermes_bridge.search import stack as search_v2_stack
 
 _RUNTIME_SOURCE_PATH = globals().get("_RUNTIME_PATH")
@@ -4829,8 +4829,9 @@ async def orchestrate_search(group_id: int, user_text: str, *, route: str) -> di
             )
             return str(result.get("text") or "") if result.get("ok") else ""
 
-        outcome = await search_assisted.search_assisted(
-            turn, decide=decide, search=WEB_SEARCH_RUNTIME.search_planned,
+        outcome = await search_autonomous.search_autonomous(
+            turn, decide=decide, search=WEB_SEARCH_RUNTIME.search_tool,
+            read_url=WEB_SEARCH_RUNTIME.read_url_tool,
         )
     else:
         outcome = (
@@ -11529,6 +11530,8 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "allowed_group_count": len(ALLOWED_GROUP_IDS),
             "group_allow_all": GROUP_ALLOW_ALL,
             "search_model_planner_enabled": WEB_SEARCH_MODEL_PLANNER_ENABLED,
+            "search_tool_mode": "model_owned" if WEB_SEARCH_MODEL_PLANNER_ENABLED else "rules",
+            "web_page_max_bytes": WEB_SEARCH_CONFIG.page_fetch_max_bytes,
             "private_messages_enabled": False,
             "context_persist_enabled": CONTEXT_PERSIST_ENABLED,
             "runtime_stats_enabled": RUNTIME_STATS_ENABLED,

@@ -127,13 +127,15 @@ def test_runtime_direct_integration_and_proactive_unchanged(monkeypatch):
     monkeypatch.setattr(bridge, "direct_text_http_config_for_group", lambda gid: {"model":"invented"})
     def model(prompt, **kwargs):
         assert kwargs["purpose"] == "search_planning"
-        assert kwargs["timeout_s"] <= 4
-        return {"ok":True, "text":'{"action":"web_search","query":"青丘计划"}'}
+        assert kwargs["timeout_s"] <= 5
+        return {"ok":True, "text":'{"action":"answer"}' if seen else '{"action":"web_search","query":"青丘计划"}'}
     monkeypatch.setattr(bridge, "run_text_http_result", model)
     class Runtime:
-        async def search_planned(self, source, query, timeout):
+        async def search_tool(self, source, query, timeout):
             seen.append("planned")
-            return outcome(status="sufficient")
+            return replace(outcome(status="sufficient"), response=bridge.search_v2_contracts.SearchResponse(True, (bridge.search_v2_contracts.Evidence("invented", "https://example.com/a", "invented"),)))
+        async def read_url_tool(self, source, url, timeout):
+            pytest.fail("no URL requested")
         async def search_proactive(self, source):
             seen.append("proactive")
             return outcome()

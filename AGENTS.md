@@ -35,6 +35,24 @@ official DeepSeek API for memory answers. This does not authorize cross-group
 history transfer or restoring proactive speech. Stop at meaningful checkpoints
 for review before adding the next variable.
 
+## Current Small-Group Design Preferences (2026-09-21)
+
+The user explicitly stopped using Trellis skills and requested highly autonomous,
+WeiJing-inspired web tools. Do not reintroduce Trellis skill/task ceremony for
+this work unless the user requests it. Models should decide search topics,
+queries, page reads and completion; avoid hidden keyword vetoes or sufficiency
+scores overriding their decisions in the autonomous mode.
+
+When comparable overly conservative limits impede ordinary use without measured
+justification, reasonably relax or remove them in the relevant work, with tests.
+Audit every layer of a limit (configuration, normalization, parsing, rendering),
+not just its visible setting. Prefer usable partial results with honest
+truncation/error information to discarding successful work. Keep proportionate
+timeouts/request-cost bounds, credentials protection, effective deletion,
+group-data isolation and SSRF protection. This is not permission to enable private
+messages or proactive speech, expand historical-memory consent, or perform
+unrelated sweeping changes.
+
 ## Earlier User-Directed Research Priority: OCR and Image Recognition
 
 自 2026-07-26 起，用户已明确把当前研究优先级调整为：持续改进 QQ Hermes

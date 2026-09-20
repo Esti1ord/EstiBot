@@ -1,5 +1,9 @@
 # WeiJing-inspired direct search
 
+This first checkpoint is superseded in production by
+[Model-owned web tools](model-owned-web-tools.md). Its results remain historical
+evidence; current autonomous mode no longer uses the two-query limit or rules.
+
 ## Scope
 
 The user requested continuing with web search after memory improvements and
