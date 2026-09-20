@@ -11,6 +11,8 @@ No new provider, database, classifier, tool framework or feature flag.
 - `episodic_recall.retrieve_context(repository, text, *, now: float) -> str`
 - Runtime `episodic_context_for_prompt(event, text) -> str`
 - Direct prompt builders accept optional `episodic_context=""`.
+- The legacy `commands.build_rendered_chat_prompt` wrapper must also accept and
+  forward that keyword, including the empty value supplied on ordinary turns.
 
 ## 3. Contracts
 
@@ -48,6 +50,9 @@ Bad: every turn injects old events, or an unsuccessful lookup stops generation.
 dates, isolation, disabled episodes, ambiguity and request detection.
 `tests/test_episodic_recall_runtime.py` covers scope, frame precedence, failures,
 one lookup in direct assembly, all renderers, untrusted markers and empty rollback.
+Exercise runtime `build_prompt` with each of legacy/envelope/social_v2, not only
+canonical service builders. Compare legacy wrapper output to the canonical
+builder with both empty and non-empty episodic context.
 Keep existing memory repository/projection/reconciliation and prompt tests passing.
 
 ## 7. Wrong versus correct

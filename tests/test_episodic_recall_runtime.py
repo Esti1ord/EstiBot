@@ -4,7 +4,7 @@ from dataclasses import replace
 
 import pytest
 import bridge
-from qq_hermes_bridge import episodic_memory_runtime, episodic_memory_service, episodic_recall, prompt_service
+from qq_hermes_bridge import commands, episodic_memory_runtime, episodic_memory_service, episodic_recall, prompt_service
 from test_episodic_recall import seed
 from test_prompt_service_module import DIRECT_PROMPT_KWARGS
 
@@ -93,8 +93,16 @@ def test_empty_recall_preserves_prompt_bytes():
     assert "本次查到的群聊往事" not in after.text
 
 
-def test_real_build_prompt_calls_recall_once(monkeypatch, tmp_path):
+@pytest.mark.parametrize("text", ["", "小甲决定先确认回滚步骤"])
+def test_legacy_wrapper_preserves_canonical_memory_output(text):
+    kwargs = dict(DIRECT_PROMPT_KWARGS, episodic_context=text)
+    assert commands.build_rendered_chat_prompt(**kwargs) == prompt_service.build_rendered_chat_prompt(**kwargs)
+
+
+@pytest.mark.parametrize("renderer", ["legacy", "envelope", "social_v2"])
+def test_real_build_prompt_calls_recall_once(monkeypatch, tmp_path, renderer):
     configure(monkeypatch, tmp_path)
+    monkeypatch.setattr(bridge, "PROMPT_RENDERER", renderer)
     calls = []
     def recalled(source, text):
         calls.append((source, text))
