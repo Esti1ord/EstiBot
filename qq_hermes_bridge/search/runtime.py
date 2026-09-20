@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from datetime import datetime
 import time
 from typing import Callable
@@ -109,7 +110,11 @@ class SearchRuntime:
     async def search_proactive(self, turn: SearchTurn) -> SearchOutcome:
         return await self._search(turn, route="proactive")
 
-    async def _search(self, turn: SearchTurn, *, route: str) -> SearchOutcome:
+    async def search_planned(self, turn: SearchTurn, query: str | None, timeout: float) -> SearchOutcome:
+        """Execute a model-proposed public query using the existing providers."""
+        return await self._search(turn, route="direct", query=query, timeout=timeout)
+
+    async def _search(self, turn: SearchTurn, *, route: str, query: str | None = None, timeout: float | None = None) -> SearchOutcome:
         started = time.monotonic()
         timezone_name = policy.normalize_timezone_name(turn.timezone_name)
         zone = ZoneInfo(timezone_name)
@@ -126,6 +131,13 @@ class SearchRuntime:
         intent = policy.classify_search_intent(
             turn.user_text, operational_date=operational_date, timezone_name=timezone_name,
         )
+        if query is not None and (public_query := policy.sanitize_search_query(query)):
+            if intent.action != "search":
+                intent = policy.classify_search_intent(
+                    "搜一下 " + public_query,
+                    operational_date=operational_date, timezone_name=timezone_name,
+                )
+            intent = replace(intent, action="search", subject=public_query)
         if intent.action != "search":
             return self._finish(SearchOutcome(
                 "not_required", intent, None, None,
@@ -142,7 +154,7 @@ class SearchRuntime:
             plan = self.build_plan(intent, options=planner.PlannerOptions(
                 max_results=self._config.max_results,
                 candidate_results=self._config.candidate_results,
-                total_budget_seconds=self._config.timeout_seconds,
+                total_budget_seconds=min(self._config.timeout_seconds, timeout) if timeout is not None else self._config.timeout_seconds,
             ))
             engine = self._stack.orchestrator_for(plan) if self._stack.available else None
             result = await asyncio.to_thread(engine.execute, plan, operational_date=operational_date) if engine else None

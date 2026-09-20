@@ -43,6 +43,7 @@ from qq_hermes_bridge import speaker_identity, dialogue_focus, response_discipli
 from qq_hermes_bridge import episodic_memory_outcome_projector, episodic_memory_projector, episodic_memory_projection_service, episodic_memory_runtime, episodic_memory_service, episodic_memory_source_reader
 from qq_hermes_bridge.search import contracts as search_v2_contracts
 from qq_hermes_bridge.search import runtime as search_v2_runtime
+from qq_hermes_bridge.search import assisted as search_assisted
 from qq_hermes_bridge.search import stack as search_v2_stack
 
 _RUNTIME_SOURCE_PATH = globals().get("_RUNTIME_PATH")
@@ -111,6 +112,7 @@ ONEBOT_ACCESS_TOKEN = os.getenv("ONEBOT_ACCESS_TOKEN", "").strip()
 BRIDGE_INBOUND_TOKEN = os.getenv("BRIDGE_INBOUND_TOKEN", "").strip()
 MODEL_ROUTING_CONFIG = model_routing.load_model_routing_config()
 WEB_SEARCH_CONFIG = search_config.load_search_config()
+WEB_SEARCH_MODEL_PLANNER_ENABLED = config_utils.parse_bool(os.getenv("WEB_SEARCH_MODEL_PLANNER_ENABLED", "false"))
 WEB_SEARCH_ENABLED = WEB_SEARCH_CONFIG.enabled
 WEB_SEARCH_V2_STACK = search_v2_stack.build_v2_stack(WEB_SEARCH_CONFIG)
 PRIMARY_MODEL = MODEL_ROUTING_CONFIG.primary_model
@@ -4815,11 +4817,27 @@ async def orchestrate_search(group_id: int, user_text: str, *, route: str) -> di
         timezone_name="Asia/Shanghai",
         group_key=group_id,
     )
-    outcome = (
-        await WEB_SEARCH_RUNTIME.search_proactive(turn)
-        if route == "proactive"
-        else await WEB_SEARCH_RUNTIME.search_direct(turn)
-    )
+    if route == "direct" and WEB_SEARCH_MODEL_PLANNER_ENABLED and WEB_SEARCH_CONFIG.enabled:
+        async def decide(prompt: str, timeout: float) -> str:
+            config = direct_text_http_config_for_group(group_id)
+            if config is None:
+                return ""
+            result = await asyncio.to_thread(
+                run_text_http_result, prompt, config=config, group_id=group_id,
+                purpose="search_planning", timeout_s=max(1, int(timeout)),
+                max_reply_chars=320,
+            )
+            return str(result.get("text") or "") if result.get("ok") else ""
+
+        outcome = await search_assisted.search_assisted(
+            turn, decide=decide, search=WEB_SEARCH_RUNTIME.search_planned,
+        )
+    else:
+        outcome = (
+            await WEB_SEARCH_RUNTIME.search_proactive(turn)
+            if route == "proactive"
+            else await WEB_SEARCH_RUNTIME.search_direct(turn)
+        )
     result = {
         "decision": outcome.intent,
         "response": outcome.response,
@@ -11510,6 +11528,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "target_group_configured": bool(TARGET_GROUP_ID),
             "allowed_group_count": len(ALLOWED_GROUP_IDS),
             "group_allow_all": GROUP_ALLOW_ALL,
+            "search_model_planner_enabled": WEB_SEARCH_MODEL_PLANNER_ENABLED,
             "private_messages_enabled": False,
             "context_persist_enabled": CONTEXT_PERSIST_ENABLED,
             "runtime_stats_enabled": RUNTIME_STATS_ENABLED,
