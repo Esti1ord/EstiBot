@@ -54,6 +54,7 @@ Before changing backend runtime, configuration, logging, or metrics:
 | [Dialogue Planner Shadow Guidelines](./dialogue-planner-shadow-guidelines.md) | Same-frame ambiguity/reference treatment, aggregate-only runtime Shadow and frozen gates | Active |
 | [Background Facts Guidelines](./background-facts-guidelines.md) | Group-isolated automatic facts, confidence/lifecycle gates, retrieval, prompts, observability, and admin contracts | Active |
 | [Episodic Recall Guidelines](./episodic-recall-guidelines.md) | Small-group direct recall, existing scope/switches, prompt consumption and rollback | Active |
+| [Group Admission Guidelines](./group-admission-guidelines.md) | All-group discovery, private-message rejection, independent memory scope | Active |
 
 ---
 

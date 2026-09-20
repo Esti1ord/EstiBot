@@ -85,6 +85,7 @@ def load_group_ids() -> set[int]:
 
 
 ALLOWED_GROUP_IDS = load_group_ids()
+GROUP_ALLOW_ALL = os.getenv("GROUP_ALLOW_ALL", "false").strip().lower() in {"1", "true", "yes", "on"}
 BACKGROUND_FACT_SETTINGS = background_facts_runtime.load_background_fact_settings(
     {key: os.environ[key] for key in background_facts_runtime.ENV_KEYS if key in os.environ},
     allowed_group_ids=ALLOWED_GROUP_IDS,
@@ -1345,7 +1346,35 @@ def required_group_id_from_event(event: dict[str, Any]) -> int | None:
 
 
 def is_allowed_group(event: dict[str, Any]) -> bool:
+    if GROUP_ALLOW_ALL:
+        gid = event.get("group_id")
+        return (
+            event.get("message_type") == "group"
+            and type(gid) is int
+            and 0 < gid < group_registration.MAX_GROUP_ID
+        )
     return onebot.is_allowed_group(event, allowed_group_ids=ALLOWED_GROUP_IDS)
+
+
+async def initialize_discovered_group(event: dict[str, Any]) -> None:
+    """Discover authenticated group messages without expanding memory scopes."""
+    if not GROUP_ALLOW_ALL or event.get("post_type") != "message" or not is_allowed_group(event):
+        return
+    gid = event["group_id"]
+    async with _admin_group_registration_lock:
+        if gid in ALLOWED_GROUP_IDS:
+            return
+        try:
+            await asyncio.to_thread(
+                group_registration.register_group,
+                gid,
+                group_config_dir=GROUP_CONFIG_DIR,
+                group_list_file=GROUP_LIST_FILE,
+            )
+        except (group_registration.GroupRegistrationError, OSError):
+            # Group-local fallback text keeps replies independent of disk writes.
+            log({"type": "group_auto_registration", "status": "defaults_unavailable"})
+        ALLOWED_GROUP_IDS.add(gid)
 
 
 def rollout_plan_for_event(
@@ -11480,6 +11509,8 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "uptime_seconds": max(0, int(now - _runtime_started_at)),
             "target_group_configured": bool(TARGET_GROUP_ID),
             "allowed_group_count": len(ALLOWED_GROUP_IDS),
+            "group_allow_all": GROUP_ALLOW_ALL,
+            "private_messages_enabled": False,
             "context_persist_enabled": CONTEXT_PERSIST_ENABLED,
             "runtime_stats_enabled": RUNTIME_STATS_ENABLED,
             "prometheus_enabled": PROMETHEUS_ENABLED,
@@ -12893,9 +12924,14 @@ async def execute_route_action(action: dict[str, Any]) -> dict[str, Any]:
 
 @app.post("/onebot")
 async def onebot_event(req: Request) -> dict[str, Any]:
-    request_start = runtime_now()
     require_inbound_auth(req)
     event = await req.json()
+    if type(event) is not dict:
+        raise HTTPException(status_code=400, detail="invalid event")
+    if event.get("message_type") == "private":
+        return {"ok": True, "ignored": "not_group_message"}
+    await initialize_discovered_group(event)
+    request_start = runtime_now()
     if (
         type(event) is dict
         and event.get("post_type") == "notice"

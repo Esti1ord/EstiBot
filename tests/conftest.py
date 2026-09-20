@@ -2,6 +2,9 @@
 
 import os
 
+# All-group discovery writes defaults; focused tests use temporary directories.
+os.environ["GROUP_ALLOW_ALL"] = "false"
+
 
 # Collection imports bridge.py in many test modules.  Use the real public kill
 # switch before those imports so synthetic tests never touch private group-style
