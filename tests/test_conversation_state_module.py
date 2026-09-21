@@ -84,7 +84,7 @@ def test_short_turn_without_prior_context_is_not_invented_as_continuation():
         (signals("joke", is_joke=True), cs.ReplyMode.BANTER, cs.Stance.PLAYFUL, cs.DetailLevel.FRAGMENT),
         (signals("vent", is_vent=True), cs.ReplyMode.COMFORT, cs.Stance.EMPATHETIC, cs.DetailLevel.ONE_SENTENCE),
         (signals("no", is_disagreement=True), cs.ReplyMode.DISAGREE, cs.Stance.DIRECT, cs.DetailLevel.ONE_SENTENCE),
-        (signals("fix", is_correction=True), cs.ReplyMode.ACKNOWLEDGE, cs.Stance.NEUTRAL, cs.DetailLevel.ONE_SENTENCE),
+        (signals("fix", is_correction=True), cs.ReplyMode.ANSWER, cs.Stance.NEUTRAL, cs.DetailLevel.SHORT_EXPLANATION),
         (signals("statement"), cs.ReplyMode.ACKNOWLEDGE, cs.Stance.NEUTRAL, cs.DetailLevel.FRAGMENT),
     ],
 )

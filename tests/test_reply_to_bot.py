@@ -129,4 +129,5 @@ def test_reply_to_missing_text_does_not_ask_user_to_resend(monkeypatch):
 
     assert "未取到原文" not in prompt
     assert "再发一遍" not in prompt
-    assert "引用消息ID: missing" in prompt
+    assert "原文暂不可用" in prompt
+    assert "不编造引用" in prompt

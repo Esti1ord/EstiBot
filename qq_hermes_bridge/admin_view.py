@@ -11,7 +11,7 @@ import re
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from . import prompt_service
+from . import prompt_service, transcript_prompt
 
 REDACTED = "[redacted]"
 
@@ -380,9 +380,28 @@ def _prompt_kind_overview(
         direct_prompt_total_budget_chars=direct_prompt_total_budget_chars,
     )
     renderer = prompt_service.normalize_prompt_renderer(prompt_renderer)
+    if renderer == "transcript_v1" and kind == "proactive":
+        renderer = "legacy"
     sections: list[dict[str, Any]] = []
     profile = request.profile
-    if renderer == "social_v2":
+    if renderer == "transcript_v1":
+        rendered = transcript_prompt.render(request, ())
+        profile = rendered.profile
+        for diagnostic in rendered.diagnostics:
+            sections.append({
+                "key": diagnostic.key, "title": diagnostic.key.replace("_", " "),
+                "source": diagnostic.layer, "priority": diagnostic.precedence,
+                "budget_chars": None, "char_count": diagnostic.rendered_char_count,
+                "truncated": diagnostic.truncated, "content_hidden": True,
+                "summary": "按来源分层的角色化对话；当前消息位于最后。", "metrics": {},
+            })
+        sections.append({"key": "recent_context", "title": "chronological role messages",
+                         "source": "conversation_state", "priority": 20, "budget_chars": None,
+                         "summary": "历史逐条保留说话人与 user/assistant 角色。",
+                         "metrics": _section_metrics("recent_context", context_stats=context_stats,
+                                                    ocr_enabled=ocr_enabled, self_learning_enabled=self_learning_enabled),
+                         "content_hidden": True})
+    elif renderer == "social_v2":
         envelope = prompt_service.build_social_prompt_envelope(request)
         rendered = prompt_service.render_social_prompt_envelope(envelope)
         profile = rendered.profile
@@ -427,9 +446,9 @@ def _prompt_kind_overview(
     return {
         "kind": request.kind,
         "renderer": renderer,
-        "compiler_version": "social_v2" if renderer == "social_v2" else "compatibility_v1",
+        "compiler_version": renderer if renderer in {"social_v2", "transcript_v1"} else "compatibility_v1",
         "section_count": len(sections),
-        "rules_count": 1 if renderer == "social_v2" else len(request.rules),
+        "rules_count": 1 if renderer in {"social_v2", "transcript_v1"} else len(request.rules),
         "max_prompt_chars": max_prompt_chars if request.kind == "direct" else None,
         "profile": profile,
         "total_budget_chars": request.total_budget_chars if request.kind == "direct" else None,

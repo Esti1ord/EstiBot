@@ -118,7 +118,10 @@ _MAX_RECENT_TURNS = 16
 _MAX_REASONS = 8
 _JOKE_PHRASES = ("哈哈", "笑死", "绷不住", "离谱", "蚌埠住了")
 _VENT_PHRASES = ("累死", "好累", "困死", "烦死", "难受", "崩溃", "顶不住", "麻了", "不想干了")
-_CORRECTION_PHRASES = ("不对", "说错了", "更正", "准确说")
+_CORRECTION_PHRASES = (
+    "不对", "说错了", "更正", "准确说", "你串疯了", "你串了", "你搞混了",
+    "你弄反了", "你理解反了", "你说反了", "你看错了", "前后矛盾", "自相矛盾", "这不是矛盾",
+)
 _DISAGREE_PHRASES = ("不同意", "不认同", "不一定", "我觉得不", "扯淡", "但是吧")
 _HOSTILE_PHRASES = ("傻逼", "废物", "去死", "妈的")
 _TECHNICAL_PHRASES = (
@@ -474,6 +477,9 @@ def _direct_brief(value: ConversationInput, state: ConversationState) -> ReplyBr
     elif value.current.is_hostile:
         mode, stance, detail = ReplyMode.DISAGREE, Stance.DIRECT, DetailLevel.ONE_SENTENCE
         reasons.append(DecisionReason.DISAGREEMENT_SIGNAL)
+    elif value.current.is_correction:
+        mode, stance, detail = ReplyMode.ANSWER, Stance.NEUTRAL, DetailLevel.SHORT_EXPLANATION
+        reasons.append(DecisionReason.CORRECTION_SIGNAL)
     elif value.current.is_vent and not value.current.is_hostile:
         mode, stance, detail = ReplyMode.COMFORT, Stance.EMPATHETIC, DetailLevel.ONE_SENTENCE
         reasons.append(DecisionReason.VENT_SIGNAL)
@@ -483,9 +489,6 @@ def _direct_brief(value: ConversationInput, state: ConversationState) -> ReplyBr
     elif value.current.is_disagreement:
         mode, stance, detail = ReplyMode.DISAGREE, Stance.DIRECT, DetailLevel.ONE_SENTENCE
         reasons.append(DecisionReason.DISAGREEMENT_SIGNAL)
-    elif value.current.is_correction:
-        mode, stance, detail = ReplyMode.ACKNOWLEDGE, Stance.NEUTRAL, DetailLevel.ONE_SENTENCE
-        reasons.append(DecisionReason.CORRECTION_SIGNAL)
     elif value.current.is_question:
         mode, stance = ReplyMode.ANSWER, Stance.DIRECT
         detail = DetailLevel.SHORT_EXPLANATION if value.current.is_technical else DetailLevel.ONE_SENTENCE
@@ -590,6 +593,8 @@ def style_guidance_for(brief: ReplyBrief) -> str:
     if type(brief) is not ReplyBrief:
         raise TypeError("brief must be ReplyBrief")
     parts = [_MODE_GUIDANCE[brief.mode], _DETAIL_GUIDANCE[brief.detail]]
+    if brief.continuity is Continuity.CORRECTION:
+        parts.append("先核对自己先前的回答、引用原文和说话人；有错直接改，没有依据不反驳，也不盲目附和")
     if brief.stance is Stance.PLAYFUL:
         parts.append("可以轻微吐槽，但不攻击人")
     elif brief.stance is Stance.EMPATHETIC:

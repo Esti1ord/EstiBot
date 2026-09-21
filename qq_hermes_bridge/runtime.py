@@ -39,6 +39,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from qq_hermes_bridge import admin_memory, admin_view, app_helpers, background_facts_adapters, background_facts_contracts, background_facts_extractor, background_facts_repository, background_facts_runtime, background_facts_service, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, dialogue_planner_shadow, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, language_realization_shadow, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, ocr_background_confidence_shadow, ocr_direct_local_inclusion_gate, ocr_dispatch_shadow, ocr_local_empty_shadow, onebot, outbound, participation_shadow, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
 from qq_hermes_bridge import dialogue_frame, dialogue_turn_trace
+from qq_hermes_bridge import reply_resolution, transcript_prompt
 from qq_hermes_bridge import speaker_identity, dialogue_focus, response_discipline
 from qq_hermes_bridge import episodic_memory_outcome_projector, episodic_memory_projector, episodic_memory_projection_service, episodic_memory_runtime, episodic_memory_service, episodic_memory_source_reader
 from qq_hermes_bridge.search import contracts as search_v2_contracts
@@ -143,7 +144,7 @@ PROMPT_ROLLOUT_SETTINGS = prompt_rollout_runtime.load_rollout_settings({
 }, allowed_group_ids=ALLOWED_GROUP_IDS)
 ROLLOUT_OBSERVER = prompt_rollout_runtime.RolloutObserver()
 NATURALNESS_GUARD_ENABLED = config_utils.parse_bool(os.getenv("NATURALNESS_GUARD_ENABLED", "true"))
-DIRECT_PROMPT_TOTAL_BUDGET_CHARS = max(0, int(os.getenv("DIRECT_PROMPT_TOTAL_BUDGET_CHARS", "6500")))
+DIRECT_PROMPT_TOTAL_BUDGET_CHARS = max(0, int(os.getenv("DIRECT_PROMPT_TOTAL_BUDGET_CHARS", "16000")))
 MODEL_TIMEOUT_SECONDS = int(os.getenv("MODEL_TIMEOUT_SECONDS", "180"))
 DIRECT_MODEL_TIMEOUT_SECONDS = MODEL_ROUTING_CONFIG.direct_timeout_seconds
 MIN_SECONDS_BETWEEN_REPLIES = float(os.getenv("MIN_SECONDS_BETWEEN_REPLIES", "2"))
@@ -1905,6 +1906,19 @@ def should_trigger_direct_reply(event: dict[str, Any]) -> bool:
     return is_at_me(event) or is_reply_to_me(event) or is_name_mention(event)
 
 
+async def fetch_quoted_message(message_id: str) -> dict[str, Any]:
+    if ONEBOT_REVERSE_WS_ENABLED:
+        return await ONEBOT_REVERSE_WS.call("get_msg", {"message_id": message_id}, timeout=3)
+    headers = {"Authorization": f"Bearer {ONEBOT_ACCESS_TOKEN}"} if ONEBOT_ACCESS_TOKEN else {}
+    async with httpx.AsyncClient(timeout=3, trust_env=False) as client:
+        response = await client.post(
+            f"{ONEBOT_HTTP_URL.rstrip('/')}/get_msg",
+            json={"message_id": message_id}, headers=headers,
+        )
+        response.raise_for_status()
+        return response.json()
+
+
 def reply_context_from_event(event: dict[str, Any]) -> str:
     contexts: list[str] = []
     reply_to_bot = is_reply_to_me(event)
@@ -1921,11 +1935,11 @@ def reply_context_from_event(event: dict[str, Any]) -> str:
                 speaker = str(cached.get("name") or cached.get("user_id") or "引用对象")
                 text = f"{speaker}：{cached.get('text') or ''}".strip()
         if text:
-            contexts.append(f"{prefix}：{text[:CONTEXT_MAX_CHARS_PER_MESSAGE]}")
+            contexts.append(f"{prefix}：{text[:4000]}")
         elif mid:
-            contexts.append(f"{prefix}ID: {mid}（未缓存到原文；结合当前消息和最近上下文判断，不要要求对方重发）")
+            contexts.append(f"{prefix}（原文暂不可用；只根据可见上下文回答，不编造引用；确实影响理解时简短询问所指内容）")
         else:
-            contexts.append(f"{prefix}（未缓存到原文；结合当前消息和最近上下文判断，不要要求对方重发）")
+            contexts.append(f"{prefix}（原文暂不可用；不编造引用，必要时澄清所指内容）")
     if reply_to_bot:
         contexts.append("用户这条消息是在接机器人上一条回答，视作连续对话，请优先参考上面的被回复内容理解语气和指代。")
     return "\n".join(f"- {x}" for x in contexts) if contexts else "（当前消息没有引用/回复上下文）"
@@ -2400,7 +2414,10 @@ def conversation_input_for_event(
         recent=recent,
         fact_mode=fact_mode,
         quoted_sender_present=quote_present,
-        quote_is_target=quote_present and not reply_to_bot,
+        # A quote is evidence for the current speaker's question, not an
+        # instruction to address its author. Explicit relay requests remain
+        # available in the current task for the model to interpret.
+        quote_is_target=False,
         reply_to_bot=reply_to_bot,
         explicit_group_address=matching.contains_any_phrase(text, ("大家", "你们", "群里")),
         ambiguous_intent=ambiguous,
@@ -4494,7 +4511,8 @@ def prompt_render_diagnostics(kind: str, group_id: int | None, rendered: Any) ->
         "section_count": len(sections),
         "truncated_sections": truncated_sections,
         "profile": profile,
-        "compiler_version": "social_v2" if profile.startswith("social_v2_") else "compatibility_v1",
+        "compiler_version": ("transcript_v1" if profile.startswith("transcript_v1_") else
+                             "social_v2" if profile.startswith("social_v2_") else "compatibility_v1"),
         "total_budget_chars": getattr(rendered, "total_budget_chars", None),
         "total_truncated": bool(getattr(rendered, "total_truncated", False)),
         "sections": sections,
@@ -4713,7 +4731,34 @@ def build_prompt(
             group_style_card = style_learning_card_object_for_prompt(group_id)
         if needs_user_style:
             user_style_card = user_style_card_object_for_prompt(group_id, user_id, clipped)
-    if live_renderer == "social_v2":
+    if live_renderer == "transcript_v1":
+        history = []
+        current_mid = str(event.get("message_id") or "")
+        items = list(recent_messages_for_group(group_id))[-min(CONTEXT_MAX_MESSAGES, 100):]
+        labels: dict[str, str] = {}
+        last_human_item = next((item for item in reversed(items) if "正在生成回复" not in str(item.get("role") or "")), None)
+        for item in items:
+            role = str(item.get("role") or "")
+            if "正在生成回复" in role:
+                continue
+            if current_mid and str(item.get("message_id") or "") == current_mid:
+                continue
+            if (not current_mid and item is last_human_item and str(item.get("user_id")) == str(user_id)
+                    and str(item.get("text") or "").strip() in {
+                        str(user_text).strip(), message_to_text(event.get("message"), include_at=False).strip(),
+                    }):
+                continue
+            uid = str(item.get("user_id") or "")
+            is_bot = uid == str(event.get("self_id") or BOT_QQ) or role.startswith("机器人")
+            if uid not in labels:
+                labels[uid] = f"成员{len(labels) + 1}"
+            name = str(item.get("name") or labels[uid])
+            speaker = "Esti" if is_bot else f"{name}〔{labels[uid]}〕"
+            history.append(transcript_prompt.TranscriptTurn(speaker, str(item.get("text") or ""), is_bot))
+        if str(user_id) in labels:
+            prompt_kwargs["nick"] = f"{nick}〔{labels[str(user_id)]}〕"
+        rendered = transcript_prompt.render(prompt_service.build_direct_prompt_request(**prompt_kwargs), tuple(history))
+    elif live_renderer == "social_v2":
         if not live_features.group_style:
             group_style_card = style_learning.StyleCard()
         if not live_features.user_style:
@@ -12923,7 +12968,10 @@ def select_direct_route_action(
         event,
         user_text=user_text,
         skip_unclear_mentions=SKIP_UNCLEAR_MENTIONS,
-        should_skip_unclear_mention_fn=should_skip_unclear_mention,
+        should_skip_unclear_mention_fn=lambda text: should_skip_unclear_mention(
+            message_to_text(event.get("message"), include_at=False)
+            if isinstance(event.get("message"), list) else text
+        ),
         should_rate_limit_fn=should_rate_limit_direct_enqueue,
         group_id_fn=lambda _event: route_group_id,
         is_reply_to_me_fn=is_reply_to_me,
@@ -13043,6 +13091,11 @@ async def onebot_event(req: Request) -> dict[str, Any]:
             episodic_source_record,
         )
 
+    quote_status = await reply_resolution.hydrate_quotes(
+        event, cached=recent_message_by_id, fetch=fetch_quoted_message,
+    )
+    if quote_status != "skipped":
+        log({"type": "quote_resolution", "status": quote_status})
     direct_trigger = should_trigger_direct_reply(event)
     schedule_feedback_for_inbound_event(
         group_id,

@@ -13,7 +13,8 @@ from typing import Literal
 
 
 PromptKind = Literal["direct", "proactive"]
-MessageRole = Literal["system", "user"]
+MessageRole = Literal["system", "user", "assistant"]
+MAX_PROMPT_MESSAGES = 128
 EnvelopeLayer = Literal[
     "hard_invariant",
     "current_task",
@@ -174,7 +175,7 @@ class PromptMessage:
     content: str = field(repr=False)
 
     def __post_init__(self) -> None:
-        if type(self.role) is not str or self.role not in {"system", "user"}:
+        if type(self.role) is not str or self.role not in {"system", "user", "assistant"}:
             raise ValueError("invalid prompt message role")
         if type(self.content) is not str:
             raise TypeError("prompt message content must be text")
@@ -221,7 +222,7 @@ class RenderedPromptEnvelope:
             self.messages,
             item_type=PromptMessage,
             field_name="rendered messages",
-            max_items=8,
+            max_items=MAX_PROMPT_MESSAGES,
         ))
         object.__setattr__(self, "diagnostics", _safe_tuple(
             self.diagnostics,

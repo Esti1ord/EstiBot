@@ -38,6 +38,8 @@ def mark_user_replied(
 
 
 def should_skip_unclear_mention(user_text: str) -> bool:
-    text = re.sub(r"@\S+", "", user_text).strip()
+    # A display mention may touch the question: @Esti今天怎么安排.
+    # Strip only a whole ASCII handle, never arbitrary non-whitespace text.
+    text = re.sub(r"@[A-Za-z0-9_]+(?=$|[\s?？!！。.,，~～…])", "", user_text).strip()
     text = re.sub(r"[\s?？!！。.,，~～…]+", "", text)
     return not text

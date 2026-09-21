@@ -19,6 +19,7 @@ os.environ["SESSION_RHYTHM_ENABLED"] = "false"
 # private environment. Shared synthetic tests must retain the pre-rollout path;
 # focused rollout tests explicitly replace parsed settings when needed.
 os.environ["PROMPT_ROLLOUT_ENABLED"] = "false"
+os.environ["PROMPT_RENDERER"] = "social_v2"
 # Identity grounding is opt-in; focused tests explicitly exercise the candidate.
 os.environ["SPEAKER_IDENTITY_PROMPT_ENABLED"] = "false"
 os.environ["DIALOGUE_FOCUS_PROMPT_ENABLED"] = "false"

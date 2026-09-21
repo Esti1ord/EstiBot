@@ -49,6 +49,7 @@ Before changing backend runtime, configuration, logging, or metrics:
 | [Quality Guidelines](./quality-guidelines.md) | Code standards, forbidden patterns | Active |
 | [Logging Guidelines](./logging-guidelines.md) | JSONL runtime stats and Prometheus `/metrics` contracts | Active |
 | [Prompt Guidelines](./prompt-guidelines.md) | Direct/proactive prompt construction, search factuality, and external metric evidence gates | Active |
+| [Transcript Prompt Guidelines](./transcript-prompt-guidelines.md) | Source-separated role turns, quote hydration and current-question anchoring | Active |
 | [Chat Archive Guidelines](./chat-archive-guidelines.md) | Private monthly chat archive schema, filesystem safety, runtime hooks, privacy, and rollback | Active |
 | [Participation Shadow Guidelines](./participation-shadow-guidelines.md) | Default-off A4/A5, fixed-speak ReplyBrief, and role-action Shadow contracts | Active |
 | [Dialogue Planner Shadow Guidelines](./dialogue-planner-shadow-guidelines.md) | Same-frame ambiguity/reference treatment, aggregate-only runtime Shadow and frozen gates | Active |

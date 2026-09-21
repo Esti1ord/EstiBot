@@ -210,7 +210,7 @@ def test_envelope_preserves_total_budget_diagnostics_from_legacy_renderer():
 
 
 def test_envelope_truncation_and_diagnostics_are_content_safe():
-    rendered = direct_render(recent_context="秘密内容" * 1000, direct_prompt_profile="fast")
+    rendered = direct_render(recent_context="秘密内容" * 2000, direct_prompt_profile="fast")
     diagnostic = next(item for item in rendered.diagnostics if item.key == "recent_context")
 
     assert diagnostic.truncated is True
@@ -226,7 +226,7 @@ def test_invalid_envelope_inputs_fail_closed():
     with pytest.raises(TypeError):
         prompt_envelope.PromptEnvelope(kind="direct", parts=("bad",))
     with pytest.raises(ValueError):
-        prompt_envelope.PromptMessage(role="assistant", content="x")
+        prompt_envelope.PromptMessage(role="tool", content="x")
     with pytest.raises(TypeError):
         prompt_service.build_prompt_envelope("not a request")
     request = prompt_service.build_direct_prompt_request(**DIRECT)

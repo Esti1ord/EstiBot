@@ -605,7 +605,7 @@ def test_admin_state_json_shape_includes_runtime_model_and_context_overview():
     assert composition["direct"]["renderer"] == "social_v2"
     assert composition["direct"]["compiler_version"] == "social_v2"
     assert composition["proactive"]["profile"] == "social_v2_proactive_casual"
-    assert composition["direct"]["total_budget_chars"] == 6500
+    assert composition["direct"]["total_budget_chars"] == 16000
     direct_sections = composition["direct"]["sections"]
     proactive_sections = composition["proactive"]["sections"]
     direct_section_keys = {section["key"] for section in direct_sections}

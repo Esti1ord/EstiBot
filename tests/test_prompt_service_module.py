@@ -379,15 +379,15 @@ def test_render_prompt_exposes_section_diagnostics_without_truncation():
 
 def test_direct_recent_context_truncation_preserves_guidance_and_latest_tail():
     kwargs = dict(DIRECT_PROMPT_KWARGS)
-    kwargs["recent_context"] = "注意：最近上下文有时间权重\n较早上下文" + ("旧" * 4200) + "最新关键消息"
+    kwargs["recent_context"] = "注意：最近上下文有时间权重\n较早上下文" + ("旧" * 8200) + "最新关键消息"
     request = prompt_service.build_direct_prompt_request(**kwargs)
 
     rendered = prompt_service.render_prompt(request)
 
     recent = rendered_section_by_key(rendered, "recent_context")
-    assert recent.budget_chars == 2500
+    assert recent.budget_chars == 6000
     assert recent.truncated is True
-    assert recent.rendered_char_count == 2500
+    assert recent.rendered_char_count == 6000
     assert "注意：最近上下文有时间权重" in rendered.text
     assert "最新关键消息" in rendered.text
     assert "较早上下文" not in rendered.text
@@ -436,7 +436,9 @@ def test_direct_fast_profile_reduces_prompt_while_preserving_required_sections()
     assert fast.profile == "fast"
     assert rich.profile == "rich"
     assert fast.char_count < rich.char_count
-    assert fast.char_count <= int(rich.char_count * 0.85)
+    # Fast trims optional profiles/style, not the conversational evidence.
+    for key in ("recent_context", "quoted_context"):
+        assert rendered_section_by_key(fast, key).rendered_char_count == rendered_section_by_key(rich, key).rendered_char_count
     for key in ("runtime_date", "recent_context", "quoted_context", "current_message", "external_search", "response_strategy", "media_context", "persona"):
         assert key in fast.section_keys
     assert "mentioned_profiles" in fast.section_keys

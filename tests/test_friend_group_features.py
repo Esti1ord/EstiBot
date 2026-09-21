@@ -78,7 +78,7 @@ def test_reply_segment_context_is_preserved_in_prompt():
     assert "原话内容" in prompt
 
 
-def test_reply_segment_itself_supplies_quoted_addressee_signal():
+def test_reply_segment_supplies_evidence_not_an_automatic_addressee():
     bridge = load_bridge_module()
     event = make_event(
         "这句怎么接",
@@ -92,8 +92,8 @@ def test_reply_segment_itself_supplies_quoted_addressee_signal():
     )
 
     assert value.quoted_sender_present is True
-    assert value.quote_is_target is True
-    assert bridge.conversation_state.resolve_reply(value).brief.addressee is bridge.conversation_state.Addressee.QUOTED_SENDER
+    assert value.quote_is_target is False
+    assert bridge.conversation_state.resolve_reply(value).brief.addressee is bridge.conversation_state.Addressee.CURRENT_SENDER
 
 
 def test_reply_to_bot_remains_addressed_to_current_sender():

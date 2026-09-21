@@ -10,7 +10,7 @@ from typing import Any, Iterable
 import httpx
 
 from . import openai_compat
-from .prompt_envelope import PromptMessage
+from .prompt_envelope import MAX_PROMPT_MESSAGES, PromptMessage
 
 
 OPENAI_COMPATIBLE_TEXT_PROVIDER_ALIASES = {
@@ -53,7 +53,7 @@ def safe_chat_messages(messages: Iterable[PromptMessage] | None) -> list[dict[st
         copied = tuple(messages)
     else:
         raise TypeError("messages must be a tuple or list")
-    if len(copied) > 8:
+    if len(copied) > MAX_PROMPT_MESSAGES:
         raise ValueError("too many messages")
     result: list[dict[str, str]] = []
     for message in copied:

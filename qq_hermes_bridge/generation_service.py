@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Literal
 
 from . import model_output
-from .prompt_envelope import PromptMessage
+from .prompt_envelope import MAX_PROMPT_MESSAGES, PromptMessage
 
 
 GenerationProfile = Literal["standard", "direct", "direct_strong"]
@@ -30,7 +30,7 @@ class StructuredPromptText(str):
         if type(messages) not in {tuple, list}:
             raise TypeError("structured messages must be a tuple or list")
         copied = tuple(messages)
-        if len(copied) > 8 or not all(type(message) is PromptMessage for message in copied):
+        if len(copied) > MAX_PROMPT_MESSAGES or not all(type(message) is PromptMessage for message in copied):
             raise TypeError("structured messages contain invalid values")
         if naturalness_context is not None and type(naturalness_context) is not model_output.NaturalnessContext:
             raise TypeError("invalid structured prompt naturalness context")
@@ -69,7 +69,7 @@ class GenerationRequest:
         if type(self.messages) not in {tuple, list}:
             raise TypeError("generation messages must be a tuple or list")
         messages = tuple(self.messages)
-        if len(messages) > 8 or not all(type(message) is PromptMessage for message in messages):
+        if len(messages) > MAX_PROMPT_MESSAGES or not all(type(message) is PromptMessage for message in messages):
             raise TypeError("generation messages must be PromptMessage values")
         object.__setattr__(self, "messages", messages)
         if not self.prompt and not self.messages and not self.compatibility_prompt:
