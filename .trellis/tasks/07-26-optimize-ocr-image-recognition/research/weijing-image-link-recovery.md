@@ -58,3 +58,12 @@ Next step requires a working operator-provided vision route, followed by an
 invented-image authenticated check. On that foundation, separately design image
 description versus visible text and model-owned detailed inspection. Do not claim
 the full WeiJing image workflow or semantic recognition is complete here.
+
+## Deployment checkpoint
+
+Implementation/rollback unit: `7b2c73a`. Bridge-only reload succeeded; readiness
+reported healthy and authenticated OneBot connected/online, with NapCat's start
+timestamp unchanged. Existing transcript renderer, all-group memory/facts and
+proactive-disabled settings remained unchanged. No QQ test sends were performed.
+The semantic credential blocker remains; these checks do not prove live image
+recognition or actual expired-link recovery has occurred in natural traffic.
