@@ -27,10 +27,10 @@ def setup_store(tmp_path, *, group=101):
     return service, archive, repo, tool
 
 
-def add_turn(service, archive, repo, *, text="明天确认键盘采购", episode="episode-a", mid=1, user=22, when=NOW):
+def add_turn(service, archive, repo, *, text="明天确认键盘采购", episode="episode-a", mid=1, user=22, when=NOW, name="虚构甲"):
     event = {"post_type": "message", "message_type": "group", "group_id": repo.group_id,
              "user_id": user, "self_id": 999, "message_id": mid, "time": when,
-             "sender": {"nickname": "虚构甲"}, "message": [{"type": "text", "data": {"text": text}}]}
+             "sender": {"nickname": name}, "message": [{"type": "text", "data": {"text": text}}]}
     assert archive.archive_inbound(event, bot_id=999) == "stored"
     record = chat_archive.inbound_record(event, bot_id=999, max_text_chars=12000,
                                         now_fn=lambda: datetime.now(timezone.utc))
