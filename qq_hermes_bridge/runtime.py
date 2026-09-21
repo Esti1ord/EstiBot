@@ -40,6 +40,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from qq_hermes_bridge import admin_memory, admin_view, app_helpers, background_facts_adapters, background_facts_contracts, background_facts_extractor, background_facts_repository, background_facts_runtime, background_facts_service, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, dialogue_planner_shadow, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, language_realization_shadow, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, ocr_background_confidence_shadow, ocr_direct_local_inclusion_gate, ocr_dispatch_shadow, ocr_local_empty_shadow, onebot, outbound, participation_shadow, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
 from qq_hermes_bridge import dialogue_frame, dialogue_turn_trace
 from qq_hermes_bridge import reply_resolution, transcript_prompt
+from qq_hermes_bridge import image_recovery
 from qq_hermes_bridge import speaker_identity, dialogue_focus, response_discipline
 from qq_hermes_bridge import episodic_memory_outcome_projector, episodic_memory_projector, episodic_memory_projection_service, episodic_memory_runtime, episodic_memory_service, episodic_memory_source_reader
 from qq_hermes_bridge.search import contracts as search_v2_contracts
@@ -1914,6 +1915,19 @@ async def fetch_quoted_message(message_id: str) -> dict[str, Any]:
         response = await client.post(
             f"{ONEBOT_HTTP_URL.rstrip('/')}/get_msg",
             json={"message_id": message_id}, headers=headers,
+        )
+        response.raise_for_status()
+        return response.json()
+
+
+async def resolve_onebot_image(file_id: str) -> object:
+    if ONEBOT_REVERSE_WS_ENABLED:
+        return await ONEBOT_REVERSE_WS.call("get_image", {"file": file_id}, timeout=3)
+    headers = {"Authorization": f"Bearer {ONEBOT_ACCESS_TOKEN}"} if ONEBOT_ACCESS_TOKEN else {}
+    async with httpx.AsyncClient(timeout=3, trust_env=False) as client:
+        response = await client.post(
+            f"{ONEBOT_HTTP_URL.rstrip('/')}/get_image",
+            json={"file": file_id}, headers=headers,
         )
         response.raise_for_status()
         return response.json()
@@ -6198,8 +6212,9 @@ async def fetch_and_prepare_ocr_media(
 
     async def fetch_operation() -> media_fetch.MediaFetchResult:
         fetch_timing["started"] = runtime_now()
-        return await media_fetch.fetch_onebot_image(
+        return await image_recovery.fetch_image_with_recovery(
             ref,
+            resolve=resolve_onebot_image,
             onebot_http_url=ONEBOT_HTTP_URL,
             access_token=ONEBOT_ACCESS_TOKEN,
             timeout=OCR_DOWNLOAD_TIMEOUT,
