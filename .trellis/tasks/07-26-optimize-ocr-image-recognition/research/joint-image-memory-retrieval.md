@@ -85,3 +85,13 @@ scoped source capture on the existing deployed runtime: unrelated prior runtime,
 episode/archive and deployment changes remain uncommitted and are not silently
 bundled. Restoring the two owners from `e975efc` rolls retrieval back without
 deleting image rows or changing recognition/model routing.
+
+## Deployment
+
+Implementation commit: **`df91356`**. Bridge-only reload completed successfully;
+service active/running with zero exit status, admin healthy, image memory enabled,
+model-owned recall and all-group memory enabled, OneBot connected/online, proactive
+disabled, and NapCat start timestamp unchanged. No .env changes, QQ test sends,
+private-image replay or live archive mutation were needed for this phase.
+Natural-traffic retrieval quality remains to be observed; these checks establish
+mechanical integration and readiness, not an accuracy estimate.
