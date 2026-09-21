@@ -104,6 +104,10 @@ Compilation and `git diff --check` passed. The repository has substantial older
 uncommitted changes: any repair-only commit is a delta on that retained workspace,
 not a claim that checking out that commit alone reproduces the current deployment.
 
+Repair-only implementation commit: `71bb135`. The isolated staging process left
+all pre-existing worktree changes intact; private deployment configuration is not
+committed. Revert only this repair delta with review, not the whole working tree.
+
 ## Limits and follow-up
 
 This repairs input/context use, not all historical false memories. Administrative
