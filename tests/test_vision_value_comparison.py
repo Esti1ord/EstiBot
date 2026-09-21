@@ -37,3 +37,19 @@ def test_request_budget_and_content_safe_observation(monkeypatch):
     assert result["correct"] == 4 and result["status"] == "ok"
     assert result["prompt_tokens"] == 123
     assert "private-key" not in str(result) and "QV-927" not in str(result)
+
+
+def test_retained_evidence_is_one_complete_run():
+    import json
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[1] / ".trellis/tasks/07-26-optimize-ocr-image-recognition/research/vision-value-observations.jsonl"
+    records = [json.loads(line) for line in path.read_text().splitlines()]
+    assert len(records) == 32
+    assert len({(r["model"], r["case"], r["repeat"]) for r in records}) == 32
+    for model, expected in zip(study.MODELS, (29, 30, 32, 31)):
+        rows = [r for r in records if r["model"] == model]
+        assert len(rows) == 8
+        assert sum(r["correct"] for r in rows) == expected
+        assert all(r["status"] == "ok" and not r["truncated"] for r in rows)
+    forbidden = {"text", "answer", "content", "url", "api_key", "prompt", "image"}
+    assert all(forbidden.isdisjoint(r) for r in records)

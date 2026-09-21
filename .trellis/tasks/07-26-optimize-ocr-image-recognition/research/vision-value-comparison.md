@@ -56,6 +56,48 @@ Any production selection or changed budget requires a separate authorized change
 
 ## Results
 
-Pending one authorized live run. No recognition or production improvement is
-claimed by writing this protocol. Revert only this standalone runner/test/record
-commit to roll back the research tooling; no runtime rollback is needed.
+Protocol/tooling freeze: `0b582bf`. Executed once with
+`PYTHONPATH=. venv/bin/python -u scripts/compare_vision_value.py --live`.
+Exactly 32 HTTP calls completed, all with valid structured output, no timeout,
+HTTP error or reported truncation. Aggregate-only observations are retained in
+`vision-value-observations.jsonl`; raw answers were not retained.
+
+| Route | Calls | Exact fields | Median seconds | Max seconds | Input tokens | Output tokens |
+|---|---:|---:|---:|---:|---:|---:|
+| deepseek-flash | 8 | 29/32 | 0.752 | 1.205 | 4698 | 250 |
+| gpt-5.6-luna | 8 | 30/32 | 4.040 | 5.819 | 9072 | 524 |
+| gpt-5.6-terra | 8 | 32/32 | 3.985 | 5.968 | 9072 | 292 |
+| gpt-5.5 | 8 | 31/32 | 4.743 | 6.088 | 9072 | 752 |
+
+By family, each has eight possible field hits across two repetitions. Flash
+scored receipt/table/diagram/cartoon = 8/7/6/8; Luna 8/6/8/8; Terra 8/8/8/8;
+5.5 8/8/8/7. These are structured-field matches, not audited semantic OCR
+character recall. Only total correct fields were retained per response, so the
+wrong field itself cannot be reconstructed without a new call; none was made.
+Cartoon scores include an authored emotion proxy. Do not classify its miss as
+proven factual hallucination. Two repeats of four images are not 32 independent
+real-world image samples, and cannot establish a production error rate.
+
+Flash reports 1664 cached input tokens. Under the retrieved official peak versus
+off-peak published input/cache/output rates, these eight short-answer calls cost
+approximately USD 0.000610092–0.001220184, before account-specific differences.
+This is a formula estimate, not a billing reconciliation or a production per-image
+forecast. Relay rates remain inaccessible; token counts alone cannot rank costs
+across different model-specific tariffs or image-billing policies.
+
+Screening interpretation: Flash offers a large observed latency advantage with
+some accuracy loss; Terra is the strongest GPT candidate on this small suite.
+Luna's name is not proof of better value, and 5.5 showed no quality/latency reason
+to prioritize it here. A proposed cheap-fast default plus detailed-image review
+route remains a design option, not a deployed behavior or a validated confidence
+router. If choosing one quality-oriented route, verify Terra's actual relay rate
+before calling it the best value. GPT defaults included model-dependent reasoning
+tokens whereas Flash thinking was disabled, a deliberate route-level difference.
+
+Three offline tests passed before inference. Final comparison/vision-adapter suite
+passed 36 tests; compilation and `git diff --check` passed. Checks cover evidence
+count, request caps and totals without additional paid calls. No service restart or
+production configuration modification occurred; the operator's literal-key-in-
+reference-field issue remains a separate deployment configuration repair.
+Revert only `0b582bf` and this result-record delta to roll back tooling; no runtime
+rollback is needed. All negative evidence and original OCR ablations are retained.
