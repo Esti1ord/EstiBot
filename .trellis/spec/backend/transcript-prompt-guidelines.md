@@ -14,6 +14,8 @@ mutates only the current event's quote metadata and returns a fixed status.
 
 - Fixed policy/persona precedes untrusted profiles and auto-memory; auto-memory is
   explicitly unconfirmed. Chronological history uses actual user/assistant roles.
+- Historical assistant messages contain reviewed bodies, not numbered speaker
+  wrappers. Human attribution remains intact; stored history is never rewritten.
 - The final user message is the sole current task. No pending placeholder or
   duplicate current turn enters history; quote author is not the reply addressee.
 - One shared 128-message bound applies through envelope, generation and HTTP.
@@ -48,3 +50,22 @@ Wrong: strip `@` followed by all non-whitespace, flatten the whole conversation
 into one user message, then dictate acknowledgment from a rule label.
 Correct: strip real mention segments, preserve attributed role turns, and let the
 model answer the final task using explicitly sourced context.
+
+## Reply output boundary
+
+`reply_output.review_reply_format(object) -> OutputReview` is a pure formatting
+reviewer, returning a repr-hidden body, accepted/cleaned/empty status and fixed
+issue codes. Runtime invokes it before naturalness assessment and direct retry
+decisions; the shared finalizer also invokes it before adapter reply segments.
+It removes recognized bot transcript labels, leading numeric addressee wrappers,
+internal role/source markers and unprotected tool-call tails. It is not a factual
+verifier, content policy, model judge or a new tool execution route.
+
+Preserve arbitrary speakers, ambiguous numbers, arithmetic, lists, explicit
+quotes and code examples. Literal CQ codes become inert fullwidth-bracket text;
+only the adapter constructs executable reply segments. Prose normalization must
+not flatten code, blockquotes or nested lists. Existing hard length caps remain.
+Empty direct results use the existing bounded retry/failure path; proactive
+results stay suppressible with no new retry. Proactive enablement is unchanged.
+Logs contain only fixed issues/status and output length, never draft text.
+`tests/test_reply_output.py` covers pure, finalizer, retry and mocked send paths.

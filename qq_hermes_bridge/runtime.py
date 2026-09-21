@@ -2068,6 +2068,14 @@ def prepare_reply_text(text: str) -> str:
     return text_utils.prepare_reply_text(text, punctuation_style_enabled=PUNCTUATION_STYLE_ENABLED)
 
 
+def review_generated_reply(text: object) -> str:
+    reviewed = text_utils.review_reply_format(text)
+    if reviewed.issues:
+        log({"type": "reply_format_review", "status": reviewed.status,
+             "issues": list(reviewed.issues), "output_chars": len(reviewed.text)})
+    return reviewed.text
+
+
 def conversation_turn_signals(text: object, *, is_bot_turn: bool = False) -> conversation_state.TurnSignals:
     clean = str(text or "")[:300]
     return conversation_state.classify_turn_signals(
@@ -8333,6 +8341,7 @@ def run_proactive_reply(
         use_context=False,
         purpose="proactive_reply",
     )
+    raw = review_generated_reply(raw)
     naturalness_context = (
         naturalness_context_from_prompt(prompt, expected_route="proactive")
         if NATURALNESS_GUARD_ENABLED
@@ -9004,9 +9013,11 @@ def generate_direct_reply(prompt: str, group_id: int | None = None, *, strong: b
     )
     if naturalness_context is None:
         raw = generate_direct_text_raw(prompt, group_id, purpose="direct_reply", strong=strong)
+        raw = review_generated_reply(raw)
         if not raw or _direct_output_is_failure_notice(raw):
             log({"type": "direct_reply_empty_retry", "group_id": group_id, "retry_use_context": False})
             raw = generate_direct_text_raw(direct_retry_prompt(prompt), group_id, use_context=False, purpose="direct_reply_retry", strong=strong)
+            raw = review_generated_reply(raw)
         if not raw or _direct_output_is_failure_notice(raw):
             return _failed_direct_generation(group_id, "direct_model_empty")
         return {
@@ -9017,6 +9028,7 @@ def generate_direct_reply(prompt: str, group_id: int | None = None, *, strong: b
     budget_token = _direct_provider_attempts_remaining.set(2)
     try:
         raw = generate_direct_text_raw(prompt, group_id, purpose="direct_reply", strong=strong)
+        raw = review_generated_reply(raw)
         first = _direct_naturalness_assessment(raw, naturalness_context)
         if first is None:
             if not _direct_output_is_failure_notice(raw) and model_output.output_safe_when_guard_unavailable(raw):
@@ -9052,6 +9064,7 @@ def generate_direct_reply(prompt: str, group_id: int | None = None, *, strong: b
             purpose="direct_reply_retry",
             strong=strong,
         )
+        retry_raw = review_generated_reply(retry_raw)
         second = _direct_naturalness_assessment(retry_raw, naturalness_context)
         if second is None:
             if not _direct_output_is_failure_notice(retry_raw) and model_output.output_safe_when_guard_unavailable(retry_raw):

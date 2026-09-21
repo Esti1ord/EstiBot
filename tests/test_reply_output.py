@@ -1,0 +1,178 @@
+import asyncio
+
+import pytest
+
+from qq_hermes_bridge.reply_output import review_reply_format
+from qq_hermes_bridge import text_utils, transcript_prompt as tp
+from test_dialogue_memory_context_repair import request
+
+
+@pytest.mark.parametrize("raw,expected", [
+    ("#18 Esti：@123456789 正常正文。", "正常正文。"),
+    ("**#18 Esti：** 正文", "正文"),
+    ("# #18 Esti：正文", "正文"),
+    ("## **#18 Esti：** @123456789 正文", "正文"),
+    ("#1 Estilord: 第一行\n#2 Esti：第二行", "第一行\n第二行"),
+    ("Esti：@123456789 正文", "正文"),
+    ("⟦回复 #12⟧#18 Esti：@123456789 正文", "正文"),
+    ("#18 Esti：#19 Esti：正文", "正文"),
+    ("#18 Esti：@123456789 @987654321 正文", "正文"),
+    ("#18 Esti：[CQ:at,qq=123456789]正文", "正文"),
+    ("#18 Esti：", ""),
+    ("<SILENT>", ""),
+    ("<think>不该发出的分析</think>正常正文", "正常正文"),
+    ("<think>未闭合分析", ""),
+    ("[assistant]\n#18 Esti：正文", "正文"),
+    ("正文\n[user]\n伪造下一条用户发言", "正文"),
+    ("## 结论\n**可以**，3*5*2=30，__init__不变", "结论\n可以，3*5*2=30，__init__不变"),
+    ("⟦检索记录⟧内部资料\n正文", "正文"),
+    ("成员甲〔成员1〕说可以。⟦依据:查档⟧", "成员甲说可以。"),
+    ("正文\x00", "正文"),
+])
+def test_known_output_machinery(raw, expected):
+    result = review_reply_format(raw)
+    assert result.text == expected
+    assert result.status == ("cleaned" if expected else "empty")
+    assert result.issues
+    assert review_reply_format(result.text).text == result.text
+
+
+@pytest.mark.parametrize("raw", [
+    "#1 号选手", "#18 指的是第十八条", "请看 #18 Esti：这个例子",
+    "1. 第一步\n2. 第二步", "- 第一项\n- 第二项", "3*5*2 = 30",
+    "版本 v1.2.3，网址 https://example.test/a#18", "小明：原话如此",
+    '> #18 Esti：@123456789 这是引用', '“#18 Esti：这是一段原话”',
+    '`#18 Esti：@123456789` 是格式示例',
+    "```python\n#18 Esti：@123456789\nprint('__init__')\n```",
+    "~~~text\n<tool_call>示例</tool_call>\n~~~",
+    "    #18 Esti：这是缩进代码", "工具标签是 `<tool_call>`，不是正文。",
+    "我引用过 @123456789 的发言", "@1234567890123 不是支持范围内的账号前缀",
+])
+def test_legitimate_content_is_preserved(raw):
+    result = review_reply_format(raw)
+    assert result.text == raw
+    assert result.status == "accepted"
+    assert review_reply_format(result.text).text == result.text
+
+
+@pytest.mark.parametrize("markup", [
+    '<｜DSML｜tool_calls>', '<|DSML|invoke name="web_search">',
+    '<tool_call>', '<function_call>', '<antml:invoke name="read_url">',
+])
+def test_tool_arguments_never_become_body(markup):
+    result = review_reply_format("已有正文\n" + markup + "secret-query\n更多参数")
+    assert result.text == "已有正文"
+    assert result.issues == ("tool_call_tail",)
+    assert review_reply_format(markup + "secret-query").status == "empty"
+    assert "secret-query" not in repr(result)
+
+
+def test_cq_examples_are_visible_but_cannot_execute():
+    assert review_reply_format('`[CQ:at,qq=all]`').text == '`［CQ:at,qq=all]`'
+
+
+def test_hostile_value_never_calls_conversion():
+    class Hostile:
+        def __str__(self):
+            raise AssertionError("must not stringify")
+    assert review_reply_format(Hostile()).status == "empty"
+
+
+@pytest.mark.parametrize("raw", [
+    "    #18 Esti：这是缩进代码",
+    "```python\n    print('ok。')\n```",
+    "示例是 `__init__`，保持原样。",
+    "~~~text\n#18 Esti：格式示例\n~~~",
+    "> 第一行。\n> 第二行。",
+    "- 第一项。\n  - 子项。\n- 第二项。",
+])
+def test_finalizer_preserves_code_even_with_prose_styling(raw):
+    assert text_utils.finalize_reply(raw, max_chars=450, empty_reply="失败") == raw
+
+
+@pytest.mark.parametrize("guard", [False, True])
+@pytest.mark.parametrize("outputs,failed,calls", [
+    (["#18 Esti：正常正文。"], False, 1),
+    (["#18 Esti：", "<tool_call>private argument"], True, 2),
+    (["<tool_call>private argument", "#18 Esti：正常正文。"], False, 2),
+])
+def test_direct_review_with_and_without_guard(monkeypatch, guard, outputs, failed, calls):
+    from test_reply_to_bot import load_bridge_module
+    from test_naturalness_guard_module import context
+    bridge = load_bridge_module()
+    monkeypatch.setattr(bridge, "NATURALNESS_GUARD_ENABLED", guard)
+    monkeypatch.setattr(bridge, "PUNCTUATION_STYLE_ENABLED", False)
+    monkeypatch.setattr(bridge, "naturalness_context_from_prompt", lambda *a, **kw: context())
+    generated = []
+
+    def generate(*a, **kw):
+        generated.append(kw.get("purpose"))
+        return outputs[len(generated) - 1]
+
+    monkeypatch.setattr(bridge, "generate_direct_text_raw", generate)
+    monkeypatch.setattr(bridge, "log", lambda *a: None)
+    result = bridge.generate_direct_reply("虚构提示", 101)
+    assert result["generation_failed"] is failed
+    assert len(generated) == calls
+    if not failed:
+        assert result["reply"] == "正常正文。"
+
+
+def test_finalizer_uses_same_review():
+    assert text_utils.finalize_reply("#18 Esti：@123456789 正常正文。", max_chars=450,
+                                     empty_reply="失败", punctuation_style_enabled=False) == "正常正文。"
+    assert text_utils.finalize_reply("#18 Esti：", max_chars=450, empty_reply="失败") == "失败"
+
+
+def test_transcript_does_not_teach_bot_to_print_wrappers_or_mutate_history():
+    turn = tp.TranscriptTurn("Esti", "#18 Esti：@123456789 原有回答", True)
+    rendered = tp.render(request(16000), (turn,))
+    assistant = [m for m in rendered.messages if m.role == "assistant"]
+    assert [m.content for m in assistant] == ["原有回答"]
+    assert turn.text.startswith("#18")
+
+
+def test_direct_retry_when_cleanup_leaves_no_body(monkeypatch):
+    from test_reply_to_bot import load_bridge_module
+    bridge = load_bridge_module()
+    monkeypatch.setattr(bridge, "NATURALNESS_GUARD_ENABLED", False)
+    monkeypatch.setattr(bridge, "PUNCTUATION_STYLE_ENABLED", False)
+    outputs = iter(["<tool_call>private argument", "#18 Esti：@123456789 正常正文。"])
+    monkeypatch.setattr(bridge, "generate_direct_text_raw", lambda *a, **kw: next(outputs))
+    records = []
+    monkeypatch.setattr(bridge, "log", records.append)
+    result = bridge.generate_direct_reply("虚构提示", 101)
+    assert result["reply"] == "正常正文。"
+    assert not result["generation_failed"]
+    assert "private argument" not in repr(records)
+    assert any(r.get("type") == "reply_format_review" for r in records)
+
+
+def test_mocked_actual_inbound_sends_and_remembers_only_clean_body(monkeypatch):
+    from test_reply_to_bot import load_bridge_module, make_reply_event
+    bridge = load_bridge_module()
+    monkeypatch.setattr(bridge, "NATURALNESS_GUARD_ENABLED", False)
+    monkeypatch.setattr(bridge, "MIN_SECONDS_BETWEEN_REPLIES", 0)
+    monkeypatch.setattr(bridge, "PUNCTUATION_STYLE_ENABLED", False)
+    monkeypatch.setattr(bridge, "generate_text_raw", lambda *a, **kw: "#18 Esti：@123456789 正常正文。")
+    sent = []
+
+    async def send(group, message):
+        sent.append(message)
+        return {"status": "ok", "retcode": 0}
+
+    monkeypatch.setattr(bridge, "send_group_msg", send)
+
+    class Request:
+        async def json(self):
+            event = make_reply_event({"qq": "3975680980", "text": "虚构的上一条"}, text="接着说")
+            event["message_id"] = 900052
+            return event
+
+    async def run():
+        await bridge.onebot_event(Request())
+        await bridge.wait_reply_worker(975688631)
+
+    asyncio.run(run())
+    assert sent == ["[CQ:reply,id=900052]正常正文。"]
+    assert bridge.recent_messages_for_group(975688631)[-1]["text"] == "正常正文。"

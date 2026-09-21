@@ -15,7 +15,7 @@ def test_chronological_roles_current_last_and_source_separation():
     assert rendered.messages[-1].role == "user"
     assert "刚收到的消息" in rendered.messages[-1].content
     assert "请核对原话" in rendered.messages[-1].content
-    histories = [m for m in rendered.messages if m.content.startswith("#")]
+    histories = [m for m in rendered.messages if m.role == "assistant" or m.content.startswith("#")]
     assert [m.role for m in histories] == ["user", "assistant"]
     assert "未确认" in rendered.compatibility_text
     assert "本轮查档与回忆结果" in rendered.compatibility_text
@@ -80,7 +80,7 @@ def test_runtime_transcript_path_skips_pending_and_current_duplicate(monkeypatch
     monkeypatch.setattr(bridge, "recent_messages_for_group", lambda group: items)
     prompt = bridge.build_prompt(source, "请核对原话")
     assert isinstance(prompt, gs.StructuredPromptText)
-    assert [m.role for m in prompt.messages if m.content.startswith("#")] == ["user", "assistant"]
+    assert [m.role for m in prompt.messages if m.role == "assistant" or m.content.startswith("#")] == ["user", "assistant"]
     assert not any("正在处理" in m.content for m in prompt.messages)
     assert sum("请核对原话" in m.content for m in prompt.messages) == 1
     assert "刚收到的消息" in prompt.messages[-1].content

@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from . import prompt_envelope as pe, prompt_service as ps
+from .reply_output import review_reply_format
 
 
 @dataclass(frozen=True)
@@ -61,8 +62,11 @@ def render(request: ps.PromptRequest, turns: tuple[TranscriptTurn, ...]) -> pe.R
     for index, turn in enumerate(turns, 1):
         if type(turn.speaker) is not str or type(turn.text) is not str or type(turn.is_bot) is not bool:
             raise TypeError("invalid transcript turn fields")
+        # Assistant-role examples teach output shape. Keep its real role, but
+        # never teach the model to print transcript numbering/speaker wrappers.
+        body = review_reply_format(turn.text).text if turn.is_bot else f"#{index} {turn.speaker}：{turn.text}"
         add(f"history_{index}", "assistant" if turn.is_bot else "user", "",
-            f"#{index} {turn.speaker}：{turn.text}", "conversation_state", limit=1600)
+            body, "conversation_state", limit=1600)
     for key, title, limit in (
         ("external_search", "本轮联网资料（不是群友身份记录）", 4000),
         ("media_context", "当前图片的识别结果（可能漏字或误识别）", 2000),

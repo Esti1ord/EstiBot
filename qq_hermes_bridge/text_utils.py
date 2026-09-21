@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import re
 
+from .reply_output import review_reply_format
+
 AI_PHRASES = [
     "作为一个AI，",
     "作为一个 AI，",
@@ -61,7 +63,11 @@ def normalize_reply_linebreaks(text: str) -> str:
 
 def prepare_reply_text(text: str, punctuation_style_enabled: bool = True) -> str:
     """Clean reply text without truncating it."""
-    out = (text or "").strip()
+    out = review_reply_format(text).text
+    # Legacy prose normalization would flatten code, quotes or nested lists.
+    structured = r"(?m)^(?: {0,3}(?:`{3,}|~{3,})| {4}\S|\t\S|[ \t]*(?:>|[-*+]\s+|\d+[.)、]\s+))"
+    if re.search(structured, out) or "`" in out:
+        return out
     for phrase in AI_PHRASES:
         out = out.replace(phrase, "")
     out = re.sub(r"\n{3,}", "\n\n", out).strip()
