@@ -71,3 +71,17 @@ hook with a uniquely owned drop-in, then removing that drop-in. Verify authentic
 OneBot online state and unchanged NapCat start timestamp. Do not send QQ probes.
 Observe subsequent natural traffic for known-format residue or over-cleaning;
 add an invented regression before extending the recognized format vocabulary.
+
+## Final result
+
+Implementation commit: `4e0b799`. Final related suite: **250 passed** in 28.50 s;
+`git diff --check` passed. Only eight task-owned files/deltas were committed;
+unrelated prior runtime and worktree changes remain intact.
+
+Bridge-only reload succeeded. Authenticated OneBot status was connected and
+online; NapCat's start timestamp was unchanged. Live state retained transcript_v1,
+the 16,000-character direct budget, all-group memory/facts and model recall, with
+proactive speech disabled. Health was OK; inspected memory learning,
+reconciliation and projection error counters were zero. No QQ test sends were
+performed. Readiness and mocked regressions do not prove all future live outputs
+will have correct formatting or facts.
