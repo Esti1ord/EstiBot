@@ -52,7 +52,8 @@ transcript/context/prompt/envelope, page/search, memory/vision, transport/output
 proactive suite). Additional tests cover long final requirements, 90 short turns,
 late page/history matches, local locator data boundaries, credential-label clipping,
 history deletion, source attribution, public question projection, runtime send-once,
-and official-only failover. `git diff --check` and Python compilation pass.
+and official-only failover. Source whitespace checks (excluding stored diff patches)
+and Python compilation pass. Stored patches retain required blank-context prefixes.
 
 Real configured-provider checks use only invented/public questions, never replay
 private history or send QQ messages. Phase 2 math: 1335 characters, correct equation,
