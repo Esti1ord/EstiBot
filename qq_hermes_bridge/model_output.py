@@ -246,9 +246,13 @@ def assess_naturalness(output: object, context: object) -> NaturalnessAssessment
     ):
         return _assessment(context, NaturalnessReason.REPORT_FRAMING)
     list_count = len(_LIST_LINE_RE.findall(text))
-    if not context.list_allowed and list_count >= 3:
+    # Direct answers choose their own detail and layout. These short-chat
+    # heuristics must not discard explanations merely because they use steps,
+    # paragraphs or more sentences than the deterministic brief anticipated.
+    enforce_style_limits = context.route == "proactive"
+    if enforce_style_limits and not context.list_allowed and list_count >= 3:
         return _assessment(context, NaturalnessReason.EXCESSIVE_LIST)
-    if _paragraph_count(text) > context.max_paragraphs:
+    if enforce_style_limits and _paragraph_count(text) > context.max_paragraphs:
         return _assessment(context, NaturalnessReason.EXCESSIVE_PARAGRAPHS)
     if _stacked_disclaimer(text):
         return _assessment(context, NaturalnessReason.STACKED_DISCLAIMER)
@@ -264,9 +268,9 @@ def assess_naturalness(output: object, context: object) -> NaturalnessAssessment
         return _assessment(context, NaturalnessReason.STANCE_VIOLATION)
     compact_len = len(normalize_repetition_text(text))
     sentences = _sentence_count(text)
-    if context.detail == "fragment" and (compact_len > 80 or sentences > 2):
+    if enforce_style_limits and context.detail == "fragment" and (compact_len > 80 or sentences > 2):
         return _assessment(context, NaturalnessReason.DETAIL_VIOLATION)
-    if context.detail == "one_sentence":
+    if enforce_style_limits and context.detail == "one_sentence":
         sentence_limit = 3 if context.fact_mode in {"searched", "uncertain"} else 2
         char_limit = 260 if context.fact_mode == "searched" else 180
         if sentences > sentence_limit or compact_len > char_limit:

@@ -2060,12 +2060,13 @@ def normalize_reply_linebreaks(text: str) -> str:
     return text_utils.normalize_reply_linebreaks(text)
 
 
-def finalize_reply_with_limit(text: str, max_chars: int) -> str:
+def finalize_reply_with_limit(text: str, max_chars: int, *, preserve_paragraphs: bool = False) -> str:
     return text_utils.finalize_reply(
         text,
         max_chars=max_chars,
         empty_reply=pick_template("empty_reply", text or ""),
         punctuation_style_enabled=PUNCTUATION_STYLE_ENABLED,
+        preserve_paragraphs=preserve_paragraphs,
     )
 
 
@@ -2074,7 +2075,7 @@ def finalize_reply(text: str) -> str:
 
 
 def finalize_direct_reply(text: str) -> str:
-    return finalize_reply_with_limit(text, direct_max_output_chars())
+    return finalize_reply_with_limit(text, direct_max_output_chars(), preserve_paragraphs=True)
 
 
 def prepare_reply_text(text: str) -> str:

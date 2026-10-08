@@ -794,7 +794,7 @@ def test_second_soft_failure_is_sent_only_if_hard_cleanup_resolves_it(monkeypatc
     result = bridge.generate_direct_reply(prompt, 975688631)
 
     assert result["generation_failed"] is False
-    assert result["reply"] == "先重启。 再看日志。"
+    assert result["reply"] == "先重启。\n\n再看日志。"
 
 
 def test_second_assistant_meta_output_is_never_returned(monkeypatch):
@@ -1200,6 +1200,7 @@ def test_send_group_msg_rate_limited_blocked_group_does_not_block_other_group(mo
 def test_send_group_msg_exception_log_does_not_include_url_token_or_message(monkeypatch):
     bridge = load_bridge_module()
     configure_bridge(bridge)
+    monkeypatch.setattr(bridge, "ONEBOT_REVERSE_WS_ENABLED", False)
     bridge.ONEBOT_HTTP_URL = "https://secret-onebot.example.test/api"
     bridge.ONEBOT_ACCESS_TOKEN = "SECRET_ACCESS_TOKEN"
     logs = []

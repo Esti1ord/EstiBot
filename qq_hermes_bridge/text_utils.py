@@ -61,7 +61,9 @@ def normalize_reply_linebreaks(text: str) -> str:
     return re.sub(r"\s*\n+\s*", " ", out).strip()
 
 
-def prepare_reply_text(text: str, punctuation_style_enabled: bool = True) -> str:
+def prepare_reply_text(
+    text: str, punctuation_style_enabled: bool = True, *, preserve_paragraphs: bool = False,
+) -> str:
     """Clean reply text without truncating it."""
     out = review_reply_format(text).text
     # Legacy prose normalization would flatten code, quotes or nested lists.
@@ -74,7 +76,8 @@ def prepare_reply_text(text: str, punctuation_style_enabled: bool = True) -> str
     if "⏱" in out or "Timeout" in out or "denying command" in out:
         out = re.sub(r"⏱\s*Timeout\s*[—-]\s*denying command", "", out, flags=re.I).strip()
         out = re.sub(r"Timeout\s*[—-]\s*denying command", "", out, flags=re.I).strip()
-    out = normalize_reply_linebreaks(out)
+    if not preserve_paragraphs:
+        out = normalize_reply_linebreaks(out)
     out = apply_punctuation_style(out, enabled=punctuation_style_enabled)
     return out
 
@@ -85,9 +88,13 @@ def finalize_reply(
     max_chars: int,
     empty_reply: str,
     punctuation_style_enabled: bool = True,
+    preserve_paragraphs: bool = False,
 ) -> str:
     """Clean a normal reply and enforce the caller's hard character budget."""
-    out = prepare_reply_text(text, punctuation_style_enabled=punctuation_style_enabled)
+    out = prepare_reply_text(
+        text, punctuation_style_enabled=punctuation_style_enabled,
+        preserve_paragraphs=preserve_paragraphs,
+    )
     if not out:
         out = empty_reply
     return out[:max_chars]

@@ -119,7 +119,7 @@ def evaluate_file(path: str | Path) -> dict[str, Any]:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Run the offline naturalness guard replay.")
-    parser.add_argument("dataset", nargs="?", default="tests/fixtures/naturalness_guard_replay.json")
+    parser.add_argument("dataset", nargs="?", default="tests/fixtures/naturalness_guard_direct_preservation.json")
     args = parser.parse_args(argv)
     try:
         result = evaluate_file(args.dataset)

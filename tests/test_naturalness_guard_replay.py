@@ -8,7 +8,8 @@ import pytest
 from qq_hermes_bridge import naturalness_guard_eval
 
 
-FIXTURE = Path(__file__).parent / "fixtures" / "naturalness_guard_replay.json"
+FIXTURE = Path(__file__).parent / "fixtures" / "naturalness_guard_direct_preservation.json"
+LEGACY_FIXTURE = FIXTURE.with_name("naturalness_guard_replay.json")
 
 
 def payload():
@@ -22,6 +23,15 @@ def test_offline_replay_passes_all_quality_gates():
     assert result["failure_detection_rate"] == 1.0
     assert result["neutral_repair_rate"] <= 0.10
     assert result["failures"] == []
+
+
+def test_legacy_style_expectations_are_retained_and_honestly_fail_under_new_policy():
+    result = naturalness_guard_eval.evaluate_file(LEGACY_FIXTURE)
+    assert result["passed"] is False
+    changed_cases = {item["case"] for item in result["failures"] if item["case"] != "gate"}
+    assert changed_cases == {"failure_list", "failure_paragraph", "failure_detail"}
+    assert result["normal_acceptance_rate"] == 1.0
+    assert result["failure_detection_rate"] == 0.7
 
 
 def test_replay_detects_output_and_expectation_mutations():

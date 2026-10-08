@@ -31,8 +31,6 @@ def context(**overrides):
         ("信息来源：官网赛事页", model_output.NaturalnessReason.REPORT_FRAMING),
         ("参考资料\n\n官网和赛程页都这么写", model_output.NaturalnessReason.REPORT_FRAMING),
         ("作为一个 AI，我不能真正参加群聊", model_output.NaturalnessReason.ASSISTANT_META),
-        ("- 第一条\n- 第二条\n- 第三条", model_output.NaturalnessReason.EXCESSIVE_LIST),
-        ("先这样。\n\n还有一点。", model_output.NaturalnessReason.EXCESSIVE_PARAGRAPHS),
         ("暂时无法确认，仅供参考，还是以官方为准", model_output.NaturalnessReason.STACKED_DISCLAIMER),
         ("暂时无法确认，这一点还是无法确认", model_output.NaturalnessReason.STACKED_DISCLAIMER),
         ("当前不需要回复，保持沉默即可", model_output.NaturalnessReason.SILENCE_CONTRACT),
@@ -66,7 +64,7 @@ def test_detail_thresholds_are_contextual():
     long_fragment = "这件事先别急，先把报错贴出来，我再看看具体是哪一层出了问题，然后我们逐个排查。" * 3
     assert model_output.assess_naturalness(
         long_fragment,
-        context(mode="banter", detail="fragment", stance="playful"),
+        context(route="proactive", mode="banter", detail="fragment", stance="playful"),
     ).reason is model_output.NaturalnessReason.DETAIL_VIOLATION
 
     searched = context(fact_mode="searched", max_paragraphs=3)
@@ -117,6 +115,19 @@ def test_proactive_failure_is_suppress_only():
         "根据搜索结果，大家现在应该聊完了",
         context(route="proactive", mode="proactive", detail="fragment", stance="neutral"),
     )
+    assert assessment.action is model_output.NaturalnessAction.SUPPRESS
+
+
+@pytest.mark.parametrize("text,reason", [
+    ("- 第一条\n- 第二条\n- 第三条", model_output.NaturalnessReason.EXCESSIVE_LIST),
+    ("先这样。\n\n还有一点。", model_output.NaturalnessReason.EXCESSIVE_PARAGRAPHS),
+    ("先说明假设。再算第一种。接着算第二种。最后比较结果。", model_output.NaturalnessReason.DETAIL_VIOLATION),
+    ("解释所用条件与适用范围。" * 30, model_output.NaturalnessReason.DETAIL_VIOLATION),
+])
+def test_direct_layout_and_detail_are_model_owned_but_proactive_limits_remain(text, reason):
+    assert model_output.assess_naturalness(text, context()).acceptable
+    assessment = model_output.assess_naturalness(text, context(route="proactive"))
+    assert assessment.reason is reason
     assert assessment.action is model_output.NaturalnessAction.SUPPRESS
 
 

@@ -411,9 +411,15 @@ persistence/static-import scans, and full suite.
   without parsing prompt prose or changing provider message/compatibility bytes.
 - Hard CQ/search artifact/trace/URL/cap/finalization remains owned by existing
   deterministic output code. The soft guard detects fixed report/source/provider
-  narration, assistant/system/meta language, unrequested lists/paragraphs, stacked
-  disclaimers, silence-contract explanations, repetition, detail, and serious/
-  empathetic stance violations. It does not template-rewrite accepted normal text.
+  narration, assistant/system/meta language, stacked disclaimers, silence-contract
+  explanations, repetition, and serious/empathetic stance violations. Direct
+  answers own their detail and layout: list, paragraph, sentence and soft length
+  heuristics never trigger a direct retry. Those heuristics still apply to the
+  proactive route. It does not template-rewrite accepted normal text.
+- Direct finalization preserves paragraph breaks through the existing text
+  finalizer's `preserve_paragraphs=True` option. Other callers keep their current
+  normalization. Format/control cleanup and the configured hard output cap still
+  apply; this does not expand provider token budgets, thinking or tool access.
 - Contextual false-positive boundaries allow normal technical discussion of
   prompts/providers, legitimate refusal to reveal system secrets, ordinary
   “不需要回复” advice, requested lists, searched factual answers, URLs/code,

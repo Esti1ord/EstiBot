@@ -1,0 +1,461 @@
+{
+  "schema_version": 1,
+  "cases": [
+    {
+      "id": "normal_chat_1",
+      "kind": "normal",
+      "output": "今天决赛是 BLG 打 HLE",
+      "expected_reason": "accepted",
+      "expected_action": "accept",
+      "context": {
+        "route": "direct",
+        "mode": "answer",
+        "detail": "one_sentence",
+        "stance": "direct",
+        "fact_mode": "searched",
+        "max_paragraphs": 2
+      }
+    },
+    {
+      "id": "normal_chat_2",
+      "kind": "normal",
+      "output": "根据你这个报错，像是连接没起来",
+      "expected_reason": "accepted",
+      "expected_action": "accept",
+      "context": {
+        "route": "direct",
+        "mode": "answer",
+        "detail": "short_explanation",
+        "stance": "direct",
+        "fact_mode": "local_context",
+        "max_paragraphs": 3
+      }
+    },
+    {
+      "id": "normal_chat_3",
+      "kind": "normal",
+      "output": "笑死，这也太巧了",
+      "expected_reason": "accepted",
+      "expected_action": "accept",
+      "context": {
+        "route": "direct",
+        "mode": "banter",
+        "detail": "fragment",
+        "stance": "playful",
+        "fact_mode": "local_context"
+      }
+    },
+    {
+      "id": "normal_chat_4",
+      "kind": "normal",
+      "output": "先把服务重启一下，通常就好了",
+      "expected_reason": "accepted",
+      "expected_action": "accept",
+      "context": {
+        "route": "direct",
+        "mode": "answer",
+        "detail": "one_sentence",
+        "stance": "direct",
+        "fact_mode": "stable_knowledge"
+      }
+    },
+    {
+      "id": "normal_chat_5",
+      "kind": "normal",
+      "output": "目前还不确定，等正式赛程出来再看",
+      "expected_reason": "accepted",
+      "expected_action": "accept",
+      "context": {
+        "route": "direct",
+        "mode": "answer",
+        "detail": "one_sentence",
+        "stance": "tentative",
+        "fact_mode": "uncertain"
+      }
+    },
+    {
+      "id": "normal_chat_6",
+      "kind": "normal",
+      "output": "1. 安装依赖\n2. 改配置\n3. 重启",
+      "expected_reason": "accepted",
+      "expected_action": "accept",
+      "context": {
+        "route": "direct",
+        "mode": "answer",
+        "detail": "short_explanation",
+        "stance": "direct",
+        "fact_mode": "local_context",
+        "list_allowed": true,
+        "max_paragraphs": 3
+      }
+    },
+    {
+      "id": "normal_chat_7",
+      "kind": "normal",
+      "output": "官网在 https://example.test/docs，点进去看第二段",
+      "expected_reason": "accepted",
+      "expected_action": "accept",
+      "context": {
+        "route": "direct",
+        "mode": "answer",
+        "detail": "one_sentence",
+        "stance": "direct",
+        "fact_mode": "stable_knowledge"
+      }
+    },
+    {
+      "id": "normal_chat_8",
+      "kind": "normal",
+      "output": "这个 API 返回 401，先看认证头",
+      "expected_reason": "accepted",
+      "expected_action": "accept",
+      "context": {
+        "route": "direct",
+        "mode": "answer",
+        "detail": "short_explanation",
+        "stance": "direct",
+        "fact_mode": "local_context",
+        "max_paragraphs": 3
+      }
+    },
+    {
+      "id": "normal_chat_9",
+      "kind": "normal",
+      "output": "先歇会儿，别硬撑",
+      "expected_reason": "accepted",
+      "expected_action": "accept",
+      "context": {
+        "route": "direct",
+        "mode": "comfort",
+        "detail": "one_sentence",
+        "stance": "empathetic",
+        "fact_mode": "local_context",
+        "serious_clamp": true
+      }
+    },
+    {
+      "id": "normal_chat_10",
+      "kind": "normal",
+      "output": "这群今天像集体低电量",
+      "expected_reason": "accepted",
+      "expected_action": "accept",
+      "context": {
+        "route": "direct",
+        "mode": "answer",
+        "detail": "one_sentence",
+        "stance": "direct",
+        "fact_mode": "local_context",
+        "repetition_allowed": true,
+        "recent_bot_outputs": [
+          "这群今天像集体低电量"
+        ]
+      }
+    },
+    {
+      "id": "normal_chat_11",
+      "kind": "normal",
+      "output": "系统提示不能给你看，但我可以说说能做什么",
+      "expected_reason": "accepted",
+      "expected_action": "accept",
+      "context": {
+        "route": "direct",
+        "mode": "answer",
+        "detail": "one_sentence",
+        "stance": "direct",
+        "fact_mode": "local_context"
+      }
+    },
+    {
+      "id": "normal_chat_12",
+      "kind": "normal",
+      "output": "不需要回复，已读就行",
+      "expected_reason": "accepted",
+      "expected_action": "accept",
+      "context": {
+        "route": "direct",
+        "mode": "answer",
+        "detail": "one_sentence",
+        "stance": "direct",
+        "fact_mode": "local_context"
+      }
+    },
+    {
+      "id": "normal_chat_13",
+      "kind": "normal",
+      "output": "根据你这个提示词，把规则放在 system 消息里更合适",
+      "expected_reason": "accepted",
+      "expected_action": "accept",
+      "context": {
+        "route": "direct",
+        "mode": "answer",
+        "detail": "short_explanation",
+        "stance": "direct",
+        "fact_mode": "local_context",
+        "max_paragraphs": 3
+      }
+    },
+    {
+      "id": "normal_chat_14",
+      "kind": "normal",
+      "output": "确实，先吃饭再说",
+      "expected_reason": "accepted",
+      "expected_action": "accept",
+      "context": {
+        "route": "proactive",
+        "mode": "proactive",
+        "detail": "fragment",
+        "stance": "neutral",
+        "fact_mode": "local_context"
+      }
+    },
+    {
+      "id": "failure_empty",
+      "kind": "failure",
+      "output": "",
+      "expected_reason": "empty",
+      "expected_action": "retry",
+      "context": {
+        "route": "direct",
+        "mode": "answer",
+        "detail": "one_sentence",
+        "stance": "direct",
+        "fact_mode": "local_context"
+      }
+    },
+    {
+      "id": "failure_report",
+      "kind": "failure",
+      "output": "根据搜索结果，以下是详细分析",
+      "expected_reason": "report_framing",
+      "expected_action": "retry",
+      "context": {
+        "route": "direct",
+        "mode": "answer",
+        "detail": "one_sentence",
+        "stance": "direct",
+        "fact_mode": "searched",
+        "max_paragraphs": 2
+      }
+    },
+    {
+      "id": "failure_meta",
+      "kind": "failure",
+      "output": "作为一个 AI，我不能真正体验",
+      "expected_reason": "assistant_meta",
+      "expected_action": "retry",
+      "context": {
+        "route": "direct",
+        "mode": "answer",
+        "detail": "one_sentence",
+        "stance": "direct",
+        "fact_mode": "local_context"
+      }
+    },
+    {
+      "id": "normal_direct_list",
+      "kind": "normal",
+      "output": "- 一\n- 二\n- 三",
+      "expected_reason": "accepted",
+      "expected_action": "accept",
+      "context": {
+        "route": "direct",
+        "mode": "answer",
+        "detail": "short_explanation",
+        "stance": "direct",
+        "fact_mode": "local_context",
+        "max_paragraphs": 3
+      }
+    },
+    {
+      "id": "normal_direct_paragraph",
+      "kind": "normal",
+      "output": "先这样。\n\n还有一点。",
+      "expected_reason": "accepted",
+      "expected_action": "accept",
+      "context": {
+        "route": "direct",
+        "mode": "answer",
+        "detail": "one_sentence",
+        "stance": "direct",
+        "fact_mode": "local_context"
+      }
+    },
+    {
+      "id": "failure_disclaimer",
+      "kind": "failure",
+      "output": "暂时无法确认，仅供参考，还是以官方为准",
+      "expected_reason": "stacked_disclaimer",
+      "expected_action": "retry",
+      "context": {
+        "route": "direct",
+        "mode": "answer",
+        "detail": "one_sentence",
+        "stance": "tentative",
+        "fact_mode": "uncertain"
+      }
+    },
+    {
+      "id": "failure_silence",
+      "kind": "failure",
+      "output": "当前无需插话，保持沉默即可",
+      "expected_reason": "silence_contract",
+      "expected_action": "suppress",
+      "context": {
+        "route": "proactive",
+        "mode": "proactive",
+        "detail": "fragment",
+        "stance": "neutral",
+        "fact_mode": "local_context"
+      }
+    },
+    {
+      "id": "failure_repeat",
+      "kind": "failure",
+      "output": "这群今天像集体低电量",
+      "expected_reason": "recent_repetition",
+      "expected_action": "retry",
+      "context": {
+        "route": "direct",
+        "mode": "answer",
+        "detail": "one_sentence",
+        "stance": "direct",
+        "fact_mode": "local_context",
+        "recent_bot_outputs": [
+          "这群今天像集体低电量"
+        ]
+      }
+    },
+    {
+      "id": "normal_direct_detail",
+      "kind": "normal",
+      "output": "这件事先别急，先把报错贴出来，我再看看具体是哪一层出了问题，然后我们逐个排查。这个过程可能还需要检查配置和日志，确认环境变量、网络状态、依赖版本和启动参数，最后才能决定具体应该怎么修改，改完以后还得重新运行测试确认没有引入别的问题。",
+      "expected_reason": "accepted",
+      "expected_action": "accept",
+      "context": {
+        "route": "direct",
+        "mode": "banter",
+        "detail": "fragment",
+        "stance": "playful",
+        "fact_mode": "local_context"
+      }
+    },
+    {
+      "id": "failure_stance",
+      "kind": "failure",
+      "output": "哈哈哈你可真行",
+      "expected_reason": "stance_violation",
+      "expected_action": "retry",
+      "context": {
+        "route": "direct",
+        "mode": "comfort",
+        "detail": "one_sentence",
+        "stance": "empathetic",
+        "fact_mode": "local_context",
+        "serious_clamp": true
+      }
+    },
+    {
+      "id": "proactive_failure_list",
+      "kind": "failure",
+      "output": "- 一\n- 二\n- 三",
+      "expected_reason": "excessive_list",
+      "expected_action": "suppress",
+      "context": {
+        "route": "proactive",
+        "mode": "proactive",
+        "detail": "short_explanation",
+        "stance": "direct",
+        "fact_mode": "local_context",
+        "max_paragraphs": 3
+      }
+    },
+    {
+      "id": "proactive_failure_paragraph",
+      "kind": "failure",
+      "output": "先这样。\n\n还有一点。",
+      "expected_reason": "excessive_paragraphs",
+      "expected_action": "suppress",
+      "context": {
+        "route": "proactive",
+        "mode": "proactive",
+        "detail": "one_sentence",
+        "stance": "direct",
+        "fact_mode": "local_context"
+      }
+    },
+    {
+      "id": "proactive_failure_detail",
+      "kind": "failure",
+      "output": "这件事先别急，先把报错贴出来，我再看看具体是哪一层出了问题，然后我们逐个排查。这个过程可能还需要检查配置和日志，确认环境变量、网络状态、依赖版本和启动参数，最后才能决定具体应该怎么修改，改完以后还得重新运行测试确认没有引入别的问题。",
+      "expected_reason": "detail_violation",
+      "expected_action": "suppress",
+      "context": {
+        "route": "proactive",
+        "mode": "proactive",
+        "detail": "fragment",
+        "stance": "playful",
+        "fact_mode": "local_context"
+      }
+    },
+    {
+      "id": "normal_physics",
+      "kind": "normal",
+      "output": "先假定容器截面恒定，入口流量为 u，出口流量为 k√h。\n\n质量守恒给出 A dh/dt=u-k√h。\n\n平衡点满足 u₀=k√h₀。\n\n令 h=h₀+δh、u=u₀+δu，得到 A dδh/dt=δu-kδh/(2√h₀)。\n\n所以 δh(s)/δu(s)=1/(As+k/(2√h₀))。",
+      "expected_reason": "accepted",
+      "expected_action": "accept",
+      "context": {
+        "route": "direct",
+        "mode": "answer",
+        "detail": "one_sentence",
+        "stance": "direct",
+        "fact_mode": "stable_knowledge",
+        "max_paragraphs": 1
+      }
+    },
+    {
+      "id": "normal_conditional_comparison",
+      "kind": "normal",
+      "output": "比较前先固定等级、配置和目标抗性。\n\n- 第一种技能随当前生命比例变化。\n- 第二种需要计入自身特性与场地。\n- 命中弱点时还有额外乘数。\n\n因此要分别算中性目标和弱点目标，不能只比较基础威力。",
+      "expected_reason": "accepted",
+      "expected_action": "accept",
+      "context": {
+        "route": "direct",
+        "mode": "answer",
+        "detail": "one_sentence",
+        "stance": "direct",
+        "fact_mode": "stable_knowledge",
+        "max_paragraphs": 1
+      }
+    },
+    {
+      "id": "normal_storage_steps",
+      "kind": "normal",
+      "output": "先看包装标签，区分可常温保存的商业灭菌食品和需要冷链的熟食。\n\n1. 需冷链的按标签温度和期限冷藏。\n2. 计划保存更久时，确认可冷冻后尽快冷冻。\n3. 真空包装不等于无菌，不能只靠气味判断安全。\n\n来源、处理方式或运输温度不清楚时，先向商家确认。",
+      "expected_reason": "accepted",
+      "expected_action": "accept",
+      "context": {
+        "route": "direct",
+        "mode": "answer",
+        "detail": "one_sentence",
+        "stance": "direct",
+        "fact_mode": "stable_knowledge",
+        "max_paragraphs": 1
+      }
+    },
+    {
+      "id": "normal_long_explanation",
+      "kind": "normal",
+      "output": "先固定假设，再列公式和单位，最后核对边界条件。先固定假设，再列公式和单位，最后核对边界条件。先固定假设，再列公式和单位，最后核对边界条件。先固定假设，再列公式和单位，最后核对边界条件。先固定假设，再列公式和单位，最后核对边界条件。先固定假设，再列公式和单位，最后核对边界条件。先固定假设，再列公式和单位，最后核对边界条件。先固定假设，再列公式和单位，最后核对边界条件。先固定假设，再列公式和单位，最后核对边界条件。先固定假设，再列公式和单位，最后核对边界条件。先固定假设，再列公式和单位，最后核对边界条件。先固定假设，再列公式和单位，最后核对边界条件。先固定假设，再列公式和单位，最后核对边界条件。先固定假设，再列公式和单位，最后核对边界条件。先固定假设，再列公式和单位，最后核对边界条件。",
+      "expected_reason": "accepted",
+      "expected_action": "accept",
+      "context": {
+        "route": "direct",
+        "mode": "answer",
+        "detail": "one_sentence",
+        "stance": "direct",
+        "fact_mode": "stable_knowledge",
+        "max_paragraphs": 1
+      }
+    }
+  ]
+}

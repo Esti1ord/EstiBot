@@ -171,10 +171,19 @@ os.environ["CHAT_ARCHIVE_ENABLED"] = "false"
 
 ## Offline naturalness-guard replay
 
-- `tests/fixtures/naturalness_guard_replay.json` covers normal chat/technical/
-  searched/uncertain/list/code/URL/refusal cases and fixed failure families. Normal
-  acceptance and failure detection must both be `1.0`; normal-sample repair rate
-  must be `0`.
+- `tests/fixtures/naturalness_guard_direct_preservation.json` is the current
+  synthetic guard replay. It covers normal chat/technical/searched/uncertain/
+  list/code/URL/refusal cases, expanded direct explanations and retained proactive
+  style limits. Normal acceptance and failure detection must both be `1.0`;
+  normal-sample repair rate must be `0`.
+- Keep `naturalness_guard_replay.json` unchanged as the historical baseline. Its
+  three direct-style failure expectations intentionally fail under the new
+  direct-answer policy; do not report its old gate as passed or remove that
+  evidence. Compare the same layout samples on direct and proactive routes.
+- Runtime regression tests must preserve the first synthetic answer through
+  generation, finalization and mocked send/history, without a style retry. They
+  must also retain control/meta rejection, hard output caps, artifact cleanup,
+  the two-provider-attempt budget and proactive suppression.
 - The evaluator validates fixed expected action/reason and rejects schema/action/
   output mutations. Do not weight traffic to hide false positives or compute a
   strawman repair rate.
