@@ -6,6 +6,7 @@ import math
 import os
 from dataclasses import dataclass
 from typing import Any, Iterable
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -69,6 +70,7 @@ def build_openai_compatible_chat_request(
     prompt: str = "",
     messages: Iterable[PromptMessage] | None = None,
     max_reply_chars: int = 0,
+    max_output_tokens: int = 0,
 ) -> dict[str, Any]:
     rendered_messages = safe_chat_messages(messages)
     if not rendered_messages:
@@ -76,7 +78,7 @@ def build_openai_compatible_chat_request(
     return {
         "model": str(model or "").strip(),
         "messages": rendered_messages,
-        "max_tokens": max_tokens_for_text_response(max_reply_chars),
+        "max_tokens": min(16384, max(64, max_output_tokens)) if max_output_tokens else max_tokens_for_text_response(max_reply_chars),
     }
 
 
@@ -87,6 +89,8 @@ class OpenAICompatibleTextConfig:
     api_key_env: str
     timeout: float
     max_reply_chars: int = 0
+    max_output_tokens: int = 0
+    reasoning_effort: str = "off"
 
 
 class OpenAICompatibleTextClient:
@@ -125,7 +129,15 @@ class OpenAICompatibleTextClient:
             prompt=prompt,
             messages=messages,
             max_reply_chars=config.max_reply_chars,
+            max_output_tokens=config.max_output_tokens,
         )
+        # Thinking and answer share the output budget; enable only with room for both.
+        if (urlsplit(config.base_url).hostname == "api.deepseek.com"
+                and config.model in {"deepseek-flash", "deepseek-v4-pro"}):
+            enabled = config.reasoning_effort == "low" and body["max_tokens"] >= 4096
+            body["thinking"] = {"type": "enabled" if enabled else "disabled"}
+            if enabled:
+                body["reasoning_effort"] = "low"
         headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
         try:
             total_timeout = float(config.timeout)
@@ -174,6 +186,8 @@ def run_openai_compatible_chat_completion(
     max_reply_chars: int = 0,
     transport: httpx.BaseTransport | None = None,
     client: httpx.Client | None = None,
+    max_output_tokens: int = 0,
+    reasoning_effort: str = "off",
 ) -> dict[str, Any]:
     """Compatibility-shaped functional entry point around the neutral client."""
     return OpenAICompatibleTextClient(transport=transport, client=client).generate(
@@ -185,5 +199,7 @@ def run_openai_compatible_chat_completion(
             api_key_env=api_key_env,
             timeout=timeout,
             max_reply_chars=max_reply_chars,
+            max_output_tokens=max_output_tokens,
+            reasoning_effort=reasoning_effort,
         ),
     )

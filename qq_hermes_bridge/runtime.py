@@ -166,6 +166,8 @@ MAX_PENDING_DIRECT_REPLIES = int(os.getenv("MAX_PENDING_DIRECT_REPLIES", str(max
 DIRECT_COALESCE_WINDOW_MS = max(0, int(os.getenv("DIRECT_COALESCE_WINDOW_MS", "0")))
 MAX_REPLY_CHARS = int(os.getenv("MAX_REPLY_CHARS", "450"))
 DIRECT_MAX_OUTPUT_CHARS = MODEL_ROUTING_CONFIG.direct_max_output_chars
+DIRECT_MAX_OUTPUT_TOKENS = MODEL_ROUTING_CONFIG.direct_max_output_tokens
+DIRECT_REASONING_EFFORT = MODEL_ROUTING_CONFIG.direct_reasoning_effort
 PUNCTUATION_STYLE_ENABLED = os.getenv("PUNCTUATION_STYLE_ENABLED", "false").lower() in {"1", "true", "yes"}
 SKIP_UNCLEAR_MENTIONS = os.getenv("SKIP_UNCLEAR_MENTIONS", "true").lower() not in {"0", "false", "no"}
 CONTEXT_PERSIST_ENABLED = os.getenv("CONTEXT_PERSIST_ENABLED", "false").lower() in {"1", "true", "yes"}
@@ -8499,6 +8501,11 @@ def run_text_http_result(
         if type(remaining_attempts) is not int or remaining_attempts <= 0:
             return {"ok": False, "text": "", "reason": "attempt_budget_exhausted"}
         _direct_provider_attempts_remaining.set(remaining_attempts - 1)
+    is_direct = purpose.startswith("direct_reply")
+    if is_direct and timeout_s is None:
+        timeout_s = direct_model_timeout_seconds()
+    if is_direct and max_reply_chars is None:
+        max_reply_chars = direct_max_output_chars()
     effective_timeout_s = MODEL_TIMEOUT_SECONDS if timeout_s is None else max(1, int(timeout_s or MODEL_TIMEOUT_SECONDS))
     effective_max_reply_chars = MAX_REPLY_CHARS if max_reply_chars is None else max(1, int(max_reply_chars or MAX_REPLY_CHARS))
     start = time.monotonic()
@@ -8522,6 +8529,8 @@ def run_text_http_result(
         api_key_env=config.get("api_key_env", ""),
         timeout=effective_timeout_s,
         max_reply_chars=effective_max_reply_chars,
+        max_output_tokens=DIRECT_MAX_OUTPUT_TOKENS if is_direct else 0,
+        reasoning_effort=DIRECT_REASONING_EFFORT if is_direct else "off",
     )
     duration = runtime_stats.duration_ms(start)
     ok = bool(result.get("ok") and str(result.get("text") or "").strip())

@@ -29,6 +29,8 @@ class ModelRoutingConfig:
     direct_api_key_env: str
     direct_timeout_seconds: int
     direct_max_output_chars: int
+    direct_max_output_tokens: int
+    direct_reasoning_effort: str
     primary_image_provider: str
     primary_image_model: str
     primary_image_base_url: str
@@ -105,8 +107,10 @@ def load_model_routing_config() -> ModelRoutingConfig:
             0, int(os.getenv("DIRECT_MODEL_TIMEOUT_SECONDS", "30"))
         ),
         direct_max_output_chars=max(
-            0, int(os.getenv("DIRECT_MAX_OUTPUT_CHARS", "0"))
+            0, min(12000, int(os.getenv("DIRECT_MAX_OUTPUT_CHARS", "3000")))
         ),
+        direct_max_output_tokens=max(1024, min(16384, int(os.getenv("DIRECT_MAX_OUTPUT_TOKENS", "8192")))),
+        direct_reasoning_effort="low" if os.getenv("DIRECT_REASONING_EFFORT", "low").strip().lower() == "low" else "off",
         primary_image_provider=config_utils.env_first(
             *config_utils.PRIMARY_OCR_PROVIDER_ENV_NAMES,
             default=config_utils.DEFAULT_PRIMARY_OCR_PROVIDER,
