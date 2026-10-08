@@ -1647,6 +1647,37 @@ class EpisodicMemoryRepository:
         finally:
             connection.close()
 
+    def history_sources(self, *, since: float = 0, until: float = 4102444800, limit: int = 10000) -> tuple[EpisodeProjectionTurnSource, ...]:
+        """Eligible original turns, never resurrect disabled/deleted memory.
+
+        Item deletion suppresses raw fallback for its episode because an item
+        can paraphrase multiple turns. Existing summary retrieval stays granular.
+        """
+        if not self._path.is_file():
+            return ()
+        connection = self._open_read_only()
+        try:
+            rows = connection.execute(
+                "SELECT t.* FROM episode_turns t JOIN episodes e "
+                "ON e.episode_key=t.episode_key "
+                "WHERE t.status='active' AND t.candidate_version='episode-turn-v2' "
+                "AND t.observed_at>=? AND t.observed_at<=? AND e.lifecycle IN ('open','dormant','closed') "
+                "AND NOT EXISTS (SELECT 1 FROM episode_items i WHERE "
+                "i.episode_key=e.episode_key AND i.lifecycle IN ('deleted','disabled')) "
+                "ORDER BY t.observed_at DESC LIMIT ?",
+                (since, until, max(1, min(50000, limit))),
+            ).fetchall()
+            return tuple(EpisodeProjectionTurnSource(
+                turn_key=row['turn_key'], speaker_key=row['speaker_key'],
+                observed_at=float(row['observed_at']), ordinal=int(row['ordinal']),
+                direction=EpisodeDirection(row['direction']),
+                relation=EpisodeRelation(row['relation']),
+                reply_target_turn_key=row['reply_target_turn_key'],
+                content_digest=row['content_digest'], candidate_version=row['candidate_version'],
+            ) for row in rows)
+        finally:
+            connection.close()
+
     def list_private(self, *, limit: int = 100) -> list[dict[str, object]]:
         bounded = max(1, min(500, limit if type(limit) is int else 100))
         connection = self._open_read_only()

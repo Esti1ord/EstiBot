@@ -12,6 +12,8 @@ ENV_KEYS = (
     "EPISODIC_MEMORY_RETRIEVAL_SHADOW_ENABLED",
     "EPISODIC_MEMORY_PROMPT_ENABLED",
     "EPISODIC_MEMORY_ALLOWED_GROUP_IDS",
+    "EPISODIC_MEMORY_ALL_GROUPS",
+    "EPISODIC_MEMORY_MODEL_RECALL_ENABLED",
     "EPISODIC_MEMORY_MAX_CANDIDATE_CHARS",
     "EPISODIC_MEMORY_MAX_PENDING_GLOBAL",
     "EPISODIC_MEMORY_MAX_PENDING_PER_GROUP",
@@ -99,6 +101,14 @@ class EpisodicMemoryRuntimeSettings:
     projection_max_source_turns: int
     projection_max_source_chars: int
 
+    all_groups: bool = False
+    model_recall_enabled: bool = False
+
+    def permits(self, group_id: object) -> bool:
+        return type(group_id) is int and group_id > 0 and (
+            self.all_groups or group_id in self.allowed_group_ids
+        )
+
     def learning_active(self, group_id: object) -> bool:
         return (
             type(group_id) is int
@@ -115,6 +125,8 @@ class EpisodicMemoryRuntimeSettings:
 
     def safe_summary(self) -> dict[str, object]:
         return {
+            "all_groups": self.all_groups,
+            "model_recall_enabled": self.model_recall_enabled,
             "learning_enabled": self.learning_enabled,
             "projection_enabled": self.projection_enabled,
             "outcome_projector_enabled": self.outcome_projector_enabled,
@@ -162,7 +174,9 @@ def load_episodic_memory_settings(
         prompt_enabled=_bool(
             values.get("EPISODIC_MEMORY_PROMPT_ENABLED", "false")
         ),
-        allowed_group_ids=configured & runtime_allowed,
+        all_groups=_bool(values.get("EPISODIC_MEMORY_ALL_GROUPS", "false")),
+        model_recall_enabled=_bool(values.get("EPISODIC_MEMORY_MODEL_RECALL_ENABLED", "false")),
+        allowed_group_ids=(runtime_allowed if _bool(values.get("EPISODIC_MEMORY_ALL_GROUPS", "false")) else configured & runtime_allowed),
         max_candidate_chars=_int(
             values.get("EPISODIC_MEMORY_MAX_CANDIDATE_CHARS", "1200"),
             1200,

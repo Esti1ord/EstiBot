@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import math
 import os
 from typing import Any, Protocol
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -70,6 +71,15 @@ class OpenAICompatibleVisionProvider:
     max_output_tokens: int = 0
 
     def recognize_image(self, image: MediaFetchResult, *, prompt: str = DEFAULT_IMAGE_PROMPT) -> MediaRecognition:
+        return self.recognize_images([image], prompt=prompt)
+
+    def recognize_images(self, images: list[MediaFetchResult], *, prompt: str = DEFAULT_IMAGE_PROMPT) -> MediaRecognition:
+        if not images:
+            return MediaRecognition(index=0, type="image", status="error", provider=self.name, error="empty_image")
+        image = images[0]
+        for candidate in images[1:]:
+            if candidate.status != "ok" or not candidate.content:
+                return MediaRecognition(index=image.ref.index, type=image.ref.type, status="error", provider=self.name, error="empty_image")
         if image.status != "ok":
             return MediaRecognition(index=image.ref.index, type=image.ref.type, status="error", provider=self.name, error=image.error or image.status)
         if not image.content:
@@ -94,6 +104,14 @@ class OpenAICompatibleVisionProvider:
             max_result_chars=self.max_result_chars,
             max_output_tokens=self.max_output_tokens,
         )
+        for extra in images[1:]:
+            part = build_openai_compatible_vision_request(
+                model=self.model, prompt=prompt, image=extra,
+                max_result_chars=self.max_result_chars, max_output_tokens=self.max_output_tokens,
+            )
+            body["messages"][0]["content"].append(part["messages"][0]["content"][1])
+        if urlsplit(self.base_url).hostname == "api.deepseek.com" and self.model == "deepseek-flash":
+            body["thinking"] = {"type": "disabled"}
         headers = {
             "Authorization": f"Bearer {api_key}",
             "Content-Type": "application/json",

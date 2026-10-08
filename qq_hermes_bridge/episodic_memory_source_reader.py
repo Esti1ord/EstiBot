@@ -368,6 +368,7 @@ class EpisodicMemorySourceReader:
                     found[turn_key] = {
                         "text": value["text"],
                         "observed_at": observed_at,
+                        "display_name": str(value.get("name") or "")[:80],
                     }
             return "ok", scanned
         except OSError:
