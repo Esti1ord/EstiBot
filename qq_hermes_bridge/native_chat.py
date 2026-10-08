@@ -1,0 +1,97 @@
+"""Bounded native tool transport; content never belongs in diagnostics."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import math
+import os
+from urllib.parse import urlsplit
+
+import httpx
+
+from . import model_client, openai_compat
+
+
+@dataclass(frozen=True, repr=False)
+class Turn:
+    ok: bool
+    message: dict = field(default_factory=dict)
+    reason: str = ""
+    output_tokens: int = 0
+    truncated: bool = False
+
+
+def parse_turn(payload: object) -> Turn:
+    if type(payload) is not dict:
+        return Turn(False, reason="invalid_response")
+    choices = payload.get("choices")
+    if type(choices) is not list or not choices or type(choices[0]) is not dict:
+        return Turn(False, reason="invalid_response")
+    first = choices[0]
+    raw = first.get("message")
+    if type(raw) is not dict:
+        return Turn(False, reason="invalid_response")
+    content = raw.get("content") or ""
+    if type(content) is not str or len(content) > 100000:
+        return Turn(False, reason="invalid_response")
+    message = {"role": "assistant", "content": model_client.safe_prompt_text(content)}
+    calls = raw.get("tool_calls") or []
+    if type(calls) is not list or len(calls) > 8:
+        return Turn(False, reason="invalid_tool_calls")
+    copied = []
+    seen = set()
+    for call in calls:
+        if type(call) is not dict or call.get("type") != "function":
+            return Turn(False, reason="invalid_tool_calls")
+        ident, fn = call.get("id"), call.get("function")
+        if type(ident) is not str or not ident or len(ident) > 128 or ident in seen or type(fn) is not dict:
+            return Turn(False, reason="invalid_tool_calls")
+        name, arguments = fn.get("name"), fn.get("arguments")
+        if type(name) is not str or len(name) > 80 or type(arguments) is not str or len(arguments) > 6000:
+            return Turn(False, reason="invalid_tool_calls")
+        seen.add(ident)
+        copied.append({"id": ident, "type": "function", "function": {"name": name, "arguments": arguments}})
+    if copied:
+        message["tool_calls"] = copied
+    # Official DeepSeek requires carrying this with thinking-mode tool calls.
+    # It stays solely in the transient model session and never becomes a reply.
+    reasoning = raw.get("reasoning_content")
+    if type(reasoning) is str:
+        message["reasoning_content"] = reasoning[:100000]
+    usage = payload.get("usage")
+    count = usage.get("completion_tokens", 0) if type(usage) is dict else 0
+    count = max(0, count) if type(count) is int else 0
+    return Turn(bool(content.strip() or copied), message,
+                "" if content.strip() or copied else "empty_answer", count,
+                first.get("finish_reason") == "length")
+
+
+async def complete(messages: list[dict], tools: list[dict], *,
+                   config: model_client.OpenAICompatibleTextConfig,
+                   allow_tools: bool = True, transport=None) -> Turn:
+    """Called only with bridge-constructed conversation snapshots."""
+    url = openai_compat.normalize_chat_completions_url(config.base_url)
+    key = os.getenv(config.api_key_env, "").strip()
+    if not url or not config.model or not key:
+        return Turn(False, reason="http_config_missing")
+    if not math.isfinite(config.timeout) or config.timeout <= 0:
+        return Turn(False, reason="timeout")
+    body = {"model": config.model, "messages": messages,
+            "max_tokens": max(64, min(16384, config.max_output_tokens or 8192))}
+    if tools:
+        body.update(tools=tools, tool_choice="auto" if allow_tools else "none")
+    if urlsplit(config.base_url).hostname == "api.deepseek.com" and config.model in {"deepseek-flash", "deepseek-v4-pro"}:
+        enabled = config.reasoning_effort == "low" and body["max_tokens"] >= 4096
+        body["thinking"] = {"type": "enabled" if enabled else "disabled"}
+        if enabled:
+            body["reasoning_effort"] = "low"
+    try:
+        response = await openai_compat.post_json_with_total_deadline(
+            url, headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+            body=body, timeout=config.timeout, transport=transport)
+        if not 200 <= response.status_code < 300:
+            return Turn(False, reason="http_status")
+        return parse_turn(response.json())
+    except (TimeoutError, httpx.TimeoutException):
+        return Turn(False, reason="timeout")
+    except Exception:
+        return Turn(False, reason="transport_error")

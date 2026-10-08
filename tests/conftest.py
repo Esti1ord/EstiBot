@@ -2,6 +2,8 @@
 
 import os
 
+os.environ["DIRECT_ANSWER_AGENT_ENABLED"] = "false"
+
 # All-group discovery writes defaults; focused tests use temporary directories.
 os.environ["GROUP_ALLOW_ALL"] = "false"
 os.environ["WEB_SEARCH_MODEL_PLANNER_ENABLED"] = "false"
