@@ -7,6 +7,8 @@ source and priority stay testable.
 """
 from __future__ import annotations
 
+from .text_utils import clip_context_text
+
 import re
 from dataclasses import dataclass, field, replace
 from typing import Literal
@@ -115,36 +117,36 @@ EXTERNAL_METRIC_EVIDENCE_GATE_RULES = (
 DIRECT_SECTION_BUDGETS = {
     "runtime_date": 200,
     "summary_context": 600,
-    "recent_context": 6000,
-    "quoted_context": 4000,
+    "recent_context": 32000,
+    "quoted_context": 12000,
     "current_message": None,
-    "external_search": 2200,
+    "external_search": 12000,
     "response_strategy": 850,
-    "media_context": 900,
+    "media_context": 8000,
     "sender_profile": 600,
     "mentioned_profiles": 600,
     "related_profiles": 400,
     "self_learning": 500,
     "background_facts": 1000,
-    "episodic_memory": 1000,
+    "episodic_memory": 9000,
     "style_examples": 700,
     "persona": 1000,
 }
 
 DIRECT_FAST_SECTION_BUDGETS = {
     "runtime_date": 160,
-    "recent_context": 6000,
-    "quoted_context": 4000,
+    "recent_context": 32000,
+    "quoted_context": 12000,
     "current_message": None,
-    "external_search": 1400,
+    "external_search": 12000,
     "response_strategy": 760,
-    "media_context": 650,
+    "media_context": 8000,
     "sender_profile": 350,
     "mentioned_profiles": 350,
     "related_profiles": 240,
     "self_learning": 350,
     "background_facts": 600,
-    "episodic_memory": 1000,
+    "episodic_memory": 9000,
     "persona": 700,
 }
 
@@ -1412,7 +1414,7 @@ def build_direct_prompt_request(
     dialogue_focus_context: dialogue_focus.TurnFocus | None = None,
     response_discipline_context: response_discipline.ResponseDiscipline | None = None,
 ) -> PromptRequest:
-    clipped = str(user_text or "")[:max_prompt_chars]
+    clipped = clip_context_text(str(user_text or ""), max_prompt_chars)
     profile = resolve_direct_prompt_profile(direct_prompt_profile, user_text=clipped)
     strategy = normalize_reply_strategy(reply_strategy)
     active_brief = reply_brief if strategy == "reply_brief" else None

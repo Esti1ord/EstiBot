@@ -102,7 +102,7 @@ async def search_autonomous(
             break
         sources = [{
             "id": i + 1, "title": item.title, "url": item.url,
-            "text": item.page_verification.excerpt[:1600] or item.snippet[:600],
+            "text": item.page_verification.excerpt or item.snippet,
         } for i, item in enumerate(evidence)]
         prompt = INSTRUCTION + "\n" + json.dumps({
             "date": turn.current_time.astimezone(ZoneInfo(policy.normalize_timezone_name(turn.timezone_name))).date().isoformat(),

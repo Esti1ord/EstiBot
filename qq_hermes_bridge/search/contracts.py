@@ -312,7 +312,7 @@ class PageVerification:
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "status", _choice(self.status, _VERIFICATION, "not_attempted"))
-        object.__setattr__(self, "excerpt", _text(self.excerpt, 2400))
+        object.__setattr__(self, "excerpt", _text(self.excerpt, 12000))
         object.__setattr__(self, "published_at", _text(self.published_at, 80))
         object.__setattr__(self, "error_type", _text(self.error_type, 64))
         if not isinstance(self.verified_at, datetime):
@@ -433,7 +433,7 @@ class SearchTurn:
         # Policy scans the bounded raw turn before applying the separate
         # 200-character outbound-query cap. Clipping here would let a long
         # private prefix hide a later public search signal.
-        object.__setattr__(self, "user_text", _text(self.user_text, 10_000))
+        object.__setattr__(self, "user_text", _text(self.user_text, 16_000))
         object.__setattr__(self, "route", "proactive" if self.route == "proactive" else "direct")
         object.__setattr__(self, "timezone_name", _text(self.timezone_name, 64) or "Asia/Shanghai")
 

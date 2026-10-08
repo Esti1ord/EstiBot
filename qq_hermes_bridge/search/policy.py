@@ -16,7 +16,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from .contracts import SearchIntent
 
 
-RAW_TURN_SCAN_CHARS = 10_000
+RAW_TURN_SCAN_CHARS = 16_000
 OUTBOUND_SUBJECT_CHARS = 200
 MEMORY_SUBJECT_CHARS = 160
 DEFAULT_TIMEZONE_NAME = "Asia/Shanghai"
@@ -464,6 +464,21 @@ def is_elliptical_search_followup(value: object) -> bool:
     return bool(query and len(query) <= 24 and _ELLIPTICAL_FOLLOWUP_RE.fullmatch(query))
 
 
+_MODEL_OWNED_RECHECK_RE = re.compile(
+    r"(?i)^(?:(?:你|esti)[^a-z0-9]{0,10})?"
+    r"(?:再查查|再搜搜|重新查|重新搜|好好看看|能查到|能搜到|核实一下)"
+    r"(?:有没有上|了吗|一下|呢|吗|吧)?[?？]?$"
+)
+
+
+def is_model_owned_search_followup(value: object) -> bool:
+    """Resolve an omitted public subject; this never chooses whether to search."""
+    query = sanitize_search_query(value, max_chars=80)
+    return bool(query and len(query) <= 60 and (
+        is_elliptical_search_followup(query) or _MODEL_OWNED_RECHECK_RE.fullmatch(query)
+    ))
+
+
 class SearchSubjectMemory:
     """Short-lived sanitized subject memory isolated by scalar group/user keys."""
 
@@ -499,10 +514,11 @@ class SearchSubjectMemory:
         for key in expired:
             self._items.pop(key, None)
 
-    def resolve(self, group_key: object, user_key: object, text: object) -> tuple[str, bool]:
+    def resolve(self, group_key: object, user_key: object, text: object, *, model_owned: bool = False) -> tuple[str, bool]:
         current = sanitize_search_query(text)
         key = self._key(group_key, user_key)
-        if key is None or not current or not is_elliptical_search_followup(current):
+        is_followup = is_model_owned_search_followup if model_owned else is_elliptical_search_followup
+        if key is None or not current or not is_followup(current):
             return current, False
         now = float(self._now_fn())
         with self._lock:
@@ -528,23 +544,24 @@ class SearchSubjectMemory:
         resolved = sanitize_search_query(f"{subject} {suffix}")
         return (resolved, True) if resolved else (current, False)
 
-    def remember(self, group_key: object, user_key: object, text: object) -> bool:
+    def remember(self, group_key: object, user_key: object, text: object, *, model_owned: bool = False) -> bool:
         key = self._key(group_key, user_key)
         if key is None:
             return False
-        intent = classify_search_intent(
-            text,
-            # Remembering depends only on action/subject. Preserve the existing
-            # contract that the injected calendar is consulted on resolve,
-            # never on an ordinary remembered turn.
-            operational_date=None,
-            timezone_name=self._timezone_name,
+        intent = None if model_owned else classify_search_intent(
+            text, operational_date=None, timezone_name=self._timezone_name,
         )
-        subject = sanitize_search_query(intent.subject, max_chars=MEMORY_SUBJECT_CHARS)
+        subject = sanitize_search_query(
+            text if model_owned else intent.subject, max_chars=MEMORY_SUBJECT_CHARS,
+        )
         now = float(self._now_fn())
         with self._lock:
             self._prune_locked(now)
-            if intent.action != "search" or not subject or is_elliptical_search_followup(subject):
+            if model_owned and is_model_owned_search_followup(subject):
+                return False
+            if not subject or (intent is not None and intent.action != "search") or (
+                not model_owned and is_elliptical_search_followup(subject)
+            ):
                 self._items.pop(key, None)
                 return False
             if key not in self._items and len(self._items) >= self._max_entries:

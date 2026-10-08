@@ -13,6 +13,7 @@ import socket
 from dataclasses import dataclass
 from urllib.parse import parse_qsl, quote, unquote, urlencode, urlsplit, urlunsplit
 
+from .text_utils import clip_answer_text
 from .search import policy as search_policy
 from .search.contracts import Evidence, EvidenceAssessment
 
@@ -306,6 +307,7 @@ def render_natural_search_reply(
     evidence: object,
     route: str,
     max_chars: int,
+    model_owned: bool = False,
 ) -> NaturalSearchReply:
     """Remove retrieval artifacts and optionally attach one verified trace URL."""
     privacy_stripped = _contains_private_artifact(reply)
@@ -329,11 +331,13 @@ def render_natural_search_reply(
         route == "direct"
         and not artifact_only
         and trace_mode != "none"
-        and assessment_status == "sufficient"
+        and (assessment_status == "sufficient" or (model_owned and explicit))
     ):
-        _, trace_url = select_trace_evidence(evidence)
+        trace_evidence = tuple(e for e in evidence if isinstance(e, Evidence) and e.page_verification.status == "verified") if model_owned else evidence
+        _, trace_url = select_trace_evidence(trace_evidence)
 
     cap = max(1, int(max_chars or 1))
+    truncate = clip_answer_text if model_owned and route == "direct" else _truncate_natural_text
     if trace_url and trace_mode == "requested":
         suffix = f"\n原文在这里：{trace_url}"
     elif trace_url:
@@ -342,10 +346,10 @@ def render_natural_search_reply(
         suffix = ""
     if suffix and len(suffix) < cap:
         body_cap = max(1, cap - len(suffix))
-        body = _truncate_natural_text(clean, body_cap).rstrip(" ，,;；:：-—")
+        body = truncate(clean, body_cap).rstrip(" ，,;；:：-—")
         clean = f"{body}{suffix}"
     else:
-        clean = _truncate_natural_text(clean, cap)
+        clean = truncate(clean, cap)
         trace_url = ""
     return NaturalSearchReply(
         text=clean,

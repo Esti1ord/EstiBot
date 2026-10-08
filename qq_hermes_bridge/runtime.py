@@ -136,7 +136,7 @@ DIRECT_CHAT_MODEL_API_KEY_ENV = MODEL_ROUTING_CONFIG.direct_api_key_env
 PRIMARY_MODEL_BY_GROUP = MODEL_ROUTING_CONFIG.model_by_group
 PRIMARY_MODEL_PROVIDER_BY_GROUP = MODEL_ROUTING_CONFIG.provider_by_group
 REPLY_PREFIX = os.getenv("REPLY_PREFIX", "").strip()
-MAX_PROMPT_CHARS = int(os.getenv("MAX_PROMPT_CHARS", "3500"))
+MAX_PROMPT_CHARS = max(1000, min(16000, int(os.getenv("MAX_PROMPT_CHARS", "12000"))))
 DIRECT_PROMPT_PROFILE = prompt_service.normalize_direct_prompt_profile(os.getenv("DIRECT_PROMPT_PROFILE", "fast"))
 PROMPT_RENDERER = prompt_service.normalize_prompt_renderer(os.getenv("PROMPT_RENDERER", "social_v2"))
 REPLY_STRATEGY = prompt_service.normalize_reply_strategy(os.getenv("REPLY_STRATEGY", "reply_brief"))
@@ -147,16 +147,16 @@ PROMPT_ROLLOUT_SETTINGS = prompt_rollout_runtime.load_rollout_settings({
 }, allowed_group_ids=ALLOWED_GROUP_IDS)
 ROLLOUT_OBSERVER = prompt_rollout_runtime.RolloutObserver()
 NATURALNESS_GUARD_ENABLED = config_utils.parse_bool(os.getenv("NATURALNESS_GUARD_ENABLED", "true"))
-DIRECT_PROMPT_TOTAL_BUDGET_CHARS = max(0, int(os.getenv("DIRECT_PROMPT_TOTAL_BUDGET_CHARS", "16000")))
+DIRECT_PROMPT_TOTAL_BUDGET_CHARS = max(2000, min(100000, int(os.getenv("DIRECT_PROMPT_TOTAL_BUDGET_CHARS", "48000"))))
 MODEL_TIMEOUT_SECONDS = int(os.getenv("MODEL_TIMEOUT_SECONDS", "180"))
 DIRECT_MODEL_TIMEOUT_SECONDS = MODEL_ROUTING_CONFIG.direct_timeout_seconds
 MIN_SECONDS_BETWEEN_REPLIES = float(os.getenv("MIN_SECONDS_BETWEEN_REPLIES", "2"))
-CONTEXT_MAX_MESSAGES = int(os.getenv("CONTEXT_MAX_MESSAGES", "20"))
+CONTEXT_MAX_MESSAGES = max(1, min(100, int(os.getenv("CONTEXT_MAX_MESSAGES", "90"))))
 CONTEXT_SUMMARY_MAX = int(os.getenv("CONTEXT_SUMMARY_MAX", "30"))
 CONTEXT_SUMMARIZE_BATCH = int(os.getenv("CONTEXT_SUMMARIZE_BATCH", "5"))
 CONTEXT_SUMMARY_MAX_CHARS = int(os.getenv("CONTEXT_SUMMARY_MAX_CHARS", "180"))
 CONTEXT_SUMMARIZE_ENABLED = os.getenv("CONTEXT_SUMMARIZE_ENABLED", "true").lower() in {"1", "true", "yes"}
-CONTEXT_MAX_CHARS_PER_MESSAGE = int(os.getenv("CONTEXT_MAX_CHARS_PER_MESSAGE", "300"))
+CONTEXT_MAX_CHARS_PER_MESSAGE = max(300, min(12000, int(os.getenv("CONTEXT_MAX_CHARS_PER_MESSAGE", "4000"))))
 PERSONA_FILE = Path(os.getenv("PERSONA_FILE", str(DEFAULT_PERSONA_FILE)))
 PEOPLE_FILE = Path(os.getenv("PEOPLE_FILE", str(DEFAULT_PEOPLE_FILE)))
 RELATED_PROFILE_MAX_MATCHES = int(os.getenv("RELATED_PROFILE_MAX_MATCHES", "3"))
@@ -1958,7 +1958,7 @@ def reply_context_from_event(event: dict[str, Any]) -> str:
                 speaker = str(cached.get("name") or cached.get("user_id") or "引用对象")
                 text = f"{speaker}：{cached.get('text') or ''}".strip()
         if text:
-            contexts.append(f"{prefix}：{text[:4000]}")
+            contexts.append(f"{prefix}：{text_utils.clip_context_text(text, 12000)}")
         elif mid:
             contexts.append(f"{prefix}（原文暂不可用；只根据可见上下文回答，不编造引用；确实影响理解时简短询问所指内容）")
         else:
@@ -2084,7 +2084,9 @@ def finalize_reply(text: str) -> str:
 
 
 def finalize_direct_reply(text: str) -> str:
-    return finalize_reply_with_limit(text, direct_max_output_chars(), preserve_paragraphs=True)
+    cap = direct_max_output_chars()
+    clean = text_utils.prepare_reply_text(text, punctuation_style_enabled=PUNCTUATION_STYLE_ENABLED, preserve_paragraphs=True)
+    return text_utils.clip_answer_text(clean, cap) if clean else finalize_reply_with_limit(text, cap, preserve_paragraphs=True)
 
 
 def prepare_reply_text(text: str) -> str:
@@ -4187,7 +4189,7 @@ def remember_message(event: dict[str, Any], text_override: str | None = None, *,
     text = text_override if text_override is not None else message_to_text(event.get("message"), include_at=False)
     if not text:
         text = "（非文本消息）"
-    text = text[:CONTEXT_MAX_CHARS_PER_MESSAGE]
+    text = text_utils.clip_context_text(text, CONTEXT_MAX_CHARS_PER_MESSAGE)
     group_id = group_id_from_event(event)
     if group_id is None:
         return None
@@ -4200,7 +4202,7 @@ def remember_message(event: dict[str, Any], text_override: str | None = None, *,
     if media_refs:
         item["media_refs"] = media_refs
     if text_without_ocr is not None:
-        item["text_without_ocr"] = text_without_ocr[:CONTEXT_MAX_CHARS_PER_MESSAGE]
+        item["text_without_ocr"] = text_utils.clip_context_text(text_without_ocr, CONTEXT_MAX_CHARS_PER_MESSAGE)
     if ocr_text_nonpersistent:
         item["ocr_text_nonpersistent"] = True
     for key, value in message_identity_from_event(event).items():
@@ -4662,7 +4664,7 @@ def build_prompt(
     nick = _sender_name(event)
     user_id = event.get("user_id")
     group_id = group_id_from_event(event)
-    clipped = user_text[:MAX_PROMPT_CHARS]
+    clipped = text_utils.clip_context_text(user_text, MAX_PROMPT_CHARS)
     people_file = group_people_file_for_prompt(group_id)
     fact_mode = event.get("_conversation_fact_mode")
     if type(fact_mode) is not conversation_state.FactMode:
@@ -4988,6 +4990,7 @@ def naturalize_search_backed_reply(
         evidence=response.results,
         route=route,
         max_chars=max_chars,
+        model_owned=search_result.get("model_owned") is True,
     )
     source_count = len(response.results)
     source_count_bucket = (
@@ -7703,7 +7706,7 @@ def ocr_context_text(base_text: str, media_context: str) -> str:
     if not OCR_INCLUDE_IN_CONTEXT:
         return base_text
     merged = media.merge_text_and_media_context(base_text, media_context)
-    return merged[:CONTEXT_MAX_CHARS_PER_MESSAGE]
+    return text_utils.clip_context_text(merged, CONTEXT_MAX_CHARS_PER_MESSAGE)
 
 
 def update_recent_message_media_context(group_id: int | None, identity: dict[str, str], media_context: str, *, text_without_ocr: str) -> bool:
@@ -7718,7 +7721,7 @@ def update_recent_message_media_context(group_id: int | None, identity: dict[str
             if str(item.get("text") or "") == enriched:
                 return False
             item["text"] = enriched
-            item["text_without_ocr"] = text_without_ocr[:CONTEXT_MAX_CHARS_PER_MESSAGE]
+            item["text_without_ocr"] = text_utils.clip_context_text(text_without_ocr, CONTEXT_MAX_CHARS_PER_MESSAGE)
             if OCR_INCLUDE_IN_CONTEXT and not OCR_PERSIST_TEXT_IN_CONTEXT:
                 item["ocr_text_nonpersistent"] = True
             mark_repeated_bot_wording_for_human_message(group_id, item)
@@ -10003,20 +10006,38 @@ async def generate_direct_agent_reply(
 
     async def complete(session, schemas, allow_tools, remaining, tokens_left):
         started = time.monotonic()
-        turn_result = await native_chat.complete(session, schemas,
-            config=model_client.OpenAICompatibleTextConfig(
-                base_url=config["base_url"], model=config["model"], api_key_env=config["api_key_env"],
-                timeout=min(direct_model_timeout_seconds(), remaining), max_reply_chars=direct_max_output_chars(),
-                max_output_tokens=min(DIRECT_MAX_OUTPUT_TOKENS, tokens_left), reasoning_effort=DIRECT_REASONING_EFFORT),
-            allow_tools=allow_tools)
-        increment_runtime_counter("model_calls")
-        if not turn_result.ok:
-            increment_runtime_counter("model_errors")
-        runtime_stat("model_call", purpose="direct_reply_agent", group_id=group_id,
-                     duration_ms=runtime_stats.duration_ms(started), ok=turn_result.ok,
-                     error=turn_result.reason, input_chars=sum(len(str(m.get("content") or "")) for m in session),
-                     output_len=len(str(turn_result.message.get("content") or "")), transport="http", phase="primary")
-        return turn_result
+        routes = [(config, "primary")]
+        if (native_chat.is_official_deepseek_endpoint(config["base_url"])
+                and model_fallback_available(group_id, active_model=config.get("model"), active_provider=config.get("provider"),
+                                             active_base_url=config.get("base_url"), active_api_key_env=config.get("api_key_env"))):
+            fallback = fallback_text_http_config()
+            # Revalidate both destinations for every request, irrespective of memory switches.
+            if fallback and native_chat.is_official_deepseek_endpoint(fallback["base_url"]):
+                routes.append((fallback, "fallback"))
+        spent_tokens = 0
+        turn_result = native_chat.Turn(False, reason="http_config_missing")
+        for route, phase in routes:
+            budget = remaining - (time.monotonic() - started)
+            if budget <= .1 or tokens_left - spent_tokens < 64:
+                break
+            call_start = time.monotonic()
+            turn_result = await native_chat.complete(session, schemas,
+                config=model_client.OpenAICompatibleTextConfig(
+                    base_url=route["base_url"], model=route["model"], api_key_env=route["api_key_env"],
+                    timeout=min(direct_model_timeout_seconds(), budget), max_reply_chars=direct_max_output_chars(),
+                    max_output_tokens=min(DIRECT_MAX_OUTPUT_TOKENS, tokens_left - spent_tokens), reasoning_effort=DIRECT_REASONING_EFFORT),
+                allow_tools=allow_tools)
+            spent_tokens += turn_result.output_tokens
+            increment_runtime_counter("model_calls")
+            if not turn_result.ok:
+                increment_runtime_counter("model_errors")
+            runtime_stat("model_call", purpose="direct_reply_agent", group_id=group_id,
+                         duration_ms=runtime_stats.duration_ms(call_start), ok=turn_result.ok,
+                         error=turn_result.reason, input_chars=sum(len(str(m.get("content") or "")) for m in session),
+                         output_len=len(str(turn_result.message.get("content") or "")), transport="http", phase=phase)
+            if turn_result.ok:
+                break
+        return replace(turn_result, output_tokens=spent_tokens)
 
     context = naturalness_context_from_prompt(prompt, expected_route="direct") if NATURALNESS_GUARD_ENABLED else None
     last_reason = model_output.NaturalnessReason.EMPTY
@@ -10039,6 +10060,7 @@ async def generate_direct_agent_reply(
         messages = [{"role": "user", "content": str(prompt)}]
     messages.append({"role": "user", "content": "本轮可选图片编号：" + str(list(range(1, len(refs) + 1)))
                      + "\n当前问题中的公开链接：" + research.available_links()
+                     + f"\n最终正文按需展开，尽量在 {direct_max_output_chars()} 字内保留关键结论、必要条件和理由。"
                      + "\n尚未调用本轮检索工具，不声称已经核实。按需调用并最终回答。"})
     result = await answer_agent.run(messages, tools=tools, complete=complete, execute=execute,
         accept=accept, repair=lambda _: model_output.naturalness_retry_instruction(last_reason),
@@ -10129,12 +10151,18 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
             prompt_media_context = "（当前消息没有图片识别结果）"
             perf["trace_context_status"] = "skipped"
         trace_current_stage = "retrieval"
-        search_user_text, inherited_search_subject = WEB_SEARCH_RUNTIME.resolve_subject(
-            group_id,
-            event.get("user_id"),
-            search_user_text,
-        )
         use_answer_agent = DIRECT_ANSWER_AGENT_ENABLED and event.get("message_type") != "private" and group_id_from_event(event) == group_id
+        full_search_question = search_user_text
+        if WEB_SEARCH_MODEL_PLANNER_ENABLED or use_answer_agent:
+            search_user_text, inherited_search_subject = WEB_SEARCH_RUNTIME.resolve_subject(
+                group_id, event.get("user_id"), search_user_text, model_owned=True,
+            )
+        else:
+            search_user_text, inherited_search_subject = WEB_SEARCH_RUNTIME.resolve_subject(
+                group_id, event.get("user_id"), search_user_text,
+            )
+        if use_answer_agent and not inherited_search_subject:
+            search_user_text = full_search_question
         if use_answer_agent:
             search_result = {}
         else:
@@ -10145,7 +10173,8 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
             route=prompt_rollout.RolloutRoute.DIRECT,
         )
         if not inherited_search_subject:
-            WEB_SEARCH_RUNTIME.remember_subject(group_id, event.get("user_id"), search_user_text)
+            WEB_SEARCH_RUNTIME.remember_subject(group_id, event.get("user_id"), search_user_text,
+                                                model_owned=WEB_SEARCH_MODEL_PLANNER_ENABLED or use_answer_agent)
         search_ms = int(search_result.get("duration_ms") or 0)
         search_status = str(search_result.get("status") or "unknown")
         perf["trace_retrieval_status"] = (
@@ -11908,6 +11937,9 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "group_model_override_count": len(PRIMARY_MODEL_BY_GROUP),
             "group_provider_override_count": len(PRIMARY_MODEL_PROVIDER_BY_GROUP),
         },
+        "direct_answer_agent": {"enabled": DIRECT_ANSWER_AGENT_ENABLED, "max_rounds": DIRECT_AGENT_MAX_ROUNDS,
+                                "timeout_seconds": DIRECT_AGENT_TIMEOUT_SECONDS, "max_output_chars": direct_max_output_chars(),
+                                "max_output_tokens": DIRECT_MAX_OUTPUT_TOKENS, "reasoning_effort": DIRECT_REASONING_EFFORT},
         "web_search": WEB_SEARCH_RUNTIME.admin_status(),
         "ocr": {
             **ocr_primary,

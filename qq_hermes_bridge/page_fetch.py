@@ -35,7 +35,7 @@ class PageFetchConfig:
     max_pages: int = 3
     max_redirects: int = 3
     max_bytes: int = DEFAULT_MAX_PAGE_BYTES
-    max_excerpt_chars: int = 1200
+    max_excerpt_chars: int = 8000
 
 
 @dataclass(frozen=True)
@@ -44,6 +44,12 @@ class PageFetchResult:
     error_type: str = ""
     excerpt: str = field(default="", repr=False)
     published_at: str = field(default="", repr=False)
+    next_offset: int | None = None
+    total_chars: int = 0
+    truncated: bool = False
+    links: tuple[str, ...] = field(default=(), repr=False)
+    offset: int = 0
+    match_found: bool | None = None
 
 
 class _TextExtractor(HTMLParser):
@@ -89,7 +95,7 @@ class _TextExtractor(HTMLParser):
         if self._paragraph_depth == 0:
             text = _SPACE_RE.sub(" ", " ".join(self._current)).strip()
             if len(text) >= 24:
-                self.paragraphs.append(text[:4000])
+                self.paragraphs.append(text[:12000])
             self._current = []
 
     def handle_data(self, data: str) -> None:
@@ -111,7 +117,7 @@ def normalized_page_fetch_config(config: PageFetchConfig) -> PageFetchConfig:
         max_pages=_bounded_int(config.max_pages, default=3, minimum=2, maximum=4),
         max_redirects=_bounded_int(config.max_redirects, default=3, minimum=0, maximum=5),
         max_bytes=_bounded_int(config.max_bytes, default=DEFAULT_MAX_PAGE_BYTES, minimum=32_768, maximum=MAX_PAGE_BYTES),
-        max_excerpt_chars=_bounded_int(config.max_excerpt_chars, default=1200, minimum=240, maximum=2400),
+        max_excerpt_chars=_bounded_int(config.max_excerpt_chars, default=8000, minimum=240, maximum=12000),
     )
 
 
@@ -139,8 +145,8 @@ def extract_relevant_text(html: str, query: object, *, max_chars: int = 1200) ->
         length_bonus = min(0.12, len(paragraph) / 2400)
         scored.append((overlap + factual_bonus + length_bonus, index, paragraph))
     scored.sort(key=lambda row: (-row[0], row[1]))
-    selected = sorted(scored[:6], key=lambda row: row[1])
-    limit = _bounded_int(max_chars, default=1200, minimum=240, maximum=2400)
+    selected = sorted(scored[:32], key=lambda row: row[1])
+    limit = _bounded_int(max_chars, default=8000, minimum=240, maximum=12000)
     output: list[str] = []
     for _, _, paragraph in selected:
         candidate = "\n".join([*output, paragraph])
@@ -368,9 +374,13 @@ class SafePageFetcher:
         self._transport = transport
         self._resolver = resolver
 
-    def fetch(self, url: object, query: object, *, deadline: float, allow_truncated: bool = False) -> PageFetchResult:
+    def fetch(self, url: object, query: object, *, deadline: float, allow_truncated: bool = False, readable: bool = False, offset: int = 0, find: str = "") -> PageFetchResult:
         if not self.config.enabled:
             return PageFetchResult(ok=False, error_type="disabled")
+        if type(offset) is not int or not 0 <= offset <= 500000:
+            return PageFetchResult(ok=False, error_type="invalid_offset")
+        if type(find) is not str or len(find) > 200:
+            return PageFetchResult(ok=False, error_type="invalid_find")
         current = str(url or "")
         pinned: dict[str, tuple[str, ...]] = {}
         transport = _BorrowedTransport(self._transport) if self._transport is not None else _PinnedHTTPTransport(pinned)
@@ -444,20 +454,36 @@ class SafePageFetcher:
                                 html = bytes(body).decode(encoding, errors="replace")
                             except LookupError:
                                 return PageFetchResult(ok=False, error_type="invalid_encoding")
-                            excerpt = extract_relevant_text(
-                                html,
-                                query,
-                                max_chars=self.config.max_excerpt_chars,
-                            )
+                            total_chars = 0
+                            next_offset = None
+                            links = ()
+                            match_found = None
+                            if readable:
+                                body_text, parser_truncated, raw_links = _extract_readable_page(html)
+                                links = tuple(dict.fromkeys(normalized[0] for link in raw_links
+                                    if (normalized := _normalized_public_url(urljoin(safe_url, link)))))[:16]
+                                if find:
+                                    at = body_text.find(find, offset)
+                                    match_found = at >= 0
+                                    if match_found:
+                                        offset = max(offset, at - 240)
+                                total_chars = len(body_text)
+                                truncated = truncated or parser_truncated
+                                excerpt = body_text[offset:offset + self.config.max_excerpt_chars]
+                                end = offset + len(excerpt)
+                                next_offset = end if end < total_chars else None
+                            else:
+                                excerpt = extract_relevant_text(html, query, max_chars=self.config.max_excerpt_chars)
                             if not excerpt:
                                 return PageFetchResult(ok=False, error_type="empty_content")
-                            if truncated:
+                            if truncated and not readable:
                                 note = "（网页过长，仅截取已读取部分，后续正文未读取）"
                                 excerpt = note + excerpt[:max(0, self.config.max_excerpt_chars - len(note))]
                             return PageFetchResult(
                                 ok=True,
                                 excerpt=excerpt,
                                 published_at=extract_published_date(html, excerpt),
+                                next_offset=next_offset, total_chars=total_chars, truncated=truncated, links=links, offset=offset, match_found=match_found,
                             )
                     except httpx.TimeoutException:
                         return PageFetchResult(ok=False, error_type="timeout")
@@ -466,3 +492,58 @@ class SafePageFetcher:
         except Exception:
             return PageFetchResult(ok=False, error_type="internal_error")
         return PageFetchResult(ok=False, error_type="redirect_limit")
+
+
+class _ReadableTextExtractor(HTMLParser):
+    """Visible document order, including div/span-only pages, without scoring."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.blocked = 0
+        self.parts = []
+        self.chars = 0
+        self.truncated = False
+        self.links = []
+
+    def append(self, text):
+        remaining = 500000 - self.chars
+        if len(text) > remaining:
+            self.truncated = True
+        value = text[:max(0, remaining)]
+        if value:
+            self.parts.append(value)
+            self.chars += len(value)
+
+    def handle_starttag(self, tag, attrs):
+        if not self.blocked and tag.casefold() == "a" and len(self.links) < 64:
+            href = dict(attrs).get("href")
+            if type(href) is str and len(href) <= 1200 and not href.startswith("#"):
+                self.links.append(href)
+        if tag.casefold() in _BLOCK_TAGS:
+            self.blocked += 1
+        elif not self.blocked and tag.casefold() in _PARAGRAPH_TAGS | {"div", "br", "tr", "table"}:
+            self.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag.casefold() in _BLOCK_TAGS:
+            self.blocked = max(0, self.blocked - 1)
+        elif not self.blocked and tag.casefold() in _PARAGRAPH_TAGS | {"div", "tr", "table"}:
+            self.append("\n")
+
+    def handle_data(self, data):
+        if not self.blocked:
+            self.append(data)
+
+
+def _extract_readable_page(html: str) -> tuple[str, bool, tuple[str, ...]]:
+    parser = _ReadableTextExtractor()
+    try:
+        parser.feed(html[:MAX_PAGE_BYTES])
+        parser.close()
+    except Exception:
+        return "", False, ()
+    lines = [_SPACE_RE.sub(" ", line).strip() for line in "".join(parser.parts).splitlines()]
+    return "\n".join(line for line in lines if line), parser.truncated, tuple(parser.links)
+
+def extract_readable_text(html: str) -> tuple[str, bool]:
+    text, truncated, _ = _extract_readable_page(html)
+    return text, truncated

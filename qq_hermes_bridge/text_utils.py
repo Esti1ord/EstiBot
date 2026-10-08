@@ -98,3 +98,30 @@ def finalize_reply(
     if not out:
         out = empty_reply
     return out[:max_chars]
+
+
+def clip_context_text(text: str, max_chars: int) -> str:
+    """Bound context while retaining both setup and the final question/conditions."""
+    if len(text) <= max_chars:
+        return text
+    marker = "\n（中间内容因长度上限省略）\n"
+    if max_chars <= len(marker):
+        return marker[:max_chars]
+    keep = max_chars - len(marker)
+    tail = max(1, keep // 4)
+    return text[:keep-tail] + marker + text[-tail:]
+
+
+def clip_answer_text(text: str, max_chars: int) -> str:
+    """Preserve a usable answer and disclose any omitted tail."""
+    if len(text) <= max_chars:
+        return text
+    note = "\n（回答较长，后文因长度上限省略）"
+    if max_chars <= len(note) + 20:
+        return text[:max(0, max_chars - 1)] + ("…" if max_chars > 0 else "")
+    keep = max_chars - len(note)
+    prefix = text[:keep]
+    end = max(prefix.rfind(mark) for mark in ("。", "！", "？", "\n"))
+    if end >= keep - 180:
+        prefix = prefix[:end + 1]
+    return prefix.rstrip() + note

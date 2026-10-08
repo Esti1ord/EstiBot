@@ -115,7 +115,7 @@ class MemoryTools:
             return unavailable
         lines = ["本群原始历史（仅已入记忆且校验通过的记录；非完整归档。"
                  + ("本次扫描有截断或缺失。" if partial else "")
-                 + "昵称是历史显示名，不保证唯一；人物编号仅在本轮有效）："]
+                 + "昵称是历史显示名，不保证唯一；人物编号仅在本轮有效。较长原话展示匹配附近片段，省略处标记为…）："]
         count = 0
         for source in sources:
             value = found.get(source.turn_key)
@@ -128,14 +128,21 @@ class MemoryTools:
                 continue
             alias = self._speakers.setdefault(source.speaker_key, f"人物{len(self._speakers)+1}")
             stamp = datetime.fromtimestamp(source.observed_at, timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-            lines.append(f"[{stamp}] {alias}（显示名：{name}）：{text[:1800]}")
+            prefix = f"[{stamp}] {alias}（显示名：{name}）："
+            note = "匹配结果已截断，可缩小时间、人物或关键词再查。"
+            available = 12000 - len("\n".join(lines)) - len(prefix) - len(note) - 8
+            if available < 120:
+                lines.append(note)
+                break
+            fragment = image_memory_search.excerpt(text, query, "", min(4000, available))
+            lines.append(prefix + fragment)
             count += 1
-            if count >= 16 or sum(map(len, lines)) >= 7000:
-                lines.append("匹配结果已截断，可缩小时间、人物或关键词再查。")
+            if count >= 16 or available <= 4000:
+                lines.append(note)
                 break
         if not count:
             lines.append("本次覆盖范围内未匹配，不代表没有发生。可换词或调整时间。")
-        return "\n".join(lines)[:9000]
+        return "\n".join(lines)
 
     def _read_sources(self, sources):
         """Reuse bounded digest-verified archive reading for both memory tools."""

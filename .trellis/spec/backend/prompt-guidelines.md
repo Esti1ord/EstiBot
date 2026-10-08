@@ -741,3 +741,19 @@ assent phrase. Correct: whole-output matching plus explicit-request exemptions.
 - [ ] Is at most one safe direct trace selected by the bridge?
 - [ ] Are prompt, logs, admin, metrics, reports, and evaluator output content-safe?
 - [ ] Are external metrics gated by entity/scope/same-target evidence?
+
+## Authorized native direct answering (2026-10)
+
+`DIRECT_ANSWER_AGENT_ENABLED` selects one answering session with native tools and
+actual observations, replacing independent planners for that route. The model owns
+queries/completion through a public-only query projection: no full answer transcript,
+recalled history, profiles, image observations or generated hints enter that projection.
+`web_search` has no free-form args; `read_url` uses public source IDs, offsets and a
+local-only locator. Memory and image owners stay bound to the current group/refs.
+This overrides legacy search-before-generation/sufficiency rules in native mode.
+Limits bound requests/time/tokens, not topic quality. Repair retains the session.
+Native history defaults 90×4000; question 12000; prompt 48000; page 8000, with honest
+omission/continuation metadata through every layer. Public outbound queries remain
+200 chars; raw credential scans precede current-question clipping. Explicit native
+source requests attach only actually read, public validated evidence URLs. Private
+and proactive speech remain governed by their existing disabled switches.

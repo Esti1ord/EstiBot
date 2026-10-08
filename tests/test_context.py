@@ -11,6 +11,8 @@ def load_bridge_module():
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(module)
+    module.TARGET_GROUP_ID = 975688631
+    module.ALLOWED_GROUP_IDS = {975688631, 425744312}
     return module
 
 

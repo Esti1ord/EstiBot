@@ -1,6 +1,8 @@
 """Read-only quote hydration; retrieved material stays on the current event."""
 from __future__ import annotations
 
+from .text_utils import clip_context_text
+
 import asyncio
 from typing import Any, Awaitable, Callable
 
@@ -54,7 +56,7 @@ async def hydrate_quotes(
                     name = onebot.sender_name(message)
                 if not text:
                     return "unavailable"
-                data["text"] = f"{name}：{text}"[:4000]
+                data["text"] = clip_context_text(f"{name}：{text}", 12000)
                 if sender:
                     data["qq"] = sender
                 return "resolved"

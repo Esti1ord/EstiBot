@@ -9,7 +9,7 @@ import re
 from collections import deque
 from typing import Any, Callable
 
-from . import matching
+from . import matching, text_utils
 
 
 def recent_messages_for_group(group_id: int, recent_by_group: dict[int, deque[dict[str, Any]]]) -> deque[dict[str, Any]]:
@@ -212,7 +212,7 @@ def format_proactive_recent_context(
 
 
 def make_bot_reply_item(text: str, *, bot_id: str, max_chars: int) -> dict[str, Any]:
-    return {"user_id": bot_id, "name": "Esti", "role": "机器人", "text": text[:max_chars]}
+    return {"user_id": bot_id, "name": "Esti", "role": "机器人", "text": text_utils.clip_context_text(text, max_chars)}
 
 
 def make_bot_pending_reply_item(user_text: str, *, bot_id: str, max_chars: int) -> dict[str, Any]:

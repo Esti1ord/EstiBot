@@ -40,7 +40,7 @@ def _field(value: object, limit: int) -> str:
     text = re.sub(r"(?i)<\s*silent\s*>", "＜SILENT＞", text)
     text = text.replace(_START, "＜外部搜索证据开始＞")
     text = text.replace(_END, "＜外部搜索证据结束＞")
-    return text[: max(1, min(2400, int(limit or 1)))]
+    return text[: max(1, min(12000, int(limit or 1)))]
 
 
 def render_evidence(response: SearchResponse, *, max_chars: int = 2200) -> str:
@@ -62,11 +62,13 @@ def render_evidence(response: SearchResponse, *, max_chars: int = 2200) -> str:
         if item.published_at:
             lines.append(f"发布时间：{_field(item.published_at, 60)}")
         if item.page_verification.status == "verified" and item.page_verification.excerpt:
-            lines.append(f"页面核实摘录：{_field(item.page_verification.excerpt, 720)}")
+            lines.append(f"页面核实摘录：{_field(item.page_verification.excerpt, 8000 if limit >= 9000 else 720)}")
         if item.url:
             lines.append(f"URL：{_field(item.url, 700)}")
         block = "\n".join(lines)
         if len("\n".join((prefix, *blocks, block, _END))) > limit:
+            if blocks:
+                blocks.append("（证据长度达到本轮上限，后续来源未展示）")
             break
         blocks.append(block)
     if not blocks and items:

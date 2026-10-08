@@ -6,7 +6,7 @@ import re
 import time
 from typing import Awaitable, Callable
 
-from . import answer_agent, background_facts_extractor
+from . import answer_agent, background_facts_extractor, text_utils
 from .search import autonomous, contracts, policy
 
 PUBLIC_QUERY_POLICY = """为当前公开问题生成下一条搜索词。只根据这里的 current_question 和 public_observations，不能假设群友身份、群内历史或私人资料。
@@ -18,8 +18,8 @@ class PublicResearch:
     """No answer transcript, memory, image observations, or generated hints enter here."""
     def __init__(self, question: str, turn: contracts.SearchTurn, *, search_runtime,
                  propose: Callable[[str, float], Awaitable[str]]) -> None:
-        safe = policy.sanitize_search_query(question, max_chars=12000)
-        self.question = "" if background_facts_extractor.contains_authentication_secret(safe) else safe
+        safe = policy.sanitize_search_query(text_utils.clip_context_text(question, 12000), max_chars=12000)
+        self.question = "" if background_facts_extractor.contains_authentication_secret(question) else safe
         self.turn = contracts.SearchTurn(self.question, "direct", turn.current_time, turn.timezone_name)
         self.runtime = search_runtime
         self.propose = propose
@@ -46,7 +46,7 @@ class PublicResearch:
                 return "当前问题不含可安全发出的公开检索内容。"
             raw = await self.propose(PUBLIC_QUERY_POLICY + "\n" + json.dumps({
                 "current_question": self.question,
-                "public_observations": self.observations[-6:],
+                "public_observations": self.observations[-3:],
             }, ensure_ascii=False), min(8, timeout))
             try:
                 value = json.loads(raw.strip().removeprefix('```json').removesuffix('```').strip())
@@ -67,7 +67,7 @@ class PublicResearch:
             offset = args.get("offset", 0)
             if type(offset) is not int or offset < 0:
                 return "offset 应为非负正文位置。"
-            outcome = await self.runtime.read_url_tool(self.turn, url, timeout, **({"offset": offset} if offset else {}))
+            outcome = await self.runtime.read_url_tool(self.turn, url, timeout, **({"offset": offset} if offset else {}), **({"find": args["find"]} if args.get("find") else {}))
         else:
             return "未知公开工具。"
         response = outcome.response
@@ -91,7 +91,7 @@ class PublicResearch:
     def outcome(self) -> dict:
         # Initial links aren't evidence; retain earlier successes after a later error.
         evidence = tuple(s for s in self.sources if s.snippet or s.page_verification.excerpt)
-        return {"status": "ok" if evidence else "failed" if self.attempted else "not_required",
+        return {"model_owned": True, "status": "ok" if evidence else "failed" if self.attempted else "not_required",
                 "decision": contracts.SearchIntent("search" if self.attempted else "answer", "unknown", ""),
                 "response": contracts.SearchResponse(bool(evidence), evidence),
                 "assessment": None, "context": "", "followup_attempted": len(self.observations) > 1,

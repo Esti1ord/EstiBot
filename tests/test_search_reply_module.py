@@ -324,3 +324,12 @@ def test_offline_evaluator_fails_closed_when_required_dimensions_are_missing():
     assert result["scores"]["intent"] == 0.0
     assert result["scores"]["assessment"] == 0.0
     assert result["failures"] == [{"case": "dataset", "dimension": "schema:case_count"}]
+
+def test_model_owned_trace_uses_only_really_read_pages_without_sufficiency_score():
+    result=search_reply.render_natural_search_reply('直接结论。\n\n必要条件。',user_text='请给原文链接',decision_reason='unknown',assessment=None,
+        evidence=(evidence(url='https://example.com/unread'),evidence(url='https://example.com/read',page_fetched=True)),route='direct',max_chars=1000,model_owned=True)
+    assert result.trace_attached and 'https://example.com/read' in result.text and 'unread' not in result.text
+    assert '直接结论。\n\n必要条件。' in result.text
+    unread=search_reply.render_natural_search_reply('直接结论。',user_text='请给原文链接',decision_reason='unknown',assessment=None,
+        evidence=(evidence(url='https://example.com/unread'),),route='direct',max_chars=1000,model_owned=True)
+    assert not unread.trace_attached

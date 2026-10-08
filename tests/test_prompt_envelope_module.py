@@ -210,7 +210,7 @@ def test_envelope_preserves_total_budget_diagnostics_from_legacy_renderer():
 
 
 def test_envelope_truncation_and_diagnostics_are_content_safe():
-    rendered = direct_render(recent_context="秘密内容" * 2000, direct_prompt_profile="fast")
+    rendered = direct_render(recent_context="秘密内容" * 10000, direct_prompt_profile="fast")
     diagnostic = next(item for item in rendered.diagnostics if item.key == "recent_context")
 
     assert diagnostic.truncated is True

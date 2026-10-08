@@ -35,7 +35,7 @@ class SearchConfig:
     page_fetch_max_pages: int = 3
     page_fetch_max_redirects: int = 3
     page_fetch_max_bytes: int = DEFAULT_MAX_PAGE_BYTES
-    page_fetch_max_excerpt_chars: int = 1200
+    page_fetch_max_excerpt_chars: int = 8000
 
 
 def _bounded_int(value: object, *, default: int, minimum: int, maximum: int) -> int:
@@ -89,5 +89,5 @@ def load_search_config() -> SearchConfig:
         page_fetch_max_pages=_bounded_int(os.getenv("WEB_SEARCH_PAGE_FETCH_MAX_PAGES", "3"), default=3, minimum=2, maximum=4),
         page_fetch_max_redirects=_bounded_int(os.getenv("WEB_SEARCH_PAGE_FETCH_MAX_REDIRECTS", "3"), default=3, minimum=0, maximum=5),
         page_fetch_max_bytes=_bounded_int(os.getenv("WEB_SEARCH_PAGE_FETCH_MAX_BYTES", str(DEFAULT_MAX_PAGE_BYTES)), default=DEFAULT_MAX_PAGE_BYTES, minimum=32_768, maximum=MAX_PAGE_BYTES),
-        page_fetch_max_excerpt_chars=_bounded_int(os.getenv("WEB_SEARCH_PAGE_FETCH_MAX_EXCERPT_CHARS", "1200"), default=1200, minimum=240, maximum=2400),
+        page_fetch_max_excerpt_chars=_bounded_int(os.getenv("WEB_SEARCH_PAGE_FETCH_MAX_EXCERPT_CHARS", "8000"), default=8000, minimum=240, maximum=12000),
     )

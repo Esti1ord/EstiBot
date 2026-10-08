@@ -98,11 +98,11 @@ class SearchRuntime:
     def subject_memory(self) -> policy.SearchSubjectMemory:
         return self._subject_memory
 
-    def resolve_subject(self, group_key: object, user_key: object, text: object) -> tuple[str, bool]:
-        return self._subject_memory.resolve(group_key, user_key, text)
+    def resolve_subject(self, group_key: object, user_key: object, text: object, *, model_owned: bool = False) -> tuple[str, bool]:
+        return self._subject_memory.resolve(group_key, user_key, text, model_owned=model_owned)
 
-    def remember_subject(self, group_key: object, user_key: object, text: object) -> bool:
-        return self._subject_memory.remember(group_key, user_key, text)
+    def remember_subject(self, group_key: object, user_key: object, text: object, *, model_owned: bool = False) -> bool:
+        return self._subject_memory.remember(group_key, user_key, text, model_owned=model_owned)
 
     async def search_direct(self, turn: SearchTurn) -> SearchOutcome:
         return await self._search(turn, route="direct")
@@ -144,7 +144,7 @@ class SearchRuntime:
             ),
         ), "direct")
 
-    async def read_url_tool(self, turn: SearchTurn, url: str, timeout: float) -> SearchOutcome:
+    async def read_url_tool(self, turn: SearchTurn, url: str, timeout: float, *, offset: int = 0, find: str = "") -> SearchOutcome:
         """Read a model-selected public HTML page with the existing SSRF owner."""
         started = time.monotonic()
         response = SearchResponse(False, error_type="disabled")
@@ -154,13 +154,18 @@ class SearchRuntime:
                 result = await asyncio.to_thread(
                     fetcher.fetch, url, policy.sanitize_search_query(turn.user_text),
                     deadline=started + max(0.1, min(10.0, timeout)),
-                    allow_truncated=True,
+                    allow_truncated=True, readable=True, offset=offset, find=find,
                 )
                 if result.ok and result.excerpt:
+                    notice = (f"正文位置 {result.offset}–{result.offset + len(result.excerpt)}，可读正文共 {result.total_chars} 字。"
+                              + (f"继续读取可设 offset={result.next_offset}。" if result.next_offset is not None else "已到已读取正文末尾。")
+                              + ("下载或解析长度已达上限，后续原网页内容未读取。" if result.truncated else "")
+                              + ("当前已读取正文未找到指定关键词，可以换词或继续阅读。" if result.match_found is False else ""))
+                    excerpt = notice + "\n" + result.excerpt
                     response = SearchResponse(True, (Evidence(
                         "网页正文摘录", url, result.excerpt, published_at=result.published_at,
-                        page_verification=PageVerification("verified", result.excerpt, result.published_at),
-                    ),))
+                        page_verification=PageVerification("verified", excerpt, result.published_at),
+                    ), *(Evidence("页面中的公开链接（尚未读取）", link, "") for link in result.links)))
                 else:
                     response = SearchResponse(False, error_type=result.error_type)
             except Exception:
