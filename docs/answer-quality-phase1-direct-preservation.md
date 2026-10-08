@@ -91,11 +91,40 @@ transport change was made.
 
 ## Rollback and next gate
 
-Keep this phase's patch/commit separate from the pre-existing working tree. A
-rollback reverses only the phase delta and reloads the bridge. Do not reset the
-repository or overwrite private configuration. Production activation must
-reload only the bridge and suppress its NapCat-restarting ExecStartPost for that
-reload, then remove the temporary override.
+Implementation commit: `4a1c3e2` (`fix: preserve detail and paragraphs in direct
+answers`). Runtime was staged using only the five-line phase delta, leaving the
+pre-existing runtime edits unstaged. The old replay fixture is unchanged.
+
+Production activation completed on 2026-10-09. The bridge was reloaded once with
+its NapCat-restarting ExecStartPost temporarily cleared by a runtime drop-in.
+The override was removed and the original hook restored afterwards. Verification
+confirmed active service, changed bridge PID, healthy endpoint and a connected
+reverse WebSocket. NapCat's start time, private environment, model routing,
+limits, memory configuration and routing flags were unchanged. Private messages
+and proactive speech remain disabled. No QQ test message or provider replay was
+sent.
+
+The first connection verification used the bridge token on a status endpoint
+that requires the OneBot token, yielding 401 and an unsuccessful verification
+flag. The read-only check was corrected to that endpoint's credential contract;
+the connection was confirmed without another restart. No credential value was
+printed or stored in this document.
+
+A reverse-apply check passed against the actual dirty working tree for the three
+runtime files. To roll back only production behavior:
+
+```bash
+git diff 4a1c3e2^ 4a1c3e2 -- qq_hermes_bridge/model_output.py \
+  qq_hermes_bridge/text_utils.py qq_hermes_bridge/runtime.py \
+  > /tmp/direct-answer-preservation.patch
+git apply --reverse --check /tmp/direct-answer-preservation.patch
+git apply --reverse /tmp/direct-answer-preservation.patch
+```
+
+Then reload only the bridge with the same temporary hook suppression. This does
+not reset the repository or overwrite private configuration; do not use a whole
+tree reset in this working tree. If the reverse check fails after later changes,
+reconcile only these phase hunks before reloading.
 
 At this checkpoint, review natural direct answers for required-condition/step
 coverage, correctness, unnecessary verbosity, repair frequency and latency.
