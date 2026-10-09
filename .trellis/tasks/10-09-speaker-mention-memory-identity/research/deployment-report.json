@@ -1,0 +1,19 @@
+{
+  "implementation_commit": "2d36ec7",
+  "service_active": true,
+  "health_ok": true,
+  "reverse_ws_connected": true,
+  "napcat_start_unchanged": true,
+  "temporary_override_removed": true,
+  "post_hook_restored": true,
+  "environment_unchanged": true,
+  "agent_settings_unchanged": true,
+  "editor_settings_unchanged": true,
+  "editing_timeout_seconds": 8,
+  "extra_provider_calls_added": 0,
+  "private_messages_enabled": false,
+  "proactive_enabled": false,
+  "regression_tests_passed": 389,
+  "invented_final_identity_cases_manually_reviewed": 6,
+  "invented_final_internal_code_checks_passed": 6
+}

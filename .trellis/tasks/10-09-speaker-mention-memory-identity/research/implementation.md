@@ -127,3 +127,26 @@ Final regression: **389 passed in 39.66 seconds**:
 Named changed modules, the new test and invented evaluator pass `py_compile`.
 `git diff --check` passes. No full-suite pass is claimed. Added explicit fallback,
 malicious display delimiter/whitespace and private/missing-group non-read cases.
+
+## Deployment and exact rollback point
+
+Implementation commit: `2d36ec7`. Bridge-only reload completed after all pending
+queue/worker/direct/proactive counts were zero. Health and OneBot reverse WebSocket
+checks passed. NapCat start time, environment bytes, agent settings and editor
+settings are unchanged. The temporary service post-hook override was removed and
+the original hook restored. Private messages and proactive speech stay disabled.
+No QQ test message was sent. Content-safe `deployment-report.json` records checks.
+
+Exact authored rollback delta: `/tmp/qq-hermes-account-identity-authored.patch`.
+Reverse application was checked against the worktree before commit; staged
+application used the saved pre-task baseline, preserving all 67 unrelated dirty
+paths. For rollback, first reverse-check that patch against the current tree,
+then reverse only that delta and use the same idle bridge-only reload procedure.
+Do not reset the whole runtime file or discard unrelated work. The equivalent
+code/spec delta can be reconstructed from `2d36ec7^..2d36ec7` restricted to the
+nine changed bridge modules, transcript spec and two changed test files.
+
+Rollback patch SHA-256: `92f7f02693ca303748264244b031ad0c89ae50f904bf350a6254084ab510d07a`.
+
+No follow-up variable was added after deployment. Production improvement beyond
+these controlled cases must be judged from subsequent ordinary group traffic.
