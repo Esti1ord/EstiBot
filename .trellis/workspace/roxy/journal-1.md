@@ -1752,3 +1752,37 @@ Activated model-selected direct reply editing after explicit consent. No preset 
 ### Next Steps
 
 - None - task complete
+
+
+## Session 53: Speaker mention and memory account attribution
+
+**Date**: 2026-10-09
+**Task**: Speaker mention and memory account attribution
+**Branch**: `main`
+
+### Summary
+
+Unified group-scoped account labels across current speakers, actual mentions, quotes, history and image memory. Self mentions resolved from platform identity. 389 regressions passed; six invented final cases manually reviewed; no extra runtime model calls. Bridge-only reload healthy; unrelated changes preserved.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `2d36ec7` | (see git log) |
+| `348c4df` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
