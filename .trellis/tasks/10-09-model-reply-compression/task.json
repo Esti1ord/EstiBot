@@ -15,12 +15,12 @@
   "branch": null,
   "base_branch": "main",
   "worktree_path": null,
-  "commit": null,
+  "commit": "e3655a8",
   "pr_url": null,
   "subtasks": [],
   "children": [],
   "parent": null,
   "relatedFiles": [],
-  "notes": "",
+  "notes": "Activated after explicit user consent; 8-second editing deadline; model-selected draft reuse; health/WS verified; NapCat and non-target settings unchanged.",
   "meta": {}
 }

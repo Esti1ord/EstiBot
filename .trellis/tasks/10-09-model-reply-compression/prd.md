@@ -64,16 +64,16 @@ requested steps. Keep the improved research/reasoning/context budgets intact.
 
 ## Acceptance criteria
 
-- [ ] Every successful direct model draft is edited once when enabled.
-- [ ] Failures, disabled/unapproved endpoints and unsafe edits preserve the draft.
-- [ ] Synthetic tests cover numeric/conditional uncertainty, detailed steps/code,
+- [x] Every successful direct model draft is edited once when enabled.
+- [x] Failures, disabled/unapproved endpoints and unsafe edits preserve the draft.
+- [x] Synthetic tests cover numeric/conditional uncertainty, detailed steps/code,
       compact input, malicious draft instructions and cancellation/timeouts.
-- [ ] Runtime integration proves compression precedes cleanup/send, sends once,
+- [x] Runtime integration proves compression precedes cleanup/send, sends once,
       and stores only the final visible answer.
-- [ ] Invented provider examples are shorter while preserving explicit core facts;
+- [x] Invented provider examples are shorter while preserving explicit core facts;
       actual latency and lengths recorded without private content.
-- [ ] Related existing tests pass; service/config health checked after activation.
-- [ ] Standalone research/rollback notes completed; unrelated dirty files preserved.
+- [x] Related existing tests pass; service/config health checked after activation.
+- [x] Standalone research/rollback notes completed; unrelated dirty files preserved.
 
 ## Out of scope
 
