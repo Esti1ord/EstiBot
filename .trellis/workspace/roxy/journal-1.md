@@ -1717,3 +1717,38 @@ Implemented and deployed group-isolated automatic background fact learning, loca
 ### Next Steps
 
 - None - task complete
+
+
+## Session 52: Activate model-owned reply compression with bounded latency
+
+**Date**: 2026-10-09
+**Task**: Activate model-owned reply compression with bounded latency
+**Branch**: `main`
+
+### Summary
+
+Activated model-selected direct reply editing after explicit consent. No preset answer length. Added unchanged-draft reuse; paired invented latency 0.62–2.75 s, necessary 4190-character code 5.43→0.82 s. Editing deadline 8 s with original-draft fallback. Baseline 371 tests, final 170 related tests and 26 editor boundary tests passed. Health/WS verified; NapCat and non-target settings unchanged. Current task archived; unrelated workspace edits preserved.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `99c7b05` | (see git log) |
+| `e3655a8` | (see git log) |
+| `edc1279` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete

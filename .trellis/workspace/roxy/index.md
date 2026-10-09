@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 51
-- **Last Active**: 2026-09-05
+- **Total Sessions**: 52
+- **Last Active**: 2026-10-09
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~1719 | Active |
+| `journal-1.md` | ~1754 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 52 | 2026-10-09 | Activate model-owned reply compression with bounded latency | `99c7b05`, `e3655a8`, `edc1279` | `main` |
 | 51 | 2026-09-05 | Complete group background fact architecture | `e76e3c9145b7442c43b0036e018fd6d3d4ebae76`, `e6e9f8b4a5710a9ee6f29b6812f3264c9f46f243`, `89db1ab` | `main` |
 | 50 | 2026-09-04 | Complete Phase 1 typed dialogue seam | `6563798b6310b33c69d9583b123a2b7fa1efbde2`, `8ae2206` | `main` |
 | 49 | 2026-09-04 | Dialogue turn attribution foundation | `3f964b4`, `caa41d6`, `4367bb9` | `main` |
