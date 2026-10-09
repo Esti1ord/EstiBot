@@ -28,12 +28,16 @@ async def compress_direct_reply(draft: str, question: str, *, prompt: str,
   fixed shortening ratio, topic-based length class or minimum reduction rule.
   Short/necessary long answers may remain unchanged. Keep conditions, uncertainty,
   quantities/units, attribution and requested code/steps; do not introduce facts.
+- If no edit is needed, the model can emit exactly `[[KEEP_DRAFT]]` instead of
+  regenerating the full answer. The editor consumes this whole-output marker and
+  reuses the accepted draft; an embedded literal marker is ordinary answer text.
+  Do not select this action from a deterministic length or topic threshold.
 - Send only the active question and draft as data, never the original conversation,
   profiles, raw tool results or image bytes. Validate the same direct destination
   as exact official DeepSeek HTTPS with default/443 port and no user-info. No new
   provider fallback or tool dispatch. Treat quoted instructions as untrusted data.
 - Editing has reasoning off, the existing direct output-token resource bound,
-  and `DIRECT_REPLY_COMPRESSION_TIMEOUT_SECONDS=12`, clamped to 1–30 seconds.
+  and `DIRECT_REPLY_COMPRESSION_TIMEOUT_SECONDS=8`, clamped to 1–30 seconds.
   Cancellation propagates; ordinary failures preserve the accepted draft.
 - Enabled mode makes `direct_max_output_chars()` return zero (no presentation
   character cap). Direct finalization, search renderer and CQ envelope must support
@@ -48,6 +52,7 @@ async def compress_direct_reply(draft: str, question: str, *, prompt: str,
 | Condition | Required behavior |
 | --- | --- |
 | Valid edited/unchanged answer | Reuse existing guard/cleanup and send once |
+| Whole-output keep marker | Reuse the accepted draft without re-generation |
 | Necessary answer longer than 3000 characters | Preserve the entire answer |
 | Empty, truncated, unsafe or tool-call edit | Keep accepted draft |
 | Unsupported route / unavailable config | No new external request; keep draft |

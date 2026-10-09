@@ -34,6 +34,10 @@ requested steps. Keep the improved research/reasoning/context budgets intact.
   profiles, image bytes, cross-group data or new provider route is introduced.
 - One no-tool, reasoning-off request with a bounded deadline and token cap; no
   recursive shortening, retried search or separate automated factual judge.
+- The user explicitly consented to the extra configured-model request and
+  prioritized reply latency. Use an 8-second editing deadline; when no edit is
+  needed the model can choose a whole-output keep marker rather than echo a long
+  draft. This is a model editorial decision, not a length-based bypass.
 - Keep meaning, names, quantities, dates, negation, uncertainty, conditions,
   attribution, requested steps/code and instructions needed for correct use.
 - Use the existing output/safety guard; an empty, truncated, malformed,

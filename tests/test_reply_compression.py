@@ -66,6 +66,22 @@ def test_deadline_cancels_one_edit_and_preserves_original():
     assert result.text == '原稿' and result.outcome == 'request_failed' and cancelled == [True]
 
 
+def test_model_keeps_long_required_draft_without_regenerating_it():
+    draft = '```python\n' + 'print("必要步骤")\n' * 500 + '```\n必要条件不能删除。'
+    async def complete(*args, **kwargs): return turn(reply_compression.KEEP_DRAFT, output_tokens=7)
+    result = asyncio.run(reply_compression.compress('完整保留代码', draft, config=config(),
+        accept=lambda _: False, complete=complete))
+    assert result.text == draft and result.outcome == 'unchanged' and result.output_tokens == 7
+    assert reply_compression.KEEP_DRAFT not in result.text
+
+
+def test_keep_draft_marker_is_only_control_when_it_is_the_whole_output():
+    output = '这个例子的字面文本是 [[KEEP_DRAFT]]。'
+    async def complete(*args, **kwargs): return turn(output)
+    result = asyncio.run(reply_compression.compress('解释字面文本', '原稿', config=config(), accept=bool, complete=complete))
+    assert result.text == output and result.outcome == 'edited'
+
+
 def test_cancellation_of_parent_is_not_swallowed():
     async def complete(*args, **kwargs): raise asyncio.CancelledError()
     with pytest.raises(asyncio.CancelledError):
