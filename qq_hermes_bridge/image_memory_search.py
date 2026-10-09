@@ -5,6 +5,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from .image_memory import clean
+from .speaker_identity import account_label, matches_account
 
 
 LOCAL_TIMEZONE = ZoneInfo("Asia/Shanghai")
@@ -49,8 +50,7 @@ def render(rows, *, eligible, details, neighbors, query, topic, speaker, matches
         if not keys or any(key not in eligible for key in keys):
             continue
         selected = [key for key in keys if since <= eligible[key].observed_at <= until
-                    and (not speaker or (safe.get(key, {}).get("display_name")
-                         and speaker.casefold() in safe[key]["display_name"].casefold()))]
+                    and matches_account(eligible[key].speaker_key, safe.get(key, {}).get("display_name", ""), speaker)]
         if not selected:
             continue
         captions = "\n".join(safe.get(key, {}).get("text", "") for key in keys)
@@ -74,7 +74,7 @@ def render(rows, *, eligible, details, neighbors, query, topic, speaker, matches
 
     def source_label(key):
         turn = eligible[key]
-        alias = aliases.setdefault(turn.speaker_key, f"发图者{len(aliases)+1}")
+        alias = aliases.setdefault(turn.speaker_key, account_label(turn.speaker_key))
         stamp = datetime.fromtimestamp(turn.observed_at, LOCAL_TIMEZONE).strftime("%Y-%m-%d %H:%M:%S +08:00")
         name = safe.get(key, {}).get("display_name", "")
         return stamp + " " + alias + ("（显示名：" + name + "）" if name else "")

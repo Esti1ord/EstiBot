@@ -15,6 +15,7 @@ def message_to_text(
     include_at: bool = True,
     *,
     display_name_by_qq_fn: Callable[[str], str] | None = None,
+    bot_qq: str = "",
 ) -> str:
     """Convert OneBot string or message segment array to readable plain text."""
     display_name_by_qq_fn = display_name_by_qq_fn or (lambda qq: qq)
@@ -23,6 +24,8 @@ def message_to_text(
             if not include_at:
                 return ""
             qq = match.group(1)
+            if bot_qq and qq == str(bot_qq):
+                return "@我"
             return f"@{display_name_by_qq_fn(qq)}"
         return re.sub(r"\[CQ:at,qq=(\d+)\]", repl_at, message).strip()
     if isinstance(message, list):
@@ -41,8 +44,11 @@ def message_to_text(
                 if qq == "all":
                     parts.append("@全体成员")
                 elif qq:
-                    name = str(data.get("name") or data.get("card") or data.get("nickname") or display_name_by_qq_fn(qq))
-                    parts.append(f"@{name}")
+                    if bot_qq and qq == str(bot_qq):
+                        parts.append("@我")
+                    else:
+                        name = str(data.get("name") or data.get("card") or data.get("nickname") or display_name_by_qq_fn(qq))
+                        parts.append(f"@{name}")
             elif typ == "image":
                 parts.append("[图片]")
             elif typ == "face":
@@ -53,6 +59,18 @@ def message_to_text(
                 parts.append(f"[{typ}]")
         return "".join(parts).strip()
     return str(message or "").strip()
+
+
+def mentioned_account_ids(message: Any) -> tuple[str, ...]:
+    """Platform mention targets only; handwritten @text is not an account ID."""
+    if isinstance(message, str):
+        ids = re.findall(r"\[CQ:at,qq=(\d+|all)\]", message)
+    elif isinstance(message, list):
+        ids = [str((seg.get("data") or {}).get("qq") or "") for seg in message
+               if isinstance(seg, dict) and seg.get("type") == "at"]
+    else:
+        return ()
+    return tuple(dict.fromkeys(uid for uid in ids if uid == "all" or uid.isdecimal()))
 
 
 def sender_name(event: dict[str, Any]) -> str:

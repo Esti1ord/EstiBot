@@ -1,0 +1,110 @@
+[
+  {
+    "case": "self_mention",
+    "mode": "baseline",
+    "ok": true,
+    "checks_passed": true,
+    "duration_s": 2.045,
+    "output_tokens": 231,
+    "output_chars": 64
+  },
+  {
+    "case": "self_mention",
+    "mode": "treatment",
+    "ok": true,
+    "checks_passed": true,
+    "duration_s": 2.021,
+    "output_tokens": 175,
+    "output_chars": 67
+  },
+  {
+    "case": "self_and_other_bot",
+    "mode": "treatment",
+    "ok": true,
+    "checks_passed": true,
+    "duration_s": 1.233,
+    "output_tokens": 153,
+    "output_chars": 65
+  },
+  {
+    "case": "self_and_other_bot",
+    "mode": "baseline",
+    "ok": true,
+    "checks_passed": false,
+    "duration_s": 2.644,
+    "output_tokens": 329,
+    "output_chars": 92
+  },
+  {
+    "case": "quoted_author",
+    "mode": "baseline",
+    "ok": true,
+    "checks_passed": true,
+    "duration_s": 1.323,
+    "output_tokens": 116,
+    "output_chars": 55
+  },
+  {
+    "case": "quoted_author",
+    "mode": "treatment",
+    "ok": true,
+    "checks_passed": true,
+    "duration_s": 0.719,
+    "output_tokens": 65,
+    "output_chars": 52
+  },
+  {
+    "case": "duplicate_names",
+    "mode": "treatment",
+    "ok": true,
+    "checks_passed": true,
+    "duration_s": 1.889,
+    "output_tokens": 239,
+    "output_chars": 143
+  },
+  {
+    "case": "duplicate_names",
+    "mode": "baseline",
+    "ok": true,
+    "checks_passed": true,
+    "duration_s": 1.444,
+    "output_tokens": 200,
+    "output_chars": 107
+  },
+  {
+    "case": "renamed_memory",
+    "mode": "baseline",
+    "ok": true,
+    "checks_passed": true,
+    "duration_s": 2.735,
+    "output_tokens": 331,
+    "output_chars": 209
+  },
+  {
+    "case": "renamed_memory",
+    "mode": "treatment",
+    "ok": true,
+    "checks_passed": true,
+    "duration_s": 0.796,
+    "output_tokens": 56,
+    "output_chars": 66
+  },
+  {
+    "case": "author_not_subject",
+    "mode": "treatment",
+    "ok": true,
+    "checks_passed": true,
+    "duration_s": 1.285,
+    "output_tokens": 148,
+    "output_chars": 100
+  },
+  {
+    "case": "author_not_subject",
+    "mode": "baseline",
+    "ok": true,
+    "checks_passed": true,
+    "duration_s": 3.163,
+    "output_tokens": 499,
+    "output_chars": 111
+  }
+]

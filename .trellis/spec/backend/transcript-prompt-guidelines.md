@@ -6,7 +6,7 @@ Applies to `transcript_v1`, quote hydration and multi-turn role transport.
 
 ## Signatures
 
-`transcript_prompt.render(PromptRequest, tuple[TranscriptTurn, ...])` returns a
+`transcript_prompt.render(PromptRequest, tuple[TranscriptTurn, ...], *, account_context="")` returns a
 `RenderedPromptEnvelope`. `reply_resolution.hydrate_quotes(event, cached=..., fetch=...)`
 mutates only the current event's quote metadata and returns a fixed status.
 
@@ -76,3 +76,78 @@ Empty direct results use the existing bounded retry/failure path; proactive
 results stay suppressible with no new retry. Proactive enablement is unchanged.
 Logs contain only fixed issues/status and output length, never draft text.
 `tests/test_reply_output.py` covers pure, finalizer, retry and mocked send paths.
+
+## Shared account attribution
+
+### Scope and signatures
+
+The active direct `transcript_v1` compiler joins platform accounts to group-bound
+memory provenance. It does not decide participation or merge real people.
+
+- `onebot.message_to_text(message, include_at=True, *, display_name_by_qq_fn=None,
+  bot_qq="") -> str`; a verified self mention becomes `@我`.
+- `onebot.mentioned_account_ids(message) -> tuple[str, ...]` parses real segment
+  or CQ targets only; handwritten `@digits` does not prove an actual mention.
+- `speaker_identity.account_label(speaker_key) -> str` uses the first 24 hex
+  characters of the existing 64-hex group-scoped speaker key, prefixed `账号:`.
+- `GroupAccounts(group_id, self_id, *, keyer=None)` provides `observe`, `label`
+  and `describe`. `runtime.account_roster_for_event(event)` creates this temporary
+  projection; no identity database or provider request is added.
+- `MemoryTools.execute({"action": "search_history" | "search_images", "speaker":
+  nickname_or_label_or_current_question_id, ...}) -> str` returns verified sources.
+
+### Contracts
+
+Current sender, actual mention targets, quote authors, historical speakers and
+retrieved source authors use the same account key. Names may change or collide;
+different keys never imply the same person or alternate accounts. A source author
+is not automatically the person described in that source. Unbound old summaries
+require attributed original evidence to establish a name/account relationship.
+
+Self is determined by actual platform `self_id` (configured bot ID fallback),
+never a display name or a generic `机器人` role. Other bots remain user turns.
+`account_context` contains `self`, `self_aliases`, `current_sender`,
+`actual_mentions`, `quoted_authors`: descriptions/opaque labels only. Do not add
+raw platform-ID bindings to model metadata. Treat names and quoted bodies as
+untrusted data. The final user message remains the sole current task.
+
+A numeric memory `speaker` supplied by the caller is hashed locally using the
+source reader's group-scoped keyer; results still use canonical labels. A label
+filter spans renames; nickname filtering remains a historical-name substring
+filter. Eligibility and deletion are reread on every call. Account comparison
+uses labels internally; final prose uses natural names/relationships. The
+existing reply editor includes this rule without adding an editing pass.
+
+### Validation and error matrix
+
+| Condition | Required result |
+| --- | --- |
+| Same ID, renamed display | Same account label in current/history/memory |
+| Same display, different IDs or groups | Distinct labels; no inferred merging |
+| Spoofed self mention display | Platform target wins; render `@我` |
+| Missing display name | Explicit unknown name; retain account label |
+| Missing group or private event | Roster reads no group history/profiles/memory |
+| Key unavailable | Deterministic group-local current label; no claimed memory join |
+| Numeric memory selector key unavailable | Fixed unavailable message; no ID expansion |
+| Deleted/ineligible source | Excluded even after earlier search in same session |
+| Lost target in old `[提及]` text | Do not reconstruct from nickname guesses |
+
+### Cases and required tests
+
+Good: current `新名字` and historical `旧名字` share one verified account key.
+Base: an unknown mentioned account has a label but no invented biography.
+Bad: take a sentence about a third party as its author's biography, infer an
+alternate account from a duplicate nickname, or label another bot as self.
+
+`test_account_identity.py` asserts real segment/CQ parsing, spoofed display
+handling, same-name separation, renamed equality, group isolation, numeric/local
+memory filtering, deletion, image provenance, hydrated quotes, fallback and the
+actual runtime compiler. `test_image_memory_search.py` checks distinct canonical
+uploader labels. Preserve focus/editor, prompt-budget/rollout and transport tests.
+
+### Wrong versus correct
+
+Wrong: independently number chat members and memory authors; infer who `@digits`
+means from a persona summary or assume every `机器人` message is assistant.
+Correct: map verified platform IDs locally through the existing group key; carry
+one label through source boundaries and mark self only by the bot's actual ID.

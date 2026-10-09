@@ -39,7 +39,7 @@ for name, desc in (("recall_events", "查本群事件归纳，不替代原话"),
     props = {"query": {"type": "string", "maxLength": 1200}}
     if name != "recall_events":
         props.update(days={"type": "integer", "minimum": 0, "maximum": 36500},
-                     speaker={"type": "string", "maxLength": 80},
+                     speaker={"type": "string", "maxLength": 80, "description": "昵称、当前问题已提供的账号ID或账号标签；ID/标签按本群同一账号检索，可跨历史改名。"},
                      after={"type": "string", "maxLength": 10}, before={"type": "string", "maxLength": 10})
     if name == "search_images":
         props.update(topic={"type": "string", "maxLength": 1200},

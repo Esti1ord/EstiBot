@@ -5,7 +5,7 @@ from datetime import datetime
 
 import pytest
 
-from qq_hermes_bridge import image_memory, image_memory_search, memory_tools
+from qq_hermes_bridge import image_memory, image_memory_search, memory_tools, speaker_identity
 from test_memory_tools import setup_store, add_turn, NOW
 
 
@@ -69,7 +69,10 @@ def test_duplicate_nicknames_remain_distinct_and_group_isolation(tmp_path):
     add_image(service, archive, repo, tool, mid=1, user=22, name="同名", body="甲图", when=NOW-10)
     add_image(service, archive, repo, tool, mid=2, user=33, name="同名", body="乙图")
     result = tool.execute({"action": "search_images", "speaker": "同名"})
-    assert "甲图" in result and "乙图" in result and "发图者1" in result and "发图者2" in result
+    label_a = speaker_identity.account_label(service.opaque_key(repo.group_id, "speaker", 22))
+    label_b = speaker_identity.account_label(service.opaque_key(repo.group_id, "speaker", 33))
+    assert "甲图" in result and "乙图" in result and label_a in result and label_b in result
+    assert label_a != label_b
     foreign_repo = service.repository_for_group(202)
     foreign = memory_tools.MemoryTools(foreign_repo, tool.reader, now=tool.now,
                                       image_store=image_memory.ImageMemory(foreign_repo.database_path.parent))

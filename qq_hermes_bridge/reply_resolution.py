@@ -50,13 +50,14 @@ async def hydrate_quotes(
                             or message.get("message_type") == "private"
                             or str(message.get("message_id") or "") != mid):
                         return "scope_mismatch"
-                    text = onebot.message_to_text(message.get("message"))
+                    text = onebot.message_to_text(message.get("message"), bot_qq=str(event.get("self_id") or ""))
                     sender_data = message.get("sender") or {}
                     sender = str(message.get("user_id") or sender_data.get("user_id") or "")
                     name = onebot.sender_name(message)
                 if not text:
                     return "unavailable"
                 data["text"] = clip_context_text(f"{name}：{text}", 12000)
+                data["name"] = name
                 if sender:
                     data["qq"] = sender
                 return "resolved"

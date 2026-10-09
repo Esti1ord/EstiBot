@@ -1345,6 +1345,7 @@ def message_to_text(message: Any, include_at: bool = True) -> str:
         message,
         include_at=include_at,
         display_name_by_qq_fn=profile_display_name_by_qq,
+        bot_qq=BOT_QQ,
     )
 
 
@@ -4648,6 +4649,43 @@ def dialogue_focus_context_for_prompt(
         return None
 
 
+def account_roster_for_event(event: dict[str, Any]) -> speaker_identity.GroupAccounts:
+    """Join platform account facts with the same key used by group memory."""
+    group_id = group_id_from_event(event, default=None) or 0
+    self_id = str(event.get("self_id") or BOT_QQ or "")
+    if not group_id or event.get("message_type") == "private":
+        return speaker_identity.GroupAccounts(0, self_id)
+    keyer = None
+    if EPISODIC_MEMORY_SETTINGS.prompt_enabled and EPISODIC_MEMORY_SETTINGS.permits(group_id):
+        try:
+            keyer = episodic_memory_service_runtime().opaque_key
+        except Exception:
+            pass
+    accounts = speaker_identity.GroupAccounts(group_id, self_id, keyer=keyer)
+    for item in list(recent_messages_for_group(group_id))[-100:]:
+        accounts.observe(item.get("user_id"), str(item.get("name") or ""))
+    accounts.observe(event.get("user_id"), _sender_name(event))
+    for segment in reply_segments(event):
+        data = segment.get("data") or {}
+        uid = reply_segment_sender_qq(data)
+        if uid and uid not in accounts.names:
+            accounts.observe(uid, str(data.get("name") or ""))
+    # Registered group-local profiles are a fallback only. Never match an ID
+    # occurring in another person's prose or a profile from a different group.
+    people_file = group_people_file_for_prompt(group_id)
+    if people_file:
+        sections = _people_sections(people_file)
+        for uid in onebot.mentioned_account_ids(event.get("message")):
+            if uid in accounts.names or uid == self_id or uid == "all":
+                continue
+            for section in sections:
+                header = section.splitlines()[0]
+                if re.search(r"(?<!\d)" + re.escape(uid) + r"(?!\d)", header):
+                    accounts.observe(uid, primary_alias_from_section(section))
+                    break
+    return accounts
+
+
 def build_prompt(
     event: dict[str, Any],
     user_text: str,
@@ -4770,10 +4808,38 @@ def build_prompt(
         if needs_user_style:
             user_style_card = user_style_card_object_for_prompt(group_id, user_id, clipped)
     if live_renderer == "transcript_v1":
+        accounts = account_roster_for_event(event)
+        prompt_kwargs["nick"] = accounts.describe(user_id, nick)
+        targets = onebot.mentioned_account_ids(event.get("message"))
+        prompt_kwargs["mentioned_labels"] = "、".join(
+            "@全体成员" if uid == "all" else "@" + accounts.describe(uid) for uid in targets
+        ) or "（当前消息没有真实 @）"
+        for uid in targets:
+            if uid != "all":
+                prompt_kwargs["user_text"] = re.sub(r"@" + re.escape(uid) + r"(?!\d)",
+                    lambda _: "@我" if uid == accounts.self_id else "@" + accounts.describe(uid), prompt_kwargs["user_text"])
+        quoted_authors = []
+        for seg in reply_segments(event):
+            data = seg.get("data") or {}
+            uid = reply_segment_sender_qq(data)
+            cached = recent_message_by_id(group_id, reply_segment_message_id(data))
+            if not uid and cached:
+                uid = str(cached.get("user_id") or "")
+            if uid:
+                quoted_authors.append(accounts.describe(uid))
+        if quoted_authors:
+            prompt_kwargs["reply_context"] += "\n引用作者（不是自动被询问对象）：" + "、".join(quoted_authors)
+        own_aliases = speaker_identity.from_name_triggers(PROACTIVE_NAME_TRIGGERS)
+        account_context = json.dumps({
+            "self": accounts.describe(accounts.self_id),
+            "self_aliases": own_aliases.aliases if own_aliases else (),
+            "current_sender": accounts.describe(user_id, nick),
+            "actual_mentions": prompt_kwargs["mentioned_labels"],
+            "quoted_authors": quoted_authors,
+        }, ensure_ascii=False)
         history = []
         current_mid = str(event.get("message_id") or "")
         items = list(recent_messages_for_group(group_id))[-min(CONTEXT_MAX_MESSAGES, 100):]
-        labels: dict[str, str] = {}
         last_human_item = next((item for item in reversed(items) if "正在生成回复" not in str(item.get("role") or "")), None)
         for item in items:
             role = str(item.get("role") or "")
@@ -4787,15 +4853,12 @@ def build_prompt(
                     }):
                 continue
             uid = str(item.get("user_id") or "")
-            is_bot = uid == str(event.get("self_id") or BOT_QQ) or role.startswith("机器人")
-            if uid not in labels:
-                labels[uid] = f"成员{len(labels) + 1}"
-            name = str(item.get("name") or labels[uid])
-            speaker = "Esti" if is_bot else f"{name}〔{labels[uid]}〕"
+            is_bot = bool(uid and uid == str(event.get("self_id") or BOT_QQ))
+            name = str(item.get("name") or "")
+            speaker = "Esti" if is_bot else accounts.describe(uid, name)
             history.append(transcript_prompt.TranscriptTurn(speaker, str(item.get("text") or ""), is_bot))
-        if str(user_id) in labels:
-            prompt_kwargs["nick"] = f"{nick}〔{labels[str(user_id)]}〕"
-        rendered = transcript_prompt.render(prompt_service.build_direct_prompt_request(**prompt_kwargs), tuple(history))
+        rendered = transcript_prompt.render(prompt_service.build_direct_prompt_request(**prompt_kwargs), tuple(history),
+                                             account_context=account_context)
     elif live_renderer == "social_v2":
         if not live_features.group_style:
             group_style_card = style_learning.StyleCard()
