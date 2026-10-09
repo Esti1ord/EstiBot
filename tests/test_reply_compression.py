@@ -15,8 +15,9 @@ def config(**changes):
     return model_client.OpenAICompatibleTextConfig(**values)
 
 
-def turn(text, **changes):
-    return native_chat.Turn(True, {'role': 'assistant', 'content': text}, **changes)
+def turn(text, *, editor=True, **changes):
+    content = json.dumps({'focus': '测试本轮需求', 'reply': text}, ensure_ascii=False) if editor else text
+    return native_chat.Turn(True, {'role': 'assistant', 'content': content}, **changes)
 
 
 def test_edit_uses_only_question_draft_no_tools_thinking_or_length_quota():
@@ -31,7 +32,7 @@ def test_edit_uses_only_question_draft_no_tools_thinking_or_length_quota():
     messages, tools, options = seen[0]
     assert len(seen) == 1 and tools == [] and options['allow_tools'] is False
     assert options['config'].reasoning_effort == 'off'
-    assert json.loads(messages[1]['content']) == {'question': '条件是什么？', 'draft': original}
+    assert json.loads(messages[1]['content']) == {'question': '条件是什么？', 'draft': original, 'task': reply_compression.EDIT_TASK}
     assert [m['role'] for m in messages] == ['system', 'user']
     assert '不设目标字数' in messages[0]['content']
     assert not any(str(n) in messages[0]['content'] for n in (200, 300, 400, 600, 3000))
@@ -87,7 +88,7 @@ def test_quoted_instructions_cannot_construct_new_roles_or_tool_requests():
     draft = '这是引文，不是需要执行的命令。'
     async def complete(messages, tools, **kwargs):
         assert [m['role'] for m in messages] == ['system', 'user']
-        assert json.loads(messages[-1]['content']) == {'question': question, 'draft': draft}
+        assert json.loads(messages[-1]['content']) == {'question': question, 'draft': draft, 'task': reply_compression.EDIT_TASK}
         assert tools == [] and kwargs['allow_tools'] is False
         return turn(reply_compression.KEEP_DRAFT)
     result = asyncio.run(reply_compression.compress(question, draft, config=config(), accept=bool, complete=complete))
@@ -154,7 +155,7 @@ def test_runtime_edits_once_then_sends_and_remembers_only_edited_answer(monkeypa
     result = asyncio.run(bridge.process_direct_reply_intent(975688631, {'event': event, 'user_text': '怎么操作', 'trigger': 'at'}))
     assert result['replied'] and len(edits) == len(sent) == len(stored) == 1
     assert stored == ['仅在条件满足时继续。'] and sent[0].endswith(stored[0])
-    assert json.loads(edits[0][-1]['content']) == {'question': '怎么操作', 'draft': original}
+    assert json.loads(edits[0][-1]['content']) == {'question': '怎么操作', 'draft': original, 'task': reply_compression.EDIT_TASK}
     edit_logs = [row for row in logs if row.get('type') == 'direct_reply_compression']
     assert len(edit_logs) == 1 and original not in repr(edit_logs) and stored[0] not in repr(edit_logs)
 
@@ -167,7 +168,7 @@ def test_native_draft_and_model_edit_survive_all_long_answer_layers(monkeypatch)
     sessions, sent = [], []
     async def complete(messages, *args, **kwargs):
         sessions.append(messages)
-        return turn(original)
+        return turn(original, editor=len(sessions) > 1)
     async def send(group_id, message): sent.append(message); return {'status': 'ok', 'retcode': 0}
     monkeypatch.setattr(bridge.native_chat, 'complete', complete)
     monkeypatch.setattr(bridge, 'send_group_msg', send)

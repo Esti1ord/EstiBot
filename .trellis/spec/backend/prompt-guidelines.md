@@ -28,8 +28,24 @@ async def compress_direct_reply(draft: str, question: str, *, prompt: str,
   fixed shortening ratio, topic-based length class or minimum reduction rule.
   Short/necessary long answers may remain unchanged. Keep conditions, uncertainty,
   quantities/units, attribution and requested code/steps; do not introduce facts.
+- Editing selects content for the current intent before shortening wording.
+  Whole irrelevant branches may be removed; follow-ups add only new/corrected
+  material and explicitly excluded recommendations must not reappear. Casual
+  reactions do not automatically need tutorials, summaries or a closing question.
+  Preserve necessary detail and do not invent unresolved quoted referents.
+- The editor request has only two runtime data fields, `question` and `draft`,
+  plus the fixed bridge-owned `task` instruction. This explicitly distinguishes
+  editing the draft from answering the question again. The instruction is not
+  derived from history, tools or the question. Keep JSON encoding and the two-role
+  system/user boundary so quoted text cannot construct new roles or task fields.
+- In that same request the model returns a JSON object with exactly `focus` and
+  `reply` strings. The non-empty focus states the current need without a reasoning
+  trace; it is transient, unlogged and never reaches guards, history or delivery.
+  Validate the envelope before extracting `reply`; malformed/extra-field/fenced
+  envelopes retain the draft. A whole-response legacy keep marker is also safe.
+  All other output must use the envelope so internal focus cannot leak as prose.
 - If no edit is needed, the model can emit exactly `[[KEEP_DRAFT]]` instead of
-  regenerating the full answer. The editor consumes this whole-output marker and
+  regenerating the full answer. The editor consumes this whole-body marker and
   reuses the accepted draft; an embedded literal marker is ordinary answer text.
   Do not select this action from a deterministic length or topic threshold.
 - Send only the active question and draft as data, never the original conversation,
@@ -73,6 +89,9 @@ unapproved route zero dispatch, conditional/long/code cases, timeout/cancellatio
 guard failure, tail safety, runtime ordering/send-once/final-only storage,
 source/CQ no-cap compatibility, disabled rollback and content-safe effective admin.
 Run direct/native/model/output/search/admin/proactive regression modules too.
+`tests/test_reply_focus.py` also verifies auxiliary tool metadata precedes the
+addressed question on structured and compatibility paths, preserving quoted
+history and combining the native policy with the existing first system message.
 
 ### Wrong / correct
 

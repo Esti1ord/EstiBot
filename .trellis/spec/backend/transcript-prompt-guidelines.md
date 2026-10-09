@@ -18,6 +18,13 @@ mutates only the current event's quote metadata and returns a fixed status.
   wrappers. Human attribution remains intact; stored history is never rewritten.
 - The final user message is the sole current task. No pending placeholder or
   duplicate current turn enters history; quote author is not the reply addressee.
+- Keep a short final intent reminder beside that task: answer the present request,
+  use history to resolve it, and retain only necessary support. Do not imitate old
+  long replies or answer unrelated historical questions. No preset response length.
+- Native answer tool metadata goes immediately before the current task, never
+  after it. Native requirements merge into the existing first system message;
+  a second competing system owner must not displace the addressed turn. Tool
+  observations and repair turns may subsequently append as part of the session.
 - One shared 128-message bound applies through envelope, generation and HTTP.
 - Default direct total budget is 16,000 characters. Evict optional background and
   oldest complete turns, not speakerless suffixes; retain current task and quote.

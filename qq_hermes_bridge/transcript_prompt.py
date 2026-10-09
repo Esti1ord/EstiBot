@@ -78,6 +78,9 @@ def render(request: ps.PromptRequest, turns: tuple[TranscriptTurn, ...]) -> pe.R
     date = sections.get("runtime_date")
     current = sections["current_message"]
     tail = ((date.body + "\n\n") if date else "") + ps._social_current_message(current)
+    tail += ("\n\n本次只回应上面这条消息的意图。历史和引用只用于理解它，"
+             "不主动答旧问题或带入无关旧梗；追问只补新增内容，不模仿旧回复的长篇结构。"
+             "先答当前要的结果，再补必要支撑，满足当前需求就结束；必要的详细内容保留。")
     add("current_message", "user", "刚收到的消息（本次只回答这一条）", tail, "current_task")
 
     def compatibility(items):

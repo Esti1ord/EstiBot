@@ -10068,9 +10068,11 @@ async def generate_direct_agent_reply(
     messages = model_client.safe_chat_messages(getattr(prompt, "messages", ()))
     if not messages:
         messages = [{"role": "user", "content": str(prompt)}]
-    detail_instruction = ("最终正文按需展开，保留关键结论、必要条件和理由。" if DIRECT_REPLY_COMPRESSION_ENABLED
+    detail_instruction = ("最终正文先答当前这一问，再补必要条件和依据；只展开满足当前需求所需的内容。" if DIRECT_REPLY_COMPRESSION_ENABLED
                           else f"最终正文按需展开，尽量在 {direct_max_output_chars()} 字内保留关键结论、必要条件和理由。")
-    messages.append({"role": "user", "content": "本轮可选图片编号：" + str(list(range(1, len(refs) + 1)))
+    # Keep the addressed question nearest to the first answer. Tool metadata is
+    # supporting context, not a replacement final user turn (WeiJing's tail).
+    messages.insert(max(0, len(messages) - 1), {"role": "user", "content": "本轮可选图片编号：" + str(list(range(1, len(refs) + 1)))
                      + "\n当前问题中的公开链接：" + research.available_links()
                      + "\n" + detail_instruction
                      + "\n尚未调用本轮检索工具，不声称已经核实。按需调用并最终回答。"})
