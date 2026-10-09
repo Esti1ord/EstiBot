@@ -344,6 +344,10 @@ def render_natural_search_reply(
         suffix = f"\n这个数以这里的公开口径为准：{trace_url}"
     else:
         suffix = ""
+    if route == "direct" and max_chars == 0:
+        return NaturalSearchReply(text=clean + suffix, trace_mode=trace_mode,
+                                  trace_attached=bool(trace_url), artifact_stripped=stripped,
+                                  privacy_stripped=privacy_stripped)
     if suffix and len(suffix) < cap:
         body_cap = max(1, cap - len(suffix))
         body = truncate(clean, body_cap).rstrip(" ，,;；:：-—")

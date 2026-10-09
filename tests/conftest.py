@@ -3,6 +3,7 @@
 import os
 
 os.environ["DIRECT_ANSWER_AGENT_ENABLED"] = "false"
+os.environ["DIRECT_REPLY_COMPRESSION_ENABLED"] = "false"
 
 # All-group discovery writes defaults; focused tests use temporary directories.
 os.environ["GROUP_ALLOW_ALL"] = "false"

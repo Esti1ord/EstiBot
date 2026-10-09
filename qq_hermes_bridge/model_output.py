@@ -192,7 +192,7 @@ def output_safe_when_guard_unavailable(output: object) -> bool:
     """Keep only a nonempty candidate without visible control/meta artifacts."""
     if type(output) is not str:
         return False
-    text = output.strip()[:4000]
+    text = output.strip()
     if not text:
         return False
     return not bool(
@@ -229,7 +229,7 @@ def assess_naturalness(output: object, context: object) -> NaturalnessAssessment
         raise TypeError("naturalness context must be NaturalnessContext")
     if type(output) is not str:
         return _assessment(context, NaturalnessReason.GUARD_ERROR, safe=False)
-    text = output.strip()[:4000]
+    text = output.strip() if context.route == "direct" else output.strip()[:4000]
     if not text:
         return _assessment(context, NaturalnessReason.EMPTY, safe=False)
     if (

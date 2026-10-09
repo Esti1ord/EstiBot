@@ -2,6 +2,79 @@
 
 > Contracts for bridge-owned search evidence and natural direct/proactive output.
 
+## Model editing before direct delivery
+
+### Scope / trigger
+
+Changes to `reply_compression.py`, `compress_direct_reply`, direct presentation
+limits or source/envelope cleanup must preserve this user-directed editorial step.
+
+### Signatures
+
+```python
+async def reply_compression.compress(question: str, draft: str, *, config,
+    accept, complete=None) -> Compression: ...
+async def compress_direct_reply(draft: str, question: str, *, prompt: str,
+    group_id: int, strong: bool = False) -> str: ...
+```
+
+### Contracts
+
+- `DIRECT_REPLY_COMPRESSION_ENABLED=false` is the code default. When enabled,
+  one editing request follows every successful direct model draft before cleanup,
+  attribution, CQ envelope, send and sent-answer persistence. Commands, proactive
+  responses and generation failures do not acquire this request.
+- The model chooses necessary detail. No target word/character/paragraph count,
+  fixed shortening ratio, topic-based length class or minimum reduction rule.
+  Short/necessary long answers may remain unchanged. Keep conditions, uncertainty,
+  quantities/units, attribution and requested code/steps; do not introduce facts.
+- Send only the active question and draft as data, never the original conversation,
+  profiles, raw tool results or image bytes. Validate the same direct destination
+  as exact official DeepSeek HTTPS with default/443 port and no user-info. No new
+  provider fallback or tool dispatch. Treat quoted instructions as untrusted data.
+- Editing has reasoning off, the existing direct output-token resource bound,
+  and `DIRECT_REPLY_COMPRESSION_TIMEOUT_SECONDS=12`, clamped to 1–30 seconds.
+  Cancellation propagates; ordinary failures preserve the accepted draft.
+- Enabled mode makes `direct_max_output_chars()` return zero (no presentation
+  character cap). Direct finalization, search renderer and CQ envelope must support
+  that sentinel. Native prompts must not turn it into a zero-character quota.
+  Disabled mode preserves existing hard character-cap behavior. Proactive output
+  remains bounded. Safety scans must cover the entire possible direct answer.
+- Admin exposes configured/effective mode, deadline and cap activity only. Logs
+  contain fixed outcomes, durations, counts and lengths, never drafts or questions.
+
+### Validation / error matrix
+
+| Condition | Required behavior |
+| --- | --- |
+| Valid edited/unchanged answer | Reuse existing guard/cleanup and send once |
+| Necessary answer longer than 3000 characters | Preserve the entire answer |
+| Empty, truncated, unsafe or tool-call edit | Keep accepted draft |
+| Unsupported route / unavailable config | No new external request; keep draft |
+| Timeout, config or observer exception | Keep draft; no generation failure notice |
+| Parent cancellation | Cancel request and propagate cancellation |
+| Unsafe meta/control beyond former 4000 scan | Reject candidate |
+
+### Good / base / bad cases
+
+Good: remove repeated background while retaining every necessary condition.
+Base: keep already compact prose or necessary code unchanged.
+Bad: force a fixed length/ratio or clip the edited result to 3000 characters.
+
+### Required tests
+
+`tests/test_reply_compression.py`: minimal request projection/no tools/reasoning,
+unapproved route zero dispatch, conditional/long/code cases, timeout/cancellation,
+guard failure, tail safety, runtime ordering/send-once/final-only storage,
+source/CQ no-cap compatibility, disabled rollback and content-safe effective admin.
+Run direct/native/model/output/search/admin/proactive regression modules too.
+
+### Wrong / correct
+
+Wrong: `edited[:300]`, or ask the model to always produce a preset number of words.
+Correct: let the model remove redundant content, validate the result and preserve
+the complete accepted body through the existing delivery owners.
+
 ## Bridge-owned web search and evidence boundary
 
 ### Scope

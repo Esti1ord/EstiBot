@@ -457,6 +457,8 @@ def test_admin_group_registration_body_guard_rejects_duplicate_fields():
 
 def test_admin_state_json_shape_includes_runtime_model_and_context_overview():
     bridge = load_bridge_module()
+    # This fixture asserts a 16000-character budget; do not inherit deployment.
+    bridge.DIRECT_PROMPT_TOTAL_BUDGET_CHARS = 16000
     group_id = 123456789
     bridge.ALLOWED_GROUP_IDS = {group_id}
     bridge.TARGET_GROUP_ID = group_id

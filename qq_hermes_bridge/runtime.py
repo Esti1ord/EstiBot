@@ -30,7 +30,7 @@ from zoneinfo import ZoneInfo
 
 from qq_hermes_bridge import episodic_recall
 
-from qq_hermes_bridge import answer_agent, answer_tools, native_chat, memory_tools, episodic_recall, vision_review, image_memory
+from qq_hermes_bridge import answer_agent, answer_tools, native_chat, memory_tools, episodic_recall, vision_review, image_memory, reply_compression
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
@@ -173,6 +173,8 @@ DIRECT_REASONING_EFFORT = MODEL_ROUTING_CONFIG.direct_reasoning_effort
 DIRECT_ANSWER_AGENT_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_ANSWER_AGENT_ENABLED", "false"))
 DIRECT_AGENT_TIMEOUT_SECONDS = max(30, min(240, int(os.getenv("DIRECT_AGENT_TIMEOUT_SECONDS", "150"))))
 DIRECT_AGENT_MAX_ROUNDS = max(2, min(12, int(os.getenv("DIRECT_AGENT_MAX_ROUNDS", "8"))))
+DIRECT_REPLY_COMPRESSION_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_REPLY_COMPRESSION_ENABLED", "false"))
+DIRECT_REPLY_COMPRESSION_TIMEOUT_SECONDS = max(1, min(30, int(os.getenv("DIRECT_REPLY_COMPRESSION_TIMEOUT_SECONDS", "12"))))
 PUNCTUATION_STYLE_ENABLED = os.getenv("PUNCTUATION_STYLE_ENABLED", "false").lower() in {"1", "true", "yes"}
 SKIP_UNCLEAR_MENTIONS = os.getenv("SKIP_UNCLEAR_MENTIONS", "true").lower() not in {"0", "false", "no"}
 CONTEXT_PERSIST_ENABLED = os.getenv("CONTEXT_PERSIST_ENABLED", "false").lower() in {"1", "true", "yes"}
@@ -2086,6 +2088,8 @@ def finalize_reply(text: str) -> str:
 def finalize_direct_reply(text: str) -> str:
     cap = direct_max_output_chars()
     clean = text_utils.prepare_reply_text(text, punctuation_style_enabled=PUNCTUATION_STYLE_ENABLED, preserve_paragraphs=True)
+    if cap == 0:
+        return clean or pick_template("empty_reply", text or "")
     return text_utils.clip_answer_text(clean, cap) if clean else finalize_reply_with_limit(text, cap, preserve_paragraphs=True)
 
 
@@ -5059,6 +5063,8 @@ def search_reply_visible_envelope(
         if route == "direct"
         else ""
     )
+    if route == "direct" and total_max_chars == 0:
+        return prefix, reply_segment, 0
     # Prefixes are optional presentation; keep at least one character for the
     # actual answer.  If an unusually long reply id alone consumes the cap, omit
     # the CQ reply segment rather than sending an empty/prefix-only message.
@@ -8230,6 +8236,8 @@ def direct_model_timeout_seconds() -> int:
 
 
 def direct_max_output_chars() -> int:
+    if DIRECT_REPLY_COMPRESSION_ENABLED:
+        return 0  # Model-owned editing replaces the presentation character cap.
     return DIRECT_MAX_OUTPUT_CHARS or MAX_REPLY_CHARS
 
 
@@ -8517,7 +8525,9 @@ def run_text_http_result(
     if is_direct and max_reply_chars is None:
         max_reply_chars = direct_max_output_chars()
     effective_timeout_s = MODEL_TIMEOUT_SECONDS if timeout_s is None else max(1, int(timeout_s or MODEL_TIMEOUT_SECONDS))
-    effective_max_reply_chars = MAX_REPLY_CHARS if max_reply_chars is None else max(1, int(max_reply_chars or MAX_REPLY_CHARS))
+    effective_max_reply_chars = (0 if is_direct and DIRECT_REPLY_COMPRESSION_ENABLED
+                                 else MAX_REPLY_CHARS if max_reply_chars is None
+                                 else max(1, int(max_reply_chars or MAX_REPLY_CHARS)))
     start = time.monotonic()
     log({
         "type": "text_http_start",
@@ -10058,9 +10068,11 @@ async def generate_direct_agent_reply(
     messages = model_client.safe_chat_messages(getattr(prompt, "messages", ()))
     if not messages:
         messages = [{"role": "user", "content": str(prompt)}]
+    detail_instruction = ("最终正文按需展开，保留关键结论、必要条件和理由。" if DIRECT_REPLY_COMPRESSION_ENABLED
+                          else f"最终正文按需展开，尽量在 {direct_max_output_chars()} 字内保留关键结论、必要条件和理由。")
     messages.append({"role": "user", "content": "本轮可选图片编号：" + str(list(range(1, len(refs) + 1)))
                      + "\n当前问题中的公开链接：" + research.available_links()
-                     + f"\n最终正文按需展开，尽量在 {direct_max_output_chars()} 字内保留关键结论、必要条件和理由。"
+                     + "\n" + detail_instruction
                      + "\n尚未调用本轮检索工具，不声称已经核实。按需调用并最终回答。"})
     result = await answer_agent.run(messages, tools=tools, complete=complete, execute=execute,
         accept=accept, repair=lambda _: model_output.naturalness_retry_instruction(last_reason),
@@ -10073,6 +10085,50 @@ async def generate_direct_agent_reply(
         return _failed_direct_generation(group_id, result.reason or "direct_model_empty"), search_result
     return {"ok": True, "generation_failed": False, "reply": finalize_direct_reply(review_generated_reply(result.text)),
             "guard_reason": last_reason.value, "guard_action": "accept"}, search_result
+
+
+async def compress_direct_reply(draft: str, question: str, *, prompt: str, group_id: int,
+                                strong: bool = False) -> str:
+    """Edit one accepted draft before source cleanup, envelope, storage and send."""
+    if not DIRECT_REPLY_COMPRESSION_ENABLED:
+        return draft
+    config = direct_text_http_config_for_group(group_id, strong=strong)
+    if not config:
+        return draft
+    context = naturalness_context_from_prompt(prompt, expected_route="direct") if NATURALNESS_GUARD_ENABLED else None
+
+    def accept(raw: str) -> bool:
+        clean = review_generated_reply(raw)
+        if (not clean or _direct_output_is_failure_notice(clean)
+                or background_facts_extractor.contains_authentication_secret(clean)
+                or not model_output.output_safe_when_guard_unavailable(clean)):
+            return False
+        if context is None:
+            return True
+        assessment = _direct_naturalness_assessment(clean, context)
+        return assessment is None or assessment.acceptable or assessment.safe_to_finalize
+
+    started = time.monotonic()
+    try:
+        result = await reply_compression.compress(question, draft,
+            config=model_client.OpenAICompatibleTextConfig(
+                base_url=config["base_url"], model=config["model"], api_key_env=config["api_key_env"],
+                timeout=DIRECT_REPLY_COMPRESSION_TIMEOUT_SECONDS,
+                max_output_tokens=DIRECT_MAX_OUTPUT_TOKENS, reasoning_effort="off"), accept=accept)
+    except Exception:
+        return draft
+    if result.attempted:
+        increment_runtime_counter("model_calls")
+        if result.outcome not in {"edited", "unchanged"}:
+            increment_runtime_counter("model_errors")
+        runtime_stat("model_call", purpose="direct_reply_compression", group_id=group_id,
+                     duration_ms=runtime_stats.duration_ms(started), ok=result.outcome in {"edited", "unchanged"},
+                     input_chars=len(question) + len(draft), output_len=len(result.text),
+                     transport="http", phase="primary")
+    log({"type": "direct_reply_compression", "outcome": result.outcome,
+         "input_chars": len(draft), "output_chars": len(result.text),
+         "duration_ms": runtime_stats.duration_ms(started), "output_tokens": result.output_tokens})
+    return finalize_direct_reply(result.text)
 
 
 async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, Any]) -> dict[str, Any]:
@@ -10215,6 +10271,13 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
             _observe_rollout_search_result(event, search_result, route=prompt_rollout.RolloutRoute.DIRECT)
         else:
             generated = await asyncio.to_thread(generate_direct_reply, prompt, group_id, strong=direct_model_strong)
+        if generated.get("reply") and not generated.get("generation_failed"):
+            generated = dict(generated)
+            try:
+                generated["reply"] = await compress_direct_reply(str(generated["reply"]), prompt_user_text,
+                    prompt=prompt, group_id=group_id, strong=direct_model_strong)
+            except Exception:
+                pass  # Editorial/config/observer failure must not replace a valid answer.
         generation_ms = runtime_elapsed_ms(generation_start)
         perf["trace_generation_status"] = "ok"
     except Exception as exc:
@@ -11880,7 +11943,8 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
     reply_errors = admin_view.build_reply_error_summary(runtime_counters)
     strict_http = True
     primary_http_status = text_http_config_status(primary_text_http_config_for_group(selected_group_id))
-    direct_http_status = text_http_config_status(direct_text_http_config_for_group(selected_group_id))
+    compression_config = direct_text_http_config_for_group(selected_group_id)
+    direct_http_status = text_http_config_status(compression_config)
     fallback_http_status = text_http_config_status(
         fallback_text_http_config(),
         enabled=MODEL_FALLBACK_ENABLED,
@@ -11940,6 +12004,12 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         "direct_answer_agent": {"enabled": DIRECT_ANSWER_AGENT_ENABLED, "max_rounds": DIRECT_AGENT_MAX_ROUNDS,
                                 "timeout_seconds": DIRECT_AGENT_TIMEOUT_SECONDS, "max_output_chars": direct_max_output_chars(),
                                 "max_output_tokens": DIRECT_MAX_OUTPUT_TOKENS, "reasoning_effort": DIRECT_REASONING_EFFORT},
+        "direct_reply_compression": {"enabled": DIRECT_REPLY_COMPRESSION_ENABLED,
+                                     "active": bool(DIRECT_REPLY_COMPRESSION_ENABLED and compression_config
+                                                    and direct_http_status.get("ready")
+                                                    and native_chat.is_official_deepseek_endpoint(compression_config["base_url"])),
+                                     "timeout_seconds": DIRECT_REPLY_COMPRESSION_TIMEOUT_SECONDS,
+                                     "model_decides_length": True, "character_cap_active": not DIRECT_REPLY_COMPRESSION_ENABLED},
         "web_search": WEB_SEARCH_RUNTIME.admin_status(),
         "ocr": {
             **ocr_primary,
