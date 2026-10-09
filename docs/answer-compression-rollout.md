@@ -1,5 +1,13 @@
 # Model reply compression: activated
 
+2026-10-09 focus update: `6846fe6` now selects the current need before editing
+in the same request, consuming a transient focus/reply envelope and sending only
+the body. No new call or preset length is added; the existing eight-second editor
+deadline and activation settings remain. See
+`docs/research/2026-10-09-reply-focus/implementation.md` for the deployed design,
+negative prototypes, final checks and independent rollback. Earlier measurements
+below describe the prior wording-oriented protocol.
+
 2026-10-09. Initial implementation: `99c7b05`; latency optimization: `e3655a8`.
 The user explicitly consented and prioritized reply latency. Compression is now
 enabled and effective, with an eight-second deadline, model-owned response length

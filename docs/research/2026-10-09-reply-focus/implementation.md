@@ -100,3 +100,19 @@ coverage, irrelevant branches, repeated excluded recommendations, required detai
 retention and actual generation/editor durations. Do not infer production success
 from these invented examples or introduce another planner call without evidence.
 Deployment and commit evidence are appended below once available.
+
+## Deployment checkpoint
+
+Implementation commit: 6846fe6. The bridge was reloaded after confirming empty
+reply queues/workers and no inflight direct/proactive work. The content-safe
+report at /tmp/qq-hermes-reply-focus-deployment/report.json confirms health OK,
+reverse OneBot WS connected, environment and answer-agent/editor settings exactly
+unchanged, private/proactive disabled, NapCat start unchanged, temporary runtime
+override removed and original post hook restored. No live QA message was sent.
+
+The reproduction script also completed an offline smoke with 28 mocked provider
+requests, no environment reads and zero real provider requests. Final strict
+parser checks and rollback reverse-check passed. Diff whitespace checks exclude
+the rollback patch's required blank context lines; source/spec/tests/other records
+passed. Existing unrelated workspace changes remain untouched. No new real-traffic
+quality or latency claim is made at this deployment checkpoint.
