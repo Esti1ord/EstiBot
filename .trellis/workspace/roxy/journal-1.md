@@ -1786,3 +1786,37 @@ Unified group-scoped account labels across current speakers, actual mentions, qu
 ### Next Steps
 
 - None - task complete
+
+
+## Session 54: Shared conversational voice and user-owned persona
+
+**Date**: 2026-10-10
+**Task**: Shared conversational voice and user-owned persona
+**Branch**: `main`
+
+### Summary
+
+Shared speech behavior and immutable configured persona snapshot now span direct generation and existing editor. Specific personal traits remain user-defined; files unchanged. 404 related regressions pass; six invented pairs retain content; editor median +0.208s in limited sample. Idle bridge-only reload healthy; 67 unrelated changes preserved.
+
+### Main Changes
+
+(Add details)
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `d05fb93` | (see git log) |
+| `78b9c05` | (see git log) |
+
+### Testing
+
+- [OK] (Add test results)
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- None - task complete
