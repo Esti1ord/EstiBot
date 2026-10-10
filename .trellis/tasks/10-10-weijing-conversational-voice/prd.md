@@ -35,15 +35,15 @@ no private/proactive enablement and no participation/tool/identity change.
 
 ## Implementation acceptance
 
-- [ ] Generation and editing share explicit conversational speech rules.
-- [ ] Editing sees only the configured persona used for this turn, not histories,
+- [x] Generation and editing share explicit conversational speech rules.
+- [x] Editing sees only the configured persona used for this turn, not histories,
       member profiles, platform-ID bindings or a later group's configuration.
-- [ ] Persona remains immutable/repr-hidden in structured prompt metadata and
+- [x] Persona remains immutable/repr-hidden in structured prompt metadata and
       survives copy/serialization; no content-bearing diagnostics are added.
-- [ ] Existing focus, factual qualifiers, full technical detail, account identity,
+- [x] Existing focus, factual qualifiers, full technical detail, account identity,
       one-call editor deadline/cancellation/fallback and transport checks pass.
-- [ ] Provide the actual existing editable persona paths without inventing traits.
-- [ ] Record controlled invented cases, human-review limits, deployment and rollback.
+- [x] Provide the actual existing editable persona paths without inventing traits.
+- [x] Record controlled invented cases, human-review limits, deployment and rollback.
 
 ## Research references
 

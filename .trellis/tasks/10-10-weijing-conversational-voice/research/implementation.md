@@ -109,3 +109,29 @@ review; do not copy private content into this research record.
 
 Final shared-budget/type check: **47 passed in 2.18 seconds** after the last
 constant/type cleanup; no further behavior change or provider rerun occurred.
+
+## Deployed checkpoint
+
+Implementation commit: `d05fb93`. Final import-only verification: seven voice
+boundary tests pass in 0.87 seconds. Context validation, compilation and staged
+whitespace checks pass. The exact runtime import delta was placed on a tracked
+import line so existing uncommitted image/memory imports remain outside this
+commit. All 67 pre-existing dirty paths remain; no unrelated code was staged.
+
+Idle bridge-only reload completed. Service/health/reverse-WebSocket checks pass;
+NapCat start time is unchanged, the temporary service override is removed and
+its original post hook restored. Environment, agent/editor settings and existing
+8-second editor timeout are unchanged. Private/proactive speech remain disabled.
+No QQ test message was sent. Safe checks are in `deployment-report.json`.
+
+Exact authored rollback patch: `/tmp/qq-hermes-conversational-voice-authored.patch`.
+Its reverse application was checked against the worktree and index application
+against the prior committed baseline. First reverse-check that delta against
+current code, then reverse only this phase and use the same idle bridge-only reload.
+Do not reset the runtime or include unrelated files. The code/spec/doc/test delta
+is also reconstructible from `d05fb93^..d05fb93` restricted to this phase's files.
+Rollback patch SHA-256: `f2cf6d3e4b411fa66f6529265c7fabf5b87131301f98997ad023cad07afb87b7`.
+
+Engineering and the user-owned editing handoff are complete. No new personal
+traits have been defined or installed by this phase. The user's next persona text
+will be a separate explicit content decision; current configuration is retained.

@@ -1,7 +1,7 @@
 {
   "id": "weijing-conversational-voice",
   "name": "weijing-conversational-voice",
-  "title": "Review WeiJing conversational voice and persona",
+  "title": "Shared conversational voice with administrator-owned persona",
   "description": "",
   "status": "in_progress",
   "dev_type": null,
@@ -15,12 +15,12 @@
   "branch": null,
   "base_branch": "main",
   "worktree_path": null,
-  "commit": null,
+  "commit": "d05fb93",
   "pr_url": null,
   "subtasks": [],
   "children": [],
   "parent": null,
   "relatedFiles": [],
-  "notes": "",
+  "notes": "Shared generation/editor voice deployed; 404 regressions pass; specific persona content remains user-owned and unchanged.",
   "meta": {}
 }
