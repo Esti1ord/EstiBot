@@ -41,7 +41,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from qq_hermes_bridge import admin_memory, admin_view, app_helpers, background_facts_adapters, background_facts_contracts, background_facts_extractor, background_facts_repository, background_facts_runtime, background_facts_service, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, dialogue_planner_shadow, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, language_realization_shadow, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, ocr_background_confidence_shadow, ocr_direct_local_inclusion_gate, ocr_dispatch_shadow, ocr_local_empty_shadow, onebot, outbound, participation_shadow, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
 from qq_hermes_bridge import dialogue_frame, dialogue_turn_trace
-from qq_hermes_bridge import reply_resolution, transcript_prompt
+from qq_hermes_bridge import conversation_voice, reply_resolution, transcript_prompt
 from qq_hermes_bridge import image_recovery
 from qq_hermes_bridge import speaker_identity, dialogue_focus, response_discipline
 from qq_hermes_bridge import episodic_memory_outcome_projector, episodic_memory_projector, episodic_memory_projection_service, episodic_memory_runtime, episodic_memory_service, episodic_memory_source_reader
@@ -4697,6 +4697,7 @@ def build_prompt(
     live_features = _rollout_features_for_live(rollout_plan)
     shadow_features = rollout_plan.features if rollout_plan.shadow_enabled else prompt_rollout.FeatureFlags()
     live_renderer = PROMPT_RENDERER if use_current_prompt_config else rollout_plan.live_renderer.value
+    voice_context = None
     live_reply_strategy = _rollout_reply_strategy_for_live(rollout_plan)
     shadow_reply_strategy = (
         rollout_plan.shadow_reply_strategy.value
@@ -4857,8 +4858,10 @@ def build_prompt(
             name = str(item.get("name") or "")
             speaker = "Esti" if is_bot else accounts.describe(uid, name)
             history.append(transcript_prompt.TranscriptTurn(speaker, str(item.get("text") or ""), is_bot))
-        rendered = transcript_prompt.render(prompt_service.build_direct_prompt_request(**prompt_kwargs), tuple(history),
+        transcript_request = prompt_service.build_direct_prompt_request(**prompt_kwargs)
+        rendered = transcript_prompt.render(transcript_request, tuple(history),
                                              account_context=account_context)
+        voice_context = transcript_prompt.voice_for_editor(transcript_request, rendered)
     elif live_renderer == "social_v2":
         if not live_features.group_style:
             group_style_card = style_learning.StyleCard()
@@ -4936,7 +4939,7 @@ def build_prompt(
     log_prompt_render("direct", group_id, rendered)
     if not NATURALNESS_GUARD_ENABLED:
         if isinstance(rendered, prompt_envelope.RenderedPromptEnvelope):
-            return generation_service.StructuredPromptText(rendered.compatibility_text, rendered.messages)
+            return generation_service.StructuredPromptText(rendered.compatibility_text, rendered.messages, voice_context=voice_context)
         return rendered.text
     naturalness_context = naturalness_context_for_reply(
         route="direct",
@@ -4950,6 +4953,7 @@ def build_prompt(
             rendered.compatibility_text,
             messages=rendered.messages,
             context=naturalness_context,
+            voice_context=voice_context,
         )
     return attach_naturalness_context(rendered.text, context=naturalness_context)
 
@@ -8376,8 +8380,9 @@ def attach_naturalness_context(
     *,
     messages: tuple[prompt_envelope.PromptMessage, ...] = (),
     context: model_output.NaturalnessContext,
+    voice_context: conversation_voice.VoiceContext | None = None,
 ) -> generation_service.StructuredPromptText:
-    return generation_service.StructuredPromptText(rendered_text, messages, context)
+    return generation_service.StructuredPromptText(rendered_text, messages, context, voice_context)
 
 
 def _proactive_output_repeats_recent_bot_wording(group_id: int | None, output: str) -> bool:
@@ -10174,12 +10179,14 @@ async def compress_direct_reply(draft: str, question: str, *, prompt: str, group
         return assessment is None or assessment.acceptable or assessment.safe_to_finalize
 
     started = time.monotonic()
+    voice_context = getattr(prompt, "voice_context", None)
     try:
         result = await reply_compression.compress(question, draft,
             config=model_client.OpenAICompatibleTextConfig(
                 base_url=config["base_url"], model=config["model"], api_key_env=config["api_key_env"],
                 timeout=DIRECT_REPLY_COMPRESSION_TIMEOUT_SECONDS,
-                max_output_tokens=DIRECT_MAX_OUTPUT_TOKENS, reasoning_effort="off"), accept=accept)
+                max_output_tokens=DIRECT_MAX_OUTPUT_TOKENS, reasoning_effort="off"), accept=accept,
+            voice=voice_context)
     except Exception:
         return draft
     if result.attempted:
@@ -10188,7 +10195,9 @@ async def compress_direct_reply(draft: str, question: str, *, prompt: str, group
             increment_runtime_counter("model_errors")
         runtime_stat("model_call", purpose="direct_reply_compression", group_id=group_id,
                      duration_ms=runtime_stats.duration_ms(started), ok=result.outcome in {"edited", "unchanged"},
-                     input_chars=len(question) + len(draft), output_len=len(result.text),
+                     input_chars=len(question) + len(draft) + (
+                         len(voice_context.persona) + len(voice_context.group_preferences)
+                         if type(voice_context) is conversation_voice.VoiceContext else 0), output_len=len(result.text),
                      transport="http", phase="primary")
     log({"type": "direct_reply_compression", "outcome": result.outcome,
          "input_chars": len(draft), "output_chars": len(result.text),

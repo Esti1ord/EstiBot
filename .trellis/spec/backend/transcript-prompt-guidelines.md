@@ -151,3 +151,76 @@ Wrong: independently number chat members and memory authors; infer who `@digits`
 means from a persona summary or assume every `机器人` message is assistant.
 Correct: map verified platform IDs locally through the existing group key; carry
 one label through source boundaries and mark self only by the bot's actual ID.
+
+## Shared conversational voice
+
+### Scope and signatures
+
+Applies to direct `transcript_v1` generation and its existing one-pass editor.
+Personal traits are administrator-authored; generic speech behavior lives in
+`conversation_voice.RULES`, shared by generation and editing.
+
+```python
+conversation_voice.VoiceContext(persona: str = "", group_preferences: str = "")
+transcript_prompt.voice_for_editor(request, rendered) -> VoiceContext
+generation_service.StructuredPromptText(
+    compatibility_prompt, messages, naturalness_context=None, voice_context=None,
+)
+reply_compression.compress(question, draft, *, config, accept, voice=None, complete=None)
+```
+
+### Contracts
+
+`VoiceContext` is immutable with repr-hidden text. It contains configured base
+persona and retained group-admin preference only, never histories, member profiles,
+learned relationship facts or platform-ID bindings. Obtain it from the same
+`PromptRequest` used to render generation; omit preferences whose diagnostic
+reports zero rendered characters. Share `GROUP_PREFERENCE_CHARS=1000` between
+generation and editor projection; neutralize and clip identically.
+
+`StructuredPromptText.voice_context` is optional and immutable, preserves old
+constructor arguments and survives copy/deepcopy/pickle alongside naturalness
+context. Direct runtime carries it with guard enabled or disabled. Old compilers
+and proactive paths keep `None`; do not guess persona from compatibility text.
+
+The editor's existing JSON input optionally adds `voice={persona,
+group_preferences}`. It remains data under the existing system editor policy,
+with only system/user roles, no tools, reasoning off and one request. The voice
+contract cannot override facts, attribution or necessary detail, add missing
+personality facts, or prescribe a reply length. Existing output JSON, keep-draft,
+deadline, cancellation, destination and failure fallback remain unchanged.
+
+### Validation and error matrix
+
+| Condition | Required behavior |
+| --- | --- |
+| Persona files change during generation | Editor receives original turn snapshot |
+| Different group/configuration | Independent voice; no group/history transfer |
+| Preference clipped/evicted during generation | Same clipping or empty editor preference |
+| Plain/old structured prompt | No invented voice or parsing of history as persona |
+| Invalid voice field/structured metadata type | Fixed TypeError without content |
+| Invalid `compress` voice type | Existing draft retained, no dispatch |
+| Timeout/provider/malformed editor response | Existing accepted draft retained |
+| Parent cancellation | Propagates; never converted to an edited response |
+
+### Good/base/bad cases and tests
+
+Good: retain an administrator-defined teasing manner while deleting unrelated
+background; answer a serious question in ordinary language with every necessary
+condition. Base: missing persona uses existing renderer fallback, not generated
+traits. Bad: invent catchphrases, convert frustration to mocking banter, infer
+relationships from profiles, or trim command semantics for a shorter reply.
+
+`test_conversation_voice.py` checks shared rules, source/retention parity,
+immutability, serialization, one-call JSON transport, invalid-input fallback,
+cross-group separation and the actual runtime snapshot with both guard modes.
+Keep identity, focus, full-detail, editor timeout/cancellation/fallback, transport
+and rollout tests. Invented provider outputs require manual inspection; model
+self-rating or substring checks do not establish human naturalness.
+
+### Wrong versus correct
+
+Wrong: ask a generic editor to compress without persona, then add another model
+call to restore character. Correct: snapshot existing configured persona with
+generation and pass it to the same single editor call alongside shared speech
+rules; let the user define personal traits.

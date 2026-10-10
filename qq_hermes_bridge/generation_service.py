@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Literal
 
-from . import model_output
+from . import conversation_voice, model_output
 from .prompt_envelope import MAX_PROMPT_MESSAGES, PromptMessage
 
 
@@ -18,12 +18,14 @@ class StructuredPromptText(str):
 
     messages: tuple[PromptMessage, ...]
     naturalness_context: model_output.NaturalnessContext | None
+    voice_context: conversation_voice.VoiceContext | None
 
     def __new__(
         cls,
         compatibility_prompt: str,
         messages: tuple[PromptMessage, ...],
         naturalness_context: model_output.NaturalnessContext | None = None,
+        voice_context: conversation_voice.VoiceContext | None = None,
     ):
         if type(compatibility_prompt) is not str:
             raise TypeError("structured compatibility prompt must be text")
@@ -34,22 +36,29 @@ class StructuredPromptText(str):
             raise TypeError("structured messages contain invalid values")
         if naturalness_context is not None and type(naturalness_context) is not model_output.NaturalnessContext:
             raise TypeError("invalid structured prompt naturalness context")
+        if voice_context is not None and type(voice_context) is not conversation_voice.VoiceContext:
+            raise TypeError("invalid structured prompt voice context")
         value = str.__new__(cls, compatibility_prompt)
         object.__setattr__(value, "messages", copied)
         object.__setattr__(value, "naturalness_context", naturalness_context)
+        object.__setattr__(value, "voice_context", voice_context)
         return value
 
     def __setattr__(self, name: str, value: object) -> None:
         raise AttributeError("structured prompt is immutable")
 
-    def __reduce_ex__(self, protocol: int) -> tuple[object, tuple[str, tuple[PromptMessage, ...], model_output.NaturalnessContext | None]]:
-        return type(self), (str(self), self.messages, self.naturalness_context)
+    def __reduce_ex__(self, protocol: int) -> tuple[
+        object, tuple[str, tuple[PromptMessage, ...], model_output.NaturalnessContext | None,
+                      conversation_voice.VoiceContext | None],
+    ]:
+        return type(self), (str(self), self.messages, self.naturalness_context, self.voice_context)
 
     def __repr__(self) -> str:
         return (
             "StructuredPromptText("
             f"char_count={len(self)}, message_count={len(self.messages)}, "
-            f"naturalness_context={self.naturalness_context is not None})"
+            f"naturalness_context={self.naturalness_context is not None}, "
+            f"voice_context={self.voice_context is not None})"
         )
 
 
