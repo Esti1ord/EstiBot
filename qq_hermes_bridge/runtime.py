@@ -12260,7 +12260,7 @@ async def _run_phase9_operation(group_id: int, callback, *, on_complete=None) ->
 
     def completed(done: asyncio.Task) -> None:
         _admin_operation_tasks.discard(done)
-        if on_complete is None or done.cancelled():
+        if done.cancelled():
             return
         try:
             value = done.result()
@@ -13193,7 +13193,13 @@ async def admin_page(req: Request) -> HTMLResponse:
 @app.get("/admin/state")
 async def admin_state(req: Request, group_id: int | None = None) -> dict[str, Any]:
     require_admin_access(req)
-    return build_admin_state(group_id)
+    status, state = await _run_phase9_operation(
+        group_id if group_id is not None else TARGET_GROUP_ID,
+        lambda: build_admin_state(group_id),
+    )
+    if status != "ok":
+        raise HTTPException(status_code=503, detail=f"admin_state_{status}")
+    return state
 
 
 @app.get("/admin/reply-traces")
