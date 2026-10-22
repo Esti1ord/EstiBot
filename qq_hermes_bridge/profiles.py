@@ -53,11 +53,31 @@ def primary_alias_from_section(section: str) -> str:
     return aliases[0] if aliases else ""
 
 
+def _section_has_account(section: str, account: str) -> bool:
+    if not account or not account.isdecimal():
+        return False
+    declared = [section.splitlines()[0]]
+    for field in ("QQ", "QQ号", "账号"):
+        declared.extend(field_values_from_section(section, field))
+    return any(re.search(r"(?<!\d)" + re.escape(account) + r"(?!\d)", value) for value in declared)
+
+
+def _query_has_alias(text: str, alias: str) -> bool:
+    if not alias:
+        return False
+    # A single-character nickname must be an explicit token. Longer CJK names
+    # remain usable in ordinary questions such as “程子乾是谁”. ASCII names
+    # and numeric aliases cannot match inside another account/name.
+    if len(alias) == 1:
+        return bool(re.search(r"(?<!\w)" + re.escape(alias) + r"(?!\w)", text, re.IGNORECASE))
+    left = r"(?<![A-Za-z0-9_])" if alias[0].isascii() and alias[0].isalnum() else ""
+    right = r"(?![A-Za-z0-9_])" if alias[-1].isascii() and alias[-1].isalnum() else ""
+    return bool(re.search(left + re.escape(alias) + right, text, re.IGNORECASE))
+
+
 def profile_display_name_by_qq(qq: str, sections: list[str]) -> str:
     for section in sections:
-        header = section.splitlines()[0].strip()
-        body = "## " + section
-        if qq and (qq in header or qq in body):
+        if _section_has_account(section, qq):
             return primary_alias_from_section(section) or qq
     return qq
 
@@ -72,12 +92,12 @@ def extract_person_profile(user_id: Any, nickname: str, *, people_text: str, max
         body = section.strip()
         if not body:
             continue
-        header = body.splitlines()[0].strip()
-        if uid and uid in header:
+        if _section_has_account(body, uid):
             candidates.append("## " + body)
             continue
-        if nick and nick in body:
-            candidates.append("## " + body)
+    if not candidates and nick:
+        candidates = ["## " + section for section in people_sections_from_text(people_text)
+                      if any(nick.casefold() == alias.casefold() for alias in field_values_from_section(section, "昵称"))]
     if not candidates:
         return NO_PERSON_PROFILE
     return "\n\n".join(candidates)[:max_chars]
@@ -135,13 +155,12 @@ def extract_profiles_for_query(
 
     matches: list[str] = []
     for section in sections:
-        header = section.splitlines()[0].strip()
         body = "## " + section
-        if any(qq in header or qq in body for qq in mentioned_qqs):
+        if any(_section_has_account(section, qq) for qq in mentioned_qqs):
             matches.append(body)
             continue
         aliases = field_values_from_section(section, "昵称")
-        if any(alias and alias in user_text for alias in aliases):
+        if any(_query_has_alias(user_text, alias) for alias in aliases):
             matches.append(body)
 
     if not matches:

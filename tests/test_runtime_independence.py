@@ -1,4 +1,5 @@
 import ast
+from importlib.util import resolve_name
 import os
 from pathlib import Path
 import subprocess
@@ -13,7 +14,7 @@ PACKAGE_ROOT = ROOT / "qq_hermes_bridge"
 def _package_sources() -> dict[Path, str]:
     return {
         path: path.read_text(encoding="utf-8")
-        for path in PACKAGE_ROOT.glob("*.py")
+        for path in PACKAGE_ROOT.rglob("*.py")
     }
 
 
@@ -27,17 +28,52 @@ def _imported_module_names(tree: ast.AST) -> set[str]:
     return names
 
 
+def _runtime_import_sources(sources: dict[Path, str]) -> dict[Path, str]:
+    """Follow local imports conservatively, including imports inside functions."""
+    pending = [PACKAGE_ROOT / "runtime.py"]
+    selected: dict[Path, str] = {}
+    while pending:
+        path = pending.pop()
+        if path in selected:
+            continue
+        selected[path] = sources[path]
+        relative = path.relative_to(ROOT).with_suffix("")
+        module = ".".join(relative.parts)
+        package = module if path.name == "__init__.py" else module.rpartition(".")[0]
+        names: set[str] = set()
+        for node in ast.walk(ast.parse(sources[path])):
+            if isinstance(node, ast.Import):
+                names.update(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom):
+                name = resolve_name("." * node.level + (node.module or ""), package) if node.level else node.module
+                if name:
+                    names.add(name)
+                    names.update(name + "." + alias.name for alias in node.names)
+        for name in names:
+            if name != "qq_hermes_bridge" and not name.startswith("qq_hermes_bridge."):
+                continue
+            candidate = ROOT.joinpath(*name.split("."))
+            for imported in (candidate.with_suffix(".py"), candidate / "__init__.py"):
+                if imported in sources and imported not in selected:
+                    pending.append(imported)
+    return selected
+
+
 def test_runtime_has_no_hermes_process_or_session_access():
     sources = _package_sources()
+    runtime_sources = _runtime_import_sources(sources)
     imported_modules = {
         module_name
-        for source in sources.values()
+        for source in runtime_sources.values()
         for module_name in _imported_module_names(ast.parse(source))
     }
     package_text = "\n".join(sources.values())
 
     assert "subprocess" not in imported_modules
-    assert "sqlite3" not in imported_modules
+    # Local SQLite storage is authorized; offline publication/release helpers
+    # may spawn git, but must not enter the runtime import closure.
+    assert PACKAGE_ROOT / "episodic_memory_repository.py" in runtime_sources
+    assert PACKAGE_ROOT / "language_mechanics_v4_fixture_publication.py" not in runtime_sources
     assert "HERMES_BIN" not in package_text
     assert "HERMES_HOME" not in package_text
     assert "/.hermes" not in package_text

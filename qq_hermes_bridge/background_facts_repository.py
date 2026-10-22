@@ -13,6 +13,7 @@ import time
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 from urllib.parse import quote
 
 from .memory_assertion_repository import AssertionRepositoryMixin, TABLE_COLUMNS as ASSERTION_COLUMNS, SCHEMA_SQL, invalidate
@@ -446,15 +447,21 @@ class BackgroundFactRepository(AssertionRepositoryMixin):
             ((fact_key, token) for token in lexical_tokens(str(row[0]), str(row[1]), str(row[2]))),
         )
 
-    def store_observation(self, observation: FactObservation) -> FactStoreResult:
+    def store_observation(
+        self, observation: FactObservation, *, commit_allowed: Callable[[], bool] | None = None,
+    ) -> FactStoreResult:
         if type(observation) is not FactObservation:
             return FactStoreResult("invalid")
         fact_key = _fact_key(observation)
         tombstone = _tombstone_key(observation.subject_key, observation.predicate, observation.object_text)
+        may_commit = commit_allowed or (lambda: True)
         with self._write_lock:
             connection = self._open_write()
             try:
                 connection.execute("BEGIN IMMEDIATE")
+                if not may_commit():
+                    connection.execute("ROLLBACK")
+                    return FactStoreResult("cancelled")
                 if connection.execute(
                     "SELECT 1 FROM fact_observations WHERE observation_key=?", (observation.observation_key,)
                 ).fetchone() is not None:
@@ -462,6 +469,9 @@ class BackgroundFactRepository(AssertionRepositoryMixin):
                     return FactStoreResult("duplicate", fact_key=fact_key)
                 if connection.execute(
                     "SELECT 1 FROM fact_tombstones WHERE tombstone_key=?", (tombstone,)
+                ).fetchone() is not None or connection.execute(
+                    "SELECT 1 FROM assertion_tombstones WHERE target=?",
+                    ("subject:" + observation.subject_key,),
                 ).fetchone() is not None:
                     connection.execute("ROLLBACK")
                     return FactStoreResult("tombstoned", fact_key=fact_key)
@@ -542,6 +552,9 @@ class BackgroundFactRepository(AssertionRepositoryMixin):
                 }
                 for affected_key in affected:
                     self._recompute_fact(connection, affected_key, observation.observed_at)
+                if not may_commit():
+                    connection.execute("ROLLBACK")
+                    return FactStoreResult("cancelled")
                 connection.execute("COMMIT")
                 row = connection.execute("SELECT confidence, lifecycle FROM facts WHERE fact_key=?", (fact_key,)).fetchone()
                 if row is None:
@@ -759,13 +772,16 @@ class BackgroundFactRepository(AssertionRepositoryMixin):
     def delete_subject(self, subject_key: str, *, reason: str = "admin", now: float | None = None) -> int:
         if type(subject_key) is not str or not subject_key:
             return 0
+        # Publish the existing durable subject tombstone before enumerating old
+        # facts, so an in-flight extraction cannot insert an unseen new claim.
+        assertion_count = self.delete_assertions(subject=subject_key, now=now)
         connection = self._open_read_only()
         try:
             keys = [str(row[0]) for row in connection.execute("SELECT fact_key FROM facts WHERE subject_key=?", (subject_key,))]
         finally:
             connection.close()
         count = sum(self.delete_fact(key, reason=reason, now=now) == "deleted" for key in keys)
-        return count + self.delete_assertions(subject=subject_key, now=now)
+        return count + assertion_count
 
     def rebuild_index(self) -> int:
         with self._write_lock:

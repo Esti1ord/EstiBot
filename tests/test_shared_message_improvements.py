@@ -184,16 +184,18 @@ def test_native_short_forward_answers_in_one_model_round_with_self_named(monkeyp
     bridge.remember_message(incoming)
     sessions = []
     async def complete(session, schemas, **kwargs):
-        sessions.append(session)
-        catalog = next(m["content"] for m in session if "本轮可读分享/转发目录" in m["content"])
-        directory = json.loads(catalog.split("本轮可读分享/转发目录", 1)[1].split("\n", 1)[1])
-        assert "北门" in catalog and directory[0]["正文完整"] is True
-        assert "机器人自己，非当前点名" in catalog
-        assert session[-1]["content"] == "最终地点在哪？"
+        sessions.append([dict(message) for message in session])
         return native_chat.Turn(True, {"role":"assistant", "content":"甲更正为北门。"})
     monkeypatch.setattr(bridge.native_chat, "complete", complete)
     result, _ = asyncio.run(bridge.generate_direct_agent_reply("最终地点在哪？", bridge.TARGET_GROUP_ID, incoming, {}, "最终地点在哪？"))
     assert result["ok"] and len(sessions) == 1
+    session = sessions[0]
+    catalog = next(m["content"] for m in session if "本轮可读分享/转发目录" in m["content"])
+    directory, _ = json.JSONDecoder().raw_decode(catalog.split("本轮可读分享/转发目录", 1)[1].split("\n", 1)[1].lstrip())
+    assert "北门" in catalog and directory[0]["正文完整"] is True
+    assert "机器人自己，非当前点名" in catalog
+    assert "最终地点在哪？" in session[-1]["content"]
+    assert session[-1]["role"] == "user"
 
 
 def test_content_md5_cache_survives_expiring_link_without_provider_call(monkeypatch):

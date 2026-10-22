@@ -1,0 +1,105 @@
+{
+  "workspace_mutated": false,
+  "scratch": "/tmp/qq-hermes-rollback-audit-1n3z199l",
+  "expected_patches": 16,
+  "checked_patches": 16,
+  "all_passed": true,
+  "results": [
+    {
+      "patch": ".trellis/tasks/10-22-functional-review-improvements/research/final-audit/documentation.patch",
+      "sha256": "5e37fcfafde98daaa2c1206727c20e13e0ccefd0a5ab45ff3c1beb3fd155f858",
+      "reverse_check": true,
+      "scratch_reverse_applied": true
+    },
+    {
+      "patch": ".trellis/tasks/10-22-functional-review-improvements/research/phase-0/implementation.patch",
+      "sha256": "60b0f11a4426468947e6f47706d3057e0015ad4ef9fe98f9f969929d0b868717",
+      "reverse_check": true,
+      "scratch_reverse_applied": true
+    },
+    {
+      "patch": ".trellis/tasks/10-22-functional-review-improvements/research/phase-6c/implementation.patch",
+      "sha256": "1e3696c344d47b52a9522266ad627e1c54514d372c3e8cf3a911dfdf0034c54b",
+      "reverse_check": true,
+      "scratch_reverse_applied": true
+    },
+    {
+      "patch": ".trellis/tasks/10-22-functional-review-improvements/research/phase-6b/implementation.patch",
+      "sha256": "8bf1be58271032c14922dc2d3f2a0b17eb29aadc75dac4c2f3b339270385245e",
+      "reverse_check": true,
+      "scratch_reverse_applied": true
+    },
+    {
+      "patch": ".trellis/tasks/10-22-functional-review-improvements/research/phase-6a/implementation.patch",
+      "sha256": "d83c54a0c503e081dff0d35d80f9867335c3b25f6f6a89a2e1e711b0dbcfec50",
+      "reverse_check": true,
+      "scratch_reverse_applied": true
+    },
+    {
+      "patch": ".trellis/tasks/10-22-functional-review-improvements/research/phase-5b/implementation.patch",
+      "sha256": "0087c90837aea06c2eca27d533212807a63fc230a7c167667c2b8cb26875f105",
+      "reverse_check": true,
+      "scratch_reverse_applied": true
+    },
+    {
+      "patch": ".trellis/tasks/10-22-functional-review-improvements/research/phase-5a/implementation.patch",
+      "sha256": "961df8ef3d5709f6550760a93e99874f6e5cf069a3d25062318681decd0f39e5",
+      "reverse_check": true,
+      "scratch_reverse_applied": true
+    },
+    {
+      "patch": ".trellis/tasks/10-22-functional-review-improvements/research/phase-4c/implementation.patch",
+      "sha256": "fc58fc60bca0d73df96395405c2e9cd1aef53fffba0d46ba60c392cc9084faa6",
+      "reverse_check": true,
+      "scratch_reverse_applied": true
+    },
+    {
+      "patch": ".trellis/tasks/10-22-functional-review-improvements/research/phase-4b/implementation.patch",
+      "sha256": "efec833fdc0a1eae04228a65e9b4a5c707de1286ccf8ea31071671426ab46389",
+      "reverse_check": true,
+      "scratch_reverse_applied": true
+    },
+    {
+      "patch": ".trellis/tasks/10-22-functional-review-improvements/research/phase-4a/implementation.patch",
+      "sha256": "f8227114b11df9698a24fe9d12b88111c7c719f7400e45527a9a2a12a60b1628",
+      "reverse_check": true,
+      "scratch_reverse_applied": true
+    },
+    {
+      "patch": ".trellis/tasks/10-22-functional-review-improvements/research/phase-3b/implementation.patch",
+      "sha256": "9b3b74f805b31cf818b6038f80463243051114c704882a92750672a0f913d575",
+      "reverse_check": true,
+      "scratch_reverse_applied": true
+    },
+    {
+      "patch": ".trellis/tasks/10-22-functional-review-improvements/research/phase-3a/implementation.patch",
+      "sha256": "5c5d325b94d110091c99f27c25fb43cb7a876967f74c467571a80c10b31505ff",
+      "reverse_check": true,
+      "scratch_reverse_applied": true
+    },
+    {
+      "patch": ".trellis/tasks/10-22-functional-review-improvements/research/phase-2b/implementation.patch",
+      "sha256": "4df705b25b555a57b8588925d78466d18a223faf9af87d24d17dadc50fb619ca",
+      "reverse_check": true,
+      "scratch_reverse_applied": true
+    },
+    {
+      "patch": ".trellis/tasks/10-22-functional-review-improvements/research/phase-2a/implementation.patch",
+      "sha256": "eea720e8300db50db63c6bdbb4c46ca7266a8358d722b08bbe72accad2b8bbdd",
+      "reverse_check": true,
+      "scratch_reverse_applied": true
+    },
+    {
+      "patch": ".trellis/tasks/10-22-functional-review-improvements/research/phase-1b/implementation.patch",
+      "sha256": "2dc3a5f8de4b3d7d613e8fd3936b2fe525249a650f8fbcfebfa108554077f186",
+      "reverse_check": true,
+      "scratch_reverse_applied": true
+    },
+    {
+      "patch": ".trellis/tasks/10-22-fix-long-correction-chain-memory-projection/research/implementation.patch",
+      "sha256": "7fdc6cc0215343c09e26e6407dec14339cf56fe47e6efde649274b3081a0cc4a",
+      "reverse_check": true,
+      "scratch_reverse_applied": true
+    }
+  ]
+}

@@ -1,0 +1,287 @@
+--- a/qq_hermes_bridge/runtime.py
++++ b/qq_hermes_bridge/runtime.py
+@@ -418,7 +418,6 @@
+ SELF_LEARNING_ENABLED = config_utils.parse_bool(os.getenv("SELF_LEARNING_ENABLED", "false"))
+ SELF_LEARNING_COLLECT_ENABLED = config_utils.parse_bool(os.getenv("SELF_LEARNING_COLLECT_ENABLED", "true" if SELF_LEARNING_ENABLED else "false"))
+ SELF_LEARNING_INJECT_ENABLED = config_utils.parse_bool(os.getenv("SELF_LEARNING_INJECT_ENABLED", "true" if SELF_LEARNING_ENABLED else "false"))
+-SELF_LEARNING_ALLOWED_GROUP_IDS = analysis_log_utils.parse_group_ids(os.getenv("SELF_LEARNING_ALLOWED_GROUP_IDS", ""))
+ SELF_LEARNING_MIN_MESSAGE_CHARS = int(os.getenv("SELF_LEARNING_MIN_MESSAGE_CHARS", "2"))
+ SELF_LEARNING_MAX_MESSAGE_CHARS = int(os.getenv("SELF_LEARNING_MAX_MESSAGE_CHARS", "300"))
+ SELF_LEARNING_MAX_SAMPLES_PER_GROUP = int(os.getenv("SELF_LEARNING_MAX_SAMPLES_PER_GROUP", "500"))
+@@ -429,7 +428,7 @@
+     enabled=SELF_LEARNING_ENABLED,
+     collect_enabled=SELF_LEARNING_COLLECT_ENABLED,
+     inject_enabled=SELF_LEARNING_INJECT_ENABLED,
+-    allowed_group_ids=SELF_LEARNING_ALLOWED_GROUP_IDS,
++    allowed_group_ids=frozenset(),  # Deprecated self-learning allowlist is ignored.
+     min_message_chars=SELF_LEARNING_MIN_MESSAGE_CHARS,
+     max_message_chars=SELF_LEARNING_MAX_MESSAGE_CHARS,
+     max_samples_per_group=SELF_LEARNING_MAX_SAMPLES_PER_GROUP,
+@@ -973,8 +972,6 @@
+ PROACTIVE_CONTEXT_FOCUS_MESSAGES = int(os.getenv("PROACTIVE_CONTEXT_FOCUS_MESSAGES", "3"))
+ PROACTIVE_CONTEXT_MEMORY_MESSAGES = int(os.getenv("PROACTIVE_CONTEXT_MEMORY_MESSAGES", "8"))
+ PROACTIVE_BURST_WINDOW_SECONDS = float(os.getenv("PROACTIVE_BURST_WINDOW_SECONDS", "20"))
+-PROACTIVE_BURST_MESSAGE_THRESHOLD = int(os.getenv("PROACTIVE_BURST_MESSAGE_THRESHOLD", "6"))
+-PROACTIVE_BURST_USER_THRESHOLD = int(os.getenv("PROACTIVE_BURST_USER_THRESHOLD", "3"))
+ PROACTIVE_NAME_TRIGGERS = proactive.normalize_name_triggers(
+     env_list("PROACTIVE_NAME_TRIGGERS", "Esti,Estilord,Esti1ord,小E")
+ )
+@@ -1005,8 +1002,6 @@
+ PROACTIVE_SCORE_LIGHT_KEYWORD = float(os.getenv("PROACTIVE_SCORE_LIGHT_KEYWORD", "2"))
+ PROACTIVE_SCORE_QUESTION = float(os.getenv("PROACTIVE_SCORE_QUESTION", "2"))
+ PROACTIVE_SCORE_OPEN_QUESTION = float(os.getenv("PROACTIVE_SCORE_OPEN_QUESTION", "4"))
+-PROACTIVE_SCORE_BURST = float(os.getenv("PROACTIVE_SCORE_BURST", "4"))
+-PROACTIVE_SCORE_MULTI_USER = float(os.getenv("PROACTIVE_SCORE_MULTI_USER", "3"))
+ PROACTIVE_SENSITIVE_COOLDOWN_SECONDS = float(os.getenv("PROACTIVE_SENSITIVE_COOLDOWN_SECONDS", "1800"))
+ PROACTIVE_NIGHT_START = os.getenv("PROACTIVE_NIGHT_START", "00:30")
+ PROACTIVE_NIGHT_END = os.getenv("PROACTIVE_NIGHT_END", "08:30")
+@@ -1044,7 +1039,9 @@
+ _processed_event_keys: deque[str] = deque(maxlen=500)
+ _processed_event_key_set: set[str] = set()
+ _proactive_inflight_groups: set[int] = set()
+-_direct_reply_inflight_groups: set[int] = set()
++# One owner per actual direct request, including compatibility callers outside
++# the queue worker. Values distinguish overlapping requests in the same group.
++_direct_reply_inflight_groups: dict[int, set[str]] = {}
+ _proactive_reply_times_by_group: dict[int, deque[float]] = {}
+ _reply_queue_by_group: dict[Any, deque[dict[str, Any]]] = {}
+ _reply_locks_by_group: dict[int, asyncio.Lock] = {}
+@@ -4689,18 +4686,13 @@
+         return {"score": state["score"], "should_trigger": False, "reasons": ["sensitive"], "blocked": "sensitive"}
+ 
+     activity = proactive_add_recent_activity(group_id, event, text, now)
+-    add, reasons = proactive_message_score(text)
++    _legacy_add, reasons = proactive_message_score(text)
+     result = proactive.update_score_core(
+         state,
+         activity=activity,
+-        base_add=add,
+         reasons=reasons,
+         now=now,
+         blocked=proactive_block_reason(state, now, group_id),
+-        burst_message_threshold=PROACTIVE_BURST_MESSAGE_THRESHOLD,
+-        burst_user_threshold=PROACTIVE_BURST_USER_THRESHOLD,
+-        score_burst=PROACTIVE_SCORE_BURST,
+-        score_multi_user=PROACTIVE_SCORE_MULTI_USER,
+         night_score_multiplier=PROACTIVE_NIGHT_SCORE_MULTIPLIER,
+         is_night=is_night_time(now),
+         threshold=PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP.get(group_id, PROACTIVE_TRIGGER_THRESHOLD),
+@@ -4728,14 +4720,9 @@
+     result = proactive.update_score_core(
+         state,
+         activity=proactive_current_activity(group_id, now),
+-        base_add=0.0,
+         reasons=proactive_revalidation_reasons(proactive_data.get("reasons")),
+         now=now,
+         blocked=blocked,
+-        burst_message_threshold=PROACTIVE_BURST_MESSAGE_THRESHOLD,
+-        burst_user_threshold=PROACTIVE_BURST_USER_THRESHOLD,
+-        score_burst=PROACTIVE_SCORE_BURST,
+-        score_multi_user=PROACTIVE_SCORE_MULTI_USER,
+         night_score_multiplier=PROACTIVE_NIGHT_SCORE_MULTIPLIER,
+         is_night=is_night_time(now),
+         threshold=PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP.get(group_id, PROACTIVE_TRIGGER_THRESHOLD),
+@@ -10950,10 +10937,17 @@
+ 
+ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, Any]) -> dict[str, Any]:
+     pending_id = uuid.uuid4().hex
++    owners = _direct_reply_inflight_groups.setdefault(group_id, set())
++    owners.add(pending_id)
+     try:
+         return await _process_direct_reply_intent(group_id, queued_intent, pending_id=pending_id)
+     finally:
+-        drop_last_bot_pending_reply(group_id, pending_id=pending_id)
++        try:
++            drop_last_bot_pending_reply(group_id, pending_id=pending_id)
++        finally:
++            owners.discard(pending_id)
++            if not owners and _direct_reply_inflight_groups.get(group_id) is owners:
++                _direct_reply_inflight_groups.pop(group_id, None)
+ 
+ 
+ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, Any], *, pending_id: str) -> dict[str, Any]:
+@@ -11283,12 +11277,11 @@
+             perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
+         except Exception:
+             pass
+-        emit_escaped_dialogue_turn_trace(
+-            interaction_id=interaction_id,
+-            route=dialogue_turn_trace.TurnRoute.DIRECT,
+-            perf=perf,
+-            failed_stage=dialogue_turn_trace.TurnStage.SEND,
+-        )
++        perf["trace_send_status"] = "failed"
++        result = reply_processing.direct_reply_send_failed_result(
++            trigger=trigger, response={"ok": False, "error": "send_exception"})
++        record_direct_reply_runtime_result(group_id, event, trigger=trigger,
++            result=result, output_len=0, duration_start=start, perf=perf)
+         raise
+     perf["trace_send_ms"] = runtime_elapsed_ms(send_start)
+     trace_reply_event(event, "send_result", response=data, suppressed=suppressed, duration_ms=perf["trace_send_ms"])
+@@ -12196,7 +12189,6 @@
+ 
+ 
+ _last_reply_at = 0.0
+-_lock = asyncio.Lock()
+ _outbound_lock = asyncio.Lock()
+ _recent_messages: deque[dict[str, Any]] = deque(maxlen=CONTEXT_MAX_MESSAGES)
+ if CONTEXT_PERSIST_ENABLED:
+--- a/qq_hermes_bridge/proactive.py
++++ b/qq_hermes_bridge/proactive.py
+@@ -333,20 +333,21 @@
+     state: dict[str, Any],
+     *,
+     activity: list[dict[str, Any]],
+-    base_add: float,
++    base_add: float = 0,
+     reasons: list[str],
+     now: float,
+     blocked: str,
+-    burst_message_threshold: int,
+-    burst_user_threshold: int,
+-    score_burst: float,
+-    score_multi_user: float,
++    burst_message_threshold: int = 0,
++    burst_user_threshold: int = 0,
++    score_burst: float = 0,
++    score_multi_user: float = 0,
+     night_score_multiplier: float,
+     is_night: bool,
+     threshold: float,
+     topic_keywords: list[str] | None = None,
+     light_keywords: list[str] | None = None,
+ ) -> dict[str, Any]:
++    # Deprecated keyword compatibility only; current scoring uses activity heat.
+     del base_add, burst_message_threshold, burst_user_threshold, score_burst, score_multi_user
+     out_reasons = list(reasons)
+     heat, heat_reasons = activity_heat_score(activity)
+--- a/qq_hermes_bridge/prompt_service.py
++++ b/qq_hermes_bridge/prompt_service.py
+@@ -1355,8 +1355,7 @@
+              if r not in DIRECT_RULES and r not in (conversation_voice.CUSTOM_RULES,
+                                                    response_discipline.REALIZATION_RULE)],
+              conversation_voice.CUSTOM_RULES]
+-    sections = [replace(s, body=conversation_voice.CUSTOM_RULES + "\n" +
+-                        "\n".join(DIRECT_SEARCH_EVIDENCE_RULES),
++    sections = [replace(s, body=conversation_voice.CUSTOM_RULES,
+                         instruction="表达与篇幅由独立群角色决定；来源与工具状态按公共协议处理。")
+                 if s.key == "response_strategy" else s for s in request.sections
+                 if s.key not in {"style_examples", "self_learning"}]
+@@ -1549,8 +1548,6 @@
+             body=(
+                 f"本次风格：{resolved_style_hint}\n"
+                 "先判断当前消息是在提问、吐槽、接梗还是回复上一条；只回答这一次需要接的话。\n"
+-                + "\n".join(DIRECT_SEARCH_EVIDENCE_RULES)
+-                + "\n"
+                 + DIRECT_NATURAL_SEARCH_REPLY_RULE
+                 + "\n"
+                 "外部具体数值/排名/规模/金额/流水/收入/增长率等指标估算，先核实实体、用户指定场景/范围和同目标指标依据；证据不足不给数字，除非明确假设粗估。\n"
+--- a/.env.example
++++ b/.env.example
+@@ -469,8 +469,6 @@
+ # Short activity window used for bounded heat scoring.
+ PROACTIVE_BURST_WINDOW_SECONDS=20
+ # Legacy compatibility knobs retained for existing env files; bounded heat no longer uses them directly.
+-PROACTIVE_BURST_MESSAGE_THRESHOLD=6
+-PROACTIVE_BURST_USER_THRESHOLD=3
+ # Plain-text direct addressing uses Esti-specific aliases only. Exact generic
+ # aliases "机器人" and "bot" are filtered even if present in an older config.
+ PROACTIVE_NAME_TRIGGERS=Esti,Estilord,Esti1ord,小E
+@@ -491,8 +489,6 @@
+ PROACTIVE_SCORE_LIGHT_KEYWORD=2
+ PROACTIVE_SCORE_QUESTION=2
+ PROACTIVE_SCORE_OPEN_QUESTION=4
+-PROACTIVE_SCORE_BURST=4
+-PROACTIVE_SCORE_MULTI_USER=3
+ PROACTIVE_SENSITIVE_COOLDOWN_SECONDS=1800
+ PROACTIVE_SENSITIVE_KEYWORDS=密码,验证码,账号,诈骗,开盒,身份证,裸照
+ PROACTIVE_NIGHT_START=00:30
+@@ -528,7 +524,7 @@
+ BACKGROUND_FACT_RETRIEVAL_SHADOW_ENABLED=false
+ BACKGROUND_FACT_PROMPT_ENABLED=false
+ # Legacy scope flag is ignored; all groups always share access.
+-BACKGROUND_FACT_ALL_GROUPS=true
++# Legacy BACKGROUND_FACT_ALL_GROUPS is ignored; all connected groups share the global switches.
+ # Legacy BACKGROUND_FACT_ALLOWED_GROUP_IDS is ignored.
+ BACKGROUND_FACT_MAX_CANDIDATE_CHARS=1200
+ BACKGROUND_FACT_MAX_PENDING_GLOBAL=64
+@@ -561,7 +557,7 @@
+ EPISODIC_MEMORY_PROMPT_ENABLED=false
+ # Memory learning/recall has uniform group access; group stores remain isolated.
+ # Legacy false values no longer restore a group list.
+-EPISODIC_MEMORY_ALL_GROUPS=true
++# Legacy EPISODIC_MEMORY_ALL_GROUPS is ignored; all connected groups share the global switches.
+ EPISODIC_MEMORY_MODEL_RECALL_ENABLED=false
+ # Legacy EPISODIC_MEMORY_ALLOWED_GROUP_IDS is ignored.
+ EPISODIC_MEMORY_MAX_CANDIDATE_CHARS=1200
+@@ -645,3 +641,7 @@
+ QQ_DOCS_PEOPLE_BACKUP_DIR=/home/roxy/qq-hermes/groups/975688631/backups
+ # Local receive-to-reply diagnostics, grouped and size-rotated; no extra model calls.
+ REPLY_TRACE_ENABLED=false
++
++# Deprecated proactive knobs (ignored): PROACTIVE_BURST_MESSAGE_THRESHOLD,
++# PROACTIVE_BURST_USER_THRESHOLD, PROACTIVE_SCORE_BURST, PROACTIVE_SCORE_MULTI_USER.
++# Current scoring uses the bounded activity window, heat and opening signals.
+--- /dev/null
++++ b/tests/test_reply_lifecycle_observability.py
+@@ -0,0 +1,39 @@
++import asyncio
++import pytest
++from test_direct_reply_inflight import load_bridge_module, configure_bridge
++
++
++def test_direct_activity_has_one_request_owner_even_with_overlapping_callers(monkeypatch):
++    bridge = load_bridge_module()
++    configure_bridge(bridge)
++    group = 123
++    started = {i: asyncio.Event() for i in (1, 2)}
++    release = {i: asyncio.Event() for i in (1, 2)}
++    async def process(group_id, intent, **kwargs):
++        started[intent['tag']].set()
++        await release[intent['tag']].wait()
++        return {'ok': True}
++    monkeypatch.setattr(bridge, '_process_direct_reply_intent', process)
++    async def run():
++        first = asyncio.create_task(bridge.process_direct_reply_intent(group, {'tag': 1}))
++        second = asyncio.create_task(bridge.process_direct_reply_intent(group, {'tag': 2}))
++        await asyncio.wait_for(asyncio.gather(*(x.wait() for x in started.values())), 2)
++        assert len(bridge._direct_reply_inflight_groups[group]) == 2
++        assert bridge._admin_group_state(group, 1000)['direct_inflight'] is True
++        release[1].set()
++        await first
++        assert len(bridge._direct_reply_inflight_groups[group]) == 1
++        second.cancel()
++        with pytest.raises(asyncio.CancelledError):
++            await second
++        assert group not in bridge._direct_reply_inflight_groups
++        assert bridge._admin_group_state(group, 1000)['direct_inflight'] is False
++    asyncio.run(run())
++
++
++def test_deprecated_scoring_and_allowlist_values_are_not_parsed(monkeypatch):
++    for key in ('PROACTIVE_BURST_MESSAGE_THRESHOLD', 'PROACTIVE_BURST_USER_THRESHOLD',
++                'PROACTIVE_SCORE_BURST', 'PROACTIVE_SCORE_MULTI_USER', 'SELF_LEARNING_ALLOWED_GROUP_IDS'):
++        monkeypatch.setenv(key, 'retired-value')
++    bridge = load_bridge_module()
++    assert bridge.SELF_LEARNING_CONFIG.allowed_group_ids == frozenset()
+--- /dev/null
++++ b/tests/test_search_rules_single_owner.py
+@@ -0,0 +1,18 @@
++import pytest
++from qq_hermes_bridge import prompt_service, persona_prompt
++from test_prompt_service_module import DIRECT_PROMPT_KWARGS
++
++
++@pytest.mark.parametrize('compiler', ['build_rendered_chat_prompt', 'build_rendered_chat_envelope', 'build_rendered_chat_social_v2'])
++@pytest.mark.parametrize('custom', [False, True])
++def test_search_evidence_rules_have_one_copy(compiler, custom):
++    options = dict(DIRECT_PROMPT_KWARGS)
++    if custom:
++        options['persona'] = persona_prompt.GROUP_ROLE_HEADER + '\n虚构群角色'
++    result = getattr(prompt_service, compiler)(**options)
++    text = result.text if hasattr(result, 'text') else result.compatibility_text
++    expected = 0 if compiler == 'build_rendered_chat_social_v2' else 1
++    for rule in prompt_service.DIRECT_SEARCH_EVIDENCE_RULES:
++        assert text.count(rule) == expected
++    if expected == 0:
++        assert '不编造' in text

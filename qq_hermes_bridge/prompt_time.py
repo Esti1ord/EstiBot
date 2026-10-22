@@ -32,7 +32,10 @@ def message_time_label(value: object) -> str:
 
 
 def current_date_context(now: datetime | None = None) -> str:
-    dt = now or datetime.now().astimezone()
+    dt = now if now is not None else datetime.now(CHAT_TIMEZONE)
+    # Explicit naive fixture times represent the chat clock, never the host's
+    # deployment timezone. Aware values describe instants and are converted.
+    dt = dt.replace(tzinfo=CHAT_TIMEZONE) if dt.tzinfo is None else dt.astimezone(CHAT_TIMEZONE)
     weekday = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"][dt.weekday()]
     tz = dt.strftime("%Z") or "本地时区"
     offset = dt.strftime("%z")

@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import sqlite3
 import stat
 import threading
 import time
 import unicodedata
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
@@ -46,6 +48,18 @@ MAX_EPISODE_ROWS = 50_000
 MAX_TURN_ROWS = 500_000
 MAX_ITEM_ROWS = 250_000
 MAX_TOKEN_ROWS = 2_000_000
+PROJECTION_RECOVERY_VERSION = "episode-projection-recovery-v1"
+PROJECTION_RETRY_REASONS = frozenset({
+    "provider_error", "timeout", "source_error", "source_missing",
+    "source_unavailable", "store_error", "cancelled",
+})
+PROJECTION_FAILURE_REASONS = PROJECTION_RETRY_REASONS | frozenset({
+    "malformed", "invalid", "abstained", "rejected_secret", "source_unsafe",
+    "source_mismatch", "source_unsupported", "source_malformed",
+    "source_duplicate", "source_empty", "source_capacity", "source_invalid",
+    "stale_revision", "tombstoned", "invalid_sources", "capacity",
+    "legacy_unknown", "retry_exhausted", "running", "complete",
+})
 AMBIGUITY_SCORE_MARGIN = 1
 _OPEN_ITEM_KINDS = {
     EpisodeItemKind.OPEN_QUESTION.value,
@@ -104,6 +118,34 @@ class ProjectionStoreResult:
     episode_key: str = ""
     revision_key: str = ""
     item_count: int = 0
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class ProjectionAttempt:
+    status: str
+    token: str = ""
+    fingerprint: str = ""
+    attempts: int = 0
+    recovered: bool = False
+    allow_legacy_duplicate: bool = False
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class ProjectionCandidatePage:
+    work_items: tuple[EpisodeProjectionWorkItem, ...]
+    last_episode_key: str
+    more_available: bool
+
+
+def projection_source_fingerprint(turns: tuple[EpisodeProjectionTurnSource, ...]) -> str:
+    payload = json.dumps([
+        (
+            turn.turn_key, turn.content_digest, turn.candidate_version,
+            turn.speaker_key, str(turn.observed_at), str(turn.ordinal),
+            turn.direction.value, turn.relation.value, turn.reply_target_turn_key or "",
+        ) for turn in turns
+    ], ensure_ascii=True, separators=(",", ":"))
+    return hashlib.sha256(("projection-input-v1:" + payload).encode("utf-8")).hexdigest()
 
 
 @dataclass(frozen=True, slots=True)
@@ -1023,61 +1065,270 @@ class EpisodicMemoryRepository:
                 connection.close()
 
 
+    @staticmethod
+    def _projection_sources(
+        connection: sqlite3.Connection, episode_key: str,
+    ) -> tuple[EpisodeProjectionTurnSource, ...]:
+        rows = connection.execute(
+            "SELECT turn_key,speaker_key,observed_at,ordinal,direction,relation,"
+            "reply_target_turn_key,content_digest,candidate_version FROM episode_turns "
+            "WHERE episode_key=? AND status='active' ORDER BY ordinal LIMIT 513",
+            (episode_key,),
+        ).fetchall()
+        return tuple(
+            EpisodeProjectionTurnSource(
+                turn_key=str(row["turn_key"]), speaker_key=str(row["speaker_key"]),
+                observed_at=float(row["observed_at"]), ordinal=int(row["ordinal"]),
+                direction=EpisodeDirection(str(row["direction"])),
+                relation=EpisodeRelation(str(row["relation"])),
+                reply_target_turn_key=row["reply_target_turn_key"],
+                content_digest=str(row["content_digest"]),
+                candidate_version=str(row["candidate_version"]),
+            ) for row in rows
+        )
+
+    @staticmethod
+    def _projection_retry(
+        connection: sqlite3.Connection, episode_key: str,
+    ) -> tuple[sqlite3.Row | None, str, int, str]:
+        row = connection.execute(
+            "SELECT * FROM index_state WHERE source=? AND segmenter_version=?",
+            (f"projection:{episode_key}", PROJECTION_RECOVERY_VERSION),
+        ).fetchone()
+        if row is None:
+            return None, "legacy_unknown", 0, ""
+        try:
+            reason, count, token = str(row["rebuild_state"]).split(":")
+            attempts = int(count)
+            if reason not in PROJECTION_FAILURE_REASONS or not 0 <= attempts <= 16:
+                raise ValueError
+        except (ValueError, TypeError):
+            return row, "legacy_unknown", 0, ""
+        return row, reason, attempts, token
+
+    @staticmethod
+    def _write_projection_retry(
+        connection: sqlite3.Connection, episode_key: str, fingerprint: str,
+        version: str, reason: str, attempts: int, token: str, at: float,
+    ) -> None:
+        connection.execute(
+            "INSERT INTO index_state VALUES (?,?,?,?,?,?) "
+            "ON CONFLICT(source) DO UPDATE SET checkpoint=excluded.checkpoint, "
+            "segmenter_version=excluded.segmenter_version, "
+            "projector_version=excluded.projector_version, "
+            "rebuild_state=excluded.rebuild_state, updated_at=excluded.updated_at",
+            (f"projection:{episode_key}", fingerprint, PROJECTION_RECOVERY_VERSION,
+             version, f"{reason}:{attempts}:{token}", at),
+        )
+
+    def claim_projection_attempt(
+        self, work: EpisodeProjectionWorkItem, *, projector_version: str,
+        at: float, max_attempts: int, retry_delay_seconds: float,
+        pending_timeout_seconds: float, commit_allowed: Callable[[], bool],
+    ) -> ProjectionAttempt:
+        """Atomically lease one exact source revision, using compatible index state."""
+        if type(work) is not EpisodeProjectionWorkItem or work.group_id != self.group_id:
+            return ProjectionAttempt("invalid")
+        at = strict_timestamp(at, name="at")
+        fingerprint = projection_source_fingerprint(work.turns)
+        with self._write_lock:
+            connection = self._open_write()
+            try:
+                connection.execute("BEGIN IMMEDIATE")
+                episode = connection.execute(
+                    "SELECT lifecycle,projection_state,updated_at FROM episodes WHERE episode_key=?",
+                    (work.episode_key,),
+                ).fetchone()
+                if (not commit_allowed() or episode is None
+                    or episode["lifecycle"] not in _RETRIEVABLE_LIFECYCLES
+                    or self._has_tombstone(connection, "episode", work.episode_key)):
+                    return ProjectionAttempt("ineligible")
+                if fingerprint != projection_source_fingerprint(
+                    self._projection_sources(connection, work.episode_key)
+                ):
+                    return ProjectionAttempt("stale_revision")
+                row, reason, attempts, _token = self._projection_retry(connection, work.episode_key)
+                state = EpisodeProjectionState(str(episode["projection_state"]))
+                if reason in {"rejected_secret", "tombstoned"}:
+                    return ProjectionAttempt("protected")
+                if row is None and state in {EpisodeProjectionState.REJECTED, EpisodeProjectionState.ERROR}:
+                    self._write_projection_retry(
+                        connection, work.episode_key, fingerprint, projector_version,
+                        "legacy_unknown", 0, "", at,
+                    )
+                    connection.execute("COMMIT")
+                    return ProjectionAttempt("legacy_unknown")
+                if state is EpisodeProjectionState.PENDING:
+                    started = float(row["updated_at"] if row else episode["updated_at"])
+                    if at < started + pending_timeout_seconds:
+                        return ProjectionAttempt("deferred")
+                elif row is not None and reason == "running":
+                    if at < float(row["updated_at"]) + pending_timeout_seconds:
+                        return ProjectionAttempt("deferred")
+                changed = row is not None and (
+                    row["checkpoint"] != fingerprint or row["projector_version"] != projector_version
+                )
+                if changed or reason == "complete":
+                    attempts = 0
+                elif row is not None and reason != "running":
+                    if reason not in PROJECTION_RETRY_REASONS:
+                        return ProjectionAttempt("rejected")
+                    due = float(row["updated_at"]) + retry_delay_seconds * 2 ** max(0, attempts - 1)
+                    if at < due:
+                        return ProjectionAttempt("deferred")
+                if attempts >= max_attempts:
+                    if state is not EpisodeProjectionState.PENDING:
+                        return ProjectionAttempt("rejected")
+                    connection.execute(
+                        "UPDATE episodes SET projection_state='error' WHERE episode_key=?",
+                        (work.episode_key,),
+                    )
+                    self._write_projection_retry(
+                        connection, work.episode_key, fingerprint, projector_version,
+                        "retry_exhausted", attempts, "", at,
+                    )
+                    connection.execute("COMMIT")
+                    return ProjectionAttempt("exhausted")
+                token = uuid.uuid4().hex
+                attempts += 1
+                self._write_projection_retry(
+                    connection, work.episode_key, fingerprint, projector_version,
+                    "running", attempts, token, at,
+                )
+                if state is not EpisodeProjectionState.VALIDATED:
+                    connection.execute(
+                        "UPDATE episodes SET projection_state='pending',updated_at=? WHERE episode_key=?",
+                        (at, work.episode_key),
+                    )
+                if not commit_allowed():
+                    return ProjectionAttempt("ineligible")
+                connection.execute("COMMIT")
+                return ProjectionAttempt(
+                    "claimed", token, fingerprint, attempts,
+                    state in {EpisodeProjectionState.ERROR, EpisodeProjectionState.REJECTED,
+                              EpisodeProjectionState.PENDING}
+                    or (row is not None and reason != "complete"),
+                    state is EpisodeProjectionState.VALIDATED and not changed,
+                )
+            finally:
+                if connection.in_transaction:
+                    connection.execute("ROLLBACK")
+                connection.close()
+
+    def finish_projection_attempt(
+        self, episode_key: str, attempt: ProjectionAttempt, *, reason: str, at: float,
+    ) -> bool:
+        if reason not in PROJECTION_FAILURE_REASONS or reason == "running":
+            raise ValueError("invalid projection reason")
+        with self._write_lock:
+            connection = self._open_write()
+            try:
+                connection.execute("BEGIN IMMEDIATE")
+                row, _reason, _count, token = self._projection_retry(connection, episode_key)
+                if (row is None or _reason != "running" or not attempt.token
+                    or token != attempt.token):
+                    return False
+                episode = connection.execute(
+                    "SELECT lifecycle FROM episodes WHERE episode_key=?", (episode_key,),
+                ).fetchone()
+                if episode is None or episode["lifecycle"] not in _RETRIEVABLE_LIFECYCLES:
+                    return False
+                self._write_projection_retry(
+                    connection, episode_key, attempt.fingerprint, row["projector_version"],
+                    reason, 0 if reason == "complete" else attempt.attempts, token, at,
+                )
+                if reason != "complete":
+                    state = (
+                        "absent" if reason == "source_unsupported" else
+                        "error" if reason in PROJECTION_RETRY_REASONS else "rejected"
+                    )
+                    connection.execute(
+                        "UPDATE episodes SET projection_state=?,updated_at=? "
+                        "WHERE episode_key=? AND projection_state='pending'",
+                        (state, at, episode_key),
+                    )
+                connection.execute("COMMIT")
+                return True
+            finally:
+                if connection.in_transaction:
+                    connection.execute("ROLLBACK")
+                connection.close()
+
+    def projection_retry_after(
+        self, *, at: float, max_attempts: int, retry_delay_seconds: float,
+        pending_timeout_seconds: float,
+    ) -> float | None:
+        if not self._path.is_file():
+            return None
+        connection = self._open_read_only()
+        try:
+            # Compute the next deadline in SQLite; do not materialize all failures.
+            row = connection.execute(
+                "SELECT MIN(COALESCE(r.updated_at,e.updated_at) + CASE "
+                "WHEN e.projection_state='pending' OR r.rebuild_state LIKE 'running:%' "
+                "THEN ? ELSE ? * (1 << MAX(0,CAST(substr(r.rebuild_state,"
+                "instr(r.rebuild_state,':')+1) AS INTEGER)-1)) END) "
+                "FROM episodes e LEFT JOIN index_state r ON r.source='projection:'||e.episode_key "
+                "AND r.segmenter_version=? WHERE e.lifecycle IN ('dormant','closed') "
+                "AND (e.projection_state='pending' OR r.rebuild_state LIKE 'running:%' OR ("
+                + " OR ".join("r.rebuild_state LIKE ?" for _ in PROJECTION_RETRY_REASONS)
+                + ") AND CAST(substr(r.rebuild_state,instr(r.rebuild_state,':')+1) AS INTEGER)<?)",
+                (pending_timeout_seconds, retry_delay_seconds, PROJECTION_RECOVERY_VERSION,
+                 *(f"{reason}:%" for reason in PROJECTION_RETRY_REASONS), max_attempts),
+            ).fetchone()
+            return max(0.01, float(row[0]) - at) if row[0] is not None else None
+        finally:
+            connection.close()
+
     def projection_candidates(
+        self, *, limit: int = 16,
+    ) -> tuple[EpisodeProjectionWorkItem, ...]:
+        return self._projection_candidate_page(limit=limit).work_items
+
+    def projection_recovery_candidates(
+        self, *, limit: int = 16, after_episode_key: str = "",
+    ) -> ProjectionCandidatePage:
+        return self._projection_candidate_page(
+            limit=limit, recovery=True, after_episode_key=after_episode_key,
+        )
+
+    def _projection_candidate_page(
         self,
         *,
         limit: int = 16,
-    ) -> tuple[EpisodeProjectionWorkItem, ...]:
+        recovery: bool = False,
+        after_episode_key: str = "",
+    ) -> ProjectionCandidatePage:
         """Return bounded private work items for absent or changed projections."""
 
         bounded = max(1, min(64, limit if type(limit) is int else 16))
         if not self._path.is_file():
-            return ()
+            return ProjectionCandidatePage((), after_episode_key, False)
         connection = self._open_read_only()
         try:
+            selection = (
+                "AND episode_key>? ORDER BY episode_key LIMIT ?" if recovery else
+                "AND projection_state IN ('absent','validated') ORDER BY last_turn_at,episode_key LIMIT ?"
+            )
             episode_rows = connection.execute(
                 "SELECT episode_key,lifecycle,projection_state,"
                 "active_revision_key,opened_at,last_turn_at FROM episodes "
-                "WHERE lifecycle IN (?,?) AND projection_state IN (?,?) "
-                "ORDER BY last_turn_at,episode_key LIMIT ?",
+                "WHERE lifecycle IN (?,?) " + selection,
                 (
                     EpisodeLifecycle.DORMANT.value,
                     EpisodeLifecycle.CLOSED.value,
-                    EpisodeProjectionState.ABSENT.value,
-                    EpisodeProjectionState.VALIDATED.value,
-                    bounded,
+                    *((after_episode_key,) if recovery else ()),
+                    bounded + int(recovery),
                 ),
             ).fetchall()
+            more = recovery and len(episode_rows) > bounded
+            episode_rows = episode_rows[:bounded]
+            last_key = str(episode_rows[-1]["episode_key"]) if episode_rows else after_episode_key
             result: list[EpisodeProjectionWorkItem] = []
             for episode in episode_rows:
-                turn_rows = connection.execute(
-                    "SELECT turn_key,speaker_key,observed_at,ordinal,direction,"
-                    "relation,reply_target_turn_key,content_digest,"
-                    "candidate_version FROM episode_turns "
-                    "WHERE episode_key=? AND status=? "
-                    "ORDER BY ordinal",
-                    (str(episode["episode_key"]), "active"),
-                ).fetchall()
-                if not 1 <= len(turn_rows) <= 512:
+                turns = self._projection_sources(connection, str(episode["episode_key"]))
+                if not 1 <= len(turns) <= 512:
                     continue
-                turns = tuple(
-                    EpisodeProjectionTurnSource(
-                        turn_key=str(row["turn_key"]),
-                        speaker_key=str(row["speaker_key"]),
-                        observed_at=float(row["observed_at"]),
-                        ordinal=int(row["ordinal"]),
-                        direction=EpisodeDirection(str(row["direction"])),
-                        relation=EpisodeRelation(str(row["relation"])),
-                        reply_target_turn_key=(
-                            None
-                            if row["reply_target_turn_key"] is None
-                            else str(row["reply_target_turn_key"])
-                        ),
-                        content_digest=str(row["content_digest"]),
-                        candidate_version=str(row["candidate_version"]),
-                    )
-                    for row in turn_rows
-                )
                 result.append(
                     EpisodeProjectionWorkItem(
                         group_id=self._group_id,
@@ -1096,7 +1347,7 @@ class EpisodicMemoryRepository:
                         turns=turns,
                     )
                 )
-            return tuple(result)
+            return ProjectionCandidatePage(tuple(result), last_key, more)
         finally:
             connection.close()
 
@@ -1164,6 +1415,13 @@ class EpisodicMemoryRepository:
                     "updated_at=? WHERE episode_key=?",
                     (state.value, version, current, episode_key),
                 )
+                if state is EpisodeProjectionState.PENDING:
+                    # This public transition is an explicit reset. Automatic
+                    # claims retain their persisted budget and use the lease owner.
+                    connection.execute(
+                        "DELETE FROM index_state WHERE source=?",
+                        (f"projection:{episode_key}",),
+                    )
                 connection.execute("COMMIT")
                 return state.value
             except Exception:
@@ -1265,9 +1523,14 @@ class EpisodicMemoryRepository:
         revision_key: str,
         expected_active_turn_keys: tuple[str, ...] | None = None,
         created_at: float | None = None,
+        projection_attempt: ProjectionAttempt | None = None,
+        commit_allowed: Callable[[], bool] | None = None,
     ) -> ProjectionStoreResult:
         if type(proposal) is not EpisodeProjectionProposal:
             return ProjectionStoreResult("invalid")
+        if projection_attempt is not None and type(projection_attempt) is not ProjectionAttempt:
+            return ProjectionStoreResult("invalid")
+        may_commit = commit_allowed or (lambda: True)
         revision = strict_text(
             revision_key,
             name="revision_key",
@@ -1303,6 +1566,17 @@ class EpisodicMemoryRepository:
             connection = self._open_write()
             try:
                 connection.execute("BEGIN IMMEDIATE")
+                if not may_commit():
+                    connection.execute("ROLLBACK")
+                    return ProjectionStoreResult("cancelled")
+                if projection_attempt is not None:
+                    row, reason, _count, token = self._projection_retry(connection, proposal.episode_key)
+                    if (row is None or reason != "running" or token != projection_attempt.token
+                        or projection_attempt.fingerprint != projection_source_fingerprint(
+                            self._projection_sources(connection, proposal.episode_key)
+                        )):
+                        connection.execute("ROLLBACK")
+                        return ProjectionStoreResult("stale_revision")
                 episode = connection.execute(
                     "SELECT lifecycle, active_revision_key FROM episodes "
                     "WHERE episode_key=?",
@@ -1452,6 +1726,14 @@ class EpisodicMemoryRepository:
                         proposal.episode_key,
                     ),
                 )
+                if projection_attempt is not None:
+                    self._write_projection_retry(
+                        connection, proposal.episode_key, projection_attempt.fingerprint,
+                        row["projector_version"], "complete", 0, projection_attempt.token, current,
+                    )
+                if not may_commit():
+                    connection.execute("ROLLBACK")
+                    return ProjectionStoreResult("cancelled")
                 connection.execute("COMMIT")
                 return ProjectionStoreResult(
                     "stored",

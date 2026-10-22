@@ -1149,3 +1149,14 @@ build_runtime_conversation_frame(
 )
 # The unchanged legacy dictionary path remains authoritative.
 ```
+
+## Functional review: bounded extraction (2026-10-23)
+
+`transcript_prompt.history_from_context` owns the pure projection of recent
+context into transcript turns. Runtime supplies the selected window, current
+message/text, bot identity and group-local account bindings. Quote hydration,
+runtime configuration and late-bound bridge globals remain runtime owners.
+Do not replace `bridge:app` or copy configuration globals into the pure helper.
+The production/offline/frozen map is in
+`.trellis/tasks/10-22-functional-review-improvements/research/phase-6c/boundaries.md`.
+Frozen study constants and evidence are retained even where historical tests fail.

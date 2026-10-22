@@ -685,3 +685,17 @@ refer to the saved excerpt, not a remote page. Explicit truncation, local
 continuation/find/limit and original provenance are required. Do not rewrite
 prior tool pairs, discard necessary qualifiers, or change archive/capsule limits
 as a side effect. tests/test_input_optimization.py covers these contracts.
+
+## Functional review: rollout and pending ownership (2026-10-23)
+
+Direct rollout accepts `transcript_v1` consistently in renderer contracts, policy
+parsing and actual rendering. Runtime and rollout Shadow call the shared
+`render_direct_transcript_prompt`; selecting this renderer must invoke the
+transcript compiler. This does not add a proactive transcript compiler.
+
+Each direct pending placeholder is bound to its request UUID. Replacement and
+removal search both context deques by identity, preserve other requests and user
+turns, and run terminal cleanup in `finally`. Pending placeholders are excluded
+from cache writes, old cache loads and summary inputs on eviction.
+`test_functional_review_context_lifecycle.py`, `test_rollout_transcript_renderer.py`
+and `test_transcript_prompt.py` cover these boundaries and pure history projection.

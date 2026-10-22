@@ -9,6 +9,8 @@ def load_bridge_module():
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(module)
+    # These legacy file-override fixtures explicitly model this default group.
+    module.TARGET_GROUP_ID = 975688631
     return module
 
 

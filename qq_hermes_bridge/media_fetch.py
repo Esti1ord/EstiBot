@@ -81,6 +81,19 @@ def _normalized_content_type(value: str) -> str:
     return str(value or "").split(";", 1)[0].strip().lower()
 
 
+def _image_content_type(content: bytes) -> str:
+    """Recognize fixed image signatures only when the response omitted a type."""
+    if content.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if content.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if content.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    if content.startswith(b"RIFF") and content[8:12] == b"WEBP":
+        return "image/webp"
+    return ""
+
+
 def _failure(ref: MediaRef, error: str, *, url: str = "", status_code: int = 0, content_type: str = "") -> MediaFetchResult:
     return MediaFetchResult(
         ref=ref,
@@ -138,7 +151,7 @@ async def fetch_onebot_image(
                     return _failure(ref, "redirect_not_followed", url=url, status_code=response.status_code, content_type=content_type)
                 if response.status_code >= 400:
                     return _failure(ref, "http_error", url=url, status_code=response.status_code, content_type=content_type)
-                if normalized_allowed and content_type not in normalized_allowed:
+                if normalized_allowed and content_type and content_type not in normalized_allowed:
                     return _failure(ref, "unsupported_content_type", url=url, status_code=response.status_code, content_type=content_type)
                 declared_length = response.headers.get("content-length")
                 try:
@@ -155,6 +168,10 @@ async def fetch_onebot_image(
                         return _failure(ref, "max_bytes_exceeded", url=url, status_code=response.status_code, content_type=content_type)
                     chunks.append(chunk)
                 content = b"".join(chunks)
+                if not content_type:
+                    content_type = _image_content_type(content)
+                    if not content_type or (normalized_allowed and content_type not in normalized_allowed):
+                        return _failure(ref, "unsupported_content_type", url=url, status_code=response.status_code, content_type=content_type)
                 return MediaFetchResult(
                     ref=ref,
                     status="ok",

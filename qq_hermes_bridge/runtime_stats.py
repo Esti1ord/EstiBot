@@ -105,10 +105,11 @@ BACKGROUND_FACT_CANDIDATE_ENUMS = {
     "status": frozenset({"disabled", "filtered", "queued", "busy", "error", "unknown"}),
 }
 BACKGROUND_FACT_LEARNING_SAFE_FIELDS = frozenset({
-    "status", "batch_size", "proposal_count", "stored_count",
+    "status", "phase", "batch_size", "proposal_count", "stored_count",
     "rejected_count", "eligible_count", "duration_ms", "duration_bucket",
 })
 BACKGROUND_FACT_LEARNING_ENUMS = {
+    "phase": frozenset({"wait", "completion", "unknown"}),
     "status": frozenset({
         "filtered", "stored", "empty", "duplicate", "rejected_secret",
         "malformed", "provider_error", "storage_error", "timeout",
@@ -166,6 +167,7 @@ EPISODIC_MEMORY_PROJECTION_SAFE_FIELDS = frozenset({
     "status", "candidate_count", "attempted_count", "stored_count",
     "duplicate_count", "rejected_count", "error_count", "source_count",
     "item_count", "duration_ms", "duration_bucket",
+    "recovered_count", "retry_exhausted_count", "legacy_unknown_count",
 })
 EPISODIC_MEMORY_PROJECTION_ENUMS = {
     "status": frozenset({
@@ -962,6 +964,7 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
                 "eligible_count", "candidate_count", "selected_count", "rendered_chars",
                 "duplicate_count", "abstained_count", "error_count",
                 "attempted_count", "source_count", "item_count",
+                "recovered_count", "retry_exhausted_count", "legacy_unknown_count",
                 "scanned_count", "upgraded_count", "filtered_count",
                 "projection_reset_count",
             }:

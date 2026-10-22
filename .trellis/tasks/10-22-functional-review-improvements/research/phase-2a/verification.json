@@ -1,0 +1,23 @@
+{
+  "stage": "2A",
+  "finding": "M7",
+  "tests": 459,
+  "failures": 0,
+  "errors": 0,
+  "dedicated_lifecycle_tests": 10,
+  "baseline_regression_failures": 2,
+  "compile": "passed",
+  "scoped_diff_check": "passed",
+  "live_provider_calls": 0,
+  "deployed": false,
+  "migration_required": false,
+  "implementation_patch_sha256": "eea720e8300db50db63c6bdbb4c46ca7266a8358d722b08bbe72accad2b8bbdd",
+  "stage_entry_sha256": {
+    "qq_hermes_bridge/background_facts_service.py": "d9734cc977c7fbbb81a61ec995e3916922649bb08f2d3fd5fce48bebd16fd305",
+    "qq_hermes_bridge/background_facts_repository.py": "ac05cf79dc4ca5d7faf3bf14260e016b255937610866ea54a9773fc132e69e2a",
+    "qq_hermes_bridge/runtime_stats.py": "0752ffcfcbe5ff26ed887d5db8ccfeaf180c482d34085adee504e8d168660c20",
+    "tests/test_background_facts.py": "95e588318fc62a372bf4d0a137b35ecd5e4b5b676b2190b918d76965fa2144ed",
+    "tests/test_background_fact_lifecycle.py": null
+  },
+  "reverse_patch_check": "passed"
+}

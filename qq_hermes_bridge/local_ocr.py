@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 import importlib
 import importlib.util
 import math
+import sys
 import re
 import threading
 from typing import Any, Callable
@@ -329,7 +330,11 @@ class RapidOCRLocalEngine:
             if type(raw_line) not in {list, tuple} or len(raw_line) < 3:
                 return self._fixed_error("invalid_result")
             text = _safe_text(raw_line[1])
-            confidence = _safe_confidence(raw_line[2])
+            score = raw_line[2]
+            numpy = sys.modules.get("numpy")
+            if numpy is not None and type(score) in (numpy.float16, numpy.float32, numpy.float64, numpy.longdouble):
+                score = float(score)
+            confidence = _safe_confidence(score)
             if confidence is None:
                 return self._fixed_error("invalid_result")
             if not text or confidence < self.config.min_confidence:

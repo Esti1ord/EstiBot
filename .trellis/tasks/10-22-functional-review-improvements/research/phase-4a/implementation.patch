@@ -1,0 +1,223 @@
+--- a/qq_hermes_bridge/prompt_rollout.py
++++ b/qq_hermes_bridge/prompt_rollout.py
+@@ -34,6 +34,7 @@
+     LEGACY = "legacy"
+     ENVELOPE = "envelope"
+     SOCIAL_V2 = "social_v2"
++    TRANSCRIPT_V1 = "transcript_v1"
+ 
+ 
+ class RolloutReplyStrategy(_ValueEnum):
+--- a/qq_hermes_bridge/prompt_service.py
++++ b/qq_hermes_bridge/prompt_service.py
+@@ -32,7 +32,7 @@
+     "internal_diagnostic",
+ ]
+ PromptPriority = Literal["critical", "high", "medium", "low"]
+-PromptRenderer = Literal["legacy", "envelope", "social_v2"]
++PromptRenderer = Literal["legacy", "envelope", "social_v2", "transcript_v1"]
+ 
+ 
+ @dataclass(frozen=True)
+--- a/qq_hermes_bridge/runtime.py
++++ b/qq_hermes_bridge/runtime.py
+@@ -4985,6 +4985,76 @@
+     return list(recent_messages_for_group(group_id_from_event(event)))
+ 
+ 
++def render_direct_transcript_prompt(event, user_text, prompt_kwargs, accounts=None):
++    """Use the same transcript inputs for live and rollout shadow compilation."""
++    group_id = group_id_from_event(event)
++    user_id = event.get("user_id")
++    nick = prompt_kwargs["nick"]
++    accounts = accounts or account_roster_for_event(event)
++    prompt_kwargs["reply_context"], transcript_quotes = reply_context_data_from_event(event, accounts)
++    prompt_kwargs["nick"] = accounts.describe(user_id, nick)
++    targets = onebot.mentioned_account_ids(event.get("message"))
++    prompt_kwargs["mentioned_labels"] = "、".join(
++        "@全体成员" if uid == "all" else "@" + accounts.describe(uid) for uid in targets
++    ) or "（当前消息没有真实 @）"
++    quoted_authors = []
++    for seg in reply_segments(event):
++        data = seg.get("data") or {}
++        uid = reply_segment_sender_qq(data)
++        cached = next((item for item in reversed(reply_context_messages(event))
++                       if reply_segment_message_id(data) and reply_actions.message_id(item) == reply_segment_message_id(data)), None)
++        if not uid and cached:
++            uid = str(cached.get("user_id") or "")
++        if uid:
++            quoted_authors.append(accounts.describe(uid))
++    if quoted_authors:
++        prompt_kwargs["reply_context"] += "\n引用作者（不是自动被询问对象）：" + "、".join(quoted_authors)
++    own_aliases = speaker_identity.from_name_triggers(PROACTIVE_NAME_TRIGGERS)
++    account_context = json.dumps({
++        "self": accounts.describe(accounts.self_id),
++        "self_aliases": own_aliases.aliases if own_aliases else (),
++        "current_sender": accounts.describe(user_id, nick),
++        "actual_mentions": ["all" if uid == "all" else accounts.label(uid) for uid in targets],
++        "quoted_authors": quoted_authors,
++        "current_message": reply_actions.message_id(event) or "未记录",
++        "current_time": prompt_time.message_time_label(event.get("time")),
++    }, ensure_ascii=False)
++    history = []
++    current_mid = str(event.get("message_id") or "")
++    items = reply_context_messages(event)[-context_retention_limit():]
++    last_human_item = next((item for item in reversed(items) if "正在生成回复" not in str(item.get("role") or "")), None)
++    for item in items:
++        role = str(item.get("role") or "")
++        if "正在生成回复" in role:
++            continue
++        if current_mid and str(item.get("message_id") or "") == current_mid:
++            continue
++        if (not current_mid and item is last_human_item and str(item.get("user_id")) == str(user_id)
++                and str(item.get("text") or "").strip() in {
++                    str(user_text).strip(), message_to_text(event.get("message"), include_at=False).strip(),
++                }):
++            continue
++        uid = str(item.get("user_id") or "")
++        is_bot = bool(uid and uid == str(event.get("self_id") or BOT_QQ))
++        name = str(item.get("name") or "")
++        speaker = "Esti" if is_bot else accounts.describe(uid, name).removesuffix("〔" + accounts.label(uid) + "〕")
++        history.append(transcript_prompt.TranscriptTurn(speaker, str(item.get("text") or ""), is_bot,
++            search_provenance.normalize(item.get("web_research_status")) if is_bot else "",
++            evidence_capsule.normalize(item.get("public_evidence")) if is_bot else {},
++            str(item.get("annotation") or "") if is_bot else "", accounts.label(uid),
++            reply_actions.message_id(item), prompt_time.message_timestamp(item.get("timestamp"))))
++    transcript_request = prompt_service.build_direct_prompt_request(**prompt_kwargs)
++    rendered = transcript_prompt.render(transcript_request, tuple(history),
++                                         account_context=account_context, reply_required=is_at_me(event),
++                                         initiator_account=accounts.label(user_id),
++                                         history_block_size=max(1, min(100, CONTEXT_SUMMARIZE_BATCH)),
++                                         quotes=transcript_quotes)
++    voice_context = transcript_prompt.voice_for_editor(transcript_request, rendered)
++    public_records = transcript_prompt.retained_public_records(group_id, tuple(history), rendered)
++    visible_history = transcript_prompt.visible_history(tuple(history), rendered)
++    return rendered, voice_context, public_records, visible_history
++
++
+ def build_prompt(
+     event: dict[str, Any],
+     user_text: str,
+@@ -5124,67 +5194,8 @@
+         if needs_user_style:
+             user_style_card = user_style_card_object_for_prompt(group_id, user_id, clipped)
+     if live_renderer == "transcript_v1":
+-        prompt_kwargs["reply_context"], transcript_quotes = reply_context_data_from_event(event, accounts)
+-        prompt_kwargs["nick"] = accounts.describe(user_id, nick)
+-        targets = onebot.mentioned_account_ids(event.get("message"))
+-        prompt_kwargs["mentioned_labels"] = "、".join(
+-            "@全体成员" if uid == "all" else "@" + accounts.describe(uid) for uid in targets
+-        ) or "（当前消息没有真实 @）"
+-        quoted_authors = []
+-        for seg in reply_segments(event):
+-            data = seg.get("data") or {}
+-            uid = reply_segment_sender_qq(data)
+-            cached = next((item for item in reversed(reply_context_messages(event))
+-                           if reply_segment_message_id(data) and reply_actions.message_id(item) == reply_segment_message_id(data)), None)
+-            if not uid and cached:
+-                uid = str(cached.get("user_id") or "")
+-            if uid:
+-                quoted_authors.append(accounts.describe(uid))
+-        if quoted_authors:
+-            prompt_kwargs["reply_context"] += "\n引用作者（不是自动被询问对象）：" + "、".join(quoted_authors)
+-        own_aliases = speaker_identity.from_name_triggers(PROACTIVE_NAME_TRIGGERS)
+-        account_context = json.dumps({
+-            "self": accounts.describe(accounts.self_id),
+-            "self_aliases": own_aliases.aliases if own_aliases else (),
+-            "current_sender": accounts.describe(user_id, nick),
+-            "actual_mentions": ["all" if uid == "all" else accounts.label(uid) for uid in targets],
+-            "quoted_authors": quoted_authors,
+-            "current_message": reply_actions.message_id(event) or "未记录",
+-            "current_time": prompt_time.message_time_label(event.get("time")),
+-        }, ensure_ascii=False)
+-        history = []
+-        current_mid = str(event.get("message_id") or "")
+-        items = reply_context_messages(event)[-context_retention_limit():]
+-        last_human_item = next((item for item in reversed(items) if "正在生成回复" not in str(item.get("role") or "")), None)
+-        for item in items:
+-            role = str(item.get("role") or "")
+-            if "正在生成回复" in role:
+-                continue
+-            if current_mid and str(item.get("message_id") or "") == current_mid:
+-                continue
+-            if (not current_mid and item is last_human_item and str(item.get("user_id")) == str(user_id)
+-                    and str(item.get("text") or "").strip() in {
+-                        str(user_text).strip(), message_to_text(event.get("message"), include_at=False).strip(),
+-                    }):
+-                continue
+-            uid = str(item.get("user_id") or "")
+-            is_bot = bool(uid and uid == str(event.get("self_id") or BOT_QQ))
+-            name = str(item.get("name") or "")
+-            speaker = "Esti" if is_bot else accounts.describe(uid, name).removesuffix("〔" + accounts.label(uid) + "〕")
+-            history.append(transcript_prompt.TranscriptTurn(speaker, str(item.get("text") or ""), is_bot,
+-                search_provenance.normalize(item.get("web_research_status")) if is_bot else "",
+-                evidence_capsule.normalize(item.get("public_evidence")) if is_bot else {},
+-                str(item.get("annotation") or "") if is_bot else "", accounts.label(uid),
+-                reply_actions.message_id(item), prompt_time.message_timestamp(item.get("timestamp"))))
+-        transcript_request = prompt_service.build_direct_prompt_request(**prompt_kwargs)
+-        rendered = transcript_prompt.render(transcript_request, tuple(history),
+-                                             account_context=account_context, reply_required=is_at_me(event),
+-                                             initiator_account=accounts.label(user_id),
+-                                             history_block_size=max(1, min(100, CONTEXT_SUMMARIZE_BATCH)),
+-                                             quotes=transcript_quotes)
+-        voice_context = transcript_prompt.voice_for_editor(transcript_request, rendered)
+-        public_records = transcript_prompt.retained_public_records(group_id, tuple(history), rendered)
+-        visible_history = transcript_prompt.visible_history(tuple(history), rendered)
++        rendered, voice_context, public_records, visible_history = render_direct_transcript_prompt(
++            event, user_text, prompt_kwargs, accounts)
+     elif live_renderer == "social_v2":
+         if not live_features.group_style:
+             group_style_card = style_learning.StyleCard()
+@@ -5233,6 +5244,8 @@
+                         else ""
+                     ),
+                 )
++            elif rollout_plan.shadow_renderer is prompt_rollout.RolloutRenderer.TRANSCRIPT_V1:
++                candidate_rendered, *_ = render_direct_transcript_prompt(event, user_text, shadow_kwargs)
+             elif rollout_plan.shadow_renderer is prompt_rollout.RolloutRenderer.ENVELOPE:
+                 candidate_rendered = prompt_service.build_rendered_chat_envelope(**shadow_kwargs)
+             else:
+--- /dev/null
++++ b/tests/test_rollout_transcript_renderer.py
+@@ -0,0 +1,41 @@
++import pytest
++
++from test_bridge_prompt_rollout import parsed, event
++from qq_hermes_bridge import prompt_rollout as rollout, prompt_service
++from test_direct_reply_inflight import load_bridge_module
++
++
++@pytest.mark.parametrize('renderer', ['legacy', 'envelope', 'social_v2', 'transcript_v1'])
++@pytest.mark.parametrize('mode', ['stable', 'shadow', 'rollback'])
++def test_renderer_selection_remains_valid_with_transcript_current(renderer, mode):
++    settings = parsed(PROMPT_RENDERER='transcript_v1', PROMPT_ROLLOUT_MODE=mode,
++        PROMPT_ROLLOUT_TREATMENT_RENDERER=renderer, PROMPT_ROLLOUT_ROLLBACK_RENDERER=renderer)
++    assert settings.policy.valid
++    plan = rollout.resolve_rollout(settings.policy_for_group(123), enrolled=True,
++        route=rollout.RolloutRoute.DIRECT, secret=settings.secret, group_key='123', user_key='456')
++    assert plan.reason != rollout.RolloutReason.INVALID_CONFIG
++    expected = 'legacy' if mode == 'shadow' else renderer
++    if mode == 'shadow':
++        assert plan.shadow_renderer.value == renderer
++    assert plan.live_renderer.value == expected
++    assert prompt_service.normalize_prompt_renderer(expected) == expected
++
++
++def test_transcript_rollout_calls_real_compiler(monkeypatch):
++    bridge = load_bridge_module()
++    settings = parsed(PROMPT_RENDERER='transcript_v1', PROMPT_ROLLOUT_STAGE='0',
++        PROMPT_ROLLOUT_TREATMENT_RENDERER='transcript_v1')
++    monkeypatch.setattr(bridge, 'PROMPT_ROLLOUT_SETTINGS', settings)
++    monkeypatch.setattr(bridge, 'ALLOWED_GROUP_IDS', {123})
++    monkeypatch.setattr(bridge, 'recent_messages_for_group', lambda _: [])
++    source = event()
++    plan = bridge.rollout_plan_for_event(source, route=rollout.RolloutRoute.DIRECT)
++    assert plan.live_renderer is rollout.RolloutRenderer.TRANSCRIPT_V1
++    prompt = bridge.build_prompt(source, '当前问题', '无图片')
++    assert prompt.messages[-1].role == 'user'
++    assert '当前问题' in prompt.messages[-1].content
++    assert '刚收到的消息' in prompt.messages[-1].content
++
++
++def test_invalid_renderer_still_fails_closed():
++    assert not parsed(PROMPT_RENDERER='not_a_renderer').policy.valid

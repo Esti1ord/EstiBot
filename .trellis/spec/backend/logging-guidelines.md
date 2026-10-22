@@ -1508,3 +1508,14 @@ Never log or export:
 - Admin exposes configured/active, control/projected/additional wait constants,
   current production wait and fixed privacy/no-effect booleans only. It does not
   expose per-event records or evaluator input/output.
+
+## Functional review: direct lifecycle ownership (2026-10-23)
+
+The public `process_direct_reply_intent` wrapper owns one request UUID and its
+group-local inflight membership from entry through `finally`. Overlapping
+requests in one group must not remove each other's membership. Send exceptions
+use `record_direct_reply_runtime_result` before propagating; keep the unified
+trace/result/aggregate contract without raw exception or message text. Request
+identities are internal ownership keys, not new metric labels or log payloads.
+`test_reply_lifecycle_observability.py` covers overlap, cancellation, failure and
+terminal counts. Pending cleanup is request-specific, including send failure.

@@ -304,6 +304,14 @@ def _ordered_union(*groups: tuple[int, ...]) -> tuple[int, ...]:
     return tuple(sorted({index for group in groups for index in group}))
 
 
+def _bounded_slot_sources(*groups: tuple[int, ...]) -> tuple[int, ...]:
+    """Keep the original basis and newest evidence, not an exhaustive history."""
+    indices = _ordered_union(*groups)
+    if len(indices) <= MAX_SLOT_SOURCES:
+        return indices
+    return indices[:1] + indices[-(MAX_SLOT_SOURCES - 1):]
+
+
 def _select_prior(
     candidates: list[_SlotCandidate],
     *,
@@ -402,7 +410,11 @@ def build_host_projection_skeleton(
                     ),
                     current_text=text,
                 )
-            sources = (index,) if prior is None else _ordered_union(prior.source_indices, (index,))
+            sources = (
+                (index,)
+                if prior is None
+                else _bounded_slot_sources(prior.source_indices, (index,))
+            )
             if prior is not None and prior.kind is EpisodeItemKind.DECISION:
                 prior.source_indices = sources
             candidates.append(
@@ -426,7 +438,7 @@ def build_host_projection_skeleton(
                 current_text=text,
             )
             if prior is not None:
-                sources = _ordered_union(prior.source_indices, (index,))
+                sources = _bounded_slot_sources(prior.source_indices, (index,))
                 candidates.append(
                     _SlotCandidate(EpisodeItemKind.OUTCOME, sources, index, text)
                 )
@@ -445,7 +457,9 @@ def build_host_projection_skeleton(
             if candidate.kind in {EpisodeItemKind.CORRECTION, EpisodeItemKind.OUTCOME}
         ]
         ordinary = [candidate for candidate in unique if candidate not in high_priority]
-        unique = (high_priority + ordinary)[:MAX_ITEMS]
+        # Old intermediate changes must not crowd out the current correction
+        # or final resolution. Restore chronological refs after selecting.
+        unique = (high_priority[-MAX_ITEMS:] + ordinary)[:MAX_ITEMS]
         unique.sort(key=lambda candidate: (candidate.anchor_index, candidate.kind.value))
 
     if unique:

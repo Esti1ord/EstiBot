@@ -1,0 +1,26 @@
+{
+  "health_ok": true,
+  "runtime": {
+    "status": "running",
+    "uptime_seconds": 16984,
+    "private_messages_enabled": false,
+    "proactive_enabled": false,
+    "pending": {
+      "queue_total": 0,
+      "active_worker_count": 0,
+      "direct_inflight_count": 0,
+      "proactive_inflight_count": 0
+    }
+  },
+  "connection": {
+    "enabled": true,
+    "connected": true,
+    "online": true
+  },
+  "prompt_rollout": {
+    "enabled": false,
+    "valid": false,
+    "active": null,
+    "mode": "experiment"
+  }
+}

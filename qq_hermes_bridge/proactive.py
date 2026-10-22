@@ -9,7 +9,7 @@ from collections.abc import Iterable, Mapping
 from datetime import datetime
 from typing import Any, Callable
 
-from . import matching
+from . import matching, prompt_time
 
 
 OPEN_QUESTION_PHRASES = ["有没有人", "有人知道", "谁懂", "怎么办", "为啥", "怎么弄", "救一下"]
@@ -92,9 +92,11 @@ def is_night_time(
     *,
     night_start: str,
     night_end: str,
-    fromtimestamp: Callable[[float], datetime] = datetime.fromtimestamp,
+    fromtimestamp: Callable[[float], datetime] = lambda ts: datetime.fromtimestamp(ts, prompt_time.CHAT_TIMEZONE),
 ) -> bool:
     dt = fromtimestamp(time.time() if now is None else now)
+    if dt.tzinfo is not None:
+        dt = dt.astimezone(prompt_time.CHAT_TIMEZONE)
     cur = dt.hour * 60 + dt.minute
     sh, sm = parse_hhmm(night_start)
     eh, em = parse_hhmm(night_end)
@@ -331,20 +333,21 @@ def update_score_core(
     state: dict[str, Any],
     *,
     activity: list[dict[str, Any]],
-    base_add: float,
+    base_add: float = 0,
     reasons: list[str],
     now: float,
     blocked: str,
-    burst_message_threshold: int,
-    burst_user_threshold: int,
-    score_burst: float,
-    score_multi_user: float,
+    burst_message_threshold: int = 0,
+    burst_user_threshold: int = 0,
+    score_burst: float = 0,
+    score_multi_user: float = 0,
     night_score_multiplier: float,
     is_night: bool,
     threshold: float,
     topic_keywords: list[str] | None = None,
     light_keywords: list[str] | None = None,
 ) -> dict[str, Any]:
+    # Deprecated keyword compatibility only; current scoring uses activity heat.
     del base_add, burst_message_threshold, burst_user_threshold, score_burst, score_multi_user
     out_reasons = list(reasons)
     heat, heat_reasons = activity_heat_score(activity)

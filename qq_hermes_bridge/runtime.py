@@ -19,6 +19,7 @@ import re
 import stat
 import time
 import threading
+import uuid
 from collections import deque
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
@@ -417,7 +418,6 @@ OCR_CACHE_MAX_ENTRIES = _ocr_env_int("OCR_CACHE_MAX_ENTRIES", 512)
 SELF_LEARNING_ENABLED = config_utils.parse_bool(os.getenv("SELF_LEARNING_ENABLED", "false"))
 SELF_LEARNING_COLLECT_ENABLED = config_utils.parse_bool(os.getenv("SELF_LEARNING_COLLECT_ENABLED", "true" if SELF_LEARNING_ENABLED else "false"))
 SELF_LEARNING_INJECT_ENABLED = config_utils.parse_bool(os.getenv("SELF_LEARNING_INJECT_ENABLED", "true" if SELF_LEARNING_ENABLED else "false"))
-SELF_LEARNING_ALLOWED_GROUP_IDS = analysis_log_utils.parse_group_ids(os.getenv("SELF_LEARNING_ALLOWED_GROUP_IDS", ""))
 SELF_LEARNING_MIN_MESSAGE_CHARS = int(os.getenv("SELF_LEARNING_MIN_MESSAGE_CHARS", "2"))
 SELF_LEARNING_MAX_MESSAGE_CHARS = int(os.getenv("SELF_LEARNING_MAX_MESSAGE_CHARS", "300"))
 SELF_LEARNING_MAX_SAMPLES_PER_GROUP = int(os.getenv("SELF_LEARNING_MAX_SAMPLES_PER_GROUP", "500"))
@@ -428,7 +428,7 @@ SELF_LEARNING_CONFIG = self_learning.SelfLearningConfig(
     enabled=SELF_LEARNING_ENABLED,
     collect_enabled=SELF_LEARNING_COLLECT_ENABLED,
     inject_enabled=SELF_LEARNING_INJECT_ENABLED,
-    allowed_group_ids=SELF_LEARNING_ALLOWED_GROUP_IDS,
+    allowed_group_ids=frozenset(),  # Deprecated self-learning allowlist is ignored.
     min_message_chars=SELF_LEARNING_MIN_MESSAGE_CHARS,
     max_message_chars=SELF_LEARNING_MAX_MESSAGE_CHARS,
     max_samples_per_group=SELF_LEARNING_MAX_SAMPLES_PER_GROUP,
@@ -972,8 +972,6 @@ PROACTIVE_RATE_LIMIT_MAX_REPLIES = int(os.getenv("PROACTIVE_RATE_LIMIT_MAX_REPLI
 PROACTIVE_CONTEXT_FOCUS_MESSAGES = int(os.getenv("PROACTIVE_CONTEXT_FOCUS_MESSAGES", "3"))
 PROACTIVE_CONTEXT_MEMORY_MESSAGES = int(os.getenv("PROACTIVE_CONTEXT_MEMORY_MESSAGES", "8"))
 PROACTIVE_BURST_WINDOW_SECONDS = float(os.getenv("PROACTIVE_BURST_WINDOW_SECONDS", "20"))
-PROACTIVE_BURST_MESSAGE_THRESHOLD = int(os.getenv("PROACTIVE_BURST_MESSAGE_THRESHOLD", "6"))
-PROACTIVE_BURST_USER_THRESHOLD = int(os.getenv("PROACTIVE_BURST_USER_THRESHOLD", "3"))
 PROACTIVE_NAME_TRIGGERS = proactive.normalize_name_triggers(
     env_list("PROACTIVE_NAME_TRIGGERS", "Esti,Estilord,Esti1ord,小E")
 )
@@ -1004,8 +1002,6 @@ PROACTIVE_SCORE_TOPIC_KEYWORD = float(os.getenv("PROACTIVE_SCORE_TOPIC_KEYWORD",
 PROACTIVE_SCORE_LIGHT_KEYWORD = float(os.getenv("PROACTIVE_SCORE_LIGHT_KEYWORD", "2"))
 PROACTIVE_SCORE_QUESTION = float(os.getenv("PROACTIVE_SCORE_QUESTION", "2"))
 PROACTIVE_SCORE_OPEN_QUESTION = float(os.getenv("PROACTIVE_SCORE_OPEN_QUESTION", "4"))
-PROACTIVE_SCORE_BURST = float(os.getenv("PROACTIVE_SCORE_BURST", "4"))
-PROACTIVE_SCORE_MULTI_USER = float(os.getenv("PROACTIVE_SCORE_MULTI_USER", "3"))
 PROACTIVE_SENSITIVE_COOLDOWN_SECONDS = float(os.getenv("PROACTIVE_SENSITIVE_COOLDOWN_SECONDS", "1800"))
 PROACTIVE_NIGHT_START = os.getenv("PROACTIVE_NIGHT_START", "00:30")
 PROACTIVE_NIGHT_END = os.getenv("PROACTIVE_NIGHT_END", "08:30")
@@ -1043,7 +1039,9 @@ _recent_activity_by_group: dict[int, deque[dict[str, Any]]] = {}
 _processed_event_keys: deque[str] = deque(maxlen=500)
 _processed_event_key_set: set[str] = set()
 _proactive_inflight_groups: set[int] = set()
-_direct_reply_inflight_groups: set[int] = set()
+# One owner per actual direct request, including compatibility callers outside
+# the queue worker. Values distinguish overlapping requests in the same group.
+_direct_reply_inflight_groups: dict[int, set[str]] = {}
 _proactive_reply_times_by_group: dict[int, deque[float]] = {}
 _reply_queue_by_group: dict[Any, deque[dict[str, Any]]] = {}
 _reply_locks_by_group: dict[int, asyncio.Lock] = {}
@@ -1827,7 +1825,7 @@ def context_summaries_for_group(group_id: int) -> deque[context_store.ContextSum
 
 
 def proactive_state_for_group(group_id: int) -> dict[str, Any]:
-    today = datetime.now().strftime("%Y-%m-%d")
+    today = datetime.now(prompt_time.CHAT_TIMEZONE).strftime("%Y-%m-%d")
     if group_id not in _proactive_state_by_group:
         _proactive_state_by_group[group_id] = {
             "score": 0.0,
@@ -2111,6 +2109,8 @@ def save_context_cache() -> None:
                 f.write(json.dumps({**row, "kind": "summary", "group_id": group_id}, ensure_ascii=False) + "\n")
         for group_id, messages in _recent_messages_by_group.items():
             for item in list(messages)[-context_retention_limit():]:
+                if context_store.is_pending_bot_context_item(item):
+                    continue
                 row = dict(item)
                 if row.get("ocr_text_nonpersistent") and not OCR_PERSIST_TEXT_IN_CONTEXT:
                     row["text"] = row.get("text_without_ocr") or row.get("text")
@@ -2147,7 +2147,8 @@ def load_context_cache() -> None:
         if kind == "summary" and item.get("text"):
             summary_rows.append(item)
         elif {"user_id", "name", "text"} <= set(item):
-            recent_rows.append(item)
+            if not context_store.is_pending_bot_context_item(item):
+                recent_rows.append(item)
     for item in summary_rows[-CONTEXT_SUMMARY_MAX * max(1, len(ALLOWED_GROUP_IDS)):]:
         group_id = int(item.get("group_id") or TARGET_GROUP_ID)
         context_summaries_for_group(group_id).append(context_store.normalize_summary(item, max_chars=CONTEXT_SUMMARY_MAX_CHARS))
@@ -2851,6 +2852,9 @@ def compact_context_if_needed(group_id: int) -> None:
         return
     take = min(max(batch_size, overflow), len(messages) - CONTEXT_MAX_MESSAGES)
     old_messages = [messages.popleft() for _ in range(take)]
+    old_messages = [item for item in old_messages if not context_store.is_pending_bot_context_item(item)]
+    if not old_messages:
+        return
     start = runtime_now()
     if CONTEXT_SUMMARIZE_ENABLED:
         _context_compaction_pending_by_group.setdefault(group_id, deque()).append(old_messages)
@@ -2903,22 +2907,23 @@ def remember_bot_reply(group_id: int | None, text: str, self_id: Any = None, *, 
     )
 
 
-def remember_bot_pending_reply(group_id: int | None, user_text: str, self_id: Any = None) -> None:
+def remember_bot_pending_reply(group_id: int | None, user_text: str, self_id: Any = None, *, pending_id: str = "") -> None:
     if group_id is None:
         return
     bot_id = str(self_id or BOT_QQ or "3975680980")
     remember_message_item(
         group_id,
-        context_store.make_bot_pending_reply_item(user_text, bot_id=bot_id, max_chars=CONTEXT_MAX_CHARS_PER_MESSAGE),
+        context_store.make_bot_pending_reply_item(user_text, bot_id=bot_id, max_chars=CONTEXT_MAX_CHARS_PER_MESSAGE, pending_id=pending_id),
     )
 
 
-def drop_last_bot_pending_reply(group_id: int | None) -> None:
+def drop_last_bot_pending_reply(group_id: int | None, *, pending_id: str = "") -> None:
     changed = context_store.drop_last_bot_pending_reply(
         group_id,
         target_group_id=TARGET_GROUP_ID,
         recent_messages_for_group_fn=recent_messages_for_group,
         legacy_recent_messages=_recent_messages,
+        pending_id=pending_id,
     )
     if changed:
         metrics.set_context_messages(group_id, len(recent_messages_for_group(group_id)))
@@ -2926,8 +2931,8 @@ def drop_last_bot_pending_reply(group_id: int | None) -> None:
         save_context_cache()
 
 
-def replace_last_bot_pending_reply(group_id: int | None, text: str, self_id: Any = None, *, web_research_status: str = "", public_evidence: object = None) -> None:
-    drop_last_bot_pending_reply(group_id)
+def replace_last_bot_pending_reply(group_id: int | None, text: str, self_id: Any = None, *, web_research_status: str = "", public_evidence: object = None, pending_id: str = "") -> None:
+    drop_last_bot_pending_reply(group_id, pending_id=pending_id)
     if public_evidence:
         remember_bot_reply(group_id, text, self_id, web_research_status=web_research_status, public_evidence=public_evidence)
     elif web_research_status:
@@ -3624,7 +3629,7 @@ def background_fact_context_for_prompt(
                             participant_keys.append(key)
             query = background_facts_contracts.BackgroundQuery(
                 group_id=group_id,
-                text=current_text[:1200],
+                text=current_text[:background_facts_contracts.MAX_QUERY_CHARS],
                 participant_keys=tuple(dict.fromkeys(key for key in participant_keys if key)),
                 max_facts=BACKGROUND_FACT_SETTINGS.retrieval_max_facts,
                 max_chars=BACKGROUND_FACT_SETTINGS.retrieval_max_chars,
@@ -4681,18 +4686,13 @@ def update_proactive_score(event: dict[str, Any], now: float | None = None, grou
         return {"score": state["score"], "should_trigger": False, "reasons": ["sensitive"], "blocked": "sensitive"}
 
     activity = proactive_add_recent_activity(group_id, event, text, now)
-    add, reasons = proactive_message_score(text)
+    _legacy_add, reasons = proactive_message_score(text)
     result = proactive.update_score_core(
         state,
         activity=activity,
-        base_add=add,
         reasons=reasons,
         now=now,
         blocked=proactive_block_reason(state, now, group_id),
-        burst_message_threshold=PROACTIVE_BURST_MESSAGE_THRESHOLD,
-        burst_user_threshold=PROACTIVE_BURST_USER_THRESHOLD,
-        score_burst=PROACTIVE_SCORE_BURST,
-        score_multi_user=PROACTIVE_SCORE_MULTI_USER,
         night_score_multiplier=PROACTIVE_NIGHT_SCORE_MULTIPLIER,
         is_night=is_night_time(now),
         threshold=PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP.get(group_id, PROACTIVE_TRIGGER_THRESHOLD),
@@ -4720,14 +4720,9 @@ def revalidate_proactive_score(group_id: int, proactive_data: dict[str, Any], no
     result = proactive.update_score_core(
         state,
         activity=proactive_current_activity(group_id, now),
-        base_add=0.0,
         reasons=proactive_revalidation_reasons(proactive_data.get("reasons")),
         now=now,
         blocked=blocked,
-        burst_message_threshold=PROACTIVE_BURST_MESSAGE_THRESHOLD,
-        burst_user_threshold=PROACTIVE_BURST_USER_THRESHOLD,
-        score_burst=PROACTIVE_SCORE_BURST,
-        score_multi_user=PROACTIVE_SCORE_MULTI_USER,
         night_score_multiplier=PROACTIVE_NIGHT_SCORE_MULTIPLIER,
         is_night=is_night_time(now),
         threshold=PROACTIVE_TRIGGER_THRESHOLDS_BY_GROUP.get(group_id, PROACTIVE_TRIGGER_THRESHOLD),
@@ -4977,6 +4972,57 @@ def reply_context_messages(event: dict[str, Any]) -> list[dict]:
     return list(recent_messages_for_group(group_id_from_event(event)))
 
 
+def render_direct_transcript_prompt(event, user_text, prompt_kwargs, accounts=None):
+    """Use the same transcript inputs for live and rollout shadow compilation."""
+    group_id = group_id_from_event(event)
+    user_id = event.get("user_id")
+    nick = prompt_kwargs["nick"]
+    accounts = accounts or account_roster_for_event(event)
+    prompt_kwargs["reply_context"], transcript_quotes = reply_context_data_from_event(event, accounts)
+    prompt_kwargs["nick"] = accounts.describe(user_id, nick)
+    targets = onebot.mentioned_account_ids(event.get("message"))
+    prompt_kwargs["mentioned_labels"] = "、".join(
+        "@全体成员" if uid == "all" else "@" + accounts.describe(uid) for uid in targets
+    ) or "（当前消息没有真实 @）"
+    quoted_authors = []
+    for seg in reply_segments(event):
+        data = seg.get("data") or {}
+        uid = reply_segment_sender_qq(data)
+        cached = next((item for item in reversed(reply_context_messages(event))
+                       if reply_segment_message_id(data) and reply_actions.message_id(item) == reply_segment_message_id(data)), None)
+        if not uid and cached:
+            uid = str(cached.get("user_id") or "")
+        if uid:
+            quoted_authors.append(accounts.describe(uid))
+    if quoted_authors:
+        prompt_kwargs["reply_context"] += "\n引用作者（不是自动被询问对象）：" + "、".join(quoted_authors)
+    own_aliases = speaker_identity.from_name_triggers(PROACTIVE_NAME_TRIGGERS)
+    account_context = json.dumps({
+        "self": accounts.describe(accounts.self_id),
+        "self_aliases": own_aliases.aliases if own_aliases else (),
+        "current_sender": accounts.describe(user_id, nick),
+        "actual_mentions": ["all" if uid == "all" else accounts.label(uid) for uid in targets],
+        "quoted_authors": quoted_authors,
+        "current_message": reply_actions.message_id(event) or "未记录",
+        "current_time": prompt_time.message_time_label(event.get("time")),
+    }, ensure_ascii=False)
+    history = transcript_prompt.history_from_context(
+        reply_context_messages(event)[-context_retention_limit():],
+        current_mid=str(event.get("message_id") or ""), current_user_id=user_id,
+        current_text_forms={str(user_text).strip(), message_to_text(event.get("message"), include_at=False).strip()},
+        bot_id=str(event.get("self_id") or BOT_QQ), accounts=accounts)
+    transcript_request = prompt_service.build_direct_prompt_request(**prompt_kwargs)
+    rendered = transcript_prompt.render(transcript_request, tuple(history),
+                                         account_context=account_context, reply_required=is_at_me(event),
+                                         initiator_account=accounts.label(user_id),
+                                         history_block_size=max(1, min(100, CONTEXT_SUMMARIZE_BATCH)),
+                                         quotes=transcript_quotes)
+    voice_context = transcript_prompt.voice_for_editor(transcript_request, rendered)
+    public_records = transcript_prompt.retained_public_records(group_id, tuple(history), rendered)
+    visible_history = transcript_prompt.visible_history(tuple(history), rendered)
+    return rendered, voice_context, public_records, visible_history
+
+
 def build_prompt(
     event: dict[str, Any],
     user_text: str,
@@ -5116,67 +5162,8 @@ def build_prompt(
         if needs_user_style:
             user_style_card = user_style_card_object_for_prompt(group_id, user_id, clipped)
     if live_renderer == "transcript_v1":
-        prompt_kwargs["reply_context"], transcript_quotes = reply_context_data_from_event(event, accounts)
-        prompt_kwargs["nick"] = accounts.describe(user_id, nick)
-        targets = onebot.mentioned_account_ids(event.get("message"))
-        prompt_kwargs["mentioned_labels"] = "、".join(
-            "@全体成员" if uid == "all" else "@" + accounts.describe(uid) for uid in targets
-        ) or "（当前消息没有真实 @）"
-        quoted_authors = []
-        for seg in reply_segments(event):
-            data = seg.get("data") or {}
-            uid = reply_segment_sender_qq(data)
-            cached = next((item for item in reversed(reply_context_messages(event))
-                           if reply_segment_message_id(data) and reply_actions.message_id(item) == reply_segment_message_id(data)), None)
-            if not uid and cached:
-                uid = str(cached.get("user_id") or "")
-            if uid:
-                quoted_authors.append(accounts.describe(uid))
-        if quoted_authors:
-            prompt_kwargs["reply_context"] += "\n引用作者（不是自动被询问对象）：" + "、".join(quoted_authors)
-        own_aliases = speaker_identity.from_name_triggers(PROACTIVE_NAME_TRIGGERS)
-        account_context = json.dumps({
-            "self": accounts.describe(accounts.self_id),
-            "self_aliases": own_aliases.aliases if own_aliases else (),
-            "current_sender": accounts.describe(user_id, nick),
-            "actual_mentions": ["all" if uid == "all" else accounts.label(uid) for uid in targets],
-            "quoted_authors": quoted_authors,
-            "current_message": reply_actions.message_id(event) or "未记录",
-            "current_time": prompt_time.message_time_label(event.get("time")),
-        }, ensure_ascii=False)
-        history = []
-        current_mid = str(event.get("message_id") or "")
-        items = reply_context_messages(event)[-context_retention_limit():]
-        last_human_item = next((item for item in reversed(items) if "正在生成回复" not in str(item.get("role") or "")), None)
-        for item in items:
-            role = str(item.get("role") or "")
-            if "正在生成回复" in role:
-                continue
-            if current_mid and str(item.get("message_id") or "") == current_mid:
-                continue
-            if (not current_mid and item is last_human_item and str(item.get("user_id")) == str(user_id)
-                    and str(item.get("text") or "").strip() in {
-                        str(user_text).strip(), message_to_text(event.get("message"), include_at=False).strip(),
-                    }):
-                continue
-            uid = str(item.get("user_id") or "")
-            is_bot = bool(uid and uid == str(event.get("self_id") or BOT_QQ))
-            name = str(item.get("name") or "")
-            speaker = "Esti" if is_bot else accounts.describe(uid, name).removesuffix("〔" + accounts.label(uid) + "〕")
-            history.append(transcript_prompt.TranscriptTurn(speaker, str(item.get("text") or ""), is_bot,
-                search_provenance.normalize(item.get("web_research_status")) if is_bot else "",
-                evidence_capsule.normalize(item.get("public_evidence")) if is_bot else {},
-                str(item.get("annotation") or "") if is_bot else "", accounts.label(uid),
-                reply_actions.message_id(item), prompt_time.message_timestamp(item.get("timestamp"))))
-        transcript_request = prompt_service.build_direct_prompt_request(**prompt_kwargs)
-        rendered = transcript_prompt.render(transcript_request, tuple(history),
-                                             account_context=account_context, reply_required=is_at_me(event),
-                                             initiator_account=accounts.label(user_id),
-                                             history_block_size=max(1, min(100, CONTEXT_SUMMARIZE_BATCH)),
-                                             quotes=transcript_quotes)
-        voice_context = transcript_prompt.voice_for_editor(transcript_request, rendered)
-        public_records = transcript_prompt.retained_public_records(group_id, tuple(history), rendered)
-        visible_history = transcript_prompt.visible_history(tuple(history), rendered)
+        rendered, voice_context, public_records, visible_history = render_direct_transcript_prompt(
+            event, user_text, prompt_kwargs, accounts)
     elif live_renderer == "social_v2":
         if not live_features.group_style:
             group_style_card = style_learning.StyleCard()
@@ -5225,6 +5212,8 @@ def build_prompt(
                         else ""
                     ),
                 )
+            elif rollout_plan.shadow_renderer is prompt_rollout.RolloutRenderer.TRANSCRIPT_V1:
+                candidate_rendered, *_ = render_direct_transcript_prompt(event, user_text, shadow_kwargs)
             elif rollout_plan.shadow_renderer is prompt_rollout.RolloutRenderer.ENVELOPE:
                 candidate_rendered = prompt_service.build_rendered_chat_envelope(**shadow_kwargs)
             else:
@@ -10928,6 +10917,21 @@ async def compress_direct_reply(draft: str, question: str, *, prompt: str, group
 
 
 async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, Any]) -> dict[str, Any]:
+    pending_id = uuid.uuid4().hex
+    owners = _direct_reply_inflight_groups.setdefault(group_id, set())
+    owners.add(pending_id)
+    try:
+        return await _process_direct_reply_intent(group_id, queued_intent, pending_id=pending_id)
+    finally:
+        try:
+            drop_last_bot_pending_reply(group_id, pending_id=pending_id)
+        finally:
+            owners.discard(pending_id)
+            if not owners and _direct_reply_inflight_groups.get(group_id) is owners:
+                _direct_reply_inflight_groups.pop(group_id, None)
+
+
+async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, Any], *, pending_id: str) -> dict[str, Any]:
     event = queued_intent.get("event") or {}
     model_actions = direct_reply_actions_active(event) and group_id_from_event(event) == group_id
     user_text = str(queued_intent.get("user_text") or "")
@@ -10983,7 +10987,7 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
         return result
     try:
         if not model_actions:
-            remember_bot_pending_reply(group_id, user_text, event.get("self_id"))
+            remember_bot_pending_reply(group_id, user_text, event.get("self_id"), pending_id=pending_id)
         content_analysis_log(
             "direct_generation_start",
             group_id,
@@ -11254,19 +11258,18 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
             perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
         except Exception:
             pass
-        emit_escaped_dialogue_turn_trace(
-            interaction_id=interaction_id,
-            route=dialogue_turn_trace.TurnRoute.DIRECT,
-            perf=perf,
-            failed_stage=dialogue_turn_trace.TurnStage.SEND,
-        )
+        perf["trace_send_status"] = "failed"
+        result = reply_processing.direct_reply_send_failed_result(
+            trigger=trigger, response={"ok": False, "error": "send_exception"})
+        record_direct_reply_runtime_result(group_id, event, trigger=trigger,
+            result=result, output_len=0, duration_start=start, perf=perf)
         raise
     perf["trace_send_ms"] = runtime_elapsed_ms(send_start)
     trace_reply_event(event, "send_result", response=data, suppressed=suppressed, duration_ms=perf["trace_send_ms"])
     perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
     if suppressed:
         perf["trace_send_status"] = "suppressed"
-        drop_last_bot_pending_reply(group_id)
+        drop_last_bot_pending_reply(group_id, pending_id=pending_id)
         result = reply_processing.direct_reply_duplicate_result(
             trigger=trigger,
             queue_remaining=reply_queue_size(group_id),
@@ -11284,7 +11287,7 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
         return result
     if not send_group_msg_succeeded(data):
         perf["trace_send_status"] = "failed"
-        drop_last_bot_pending_reply(group_id)
+        drop_last_bot_pending_reply(group_id, pending_id=pending_id)
         log({
             "type": "direct_reply_send_failed",
             "group_id": group_id,
@@ -11321,7 +11324,7 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
         return result
     perf["trace_send_status"] = "ok"
     if generation_failed:
-        drop_last_bot_pending_reply(group_id)
+        drop_last_bot_pending_reply(group_id, pending_id=pending_id)
         remember_bot_reply(group_id, message_to_text(reply, include_at=False), event.get("self_id"))
         failure_item = recent_messages_for_group(group_id)[-1]
         failure_item["annotation"] = "平台错误提示：本轮回答生成失败（" + reason + "），没有生成有效正文；不是正常回答或主动撤回。"
@@ -11363,11 +11366,11 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
         if CONTEXT_PERSIST_ENABLED:
             save_context_cache()
     elif capsule:
-        replace_last_bot_pending_reply(group_id, reply, event.get("self_id"), web_research_status=web_research_status, public_evidence=capsule)
+        replace_last_bot_pending_reply(group_id, reply, event.get("self_id"), pending_id=pending_id, web_research_status=web_research_status, public_evidence=capsule)
     elif web_research_status:
-        replace_last_bot_pending_reply(group_id, reply, event.get("self_id"), web_research_status=web_research_status)
+        replace_last_bot_pending_reply(group_id, reply, event.get("self_id"), pending_id=pending_id, web_research_status=web_research_status)
     else:
-        replace_last_bot_pending_reply(group_id, reply, event.get("self_id"))
+        replace_last_bot_pending_reply(group_id, reply, event.get("self_id"), pending_id=pending_id)
     if application_trace is not None:
         register_sent_feedback_interaction(
             group_id,
@@ -12051,6 +12054,7 @@ async def wait_ocr_semantic_tasks(group_id: int | None = None) -> None:
 @asynccontextmanager
 async def app_lifespan(app: FastAPI):
     availability_task = None
+    projection_recovery_task = None
     if AVAILABILITY_STORE.path is not None:
         def observe_connection(status):
             AVAILABILITY_STORE.observe({"enabled": ONEBOT_REVERSE_WS_ENABLED, **status})
@@ -12071,9 +12075,18 @@ async def app_lifespan(app: FastAPI):
         if EPISODIC_MEMORY_SETTINGS.reconciliation_enabled:
             for group_id in sorted(ALLOWED_GROUP_IDS if EPISODIC_MEMORY_SETTINGS.all_groups else EPISODIC_MEMORY_SETTINGS.allowed_group_ids):
                 schedule_episodic_memory_reconciliation(group_id)
+        if EPISODIC_MEMORY_SETTINGS.projection_enabled:
+            projection_recovery_task = asyncio.create_task(
+                episodic_memory_projection_coordinator_runtime().recover_groups(
+                    sorted(ALLOWED_GROUP_IDS)
+                )
+            )
         start_memory_organization()
         yield
     finally:
+        if projection_recovery_task is not None:
+            projection_recovery_task.cancel()
+            await asyncio.gather(projection_recovery_task, return_exceptions=True)
         ONEBOT_REVERSE_WS.on_status = None
         if availability_task is not None:
             availability_task.cancel()
@@ -12157,7 +12170,6 @@ async def content_safe_validation_error(req: Request, exc: RequestValidationErro
 
 
 _last_reply_at = 0.0
-_lock = asyncio.Lock()
 _outbound_lock = asyncio.Lock()
 _recent_messages: deque[dict[str, Any]] = deque(maxlen=CONTEXT_MAX_MESSAGES)
 if CONTEXT_PERSIST_ENABLED:

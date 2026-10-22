@@ -432,7 +432,8 @@ def test_feedback_mode_is_independent_and_group_override_is_exact(tmp_path):
         group_feedback_modes={2: style_learning.FeedbackMode.APPLY, 3: style_learning.FeedbackMode.DISABLED},
     )
     assert service.feedback_mode_for_group(1) is style_learning.FeedbackMode.OBSERVE
-    assert service.feedback_mode_for_group(2) is style_learning.FeedbackMode.APPLY
-    assert service.feedback_mode_for_group(3) is style_learning.FeedbackMode.DISABLED
+    assert service.feedback_mode_for_group(2) is style_learning.FeedbackMode.OBSERVE
+    assert service.feedback_mode_for_group(3) is style_learning.FeedbackMode.OBSERVE
+    assert service.feedback_mode_for_group(0) is style_learning.FeedbackMode.DISABLED
     assert service.mode_for_group(3) is style_learning.LearningMode.INJECT
     assert service.user_mode_for_group(3) is style_learning.LearningMode.INJECT

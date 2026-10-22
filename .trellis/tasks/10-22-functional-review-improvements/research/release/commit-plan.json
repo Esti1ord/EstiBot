@@ -1,0 +1,950 @@
+{
+  "original_head": "df8b33e5e2967270d0ec915986db136e4b9c672a",
+  "baseline_paths": [
+    {
+      "path": ".env.example",
+      "sha256": "7764cc43fec6fc628b3f28b36b823ca2f58faf7d1cae492dc632016fcaae4552"
+    },
+    {
+      "path": ".trellis/spec/backend/background-facts-guidelines.md",
+      "sha256": "09652f19daa99a0e31aa97dac6d3f5892d08704b946a320d726135d099134542"
+    },
+    {
+      "path": ".trellis/spec/backend/chat-archive-guidelines.md",
+      "sha256": "d8cb1f1a4df110e437136bbfef19e1e9985862079d8df84a2e4c477858d02831"
+    },
+    {
+      "path": ".trellis/spec/backend/directory-structure.md",
+      "sha256": "bdf965e767393834efc31b299da6efdfdfe530e371e8e7687a49b342ab68697a"
+    },
+    {
+      "path": ".trellis/spec/backend/episodic-recall-guidelines.md",
+      "sha256": "90da2c3bfc469a44d7434cf76abf2da643475312442318594c827010ed30a1c9"
+    },
+    {
+      "path": ".trellis/spec/backend/error-handling.md",
+      "sha256": "1529043ae2e596a29357ccfea549a6e3e6686f80d1f295f2400fd0cd67d428c3"
+    },
+    {
+      "path": ".trellis/spec/backend/group-admission-guidelines.md",
+      "sha256": "45772eb34b642ec3893386f535197302d8c59ddd56a88b0b54d18ef95c3c5250"
+    },
+    {
+      "path": ".trellis/spec/backend/image-memory-guidelines.md",
+      "sha256": "d32f23c156d8a3999a253fc46c48858a344ca44a02310989de1cedef7be920eb"
+    },
+    {
+      "path": ".trellis/spec/backend/image-recovery-guidelines.md",
+      "sha256": "2f0a798e62553e43406cdce0f9508190b724664f1f693bcd3f17ea00c5799ae1"
+    },
+    {
+      "path": ".trellis/spec/backend/logging-guidelines.md",
+      "sha256": "40f7bff91f14843432f43fecdac7f5135b16e924939ef30d3ea379dd28e80cb0"
+    },
+    {
+      "path": ".trellis/spec/backend/model-owned-vision-guidelines.md",
+      "sha256": "abb9551893f14287b18726d6cff2fccb98f2ea0028b77b55af5cf5197dbc3423"
+    },
+    {
+      "path": ".trellis/spec/backend/prompt-guidelines.md",
+      "sha256": "76c2d065d94bf1f0fe7f0111d47fcd938c2adfe1f1455a7813b9baf2dc686d85"
+    },
+    {
+      "path": ".trellis/spec/backend/quality-guidelines.md",
+      "sha256": "6b2cc8060a4d54a7a437a5afea31dcb959ec6caa1ddd883b63848dd5834c0575"
+    },
+    {
+      "path": ".trellis/spec/backend/transcript-prompt-guidelines.md",
+      "sha256": "037ff91dd5d6a04052aaa424c8f2692a13831adedeb360c6e7adb6a2029542ee"
+    },
+    {
+      "path": "jrrp_templates.txt",
+      "deleted": true
+    },
+    {
+      "path": "qq_hermes_bridge/admin_dashboard.html",
+      "sha256": "76af0e1251bfa56e12f9a174a22141e49eeacb12234b2c3a5b466d6b90d65baf"
+    },
+    {
+      "path": "qq_hermes_bridge/admin_view.py",
+      "sha256": "2c3deb9ec671b966f076d0fbbfba6f42a92999450a91928fbec82fc3a391c1b8"
+    },
+    {
+      "path": "qq_hermes_bridge/answer_agent.py",
+      "sha256": "a5abfc20172ff0897ae32debc6698228f7fa330d909aad42153c245537cbaf14"
+    },
+    {
+      "path": "qq_hermes_bridge/answer_policy.py",
+      "sha256": "283536db584e687fbc777d3a0be353aa91adc04158f7bef23e16826a1931bc53"
+    },
+    {
+      "path": "qq_hermes_bridge/answer_tools.py",
+      "sha256": "3c5c4ac3feb1f22abffbedbb7e236a733f7cbd33c2da3e16d9d5a4d0fd8bc6a6"
+    },
+    {
+      "path": "qq_hermes_bridge/availability.py",
+      "sha256": "f025ff91d6b8960f646376b5defaf4a330acdf8868ebc51855f9b798688dbc1e"
+    },
+    {
+      "path": "qq_hermes_bridge/background_facts_adapters.py",
+      "sha256": "3c46e8e678ed2c3fd28dc7fbd7c87400623a1685696f1aea460d5c0b432bafc7"
+    },
+    {
+      "path": "qq_hermes_bridge/background_facts_extractor.py",
+      "sha256": "7c4a8ebda6bbc6b4a33e85e9a82a9d0e4c4a3dbb62a96ed7ccc88651e209ca0a"
+    },
+    {
+      "path": "qq_hermes_bridge/background_facts_repository.py",
+      "sha256": "ac05cf79dc4ca5d7faf3bf14260e016b255937610866ea54a9773fc132e69e2a"
+    },
+    {
+      "path": "qq_hermes_bridge/background_facts_runtime.py",
+      "sha256": "8dd7ba06e668f6f0941e1dcdc55e99251077acda51b12fdde6c7a14605b87177"
+    },
+    {
+      "path": "qq_hermes_bridge/background_facts_service.py",
+      "sha256": "d9734cc977c7fbbb81a61ec995e3916922649bb08f2d3fd5fce48bebd16fd305"
+    },
+    {
+      "path": "qq_hermes_bridge/base_persona.md",
+      "sha256": "552f65798514699cb834aed2f2d4c09a93ff3372ca2e5da7ad7b21d6c9607b2b"
+    },
+    {
+      "path": "qq_hermes_bridge/chat_archive.py",
+      "sha256": "1f54515a7f69846b9986fd81d6494a8ba23fa7789daef0c0e06ce26165d17188"
+    },
+    {
+      "path": "qq_hermes_bridge/chat_arrivals.py",
+      "sha256": "4d68888f3a1e326ec8680ddca38ef677bcc3bcf81a9e1e8819869e0f0b3943f8"
+    },
+    {
+      "path": "qq_hermes_bridge/context_store.py",
+      "sha256": "c4bc3824e777fae9bee0a2861e4a92c54afd8ed353375ff317dd5b7b4a734ade"
+    },
+    {
+      "path": "qq_hermes_bridge/conversation_state.py",
+      "sha256": "5fd505a3b88c55167a3bee0198050b5a1afe6e8cde7b3c01a3472cdada108afa"
+    },
+    {
+      "path": "qq_hermes_bridge/conversation_voice.py",
+      "sha256": "fefa3ec056577abc7ffe8bb5a45132638ea8b2c0c16951d5dc8a7c9d819da2f3"
+    },
+    {
+      "path": "qq_hermes_bridge/episodic_memory_host_projector.py",
+      "sha256": "10e6ead492cd6343c918e7b9ca008957f68d151226f6e8e85b0f666873dd19f1"
+    },
+    {
+      "path": "qq_hermes_bridge/episodic_memory_projection_service.py",
+      "sha256": "05f092b4f24a09b743f0acc1ad31757f20722720338b2fdf515dbdc6477e73a7"
+    },
+    {
+      "path": "qq_hermes_bridge/episodic_memory_reconciliation.py",
+      "sha256": "7a9e588818142983f3c50ccf1a7d04fe60334b020a7b583fce9908cf6ca73599"
+    },
+    {
+      "path": "qq_hermes_bridge/episodic_memory_repository.py",
+      "sha256": "9a0aa439216099ca0965103aa35df93634f94a97b0cf5ea38611d4a178109a42"
+    },
+    {
+      "path": "qq_hermes_bridge/episodic_memory_runtime.py",
+      "sha256": "f8625836e73e731fd5deda3f9e3b27d09d014607d7b8560149ac34ba6c0a36f1"
+    },
+    {
+      "path": "qq_hermes_bridge/episodic_memory_service.py",
+      "sha256": "f41d1d948c3b4ebb9a2c1363705d19f22256ea807fdcbb23bc6507efd3a0e0b5"
+    },
+    {
+      "path": "qq_hermes_bridge/episodic_memory_source_reader.py",
+      "sha256": "0565ac74b2b60b7e2d4159c535fa6229e0dcc9282ae2d2dbf2be02415e848489"
+    },
+    {
+      "path": "qq_hermes_bridge/episodic_recall.py",
+      "sha256": "2c9d678d119e67fceda63c4d4c2b1094d3fdd9e25db6cdcd8c61144d16edd9b9"
+    },
+    {
+      "path": "qq_hermes_bridge/generation_service.py",
+      "sha256": "e2214c90f2505f3cd47c73668f1e362ce865f97d49c0402e1f46463a3855db41"
+    },
+    {
+      "path": "qq_hermes_bridge/group_files.py",
+      "sha256": "3f19ae93fe76557bb4e753ca3b98190bf0de6b0c5f29e03f57c25f32328e9a45"
+    },
+    {
+      "path": "qq_hermes_bridge/handlers.py",
+      "sha256": "ff3deea69c73e288937adffb41a138012bbd0542c7bc3f4244a321eccff399f9"
+    },
+    {
+      "path": "qq_hermes_bridge/history_query.py",
+      "sha256": "32533d82107b5cc1098dba794f59a851e03c94e84c34a89ea1df31dae4ab99b5"
+    },
+    {
+      "path": "qq_hermes_bridge/history_recovery.py",
+      "sha256": "e0138ebff9416986736c114ac87b8d364191a2af3e7147beca32bb1b76526cc3"
+    },
+    {
+      "path": "qq_hermes_bridge/image_memory.py",
+      "sha256": "78ec7a4bc18bc612480a44a1ede8ce5c5641ab90184dd9b694c9ca0fbaaf3cbf"
+    },
+    {
+      "path": "qq_hermes_bridge/image_recovery.py",
+      "sha256": "5da8a59eb7c70411a9ba6dbc4fe32ecda30d2833970e758c1223641735f27e5e"
+    },
+    {
+      "path": "qq_hermes_bridge/jrrp.py",
+      "sha256": "0f11fb32120634ba79ad719d3a92aed7973df7d9a0737c0df4b9b183e671dab5"
+    },
+    {
+      "path": "qq_hermes_bridge/jrrp_signs.json",
+      "sha256": "6940f0fd0a6d4817b39e63c2060f1b6bf7253f9583c03b9e0ecdb421465d828d"
+    },
+    {
+      "path": "qq_hermes_bridge/local_ocr.py",
+      "sha256": "11acd7cca8329222ae0233c3b374ba0a33f1018fafacd8feb4bdaa43dcfe5e31"
+    },
+    {
+      "path": "qq_hermes_bridge/media.py",
+      "sha256": "4d1e055ecd9f24234c6fd3623c7115ed2e4970423f9e218fc468fb377111bb34"
+    },
+    {
+      "path": "qq_hermes_bridge/media_fetch.py",
+      "sha256": "1f76b9b0a8ab9e2d561bb232156fb447680e0948aa2a6c61407bab9de51f517f"
+    },
+    {
+      "path": "qq_hermes_bridge/memory_assertion_repository.py",
+      "sha256": "1025d0cd0a55231f93948e66e9346d6cb097fc0d82df659fb1c53518690b5ee2"
+    },
+    {
+      "path": "qq_hermes_bridge/memory_assertions.py",
+      "sha256": "8f02a321d782e5fd25ad062fc657296347e0cfcfa85d970c99ab4508fc280e19"
+    },
+    {
+      "path": "qq_hermes_bridge/memory_organization.py",
+      "sha256": "b76b1547adbda957bdad844c6d0122d34ef38ac344eff49483684e2f43ca1558"
+    },
+    {
+      "path": "qq_hermes_bridge/memory_tools.py",
+      "sha256": "b44c3b07871f76064257ecb892354ea40651e02125b366c2d0e5a29596ac45b6"
+    },
+    {
+      "path": "qq_hermes_bridge/message_content.py",
+      "sha256": "9aa5ddd8e1988d469f8fa87357a5a54973af50cdcb480f1460a4e777c40e1b8b"
+    },
+    {
+      "path": "qq_hermes_bridge/metrics.py",
+      "sha256": "aeadfffc4be44cbe23e56a0b3e972ca46cc2818304167d9f1c209d5567de5964"
+    },
+    {
+      "path": "qq_hermes_bridge/model_client.py",
+      "sha256": "cb6c148ee1fbf2094ce994e311af21aeafa52b70650d5a4fe6543a1c588bcbf8"
+    },
+    {
+      "path": "qq_hermes_bridge/model_routing.py",
+      "sha256": "5dd09843a229918327f446c5aaa10e282b8521eb730ac09713a6a880d604a41b"
+    },
+    {
+      "path": "qq_hermes_bridge/model_usage.py",
+      "sha256": "20b494d91451d298634b0aa441d67dad9f118109aaf575787740d885a365c989"
+    },
+    {
+      "path": "qq_hermes_bridge/native_chat.py",
+      "sha256": "d808c7ea90bbc1b97ac37d4fd46be8c4ffd39759f9bf74bff41014aa583eebce"
+    },
+    {
+      "path": "qq_hermes_bridge/onebot.py",
+      "sha256": "77851f527aebacc94642ef6e1c618afd45df8a3ff5521b3c34c262e316efe667"
+    },
+    {
+      "path": "qq_hermes_bridge/onebot_reverse_ws.py",
+      "sha256": "9af326c0d59bff968446dfc8ad17012c9b71b604611010612e6c1245ab60c005"
+    },
+    {
+      "path": "qq_hermes_bridge/openai_compat.py",
+      "sha256": "109d6165ca72d5617bad35869c97b5ed56498d48c61a41ad5feb8fd0840a03e6"
+    },
+    {
+      "path": "qq_hermes_bridge/outbound.py",
+      "sha256": "116dc7b0aef468e3ce966e96420137d852c65bf366825c6be6345e20f1066c57"
+    },
+    {
+      "path": "qq_hermes_bridge/persona_prompt.py",
+      "sha256": "4e6c16a6fba4acf989579c109fd86c006ff28f932a3eb3a26dc2862ec1f4e782"
+    },
+    {
+      "path": "qq_hermes_bridge/proactive.py",
+      "sha256": "b193c12990b927c3d0d296923b7f485635604333205a8368ff621451be63a6b4"
+    },
+    {
+      "path": "qq_hermes_bridge/profiles.py",
+      "sha256": "1b736686b8c37484e5af3416a8cd6853a6688d7163d9f3e7039c4319ce71e53a"
+    },
+    {
+      "path": "qq_hermes_bridge/prompt_rollout.py",
+      "sha256": "fe524c1976a06ded0305a9ecdec2b36f09c86439186d8cd915042e531bb1bf80"
+    },
+    {
+      "path": "qq_hermes_bridge/prompt_service.py",
+      "sha256": "4c6bc4ea85edb9d58bc58955281583d1bd9868f17c1af90b41db7116ba07ec81"
+    },
+    {
+      "path": "qq_hermes_bridge/prompt_time.py",
+      "sha256": "5ed9a4016fd3cc7fb93300e72862ef9550f90287e9795adb447dc2d46d652b3d"
+    },
+    {
+      "path": "qq_hermes_bridge/reply_actions.py",
+      "sha256": "4ccd8c5cde9a33c8a7323596d7328f3e478c39ac883543f76d171dea6aee6107"
+    },
+    {
+      "path": "qq_hermes_bridge/reply_compression.py",
+      "sha256": "598ec5b1c314058db3fe0e98c7c301b96923947ddb0aa00028b0e27661d84f46"
+    },
+    {
+      "path": "qq_hermes_bridge/reply_images.py",
+      "sha256": "cac62cc9422892ccc4ccb91f03c8e00227aae2c38a5d25e4bf53be32043f6dcb"
+    },
+    {
+      "path": "qq_hermes_bridge/reply_output.py",
+      "sha256": "12b4b94b9b3034871cef336ca2581b1a27ff07aee1596cd130a030ff7a691409"
+    },
+    {
+      "path": "qq_hermes_bridge/reply_queue.py",
+      "sha256": "8ecf039cd2d3781250f17bd92bc422429d1074b9ffb28c06c5670e291476d5ab"
+    },
+    {
+      "path": "qq_hermes_bridge/reply_resolution.py",
+      "sha256": "72957e61aa74ab0f4c4aa690e23a39850969c95b2d7fe9c7d5eb248cdd3b6e9a"
+    },
+    {
+      "path": "qq_hermes_bridge/reply_trace.py",
+      "sha256": "0349bb35836bee4e10bddfa0cb105c7bd4e69fbb409812ea2df293fcdd318ba0"
+    },
+    {
+      "path": "qq_hermes_bridge/runtime.py",
+      "sha256": "146ee9f2bb2d4d25b424e34956faa296c07e28b73b163ca30c84de1d6687cce6"
+    },
+    {
+      "path": "qq_hermes_bridge/runtime_stats.py",
+      "sha256": "5e5ca281249b1d2fbe06b2bbe078fe606bb61d27d75fcfdb0946de6dae55fd5b"
+    },
+    {
+      "path": "qq_hermes_bridge/search/autonomous.py",
+      "sha256": "6fbce2c2dea015913710586497e9ec25c78516fe398c1b62b51234bdcfc2f69a"
+    },
+    {
+      "path": "qq_hermes_bridge/search/canary.py",
+      "sha256": "681b2abb55f605859525805a10919f434a2aac1a489ee0edd75b7e66d7e5abad"
+    },
+    {
+      "path": "qq_hermes_bridge/search/contracts.py",
+      "sha256": "af124de4a9c8631e335b3e93d79075739db3c5f3bd1d8a6f36c73f62a9adb169"
+    },
+    {
+      "path": "qq_hermes_bridge/search/evidence_capsule.py",
+      "sha256": "16f74158a380ff963d37a0d2ed768d407d61ab420c392b4c12a860fbca58ee5b"
+    },
+    {
+      "path": "qq_hermes_bridge/search/policy.py",
+      "sha256": "d0325f1d5b5bc4d69c8933f4ffca1da905d70792760462288c47ca6053425a5b"
+    },
+    {
+      "path": "qq_hermes_bridge/search/provenance.py",
+      "sha256": "4d502c1a4fd956b7d3e084c0ab237ad423e255ffa0bfc2f8a926a0e36a82d346"
+    },
+    {
+      "path": "qq_hermes_bridge/search/providers/anysearch.py",
+      "sha256": "056f07c91c471cabba4851ee87417402a21fbf4c246448c1b28da6bd0c5d7dec"
+    },
+    {
+      "path": "qq_hermes_bridge/search/providers/tavily.py",
+      "sha256": "9cd32e3a68143205731f1aa01d50fc3d3af343595b917a029ef84595a2e59a07"
+    },
+    {
+      "path": "qq_hermes_bridge/search/release.py",
+      "sha256": "146a6d7553b2ab303b51cb9b682958bec24394fe2bed32b7f7c66256e0972ce5"
+    },
+    {
+      "path": "qq_hermes_bridge/search/runtime.py",
+      "sha256": "4952590a7e961186d7e2e40f5e67935db12c7dbd5b24a165590e5f7a47847387"
+    },
+    {
+      "path": "qq_hermes_bridge/search/stack.py",
+      "sha256": "9eceabfd877602dafc13b23e8cb89ff8adc38348d3f6b825d757e2261aafd4f5"
+    },
+    {
+      "path": "qq_hermes_bridge/search_preflight.py",
+      "sha256": "6de29c6c828a2ad235fd030c0d7b3b3699c0d00add0667755a6456569080fae5"
+    },
+    {
+      "path": "qq_hermes_bridge/self_learning.py",
+      "sha256": "ff595399bc28b09c11da24baa0bb25d2e116649e446960076b1d6927873b24bb"
+    },
+    {
+      "path": "qq_hermes_bridge/shared_messages.py",
+      "sha256": "10d57e3b925e77a69c243c3606baf5ab6014d44061871824cfba296528d4914a"
+    },
+    {
+      "path": "qq_hermes_bridge/speaker_identity.py",
+      "sha256": "9f63aa781a06297416f7459e63c0eb02d5337c134de882d23209f9f79632855c"
+    },
+    {
+      "path": "qq_hermes_bridge/style_learning/service.py",
+      "sha256": "a96ea2dadd0090ba787deed57a9de03b5e54a628bce82a5a28070c52f085b31e"
+    },
+    {
+      "path": "qq_hermes_bridge/transcript_prompt.py",
+      "sha256": "9c4857f5ad02a0261156e5fb742fcc2aae38acb0d1b9e74f76d51230a76a95e8"
+    },
+    {
+      "path": "qq_hermes_bridge/vision.py",
+      "sha256": "6de9f7a8442ee53c07d8588d86eb04e0245646ad97d515bcecb321eaf1063fd2"
+    },
+    {
+      "path": "tests/conftest.py",
+      "sha256": "51855020f714aa197481c33a5a688e95a354aeddacb488ca598b50ae027e4c16"
+    },
+    {
+      "path": "tests/fixtures/language_mechanics_v4_development_mechanics.json",
+      "sha256": "e445128392616068256252ada12dce1b6e896bea4a0e3d58fed124487e7c7807"
+    },
+    {
+      "path": "tests/fixtures/language_mechanics_v4_development_receipt.jsonl",
+      "sha256": "fb4f67b7e4cf21f7fcd8160f2cc9c0ff60b2049745fcfd402936f3e0cb0bdd91"
+    },
+    {
+      "path": "tests/test_account_identity.py",
+      "sha256": "9ceeff196bd9df45ea222133a016c1134979814f691add67e2db867f796a9a7f"
+    },
+    {
+      "path": "tests/test_admin_routes.py",
+      "sha256": "100a9a76e78e648d002c840a89e256efb67f9656fb5b32ca0b919bedea5f8bf3"
+    },
+    {
+      "path": "tests/test_all_group_admission.py",
+      "sha256": "bc5f0f06ff42c2288f829901a21eabc60ea00ae285ac63b6673b9140e1eefb08"
+    },
+    {
+      "path": "tests/test_answer_agent.py",
+      "sha256": "555a3270b4592d2b9df522aee25620a6323718f6205fe3b65673a2bee85be0ca"
+    },
+    {
+      "path": "tests/test_answer_agent_budget_recovery.py",
+      "sha256": "917c0fcf003425923c67fbe31eb6e95873ccd11b0c930115814a0c6d02cd5f4c"
+    },
+    {
+      "path": "tests/test_answer_context_capacity.py",
+      "sha256": "48845fae00bfb885820ebf29cae1a59eee8c4bdbaf97439d8c42eecf6cee5272"
+    },
+    {
+      "path": "tests/test_api_status.py",
+      "sha256": "0115f8f7fcf4f2bd0e46f2dd43dc47855497a4914d7d9cc821d9a227c69a1f5d"
+    },
+    {
+      "path": "tests/test_at_name_resolution.py",
+      "sha256": "f21464a3caa9eb7e5cefaa360dbb93b590dfc33022c5b83ae16705f0a16b8d43"
+    },
+    {
+      "path": "tests/test_availability.py",
+      "sha256": "c4c90a0fcf8d66ee5d153d2e617029fb594c19bee81325ad93a8687602f01421"
+    },
+    {
+      "path": "tests/test_background_facts.py",
+      "sha256": "95e588318fc62a372bf4d0a137b35ecd5e4b5b676b2190b918d76965fa2144ed"
+    },
+    {
+      "path": "tests/test_boot_deployment.py",
+      "sha256": "925faa0b6107b132e6a1470626b876cfcd5a0ccaeddec497da1928ebf736ef89"
+    },
+    {
+      "path": "tests/test_bridge_ocr.py",
+      "sha256": "8459df3c783abcb54ec6a935c2f0ada3a17ee69cf82cbd93f51c4455d8f5237e"
+    },
+    {
+      "path": "tests/test_bridge_session_rhythm.py",
+      "sha256": "4b3856e5fe3a4db80fd42288c9a28df35830b97b8711ea04597be97eb6f457ec"
+    },
+    {
+      "path": "tests/test_cache_prefix_optimization.py",
+      "sha256": "48396522bde46aeb9130ffecba20a99d5a5b53bdb7f81cfa2ec2b8018ec7bba5"
+    },
+    {
+      "path": "tests/test_chat_archive.py",
+      "sha256": "45403f81237409c99cebd4808017a63e6a05a9bc80d4bae8e84986863ad98aac"
+    },
+    {
+      "path": "tests/test_chat_continuity.py",
+      "sha256": "5d4046c1a169d6a18365553653e107c51a71c8d221d65aa9dbbb4fab2924b907"
+    },
+    {
+      "path": "tests/test_chat_event_input.py",
+      "sha256": "4e1f6b96a86273a93aa57f01cc083c2dedca710bf012dff317a1269b7084b29a"
+    },
+    {
+      "path": "tests/test_commands_module.py",
+      "sha256": "355cb5703271d6aabe3ae7dbfa792aa56ad7a4993667aa2320db87cd4b98c4a2"
+    },
+    {
+      "path": "tests/test_context_summarization.py",
+      "sha256": "64e1dbd9dd2114bbe4d81c1af54e55ffee0a88d5281c33d41d67d3aa5817b9da"
+    },
+    {
+      "path": "tests/test_contextual_tone.py",
+      "sha256": "e66396b96375db75f10ff8ac8d91fbbc50d6c67a8d01e32ecfd59a86ceb6db29"
+    },
+    {
+      "path": "tests/test_conversation_voice.py",
+      "sha256": "6e609448b9fa4410f9d0bee8a44bd386c8e86cef4705a9453dc998b26b7c3b22"
+    },
+    {
+      "path": "tests/test_deepseek_text_policy.py",
+      "sha256": "6ee6e7ae0e13bf4463a050dab9517481fa37878575cb3d02d2c96a247e244b29"
+    },
+    {
+      "path": "tests/test_dialogue_memory_context_repair.py",
+      "sha256": "3e13915975d004afa506fd1e34f5c6bf3b73457250f44a135a38f3ce2057319b"
+    },
+    {
+      "path": "tests/test_direct_answer_budget.py",
+      "sha256": "630099ec46be4ef9ea49bf6a57ad8386c92bd11f791b13b26047a803e7dcec83"
+    },
+    {
+      "path": "tests/test_direct_reply_inflight.py",
+      "sha256": "340c8265fe03b21e689b22b4075e205fd53e29af86bf78b2a91259229f6f30a5"
+    },
+    {
+      "path": "tests/test_direct_web_model_inputs.py",
+      "sha256": "fc1442d3f51c90986c057ae9bffb27c7e47938cbabaec53e20f67326e9bbf0db"
+    },
+    {
+      "path": "tests/test_episode_originals.py",
+      "sha256": "5ecf2d6d2acb05427fe56b51b02b808a7f0a54405d526dd3c9096756fcb18c3b"
+    },
+    {
+      "path": "tests/test_episodic_memory_extractive_projector.py",
+      "sha256": "88e680872aa59ff9b0408536b72562b35c7550368d55be9de8652098650fdc5b"
+    },
+    {
+      "path": "tests/test_episodic_memory_host_projector.py",
+      "sha256": "9bf7991f37004f163cf2dd96e04a7885135724be101611ae51e1e7322ad8b552"
+    },
+    {
+      "path": "tests/test_episodic_memory_outcome_projector.py",
+      "sha256": "0953ae8be4504b49cd268550dc1fbaa2862d01606025ada423cbe9e7184ccaf5"
+    },
+    {
+      "path": "tests/test_episodic_memory_projection.py",
+      "sha256": "ff1a5a0c6b29f1c58c6970db44ff7bda239c3f29d1004bda13137fbb5c075aa2"
+    },
+    {
+      "path": "tests/test_episodic_memory_reconciliation.py",
+      "sha256": "3a82a6e1ea843c816c7777e49677a408b7ea0a043fccb3974f6d099b4933b288"
+    },
+    {
+      "path": "tests/test_episodic_memory_runtime.py",
+      "sha256": "59c62588518dfb51437a8d1ff7730e26e669ff7c27325d3ef6a4d70b6f4863a9"
+    },
+    {
+      "path": "tests/test_episodic_memory_service.py",
+      "sha256": "f8540bbd10dbd42f106792f72d123f89048da0773a4544adab1e828631eea86e"
+    },
+    {
+      "path": "tests/test_episodic_recall_runtime.py",
+      "sha256": "5465f7f849e9bb39481c598b619e0a0ac1b6fef12f25fa01403aaba3a3893994"
+    },
+    {
+      "path": "tests/test_feedback_learning_repository.py",
+      "sha256": "4120c9839af96b7a596fc1189aa4b72849a211ed578d10bee30b85c937bf782a"
+    },
+    {
+      "path": "tests/test_group_config.py",
+      "sha256": "f8cd7bd44ecaaf3e5c6f1246310954611456f1726a9adaca4813d7a755b24edd"
+    },
+    {
+      "path": "tests/test_group_isolation_review.py",
+      "sha256": "058ecdadc9d54b2e649461b65ef815177197c403476fa4ab49385f50674b6972"
+    },
+    {
+      "path": "tests/test_group_role_prompts.py",
+      "sha256": "e92015b40b1a408f5135bca1b6c21218126b802c22d40e2afebcfb5deb93137d"
+    },
+    {
+      "path": "tests/test_handlers_module.py",
+      "sha256": "8d76506543503d415a93070fafc84d324775d8b6605ec44a73d67bb02a1ceab1"
+    },
+    {
+      "path": "tests/test_history_query.py",
+      "sha256": "8643049be6187a1bca51ba93b431fcd5d773f78897a497ab8d9b99c17c524ca0"
+    },
+    {
+      "path": "tests/test_history_recovery.py",
+      "sha256": "09a4f5ac5fd94ce796fefbb19467779e8c4d98d2a45d1edff6f27b01a8f0019f"
+    },
+    {
+      "path": "tests/test_history_runtime.py",
+      "sha256": "b57e060f6245d6f0e29ab5fd2edbbfec869ae5c214f38cbc736061de889f567c"
+    },
+    {
+      "path": "tests/test_image_memory.py",
+      "sha256": "375758e6959a4a15101582a8e0a0e1e11e98e32b3c6180496cceab183bcad2a7"
+    },
+    {
+      "path": "tests/test_image_recovery.py",
+      "sha256": "25ad6fd3586edff2e6a71f92ca84998d62ea7e638746b6cf85ba03a4e34c0652"
+    },
+    {
+      "path": "tests/test_input_optimization.py",
+      "sha256": "a5c1b34715b6baa4b4e17e61ebbbe7ddadafa4faad563f0a96b2544b15df6aa8"
+    },
+    {
+      "path": "tests/test_jrrp_module.py",
+      "sha256": "c02f80ddfcc965eb8e70fb8a9a22b018fae181812d6c974a3d1d5c8626eb0609"
+    },
+    {
+      "path": "tests/test_keyword_profiles.py",
+      "sha256": "c74909be3e0c890c0f4fe7a1adbbbadbff00d12f558a0f5fd5cc5835d98a7608"
+    },
+    {
+      "path": "tests/test_main_model_finalization.py",
+      "sha256": "fe315abada44b514c115c8f98a0e0d961ffde67bb1b7c0199c8065cb3b828eaa"
+    },
+    {
+      "path": "tests/test_memory_all_groups.py",
+      "sha256": "b24103026b9a38b4d41dabec4853bb4f90ed81f69df3ee464462e31db5333956"
+    },
+    {
+      "path": "tests/test_memory_archive_backup.py",
+      "sha256": "af98e86a63622f0d1d3ee8ca01f040d14fb79250542739eef165ece5a593350f"
+    },
+    {
+      "path": "tests/test_memory_assertions.py",
+      "sha256": "d365794fddd7a0acbadafa330e6728ad1252977ac02049dc2aeefa36eaf87a0d"
+    },
+    {
+      "path": "tests/test_memory_candidate_capacity.py",
+      "sha256": "e6e90e825019c5d7542fb335e9659c9d15c6266ea56271a51783d977d690022c"
+    },
+    {
+      "path": "tests/test_memory_organization.py",
+      "sha256": "e21af7d530fdb5a8949032f883f836ccaec4f543b52b487b8f44f67d4f3f88c2"
+    },
+    {
+      "path": "tests/test_memory_organization_runtime.py",
+      "sha256": "16952b2fcba092174b19c22e4185c6d96225af2342c5e85af6105819586c9be1"
+    },
+    {
+      "path": "tests/test_memory_pipeline.py",
+      "sha256": "5eb3b4e74acffee6d87661a8e56edd7787c5992bc45f78f2585e00151e2d6620"
+    },
+    {
+      "path": "tests/test_memory_projection_segmentation.py",
+      "sha256": "755dcbb841b727c83fed9b8f01ee6bebc97fd4f0e75a26fd3c5242a3fd4f680d"
+    },
+    {
+      "path": "tests/test_memory_tools.py",
+      "sha256": "d84c4bcf6b03b0f9c9ebbfa352e450c3a2d798a939c0dec7679261304c743d45"
+    },
+    {
+      "path": "tests/test_mention_meaning.py",
+      "sha256": "a823ce811908e7f8fb5385ab0610d2c29ed5879c0e03872a19aca5fb5a62c083"
+    },
+    {
+      "path": "tests/test_mentioned_profiles.py",
+      "sha256": "a4ef5b403147b3fa129147e7dddc00c1e9118a5d4af0c60683216e4a80a25abf"
+    },
+    {
+      "path": "tests/test_model_usage.py",
+      "sha256": "2ee194de6f92e72e182364973a85cb68f9de1e4e376dbf5b40a884e69c7cf4ef"
+    },
+    {
+      "path": "tests/test_multi_group.py",
+      "sha256": "1c57550d9d51262b090ae4335f86f8bd94e198a90e6f4dcf726e8b3fa70fa08c"
+    },
+    {
+      "path": "tests/test_name_participation.py",
+      "sha256": "3559f5e1894aadaf2f1337fa968d08dff91318c6c7307122fb533e91ca154b5b"
+    },
+    {
+      "path": "tests/test_name_trigger_boundaries.py",
+      "sha256": "22c7ce18209388110ddb15d9700b430e1a40fa2f21cf5921ea2dc22eb54f0fcb"
+    },
+    {
+      "path": "tests/test_official_cache_optimization.py",
+      "sha256": "b8df9b7d65668388cf643f3bf068a1e897d8be64720aca7bd7cbda9cc7bc737e"
+    },
+    {
+      "path": "tests/test_onebot_reverse_ws.py",
+      "sha256": "024aca6d363166fcd1f54ded8a72455bc5c96ac3b774eee0b6177899257e30c1"
+    },
+    {
+      "path": "tests/test_onebot_reverse_ws_runtime.py",
+      "sha256": "9333d386d87cf9b2e88a55d5126d70def7e563fb55f78a8b45648d51ba7197a6"
+    },
+    {
+      "path": "tests/test_open_vision_all_groups.py",
+      "sha256": "56e6101dfb96a75f4f001339e2cafbbd1fb0238e3e9107be1beb8a76f9caba94"
+    },
+    {
+      "path": "tests/test_persona_and_commands.py",
+      "sha256": "edaf16077c8b805be6294518c2de455cce1f4e502983c5e256f5ba533546b6d2"
+    },
+    {
+      "path": "tests/test_plain_text_replies.py",
+      "sha256": "7549c506f62ae114c94b18b8731ea43da1ffc857764bad450c00ad27b3273119"
+    },
+    {
+      "path": "tests/test_proactive_speaking.py",
+      "sha256": "c839ec0acf757b619d9c4000bb565810c6b7e41804f287d1997181cd9fbf377b"
+    },
+    {
+      "path": "tests/test_profiles.py",
+      "sha256": "12cce0d228e3a83df3de33e7121e17dbe1f0f8fee8f12ba4c6707cc6c0fabdd3"
+    },
+    {
+      "path": "tests/test_prompt_envelope_module.py",
+      "sha256": "07c8a9480d62c497398039c4cfcea05665ca6cc1eb9ca1d81988412229c98f92"
+    },
+    {
+      "path": "tests/test_prompt_service_module.py",
+      "sha256": "ad430efe9b3d3b7919e2ac0f963c441e8664ef75d32b5e56e64d7633f6f86708"
+    },
+    {
+      "path": "tests/test_public_evidence_followup.py",
+      "sha256": "256a8ce99fbb7ef9560e41e507d29d40930acd4fe32156993d7c227e42f6f71e"
+    },
+    {
+      "path": "tests/test_quota_optimization.py",
+      "sha256": "5d536dc3f0fe1868c35cc2fb8948737d82cf9847d6b9abf1048b78670d1d4de6"
+    },
+    {
+      "path": "tests/test_quote_input_projection.py",
+      "sha256": "fc0570f2887ef9ceb494bd9854c5b2e9093f4b01ae864fe62759574052c0f5e4"
+    },
+    {
+      "path": "tests/test_reply_actions.py",
+      "sha256": "db88f27be2d60422a9cd6f03e253d3a896af91449b988810b5d4d17cf4a04bab"
+    },
+    {
+      "path": "tests/test_reply_compression.py",
+      "sha256": "e581ac170cd3a975c9030853d7c057d75c5684e955aa8108f984b8894c10a919"
+    },
+    {
+      "path": "tests/test_reply_focus.py",
+      "sha256": "41fedafcb9097334bbff534bf3f5ac179f34fa8bc5e422fc20891c84b813b1a6"
+    },
+    {
+      "path": "tests/test_reply_mechanism.py",
+      "sha256": "3d7bc156df989435ac0757c3eb38a6536e4a0b70e1804a657974f81de38e368b"
+    },
+    {
+      "path": "tests/test_reply_output.py",
+      "sha256": "b751b45a179b5fc210df9b916ba2c7279f32aa0751afcb55a441963136d873bc"
+    },
+    {
+      "path": "tests/test_reply_trace.py",
+      "sha256": "6a08d588e46b8cd3076a18d4dff2894609d4a49f62d44a873e91ce165aefcefa"
+    },
+    {
+      "path": "tests/test_required_at_reply.py",
+      "sha256": "7f201aea0657cb58b1b740fe8d3904872b38e0393adc54761aed438763d3b60e"
+    },
+    {
+      "path": "tests/test_role_policy_selection.py",
+      "sha256": "1c59096ff8b41aaa049c02678e75d4f44f5636cf7178a02afbadc640ced5662c"
+    },
+    {
+      "path": "tests/test_runtime_independence.py",
+      "sha256": "796c813753522be603541204483077f34f84ee017b65b943f44c06cb46296875"
+    },
+    {
+      "path": "tests/test_runtime_stats_module.py",
+      "sha256": "132090f09a04e80532f3607778dc1b8400fbe474f9a569f9d0a4f30a4d4195af"
+    },
+    {
+      "path": "tests/test_search_answer_provenance.py",
+      "sha256": "9147e35bca92210bb0527af66b47763f7eb1d16ac8f67bda175ac0d28c2f7ce7"
+    },
+    {
+      "path": "tests/test_search_autonomous.py",
+      "sha256": "91fd7ea147b8b92511b4d5ef0099d9732f384df067a45ec50f6c9de4d1d5d16c"
+    },
+    {
+      "path": "tests/test_search_policy_module.py",
+      "sha256": "20e17ebd36a42a611ae7ce3d1ac92ce4ab689a596140b4e2266577df6c391152"
+    },
+    {
+      "path": "tests/test_search_runtime_v2_integration.py",
+      "sha256": "28c5214031b3d72596de9e7ae98184c71fb0fa79fe32033db2f7a7ca9fa7d594"
+    },
+    {
+      "path": "tests/test_self_learning.py",
+      "sha256": "6a1fcbce655edcb73158fb992755c03d2830a5bb5c2cb4b07918664342c201b7"
+    },
+    {
+      "path": "tests/test_shared_message_improvements.py",
+      "sha256": "4810d6182bc2a795c73795a12a193757e55f5ccf61b7e201e194dd437289dc3c"
+    },
+    {
+      "path": "tests/test_shared_messages.py",
+      "sha256": "662a3de9814943c3b3a66e6c86dd8f9c19fb1d65b4482829fa668a156f868e94"
+    },
+    {
+      "path": "tests/test_shared_messages_runtime.py",
+      "sha256": "93370113f8863477d514a009afd36c256396b4f5dd531ed7cecddfd8cba23435"
+    },
+    {
+      "path": "tests/test_short_followup.py",
+      "sha256": "63a91993049a6dc7f6e0edf3651f3ae5dfad8e9973c7f561e19659792c7a191d"
+    },
+    {
+      "path": "tests/test_social_prompt_compiler.py",
+      "sha256": "9130c7574dbb7138d6b7b0600ccc970169877ef6449d6da1ce9875fc668fd6af"
+    },
+    {
+      "path": "tests/test_speaker_identity_runtime.py",
+      "sha256": "3c08e9c25b35507e3ae98f24117c2fee88e8c93979f159978262d17d7333dda7"
+    },
+    {
+      "path": "tests/test_style_learning_service.py",
+      "sha256": "96416b54111079ed590f1ac8e25191a3ae1c1f9214b27cad677d159045169e41"
+    },
+    {
+      "path": "tests/test_text_thinking_override.py",
+      "sha256": "990498e9a2d7648ffa290468b23777407d214092b55b248c5e2e4ec27bf6a830"
+    },
+    {
+      "path": "tests/test_transcript_focus_wiring.py",
+      "sha256": "64d5da4d8664ce64d24b4170af210c325007d211b25035cecd84de03f4e3ea08"
+    },
+    {
+      "path": "tests/test_transcript_prompt.py",
+      "sha256": "778851fbf7c4ec8e8aa03ddbed63870431a6a6ac4e6da83e5f604ab03caaa23d"
+    },
+    {
+      "path": "tests/test_uniform_group_permissions.py",
+      "sha256": "a430d22b71931858935358b22588d20e6c40548bd3fc91ed2f5e51671ef4da39"
+    },
+    {
+      "path": "tests/test_vision_review.py",
+      "sha256": "5a063261c756b3ecca4163a01df8dd8230061356f62a916e4bb2cd755084bd9d"
+    }
+  ],
+  "baseline_omitted_new_review_files": [
+    "tests/test_admin_memory_stable_ids.py",
+    "tests/test_answer_final_repair.py",
+    "tests/test_anysearch_assist_budget.py",
+    "tests/test_background_fact_lifecycle.py",
+    "tests/test_chat_timezone.py",
+    "tests/test_episodic_projection_recovery.py",
+    "tests/test_functional_review_context_lifecycle.py",
+    "tests/test_image_query_empty_branch.py",
+    "tests/test_local_ocr_numpy_confidence.py",
+    "tests/test_media_missing_content_type.py",
+    "tests/test_profile_exact_identity.py",
+    "tests/test_reply_lifecycle_observability.py",
+    "tests/test_rollout_transcript_renderer.py",
+    "tests/test_search_optional_assist.py",
+    "tests/test_search_rules_single_owner.py",
+    "tests/test_vision_clip_budget.py"
+  ],
+  "review_owned_paths": [
+    ".env.example",
+    ".trellis/spec/backend/directory-structure.md",
+    ".trellis/spec/backend/error-handling.md",
+    ".trellis/spec/backend/image-recovery-guidelines.md",
+    ".trellis/spec/backend/logging-guidelines.md",
+    ".trellis/spec/backend/prompt-guidelines.md",
+    ".trellis/spec/backend/quality-guidelines.md",
+    ".trellis/spec/backend/transcript-prompt-guidelines.md",
+    "functional-review-validation-and-plan.md",
+    "qq_hermes_bridge/answer_agent.py",
+    "qq_hermes_bridge/background_facts_adapters.py",
+    "qq_hermes_bridge/background_facts_repository.py",
+    "qq_hermes_bridge/background_facts_service.py",
+    "qq_hermes_bridge/context_store.py",
+    "qq_hermes_bridge/episodic_memory_host_projector.py",
+    "qq_hermes_bridge/episodic_memory_projection_service.py",
+    "qq_hermes_bridge/episodic_memory_repository.py",
+    "qq_hermes_bridge/image_recovery.py",
+    "qq_hermes_bridge/local_ocr.py",
+    "qq_hermes_bridge/media_fetch.py",
+    "qq_hermes_bridge/memory_tools.py",
+    "qq_hermes_bridge/proactive.py",
+    "qq_hermes_bridge/profiles.py",
+    "qq_hermes_bridge/prompt_rollout.py",
+    "qq_hermes_bridge/prompt_service.py",
+    "qq_hermes_bridge/prompt_time.py",
+    "qq_hermes_bridge/runtime.py",
+    "qq_hermes_bridge/runtime_stats.py",
+    "qq_hermes_bridge/search/providers/anysearch.py",
+    "qq_hermes_bridge/search/stack.py",
+    "qq_hermes_bridge/search_preflight.py",
+    "qq_hermes_bridge/self_learning.py",
+    "qq_hermes_bridge/transcript_prompt.py",
+    "qq_hermes_bridge/vision.py",
+    "tests/test_admin_memory_stable_ids.py",
+    "tests/test_answer_final_repair.py",
+    "tests/test_anysearch_assist_budget.py",
+    "tests/test_at_name_resolution.py",
+    "tests/test_background_fact_lifecycle.py",
+    "tests/test_background_facts.py",
+    "tests/test_bridge_session_rhythm.py",
+    "tests/test_chat_timezone.py",
+    "tests/test_commands_module.py",
+    "tests/test_episodic_memory_extractive_projector.py",
+    "tests/test_episodic_memory_host_projector.py",
+    "tests/test_episodic_memory_outcome_projector.py",
+    "tests/test_episodic_memory_projection.py",
+    "tests/test_episodic_memory_runtime.py",
+    "tests/test_episodic_projection_recovery.py",
+    "tests/test_feedback_learning_repository.py",
+    "tests/test_functional_review_context_lifecycle.py",
+    "tests/test_group_config.py",
+    "tests/test_group_isolation_review.py",
+    "tests/test_image_query_empty_branch.py",
+    "tests/test_image_recovery.py",
+    "tests/test_keyword_profiles.py",
+    "tests/test_local_ocr_numpy_confidence.py",
+    "tests/test_media_missing_content_type.py",
+    "tests/test_mentioned_profiles.py",
+    "tests/test_multi_group.py",
+    "tests/test_profile_exact_identity.py",
+    "tests/test_profiles.py",
+    "tests/test_quota_optimization.py",
+    "tests/test_reply_compression.py",
+    "tests/test_reply_lifecycle_observability.py",
+    "tests/test_rollout_transcript_renderer.py",
+    "tests/test_runtime_independence.py",
+    "tests/test_search_optional_assist.py",
+    "tests/test_search_rules_single_owner.py",
+    "tests/test_search_runtime_v2_integration.py",
+    "tests/test_self_learning.py",
+    "tests/test_shared_message_improvements.py",
+    "tests/test_vision_clip_budget.py"
+  ],
+  "working_tree_will_be_preserved": true,
+  "alternate_index": "/tmp/qq-hermes-release-index-bjtos_qw",
+  "secret_pattern_findings": [
+    {
+      "path": "tests/test_admin_routes.py",
+      "line": 668,
+      "rule": "provider_key"
+    },
+    {
+      "path": "tests/test_admin_routes.py",
+      "line": 954,
+      "rule": "provider_key"
+    },
+    {
+      "path": "tests/test_episodic_memory_outcome_projector.py",
+      "line": 105,
+      "rule": "provider_key"
+    },
+    {
+      "path": "tests/test_public_evidence_followup.py",
+      "line": 37,
+      "rule": "provider_key"
+    }
+  ],
+  "secret_pattern_review": "All four matches are invented secret-rejection/admin-redaction test fixtures; no private key or live credential. Runtime config, groups, logs and local deployment secrets excluded.",
+  "baseline_commit": "3bc9dd88236f890ed373e4fce3afad9e8a9a523b",
+  "review_staged_path_count": 155,
+  "staged_whitespace_check": "passed for source/docs; raw .patch context spaces preserved and exact hashes/added source whitespace already verified"
+}

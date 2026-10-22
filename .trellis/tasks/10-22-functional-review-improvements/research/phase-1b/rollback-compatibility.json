@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "old_read": "passed",
+  "old_write": "passed",
+  "new_read_after_old_write": "passed",
+  "migration_required": false
+}

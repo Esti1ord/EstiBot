@@ -284,9 +284,9 @@ def make_bot_reply_item(text: str, *, bot_id: str, max_chars: int, web_research_
     return item
 
 
-def make_bot_pending_reply_item(user_text: str, *, bot_id: str, max_chars: int) -> dict[str, Any]:
+def make_bot_pending_reply_item(user_text: str, *, bot_id: str, max_chars: int, pending_id: str = "") -> dict[str, Any]:
     text = re.sub(r"\s+", " ", user_text or "").strip() or "上一条提问"
-    return {"user_id": bot_id, "name": "Esti", "role": "机器人，正在生成回复", "text": f"正在处理：{text[:max_chars - 6]}"}
+    return {"user_id": bot_id, "name": "Esti", "role": "机器人，正在生成回复", "text": f"正在处理：{text[:max_chars - 6]}", "pending_id": pending_id}
 
 
 def drop_last_bot_pending_reply(
@@ -295,15 +295,23 @@ def drop_last_bot_pending_reply(
     target_group_id: int,
     recent_messages_for_group_fn: Callable[[int], deque[dict[str, Any]]],
     legacy_recent_messages: deque[dict[str, Any]],
+    pending_id: str = "",
 ) -> bool:
     if group_id is None:
         return False
     changed = False
     messages = recent_messages_for_group_fn(group_id)
-    if messages and "正在生成回复" in str(messages[-1].get("role") or ""):
-        messages.pop()
-        changed = True
-    if group_id == target_group_id and legacy_recent_messages and "正在生成回复" in str(legacy_recent_messages[-1].get("role") or ""):
-        legacy_recent_messages.pop()
-        changed = True
+    caches = [messages]
+    if group_id == target_group_id and legacy_recent_messages is not messages:
+        caches.append(legacy_recent_messages)
+    for cache in caches:
+        for index in range(len(cache) - 1, -1, -1):
+            item = cache[index]
+            if is_pending_bot_context_item(item) and item.get("pending_id", "") == pending_id:
+                del cache[index]
+                changed = True
+                # Compatibility callers without an owner may remove only the
+                # latest legacy marker, never a request-owned marker.
+                if not pending_id:
+                    break
     return changed

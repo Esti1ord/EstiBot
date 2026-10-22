@@ -22,8 +22,10 @@ def test_group_ids_can_be_loaded_from_config_file(tmp_path, monkeypatch):
     bridge = load_bridge_module(monkeypatch, group_file)
 
     assert {975688631, 1079839771, 123456789}.issubset(bridge.ALLOWED_GROUP_IDS)
-    assert bridge.is_allowed_group({"group_id": 123456789}) is True
-    assert bridge.is_allowed_group({"group_id": 111111111}) is False
+    assert bridge.is_allowed_group({"message_type": "group", "group_id": 123456789}) is True
+    assert bridge.is_allowed_group({"message_type": "group", "group_id": 111111111}) is True
+    assert bridge.is_allowed_group({"message_type": "private", "group_id": 123456789}) is False
+    assert bridge.is_allowed_group({"message_type": "group", "group_id": 0}) is False
 
 
 def test_add_group_script_creates_full_group_layout_and_preserves_files(tmp_path):

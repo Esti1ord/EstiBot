@@ -2601,3 +2601,19 @@ unchanged gate arithmetic, nested result validation and path/time-free CLI error
 Disabled persistence must report native active false; configuration alone is
 not evidence of active collection. Never reinterpret initial zero observations
 as a passing reliability result or silently create another cohort after failure.
+
+## Functional review: native scores and test provenance (2026-10-23)
+
+At the public native OCR result boundary, exact supported NumPy floating scalar
+types may convert to built-in float before existing validation. The shared
+`_safe_confidence` sanitizer remains strict; frozen empty-stage probe contracts
+must not be broadened. `test_local_ocr_numpy_confidence.py` covers conversion,
+invalid values and unchanged public/probe behavior.
+
+Compare complete-suite failures to the retained original review inventory. Align
+product tests only with demonstrated current contracts; never rewrite frozen
+study hashes, gates or receipts for a green suite. Profile fallback fixtures bind
+their intended target group explicitly. Direct lifecycle mocks accept and check
+request identities. Runtime independence follows the actual local import closure
+for process bans and scans package sources for old Hermes access; authorized
+local SQLite storage and offline publication tools are distinct.

@@ -1,0 +1,36 @@
+{
+  "id": "functional-review-improvements",
+  "name": "functional-review-improvements",
+  "title": "Implement all verified functional review improvements",
+  "status": "completed",
+  "description": "User-authorized full phased improvements, followed by explicit authorization to commit, restart and deploy. Independent evidence and rollback retained.",
+  "createdAt": "2026-10-22",
+  "completedAt": "2026-10-23",
+  "currentStage": "completed_local_not_deployed",
+  "plan": "functional-review-validation-and-plan.md",
+  "completedStages": [
+    "0",
+    "1A",
+    "1B",
+    "2A",
+    "2B",
+    "3A",
+    "3B",
+    "4A",
+    "4B",
+    "4C",
+    "5A",
+    "5B",
+    "6A",
+    "6B",
+    "6C",
+    "final_audit"
+  ],
+  "finalAudit": "research/final-audit/final-audit.md",
+  "release": {
+    "authorized_by_user": true,
+    "status": "preflight_passed",
+    "service": "qq-bot.service",
+    "baseline_commit": "3bc9dd88236f890ed373e4fce3afad9e8a9a523b"
+  }
+}

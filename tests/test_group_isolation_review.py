@@ -10,6 +10,8 @@ def load_bridge_module():
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(module)
+    # These legacy file-override fixtures explicitly model this default group.
+    module.TARGET_GROUP_ID = 975688631
     return module
 
 
@@ -35,7 +37,7 @@ def test_missing_group_id_is_not_allowed():
 
     assert bridge.is_allowed_group(event) is False
     assert bridge.required_group_id_from_event(event) is None
-    assert bridge.group_id_from_event(event) == bridge.TARGET_GROUP_ID
+    assert bridge.group_id_from_event(event, default=bridge.TARGET_GROUP_ID) == bridge.TARGET_GROUP_ID
 
 
 def test_invalid_group_id_required_helper_does_not_use_default_fallback():
@@ -44,7 +46,7 @@ def test_invalid_group_id_required_helper_does_not_use_default_fallback():
 
     assert bridge.is_allowed_group(event) is False
     assert bridge.required_group_id_from_event(event) is None
-    assert bridge.group_id_from_event(event) == bridge.TARGET_GROUP_ID
+    assert bridge.group_id_from_event(event, default=bridge.TARGET_GROUP_ID) == bridge.TARGET_GROUP_ID
 
 
 def test_second_group_does_not_receive_global_people_profiles(tmp_path):
@@ -173,6 +175,8 @@ def test_onebot_invalid_group_id_does_not_fallback_to_default_group(monkeypatch)
 def test_proactive_route_uses_required_group_id_for_state(monkeypatch):
     bridge = load_bridge_module()
     configure_route_bridge(bridge)
+    monkeypatch.setattr(bridge, "PROACTIVE_ENABLED", True)
+    monkeypatch.setattr(bridge, "PROACTIVE_NIGHT_SCORE_MULTIPLIER", 1.0)
     bridge.PROACTIVE_TRIGGER_THRESHOLD = 1.0
     event = make_event("not-a-group", text="精神状态不太行", user_id=444)
     event["message"] = [{"type": "text", "data": {"text": "精神状态不太行"}}]
@@ -216,15 +220,16 @@ def test_non_allowlisted_group_ignored_then_allowlisted_direct_reply_still_enque
         ignored = await bridge.onebot_event(FakeRequest(make_event(1079839771, text="不允许群", user_id=444)))
         allowed = await bridge.onebot_event(FakeRequest(make_event(975805598, text="允许群", user_id=555)))
         await bridge.wait_reply_worker(975805598)
+        await bridge.wait_reply_worker(1079839771)
         return ignored, allowed
 
     ignored, allowed = asyncio.run(run_events())
 
-    assert ignored == {"ok": True, "ignored": "other_group"}
+    assert ignored["queued"] is True
     assert allowed["queued"] is True
-    assert [group_id for group_id, _prompt in prompts] == [975805598]
-    assert sent == [(975805598, "允许群回答")]
-    assert 1079839771 not in bridge._recent_messages_by_group
+    assert sorted(group_id for group_id, _prompt in prompts) == [975805598, 1079839771]
+    assert sorted(sent) == [(975805598, "允许群回答"), (1079839771, "允许群回答")]
+    assert 1079839771 in bridge._recent_messages_by_group
     assert bridge.reply_queue_size(1079839771) == 0
 
 

@@ -476,7 +476,9 @@ class AnySearchProvider:
             query=sanitize_query(request.query),
             max_results=min(
                 ANYSEARCH_MAX_RESULTS,
-                self._config.candidate_results,
+                (self._config.assist_candidate_results
+                 if self._config.assist is not None and self._route == self._config.assist
+                 else self._config.candidate_results),
                 max(1, int(request.max_results or 1)),
             ),
             category=normalize_category(request.category),

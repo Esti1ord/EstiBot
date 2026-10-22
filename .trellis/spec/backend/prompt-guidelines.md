@@ -1046,3 +1046,23 @@ actual editor-success/editor-failure send-once, chosen reply/@ and stored-body
 parity. Keep existing output guards, source rendering, speech controls and
 compiler/editor regressions. `/admin/state.reply_format` reports plain_text and
 additional_model_calls=false.
+
+## Functional review: optional search assist and dates (2026-10-23)
+
+The search stack still requires the configured Tavily primary and SearXNG
+fallback. AnySearch assist may be absent, disabled, without a current nonblank
+key, or invalid; this alone must not disable primary search or page reads.
+Readiness getters observe key withdrawal/rotation for subsequent orchestration
+and admin views; local readiness never proves remote authentication. Only built
+routes participate in route-identity uniqueness. Native search remains primary
+only. AnySearch uses `assist_candidate_results` when its route is the configured
+assist; standalone/legacy primary keeps the normal candidate setting.
+`test_search_optional_assist.py` and `test_anysearch_assist_budget.py` validate
+construction, actual payloads, normalization, clipping and unavailable assist.
+
+`prompt_time.current_date_context` uses `CHAT_TIMEZONE` (UTC+08:00) for current
+and explicit aware datetimes; explicit naive inputs denote the chat clock.
+Proactive night/day calculations share that timezone without enabling proactive
+speech. Check midnight boundaries with `test_chat_timezone.py`.
+Legacy/envelope direct search evidence rules have one common-rules owner; the
+compact social policy stays separate (`test_search_rules_single_owner.py`).

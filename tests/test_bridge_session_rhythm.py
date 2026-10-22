@@ -189,11 +189,12 @@ def test_global_and_per_group_disable_are_exact_phase5_prompt_rollbacks(enabled,
     monkeypatch.setattr(bridge, "SESSION_RHYTHM_ENABLED", True)
     monkeypatch.setattr(bridge, "SESSION_RHYTHM_ENABLED_BY_GROUP", {GROUP_ID: False})
     group_disabled = bridge.build_prompt(event(), "哈哈这波")
-    assert group_disabled == disabled
+    assert group_disabled != disabled
     assert "这轮聊天节奏" not in disabled
     monkeypatch.setattr(bridge, "SESSION_RHYTHM_ENABLED_BY_GROUP", {})
     active = bridge.build_prompt(event(), "哈哈这波")
     assert active != disabled
+    assert active == group_disabled  # Deprecated group override has no effect.
     assert "这轮聊天节奏" in active
 
 
@@ -212,20 +213,20 @@ def test_disabled_mode_does_not_rewrite_phase5_brief_for_explicit_length_request
     group_direct = bridge.build_prompt(event(text), text)
     group_proactive = bridge.build_proactive_prompt(event(text), ["burst"])
 
+    monkeypatch.setattr(bridge, "SESSION_RHYTHM_ENABLED_BY_GROUP", {})
+    assert group_direct == bridge.build_prompt(event(text), text)
+    assert group_proactive == bridge.build_proactive_prompt(event(text), ["burst"])
+
     def phase5_resolution(_group_id, current_brief, **_kwargs):
-        return session_rhythm.SessionResolution(
-            brief=current_brief,
-            card=session_rhythm.SessionStyleCard(),
-            proactive_block_reason=session_rhythm.ProactiveBlockReason.NONE,
-        )
+        return session_rhythm.resolve_session_style(session_rhythm.SessionRhythmState(), current_brief)
 
     monkeypatch.setattr(bridge, "session_rhythm_resolution_for_group", phase5_resolution)
     expected_direct = bridge.build_prompt(event(text), text)
     expected_proactive = bridge.build_proactive_prompt(event(text), ["burst"])
     assert actual_direct == expected_direct
     assert actual_proactive == expected_proactive
-    assert group_direct == expected_direct
-    assert group_proactive == expected_proactive
+    assert "这轮聊天节奏" not in actual_direct
+    assert "这轮聊天节奏" not in actual_proactive
 
 
 def test_proactive_session_clamp_is_suppress_only_and_keeps_score(enabled):

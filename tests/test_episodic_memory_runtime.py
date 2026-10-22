@@ -378,6 +378,46 @@ def test_lifespan_shuts_down_episodic_reconciliation_then_projection_coordinator
     ]
 
 
+def test_lifespan_starts_projection_recovery_without_reconciliation(monkeypatch) -> None:
+    calls = []
+
+    class Coordinator:
+        async def recover_groups(self, groups):
+            calls.append(tuple(groups))
+
+        async def shutdown(self, *, timeout_seconds):
+            calls.append("shutdown")
+
+    coordinator = Coordinator()
+
+    async def noop(*_args, **_kwargs):
+        pass
+
+    monkeypatch.setattr(bridge, "EPISODIC_MEMORY_SETTINGS", settings(projection=True))
+    monkeypatch.setattr(bridge, "ALLOWED_GROUP_IDS", {101, 202})
+    monkeypatch.setattr(bridge, "episodic_memory_projection_coordinator_runtime", lambda: coordinator)
+    monkeypatch.setattr(bridge, "_EPISODIC_MEMORY_PROJECTION_COORDINATOR", coordinator)
+    monkeypatch.setattr(bridge, "_EPISODIC_MEMORY_COORDINATOR", None)
+    monkeypatch.setattr(bridge, "_EPISODIC_MEMORY_RECONCILIATION_COORDINATOR", None)
+    monkeypatch.setattr(bridge, "_BACKGROUND_FACT_COORDINATOR", None)
+    monkeypatch.setattr(bridge, "_MEMORY_ORGANIZATION_COORDINATOR", None)
+    monkeypatch.setattr(bridge, "start_memory_organization", lambda: None)
+    for name in (
+        "warm_style_learning_cards", "warm_local_ocr_runtime", "wait_ocr_semantic_tasks",
+        "wait_feedback_learning_tasks", "wait_style_learning_tasks",
+    ):
+        monkeypatch.setattr(bridge, name, noop)
+    monkeypatch.setattr(bridge, "_admin_operation_tasks", set())
+
+    async def scenario():
+        async with bridge.app_lifespan(bridge.app):
+            await asyncio.sleep(0)
+            assert calls == [(101, 202)]
+
+    asyncio.run(scenario())
+    assert calls == [(101, 202), "shutdown"]
+
+
 def test_reconciliation_schedule_is_lazy_and_requires_archive_jsonl(monkeypatch) -> None:
     monkeypatch.setattr(
         bridge,

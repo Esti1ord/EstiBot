@@ -34,6 +34,8 @@ async def fetch_image_with_recovery(
         first = await media_fetch.fetch_onebot_image(ref, timeout=timeout, **fetch_options)
         eligible = first.error == "missing_url" or (
             first.error == "http_error" and first.status_code in {401, 403, 404, 410}
+        ) or (
+            first.error == "redirect_not_followed" and first.status_code in {302, 307}
         )
         if first.status == "ok" or not eligible or not _opaque_file_id(ref.file_id):
             return first

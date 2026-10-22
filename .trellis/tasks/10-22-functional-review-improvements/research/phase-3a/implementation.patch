@@ -1,0 +1,239 @@
+--- a/qq_hermes_bridge/search/stack.py
++++ b/qq_hermes_bridge/search/stack.py
+@@ -36,17 +36,24 @@
+     roles: Mapping[str, RouteReadiness] = field(default_factory=dict)
+     cache_policy_present: bool = False
+     health_getters: Mapping[str, Callable[[], object]] = field(default_factory=dict, repr=False)
++    readiness_getters: Mapping[str, Callable[[], bool]] = field(default_factory=dict, repr=False)
++
++    def _role_ready(self, role: str) -> bool:
++        try:
++            return bool(self.readiness_getters.get(role, lambda: self.roles.get(role, RouteReadiness()).ready)())
++        except Exception:
++            return False
+ 
+     def orchestrator_for(self, plan: RetrievalPlan) -> SearchOrchestrator | None:
+-        if not self.available or self.primary is None or self.assist is None or self.fallback is None:
++        if not self.available or self.primary is None or self.fallback is None:
+             return None
+         verifier = _PageVerifier(self.fetcher, plan.intent.subject) if self.fetcher is not None else None
+         return SearchOrchestrator(
+             primary=self.primary,
+-            assist=self.assist,
++            assist=self.assist if self._role_ready("assist") else None,
+             fallback=self.fallback,
+             page_verifier=verifier,
+-            assist_authenticated=True,
++            assist_authenticated=self.assist is not None and self._role_ready("assist"),
+             monotonic=time.monotonic,
+         )
+ 
+@@ -62,7 +69,7 @@
+                 health = "unknown"
+             return {
+                 "configured": readiness.configured,
+-                "ready": readiness.ready,
++                "ready": self._role_ready(role),
+                 "health": health,
+                 "circuit": {
+                     "state": getattr(circuit, "state", "closed"),
+@@ -161,7 +168,7 @@
+     )
+     primary_ready = primary_configured and _key_ready(primary_route, required=True)
+     assist_ready = bool(assist_configured and assist_route and _key_ready(assist_route, required=True))
+-    fallback_ready = bool(fallback_configured and fallback_route)
++    fallback_ready = bool(fallback_configured and fallback_route and _key_ready(fallback_route, required=False))
+     roles = {
+         "primary": RouteReadiness(primary_configured, primary_ready),
+         "assist": RouteReadiness(assist_configured, assist_ready),
+@@ -170,22 +177,23 @@
+     # Runtime availability is structural. The independent feature-enabled flag
+     # is evaluated by SearchRuntime after selection so a disabled but otherwise
+     # valid v2 stack reports `disabled`, not a misleading construction failure.
+-    if not (primary_ready and assist_ready and fallback_ready):
++    if not (primary_ready and fallback_ready):
+         return SearchV2Stack(False, roles=roles)
+     identities = (
+         tavily.route_identity(primary_route),
+-        anysearch.route_identity(assist_route),
++        anysearch.route_identity(assist_route) if assist_ready else None,
+         searxng.route_identity(fallback_route),
+     )
+-    if len(set(identities)) != 3 or any(not identity[1] for identity in identities):
++    active_identities = [identity for identity in identities if identity is not None]
++    if len(set(active_identities)) != len(active_identities) or any(not identity[1] for identity in active_identities):
+         return SearchV2Stack(False, roles=roles)
+     try:
+         raw_primary = tavily.TavilyProvider(config, route=primary_route, transport=transports.get("primary"))
+-        raw_assist = anysearch.AnySearchProvider(config, route=assist_route, transport=transports.get("assist"))
++        raw_assist = anysearch.AnySearchProvider(config, route=assist_route, transport=transports.get("assist")) if assist_ready else None
+         raw_fallback = searxng.SearxngProvider(config, route=fallback_route, transport=transports.get("fallback"))
+         policy = cache_policy if isinstance(cache_policy, SearchCachePolicy) else SearchCachePolicy()
+         primary = compose_provider_route(raw_primary, provider_identity=identities[0], request_normalizer=raw_primary.normalize_request, cache_policy=policy)
+-        assist = compose_provider_route(raw_assist, provider_identity=identities[1], request_normalizer=raw_assist.normalize_request, cache_policy=policy)
++        assist = compose_provider_route(raw_assist, provider_identity=identities[1], request_normalizer=raw_assist.normalize_request, cache_policy=policy) if raw_assist is not None else None
+         fallback = compose_provider_route(raw_fallback, provider_identity=identities[2], request_normalizer=raw_fallback.normalize_request, cache_policy=policy)
+         fetcher = page_fetch.SafePageFetcher(page_fetch.PageFetchConfig(
+             enabled=config.page_fetch_enabled,
+@@ -206,9 +214,14 @@
+         True,
+         {
+             "primary": lambda: raw_primary.runtime_health,
+-            "assist": lambda: raw_assist.runtime_health,
++            "assist": lambda: raw_assist.runtime_health if raw_assist is not None else "unknown",
+             "fallback": lambda: raw_fallback.runtime_health,
+         },
++        {
++            "primary": lambda: _key_ready(primary_route, required=True),
++            "assist": lambda: raw_assist is not None and _key_ready(assist_route, required=True),
++            "fallback": lambda: _key_ready(fallback_route, required=False),
++        },
+     )
+ 
+ 
+--- a/qq_hermes_bridge/search_preflight.py
++++ b/qq_hermes_bridge/search_preflight.py
+@@ -30,7 +30,7 @@
+     credential_ready = bool(
+         route is not None
+         and (
+-            not route.api_key_env
++            (not route.api_key_env and role == "fallback")
+             or bool(os.getenv(route.api_key_env, "").strip())
+         )
+     )
+--- a/tests/test_search_runtime_v2_integration.py
++++ b/tests/test_search_runtime_v2_integration.py
+@@ -426,7 +426,9 @@
+ 
+     monkeypatch.setenv("TEST_TAVILY_KEY", "fake-primary-secret")
+     monkeypatch.setenv("TEST_ANYSEARCH_KEY", "   ")
+-    assert build_v2_stack(_config()).available is False
++    stack = build_v2_stack(_config())
++    assert stack.available is True
++    assert stack.assist is None
+ 
+     monkeypatch.setenv("TEST_ANYSEARCH_KEY", "fake-assist-secret")
+     from qq_hermes_bridge.search import stack as stack_module
+--- /dev/null
++++ b/tests/test_search_optional_assist.py
+@@ -0,0 +1,119 @@
++"""Primary and page tools remain usable without optional search assist."""
++import asyncio
++from dataclasses import replace
++from datetime import datetime, timezone
++
++import httpx
++import pytest
++
++from test_search_runtime_v2_integration import _config
++from qq_hermes_bridge import search_preflight, search_config, page_fetch
++from qq_hermes_bridge.search.stack import build_v2_stack
++from qq_hermes_bridge.search.runtime import SearchRuntime
++from qq_hermes_bridge.search.contracts import SearchTurn, SearchIntent
++from qq_hermes_bridge.search.planner import build_retrieval_plan
++
++
++@pytest.mark.parametrize('assist_mode', ['absent', 'missing', 'blank', 'disabled', 'bad_endpoint', 'empty_identity', 'ready'])
++def test_optional_assist_matrix_primary_native_and_page(monkeypatch, assist_mode):
++    monkeypatch.setenv('TEST_TAVILY_KEY', 'synthetic-primary')
++    monkeypatch.delenv('TEST_ANYSEARCH_KEY', raising=False)
++    config = replace(_config(), page_fetch_enabled=True)
++    assist = config.assist
++    if assist_mode == 'absent':
++        assist = None
++    elif assist_mode == 'disabled':
++        assist = replace(assist, enabled=False)
++    elif assist_mode == 'bad_endpoint':
++        assist = replace(assist, endpoint='file:///invalid')
++    elif assist_mode == 'empty_identity':
++        assist = replace(assist, api_key_env='')
++    elif assist_mode == 'blank':
++        monkeypatch.setenv('TEST_ANYSEARCH_KEY', '  ')
++    elif assist_mode == 'ready':
++        monkeypatch.setenv('TEST_ANYSEARCH_KEY', 'synthetic-assist')
++    config = replace(config, assist=assist)
++    calls = []
++
++    def handle(request):
++        calls.append(request)
++        return httpx.Response(200, json={'results': [{
++            'title': 'Public release', 'url': 'https://example.com/release',
++            'content': 'A public release has shipped.'}]})
++
++    transport = httpx.MockTransport(handle)
++    stack = build_v2_stack(config, transports={role: transport for role in ('primary', 'assist', 'fallback')})
++    assert calls == []
++    engine = stack.orchestrator_for(build_retrieval_plan(SearchIntent('search', 'unknown', 'public release')))
++    assert engine is not None
++    assert engine._assist_authenticated == (assist_mode == 'ready')
++    assert stack.available
++    assert (stack.assist is not None) == (assist_mode == 'ready')
++    status = stack.admin_status()
++    assert status['assist']['ready'] == (assist_mode == 'ready')
++    assert status['assist']['health'] == 'unknown'
++    assert 'synthetic-primary' not in repr(status)
++    assert search_preflight.build_preflight(config)['orchestrator']['status'] == 'selected_v2'
++
++    class Fetcher:
++        config = stack.fetcher.config
++        def fetch(self, url, query, **kwargs):
++            assert url == 'https://example.com/release'
++            return page_fetch.PageFetchResult(True, excerpt='Public page body')
++
++    # Keep the real URL owner covered by its existing SSRF suite; this test
++    # isolates native tool construction from DNS and network availability.
++    stack = replace(stack, fetcher=Fetcher())
++    runtime = SearchRuntime(config=config, v2_stack=stack)
++    turn = SearchTurn('public release', 'direct', datetime.now(timezone.utc), group_key=101)
++    result = asyncio.run(runtime.search_tool(turn, 'public release', 2))
++    assert result.status == 'ok'
++    assert result.execution_summary.primary_attempts == 1
++    assert result.execution_summary.assist_attempts == 0
++    assert len(calls) == 1
++    result = asyncio.run(runtime.read_url_tool(turn, 'https://example.com/release', 2))
++    assert result.status == 'ok'
++    assert 'Public page body' in result.response.results[0].snippet
++    assert len(calls) == 1
++
++
++def test_assist_key_revocation_and_rotation_are_visible(monkeypatch):
++    monkeypatch.setenv('TEST_TAVILY_KEY', 'synthetic-primary')
++    monkeypatch.setenv('TEST_ANYSEARCH_KEY', 'synthetic-assist')
++    stack = build_v2_stack(_config())
++    assert stack.admin_status()['assist']['ready'] is True
++    monkeypatch.setenv('TEST_ANYSEARCH_KEY', '')
++    assert stack.admin_status()['assist']['ready'] is False
++    monkeypatch.setenv('TEST_ANYSEARCH_KEY', 'rotated-synthetic-assist')
++    assert stack.admin_status()['assist']['ready'] is True
++
++
++@pytest.mark.parametrize('missing', ['primary', 'fallback'])
++def test_required_routes_remain_required(monkeypatch, missing):
++    monkeypatch.setenv('TEST_TAVILY_KEY', 'synthetic-primary')
++    config = replace(_config(), assist=None)
++    if missing == 'primary':
++        monkeypatch.delenv('TEST_TAVILY_KEY')
++    else:
++        config = replace(config, fallback=None)
++    assert not build_v2_stack(config).available
++
++
++def test_legacy_orchestrator_can_fall_back_without_assist(monkeypatch):
++    monkeypatch.setenv('TEST_TAVILY_KEY', 'synthetic-primary')
++    calls = []
++    def primary(request):
++        calls.append('primary')
++        return httpx.Response(503)
++    def fallback(request):
++        calls.append('fallback')
++        return httpx.Response(200, json={'results': [{
++            'title': 'Release', 'url': 'https://example.com/release',
++            'content': 'Public release information'}]})
++    stack = build_v2_stack(replace(_config(), assist=None), transports={
++        'primary': httpx.MockTransport(primary), 'fallback': httpx.MockTransport(fallback)})
++    plan = build_retrieval_plan(SearchIntent('search', 'unknown', 'public release'))
++    result = stack.orchestrator_for(plan).execute(plan, operational_date=datetime.now(timezone.utc).date())
++    assert 'fallback' in calls
++    assert result.response.results
++    assert result.response.execution_summary.assist_attempts == 0

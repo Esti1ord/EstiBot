@@ -21,7 +21,7 @@ async def fetch(ref, resolve, handler, timeout=1, max_bytes=1024):
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("old_status", [None, 401, 403, 404, 410])
+@pytest.mark.parametrize("old_status", [None, 302, 307, 401, 403, 404, 410])
 async def test_file_only_and_expired_link_recover_once(old_status):
     ref = media.MediaRef(1, "image", "opaque.image", "https://cdn.test/old" if old_status else "")
     actions, downloads = [], []
@@ -47,7 +47,7 @@ async def test_file_only_and_expired_link_recover_once(old_status):
 @pytest.mark.anyio
 @pytest.mark.parametrize("status,content_type,body", [
     (200, "image/png", b"ok"), (200, "image/png", b"oversize"),
-    (200, "text/html", b"x"), (302, "image/png", b""), (500, "image/png", b""),
+    (200, "text/html", b"x"), (301, "image/png", b""), (500, "image/png", b""),
 ])
 async def test_success_and_terminal_failures_never_resolve(status, content_type, body):
     async def resolve(_):
@@ -177,3 +177,40 @@ async def test_runtime_get_image_transport(monkeypatch, reverse):
     monkeypatch.setattr(bridge.ONEBOT_REVERSE_WS, "call", call)
     monkeypatch.setattr(bridge.httpx, "AsyncClient", lambda **kw: real_client(transport=httpx.MockTransport(handler), **kw))
     assert await bridge.resolve_onebot_image("opaque.image") == expected
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('status', [302, 307])
+async def test_redirect_location_never_followed_and_fresh_url_stays_constrained(status):
+    calls = []
+    resolutions = []
+    ref = media.MediaRef(0, 'image', 'opaque.image', 'http://onebot.test/old')
+    async def resolve(file_id):
+        resolutions.append(file_id)
+        return {'status': 'ok', 'retcode': 0, 'data': {'url': 'https://cdn.test/fresh'}}
+    def handler(request):
+        calls.append(str(request.url))
+        if request.url.path == '/old':
+            assert request.headers['authorization'] == 'Bearer invented-token'
+            return httpx.Response(status, headers={'location': 'http://127.0.0.1/never-follow'})
+        assert request.url.host == 'cdn.test'
+        assert 'authorization' not in request.headers
+        return httpx.Response(200, headers={'content-type': 'image/png'}, content=b'new')
+    result = await fetch(ref, resolve, handler)
+    assert result.status == 'ok' and result.ref is ref
+    assert len(calls) == 2 and resolutions == ['opaque.image']
+
+
+@pytest.mark.anyio
+async def test_repeated_redirect_stops_after_single_refresh():
+    resolutions = []
+    downloads = []
+    async def resolve(file_id):
+        resolutions.append(file_id)
+        return {'status': 'ok', 'retcode': 0, 'data': {'url': 'https://cdn.test/new'}}
+    def handler(request):
+        downloads.append(request.url.path)
+        return httpx.Response(307, headers={'location': 'https://cdn.test/other'})
+    result = await fetch(media.MediaRef(0, 'image', 'opaque.image', 'https://cdn.test/old'), resolve, handler)
+    assert result.error == 'redirect_not_followed'
+    assert downloads == ['/old', '/new'] and len(resolutions) == 1

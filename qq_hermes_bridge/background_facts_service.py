@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
+import functools
 import hashlib
 import hmac
 import math
@@ -238,13 +240,21 @@ class BackgroundFactService:
         except (TypeError, ValueError):
             return None
 
-    def learn_batch(self, candidates: tuple[FactLearningCandidate, ...]) -> LearnBatchResult:
+    def learn_batch(
+        self, candidates: tuple[FactLearningCandidate, ...], *,
+        commit_allowed: Callable[[], bool] | None = None,
+    ) -> LearnBatchResult:
         if type(candidates) is not tuple or not candidates:
             return LearnBatchResult("filtered")
         group_id = candidates[0].group_id if type(candidates[0]) is FactLearningCandidate else 0
         if group_id <= 0 or any(type(item) is not FactLearningCandidate or item.group_id != group_id for item in candidates):
             return LearnBatchResult("filtered")
+        may_commit = commit_allowed or (lambda: True)
+        if not may_commit():
+            return LearnBatchResult("cancelled", candidate_count=len(candidates))
         extraction = self._extractor.extract(candidates)
+        if not may_commit():
+            return LearnBatchResult("cancelled", candidate_count=len(candidates))
         if extraction.status != "ok":
             return LearnBatchResult(
                 extraction.status, candidate_count=len(candidates), rejected_count=extraction.rejected_count,
@@ -258,10 +268,16 @@ class BackgroundFactService:
                 rejected += 1
                 continue
             try:
-                result = repository.store_observation(observation)
+                result = repository.store_observation(observation, commit_allowed=may_commit)
             except Exception:
                 counts["storage_error"] += 1
                 continue
+            if result.status == "cancelled":
+                return LearnBatchResult(
+                    "cancelled", candidate_count=len(candidates),
+                    proposal_count=len(extraction.proposals),
+                    stored_count=counts["stored"] + counts["stored_negative"],
+                )
             counts[result.status] += 1
             if result.lifecycle == "contradicted":
                 counts["contradicted"] += 1
@@ -322,6 +338,10 @@ class BackgroundFactCoordinator:
         self._observer = observer
         self._queues: dict[int, deque[FactLearningCandidate]] = {}
         self._workers: dict[int, asyncio.Task[None]] = {}
+        self._active_jobs: dict[int, asyncio.Future[LearnBatchResult]] = {}
+        self._active_counts: dict[int, int] = {}
+        self._commit_events: dict[int, threading.Event] = {}
+        self._closing = False
         self._pending = 0
         self._counters = {key: 0 for key in self._COUNTER_KEYS}
 
@@ -329,11 +349,15 @@ class BackgroundFactCoordinator:
         key = status if status in self._counters else "error"
         self._counters[key] = min(2**31 - 1, self._counters[key] + max(0, amount))
 
-    def _observe(self, status: str, *, batch_size: int, started: float, result: LearnBatchResult | None = None) -> None:
+    def _observe(
+        self, status: str, *, batch_size: int, started: float,
+        result: LearnBatchResult | None = None, phase: str = "completion",
+    ) -> None:
         if not callable(self._observer):
             return
         fields: dict[str, object] = {
             "status": status,
+            "phase": phase,
             "batch_size": batch_size,
             "duration_ms": round(max(0.0, (time.monotonic() - started) * 1000.0), 3),
         }
@@ -350,14 +374,15 @@ class BackgroundFactCoordinator:
             return
 
     def schedule(self, candidate: FactLearningCandidate | None) -> str:
-        if not self.enabled:
+        if not self.enabled or self._closing:
             return "disabled"
         if type(candidate) is not FactLearningCandidate:
             self._count("filtered")
             return "filtered"
         queue = self._queues.setdefault(candidate.group_id, deque())
         policy = self.service.policy
-        if self._pending >= policy.max_pending_global or len(queue) >= policy.max_pending_per_group:
+        group_pending = len(queue) + self._active_counts.get(candidate.group_id, 0)
+        if self._pending >= policy.max_pending_global or group_pending >= policy.max_pending_per_group:
             self._count("busy")
             return "busy"
         try:
@@ -368,7 +393,7 @@ class BackgroundFactCoordinator:
         queue.append(candidate)
         self._pending += 1
         worker = self._workers.get(candidate.group_id)
-        if worker is None or worker.done():
+        if (worker is None or worker.done()) and candidate.group_id not in self._active_jobs:
             task = loop.create_task(self._run_group(candidate.group_id))
             self._workers[candidate.group_id] = task
             task.add_done_callback(lambda done, gid=candidate.group_id: self._worker_done(gid, done))
@@ -386,6 +411,32 @@ class BackgroundFactCoordinator:
         except BaseException:
             self._count("error")
 
+    def _job_done(
+        self, group_id: int, job: asyncio.Future[LearnBatchResult], *,
+        batch_size: int, started: float, commit_event: threading.Event,
+    ) -> None:
+        """Own the real executor result and reservation after wrapper cancellation."""
+        try:
+            result = job.result()
+            if result.status != "cancelled" or commit_event.is_set():
+                self._count(result.status)
+            self._count("duplicate", result.duplicate_count)
+            self._observe(result.status, batch_size=batch_size, started=started, result=result)
+        except BaseException:
+            self._count("error")
+            self._observe("error", batch_size=batch_size, started=started)
+        finally:
+            self._active_jobs.pop(group_id, None)
+            self._active_counts.pop(group_id, None)
+            self._commit_events.pop(group_id, None)
+            self._pending = max(0, self._pending - batch_size)
+        worker = self._workers.get(group_id)
+        if (self._queues.get(group_id) and not self._closing and self.enabled
+            and (worker is None or worker.done())):
+            task = asyncio.create_task(self._run_group(group_id))
+            self._workers[group_id] = task
+            task.add_done_callback(lambda done, gid=group_id: self._worker_done(gid, done))
+
     async def _run_group(self, group_id: int) -> None:
         policy = self.service.policy
         while self._queues.get(group_id):
@@ -401,40 +452,61 @@ class BackgroundFactCoordinator:
                 if batch and chars + len(candidate.text) > policy.max_batch_chars:
                     break
                 queue.popleft()
-                self._pending = max(0, self._pending - 1)
                 batch.append(candidate)
                 chars += len(candidate.text)
             if not queue:
                 self._queues.pop(group_id, None)
             started = time.monotonic()
+            commit_event = threading.Event()
+            commit_event.set()
+            call = functools.partial(
+                self.service.learn_batch, tuple(batch),
+                commit_allowed=lambda: commit_event.is_set() and self.enabled,
+            )
             try:
-                result = await asyncio.wait_for(
-                    asyncio.to_thread(self.service.learn_batch, tuple(batch)),
-                    timeout=policy.extraction_timeout_seconds,
+                job = asyncio.get_running_loop().run_in_executor(
+                    None, contextvars.copy_context().run, call,
                 )
-                self._count(result.status)
-                self._count("duplicate", result.duplicate_count)
-                self._observe(result.status, batch_size=len(batch), started=started, result=result)
-            except asyncio.TimeoutError:
-                self._count("timeout")
-                self._observe("timeout", batch_size=len(batch), started=started)
-            except asyncio.CancelledError:
-                self._count("cancelled")
-                self._observe("cancelled", batch_size=len(batch), started=started)
-                raise
             except Exception:
+                self._pending = max(0, self._pending - len(batch))
                 self._count("error")
                 self._observe("error", batch_size=len(batch), started=started)
+                continue
+            self._active_jobs[group_id] = job
+            self._active_counts[group_id] = len(batch)
+            self._commit_events[group_id] = commit_event
+            job.add_done_callback(functools.partial(
+                self._job_done, group_id, batch_size=len(batch),
+                started=started, commit_event=commit_event,
+            ))
+            try:
+                done, _pending = await asyncio.wait({job}, timeout=policy.extraction_timeout_seconds)
+                if not done:
+                    self._count("timeout")
+                    self._observe("timeout", batch_size=len(batch), started=started, phase="wait")
+                    # This wait never cancels the executor future or consumes
+                    # its result; the completion callback is the outcome owner.
+                    await asyncio.wait({job})
+            except asyncio.CancelledError:
+                commit_event.clear()
+                self._observe("cancelled", batch_size=len(batch), started=started, phase="wait")
+                raise
 
     async def shutdown(self, *, timeout_seconds: float = 5.0) -> None:
+        self._closing = True
         tasks = tuple(task for task in self._workers.values() if not task.done())
-        if not tasks:
-            return
-        done, pending = await asyncio.wait(tasks, timeout=max(0.0, min(30.0, timeout_seconds)))
-        for task in pending:
-            task.cancel()
-        if pending:
-            await asyncio.gather(*pending, return_exceptions=True)
+        jobs = tuple(job for job in self._active_jobs.values() if not job.done())
+        if tasks or jobs:
+            _done, pending = await asyncio.wait(
+                {*tasks, *jobs}, timeout=max(0.0, min(30.0, timeout_seconds)),
+            )
+            if pending:
+                for event in self._commit_events.values():
+                    event.clear()
+                cancelled = [task for task in tasks if not task.done()]
+                for task in cancelled:
+                    task.cancel()
+                await asyncio.gather(*cancelled, return_exceptions=True)
         queued = sum(len(queue) for queue in self._queues.values())
         self._queues.clear()
         self._pending = max(0, self._pending - queued)
@@ -443,9 +515,13 @@ class BackgroundFactCoordinator:
     def health(self) -> dict[str, object]:
         return {
             "enabled": self.enabled,
+            "closing": self._closing,
             "all_groups": self.all_groups,
             "allowlist_count": 0,
             "pending_count": self._pending,
-            "active_group_count": sum(not task.done() for task in self._workers.values()),
+            "active_group_count": len(set(self._active_jobs) | {
+                group_id for group_id, task in self._workers.items() if not task.done()
+            }),
+            "active_job_count": len(self._active_jobs),
             "counters": dict(self._counters),
         }

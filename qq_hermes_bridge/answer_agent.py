@@ -261,8 +261,14 @@ async def run(messages: list[dict], *, tools: list[dict],
         if not turn.ok:
             if turn.output_tokens or turn.message:
                 used += turn.output_tokens or max(512, len(json.dumps(turn.message, ensure_ascii=False)))
-            if turn.reason == "empty_answer" and not empty_repair_used and step < round_limit - 1:
+            if turn.reason in {"empty_answer", "invalid_response", "invalid_tool_calls"} and not empty_repair_used and step < round_limit:
                 empty_repair_used = True
+                pending_finish = True
+                force_plain_finish = targets is None or reply_required or delivery is not None
+                # Reuse the single existing wrap-up slot; never extend the
+                # shared round/token/deadline or transport attempt budgets.
+                if step == round_limit - 1:
+                    delivery_wrapup = True
                 instruction = ("上次返回只有空白。请根据当前消息和已有资料直接输出正文，不包装完成JSON。"
                                + (reply_actions.REQUIRED_REPLY if reply_required else
                                   "是否发言仍由语境决定；如果本轮不应发言，单独调用 skip_reply，不用空白表示沉默。") +

@@ -3177,3 +3177,13 @@ result = await asyncio.wait_for(asyncio.shield(task), timeout=1.2)
 # On the existing timeout path only:
 task.add_done_callback(record_same_task_projection_fail_open)
 ```
+
+## Functional review: bounded answer finalization (2026-10-23)
+
+Empty answers, `invalid_response` and `invalid_tool_calls` may consume the existing
+one-time wrapup slot, including at the last normal round. Reuse the repair flag,
+disable retrieval, retain existing evidence/addressees and respect model silence.
+Do not exceed `max_rounds + 1` or increase token/time/provider-attempt budgets.
+An empty wrapup fails explicitly rather than scheduling another repair. This
+does not change the two-real-provider-call contract for naturalness/fallback.
+`test_answer_final_repair.py` covers recovery, exhaustion, silence and tool bounds.

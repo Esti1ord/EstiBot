@@ -6,7 +6,7 @@ from dataclasses import dataclass, field, replace
 from . import conversation_voice, persona_prompt, prompt_envelope as pe, prompt_service as ps, reply_actions, prompt_time
 from .answer_policy import COMMON_POLICY
 from . import dialogue_focus, response_discipline
-from .speaker_identity import ACCOUNT_RULE
+from .speaker_identity import ACCOUNT_RULE, GroupAccounts
 from .reply_output import review_reply_format
 from .search import provenance, evidence_capsule
 import json
@@ -23,6 +23,33 @@ class TranscriptTurn:
     account_label: str = field(default="", repr=False)
     message_id: str = field(default="", repr=False)
     timestamp: float | None = field(default=None, repr=False)
+
+
+def history_from_context(items: list[dict], *, current_mid: str,
+                         current_user_id: object, current_text_forms: set[str],
+                         bot_id: str, accounts: GroupAccounts) -> tuple[TranscriptTurn, ...]:
+    """Project the existing recent-context window without owning runtime state."""
+    history = []
+    last_human_item = next((item for item in reversed(items) if "正在生成回复" not in str(item.get("role") or "")), None)
+    for item in items:
+        role = str(item.get("role") or "")
+        if "正在生成回复" in role:
+            continue
+        if current_mid and str(item.get("message_id") or "") == current_mid:
+            continue
+        if (not current_mid and item is last_human_item and str(item.get("user_id")) == str(current_user_id)
+                and str(item.get("text") or "").strip() in current_text_forms):
+            continue
+        uid = str(item.get("user_id") or "")
+        is_bot = bool(uid and uid == bot_id)
+        name = str(item.get("name") or "")
+        speaker = "Esti" if is_bot else accounts.describe(uid, name).removesuffix("〔" + accounts.label(uid) + "〕")
+        history.append(TranscriptTurn(speaker, str(item.get("text") or ""), is_bot,
+            provenance.normalize(item.get("web_research_status")) if is_bot else "",
+            evidence_capsule.normalize(item.get("public_evidence")) if is_bot else {},
+            str(item.get("annotation") or "") if is_bot else "", accounts.label(uid),
+            reply_actions.message_id(item), prompt_time.message_timestamp(item.get("timestamp"))))
+    return tuple(history)
 
 
 @dataclass(frozen=True, repr=False)

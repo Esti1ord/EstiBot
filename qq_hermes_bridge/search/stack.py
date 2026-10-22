@@ -36,17 +36,24 @@ class SearchV2Stack:
     roles: Mapping[str, RouteReadiness] = field(default_factory=dict)
     cache_policy_present: bool = False
     health_getters: Mapping[str, Callable[[], object]] = field(default_factory=dict, repr=False)
+    readiness_getters: Mapping[str, Callable[[], bool]] = field(default_factory=dict, repr=False)
+
+    def _role_ready(self, role: str) -> bool:
+        try:
+            return bool(self.readiness_getters.get(role, lambda: self.roles.get(role, RouteReadiness()).ready)())
+        except Exception:
+            return False
 
     def orchestrator_for(self, plan: RetrievalPlan) -> SearchOrchestrator | None:
-        if not self.available or self.primary is None or self.assist is None or self.fallback is None:
+        if not self.available or self.primary is None or self.fallback is None:
             return None
         verifier = _PageVerifier(self.fetcher, plan.intent.subject) if self.fetcher is not None else None
         return SearchOrchestrator(
             primary=self.primary,
-            assist=self.assist,
+            assist=self.assist if self._role_ready("assist") else None,
             fallback=self.fallback,
             page_verifier=verifier,
-            assist_authenticated=True,
+            assist_authenticated=self.assist is not None and self._role_ready("assist"),
             monotonic=time.monotonic,
         )
 
@@ -62,7 +69,7 @@ class SearchV2Stack:
                 health = "unknown"
             return {
                 "configured": readiness.configured,
-                "ready": readiness.ready,
+                "ready": self._role_ready(role),
                 "health": health,
                 "circuit": {
                     "state": getattr(circuit, "state", "closed"),
@@ -161,7 +168,7 @@ def build_v2_stack(
     )
     primary_ready = primary_configured and _key_ready(primary_route, required=True)
     assist_ready = bool(assist_configured and assist_route and _key_ready(assist_route, required=True))
-    fallback_ready = bool(fallback_configured and fallback_route)
+    fallback_ready = bool(fallback_configured and fallback_route and _key_ready(fallback_route, required=False))
     roles = {
         "primary": RouteReadiness(primary_configured, primary_ready),
         "assist": RouteReadiness(assist_configured, assist_ready),
@@ -170,22 +177,23 @@ def build_v2_stack(
     # Runtime availability is structural. The independent feature-enabled flag
     # is evaluated by SearchRuntime after selection so a disabled but otherwise
     # valid v2 stack reports `disabled`, not a misleading construction failure.
-    if not (primary_ready and assist_ready and fallback_ready):
+    if not (primary_ready and fallback_ready):
         return SearchV2Stack(False, roles=roles)
     identities = (
         tavily.route_identity(primary_route),
-        anysearch.route_identity(assist_route),
+        anysearch.route_identity(assist_route) if assist_ready else None,
         searxng.route_identity(fallback_route),
     )
-    if len(set(identities)) != 3 or any(not identity[1] for identity in identities):
+    active_identities = [identity for identity in identities if identity is not None]
+    if len(set(active_identities)) != len(active_identities) or any(not identity[1] for identity in active_identities):
         return SearchV2Stack(False, roles=roles)
     try:
         raw_primary = tavily.TavilyProvider(config, route=primary_route, transport=transports.get("primary"))
-        raw_assist = anysearch.AnySearchProvider(config, route=assist_route, transport=transports.get("assist"))
+        raw_assist = anysearch.AnySearchProvider(config, route=assist_route, transport=transports.get("assist")) if assist_ready else None
         raw_fallback = searxng.SearxngProvider(config, route=fallback_route, transport=transports.get("fallback"))
         policy = cache_policy if isinstance(cache_policy, SearchCachePolicy) else SearchCachePolicy()
         primary = compose_provider_route(raw_primary, provider_identity=identities[0], request_normalizer=raw_primary.normalize_request, cache_policy=policy)
-        assist = compose_provider_route(raw_assist, provider_identity=identities[1], request_normalizer=raw_assist.normalize_request, cache_policy=policy)
+        assist = compose_provider_route(raw_assist, provider_identity=identities[1], request_normalizer=raw_assist.normalize_request, cache_policy=policy) if raw_assist is not None else None
         fallback = compose_provider_route(raw_fallback, provider_identity=identities[2], request_normalizer=raw_fallback.normalize_request, cache_policy=policy)
         fetcher = page_fetch.SafePageFetcher(page_fetch.PageFetchConfig(
             enabled=config.page_fetch_enabled,
@@ -206,8 +214,13 @@ def build_v2_stack(
         True,
         {
             "primary": lambda: raw_primary.runtime_health,
-            "assist": lambda: raw_assist.runtime_health,
+            "assist": lambda: raw_assist.runtime_health if raw_assist is not None else "unknown",
             "fallback": lambda: raw_fallback.runtime_health,
+        },
+        {
+            "primary": lambda: _key_ready(primary_route, required=True),
+            "assist": lambda: raw_assist is not None and _key_ready(assist_route, required=True),
+            "fallback": lambda: _key_ready(fallback_route, required=False),
         },
     )
 

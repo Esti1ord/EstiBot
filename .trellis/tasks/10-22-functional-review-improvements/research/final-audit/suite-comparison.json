@@ -1,0 +1,275 @@
+{
+  "date": "2026-10-23",
+  "scope": "local implementation only; no provider/QQ/deployment calls",
+  "baseline": {
+    "passed": 4915,
+    "failures": 41,
+    "skipped": 1
+  },
+  "complete_suite": {
+    "tests": 5132,
+    "failures": 33,
+    "errors": 0,
+    "skipped": 1,
+    "seconds": 598.707
+  },
+  "complete_suite_passed": 5098,
+  "complete_suite_after_all_product_changes_before_final_test_alignment": true,
+  "targeted_alignment": {
+    "target_101": {
+      "tests": 125,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 9.825
+    },
+    "target_975688631": {
+      "tests": 125,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "seconds": 10.504
+    },
+    "files": [
+      "tests/test_at_name_resolution.py",
+      "tests/test_bridge_session_rhythm.py",
+      "tests/test_commands_module.py",
+      "tests/test_feedback_learning_repository.py",
+      "tests/test_group_config.py",
+      "tests/test_group_isolation_review.py",
+      "tests/test_keyword_profiles.py",
+      "tests/test_mentioned_profiles.py",
+      "tests/test_multi_group.py",
+      "tests/test_profiles.py",
+      "tests/test_quota_optimization.py",
+      "tests/test_reply_compression.py",
+      "tests/test_runtime_independence.py",
+      "tests/test_shared_message_improvements.py"
+    ]
+  },
+  "unresolved_failures": [
+    "tests.test_language_mechanics_v2_selection::test_exact_execute_is_locked_before_head_or_artifact_probe",
+    "tests.test_language_mechanics_v2_selection::test_locked_constants_exact_gates_and_artifacts_absent",
+    "tests.test_language_mechanics_v2_selection::test_locked_preflight_fails_before_head_output_or_research",
+    "tests.test_language_mechanics_v2_selection_failure_result::test_recorded_real_index_diagnosis_arithmetic_only",
+    "tests.test_language_mechanics_v3_context_publication::test_protocol_constants_public_api_and_fixed_entry_locked",
+    "tests.test_language_mechanics_v3_context_pure_study::test_capability_correction_and_spent_source_are_pinned",
+    "tests.test_language_mechanics_v3_context_study::test_external_source_label_is_exact_and_round_tripped",
+    "tests.test_language_mechanics_v3_context_study::test_protocol_constants_and_fixed_loader_are_locked",
+    "tests.test_language_mechanics_v3_context_study::test_static_owner_has_no_future_fixture_or_runtime_capability",
+    "tests.test_language_mechanics_v3_fixture::test_cli_shape_is_exact_content_free_and_inert_while_unpinned",
+    "tests.test_language_mechanics_v3_fixture::test_protocol_constants_public_api_static_ownership_and_fixed_absence",
+    "tests.test_language_mechanics_v3_git_index::test_cli_import_default_help_invalid_and_locked_are_inert",
+    "tests.test_language_mechanics_v3_git_index::test_independent_contract_branch_evidence_is_complete",
+    "tests.test_language_mechanics_v3_git_index::test_locked_conformance_checks_source_then_anchor",
+    "tests.test_language_mechanics_v3_git_index::test_protocol_constants_locked_identity_and_exact_orders",
+    "tests.test_language_mechanics_v3_study::test_cli_invalid_and_locked_valid_shape_do_not_reach_fixed_files",
+    "tests.test_language_mechanics_v3_study::test_protocol_constants_public_api_and_locked_filesystem_entry",
+    "tests.test_language_realization_factorial_final::test_selection_evidence_preflight_completes_under_global_final_spies"
+  ],
+  "unexplained_new_product_failures": [],
+  "failures_classification": [
+    {
+      "test": "tests.test_bridge_session_rhythm::test_disabled_mode_does_not_rewrite_phase5_brief_for_explicit_length_requests[一句话说完]",
+      "baseline_failure": true,
+      "classification": "aligned_product_contract",
+      "targeted_rerun": "passed"
+    },
+    {
+      "test": "tests.test_bridge_session_rhythm::test_disabled_mode_does_not_rewrite_phase5_brief_for_explicit_length_requests[简单点]",
+      "baseline_failure": true,
+      "classification": "aligned_product_contract",
+      "targeted_rerun": "passed"
+    },
+    {
+      "test": "tests.test_bridge_session_rhythm::test_disabled_mode_does_not_rewrite_phase5_brief_for_explicit_length_requests[这次详细点]",
+      "baseline_failure": true,
+      "classification": "aligned_product_contract",
+      "targeted_rerun": "passed"
+    },
+    {
+      "test": "tests.test_bridge_session_rhythm::test_global_and_per_group_disable_are_exact_phase5_prompt_rollbacks",
+      "baseline_failure": true,
+      "classification": "aligned_product_contract",
+      "targeted_rerun": "passed"
+    },
+    {
+      "test": "tests.test_commands_module::test_build_chat_prompt_renders_runtime_context_and_rules",
+      "baseline_failure": true,
+      "classification": "aligned_product_contract",
+      "targeted_rerun": "passed"
+    },
+    {
+      "test": "tests.test_commands_module::test_build_proactive_prompt_renders_trigger_reasons_or_default",
+      "baseline_failure": true,
+      "classification": "aligned_product_contract",
+      "targeted_rerun": "passed"
+    },
+    {
+      "test": "tests.test_feedback_learning_repository::test_feedback_mode_is_independent_and_group_override_is_exact",
+      "baseline_failure": true,
+      "classification": "aligned_product_contract",
+      "targeted_rerun": "passed"
+    },
+    {
+      "test": "tests.test_group_config::test_group_ids_can_be_loaded_from_config_file",
+      "baseline_failure": true,
+      "classification": "aligned_product_contract",
+      "targeted_rerun": "passed"
+    },
+    {
+      "test": "tests.test_group_isolation_review::test_non_allowlisted_group_ignored_then_allowlisted_direct_reply_still_enqueues",
+      "baseline_failure": true,
+      "classification": "aligned_product_contract",
+      "targeted_rerun": "passed"
+    },
+    {
+      "test": "tests.test_group_isolation_review::test_proactive_route_uses_required_group_id_for_state",
+      "baseline_failure": true,
+      "classification": "aligned_product_contract",
+      "targeted_rerun": "passed"
+    },
+    {
+      "test": "tests.test_language_mechanics_v2_selection::test_exact_execute_is_locked_before_head_or_artifact_probe",
+      "baseline_failure": true,
+      "classification": "retained_frozen_research",
+      "targeted_rerun": null
+    },
+    {
+      "test": "tests.test_language_mechanics_v2_selection::test_locked_constants_exact_gates_and_artifacts_absent",
+      "baseline_failure": true,
+      "classification": "retained_frozen_research",
+      "targeted_rerun": null
+    },
+    {
+      "test": "tests.test_language_mechanics_v2_selection::test_locked_preflight_fails_before_head_output_or_research",
+      "baseline_failure": true,
+      "classification": "retained_frozen_research",
+      "targeted_rerun": null
+    },
+    {
+      "test": "tests.test_language_mechanics_v2_selection_failure_result::test_recorded_real_index_diagnosis_arithmetic_only",
+      "baseline_failure": true,
+      "classification": "retained_frozen_research",
+      "targeted_rerun": null
+    },
+    {
+      "test": "tests.test_language_mechanics_v3_context_publication::test_protocol_constants_public_api_and_fixed_entry_locked",
+      "baseline_failure": true,
+      "classification": "retained_frozen_research",
+      "targeted_rerun": null
+    },
+    {
+      "test": "tests.test_language_mechanics_v3_context_pure_study::test_capability_correction_and_spent_source_are_pinned",
+      "baseline_failure": true,
+      "classification": "retained_frozen_research",
+      "targeted_rerun": null
+    },
+    {
+      "test": "tests.test_language_mechanics_v3_context_study::test_external_source_label_is_exact_and_round_tripped",
+      "baseline_failure": true,
+      "classification": "retained_frozen_research",
+      "targeted_rerun": null
+    },
+    {
+      "test": "tests.test_language_mechanics_v3_context_study::test_protocol_constants_and_fixed_loader_are_locked",
+      "baseline_failure": true,
+      "classification": "retained_frozen_research",
+      "targeted_rerun": null
+    },
+    {
+      "test": "tests.test_language_mechanics_v3_context_study::test_static_owner_has_no_future_fixture_or_runtime_capability",
+      "baseline_failure": true,
+      "classification": "retained_frozen_research",
+      "targeted_rerun": null
+    },
+    {
+      "test": "tests.test_language_mechanics_v3_fixture::test_cli_shape_is_exact_content_free_and_inert_while_unpinned",
+      "baseline_failure": true,
+      "classification": "retained_frozen_research",
+      "targeted_rerun": null
+    },
+    {
+      "test": "tests.test_language_mechanics_v3_fixture::test_protocol_constants_public_api_static_ownership_and_fixed_absence",
+      "baseline_failure": true,
+      "classification": "retained_frozen_research",
+      "targeted_rerun": null
+    },
+    {
+      "test": "tests.test_language_mechanics_v3_git_index::test_cli_import_default_help_invalid_and_locked_are_inert",
+      "baseline_failure": true,
+      "classification": "retained_frozen_research",
+      "targeted_rerun": null
+    },
+    {
+      "test": "tests.test_language_mechanics_v3_git_index::test_independent_contract_branch_evidence_is_complete",
+      "baseline_failure": true,
+      "classification": "retained_frozen_research",
+      "targeted_rerun": null
+    },
+    {
+      "test": "tests.test_language_mechanics_v3_git_index::test_locked_conformance_checks_source_then_anchor",
+      "baseline_failure": true,
+      "classification": "retained_frozen_research",
+      "targeted_rerun": null
+    },
+    {
+      "test": "tests.test_language_mechanics_v3_git_index::test_protocol_constants_locked_identity_and_exact_orders",
+      "baseline_failure": true,
+      "classification": "retained_frozen_research",
+      "targeted_rerun": null
+    },
+    {
+      "test": "tests.test_language_mechanics_v3_study::test_cli_invalid_and_locked_valid_shape_do_not_reach_fixed_files",
+      "baseline_failure": true,
+      "classification": "retained_frozen_research",
+      "targeted_rerun": null
+    },
+    {
+      "test": "tests.test_language_mechanics_v3_study::test_protocol_constants_public_api_and_locked_filesystem_entry",
+      "baseline_failure": true,
+      "classification": "retained_frozen_research",
+      "targeted_rerun": null
+    },
+    {
+      "test": "tests.test_language_realization_factorial_final::test_selection_evidence_preflight_completes_under_global_final_spies",
+      "baseline_failure": true,
+      "classification": "retained_frozen_research",
+      "targeted_rerun": null
+    },
+    {
+      "test": "tests.test_multi_group::test_allowed_group_ids_accepts_old_and_new_group",
+      "baseline_failure": true,
+      "classification": "aligned_product_contract",
+      "targeted_rerun": "passed"
+    },
+    {
+      "test": "tests.test_quota_optimization::test_only_complete_numbered_bodies_replace_catalog_previews",
+      "baseline_failure": true,
+      "classification": "aligned_product_contract",
+      "targeted_rerun": "passed"
+    },
+    {
+      "test": "tests.test_reply_compression::test_runtime_edits_once_then_sends_and_remembers_only_edited_answer",
+      "baseline_failure": false,
+      "classification": "pending_request_id_test_double",
+      "targeted_rerun": "passed"
+    },
+    {
+      "test": "tests.test_runtime_independence::test_runtime_has_no_hermes_process_or_session_access",
+      "baseline_failure": true,
+      "classification": "aligned_product_contract",
+      "targeted_rerun": "passed"
+    },
+    {
+      "test": "tests.test_shared_message_improvements::test_native_short_forward_answers_in_one_model_round_with_self_named",
+      "baseline_failure": true,
+      "classification": "aligned_product_contract",
+      "targeted_rerun": "passed"
+    }
+  ],
+  "product_changes_after_full_suite": false,
+  "deployed": false,
+  "committed": false,
+  "note": "Do not sum overlapping per-stage tests or present targeted reruns as a second full suite."
+}

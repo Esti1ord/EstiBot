@@ -426,7 +426,9 @@ def test_stack_factory_fails_closed_for_missing_auth_or_duplicate_identity(monke
 
     monkeypatch.setenv("TEST_TAVILY_KEY", "fake-primary-secret")
     monkeypatch.setenv("TEST_ANYSEARCH_KEY", "   ")
-    assert build_v2_stack(_config()).available is False
+    stack = build_v2_stack(_config())
+    assert stack.available is True
+    assert stack.assist is None
 
     monkeypatch.setenv("TEST_ANYSEARCH_KEY", "fake-assist-secret")
     from qq_hermes_bridge.search import stack as stack_module

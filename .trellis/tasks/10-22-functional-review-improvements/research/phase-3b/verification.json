@@ -1,0 +1,8 @@
+{
+  "stage": "3b",
+  "tests": 122,
+  "failures": 0,
+  "junit": "/tmp/qq-hermes-stage-3b.xml",
+  "patch_sha256": "9b3b74f805b31cf818b6038f80463243051114c704882a92750672a0f913d575",
+  "deployed": false
+}

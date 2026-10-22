@@ -4,7 +4,7 @@ import asyncio
 import json
 import os
 import sqlite3
-import time
+import threading
 from pathlib import Path
 
 import pytest
@@ -307,13 +307,21 @@ def test_coordinator_observes_timeout_provider_and_storage_errors_and_clears_que
 ):
     async def scenario() -> None:
         observed: list[dict[str, object]] = []
+        release = threading.Event()
+        timed_out = asyncio.Event()
+
+        def observe(fields):
+            observed.append(fields)
+            if fields.get("status") == "timeout":
+                timed_out.set()
+
+        def generate(_prompt, _group_id):
+            assert release.wait(2)
+            return json.dumps({"version": 1, "claims": []})
+
         slow_service = BackgroundFactService(
             tmp_path / "slow",
-            SemanticFactExtractor(
-                lambda _prompt, _group_id: (
-                    time.sleep(0.08) or json.dumps({"version": 1, "claims": []})
-                )
-            ),
+            SemanticFactExtractor(generate),
             key_secret=b"slow-invented-test-secret",
             policy=BackgroundFactPolicy(
                 max_pending_global=2,
@@ -326,15 +334,22 @@ def test_coordinator_observes_timeout_provider_and_storage_errors_and_clears_que
             slow_service,
             enabled=True,
             allowed_group_ids=frozenset({101}),
-            observer=observed.append,
+            observer=observe,
         )
         candidate = slow_service.candidate(
             group_id=101, turn_id="slow", user_id="a", speaker_label="甲",
             text="下周继续整理资料", observed_at=1_800_000_000.0,
         )
         assert coordinator.schedule(candidate) == "queued"
-        await asyncio.sleep(0.03)
-        await coordinator.shutdown(timeout_seconds=0.0)
+        try:
+            await asyncio.wait_for(timed_out.wait(), 2)
+            job = coordinator._active_jobs[101]
+            await coordinator.shutdown(timeout_seconds=0.0)
+            assert coordinator.health()["pending_count"] == 1
+            assert coordinator.health()["active_job_count"] == 1
+        finally:
+            release.set()
+        await asyncio.wait_for(asyncio.shield(job), 2)
         assert coordinator.health()["pending_count"] == 0
         assert any(item.get("status") == "timeout" for item in observed)
 
@@ -360,7 +375,7 @@ def test_coordinator_observes_timeout_provider_and_storage_errors_and_clears_que
         monkeypatch.setattr(
             repository,
             "store_observation",
-            lambda _observation: (_ for _ in ()).throw(sqlite3.OperationalError("private")),
+            lambda _observation, **_kwargs: (_ for _ in ()).throw(sqlite3.OperationalError("private")),
         )
         storage_result = storage_service.learn_batch((storage_service.candidate(
             group_id=101, turn_id="storage", user_id="a", speaker_label="甲",

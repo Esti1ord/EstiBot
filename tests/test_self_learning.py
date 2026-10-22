@@ -132,6 +132,8 @@ def test_disabled_sample_is_not_recollected_as_active(tmp_path):
         now=1001,
     )
 
+    original = json.loads((tmp_path / "123" / "self_learning.json").read_text())["samples"][0]
+
     collected = self_learning.collect_learning_sample(
         123,
         "不合适的旧梗",
@@ -142,7 +144,9 @@ def test_disabled_sample_is_not_recollected_as_active(tmp_path):
 
     data = json.loads((tmp_path / "123" / "self_learning.json").read_text(encoding="utf-8"))
     assert collected is False
-    assert data["samples"] == [{"disabled": True, "text": "不合适的旧梗", "ts": 1000.0}]
+    assert original["id"].startswith("sample:")
+    assert data["samples"] == [original]
+    assert original["disabled"] is True
 
 
 def test_different_text_can_still_collect_after_disabled_sample(tmp_path):

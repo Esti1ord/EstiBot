@@ -287,7 +287,7 @@ def output_tokens_for_vision_request(
 def clip_result(text: str, max_chars: int) -> str:
     clean = str(text or "").strip()
     if max_chars > 0 and len(clean) > max_chars:
-        return clean[:max_chars].rstrip() + "…"
+        return clean[:max_chars - 1].rstrip() + "…"
     return clean
 
 

@@ -100,6 +100,35 @@ def test_non_outcome_fields_and_items_remain_d10_equivalent() -> None:
     assert treatment.proposal.items == control.proposal.items
 
 
+def test_long_corrected_decision_preserves_basis_latest_change_and_resolution() -> None:
+    snapshot = _snapshot(
+        ("确定霁川导牌采用东廊。", EpisodeRelation.SEED),
+        *(
+            (f"霁川导牌改成西廊{index}。", EpisodeRelation.CORRECTION)
+            for index in range(1, 23)
+        ),
+        ("霁川导牌完成了。", EpisodeRelation.RESOLUTION),
+    )
+    result = render_outcome_anchored_projection(snapshot)
+
+    assert result.status == "ok"
+    assert result.response_bytes == 0
+    assert result.proposal is not None
+    assert result.proposal.summary == "；".join(turn.text for turn in snapshot.turns[-2:])
+    outcome = next(
+        item for item in result.proposal.items if item.kind is EpisodeItemKind.OUTCOME
+    )
+    assert len(outcome.source_turn_keys) == 8
+    assert outcome.source_turn_keys[0] == snapshot.turns[0].turn_key
+    assert outcome.source_turn_keys[-2:] == tuple(
+        turn.turn_key for turn in snapshot.turns[-2:]
+    )
+    assert snapshot.turns[0].text in outcome.text
+    assert snapshot.turns[-2].text in outcome.text
+    assert outcome.text.endswith(snapshot.turns[-1].text)
+    assert outcome.source_turn_keys != snapshot.source_turn_keys
+
+
 def test_secret_rejection_and_determinism_remain_exact() -> None:
     secret = _snapshot(
         ("api_key=sk-invented-d11-only-123456789", EpisodeRelation.SEED),

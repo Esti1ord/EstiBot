@@ -1,0 +1,14 @@
+{
+  "patch_sha256": "5e37fcfafde98daaa2c1206727c20e13e0ccefd0a5ab45ff3c1beb3fd155f858",
+  "files": [
+    "functional-review-validation-and-plan.md",
+    ".trellis/spec/backend/logging-guidelines.md",
+    ".trellis/spec/backend/directory-structure.md",
+    ".trellis/spec/backend/transcript-prompt-guidelines.md",
+    ".trellis/spec/backend/prompt-guidelines.md",
+    ".trellis/spec/backend/error-handling.md",
+    ".trellis/spec/backend/image-recovery-guidelines.md",
+    ".trellis/spec/backend/quality-guidelines.md"
+  ],
+  "deployed": false
+}

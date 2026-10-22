@@ -34,6 +34,7 @@ class RolloutRenderer(_ValueEnum):
     LEGACY = "legacy"
     ENVELOPE = "envelope"
     SOCIAL_V2 = "social_v2"
+    TRANSCRIPT_V1 = "transcript_v1"
 
 
 class RolloutReplyStrategy(_ValueEnum):

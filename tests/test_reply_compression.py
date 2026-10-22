@@ -152,7 +152,10 @@ def test_runtime_edits_once_then_sends_and_remembers_only_edited_answer(monkeypa
     monkeypatch.setattr(bridge, 'generate_direct_agent_reply', generate)
     monkeypatch.setattr(bridge.native_chat, 'complete', complete)
     monkeypatch.setattr(bridge, 'send_group_msg', send)
-    monkeypatch.setattr(bridge, 'replace_last_bot_pending_reply', lambda gid, text, *args: stored.append(text))
+    def remember_pending(gid, text, *args, pending_id):
+        assert gid == 975688631 and pending_id
+        stored.append(text)
+    monkeypatch.setattr(bridge, 'replace_last_bot_pending_reply', remember_pending)
     monkeypatch.setattr(bridge, 'log', logs.append)
     event = make_at_event(text='Esti 怎么操作', message_id=6789)
     result = asyncio.run(bridge.process_direct_reply_intent(975688631, {'event': event, 'user_text': '怎么操作', 'trigger': 'at'}))

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
+import hashlib
 import re
 import time
 from pathlib import Path
@@ -164,15 +165,28 @@ def _load_learning_data(path: Path, group_id: int) -> dict[str, Any]:
     manual_entries = data.get("manual_entries")
     if not isinstance(manual_entries, list):
         manual_entries = []
-    return {
+    result = {
         "version": _VERSION,
         "group_id": int(group_id),
         "samples": samples,
         "manual_entries": manual_entries,
     }
+    _assign_missing_entry_ids(result)
+    return result
+
+
+def _assign_missing_entry_ids(data: dict[str, Any]) -> None:
+    """Freeze the legacy admin ID before any trim, deletion or reordering."""
+    for collection, prefix in (("samples", "sample"), ("manual_entries", "manual")):
+        for index, item in enumerate(data.get(collection) or []):
+            if not isinstance(item, dict) or _safe_id(item.get("id")):
+                continue
+            raw = "\0".join((prefix, str(index), str(item.get("ts") or ""), str(item.get("text") or "")))
+            item["id"] = prefix + ":" + hashlib.sha256(raw.encode("utf-8", errors="ignore")).hexdigest()[:16]
 
 
 def _save_learning_data(path: Path, data: dict[str, Any]) -> None:
+    _assign_missing_entry_ids(data)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2), encoding="utf-8")

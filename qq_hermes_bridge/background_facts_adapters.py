@@ -12,6 +12,7 @@ from typing import Callable
 
 from . import dialogue_frame
 from .background_facts_contracts import (
+    MAX_QUERY_CHARS,
     BackgroundEvidence,
     BackgroundEvidenceBundle,
     BackgroundQuery,
@@ -51,6 +52,7 @@ def query_from_conversation_frame(
     ).strip()
     if not text:
         text = frame.current.text_without_mentions.strip()
+    text = text[:MAX_QUERY_CHARS]
 
     participant_values: list[str] = []
     if frame.current.user_id:

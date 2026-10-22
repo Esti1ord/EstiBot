@@ -376,7 +376,7 @@ def test_projection_service_stores_once_and_never_retries_same_revision(
     assert len(calls) == 1
 
 
-def test_provider_error_is_terminal_for_absent_revision(
+def test_provider_error_defers_retry_for_absent_revision(
     tmp_path: Path,
 ) -> None:
     episodic, repository, reader, _work, _path = prepared_episode(tmp_path)

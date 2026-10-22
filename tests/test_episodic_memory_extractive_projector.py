@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from qq_hermes_bridge.episodic_memory_contracts import (
     EpisodeDirection,
     EpisodeItemKind,
@@ -12,6 +14,10 @@ from qq_hermes_bridge.episodic_memory_extractive_projector import (
     DeterministicExtractiveEpisodeProjector,
     extractive_clauses,
     render_extractive_projection,
+)
+from qq_hermes_bridge.episodic_memory_host_projector import (
+    HostSkeletonEpisodeProjector,
+    build_host_projection_skeleton,
 )
 from qq_hermes_bridge.episodic_memory_source_reader import (
     ProjectionSourceSnapshot,
@@ -90,6 +96,59 @@ def test_clause_offsets_reconstruct_exact_source_substrings() -> None:
     for clause in clauses:
         source = snapshot.turns[0].text
         assert " ".join(source[clause.start:clause.end].split()) == clause.text
+
+
+@pytest.mark.parametrize("corrections", [7, 8, 9, 23])
+def test_long_chain_renders_latest_state_with_selected_sources(corrections: int) -> None:
+    snapshot = _snapshot(
+        ("确定云帆导牌采用南柜。", EpisodeRelation.SEED),
+        *(
+            (f"云帆导牌改成北柜{index}。", EpisodeRelation.CORRECTION)
+            for index in range(1, corrections + 1)
+        ),
+    )
+    result = DeterministicExtractiveEpisodeProjector().project(snapshot)
+
+    assert result.status == "ok"
+    assert result.response_bytes == 0
+    assert result.proposal is not None
+    assert result.proposal.summary == snapshot.turns[-1].text
+    assert "南柜" not in result.proposal.summary
+    latest = next(
+        item for item in result.proposal.items
+        if item.kind is EpisodeItemKind.CORRECTION
+        and item.source_turn_keys[-1] == snapshot.turns[-1].turn_key
+    )
+    assert snapshot.turns[0].text in latest.text
+    assert snapshot.turns[-1].text in latest.text
+    assert len(latest.source_turn_keys) == min(8, len(snapshot.turns))
+    assert all(len(item.source_turn_keys) <= 8 for item in result.proposal.items)
+    assert result == DeterministicExtractiveEpisodeProjector().project(snapshot)
+
+
+def test_secret_in_unselected_intermediate_correction_still_rejects() -> None:
+    snapshot = _snapshot(
+        ("确定云帆导牌采用南柜。", EpisodeRelation.SEED),
+        (
+            "云帆导牌改成北柜。api_key=sk-invented-only-123456789",
+            EpisodeRelation.CORRECTION,
+        ),
+        *(
+            (f"云帆导牌改成北柜{index}。", EpisodeRelation.CORRECTION)
+            for index in range(2, 24)
+        ),
+    )
+    assert "s02" not in build_host_projection_skeleton(snapshot).top_source_aliases
+    result = render_extractive_projection(snapshot)
+    assert result.status == "rejected_secret"
+    assert result.proposal is None
+
+    def forbidden_provider(_prompt: str, _group_id: int):
+        pytest.fail("secret source must be rejected before provider invocation")
+
+    host_result = HostSkeletonEpisodeProjector(forbidden_provider).project(snapshot)
+    assert host_result.status == "rejected_secret"
+    assert host_result.proposal is None
 
 
 def test_summary_preserves_all_clauses_in_authorized_source_order() -> None:

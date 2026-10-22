@@ -1,0 +1,31 @@
+{
+  "id": "fix-long-correction-chain-memory-projection",
+  "name": "fix-long-correction-chain-memory-projection",
+  "title": "Fix long correction-chain memory projection",
+  "description": "Stage 1A M10: bounded correction/outcome provenance and recent-item retention.",
+  "status": "completed",
+  "dev_type": "backend",
+  "scope": "memory",
+  "package": null,
+  "priority": "P2",
+  "creator": "roxy",
+  "assignee": "roxy",
+  "createdAt": "2026-10-22",
+  "completedAt": "2026-10-22",
+  "branch": null,
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [],
+  "parent": null,
+  "relatedFiles": [
+    "qq_hermes_bridge/episodic_memory_host_projector.py",
+    "tests/test_episodic_memory_host_projector.py",
+    "tests/test_episodic_memory_extractive_projector.py",
+    "tests/test_episodic_memory_outcome_projector.py"
+  ],
+  "notes": "Local checkpoint complete; 267 memory regressions passed. Not deployed or committed. Subsequent full-plan authorization covered Stage 1B onward; final integration audit is in ../10-22-functional-review-improvements/research/final-audit/.",
+  "meta": {}
+}

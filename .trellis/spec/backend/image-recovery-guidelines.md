@@ -26,8 +26,10 @@ read-only `get_image` action through the configured HTTP or reverse-WS adapter.
 ## 4. Validation & Error Matrix
 
 - Good URL: no protocol call.
-- Missing URL or HTTP 401/403/404/410 plus opaque file ID: one refresh attempt.
-- Size/type/scheme/redirect rejection or other status: preserve existing failure.
+- Missing URL, HTTP 401/403/404/410, or `redirect_not_followed` with HTTP
+  302/307 plus opaque file ID: one refresh attempt. Never read or follow Location.
+- Size/type/scheme rejection, other redirect status or other status: preserve
+  existing failure.
 - Bad protocol reply, protocol exception or unchanged URL: original failure.
 - Total timeout: fixed `timeout`, cancellation: propagate, no detached retry.
 
@@ -49,3 +51,13 @@ vision, scheduler, preprocessing and bridge OCR regressions as well.
 Wrong: `Path(response['data']['file']).read_bytes()` or repeated resolver retries.
 Correct: `replace(ref, url=validated_url)` followed by the existing constrained
 downloader, returning `replace(result, ref=original_ref)`.
+
+## Missing response Content-Type
+
+Only when Content-Type is absent, use PNG/JPEG/GIF/WebP signatures on the bounded
+download to select a candidate MIME type, then apply the existing allowlist.
+Never override an explicit header. Signature recognition is not successful
+decoding: existing preprocessing still enforces decoding and pixel limits.
+`test_media_missing_content_type.py` covers absent/explicit headers, allowlists,
+bounded bytes and unknown signatures. `vision.clip_result` counts its ellipsis
+inside the requested character limit (`test_vision_clip_budget.py`).

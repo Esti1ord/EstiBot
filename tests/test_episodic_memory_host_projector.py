@@ -121,6 +121,99 @@ def test_ambiguous_omitted_subject_outcome_does_not_create_a_slot() -> None:
     assert all(slot.kind is not EpisodeItemKind.OUTCOME for slot in skeleton.slots)
 
 
+@pytest.mark.parametrize("corrections", [7, 8, 9, 23])
+def test_long_correction_chain_has_bounded_current_provenance(corrections: int) -> None:
+    snapshot = _snapshot(
+        ("确定巡检牌采用初版。", EpisodeRelation.SEED),
+        *(
+            (f"巡检牌改成第{index}版。", EpisodeRelation.CORRECTION)
+            for index in range(1, corrections + 1)
+        ),
+    )
+
+    skeleton = build_host_projection_skeleton(snapshot)
+
+    assert skeleton == build_host_projection_skeleton(snapshot)
+    assert len(skeleton.slots) <= 12
+    assert len(skeleton.top_source_aliases) <= 24
+    assert all(1 <= len(slot.source_aliases) <= 8 for slot in skeleton.slots)
+    latest_alias = snapshot.turns[-1].alias
+    latest = [
+        slot for slot in skeleton.slots
+        if slot.kind is EpisodeItemKind.CORRECTION
+        and slot.source_aliases[-1] == latest_alias
+    ]
+    assert len(latest) == 1
+    expected_indices = [0, *range(max(1, len(snapshot.turns) - 7), len(snapshot.turns))]
+    assert latest[0].source_aliases == tuple(
+        snapshot.turns[index].alias for index in expected_indices
+    )
+    for slot in skeleton.slots:
+        assert set(slot.source_aliases) <= set(skeleton.top_source_aliases)
+        if slot.kind is EpisodeItemKind.DECISION:
+            assert slot.source_aliases[-1] == latest_alias
+
+    calls: list[int] = []
+
+    def generator(_prompt: str, group_id: int) -> ProjectionProviderResult:
+        calls.append(group_id)
+        return ProjectionProviderResult("ok", _output(skeleton))
+
+    result = HostSkeletonEpisodeProjector(generator).project(snapshot)
+    assert result.status == "ok"
+    assert calls == [101]
+    assert result.proposal is not None
+    alias_to_key = {turn.alias: turn.turn_key for turn in snapshot.turns}
+    assert tuple(item.source_turn_keys for item in result.proposal.items) == tuple(
+        tuple(alias_to_key[alias] for alias in slot.source_aliases)
+        for slot in skeleton.slots
+    )
+
+
+def test_item_overflow_keeps_newest_correction_and_final_outcome() -> None:
+    # A question keeps every slot below eight sources: this isolates
+    # the item-overflow bug from the cumulative-source overflow bug.
+    snapshot = _snapshot(
+        ("巡检牌版本如何安排？", EpisodeRelation.SEED),
+        *(
+            (f"巡检牌改成第{index}版。", EpisodeRelation.CORRECTION)
+            for index in range(1, 14)
+        ),
+        ("巡检牌完成了。", EpisodeRelation.RESOLUTION),
+    )
+
+    skeleton = build_host_projection_skeleton(snapshot)
+
+    assert len(skeleton.slots) == 12
+    assert any(
+        slot.kind is EpisodeItemKind.CORRECTION and slot.source_aliases[-1] == "s14"
+        for slot in skeleton.slots
+    )
+    assert any(
+        slot.kind is EpisodeItemKind.OUTCOME and slot.source_aliases[-1] == "s15"
+        for slot in skeleton.slots
+    )
+
+
+def test_full_top_source_budget_preserves_each_independent_correction_pair() -> None:
+    turns = []
+    for index in range(12):
+        turns.extend((
+            (f"标记token{index}放在哪里？", EpisodeRelation.SEED),
+            (f"标记token{index}改成北柜。", EpisodeRelation.CORRECTION),
+        ))
+    snapshot = _snapshot(*turns)
+
+    skeleton = build_host_projection_skeleton(snapshot)
+
+    assert skeleton.top_source_aliases == tuple(turn.alias for turn in snapshot.turns)
+    assert len(skeleton.slots) == 12
+    assert all(slot.kind is EpisodeItemKind.CORRECTION for slot in skeleton.slots)
+    assert tuple(slot.source_aliases for slot in skeleton.slots) == tuple(
+        (f"s{index:02d}", f"s{index + 1:02d}") for index in range(1, 24, 2)
+    )
+
+
 def test_parser_materializes_only_host_kind_ref_and_sources() -> None:
     snapshot = _snapshot(
         ("谁来整理虚构的值班卡？", EpisodeRelation.SEED),

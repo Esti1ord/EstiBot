@@ -1,0 +1,121 @@
+{
+  "H1": {
+    "available": false,
+    "primary_constructed": false,
+    "fetcher_constructed": false
+  },
+  "M3": {
+    "existing_two_call_and_safe_reply_test": "passed"
+  },
+  "H2": {
+    "rejected_pending": "pending",
+    "rejected_set": "rejected",
+    "rejected_candidate_count": 0,
+    "error_pending": "pending",
+    "error_set": "error",
+    "error_candidate_count": 0,
+    "manual_reset": "pending",
+    "pending_candidate_count": 0
+  },
+  "M10": {
+    "raised": true,
+    "error": "invalid source aliases"
+  },
+  "M1": {
+    "removed": false,
+    "marker_remains": true
+  },
+  "M2": {
+    "error": "redirect_not_followed",
+    "calls": [
+      "GET"
+    ]
+  },
+  "M4": {
+    "valid": false
+  },
+  "M5": {
+    "group_helper_uses_override": false,
+    "prompt_helper_uses_override": true
+  },
+  "M6": {
+    "uses_utc_date": true,
+    "message_label_date": "2026-10-22"
+  },
+  "M7": {
+    "max_concurrent_same_group": 2,
+    "completed_after_timeout": 2,
+    "counters": {
+      "queued": 2,
+      "busy": 0,
+      "filtered": 0,
+      "stored": 0,
+      "empty": 0,
+      "duplicate": 0,
+      "rejected_secret": 0,
+      "malformed": 0,
+      "provider_error": 0,
+      "storage_error": 0,
+      "timeout": 2,
+      "cancelled": 0,
+      "error": 0
+    }
+  },
+  "M8": {
+    "raised": true
+  },
+  "M13": {
+    "calls": 3,
+    "reason": "empty_answer",
+    "has_body": false
+  },
+  "L-memory-OR": {
+    "'OR'": false,
+    "'foo OR'": false,
+    "'foo OR '": true,
+    "' OR foo'": true,
+    "'-'": true,
+    "''": true
+  },
+  "L-archive-zone": {
+    "tz_aware": true
+  },
+  "L-CJK": {
+    "tokens": [
+      "安",
+      "安排",
+      "排",
+      "板",
+      "板安",
+      "构",
+      "构航",
+      "标",
+      "标板",
+      "航",
+      "航标",
+      "虚",
+      "虚构"
+    ]
+  },
+  "L-page-short": {
+    "legacy_excerpt": "",
+    "readable_excerpt": "invented short"
+  },
+  "L-vision-cap": {
+    "max": 3,
+    "actual": 4
+  },
+  "L-profile": {
+    "matched_unrelated_id": true,
+    "matched_unrelated_nickname": true
+  },
+  "L-history-ISO": {
+    "result": "delegated ISO: 2026-10-22T12:00:00+08:00"
+  },
+  "L-image-index": {
+    "restored_type": "image"
+  },
+  "L-before-boundary": {
+    "date_end_minus_exact_midnight_seconds": 86400.0
+  }
+}

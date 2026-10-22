@@ -32,7 +32,7 @@ PromptSource = Literal[
     "internal_diagnostic",
 ]
 PromptPriority = Literal["critical", "high", "medium", "low"]
-PromptRenderer = Literal["legacy", "envelope", "social_v2"]
+PromptRenderer = Literal["legacy", "envelope", "social_v2", "transcript_v1"]
 
 
 @dataclass(frozen=True)
@@ -1355,8 +1355,7 @@ def _request_for_role(request: PromptRequest) -> PromptRequest:
              if r not in DIRECT_RULES and r not in (conversation_voice.CUSTOM_RULES,
                                                    response_discipline.REALIZATION_RULE)],
              conversation_voice.CUSTOM_RULES]
-    sections = [replace(s, body=conversation_voice.CUSTOM_RULES + "\n" +
-                        "\n".join(DIRECT_SEARCH_EVIDENCE_RULES),
+    sections = [replace(s, body=conversation_voice.CUSTOM_RULES,
                         instruction="表达与篇幅由独立群角色决定；来源与工具状态按公共协议处理。")
                 if s.key == "response_strategy" else s for s in request.sections
                 if s.key not in {"style_examples", "self_learning"}]
@@ -1549,8 +1548,6 @@ def build_direct_prompt_request(
             body=(
                 f"本次风格：{resolved_style_hint}\n"
                 "先判断当前消息是在提问、吐槽、接梗还是回复上一条；只回答这一次需要接的话。\n"
-                + "\n".join(DIRECT_SEARCH_EVIDENCE_RULES)
-                + "\n"
                 + DIRECT_NATURAL_SEARCH_REPLY_RULE
                 + "\n"
                 "外部具体数值/排名/规模/金额/流水/收入/增长率等指标估算，先核实实体、用户指定场景/范围和同目标指标依据；证据不足不给数字，除非明确假设粗估。\n"

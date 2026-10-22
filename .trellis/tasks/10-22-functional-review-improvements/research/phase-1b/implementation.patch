@@ -1,0 +1,1586 @@
+--- a/qq_hermes_bridge/episodic_memory_repository.py
++++ b/qq_hermes_bridge/episodic_memory_repository.py
+@@ -2,12 +2,14 @@
+ from __future__ import annotations
+ 
+ import hashlib
++import json
+ import os
+ import sqlite3
+ import stat
+ import threading
+ import time
+ import unicodedata
++import uuid
+ from dataclasses import dataclass
+ from pathlib import Path
+ from typing import Callable
+@@ -46,6 +48,18 @@
+ MAX_TURN_ROWS = 500_000
+ MAX_ITEM_ROWS = 250_000
+ MAX_TOKEN_ROWS = 2_000_000
++PROJECTION_RECOVERY_VERSION = "episode-projection-recovery-v1"
++PROJECTION_RETRY_REASONS = frozenset({
++    "provider_error", "timeout", "source_error", "source_missing",
++    "source_unavailable", "store_error", "cancelled",
++})
++PROJECTION_FAILURE_REASONS = PROJECTION_RETRY_REASONS | frozenset({
++    "malformed", "invalid", "abstained", "rejected_secret", "source_unsafe",
++    "source_mismatch", "source_unsupported", "source_malformed",
++    "source_duplicate", "source_empty", "source_capacity", "source_invalid",
++    "stale_revision", "tombstoned", "invalid_sources", "capacity",
++    "legacy_unknown", "retry_exhausted", "running", "complete",
++})
+ AMBIGUITY_SCORE_MARGIN = 1
+ _OPEN_ITEM_KINDS = {
+     EpisodeItemKind.OPEN_QUESTION.value,
+@@ -104,6 +118,34 @@
+     episode_key: str = ""
+     revision_key: str = ""
+     item_count: int = 0
++
++
++@dataclass(frozen=True, slots=True, repr=False)
++class ProjectionAttempt:
++    status: str
++    token: str = ""
++    fingerprint: str = ""
++    attempts: int = 0
++    recovered: bool = False
++    allow_legacy_duplicate: bool = False
++
++
++@dataclass(frozen=True, slots=True, repr=False)
++class ProjectionCandidatePage:
++    work_items: tuple[EpisodeProjectionWorkItem, ...]
++    last_episode_key: str
++    more_available: bool
++
++
++def projection_source_fingerprint(turns: tuple[EpisodeProjectionTurnSource, ...]) -> str:
++    payload = json.dumps([
++        (
++            turn.turn_key, turn.content_digest, turn.candidate_version,
++            turn.speaker_key, str(turn.observed_at), str(turn.ordinal),
++            turn.direction.value, turn.relation.value, turn.reply_target_turn_key or "",
++        ) for turn in turns
++    ], ensure_ascii=True, separators=(",", ":"))
++    return hashlib.sha256(("projection-input-v1:" + payload).encode("utf-8")).hexdigest()
+ 
+ 
+ @dataclass(frozen=True, slots=True)
+@@ -1023,61 +1065,270 @@
+                 connection.close()
+ 
+ 
++    @staticmethod
++    def _projection_sources(
++        connection: sqlite3.Connection, episode_key: str,
++    ) -> tuple[EpisodeProjectionTurnSource, ...]:
++        rows = connection.execute(
++            "SELECT turn_key,speaker_key,observed_at,ordinal,direction,relation,"
++            "reply_target_turn_key,content_digest,candidate_version FROM episode_turns "
++            "WHERE episode_key=? AND status='active' ORDER BY ordinal LIMIT 513",
++            (episode_key,),
++        ).fetchall()
++        return tuple(
++            EpisodeProjectionTurnSource(
++                turn_key=str(row["turn_key"]), speaker_key=str(row["speaker_key"]),
++                observed_at=float(row["observed_at"]), ordinal=int(row["ordinal"]),
++                direction=EpisodeDirection(str(row["direction"])),
++                relation=EpisodeRelation(str(row["relation"])),
++                reply_target_turn_key=row["reply_target_turn_key"],
++                content_digest=str(row["content_digest"]),
++                candidate_version=str(row["candidate_version"]),
++            ) for row in rows
++        )
++
++    @staticmethod
++    def _projection_retry(
++        connection: sqlite3.Connection, episode_key: str,
++    ) -> tuple[sqlite3.Row | None, str, int, str]:
++        row = connection.execute(
++            "SELECT * FROM index_state WHERE source=? AND segmenter_version=?",
++            (f"projection:{episode_key}", PROJECTION_RECOVERY_VERSION),
++        ).fetchone()
++        if row is None:
++            return None, "legacy_unknown", 0, ""
++        try:
++            reason, count, token = str(row["rebuild_state"]).split(":")
++            attempts = int(count)
++            if reason not in PROJECTION_FAILURE_REASONS or not 0 <= attempts <= 16:
++                raise ValueError
++        except (ValueError, TypeError):
++            return row, "legacy_unknown", 0, ""
++        return row, reason, attempts, token
++
++    @staticmethod
++    def _write_projection_retry(
++        connection: sqlite3.Connection, episode_key: str, fingerprint: str,
++        version: str, reason: str, attempts: int, token: str, at: float,
++    ) -> None:
++        connection.execute(
++            "INSERT INTO index_state VALUES (?,?,?,?,?,?) "
++            "ON CONFLICT(source) DO UPDATE SET checkpoint=excluded.checkpoint, "
++            "segmenter_version=excluded.segmenter_version, "
++            "projector_version=excluded.projector_version, "
++            "rebuild_state=excluded.rebuild_state, updated_at=excluded.updated_at",
++            (f"projection:{episode_key}", fingerprint, PROJECTION_RECOVERY_VERSION,
++             version, f"{reason}:{attempts}:{token}", at),
++        )
++
++    def claim_projection_attempt(
++        self, work: EpisodeProjectionWorkItem, *, projector_version: str,
++        at: float, max_attempts: int, retry_delay_seconds: float,
++        pending_timeout_seconds: float, commit_allowed: Callable[[], bool],
++    ) -> ProjectionAttempt:
++        """Atomically lease one exact source revision, using compatible index state."""
++        if type(work) is not EpisodeProjectionWorkItem or work.group_id != self.group_id:
++            return ProjectionAttempt("invalid")
++        at = strict_timestamp(at, name="at")
++        fingerprint = projection_source_fingerprint(work.turns)
++        with self._write_lock:
++            connection = self._open_write()
++            try:
++                connection.execute("BEGIN IMMEDIATE")
++                episode = connection.execute(
++                    "SELECT lifecycle,projection_state,updated_at FROM episodes WHERE episode_key=?",
++                    (work.episode_key,),
++                ).fetchone()
++                if (not commit_allowed() or episode is None
++                    or episode["lifecycle"] not in _RETRIEVABLE_LIFECYCLES
++                    or self._has_tombstone(connection, "episode", work.episode_key)):
++                    return ProjectionAttempt("ineligible")
++                if fingerprint != projection_source_fingerprint(
++                    self._projection_sources(connection, work.episode_key)
++                ):
++                    return ProjectionAttempt("stale_revision")
++                row, reason, attempts, _token = self._projection_retry(connection, work.episode_key)
++                state = EpisodeProjectionState(str(episode["projection_state"]))
++                if reason in {"rejected_secret", "tombstoned"}:
++                    return ProjectionAttempt("protected")
++                if row is None and state in {EpisodeProjectionState.REJECTED, EpisodeProjectionState.ERROR}:
++                    self._write_projection_retry(
++                        connection, work.episode_key, fingerprint, projector_version,
++                        "legacy_unknown", 0, "", at,
++                    )
++                    connection.execute("COMMIT")
++                    return ProjectionAttempt("legacy_unknown")
++                if state is EpisodeProjectionState.PENDING:
++                    started = float(row["updated_at"] if row else episode["updated_at"])
++                    if at < started + pending_timeout_seconds:
++                        return ProjectionAttempt("deferred")
++                elif row is not None and reason == "running":
++                    if at < float(row["updated_at"]) + pending_timeout_seconds:
++                        return ProjectionAttempt("deferred")
++                changed = row is not None and (
++                    row["checkpoint"] != fingerprint or row["projector_version"] != projector_version
++                )
++                if changed or reason == "complete":
++                    attempts = 0
++                elif row is not None and reason != "running":
++                    if reason not in PROJECTION_RETRY_REASONS:
++                        return ProjectionAttempt("rejected")
++                    due = float(row["updated_at"]) + retry_delay_seconds * 2 ** max(0, attempts - 1)
++                    if at < due:
++                        return ProjectionAttempt("deferred")
++                if attempts >= max_attempts:
++                    if state is not EpisodeProjectionState.PENDING:
++                        return ProjectionAttempt("rejected")
++                    connection.execute(
++                        "UPDATE episodes SET projection_state='error' WHERE episode_key=?",
++                        (work.episode_key,),
++                    )
++                    self._write_projection_retry(
++                        connection, work.episode_key, fingerprint, projector_version,
++                        "retry_exhausted", attempts, "", at,
++                    )
++                    connection.execute("COMMIT")
++                    return ProjectionAttempt("exhausted")
++                token = uuid.uuid4().hex
++                attempts += 1
++                self._write_projection_retry(
++                    connection, work.episode_key, fingerprint, projector_version,
++                    "running", attempts, token, at,
++                )
++                if state is not EpisodeProjectionState.VALIDATED:
++                    connection.execute(
++                        "UPDATE episodes SET projection_state='pending',updated_at=? WHERE episode_key=?",
++                        (at, work.episode_key),
++                    )
++                if not commit_allowed():
++                    return ProjectionAttempt("ineligible")
++                connection.execute("COMMIT")
++                return ProjectionAttempt(
++                    "claimed", token, fingerprint, attempts,
++                    state in {EpisodeProjectionState.ERROR, EpisodeProjectionState.REJECTED,
++                              EpisodeProjectionState.PENDING}
++                    or (row is not None and reason != "complete"),
++                    state is EpisodeProjectionState.VALIDATED and not changed,
++                )
++            finally:
++                if connection.in_transaction:
++                    connection.execute("ROLLBACK")
++                connection.close()
++
++    def finish_projection_attempt(
++        self, episode_key: str, attempt: ProjectionAttempt, *, reason: str, at: float,
++    ) -> bool:
++        if reason not in PROJECTION_FAILURE_REASONS or reason == "running":
++            raise ValueError("invalid projection reason")
++        with self._write_lock:
++            connection = self._open_write()
++            try:
++                connection.execute("BEGIN IMMEDIATE")
++                row, _reason, _count, token = self._projection_retry(connection, episode_key)
++                if (row is None or _reason != "running" or not attempt.token
++                    or token != attempt.token):
++                    return False
++                episode = connection.execute(
++                    "SELECT lifecycle FROM episodes WHERE episode_key=?", (episode_key,),
++                ).fetchone()
++                if episode is None or episode["lifecycle"] not in _RETRIEVABLE_LIFECYCLES:
++                    return False
++                self._write_projection_retry(
++                    connection, episode_key, attempt.fingerprint, row["projector_version"],
++                    reason, 0 if reason == "complete" else attempt.attempts, token, at,
++                )
++                if reason != "complete":
++                    state = (
++                        "absent" if reason == "source_unsupported" else
++                        "error" if reason in PROJECTION_RETRY_REASONS else "rejected"
++                    )
++                    connection.execute(
++                        "UPDATE episodes SET projection_state=?,updated_at=? "
++                        "WHERE episode_key=? AND projection_state='pending'",
++                        (state, at, episode_key),
++                    )
++                connection.execute("COMMIT")
++                return True
++            finally:
++                if connection.in_transaction:
++                    connection.execute("ROLLBACK")
++                connection.close()
++
++    def projection_retry_after(
++        self, *, at: float, max_attempts: int, retry_delay_seconds: float,
++        pending_timeout_seconds: float,
++    ) -> float | None:
++        if not self._path.is_file():
++            return None
++        connection = self._open_read_only()
++        try:
++            # Compute the next deadline in SQLite; do not materialize all failures.
++            row = connection.execute(
++                "SELECT MIN(COALESCE(r.updated_at,e.updated_at) + CASE "
++                "WHEN e.projection_state='pending' OR r.rebuild_state LIKE 'running:%' "
++                "THEN ? ELSE ? * (1 << MAX(0,CAST(substr(r.rebuild_state,"
++                "instr(r.rebuild_state,':')+1) AS INTEGER)-1)) END) "
++                "FROM episodes e LEFT JOIN index_state r ON r.source='projection:'||e.episode_key "
++                "AND r.segmenter_version=? WHERE e.lifecycle IN ('dormant','closed') "
++                "AND (e.projection_state='pending' OR r.rebuild_state LIKE 'running:%' OR ("
++                + " OR ".join("r.rebuild_state LIKE ?" for _ in PROJECTION_RETRY_REASONS)
++                + ") AND CAST(substr(r.rebuild_state,instr(r.rebuild_state,':')+1) AS INTEGER)<?)",
++                (pending_timeout_seconds, retry_delay_seconds, PROJECTION_RECOVERY_VERSION,
++                 *(f"{reason}:%" for reason in PROJECTION_RETRY_REASONS), max_attempts),
++            ).fetchone()
++            return max(0.01, float(row[0]) - at) if row[0] is not None else None
++        finally:
++            connection.close()
++
+     def projection_candidates(
++        self, *, limit: int = 16,
++    ) -> tuple[EpisodeProjectionWorkItem, ...]:
++        return self._projection_candidate_page(limit=limit).work_items
++
++    def projection_recovery_candidates(
++        self, *, limit: int = 16, after_episode_key: str = "",
++    ) -> ProjectionCandidatePage:
++        return self._projection_candidate_page(
++            limit=limit, recovery=True, after_episode_key=after_episode_key,
++        )
++
++    def _projection_candidate_page(
+         self,
+         *,
+         limit: int = 16,
+-    ) -> tuple[EpisodeProjectionWorkItem, ...]:
++        recovery: bool = False,
++        after_episode_key: str = "",
++    ) -> ProjectionCandidatePage:
+         """Return bounded private work items for absent or changed projections."""
+ 
+         bounded = max(1, min(64, limit if type(limit) is int else 16))
+         if not self._path.is_file():
+-            return ()
++            return ProjectionCandidatePage((), after_episode_key, False)
+         connection = self._open_read_only()
+         try:
++            selection = (
++                "AND episode_key>? ORDER BY episode_key LIMIT ?" if recovery else
++                "AND projection_state IN ('absent','validated') ORDER BY last_turn_at,episode_key LIMIT ?"
++            )
+             episode_rows = connection.execute(
+                 "SELECT episode_key,lifecycle,projection_state,"
+                 "active_revision_key,opened_at,last_turn_at FROM episodes "
+-                "WHERE lifecycle IN (?,?) AND projection_state IN (?,?) "
+-                "ORDER BY last_turn_at,episode_key LIMIT ?",
++                "WHERE lifecycle IN (?,?) " + selection,
+                 (
+                     EpisodeLifecycle.DORMANT.value,
+                     EpisodeLifecycle.CLOSED.value,
+-                    EpisodeProjectionState.ABSENT.value,
+-                    EpisodeProjectionState.VALIDATED.value,
+-                    bounded,
++                    *((after_episode_key,) if recovery else ()),
++                    bounded + int(recovery),
+                 ),
+             ).fetchall()
++            more = recovery and len(episode_rows) > bounded
++            episode_rows = episode_rows[:bounded]
++            last_key = str(episode_rows[-1]["episode_key"]) if episode_rows else after_episode_key
+             result: list[EpisodeProjectionWorkItem] = []
+             for episode in episode_rows:
+-                turn_rows = connection.execute(
+-                    "SELECT turn_key,speaker_key,observed_at,ordinal,direction,"
+-                    "relation,reply_target_turn_key,content_digest,"
+-                    "candidate_version FROM episode_turns "
+-                    "WHERE episode_key=? AND status=? "
+-                    "ORDER BY ordinal",
+-                    (str(episode["episode_key"]), "active"),
+-                ).fetchall()
+-                if not 1 <= len(turn_rows) <= 512:
++                turns = self._projection_sources(connection, str(episode["episode_key"]))
++                if not 1 <= len(turns) <= 512:
+                     continue
+-                turns = tuple(
+-                    EpisodeProjectionTurnSource(
+-                        turn_key=str(row["turn_key"]),
+-                        speaker_key=str(row["speaker_key"]),
+-                        observed_at=float(row["observed_at"]),
+-                        ordinal=int(row["ordinal"]),
+-                        direction=EpisodeDirection(str(row["direction"])),
+-                        relation=EpisodeRelation(str(row["relation"])),
+-                        reply_target_turn_key=(
+-                            None
+-                            if row["reply_target_turn_key"] is None
+-                            else str(row["reply_target_turn_key"])
+-                        ),
+-                        content_digest=str(row["content_digest"]),
+-                        candidate_version=str(row["candidate_version"]),
+-                    )
+-                    for row in turn_rows
+-                )
+                 result.append(
+                     EpisodeProjectionWorkItem(
+                         group_id=self._group_id,
+@@ -1096,7 +1347,7 @@
+                         turns=turns,
+                     )
+                 )
+-            return tuple(result)
++            return ProjectionCandidatePage(tuple(result), last_key, more)
+         finally:
+             connection.close()
+ 
+@@ -1164,6 +1415,13 @@
+                     "updated_at=? WHERE episode_key=?",
+                     (state.value, version, current, episode_key),
+                 )
++                if state is EpisodeProjectionState.PENDING:
++                    # This public transition is an explicit reset. Automatic
++                    # claims retain their persisted budget and use the lease owner.
++                    connection.execute(
++                        "DELETE FROM index_state WHERE source=?",
++                        (f"projection:{episode_key}",),
++                    )
+                 connection.execute("COMMIT")
+                 return state.value
+             except Exception:
+@@ -1265,9 +1523,14 @@
+         revision_key: str,
+         expected_active_turn_keys: tuple[str, ...] | None = None,
+         created_at: float | None = None,
++        projection_attempt: ProjectionAttempt | None = None,
++        commit_allowed: Callable[[], bool] | None = None,
+     ) -> ProjectionStoreResult:
+         if type(proposal) is not EpisodeProjectionProposal:
+             return ProjectionStoreResult("invalid")
++        if projection_attempt is not None and type(projection_attempt) is not ProjectionAttempt:
++            return ProjectionStoreResult("invalid")
++        may_commit = commit_allowed or (lambda: True)
+         revision = strict_text(
+             revision_key,
+             name="revision_key",
+@@ -1303,6 +1566,17 @@
+             connection = self._open_write()
+             try:
+                 connection.execute("BEGIN IMMEDIATE")
++                if not may_commit():
++                    connection.execute("ROLLBACK")
++                    return ProjectionStoreResult("cancelled")
++                if projection_attempt is not None:
++                    row, reason, _count, token = self._projection_retry(connection, proposal.episode_key)
++                    if (row is None or reason != "running" or token != projection_attempt.token
++                        or projection_attempt.fingerprint != projection_source_fingerprint(
++                            self._projection_sources(connection, proposal.episode_key)
++                        )):
++                        connection.execute("ROLLBACK")
++                        return ProjectionStoreResult("stale_revision")
+                 episode = connection.execute(
+                     "SELECT lifecycle, active_revision_key FROM episodes "
+                     "WHERE episode_key=?",
+@@ -1452,6 +1726,14 @@
+                         proposal.episode_key,
+                     ),
+                 )
++                if projection_attempt is not None:
++                    self._write_projection_retry(
++                        connection, proposal.episode_key, projection_attempt.fingerprint,
++                        row["projector_version"], "complete", 0, projection_attempt.token, current,
++                    )
++                if not may_commit():
++                    connection.execute("ROLLBACK")
++                    return ProjectionStoreResult("cancelled")
+                 connection.execute("COMMIT")
+                 return ProjectionStoreResult(
+                     "stored",
+--- a/qq_hermes_bridge/episodic_memory_projection_service.py
++++ b/qq_hermes_bridge/episodic_memory_projection_service.py
+@@ -3,18 +3,19 @@
+ 
+ import asyncio
+ import hashlib
++import math
+ import time
+ from collections import Counter, deque
+ from dataclasses import dataclass
+ from threading import Event
+-from typing import Callable
+-
+-from .episodic_memory_contracts import EpisodeProjectionState
++from typing import Callable, Iterable
++
+ from .episodic_memory_host_projector import HostSkeletonEpisodeProjector
+ from .episodic_memory_outcome_projector import (
+     OutcomeAnchoredExtractiveEpisodeProjector,
+ )
+ from .episodic_memory_projector import SemanticEpisodeProjector
++from .episodic_memory_repository import PROJECTION_RETRY_REASONS
+ from .episodic_memory_service import EpisodicMemoryService
+ from .episodic_memory_source_reader import (
+     EpisodicMemorySourceReader,
+@@ -23,6 +24,8 @@
+ 
+ 
+ REVISION_VERSION = "episode-projection-revision-v1"
++RECOVERY_REPAIR_VERSION = "bounded-sources-v1"
++RECOVERY_SCAN_SOURCE = "projection-scan-v1"
+ 
+ 
+ @dataclass(frozen=True, slots=True)
+@@ -31,6 +34,9 @@
+     max_pending_per_group: int = 4
+     max_candidates_per_scan: int = 16
+     max_projections_per_scan: int = 4
++    max_attempts: int = 3
++    retry_delay_seconds: float = 60.0
++    pending_timeout_seconds: float = 300.0
+ 
+     def __post_init__(self) -> None:
+         for value, minimum, maximum in (
+@@ -38,9 +44,13 @@
+             (self.max_pending_per_group, 1, 32),
+             (self.max_candidates_per_scan, 1, 64),
+             (self.max_projections_per_scan, 1, 16),
++            (self.max_attempts, 1, 8),
+         ):
+             if type(value) is not int or not minimum <= value <= maximum:
+                 raise ValueError("invalid projection policy")
++        for value in (self.retry_delay_seconds, self.pending_timeout_seconds):
++            if type(value) not in {int, float} or not math.isfinite(value) or not 0 < value <= 3600:
++                raise ValueError("invalid projection recovery policy")
+ 
+ 
+ @dataclass(frozen=True, slots=True)
+@@ -54,12 +64,17 @@
+     error_count: int = 0
+     source_count: int = 0
+     item_count: int = 0
++    recovered_count: int = 0
++    retry_exhausted_count: int = 0
++    legacy_unknown_count: int = 0
++    retry_after_seconds: float | None = None
+ 
+ 
+ def projection_revision_key(
+     snapshot: ProjectionSourceSnapshot,
+     *,
+     projector_version: str,
++    input_fingerprint: str = "",
+ ) -> str:
+     if type(snapshot) is not ProjectionSourceSnapshot:
+         return ""
+@@ -69,6 +84,7 @@
+         projector_version,
+         snapshot.episode_key,
+         *snapshot.active_turn_keys,
++        *((input_fingerprint,) if input_fingerprint else ()),
+     )
+     return hashlib.sha256("\x1f".join(parts).encode("utf-8")).hexdigest()
+ 
+@@ -85,6 +101,7 @@
+         ),
+         *,
+         policy: EpisodicProjectionPolicy | None = None,
++        now_fn: Callable[[], float] = time.time,
+     ) -> None:
+         if (
+             type(episodic_service) is not EpisodicMemoryService
+@@ -100,23 +117,7 @@
+         self._source_reader = source_reader
+         self._projector = projector
+         self.policy = policy or EpisodicProjectionPolicy()
+-
+-    @staticmethod
+-    def _mark_failure(repository, work, state: EpisodeProjectionState) -> None:
+-        if work.projection_state is not EpisodeProjectionState.ABSENT:
+-            return
+-        try:
+-            pending = repository.set_projection_state(
+-                work.episode_key,
+-                EpisodeProjectionState.PENDING,
+-            )
+-            if pending in {"pending", "unchanged"}:
+-                repository.set_projection_state(
+-                    work.episode_key,
+-                    state,
+-                )
+-        except Exception:
+-            return
++        self._now = now_fn
+ 
+     def project_group(
+         self,
+@@ -127,146 +128,151 @@
+         if type(group_id) is not int or group_id <= 0:
+             return ProjectionBatchResult("filtered")
+         may_commit = commit_allowed or (lambda: True)
++        if not may_commit():
++            return ProjectionBatchResult("cancelled")
+         repository = self._episodic.repository_for_group(group_id)
++        policy = self.policy
++        version = f"{self._projector.version}:{RECOVERY_REPAIR_VERSION}"
+         try:
+-            work_items = repository.projection_candidates(
+-                limit=self.policy.max_candidates_per_scan,
++            cursor = repository.get_index_state(RECOVERY_SCAN_SOURCE)
++            after = cursor.checkpoint if cursor and cursor.rebuild_state == "scanning" else ""
++            page = repository.projection_recovery_candidates(
++                limit=policy.max_candidates_per_scan, after_episode_key=after,
+             )
++            work_items = page.work_items
+         except Exception:
+             return ProjectionBatchResult("error", error_count=1)
+-        if not work_items:
+-            return ProjectionBatchResult("empty")
+ 
+         counts: Counter[str] = Counter()
+-        source_count = 0
+-        item_count = 0
+-        attempted = 0
++        source_count = item_count = attempted = processed = 0
++        last_key = after or "start"
+         for work in work_items:
+-            if attempted >= self.policy.max_projections_per_scan:
++            if attempted >= policy.max_projections_per_scan or not may_commit():
+                 break
+-            source = self._source_reader.read(work)
+-            if source.status != "ok" or source.snapshot is None:
+-                counts["rejected"] += 1
+-                if source.status != "unsupported":
+-                    self._mark_failure(
+-                        repository,
+-                        work,
+-                        EpisodeProjectionState.REJECTED,
+-                    )
+-                continue
+-            revision_key = projection_revision_key(
+-                source.snapshot,
+-                projector_version=self._projector.version,
+-            )
+-            if not revision_key:
+-                counts["rejected"] += 1
+-                continue
+-            if work.active_revision_key == revision_key:
+-                counts["duplicate"] += 1
+-                continue
+-            if work.projection_state is EpisodeProjectionState.ABSENT:
+-                try:
+-                    pending = repository.set_projection_state(
+-                        work.episode_key,
+-                        EpisodeProjectionState.PENDING,
+-                        projector_version=self._projector.version,
+-                    )
+-                except Exception:
+-                    counts["error"] += 1
+-                    continue
+-                if pending not in {"pending", "unchanged"}:
+-                    counts["error"] += 1
+-                    continue
+-            attempted += 1
+-            projection = self._projector.project(source.snapshot)
+-            source_count += projection.source_count
+-            item_count += projection.item_count
+-            if projection.status != "ok" or projection.proposal is None:
+-                state = (
+-                    EpisodeProjectionState.REJECTED
+-                    if projection.status in {
+-                        "malformed",
+-                        "rejected_secret",
+-                        "invalid",
+-                        "abstained",
+-                    }
+-                    else EpisodeProjectionState.ERROR
+-                )
+-                self._mark_failure(repository, work, state)
+-                if state is EpisodeProjectionState.REJECTED:
+-                    counts["rejected"] += 1
+-                else:
+-                    counts["error"] += 1
+-                continue
+-            if not may_commit():
+-                self._mark_failure(
+-                    repository,
+-                    work,
+-                    EpisodeProjectionState.ERROR,
+-                )
+-                counts["error"] += 1
+-                continue
++            processed += 1
++            last_key = work.episode_key
+             try:
+-                stored = repository.store_projection(
+-                    projection.proposal,
+-                    revision_key=revision_key,
+-                    expected_active_turn_keys=source.snapshot.active_turn_keys,
++                attempt = repository.claim_projection_attempt(
++                    work, projector_version=version, at=self._now(),
++                    max_attempts=policy.max_attempts,
++                    retry_delay_seconds=policy.retry_delay_seconds,
++                    pending_timeout_seconds=policy.pending_timeout_seconds,
++                    commit_allowed=may_commit,
+                 )
+             except Exception:
+                 counts["error"] += 1
+-                self._mark_failure(
+-                    repository,
+-                    work,
+-                    EpisodeProjectionState.ERROR,
++                continue
++            if attempt.status != "claimed":
++                if attempt.status == "legacy_unknown":
++                    counts["legacy_unknown"] += 1
++                elif attempt.status == "exhausted":
++                    counts["retry_exhausted"] += 1
++                continue
++
++            def finish(reason: str) -> None:
++                repository.finish_projection_attempt(
++                    work.episode_key, attempt, reason=reason, at=self._now(),
+                 )
+-                continue
+-            if stored.status == "stored":
+-                counts["stored"] += 1
+-            elif stored.status == "duplicate":
+-                counts["duplicate"] += 1
+-            elif stored.status in {
+-                "invalid",
+-                "invalid_sources",
+-                "not_found",
+-                "episode_not_projectable",
+-                "tombstoned",
+-                "stale_revision",
+-            }:
+-                self._mark_failure(
+-                    repository,
+-                    work,
+-                    EpisodeProjectionState.REJECTED,
++                if reason in PROJECTION_RETRY_REASONS and attempt.attempts >= policy.max_attempts:
++                    counts["retry_exhausted"] += 1
++
++            try:
++                source = self._source_reader.read(work)
++                if source.status != "ok" or source.snapshot is None:
++                    reason = f"source_{source.status}"
++                    finish(reason)
++                    counts["error" if reason in PROJECTION_RETRY_REASONS else "rejected"] += 1
++                    continue
++                revision_key = projection_revision_key(
++                    source.snapshot, projector_version=version,
++                    input_fingerprint=attempt.fingerprint,
+                 )
+-                counts["rejected"] += 1
+-            else:
+-                self._mark_failure(
+-                    repository,
+-                    work,
+-                    EpisodeProjectionState.ERROR,
++                legacy_key = projection_revision_key(
++                    source.snapshot, projector_version=self._projector.version,
+                 )
++                if work.active_revision_key == revision_key or (
++                    attempt.allow_legacy_duplicate and work.active_revision_key == legacy_key
++                ):
++                    finish("complete")
++                    counts["duplicate"] += 1
++                    continue
++                if not may_commit():
++                    finish("cancelled")
++                    counts["error"] += 1
++                    break
++                attempted += 1
++                projection = self._projector.project(source.snapshot)
++                source_count += projection.source_count
++                item_count += projection.item_count
++                if projection.status != "ok" or projection.proposal is None:
++                    reason = projection.status if projection.status in {
++                        "malformed", "rejected_secret", "invalid", "abstained", "timeout",
++                    } else "provider_error"
++                    finish(reason)
++                    counts["error" if reason in PROJECTION_RETRY_REASONS else "rejected"] += 1
++                    continue
++                if not may_commit():
++                    finish("cancelled")
++                    counts["error"] += 1
++                    continue
++                try:
++                    stored = repository.store_projection(
++                        projection.proposal, revision_key=revision_key,
++                        expected_active_turn_keys=source.snapshot.active_turn_keys,
++                        projection_attempt=attempt, commit_allowed=may_commit,
++                        created_at=self._now(),
++                    )
++                except Exception:
++                    finish("store_error")
++                    counts["error"] += 1
++                    continue
++                if stored.status in {"stored", "duplicate"}:
++                    finish("complete")
++                    counts[stored.status] += 1
++                    if stored.status == "stored" and attempt.recovered:
++                        counts["recovered"] += 1
++                else:
++                    reason = stored.status if stored.status in {
++                        "invalid", "invalid_sources", "tombstoned", "stale_revision", "capacity", "cancelled",
++                    } else "store_error"
++                    finish(reason)
++                    counts["error" if reason in PROJECTION_RETRY_REASONS else "rejected"] += 1
++            except Exception:
++                try:
++                    finish("source_error")
++                except Exception:
++                    pass  # The persisted lease remains recoverable after its deadline.
+                 counts["error"] += 1
+ 
++        more = processed < len(work_items) or page.more_available
++        if processed == len(work_items):
++            last_key = page.last_episode_key or "start"
++        retry_after = None
++        try:
++            repository.set_index_state(
++                RECOVERY_SCAN_SOURCE, last_key, "projection-recovery-v1", version,
++                "scanning" if more else "complete", at=self._now(), commit_allowed=may_commit,
++            )
++            retry_after = repository.projection_retry_after(
++                at=self._now(), max_attempts=policy.max_attempts,
++                retry_delay_seconds=policy.retry_delay_seconds,
++                pending_timeout_seconds=policy.pending_timeout_seconds,
++            )
++            if more and may_commit():
++                retry_after = 0.0
++        except Exception:
++            counts["error"] += 1
+         status = (
+-            "error"
+-            if counts["error"]
+-            else "stored"
+-            if counts["stored"]
+-            else "duplicate"
+-            if counts["duplicate"]
+-            else "rejected"
+-            if counts["rejected"]
+-            else "empty"
++            "error" if counts["error"] else "stored" if counts["stored"]
++            else "duplicate" if counts["duplicate"] else "rejected" if counts["rejected"] else "empty"
+         )
+         return ProjectionBatchResult(
+-            status=status,
+-            candidate_count=len(work_items),
+-            attempted_count=attempted,
+-            stored_count=counts["stored"],
+-            duplicate_count=counts["duplicate"],
+-            rejected_count=counts["rejected"],
+-            error_count=counts["error"],
+-            source_count=source_count,
+-            item_count=item_count,
++            status=status, candidate_count=len(work_items), attempted_count=attempted,
++            stored_count=counts["stored"], duplicate_count=counts["duplicate"],
++            rejected_count=counts["rejected"], error_count=counts["error"],
++            source_count=source_count, item_count=item_count,
++            recovered_count=counts["recovered"], retry_exhausted_count=counts["retry_exhausted"],
++            legacy_unknown_count=counts["legacy_unknown"], retry_after_seconds=retry_after,
+         )
+ 
+ 
+@@ -281,6 +287,9 @@
+         "empty",
+         "cancelled",
+         "error",
++        "recovered",
++        "retry_exhausted",
++        "legacy_unknown",
+     )
+ 
+     def __init__(
+@@ -308,6 +317,8 @@
+         self._workers: dict[int, asyncio.Task[None]] = {}
+         self._active_groups: set[int] = set()
+         self._pending = 0
++        self._retry_handles: dict[int, asyncio.TimerHandle] = {}
++        self._stopping = False
+         self._counters = {key: 0 for key in self._COUNTER_KEYS}
+ 
+     def _count(self, status: str, amount: int = 1) -> None:
+@@ -344,6 +355,9 @@
+                     "error_count": result.error_count,
+                     "source_count": result.source_count,
+                     "item_count": result.item_count,
++                    "recovered_count": result.recovered_count,
++                    "retry_exhausted_count": result.retry_exhausted_count,
++                    "legacy_unknown_count": result.legacy_unknown_count,
+                 }
+             )
+         try:
+@@ -352,7 +366,7 @@
+             return
+ 
+     def schedule(self, group_id: int) -> str:
+-        if not self.enabled:
++        if not self.enabled or self._stopping:
+             return "disabled"
+         if type(group_id) is not int or group_id <= 0:
+             self._count("filtered")
+@@ -360,8 +374,9 @@
+         queue = self._queues.setdefault(group_id, deque())
+         policy = self.service.policy
+         group_pending = len(queue) + int(group_id in self._active_groups)
++        reserved = self._pending + len(self._retry_handles) - int(group_id in self._retry_handles)
+         if (
+-            self._pending >= policy.max_pending_global
++            reserved >= policy.max_pending_global
+             or group_pending >= policy.max_pending_per_group
+         ):
+             self._count("busy")
+@@ -371,6 +386,9 @@
+         except RuntimeError:
+             self._count("busy")
+             return "busy"
++        handle = self._retry_handles.pop(group_id, None)
++        if handle is not None:
++            handle.cancel()
+         queue.append(None)
+         self._pending += 1
+         worker = self._workers.get(group_id)
+@@ -383,6 +401,33 @@
+         self._count("queued")
+         return "queued"
+ 
++    def _arm_retry(self, group_id: int, delay: float) -> None:
++        if not self.enabled or self._stopping:
++            return
++        loop = asyncio.get_running_loop()
++        previous = self._retry_handles.get(group_id)
++        if previous is not None:
++            if previous.when() <= loop.time() + delay:
++                return
++            previous.cancel()
++        elif len(self._retry_handles) >= self.service.policy.max_pending_global:
++            return
++
++        def retry() -> None:
++            self._retry_handles.pop(group_id, None)
++            if self.schedule(group_id) == "busy":
++                self._arm_retry(group_id, 1.0)
++
++        self._retry_handles[group_id] = loop.call_later(max(0.0, delay), retry)
++
++    async def recover_groups(self, group_ids: Iterable[int]) -> None:
++        """Feed restart recovery through the existing bounded scheduling owner."""
++        for group_id in group_ids:
++            while self.enabled and not self._stopping:
++                if self.schedule(group_id) != "busy":
++                    break
++                await asyncio.sleep(0.1)
++
+     def _worker_done(self, group_id: int, task: asyncio.Task[None]) -> None:
+         if self._workers.get(group_id) is task:
+             self._workers.pop(group_id, None)
+@@ -396,6 +441,9 @@
+ 
+     async def _run_group(self, group_id: int) -> None:
+         while self._queues.get(group_id):
++            handle = self._retry_handles.pop(group_id, None)
++            if handle is not None:
++                handle.cancel()
+             queue = self._queues[group_id]
+             queue.popleft()
+             if not queue:
+@@ -408,15 +456,20 @@
+                 result = await asyncio.to_thread(
+                     self.service.project_group,
+                     group_id,
+-                    commit_allowed=commit_event.is_set,
++                    commit_allowed=lambda: commit_event.is_set() and self.enabled,
+                 )
+                 self._count("stored", result.stored_count)
+                 self._count("duplicate", result.duplicate_count)
+                 self._count("rejected", result.rejected_count)
+                 self._count("error", result.error_count)
++                self._count("recovered", result.recovered_count)
++                self._count("retry_exhausted", result.retry_exhausted_count)
++                self._count("legacy_unknown", result.legacy_unknown_count)
+                 if result.status == "empty":
+                     self._count("empty")
+                 self._observe(result.status, started=started, result=result)
++                if result.retry_after_seconds is not None:
++                    self._arm_retry(group_id, result.retry_after_seconds)
+             except asyncio.CancelledError:
+                 commit_event.clear()
+                 self._observe("cancelled", started=started)
+@@ -430,6 +483,10 @@
+                 self._pending = max(0, self._pending - 1)
+ 
+     async def shutdown(self, *, timeout_seconds: float = 5.0) -> None:
++        self._stopping = True
++        for handle in self._retry_handles.values():
++            handle.cancel()
++        self._retry_handles.clear()
+         tasks = tuple(task for task in self._workers.values() if not task.done())
+         if tasks:
+             _done, pending = await asyncio.wait(
+@@ -455,6 +512,7 @@
+             "all_groups": self.all_groups,
+             "allowlist_count": 0,
+             "pending_count": self._pending,
++            "retry_group_count": len(self._retry_handles),
+             "active_group_count": sum(
+                 not task.done()
+                 for task in self._workers.values()
+--- a/qq_hermes_bridge/runtime.py
++++ b/qq_hermes_bridge/runtime.py
+@@ -12051,6 +12051,7 @@
+ @asynccontextmanager
+ async def app_lifespan(app: FastAPI):
+     availability_task = None
++    projection_recovery_task = None
+     if AVAILABILITY_STORE.path is not None:
+         def observe_connection(status):
+             AVAILABILITY_STORE.observe({"enabled": ONEBOT_REVERSE_WS_ENABLED, **status})
+@@ -12071,9 +12072,18 @@
+         if EPISODIC_MEMORY_SETTINGS.reconciliation_enabled:
+             for group_id in sorted(ALLOWED_GROUP_IDS if EPISODIC_MEMORY_SETTINGS.all_groups else EPISODIC_MEMORY_SETTINGS.allowed_group_ids):
+                 schedule_episodic_memory_reconciliation(group_id)
++        if EPISODIC_MEMORY_SETTINGS.projection_enabled:
++            projection_recovery_task = asyncio.create_task(
++                episodic_memory_projection_coordinator_runtime().recover_groups(
++                    sorted(ALLOWED_GROUP_IDS)
++                )
++            )
+         start_memory_organization()
+         yield
+     finally:
++        if projection_recovery_task is not None:
++            projection_recovery_task.cancel()
++            await asyncio.gather(projection_recovery_task, return_exceptions=True)
+         ONEBOT_REVERSE_WS.on_status = None
+         if availability_task is not None:
+             availability_task.cancel()
+--- a/qq_hermes_bridge/runtime_stats.py
++++ b/qq_hermes_bridge/runtime_stats.py
+@@ -166,6 +166,7 @@
+     "status", "candidate_count", "attempted_count", "stored_count",
+     "duplicate_count", "rejected_count", "error_count", "source_count",
+     "item_count", "duration_ms", "duration_bucket",
++    "recovered_count", "retry_exhausted_count", "legacy_unknown_count",
+ })
+ EPISODIC_MEMORY_PROJECTION_ENUMS = {
+     "status": frozenset({
+@@ -962,6 +963,7 @@
+                 "eligible_count", "candidate_count", "selected_count", "rendered_chars",
+                 "duplicate_count", "abstained_count", "error_count",
+                 "attempted_count", "source_count", "item_count",
++                "recovered_count", "retry_exhausted_count", "legacy_unknown_count",
+                 "scanned_count", "upgraded_count", "filtered_count",
+                 "projection_reset_count",
+             }:
+--- a/tests/test_episodic_memory_projection.py
++++ b/tests/test_episodic_memory_projection.py
+@@ -376,7 +376,7 @@
+     assert len(calls) == 1
+ 
+ 
+-def test_provider_error_is_terminal_for_absent_revision(
++def test_provider_error_defers_retry_for_absent_revision(
+     tmp_path: Path,
+ ) -> None:
+     episodic, repository, reader, _work, _path = prepared_episode(tmp_path)
+--- a/tests/test_episodic_memory_runtime.py
++++ b/tests/test_episodic_memory_runtime.py
+@@ -378,6 +378,46 @@
+     ]
+ 
+ 
++def test_lifespan_starts_projection_recovery_without_reconciliation(monkeypatch) -> None:
++    calls = []
++
++    class Coordinator:
++        async def recover_groups(self, groups):
++            calls.append(tuple(groups))
++
++        async def shutdown(self, *, timeout_seconds):
++            calls.append("shutdown")
++
++    coordinator = Coordinator()
++
++    async def noop(*_args, **_kwargs):
++        pass
++
++    monkeypatch.setattr(bridge, "EPISODIC_MEMORY_SETTINGS", settings(projection=True))
++    monkeypatch.setattr(bridge, "ALLOWED_GROUP_IDS", {101, 202})
++    monkeypatch.setattr(bridge, "episodic_memory_projection_coordinator_runtime", lambda: coordinator)
++    monkeypatch.setattr(bridge, "_EPISODIC_MEMORY_PROJECTION_COORDINATOR", coordinator)
++    monkeypatch.setattr(bridge, "_EPISODIC_MEMORY_COORDINATOR", None)
++    monkeypatch.setattr(bridge, "_EPISODIC_MEMORY_RECONCILIATION_COORDINATOR", None)
++    monkeypatch.setattr(bridge, "_BACKGROUND_FACT_COORDINATOR", None)
++    monkeypatch.setattr(bridge, "_MEMORY_ORGANIZATION_COORDINATOR", None)
++    monkeypatch.setattr(bridge, "start_memory_organization", lambda: None)
++    for name in (
++        "warm_style_learning_cards", "warm_local_ocr_runtime", "wait_ocr_semantic_tasks",
++        "wait_feedback_learning_tasks", "wait_style_learning_tasks",
++    ):
++        monkeypatch.setattr(bridge, name, noop)
++    monkeypatch.setattr(bridge, "_admin_operation_tasks", set())
++
++    async def scenario():
++        async with bridge.app_lifespan(bridge.app):
++            await asyncio.sleep(0)
++            assert calls == [(101, 202)]
++
++    asyncio.run(scenario())
++    assert calls == [(101, 202), "shutdown"]
++
++
+ def test_reconciliation_schedule_is_lazy_and_requires_archive_jsonl(monkeypatch) -> None:
+     monkeypatch.setattr(
+         bridge,
+--- /dev/null
++++ b/tests/test_episodic_projection_recovery.py
+@@ -0,0 +1,497 @@
++from __future__ import annotations
++
++import asyncio
++import sqlite3
++import threading
++import time
++from concurrent.futures import ThreadPoolExecutor
++from dataclasses import replace
++
++import pytest
++
++from qq_hermes_bridge import runtime_stats
++from qq_hermes_bridge.episodic_memory_contracts import (
++    EpisodeLifecycle,
++    EpisodeProjectionState,
++)
++from qq_hermes_bridge.episodic_memory_projection_service import (
++    RECOVERY_REPAIR_VERSION,
++    EpisodicMemoryProjectionCoordinator,
++    EpisodicMemoryProjectionService,
++    EpisodicProjectionPolicy,
++    ProjectionBatchResult,
++    projection_revision_key,
++)
++from qq_hermes_bridge.episodic_memory_projector import (
++    PROJECTOR_VERSION_V2,
++    ProjectionProviderResult,
++    SemanticEpisodeProjector,
++    parse_projection_output,
++)
++from qq_hermes_bridge.episodic_memory_service import EpisodicMemoryService
++from qq_hermes_bridge.episodic_memory_source_reader import SourceReadResult
++from test_episodic_memory_projection import (
++    GROUP_ID, NOW, SECRET, prepared_episode, valid_output,
++)
++from test_episodic_memory_repository import candidate, seed
++
++
++def setup_recovery(tmp_path, *, responses=None, policy=None):
++    episodic, repository, reader, work, _path = prepared_episode(tmp_path)
++    snapshot = reader.read(work).snapshot
++    assert snapshot is not None
++    clock = [NOW.timestamp() + 10]
++    calls = []
++    outputs = list(responses or [ProjectionProviderResult("ok", valid_output(snapshot))])
++
++    def generate(_prompt, group_id):
++        calls.append(group_id)
++        return outputs.pop(0) if len(outputs) > 1 else outputs[0]
++
++    service = EpisodicMemoryProjectionService(
++        episodic, reader, SemanticEpisodeProjector(generate),
++        policy=policy, now_fn=lambda: clock[0],
++    )
++    return service, repository, snapshot, clock, calls
++
++
++def test_transient_failure_recovers_after_backoff_across_service_restart(tmp_path):
++    service, repo, snapshot, clock, calls = setup_recovery(tmp_path)
++    original = service._projector._generator
++    failures = [True]
++
++    def generate(prompt, group_id):
++        if failures:
++            failures.pop()
++            calls.append(group_id)
++            return ProjectionProviderResult("error")
++        return original(prompt, group_id)
++
++    service._projector._generator = generate
++    first = service.project_group(GROUP_ID)
++    assert first.error_count == 1
++    assert first.retry_after_seconds == 60
++    assert service.project_group(GROUP_ID).attempted_count == 0
++
++    restarted = EpisodicMemoryProjectionService(
++        EpisodicMemoryService(tmp_path / "groups", key_secret=SECRET),
++        service._source_reader, service._projector, now_fn=lambda: clock[0],
++    )
++    clock[0] += 59
++    assert restarted.project_group(GROUP_ID).attempted_count == 0
++    clock[0] += 1
++    recovered = restarted.project_group(GROUP_ID)
++    assert recovered.stored_count == recovered.recovered_count == 1
++    assert calls == [GROUP_ID, GROUP_ID]
++    assert restarted.project_group(GROUP_ID).duplicate_count == 1
++    assert len(calls) == 2
++    private = repo.get_episode_private(snapshot.episode_key)
++    assert private["episode"]["projection_state"] == "validated"
++    assert len(private["items"]) == 3
++
++
++def test_retry_budget_and_exponential_delay_survive_restart(tmp_path):
++    service, _repo, _snapshot, clock, calls = setup_recovery(
++        tmp_path, responses=[ProjectionProviderResult("timeout")],
++    )
++    assert service.project_group(GROUP_ID).retry_after_seconds == 60
++    clock[0] += 60
++    assert service.project_group(GROUP_ID).retry_after_seconds == 120
++    clock[0] += 120
++    final = service.project_group(GROUP_ID)
++    assert final.retry_exhausted_count == 1
++    assert final.retry_after_seconds is None
++    restarted = EpisodicMemoryProjectionService(
++        service._episodic, service._source_reader, service._projector,
++        now_fn=lambda: clock[0],
++    )
++    clock[0] += 10000
++    assert restarted.project_group(GROUP_ID).attempted_count == 0
++    assert len(calls) == 3
++
++
++def test_deterministic_rejection_requires_projector_change(tmp_path):
++    service, _repo, snapshot, clock, calls = setup_recovery(
++        tmp_path, responses=[ProjectionProviderResult("ok", "{}")],
++    )
++    assert service.project_group(GROUP_ID).rejected_count == 1
++    clock[0] += 10000
++    assert service.project_group(GROUP_ID).attempted_count == 0
++    assert len(calls) == 1
++    service._projector.version = PROJECTOR_VERSION_V2
++    service._projector._generator = lambda _prompt, gid: (
++        calls.append(gid) or ProjectionProviderResult("ok", valid_output(snapshot))
++    )
++    assert service.project_group(GROUP_ID).stored_count == 1
++    assert len(calls) == 2
++
++
++def test_new_source_revision_reopens_known_deterministic_rejection(tmp_path):
++    service, repo, snapshot, _clock, calls = setup_recovery(tmp_path)
++    # Construct a legacy source row; the actual upgrade uses the repository owner.
++    with sqlite3.connect(repo.database_path) as connection:
++        connection.execute(
++            "UPDATE episode_turns SET candidate_version='episode-turn-v1',content_digest=?",
++            ("0" * 64,),
++        )
++    assert service.project_group(GROUP_ID).rejected_count == 1
++    assert service.project_group(GROUP_ID).attempted_count == 0
++    assert not calls
++    upgraded = service._episodic.candidate(
++        group_id=GROUP_ID, turn_id="880001", user_id="201", speaker_label="Invented member",
++        text="发布计划确认回滚步骤", observed_at=NOW.timestamp(), segment_types=("text",),
++        source_text=snapshot.turns[0].text, source_segment_types=("text",),
++    )
++    assert repo.reconcile_archive_candidate(upgraded).status == "upgraded"
++    result = service.project_group(GROUP_ID)
++    assert result.stored_count == 1
++    assert len(calls) == 1
++
++
++@pytest.mark.parametrize("state", [EpisodeProjectionState.ERROR, EpisodeProjectionState.REJECTED])
++def test_legacy_unknown_rejection_is_classified_without_model_retry(tmp_path, state):
++    service, repo, snapshot, clock, calls = setup_recovery(tmp_path)
++    assert repo.set_projection_state(snapshot.episode_key, EpisodeProjectionState.PENDING) == "pending"
++    assert repo.set_projection_state(snapshot.episode_key, state) == state.value
++    result = service.project_group(GROUP_ID)
++    assert result.legacy_unknown_count == 1
++    assert result.attempted_count == 0
++    clock[0] += 10000
++    assert service.project_group(GROUP_ID).attempted_count == 0
++    assert not calls
++    record = repo.get_index_state(f"projection:{snapshot.episode_key}")
++    assert record.rebuild_state.startswith("legacy_unknown:0:")
++
++
++def test_abandoned_pending_recovers_only_after_lease_deadline(tmp_path):
++    service, repo, snapshot, clock, calls = setup_recovery(tmp_path)
++    repo.set_projection_state(snapshot.episode_key, EpisodeProjectionState.PENDING, at=clock[0])
++    assert service.project_group(GROUP_ID).attempted_count == 0
++    clock[0] += 300
++    result = service.project_group(GROUP_ID)
++    assert result.stored_count == result.recovered_count == 1
++    assert calls == [GROUP_ID]
++
++
++def claim(service, repo, work, clock):
++    return repo.claim_projection_attempt(
++        work, projector_version=f"{service._projector.version}:{RECOVERY_REPAIR_VERSION}",
++        at=clock[0], max_attempts=service.policy.max_attempts,
++        retry_delay_seconds=60, pending_timeout_seconds=300,
++        commit_allowed=lambda: True,
++    )
++
++
++def test_expired_attempt_cannot_overwrite_new_owner_and_commit_is_once(tmp_path):
++    service, repo, snapshot, clock, _calls = setup_recovery(tmp_path)
++    work = repo.projection_candidates()[0]
++    old = claim(service, repo, work, clock)
++    assert old.status == "claimed"
++    assert claim(service, repo, work, clock).status == "deferred"
++    clock[0] += 300
++    new = claim(service, repo, repo.projection_recovery_candidates().work_items[0], clock)
++    assert new.status == "claimed" and new.token != old.token
++    proposal = parse_projection_output(valid_output(snapshot), snapshot=snapshot).proposal
++    assert proposal is not None
++    assert repo.store_projection(
++        proposal, revision_key="new-attempt", projection_attempt=new,
++    ).status == "stored"
++    assert repo.store_projection(
++        proposal, revision_key="old-attempt", projection_attempt=old,
++    ).status == "stale_revision"
++    assert not repo.finish_projection_attempt(
++        snapshot.episode_key, old, reason="provider_error", at=clock[0],
++    )
++    private = repo.get_episode_private(snapshot.episode_key)
++    assert private["episode"]["active_revision_key"] == "new-attempt"
++    assert len(private["items"]) == 3
++
++
++def test_commit_guard_is_rechecked_at_real_transaction_boundary(tmp_path):
++    service, repo, snapshot, clock, _calls = setup_recovery(tmp_path)
++    attempt = claim(service, repo, repo.projection_candidates()[0], clock)
++    proposal = parse_projection_output(valid_output(snapshot), snapshot=snapshot).proposal
++    guards = iter((True, False))
++    assert repo.store_projection(
++        proposal, revision_key="cancelled-at-commit", projection_attempt=attempt,
++        commit_allowed=lambda: next(guards),
++    ).status == "cancelled"
++    private = repo.get_episode_private(snapshot.episode_key)
++    assert private["items"] == []
++    assert private["episode"]["active_revision_key"] is None
++
++
++def test_source_digest_change_with_same_keys_invalidates_old_commit(tmp_path):
++    service, repo, snapshot, clock, _calls = setup_recovery(tmp_path)
++    attempt = claim(service, repo, repo.projection_candidates()[0], clock)
++    proposal = parse_projection_output(valid_output(snapshot), snapshot=snapshot).proposal
++    with sqlite3.connect(repo.database_path) as connection:
++        connection.execute("UPDATE episode_turns SET content_digest=?", ("f" * 64,))
++    assert repo.store_projection(
++        proposal, revision_key="stale-digest", projection_attempt=attempt,
++        expected_active_turn_keys=snapshot.active_turn_keys,
++    ).status == "stale_revision"
++    assert repo.get_episode_private(snapshot.episode_key)["items"] == []
++
++
++def test_old_valid_revision_is_not_reprojected_during_recovery_migration(tmp_path):
++    service, repo, snapshot, _clock, calls = setup_recovery(tmp_path)
++    proposal = parse_projection_output(valid_output(snapshot), snapshot=snapshot).proposal
++    assert repo.store_projection(
++        proposal, revision_key=projection_revision_key(
++            snapshot, projector_version=service._projector.version,
++        ),
++    ).status == "stored"
++    assert service.project_group(GROUP_ID).duplicate_count == 1
++    assert service.project_group(GROUP_ID).duplicate_count == 1
++    assert not calls
++    service._projector.version = PROJECTOR_VERSION_V2
++    assert service.project_group(GROUP_ID).stored_count == 1
++    assert len(calls) == 1
++
++
++def test_explicit_pending_transition_can_reset_a_classified_failure(tmp_path):
++    service, repo, snapshot, clock, calls = setup_recovery(tmp_path)
++    repo.set_projection_state(snapshot.episode_key, EpisodeProjectionState.PENDING, at=clock[0])
++    repo.set_projection_state(snapshot.episode_key, EpisodeProjectionState.REJECTED, at=clock[0])
++    assert service.project_group(GROUP_ID).legacy_unknown_count == 1
++    assert repo.set_projection_state(
++        snapshot.episode_key, EpisodeProjectionState.PENDING, at=clock[0],
++    ) == "pending"
++    clock[0] += 300
++    assert service.project_group(GROUP_ID).stored_count == 1
++    assert len(calls) == 1
++
++
++def test_repeated_abandoned_leases_exhaust_the_persisted_budget(tmp_path):
++    service, repo, snapshot, clock, calls = setup_recovery(tmp_path)
++    for _ in range(3):
++        work = repo.projection_recovery_candidates().work_items[0]
++        assert claim(service, repo, work, clock).status == "claimed"
++        clock[0] += 300
++    result = service.project_group(GROUP_ID)
++    assert result.retry_exhausted_count == 1
++    assert result.retry_after_seconds is None
++    assert repo.get_episode_private(snapshot.episode_key)["episode"]["projection_state"] == "error"
++    assert not calls
++
++
++@pytest.mark.parametrize("operation", ["deleted", "disabled", "item_tombstone"])
++def test_deleted_disabled_and_tombstoned_records_never_recover(tmp_path, operation):
++    service, repo, snapshot, clock, calls = setup_recovery(tmp_path)
++    if operation == "item_tombstone":
++        assert service.project_group(GROUP_ID).stored_count == 1
++        private = repo.get_episode_private(snapshot.episode_key)
++        repo.delete_item(private["items"][0]["item_key"], at=clock[0])
++        service._projector.version = PROJECTOR_VERSION_V2
++        assert service.project_group(GROUP_ID).rejected_count == 1
++        before = len(calls)
++    else:
++        service._projector._generator = lambda _p, gid: (
++            calls.append(gid) or ProjectionProviderResult("error")
++        )
++        assert service.project_group(GROUP_ID).error_count == 1
++        if operation == "deleted":
++            repo.delete_episode(snapshot.episode_key, at=clock[0])
++        else:
++            repo.transition_episode(snapshot.episode_key, EpisodeLifecycle.DISABLED, at=clock[0])
++        before = len(calls)
++    clock[0] += 10000
++    service._projector.version = PROJECTOR_VERSION_V2
++    assert service.project_group(GROUP_ID).attempted_count == 0
++    assert len(calls) == before
++
++
++def test_secret_rejection_is_not_reopened_by_version_change(tmp_path, monkeypatch):
++    service, repo, snapshot, clock, calls = setup_recovery(tmp_path)
++    secret = replace(snapshot, turns=(replace(
++        snapshot.turns[0], text="api_key=sk-invented-recovery-only-123456789",
++    ),))
++    monkeypatch.setattr(service._source_reader, "read", lambda _w: SourceReadResult("ok", secret))
++    assert service.project_group(GROUP_ID).rejected_count == 1
++    assert not calls
++    service._projector.version = PROJECTOR_VERSION_V2
++    monkeypatch.setattr(service._source_reader, "read", lambda _w: SourceReadResult("ok", snapshot))
++    clock[0] += 10000
++    assert service.project_group(GROUP_ID).attempted_count == 0
++    assert not calls
++    assert repo.get_index_state(f"projection:{snapshot.episode_key}").rebuild_state.startswith("rejected_secret:")
++
++
++@pytest.mark.parametrize("operation", ["delete", "disable", "cancel"])
++def test_inflight_state_change_prevents_late_projection_commit(tmp_path, operation):
++    service, repo, snapshot, clock, calls = setup_recovery(tmp_path)
++    allowed = [True]
++
++    def generate(_prompt, gid):
++        calls.append(gid)
++        if operation == "delete":
++            repo.delete_episode(snapshot.episode_key, at=clock[0])
++        elif operation == "disable":
++            repo.transition_episode(snapshot.episode_key, EpisodeLifecycle.DISABLED, at=clock[0])
++        else:
++            allowed[0] = False
++        return ProjectionProviderResult("ok", valid_output(snapshot))
++
++    service._projector._generator = generate
++    result = service.project_group(GROUP_ID, commit_allowed=lambda: allowed[0])
++    assert result.stored_count == 0
++    assert repo.get_episode_private(snapshot.episode_key)["items"] == []
++    assert calls == [GROUP_ID]
++
++
++def test_two_services_share_one_atomic_provider_lease(tmp_path):
++    service, repo, snapshot, clock, calls = setup_recovery(tmp_path)
++    entered, release = threading.Event(), threading.Event()
++
++    def generate(_prompt, gid):
++        calls.append(gid)
++        entered.set()
++        assert release.wait(3)
++        return ProjectionProviderResult("ok", valid_output(snapshot))
++
++    service._projector._generator = generate
++    other = EpisodicMemoryProjectionService(
++        EpisodicMemoryService(tmp_path / "groups", key_secret=SECRET),
++        service._source_reader, service._projector, now_fn=lambda: clock[0],
++    )
++    with ThreadPoolExecutor(max_workers=1) as pool:
++        future = pool.submit(service.project_group, GROUP_ID)
++        try:
++            assert entered.wait(2)
++            assert other.project_group(GROUP_ID).attempted_count == 0
++        finally:
++            release.set()
++        assert future.result(timeout=3).stored_count == 1
++    assert len(calls) == 1
++    assert len(repo.get_episode_private(snapshot.episode_key)["items"]) == 3
++
++
++def test_group_ownership_and_disabled_service_guard_precede_provider(tmp_path):
++    service, repo, snapshot, clock, calls = setup_recovery(tmp_path)
++    foreign = service._episodic.repository_for_group(202)
++    work = repo.projection_candidates()[0]
++    assert claim(service, foreign, work, clock).status == "invalid"
++    assert service.project_group(202).attempted_count == 0
++    assert service.project_group(GROUP_ID, commit_allowed=lambda: False).status == "cancelled"
++    assert not calls
++    assert repo.get_episode_private(snapshot.episode_key)["episode"]["projection_state"] == "absent"
++
++
++def test_round_robin_scan_moves_past_legacy_rejections(tmp_path):
++    service, repo, snapshot, _clock, calls = setup_recovery(
++        tmp_path, policy=EpisodicProjectionPolicy(max_candidates_per_scan=2, max_projections_per_scan=1),
++    )
++    # Five older rejected records cannot keep the final good record outside LIMIT.
++    for index in range(5):
++        key = f"a-rejected-{index}"
++        assert repo.record_assignment(candidate(key, at=NOW.timestamp()), seed(key)).status == "stored"
++        assert repo.transition_episode(key, EpisodeLifecycle.DORMANT) == "dormant"
++        assert repo.set_projection_state(key, EpisodeProjectionState.PENDING) == "pending"
++        assert repo.set_projection_state(key, EpisodeProjectionState.REJECTED) == "rejected"
++    batches = []
++    for _ in range(5):
++        result = service.project_group(GROUP_ID)
++        batches.append(result)
++        if result.retry_after_seconds is None:
++            break
++    assert sum(batch.legacy_unknown_count for batch in batches) == 5
++    assert sum(batch.stored_count for batch in batches) == 1
++    assert all(batch.candidate_count <= 2 and batch.attempted_count <= 1 for batch in batches)
++    assert calls == [GROUP_ID]
++    assert repo.get_episode_private(snapshot.episode_key)["episode"]["projection_state"] == "validated"
++
++
++def test_coordinator_retries_automatically_and_cancels_timers_on_shutdown(tmp_path):
++    policy = EpisodicProjectionPolicy(retry_delay_seconds=0.01)
++    service, repo, snapshot, _clock, calls = setup_recovery(tmp_path, policy=policy)
++    service._now = time.time
++    complete = threading.Event()
++
++    def generate(_prompt, gid):
++        calls.append(gid)
++        if len(calls) == 1:
++            return ProjectionProviderResult("timeout")
++        complete.set()
++        return ProjectionProviderResult("ok", valid_output(snapshot))
++
++    service._projector._generator = generate
++
++    async def scenario():
++        coordinator = EpisodicMemoryProjectionCoordinator(
++            service, enabled=True, allowed_group_ids=frozenset(),
++        )
++        await coordinator.recover_groups([GROUP_ID])
++        assert await asyncio.to_thread(complete.wait, 3)
++        await coordinator.shutdown(timeout_seconds=2)
++        assert coordinator.health()["retry_group_count"] == 0
++        assert coordinator.schedule(GROUP_ID) == "disabled"
++        assert coordinator.health()["counters"]["recovered"] == 1
++
++    asyncio.run(scenario())
++    assert calls == [GROUP_ID, GROUP_ID]
++    assert len(repo.get_episode_private(snapshot.episode_key)["items"]) == 3
++
++
++def test_scan_cursor_passes_a_source_oversized_episode(tmp_path):
++    service, repo, snapshot, _clock, calls = setup_recovery(
++        tmp_path, policy=EpisodicProjectionPolicy(max_candidates_per_scan=1),
++    )
++    key = "-oversized"
++    assert repo.record_assignment(candidate(key, at=NOW.timestamp()), seed(key)).status == "stored"
++    assert repo.transition_episode(key, EpisodeLifecycle.DORMANT) == "dormant"
++    with sqlite3.connect(repo.database_path) as connection:
++        connection.executemany(
++            "INSERT INTO episode_turns SELECT ?,episode_key,speaker_key,observed_at,?,"
++            "direction,is_bot,relation,assignment_quality,reply_target_turn_key,content_digest,"
++            "candidate_version,status FROM episode_turns WHERE turn_key=?",
++            ((f"oversized-{index}", index, key) for index in range(1, 513)),
++        )
++    first = service.project_group(GROUP_ID)
++    assert first.candidate_count == first.attempted_count == 0
++    assert first.retry_after_seconds == 0
++    assert service.project_group(GROUP_ID).stored_count == 1
++    assert calls == [GROUP_ID]
++    assert repo.get_episode_private(snapshot.episode_key)["episode"]["projection_state"] == "validated"
++
++
++def test_restart_recovery_shares_global_capacity_with_retry_timers(tmp_path, monkeypatch):
++    service, _repo, _snapshot, _clock, _calls = setup_recovery(
++        tmp_path, policy=EpisodicProjectionPolicy(max_pending_global=1),
++    )
++    counts = {101: 0, 202: 0}
++    complete = threading.Event()
++
++    def project(group_id, **_kwargs):
++        counts[group_id] += 1
++        if counts[group_id] == 1:
++            return ProjectionBatchResult("error", error_count=1, retry_after_seconds=0.2)
++        if min(counts.values()) >= 2:
++            complete.set()
++        return ProjectionBatchResult("stored", stored_count=1, recovered_count=1)
++
++    monkeypatch.setattr(service, "project_group", project)
++
++    async def scenario():
++        coordinator = EpisodicMemoryProjectionCoordinator(
++            service, enabled=True, allowed_group_ids=frozenset(),
++        )
++        await coordinator.recover_groups([101, 202])
++        assert await asyncio.to_thread(complete.wait, 3)
++        await coordinator.shutdown(timeout_seconds=2)
++        assert coordinator.health()["retry_group_count"] == 0
++
++    asyncio.run(scenario())
++    assert counts == {101: 2, 202: 2}
++
++
++def test_recovery_observability_is_aggregate_only():
++    safe = runtime_stats.sanitize_stat_fields("episodic_memory_projection", {
++        "status": "stored", "recovered_count": 1, "retry_exhausted_count": 2,
++        "legacy_unknown_count": 3, "episode_key": "private-key", "reason": "private-text",
++    })
++    assert safe == {
++        "type": "runtime_stat", "stat": "episodic_memory_projection",
++        "status": "stored", "recovered_count": 1, "retry_exhausted_count": 2,
++        "legacy_unknown_count": 3,
++    }

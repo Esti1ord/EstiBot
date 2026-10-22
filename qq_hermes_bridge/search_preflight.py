@@ -30,7 +30,7 @@ def _role_status(
     credential_ready = bool(
         route is not None
         and (
-            not route.api_key_env
+            (not route.api_key_env and role == "fallback")
             or bool(os.getenv(route.api_key_env, "").strip())
         )
     )

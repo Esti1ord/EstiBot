@@ -38,7 +38,7 @@ def test_build_chat_prompt_renders_runtime_context_and_rules():
     assert "不是必须复用的话题清单" in prompt
     assert "相关群友资料只是弱匹配线索" in prompt
     assert "群内用语与说话风格学习提示只作为低权重理解线索" in prompt
-    assert "基础人设和 Esti 原始语气优先" in prompt
+    assert "管理员角色决定身份、认知与语气" in prompt
     assert "不要主动复刻、复读或强化群友话术" in prompt
     assert "不要模仿或重复旧措辞/旧梗" in prompt
     assert "只输出要发到群里的正文" in prompt
@@ -64,7 +64,8 @@ def test_build_proactive_prompt_renders_trigger_reasons_or_default():
         reasons=["burst", "multi_user"],
     ).text
 
-    assert "你是 QQ 群友 Esti" in prompt
+    assert "以本群管理员角色判断是否主动接话" in prompt
+    assert "人设" in prompt
     assert "触发原因：burst、multi_user" in prompt
     assert "触发原因只是内部诊断和候选信号" in prompt
     assert "先判断话题插入性和自然接话点" in prompt

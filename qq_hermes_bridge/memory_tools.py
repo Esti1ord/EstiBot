@@ -33,10 +33,14 @@ answer.sources 选择给回答模型的证据，可为空。闲聊或当前问�
 def matches(text: str, query: str) -> bool:
     """Small explicit AND / OR / exclusion grammar (literal terms, never regex)."""
     haystack = text.casefold()
-    branches = re.split(r"\s+OR\s+", query, flags=re.IGNORECASE)
+    if not query.strip():
+        return True  # Empty query deliberately browses the bounded image set.
+    branches = re.split(r"(?<!\w)OR(?!\w)", query, flags=re.IGNORECASE)
+    if any(not branch.split() or all(term.upper() in {"-", "AND"} for term in branch.split()) for branch in branches):
+        return False
     return any(all((term[1:].casefold() not in haystack) if term.startswith("-")
                    else (term.casefold() in haystack)
-                   for term in branch.split() if term != "-") for branch in branches)
+                   for term in branch.split() if term.upper() != "AND" and term != "-") for branch in branches)
 
 
 @dataclass(frozen=True)

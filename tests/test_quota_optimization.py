@@ -78,9 +78,11 @@ def test_only_complete_numbered_bodies_replace_catalog_previews():
         ("m2", "2", "p1", "完整可见", "recent"),
         ("m3", "3", "p2", "旧机器人发言", "recent")))
     catalog = json.loads(targets.control_catalog(visible))
-    assert catalog["messages"]["2"] == ["account-a", "#2"] and "2" not in catalog["unshown"]
+    assert catalog["history_messages"] == [[2, 3]]
+    assert "2" not in catalog["messages"] and "3" not in catalog["messages"]
+    assert "2" not in catalog["unshown"]
     assert catalog["unshown"]["1"]["preview"] and catalog["unshown"]["1"]["lookup_message_id"] == "1"
-    assert catalog["messages"]["3"] == ["account-self", "#3"] and "3" not in catalog["unshown"]
+    assert "3" not in catalog["unshown"]
     evicted = tp.render(request(2800), turns)
     assert all(mid != "1" for mid, _ in tp.visible_history(turns, evicted))
     prompt = generation_service.StructuredPromptText(rendered.compatibility_text, rendered.messages, visible_history=visible)

@@ -1,0 +1,210 @@
+{
+  "tests.test_at_name_resolution": [
+    {
+      "name": "test_at_segment_with_name_matches_people_profile",
+      "message": "AssertionError: assert '群友曲的资料' in StructuredPromptText(char_count=3310, message_count=2, naturalness_context=True, voice_context=True)"
+    },
+    {
+      "name": "test_cq_at_with_qq_keeps_at_name_from_people_profile",
+      "message": "AssertionError: assert '群友曲的资料' in StructuredPromptText(char_count=3312, message_count=2, naturalness_context=True, voice_context=True)"
+    }
+  ],
+  "tests.test_bridge_session_rhythm": [
+    {
+      "name": "test_global_and_per_group_disable_are_exact_phase5_prompt_rollbacks",
+      "message": "AssertionError: assert StructuredPro..._context=True) == StructuredPro..._context=True)\n  \n  Skipping 3331 identical leading characters in diff, use -v to show\n    吐槽但不攻击人。\n  + \n  + 这轮聊天节奏\n  + 群里正聊得快，这句顺势短接，语气可以轻松一点，同时把当前意思说完整。\n    ...\n  \n  ...Full output truncated (11 lines hidden), use '-vv' to show"
+    },
+    {
+      "name": "test_disabled_mode_does_not_rewrite_phase5_brief_for_explicit_length_requests[\\u8fd9\\u6b21\\u8be6\\u7ec6\\u70b9]",
+      "message": "AssertionError: assert StructuredPro..._context=True) == StructuredPro..._context=True)\n  \n  Skipping 3307 identical leading characters in diff, use -v to show\n  - 前发言者顺着接一句；用一个自然短句；语气自然。\n  + 前发言者顺着接一句；先给结论，再补一句必要理由；语气自然。\n  + \n  + 这轮聊天节奏\n  + 这轮节奏较慢，先给结论，再补一句当前问题需要的解释。...\n  \n  ...Full output truncated (15 lines hidden), use '-vv' to show"
+    },
+    {
+      "name": "test_disabled_mode_does_not_rewrite_phase5_brief_for_explicit_length_requests[\\u4e00\\u53e5\\u8bdd\\u8bf4\\u5b8c]",
+      "message": "AssertionError: assert StructuredPro..._context=True) == StructuredPro..._context=True)\n  \n  Skipping 3322 identical leading characters in diff, use -v to show\n    短句；语气自然。\n  + \n  + 这轮聊天节奏\n  + 群里正聊得快，这句顺势短接，语气可以轻松一点，同时把当前意思说完整。\n    ...\n  \n  ...Full output truncated (11 lines hidden), use '-vv' to show"
+    },
+    {
+      "name": "test_disabled_mode_does_not_rewrite_phase5_brief_for_explicit_length_requests[\\u7b80\\u5355\\u70b9]",
+      "message": "AssertionError: assert StructuredPro..._context=True) == StructuredPro..._context=True)\n  \n  Skipping 3320 identical leading characters in diff, use -v to show\n    短句；语气自然。\n  + \n  + 这轮聊天节奏\n  + 群里正聊得快，这句顺势短接，语气可以轻松一点，同时把当前意思说完整。\n    ...\n  \n  ...Full output truncated (11 lines hidden), use '-vv' to show"
+    }
+  ],
+  "tests.test_commands_module": [
+    {
+      "name": "test_build_chat_prompt_renders_runtime_context_and_rules",
+      "message": "AssertionError: assert '基础人设和 Esti 原始语气优先' in '以本群管理员角色设定回应当前消息，结合上下文交流，别机械复述人设。\\n类型：direct\\n群号：123\\n当前日期：今天\\n\\n## 当前日期\\n来源：runtime_policy\\n优先级：high\\n使用说明：用于解释今天、昨天.../骚扰/诈骗/隐私请求直接拒绝。\\n\\n## 输出要求\\n只输出要发到群里的正文。\\nQQ 正文默认用纯文本，不用 Markdown 装饰或表格；保留段落、编号、短横线、网址和代码原文（含缩进）。真正的源码可用围栏保护，发送只去掉围栏。'"
+    },
+    {
+      "name": "test_build_proactive_prompt_renders_trigger_reasons_or_default",
+      "message": "AssertionError: assert '你是 QQ 群友 Esti' in '以本群管理员角色判断是否主动接话；这不是被 @ 回复，不合适就保持沉默。\\n类型：proactive\\n群号：123\\n当前日期：今天\\n\\n## 当前日期\\n来源：runtime_policy\\n优先级：high\\n使用说明：用于解...出要求\\n只输出要发到群里的内容；如果不发言，只输出 <SILENT> 这个标记。\\nQQ 正文默认用纯文本，不用 Markdown 装饰或表格；保留段落、编号、短横线、网址和代码原文（含缩进）。真正的源码可用围栏保护，发送只去掉围栏。'"
+    }
+  ],
+  "tests.test_feedback_learning_repository": [
+    {
+      "name": "test_feedback_mode_is_independent_and_group_override_is_exact",
+      "message": "AssertionError: assert <FeedbackMode.OBSERVE: 'observe'> is <FeedbackMode.APPLY: 'apply'>\n +  where <FeedbackMode.OBSERVE: 'observe'> = feedback_mode_for_group(2)\n +    where feedback_mode_for_group = <qq_hermes_bridge.style_learning.service.GroupStyleLearningService object at 0x773386767850>.feedback_mode_for_group\n +  and   <FeedbackMode.APPLY: '"
+    }
+  ],
+  "tests.test_group_config": [
+    {
+      "name": "test_group_ids_can_be_loaded_from_config_file",
+      "message": "AssertionError: assert False is True\n +  where False = <function is_allowed_group at 0x7733972c65c0>({'group_id': [numeric-id]})\n +    where <function is_allowed_group at 0x7733972c65c0> = <module 'bridge_group_config_under_test' from '<repo>/bridge.py'>.is_allowed_group"
+    }
+  ],
+  "tests.test_group_isolation_review": [
+    {
+      "name": "test_default_group_still_receives_global_people_profiles",
+      "message": "AssertionError: assert '旧群的武汉资料' in StructuredPromptText(char_count=3273, message_count=2, naturalness_context=True, voice_context=True)"
+    },
+    {
+      "name": "test_proactive_route_uses_required_group_id_for_state",
+      "message": "KeyError: 'kind'"
+    },
+    {
+      "name": "test_non_allowlisted_group_ignored_then_allowlisted_direct_reply_still_enqueues",
+      "message": "AssertionError: assert {'group_id': ...d': True, ...} == {'ignored': '...', 'ok': True}\n  \n  Omitting 1 identical items, use -vv to show\n  Left contains 4 more items:\n  {'group_id': [numeric-id], 'queue_size': 1, 'queued': True, 'worker': 'scheduled'}\n  Right contains 1 more item:\n  {'ignored': 'other_group'}\n  Use -v to get more diff"
+    }
+  ],
+  "tests.test_keyword_profiles": [
+    {
+      "name": "test_prompt_includes_related_people_when_query_mentions_background_keyword",
+      "message": "AssertionError: assert '在武汉上学' in StructuredPromptText(char_count=3448, message_count=2, naturalness_context=True, voice_context=True)"
+    },
+    {
+      "name": "test_keyword_related_profiles_limit_matches_to_avoid_dumping_people_file",
+      "message": "AssertionError: assert '一号' in StructuredPromptText(char_count=3447, message_count=2, naturalness_context=True, voice_context=True)"
+    }
+  ],
+  "tests.test_language_mechanics_v2_selection": [
+    {
+      "name": "test_locked_constants_exact_gates_and_artifacts_absent",
+      "message": "assert True is False\n +  where True = wrapper.TRACKED_SELECTION_AUTHORIZED"
+    },
+    {
+      "name": "test_locked_preflight_fails_before_head_output_or_research",
+      "message": "Failed: no HEAD"
+    },
+    {
+      "name": "test_exact_execute_is_locked_before_head_or_artifact_probe",
+      "message": "Failed: no HEAD"
+    }
+  ],
+  "tests.test_language_mechanics_v2_selection_failure_result": [
+    {
+      "name": "test_recorded_real_index_diagnosis_arithmetic_only",
+      "message": "FileNotFoundError: [Errno 2] No such file or directory: '<repo>/.trellis/tasks/07-20-language-mechanics-v2/research/phase-16e-tracked-selection-execution-failure.md'"
+    }
+  ],
+  "tests.test_language_mechanics_v3_context_publication": [
+    {
+      "name": "test_protocol_constants_public_api_and_fixed_entry_locked",
+      "message": "assert True is False\n +  where True = <function _implementation_ready at 0x7733c2dbf380>()\n +    where <function _implementation_ready at 0x7733c2dbf380> = publication._implementation_ready"
+    }
+  ],
+  "tests.test_language_mechanics_v3_context_pure_study": [
+    {
+      "name": "test_capability_correction_and_spent_source_are_pinned",
+      "message": "AssertionError: assert '6902e682b719...7335c1ced64c3' == '[numeric-id]...[numeric-id]'\n  \n  - [numeric-id]\n  + 6902e682b719a387d22aed10f657335c1ced64c3"
+    }
+  ],
+  "tests.test_language_mechanics_v3_context_study": [
+    {
+      "name": "test_protocol_constants_and_fixed_loader_are_locked",
+      "message": "AttributeError: module 'qq_hermes_bridge.language_mechanics_v3_context_study' has no attribute '_implementation_ready'"
+    },
+    {
+      "name": "test_external_source_label_is_exact_and_round_tripped",
+      "message": "AttributeError: <module 'qq_hermes_bridge.language_mechanics_v3_context_study' from '<repo>/qq_hermes_bridge/language_mechanics_v3_context_study.py'> has no attribute '_implementation_ready'"
+    },
+    {
+      "name": "test_static_owner_has_no_future_fixture_or_runtime_capability",
+      "message": "AttributeError: module 'qq_hermes_bridge.language_mechanics_v3_context_study' has no attribute 'main'"
+    }
+  ],
+  "tests.test_language_mechanics_v3_fixture": [
+    {
+      "name": "test_protocol_constants_public_api_static_ownership_and_fixed_absence",
+      "message": "AssertionError: assert '5fc4f8b88fba...b86a9467c8e63' == '[numeric-id]...[numeric-id]'\n  \n  - [numeric-id]\n  + 5fc4f8b88fba0163c052c67b089b86a9467c8e63"
+    },
+    {
+      "name": "test_cli_shape_is_exact_content_free_and_inert_while_unpinned",
+      "message": "assert '{\"status\":\"f...put_state\"}\\n' == '{\"status\":\"f..._unpinned\"}\\n'\n  \n  - {\"status\":\"fixture_v3:anchor_unpinned\"}\n  + {\"status\":\"fixture_v3:output_state\"}"
+    }
+  ],
+  "tests.test_language_mechanics_v3_git_index": [
+    {
+      "name": "test_protocol_constants_locked_identity_and_exact_orders",
+      "message": "AssertionError: assert 'f18fbec62288...d3f911d5e4b9a' == '[numeric-id]...[numeric-id]'\n  \n  - [numeric-id]\n  + f18fbec622881a7102f9bf962bbd3f911d5e4b9a"
+    },
+    {
+      "name": "test_locked_conformance_checks_source_then_anchor",
+      "message": "Failed: DID NOT RAISE <class 'qq_hermes_bridge.language_mechanics_v3_git_index.LanguageMechanicsV3GitIndexError'>"
+    },
+    {
+      "name": "test_cli_import_default_help_invalid_and_locked_are_inert",
+      "message": "AssertionError: assert 0 == 2\n +  where 0 = <function main at 0x7733c2eef740>(['--conformance', '--source-commit', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'])\n +    where <function main at 0x7733c2eef740> = owner.main"
+    },
+    {
+      "name": "test_independent_contract_branch_evidence_is_complete",
+      "message": "Failed: DID NOT RAISE <class 'qq_hermes_bridge.language_mechanics_v3_git_index.LanguageMechanicsV3GitIndexError'>"
+    }
+  ],
+  "tests.test_language_mechanics_v3_study": [
+    {
+      "name": "test_protocol_constants_public_api_and_locked_filesystem_entry",
+      "message": "assert not True\n +  where True = <function _implementation_ready at 0x7733c2d8bec0>()\n +    where <function _implementation_ready at 0x7733c2d8bec0> = study._implementation_ready"
+    },
+    {
+      "name": "test_cli_invalid_and_locked_valid_shape_do_not_reach_fixed_files",
+      "message": "AssertionError: fixed file access is not authorized"
+    }
+  ],
+  "tests.test_language_realization_factorial_final": [
+    {
+      "name": "test_selection_evidence_preflight_completes_under_global_final_spies",
+      "message": "qq_hermes_bridge.language_realization_factorial_final.LanguageFactorialFinalError: language_factorial_final:selection_inputs"
+    }
+  ],
+  "tests.test_mentioned_profiles": [
+    {
+      "name": "test_prompt_includes_profile_for_mentioned_qq",
+      "message": "AssertionError: assert '河海大学学生' in StructuredPromptText(char_count=3474, message_count=2, naturalness_context=True, voice_context=True)"
+    },
+    {
+      "name": "test_prompt_includes_profile_for_name_in_question",
+      "message": "AssertionError: assert '申请到了香港大学研究生' in StructuredPromptText(char_count=3444, message_count=2, naturalness_context=True, voice_context=True)"
+    }
+  ],
+  "tests.test_multi_group": [
+    {
+      "name": "test_allowed_group_ids_accepts_old_and_new_group",
+      "message": "AssertionError: assert True is False\n +  where True = <function is_allowed_group at 0x773396a57ce0>({'group_id': 123, 'message': [{'data': {'name': 'Esti1ord', 'qq': '[numeric-id]'}, 'type': 'at'}, {'data': {'text': ' 你好'}, 'type': 'text'}], 'message_type': 'group', 'post_type': 'message', ...})\n +    where <function is_allowed_group at 0x773396a57ce"
+    }
+  ],
+  "tests.test_profiles": [
+    {
+      "name": "test_prompt_includes_persona_and_matching_person_profile",
+      "message": "AssertionError: assert '像朋友一样简短回复' in StructuredPromptText(char_count=3434, message_count=2, naturalness_context=True, voice_context=True)"
+    },
+    {
+      "name": "test_prompt_falls_back_to_nickname_profile_when_qq_id_missing",
+      "message": "AssertionError: assert '喜欢折腾电脑' in StructuredPromptText(char_count=3432, message_count=2, naturalness_context=True, voice_context=True)"
+    }
+  ],
+  "tests.test_quota_optimization": [
+    {
+      "name": "test_only_complete_numbered_bodies_replace_catalog_previews",
+      "message": "KeyError: '2'"
+    }
+  ],
+  "tests.test_runtime_independence": [
+    {
+      "name": "test_runtime_has_no_hermes_process_or_session_access",
+      "message": "AssertionError: assert 'subprocess' not in {'PIL', '__future__', 'answer_policy', 'app_helpers', 'argparse', 'ast', ...}"
+    }
+  ],
+  "tests.test_shared_message_improvements": [
+    {
+      "name": "test_native_short_forward_answers_in_one_model_round_with_self_named",
+      "message": "assert (False)"
+    }
+  ]
+}

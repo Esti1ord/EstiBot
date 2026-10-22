@@ -47,7 +47,8 @@ def test_allowed_group_ids_accepts_old_and_new_group():
 
     assert bridge.is_allowed_group(make_event(975688631)) is True
     assert bridge.is_allowed_group(make_event(1079839771)) is True
-    assert bridge.is_allowed_group(make_event(123)) is False
+    assert bridge.is_allowed_group(make_event(123)) is True
+    assert bridge.is_allowed_group({**make_event(123), "message_type": "private"}) is False
 
 
 def test_recent_context_is_separated_by_group():
