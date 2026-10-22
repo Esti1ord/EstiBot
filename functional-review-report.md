@@ -183,3 +183,55 @@
 - 主会话复核：H1、H2、M2、M3、M4、M5 机制 —— 均已读码确认，正文已标注。
 - 未复核项：其余 medium/low 来自代理报告（代理均有 60-90 次工具调用级别的逐行核查，但未逐条二次读码）；第六节测试失败的具体断言未捕获（全量运行只保留尾部输出，用户未批准重跑）。
 - 本报告为功能/结构审查；认证、SSRF、路径穿越、提示注入等安全类问题另行审查。
+
+---
+
+## 十、改进验证（2026-10-23）
+
+用户依据本报告完成修复（提交 `c0175f7` fix: implement verified functional review improvements、`7e57c61` fix: keep slow admin diagnostics off the event loop）。本节记录独立验证结果：重新阅读修复后的代码与 diff，并独立全量运行验证套件。
+
+**总体结论：改进整体成功。2 个 HIGH 全部修复；13 个 MEDIUM 中 10 个修复、3 个未处理（M3、M5、M9 半处理）；测试失败从 95 降至 72，在线模块失败从约 25 个降至约 6 个。**
+
+### 已验证修复（读 diff / 当前代码确认）
+
+**HIGH（2/2）**
+- **H1** 搜索栈：`build_v2_stack` 现只要求 `primary_ready and fallback_ready`；assist 缺 key 时 `raw_assist=None` 并降级，`orchestrator_for` 同样只要求 primary+fallback；新增 `readiness_getters` 动态健康探针。
+- **H2** 投影死胡同：新增恢复子系统 —— `PROJECTION_RETRY_REASONS` 重试理由集合、`projection_source_fingerprint` 指纹去重、`ProjectionAttempt`（attempts/recovered/allow_legacy_duplicate）、app lifespan 中启动 `recover_groups()`（runtime.py:12075-12080），配 `tests/test_episodic_projection_recovery.py`（497 行）。
+
+**MEDIUM（10/13）**
+- **M1** pending 标记：改为 `pending_id` 身份清理（自尾向前扫描而非只查 `[-1]`）；上下文缓存持久化（save/load）与压缩路径显式排除 pending 项。
+- **M2** 重定向恢复：`image_recovery` 可恢复集合加入 `redirect_not_followed` + `{302, 307}`。
+- **M4** rollout：`RolloutRenderer.TRANSCRIPT_V1` 已加入枚举。
+- **M6** 聊天日期：`current_date_context` 固定 `CHAT_TIMEZONE`；naive 输入按聊天时区解释、aware 输入转换；`proactive_state_for_group` 同样修正。
+- **M7** 线程归属：`background_facts_service` 引入 `_active_jobs` / `_active_counts` / `_commit_events`（threading.Event），`commit_allowed` 贯穿到 `store_observation`，超时不再留孤儿写库线程，pending 计数包含活跃任务，关闭期拒绝新批次。
+- **M8** 截断：改用 `background_facts_contracts.MAX_QUERY_CHARS` 常量。
+- **M10** 槽位上限：`_bounded_slot_sources` 保留原始依据 + 最新证据（上限 `MAX_SLOT_SOURCES`）；高优先级候选改取最近 `MAX_ITEMS`。
+- **M11** assist 候选数：AnySearch 服务 assist 路由时读取 `assist_candidate_results`。
+- **M13** 收尾轮修复：空答案修复扩展到 `step < round_limit`，复用 wrap-up 槽位且不扩预算。
+
+**LOW（抽查确认）**：vision `clip_result` 超预算；local_ocr numpy 置信度转换；memory_tools 空 OR 分支与 `(?<!\w)OR(?!\w)` 边界；proactive 夜间窗口聊天时区 + 6 个死参数移除（调用点与环境变量同步清理）；profiles 精确身份匹配（QQ 号数字边界、单字昵称显式 token、正文子串匹配移除）；稳定 ID 存储层冻结（`_assign_missing_entry_ids`，经 admin_memory API 的增删/重载测试验证）；`_lock` 死变量删除；inflight 观测改为 `dict[int, set[str]]` 记 owner；history_query 支持 ISO 日期（错误文案明确「北京时间 YYYY-MM-DD 或 ISO 日期时间」）；chat_archive 新写入带时区偏移的 ISO 时间戳（旧 naive 记录仍依赖主机时区）。
+
+### 仍未修复（截至 2026-10-23）
+
+- **M3（重试预算竞争）**：`_direct_provider_attempts_remaining.set(2)` 仍覆盖 primary + fallback + retry 全程（runtime.py:9744-9834），`run_text_http_result` 无 purpose 豁免。主 provider 失败走 fallback 成功后，重试调用仍会被 `attempt_budget_exhausted` 拒绝。建议：重试调用前重置预算 token，或将预算只作用于「primary + fallback」段。
+- **M5（persona 路径分歧）**：`group_files.persona_file_for_group` 优先级未变 —— 组目录残留 `persona.md` 仍优先于 `PERSONA_FILE` 覆盖，管理端编辑在特定部署形态下仍可能落错文件。
+- **M9（allowlist 死配置）**：以文档化方式关闭（`.env.example` 标注 "Legacy ... is ignored"），配置面诚实；但实现仍硬编码全群，5 处 `allowlist_count: 0` 硬编码未动。
+- **LOW 未处理**：page_fetch 短段落判空（文件未改）；`/context` 后跟标点/文字不识别（command_utils.py 未改）；memory_tools 工具说明与预解析的 ISO 日期矛盾（strptime 仍只接受 `%Y-%m-%d`）。
+
+### 测试对比（独立全量运行）
+
+| | 修复前（10-22） | 修复后（10-23） |
+|---|---|---|
+| 通过 | 4861 | **5061**（含新增测试） |
+| 失败 | 95 | **72** |
+| 在线模块失败 | 约 25 | **约 6**（role_policy_selection 2；conversation_voice / direct_reply_inflight / context_summarization / proactive_speaking 各 1） |
+| 研究线失败 | 69（OCR 54 + language_mechanics 15） | 69（未变） |
+| py_compile | 通过 | 通过 |
+
+**与提交声明的不一致**：fix 提交声称最终基线「33 failed、保留 18 个冻结研究失败」，但本机独立全量跑出 72 failed（69 研究线 + 约 6 在线）。其中 OCR 基准的 54 个失败疑似依赖/环境相关（如 `test_missing_pillow_...` 类用例）。建议在修复提交时的环境复跑确认这 54 个失败为环境差异，而非被当作「冻结失败」漏掉；在线模块剩余约 6 个失败也建议逐个确认是否为已知 WIP。
+
+### 后续建议
+
+1. 补修 M3（重试预算）与 M5（persona 读/写路径统一）—— 均为一处范围明确的改动。
+2. 核对 OCR 基准 54 个失败的环境差异；确认在线模块剩余约 6 个失败。
+3. 结构性债务（第七节）尚未动工：runtime.py 拆分、研究线归档策略、spec 布局补齐、worktree 分支清理 —— 建议排入后续任务。
