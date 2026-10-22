@@ -6,7 +6,7 @@
   "description": "User-authorized full phased improvements, followed by explicit authorization to commit, restart and deploy. Independent evidence and rollback retained.",
   "createdAt": "2026-10-22",
   "completedAt": "2026-10-23",
-  "currentStage": "completed_local_not_deployed",
+  "currentStage": "deployed_healthy",
   "plan": "functional-review-validation-and-plan.md",
   "completedStages": [
     "0",
@@ -24,13 +24,21 @@
     "6A",
     "6B",
     "6C",
-    "final_audit"
+    "final_audit",
+    "release"
   ],
   "finalAudit": "research/final-audit/final-audit.md",
   "release": {
     "authorized_by_user": true,
-    "status": "preflight_passed",
+    "status": "deployed_healthy",
     "service": "qq-bot.service",
-    "baseline_commit": "3bc9dd88236f890ed373e4fce3afad9e8a9a523b"
+    "baseline_commit": "3bc9dd88236f890ed373e4fce3afad9e8a9a523b",
+    "code_commit": "7e57c61beabfa0b1920a9ee82401ee6dc128a7ca",
+    "record": "research/release/release.md",
+    "health_verified": true,
+    "qq_online": true,
+    "functional_commit": "c0175f7a44fc4bb5ad239d46cf3451be0f85d964",
+    "admin_hotfix_verified": true,
+    "observed_uptime_seconds": 186
   }
 }

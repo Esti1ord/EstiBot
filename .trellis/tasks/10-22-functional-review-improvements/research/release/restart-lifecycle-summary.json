@@ -1,0 +1,12 @@
+{
+  "lifecycle_markers_since_restart": {
+    "Stopping": 1,
+    "timed out": 1,
+    "Killing": 2,
+    "status=9/KILL": 1,
+    "Failed": 1,
+    "Stopped": 1,
+    "Started": 2
+  },
+  "raw_messages_hidden": true
+}

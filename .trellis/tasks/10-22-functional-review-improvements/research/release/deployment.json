@@ -1,0 +1,44 @@
+{
+  "deployed_code_commit": "c0175f7a44fc4bb5ad239d46cf3451be0f85d964",
+  "started_at_utc": "2026-10-22T16:44:07.138589+00:00",
+  "before": {
+    "MainPID": "3129674",
+    "NRestarts": "0",
+    "ActiveState": "active",
+    "InvocationID": "b9d1a9af8dc7481c98641e717deb3cd8"
+  },
+  "queue_empty_at_restart": true,
+  "manifest_match": true,
+  "status": "deployed_healthy",
+  "completed_at_utc": "2026-10-22T16:45:46.425873+00:00",
+  "after": {
+    "MainPID": "608351",
+    "NRestarts": "0",
+    "ExecMainStatus": "0",
+    "ActiveState": "active",
+    "SubState": "running",
+    "InvocationID": "770ac3f16de94a5084d66e67c8a8006d"
+  },
+  "onebot_connected": true,
+  "qq_online": true,
+  "private_and_proactive_still_disabled": true,
+  "working_tree_code_matches_commit": true,
+  "initial_status": "initial_health_passed_then_admin_and_health_timeout",
+  "hotfix_commit": "7e57c61beabfa0b1920a9ee82401ee6dc128a7ca",
+  "hotfix_restart_started_at_utc": "2026-10-22T16:54:08.469063+00:00",
+  "initial_health_verified": true,
+  "final_code_commit": "7e57c61beabfa0b1920a9ee82401ee6dc128a7ca",
+  "final_verified_at_utc": "2026-10-22T16:59:55.089290+00:00",
+  "final_service": {
+    "MainPID": "676013",
+    "NRestarts": "0",
+    "ExecMainStatus": "0",
+    "ActiveState": "active",
+    "SubState": "running",
+    "InvocationID": "3401a062f6bb485cb37b3d6bc81d9583"
+  },
+  "health_verified": true,
+  "sustained_samples": 4,
+  "admin_responsiveness_verified": true,
+  "stop_timeout_handled_by_systemd": true
+}

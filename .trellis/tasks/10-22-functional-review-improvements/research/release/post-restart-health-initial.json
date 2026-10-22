@@ -1,0 +1,31 @@
+{
+  "health_ok": true,
+  "runtime": {
+    "status": "running",
+    "uptime_seconds": 35,
+    "private_messages_enabled": false,
+    "proactive_enabled": false,
+    "pending": {
+      "queue_total": 0,
+      "active_worker_count": 0,
+      "direct_inflight_count": 0,
+      "proactive_inflight_count": 0
+    }
+  },
+  "connection": {
+    "enabled": true,
+    "connected": true,
+    "online": true
+  },
+  "search_keys": [],
+  "memory_health": {
+    "enabled": true,
+    "running": true,
+    "active": false
+  },
+  "rollout": {
+    "enabled": false,
+    "valid": true,
+    "mode": "experiment"
+  }
+}

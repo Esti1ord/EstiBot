@@ -1,0 +1,94 @@
+[
+  {
+    "index": 0,
+    "checked_at_utc": "2026-10-22T16:58:15.083256+00:00",
+    "health": {
+      "http": 200,
+      "seconds": 0.041
+    },
+    "admin": {
+      "http": 200,
+      "seconds": 0.055
+    },
+    "uptime_seconds": 150,
+    "qq_connected": true,
+    "qq_online": true,
+    "private_enabled": false,
+    "proactive_enabled": false,
+    "pending": {
+      "queue_total": 0,
+      "active_worker_count": 0,
+      "direct_inflight_count": 0,
+      "proactive_inflight_count": 0
+    }
+  },
+  {
+    "index": 1,
+    "checked_at_utc": "2026-10-22T16:58:27.134222+00:00",
+    "health": {
+      "http": 200,
+      "seconds": 0.037
+    },
+    "admin": {
+      "http": 200,
+      "seconds": 0.049
+    },
+    "uptime_seconds": 162,
+    "qq_connected": true,
+    "qq_online": true,
+    "private_enabled": false,
+    "proactive_enabled": false,
+    "pending": {
+      "queue_total": 0,
+      "active_worker_count": 0,
+      "direct_inflight_count": 0,
+      "proactive_inflight_count": 0
+    }
+  },
+  {
+    "index": 2,
+    "checked_at_utc": "2026-10-22T16:58:39.202313+00:00",
+    "health": {
+      "http": 200,
+      "seconds": 0.051
+    },
+    "admin": {
+      "http": 200,
+      "seconds": 0.066
+    },
+    "uptime_seconds": 174,
+    "qq_connected": true,
+    "qq_online": true,
+    "private_enabled": false,
+    "proactive_enabled": false,
+    "pending": {
+      "queue_total": 0,
+      "active_worker_count": 0,
+      "direct_inflight_count": 0,
+      "proactive_inflight_count": 0
+    }
+  },
+  {
+    "index": 3,
+    "checked_at_utc": "2026-10-22T16:58:51.282389+00:00",
+    "health": {
+      "http": 200,
+      "seconds": 0.051
+    },
+    "admin": {
+      "http": 200,
+      "seconds": 0.079
+    },
+    "uptime_seconds": 186,
+    "qq_connected": true,
+    "qq_online": true,
+    "private_enabled": false,
+    "proactive_enabled": false,
+    "pending": {
+      "queue_total": 0,
+      "active_worker_count": 0,
+      "direct_inflight_count": 0,
+      "proactive_inflight_count": 0
+    }
+  }
+]

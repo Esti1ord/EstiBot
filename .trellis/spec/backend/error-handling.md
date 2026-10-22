@@ -3187,3 +3187,19 @@ Do not exceed `max_rounds + 1` or increase token/time/provider-attempt budgets.
 An empty wrapup fails explicitly rather than scheduling another repair. This
 does not change the two-real-provider-call contract for naturalness/fallback.
 `test_answer_final_repair.py` covers recovery, exhaustion, silence and tool bounds.
+
+## Admin-state responsiveness during deployment
+
+The async `/admin/state` endpoint authorizes before scheduling and runs its
+synchronous storage/diagnostic builder through `_run_phase9_operation`. Reuse
+the existing global task bound, requested-group lock and operation timeout;
+return fixed 503 `admin_state_busy/timeout/error` on failure. Timed-out workers
+keep capacity until actual completion. Always observe a completed task's result
+even when it has no completion side effect. A slow admin query must not block
+`/health` or normal event-loop work.
+
+`test_admin_state_responsiveness.py` uses thread events to hold diagnostics while
+health responds, tests cross-group global admission and terminal capacity, and
+checks late failures are consumed. Preserve admin authorization/redaction and
+per-request group selection with `test_admin_routes.py`. No diagnostic retry,
+extra provider request or new configuration is introduced.

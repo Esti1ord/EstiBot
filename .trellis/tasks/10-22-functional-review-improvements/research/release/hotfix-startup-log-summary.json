@@ -1,0 +1,27 @@
+{
+  "records": 1466,
+  "startup_complete": true,
+  "listening": true,
+  "traceback_count": 0,
+  "error_lines": 0,
+  "event_types": {
+    "runtime_stat": 1215,
+    "event": 13,
+    "context_compaction_scheduled": 1,
+    "text_http_start": 16,
+    "text_http_result": 16,
+    "model_fallback_attempt": 8,
+    "model_fallback_result": 8,
+    "context_compacted": 1,
+    "quote_resolution": 3,
+    "send_group_msg": 3,
+    "jrrp_reply_sent": 2,
+    "reply_queued": 1,
+    "reply_worker_scheduled": 1,
+    "reply_worker_started": 1,
+    "conversation_state": 1,
+    "direct_answer_agent": 1,
+    "reply_worker_processed": 2,
+    "reply_worker_drained": 1
+  }
+}

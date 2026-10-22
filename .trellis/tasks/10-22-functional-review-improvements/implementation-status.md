@@ -18,4 +18,4 @@ for the full acceptance contract.
 | 6 | Local repairs complete; 105 identity/parser/ID, 202 lifecycle/config/policy and 179 structure regressions passed. `phase-6a/`, `phase-6b/`, `phase-6c/`. Unconfirmed issues and frozen research retained. |
 | Final audit | Complete suite: 5098 passed / 33 failed / 1 skipped before test-only alignment. Affected reruns pass; 18 original frozen research failures remain. Compile, scoped checks and 16-patch reverse chain passed. `research/final-audit/`. |
 
-All planned, verified local improvements are complete. No stage has been deployed or committed. Unconfirmed report claims and frozen research history retain their original disposition; production gains remain unmeasured.
+All planned improvements are committed and deployed following explicit user authorization. Baseline `3bc9dd8`, fixes `c0175f7`, deployment admin-responsiveness fix `7e57c61`; qq-bot.service restarted and healthy, QQ online. Four concurrent health/admin checks passed through 186 seconds uptime. See `research/release/release.md`. Unconfirmed claims and frozen research retain their disposition; production improvement rates remain unmeasured.

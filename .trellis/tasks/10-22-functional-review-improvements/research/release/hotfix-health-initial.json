@@ -1,0 +1,48 @@
+{
+  "checked_at_utc": "2026-10-22T16:56:44.755253+00:00",
+  "health": {
+    "http": 200,
+    "seconds": 0.036
+  },
+  "admin": {
+    "http": 200,
+    "seconds": 0.057
+  },
+  "runtime": {
+    "status": "running",
+    "uptime_seconds": 59,
+    "private_messages_enabled": false,
+    "proactive_enabled": false,
+    "pending": {
+      "queue_total": 0,
+      "active_worker_count": 0,
+      "direct_inflight_count": 0,
+      "proactive_inflight_count": 0
+    }
+  },
+  "connection": {
+    "enabled": true,
+    "connected": true,
+    "online": true
+  },
+  "web_search_available": true,
+  "projection": {
+    "enabled": true,
+    "pending_count": 2,
+    "active_group_count": 2,
+    "counters": {
+      "queued": 489,
+      "busy": 0,
+      "filtered": 0,
+      "stored": 1262,
+      "duplicate": 2702,
+      "rejected": 0,
+      "empty": 1,
+      "cancelled": 0,
+      "error": 0,
+      "recovered": 0,
+      "retry_exhausted": 0,
+      "legacy_unknown": 5
+    }
+  }
+}
