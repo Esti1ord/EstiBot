@@ -46,7 +46,7 @@ def test_disabled_config_does_not_collect_or_create_file(tmp_path):
 def test_learning_sample_filter_rejects_unsafe_or_unwanted_messages():
     config = make_config(max_message_chars=10)
 
-    assert self_learning.should_ignore_learning_sample("普通消息", config=config, group_id=999)
+    assert not self_learning.should_ignore_learning_sample("普通消息", config=config, group_id=999)
     assert self_learning.should_ignore_learning_sample("机器人消息", config=config, group_id=123, is_bot=True)
     assert self_learning.should_ignore_learning_sample("/context", config=config, group_id=123)
     assert self_learning.should_ignore_learning_sample("jrrp", config=config, group_id=123)

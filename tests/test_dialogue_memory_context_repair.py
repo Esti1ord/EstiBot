@@ -99,7 +99,7 @@ def test_structured_at_is_removed_without_swallowing_question(monkeypatch):
     monkeypatch.setattr(bridge, "enqueue_reply_intent", lambda *a: {"queued": True})
     source = event()
     source["message"] = [{"type": "at", "data": {"qq": "99", "name": "小E"}}]
-    assert bridge.select_direct_route_action(source, "@小E", group_id=101)["ignored"] == "unclear_mention"
+    assert "ignored" not in bridge.select_direct_route_action(source, "@小E", group_id=101)
     source["message"].append({"type": "text", "data": {"text": "有没有办法提前下班"}})
     assert "ignored" not in bridge.select_direct_route_action(source, "@小E有没有办法提前下班", group_id=101)
 

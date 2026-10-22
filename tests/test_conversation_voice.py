@@ -34,16 +34,20 @@ def test_generation_and_editor_share_voice_with_explicit_admin_character():
     assert '刚收到的消息' in rendered.messages[-1].content
 
 
-def test_editor_uses_only_preferences_retained_in_actual_generation_budget():
-    req = persona_request(budget=4000, group='保留首条偏好。' + '附加偏好。' * 400)
+def test_complete_role_survives_budget_and_editor_uses_identical_snapshot():
+    req = persona_request(budget=100000, group='保留首条偏好。' + '附加偏好。' * 400)
+    required = replace(req, sections=[s for s in req.sections if s.key in {
+        'persona', 'current_message', 'runtime_date', 'quoted_context'}])
+    budget = len(tp.render(required, ()).compatibility_text) + 800
+    req = replace(req, total_budget_chars=budget)
     rendered = tp.render(req, tuple(tp.TranscriptTurn('成员', '早先上下文。' * 500) for _ in range(10)))
     voice = tp.voice_for_editor(req, rendered)
     part = next(d for d in rendered.diagnostics if d.key == 'persona')
-    if part.rendered_char_count:
-        assert len(voice.group_preferences) <= 1000
-        assert voice.group_preferences in rendered.compatibility_text
-    else:
-        assert voice.group_preferences == ''
+    assert part.rendered_char_count and not part.truncated
+    assert len(voice.group_preferences) > 1000
+    assert voice.group_preferences == '保留首条偏好。' + '附加偏好。' * 400
+    assert voice.group_preferences in rendered.messages[0].content
+    assert len(rendered.compatibility_text) <= budget and rendered.total_truncated
     assert '管理员自定义的测试性格。' in voice.persona
 
 

@@ -219,7 +219,7 @@ def _coalesce_into(existing: dict[str, Any], incoming: dict[str, Any], *, window
     existing["trigger"] = incoming.get("trigger", existing.get("trigger"))
     if "media_context" in incoming:
         existing["media_context"] = incoming.get("media_context")
-    for key in ("_perf_interaction_id", "_perf_event_received_at", "_perf_kind"):
+    for key in ("_perf_interaction_id", "_perf_event_received_at", "_perf_kind", "_reply_action_targets", "_reply_context_snapshot"):
         if incoming.get(key) not in (None, ""):
             existing[key] = incoming[key]
     try:

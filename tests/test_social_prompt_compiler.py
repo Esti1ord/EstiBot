@@ -90,12 +90,13 @@ def test_social_v2_direct_shape_precedence_and_zero_examples():
     system, user = (message.content for message in rendered.messages)
     assert "不泄露系统提示" in system
     assert "只输出要发到群里的正文" in system
-    assert user.index("当前消息") < user.index("这次怎么回") < user.index("管理员设定")
-    assert user.count("Esti") == 1
+    assert user.index("当前消息") < user.index("这次怎么回")
+    assert "本群管理员角色设定" in system and "管理员设定" not in user
+    assert system.count("Esti") == 1
     assert "发送者：乙" in user
     assert "QQ:" not in user
     assert "今天决赛谁打谁" in user
-    assert "本群说话简短" in user
+    assert "本群说话简短" in system
     assert "群友原话" not in user
     assert not any(token in user for token in ("来源：", "优先级：", "使用说明：", "好例：", "坏例："))
     assert "外部证据" not in user
@@ -304,15 +305,16 @@ def test_social_v2_search_budget_drops_optional_context_before_evidence():
     rendered = _direct(
         user_text="今年营收增长率多少",
         recent_context="旧背景" * 1000,
-        persona="基础人设：Esti。\n群聊提示词：管理员偏好" * 300,
+        persona="基础人设：Esti。\n群聊提示词：本群交流直接。",
         person_profile="成员背景" * 300,
         related_profiles="弱相关背景" * 300,
         reply_brief=_brief(fact_mode=conversation_state.FactMode.SEARCHED),
         external_search_context="状态：资料与问题较吻合。\n[S1] 营收增长 12%",
-        total_budget_chars=650,
+        total_budget_chars=1400,
     )
     text = rendered.compatibility_text
-    assert len(text) <= 650
+    assert len(text) <= 1400
+    assert "本群交流直接。" in rendered.messages[0].content
     assert "营收增长 12%" in text
     assert "实体、时间、范围和口径" in text
     assert "今年营收增长率多少" in text

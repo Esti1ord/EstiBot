@@ -156,9 +156,12 @@ def test_proactive_group_cooldown_does_not_block_direct_or_commands(monkeypatch)
     assert sent == [(975688631, "[CQ:reply,id=2026060301]直回不进主动冷却")]
 
 
-def test_proactive_prompt_is_separate_and_context_first():
+def test_proactive_prompt_keeps_trusted_role_separate_from_context(monkeypatch):
     bridge = load_bridge_module()
     configure_proactive(bridge)
+    monkeypatch.setattr(bridge, "PROMPT_RENDERER", "social_v2")
+    monkeypatch.setattr(bridge, "normal_chat_persona_bundle_for_prompt", lambda _:
+                        "基础人设：\n管理员编写的固定身份。\n群聊提示词：\n普通群聊偏好。")
     bridge._recent_messages_by_group.clear()
     bridge._context_summaries_by_group.clear()
     bridge.recent_messages_for_group(975688631).append({"user_id": 1, "name": "甲", "text": "今天群里全员低电量"})
@@ -168,7 +171,11 @@ def test_proactive_prompt_is_separate_and_context_first():
     prompt = bridge.build_proactive_prompt(event, ["topic:精神状态", "open_question"])
 
     assert "像群友一样自然补一句" in prompt
-    assert prompt.index("最近群聊") < prompt.index("管理员设定")
+    assert "管理员编写的固定身份" in prompt.messages[0].content
+    assert prompt.messages[0].role == "system"
+    user_context = "\n".join(m.content for m in prompt.messages if m.role == "user")
+    assert "今天群里全员低电量" in user_context
+    assert "管理员编写的固定身份" not in user_context
     assert "今天群里全员低电量" in prompt
     assert "大家刚才在聊精神状态和吃什么" not in prompt
     assert "有自然接话就只输出群聊正文" in prompt

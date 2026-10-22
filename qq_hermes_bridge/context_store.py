@@ -9,7 +9,10 @@ import re
 from collections import deque
 from typing import Any, Callable
 
-from . import matching, text_utils
+from . import matching, text_utils, prompt_time
+from .search import provenance, evidence_capsule
+
+ContextSummary = str | dict[str, Any]
 
 
 def recent_messages_for_group(group_id: int, recent_by_group: dict[int, deque[dict[str, Any]]]) -> deque[dict[str, Any]]:
@@ -18,10 +21,66 @@ def recent_messages_for_group(group_id: int, recent_by_group: dict[int, deque[di
     return recent_by_group[group_id]
 
 
-def context_summaries_for_group(group_id: int, summaries_by_group: dict[int, deque[str]], *, maxlen: int) -> deque[str]:
+def context_summaries_for_group(group_id: int, summaries_by_group: dict[int, deque[ContextSummary]], *, maxlen: int) -> deque[ContextSummary]:
     if group_id not in summaries_by_group:
         summaries_by_group[group_id] = deque(maxlen=maxlen)
     return summaries_by_group[group_id]
+
+
+def summary_text(value: object) -> str:
+    text = value.get("text") if type(value) is dict else value
+    return text if type(text) is str else ""
+
+
+def normalize_summary(value: object, *, max_chars: int) -> ContextSummary:
+    """Keep old text caches readable; source metadata never comes from a model."""
+    text = summary_text(value)[:max_chars]
+    source = value.get("source") if type(value) is dict else None
+    if not text or type(source) is not dict:
+        return text
+    count = source.get("message_count")
+    if type(count) is not int or not 1 <= count <= 100000:
+        return text
+    clean = {"message_count": count}
+    for key in ("first_message", "last_message"):
+        if type(source.get(key)) is str and source[key]:
+            clean[key] = source[key][:80]
+    start = prompt_time.message_timestamp(source.get("start"))
+    end = prompt_time.message_timestamp(source.get("end"))
+    known = source.get("time_count")
+    if start is not None and end is not None and start <= end and type(known) is int and 1 <= known <= count:
+        clean.update(start=start, end=end, time_count=known)
+    return {"text": text, "source": clean}
+
+
+def summary_record(text: str, messages: list[dict]) -> dict[str, Any]:
+    source = {"message_count": len(messages)}
+    if not messages:
+        return {"text": text}
+    for key, item in (("first_message", messages[0]), ("last_message", messages[-1])):
+        for field in ("message_id", "id", "msg_id", "message_seq", "real_id"):
+            if item.get(field) not in (None, ""):
+                source[key] = str(item[field])[:80]
+                break
+    times = [stamp for m in messages if (stamp := prompt_time.message_timestamp(m.get("timestamp"))) is not None]
+    if times:
+        source.update(start=min(times), end=max(times), time_count=len(times))
+    return {"text": text, "source": source}
+
+
+def summary_source_label(value: object) -> str:
+    record = normalize_summary(value, max_chars=100000)
+    if type(record) is not dict:
+        return ""
+    source = record["source"]
+    count = source["message_count"]
+    if "start" in source:
+        qualifier = "时间" if source["time_count"] == count else "部分消息已知时间"
+        when = qualifier + "：" + prompt_time.message_time_label(source["start"]) + "～" + prompt_time.message_time_label(source["end"])
+    else:
+        when = "时间未记录"
+    ids = "；首尾消息=" + source.get("first_message", "未记录") + "～" + source.get("last_message", "未记录")
+    return f"〔已压缩来源片段：{count}条；{when}{ids}〕"
 
 
 def finalize_summary(text: str, *, max_chars: int, is_low_value_fn: Callable[[str], bool]) -> str:
@@ -67,7 +126,7 @@ def visible_context_summaries(
     *,
     target_group_id: int,
     limit: int,
-    context_summaries_for_group_fn: Callable[[int], deque[str]],
+    context_summaries_for_group_fn: Callable[[int], deque[ContextSummary]],
     finalize_summary_fn: Callable[[str], str],
 ) -> list[str]:
     gid = group_id if group_id is not None else target_group_id
@@ -75,7 +134,7 @@ def visible_context_summaries(
     seen: set[str] = set()
     seen_ngrams: list[set[str]] = []
     for raw in reversed(list(context_summaries_for_group_fn(gid))):
-        summary = finalize_summary_fn(raw)
+        summary = finalize_summary_fn(summary_text(raw))
         if not summary:
             continue
         key = summary_dedupe_key(summary)
@@ -94,7 +153,7 @@ def visible_context_summaries(
             continue
         seen.add(key)
         seen_ngrams.append(ngrams)
-        selected.append(summary)
+        selected.append(summary_source_label(raw) + summary)
         if len(selected) >= limit:
             break
     return list(reversed(selected))
@@ -211,8 +270,18 @@ def format_proactive_recent_context(
     return "\n".join(lines)
 
 
-def make_bot_reply_item(text: str, *, bot_id: str, max_chars: int) -> dict[str, Any]:
-    return {"user_id": bot_id, "name": "Esti", "role": "机器人", "text": text_utils.clip_context_text(text, max_chars)}
+def make_bot_reply_item(text: str, *, bot_id: str, max_chars: int, web_research_status: str = "", public_evidence: object = None, timestamp: object = None) -> dict[str, Any]:
+    item = {"user_id": bot_id, "name": "Esti", "role": "机器人", "text": text_utils.clip_context_text(text, max_chars)}
+    recorded = prompt_time.message_timestamp(timestamp)
+    if recorded is not None:
+        item["timestamp"] = recorded
+    status = provenance.normalize(web_research_status)
+    if status:
+        item["web_research_status"] = status
+    capsule = evidence_capsule.normalize(public_evidence)
+    if capsule:
+        item["public_evidence"] = capsule
+    return item
 
 
 def make_bot_pending_reply_item(user_text: str, *, bot_id: str, max_chars: int) -> dict[str, Any]:

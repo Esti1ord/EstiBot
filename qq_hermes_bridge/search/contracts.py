@@ -382,10 +382,9 @@ class SearchRequest:
     cache_policy: CachePolicyClass = "stable"
 
     def __post_init__(self) -> None:
-        # Provider adapters must remove CQ codes, mentions, and identifiers
-        # before applying the 200-character outbound limit.  Retain a bounded
-        # raw request here so a long private prefix cannot consume the entire
-        # public query before the provider's privacy sanitizer sees it.
+        # Retain enough raw text for adapter normalization. Legacy requests
+        # redact identifiers; authorized native_model requests preserve selected
+        # names and numeric terms, removing only CQ/control syntax.
         object.__setattr__(self, "query", _text(self.query, 10_000))
         object.__setattr__(self, "max_results", _integer(self.max_results, default=5, minimum=1, maximum=50))
         object.__setattr__(self, "category", _text(self.category, 32) or "general")

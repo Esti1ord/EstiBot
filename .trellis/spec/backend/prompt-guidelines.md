@@ -2,12 +2,26 @@
 
 > Contracts for bridge-owned search evidence and natural direct/proactive output.
 
-## Model editing before direct delivery
+## Administrator role composition
+
+`persona_prompt.py` owns base/group bundle parsing and the shared role merge
+policy. Administrator file bundles are complete required configuration in all
+compilers; structured paths place trusted role content in their initial system
+message. Per-group identity, personality and cognition override equivalent base
+defaults, not platform account attribution or tool protocols. Legacy unbundled
+DTOs retain section-budget compatibility. All direct paths pass the same immutable
+role snapshot to the existing editor; no added classifier/provider call. See
+`docs/group-role-prompts.md` and transcript guidelines for budget and knowledge
+semantics. Keep the user's existing base file unchanged until they edit it.
+
+## Main-model finalization and optional editing before direct delivery
 
 ### Scope / trigger
 
 Changes to `reply_compression.py`, `compress_direct_reply`, direct presentation
-limits or source/envelope cleanup must preserve this user-directed editorial step.
+limits or source/envelope cleanup must preserve the main model's accepted body
+by default and the explicit opt-in editor as a rollback path. The 2026-10-21
+user-approved input/output redesign supersedes mandatory deployment editing.
 
 ### Signatures
 
@@ -24,15 +38,37 @@ async def compress_direct_reply(draft: str, question: str, *, prompt: str,
   one editing request follows every successful direct model draft before cleanup,
   attribution, CQ envelope, send and sent-answer persistence. Commands, proactive
   responses and generation failures do not acquire this request.
+- When disabled, do not enter the editor function, build its delivery context or
+  make an editing request. The main answering model already has the conversation
+  and tool results; its accepted body goes through existing local cleanup,
+  validation and delivery. A contentful trace records `editor` with
+  `enabled=false`, `outcome=disabled`, `duration_ms=0`, without duplicate draft
+  copies or imaginary editor-model calls. Do not change participation, addressee,
+  model routes or tool behavior as part of this finalization switch.
 - The model chooses necessary detail. No target word/character/paragraph count,
   fixed shortening ratio, topic-based length class or minimum reduction rule.
   Short/necessary long answers may remain unchanged. Keep conditions, uncertainty,
   quantities/units, attribution and requested code/steps; do not introduce facts.
+- General speech has no default one/two-sentence quota. The shared
+  `conversation_voice.RESPONSE_ORGANIZATION_RULE` follows the request: direct
+  answer, necessary supporting information, meaningful paragraphs or genuine
+  plain-text lists, and no redundant expansion. Multiple explicit questions must
+  not become one answered point. Explicit administrator role preferences remain
+  configuration; do not rewrite group files when changing the general default.
 - Editing selects content for the current intent before shortening wording.
   Whole irrelevant branches may be removed; follow-ups add only new/corrected
   material and explicitly excluded recommendations must not reappear. Casual
   reactions do not automatically need tutorials, summaries or a closing question.
   Preserve necessary detail and do not invent unresolved quoted referents.
+- Intent includes emotional response, stance and banter. Preserve meaningful
+  affect and its intensity while cutting redundant exposition; do not keep the
+  tutorial but delete the relevant conversational reaction. The editor has only
+  its visible question, draft and effective voice, so it cannot reconstruct
+  missing history or add a new attitude, joke or fictional failure/experience.
+- Resolve an elliptical editor question jointly with the existing draft. Keep
+  the draft's already-established topic rather than reinterpreting a knowledge
+  follow-up as a request for an object or a new joke. This does not grant the
+  draft independent factual authority or allow reconstructing missing history.
 - The editor request has only two runtime data fields, `question` and `draft`,
   plus the fixed bridge-owned `task` instruction. This explicitly distinguishes
   editing the draft from answering the question again. The instruction is not
@@ -55,13 +91,19 @@ async def compress_direct_reply(draft: str, question: str, *, prompt: str,
 - Editing has reasoning off, the existing direct output-token resource bound,
   and `DIRECT_REPLY_COMPRESSION_TIMEOUT_SECONDS=8`, clamped to 1–30 seconds.
   Cancellation propagates; ordinary failures preserve the accepted draft.
-- Enabled mode makes `direct_max_output_chars()` return zero (no presentation
-  character cap). Direct finalization, search renderer and CQ envelope must support
-  that sentinel. Native prompts must not turn it into a zero-character quota.
-  Disabled mode preserves existing hard character-cap behavior. Proactive output
-  remains bounded. Safety scans must cover the entire possible direct answer.
+- `DIRECT_MAX_OUTPUT_CHARS=0` is the default regardless of editor activation:
+  no presentation character cap. Never replace zero with `MAX_REPLY_CHARS` in
+  routing, HTTP primary/fallback calls, finalization, search rendering or CQ
+  envelopes. Native prompts must not turn it into a zero-character quota.
+  Explicit positive values retain their hard-cap behavior when editing is off;
+  enabling the legacy editor retains its zero-cap contract. Token/time resource
+  budgets remain independent. Proactive output remains bounded. Safety scans
+  must cover the entire possible direct answer.
 - Admin exposes configured/effective mode, deadline and cap activity only. Logs
   contain fixed outcomes, durations, counts and lengths, never drafts or questions.
+  Cap activity is derived from `direct_max_output_chars() > 0`, not from whether
+  editing is disabled. The dashboard shows main-model or optional-editor
+  finalization using the existing effective `active` status.
 
 ### Validation / error matrix
 
@@ -89,6 +131,10 @@ unapproved route zero dispatch, conditional/long/code cases, timeout/cancellatio
 guard failure, tail safety, runtime ordering/send-once/final-only storage,
 source/CQ no-cap compatibility, disabled rollback and content-safe effective admin.
 Run direct/native/model/output/search/admin/proactive regression modules too.
+`tests/test_main_model_finalization.py` covers the disabled editor boundary,
+long-body send/history equality with both guard modes, same-session tool
+evidence and quotation, HTTP primary/fallback zero-cap propagation and effective
+admin cap state. Mocks prove protocol and preservation, not model answer quality.
 `tests/test_reply_focus.py` also verifies auxiliary tool metadata precedes the
 addressed question on structured and compatibility paths, preserving quoted
 history and combining the native policy with the existing first system message.
@@ -733,6 +779,15 @@ untrusted as data, and preserve author-attributed context under a fixed rule.
 
 ## Current-turn focus projection (September 7 live authorization)
 
+Transcript integration (October 22): source-based `transcript_v1` consumes the
+typed feature selections directly instead of the legacy projected recent-text
+section. Preserve the unprojected quote/continuity source in the private optional
+`PromptRequest.source_quoted_context` field; repeated focus application cannot
+replace it with the shortened excerpt. The transcript's source-identity,
+whole-turn budget and compact locator contracts are specified in
+`transcript-prompt-guidelines.md`. Legacy and social compiler projections retain
+their existing bounds and rollout/identity gates.
+
 Scope: the new optional `dialogue_focus_context: TurnFocus | None` on all
 direct/proactive builders projects the existing immutable entry frame. It does
 not change the historical observer-only frame baseline or frozen planner.
@@ -843,14 +898,151 @@ assent phrase. Correct: whole-output matching plus explicit-request exemptions.
 
 `DIRECT_ANSWER_AGENT_ENABLED` selects one answering session with native tools and
 actual observations, replacing independent planners for that route. The model owns
-queries/completion through a public-only query projection: no full answer transcript,
-recalled history, profiles, image observations or generated hints enter that projection.
-`web_search` has no free-form args; `read_url` uses public source IDs, offsets and a
-local-only locator. Memory and image owners stay bound to the current group/refs.
+queries/completion directly: `web_search(query)` accepts the answering model's
+selected query, and `read_url(url)` accepts its selected public URL, including
+links from quoted/history context. No separate query model recreates the question.
+Only selected tool arguments reach providers; the conversation is not sent wholesale.
+Source IDs, historical `previous` selectors for page reads, offsets and local-only
+locators remain available. Memory and image owners stay bound to the current group/refs.
 This overrides legacy search-before-generation/sufficiency rules in native mode.
 Limits bound requests/time/tokens, not topic quality. Repair retains the session.
 Native history defaults 90×4000; question 12000; prompt 48000; page 8000, with honest
-omission/continuation metadata through every layer. Public outbound queries remain
-200 chars; raw credential scans precede current-question clipping. Explicit native
+omission/continuation metadata through every layer. Outbound queries remain
+subject to the existing overall request bounds, with no native 200-character
+cutoff; raw credential scans precede query dispatch. Explicit native
 source requests attach only actually read, public validated evidence URLs. Private
 and proactive speech remain governed by their existing disabled switches.
+
+The user's explicit 2026-10-11 authorization permits selecting search arguments
+from full current-group context. Native `query_variant_id="native_model"` preserves
+selected names, handles and numeric terms through owner/runtime/provider/evidence
+normalization, removing only CQ/control syntax. It bypasses legacy identifier
+redaction and the 200-character query cutoff. Do not restore mandatory public-only
+projection or request the same data-flow permission again. Credential protection,
+SSRF checks, group separation/deletion and overall cost/time bounds remain.
+
+## Model-owned candidate participation and delivery (2026-10-11)
+
+`DIRECT_REPLY_ACTIONS_ENABLED` requires `DIRECT_ANSWER_AGENT_ENABLED` and applies
+only to existing allowed-group @self/name/reply-to-self candidates. It does not
+expand proactive or private-message admission. The user approved two outcomes,
+`speak` and `silence`; there is no waiting state or delayed autonomous response.
+As of 2026-10-14, a real outer-message mention of the bot requires `speak`,
+even with no additional body. Name/reply candidates without that mention remain
+model-selected. `@all` alone, handwritten names and embedded mentions do not
+establish this requirement; `@all` must not hide a separate actual self mention.
+
+`reply_actions.Targets` captures platform authors, outer mentions, quoted-message
+authors and recent current-group message handles at enqueue time. A
+`ContextSnapshot` deep-copies the same group-local recent conversation and summary
+view. Prompt history, shared records and the typed dialogue frame use that snapshot,
+so later arrivals cannot change this turn. Coalescing updates both snapshots with
+the same incoming event that replaces the trigger. Recalls prune pending history
+and selectable quote previews; a recalled pending trigger cancels without generation.
+Forwarded authors, embedded @s, raw IDs invented by the model and other-group
+records cannot become selectable targets. Display names are untrusted data;
+existing group-local account labels distinguish same-name accounts. A changed
+queued event fails rather than silently reselecting targets from later arrivals.
+
+The same answering model owns participation, semantic addressee, optional quote
+and optional @ targets. Normal output is a plain body. With no control call,
+speech faces the initiating sender and uses plain delivery. `skip_reply({})`
+explicitly completes a silent turn; `choose_delivery` independently chooses
+addressee, quote and mentions against the group-local catalog. Body JSON is
+ordinary requested data, never interpreted as a control envelope. Native
+`finish_turn` remains a read-only compatibility path for older callers but is
+not advertised. No API `response_format=json_object` is set for answering;
+thinking and automatic tool choice remain enabled. Do not use required/named
+tool choice in DeepSeek thinking mode. No separate classifier or keyword veto
+is introduced, and ordinary replies need no preliminary control round.
+For required replies, omit `skip_reply` from tool schemas, reject it and legacy
+silent completions before executing any mixed tools, and offer the existing one
+control repair. Empty-output repair must not offer silence in this mode. The
+legacy unclear-mention filter must not suppress real self mentions.
+
+Control validation occurs before retrieval in a mixed batch. Malformed controls
+get at most one repair; silence must be a single empty-argument call with no
+body or retrieval. Selected delivery is fixed through body repair and editing.
+The reserved final request excludes retrieval. If it selects delivery but has
+no body, at most one additional tool-free wrap-up runs under the unchanged total
+time/token bounds. Direct body truncation keeps a safe usable partial with an
+honest notice and the same recipient when later recovery fails.
+
+When retrieval closes, add one explicit answer-from-retained-evidence reminder;
+do not displace an existing body-repair instruction. Reserve up to 2000 characters
+within the existing input budget for closure controls. Data truncation cannot
+erase fixed budget/error observations or recommend more retrieval after closure.
+Stop the remainder of a batch once input space is exhausted. Required/fixed-speak
+turns close retrieval with disabled tool choice; discretionary candidates retain
+their silence choice. A stale retrieval call on the reserved final round may use
+the existing single bounded body wrap-up under unchanged total time and token
+fuses. Persistently unusable output still fails honestly; never invent an answer
+or increase the round loop without a bound.
+
+Deliberate silence succeeds without send, compression, failure notice, bot
+history, user-replied cooldown or search-subject replacement. Empty/malformed/
+unsafe/provider-failed responses remain failures, never inferred silence. New
+direct OCR is deferred to model-selected `open_images`; cached observations are
+free context. Primary/local recognition remains available when deep review is
+disabled. Forward observations retain their source boundary in memory writes.
+
+Ordinary and searched successes share native OneBot segment delivery. Platform
+reply/@ controls and literal text are separate segments; body CQ-looking text
+cannot construct controls. String rendering remains only for older callers and
+canonical duplicate keys. Native reply deduplication is scoped to its triggering
+interaction, so distinct asks may receive identical bodies. An explicitly rejected
+quoted send gets one plain-text retry; uncertain transport failures do not retry.
+Quote and @ choices are independent; neither is automatically added. The editor
+receives the fixed semantic addressee and may change only the body. Successful
+history retains the sent message ID and actual account-attributed addressee, quote
+and @ annotation; the chronological renderer seats the platform note beside the
+corresponding assistant message. A send fallback records its actual final form.
+Reply length still follows the existing model-owned editor/token/time contracts.
+
+Validation: `tests/test_reply_actions.py` covers silence, all four delivery forms,
+same-name accounts, scope/forward exclusion, invalid IDs, literal CQ text,
+coalescing, reserved final completion, immutable repair targets, JSON transport,
+long output and deferred image work. Disable the action flag and restart only
+the bridge to restore previous obligatory direct replies and fixed quote wrapping.
+Synthetic model probes establish small-sample behavior, not group-wide quality
+or end-to-end latency; retain negative transport/format evidence separately.
+### Empty completions and platform failure notes
+
+The native direct agent treats whitespace-only output as `empty_answer`, never
+as implicit silence. Within the existing total time/token/round budgets, offer
+one explicit plain-body/control repair before repeating the failed prompt on fallback;
+explicit `silence` remains valid only without a required self mention. Charge failed output usage. On the final round,
+use the configured fallback because no repair round remains. Preserve transport,
+format, budget and output-guard causes rather than relabeling them as naturalness
+failures. Successful failure-notice sends remain in recent context with a
+platform annotation. The chronological renderer places that note immediately
+after the corresponding assistant message and evicts them together; it must not
+imply that earlier evidence never existed or that a failed tool was successful.
+
+## Plain-text QQ presentation
+
+All conversational generators and the existing one-pass editor share
+`conversation_voice.PLAIN_TEXT_RULE`. Prefer plain paragraphs, normal punctuation,
+numbered steps and hyphen lists. Markdown display syntax is not rendered by QQ.
+The administrator-defined persona and necessary answer length are unchanged.
+
+`reply_output.plain_text_reply(str) -> str` converts the final body once after
+review, editing and source cleanup, before CQ/native envelopes and successful
+history writes. Direct (native and legacy) and proactive send paths use it; the
+read-only test endpoint returns the same presentation. Never move conversion into
+repeated draft review: removing a code fence would expose its literal Markdown
+content to a second destructive pass.
+
+Remove headings/emphasis/fences/rule lines, unfold web links without changing
+targets, normalize star/plus bullets to hyphens, and linearize valid pipe tables
+with their headers and values. Keep plain lists and paragraph separation. Shield
+inline code, naked URLs, quoted originals, indented code, fenced code bodies and
+complete JSON data. Preserve operators, identifiers, indentation and requested
+Markdown source. Malformed/ambiguous tables remain usable text; do not guess
+missing columns. No extra model request, retry, splitting or length threshold.
+
+`tests/test_plain_text_replies.py` covers code/JSON/URL/number preservation and
+actual editor-success/editor-failure send-once, chosen reply/@ and stored-body
+parity. Keep existing output guards, source rendering, speech controls and
+compiler/editor regressions. `/admin/state.reply_format` reports plain_text and
+additional_model_calls=false.

@@ -116,14 +116,14 @@ _TOPIC_SAFE_RE = re.compile(r"[^\w\u3400-\u9fff.+#-]+", re.UNICODE)
 _MAX_TOPIC_CHARS = 48
 _MAX_RECENT_TURNS = 16
 _MAX_REASONS = 8
-_JOKE_PHRASES = ("哈哈", "笑死", "绷不住", "离谱", "蚌埠住了")
+_JOKE_PHRASES = ("哈哈", "笑死", "绷不住", "离谱", "蚌埠住了","闹麻")
 _VENT_PHRASES = ("累死", "好累", "困死", "烦死", "难受", "崩溃", "顶不住", "麻了", "不想干了")
 _CORRECTION_PHRASES = (
     "不对", "说错了", "更正", "准确说", "你串疯了", "你串了", "你搞混了",
     "你弄反了", "你理解反了", "你说反了", "你看错了", "前后矛盾", "自相矛盾", "这不是矛盾",
 )
 _DISAGREE_PHRASES = ("不同意", "不认同", "不一定", "我觉得不", "扯淡", "但是吧")
-_HOSTILE_PHRASES = ("傻逼", "废物", "去死", "妈的")
+_HOSTILE_PHRASES = ("傻逼", "废物", "去死", "妈的","fw")
 _TECHNICAL_PHRASES = (
     "代码", "报错", "异常", "接口", "api", "python", "javascript", "配置", "环境变量",
     "数据库", "算法", "模型", "版本", "编译", "部署", "服务器",

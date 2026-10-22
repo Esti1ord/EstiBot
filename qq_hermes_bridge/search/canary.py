@@ -496,7 +496,7 @@ def live_service_check(*, timeout: float, base_dir: Path | None = None) -> list[
     checks: list[dict[str, object]] = []
     try:
         restarted = subprocess.run(
-            ["systemctl", "--user", "restart", "qq-hermes-bridge.service"],
+            ["systemctl", "--user", "restart", "qq-bot.service"],
             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             timeout=min(15.0, timeout + 5.0), check=False,
         ).returncode == 0
@@ -514,7 +514,7 @@ def live_service_check(*, timeout: float, base_dir: Path | None = None) -> list[
         while time.monotonic() < deadline:
             try:
                 active = subprocess.run(
-                    ["systemctl", "--user", "is-active", "--quiet", "qq-hermes-bridge.service"],
+                    ["systemctl", "--user", "is-active", "--quiet", "qq-bot.service"],
                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                     timeout=2.0, check=False,
                 ).returncode == 0

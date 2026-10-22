@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import math
 import threading
+from . import model_usage
 from dataclasses import dataclass, field
 from typing import Any, Iterable
 
@@ -72,6 +73,7 @@ _LOW_CARDINALITY_LABELS = {
     "control_reason",
     "treatment_reason",
     "error_stage",
+    "currency",
 }
 
 _DEFAULT_BUCKETS = (0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0, 30.0, 60.0, 120.0)
@@ -678,6 +680,27 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
             "Locally computed basic-search credit-equivalent attempts; not provider billing.",
             credit_attempts,
         )
+        return
+
+    if stat_name == "model_usage":
+        safe_fields = model_usage.safe_event(safe_fields)
+        labels = {"type": safe_fields.get("purpose", "other"),
+                  "stage": safe_fields.get("phase", "unknown"),
+                  "route": safe_fields.get("kind", "unknown")}
+        _registry.counter("model_usage_requests_total", "Actual provider requests, including failed attempts.",
+                          1, status=safe_fields.get("outcome", "unknown"), **labels)
+        for field, direction in (("prompt_tokens", "input"), ("completion_tokens", "output"),
+                                 ("cached_input_tokens", "cached_input"), ("uncached_input_tokens", "uncached_input"),
+                                 ("reasoning_tokens", "reasoning_subset")):
+            if field in safe_fields:
+                _registry.counter("model_usage_tokens_total", "Reported token counts; cache and reasoning are subsets.",
+                                  safe_fields[field], component=direction, **labels)
+        _registry.counter("model_usage_cache_observations_total", "Coverage of provider cache statistics.",
+                          1, status=safe_fields.get("cache_status", "unknown"), **labels)
+        for prefix in ("reported", "estimated"):
+            if prefix + "_cost" in safe_fields:
+                _registry.counter("model_usage_" + prefix + "_cost_total", "Provider reported or separately estimated cost; never sum both.",
+                                  safe_fields[prefix + "_cost"], currency=safe_fields[prefix + "_currency"], **labels)
         return
 
     if stat_name == "model_call":

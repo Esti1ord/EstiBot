@@ -117,6 +117,9 @@ def contains_any(text: str, markers: tuple[str, ...]) -> bool:
 
 def _remove_probable_private_id(match: re.Match[str]) -> str:
     value = match.group(0)
+    # YYYYMM is a public calendar period, including season-table URL paths.
+    if len(value) == 6 and 1900 <= int(value[:4]) <= 2100 and 1 <= int(value[4:]) <= 12:
+        return value
     if len(value) == 8:
         try:
             year = int(value[:4])
@@ -136,6 +139,14 @@ def _bounded_chars(value: object, *, default: int) -> int:
     except (TypeError, ValueError, OverflowError):
         parsed = default
     return max(1, min(RAW_TURN_SCAN_CHARS, parsed))
+
+
+def normalize_model_query(value: object) -> str:
+    """Keep the model's authorized query, removing only wire/control syntax."""
+    if type(value) is not str:
+        return ""
+    text = _CQ_CODE_RE.sub(" ", value)
+    return _SPACE_RE.sub(" ", _CONTROL_RE.sub(" ", text)).strip()
 
 
 def sanitize_search_query(value: object, *, max_chars: int = OUTBOUND_SUBJECT_CHARS) -> str:

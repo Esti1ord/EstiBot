@@ -43,6 +43,14 @@ secret value is read only at call time. Canonical provider aliases are
   `model_errors` metadata only.
 - `model_fallback_available()` suppresses fallback when the normalized model,
   provider, endpoint, and key-env identity equal the active route.
+- Native answer-tool sessions may start from a configured compatible relay and
+  fail over to the existing official DeepSeek fallback. Do not require the
+  primary endpoint itself to be official. Preserve the same session/tool results,
+  remaining token/time budgets, distinct-route check and configured fallback
+  switch; successful primary calls must not trigger a second request.
+  Admin source/status reporting must disclose when a configured ordinary-text
+  backup is not an allowed native destination; configuration readiness does not
+  imply native failover support.
 - `run_model_fallback_result()` runs only after primary failure or empty output.
 - Provider-neutral structured `system`/`user` prompt messages must survive the
   primary-to-fallback path unchanged. Providers/adapters without structured-role

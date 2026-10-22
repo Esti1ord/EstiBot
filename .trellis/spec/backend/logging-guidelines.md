@@ -28,12 +28,55 @@ handles, UUIDs, keys, or identifier values embedded in field names.
 
 ## Structured Logging
 
+- Provider billing observations use `model_usage` with a dedicated strict scalar
+  allowlist: numeric token counts (never credential tokens), numeric costs/rates,
+  fixed purpose/kind/phase/outcome/currency labels and module-minted route hashes.
+  Observe each actual HTTP attempt once, including unknown-usage failures; parsing
+  usage a second time must not record a second call. Missing cache fields remain
+  unknown, currencies and reported/estimated money remain separate, and reasoning
+  counts are an output subset. `logs/model_usage.sqlite3` retains content-free
+  accounting across restarts. Existing admin access protects its report endpoint.
+  Accounting failures must not trigger generation retries. Official price
+  snapshots must be dated and explicitly labelled as estimates; unknown relays
+  cannot inherit official prices. See `docs/token-usage.md` for the full contract.
+
+- The operational `/admin` UI lives in `qq_hermes_bridge/admin_dashboard.html`,
+  loaded by `admin_view.py` at import. Its state refresh uses the existing
+  reverse-WebSocket in-memory connection snapshot, never a OneBot RPC or model
+  probe. Poll only state and aggregate usage while visible; contentful reply
+  records require an explicit read. Render chat and diagnostic values with DOM
+  text nodes, not HTML interpolation. Preserve successful data on refresh
+  failures and label unknown costs/cache values separately from zero. Runtime
+  counters are since startup; the usage ledger survives restarts. All admin
+  routes retain existing access control. See `docs/admin-dashboard.md`.
+
+- `availability.AvailabilityStore` owns content-free online/offline/unknown
+  intervals in `logs/availability.sqlite3`, observed from reverse-WS transitions
+  and a five-second lifespan checkpoint. First-heartbeat uncertainty, stale
+  heartbeats and abrupt shutdown/suspend gaps must remain explicit; never extend
+  the last online observation across an unmonitored gap. Model failures are
+  separate from transport availability. The authenticated availability report
+  is read-only and performs no OneBot or provider probes. Recording errors fail
+  open. Disable `AVAILABILITY_ENABLED` in shared tests and use temporary owners
+  in focused persistence tests.
+
 - Use `logging_utils.log()` for JSONL records.
 - Route runtime stats through `runtime_stat()` / `emit_perf_stat()` in
   `qq_hermes_bridge/runtime.py` so `runtime_stats.sanitize_stat_fields()` can
   filter unsafe fields.
 - Content analysis logs are separate and sensitive; do not mix them with runtime
   stats or Prometheus metrics.
+- `REPLY_TRACE_ENABLED` explicitly enables contentful local receive-to-send
+  diagnostics in `logs/reply_traces/<group>/chain.jsonl`. The switch defaults off
+  and is forced off in shared pytest configuration. Trace events share the
+  existing interaction hash and contain normalized messages, selected actions,
+  model diagnostics, tools, editing and send outcomes; hidden reasoning and
+  credentials are excluded. Manual authenticated admin routes expose timelines,
+  while `/admin/state` exposes only configuration/error counts. No trace content
+  enters passive logs or metrics. Per-group files rotate at 8 MiB with three
+  backups; truncation and incomplete retention are explicit. Recalls clear the
+  affected group's files and invalidate its in-flight trace context copies.
+  Writer errors fail open; enabling tracing adds no model calls.
 - Route ordinary bridge JSON/journal records through
   `runtime_stats.sanitize_passive_identifiers()` at the shared `runtime.log`
   boundary. This sanitizer is identifier-only so existing non-identifier log

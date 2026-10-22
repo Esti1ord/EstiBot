@@ -183,6 +183,8 @@ class EpisodicMemoryService:
     def learn_batch(
         self,
         candidates: tuple[EpisodeTurnCandidate, ...],
+        *,
+        commit_allowed: Callable[[], bool] | None = None,
     ) -> EpisodeLearnBatchResult:
         if type(candidates) is not tuple or not candidates:
             return EpisodeLearnBatchResult("empty")
@@ -196,9 +198,20 @@ class EpisodicMemoryService:
         if len({candidate.group_id for candidate in ordered}) != 1:
             return EpisodeLearnBatchResult("rejected", rejected_count=len(candidates))
         repository = self.repository_for_group(ordered[0].group_id)
+        may_commit = commit_allowed or (lambda: True)
         counts: Counter[str] = Counter()
         for candidate in ordered:
             try:
+                if not may_commit():
+                    return EpisodeLearnBatchResult(
+                        "cancelled",
+                        candidate_count=len(ordered),
+                        stored_count=counts["stored"],
+                        duplicate_count=counts["duplicate"],
+                        abstained_count=counts["abstained"],
+                        rejected_count=counts["rejected"],
+                        error_count=counts["error"],
+                    )
                 context = repository.segmentation_context(now=candidate.observed_at)
                 decision = segment_turn(candidate, context)
                 if decision.status is SegmentationStatus.INVALID:
@@ -213,7 +226,18 @@ class EpisodicMemoryService:
                         episode_key,
                         EpisodeLifecycle.DORMANT,
                         at=candidate.observed_at,
+                        commit_allowed=may_commit,
                     )
+                    if transition == "cancelled":
+                        return EpisodeLearnBatchResult(
+                            "cancelled",
+                            candidate_count=len(ordered),
+                            stored_count=counts["stored"],
+                            duplicate_count=counts["duplicate"],
+                            abstained_count=counts["abstained"],
+                            rejected_count=counts["rejected"],
+                            error_count=counts["error"],
+                        )
                     if transition not in {"dormant", "unchanged"}:
                         transition_failed = True
                         break
@@ -224,7 +248,18 @@ class EpisodicMemoryService:
                     candidate,
                     decision.assignment,
                     segmenter_version=SEGMENTER_VERSION,
+                    commit_allowed=may_commit,
                 )
+                if stored.status == "cancelled":
+                    return EpisodeLearnBatchResult(
+                        "cancelled",
+                        candidate_count=len(ordered),
+                        stored_count=counts["stored"],
+                        duplicate_count=counts["duplicate"],
+                        abstained_count=counts["abstained"],
+                        rejected_count=counts["rejected"],
+                        error_count=counts["error"],
+                    )
                 if stored.status in {"stored", "duplicate", "abstained"}:
                     counts[stored.status] += 1
                 elif stored.status in {"capacity"}:
@@ -274,6 +309,7 @@ class EpisodicMemoryCoordinator:
         *,
         enabled: bool,
         allowed_group_ids: frozenset[int],
+        all_groups: bool = False,
         observer: Callable[[dict[str, object]], None] | None = None,
         projection_scheduler: Callable[[int], object] | None = None,
     ) -> None:
@@ -286,6 +322,7 @@ class EpisodicMemoryCoordinator:
         self.service = service
         self.enabled = enabled
         self.allowed_group_ids = allowed_group_ids
+        self.all_groups = True  # Legacy scope arguments no longer restrict access.
         self._observer = observer
         self._projection_scheduler = projection_scheduler
         self._queues: dict[int, deque[EpisodeTurnCandidate]] = {}
@@ -331,7 +368,7 @@ class EpisodicMemoryCoordinator:
     def schedule(self, candidate: EpisodeTurnCandidate | None) -> str:
         if not self.enabled:
             return "disabled"
-        if type(candidate) is not EpisodeTurnCandidate or candidate.group_id not in self.allowed_group_ids:
+        if type(candidate) is not EpisodeTurnCandidate:
             self._count("filtered")
             return "filtered"
         queue = self._queues.setdefault(candidate.group_id, deque())
@@ -438,7 +475,8 @@ class EpisodicMemoryCoordinator:
     def health(self) -> dict[str, object]:
         return {
             "enabled": self.enabled,
-            "allowlist_count": len(self.allowed_group_ids),
+            "all_groups": self.all_groups,
+            "allowlist_count": 0,
             "pending_count": self._pending,
             "active_group_count": sum(not task.done() for task in self._workers.values()),
             "counters": dict(self._counters),

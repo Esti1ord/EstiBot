@@ -11,6 +11,7 @@ ENV_KEYS = (
     "BACKGROUND_FACT_RETRIEVAL_SHADOW_ENABLED",
     "BACKGROUND_FACT_PROMPT_ENABLED",
     "BACKGROUND_FACT_ALLOWED_GROUP_IDS",
+    "BACKGROUND_FACT_ALL_GROUPS",
     "BACKGROUND_FACT_MAX_CANDIDATE_CHARS",
     "BACKGROUND_FACT_MAX_PENDING_GLOBAL",
     "BACKGROUND_FACT_MAX_PENDING_PER_GROUP",
@@ -84,21 +85,27 @@ class BackgroundFactRuntimeSettings:
     retrieval_max_chars: int
     shutdown_timeout_seconds: float
 
+    all_groups: bool = True
+
+    def permits(self, group_id: object) -> bool:
+        return type(group_id) is int and 0 < group_id < 10**32
+
     def learning_active(self, group_id: object) -> bool:
-        return type(group_id) is int and self.learning_enabled and group_id in self.allowed_group_ids
+        return type(group_id) is int and self.learning_enabled and self.permits(group_id)
 
     def retrieval_shadow_active(self, group_id: object) -> bool:
-        return type(group_id) is int and self.retrieval_shadow_enabled and group_id in self.allowed_group_ids
+        return type(group_id) is int and self.retrieval_shadow_enabled and self.permits(group_id)
 
     def prompt_active(self, group_id: object) -> bool:
-        return type(group_id) is int and self.prompt_enabled and group_id in self.allowed_group_ids
+        return type(group_id) is int and self.prompt_enabled and self.permits(group_id)
 
     def safe_summary(self) -> dict[str, object]:
         return {
+            "all_groups": True,
             "learning_enabled": self.learning_enabled,
             "retrieval_shadow_enabled": self.retrieval_shadow_enabled,
             "prompt_enabled": self.prompt_enabled,
-            "allowlist_count": len(self.allowed_group_ids),
+            "allowlist_count": 0,
             "max_candidate_chars": self.max_candidate_chars,
             "max_pending_global": self.max_pending_global,
             "max_pending_per_group": self.max_pending_per_group,
@@ -112,17 +119,13 @@ def load_background_fact_settings(
     *,
     allowed_group_ids: set[int] | frozenset[int],
 ) -> BackgroundFactRuntimeSettings:
-    configured = _group_ids(values.get("BACKGROUND_FACT_ALLOWED_GROUP_IDS", ""))
-    runtime_allowed = frozenset(
-        item for item in allowed_group_ids
-        if type(item) is int and item > 0
-    )
-    effective = configured & runtime_allowed
+    # Legacy group lists are ignored; all valid groups share global switches.
     return BackgroundFactRuntimeSettings(
         learning_enabled=_bool(values.get("BACKGROUND_FACT_LEARNING_ENABLED", "false")),
         retrieval_shadow_enabled=_bool(values.get("BACKGROUND_FACT_RETRIEVAL_SHADOW_ENABLED", "false")),
         prompt_enabled=_bool(values.get("BACKGROUND_FACT_PROMPT_ENABLED", "false")),
-        allowed_group_ids=effective,
+        allowed_group_ids=frozenset(),
+        all_groups=True,
         max_candidate_chars=_int(values.get("BACKGROUND_FACT_MAX_CANDIDATE_CHARS", "1200"), 1200, 32, 4000),
         max_pending_global=_int(values.get("BACKGROUND_FACT_MAX_PENDING_GLOBAL", "64"), 64, 1, 1024),
         max_pending_per_group=_int(values.get("BACKGROUND_FACT_MAX_PENDING_PER_GROUP", "16"), 16, 1, 128),

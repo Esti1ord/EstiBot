@@ -1,13 +1,28 @@
 """Shared pytest configuration for the QQ bot bridge tests."""
 
 import os
+import tempfile
 
-os.environ["DIRECT_ANSWER_AGENT_ENABLED"] = "false"
-os.environ["DIRECT_REPLY_COMPRESSION_ENABLED"] = "false"
+# Admission is always open. Keep automatic discovery entirely in synthetic storage.
+_test_group_storage = tempfile.TemporaryDirectory(prefix="esti-pytest-groups-")
+os.environ["GROUP_CONFIG_DIR"] = _test_group_storage.name
+os.environ["GROUP_LIST_FILE"] = os.path.join(_test_group_storage.name, "groups.txt")
 
 # All-group discovery writes defaults; focused tests use temporary directories.
+os.environ["DIRECT_ANSWER_AGENT_ENABLED"] = "false"
+os.environ["DIRECT_REPLY_ACTIONS_ENABLED"] = "false"
+os.environ["DIRECT_REPLY_COMPRESSION_ENABLED"] = "false"
+os.environ["REPLY_TRACE_ENABLED"] = "false"
+os.environ["MODEL_USAGE_ENABLED"] = "false"
+os.environ["TEXT_MODEL_THINKING_DISABLED"] = "false"
+for _auxiliary_key in ("AUXILIARY_MODEL", "AUXILIARY_MODEL_PROVIDER", "AUXILIARY_MODEL_URL",
+                       "AUXILIARY_MODEL_BASE_URL", "AUXILIARY_MODEL_API_KEY_ENV"):
+    os.environ[_auxiliary_key] = ""
+os.environ["AVAILABILITY_ENABLED"] = "false"
 os.environ["GROUP_ALLOW_ALL"] = "false"
 os.environ["WEB_SEARCH_MODEL_PLANNER_ENABLED"] = "false"
+os.environ["OCR_MODEL_REVIEW_ENABLED"] = "false"
+os.environ["IMAGE_MEMORY_ENABLED"] = "false"
 
 
 # Collection imports bridge.py in many test modules.  Use the real public kill
@@ -49,14 +64,21 @@ os.environ["OCR_LOCAL_EMPTY_NATIVE_COHORT_ENABLED"] = "false"
 # ordinary synthetic imports on the unchanged prompt/write path; focused tests
 # install explicit settings and tmp_path-backed repositories.
 os.environ["BACKGROUND_FACT_LEARNING_ENABLED"] = "false"
+os.environ["MEMORY_ORGANIZATION_ENABLED"] = "false"
 os.environ["BACKGROUND_FACT_RETRIEVAL_SHADOW_ENABLED"] = "false"
 os.environ["BACKGROUND_FACT_PROMPT_ENABLED"] = "false"
 os.environ["BACKGROUND_FACT_ALLOWED_GROUP_IDS"] = ""
 # Episodic stages are independently gated. Ordinary tests must remain write-
 # free even when a developer's private deployment enables learning.
 os.environ["EPISODIC_MEMORY_LEARNING_ENABLED"] = "false"
+os.environ["EPISODIC_MEMORY_RECONCILIATION_ENABLED"] = "false"
 os.environ["EPISODIC_MEMORY_PROJECTION_ENABLED"] = "false"
 os.environ["EPISODIC_MEMORY_OUTCOME_PROJECTOR_ENABLED"] = "false"
 os.environ["EPISODIC_MEMORY_RETRIEVAL_SHADOW_ENABLED"] = "false"
 os.environ["EPISODIC_MEMORY_PROMPT_ENABLED"] = "false"
 os.environ["EPISODIC_MEMORY_ALLOWED_GROUP_IDS"] = ""
+
+os.environ["EPISODIC_MEMORY_ALL_GROUPS"] = "false"
+os.environ["EPISODIC_MEMORY_MODEL_RECALL_ENABLED"] = "false"
+
+os.environ["BACKGROUND_FACT_ALL_GROUPS"] = "false"

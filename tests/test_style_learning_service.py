@@ -33,12 +33,12 @@ def test_disabled_observe_and_inject_modes_have_exact_prompt_semantics(tmp_path)
     assert "置信" not in inject_card.text and "样本" not in inject_card.text and "来源" not in inject_card.text
 
 
-def test_group_profiles_and_overrides_are_isolated(tmp_path):
+def test_group_profiles_are_isolated_and_group_modes_ignored(tmp_path):
     policy = StyleLearningPolicy(min_samples=2, min_distinct_speakers=2, confidence_threshold=0.5)
     service = GroupStyleLearningService(
         tmp_path,
         policy=policy,
-        default_mode=LearningMode.OBSERVE,
+        default_mode=LearningMode.INJECT,
         group_modes={1: LearningMode.INJECT, 2: LearningMode.DISABLED},
     )
     for speaker in (1, 2):
@@ -47,8 +47,8 @@ def test_group_profiles_and_overrides_are_isolated(tmp_path):
             service.observe(3, speaker_key=_key(speaker), message="请问能否详细说明这个技术接口", now=1000)
     assert service.style_card(1, now=1001).active is True
     assert service.style_card(2, now=1001).active is False
-    assert service.style_card(3, now=1001).active is False
-    assert not (tmp_path / "2").exists()
+    assert service.style_card(3, now=1001).active is True
+    assert service.mode_for_group(2) is LearningMode.INJECT
     assert service.diagnostics(1)["content_hidden"] is True
     assert "笑死" not in repr(service.diagnostics(1))
 
@@ -79,7 +79,7 @@ def test_global_disabled_is_a_hard_kill_switch_over_durable_group_mode(tmp_path)
         mode=LearningMode.INJECT,
         authorization_source=style_learning.AuthorizationSource.LOCAL,
     )
-    assert result is style_learning.AdminResult.SUCCESS
+    assert result is style_learning.AdminResult.REJECTED
     killed = GroupStyleLearningService(tmp_path, default_mode=LearningMode.DISABLED)
     assert killed.mode_for_group(1) is LearningMode.DISABLED
     assert killed.style_card(1).active is False

@@ -18,7 +18,7 @@ from typing import Mapping
 
 
 SCHEMA_VERSION = 1
-SERVICE_NAME = "qq-hermes-bridge.service"
+SERVICE_NAME = "qq-bot.service"
 DROPIN_NAME = "90-search-release-drill.conf"
 _CONFIG_KEYS = frozenset({
     "WEB_SEARCH_ORCHESTRATOR",

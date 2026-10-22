@@ -31,7 +31,7 @@ def reply_to_message(message: str, message_id: Any) -> str:
 
 async def send_group_msg(
     group_id: int,
-    message: str,
+    message: str | list[dict],
     *,
     onebot_http_url: str,
     access_token: str = "",
@@ -64,8 +64,38 @@ def send_group_msg_succeeded(data: dict[str, Any]) -> bool:
     return True
 
 
-def outbound_key(message: str) -> str:
-    clean = re.sub(r"\s+", "", message or "")
+def message_key_text(message: str | list[dict]) -> str:
+    if type(message) is str:
+        return message
+    parts = []
+    for segment in message:
+        data = segment.get("data") or {}
+        if segment.get("type") == "reply":
+            parts.append(cq_reply_segment(data.get("id")))
+        elif segment.get("type") == "at":
+            parts.append("[CQ:at,qq=" + cq_escape_param(data.get("qq")) + "]")
+        elif segment.get("type") == "text":
+            text = str(data.get("text") or "")
+            parts.append(text.replace("&", "&amp;").replace("[", "&#91;").replace("]", "&#93;"))
+    return "".join(parts)
+
+
+def message_length(message: str | list[dict]) -> int:
+    return len(message_key_text(message))
+
+
+def definitely_rejected(data: object) -> bool:
+    """An explicit OneBot refusal is different from uncertain transport delivery."""
+    if type(data) is not dict or data.get("error"):
+        return False
+    code = data.get("retcode")
+    return data.get("status") == "failed" or (type(code) in {str, int} and code not in ("", 0, "0"))
+
+
+def outbound_key(message: str | list[dict], *, scope: str = "") -> str:
+    clean = re.sub(r"\s+", "", message_key_text(message))
+    if scope:
+        clean = scope + "\0" + clean
     return hashlib.sha1(clean.encode("utf-8")).hexdigest()
 
 
@@ -77,30 +107,32 @@ def prune_recent_outbound(bucket: deque[dict[str, Any]], *, now: float, window: 
 
 def is_recent_duplicate_outbound(
     group_id: int,
-    message: str,
+    message: str | list[dict],
     *,
     recent_by_group: dict[int, deque[dict[str, Any]]],
     now: float | None = None,
     window: float = 30.0,
     maxlen: int = 20,
+    scope: str = "",
 ) -> bool:
     now = time.time() if now is None else now
     bucket = recent_by_group.setdefault(group_id, deque(maxlen=maxlen))
     prune_recent_outbound(bucket, now=now, window=window)
-    key = outbound_key(message)
+    key = outbound_key(message, scope=scope)
     return any(item.get("key") == key for item in bucket)
 
 
 def remember_successful_outbound(
     group_id: int,
-    message: str,
+    message: str | list[dict],
     *,
     recent_by_group: dict[int, deque[dict[str, Any]]],
     now: float | None = None,
     window: float = 30.0,
     maxlen: int = 20,
+    scope: str = "",
 ) -> None:
     now = time.time() if now is None else now
     bucket = recent_by_group.setdefault(group_id, deque(maxlen=maxlen))
     prune_recent_outbound(bucket, now=now, window=window)
-    bucket.append({"key": outbound_key(message), "ts": now})
+    bucket.append({"key": outbound_key(message, scope=scope), "ts": now})

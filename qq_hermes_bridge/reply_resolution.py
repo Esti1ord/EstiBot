@@ -6,7 +6,7 @@ from .text_utils import clip_context_text
 import asyncio
 from typing import Any, Awaitable, Callable
 
-from . import onebot
+from . import message_content, onebot
 
 
 async def hydrate_quotes(
@@ -21,6 +21,9 @@ async def hydrate_quotes(
     segments = onebot.reply_segments(event)
     if not segments:
         return "skipped"
+    if isinstance(event.get("message"), (str, dict)):
+        event["message"] = message_content.segments(event["message"])
+        segments = onebot.reply_segments(event)
     # OneBot normally supplies one quote. One deadline covers the entire lookup.
     try:
         async with asyncio.timeout(timeout):
@@ -36,6 +39,7 @@ async def hydrate_quotes(
                     text = str(item.get("text") or "")
                     sender = str(item.get("user_id") or "")
                     name = str(item.get("name") or sender or "引用对象")
+                    shared = message_content.normalize_snapshot(item.get("shared_message"), group)
                 elif data.get("text") or data.get("message") or data.get("content"):
                     continue
                 else:
@@ -54,10 +58,13 @@ async def hydrate_quotes(
                     sender_data = message.get("sender") or {}
                     sender = str(message.get("user_id") or sender_data.get("user_id") or "")
                     name = onebot.sender_name(message)
+                    shared = message_content.snapshot(message.get("message"), group)
                 if not text:
                     return "unavailable"
                 data["text"] = clip_context_text(f"{name}：{text}", 12000)
                 data["name"] = name
+                if shared:
+                    data["shared_message"] = shared
                 if sender:
                     data["qq"] = sender
                 return "resolved"

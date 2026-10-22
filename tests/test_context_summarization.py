@@ -25,7 +25,7 @@ def make_event(group_id=975688631, user_id=111, name="群友", text="消息"):
     }
 
 
-def test_build_prompt_puts_context_before_persona_and_marks_persona_as_soft(tmp_path):
+def test_social_prompt_keeps_recent_context_and_configured_group_preference(tmp_path):
     bridge = load_bridge_module()
     bridge.GROUP_CONFIG_DIR = tmp_path / "groups"
     group_dir = bridge.GROUP_CONFIG_DIR / "975688631"
@@ -39,7 +39,7 @@ def test_build_prompt_puts_context_before_persona_and_marks_persona_as_soft(tmp_
     event = make_event(text="那你怎么看")
     prompt = bridge.build_prompt(event, "那你怎么看")
 
-    assert prompt.index("最近群聊") < prompt.index("管理员设定")
+    assert prompt.index("必须非常机械地回复") < prompt.index("最近群聊")
     assert "最近话题是实习 offer" in prompt
     assert "前情摘要：大家在聊秋招选择。" not in prompt
 
@@ -68,7 +68,7 @@ def test_remember_message_compresses_older_messages_into_group_summaries(monkeyp
     assert calls[0][0] == 975688631
     assert [m["text"] for m in calls[0][1]] == ["第0条", "第1条", "第2条", "第3条", "第4条"]
     assert [m["text"] for m in calls[1][1]] == ["第5条", "第6条", "第7条", "第8条", "第9条"]
-    assert list(bridge.context_summaries_for_group(975688631)) == [
+    assert [bridge.context_store.summary_text(row) for row in bridge.context_summaries_for_group(975688631)] == [
         "第0条、第1条、第2条、第3条、第4条",
         "第5条、第6条、第7条、第8条、第9条",
     ]
@@ -110,7 +110,7 @@ def test_async_remember_message_schedules_context_compaction_off_critical_path(m
 
     assert len(calls) == 1
     assert [m["text"] for m in calls[0][1]] == ["第0条", "第1条", "第2条", "第3条", "第4条"]
-    assert list(bridge.context_summaries_for_group(975688631)) == ["第0条、第1条、第2条、第3条、第4条"]
+    assert [bridge.context_store.summary_text(row) for row in bridge.context_summaries_for_group(975688631)] == ["第0条、第1条、第2条、第3条、第4条"]
 
 
 def test_context_summaries_are_limited_to_30(monkeypatch):

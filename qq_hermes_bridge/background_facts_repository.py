@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import math
 import os
 import re
@@ -13,6 +14,9 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import quote
+
+from .memory_assertion_repository import AssertionRepositoryMixin, TABLE_COLUMNS as ASSERTION_COLUMNS, SCHEMA_SQL, invalidate
+from .memory_assertions import PREDICATES, encode
 
 from .background_facts_contracts import (
     BackgroundEvidence,
@@ -33,7 +37,7 @@ from .background_facts_contracts import (
 )
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 DATABASE_FILENAME = "background_facts.sqlite3"
 MAX_FACT_ROWS = 50_000
 MAX_OBSERVATION_ROWS = 200_000
@@ -65,6 +69,8 @@ _TABLE_COLUMNS = {
     "fact_tokens": ("fact_key", "token"),
     "index_state": ("source", "checkpoint", "extractor_version", "updated_at"),
 }
+_LEGACY_COLUMNS = dict(_TABLE_COLUMNS)
+_TABLE_COLUMNS.update(ASSERTION_COLUMNS)
 
 
 @dataclass(frozen=True, slots=True)
@@ -160,7 +166,7 @@ def confidence_from_components(components: ConfidenceComponents) -> float:
     return round(max(0.0, min(1.0, score)), 6)
 
 
-class BackgroundFactRepository:
+class BackgroundFactRepository(AssertionRepositoryMixin):
     """Short-lived connections plus a per-group process write lock."""
 
     def __init__(self, group_directory: Path) -> None:
@@ -249,21 +255,22 @@ class BackgroundFactRepository:
         }
 
     @staticmethod
-    def _require_schema(connection: sqlite3.Connection) -> None:
+    def _require_schema(connection: sqlite3.Connection, expected_version: int | None = None) -> None:
         version = int(connection.execute("PRAGMA user_version").fetchone()[0])
-        if version != SCHEMA_VERSION:
+        if version not in (1, SCHEMA_VERSION) or (expected_version is not None and version != expected_version):
             raise sqlite3.DatabaseError("invalid schema")
         meta = connection.execute("SELECT key, value FROM schema_meta").fetchall()
-        if [(str(row[0]), str(row[1])) for row in meta] != [("schema_version", str(SCHEMA_VERSION))]:
+        if [(str(row[0]), str(row[1])) for row in meta] != [("schema_version", str(version))]:
             raise sqlite3.DatabaseError("invalid schema")
-        if BackgroundFactRepository._table_names(connection) != set(_TABLE_COLUMNS):
+        expected_columns = _LEGACY_COLUMNS if version == 1 else _TABLE_COLUMNS
+        if BackgroundFactRepository._table_names(connection) != set(expected_columns):
             raise sqlite3.DatabaseError("invalid schema")
         views_or_triggers = connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type IN ('view','trigger') LIMIT 1"
         ).fetchone()
         if views_or_triggers is not None:
             raise sqlite3.DatabaseError("invalid schema")
-        for table, expected in _TABLE_COLUMNS.items():
+        for table, expected in expected_columns.items():
             columns = tuple(str(row[1]) for row in connection.execute(f"PRAGMA table_info({table})"))
             if columns != expected:
                 raise sqlite3.DatabaseError("invalid schema")
@@ -332,7 +339,23 @@ class BackgroundFactRepository:
                 COMMIT;
                 """
             )
-        BackgroundFactRepository._require_schema(connection)
+        if int(connection.execute("PRAGMA user_version").fetchone()[0]) == 1:
+            BackgroundFactRepository._require_schema(connection, 1)
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                for statement in SCHEMA_SQL:
+                    connection.execute(statement)
+                for predicate in PREDICATES:
+                    connection.execute("INSERT INTO assertion_predicates VALUES (?,?)", (predicate["name"], encode(predicate)))
+                connection.execute("UPDATE schema_meta SET value='2' WHERE key='schema_version'")
+                connection.execute("PRAGMA user_version=2")
+                BackgroundFactRepository._require_schema(connection, 2)
+                connection.execute("COMMIT")
+            except BaseException:
+                if connection.in_transaction:
+                    connection.execute("ROLLBACK")
+                raise
+        BackgroundFactRepository._require_schema(connection, 2)
 
     @staticmethod
     def _component_rows(connection: sqlite3.Connection, fact_key: str) -> list[sqlite3.Row]:
@@ -652,6 +675,25 @@ class BackgroundFactRepository:
                 connection.execute("BEGIN IMMEDIATE")
                 row = connection.execute("SELECT lifecycle FROM facts WHERE fact_key=?", (fact_key,)).fetchone()
                 if row is None:
+                    assertion = connection.execute("SELECT body,status FROM memory_assertions WHERE id=?", (fact_key,)).fetchone()
+                    if assertion is not None:
+                        if assertion[1] == "deleted":
+                            connection.execute("ROLLBACK")
+                            return "deleted"
+                        if enabled:
+                            inactive_premise = connection.execute(
+                                "SELECT 1 FROM assertion_dependencies d JOIN memory_assertions a ON a.id=d.premise "
+                                "WHERE d.conclusion=? AND a.status!='active' LIMIT 1", (fact_key,)).fetchone()
+                            if inactive_premise:
+                                connection.execute("ROLLBACK")
+                                return "inactive_premise"
+                            body = json.loads(assertion[0])
+                            body["status"] = "active"
+                            connection.execute("UPDATE memory_assertions SET body=?,status='active' WHERE id=?", (encode(body), fact_key))
+                        else:
+                            invalidate(connection, [fact_key], "disabled")
+                        connection.execute("COMMIT")
+                        return "enabled" if enabled else "disabled"
                     connection.execute("ROLLBACK")
                     return "not_found"
                 if str(row[0]) == FactLifecycle.DELETED.value:
@@ -684,6 +726,10 @@ class BackgroundFactRepository:
                     "SELECT subject_key, predicate, canonical_object FROM facts WHERE fact_key=?", (fact_key,)
                 ).fetchone()
                 if row is None:
+                    if connection.execute("SELECT 1 FROM memory_assertions WHERE id=?", (fact_key,)).fetchone():
+                        invalidate(connection, [fact_key], forget=True, now=current)
+                        connection.execute("COMMIT")
+                        return "deleted"
                     connection.execute("ROLLBACK")
                     return "not_found"
                 tombstone = _tombstone_key(str(row[0]), str(row[1]), str(row[2]))
@@ -698,6 +744,9 @@ class BackgroundFactRepository:
                     "UPDATE facts SET lifecycle=?, confidence=0, eligible_since=NULL WHERE fact_key=?",
                     (FactLifecycle.DELETED.value, fact_key),
                 )
+                assertion_ids = [r[0] for r in connection.execute("SELECT id,body FROM memory_assertions WHERE status!='deleted'")
+                                 if any(e.get("legacy_fact") == fact_key for e in json.loads(r[1]).get("evidence", []))]
+                invalidate(connection, assertion_ids, forget=True, now=current)
                 connection.execute("COMMIT")
                 return "deleted"
             except Exception:
@@ -715,7 +764,8 @@ class BackgroundFactRepository:
             keys = [str(row[0]) for row in connection.execute("SELECT fact_key FROM facts WHERE subject_key=?", (subject_key,))]
         finally:
             connection.close()
-        return sum(self.delete_fact(key, reason=reason, now=now) == "deleted" for key in keys)
+        count = sum(self.delete_fact(key, reason=reason, now=now) == "deleted" for key in keys)
+        return count + self.delete_assertions(subject=subject_key, now=now)
 
     def rebuild_index(self) -> int:
         with self._write_lock:
@@ -759,6 +809,8 @@ class BackgroundFactRepository:
         try:
             return {
                 "schema_version": SCHEMA_VERSION,
+                "structured_memory": {table: [dict(row) for row in connection.execute(f"SELECT * FROM {table}")] for table in ASSERTION_COLUMNS}
+                    if int(connection.execute("PRAGMA user_version").fetchone()[0]) >= 2 else {},
                 "facts": [dict(row) for row in connection.execute("SELECT * FROM facts ORDER BY fact_key")],
                 "observations": [dict(row) for row in connection.execute("SELECT * FROM fact_observations ORDER BY observation_key")],
                 "support": [dict(row) for row in connection.execute("SELECT * FROM fact_support ORDER BY fact_key, observation_key")],

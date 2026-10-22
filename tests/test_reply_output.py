@@ -5,6 +5,7 @@ import pytest
 from qq_hermes_bridge.reply_output import review_reply_format
 from qq_hermes_bridge import text_utils, transcript_prompt as tp
 from test_dialogue_memory_context_repair import request
+from test_chat_event_input import event_data
 
 
 @pytest.mark.parametrize("raw,expected", [
@@ -127,8 +128,10 @@ def test_finalizer_uses_same_review():
 def test_transcript_does_not_teach_bot_to_print_wrappers_or_mutate_history():
     turn = tp.TranscriptTurn("Esti", "#18 Esti：@123456789 原有回答", True)
     rendered = tp.render(request(16000), (turn,))
-    assistant = [m for m in rendered.messages if m.role == "assistant"]
-    assert [m.content for m in assistant] == ["原有回答"]
+    history = [m for m in rendered.messages if m.content.startswith("#")]
+    assert len(history) == 1 and history[0].role == "user"
+    event = event_data(history[0].content)
+    assert event["self"] is True and event["text"] == "原有回答"
     assert turn.text.startswith("#18")
 
 

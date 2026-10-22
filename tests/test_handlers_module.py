@@ -133,7 +133,7 @@ def test_direct_action_validates_unclear_cooldown_and_queue():
         should_rate_limit_fn=lambda group_id, user_id: (False, ""),
         group_id_fn=lambda event: 123,
         is_reply_to_me_fn=lambda event: False,
-        is_at_me_fn=lambda event: True,
+        is_at_me_fn=lambda event: False,
         enqueue_reply_intent_fn=lambda group_id, payload: {"queued": True},
         log_fn=lambda event: None,
     )
@@ -166,7 +166,7 @@ def test_direct_action_validates_unclear_cooldown_and_queue():
         enqueue_reply_intent_fn=lambda group_id, payload: queued_payloads.append((group_id, payload)) or {"queued": True},
         log_fn=lambda event: None,
     )
-    assert queued == {"kind": "process_reply_intent", "group_id": 123, "intent": {"kind": "direct"}}
+    assert queued == {"kind": "process_reply_intent", "group_id": 123, "intent": {"kind": "direct", "trigger": "reply_to_bot"}}
     assert queued_payloads[0][1]["trigger"] == "reply_to_bot"
 
 

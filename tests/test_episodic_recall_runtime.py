@@ -34,7 +34,7 @@ def test_runtime_uses_existing_scoped_repository(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("enabled,group,text", [
-    (False, 101, "上次发布回滚"), (True, 202, "上次发布回滚"), (True, 101, "晚上吃什么"),
+    (False, 101, "上次发布回滚"), (True, 0, "上次发布回滚"), (True, 101, "晚上吃什么"),
 ])
 def test_disabled_foreign_and_ordinary_turns_do_not_open_store(monkeypatch, tmp_path, enabled, group, text):
     configure(monkeypatch, tmp_path, enabled=enabled)

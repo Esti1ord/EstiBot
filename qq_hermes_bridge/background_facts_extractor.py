@@ -6,6 +6,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable
 
+from .prompt_envelope import PromptMessage
+
 from .background_facts_contracts import (
     ClaimPolarity,
     ExtractionCertainty,
@@ -111,6 +113,10 @@ def parse_extractor_output(raw: object) -> ExtractionResult:
 
 
 def build_extraction_prompt(candidates: tuple[FactLearningCandidate, ...]) -> str:
+    # Evidence capsules import the credential detector in this module. Load the
+    # existing structured DTO only when building a request, after module setup.
+    from .generation_service import StructuredPromptText
+
     if type(candidates) is not tuple or not 1 <= len(candidates) <= MAX_BATCH_TURNS:
         raise ValueError("invalid candidate batch")
     group_id = candidates[0].group_id
@@ -131,7 +137,7 @@ def build_extraction_prompt(candidates: tuple[FactLearningCandidate, ...]) -> st
     polarities = ",".join(item.value for item in ClaimPolarity)
     certainties = ",".join(item.value for item in ExtractionCertainty)
     input_json = json.dumps(turns, ensure_ascii=False, separators=(",", ":"))
-    return (
+    instructions = (
         "你是群聊事实候选抽取器，不负责回复。只输出一个 JSON 对象，禁止 Markdown。\n"
         "顶层必须且只能是 {\"version\":1,\"claims\":[]}。claims 最多 12 项。\n"
         "每项必须且只能包含 source_ref,subject_ref,subject_text,predicate,object,kind,polarity,certainty,confidence,self_claim,correction。\n"
@@ -143,8 +149,10 @@ def build_extraction_prompt(candidates: tuple[FactLearningCandidate, ...]) -> st
         "允许第三方主张；不确定、玩笑、反问、引用、否定、纠正和撤回必须如实降低 certainty 或设置 polarity/correction。\n"
         "绝不输出密码、Cookie、Token、API Key、私钥或其他认证凭据；若消息只包含凭据则 claims 为空。\n"
         "不要输出完整消息，不要创造输入中没有的事实。\n"
-        f"输入 turns: {input_json}"
     )
+    data = f"输入 turns: {input_json}"
+    return StructuredPromptText(instructions + data,
+        (PromptMessage("system", instructions.rstrip()), PromptMessage("user", data)))
 
 
 class SemanticFactExtractor:

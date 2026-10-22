@@ -60,11 +60,19 @@ def normalize_name_triggers(values: Iterable[object] | object | None) -> list[st
 
 
 def first_name_trigger(text: str, name_triggers: Iterable[object] | object | None) -> str:
-    return matching.first_phrase_match(
-        text,
-        normalize_name_triggers(name_triggers),
-        case_sensitive=False,
-    )
+    """Match configured aliases, not substrings of Latin words/identifiers.
+
+    ASCII boundaries intentionally allow Chinese adjacency ("esti在吗");
+    Unicode word boundaries would reject that ordinary form of address.
+    """
+    haystack = str(text or "").casefold()
+    for alias in normalize_name_triggers(name_triggers):
+        needle = alias.casefold()
+        left = r"(?<![a-z0-9_])" if re.fullmatch(r"[a-z0-9_]", needle[0]) else ""
+        right = r"(?![a-z0-9_])" if re.fullmatch(r"[a-z0-9_]", needle[-1]) else ""
+        if re.search(left + re.escape(needle) + right, haystack):
+            return alias
+    return ""
 
 
 def _clamp(value: float, low: float = 0.0, high: float = 100.0) -> float:

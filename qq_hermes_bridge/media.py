@@ -72,7 +72,7 @@ def _media_ref_from_data(index: int, typ: str, data: dict[str, Any]) -> MediaRef
     return MediaRef(
         index=index,
         type=typ,
-        file_id=str(data.get("file") or data.get("file_id") or data.get("id") or ""),
+        file_id=str(data.get("file") or data.get("file_id") or data.get("emoji_id") or data.get("id") or ""),
         url=str(data.get("url") or ""),
         summary=str(data.get("summary") or data.get("title") or ""),
         sub_type=str(data.get("sub_type") or data.get("subType") or data.get("subtype") or ""),
@@ -80,7 +80,7 @@ def _media_ref_from_data(index: int, typ: str, data: dict[str, Any]) -> MediaRef
     )
 
 
-def extract_media_refs(message: Any, *, max_refs: int | None = None) -> list[MediaRef]:
+def extract_media_refs(message: Any, *, max_refs: int | None = None, include_stickers: bool = False) -> list[MediaRef]:
     """Extract image media references from OneBot segment arrays or CQ strings.
 
     The returned references preserve message order. Only image media is exposed
@@ -88,6 +88,7 @@ def extract_media_refs(message: Any, *, max_refs: int | None = None) -> list[Med
     segment types can be added later without changing the fallback text parser.
     """
     refs: list[MediaRef] = []
+    accepted = {"image", "mface"} if include_stickers else {"image"}
 
     def append(ref: MediaRef) -> None:
         if max_refs is not None and len(refs) >= max_refs:
@@ -98,7 +99,7 @@ def extract_media_refs(message: Any, *, max_refs: int | None = None) -> list[Med
         for seg in message:
             if max_refs is not None and len(refs) >= max_refs:
                 break
-            if not isinstance(seg, dict) or seg.get("type") != "image":
+            if not isinstance(seg, dict) or seg.get("type") not in accepted:
                 continue
             data = seg.get("data") or {}
             if not isinstance(data, dict):
@@ -111,7 +112,7 @@ def extract_media_refs(message: Any, *, max_refs: int | None = None) -> list[Med
             if max_refs is not None and len(refs) >= max_refs:
                 break
             typ = match.group("type")
-            if typ != "image":
+            if typ not in accepted:
                 continue
             append(_media_ref_from_data(len(refs), "image", _parse_cq_params(match.group("params"))))
     return refs

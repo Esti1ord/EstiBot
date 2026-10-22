@@ -30,10 +30,10 @@ async def deliver(bridge, payload):
     return await bridge.onebot_event(Request())
 
 
-def test_unknown_group_admitted_without_changing_legacy_mode(bridge):
+def test_unknown_group_admitted_despite_legacy_scope_switch(bridge):
     assert bridge.is_allowed_group(event())
     bridge.GROUP_ALLOW_ALL = False
-    assert not bridge.is_allowed_group(event())
+    assert bridge.is_allowed_group(event())
     assert bridge.is_allowed_group(event(123))
 
 

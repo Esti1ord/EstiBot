@@ -9,6 +9,8 @@ from __future__ import annotations
 import re
 from typing import Any, Callable
 
+from . import message_content
+
 
 def message_to_text(
     message: Any,
@@ -16,9 +18,16 @@ def message_to_text(
     *,
     display_name_by_qq_fn: Callable[[str], str] | None = None,
     bot_qq: str = "",
+    include_rich: bool = True,
 ) -> str:
     """Convert OneBot string or message segment array to readable plain text."""
     display_name_by_qq_fn = display_name_by_qq_fn or (lambda qq: qq)
+    if isinstance(message, dict) or (isinstance(message, str) and message_content.has_rich_content(message)):
+        message = message_content.segments(message)
+    if include_rich and message_content.has_rich_content(message):
+        return message_content.render_inline(message, leaf_text=lambda s: message_to_text(
+            [s], include_at=include_at, display_name_by_qq_fn=display_name_by_qq_fn,
+            bot_qq=bot_qq, include_rich=False))[0]
     if isinstance(message, str):
         def repl_at(match: re.Match[str]) -> str:
             if not include_at:
@@ -35,6 +44,8 @@ def message_to_text(
                 continue
             typ = seg.get("type")
             data = seg.get("data") or {}
+            if not isinstance(data, dict):
+                data = {}
             if typ == "text":
                 parts.append(str(data.get("text", "")))
             elif typ == "at":
@@ -51,10 +62,12 @@ def message_to_text(
                         parts.append(f"@{name}")
             elif typ == "image":
                 parts.append("[图片]")
-            elif typ == "face":
-                parts.append("[表情]")
+            elif typ in {"face", "mface", "file", "onlinefile", "dice", "rps"}:
+                parts.append(message_content.expression_text(seg) if include_rich else f"[{typ}]")
             elif typ == "reply":
                 parts.append("[回复]")
+            elif typ in message_content.RICH_TYPES and include_rich:
+                parts.append(message_content.rich_segment_text(seg))
             else:
                 parts.append(f"[{typ}]")
         return "".join(parts).strip()
@@ -63,13 +76,10 @@ def message_to_text(
 
 def mentioned_account_ids(message: Any) -> tuple[str, ...]:
     """Platform mention targets only; handwritten @text is not an account ID."""
-    if isinstance(message, str):
-        ids = re.findall(r"\[CQ:at,qq=(\d+|all)\]", message)
-    elif isinstance(message, list):
-        ids = [str((seg.get("data") or {}).get("qq") or "") for seg in message
-               if isinstance(seg, dict) and seg.get("type") == "at"]
-    else:
-        return ()
+    # Share the segment parser with rendering: CQ mentions may carry display
+    # fields or a different parameter order. Never walk nested shared records.
+    ids = [str(seg["data"].get("qq") or "") for seg in message_content.segments(message)
+           if seg.get("type") == "at" and isinstance(seg.get("data"), dict)]
     return tuple(dict.fromkeys(uid for uid in ids if uid == "all" or uid.isdecimal()))
 
 
@@ -89,12 +99,14 @@ def group_id_from_event(event: dict[str, Any], default: int | None) -> int | Non
 
 
 def is_allowed_group(event: dict[str, Any], *, allowed_group_ids: set[int]) -> bool:
-    group_id = group_id_from_event(event, default=None)
-    return group_id is not None and group_id in allowed_group_ids
+    group_id = event.get("group_id")
+    return event.get("message_type") == "group" and type(group_id) is int and 0 < group_id < 10**32
 
 
 def reply_segments(event: dict[str, Any]) -> list[dict[str, Any]]:
     message = event.get("message")
+    if isinstance(message, (str, dict)):
+        message = message_content.segments(message)
     if not isinstance(message, list):
         return []
     return [seg for seg in message if isinstance(seg, dict) and seg.get("type") == "reply"]
@@ -119,23 +131,8 @@ def reply_segment_message_id(data: dict[str, Any]) -> str:
 
 
 def is_at_me(event: dict[str, Any], *, bot_qq: str = "") -> bool:
-    message = event.get("message")
     self_id = str(event.get("self_id") or bot_qq or "")
-    if isinstance(message, list):
-        for seg in message:
-            if not isinstance(seg, dict):
-                continue
-            if seg.get("type") == "at":
-                qq = str((seg.get("data") or {}).get("qq") or "")
-                if qq == "all":
-                    return False
-                if self_id and qq == self_id:
-                    return True
-        return False
-    if isinstance(message, str):
-        if self_id and re.search(rf"\[CQ:at,qq={re.escape(self_id)}\]", message):
-            return True
-    return False
+    return bool(self_id and self_id in mentioned_account_ids(event.get("message")))
 
 
 def is_reply_to_me(event: dict[str, Any], *, bot_qq: str = "") -> bool:

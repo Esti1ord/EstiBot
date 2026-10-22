@@ -1,4 +1,4 @@
-"""Bounded native tool transport; content never belongs in diagnostics."""
+"""Bounded native tool transport; diagnostics belong only in local reply traces."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from . import model_client, openai_compat
+from . import model_client, openai_compat, model_usage
 
 
 @dataclass(frozen=True, repr=False)
@@ -18,6 +18,7 @@ class Turn:
     reason: str = ""
     output_tokens: int = 0
     truncated: bool = False
+    diagnostics: dict = field(default_factory=dict)
 
 
 def parse_turn(payload: object) -> Turn:
@@ -46,7 +47,8 @@ def parse_turn(payload: object) -> Turn:
         if type(ident) is not str or not ident or len(ident) > 128 or ident in seen or type(fn) is not dict:
             return Turn(False, reason="invalid_tool_calls")
         name, arguments = fn.get("name"), fn.get("arguments")
-        if type(name) is not str or len(name) > 80 or type(arguments) is not str or len(arguments) > 6000:
+        argument_limit = 100000 if name == "finish_turn" else 6000
+        if type(name) is not str or len(name) > 80 or type(arguments) is not str or len(arguments) > argument_limit:
             return Turn(False, reason="invalid_tool_calls")
         seen.add(ident)
         copied.append({"id": ident, "type": "function", "function": {"name": name, "arguments": arguments}})
@@ -60,14 +62,26 @@ def parse_turn(payload: object) -> Turn:
     usage = payload.get("usage")
     count = usage.get("completion_tokens", 0) if type(usage) is dict else 0
     count = max(0, count) if type(count) is int else 0
+    finish = first.get("finish_reason")
+    diagnostics = {"finish_reason": finish if finish in {"stop", "tool_calls", "length", "content_filter"} else "unknown",
+                   "content_chars": len(content), "whitespace_only": bool(content) and not content.strip(),
+                   "tool_call_count": len(copied), "reasoning_chars": len(reasoning) if type(reasoning) is str else 0,
+                   "completion_tokens": count}
+    diagnostics.update(model_usage.normalize_usage(payload))
     return Turn(bool(content.strip() or copied), message,
                 "" if content.strip() or copied else "empty_answer", count,
-                first.get("finish_reason") == "length")
+                first.get("finish_reason") == "length", diagnostics)
+
+
+def response_state(payload: object) -> str:
+    """Use the native parser for monitoring, including its tool-call bounds."""
+    turn = parse_turn(payload)
+    return "valid" if turn.ok else "empty" if turn.reason == "empty_answer" else "invalid"
 
 
 async def complete(messages: list[dict], tools: list[dict], *,
                    config: model_client.OpenAICompatibleTextConfig,
-                   allow_tools: bool = True, transport=None) -> Turn:
+                   allow_tools: bool = True, json_output: bool = False, transport=None) -> Turn:
     """Called only with bridge-constructed conversation snapshots."""
     url = openai_compat.normalize_chat_completions_url(config.base_url)
     key = os.getenv(config.api_key_env, "").strip()
@@ -79,17 +93,30 @@ async def complete(messages: list[dict], tools: list[dict], *,
             "max_tokens": max(64, min(16384, config.max_output_tokens or 8192))}
     if tools:
         body.update(tools=tools, tool_choice="auto" if allow_tools else "none")
+    if json_output:
+        body["response_format"] = {"type": "json_object"}
     if urlsplit(config.base_url).hostname == "api.deepseek.com" and config.model in {"deepseek-flash", "deepseek-v4-pro"}:
         enabled = config.reasoning_effort == "low" and body["max_tokens"] >= 4096
         body["thinking"] = {"type": "enabled" if enabled else "disabled"}
         if enabled:
             body["reasoning_effort"] = "low"
+    model_client.apply_text_thinking_override(body)
     try:
         response = await openai_compat.post_json_with_total_deadline(
             url, headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-            body=body, timeout=config.timeout, transport=transport)
+            body=body, timeout=config.timeout, transport=transport,
+            usage_purpose=config.usage_purpose, usage_phase=config.usage_phase,
+            response_classifier=response_state)
         if not 200 <= response.status_code < 300:
-            return Turn(False, reason="http_status")
+            diagnostics = {"http_status": response.status_code}
+            try:
+                error = response.json().get("error")
+                if type(error) is dict:
+                    diagnostics["provider_error"] = str(error.get("message") or "")[:1000]
+                    diagnostics["provider_error_type"] = str(error.get("type") or "")[:80]
+            except (ValueError, AttributeError):
+                pass
+            return Turn(False, reason="http_status", diagnostics=diagnostics)
         return parse_turn(response.json())
     except (TimeoutError, httpx.TimeoutException):
         return Turn(False, reason="timeout")

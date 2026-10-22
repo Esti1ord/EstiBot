@@ -147,11 +147,12 @@ class EpisodicMemoryProjectionService:
             source = self._source_reader.read(work)
             if source.status != "ok" or source.snapshot is None:
                 counts["rejected"] += 1
-                self._mark_failure(
-                    repository,
-                    work,
-                    EpisodeProjectionState.REJECTED,
-                )
+                if source.status != "unsupported":
+                    self._mark_failure(
+                        repository,
+                        work,
+                        EpisodeProjectionState.REJECTED,
+                    )
                 continue
             revision_key = projection_revision_key(
                 source.snapshot,
@@ -288,6 +289,7 @@ class EpisodicMemoryProjectionCoordinator:
         *,
         enabled: bool,
         allowed_group_ids: frozenset[int],
+        all_groups: bool = False,
         observer: Callable[[dict[str, object]], None] | None = None,
     ) -> None:
         if (
@@ -300,6 +302,7 @@ class EpisodicMemoryProjectionCoordinator:
         self.service = service
         self.enabled = enabled
         self.allowed_group_ids = allowed_group_ids
+        self.all_groups = True  # Legacy scope arguments no longer restrict access.
         self._observer = observer
         self._queues: dict[int, deque[None]] = {}
         self._workers: dict[int, asyncio.Task[None]] = {}
@@ -351,7 +354,7 @@ class EpisodicMemoryProjectionCoordinator:
     def schedule(self, group_id: int) -> str:
         if not self.enabled:
             return "disabled"
-        if type(group_id) is not int or group_id not in self.allowed_group_ids:
+        if type(group_id) is not int or group_id <= 0:
             self._count("filtered")
             return "filtered"
         queue = self._queues.setdefault(group_id, deque())
@@ -449,7 +452,8 @@ class EpisodicMemoryProjectionCoordinator:
     def health(self) -> dict[str, object]:
         return {
             "enabled": self.enabled,
-            "allowlist_count": len(self.allowed_group_ids),
+            "all_groups": self.all_groups,
+            "allowlist_count": 0,
             "pending_count": self._pending,
             "active_group_count": sum(
                 not task.done()

@@ -1,5 +1,60 @@
 # Chat Archive Guidelines
 
+## Native history recovery (2026-10-15)
+
+`history_recovery.py` owns on-demand paginated `get_group_msg_history` reads.
+The existing local/token-protected `POST /admin/history/recover` accepts a group,
+explicit timezone-aware window and page fuse, reserves group concurrency before
+the first await, and calls only the existing authenticated reverse transport.
+No replay through event handlers, model/OCR/learning calls or QQ sends is allowed.
+
+`ChatArchive.archive_history` requires the original timestamp, sender and stable
+message ID; it uses the same archive instance/append lock/dedup/details owner.
+Bot-authored history is outbound at its original time. Signed OneBot message IDs
+remain valid identifiers. History exclusion overlays are checked before writes;
+the original JSONL/TXT contract stays intact. Index warming runs after recovery,
+including partial work. Daily assertion organization remains a different owner.
+
+Native QQ databases are encrypted; don't add an ad hoc SQLite/decryption owner.
+Report coverage truthfully: reaching an old message is not proof that QQ synced
+every offline message. Keep good partial work on RPC errors, timeout, stalled
+pagination or budget bounds. Use actual QQ sequence fields for timestamp ties,
+never assume hashed short message IDs sort chronologically. Recovery is manual;
+this feature does not add startup polling or automatic speech.
+
+Tests: `tests/test_history_recovery.py`, archive, history query/runtime, admin
+and daily organization regressions, all with invented records.
+
+## Indexed history supplements (2026-10-14)
+
+The authorized model-owned history work extends the earlier visible-only schema
+without rewriting ordinary JSONL rows/digests. `message_details` and
+`ChatArchive.store_details` own versioned daily `.details` supplements bound to
+the original row fingerprint. They contain received visible text, completeness,
+reply targets, mention accounts, segment types and reported forward-node authors,
+timestamps and own text. Nested-node text belongs to its own author. Short text
+identical to the immutable parent is omitted from the supplement. The 1M-character
+and 8MB serialized supplement fuses mark truncation/missing structure explicitly;
+they are not reply-length rules. No raw RPC wrappers or binary payloads persist.
+
+Successful inbound/outbound JSONL storage deduplicates message ID + direction
+under the existing append lock, including restarted services; no-ID records keep
+the previous append contract. Supplement failure retains the parent and records
+a content-free counter. Rich expansion supplements both text and author metadata.
+
+`history_query.HistoryIndex` owns disposable per-group SQLite indexes. It reuses
+archive path/file validation, source identity and tail checks, resumes incremental
+reading and removes stale file-owned rows on source removal/replacement/errors.
+Runtime coalesces background tasks; queries also synchronize before reading.
+Existing recall overlays and memory deletions are checked afresh for every call.
+Full-archive retrieval is independent of event admission, and includes successful
+bot replies. All groups have identical capabilities, bound to their own sources.
+
+Tests: `test_history_query.py`, `test_history_runtime.py`, plus existing archive,
+memory, original-event and shared-message regression modules. Old missing
+relationships/completeness remain unknown, and unavailable records are never
+reconstructed from summaries. See `docs/history-query-tools.md` for active usage.
+
 > Stable contracts for the optional private local group-chat archive.
 
 ## Ownership and configuration
@@ -31,8 +86,9 @@
 
 ## Content boundary
 
-- Store normalized visible text only. Non-text segments become fixed readable
-  placeholders; CQ codes embedded inside text use the same sanitizer.
+- Store normalized visible text only. Received rich cards/forward bodies render
+  with explicit source and author boundaries; unavailable bodies and media stay
+  readable placeholders. CQ codes embedded inside text use the same sanitizer.
 - Never store media data or locations, downloaded files, raw events, OCR output,
   prompts, model internals, search queries/evidence, provider configuration, or
   transport response bodies.
@@ -192,3 +248,31 @@ kept_raw_lines = [raw for raw, record in parsed if not audited_selector(record)]
   documentation/privacy scans, task validation, and `git diff --check`.
 - Rollback disables/removes archive wiring and leaves already-created private
   archive files untouched unless their deletion is separately authorized.
+
+## Source-bound shared-message enrichment (2026-10-11)
+
+`ChatArchive.store_shared`, `enrich_shared`, `shared_texts` and `revoke_shared`
+reuse the existing archive configuration, group directories, private filesystem
+validation, append lock, no-follow writer and fsync rollback. Ordinary archive
+rows, their schemas, digests and replay checkpoints remain immutable.
+
+Daily `<YYYY-MM-DD>.shared` files hold decoded received text, completeness and
+an exact parent-row fingerprint. They are JSONL supplements with a separate
+1.3 MB byte bound and 200,000-character body bound. They deliberately do not use
+the ordinary `.jsonl` suffix, so source replay never treats them as new messages.
+Group-level `shared-recalled.jsonl` records revocations. Consumers first validate
+current source eligibility and its original digest, then join supplements by
+group, source ID and fingerprint. Recheck revocations on every read; suppression
+also covers original bodies that were already inline, including warm caches.
+
+Only received text/card data and reported author labels persist. Image URLs,
+RPC response wrappers, ephemeral tool/image numbering and machine recognition
+are absent from supplement bodies. Original context snapshots keep their
+previous separate group-bound contract. Persistence failures do not fail a
+reply; incomplete successful content remains marked. Complete supplements take
+precedence over later partial attempts. Legacy source lookup and supplement
+reads use a 64 MiB scan bound and a 2-second deadline.
+
+`test_shared_message_improvements.py` covers unchanged originals, ordinary
+archive replay, warm and restarted history reads, long corrections, deletion,
+recall, fingerprint/group mismatches and unsafe supplement files.

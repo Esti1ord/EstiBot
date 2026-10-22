@@ -1,4 +1,5 @@
 import asyncio
+import json
 from dataclasses import replace
 import time
 
@@ -106,14 +107,17 @@ def test_visible_direct_truncation_is_honest_and_bounded(monkeypatch):
 
 def test_history_late_match_reaches_answer_with_owner_and_effective_deletion(tmp_path, monkeypatch):
     from test_memory_tools import setup_store,add_turn
+    from qq_hermes_bridge import speaker_identity
     service,archive,repo,owner=setup_store(tmp_path)
     candidate=service.candidate
     monkeypatch.setattr(service, "candidate", lambda **kw: candidate(**{**kw, "text": kw["text"][-1100:]}))
     text='原始讨论背景。'*1000+'LATE_HISTORY_RULE：更正后必须先确认运输温度，不能仅凭包装判断。'
-    add_turn(service,archive,repo,text=text)
+    stored=add_turn(service,archive,repo,text=text)
     result=owner.execute({'action':'search_history','query':'LATE_HISTORY_RULE'})
     assert 'LATE_HISTORY_RULE' in result and '先确认运输温度' in result
-    assert '人物1' in result and '显示名：虚构甲' in result
+    entry = json.loads(result)['results'][0]
+    assert entry['account'] == speaker_identity.account_label(stored.speaker_key)
+    assert entry['author'] == '虚构甲' and entry['excerpt']
     assert '…' in result and len(result)<=12000
     repo.delete_episode('episode-a')
     assert 'LATE_HISTORY_RULE' not in owner.execute({'action':'search_history','query':'LATE_HISTORY_RULE'})
@@ -121,28 +125,32 @@ def test_history_late_match_reaches_answer_with_owner_and_effective_deletion(tmp
 
 def test_history_multiple_long_hits_do_not_cut_attribution_or_budget(tmp_path, monkeypatch):
     from test_memory_tools import setup_store,add_turn
+    from qq_hermes_bridge import speaker_identity
     service,archive,repo,owner=setup_store(tmp_path)
     candidate=service.candidate
     monkeypatch.setattr(service, "candidate", lambda **kw: candidate(**{**kw, "text": kw["text"][-1100:]}))
-    for i in range(8):add_turn(service,archive,repo,text='MATCH_PHRASE '+('合成历史说明。'*800)+str(i),mid=i+1,name=f'合成人物{i}',episode=f'episode-{i}')
+    for i in range(8):stored=add_turn(service,archive,repo,text='MATCH_PHRASE '+('合成历史说明。'*800)+str(i),mid=i+1,name=f'合成人物{i}',episode=f'episode-{i}')
     result=owner.execute({'action':'search_history','query':'MATCH_PHRASE'})
-    assert len(result)<=12000 and '匹配结果已截断' in result
-    assert '人物1' in result and '显示名：合成人物' in result
+    entries = json.loads(result)['results']
+    assert len(result)<=12000 and len(entries) == 8
+    assert all(entry['excerpt'] and '…' in entry['text'] for entry in entries)
+    assert all(entry['account'] == speaker_identity.account_label(stored.speaker_key) for entry in entries)
+    assert {entry['author'] for entry in entries} == {f'合成人物{i}' for i in range(8)}
 
-def test_long_public_projection_keeps_final_requirements_without_private_ids():
-    import json
+def test_long_model_query_keeps_final_requirements_without_projection():
     from datetime import datetime
     from qq_hermes_bridge import answer_tools
     from qq_hermes_bridge.search.contracts import SearchTurn,SearchOutcome,SearchIntent,SearchResponse
     captured=[]
     class Runtime:
-        async def search_tool(self,*args):return SearchOutcome('failed',SearchIntent('search','unknown',''),SearchResponse(False,error_type='empty_results'),None,'')
-    async def propose(prompt,timeout):captured.append(prompt);return '{"query":"public fixture"}'
+        async def search_tool(self,turn,query,timeout):
+            captured.append(query)
+            return SearchOutcome('failed',SearchIntent('search','unknown',query),SearchResponse(False,error_type='empty_results'),None,'')
     question='[CQ:at,qq=123456789] '+('公开问题背景。'*1500)+' FINAL_PUBLIC_REQUIREMENT'
-    owner=answer_tools.PublicResearch(question,SearchTurn('','direct',datetime.now()),search_runtime=Runtime(),propose=propose)
-    asyncio.run(owner.execute('web_search',{},20))
-    data=captured[0]
-    assert 'FINAL_PUBLIC_REQUIREMENT' in data and '123456789' not in data
+    owner=answer_tools.PublicResearch(question,SearchTurn('','direct',datetime.now()),search_runtime=Runtime())
+    query='600000 '+('检索背景 '*120)+'FINAL_PUBLIC_REQUIREMENT'
+    asyncio.run(owner.execute('web_search',{'query':query},20))
+    assert captured==[query]
     assert len(owner.question)<=12000
 
 
@@ -162,13 +170,16 @@ def test_native_entry_does_not_send_two_hundred_character_subject_as_full_questi
     result=asyncio.run(bridge.process_direct_reply_intent(975688631,{'event':event,'user_text':question,'trigger':'at'}))
     assert result['replied'] and seen==[question]
 
-def test_question_truncation_cannot_hide_credential_label_from_public_guard():
+def test_question_and_query_truncation_cannot_hide_credential_label():
+    import json
     from datetime import datetime
     from qq_hermes_bridge import answer_tools
     from qq_hermes_bridge.search.contracts import SearchTurn
     calls=[]
-    async def propose(*args):calls.append(args);return '{"query":"must not run"}'
+    class Runtime:
+        async def search_tool(self,*args):calls.append(args)
     question=('公开背景。'*1800)+'password='+('opaque'*1000)+('结束。'*300)
-    owner=answer_tools.PublicResearch(question,SearchTurn('','direct',datetime.now()),search_runtime=None,propose=propose)
-    observation=asyncio.run(owner.execute('web_search',{},20))
-    assert not calls and not owner.question and '安全' in observation
+    owner=answer_tools.PublicResearch(question,SearchTurn('','direct',datetime.now()),search_runtime=Runtime())
+    observation=json.loads(asyncio.run(owner.execute('web_search',{'query':question},20)))
+    assert not calls and not owner.question
+    assert observation['status']=='not_executed' and observation['error']=='credential_in_query'

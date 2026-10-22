@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 import asyncio
+import time
+from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
 import httpx
+from . import model_usage
 
 
 async def post_json_with_total_deadline(
@@ -15,20 +18,40 @@ async def post_json_with_total_deadline(
     body: dict[str, Any],
     timeout: float,
     transport: httpx.BaseTransport | None = None,
+    usage_purpose: str = "other",
+    usage_phase: str = "primary",
+    usage_kind: str = "text",
+    response_classifier: Callable[[object], str] | None = None,
 ) -> httpx.Response:
     """POST JSON under one cancellable wall-clock deadline."""
 
-    async with asyncio.timeout(timeout):
-        async with httpx.AsyncClient(
-            trust_env=False,
-            transport=transport,
-        ) as client:
-            return await client.post(
-                url,
-                headers=headers,
-                json=body,
-                timeout=timeout,
-            )
+    outcome = "transport_error"
+    payload = None
+    started = time.monotonic()
+    http_status = None
+    try:
+        async with asyncio.timeout(timeout):
+            async with httpx.AsyncClient(trust_env=False, transport=transport) as client:
+                response = await client.post(url, headers=headers, json=body, timeout=timeout)
+        http_status = response.status_code
+        outcome = "ok" if 200 <= response.status_code < 300 else "http_error"
+        try:
+            payload = response.json()
+        except ValueError:
+            if outcome == "ok":
+                outcome = "invalid_json"
+        return response
+    except (TimeoutError, httpx.TimeoutException):
+        outcome = "timeout"
+        raise
+    except asyncio.CancelledError:
+        outcome = "cancelled"
+        raise
+    finally:
+        model_usage.record(payload, base_url=url, model=str(body.get("model") or ""),
+                           purpose=usage_purpose, phase=usage_phase, kind=usage_kind, outcome=outcome,
+                           duration_ms=(time.monotonic() - started) * 1000, http_status=http_status,
+                           response_classifier=response_classifier)
 
 
 def normalize_chat_completions_url(base_url: str) -> str:

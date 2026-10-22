@@ -91,7 +91,7 @@ def test_reply_prompts_require_low_bot_feeling_without_fake_human_claims():
     ]
 
     for prompt in prompts:
-        assert "群里熟悉的聊天伙伴" in prompt
+        assert "基础规则与群角色的关系" in prompt
         assert "自然" in prompt
         assert "不冒充真人经历" in prompt
         assert "标点风格强约束" not in prompt
@@ -221,14 +221,13 @@ def test_jrrp_keyword_sends_deterministic_once_per_day_without_llm(monkeypatch, 
     assert first["replied"] is True
     assert second["trigger"] == "jrrp"
     assert second["replied"] is True
-    assert sent[0][1].startswith("@曲 今日人品：")
+    assert sent[0][1].startswith("【今日人品签】\n")
     assert "/100" in sent[0][1]
-    assert "判定：" in sent[0][1]
-    assert "签文：" in sent[0][1]
-    assert "测试签" in sent[0][1]
+    assert "【签诗】" in sent[0][1]
+    assert "【宜】" in sent[0][1]
     assert "种子" not in sent[0][1]
     assert "2026060221052544866989" not in sent[0][1]
-    assert sent[1][1] == "你今日已经抽过了"
+    assert sent[1][1] == "今朝签已定，翌日卦重求"
     assert model_calls == []
 
 
@@ -277,7 +276,7 @@ def test_direct_only_knobs_do_not_affect_jrrp_command(monkeypatch, tmp_path):
 
     assert result["trigger"] == "jrrp"
     assert result["replied"] is True
-    assert sent[0][1].startswith("@曲 今日人品：")
+    assert sent[0][1].startswith("【今日人品签】\n")
     assert model_calls == []
 
 

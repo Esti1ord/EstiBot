@@ -1415,3 +1415,65 @@ def test_episodic_projection_stats_are_strict_aggregate_allowlists():
     }
     assert "PRIVATE" not in repr((candidate, projection))
     assert "975688631" not in repr((candidate, projection))
+
+
+def test_episodic_reconciliation_stats_are_strict_aggregate_allowlists():
+    candidate = runtime_stats.sanitize_stat_fields(
+        "episodic_memory_reconciliation_candidate",
+        {
+            "status": "coalesced",
+            "group_id": 975688631,
+            "checkpoint": "PRIVATE",
+        },
+    )
+    reconciliation = runtime_stats.sanitize_stat_fields(
+        "episodic_memory_reconciliation",
+        {
+            "status": "stored",
+            "scanned_count": 8,
+            "stored_count": 2,
+            "upgraded_count": 3,
+            "duplicate_count": 1,
+            "filtered_count": 1,
+            "abstained_count": 0,
+            "rejected_count": 1,
+            "error_count": 0,
+            "projection_reset_count": 1,
+            "more_available": True,
+            "content_hidden": True,
+            "identifiers_hidden": True,
+            "duration_ms": 7.5,
+            "group_id": 975688631,
+            "checkpoint": "PRIVATE",
+            "text": "PRIVATE",
+            "path": "/private/path",
+        },
+    )
+
+    assert candidate == {
+        "type": "runtime_stat",
+        "stat": "episodic_memory_reconciliation_candidate",
+        "status": "coalesced",
+    }
+    assert reconciliation == {
+        "type": "runtime_stat",
+        "stat": "episodic_memory_reconciliation",
+        "status": "stored",
+        "scanned_count": 8,
+        "stored_count": 2,
+        "upgraded_count": 3,
+        "duplicate_count": 1,
+        "filtered_count": 1,
+        "abstained_count": 0,
+        "rejected_count": 1,
+        "error_count": 0,
+        "projection_reset_count": 1,
+        "more_available": True,
+        "content_hidden": True,
+        "identifiers_hidden": True,
+        "duration_ms": 7.5,
+    }
+    rendered = repr((candidate, reconciliation))
+    assert "PRIVATE" not in rendered
+    assert "975688631" not in rendered
+    assert "/private/path" not in rendered

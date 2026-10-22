@@ -5,6 +5,7 @@ import pytest
 from qq_hermes_bridge import generation_service as gs, model_client as mc, prompt_envelope as pe
 from qq_hermes_bridge import transcript_prompt as tp
 from test_dialogue_memory_context_repair import request
+from test_chat_event_input import event_data
 
 
 def test_chronological_roles_current_last_and_source_separation():
@@ -16,7 +17,9 @@ def test_chronological_roles_current_last_and_source_separation():
     assert "刚收到的消息" in rendered.messages[-1].content
     assert "请核对原话" in rendered.messages[-1].content
     histories = [m for m in rendered.messages if m.role == "assistant" or m.content.startswith("#")]
-    assert [m.role for m in histories] == ["user", "assistant"]
+    assert [m.role for m in histories] == ["user", "user"]
+    assert event_data(histories[0].content)["self"] is False
+    assert event_data(histories[1].content)["self"] is True
     assert "未确认" in rendered.compatibility_text
     assert "本轮查档与回忆结果" in rendered.compatibility_text
     assert "顺着接一句" not in rendered.compatibility_text
@@ -29,7 +32,8 @@ def test_many_turns_survive_real_transport_builder_and_fallback():
     req = gs.GenerationRequest(prompt=str(prompt), messages=prompt.messages, compatibility_prompt=str(prompt))
     payload = mc.build_openai_compatible_chat_request(model="invented", messages=req.messages)
     assert len(payload["messages"]) > 8
-    assert sum(m["role"] == "assistant" for m in payload["messages"]) == 10
+    assert not any(m["role"] == "assistant" for m in payload["messages"])
+    assert sum(event_data(m["content"])["self"] for m in payload["messages"] if m["content"].startswith("#")) == 10
     assert payload["messages"][-1]["content"] == rendered.messages[-1].content
     assert "消息1" not in repr(req)
     assert "消息1" not in repr(rendered)
@@ -57,8 +61,15 @@ def test_admin_reports_actual_transcript_compiler_without_content():
 
 
 def test_budget_evicts_whole_older_turns_before_current_quote():
-    rendered = tp.render(request(2000), tuple(tp.TranscriptTurn(f"成员{i}", "消息" * 100) for i in range(20)))
-    assert len(rendered.compatibility_text) <= 2000
+    # Leave room for mandatory shared policies and a recent turn; older history
+    # must still be evicted as whole turns under the remaining budget.
+    req = request(100000)
+    required = replace(req, sections=[s for s in req.sections if s.key in {
+        "persona", "current_message", "runtime_date", "quoted_context"}])
+    budget = len(tp.render(required, ()).compatibility_text) + 800
+    rendered = tp.render(replace(req, total_budget_chars=budget),
+                         tuple(tp.TranscriptTurn(f"成员{i}", "消息" * 100) for i in range(20)))
+    assert len(rendered.compatibility_text) <= budget
     assert rendered.total_truncated
     assert "完整原话" in rendered.compatibility_text
     assert "请核对原话" in rendered.messages[-1].content
@@ -80,7 +91,7 @@ def test_runtime_transcript_path_skips_pending_and_current_duplicate(monkeypatch
     monkeypatch.setattr(bridge, "recent_messages_for_group", lambda group: items)
     prompt = bridge.build_prompt(source, "请核对原话")
     assert isinstance(prompt, gs.StructuredPromptText)
-    assert [m.role for m in prompt.messages if m.role == "assistant" or m.content.startswith("#")] == ["user", "assistant"]
+    assert [m.role for m in prompt.messages if m.role == "assistant" or m.content.startswith("#")] == ["user", "user"]
     assert not any("正在处理" in m.content for m in prompt.messages)
     assert sum("请核对原话" in m.content for m in prompt.messages) == 1
     assert "刚收到的消息" in prompt.messages[-1].content

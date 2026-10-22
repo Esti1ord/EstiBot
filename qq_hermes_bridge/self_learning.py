@@ -46,9 +46,8 @@ def _normalize_text(text: Any) -> str:
 
 
 def _is_allowed_group(group_id: int | None, config: SelfLearningConfig) -> bool:
-    if group_id is None:
-        return False
-    return int(group_id) in set(config.allowed_group_ids or set())
+    # The old allowlist is accepted for configuration compatibility only.
+    return type(group_id) is int and 0 < group_id < 10**32
 
 
 def _looks_like_command(text: str) -> bool:

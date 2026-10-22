@@ -31,7 +31,7 @@ def test_config_defaults_and_bounds(monkeypatch):
     for name in ('DIRECT_MAX_OUTPUT_CHARS', 'DIRECT_MAX_OUTPUT_TOKENS', 'DIRECT_REASONING_EFFORT'):
         monkeypatch.delenv(name, raising=False)
     cfg = model_routing.load_model_routing_config()
-    assert (cfg.direct_max_output_chars, cfg.direct_max_output_tokens, cfg.direct_reasoning_effort) == (3000, 8192, 'low')
+    assert (cfg.direct_max_output_chars, cfg.direct_max_output_tokens, cfg.direct_reasoning_effort) == (0, 8192, 'low')
     monkeypatch.setenv('DIRECT_MAX_OUTPUT_CHARS', '999999')
     monkeypatch.setenv('DIRECT_MAX_OUTPUT_TOKENS', '999999')
     monkeypatch.setenv('DIRECT_REASONING_EFFORT', 'invalid')

@@ -223,3 +223,26 @@ def test_subject_memory_calendar_failure_never_falls_back_to_host_date():
 
     assert inherited is True
     assert resolved == "2026英雄联盟MSI决赛对阵 最新"
+
+
+def test_model_owned_subject_memory_keeps_short_public_questions_without_legacy_classification(monkeypatch):
+    monkeypatch.setattr(policy, "classify_search_intent", lambda *a, **k: pytest.fail("legacy rules must not run"))
+    memory = policy.SearchSubjectMemory(today_fn=lambda: date(2026, 9, 23))
+
+    assert memory.remember(975, 42, "6sol上线没", model_owned=True)
+    assert memory.resolve(975, 42, "你再查查呢", model_owned=True) == ("6sol上线没 最新", True)
+    assert memory.resolve(975, 42, "esti，核实一下？", model_owned=True) == ("6sol上线没 最新", True)
+    assert memory.resolve(975, 42, "你再查查呢") == ("你再查查呢", False)
+    assert memory.remember(975, 42, "你再查查呢", model_owned=True) is False
+    assert memory.resolve(975, 42, "再搜搜", model_owned=True) == ("6sol上线没 最新", True)
+
+
+def test_model_owned_subject_memory_expires_and_never_crosses_group_or_user():
+    now = [10.0]
+    memory = policy.SearchSubjectMemory(ttl_seconds=5, now_fn=lambda: now[0])
+    assert memory.remember(975, 42, "6sol和6astra计费对比", model_owned=True)
+    assert memory.resolve(976, 42, "再查查", model_owned=True) == ("再查查", False)
+    assert memory.resolve(975, 43, "再查查", model_owned=True) == ("再查查", False)
+    assert memory.resolve(975, 42, "再查查", model_owned=True)[1]
+    now[0] = 16.0
+    assert memory.resolve(975, 42, "再查查", model_owned=True) == ("再查查", False)

@@ -20,13 +20,14 @@ def turn(text, *, editor=True, **changes):
     return native_chat.Turn(True, {'role': 'assistant', 'content': content}, **changes)
 
 
-def test_edit_uses_only_question_draft_no_tools_thinking_or_length_quota():
+@pytest.mark.parametrize('url', ['https://api.deepseek.com/v1', 'http://127.0.0.1:18890/v1', 'https://relay.invalid/v1'])
+def test_edit_uses_only_question_draft_no_tools_thinking_or_length_quota(url):
     seen = []
     async def complete(messages, tools, **kwargs):
         seen.append((messages, tools, kwargs))
         return turn('仅当水温低于 40℃ 时使用；否则先降温。不能保证安全。', output_tokens=35)
     original = '重复背景。' * 30 + '仅当水温低于 40℃ 时使用；否则先降温。不能保证安全。'
-    result = asyncio.run(reply_compression.compress('条件是什么？', original, config=config(), accept=bool, complete=complete))
+    result = asyncio.run(reply_compression.compress('条件是什么？', original, config=config(base_url=url), accept=bool, complete=complete))
     assert result.outcome == 'edited' and result.output_tokens == 35
     assert '40℃' in result.text and '仅当' in result.text and '不能保证' in result.text
     messages, tools, options = seen[0]
@@ -101,8 +102,8 @@ def test_cancellation_of_parent_is_not_swallowed():
         asyncio.run(reply_compression.compress('q', '原稿', config=config(), accept=bool, complete=complete))
 
 
-@pytest.mark.parametrize('url', ['https://relay.invalid/v1', 'http://api.deepseek.com', 'https://x@api.deepseek.com', 'https://api.deepseek.com:444/v1'])
-def test_no_transcript_copy_to_unapproved_destination(url):
+@pytest.mark.parametrize('url', ['', 'file:///tmp/model', 'https://x@api.deepseek.com', 'https://relay.invalid:bad/v1'])
+def test_invalid_configured_destination_does_not_dispatch(url):
     async def complete(*args, **kwargs): raise AssertionError('must not dispatch')
     result = asyncio.run(reply_compression.compress('q', '原稿', config=config(base_url=url), accept=bool, complete=complete))
     assert result.text == '原稿' and result.outcome == 'unsupported_route' and not result.attempted
@@ -131,6 +132,8 @@ def bridge_for_test(monkeypatch):
     monkeypatch.setattr(bridge, 'DIRECT_ANSWER_AGENT_ENABLED', True)
     monkeypatch.setattr(bridge, 'NATURALNESS_GUARD_ENABLED', False)
     monkeypatch.setattr(bridge, 'PUNCTUATION_STYLE_ENABLED', False)
+    monkeypatch.setattr(bridge, 'normal_chat_persona_bundle_for_prompt', lambda gid:
+                        '基础人设：\n测试默认身份，回复自然。\n群聊提示词：\n')
     monkeypatch.setattr(bridge, 'direct_text_http_config_for_group', lambda *a, **k:
                         {'model': 'synthetic', 'base_url': 'https://api.deepseek.com/v1', 'api_key_env': 'SYNTHETIC_KEY'})
     return bridge
@@ -155,7 +158,9 @@ def test_runtime_edits_once_then_sends_and_remembers_only_edited_answer(monkeypa
     result = asyncio.run(bridge.process_direct_reply_intent(975688631, {'event': event, 'user_text': '怎么操作', 'trigger': 'at'}))
     assert result['replied'] and len(edits) == len(sent) == len(stored) == 1
     assert stored == ['仅在条件满足时继续。'] and sent[0].endswith(stored[0])
-    assert json.loads(edits[0][-1]['content']) == {'question': '怎么操作', 'draft': original, 'task': reply_compression.EDIT_TASK}
+    assert json.loads(edits[0][-1]['content']) == {'question': '怎么操作', 'draft': original,
+        'task': reply_compression.EDIT_TASK,
+        'voice': {'persona': '测试默认身份，回复自然。', 'group_preferences': ''}}
     edit_logs = [row for row in logs if row.get('type') == 'direct_reply_compression']
     assert len(edit_logs) == 1 and original not in repr(edit_logs) and stored[0] not in repr(edit_logs)
 
@@ -227,11 +232,12 @@ def test_failure_notice_skips_editor(monkeypatch):
     assert result.get('replied') is False
 
 
-def test_effective_admin_editor_mode_is_content_safe(monkeypatch):
+@pytest.mark.parametrize('url', ['https://api.deepseek.com/v1', 'http://127.0.0.1:18890/v1'])
+def test_effective_admin_editor_mode_is_content_safe(monkeypatch, url):
     bridge = bridge_for_test(monkeypatch)
     monkeypatch.setenv('SYNTHETIC_KEY', 'synthetic')
     monkeypatch.setattr(bridge, 'direct_text_http_config_for_group', lambda *a, **k:
-                        {'model': 'synthetic', 'provider': 'openai', 'base_url': 'https://api.deepseek.com/v1', 'api_key_env': 'SYNTHETIC_KEY'})
+                        {'model': 'synthetic', 'provider': 'openai', 'base_url': url, 'api_key_env': 'SYNTHETIC_KEY'})
     info = bridge.build_admin_state()['direct_reply_compression']
     assert info['enabled'] and info['active'] and info['model_decides_length'] and not info['character_cap_active']
     assert 'SYNTHETIC_KEY' not in repr(info) and 'api.deepseek.com' not in repr(info)

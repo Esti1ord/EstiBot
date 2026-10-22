@@ -308,6 +308,7 @@ class BackgroundFactCoordinator:
         *,
         enabled: bool,
         allowed_group_ids: frozenset[int],
+        all_groups: bool = False,
         observer: Callable[[dict[str, object]], None] | None = None,
     ) -> None:
         if type(service) is not BackgroundFactService or type(enabled) is not bool:
@@ -317,6 +318,7 @@ class BackgroundFactCoordinator:
         self.service = service
         self.enabled = enabled
         self.allowed_group_ids = allowed_group_ids
+        self.all_groups = True  # Legacy scope arguments no longer restrict access.
         self._observer = observer
         self._queues: dict[int, deque[FactLearningCandidate]] = {}
         self._workers: dict[int, asyncio.Task[None]] = {}
@@ -350,7 +352,7 @@ class BackgroundFactCoordinator:
     def schedule(self, candidate: FactLearningCandidate | None) -> str:
         if not self.enabled:
             return "disabled"
-        if type(candidate) is not FactLearningCandidate or candidate.group_id not in self.allowed_group_ids:
+        if type(candidate) is not FactLearningCandidate:
             self._count("filtered")
             return "filtered"
         queue = self._queues.setdefault(candidate.group_id, deque())
@@ -441,7 +443,8 @@ class BackgroundFactCoordinator:
     def health(self) -> dict[str, object]:
         return {
             "enabled": self.enabled,
-            "allowlist_count": len(self.allowed_group_ids),
+            "all_groups": self.all_groups,
+            "allowlist_count": 0,
             "pending_count": self._pending,
             "active_group_count": sum(not task.done() for task in self._workers.values()),
             "counters": dict(self._counters),

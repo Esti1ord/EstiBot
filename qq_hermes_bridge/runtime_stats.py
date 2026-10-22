@@ -14,6 +14,7 @@ from collections import Counter
 from typing import Any, Callable
 
 from .ocr_local_empty_shadow import NATIVE_COHORT_STAT
+from . import model_usage
 
 UNSAFE_FIELD_FRAGMENTS = {
     "message",
@@ -135,6 +136,26 @@ EPISODIC_MEMORY_LEARNING_ENUMS = {
     "status": frozenset({
         "stored", "duplicate", "abstained", "rejected", "cancelled",
         "error", "unknown",
+    }),
+}
+EPISODIC_MEMORY_RECONCILIATION_CANDIDATE_SAFE_FIELDS = frozenset({"status"})
+EPISODIC_MEMORY_RECONCILIATION_CANDIDATE_ENUMS = {
+    "status": frozenset({
+        "disabled", "filtered", "queued", "coalesced", "busy", "error",
+        "unknown",
+    }),
+}
+EPISODIC_MEMORY_RECONCILIATION_SAFE_FIELDS = frozenset({
+    "status", "scanned_count", "stored_count", "upgraded_count",
+    "duplicate_count", "filtered_count", "abstained_count",
+    "rejected_count", "error_count", "projection_reset_count",
+    "more_available", "content_hidden", "identifiers_hidden", "duration_ms",
+    "duration_bucket",
+})
+EPISODIC_MEMORY_RECONCILIATION_ENUMS = {
+    "status": frozenset({
+        "stored", "duplicate", "filtered", "partial", "empty",
+        "unavailable", "cancelled", "error", "unknown",
     }),
 }
 EPISODIC_MEMORY_PROJECTION_CANDIDATE_SAFE_FIELDS = frozenset({"status"})
@@ -717,6 +738,8 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
     safe: dict[str, Any] = {"type": "runtime_stat", "stat": str(stat or "unknown")[:80]}
     if type(fields) is not dict:
         return safe
+    if stat == "model_usage":
+        return {**safe, **model_usage.safe_event(fields)}
     stat_allowlists = {
         "web_search_result": SEARCH_RESULT_SAFE_FIELDS,
         "web_search_reply_quality": SEARCH_REPLY_QUALITY_SAFE_FIELDS,
@@ -729,6 +752,8 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "background_fact_retrieval": BACKGROUND_FACT_RETRIEVAL_SAFE_FIELDS,
         "episodic_memory_candidate": EPISODIC_MEMORY_CANDIDATE_SAFE_FIELDS,
         "episodic_memory_learning": EPISODIC_MEMORY_LEARNING_SAFE_FIELDS,
+        "episodic_memory_reconciliation_candidate": EPISODIC_MEMORY_RECONCILIATION_CANDIDATE_SAFE_FIELDS,
+        "episodic_memory_reconciliation": EPISODIC_MEMORY_RECONCILIATION_SAFE_FIELDS,
         "episodic_memory_projection_candidate": EPISODIC_MEMORY_PROJECTION_CANDIDATE_SAFE_FIELDS,
         "episodic_memory_projection": EPISODIC_MEMORY_PROJECTION_SAFE_FIELDS,
         "ocr_scheduler_wait": OCR_SCHEDULER_SAFE_FIELDS,
@@ -760,6 +785,8 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "background_fact_retrieval": BACKGROUND_FACT_RETRIEVAL_ENUMS,
         "episodic_memory_candidate": EPISODIC_MEMORY_CANDIDATE_ENUMS,
         "episodic_memory_learning": EPISODIC_MEMORY_LEARNING_ENUMS,
+        "episodic_memory_reconciliation_candidate": EPISODIC_MEMORY_RECONCILIATION_CANDIDATE_ENUMS,
+        "episodic_memory_reconciliation": EPISODIC_MEMORY_RECONCILIATION_ENUMS,
         "episodic_memory_projection_candidate": EPISODIC_MEMORY_PROJECTION_CANDIDATE_ENUMS,
         "episodic_memory_projection": EPISODIC_MEMORY_PROJECTION_ENUMS,
         "ocr_scheduler_wait": OCR_SCHEDULER_ENUMS,
@@ -927,6 +954,7 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
             "background_fact_learning",
             "background_fact_retrieval",
             "episodic_memory_learning",
+            "episodic_memory_reconciliation",
             "episodic_memory_projection",
         }:
             if clean_key in {
@@ -934,6 +962,8 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
                 "eligible_count", "candidate_count", "selected_count", "rendered_chars",
                 "duplicate_count", "abstained_count", "error_count",
                 "attempted_count", "source_count", "item_count",
+                "scanned_count", "upgraded_count", "filtered_count",
+                "projection_reset_count",
             }:
                 safe[clean_key] = _bounded_ocr_scheduler_numeric("result_count", value)
                 continue
@@ -941,6 +971,11 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
                 safe[clean_key] = _bounded_dialogue_planner_latency_ms(value)
                 continue
             if clean_key == "consumed":
+                safe[clean_key] = value if type(value) is bool else False
+                continue
+            if clean_key in {
+                "more_available", "content_hidden", "identifiers_hidden",
+            }:
                 safe[clean_key] = value if type(value) is bool else False
                 continue
         if stat == "web_search_reply_quality":

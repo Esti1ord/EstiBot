@@ -9,10 +9,10 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-from . import matching
+from . import matching, persona_prompt
 
 DEFAULT_KNOWLEDGE_FALLBACK = "（本群没有配置知识库；涉及实时或不确定事实时不要编造，可以直接说明无法实时核查。）"
-DEFAULT_GROUP_PROMPT_FALLBACK = "（本群没有额外群聊提示词）"
+DEFAULT_GROUP_PROMPT_FALLBACK = persona_prompt.EMPTY_GROUP
 DEFAULT_BASE_PERSONA_FALLBACK = "你是 QQ 群里的机器人伙伴 Esti，像熟人群友一样自然、简短、有边界地聊天。"
 NORMAL_CHAT_KNOWLEDGE_NOTICE = "（普通聊天不读取知识库；涉及实时或不确定事实时不要编造，可以直接说明无法实时核查。）"
 
@@ -147,11 +147,7 @@ def persona_bundle_for_prompt(
     base_persona_for_prompt_fn: Callable[[], str],
     group_prompt_for_prompt_fn: Callable[[int], str],
 ) -> str:
-    return f"""基础人设：
-{base_persona_for_prompt_fn()}
-
-群聊提示词：
-{group_prompt_for_prompt_fn(group_id)}"""
+    return persona_prompt.bundle(base_persona_for_prompt_fn(), group_prompt_for_prompt_fn(group_id))
 
 
 def strip_normal_chat_search_guidance(text: str, markers: list[str] | None = None) -> str:
@@ -170,7 +166,9 @@ def normal_chat_persona_bundle_for_prompt(
     *,
     persona_bundle_for_prompt_fn: Callable[[int | None], str],
 ) -> str:
-    return strip_normal_chat_search_guidance(persona_bundle_for_prompt_fn(group_id))
+    # Administrator role/tool attitudes must survive intact. The search owner
+    # still defines the actual tool protocol; keywords are not a policy veto.
+    return persona_bundle_for_prompt_fn(group_id)
 
 
 def normal_chat_knowledge_for_prompt() -> str:

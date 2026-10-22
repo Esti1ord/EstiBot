@@ -7,6 +7,7 @@ from typing import Mapping
 
 ENV_KEYS = (
     "EPISODIC_MEMORY_LEARNING_ENABLED",
+    "EPISODIC_MEMORY_RECONCILIATION_ENABLED",
     "EPISODIC_MEMORY_PROJECTION_ENABLED",
     "EPISODIC_MEMORY_OUTCOME_PROJECTOR_ENABLED",
     "EPISODIC_MEMORY_RETRIEVAL_SHADOW_ENABLED",
@@ -81,6 +82,7 @@ def _group_ids(value: object) -> frozenset[int]:
 @dataclass(frozen=True, slots=True)
 class EpisodicMemoryRuntimeSettings:
     learning_enabled: bool
+    reconciliation_enabled: bool
     projection_enabled: bool
     outcome_projector_enabled: bool
     retrieval_shadow_enabled: bool
@@ -101,38 +103,44 @@ class EpisodicMemoryRuntimeSettings:
     projection_max_source_turns: int
     projection_max_source_chars: int
 
-    all_groups: bool = False
+    all_groups: bool = True
     model_recall_enabled: bool = False
 
     def permits(self, group_id: object) -> bool:
-        return type(group_id) is int and group_id > 0 and (
-            self.all_groups or group_id in self.allowed_group_ids
-        )
+        return type(group_id) is int and 0 < group_id < 10**32
 
     def learning_active(self, group_id: object) -> bool:
         return (
             type(group_id) is int
             and self.learning_enabled
-            and group_id in self.allowed_group_ids
+            and self.permits(group_id)
         )
 
     def projection_active(self, group_id: object) -> bool:
         return (
             type(group_id) is int
             and self.projection_enabled
-            and group_id in self.allowed_group_ids
+            and self.permits(group_id)
+        )
+
+    def reconciliation_active(self, group_id: object) -> bool:
+        return (
+            type(group_id) is int
+            and self.reconciliation_enabled
+            and self.permits(group_id)
         )
 
     def safe_summary(self) -> dict[str, object]:
         return {
-            "all_groups": self.all_groups,
+            "all_groups": True,
             "model_recall_enabled": self.model_recall_enabled,
             "learning_enabled": self.learning_enabled,
+            "reconciliation_enabled": self.reconciliation_enabled,
             "projection_enabled": self.projection_enabled,
             "outcome_projector_enabled": self.outcome_projector_enabled,
             "retrieval_shadow_enabled": self.retrieval_shadow_enabled,
             "prompt_enabled": self.prompt_enabled,
-            "allowlist_count": len(self.allowed_group_ids),
+            "allowlist_count": 0,
             "max_candidate_chars": self.max_candidate_chars,
             "max_pending_global": self.max_pending_global,
             "max_pending_per_group": self.max_pending_per_group,
@@ -152,15 +160,13 @@ def load_episodic_memory_settings(
     *,
     allowed_group_ids: set[int] | frozenset[int],
 ) -> EpisodicMemoryRuntimeSettings:
-    configured = _group_ids(values.get("EPISODIC_MEMORY_ALLOWED_GROUP_IDS", ""))
-    runtime_allowed = frozenset(
-        item
-        for item in allowed_group_ids
-        if type(item) is int and item > 0
-    )
+    # Legacy group lists are ignored; all valid groups share global switches.
     return EpisodicMemoryRuntimeSettings(
         learning_enabled=_bool(
             values.get("EPISODIC_MEMORY_LEARNING_ENABLED", "false")
+        ),
+        reconciliation_enabled=_bool(
+            values.get("EPISODIC_MEMORY_RECONCILIATION_ENABLED", "false")
         ),
         projection_enabled=_bool(
             values.get("EPISODIC_MEMORY_PROJECTION_ENABLED", "false")
@@ -174,9 +180,9 @@ def load_episodic_memory_settings(
         prompt_enabled=_bool(
             values.get("EPISODIC_MEMORY_PROMPT_ENABLED", "false")
         ),
-        all_groups=_bool(values.get("EPISODIC_MEMORY_ALL_GROUPS", "false")),
+        all_groups=True,
         model_recall_enabled=_bool(values.get("EPISODIC_MEMORY_MODEL_RECALL_ENABLED", "false")),
-        allowed_group_ids=(runtime_allowed if _bool(values.get("EPISODIC_MEMORY_ALL_GROUPS", "false")) else configured & runtime_allowed),
+        allowed_group_ids=frozenset(),
         max_candidate_chars=_int(
             values.get("EPISODIC_MEMORY_MAX_CANDIDATE_CHARS", "1200"),
             1200,

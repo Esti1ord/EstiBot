@@ -6,6 +6,8 @@ from dataclasses import dataclass
 
 from qq_hermes_bridge import config_utils
 
+AUXILIARY_PURPOSES = frozenset({"context_summary", "background_fact_extraction", "memory_organization"})
+
 
 @dataclass(frozen=True)
 class ModelRoutingConfig:
@@ -40,12 +42,20 @@ class ModelRoutingConfig:
     fallback_image_model: str
     fallback_image_base_url: str
     fallback_image_api_key_env: str
+    auxiliary_model: str = ""
+    auxiliary_provider: str = ""
+    auxiliary_base_url: str = ""
+    auxiliary_api_key_env: str = ""
 
 
 def load_model_routing_config() -> ModelRoutingConfig:
     """Resolve all canonical text and OCR routes from the environment."""
 
     return ModelRoutingConfig(
+        auxiliary_model=config_utils.env_first("AUXILIARY_MODEL"),
+        auxiliary_provider=config_utils.env_first("AUXILIARY_MODEL_PROVIDER"),
+        auxiliary_base_url=config_utils.env_first("AUXILIARY_MODEL_URL", "AUXILIARY_MODEL_BASE_URL"),
+        auxiliary_api_key_env=config_utils.env_first("AUXILIARY_MODEL_API_KEY_ENV"),
         primary_model=config_utils.env_first(
             *config_utils.PRIMARY_CHAT_MODEL_ENV_NAMES,
             default=config_utils.DEFAULT_PRIMARY_CHAT_MODEL,
@@ -107,7 +117,7 @@ def load_model_routing_config() -> ModelRoutingConfig:
             0, int(os.getenv("DIRECT_MODEL_TIMEOUT_SECONDS", "30"))
         ),
         direct_max_output_chars=max(
-            0, min(12000, int(os.getenv("DIRECT_MAX_OUTPUT_CHARS", "3000")))
+            0, min(12000, int(os.getenv("DIRECT_MAX_OUTPUT_CHARS", "0")))
         ),
         direct_max_output_tokens=max(1024, min(16384, int(os.getenv("DIRECT_MAX_OUTPUT_TOKENS", "8192")))),
         direct_reasoning_effort="low" if os.getenv("DIRECT_REASONING_EFFORT", "low").strip().lower() == "low" else "off",

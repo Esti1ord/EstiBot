@@ -117,7 +117,7 @@ class SearchRuntime:
     async def search_tool(self, turn: SearchTurn, query: str, timeout: float) -> SearchOutcome:
         """Exactly one model-selected query, without planner/ranking/assessment."""
         started = time.monotonic()
-        query = policy.sanitize_search_query(query)
+        query = policy.normalize_model_query(query)
         response = SearchResponse(False, error_type="disabled")
         attempted = False
         if self._config.enabled and query and self._stack.primary is not None:
@@ -126,7 +126,7 @@ class SearchRuntime:
                 response = await asyncio.to_thread(
                     self._stack.primary.search,
                     SearchRequest(query, max_results=self._config.max_results,
-                                  timeout_seconds=timeout, cache_policy="live"),
+                                  timeout_seconds=timeout, cache_policy="live", query_variant_id="native_model"),
                 )
             except Exception:
                 response = SearchResponse(False, error_type="transport_error")

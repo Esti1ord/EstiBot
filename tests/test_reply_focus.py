@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from qq_hermes_bridge import generation_service, prompt_envelope, reply_compression
+from qq_hermes_bridge import generation_service, prompt_envelope, reply_actions, reply_compression
 from test_reply_compression import bridge_for_test, turn
 
 
@@ -35,8 +35,12 @@ def test_tool_metadata_precedes_current_question_without_losing_quote_or_history
     assert sum(m['role'] == 'system' for m in seen[0]) == 1
     if structured:
         assert '测试人设' in seen[0][0]['content']
-    assert seen[0][-1]['role'] == 'user' and seen[0][-1]['content'].endswith(question)
-    assert '本轮可选图片编号' in seen[0][-2]['content']
+    assert seen[0][-1]['role'] == 'user'
+    tail = seen[0][-1]['content']
+    assert tail.partition('\n\n' + reply_actions.REQUIRED_REPLY)[0].endswith(question)
+    assert tail.count(reply_actions.REQUIRED_REPLY) == 1
+    assert seen[0][-2]['content'].startswith('当前时间：')
+    assert not any('本轮可选图片编号' in m['content'] for m in seen[0])  # No images in this fixture.
     if structured:
         assert any(m['content'] == history for m in seen[0])
         assert any(m['role'] == 'assistant' and m['content'] == quote for m in seen[0])

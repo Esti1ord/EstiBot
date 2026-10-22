@@ -13,7 +13,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from .chat_archive import ArchiveConfig, MAX_APPEND_BYTES
+from .chat_archive import ArchiveConfig, MAX_APPEND_BYTES, source_fingerprint
 from .episodic_memory_contracts import (
     EpisodeDirection,
     EpisodeProjectionTurnSource,
@@ -369,6 +369,8 @@ class EpisodicMemorySourceReader:
                         "text": value["text"],
                         "observed_at": observed_at,
                         "display_name": str(value.get("name") or "")[:80],
+                        "message_id": value["message_id"],
+                        "archive_fingerprint": source_fingerprint(value),
                     }
             return "ok", scanned
         except OSError:

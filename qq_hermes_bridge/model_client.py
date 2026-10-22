@@ -4,13 +4,14 @@ from __future__ import annotations
 import asyncio
 import math
 import os
+import time
 from dataclasses import dataclass
 from typing import Any, Iterable
 from urllib.parse import urlsplit
 
 import httpx
 
-from . import openai_compat
+from . import openai_compat, model_usage
 from .prompt_envelope import MAX_PROMPT_MESSAGES, PromptMessage
 
 
@@ -34,6 +35,13 @@ def provider_supports_direct_http(provider: str | None) -> bool:
 def safe_prompt_text(text: str | None) -> str:
     """Remove NUL bytes that cannot safely cross all provider transports."""
     return str(text or "").replace("\x00", "")
+
+
+def apply_text_thinking_override(body: dict[str, Any]) -> None:
+    """Allow compatible relays to disable thinking within small answer budgets."""
+    if os.getenv("TEXT_MODEL_THINKING_DISABLED", "false").strip().lower() in {"1", "true", "yes"}:
+        body["thinking"] = {"type": "disabled"}
+        body.pop("reasoning_effort", None)
 
 
 def max_tokens_for_text_response(max_reply_chars: int = 0) -> int:
@@ -71,15 +79,19 @@ def build_openai_compatible_chat_request(
     messages: Iterable[PromptMessage] | None = None,
     max_reply_chars: int = 0,
     max_output_tokens: int = 0,
+    json_output: bool = False,
 ) -> dict[str, Any]:
     rendered_messages = safe_chat_messages(messages)
     if not rendered_messages:
         rendered_messages = [{"role": "user", "content": safe_prompt_text(prompt)}]
-    return {
+    body = {
         "model": str(model or "").strip(),
         "messages": rendered_messages,
         "max_tokens": min(16384, max(64, max_output_tokens)) if max_output_tokens else max_tokens_for_text_response(max_reply_chars),
     }
+    if json_output:
+        body["response_format"] = {"type": "json_object"}
+    return body
 
 
 @dataclass(frozen=True)
@@ -91,6 +103,9 @@ class OpenAICompatibleTextConfig:
     max_reply_chars: int = 0
     max_output_tokens: int = 0
     reasoning_effort: str = "off"
+    usage_purpose: str = "other"
+    usage_phase: str = "primary"
+    json_output: bool = False
 
 
 class OpenAICompatibleTextClient:
@@ -130,6 +145,7 @@ class OpenAICompatibleTextClient:
             messages=messages,
             max_reply_chars=config.max_reply_chars,
             max_output_tokens=config.max_output_tokens,
+            json_output=config.json_output,
         )
         # Thinking and answer share the output budget; enable only with room for both.
         if (urlsplit(config.base_url).hostname == "api.deepseek.com"
@@ -138,6 +154,7 @@ class OpenAICompatibleTextClient:
             body["thinking"] = {"type": "enabled" if enabled else "disabled"}
             if enabled:
                 body["reasoning_effort"] = "low"
+        apply_text_thinking_override(body)
         headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
         try:
             total_timeout = float(config.timeout)
@@ -147,7 +164,24 @@ class OpenAICompatibleTextClient:
             return {"ok": False, "text": "", "reason": "timeout"}
         try:
             if self._client is not None:
-                response = self._client.post(url, headers=headers, json=body, timeout=total_timeout)
+                outcome, payload = "transport_error", None
+                started, http_status = time.monotonic(), None
+                try:
+                    response = self._client.post(url, headers=headers, json=body, timeout=total_timeout)
+                    http_status = response.status_code
+                    outcome = "ok" if 200 <= response.status_code < 300 else "http_error"
+                    try:
+                        payload = response.json()
+                    except ValueError:
+                        if outcome == "ok":
+                            outcome = "invalid_json"
+                except (TimeoutError, httpx.TimeoutException):
+                    outcome = "timeout"
+                    raise
+                finally:
+                    model_usage.record(payload, base_url=url, model=config.model,
+                                       purpose=config.usage_purpose, phase=config.usage_phase, outcome=outcome,
+                                       duration_ms=(time.monotonic() - started) * 1000, http_status=http_status)
             else:
                 response = asyncio.run(
                     openai_compat.post_json_with_total_deadline(
@@ -156,6 +190,8 @@ class OpenAICompatibleTextClient:
                         body=body,
                         timeout=total_timeout,
                         transport=self._transport,
+                        usage_purpose=config.usage_purpose,
+                        usage_phase=config.usage_phase,
                     )
                 )
         except (TimeoutError, httpx.TimeoutException):
@@ -172,7 +208,11 @@ class OpenAICompatibleTextClient:
         except ValueError:
             return {"ok": False, "text": "", "reason": "invalid_json"}
         text = openai_compat.extract_chat_text(payload)
-        return {"ok": bool(text), "text": text, "reason": "" if text else "malformed_response"}
+        result = {"ok": bool(text), "text": text, "reason": "" if text else "malformed_response"}
+        usage = model_usage.normalize_usage(payload)
+        if usage:
+            result["usage"] = usage
+        return result
 
 
 def run_openai_compatible_chat_completion(
@@ -188,6 +228,9 @@ def run_openai_compatible_chat_completion(
     client: httpx.Client | None = None,
     max_output_tokens: int = 0,
     reasoning_effort: str = "off",
+    usage_purpose: str = "other",
+    usage_phase: str = "primary",
+    json_output: bool = False,
 ) -> dict[str, Any]:
     """Compatibility-shaped functional entry point around the neutral client."""
     return OpenAICompatibleTextClient(transport=transport, client=client).generate(
@@ -201,5 +244,8 @@ def run_openai_compatible_chat_completion(
             max_reply_chars=max_reply_chars,
             max_output_tokens=max_output_tokens,
             reasoning_effort=reasoning_effort,
+            usage_purpose=usage_purpose,
+            usage_phase=usage_phase,
+            json_output=json_output,
         ),
     )

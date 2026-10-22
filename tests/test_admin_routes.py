@@ -33,6 +33,18 @@ class FakeTask:
         return self._done
 
 
+def test_admin_model_usage_has_existing_access_control_and_validates_window(monkeypatch):
+    bridge = load_bridge_module()
+    expected = {"calls": 3, "cache_hit_ratio": .8}
+    monkeypatch.setattr(bridge.model_usage, "report", lambda *, hours: {**expected, "window_hours": hours})
+    assert asyncio.run(bridge.admin_model_usage(FakeRequest(), hours=1)) == {**expected, "window_hours": 1}
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(bridge.admin_model_usage(FakeRequest(), hours=0))
+    assert exc.value.status_code == 400
+    with pytest.raises(HTTPException):
+        asyncio.run(bridge.admin_model_usage(FakeRequest(host="198.51.100.1"), hours=1))
+
+
 def load_bridge_module():
     spec = importlib.util.spec_from_file_location("bridge_under_test_admin", BRIDGE_PATH)
     module = importlib.util.module_from_spec(spec)
@@ -50,6 +62,9 @@ def test_admin_html_endpoint_renders_local_page():
 
     assert "/admin" in route_paths
     assert "/admin/state" in route_paths
+    assert "/admin/api-status" in route_paths
+    assert "API 监测" in body
+    assert 'id="api-rows"' in body
     assert "/admin/groups" in route_paths
     assert "/admin/memory" in route_paths
     assert "/admin/memory/add" in route_paths
@@ -64,26 +79,24 @@ def test_admin_html_endpoint_renders_local_page():
     assert "/admin/background-facts/backup" in route_paths
     assert "/admin/background-facts/reset" in route_paths
     assert response.media_type == "text/html"
-    assert "QQ 机器人运行监视" in body
-    assert "回复结果" in body
-    assert "模型路由" in body
-    assert "待处理工作" in body
-    assert "工具与上下文" in body
-    assert "命令回复" in body
+    assert "Esti · 运行后台" in body
+    assert "QQ 连接" in body
+    assert "在线与掉线区间" in body
+    assert "/admin/availability" in route_paths
+    assert 'id="availability-rows"' in body
+    assert "已发送回复" in body
+    assert "用量与费用" in body
+    assert "回复记录" in body
+    assert "群聊与系统信息" in body
     assert "command_success" in body
-    assert "状态概览" in body
-    assert "/ 3 正常" not in body
-    assert "当前群" in body
-    assert "群聊概览" in body
-    assert "需要注意" in body
-    assert "查看群" in body
-    assert "id=\"group-select\"" in body
-    assert "id=\"auto-refresh\"" in body
-    assert "id=\"add-group-form\"" in body
-    assert "添加并立即启用" in body
+    assert "主动评分" not in body
+    assert "Provider" not in body
+    assert "/admin/model-usage" in route_paths
+    assert 'id="group-select"' in body
+    assert 'id="auto-refresh"' in body
+    assert 'id="add-group-form"' in body
     assert "fetch('/admin/groups'" in body
     assert "无需重启" in body
-    assert "prompt composition" not in body.lower()
     assert "提示词组成" not in body
     assert "state-json" not in body
     assert "memory-add-form" not in body
@@ -93,6 +106,7 @@ def test_admin_html_endpoint_renders_local_page():
     assert "insertAdjacentHTML" not in body
     assert "<script src=" not in body
     assert "<link rel=" not in body
+
 
 
 def test_admin_endpoints_are_local_only_unless_token_authorized():
@@ -116,6 +130,17 @@ def test_admin_endpoints_are_local_only_unless_token_authorized():
         )
     )
     assert authorized_remote["ok"] is True
+
+
+def test_admin_connection_state_uses_existing_transport_without_extra_requests(monkeypatch):
+    bridge = load_bridge_module()
+    monkeypatch.setattr(bridge, "ONEBOT_REVERSE_WS_ENABLED", True)
+    monkeypatch.setattr(bridge.ONEBOT_REVERSE_WS, "status", lambda: {
+        "connected": True, "online": True, "pending_calls": 0, "event_errors": 0,
+    })
+    state = asyncio.run(bridge.admin_state(FakeRequest()))
+    assert state["connection"] == {"enabled": True, "connected": True, "online": True,
+                                    "pending_calls": 0, "event_errors": 0}
 
 
 def test_admin_group_registration_persists_activates_and_preserves_existing_files(tmp_path):
@@ -230,7 +255,7 @@ def test_background_fact_admin_routes_are_authenticated_and_cover_lifecycle(tmp_
     assert rebuilt["indexed_count"] == 1
     exported = asyncio.run(bridge.admin_background_facts_export(FakeRequest(), group_id))
     assert exported["ok"] is True and exported["private"] is True
-    assert exported["data"]["schema_version"] == 1
+    assert exported["data"]["schema_version"] == 2
 
     backed_up = asyncio.run(bridge.admin_background_facts_backup(
         FakeRequest(), bridge.AdminBackgroundGroupRequest(group_id=group_id),
@@ -1191,9 +1216,12 @@ def test_phase9_routes_authorization_controls_preview_export_and_persona(tmp_pat
     echo_before = bridge.BOT_ORIGIN_LEDGER.diagnostics()
 
     async def scenario():
-        mode = await bridge.admin_style_mode(
-            FakeRequest(), bridge.AdminModeRequest(group_id=group_id, target="group_mode", mode="inject"),
-        )
+        with pytest.raises(HTTPException) as removed:
+            await bridge.admin_style_mode(
+                FakeRequest(), bridge.AdminModeRequest(group_id=group_id, target="group_mode", mode="inject"),
+            )
+        assert removed.value.status_code == 410
+        mode = {"ok": True}
         feature = await bridge.admin_style_feature(
             FakeRequest(), bridge.AdminFeatureRequest(
                 group_id=group_id, action="pin", name="message_length", value="short", step=1,
@@ -1239,11 +1267,12 @@ def test_phase9_routes_authorization_controls_preview_export_and_persona(tmp_pat
     assert "phase9-synthetic-secret" not in rendered
 
 
-def test_phase9_rejects_unknown_group_and_hostile_persona(tmp_path):
+def test_phase9_accepts_unknown_group_and_rejects_hostile_persona(tmp_path):
     bridge = load_bridge_module()
     group_id = configure_phase9_admin(bridge, tmp_path)
+    assert asyncio.run(bridge.admin_style_summary(FakeRequest(), group_id + 1))["ok"]
     with pytest.raises(HTTPException) as exc:
-        asyncio.run(bridge.admin_style_summary(FakeRequest(), group_id + 1))
+        asyncio.run(bridge.admin_style_summary(FakeRequest(), 0))
     assert exc.value.status_code == 404
     with pytest.raises(HTTPException) as exc:
         asyncio.run(bridge.admin_persona_replace(

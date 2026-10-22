@@ -8,8 +8,10 @@ local secret paths.
 from __future__ import annotations
 
 import re
+from pathlib import Path
 from collections.abc import Iterable, Mapping
 from typing import Any
+from urllib.parse import urlsplit
 
 from . import prompt_service, transcript_prompt
 
@@ -93,6 +95,67 @@ def safe_model_provider_details(model: Any, provider: Any) -> dict[str, Any]:
         "model_redacted": bool(model_text and safe_model == REDACTED),
         "provider_redacted": bool(provider_text and safe_provider == REDACTED),
     }
+
+
+def safe_api_source(base_url: str, label: str = "") -> str:
+    """Display a source name, never an endpoint or credentials."""
+    if label.strip():
+        return safe_display_value(label)
+    try:
+        host = urlsplit(base_url).hostname
+    except ValueError:
+        return "未配置"
+    return {"api.deepseek.com": "DeepSeek 官方 API", "opencode.ai": "OpenCode Zen / Go",
+            "api.openai.com": "OpenAI 官方 API", "api.anthropic.com": "Anthropic 官方 API",
+            "localhost": "本机 API 代理", "127.0.0.1": "本机 API 代理", "::1": "本机 API 代理"}.get(
+                host, "自定义 API" if host else "未配置")
+
+
+def build_api_status(routes: list[dict], observations: dict) -> dict:
+    """Combine configured sources with recent observed inference outcomes."""
+    now = observations["generated_at"]
+    rows, unique = [], {}
+    for config in routes:
+        config = dict(config)
+        key = config.pop("route_hash")
+        values = observations["routes"].get(key, {})
+        row = {**config, **values}
+        outcome, response = row.get("last_outcome"), row.get("last_response_state")
+        last_at = row.get("last_at")
+        if not row["enabled"]:
+            status = "disabled"
+        elif not row["ready"]:
+            status = "not_configured"
+        elif not observations["enabled"] or observations["ledger_unavailable"]:
+            status = "unknown"
+        elif last_at is None:
+            status = "unknown"
+        elif now - last_at > observations["fresh_seconds"]:
+            status = "stale"
+        elif outcome == "ok" and response == "valid":
+            status = "available"
+        elif outcome in {None, "unknown", "cancelled"} or (outcome == "ok" and response is None):
+            status = "unknown"
+        else:
+            status = "unavailable"
+        row["status"] = status
+        row["last_reason"] = ("empty_response" if response == "empty" else "invalid_response"
+                              if outcome == "ok" and response == "invalid" else outcome)
+        rows.append(row)
+        if row["enabled"]:
+            unique[key] = values
+    calls = sum(v.get("calls", 0) for v in unique.values())
+    successes = sum(v.get("successes", 0) for v in unique.values())
+    failures = sum(v.get("failures", 0) for v in unique.values())
+    latency_calls = sum(v.get("latency_known_calls", 0) for v in unique.values())
+    total_duration = sum((v.get("average_duration_ms") or 0) * v.get("latency_known_calls", 0) for v in unique.values())
+    return {"ok": True, "enabled": observations["enabled"],
+            "ledger_unavailable": observations["ledger_unavailable"], "generated_at": now,
+            "window_seconds": observations["window_seconds"], "fresh_seconds": observations["fresh_seconds"],
+            "routes": rows, "summary": {"calls": calls, "successes": successes, "failures": failures,
+                "success_rate": successes / (successes + failures) if successes + failures else None,
+                "latency_known_calls": latency_calls,
+                "average_duration_ms": round(total_duration / latency_calls, 3) if latency_calls else None}}
 
 
 def _safe_int(value: Any, default: int = 0) -> int:
@@ -502,324 +565,4 @@ def build_admin_html() -> str:
     return _OPERATIONAL_ADMIN_HTML
 
 
-_OPERATIONAL_ADMIN_HTML = """<!doctype html>
-<html lang="zh-CN">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>QQ 机器人运行监视</title>
-  <style>
-    :root { color-scheme: light dark; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
-    * { box-sizing: border-box; }
-    body { margin: 0; background: #0b1020; color: #e5e7eb; }
-    header, main { width: min(1180px, calc(100% - 28px)); margin: 0 auto; }
-    header { padding: 24px 0 16px; }
-    h1 { margin: 0; font-size: clamp(22px, 4vw, 30px); }
-    h2 { margin: 0 0 12px; font-size: 17px; }
-    p { margin: 5px 0; color: #94a3b8; }
-    button, select, input { border: 1px solid #334155; border-radius: 8px; background: #111827; color: #e5e7eb; padding: 8px 10px; }
-    button { cursor: pointer; }
-    button:hover { background: #1e293b; }
-    input { width: min(220px, 100%); }
-    main { display: grid; gap: 14px; padding-bottom: 30px; }
-    section { border: 1px solid #263244; border-radius: 12px; background: #111827; padding: 15px; }
-    .toolbar, .add-form, .inline { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
-    .toolbar { margin-top: 15px; }
-    .toolbar label { display: inline-flex; align-items: center; gap: 6px; color: #cbd5e1; }
-    .toolbar input[type="checkbox"] { width: auto; }
-    .status-line { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; color: #cbd5e1; font-size: 14px; }
-    .status-line strong { color: #f8fafc; }
-    .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-    .card { min-height: 132px; }
-    .card-title { color: #94a3b8; font-size: 13px; }
-    .card-main { display: block; margin: 7px 0; font-size: 25px; }
-    .facts { display: grid; gap: 5px; font-size: 13px; color: #cbd5e1; }
-    .facts span { display: flex; justify-content: space-between; gap: 10px; }
-    .facts b { color: #f8fafc; text-align: right; }
-    .selected-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-    .selected-grid div { border-radius: 9px; background: #0b1020; padding: 11px; }
-    .selected-grid span { display: block; color: #94a3b8; font-size: 12px; }
-    .selected-grid strong { display: block; margin-top: 4px; overflow-wrap: anywhere; }
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 14px; }
-    th, td { border-bottom: 1px solid #263244; padding: 9px 7px; text-align: left; white-space: nowrap; }
-    th { color: #94a3b8; font-weight: 600; }
-    tr[data-selected="true"] { background: #172036; }
-    .ok { color: #86efac; }
-    .warn { color: #fcd34d; }
-    .bad { color: #fca5a5; }
-    .muted { color: #94a3b8; }
-    .diagnostic-list { display: grid; gap: 7px; margin: 0; padding-left: 20px; }
-    .hidden { display: none; }
-    @media (max-width: 900px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 620px) { .cards, .selected-grid { grid-template-columns: 1fr; } header, main { width: min(100% - 18px, 1180px); } }
-  </style>
-</head>
-<body>
-<header>
-  <h1>QQ 机器人运行监视</h1>
-  <p>只保留判断服务、回复、模型、积压和群状态所需的信息。</p>
-  <div class="status-line">
-    <span>服务 <strong id="service-status">连接中</strong></span>
-    <span>运行 <strong id="uptime">--</strong></span>
-    <span>最近刷新 <strong id="last-refresh">--</strong></span>
-    <span id="refresh-error" class="bad"></span>
-  </div>
-  <div class="toolbar">
-    <label>查看群 <select id="group-select" aria-label="查看群"></select></label>
-    <button id="refresh" type="button">立即刷新</button>
-    <label><input id="auto-refresh" type="checkbox" checked> 自动刷新</label>
-    <form id="add-group-form" class="add-form">
-      <label for="new-group-id">添加群聊</label>
-      <input id="new-group-id" name="group_id" inputmode="numeric" pattern="[0-9]+" autocomplete="off" placeholder="输入 QQ 群号" required>
-      <button type="submit">添加并立即启用</button>
-      <span id="add-group-status" class="muted">配置会持久化，无需重启。</span>
-    </form>
-  </div>
-</header>
-<main>
-  <div class="cards">
-    <section class="card"><span class="card-title">回复结果</span><strong class="card-main" id="reply-success">0</strong><div class="facts" id="reply-facts"></div></section>
-    <section class="card"><span class="card-title">模型路由</span><strong class="card-main" id="model-status">--</strong><div class="facts" id="model-facts"></div></section>
-    <section class="card"><span class="card-title">待处理工作</span><strong class="card-main" id="queue-total">0</strong><div class="facts" id="queue-facts"></div></section>
-    <section class="card"><span class="card-title">工具与上下文</span><strong class="card-main" id="tools-status">--</strong><div class="facts" id="tools-facts"></div></section>
-  </div>
-  <section>
-    <h2>当前群</h2>
-    <div id="selected-group" class="selected-grid"></div>
-  </section>
-  <section>
-    <h2>群聊概览</h2>
-    <div class="table-wrap"><table><thead><tr><th>群号</th><th>上下文</th><th>工作</th><th>主动发言</th><th>状态</th></tr></thead><tbody id="group-rows"></tbody></table></div>
-  </section>
-  <section id="diagnostics-section">
-    <h2>需要注意</h2>
-    <ul id="diagnostics" class="diagnostic-list"></ul>
-  </section>
-</main>
-<script>
-const REFRESH_INTERVAL_MS = 5000;
-let selectedGroupId = null;
-let refreshTimer = null;
-const $ = (id) => document.getElementById(id);
-const number = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
-const boolWord = (value) => value ? '可用' : '不可用';
-function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
-function addFact(parent, label, value) {
-  const row = document.createElement('span');
-  const key = document.createElement('span');
-  const data = document.createElement('b');
-  key.textContent = label;
-  data.textContent = String(value);
-  row.append(key, data);
-  parent.appendChild(row);
-}
-function addSelected(label, value) {
-  const box = document.createElement('div');
-  const key = document.createElement('span');
-  const data = document.createElement('strong');
-  key.textContent = label;
-  data.textContent = String(value);
-  box.append(key, data);
-  $('selected-group').appendChild(box);
-}
-function formatUptime(seconds) {
-  const total = Math.max(0, number(seconds));
-  const days = Math.floor(total / 86400);
-  const hours = Math.floor((total % 86400) / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  return days ? `${days} 天 ${hours} 小时` : hours ? `${hours} 小时 ${minutes} 分` : `${minutes} 分钟`;
-}
-function proactiveStatus(value) {
-  if (!value || value.enabled === false) return '已关闭';
-  const blocked = value.blocked || '';
-  const labels = {
-    disabled_or_ineligible: '未启用', rate_limit: '频率限制', daily_limit: '今日额度已满',
-    sensitive_cooldown: '敏感期冷却', group_cooldown: '群冷却中'
-  };
-  if (blocked) return labels[blocked] || '当前受阻';
-  return value.should_trigger ? '达到发言条件' : '等待合适时机';
-}
-function modelReady(state) {
-  const http = ((state.model_routing || {}).http || {});
-  return Boolean((http.direct || {}).ready || (http.primary || {}).ready || (http.fallback || {}).ready);
-}
-function searchReady(state) {
-  const search = state.web_search || {};
-  if (!search.enabled) return '关闭';
-  return boolWord(Boolean(search.available !== undefined ? search.available : search.ready));
-}
-function ocrReady(state) {
-  const ocr = state.ocr || {};
-  if (!ocr.enabled) return '关闭';
-  return boolWord(Boolean((ocr.http || {}).ready || ((ocr.fallback || {}).http || {}).ready));
-}
-function selectedGroup(state) {
-  return (state.groups || []).find((group) => Number(group.group_id) === Number(state.selected_group_id)) || null;
-}
-function populateGroups(state) {
-  const selector = $('group-select');
-  const previous = selectedGroupId;
-  clear(selector);
-  (state.groups || []).filter((group) => group.allowed).forEach((group) => {
-    const option = document.createElement('option');
-    option.value = String(group.group_id);
-    option.textContent = `${group.group_id}${group.is_target_group ? '（目标）' : ''}`;
-    selector.appendChild(option);
-  });
-  const ids = Array.from(selector.options).map((item) => Number(item.value));
-  selectedGroupId = ids.includes(Number(previous)) ? Number(previous) : Number(state.selected_group_id);
-  if (ids.includes(selectedGroupId)) selector.value = String(selectedGroupId);
-}
-function renderCards(state) {
-  const counters = (state.runtime || {}).counters || {};
-  const errors = state.reply_errors || {};
-  const success = number(counters.direct_replies_sent) + number(counters.proactive_replies_sent) + number(counters.command_success);
-  $('reply-success').textContent = String(success);
-  clear($('reply-facts'));
-  addFact($('reply-facts'), '直接回复', number(counters.direct_replies_sent));
-  addFact($('reply-facts'), '主动回复', number(counters.proactive_replies_sent));
-  addFact($('reply-facts'), '命令回复', number(counters.command_success));
-  addFact($('reply-facts'), '失败', number(errors.total));
-  const routing = state.model_routing || {};
-  const http = routing.http || {};
-  $('model-status').textContent = modelReady(state) ? '路由可用' : '路由不可用';
-  $('model-status').className = `card-main ${modelReady(state) ? 'ok' : 'bad'}`;
-  clear($('model-facts'));
-  addFact($('model-facts'), '当前模型', ((routing.selected_group || {}).model || '未配置'));
-  addFact($('model-facts'), 'Provider', ((routing.selected_group || {}).provider || '未配置'));
-  addFact($('model-facts'), '直接路由', boolWord(Boolean((http.direct || {}).ready)));
-  addFact($('model-facts'), '主 / 备', `${boolWord(Boolean((http.primary || {}).ready))} / ${boolWord(Boolean((http.fallback || {}).ready))}`);
-  const pending = (state.runtime || {}).pending || {};
-  $('queue-total').textContent = String(number(pending.queue_total));
-  clear($('queue-facts'));
-  addFact($('queue-facts'), '运行 worker', number(pending.active_worker_count));
-  addFact($('queue-facts'), '直接生成中', number(pending.direct_inflight_count));
-  addFact($('queue-facts'), '主动生成中', number(pending.proactive_inflight_count));
-  const group = selectedGroup(state);
-  const context = (group || {}).context || {};
-  $('tools-status').textContent = '状态概览';
-  clear($('tools-facts'));
-  addFact($('tools-facts'), '搜索', searchReady(state));
-  addFact($('tools-facts'), 'OCR', ocrReady(state));
-  addFact($('tools-facts'), '当前上下文', `${number(context.recent_message_count)} 条`);
-}
-function renderSelected(state) {
-  const group = selectedGroup(state);
-  clear($('selected-group'));
-  if (!group) { addSelected('状态', '没有找到群状态'); return; }
-  const context = group.context || {};
-  const queues = group.queues || {};
-  const proactive = group.proactive || {};
-  addSelected('群号', `${group.group_id}${group.is_target_group ? '（目标群）' : ''}`);
-  addSelected('上下文', `${number(context.recent_message_count)} 条消息 / ${number(context.summary_count)} 条摘要`);
-  addSelected('队列', `直接 ${number(queues.direct)} / 主动 ${number(queues.proactive)}`);
-  addSelected('生成中', `直接 ${group.direct_inflight ? '是' : '否'} / 主动 ${group.proactive_inflight ? '是' : '否'}`);
-  addSelected('主动评分', `${number(proactive.current_window_score)} / ${number(proactive.threshold)}`);
-  addSelected('主动发言', proactiveStatus(proactive));
-}
-function renderGroups(state) {
-  const rows = $('group-rows');
-  clear(rows);
-  (state.groups || []).filter((group) => group.allowed).forEach((group) => {
-    const tr = document.createElement('tr');
-    tr.dataset.selected = String(Number(group.group_id) === Number(state.selected_group_id));
-    const context = group.context || {};
-    const queues = group.queues || {};
-    const proactive = group.proactive || {};
-    const values = [
-      `${group.group_id}${group.is_target_group ? '（目标）' : ''}`,
-      `${number(context.recent_message_count)} 消息 / ${number(context.summary_count)} 摘要`,
-      `队列 ${number(queues.total)} / 生成中 ${(group.direct_inflight ? 1 : 0) + (group.proactive_inflight ? 1 : 0)}`,
-      `${number(proactive.current_window_score)} / ${number(proactive.threshold)}`,
-      proactiveStatus(proactive),
-    ];
-    values.forEach((value) => { const td = document.createElement('td'); td.textContent = value; tr.appendChild(td); });
-    rows.appendChild(tr);
-  });
-}
-function renderDiagnostics(state) {
-  const list = $('diagnostics');
-  clear(list);
-  const messages = [];
-  ((state.reply_errors || {}).reasons || []).filter((item) => number(item.count) > 0).forEach((item) => messages.push(`${item.label}：${number(item.count)}`));
-  if (!modelReady(state)) messages.push('模型路由当前没有可用配置');
-  if (searchReady(state) === '不可用') messages.push('联网搜索已启用，但当前不可用');
-  if (ocrReady(state) === '不可用') messages.push('OCR 已启用，但当前不可用');
-  if (!messages.length) messages.push('当前没有需要处理的运行异常');
-  messages.forEach((message) => { const item = document.createElement('li'); item.textContent = message; list.appendChild(item); });
-}
-function stateUrl() {
-  const query = new URLSearchParams();
-  if (selectedGroupId) query.set('group_id', String(selectedGroupId));
-  const suffix = query.toString();
-  return suffix ? `/admin/state?${suffix}` : '/admin/state';
-}
-async function responseDetail(response) {
-  try { const payload = await response.json(); return payload && payload.detail ? payload.detail : ''; }
-  catch (ignored) { return ''; }
-}
-async function loadState() {
-  try {
-    const response = await fetch(stateUrl(), { cache: 'no-store' });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const state = await response.json();
-    populateGroups(state);
-    $('service-status').textContent = (state.runtime || {}).status === 'running' ? '运行中' : '异常';
-    $('service-status').className = (state.runtime || {}).status === 'running' ? 'ok' : 'bad';
-    $('uptime').textContent = formatUptime((state.runtime || {}).uptime_seconds);
-    $('last-refresh').textContent = new Date().toLocaleTimeString();
-    $('refresh-error').textContent = '';
-    renderCards(state);
-    renderSelected(state);
-    renderGroups(state);
-    renderDiagnostics(state);
-  } catch (error) {
-    $('service-status').textContent = '连接失败';
-    $('service-status').className = 'bad';
-    $('refresh-error').textContent = error && error.message ? error.message : '刷新失败';
-  }
-}
-async function addGroup(event) {
-  event.preventDefault();
-  const status = $('add-group-status');
-  const raw = $('new-group-id').value.trim();
-  if (!/^[0-9]+$/.test(raw)) { status.textContent = '请输入纯数字正整数群号。'; status.className = 'bad'; return; }
-  const groupId = Number(raw);
-  if (!Number.isSafeInteger(groupId) || groupId <= 0) { status.textContent = '群号无效。'; status.className = 'bad'; return; }
-  status.textContent = '正在添加…'; status.className = 'muted';
-  try {
-    const response = await fetch('/admin/groups', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ group_id: groupId }),
-    });
-    if (!response.ok) {
-      const detail = await responseDetail(response);
-      if (detail === 'group_already_exists') throw new Error('该群已启用');
-      if (detail === 'invalid_admin_request') throw new Error('群号格式无效');
-      throw new Error('添加失败，请检查群配置存储');
-    }
-    const result = await response.json();
-    selectedGroupId = groupId;
-    $('new-group-id').value = '';
-    status.textContent = `已添加并启用，创建 ${number(result.default_file_count)} 个默认文件，无需重启。`;
-    status.className = 'ok';
-    await loadState();
-  } catch (error) {
-    status.textContent = error && error.message ? error.message : '添加失败';
-    status.className = 'bad';
-  }
-}
-function scheduleRefresh() {
-  if (refreshTimer !== null) window.clearInterval(refreshTimer);
-  refreshTimer = $('auto-refresh').checked ? window.setInterval(loadState, REFRESH_INTERVAL_MS) : null;
-}
-$('refresh').addEventListener('click', loadState);
-$('group-select').addEventListener('change', (event) => { selectedGroupId = Number(event.target.value); loadState(); });
-$('auto-refresh').addEventListener('change', scheduleRefresh);
-$('add-group-form').addEventListener('submit', addGroup);
-scheduleRefresh();
-loadState();
-</script>
-</body>
-</html>
-"""
+_OPERATIONAL_ADMIN_HTML = Path(__file__).with_name("admin_dashboard.html").read_text(encoding="utf-8")

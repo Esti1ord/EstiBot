@@ -6,6 +6,7 @@ Code/quoted examples are preserved; only recognized machinery is removed.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import json
 import re
 from typing import Literal
 
@@ -26,6 +27,116 @@ _INTERNAL_TAG = re.compile(r"(?:〔成员\d+〕|⟦(?:拥有者|你|同名\d+|�
 _TOOL = re.compile(r"<\s*[｜|](?:DSML[｜|])?\s*(?:tool_calls|tool_call|invoke|function_calls)\b|<\s*(?:tool_calls?|function_call|invoke|antml:invoke)\b", re.I)
 _INLINE_CODE = re.compile(r"(`+)(.*?)(?<!`)\1(?!`)")
 _EMPHASIS = re.compile(r"(?<![\w*])(\*{2,3})(?=\S)(.+?)(?<=\S)\1(?![\w*])")
+
+
+_TEXT_LINK = re.compile(r"!?\[([^\]\n]*)\]\((https?://[^\s()]*(?:\([^\s()]*\)[^\s()]*)*)\)")
+_TEXT_URL = re.compile(r"https?://[^\s<>]+")
+_TEXT_BOLD = re.compile(r"(?<![A-Za-z0-9_*])(\*{2,3})(?=\S)(.+?)(?<=\S)\1(?![A-Za-z0-9_*])")
+_TEXT_UNDER = re.compile(r"(?<!\w)(_{2,3})(?=\S)(.+?)(?<=\S)\1(?!\w)")
+_TEXT_ITALIC = re.compile(r"(?<![\w*])\*(?=\S)([^*\n]+?)(?<=\S)\*(?![\w*])")
+_RULE_LINE = re.compile(r"^ {0,3}(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})$")
+
+
+def _plain_prose(line: str) -> str:
+    """Remove display syntax; ambiguous identifiers and arithmetic stay literal."""
+    line = re.sub(r"^ {0,3}#{1,6}\s+", "", line)
+    line = re.sub(r"^ {0,3}>(?!\s*[\d=])\s?", "", line)
+    line = re.sub(r"^(\s*)[*+]\s+", r"\1- ", line)
+    line = _TEXT_BOLD.sub(r"\2", line)
+    # __init__ and similar standalone names are valid text, not decoration.
+    line = _TEXT_UNDER.sub(lambda m: m[0] if re.fullmatch(r"[A-Za-z_]\w*", m[2]) else m[2], line)
+    return _TEXT_ITALIC.sub(r"\1", line)
+
+
+def _plain_line(line: str) -> str:
+    # Shield literal contents before removing enclosing emphasis. The prefix is
+    # chosen absent from the input, so user text cannot collide with these slots.
+    prefix = "\x01plain"
+    while prefix in line:
+        prefix += "_"
+    parts, literals = [], []
+    cursor = 0
+    while cursor < len(line):
+        matches = [(m, kind) for rx, kind in ((_INLINE_CODE, "code"), (_TEXT_LINK, "link"), (_TEXT_URL, "url"))
+                   if (m := rx.search(line, cursor)) is not None]
+        if not matches:
+            break
+        match, kind = min(matches, key=lambda item: item[0].start())
+        literal = (match[2] if kind == "code" else
+                   _plain_prose(match[1]) + (" " if match[1] else "") + match[2] if kind == "link" else match[0])
+        parts.extend((line[cursor:match.start()], prefix + str(len(literals)) + "\x02"))
+        literals.append(literal)
+        cursor = match.end()
+    parts.append(line[cursor:])
+    rendered = _plain_prose("".join(parts))
+    for index, literal in enumerate(literals):
+        rendered = rendered.replace(prefix + str(index) + "\x02", literal)
+    return rendered
+
+
+def _table_cells(line: str) -> list[str] | None:
+    if not line.strip().startswith("|") or not line.strip().endswith("|"):
+        return None
+    return [cell.strip().replace(r"\|", "|") for cell in re.split(r"(?<!\\)\|", line.strip()[1:-1])]
+
+
+def plain_text_reply(value: str) -> str:
+    """Convert the final body once, after review/editing and before send/storage.
+
+    QQ does not render Markdown. Code contents retain all characters, spacing
+    and line breaks; only their surrounding fences/backticks are removed. Do not
+    rerun this conversion on an already converted body: code may itself describe
+    Markdown. No model call, message splitting or answer-length rule is involved.
+    """
+    # A requested JSON object/array is data, including formatting in its strings.
+    if value.lstrip().startswith(("{", "[")):
+        try:
+            if isinstance(json.loads(value), (dict, list)):
+                return value
+        except (ValueError, RecursionError):
+            pass
+    lines = value.replace("\r\n", "\n").split("\n")
+    output: list[str] = []
+    fence = ""
+    index = 0
+    while index < len(lines):
+        line = lines[index]
+        index += 1
+        if fence:
+            if re.fullmatch(r" {0,3}" + re.escape(fence[0]) + "{" + str(len(fence)) + r",}\s*", line):
+                fence = ""
+            else:
+                output.append(line)
+            continue
+        marker = re.fullmatch(r" {0,3}(`{3,}|~{3,})[^`~]*", line)
+        if marker:
+            fence = marker[1]
+            continue
+        # Indented code and explicitly quoted original text stay literal.
+        if line.startswith(("    ", "\t")) or line.lstrip().startswith(('“', '「', '『', '"')):
+            output.append(line)
+            continue
+        if _RULE_LINE.fullmatch(line):
+            continue
+        headers = _table_cells(line)
+        separators = _table_cells(lines[index]) if index < len(lines) else None
+        if (headers and len(headers) >= 2 and separators and len(headers) == len(separators)
+                and all(re.fullmatch(r":?-{3,}:?", cell) for cell in separators)):
+            rows = []
+            end = index + 1
+            while end < len(lines):
+                cells = _table_cells(lines[end])
+                if cells is None or len(cells) != len(headers):
+                    break
+                rows.append(cells)
+                end += 1
+            if rows:
+                for cells in rows:
+                    output.append("；".join(f"{_plain_line(h)}：{_plain_line(c)}" for h, c in zip(headers, cells)))
+                index = end
+                continue
+        output.append(_plain_line(line))
+    return "\n".join(output).strip("\r\n")
 
 
 def review_reply_format(value: object) -> OutputReview:

@@ -19,7 +19,7 @@ def turn(text='', calls=(), *, tokens=50, truncated=False):
 
 def test_single_session_chains_tools_and_preserves_tool_roles():
     seen, executed = [], []
-    replies = iter([turn(calls=[('web_search', {})]), turn(calls=[('read_url', {'source': 1})]), turn(calls=[('search_history', {'query': 'correction'})]), turn('完整结论\n\n比较与条件')])
+    replies = iter([turn(calls=[('web_search', {'query': 'invented public query'})]), turn(calls=[('read_url', {'source': 1})]), turn(calls=[('search_history', {'query': 'correction'})]), turn('完整结论\n\n比较与条件')])
     async def complete(session, *args):
         seen.append(json.loads(json.dumps(session)))
         return next(replies)
@@ -35,9 +35,9 @@ def test_single_session_chains_tools_and_preserves_tool_roles():
     assert '完整结论' not in repr(result)
 
 
-def test_invalid_arguments_cannot_export_history_or_override_group():
+def test_invalid_arguments_cannot_override_group_or_tool_types():
     executed = []
-    replies = iter([turn(calls=[('web_search', {'query': 'private archive'}), ('search_history', {'query': 'a', 'group_id': 9}), ('read_url', {'source': True}), ('open_images', {'images': [True], 'question': 'x'})]), turn('answer')])
+    replies = iter([turn(calls=[('web_search', {'query': True}), ('search_history', {'query': 'a', 'group_id': 9}), ('read_url', {'source': True}), ('open_images', {'images': [True], 'question': 'x'})]), turn('answer')])
     async def complete(*args): return next(replies)
     async def execute(*args): executed.append(args); return 'bad'
     result = asyncio.run(answer_agent.run([], tools=answer_agent.TOOLS, complete=complete, execute=execute, accept=bool, repair=lambda _: 'repair'))
@@ -46,7 +46,7 @@ def test_invalid_arguments_cannot_export_history_or_override_group():
 
 def test_failure_and_guard_repair_keep_successful_observations():
     seen=[]
-    replies=iter([turn(calls=[('web_search', {}), ('read_url', {'source': 1})]), turn('unsafe'), turn('safe')])
+    replies=iter([turn(calls=[('web_search', {'query': 'invented public query'}), ('read_url', {'source': 1})]), turn('unsafe'), turn('safe')])
     async def complete(session, *args): seen.append(json.loads(json.dumps(session))); return next(replies)
     async def execute(name, *args):
         if name == 'read_url': raise RuntimeError('sensitive error')
@@ -63,7 +63,7 @@ def test_round_budget_reserves_final_call_and_partial_is_honest():
     allow=[]
     async def complete(session, tools, can_tools, *args):
         allow.append(can_tools)
-        return turn(calls=[('web_search', {})]) if can_tools else turn('partial facts', truncated=True)
+        return turn(calls=[('web_search', {'query': 'invented public query'})]) if can_tools else turn('partial facts', truncated=True)
     async def execute(*args): return 'facts'
     result=asyncio.run(answer_agent.run([], tools=answer_agent.TOOLS, complete=complete, execute=execute,
         accept=bool, repair=lambda _:'repair', max_rounds=3))
@@ -71,21 +71,17 @@ def test_round_budget_reserves_final_call_and_partial_is_honest():
     assert result.truncated and '未完整生成' in result.text
 
 
-def test_public_projection_only_current_question_and_public_observations():
-    prompts=[]
+def test_direct_public_query_uses_model_selection_without_another_model():
+    seen = []
     class Runtime:
         async def search_tool(self, turn, query, timeout):
             assert turn.group_key is None and turn.user_key is None
-            assert query=='公开实验主题'
+            seen.append(query)
             return SearchOutcome('ok', SearchIntent('search','unknown',''), SearchResponse(True,(Evidence('公开来源','https://www.python.org/','公开内容'),)),None,'')
-    async def propose(prompt, timeout): prompts.append(prompt); return '{"query":"公开实验主题"}'
-    research=answer_tools.PublicResearch('公开实验问题 [CQ:at,qq=123456789] 群号123456789', SearchTurn('', 'direct', datetime.now(),group_key=999),search_runtime=Runtime(),propose=propose)
-    assert '群内历史' not in research.execute.__annotations__
-    first=asyncio.run(research.execute('web_search',{},20))
+    research=answer_tools.PublicResearch('去那个网站试试', SearchTurn('', 'direct', datetime(2026,10,10),group_key=999),search_runtime=Runtime())
+    first=asyncio.run(research.execute('web_search',{'query':'2026年10月新番 site:youranimes.tw'},20))
     assert '公开内容' in first
-    assert '123456789' not in prompts[0] and '999' not in prompts[0]
-    rejected=asyncio.run(research.execute('web_search',{'query':'private-secret-history'},20))
-    assert '不接受' in rejected and len(prompts)==1
+    assert seen == ['2026年10月新番 site:youranimes.tw']
     assert research.outcome()['response'].results
 
 
@@ -169,16 +165,17 @@ def test_fallback_only_approved_official_https_endpoint(url,expected):
     ('https://api.deepseek.com/v1',['first','first','second']),
     ('https://other.example/v1',['first','first']),
 ])
-def test_native_fallback_keeps_observations_only_with_approved_destination(monkeypatch,fallback_url,expected_models):
+@pytest.mark.parametrize('primary_url',['https://api.deepseek.com/v1','http://127.0.0.1:18890/v1'])
+def test_native_fallback_keeps_observations_only_with_approved_destination(monkeypatch,fallback_url,expected_models,primary_url):
     from test_direct_reply_inflight import configure_bridge,load_bridge_module,make_at_event
     from dataclasses import replace
     bridge=load_bridge_module();configure_bridge(bridge)
-    monkeypatch.setattr(bridge,'direct_text_http_config_for_group',lambda *a,**k:{'model':'first','provider':'custom','base_url':'https://api.deepseek.com/v1','api_key_env':'NATIVE_TEST_KEY'})
+    monkeypatch.setattr(bridge,'direct_text_http_config_for_group',lambda *a,**k:{'model':'first','provider':'custom','base_url':primary_url,'api_key_env':'NATIVE_TEST_KEY'})
     monkeypatch.setattr(bridge,'fallback_text_http_config',lambda:{'model':'second','provider':'custom','base_url':fallback_url,'api_key_env':'NATIVE_TEST_KEY'})
     monkeypatch.setattr(bridge,'model_fallback_available',lambda *a,**k:True)
     monkeypatch.setattr(bridge,'NATURALNESS_GUARD_ENABLED',False)
     calls=[]
-    replies=iter([turn(calls=[('web_search',{})]),native_chat.Turn(False,reason='timeout'),turn('利用先前证据完成回答。')])
+    replies=iter([turn(calls=[('web_search',{'query':'invented public query'})]),native_chat.Turn(False,reason='timeout'),turn('利用先前证据完成回答。')])
     async def complete(session,*args,**kwargs):
         calls.append((kwargs['config'].model,json.loads(json.dumps(session))))
         return next(replies)

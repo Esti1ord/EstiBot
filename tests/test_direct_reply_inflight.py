@@ -638,7 +638,8 @@ def test_direct_reply_empty_model_output_sends_visible_failure_notice(monkeypatc
     assert sent == [(975688631, "[CQ:reply,id=301][CQ:at,qq=1] 没有油烧了谁给我加加油")]
     recent_context = bridge.format_recent_context(975688631)
     assert "机器人，正在生成回复" not in recent_context
-    assert bridge.DIRECT_GENERATION_FAILURE_NOTICE not in recent_context
+    assert bridge.DIRECT_GENERATION_FAILURE_NOTICE in recent_context
+    assert "平台错误提示：本轮回答生成失败（direct_model_empty）" in recent_context
 
 
 def test_direct_reply_empty_first_output_retries_without_context(monkeypatch):
@@ -781,7 +782,8 @@ def test_repeated_failure_notice_model_echo_uses_bounded_visible_failure(monkeyp
     assert result["generation_failed"] is True
     assert result["failure_notice_sent"] is True
     assert sent == [(975688631, "[CQ:reply,id=305][CQ:at,qq=1] 没有油烧了谁给我加加油")]
-    assert bridge.DIRECT_GENERATION_FAILURE_NOTICE not in bridge.format_recent_context(975688631)
+    assert bridge.DIRECT_GENERATION_FAILURE_NOTICE in bridge.format_recent_context(975688631)
+    assert "平台错误提示：本轮回答生成失败（direct_naturalness_failed）" in bridge.format_recent_context(975688631)
 
 
 def test_second_soft_failure_is_sent_only_if_hard_cleanup_resolves_it(monkeypatch):
@@ -854,7 +856,7 @@ def test_naturalness_guard_off_is_exact_phase6_call_behavior(monkeypatch):
     assert result["reply"] == "根据搜索结果，结论如下：今天照常上课"
 
 
-def test_naturalness_guard_off_restores_phase6_prompt_transport_shapes():
+def test_naturalness_guard_off_preserves_persona_snapshot_and_transport_shapes():
     bridge = load_bridge_module()
     configure_bridge(bridge)
     bridge.NATURALNESS_GUARD_ENABLED = False
@@ -862,12 +864,16 @@ def test_naturalness_guard_off_restores_phase6_prompt_transport_shapes():
 
     bridge.PROMPT_RENDERER = "legacy"
     legacy = bridge.build_prompt(event, "回一句")
-    assert type(legacy) is str
+    assert type(legacy) is bridge.generation_service.StructuredPromptText
+    assert legacy.messages == ()
+    assert legacy.naturalness_context is None
+    assert legacy.voice_context is not None
 
     bridge.PROMPT_RENDERER = "social_v2"
     structured = bridge.build_prompt(event, "回一句")
     assert type(structured) is bridge.generation_service.StructuredPromptText
     assert structured.naturalness_context is None
+    assert structured.voice_context is not None
 
 
 def test_all_renderers_attach_context_without_rendering_guard_diagnostics():

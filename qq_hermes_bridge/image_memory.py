@@ -101,7 +101,7 @@ class ImageMemory:
         finally:
             connection.close()
 
-    def candidates(self, *, eligible: dict, now: float | None = None) -> list:
+    def candidates(self, *, eligible: dict, now: float | None = None, limit: int | None = None) -> list:
         now = time.time() if now is None else now
         connection = self._open(create=False)
         if connection is None:
@@ -115,6 +115,8 @@ class ImageMemory:
                 if not keys or any(key not in eligible for key in keys):
                     continue
                 candidates.append((tuple(keys), kind, question, body))
+                if limit is not None and len(candidates) >= max(1, limit):
+                    break
         finally:
             connection.close()
         return candidates

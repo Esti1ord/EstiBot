@@ -278,7 +278,7 @@ def test_no_send_replay_improves_recall_without_false_retrieval(tmp_path: Path):
     assert result.treatment_recall == 1.0
 
 
-def test_runtime_settings_intersect_allowlist_and_default_empty_is_inactive():
+def test_runtime_settings_ignore_allowlist_and_keep_global_switches():
     empty = load_background_fact_settings({}, allowed_group_ids={101, 202})
     assert empty.allowed_group_ids == frozenset()
     assert not empty.learning_active(101)
@@ -292,12 +292,12 @@ def test_runtime_settings_intersect_allowlist_and_default_empty_is_inactive():
         },
         allowed_group_ids={101, 202},
     )
-    assert settings.allowed_group_ids == frozenset({101})
+    assert settings.allowed_group_ids == frozenset()
     assert settings.learning_active(101)
     assert settings.retrieval_shadow_active(101)
     assert settings.prompt_active(101)
-    assert not settings.learning_active(202)
-    assert settings.safe_summary()["allowlist_count"] == 1
+    assert settings.learning_active(202)
+    assert settings.safe_summary()["allowlist_count"] == 0
     assert "101" not in repr(settings.safe_summary())
 
 

@@ -47,6 +47,9 @@ def _clip(value: object, limit: int) -> str:
 
 def _remove_probable_private_id(match: re.Match[str]) -> str:
     value = match.group(0)
+    # YYYYMM is a public calendar period, including season-table URL paths.
+    if len(value) == 6 and 1900 <= int(value[:4]) <= 2100 and 1 <= int(value[4:]) <= 12:
+        return value
     if len(value) == 8:
         try:
             year = int(value[:4])
@@ -270,7 +273,8 @@ class TavilyProvider:
     def normalize_request(self, request: SearchRequest) -> SearchRequest:
         """Return the exact bounded request shape this route will dispatch."""
         return SearchRequest(
-            query=sanitize_query(request.query),
+            query=(_SPACE_RE.sub(" ", _CONTROL_RE.sub(" ", _CQ_CODE_RE.sub(" ", request.query))).strip()
+                   if request.query_variant_id == "native_model" else sanitize_query(request.query)),
             max_results=min(
                 TAVILY_MAX_RESULTS,
                 self._config.candidate_results,

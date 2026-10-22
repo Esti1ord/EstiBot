@@ -42,12 +42,16 @@ def event(
 def settings(
     *,
     learning: bool = False,
+    reconciliation: bool = False,
     projection: bool = False,
     outcome_projector: bool = False,
 ):
     return episodic_memory_runtime.load_episodic_memory_settings(
         {
             "EPISODIC_MEMORY_LEARNING_ENABLED": str(learning).lower(),
+            "EPISODIC_MEMORY_RECONCILIATION_ENABLED": (
+                str(reconciliation).lower()
+            ),
             "EPISODIC_MEMORY_PROJECTION_ENABLED": str(projection).lower(),
             "EPISODIC_MEMORY_OUTCOME_PROJECTOR_ENABLED": (
                 str(outcome_projector).lower()
@@ -325,7 +329,9 @@ def test_archive_failure_prevents_derived_learning(monkeypatch) -> None:
     assert scheduled == []
 
 
-def test_lifespan_shuts_down_episodic_then_projection_coordinator(monkeypatch) -> None:
+def test_lifespan_shuts_down_episodic_reconciliation_then_projection_coordinator(
+    monkeypatch,
+) -> None:
     calls: list[tuple[str, float]] = []
 
     class FakeCoordinator:
@@ -341,6 +347,11 @@ def test_lifespan_shuts_down_episodic_then_projection_coordinator(monkeypatch) -
     monkeypatch.setattr(bridge, "_BACKGROUND_FACT_COORDINATOR", None)
     monkeypatch.setattr(
         bridge, "_EPISODIC_MEMORY_COORDINATOR", FakeCoordinator("structural")
+    )
+    monkeypatch.setattr(
+        bridge,
+        "_EPISODIC_MEMORY_RECONCILIATION_COORDINATOR",
+        FakeCoordinator("reconciliation"),
     )
     monkeypatch.setattr(
         bridge,
@@ -362,5 +373,21 @@ def test_lifespan_shuts_down_episodic_then_projection_coordinator(monkeypatch) -
     asyncio.run(scenario())
     assert calls == [
         ("structural", settings().shutdown_timeout_seconds),
+        ("reconciliation", settings().shutdown_timeout_seconds),
         ("projection", settings().shutdown_timeout_seconds),
     ]
+
+
+def test_reconciliation_schedule_is_lazy_and_requires_archive_jsonl(monkeypatch) -> None:
+    monkeypatch.setattr(
+        bridge,
+        "EPISODIC_MEMORY_SETTINGS",
+        settings(reconciliation=True),
+    )
+    monkeypatch.setattr(bridge, "CHAT_ARCHIVE_CONFIG", chat_archive.ArchiveConfig())
+    monkeypatch.setattr(
+        bridge,
+        "episodic_memory_reconciliation_coordinator_runtime",
+        lambda: (_ for _ in ()).throw(AssertionError("must stay lazy")),
+    )
+    assert bridge.schedule_episodic_memory_reconciliation(GROUP_ID) == "disabled"

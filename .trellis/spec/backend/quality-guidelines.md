@@ -1298,12 +1298,19 @@ group_interval = cluster_bootstrap(test_cases, cluster="group")
 
 ## JRRP fortune grading defaults
 
-- Built-in defaults cover: `天选之人=100`, `大吉=90..99`, `中吉=75..89`,
-  `小吉=60..74`, `平=40..59`, `小凶=20..39`, `凶=5..19`, `大凶=0..4`.
+- Built-in defaults cover: `大吉=90..100`, `中吉=75..89`, `小吉=60..74`,
+  `平=45..59`, `小凶=25..44`, `凶=0..24`.
 - Valid local `results["levels"]` entries override matching built-ins.
 - Missing, malformed, reversed, or unmatched local ranges fall back to the
   matching built-in grade rather than collapsing to `平`.
 - Tests cover every range boundary plus valid override and malformed fallback.
+- Score sampling uses Gaussian components `(weight, mean, standard deviation)`:
+  `(0.45, 75, 8)`, `(0.45, 25, 32)`, `(0.10, 94, 2.5)`. Reject samples
+  outside `[0, 100]`, then round; do not clamp overflow onto endpoints.
+  Rounded probabilities are approximately 5.42% for 0–10, 5.20% for 95–100,
+  and 0.095% for exactly 100. These are long-run targets, not sample quotas.
+- Preserve deterministic per-user/day draws and the `sign-v2` state version.
+  Parameter updates must not erase existing daily draws or allow a second draw.
 
 ## Canonical search testing requirements
 

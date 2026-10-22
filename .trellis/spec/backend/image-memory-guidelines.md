@@ -7,9 +7,12 @@ explicit exception to storing no OCR in the raw chat archive: the archive still
 contains no OCR, while the independent image-observation file contains only
 bounded recognized text and provenance keys.
 
-- Default off; `IMAGE_MEMORY_ENABLED` plus existing episodic group/learning scope
-  controls writes. The existing model-owned memory planner offers `search_images`.
-  Only that group's current eligible episode-turn sources can authorize recall.
+- Default off; `IMAGE_MEMORY_ENABLED` controls writes for all connected groups,
+  independently of episodic group/learning scope. The native answer planner
+  offers `search_images` independently of text-memory permissions. Historical
+  searches retain fresh source eligibility; observations for actual image messages
+  in the current frozen group conversation may also be reused directly in the
+  image directory, without an episode assignment requirement.
 - Snapshot actual image source messages, including quoted images; do not attribute
   another person's image to the requester. Missing provenance means skip storage.
 - Save successful ordinary, delayed semantic and explicit deep results only.

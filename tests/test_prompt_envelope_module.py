@@ -51,7 +51,7 @@ def test_envelope_encodes_one_precedence_contract_and_structured_roles():
     assert precedence == sorted(precedence)
     assert [message.role for message in rendered.messages] == ["system", "user"]
     assert "当前问题" in rendered.messages[1].content
-    assert "Esti 的稳定人设" in rendered.messages[1].content
+    assert "Esti 的稳定人设" in rendered.messages[0].content
     assert "只输出要发到群里的正文" in rendered.messages[0].content
     assert "来源：" not in rendered.compatibility_text
     assert "优先级：" not in rendered.compatibility_text

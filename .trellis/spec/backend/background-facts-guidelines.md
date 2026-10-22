@@ -1,5 +1,133 @@
 # Background Facts Guidelines
 
+## Frame query bounds (2026-10-22)
+
+After direct/proactive frame source selection and the empty-text fallback, clip
+retrieval text to the shared MAX_QUERY_CHARS before tokenization and contract
+construction. The event compatibility path uses that same limit. Oversized
+messages must not discard the whole background bundle.
+
+## Thread ownership and bounded shutdown (2026-10-22)
+
+The background-fact extraction timeout is a wait deadline, not proof that the
+executor callable stopped. `BackgroundFactCoordinator` retains each active
+batch in both global and per-group admission counts until its real executor
+future completes. A timed-out batch keeps same-group ownership; different groups
+can still run within the existing global cap. Copy the caller's context when
+submitting to the existing default executor.
+
+One completion callback owns the actual result/exception and reservation release.
+Wrapper cancellation does not cancel that future or create a second same-group
+worker. After completion, queued work can resume through the existing owner.
+Learning stats distinguish fixed `phase=wait` from `phase=completion`; timeout
+must not hide a later success or error. Exceptions and source content never
+enter passive observations.
+
+Shutdown stops admission, waits only its bounded grace period, then revokes the
+cooperative commit permission and cancels wrappers. Active futures remain owned
+and counted until completion even after shutdown returns. `learn_batch` checks
+permission before extraction and after provider return. `store_observation`
+checks it inside the write transaction and again immediately before COMMIT.
+Do not claim a Python thread was killed or a still-running job released.
+
+Legacy observation writes also honor the existing durable subject tombstones.
+Publish the subject marker before enumerating legacy facts during subject
+deletion, closing the race with a new claim from an in-flight extraction.
+Retain per-fact tombstones, group isolation and the existing schema.
+
+Use event-driven tests for real timeout ownership, global/per-group limits,
+same-group serialization, preserved cross-group concurrency/context, observed
+late exceptions, wrapper cancellation and queued continuation, bounded shutdown,
+transaction-boundary cancellation and deletion during extraction. A sleep-only
+probe is not the acceptance test.
+
+## Stable request prefix (2026-10-22)
+
+Fact extraction uses the existing `StructuredPromptText` DTO: fixed extraction
+instructions in system, unchanged JSON candidate data in user, and the original
+flat prompt as compatibility text. The generation adapter must preserve both
+roles through primary/fallback HTTP requests. The DTO import is local to request
+construction because evidence capsules import this module's credential detector.
+No extra model request, warm-up, batch delay, output-schema change or persistence
+owner is introduced. This exposes a stable prefix; provider cache persistence
+and hit rates remain best-effort and must be measured from official-route usage.
+Context recaps use the same role separation, retaining their existing instructions,
+source metadata, async worker and duplicate-work behavior. Raw archives and daily
+structured fact organization are separate from these temporary context recaps.
+
+## Temporal assertion extension (2026-10-15)
+
+The approved temporal-memory design extends this same SQLite owner to v2.
+The exact v1 source is validated before an additive transactional migration;
+read-only v1 access remains available for backup and legacy retrieval. Failed
+migration leaves v1 intact. No original v1 observation is rewritten as a new quote.
+
+`memory_assertions.py` owns strict atomic proposition contracts and an extensible,
+typed predicate registry. `memory_assertion_repository.py` is a mixin of the
+existing repository, never a second database owner. Entity identity, positive vs
+negative polarity, valid time, place, asserted/derived/hypothesis nature, source
+quotes, premise IDs, rules, confidence basis and recorded time remain separate.
+Unknown is not false; unbounded dates do not assert eternal truth. Definitions
+are extendable across topics but an existing predicate/rule ID cannot change its
+meaning. Derived conclusions require earlier active premises; assumptions force
+hypothesis. Repeated evidence cannot raise confidence or refresh event time.
+
+New assertions do not inherit v1's hard 0.60/TTL prompt eligibility gate below.
+Freshness decays retrieval priority only. Explicit date queries can still find
+old assertions. Deletion scrubs the selected record and descendants and retains
+claim-level tombstones; sharing an original message does not delete unrelated
+claims. Subject deletion has a durable subject tombstone. Legacy source disable
+or deletion and the episodic history exclusion overlay apply to new retrieval.
+
+`query_facts` exposes the current group's assertions through the existing native
+answer session. Legacy admin delete/disable/enable, export and whole-store backup
+continue through the same owner. No additional reply-path provider call is added.
+
+The user explicitly confirmed daily processing of every group's original archive
+with the currently configured model API. `MemoryOrganizationReader` reads that
+archive without modifying it; `MemoryOrganizationCoordinator` runs at 02:30
+Asia/Shanghai and catches up on startup. Atomic cursors and reserved call budgets
+survive restarts. Empty inputs skip providers; failed batches keep their cursor;
+cancelled work cannot commit. Its global switch follows background learning by
+default and can be independently disabled. There are no group/topic allowlists.
+
+Original archives and derived memory are separate owners: assertion deletion,
+decay and processing progress never delete, shorten or overwrite archive files.
+Raw-history tools remain independent. Fact and episodic identity keys differ:
+group-local aliases in existing `index_state` bind original turns and account
+labels; source roots use episodic keys for the deletion overlay, and QQ fact
+queries use the fact keyer. Unresolvable legacy identity is not invented.
+
+Nightly HTTP requests carry accounting purpose `memory_organization`, JSON-object
+response mode, 16384 output tokens and a separate bounded request deadline. The explicit output override
+avoids the standard transport's 4096-token cap truncating structured JSON.
+Admin usage labels it separately; `/admin/state.memory_organization` exposes only
+fixed state, schedule and aggregate counts, including read, provider and
+validation/commit failure stages. Standard text requests keep their default format.
+
+Quota recovery uses request-local short source/account/known-assertion aliases
+and compact JSON. Restore original IDs before canonical transaction validation;
+never repair invented accounts or quotes. Missing-rule/premise inferences and
+their dependents are counted and removed while supported assertions survive.
+If no proposed assertion survives, retain the cursor and fail. An assumption
+weakens derived to hypothesis (score at most .75), never strengthens it.
+Validation failures durably halve the read batch using existing `index_state`;
+two identical failures at minimum batch size suppress that fingerprint for the
+day. Preserve daily call reservations, cooldowns, cancellation and delete checks.
+Next-day/changed-format processing may retry; archives are never changed.
+
+`AUXILIARY_MODEL` optionally routes only background extraction, context summaries
+and nightly organization. Empty inherits primary. Model-only inherits the same
+transport/key; alternate transport requires explicit provider/URL/key-env.
+Configured auxiliary failures do not escalate to another paid route, and no
+failure notice may become a stored summary. Main answers/editor keep their
+existing routes. API monitor exposes the effective auxiliary route separately.
+The production extraction batch window can use the existing 3000 ms setting;
+archive writes and replies do not wait for it. Sparse chat still requires calls.
+
+Tests: `tests/test_memory_assertions.py` plus legacy facts, model usage, native
+answers, admin, archive-history and uniform group capability suites.
+
 ## Scenario: Group-Isolated Automatic Background Facts
 
 ### 1. Scope / Trigger
@@ -28,7 +156,9 @@ Environment keys are:
 - `BACKGROUND_FACT_ALLOWED_GROUP_IDS`
 - bounded candidate, queue, batch-window, extraction-timeout, retrieval-count, retrieval-character, and shutdown-timeout keys documented in `.env.example`.
 
-The allowlist is always intersected with the canonical active group registry. All switches default false. Learning is asynchronous and best-effort. Retrieval is local and deterministic. Prompt consumption reads the same bundle as retrieval Shadow.
+Global switches apply uniformly to every connected group. Legacy group lists
+and `BACKGROUND_FACT_ALL_GROUPS=false` are ignored, including in coordinator
+admission. All switches default false. Learning is asynchronous and best-effort. Retrieval is local and deterministic. Prompt consumption reads the same bundle as retrieval Shadow.
 
 Production direct and proactive queue workers attach the exact immutable
 `ConversationFrame` built at processing entry to their private prompt event.
@@ -46,7 +176,7 @@ Passive stats may contain only fixed status/route enums, booleans, bounded count
 
 | Condition | Required result |
 |---|---|
-| Empty allowlist or disabled switch | No service/store initialization; return disabled/empty control behavior |
+| Invalid group or disabled global switch | No service/store initialization; return disabled/empty control behavior |
 | Command, duplicate, bot echo, invalid or credential-bearing turn | Do not persist; return a fixed filtered status |
 | Queue full | Drop learning work with `busy`; never delay the reply |
 | Provider error, malformed output, timeout, storage error | Fixed content-safe outcome; no retry in v1; current route continues |

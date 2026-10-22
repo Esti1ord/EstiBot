@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from qq_hermes_bridge import image_memory, memory_tools, media
+from qq_hermes_bridge import image_memory, memory_tools, media, speaker_identity
 
 
 @pytest.fixture
@@ -28,7 +28,7 @@ def test_restart_dedupe_and_untrusted_provenance(store):
     restarted = image_memory.ImageMemory(store.directory)
     text = search(restarted, "猫咪")
     assert "文字更新" in text and "不是发图者的主张" in text
-    assert "来源" in text and "发图者1" in text and "a" * 64 not in text
+    assert "来源" in text and speaker_identity.account_label(source().speaker_key) in text and "a" * 64 not in text
     with sqlite3.connect(store.path) as db:
         assert db.execute("SELECT count(*) FROM observations").fetchone()[0] == 1
     assert store.path.stat().st_mode & 0o777 == 0o600

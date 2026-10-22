@@ -10,6 +10,7 @@ import time
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 from urllib.parse import quote
 
 from .episodic_memory_contracts import (
@@ -103,6 +104,23 @@ class ProjectionStoreResult:
     episode_key: str = ""
     revision_key: str = ""
     item_count: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class ArchiveCandidateReconcileResult:
+    status: str
+    episode_key: str = ""
+    projection_reset: bool = False
+
+
+@dataclass(frozen=True, slots=True, repr=False)
+class EpisodicIndexState:
+    source: str
+    checkpoint: str
+    segmenter_version: str
+    projector_version: str
+    rebuild_state: str
+    updated_at: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -533,6 +551,7 @@ class EpisodicMemoryRepository:
         assignment: EpisodeAssignment,
         *,
         segmenter_version: str = "deterministic-segmenter-v1",
+        commit_allowed: Callable[[], bool] | None = None,
     ) -> EpisodeStoreResult:
         if type(candidate) is not EpisodeTurnCandidate:
             return EpisodeStoreResult("invalid_candidate")
@@ -550,6 +569,7 @@ class EpisodicMemoryRepository:
             name="segmenter_version",
             maximum=80,
         )
+        may_commit = commit_allowed or (lambda: True)
         digest = _content_digest(candidate)
         with self._write_lock:
             connection = self._open_write()
@@ -579,6 +599,9 @@ class EpisodicMemoryRepository:
                         episode_key=assignment.episode_key if identical else "",
                         relation=assignment.relation.value if identical else "",
                     )
+                if not may_commit():
+                    connection.execute("ROLLBACK")
+                    return EpisodeStoreResult("cancelled")
                 episode = connection.execute(
                     "SELECT * FROM episodes WHERE episode_key=?",
                     (assignment.episode_key,),
@@ -765,6 +788,128 @@ class EpisodicMemoryRepository:
                 connection.close()
                 self._enforce_family_modes()
 
+    def reconcile_archive_candidate(
+        self,
+        candidate: EpisodeTurnCandidate,
+        *,
+        commit_allowed: Callable[[], bool] | None = None,
+    ) -> ArchiveCandidateReconcileResult:
+        """Upgrade one exact active legacy source to the archive-backed v2 form."""
+
+        if (
+            type(candidate) is not EpisodeTurnCandidate
+            or candidate.group_id != self._group_id
+            or candidate.direction is not EpisodeDirection.INBOUND
+            or candidate.is_bot
+            or candidate.candidate_version != "episode-turn-v2"
+            or candidate.source_digest is None
+        ):
+            return ArchiveCandidateReconcileResult("invalid")
+        may_commit = commit_allowed or (lambda: True)
+        digest = _content_digest(candidate)
+        with self._write_lock:
+            connection = self._open_write()
+            try:
+                connection.execute("BEGIN IMMEDIATE")
+                row = connection.execute(
+                    "SELECT t.episode_key,t.speaker_key,t.observed_at,t.direction,"
+                    "t.is_bot,t.content_digest,t.candidate_version,t.status,"
+                    "e.lifecycle,e.projection_state,e.active_revision_key,"
+                    "e.projector_version FROM episode_turns AS t "
+                    "JOIN episodes AS e ON e.episode_key=t.episode_key "
+                    "WHERE t.turn_key=?",
+                    (candidate.turn_key,),
+                ).fetchone()
+                if row is None:
+                    connection.execute("ROLLBACK")
+                    return ArchiveCandidateReconcileResult("not_found")
+                episode_key = str(row["episode_key"])
+                if (
+                    self._has_tombstone(connection, "turn", candidate.turn_key)
+                    or self._has_tombstone(connection, "episode", episode_key)
+                ):
+                    connection.execute("ROLLBACK")
+                    return ArchiveCandidateReconcileResult("tombstoned")
+                if (
+                    str(row["status"]) != "active"
+                    or str(row["lifecycle"])
+                    in {
+                        EpisodeLifecycle.DISABLED.value,
+                        EpisodeLifecycle.SUPERSEDED.value,
+                        EpisodeLifecycle.DELETED.value,
+                    }
+                ):
+                    connection.execute("ROLLBACK")
+                    return ArchiveCandidateReconcileResult("ineligible")
+                if (
+                    str(row["speaker_key"]) != candidate.speaker_key
+                    or float(row["observed_at"]) != candidate.observed_at
+                    or str(row["direction"]) != candidate.direction.value
+                    or int(row["is_bot"]) != int(candidate.is_bot)
+                ):
+                    connection.execute("ROLLBACK")
+                    return ArchiveCandidateReconcileResult("conflict")
+                previous_version = str(row["candidate_version"])
+                if previous_version == candidate.candidate_version:
+                    identical = str(row["content_digest"]) == digest
+                    connection.execute("ROLLBACK")
+                    return ArchiveCandidateReconcileResult(
+                        "duplicate" if identical else "conflict",
+                        episode_key=episode_key if identical else "",
+                    )
+                if previous_version != "episode-turn-v1":
+                    connection.execute("ROLLBACK")
+                    return ArchiveCandidateReconcileResult("unsupported")
+                if not may_commit():
+                    connection.execute("ROLLBACK")
+                    return ArchiveCandidateReconcileResult("cancelled")
+
+                connection.execute(
+                    "UPDATE episode_turns SET content_digest=?,candidate_version=? "
+                    "WHERE turn_key=?",
+                    (digest, candidate.candidate_version, candidate.turn_key),
+                )
+                projection_reset = False
+                if (
+                    str(row["lifecycle"]) in _RETRIEVABLE_LIFECYCLES
+                    and str(row["projection_state"])
+                    == EpisodeProjectionState.REJECTED.value
+                    and row["active_revision_key"] is None
+                    and row["projector_version"] is None
+                ):
+                    legacy_count = int(
+                        connection.execute(
+                            "SELECT COUNT(*) FROM episode_turns "
+                            "WHERE episode_key=? AND status='active' "
+                            "AND candidate_version!='episode-turn-v2'",
+                            (episode_key,),
+                        ).fetchone()[0]
+                    )
+                    if legacy_count == 0:
+                        connection.execute(
+                            "UPDATE episodes SET projection_state=?,updated_at=? "
+                            "WHERE episode_key=?",
+                            (
+                                EpisodeProjectionState.ABSENT.value,
+                                time.time(),
+                                episode_key,
+                            ),
+                        )
+                        projection_reset = True
+                connection.execute("COMMIT")
+                return ArchiveCandidateReconcileResult(
+                    "upgraded",
+                    episode_key=episode_key,
+                    projection_reset=projection_reset,
+                )
+            except Exception:
+                if connection.in_transaction:
+                    connection.execute("ROLLBACK")
+                raise
+            finally:
+                connection.close()
+                self._enforce_family_modes()
+
     def transition_episode(
         self,
         episode_key: str,
@@ -772,12 +917,14 @@ class EpisodicMemoryRepository:
         *,
         at: float | None = None,
         superseded_by: str | None = None,
+        commit_allowed: Callable[[], bool] | None = None,
     ) -> str:
         if type(episode_key) is not str or not episode_key:
             return "invalid"
         if type(lifecycle) is not EpisodeLifecycle:
             return "invalid"
         current = strict_timestamp(time.time() if at is None else at, name="at")
+        may_commit = commit_allowed or (lambda: True)
         if superseded_by is not None:
             superseded_by = strict_text(
                 superseded_by,
@@ -819,6 +966,9 @@ class EpisodicMemoryRepository:
                 if row is None:
                     connection.execute("ROLLBACK")
                     return "not_found"
+                if not may_commit():
+                    connection.execute("ROLLBACK")
+                    return "cancelled"
                 previous = EpisodeLifecycle(str(row["lifecycle"]))
                 if lifecycle is previous:
                     connection.execute("ROLLBACK")
@@ -1622,8 +1772,13 @@ class EpisodicMemoryRepository:
                 ),
             ):
                 episode_key = str(row["episode_key"])
-                if len(unresolved[episode_key]) < 32:
-                    unresolved[episode_key].append(str(row["item_text"]))
+                # Snapshots accept bounded lexical terms, not entire projected
+                # commitments (which can legitimately contain up to 800 chars).
+                for token in lexical_tokens(str(row["item_text"])):
+                    if len(unresolved[episode_key]) >= 32:
+                        break
+                    if token not in unresolved[episode_key]:
+                        unresolved[episode_key].append(token)
             return SegmentationContext(
                 group_id=self._group_id,
                 episodes=tuple(
@@ -1647,7 +1802,29 @@ class EpisodicMemoryRepository:
         finally:
             connection.close()
 
-    def history_sources(self, *, since: float = 0, until: float = 4102444800, limit: int = 10000) -> tuple[EpisodeProjectionTurnSource, ...]:
+    def history_excluded_turn_keys(self) -> frozenset[str]:
+        """Apply existing forget/disable semantics to the full archive reader.
+
+        Unknown archive messages remain readable. Known deleted/disabled turns,
+        episodes and items cannot reappear through a second retrieval path.
+        No cache: every history call rereads this overlay.
+        """
+        if not self._path.is_file():
+            return frozenset()
+        connection = self._open_read_only()
+        try:
+            rows = connection.execute(
+                "SELECT t.turn_key FROM episode_turns t JOIN episodes e ON e.episode_key=t.episode_key "
+                "WHERE t.status!='active' OR e.lifecycle NOT IN ('open','dormant','closed') "
+                "OR EXISTS (SELECT 1 FROM episode_items i WHERE i.episode_key=e.episode_key "
+                "AND i.lifecycle IN ('deleted','disabled')) "
+                "UNION SELECT target_key FROM episode_tombstones WHERE target_kind='turn'"
+            ).fetchall()
+            return frozenset(str(row[0]) for row in rows)
+        finally:
+            connection.close()
+
+    def history_sources(self, *, since: float = 0, until: float = 4102444800, limit: int = 10000, episode_key: str = "") -> tuple[EpisodeProjectionTurnSource, ...]:
         """Eligible original turns, never resurrect disabled/deleted memory.
 
         Item deletion suppresses raw fallback for its episode because an item
@@ -1655,8 +1832,12 @@ class EpisodicMemoryRepository:
         """
         if not self._path.is_file():
             return ()
+        if type(episode_key) is not str:
+            return ()
         connection = self._open_read_only()
         try:
+            episode_filter = "AND e.episode_key=? " if episode_key else ""
+            ordering = "t.observed_at,t.ordinal,t.turn_key" if episode_key else "t.observed_at DESC"
             rows = connection.execute(
                 "SELECT t.* FROM episode_turns t JOIN episodes e "
                 "ON e.episode_key=t.episode_key "
@@ -1664,8 +1845,8 @@ class EpisodicMemoryRepository:
                 "AND t.observed_at>=? AND t.observed_at<=? AND e.lifecycle IN ('open','dormant','closed') "
                 "AND NOT EXISTS (SELECT 1 FROM episode_items i WHERE "
                 "i.episode_key=e.episode_key AND i.lifecycle IN ('deleted','disabled')) "
-                "ORDER BY t.observed_at DESC LIMIT ?",
-                (since, until, max(1, min(50000, limit))),
+                + episode_filter + "ORDER BY " + ordering + " LIMIT ?",
+                (since, until, *((episode_key,) if episode_key else ()), max(1, min(50000, limit))),
             ).fetchall()
             return tuple(EpisodeProjectionTurnSource(
                 turn_key=row['turn_key'], speaker_key=row['speaker_key'],
@@ -2100,7 +2281,8 @@ class EpisodicMemoryRepository:
         rebuild_state: str,
         *,
         at: float | None = None,
-    ) -> None:
+        commit_allowed: Callable[[], bool] | None = None,
+    ) -> bool:
         values = tuple(
             strict_text(value, name=name, maximum=160)
             for value, name in (
@@ -2112,9 +2294,12 @@ class EpisodicMemoryRepository:
             )
         )
         current = strict_timestamp(time.time() if at is None else at, name="at")
+        may_commit = commit_allowed or (lambda: True)
         with self._write_lock:
             connection = self._open_write()
             try:
+                if not may_commit():
+                    return False
                 connection.execute(
                     "INSERT INTO index_state VALUES (?,?,?,?,?,?) "
                     "ON CONFLICT(source) DO UPDATE SET "
@@ -2125,8 +2310,36 @@ class EpisodicMemoryRepository:
                     "updated_at=excluded.updated_at",
                     (*values, current),
                 )
+                return True
             finally:
                 connection.close()
+
+    def get_index_state(self, source: str) -> EpisodicIndexState | None:
+        try:
+            source_value = strict_text(source, name="source", maximum=160)
+        except (TypeError, ValueError):
+            return None
+        if not self._path.is_file():
+            return None
+        connection = self._open_read_only()
+        try:
+            row = connection.execute(
+                "SELECT source,checkpoint,segmenter_version,projector_version,"
+                "rebuild_state,updated_at FROM index_state WHERE source=?",
+                (source_value,),
+            ).fetchone()
+            if row is None:
+                return None
+            return EpisodicIndexState(
+                source=str(row["source"]),
+                checkpoint=str(row["checkpoint"]),
+                segmenter_version=str(row["segmenter_version"]),
+                projector_version=str(row["projector_version"]),
+                rebuild_state=str(row["rebuild_state"]),
+                updated_at=float(row["updated_at"]),
+            )
+        finally:
+            connection.close()
 
     def export_private(self) -> dict[str, object]:
         connection = self._open_read_only()

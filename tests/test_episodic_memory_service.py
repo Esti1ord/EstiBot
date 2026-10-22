@@ -48,7 +48,7 @@ def candidate(
     return value
 
 
-def test_runtime_settings_default_off_and_intersect_active_groups() -> None:
+def test_runtime_settings_global_switches_and_ignored_group_lists() -> None:
     defaults = episodic_memory_runtime.load_episodic_memory_settings(
         {},
         allowed_group_ids={101, 202},
@@ -69,8 +69,8 @@ def test_runtime_settings_default_off_and_intersect_active_groups() -> None:
         allowed_group_ids={101, 202},
     )
     assert enabled.learning_active(101) is True
-    assert enabled.learning_active(303) is False
-    assert enabled.allowed_group_ids == frozenset({101})
+    assert enabled.learning_active(303) is True
+    assert enabled.allowed_group_ids == frozenset()
     assert 101 not in enabled.safe_summary().values()
 
 
@@ -202,7 +202,7 @@ def test_coordinator_capacity_is_independent_and_shutdown_clears_work(
         await coordinator.shutdown(timeout_seconds=1.0)
         health = coordinator.health()
         assert health["pending_count"] == 0
-        assert health["allowlist_count"] == 1
+        assert health["allowlist_count"] == 0
         assert all("group" not in key for item in observations for key in item)
 
     asyncio.run(scenario())

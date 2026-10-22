@@ -2,6 +2,33 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from datetime import timezone
+import math
+
+
+CHAT_TIMEZONE = timezone(timedelta(hours=8))
+
+
+def message_timestamp(value: object) -> float | None:
+    """Normalize recorded seconds/aware ISO time; never invent a missing time."""
+    try:
+        if type(value) is str:
+            recorded = datetime.fromisoformat(value)
+            if recorded.tzinfo is None:
+                return None
+            value = recorded.timestamp()
+        if type(value) not in (int, float) or not math.isfinite(value) or value <= 0:
+            return None
+        datetime.fromtimestamp(value, CHAT_TIMEZONE)
+        return float(value)
+    except (ValueError, TypeError, OverflowError, OSError):
+        return None
+
+
+def message_time_label(value: object) -> str:
+    timestamp = message_timestamp(value)
+    return (datetime.fromtimestamp(timestamp, CHAT_TIMEZONE).isoformat(timespec="seconds")
+            if timestamp is not None else "未记录")
 
 
 def current_date_context(now: datetime | None = None) -> str:

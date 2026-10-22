@@ -409,6 +409,7 @@ def test_runtime_inbound_dedupe_allowlist_and_self_echo(tmp_path):
 
 def test_runtime_archives_only_successful_unsuppressed_outbound(tmp_path, monkeypatch):
     bridge = load_bridge_module()
+    monkeypatch.setattr(bridge, "ONEBOT_REVERSE_WS_ENABLED", False)
     root = tmp_path / "archive"
     bridge.CHAT_ARCHIVE_SERVICE = chat_archive.ChatArchive(config(root, "jsonl"), now_fn=lambda: FIXED_NOW)
     bridge.BOT_QQ = "999"

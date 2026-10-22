@@ -52,13 +52,13 @@ def test_all_group_scope_covers_future_groups_without_mutating_allowlist():
         "EPISODIC_MEMORY_ALL_GROUPS": "true", "EPISODIC_MEMORY_LEARNING_ENABLED": "true",
         "EPISODIC_MEMORY_PROJECTION_ENABLED": "true", "EPISODIC_MEMORY_RECONCILIATION_ENABLED": "true",
     }, allowed_group_ids={101})
-    assert settings.allowed_group_ids == frozenset({101})
+    assert settings.allowed_group_ids == frozenset()
     for group in (101, 202, 999999):
         assert settings.permits(group) and settings.learning_active(group)
         assert settings.projection_active(group) and settings.reconciliation_active(group)
     for invalid in (True, -1, 0, "202", None):
         assert not settings.permits(invalid)
-    assert not replace(settings, all_groups=False).permits(202)
+    assert replace(settings, all_groups=False).permits(202)
 
 
 @pytest.mark.parametrize("query,expected", [
@@ -198,4 +198,7 @@ def test_runtime_real_orchestrator_uses_model_without_regex(monkeypatch, tmp_pat
     monkeypatch.setattr(bridge, "run_text_http_result", lambda *a, **kw: {"ok": True, "text": json.dumps(next(actions))})
     result = asyncio.run(bridge.orchestrate_direct_memory(101, "发布回滚步骤"))
     assert result.group_id == 101 and "小甲" in result.text
-    assert asyncio.run(bridge.orchestrate_direct_memory(202, "发布")) is None
+    actions = iter([{"action": "recall_events", "query": "发布"}, {"action": "answer"}])
+    other = asyncio.run(bridge.orchestrate_direct_memory(202, "发布"))
+    assert other is not None and other.group_id == 202
+    assert "小甲" not in other.text

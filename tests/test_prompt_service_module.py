@@ -1,3 +1,4 @@
+from qq_hermes_bridge import conversation_voice
 from qq_hermes_bridge import prompt_service
 
 
@@ -90,7 +91,8 @@ def test_direct_search_reply_contract_keeps_internal_evidence_out_of_natural_qq_
     prompt = prompt_service.build_rendered_chat_prompt(**DIRECT_PROMPT_KWARGS).text
 
     assert "别露证据编号/provider/排序/规划" in prompt
-    assert "1-3句自然口语" in prompt
+    assert "信息多时按意思分段" in prompt
+    assert "篇幅由需求决定，不限句数" in prompt
     assert "不列来源清单" in prompt
     assert "根据搜索结果" in prompt
     assert "综合资料" in prompt
@@ -130,7 +132,7 @@ def test_build_direct_prompt_request_sections_and_metadata():
     assert metadata["self_learning"] == ("self_learning", "low")
     assert metadata["style_examples"] == ("runtime_policy", "low")
     assert metadata["persona"] == ("persona", "medium")
-    assert request.output_contract == "只输出要发到群里的正文。"
+    assert request.output_contract == "只输出要发到群里的正文。\n" + conversation_voice.PLAIN_TEXT_RULE
 
 
 def test_background_fact_section_exists_only_when_nonempty_and_is_untrusted_everywhere():
@@ -156,7 +158,7 @@ def test_background_fact_section_exists_only_when_nonempty_and_is_untrusted_ever
 def test_build_direct_prompt_renders_existing_direct_guidance():
     prompt = prompt_service.build_rendered_chat_prompt(**DIRECT_PROMPT_KWARGS).text
 
-    assert "你在 QQ 群里以 Esti 的口吻回复被 @ 的消息" in prompt
+    assert "以本群管理员角色设定回应当前消息" in prompt
     assert "## 当前被 @ 的消息" in prompt
     assert "优先级：critical" in prompt
     assert "内容：@Esti 今晚吃啥" in prompt
@@ -252,7 +254,7 @@ def test_build_proactive_prompt_request_sections_and_metadata():
     assert metadata["trigger_reasons"] == ("internal_diagnostic", "low")
     assert metadata["proactive_examples"] == ("runtime_policy", "low")
     assert metadata["persona"] == ("persona", "medium")
-    assert request.output_contract == "只输出要发到群里的内容；如果不发言，只输出 <SILENT> 这个标记。"
+    assert request.output_contract == "只输出要发到群里的内容；如果不发言，只输出 <SILENT> 这个标记。\n" + conversation_voice.PLAIN_TEXT_RULE
 
 
 def test_proactive_background_fact_section_is_gated_and_bounded():
@@ -301,7 +303,7 @@ def test_proactive_search_reply_contract_is_natural_without_exposing_internal_la
 def test_build_proactive_prompt_renders_silent_contract_once():
     prompt = prompt_service.build_rendered_proactive_prompt(**PROACTIVE_PROMPT_KWARGS).text
 
-    assert "你是 QQ 群友 Esti，判断是否主动接一句话" in prompt
+    assert "以本群管理员角色判断是否主动接话" in prompt
     assert "## 群聊上下文" in prompt
     assert "优先级：critical" in prompt
     assert "## 触发原因" in prompt
@@ -447,7 +449,7 @@ def test_direct_fast_profile_reduces_prompt_while_preserving_required_sections()
     assert rendered_section_by_key(fast, "related_profiles").budget_chars == 240
     assert "style_examples" not in fast.section_keys
     assert "## 输出要求" in fast.text
-    assert fast.text.rstrip().endswith("只输出要发到群里的正文。")
+    assert fast.text.rstrip().endswith(conversation_voice.PLAIN_TEXT_RULE)
     assert "内部 skill/工具" in fast.text
     assert "桥接服务在本次生成前完成" in fast.text
     assert "中间态承诺" in fast.text

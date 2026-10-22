@@ -77,7 +77,7 @@ def test_real_prompt_entry_late_binds_aliases_and_rolls_back_exactly(bridge, mon
 
 
 @pytest.mark.parametrize("route", ["direct", "proactive"])
-@pytest.mark.parametrize("blocked", ["unlisted", "disallowed", "invalid_aliases"])
+@pytest.mark.parametrize("blocked", ["invalid_aliases"])
 def test_disabled_scope_and_malformed_data_preserve_control(bridge, monkeypatch, route, blocked):
     control = build(bridge, route)
     monkeypatch.setattr(bridge, "SPEAKER_IDENTITY_PROMPT_ENABLED", True)

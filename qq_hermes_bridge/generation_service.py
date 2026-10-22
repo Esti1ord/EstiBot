@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Literal
 
 from . import conversation_voice, model_output
+from .search.evidence_capsule import PublicRecord
 from .prompt_envelope import MAX_PROMPT_MESSAGES, PromptMessage
 
 
@@ -19,6 +20,8 @@ class StructuredPromptText(str):
     messages: tuple[PromptMessage, ...]
     naturalness_context: model_output.NaturalnessContext | None
     voice_context: conversation_voice.VoiceContext | None
+    public_records: tuple[PublicRecord, ...]
+    visible_history: tuple[tuple[str, int], ...]
 
     def __new__(
         cls,
@@ -26,6 +29,8 @@ class StructuredPromptText(str):
         messages: tuple[PromptMessage, ...],
         naturalness_context: model_output.NaturalnessContext | None = None,
         voice_context: conversation_voice.VoiceContext | None = None,
+        public_records: tuple[PublicRecord, ...] = (),
+        visible_history: tuple[tuple[str, int], ...] = (),
     ):
         if type(compatibility_prompt) is not str:
             raise TypeError("structured compatibility prompt must be text")
@@ -38,10 +43,18 @@ class StructuredPromptText(str):
             raise TypeError("invalid structured prompt naturalness context")
         if voice_context is not None and type(voice_context) is not conversation_voice.VoiceContext:
             raise TypeError("invalid structured prompt voice context")
+        if type(public_records) is not tuple or not all(type(r) is PublicRecord for r in public_records):
+            raise TypeError("invalid structured public records")
+        if type(visible_history) is not tuple or not all(
+                type(r) is tuple and len(r) == 2 and type(r[0]) is str and r[0]
+                and type(r[1]) is int and 1 <= r[1] <= 100 for r in visible_history):
+            raise TypeError("invalid visible history pointers")
         value = str.__new__(cls, compatibility_prompt)
         object.__setattr__(value, "messages", copied)
         object.__setattr__(value, "naturalness_context", naturalness_context)
         object.__setattr__(value, "voice_context", voice_context)
+        object.__setattr__(value, "public_records", public_records)
+        object.__setattr__(value, "visible_history", visible_history)
         return value
 
     def __setattr__(self, name: str, value: object) -> None:
@@ -49,9 +62,9 @@ class StructuredPromptText(str):
 
     def __reduce_ex__(self, protocol: int) -> tuple[
         object, tuple[str, tuple[PromptMessage, ...], model_output.NaturalnessContext | None,
-                      conversation_voice.VoiceContext | None],
+                      conversation_voice.VoiceContext | None, tuple[PublicRecord, ...], tuple[tuple[str, int], ...]],
     ]:
-        return type(self), (str(self), self.messages, self.naturalness_context, self.voice_context)
+        return type(self), (str(self), self.messages, self.naturalness_context, self.voice_context, self.public_records, self.visible_history)
 
     def __repr__(self) -> str:
         return (

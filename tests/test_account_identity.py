@@ -7,6 +7,7 @@ import pytest
 
 from qq_hermes_bridge import onebot, reply_resolution, speaker_identity
 from test_memory_tools import setup_store, add_turn
+from test_chat_event_input import event_data
 
 
 @pytest.mark.parametrize('message', [
@@ -70,7 +71,8 @@ def test_memory_account_filter_spans_renames_not_namesakes_and_respects_deletion
     label = accounts.label(22)
     action = {'action': 'search_history', 'query': '键盘', 'speaker': label}
     text = tool.execute(action)
-    assert text.count(label) == 2
+    results = json.loads(text)['results']
+    assert len(results) == 2 and all(row['account'] == label for row in results)
     assert '旧名字' in text and '新名字' in text and '同名别人的约定' not in text
     assert '同名别人的约定' in tool.execute({**action, 'speaker': accounts.label(23)})
     assert '旧约定' in tool.execute({**action, 'speaker': '22'})
@@ -130,17 +132,22 @@ def test_real_prompt_joins_self_sender_mentions_quote_and_memory_labels(monkeypa
                  {'type': 'reply', 'data': {'id': '1', 'qq': 22, 'text': '旧名字：历史原话'}},
                  {'type': 'at', 'data': {'qq': 999, 'name': '伪造别人的名字'}},
                  {'type': 'at', 'data': {'qq': 22}}, {'type': 'text', 'data': {'text': '评价一下'}}]}
-    prompt = bridge.build_prompt(event, '@999@22评价一下')
+    prompt = bridge.build_prompt(event, bridge.message_to_text(event['message']))
     rendered = str(prompt)
     label = speaker_identity.account_label(service.opaque_key(101, 'speaker', 22))
     assert label in tool.execute({'action': 'search_history', 'query': '历史'})
-    assert '旧名字〔' + label in rendered and '新名字〔' + label in rendered
+    history = [event_data(m.content) for m in prompt.messages if m.content.startswith('#')]
+    renamed = [row for row in history if row['author'] == label]
+    assert [row['name'] for row in renamed] == ['旧名字', '新名字']
     assert '伪造别人的名字' not in rendered and '@999' not in rendered
-    assert '@我' in prompt.messages[-1].content and '提问者〔账号:' in prompt.messages[-1].content
+    assert '〈提及：Esti（机器人自己）〔账号:' in prompt.messages[-1].content
+    assert '提问者〔账号:' in prompt.messages[-1].content and '额外 @：' not in prompt.messages[-1].content
     assert '新名字〔' + label in prompt.messages[-1].content
     assert '引用作者（不是自动被询问对象）' in rendered and label in rendered
     assert any(m.role == 'user' and '这不是Esti说的' in m.content for m in prompt.messages)
-    assert any(m.role == 'assistant' and m.content == '自己的旧回复' for m in prompt.messages)
+    assert next(row for row in history if row['text'] == '自己的旧回复')['self'] is True
+    assert next(row for row in history if row['text'] == '这不是Esti说的')['self'] is False
+    assert not any(m.role == 'assistant' for m in prompt.messages)
     context = next(m.content for m in prompt.messages if '本轮账号对照' in m.content)
     assert '机器人自己' in context and '小E' in context
     assert '历史原话' not in repr(prompt)

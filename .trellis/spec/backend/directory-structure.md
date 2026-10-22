@@ -15,8 +15,10 @@ qq-hermes/
 ├── bridge.py                         # thin exec/globals deployment shim
 ├── qq_hermes_bridge/
 │   ├── runtime.py                    # FastAPI app, routes, queues, runtime globals
+│   ├── availability.py               # durable content-free QQ online/offline/unknown intervals
 │   ├── group_registration.py         # safe atomic group defaults and registry persistence
 │   ├── model_routing.py              # canonical text/direct/OCR route config
+│   ├── answer_policy.py              # fixed evidence/tool rules shared by compiler and native agent
 │   ├── image_preprocess.py            # bounded decode/normalization and content identity
 │   ├── local_ocr.py                   # optional bounded RapidOCR visible-text owner
 │   ├── ocr_dispatch_shadow.py         # separate direct/background no-effect semantic-skip policy/aggregate owner

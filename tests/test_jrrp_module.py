@@ -8,10 +8,10 @@ from qq_hermes_bridge import jrrp
 
 
 FIXED_NOW = datetime(2026, 6, 2, 21, 5, 25)
-FIXED_SEED = "2026060221052544866989"
+FIXED_SEED = "20260602:44866989"
 
 
-def build_reply_with_results(results, *, user_id=44866989, state=None):
+def build_reply_with_results(results, *, user_id=44866989, state=None, now=FIXED_NOW):
     state = state if state is not None else {}
 
     def save_state(next_state):
@@ -21,7 +21,7 @@ def build_reply_with_results(results, *, user_id=44866989, state=None):
     reply, first_draw = jrrp.build_jrrp_reply(
         user_id,
         "曲",
-        FIXED_NOW,
+        now,
         load_state_fn=lambda: dict(state),
         save_state_fn=save_state,
         load_results_fn=lambda: results,
@@ -32,21 +32,18 @@ def build_reply_with_results(results, *, user_id=44866989, state=None):
 @pytest.mark.parametrize(
     ("score", "expected_name"),
     [
-        (0, "大凶"),
-        (4, "大凶"),
-        (5, "凶"),
-        (19, "凶"),
-        (20, "小凶"),
-        (39, "小凶"),
-        (40, "平"),
+        (0, "凶"),
+        (24, "凶"),
+        (25, "小凶"),
+        (44, "小凶"),
+        (45, "平"),
         (59, "平"),
         (60, "小吉"),
         (74, "小吉"),
         (75, "中吉"),
         (89, "中吉"),
         (90, "大吉"),
-        (99, "大吉"),
-        (100, "天选之人"),
+        (100, "大吉"),
     ],
 )
 def test_level_for_score_uses_builtin_default_boundaries(score, expected_name):
@@ -66,8 +63,8 @@ def test_level_for_score_invalid_custom_results_fall_back_to_builtin_defaults():
     ]
 
     for results in invalid_results:
-        assert jrrp.level_for_score(results, 100)["name"] == "天选之人"
-        assert jrrp.level_for_score(results, 3)["name"] == "大凶"
+        assert jrrp.level_for_score(results, 100)["name"] == "大吉"
+        assert jrrp.level_for_score(results, 3)["name"] == "凶"
 
 
 def test_level_for_score_custom_levels_override_when_matching():
@@ -85,19 +82,23 @@ def test_level_for_score_custom_levels_override_when_matching():
 def test_level_for_score_custom_levels_fall_back_when_no_custom_match():
     results = {"levels": [{"name": "自定义小段", "min": 10, "max": 12}]}
 
-    assert jrrp.level_for_score(results, 100)["name"] == "天选之人"
-    assert jrrp.level_for_score(results, 0)["name"] == "大凶"
+    assert jrrp.level_for_score(results, 100)["name"] == "大吉"
+    assert jrrp.level_for_score(results, 0)["name"] == "凶"
 
 
-def test_default_levels_include_yunshi_entries():
+def test_default_levels_include_expanded_sign_library():
     for level in jrrp.DEFAULT_RESULTS["levels"]:
-        entries = level.get("entries")
-        assert isinstance(entries, list)
-        assert entries
-        for entry in entries:
-            assert isinstance(entry, dict)
-            for key in ["face", "comment", "fortune", "yi", "ji"]:
-                assert str(entry.get(key) or "").strip()
+        assert level["签等"] == level["name"]
+        assert level["签级"]
+        for field in ("签题", "签诗", "解曰", "宜", "忌", "签语", "赠言"):
+            assert len(level[field]) >= 5
+        for field in ("签诗", "宜", "忌"):
+            assert all(len(group) == 4 for group in level[field])
+    assert len(jrrp.level_for_score({}, 90)["签题"]) == 10
+    assert "紫气东来" in jrrp.level_for_score({}, 90)["签题"]
+    assert len(jrrp.level_for_score({}, 0)["签诗"]) == 10
+    assert len(jrrp.level_for_score({}, 0)["签语"]) == 10
+    assert "韬光养晦，今日不宜远行。" in jrrp.level_for_score({}, 0)["签语"]
 
 
 
@@ -109,7 +110,7 @@ def test_score_for_seed_is_deterministic_integer_in_range():
     assert score == jrrp.score_for_seed(FIXED_SEED)
 
 
-def test_score_for_seed_uses_asymmetric_gaussian_mixture_shape():
+def test_score_for_seed_keeps_main_peak_near_75_with_more_visible_tails():
     def density(score):
         total = 0.0
         for weight, mean, stdev in jrrp.JRRP_SCORE_COMPONENTS:
@@ -120,136 +121,137 @@ def test_score_for_seed_uses_asymmetric_gaussian_mixture_shape():
     mode = max(scores, key=density)
 
     assert mode == 75
-    assert all(density(score) <= density(score + 1) for score in range(75))
-    assert all(density(score) >= density(score + 1) for score in range(75, 100))
     assert density(50) > density(100)
-    assert density(0) < density(50) < density(75)
-    assert density(75) > density(90) > density(100)
+    assert density(0) < density(25) < density(75)
+    assert density(75) > density(94) > density(100)
+
+
+def test_integer_tail_probabilities_include_rejection_and_rounding():
+    def mass(low, high):
+        total = 0.0
+        for weight, mean, stdev in jrrp.JRRP_SCORE_COMPONENTS:
+            cdf = lambda x: (1 + math.erf((x - mean) / (stdev * math.sqrt(2)))) / 2
+            total += weight * (cdf(high) - cdf(low))
+        return total
+
+    accepted = mass(0, 100)
+    # Score 10 includes samples through 10.5, and 95 starts at 94.5. Out-of-
+    # range samples are rejected before rounding rather than clamped to 0/100.
+    assert .045 <= mass(0, 10.5) / accepted <= .06
+    assert .045 <= mass(94.5, 100) / accepted <= .06
+    assert .0007 <= mass(99.5, 100) / accepted <= .0013
 
 
 def test_score_for_seed_distribution_keeps_100_rare_without_clamping_pileup():
-    scores = [jrrp.score_for_seed(f"shape:{idx}") for idx in range(20_000)]
+    scores = [jrrp.score_for_seed(f"shape:{idx}") for idx in range(100_000)]
     counts = Counter(scores)
     mode = max(counts, key=counts.get)
 
     assert 70 <= mode <= 80
-    assert counts[100] < counts[95] < counts[90] < counts[80]
-    assert counts[100] < len(scores) * 0.002
+    assert counts[100] < counts[99] < counts[95] < counts[75]
+    assert .04 <= sum(score <= 10 for score in scores) / len(scores) <= .065
+    assert .04 <= sum(score >= 95 for score in scores) / len(scores) <= .065
+    assert .0006 <= counts[100] / len(scores) <= .0014
     assert sum(counts[score] for score in range(0, 40)) > sum(counts[score] for score in range(90, 101))
 
 
-def test_build_jrrp_reply_includes_default_fortune_once_per_day():
-    state = {}
+def test_existing_daily_draw_is_not_recomputed_or_reopened(monkeypatch):
+    state = {"sign-v2:20260602:44866989": {"score": 73, "seed": FIXED_SEED}}
+    monkeypatch.setattr(jrrp, "score_for_seed", lambda _: pytest.fail("Do not redraw existing results"))
+    reply, first_draw = jrrp.build_jrrp_reply(44866989, now=FIXED_NOW,
+        load_state_fn=lambda: state,
+        save_state_fn=lambda _: pytest.fail("Do not rewrite existing results"),
+        load_results_fn=lambda: pytest.fail("No new sign to render"))
+    assert reply == jrrp.ALREADY_DRAWN_REPLY and not first_draw
+    assert state["sign-v2:20260602:44866989"]["score"] == 73
 
+
+def test_build_jrrp_reply_uses_complete_sign_template_once_per_day():
+    state = {}
     reply, first_draw, saved_state = build_reply_with_results({}, state=state)
 
     assert first_draw is True
-    assert reply.startswith("@曲 今日人品：")
-    assert "/100" in reply
-    assert "判定：" in reply
-    assert "评语：" in reply
-    assert "签文：" in reply
-    assert "宜：" in reply
-    assert "｜忌：" in reply
-    assert "种子" not in reply
-    assert FIXED_SEED not in reply
-    assert saved_state
+    lines = reply.splitlines()
+    score = saved_state["sign-v2:20260602:44866989"]["score"]
+    level = jrrp.level_for_score({}, score)
+    assert lines[0] == "【今日人品签】"
+    assert lines[1] == f"第 {score:03d} 签 · {level['name']} · {level['签级']}"
+    assert lines[2] == f"人品：{score}/100"
+    assert lines[3].startswith("签题：")
+    assert lines[4:6] == ["━━━━━━━━━━", "【签诗】"]
+    assert len(lines) == 18
+    assert lines[10] == "【解曰】"
+    assert lines[12].startswith("【宜】") and lines[12].count("｜") == 3
+    assert lines[13].startswith("【忌】") and lines[13].count("｜") == 3
+    assert lines[14] == "【签语】"
+    assert lines[16] == "━━━━━━━━━━"
+    assert "种子" not in reply and FIXED_SEED not in reply
 
     second_reply, second_first_draw, _ = build_reply_with_results({}, state=state)
-
     assert second_first_draw is False
-    assert second_reply == "你今日已经抽过了"
+    assert second_reply == "今朝签已定，翌日卦重求"
 
 
-def test_build_jrrp_reply_uses_custom_entries_as_matched_templates():
-    results = {
-        "levels": [
-            {
-                "name": "自定义",
-                "min": 0,
-                "max": 100,
-                "entries": [
-                    {
-                        "face": "entry-face",
-                        "comment": "entry comment",
-                        "fortune": "entry fortune",
-                        "yi": "entry yi",
-                        "ji": "entry ji",
-                    }
-                ],
-            }
-        ]
-    }
+def test_sign_draw_is_stable_for_same_user_and_day_even_at_different_times():
+    morning, _, morning_state = build_reply_with_results(
+        {}, now=datetime(2026, 6, 2, 8, 0, 0),
+    )
+    evening, _, evening_state = build_reply_with_results(
+        {}, now=datetime(2026, 6, 2, 23, 59, 59),
+    )
+    assert morning == evening
+    assert morning_state["sign-v2:20260602:44866989"]["seed"] == FIXED_SEED
+    assert evening_state["sign-v2:20260602:44866989"]["seed"] == FIXED_SEED
 
+
+def test_old_daily_draw_allows_one_new_sign_without_deleting_history():
+    old_record = {"score": 50, "seed": "old"}
+    state = {"20260602:44866989": old_record}
+
+    first, first_draw, saved = build_reply_with_results({}, state=state)
+    second, second_draw, saved = build_reply_with_results({}, state=state)
+
+    assert first_draw and first.startswith("【今日人品签】")
+    assert not second_draw and second == "今朝签已定，翌日卦重求"
+    assert saved["20260602:44866989"] == old_record
+    assert "sign-v2:20260602:44866989" in saved
+
+
+@pytest.mark.parametrize(("score", "grade"), [
+    (0, "下下签"), (24, "下下签"), (25, "中下签"), (44, "中下签"),
+    (45, "中平签"), (59, "中平签"), (60, "中吉签"), (74, "中吉签"),
+    (75, "上吉签"), (89, "上吉签"), (90, "上上签"), (100, "上上签"),
+])
+def test_score_boundaries_render_matching_grade(monkeypatch, score, grade):
+    monkeypatch.setattr(jrrp, "score_for_seed", lambda seed: score)
+    reply, first_draw, _ = build_reply_with_results({})
+    assert first_draw
+    assert f"第 {score:03d} 签" in reply
+    assert grade in reply
+
+
+def test_complete_custom_sign_level_can_override_bundled_wording():
+    results = {"levels": [{
+        "name": "自定义", "min": 0, "max": 100, "签级": "测试签",
+        "签题": ["测试题"], "签诗": [["甲", "乙", "丙", "丁"]],
+        "解曰": ["测试解"], "宜": [["一", "二", "三", "四"]],
+        "忌": [["五", "六", "七", "八"]], "签语": ["测试语"], "赠言": ["测试赠言"],
+    }]}
     reply, first_draw, _ = build_reply_with_results(results)
+    assert first_draw
+    assert "· 自定义 · 测试签" in reply
+    assert "签题：测试题" in reply
+    assert "【宜】一｜二｜三｜四" in reply
+    assert reply.endswith("测试赠言")
 
-    assert first_draw is True
-    assert "判定：自定义 entry-face" in reply
-    assert "评语：entry comment" in reply
-    assert "签文：entry fortune" in reply
-    assert "宜：entry yi｜忌：entry ji" in reply
 
-
-def test_build_jrrp_reply_uses_legacy_custom_fortunes_when_present():
-    results = {
-        "levels": [
-            {
-                "name": "自定义",
-                "min": 0,
-                "max": 100,
-                "faces": ["face"],
-                "comments": ["custom comment"],
-                "fortunes": ["custom fortune"],
-            }
-        ]
-    }
-
+def test_incomplete_legacy_custom_level_falls_back_to_complete_sign():
+    results = {"levels": [{
+        "name": "旧文案", "min": 0, "max": 100,
+        "faces": ["face"], "comments": ["old comment"], "fortunes": ["old fortune"],
+    }]}
     reply, first_draw, _ = build_reply_with_results(results)
-
-    assert first_draw is True
-    assert "判定：自定义 face" in reply
-    assert "custom comment" in reply
-    assert "签文：custom fortune" in reply
-
-
-def test_build_jrrp_reply_allows_custom_levels_without_fortunes():
-    results = {
-        "levels": [
-            {
-                "name": "自定义",
-                "min": 0,
-                "max": 100,
-                "faces": ["face"],
-                "comments": ["custom comment"],
-            }
-        ]
-    }
-
-    reply, first_draw, _ = build_reply_with_results(results)
-
-    assert first_draw is True
-    assert "判定：自定义 face" in reply
-    assert "custom comment" in reply
-    assert "签文：" not in reply
-
-
-def test_build_jrrp_reply_ignores_malformed_custom_fortunes():
-    results = {
-        "levels": [
-            {
-                "name": "自定义",
-                "min": 0,
-                "max": 100,
-                "faces": ["face"],
-                "comments": ["custom comment"],
-                "fortunes": "bad",
-            }
-        ]
-    }
-
-    reply, first_draw, _ = build_reply_with_results(results)
-
-    assert first_draw is True
-    assert "判定：自定义 face" in reply
-    assert "custom comment" in reply
-    assert "签文：" not in reply
+    assert first_draw
+    assert "旧文案" not in reply
+    assert "old fortune" not in reply
+    assert "【签诗】" in reply

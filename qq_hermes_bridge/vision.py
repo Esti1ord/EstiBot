@@ -69,6 +69,8 @@ class OpenAICompatibleVisionProvider:
     transport: httpx.BaseTransport | None = None
     name: str = "openai_compatible"
     max_output_tokens: int = 0
+    usage_purpose: str = "vision_ocr"
+    usage_phase: str = "primary"
 
     def recognize_image(self, image: MediaFetchResult, *, prompt: str = DEFAULT_IMAGE_PROMPT) -> MediaRecognition:
         return self.recognize_images([image], prompt=prompt)
@@ -132,6 +134,9 @@ class OpenAICompatibleVisionProvider:
                     body=body,
                     timeout=total_timeout,
                     transport=self.transport,
+                    usage_purpose=self.usage_purpose,
+                    usage_phase=self.usage_phase,
+                    usage_kind="vision",
                 )
             )
         except (TimeoutError, httpx.TimeoutException):
@@ -196,6 +201,8 @@ def build_vision_provider(
     max_result_chars: int = 1200,
     max_output_tokens: int = 0,
     transport: httpx.BaseTransport | None = None,
+    usage_purpose: str = "vision_ocr",
+    usage_phase: str = "primary",
 ) -> VisionProvider:
     name = str(provider or "none").strip().lower()
     provider_kind = normalize_vision_provider_kind(name)
@@ -208,6 +215,8 @@ def build_vision_provider(
             max_result_chars=max_result_chars,
             max_output_tokens=max_output_tokens,
             transport=transport,
+            usage_purpose=usage_purpose,
+            usage_phase=usage_phase,
         )
     if provider_kind == "mock":
         return MockVisionProvider(text="mock ocr result")

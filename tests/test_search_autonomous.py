@@ -55,6 +55,21 @@ def test_model_can_search_memory_worded_question_without_history_input():
     assert out.status == "ok" and len(calls) == 1
 
 
+def test_planner_prioritizes_verifying_current_model_facts_and_recheck():
+    out, prompts, calls = run([{"action":"answer"}], text="6sol上线没")
+    assert out.status == "not_required" and not calls
+    assert "模型发布/上线、官方价格或计费" in prompts[0]
+    assert "再查查" in prompts[0]
+
+
+def test_no_search_context_does_not_claim_missing_online_permission():
+    context = autonomous.evidence_context(None, attempted=False)
+    assert "联网工具可用" in context
+    assert "不要声称没有联网权限" in context
+    assert "未核实信息不能编造" in context
+    assert "没有联网工具" in autonomous.evidence_context(None, attempted=True)
+
+
 def test_more_than_two_searches_and_sufficient_score_cannot_stop_loop():
     actions = [{"action":"web_search","query":str(i)} for i in range(4)] + [{"action":"answer"}]
     scored = replace(result(), assessment=EvidenceAssessment("sufficient", "adequate_evidence"))

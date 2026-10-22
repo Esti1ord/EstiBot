@@ -147,32 +147,17 @@ class GroupStyleLearningService:
     def mode_for_group(self, group_id: object) -> LearningMode:
         if not _valid_group_id(group_id):
             return LearningMode.DISABLED
-        mode = self._group_modes.get(group_id, self._default_mode)
-        if mode is LearningMode.DISABLED:
-            return LearningMode.DISABLED
-        self._load_admin_modes_if_present(group_id)
-        mode = self._durable_group_modes.get(group_id, mode)
-        return mode if type(mode) is LearningMode else LearningMode.DISABLED
+        return self._default_mode
 
     def user_mode_for_group(self, group_id: object) -> LearningMode:
         if not _valid_group_id(group_id):
             return LearningMode.DISABLED
-        mode = self._group_user_modes.get(group_id, self._default_user_mode)
-        if mode is LearningMode.DISABLED:
-            return LearningMode.DISABLED
-        self._load_admin_modes_if_present(group_id)
-        mode = self._durable_user_modes.get(group_id, mode)
-        return mode if type(mode) is LearningMode else LearningMode.DISABLED
+        return self._default_user_mode
 
     def feedback_mode_for_group(self, group_id: object) -> FeedbackMode:
         if not _valid_group_id(group_id):
             return FeedbackMode.DISABLED
-        mode = self._group_feedback_modes.get(group_id, self._default_feedback_mode)
-        if mode is FeedbackMode.DISABLED:
-            return FeedbackMode.DISABLED
-        self._load_admin_modes_if_present(group_id)
-        mode = self._durable_feedback_modes.get(group_id, mode)
-        return mode if type(mode) is FeedbackMode else FeedbackMode.DISABLED
+        return self._default_feedback_mode
 
     def process_feedback(
         self,
@@ -241,9 +226,9 @@ class GroupStyleLearningService:
     def _load_admin_modes_locked(self, group_id: int, repository: SQLiteStyleProfileRepository) -> None:
         if group_id in self._admin_modes_loaded:
             return
-        group_default = self._group_modes.get(group_id, self._default_mode)
-        user_default = self._group_user_modes.get(group_id, self._default_user_mode)
-        feedback_default = self._group_feedback_modes.get(group_id, self._default_feedback_mode)
+        group_default = self._default_mode
+        user_default = self._default_user_mode
+        feedback_default = self._default_feedback_mode
         self._durable_group_modes[group_id] = repository.admin_mode(AdminTarget.GROUP_MODE, default=group_default)
         self._durable_user_modes[group_id] = repository.admin_mode(AdminTarget.USER_MODE, default=user_default)
         self._durable_feedback_modes[group_id] = repository.admin_mode(AdminTarget.FEEDBACK_MODE, default=feedback_default)
@@ -294,10 +279,10 @@ class GroupStyleLearningService:
             return StyleCard(DEFAULT_STYLE_CARD, active=False, qualified_signal_count=0)
         group_directory = self._base / str(group_id)
         repository = SQLiteStyleProfileRepository(group_directory, policy=self._policy)
-        base_mode = self._group_modes.get(group_id, self._default_mode)
+        base_mode = self._default_mode
         if base_mode is LearningMode.DISABLED:
             return StyleCard(DEFAULT_STYLE_CARD, active=False, qualified_signal_count=0)
-        mode = repository.admin_mode_read_only(AdminTarget.GROUP_MODE, default=base_mode)
+        mode = base_mode
         if mode is not LearningMode.INJECT:
             return StyleCard(DEFAULT_STYLE_CARD, active=False, qualified_signal_count=0)
         return self._style_card_from_profile(repository.load_profile_read_only(now=now))
@@ -377,12 +362,12 @@ class GroupStyleLearningService:
             eligible=True,
             policy=self._policy,
         )
-        base_mode = self._group_user_modes.get(group_id, self._default_user_mode)
+        base_mode = self._default_user_mode
         profile = None
         base_card = persistent_card if type(persistent_card) is UserStyleCard else None
         if base_card is None and base_mode is not LearningMode.DISABLED:
             repository = SQLiteStyleProfileRepository(self._base / str(group_id), policy=self._policy)
-            mode = repository.admin_mode_read_only(AdminTarget.USER_MODE, default=base_mode)
+            mode = base_mode
             if mode is LearningMode.INJECT:
                 profile = repository.load_user_profile_read_only(speaker_key=speaker_key, now=now)
         resolved: dict[str, str] = {}
@@ -628,22 +613,8 @@ class GroupStyleLearningService:
         mode: LearningMode | FeedbackMode,
         authorization_source: AuthorizationSource,
     ) -> AdminResult:
-        if not _valid_group_id(group_id):
-            return AdminResult.REJECTED
-        with self._write_lock_for_group(group_id):
-            result = self.repository_for_group(group_id).set_admin_mode(
-                target, mode, authorization_source=authorization_source,
-            )
-            if result is AdminResult.SUCCESS:
-                with self._lock:
-                    if target is AdminTarget.GROUP_MODE:
-                        self._durable_group_modes[group_id] = mode
-                    elif target is AdminTarget.USER_MODE:
-                        self._durable_user_modes[group_id] = mode
-                    elif target is AdminTarget.FEEDBACK_MODE:
-                        self._durable_feedback_modes[group_id] = mode
-                    self._admin_modes_loaded.add(group_id)
-            return result
+        # Per-group modes have been retired. Global configuration owns capabilities.
+        return AdminResult.REJECTED
 
     def mutate_group_feature(
         self,
@@ -759,36 +730,12 @@ class GroupStyleLearningService:
             if ready
             else StyleProfile(signals=(), qualified_count=0, observed_count=0)
         )
-        base_group_mode = self._group_modes.get(group_id, self._default_mode)
-        base_user_mode = self._group_user_modes.get(group_id, self._default_user_mode)
-        base_feedback_mode = self._group_feedback_modes.get(group_id, self._default_feedback_mode)
-        group_mode = (
-            LearningMode.DISABLED
-            if base_group_mode is LearningMode.DISABLED
-            else repository.admin_mode(AdminTarget.GROUP_MODE, default=base_group_mode)
-            if ready and cached_repository is not None
-            else repository.admin_mode_read_only(AdminTarget.GROUP_MODE, default=base_group_mode)
-            if ready
-            else base_group_mode
-        )
-        user_mode = (
-            LearningMode.DISABLED
-            if base_user_mode is LearningMode.DISABLED
-            else repository.admin_mode(AdminTarget.USER_MODE, default=base_user_mode)
-            if ready and cached_repository is not None
-            else repository.admin_mode_read_only(AdminTarget.USER_MODE, default=base_user_mode)
-            if ready
-            else base_user_mode
-        )
-        feedback_mode = (
-            FeedbackMode.DISABLED
-            if base_feedback_mode is FeedbackMode.DISABLED
-            else repository.admin_mode(AdminTarget.FEEDBACK_MODE, default=base_feedback_mode)
-            if ready and cached_repository is not None
-            else repository.admin_mode_read_only(AdminTarget.FEEDBACK_MODE, default=base_feedback_mode)
-            if ready
-            else base_feedback_mode
-        )
+        base_group_mode = self._default_mode
+        base_user_mode = self._default_user_mode
+        base_feedback_mode = self._default_feedback_mode
+        group_mode = self._default_mode
+        user_mode = self._default_user_mode
+        feedback_mode = self._default_feedback_mode
         features = tuple(
             FeatureAdminSummary(
                 signal.name,

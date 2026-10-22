@@ -837,7 +837,7 @@ def test_direct_only_does_not_ocr_non_direct_context_image(monkeypatch):
     assert "text_without_ocr" not in human
 
 
-def test_unauthorized_group_image_does_not_fetch_ocr(monkeypatch):
+def test_new_group_image_has_same_context_ocr_access(monkeypatch, tmp_path):
     bridge = load_bridge_module()
     configure_bridge(bridge)
     bridge.OCR_TRIGGER_MODE = "direct_and_context"
@@ -856,9 +856,10 @@ def test_unauthorized_group_image_does_not_fetch_ocr(monkeypatch):
 
     result = asyncio.run(run())
 
-    assert result["ignored"] == "other_group"
-    assert calls == []
-    assert list(bridge.recent_messages_for_group(123456)) == []
+    assert result["ignored"] == "not_at_me"
+    assert len(calls) == 1
+    assert list(bridge.recent_messages_for_group(123456))
+    assert 123456 in bridge.ALLOWED_GROUP_IDS
 
 
 def test_context_ocr_persistence_strips_nonpersistent_text_after_async_update(monkeypatch, tmp_path):
