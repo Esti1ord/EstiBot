@@ -94,7 +94,7 @@ class _TextExtractor(HTMLParser):
         self._paragraph_depth -= 1
         if self._paragraph_depth == 0:
             text = _SPACE_RE.sub(" ", " ".join(self._current)).strip()
-            if len(text) >= 24:
+            if text:
                 self.paragraphs.append(text[:12000])
             self._current = []
 
