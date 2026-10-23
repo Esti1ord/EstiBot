@@ -1,0 +1,25 @@
+{
+  "description": "Historical failures classified for reporting only; not skipped, xfailed or allowed to turn pytest exit status green. No OCR case is included.",
+  "source": ".trellis/tasks/10-22-functional-review-improvements/research/final-audit/suite-comparison.json",
+  "baseline_date": "2026-10-23",
+  "nodeids": [
+    "tests.test_language_mechanics_v2_selection::test_exact_execute_is_locked_before_head_or_artifact_probe",
+    "tests.test_language_mechanics_v2_selection::test_locked_constants_exact_gates_and_artifacts_absent",
+    "tests.test_language_mechanics_v2_selection::test_locked_preflight_fails_before_head_output_or_research",
+    "tests.test_language_mechanics_v2_selection_failure_result::test_recorded_real_index_diagnosis_arithmetic_only",
+    "tests.test_language_mechanics_v3_context_publication::test_protocol_constants_public_api_and_fixed_entry_locked",
+    "tests.test_language_mechanics_v3_context_pure_study::test_capability_correction_and_spent_source_are_pinned",
+    "tests.test_language_mechanics_v3_context_study::test_external_source_label_is_exact_and_round_tripped",
+    "tests.test_language_mechanics_v3_context_study::test_protocol_constants_and_fixed_loader_are_locked",
+    "tests.test_language_mechanics_v3_context_study::test_static_owner_has_no_future_fixture_or_runtime_capability",
+    "tests.test_language_mechanics_v3_fixture::test_cli_shape_is_exact_content_free_and_inert_while_unpinned",
+    "tests.test_language_mechanics_v3_fixture::test_protocol_constants_public_api_static_ownership_and_fixed_absence",
+    "tests.test_language_mechanics_v3_git_index::test_cli_import_default_help_invalid_and_locked_are_inert",
+    "tests.test_language_mechanics_v3_git_index::test_independent_contract_branch_evidence_is_complete",
+    "tests.test_language_mechanics_v3_git_index::test_locked_conformance_checks_source_then_anchor",
+    "tests.test_language_mechanics_v3_git_index::test_protocol_constants_locked_identity_and_exact_orders",
+    "tests.test_language_mechanics_v3_study::test_cli_invalid_and_locked_valid_shape_do_not_reach_fixed_files",
+    "tests.test_language_mechanics_v3_study::test_protocol_constants_public_api_and_locked_filesystem_entry",
+    "tests.test_language_realization_factorial_final::test_selection_evidence_preflight_completes_under_global_final_spies"
+  ]
+}
