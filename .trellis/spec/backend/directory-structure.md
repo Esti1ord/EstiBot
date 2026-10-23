@@ -931,9 +931,10 @@ current turn
   handoff and never shadows another engine.
 - Only per-provider intent-aware cache/single-flight/circuit composition remains.
   No final combined-response cache exists.
-- Stack availability requires valid canonical routes plus currently non-empty
-  primary and assist credentials. Values are never retained or exposed and are
-  reread at provider call time for rotation/revocation.
+- Stack availability requires ready canonical primary and fallback routes.
+  Assist is optional: missing credentials omit that route without disabling
+  primary search or page reads. Credential values are never retained or exposed
+  and are reread at provider call time for rotation/revocation.
 - Structural unavailability fails closed before any provider request. Admin,
   preflight, stats, and metrics use fixed `v2` / `selected_v2|v2_unavailable`
   fields only.

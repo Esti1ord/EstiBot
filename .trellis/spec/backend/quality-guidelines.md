@@ -2617,3 +2617,35 @@ their intended target group explicitly. Direct lifecycle mocks accept and check
 request identities. Runtime independence follows the actual local import closure
 for process bans and scans package sources for old Hermes access; authorized
 local SQLite storage and offline publication tools are distinct.
+
+## Same-invocation pytest verification (2026-10-23 follow-up)
+
+Use `./venv/bin/python scripts/verify-tests.py --output-dir <new-directory>` for
+review/release evidence. It fixes synthetic group inputs, retains the exact
+command, source and dependency/font fingerprints, original log/JUnit, actual
+pytest exit status and same-run failure identities. Test collection errors and
+accounting mismatches remain failures. Do not classify one invocation using
+`.pytest_cache/lastfailed` or infer a complete pass from targeted runs.
+
+`tests/fixtures/frozen_research_failures.json` is an exact historical inventory
+for reporting only. Known research failures execute normally and keep pytest's
+nonzero exit status; no skip, xfail or gate/hash rewrite is authorized. OCR
+benchmark failures are not in that inventory. When frozen fixture bytes differ,
+check dependency/font fingerprints and the actual assertion before attributing
+the cause. See `docs/test-verification.md` and `test_verify_tests_script.py`.
+
+## Context command and short-page compatibility
+
+`command_utils` accepts explicit trailing `。！？.!?` on `/context`, including
+repeated punctuation, followed by whitespace/end. Preserve the existing
+start/whitespace prefix; words, file/URL paths and natural-language suffixes
+remain ordinary text. The actual OneBot route must send only current-group
+context, exclude command echoes and make no model request.
+
+The default page extractor retains every nonempty visible paragraph without a
+24-character minimum. Keep blocked tags, whitespace-only pages, existing output
+and download bounds, DNS/redirect/SSRF checks and deadlines unchanged. Verify
+the real default fetch → `_PageVerifier` chain and native `read_url_tool` with
+mock HTTP; native readable extraction is not rerouted through legacy scoring.
+`test_context_command_punctuation.py` and `test_short_page_content.py` cover
+these behaviors; existing page/search tests cover timeout, limits and SSRF.

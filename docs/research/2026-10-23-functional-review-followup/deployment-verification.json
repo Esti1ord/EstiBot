@@ -1,0 +1,91 @@
+{
+  "code_commit": "96046e0cfcde16dcd9f85c86acbf99b77a8207a0",
+  "before_pid": 676013,
+  "state": {
+    "MainPID": "4172812",
+    "NRestarts": "0",
+    "ExecMainStatus": "0",
+    "ActiveState": "active",
+    "SubState": "running"
+  },
+  "source_matches_tested_hashes": true,
+  "before": {
+    "checked_at_utc": "2026-10-23T02:52:51.710923+00:00",
+    "health": {
+      "http": 200,
+      "ok": true,
+      "seconds": 0.063
+    },
+    "admin": {
+      "http": 200,
+      "ok": true,
+      "seconds": 0.08
+    },
+    "uptime_seconds": 35826,
+    "qq_connected": true,
+    "qq_online": true,
+    "private_enabled": false,
+    "proactive_enabled": false,
+    "pending": {
+      "queue_total": 0,
+      "active_worker_count": 0,
+      "direct_inflight_count": 0,
+      "proactive_inflight_count": 0
+    }
+  },
+  "checks": [
+    {
+      "checked_at_utc": "2026-10-23T02:54:26.287884+00:00",
+      "health": {
+        "http": 200,
+        "ok": true,
+        "seconds": 0.067
+      },
+      "admin": {
+        "http": 200,
+        "ok": true,
+        "seconds": 0.081
+      },
+      "uptime_seconds": 79,
+      "qq_connected": true,
+      "qq_online": true,
+      "private_enabled": false,
+      "proactive_enabled": false,
+      "pending": {
+        "queue_total": 0,
+        "active_worker_count": 0,
+        "direct_inflight_count": 0,
+        "proactive_inflight_count": 0
+      }
+    },
+    {
+      "checked_at_utc": "2026-10-23T02:55:59.504381+00:00",
+      "health": {
+        "http": 200,
+        "ok": true,
+        "seconds": 0.067
+      },
+      "admin": {
+        "http": 200,
+        "ok": true,
+        "seconds": 0.094
+      },
+      "uptime_seconds": 172,
+      "qq_connected": true,
+      "qq_online": true,
+      "private_enabled": false,
+      "proactive_enabled": false,
+      "pending": {
+        "queue_total": 0,
+        "active_worker_count": 0,
+        "direct_inflight_count": 0,
+        "proactive_inflight_count": 0
+      }
+    }
+  ],
+  "startup_log_summary": {
+    "tracebacks": 0,
+    "error_lines": 0
+  },
+  "probe_scope": "read-only loopback health/admin and service status; no synthetic QQ/provider/search request"
+}
