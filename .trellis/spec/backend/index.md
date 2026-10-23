@@ -46,6 +46,7 @@ Before changing backend runtime, configuration, logging, or metrics:
 | [Directory Structure](./directory-structure.md) | Module organization, runtime split, `bridge:app` compatibility contract | Active |
 | [Database Guidelines](./database-guidelines.md) | Database and migration conventions | Not applicable |
 | [Error Handling](./error-handling.md) | Error types, handling strategies, model provider fallback contracts | Active |
+| [Speech Intent Guidelines](./speech-intent-guidelines.md) | Request-local proposals, sources and offline review | Active |
 | [Quality Guidelines](./quality-guidelines.md) | Code standards, forbidden patterns | Active |
 | [Logging Guidelines](./logging-guidelines.md) | JSONL runtime stats and Prometheus `/metrics` contracts | Active |
 | [Prompt Guidelines](./prompt-guidelines.md) | Direct/proactive prompt construction, search factuality, and external metric evidence gates | Active |
