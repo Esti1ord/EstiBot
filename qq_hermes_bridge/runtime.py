@@ -9773,6 +9773,9 @@ def generate_direct_reply(prompt: str, group_id: int | None = None, *, strong: b
             "retry_use_context": False,
         })
         retry_prompt = targeted_direct_retry_prompt(prompt, first.reason)
+        # The single repair gets its own primary/fallback pair, even if the
+        # first pass used both routes. At most four provider calls per reply.
+        _direct_provider_attempts_remaining.set(2)
         retry_raw = generate_direct_text_raw(
             retry_prompt,
             group_id,

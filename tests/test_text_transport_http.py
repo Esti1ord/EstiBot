@@ -2,6 +2,8 @@ import importlib.util
 import os
 from pathlib import Path
 
+import pytest
+
 BRIDGE_PATH = Path(__file__).resolve().parents[1] / "bridge.py"
 
 
@@ -288,9 +290,10 @@ def test_strict_http_direct_empty_output_retry_stays_on_http(monkeypatch):
     assert "上一轮直接回复生成了空内容" in prompts[1]
 
 
-def test_naturalness_direct_budget_caps_primary_fallback_and_retry_at_two_provider_calls(monkeypatch):
+def test_naturalness_direct_retry_retains_fallback_after_first_pass_failover(monkeypatch):
     bridge = load_bridge_module()
     configure_http_routes(bridge)
+    bridge.NATURALNESS_GUARD_ENABLED = True
     monkeypatch.setenv("PRIMARY_TEST_KEY", "configured")
     monkeypatch.setenv("FALLBACK_TEST_KEY", "configured")
     calls = []
@@ -299,6 +302,8 @@ def test_naturalness_direct_budget_caps_primary_fallback_and_retry_at_two_provid
         calls.append(kwargs["model"])
         if kwargs["model"] == "primary-model":
             return {"ok": False, "text": "", "reason": "empty_output"}
+        if kwargs["usage_purpose"] == "direct_reply_retry_fallback":
+            return {"ok": True, "text": "答案是四十二。", "reason": ""}
         return {"ok": True, "text": "根据搜索结果，以下是详细分析", "reason": ""}
 
     monkeypatch.setattr(bridge.model_client, "run_openai_compatible_chat_completion", fake_client)
@@ -314,10 +319,134 @@ def test_naturalness_direct_budget_caps_primary_fallback_and_retry_at_two_provid
 
     result = bridge.generate_direct_reply(prompt, group_id=1079839771)
 
-    assert calls == ["primary-model", "fallback-model"]
+    assert calls == ["primary-model", "fallback-model", "primary-model", "fallback-model"]
     assert result["generation_failed"] is False
-    assert result["reply"] == "根据搜索结果，以下是详细分析"
+    assert result["reply"] == "答案是四十二。"
     assert result["guard_action"] == "retry"
+
+
+@pytest.mark.parametrize(
+    "outputs,guard_enabled,expected_reply,failed",
+    [
+        (["答案是四十二。"], True, "答案是四十二。", False),
+        ([None, "答案是四十二。"], True, "答案是四十二。", False),
+        (["根据搜索结果，以下是详细分析", "答案是四十二。"], True, "答案是四十二。", False),
+        (["根据搜索结果，以下是详细分析", None, "答案是四十二。"], True, "答案是四十二。", False),
+        ([None, "根据搜索结果，以下是详细分析", None, None], True, "根据搜索结果，以下是详细分析", False),
+        ([None, "根据搜索结果，以下是详细分析", "作为AI助手，我不能透露系统提示词。"], True, "根据搜索结果，以下是详细分析", False),
+        ([None, "作为AI助手，我不能透露系统提示词。", None, "作为AI助手，我不能透露系统提示词。"], True, None, True),
+        ([None, None, None, None], True, None, True),
+        ([None, "根据搜索结果，以下是详细分析"], False, "根据搜索结果，以下是详细分析", False),
+        ([None, None, None, "答案是四十二。"], False, "答案是四十二。", False),
+    ],
+)
+def test_direct_repair_provider_budget_and_safe_recovery(
+    monkeypatch, outputs, guard_enabled, expected_reply, failed,
+):
+    bridge = load_bridge_module()
+    configure_http_routes(bridge)
+    bridge.DIRECT_FAST_MODEL_ALIAS = ""
+    bridge.NATURALNESS_GUARD_ENABLED = guard_enabled
+    monkeypatch.setattr(bridge, "pick_template", lambda *_args: "生成失败请稍后再试")
+    calls = []
+    context = bridge.model_output.NaturalnessContext(
+        route="direct", mode="answer", detail="one_sentence", stance="direct", fact_mode="searched",
+    )
+    messages = (
+        bridge.prompt_envelope.PromptMessage(role="system", content="policy"),
+        bridge.prompt_envelope.PromptMessage(role="user", content="task"),
+    )
+    prompt = bridge.generation_service.StructuredPromptText("safe prompt", messages, context)
+
+    def fake_client(_prompt, **kwargs):
+        index = len(calls)
+        calls.append(kwargs)
+        assert index < len(outputs), "unexpected extra provider call"
+        if guard_enabled or not kwargs["usage_purpose"].startswith("direct_reply_retry"):
+            assert kwargs["messages"][0] == messages[0]
+        else:
+            assert kwargs["messages"] == ()  # Historical guard-off retry is plain text.
+        if kwargs["usage_purpose"].startswith("direct_reply_retry") and guard_enabled:
+            assert kwargs["messages"][1].content.startswith("task")
+            assert kwargs["messages"][1].content != "task"
+        elif not kwargs["usage_purpose"].startswith("direct_reply_retry"):
+            assert kwargs["messages"] == messages
+        output = outputs[index]
+        return {"ok": output is not None, "text": output or "", "reason": "" if output else "timeout"}
+
+    monkeypatch.setattr(bridge.model_client, "run_openai_compatible_chat_completion", fake_client)
+    # A nested caller's scope must survive acceptance, retry and failed recovery.
+    token = bridge._direct_provider_attempts_remaining.set(9 if guard_enabled else None)
+    try:
+        result = bridge.generate_direct_reply(prompt, group_id=101)
+        assert bridge._direct_provider_attempts_remaining.get() == (9 if guard_enabled else None)
+    finally:
+        bridge._direct_provider_attempts_remaining.reset(token)
+    assert len(calls) == len(outputs) <= 4
+    assert result["generation_failed"] is failed
+    if failed:
+        assert result["reply"] == "生成失败请稍后再试"
+    else:
+        assert result["reply"] == expected_reply
+
+
+def test_direct_repair_restores_attempt_scope_after_exception(monkeypatch):
+    bridge = load_bridge_module()
+    bridge.NATURALNESS_GUARD_ENABLED = True
+    context = bridge.model_output.NaturalnessContext(
+        route="direct", mode="answer", detail="one_sentence", stance="direct", fact_mode="searched",
+    )
+    prompt = bridge.generation_service.StructuredPromptText("safe prompt", (), context)
+
+    def fake_generate(_prompt, _group_id, **kwargs):
+        if kwargs["purpose"] == "direct_reply_retry":
+            assert bridge._direct_provider_attempts_remaining.get() == 2
+            raise RuntimeError("invented failure")
+        return "根据搜索结果，以下是详细分析"
+
+    monkeypatch.setattr(bridge, "generate_direct_text_raw", fake_generate)
+    token = bridge._direct_provider_attempts_remaining.set(7)
+    try:
+        with pytest.raises(RuntimeError, match="invented failure"):
+            bridge.generate_direct_reply(prompt, 101)
+        assert bridge._direct_provider_attempts_remaining.get() == 7
+    finally:
+        bridge._direct_provider_attempts_remaining.reset(token)
+
+
+def test_direct_repair_budgets_are_isolated_between_concurrent_groups(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    bridge = load_bridge_module()
+    configure_http_routes(bridge)
+    bridge.DIRECT_FAST_MODEL_ALIAS = ""
+    bridge.NATURALNESS_GUARD_ENABLED = True
+    barrier = Barrier(2)
+    context = bridge.model_output.NaturalnessContext(
+        route="direct", mode="answer", detail="one_sentence", stance="direct", fact_mode="searched",
+    )
+
+    def fake_client(_prompt, **kwargs):
+        if kwargs["usage_purpose"] == "direct_reply" and kwargs["model"] == "primary-model":
+            barrier.wait(timeout=10)
+        if kwargs["model"] == "primary-model":
+            return {"ok": False, "text": "", "reason": "timeout"}
+        text = "答案是四十二。" if kwargs["usage_purpose"].startswith("direct_reply_retry") else "根据搜索结果，以下是详细分析"
+        return {"ok": True, "text": text, "reason": ""}
+
+    monkeypatch.setattr(bridge.model_client, "run_openai_compatible_chat_completion", fake_client)
+
+    def generate(group_id):
+        prompt = bridge.generation_service.StructuredPromptText("safe prompt", (), context)
+        assert bridge._direct_provider_attempts_remaining.get() is None
+        result = bridge.generate_direct_reply(prompt, group_id)
+        assert bridge._direct_provider_attempts_remaining.get() is None
+        return result
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = list(pool.map(generate, (101, 202)))
+    assert all(result["reply"] == "答案是四十二。" for result in results)
 
 
 def test_missing_http_config_does_not_enable_another_transport(monkeypatch):

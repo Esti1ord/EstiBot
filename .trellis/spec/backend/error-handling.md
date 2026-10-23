@@ -65,10 +65,12 @@ secret value is read only at call time. Canonical provider aliases are
   notice receives one retry with `use_context=False`; a second unusable output
   produces the configured visible failure notice.
 - With the naturalness guard enabled, direct generation reserves at most two
-  actual provider HTTP attempts across primary, fallback, empty retry, and
-  naturalness retry. Provider admission consumes the shared scoped budget before
-  dispatch; exhaustion returns a fixed failure and never silently adds another
-  fallback/retry. Guard disabled preserves the historical Phase-6 flow.
+  actual provider HTTP attempts for the first pass and two for its single
+  empty/naturalness repair (four total). Reset the scoped budget only once, at
+  the repair boundary, so first-pass failover cannot prevent repair failover.
+  Provider admission consumes the budget before dispatch; exhaustion returns a
+  fixed failure. Restore the caller's context on every exit. Guard disabled
+  preserves the historical Phase-6 flow.
 - After one naturalness retry, prefer a safe finalized retry candidate and then
   the safe first candidate before mapping an unresolved failure to the visible
   direct failure. Never recover known assistant-meta/silence-control output or
@@ -3185,7 +3187,7 @@ one-time wrapup slot, including at the last normal round. Reuse the repair flag,
 disable retrieval, retain existing evidence/addressees and respect model silence.
 Do not exceed `max_rounds + 1` or increase token/time/provider-attempt budgets.
 An empty wrapup fails explicitly rather than scheduling another repair. This
-does not change the two-real-provider-call contract for naturalness/fallback.
+does not allocate attempts to the separate direct naturalness/fallback flow.
 `test_answer_final_repair.py` covers recovery, exhaustion, silence and tool bounds.
 
 ## Admin-state responsiveness during deployment

@@ -567,13 +567,15 @@ persistence/static-import scans, and full suite.
   prompts/providers, legitimate refusal to reveal system secrets, ordinary
   “不需要回复” advice, requested lists, searched factual answers, URLs/code,
   single natural uncertainty, normal punctuation, and mild medium-risk disagreement.
-- Direct generation has one real provider-attempt budget of two across primary,
-  fallback, first pass, empty retry, and naturalness retry. A primary failure plus
-  fallback consumes the budget; a soft-bad primary success leaves at most one
-  targeted retry. Phase-6 guard-off behavior is unchanged.
+- Guarded direct generation has a real provider-attempt budget of two for the
+  first pass and a separate budget of two for its single empty/naturalness
+  repair, at most four total. Reset only at that one repair boundary, preserving
+  primary/fallback routing in both passes and restoring the caller's context on
+  every exit. Accepted first drafts never repair. Phase-6 guard-off behavior is
+  unchanged.
 - Retry instructions are fixed per reason and ask for sendable wording only; they
   expose no score, rule list, self-critique, prompt/output content, or internal
-  machinery. There is never a third provider request.
+  machinery. There is never a second repair or a fifth provider request.
 - A second failed output is deterministically hard-finalized and re-assessed. Send
   it only when cleanup resolves the violation; otherwise use the existing direct
   visible failure. Unsafe empty/meta/silence/control output is never returned.

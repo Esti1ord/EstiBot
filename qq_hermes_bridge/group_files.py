@@ -50,6 +50,8 @@ def persona_file_for_group(
     default_persona_file: Path,
     default_group_config_dir: Path,
 ) -> Path:
+    # This low-level lookup is group-first; persona_file_for_prompt applies
+    # explicit target-group persona overrides before calling this helper.
     candidate = group_config_dir / str(group_id) / "persona.md"
     if candidate.exists():
         return candidate

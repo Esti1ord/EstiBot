@@ -183,7 +183,10 @@ os.environ["CHAT_ARCHIVE_ENABLED"] = "false"
 - Runtime regression tests must preserve the first synthetic answer through
   generation, finalization and mocked send/history, without a style retry. They
   must also retain control/meta rejection, hard output caps, artifact cleanup,
-  the two-provider-attempt budget and proactive suppression.
+  the two-attempt first pass plus two-attempt single repair budget and proactive
+  suppression. Cover fallback repair, bounded exhaustion, safe first-candidate
+  recovery, visible unsafe/empty failure, scope restoration and concurrent-group
+  budget isolation at the real model-client seam.
 - The evaluator validates fixed expected action/reason and rejects schema/action/
   output mutations. Do not weight traffic to hide false positives or compute a
   strawman repair rate.
