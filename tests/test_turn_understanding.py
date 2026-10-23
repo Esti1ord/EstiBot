@@ -20,7 +20,7 @@ def entity(kind="unknown", ref="", label="未确定"):
 def proposal(selected=None, *, image=False):
     selected = selected or targets()
     bot = next(label for _, uid, _, label in selected.people if uid == selected.self_id)
-    return {"anchor": "current", "speech_act": "评价比较", "addressed_to": entity(),
+    return {"anchor": "current", "speech_act": "评价比较", "addressed_to": entity("person", bot, "本群机器人"),
             "propositions": [{"subject": entity("image_entity", "1", "截图中的外部助手") if image else entity(),
                               "relation": "能力不如", "object": entity("person", bot, "本群机器人"),
                               "polarity": "affirmed"}],
@@ -85,6 +85,28 @@ def test_understanding_precedes_body_and_does_not_choose_delivery():
     assert all(m["role"] != "system" or "截图中的外部助手" not in m["content"] for m in seen[1][0])
 
 
+def test_read_after_submission_refreshes_understanding_before_participation():
+    result, seen, executed, _, state = run([submit(),
+        turn(calls=[("open_images", {"images": [1], "question": "进一步核对"})]),
+        submit(proposal(image=True)), turn(calls=[("skip_reply", {})])])
+    assert result.delivery.action == "silence" and len(executed) == 1
+    assert "choose_delivery" not in names(seen[2])
+    assert state.proposal["propositions"][0]["subject"]["kind"] == "image_entity"
+
+
+@pytest.mark.parametrize("missing", ["image", "person"])
+def test_invalid_source_repair_explains_exact_contract(missing):
+    bad = proposal(image=missing == "image")
+    if missing == "image":
+        bad["evidence"] = [{"kind": "message", "ref": "current"}]
+    else:
+        bad["addressed_to"] = entity("person", "", "某个未确认账号的人")
+    result, seen, _, _, _ = run([submit(bad), submit(), turn(calls=[("skip_reply", {})])])
+    assert result.delivery.action == "silence"
+    feedback = seen[1][0][-1]["content"]
+    assert ("kind=image" if missing == "image" else "person.ref必须") in feedback
+
+
 @pytest.mark.parametrize("bad", [
     turn("未经理解的正文"),
     turn("不应发送", calls=[("choose_delivery", {"addressed_to_me": True})]),
@@ -102,9 +124,37 @@ def test_understanding_boundary_rejects_mixed_or_premature_actions(bad):
 
 
 def test_repeated_invalid_structure_fails_without_fabricated_subject():
-    result, seen, executed, _, state = run([submit({"anchor": "current"}), submit({"anchor": "current"})])
+    result, seen, executed, _, state = run([submit({"anchor": "current"})] * 3)
     assert result.reason == "understanding_invalid" and not result.text and result.delivery is None
-    assert state.proposal is None and len(seen) == 2 and not executed
+    assert state.proposal is None and len(seen) == 3 and not executed
+
+
+def test_two_schema_repairs_do_not_consume_participation_consistency_repair():
+    value = proposal()
+    value["addressed_to"] = entity()
+    result, _, _, _, _ = run([submit({"anchor": "current"}), submit({"anchor": "current"}),
+        submit(value), turn("不发送", calls=[("choose_delivery", {"addressed_to_me": True})]),
+        turn(calls=[("skip_reply", {})])])
+    assert result.delivery.action == "silence" and result.rounds == 5
+
+
+def test_read_commentary_is_discarded_without_consuming_a_schema_repair():
+    result, _, executed, _, _ = run([
+        turn("我先看一下这张图。", calls=[("open_images", {"images": [1], "question": "核对对象"})]),
+        submit(proposal(image=True)), turn(calls=[("skip_reply", {})])])
+    assert result.delivery.action == "silence" and not result.text and len(executed) == 1
+
+
+@pytest.mark.parametrize("alias_kind", ["handle", "digest"])
+def test_person_aliases_normalize_without_resolving_display_names(alias_kind):
+    state = tu.Understanding(targets())
+    handle, _, name, label = state.targets.people[0]
+    value = proposal()
+    value["addressed_to"] = entity("person", handle if alias_kind == "handle" else label.removeprefix("账号:"), "任意显示名")
+    assert state.submit(value) and state.proposal["addressed_to"]["ref"] == label
+    value["addressed_to"]["ref"] = name
+    if name != label and name != handle:
+        assert not state.submit(value)
 
 
 @pytest.mark.parametrize("mutation", [
@@ -165,6 +215,34 @@ def test_real_at_cannot_silence_after_understanding():
 def test_missing_participation_after_submission_cannot_send_body():
     result, _, executed, _, _ = run([submit(), turn("仍未决定是否受邀"), turn(calls=[("skip_reply", {})])])
     assert result.delivery.action == "silence" and not result.text and not executed
+
+
+@pytest.mark.parametrize("kind", ["unknown", "group"])
+def test_optional_speech_must_agree_with_model_understood_addressee(kind):
+    value = proposal()
+    value["addressed_to"] = entity(kind)
+    result, seen, executed, _, _ = run([submit(value),
+        turn("矛盾的插话", calls=[("choose_delivery", {"addressed_to_me": True})]),
+        turn(calls=[("skip_reply", {})])])
+    assert result.delivery.action == "silence" and not result.text and not executed
+    assert "不一致" in seen[-1][0][-1]["content"]
+
+
+def test_model_can_revise_original_addressee_then_choose_speech():
+    value = proposal()
+    value["addressed_to"] = entity()
+    result, _, _, _, state = run([submit(value),
+        turn("暂不接受", calls=[("choose_delivery", {"addressed_to_me": True})]),
+        submit(), turn("确认是在问我。", calls=[("choose_delivery", {"addressed_to_me": True})])])
+    assert result.text == "确认是在问我。" and state.addressed_to_bot()
+
+
+def test_real_at_does_not_depend_on_model_inferred_addressee():
+    selected = targets(make_at_event(message_id=51))
+    value = proposal(selected)
+    value["addressed_to"] = entity()
+    result, _, _, _, _ = run([submit(value), turn("我在。")], selected=selected)
+    assert result.text == "我在。" and result.delivery.action == "speak"
 
 
 def test_read_failure_can_submit_unknown_without_claiming_an_observation():
@@ -338,8 +416,7 @@ def test_runtime_recall_during_model_request_stops_before_sending(monkeypatch, a
 
 
 def test_truncated_submission_cannot_establish_understanding():
-    result, _, _, _, state = run([turn(calls=[(tu.NAME, proposal())], truncated=True),
-        turn(calls=[(tu.NAME, proposal())], truncated=True)])
+    result, _, _, _, state = run([turn(calls=[(tu.NAME, proposal())], truncated=True)] * 3)
     assert result.reason == "understanding_invalid" and state.proposal is None and not result.text
 
 

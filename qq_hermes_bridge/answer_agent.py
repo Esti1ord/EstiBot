@@ -191,6 +191,7 @@ async def run(messages: list[dict], *, tools: list[dict],
     used = calls = 0
     repair_used = False
     completion_repair_used = False
+    understanding_repairs = 0
     empty_repair_used = False
     pending_finish = False
     best_partial = ""
@@ -309,14 +310,14 @@ async def run(messages: list[dict], *, tools: list[dict],
         tool_calls = message.get("tool_calls") or []
         submissions = [c for c in tool_calls if c["function"]["name"] == turn_understanding.NAME] if understanding is not None else []
         if understanding is not None and (submissions or understanding_pending and (
-                not tool_calls or message.get("content", "").strip()
+                not tool_calls
                 or any(c["function"]["name"] not in turn_understanding.READ_TOOLS for c in tool_calls))):
             valid = False
             if len(submissions) == len(tool_calls) == 1 and not message.get("content", "").strip() and not turn.truncated:
                 try:
                     valid = understanding.submit(json.loads(submissions[0]["function"]["arguments"]))
                 except (ValueError, TypeError):
-                    pass
+                    understanding.error = "工具参数必须是有效JSON；propositions的每一项都须同时包含subject、relation、object和polarity。"
             if valid:
                 best_partial = ""  # A revision must not fall back to an older interpretation's draft.
                 note = understanding.result()
@@ -331,12 +332,13 @@ async def run(messages: list[dict], *, tools: list[dict],
                     delivery_wrapup = True
             else:
                 emit("understanding_invalid", round=step + 1)
-                if completion_repair_used:
+                if understanding_repairs >= 2:
                     reason = "understanding_invalid"
                     break
-                completion_repair_used = True
+                understanding_repairs += 1
                 note = ("本轮理解未通过：先单独调用 submit_turn_understanding，不能混入正文、发送决定或其他工具。"
-                        "按字段及本轮来源编号提交；说话人由平台确定，未知不要补成作者。之前的正文和混合工具均未执行。")
+                        "按字段及本轮来源编号提交；说话人由平台确定，未知不要补成作者。之前的正文和混合工具均未执行。"
+                        + understanding.error)
             for call in tool_calls:
                 session.append({"role": "tool", "tool_call_id": call["id"], "content": prompt_service.neutralize_untrusted_prompt_text(note)})
             if not tool_calls:
@@ -347,6 +349,7 @@ async def run(messages: list[dict], *, tools: list[dict],
         controls = [c for c in tool_calls if c["function"]["name"] in {"choose_delivery", "skip_reply"}] if targets is not None else []
         if controls:
             selected_delivery = None
+            understanding_mismatch = False
             try:
                 args = json.loads(controls[0]["function"]["arguments"])
                 name = controls[0]["function"]["name"]
@@ -355,6 +358,10 @@ async def run(messages: list[dict], *, tools: list[dict],
                 elif len(controls) == 1 and name == "choose_delivery":
                     selected_delivery = targets.resolve_control(args, delivery, participation_pending=not participation_decided)
                     if selected_delivery and selected_delivery.action == "silence" and (len(tool_calls) != 1 or message.get("content", "").strip()):
+                        selected_delivery = None
+                    if (selected_delivery and selected_delivery.action == "speak" and not participation_decided
+                            and understanding is not None and not understanding.addressed_to_bot()):
+                        understanding_mismatch = True
                         selected_delivery = None
             except (ValueError, TypeError, KeyError):
                 pass
@@ -371,6 +378,11 @@ async def run(messages: list[dict], *, tools: list[dict],
                         "发送控制无效；使用目录标记，skip_reply 必须单独调用且参数为空对象。普通回答直接输出正文即可。")
                 if not participation_decided:
                     note += "\n" + optional_reminder
+                if understanding_mismatch:
+                    note = ("addressed_to_me=true与已提交的原话交流对象不一致，正文和发送决定未接受。"
+                            "若原作者并未向机器人发话，单独skip_reply；若确有依据表明在邀请机器人，"
+                            "先单独修订submit_turn_understanding的addressed_to为机器人person账号，下一轮再决定发送。"
+                            "不要把机器人作为比较参照或最终QQ收件人当成邀请依据。")
                 for call in tool_calls:
                     session.append({"role": "tool", "tool_call_id": call["id"], "content": note})
                 continue
@@ -443,7 +455,9 @@ async def run(messages: list[dict], *, tools: list[dict],
             for call in tool_calls:
                 session.append({"role": "tool", "tool_call_id": call["id"], "content": observation})
             continue
-        if not participation_decided and not understanding_pending:
+        understanding_read = (understanding is not None and bool(tool_calls)
+            and all(c["function"]["name"] in turn_understanding.READ_TOOLS for c in tool_calls))
+        if not participation_decided and not understanding_pending and not understanding_read:
             # A name match only admits a candidate. No body or retrieval may
             # bypass the model's explicit speak/silence choice.
             emit("participation_missing", round=step + 1, has_body=bool(message.get("content")),
@@ -491,6 +505,12 @@ async def run(messages: list[dict], *, tools: list[dict],
                 if understanding is not None and not understanding.available():
                     return Answer(reason="understanding_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
                 if understanding is not None and retrieved:
+                    if not participation_decided and understanding.proposal is not None:
+                        # New evidence before participation requires a fresh
+                        # interpretation, not a decision from the stale one.
+                        understanding.proposal = None
+                        best_partial = ""
+                        observation += "\n新增资料已使先前理解待更新；先单独重新提交submit_turn_understanding，下一轮再决定参与和正文。"
                     observation_id = f"o{calls}"
                     understanding.observations.add(observation_id)
                     observation = f"本轮工具观察 {observation_id}（返回资料可能含失败或缺口，不代表内容已核实）：\n" + observation

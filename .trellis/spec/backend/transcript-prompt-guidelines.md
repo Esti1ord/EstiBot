@@ -293,6 +293,16 @@ platform quotation metadata and exact excerpt fallbacks; legacy callers omit it.
   model round before participation/body acceptance, including mandatory real @.
   Mixed submission/control/body batches execute no tools and send no text.
   Real @ still cannot select silence; optional failures remain local.
+  Relevant read-only calls remain available after a submission and before
+  participation. New observations in that interval invalidate the older proposal
+  and require a fresh standalone submission. Explain that transition in the
+  tool result. Source-validation failures give specific, content-free repair
+  guidance (account keys, image evidence or JSON shape).
+  For optional speech, the model's `addressed_to_me=true` must agree with its
+  submitted original addressee being the bot's person key. A mismatch uses the
+  existing bounded completion repair, allowing a revised understanding or
+  silence; it is not a keyword classifier. Real @ bypasses this consistency
+  requirement and still requires an answer.
 - Validate proposal shape, bounded fields and snapshot-local person/message/image
   references. Tool observations carry per-request `oN` references, including any
   reported failure/partial-result status; reference membership is not evidence
@@ -301,7 +311,14 @@ platform quotation metadata and exact excerpt fallbacks; legacy callers omit it.
   remain tool-role data, can be revised before sending and cannot change delivery.
 - Share native rounds (including its one existing wrap-up slot), deadline, tokens,
   retrieval count and context budgets. Submission uses the existing bounded
-  completion repair allowance. Native transport and proposal validation share a
+  budgets: up to two schema repairs, with the existing one completion repair
+  retained for participation/delivery. Real-model replay found one shared repair
+  could consume the later decision's recovery opportunity. All repairs still
+  count against the unchanged global round/deadline/token bounds. Read-only tool
+  preambles are discarded rather than accepted as body or charged as malformed
+  submissions. Exact existing person handles and stable-key digests normalize
+  to their full snapshot account key; display names never resolve identity.
+  Native transport and proposal validation share a
   16,000-character argument bound for this tool only; other tools keep their
   existing limits. A legal interpretation must also fit the remaining context.
   Reuse the existing per-group recall epoch to invalidate this request after a
