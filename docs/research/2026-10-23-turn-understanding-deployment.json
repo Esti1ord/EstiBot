@@ -1,0 +1,72 @@
+{
+  "recorded_at_utc": "2026-10-23T09:37:18.385256+00:00",
+  "deployed_code_commit": "c8f79d3ac5d73022c4f794b4ae7ae8c63d47f565",
+  "implementation_commits": [
+    "fbb49ed",
+    "7d01cc2"
+  ],
+  "service": {
+    "NRestarts": "0",
+    "ActiveState": "active",
+    "SubState": "running"
+  },
+  "health_ok": true,
+  "direct_turn_understanding": {
+    "enabled": true,
+    "active": true,
+    "request_local": true,
+    "shared_budget": true
+  },
+  "direct_answer_agent_enabled": true,
+  "direct_reply_actions_active": true,
+  "connection": {
+    "connected": true,
+    "online": true
+  },
+  "runtime": {
+    "private_messages_enabled": false,
+    "proactive_enabled": false,
+    "uptime_seconds": 139
+  },
+  "model_route_changed": false,
+  "private_or_proactive_enabled": false,
+  "qq_test_message_sent": false,
+  "runtime_memory_migration": false,
+  "rollback": "Set DIRECT_TURN_UNDERSTANDING_ENABLED=false in deployment environment and restart the existing service.",
+  "known_workspace_changes": "Existing unrelated worktree changes, including the tested watchdog, are preserved and excluded from this feature commit.",
+  "evaluation": {
+    "type": "invented paired developer-set confirmation; AI review, no human blind scoring",
+    "model": "deepseek-flash (existing official fallback)",
+    "fixture_sha256": "8ca751d621edf5c59152410d05944e6a01162b7893a5a9dcb04b99c40cf60be8",
+    "cases_per_arm": 32,
+    "control_action_matches": 29,
+    "understanding_action_matches": 32,
+    "understanding_protocol_failures": 0,
+    "required_or_explicit_invitation_answered": 15,
+    "required_or_explicit_invitation_total": 15,
+    "control_median_ms": 2078.5,
+    "understanding_median_ms": 4498,
+    "control_p95_ms": 2857,
+    "understanding_p95_ms": 9222,
+    "primary_semantic_results_available": false,
+    "human_semantic_acceptance_completed": false,
+    "production_attribution_improvement_proven": false
+  },
+  "focused_tests": {
+    "passed": 223,
+    "seconds": 12.94
+  },
+  "full_suite_previous": {
+    "passed": 5209,
+    "known_research_failures": 18,
+    "unexpected_failures": 0,
+    "skipped": 1,
+    "rerun_this_phase": false
+  },
+  "startup_log_check": {
+    "scope": "current service invocation",
+    "priority_error_count": 0,
+    "traceback_count": 0,
+    "startup_completed": true
+  }
+}

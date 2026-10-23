@@ -88,3 +88,16 @@ tests/test_functional_review_context_lifecycle.py tests/test_loop_watchdog.py`�
 可用性的直接模型证据仅来自既有官方备用接口。
 
 实际提交和重启后状态另附于本阶段部署记录，不保存群号、聊天、prompt 或凭据。
+
+## 已部署检查点
+
+功能修复提交：`c8f79d3`。只在既有部署 `.env` 启用理解开关后重启原服务，
+未改模型路由。重启前队列、worker、direct/proactive inflight 均为零。
+重启后第 33 秒及第 139 秒复核健康，理解 enabled/active、QQ connected/online
+均为 true；服务 active/running、自动重启次数为零，私聊/主动仍为 false。
+本次启动日志聚合检查无 error priority 或 traceback，启动完成。
+未向 QQ 发送测试消息，尚无真实群行为改善结论。
+
+安全状态与准确代码版本见
+[部署记录](2026-10-23-turn-understanding-deployment.json)。停在此可回滚上线检查点，
+不追加新的理解变量或扩大参与范围。
