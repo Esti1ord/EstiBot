@@ -43,4 +43,12 @@ tests/test_turn_understanding.py`：**201 passed，8.70 秒**。
 或冻结失败夹具。Python 模块编译及 `git diff --check` 通过。
 
 重启前确认 QQ 已连接在线，队列、worker 和 direct/proactive inflight 均为零；
-私聊与主动发言关闭。服务重启后状态另行补录。
+私聊与主动发言关闭。
+
+## 已部署检查点
+
+实现提交：`4e311e7`。已重启现有服务，重启后第 25 秒确认健康检查成功，
+QQ connected/online 均为 true；服务 active/running，自动重启次数为零。
+结构化理解仍处于 active，私聊与主动发言仍关闭。本次启动已完成，日志聚合
+没有 error priority 或 traceback。没有 QQ 测试发送或模型质量试验；本记录
+证明更新已加载及服务可用，实际反问/追问频率仍需使用反馈确认。
