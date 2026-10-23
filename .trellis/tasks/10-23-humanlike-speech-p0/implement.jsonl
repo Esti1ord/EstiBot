@@ -1,0 +1,3 @@
+{"file": "docs/research/2026-10-23-humanlike-speech-implementation-plan.md", "reason": "User-selected phased requirements; P0 only until human review"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Synthetic isolation and exact same-run verification reporting"}
+{"file": ".trellis/tasks/10-23-humanlike-speech-p0/research/p0-fixture-human-review.md", "reason": "P0 scope, provenance, verification and human gate"}
