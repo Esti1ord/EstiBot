@@ -7,7 +7,7 @@ import json
 import time
 from typing import Awaitable, Callable
 
-from . import conversation_voice, native_chat, prompt_service, reply_actions
+from . import conversation_voice, native_chat, prompt_service, reply_actions, turn_understanding
 from .prompt_envelope import MAX_PROMPT_MESSAGES
 
 from .answer_policy import COMMON_POLICY
@@ -133,10 +133,13 @@ async def run(messages: list[dict], *, tools: list[dict],
               visible_history: tuple[tuple[str, int], ...] = (),
               reply_required: bool = False,
               participation_required: bool = False,
+              understanding: turn_understanding.Understanding | None = None,
               custom_role: bool = False,
               arrivals: Callable[[int], str] | None = None,
               observe: Callable[[str, dict], None] | None = None) -> Answer:
     """Cost/time fuses never judge evidence quality or override a model topic."""
+    if understanding is not None and (targets is None or understanding.targets != targets):
+        return Answer(reason="understanding_source_mismatch")
     session = [dict(m) for m in messages]
     # The compiler owns shared speech rules. Standalone/legacy calls add only
     # the missing blocks, so native tools do not repeat the transcript policy.
@@ -164,10 +167,13 @@ async def run(messages: list[dict], *, tools: list[dict],
             "数组列名见 format；self 是你，current_author 是当前作者。"
             "unshown 仅提供未完整显示消息的预览，truncated 时可用 query_history 查 lookup_message_id；其余消息为近期原话。\n"
             + targets.control_catalog(visible_history)})
+    if understanding is not None:
+        session[0]["content"] += "\n\n" + turn_understanding.POLICY
     participation_required = bool(participation_required and targets is not None and not reply_required)
     # Per-turn participation belongs after the stable prefix, once, beside the
     # current message. Generic platform policy remains in the system block.
-    reminder = reply_actions.REQUIRED_REPLY if reply_required else reply_actions.OPTIONAL_REPLY if participation_required else ""
+    optional_reminder = turn_understanding.OPTIONAL_REPLY if understanding is not None else reply_actions.OPTIONAL_REPLY
+    reminder = reply_actions.REQUIRED_REPLY if reply_required else optional_reminder if participation_required else ""
     if reminder:
         if session[-1].get("role") == "user":
             if reminder not in str(session[-1].get("content") or ""):
@@ -202,6 +208,9 @@ async def run(messages: list[dict], *, tools: list[dict],
         if step == round_limit and not delivery_wrapup:
             break
         remaining = deadline - time.monotonic()
+        understanding_pending = understanding is not None and understanding.proposal is None
+        if understanding is not None and not understanding.available():
+            return Answer(reason="understanding_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
         tokens_left = token_budget - used
         if remaining <= .05 or tokens_left < 64:
             reason = "timeout" if remaining <= .05 else "token_budget"
@@ -230,25 +239,32 @@ async def run(messages: list[dict], *, tools: list[dict],
         # Completion is not retrieval: it must remain available on the final,
         # repaired and low-budget requests, without another model round.
         request_tools = tools if targets is None else ([*(tools if allow_tools else []), *targets.control_schemas(participation_pending=not participation_decided)])
+        if understanding is not None:
+            if understanding_pending:
+                request_tools = [s for s in tools if s["function"]["name"] in turn_understanding.READ_TOOLS] if allow_tools else []
+            request_tools = [*request_tools, turn_understanding.schema()]
         if reply_required:
             request_tools = [s for s in request_tools if s["function"]["name"] != "skip_reply"]
         if not allow_tools and not finish_instruction_added:
             finish_position = len(session) - 1 if pending_finish and session and session[-1].get("role") == "user" else len(session)
             session.insert(finish_position, {"role": "user", "content":
+                ("本轮资料读取已经结束。先单独提交 submit_turn_understanding，保留未知，不输出正文。" if understanding_pending else
                 "本轮资料读取已经结束，不再调用资料工具。现在回应最初的当前消息，直接输出正文；"
                 "已取得的资料仍然有效，能确认的部分直接说明，不能确认的部分保留不确定或澄清，不猜结论。"
                 "不用因资料不完整而报系统错误，也不要继续尝试被关闭的查询。已有发送方式保持不变。"
-                + ("\n" + reply_actions.OPTIONAL_REPLY if not participation_decided else "")})
+                + ("\n" + optional_reminder if not participation_decided else ""))})
             finish_instruction_added = True
         if step == round_limit:
             # Retain disabled schemas only when tool_choice=none is needed to
             # end a provider's stale retrieval calls. Otherwise no tools at all.
             request_tools = targets.control_schemas() if force_plain_finish and targets else []
+            if understanding is not None and not understanding_pending and not participation_decided:
+                request_tools = targets.control_schemas(participation_pending=True)
         tool_choice_allowed = (allow_tools if targets is None else bool(request_tools)) and not force_plain_finish
         emit("model_round_start", round=step + 1, messages=session, tools=request_tools,
              retrieval_allowed=allow_tools, tool_calls_allowed=tool_choice_allowed, tokens_left=tokens_left,
              reply_required=reply_required, participation_required=participation_required,
-             participation_decided=participation_decided)
+             participation_decided=participation_decided, understanding_pending=understanding_pending)
         call_start = time.monotonic()
         rounds = step + 1
         try:
@@ -258,13 +274,16 @@ async def run(messages: list[dict], *, tools: list[dict],
         emit("model_round_result", round=step + 1, ok=turn.ok, reason=turn.reason,
              duration_ms=int((time.monotonic() - call_start) * 1000), output_tokens=turn.output_tokens,
              truncated=turn.truncated, diagnostics=turn.diagnostics, message=turn.message)
+        if understanding is not None and not understanding.available():
+            used += turn.output_tokens or (max(512, len(json.dumps(turn.message, ensure_ascii=False))) if turn.message else 0)
+            return Answer(reason="understanding_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
         if not turn.ok:
             if turn.output_tokens or turn.message:
                 used += turn.output_tokens or max(512, len(json.dumps(turn.message, ensure_ascii=False)))
             if turn.reason in {"empty_answer", "invalid_response", "invalid_tool_calls"} and not empty_repair_used and step < round_limit:
                 empty_repair_used = True
                 pending_finish = True
-                force_plain_finish = targets is None or reply_required or delivery is not None
+                force_plain_finish = not understanding_pending and (targets is None or reply_required or delivery is not None)
                 # Reuse the single existing wrap-up slot; never extend the
                 # shared round/token/deadline or transport attempt budgets.
                 if step == round_limit - 1:
@@ -274,6 +293,8 @@ async def run(messages: list[dict], *, tools: list[dict],
                                   "是否发言仍由语境决定；如果本轮不应发言，单独调用 skip_reply，不用空白表示沉默。") +
                                "已经设置的交流对象、引用和@保持不变。不要输出隐藏推理。"
                                if targets is not None else "上次没有返回正文。请依据当前问题及已经取得的资料写出可用回答，不输出空白。")
+                if understanding_pending:
+                    instruction = "上次返回无效。先单独提交 submit_turn_understanding，按已有原话和资料理解，无法确定则保留未知，不输出正文。"
                 session.append({"role": "user", "content": instruction})
                 emit("empty_output_repair", round=step + 1, reason=turn.reason)
                 continue
@@ -282,8 +303,47 @@ async def run(messages: list[dict], *, tools: list[dict],
         message = turn.message
         # Missing usage still spends a conservative request estimate.
         used += turn.output_tokens or max(512, len(json.dumps(message, ensure_ascii=False)))
+        if understanding is not None and not understanding.available():
+            return Answer(reason="understanding_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
         session.append(message)
         tool_calls = message.get("tool_calls") or []
+        submissions = [c for c in tool_calls if c["function"]["name"] == turn_understanding.NAME] if understanding is not None else []
+        if understanding is not None and (submissions or understanding_pending and (
+                not tool_calls or message.get("content", "").strip()
+                or any(c["function"]["name"] not in turn_understanding.READ_TOOLS for c in tool_calls))):
+            valid = False
+            if len(submissions) == len(tool_calls) == 1 and not message.get("content", "").strip() and not turn.truncated:
+                try:
+                    valid = understanding.submit(json.loads(submissions[0]["function"]["arguments"]))
+                except (ValueError, TypeError):
+                    pass
+            if valid:
+                best_partial = ""  # A revision must not fall back to an older interpretation's draft.
+                note = understanding.result()
+                result_message = {"role": "tool", "tool_call_id": submissions[0]["id"],
+                                  "content": prompt_service.neutralize_untrusted_prompt_text(note)}
+                if sum(len(json.dumps(m, ensure_ascii=False)) for m in [*session, result_message]) > context_budget:
+                    reason = "understanding_context_budget"
+                    break
+                emit("turn_understanding", round=step + 1, proposal=understanding.proposal)
+                if step == round_limit - 1:
+                    # Reuse the same single wrap-up slot as delivery selection.
+                    delivery_wrapup = True
+            else:
+                emit("understanding_invalid", round=step + 1)
+                if completion_repair_used:
+                    reason = "understanding_invalid"
+                    break
+                completion_repair_used = True
+                note = ("本轮理解未通过：先单独调用 submit_turn_understanding，不能混入正文、发送决定或其他工具。"
+                        "按字段及本轮来源编号提交；说话人由平台确定，未知不要补成作者。之前的正文和混合工具均未执行。")
+            for call in tool_calls:
+                session.append({"role": "tool", "tool_call_id": call["id"], "content": prompt_service.neutralize_untrusted_prompt_text(note)})
+            if not tool_calls:
+                session.append({"role": "user", "content": note})
+            # A submission is a semantic/data boundary: participation and the
+            # body always belong to a subsequent native model request.
+            continue
         controls = [c for c in tool_calls if c["function"]["name"] in {"choose_delivery", "skip_reply"}] if targets is not None else []
         if controls:
             selected_delivery = None
@@ -310,7 +370,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                         "交流对象、引用和@已确定，只修正文，保留原发送方式。" if changed else
                         "发送控制无效；使用目录标记，skip_reply 必须单独调用且参数为空对象。普通回答直接输出正文即可。")
                 if not participation_decided:
-                    note += "\n" + reply_actions.OPTIONAL_REPLY
+                    note += "\n" + optional_reminder
                 for call in tool_calls:
                     session.append({"role": "tool", "tool_call_id": call["id"], "content": note})
                 continue
@@ -354,7 +414,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                 observation = (reply_actions.REQUIRED_REPLY + "直接输出正文，调整发送方式可用 choose_delivery。" if reply_required else
                                "旧完成格式无效。普通回答直接输出正文，沉默单独调用 skip_reply；调整发送方式使用 choose_delivery 和目录标记。")
                 if not participation_decided:
-                    observation += "\n" + reply_actions.OPTIONAL_REPLY
+                    observation += "\n" + optional_reminder
             elif delivery is not None and selected[0] != delivery:
                 emit("completion_invalid", round=step + 1, reason="target_changed", message=message)
                 if completion_repair_used:
@@ -383,7 +443,7 @@ async def run(messages: list[dict], *, tools: list[dict],
             for call in tool_calls:
                 session.append({"role": "tool", "tool_call_id": call["id"], "content": observation})
             continue
-        if not participation_decided:
+        if not participation_decided and not understanding_pending:
             # A name match only admits a candidate. No body or retrieval may
             # bypass the model's explicit speak/silence choice.
             emit("participation_missing", round=step + 1, has_body=bool(message.get("content")),
@@ -392,7 +452,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                 reason = "participation_decision_missing"
                 break
             participation_repair_used = True
-            note = "本轮尚未选择是否参与，刚才的正文不会发送，资料工具也尚未执行。\n" + reply_actions.OPTIONAL_REPLY
+            note = "本轮尚未选择是否参与，刚才的正文不会发送，资料工具也尚未执行。\n" + optional_reminder
             for call in tool_calls:
                 session.append({"role": "tool", "tool_call_id": call["id"], "content": note})
             if not tool_calls:
@@ -428,6 +488,12 @@ async def run(messages: list[dict], *, tools: list[dict],
                 if type(observation) is not str:
                     retrieved = False
                     observation = "工具返回格式无效。"
+                if understanding is not None and not understanding.available():
+                    return Answer(reason="understanding_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
+                if understanding is not None and retrieved:
+                    observation_id = f"o{calls}"
+                    understanding.observations.add(observation_id)
+                    observation = f"本轮工具观察 {observation_id}（返回资料可能含失败或缺口，不代表内容已核实）：\n" + observation
                 clean = prompt_service.neutralize_untrusted_prompt_text(observation)
                 # Keep a small part of the existing input budget for control
                 # observations and the final-answer reminder, not more evidence.
@@ -441,7 +507,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                     clean = clean[:max(0, limit - len(note))] + note
                     if remaining_context < 14000:
                         pending_finish = True
-                        force_plain_finish = targets is None or reply_required or delivery is not None
+                        force_plain_finish = not understanding_pending and (targets is None or reply_required or delivery is not None)
                 session.append({"role": "tool", "tool_call_id": call["id"], "content": clean})
                 emit("tool_result", round=step + 1, tool=name, observation=clean,
                      duration_ms=int((time.monotonic() - tool_start) * 1000), error_type=tool_error)
@@ -449,7 +515,7 @@ async def run(messages: list[dict], *, tools: list[dict],
             if not allow_tools:
                 # An obsolete retrieval call must not spin until round_budget.
                 # Preserve optional silence unless speech is already required.
-                force_plain_finish = targets is None or reply_required or delivery is not None
+                force_plain_finish = not understanding_pending and (targets is None or reply_required or delivery is not None)
                 if step == round_limit - 1:
                     delivery_wrapup = True
             continue
@@ -477,6 +543,8 @@ async def run(messages: list[dict], *, tools: list[dict],
     if best_partial:
         return Answer(best_partial + "\n（本次回答达到输出上限，末尾内容未完整生成）", reason,
                       rounds, calls, used, True, delivery=delivery)
-    if not participation_decided and reason in {"round_budget", "completion_format", "completion_target_changed"}:
+    if understanding is not None and understanding.proposal is None and reason == "round_budget":
+        reason = "understanding_missing"
+    elif not participation_decided and reason in {"round_budget", "completion_format", "completion_target_changed"}:
         reason = "participation_decision_missing"
     return Answer(reason=reason, rounds=rounds, tool_calls=calls, output_tokens=used, delivery=delivery)

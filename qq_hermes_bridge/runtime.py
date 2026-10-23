@@ -31,6 +31,7 @@ from zoneinfo import ZoneInfo
 
 from qq_hermes_bridge import episodic_recall, history_query, memory_tools, history_recovery
 from qq_hermes_bridge import answer_agent, answer_tools, chat_arrivals, native_chat, reply_compression, reply_actions, reply_trace, reply_images
+from qq_hermes_bridge import turn_understanding
 from qq_hermes_bridge.reply_output import plain_text_reply
 
 import httpx
@@ -192,6 +193,7 @@ DIRECT_MAX_OUTPUT_TOKENS = MODEL_ROUTING_CONFIG.direct_max_output_tokens
 DIRECT_REASONING_EFFORT = MODEL_ROUTING_CONFIG.direct_reasoning_effort
 DIRECT_ANSWER_AGENT_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_ANSWER_AGENT_ENABLED", "false"))
 DIRECT_REPLY_ACTIONS_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_REPLY_ACTIONS_ENABLED", "false"))
+DIRECT_TURN_UNDERSTANDING_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_TURN_UNDERSTANDING_ENABLED", "false"))
 DIRECT_AGENT_TIMEOUT_SECONDS = max(30, min(240, int(os.getenv("DIRECT_AGENT_TIMEOUT_SECONDS", "150"))))
 DIRECT_AGENT_MAX_ROUNDS = max(2, min(12, int(os.getenv("DIRECT_AGENT_MAX_ROUNDS", "8"))))
 DIRECT_REPLY_COMPRESSION_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_REPLY_COMPRESSION_ENABLED", "false"))
@@ -9672,6 +9674,7 @@ def _failed_direct_generation(group_id: int | None, reason: str) -> dict[str, An
     known = {"direct_model_empty", "direct_naturalness_failed", "empty_answer", "timeout",
              "http_status", "transport_error", "http_config_missing", "invalid_response",
              "invalid_tool_calls", "completion_format", "completion_target_changed",
+             "understanding_invalid", "understanding_missing", "understanding_context_budget", "understanding_source_mismatch",
              "round_budget", "token_budget", "output_guard", "direct_delivery_missing", "direct_target_changed", "direct_context_changed"}
     fixed_reason = reason if reason in known else "direct_generation_failed"
     reply = pick_template("model_error", str(group_id or ""))
@@ -10542,6 +10545,7 @@ async def generate_direct_agent_reply(
     shared_image_keys: set[tuple] = set()
     shared_accounts = account_roster_for_event(event)
     initial_snapshot = queued_intent.get("_reply_context_snapshot")
+    understanding_epoch = _reply_trace_epochs.get(group_id, 0)
     arrival_records = list(initial_snapshot.messages) if type(initial_snapshot) is reply_actions.ContextSnapshot else list(recent_messages_for_group(group_id))
     arrival_reader = chat_arrivals.Reader(group_id, shared_accounts, arrival_records, reply_actions.message_id(event))
     targets = None
@@ -10838,6 +10842,9 @@ async def generate_direct_agent_reply(
         visible_history=getattr(prompt, "visible_history", ()),
         reply_required=is_at_me(event),
         participation_required=targets is not None,
+        understanding=turn_understanding.Understanding(targets, image_count=lambda: len(refs),
+            available=lambda: _reply_trace_epochs.get(group_id, 0) == understanding_epoch)
+            if DIRECT_TURN_UNDERSTANDING_ENABLED and targets is not None else None,
         custom_role=custom_role,
         arrivals=lambda limit: arrival_reader.collect(list(recent_messages_for_group(group_id)), limit),
         observe=lambda stage, data: trace_reply_event(event, stage, **data))
@@ -10847,7 +10854,7 @@ async def generate_direct_agent_reply(
          "rounds": result.rounds, "tool_calls": result.tool_calls, "output_tokens": result.output_tokens,
          "truncated": result.truncated})
     search_result = research.outcome()
-    if (result.reason == "participation_decision_missing"
+    if (result.reason in {"participation_decision_missing", "understanding_source_changed"}
             or (targets is not None and not targets.reply_required and result.delivery is None and not result.text)):
         return {"ok": False, "generation_failed": True, "reply": "", "action": "undecided",
                 "reason": result.reason}, search_result
@@ -13024,6 +13031,9 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         "direct_answer_agent": {"enabled": DIRECT_ANSWER_AGENT_ENABLED, "max_rounds": DIRECT_AGENT_MAX_ROUNDS,
                                 "timeout_seconds": DIRECT_AGENT_TIMEOUT_SECONDS, "max_output_chars": direct_max_output_chars(),
                                 "max_output_tokens": DIRECT_MAX_OUTPUT_TOKENS, "reasoning_effort": DIRECT_REASONING_EFFORT},
+        "direct_turn_understanding": {"enabled": DIRECT_TURN_UNDERSTANDING_ENABLED,
+                                       "active": bool(DIRECT_TURN_UNDERSTANDING_ENABLED and DIRECT_REPLY_ACTIONS_ENABLED and DIRECT_ANSWER_AGENT_ENABLED),
+                                       "request_local": True, "shared_budget": True},
         "direct_reply_actions": {"enabled": DIRECT_REPLY_ACTIONS_ENABLED,
                                   "active": bool(DIRECT_REPLY_ACTIONS_ENABLED and DIRECT_ANSWER_AGENT_ENABLED),
                                   "states": ["speak", "silence"], "model_selects_delivery": True,

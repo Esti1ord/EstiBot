@@ -181,7 +181,7 @@ platform quotation metadata and exact excerpt fallbacks; legacy callers omit it.
   delivery context, then `question` and `draft`. Keep the same system/user roles,
   JSON data boundaries, one-request budget and draft preservation on failure.
 
-- Optional name/quote candidates must explicitly select a boolean
+- With structured understanding disabled, optional name/quote candidates must explicitly select a boolean
   `addressed_to_me` before body acceptance or retrieval dispatch. A delivery-only
   `choose_delivery` cannot confirm participation. False/skip must be standalone;
   unresolved candidate failures remain local, without a group error notice.
@@ -272,7 +272,7 @@ platform quotation metadata and exact excerpt fallbacks; legacy callers omit it.
   and memories are supporting background. Adjacency or author equality alone
   never establishes a thread; choose a contextual contribution instead of
   inventing an old task. No numerical attention quota.
-- Native name/reply candidates without a real self @ require an explicit model
+- With structured understanding disabled, native name/reply candidates without a real self @ require an explicit model
   participation choice before accepting prose or executing retrieval. Keep
   `reply_actions.OPTIONAL_REPLY` beside the final current message. `skip_reply`
   selects silence; `choose_delivery` confirms speech and can share a round with
@@ -280,6 +280,41 @@ platform quotation metadata and exact excerpt fallbacks; legacy callers omit it.
   One bounded missing-choice reminder may recover the turn; repeated omissions
   are observable failures with no unsolicited draft/failure notice sent. They
   are not model-selected silence. Real @ replies retain direct-body completion.
+- `DIRECT_TURN_UNDERSTANDING_ENABLED=false` is the rollback default. When enabled
+  alongside native answering and reply actions, `turn_understanding.Understanding`
+  owns one transient semantic proposal grounded in the existing target snapshot
+  and image numbering. It does not replace source events, classify intent, infer
+  thread membership, change identity owners or persist memory. Platform speaker
+  identity is injected by code; the model distinguishes original addressee,
+  proposition subject, comparison reference and final delivery recipient.
+- In this mode, relevant existing group-history, shared-message and image reads
+  may precede participation. Web retrieval retains its normal post-participation
+  behavior. Require a standalone `submit_turn_understanding` and a subsequent
+  model round before participation/body acceptance, including mandatory real @.
+  Mixed submission/control/body batches execute no tools and send no text.
+  Real @ still cannot select silence; optional failures remain local.
+- Validate proposal shape, bounded fields and snapshot-local person/message/image
+  references. Tool observations carry per-request `oN` references, including any
+  reported failure/partial-result status; reference membership is not evidence
+  of semantic truth or successful image recognition. Preserve unknowns, negation
+  and reporting; never default an omitted subject to the speaker. Interpretations
+  remain tool-role data, can be revised before sending and cannot change delivery.
+- Share native rounds (including its one existing wrap-up slot), deadline, tokens,
+  retrieval count and context budgets. Submission uses the existing bounded
+  completion repair allowance. Native transport and proposal validation share a
+  16,000-character argument bound for this tool only; other tools keep their
+  existing limits. A legal interpretation must also fit the remaining context.
+  Reuse the existing per-group recall epoch to invalidate this request after a
+  recall, including between an awaited model/read result and another action.
+  Ordinary logs/admin expose fixed states/counts only; proposals remain inside
+  the explicitly enabled private trace. No proactive/private expansion.
+- `tests/test_turn_understanding.py` verifies ordering, source membership,
+  withdrawal, unknowns, transport/context limits, shared budgets, required @,
+  rollback, send-once and final-body-only history. Its mocked semantic outputs
+  are wiring evidence only. `tests/fixtures/group_turn_understanding.json`
+  freezes 32 invented human-review cases, including four critical image/comparison
+  anchors. Paired model runs and human semantic review are a separate gate before
+  enabling visible use; JSON validity alone never satisfies that gate.
 - For required replies under budget pressure, evict ambient history before the
   requester's last two turns, the latest self reply and the latest four complete
   history units. These remain evictable if necessary. Join requester/history by

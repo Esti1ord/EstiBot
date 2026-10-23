@@ -11,6 +11,7 @@ os.environ["GROUP_LIST_FILE"] = os.path.join(_test_group_storage.name, "groups.t
 # All-group discovery writes defaults; focused tests use temporary directories.
 os.environ["DIRECT_ANSWER_AGENT_ENABLED"] = "false"
 os.environ["DIRECT_REPLY_ACTIONS_ENABLED"] = "false"
+os.environ["DIRECT_TURN_UNDERSTANDING_ENABLED"] = "false"
 os.environ["DIRECT_REPLY_COMPRESSION_ENABLED"] = "false"
 os.environ["REPLY_TRACE_ENABLED"] = "false"
 os.environ["MODEL_USAGE_ENABLED"] = "false"
