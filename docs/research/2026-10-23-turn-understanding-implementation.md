@@ -86,9 +86,10 @@ owners are unchanged.
 Rollback: leave/set `DIRECT_TURN_UNDERSTANDING_ENABLED=false` and use the existing
 service restart procedure when changing deployed configuration. It restores the
 existing native participation/body flow and needs no data migration. This phase
-has not edited deployed environment settings or restarted the service. There is
-no implementation commit yet; unrelated workspace changes are preserved,
-including concurrent service-watchdog work.
+has not edited deployed environment settings or restarted the service. The
+implementation commit is `fbb49ed` (`feat: add source-grounded group turn
+understanding`), based on `109c780`. Unrelated workspace changes are preserved,
+including concurrent service-watchdog work, which was excluded from this commit.
 
 ## Verification and results
 

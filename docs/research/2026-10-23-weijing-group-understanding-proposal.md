@@ -4,6 +4,8 @@
 本方案承接 `2026-10-23-group-turn-understanding-plan.md`，补充味精的实际实现、
 本项目已经采用的部分，以及理解阶段与参与阶段的具体衔接。
 
+后续实现见[实现检查点](2026-10-23-turn-understanding-implementation.md)：代码已接入，默认关闭，尚未启用到生产。
+
 ## 1. 来源与结论范围
 
 本次通过 GitHub API 查询公开 HEAD，再只读检查源码，没有运行参考项目：
