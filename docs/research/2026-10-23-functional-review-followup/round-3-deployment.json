@@ -1,0 +1,127 @@
+{
+  "recorded_at_utc": "2026-10-23T04:59:23.414078+00:00",
+  "code_commit": "87decedabf49efd3583cf7cf7aee9191e4c7009d",
+  "before_service": {
+    "MainPID": "4172812",
+    "NRestarts": "0",
+    "ExecMainStatus": "0",
+    "ActiveState": "active",
+    "SubState": "running"
+  },
+  "after_service": {
+    "MainPID": "693012",
+    "NRestarts": "0",
+    "ExecMainStatus": "0",
+    "ActiveState": "active",
+    "SubState": "running"
+  },
+  "source_matches_tested": true,
+  "tested_source_sha256": {
+    "qq_hermes_bridge/runtime.py": "76a9041de2aae923226210c1d85aa7e1c9be6969cb9229850d7f6730379c6178",
+    "qq_hermes_bridge/group_files.py": "ce9ebeec5fcca7cae8fd4a500cfde26a8150c76e1516a7791ec581228ee8669d",
+    "tests/test_text_transport_http.py": "64b841a40031eaaf2d5c47438e955098ce273daf5c617cc7e5966c4ae0e1f148"
+  },
+  "before_health": {
+    "checked_at_utc": "2026-10-23T04:55:31.969971+00:00",
+    "health": {
+      "http": 200,
+      "ok": true,
+      "seconds": 0.06
+    },
+    "admin": {
+      "http": 200,
+      "ok": true,
+      "seconds": 0.073
+    },
+    "uptime_seconds": 7345,
+    "qq_connected": true,
+    "qq_online": true,
+    "private_enabled": false,
+    "proactive_enabled": false,
+    "pending": {
+      "queue_total": 0,
+      "active_worker_count": 0,
+      "direct_inflight_count": 0,
+      "proactive_inflight_count": 0
+    }
+  },
+  "checks": [
+    {
+      "checked_at_utc": "2026-10-23T04:55:47.313668+00:00",
+      "health": {
+        "http": 200,
+        "ok": true,
+        "seconds": 0.091
+      },
+      "admin": {
+        "http": 200,
+        "ok": true,
+        "seconds": 0.727
+      },
+      "uptime_seconds": 9,
+      "qq_connected": true,
+      "qq_online": false,
+      "private_enabled": false,
+      "proactive_enabled": false,
+      "pending": {
+        "queue_total": 0,
+        "active_worker_count": 0,
+        "direct_inflight_count": 0,
+        "proactive_inflight_count": 0
+      }
+    },
+    {
+      "checked_at_utc": "2026-10-23T04:56:58.125078+00:00",
+      "health": {
+        "http": 200,
+        "ok": true,
+        "seconds": 0.101
+      },
+      "admin": {
+        "http": 200,
+        "ok": true,
+        "seconds": 0.117
+      },
+      "uptime_seconds": 80,
+      "qq_connected": true,
+      "qq_online": true,
+      "private_enabled": false,
+      "proactive_enabled": false,
+      "pending": {
+        "queue_total": 0,
+        "active_worker_count": 0,
+        "direct_inflight_count": 0,
+        "proactive_inflight_count": 0
+      }
+    },
+    {
+      "checked_at_utc": "2026-10-23T04:59:23.326956+00:00",
+      "health": {
+        "http": 200,
+        "ok": true,
+        "seconds": 0.069
+      },
+      "admin": {
+        "http": 200,
+        "ok": true,
+        "seconds": 0.091
+      },
+      "uptime_seconds": 225,
+      "qq_connected": true,
+      "qq_online": true,
+      "private_enabled": false,
+      "proactive_enabled": false,
+      "pending": {
+        "queue_total": 0,
+        "active_worker_count": 0,
+        "direct_inflight_count": 0,
+        "proactive_inflight_count": 0
+      }
+    }
+  ],
+  "startup_log_summary": {
+    "tracebacks": 0,
+    "error_lines": 0
+  },
+  "scope": "Existing authorization; bridge-only user service restart. Read-only authenticated health/admin checks. Initial online=false at uptime 9 recovered at uptime 80. No live provider/search/QQ probe."
+}

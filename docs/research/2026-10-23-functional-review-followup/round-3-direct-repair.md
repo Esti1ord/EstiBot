@@ -55,5 +55,21 @@ purpose 绕过 admission，不引入新 route owner。继续主→备用，沿�
 - 编译及 `git diff --check` 通过。受测 Python 文件当前哈希与定向、全量 manifest
   一致。原始命令、失败身份、环境及指纹见 [round-3-evidence.json](round-3-evidence.json)。
 
-上线验收沿用此前提交、重启、上线授权，结果追加于下节。下一阶段门槛为本次
-无新增测试失败、部署健康且关闭开关不变；达到门槛后不继续增加变量。
+## 提交、部署与后续边界
+
+实现提交为 `87deced`（回滚可 `git revert 87deced`），包含局部产品改动、测试、
+规范及本阶段记录。沿用此前提交、重启、上线授权，已重启现有 `qq-bot.service`。
+重启前健康/admin 正常，队列/worker/inflight 均为零。没有修改服务 unit 或配置；
+该 unit 没有需要屏蔽的 ExecStartPost hook，未重启 NapCat。
+
+PID 从 4172812 变为 693012。启动 9 秒时 bridge 健康、QQ connected=true，
+online=false；到 80 秒恢复 online=true，225 秒复查仍在线。后两次 health/admin
+均为 HTTP 200，最大耗时 117ms，队列为空，私聊/主动发言关闭。systemd
+active/running、退出状态 0、自动重启 0；本次 invocation 的 traceback 及
+ERROR/CRITICAL 前缀日志计数为零。部署源码与定向、完整受测哈希相同。
+聚合证据见 [round-3-deployment.json](round-3-deployment.json)。
+
+这是无真实 QQ/provider/search 探针的部署健康验收，不代表自然流量的修复成功率、
+响应延迟或费用已测量。无新增测试失败、部署健康及关闭开关门槛已满足；本轮在此
+存档，不继续增加其他变量。后续若需改变修复路由或整轮超时，应另行评估真实
+失败/延迟/成本证据，而非在本轮混入新的策略。
