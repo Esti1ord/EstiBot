@@ -55,6 +55,15 @@ async def compress_direct_reply(draft: str, question: str, *, prompt: str,
   plain-text lists, and no redundant expansion. Multiple explicit questions must
   not become one answered point. Explicit administrator role preferences remain
   configuration; do not rewrite group files when changing the general default.
+- Answer available parts directly instead of answering with a question, asking
+  for known information or adding a conversational closing question. The shared
+  response-organization rule applies to default/custom generation and editing.
+  Clarify only when missing information materially changes the answer and cannot
+  be resolved from available context/evidence; preserve uncertainty instead of
+  inventing an answer. Failed searches alone do not justify asking the user.
+  Preserve requested interviews/quizzes/questions, necessary clarification and
+  quoted/code question text. This is model guidance, not a question-mark filter,
+  forced editor invocation or an extra classifier/model call.
 - Editing selects content for the current intent before shortening wording.
   Whole irrelevant branches may be removed; follow-ups add only new/corrected
   material and explicitly excluded recommendations must not reappear. Casual
