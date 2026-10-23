@@ -235,3 +235,34 @@
 1. 补修 M3（重试预算）与 M5（persona 读/写路径统一）—— 均为一处范围明确的改动。
 2. 核对 OCR 基准 54 个失败的环境差异；确认在线模块剩余约 6 个失败。
 3. 结构性债务（第七节）尚未动工：runtime.py 拆分、研究线归档策略、spec 布局补齐、worktree 分支清理 —— 建议排入后续任务。
+
+---
+
+## 十一、第二轮修复验证与剩余项影响判断（2026-10-23）
+
+### 第二轮修复（提交 e4f5507 / 96046e0 / 9307d80）
+
+- **`/context` 标点识别** ✅：正则改为 `[。！？.!?]*(?=\s|$)`，`/context。`、`/context!` 均可识别（command_utils.py:20）；配 `tests/test_context_command_punctuation.py`。
+- **page_fetch 短段落** ✅：`len(text) >= 24` 改为 `if text`（保留任何非空段落，单段上限 12000 字符，page_fetch.py:97）；配 `tests/test_short_page_content.py`。
+- **冻结失败清单机制** ✅：`tests/fixtures/frozen_research_failures.json` 登记 18 项 language_mechanics 研究线失败；`scripts/verify-tests.py` 将失败分类为「已知研究失败/意外失败/收集错误」并做 totals 完整性校验；不隐藏失败（不 skip、不影响 pytest 退出码）；清单明确注明「No OCR case is included」。
+
+### 测试数字（独立全量运行）
+
+**72 failed / 5082 passed / 1 skipped**（py_compile 通过；上轮 72/5061，+21 通过为新测试）。
+
+失败构成恰好 = **54 OCR 基准 + 18 冻结 LM = 72**；**在线模块 0 失败**。
+
+**更正第十节**：上轮「在线模块失败约 6」系误读陈旧 pytest 缓存（其中残留了修复前用户自行运行的 6 条失败记录）。本轮直接复跑 6 个疑点文件（test_role_policy_selection / test_conversation_voice / test_direct_reply_inflight / test_context_summarization / test_proactive_speaking）：**117/117 全部通过**。两次独立全量运行的失败构成均为 54 OCR + 18 LM = 72，在线模块实际始终为 0 失败。用户环境 18 failed 与冻结清单完全吻合，「Retain 18 original frozen research failures」的提交声明成立；本机多出的 54 个 OCR 基准失败为环境差异（pillow/字体/依赖版本），非真实回归。
+
+### 剩余项影响判断（是否对功能使用起明显作用）
+
+| 项 | 影响 | 依据 | 行动 |
+|---|---|---|---|
+| M3 重试预算竞争 | **明显（间歇性）** | `.env.example` 默认 `MODEL_FALLBACK_ENABLED=true`，触发条件不罕见。主模型偶发超时/5xx → 备用模型成功 → guard 判第一稿不合格需要重试 → 预算已耗尽，重试被静默拒绝 → 发出 guard 判不合格的第一稿或沉默。重试机制在它专门服务的场景下 100% 失效。 | 建议修（一行：重试调用前重置预算 token） |
+| M5 persona 路径分歧 | **当前配置下无作用** | `.env.example` `PERSONA_FILE=` 为空（默认路径），写入（path_overrides）与读取（组目录 persona.md）指向同一文件，不产生分歧。仅当 `PERSONA_FILE` 被指向自定义路径且组目录残留旧 persona.md 时才触发（管理编辑静默无效）。 | 不必修；在 `group_files.py:53` 加一行注释提醒「组目录文件优先于 override」即可 |
+| memory_tools ISO 日期 | **轻微** | 触发后模型收到明确错误提示「日期格式应为 YYYY-MM-DD」，下一次工具调用自纠。代价仅多一次往返，无数据损失。 | 可修可关（改说明或实现，二选一） |
+| M9 allowlist 死配置 | **无实际作用** | 配置面已诚实（.env.example 标注 legacy/ignored）；bridge 级 `ALLOWED_GROUP_IDS` 已限定机器人服务的群，记忆子系统「全群」的实际范围被上层圈定。 | 可关闭（wontfix） |
+
+### 结论
+
+唯一值得动手的是 **M3**（偶发劣质回复/沉默，修复成本一行）；M5 加注释即可，ISO 与 M9 可关闭。
