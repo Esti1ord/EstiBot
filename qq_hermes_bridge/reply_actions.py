@@ -39,6 +39,22 @@ OPTIONAL_REPLY = """【平台参与提醒：这是候选消息，不是必答请
 先明确判断 addressed_to_me：当前作者是否实际在向你说话。检查平台目录里的 current_mentions、quoted_authors 和 self 对应的本人账号，不把对别人的‘你’换成自己；别人说‘这句是Esti的台词’仍是在谈论你，不是邀请你加入。
 不应发言时单独调用 skip_reply({})，或 choose_delivery({"addressed_to_me":false})；不输出正文，不选择引用或@，不同时调用资料工具。确定正在与你交流时，调用 choose_delivery({"addressed_to_me":true})，需要引用或@时一并设置。只有发送方式而没有这个布尔判断，不算已决定参与。可以同次返回简短正文或所需资料工具，不必另起一轮确认。判断之前不要查询资料，不要直接输出未经参与选择的正文。"""
 
+OPT_OUT_POLICY = """【结构化退场】
+是否退场由你结合语境决定，不按关键词触发。决定暂时不再加入本群聊天时，在 choose_delivery 或 skip_reply 中提交 opt_out_minutes（整数1到60）；省略该字段不会设置退场。不要只在正文承诺退场而不提交控制。时长按语境选择，没有明确时长时暂按10分钟。
+choose_delivery 可发送当前这一轮的退场说明；skip_reply 当轮沉默。提交后，后续普通机会和名字提及暂停，直到到期或平台真实@你解除。真实@本轮仍必须发言；名字、引文或文本中的@不等于平台真实@。"""
+
+
+def split_opt_out(value: object) -> tuple[dict, int | None]:
+    """Validate the optional extension before the unchanged delivery parser."""
+    if type(value) is not dict:
+        raise ValueError("speech_opt_out:object")
+    if "opt_out_minutes" not in value:
+        return value, None
+    minutes = value["opt_out_minutes"]
+    if type(minutes) is not int or not 1 <= minutes <= 60:
+        raise ValueError("speech_opt_out:minutes")
+    return {k: v for k, v in value.items() if k != "opt_out_minutes"}, minutes
+
 
 @dataclass(frozen=True, repr=False)
 class Delivery:
@@ -134,7 +150,7 @@ class Targets:
             raise ValueError("reply_actions:initiator")
         return Delivery("speak", self.initiator_id)
 
-    def control_schemas(self, *, participation_pending: bool = False) -> list[dict]:
+    def control_schemas(self, *, participation_pending: bool = False, opt_out_enabled: bool = False) -> list[dict]:
         legacy = self.schema()["function"]["parameters"]["properties"]
         controls = [
             {"type": "function", "function": {"name": "skip_reply", "description": "本轮不发言。只在当前不是与你交流、不需要接话时单独调用；不发沉默说明。",
@@ -148,6 +164,11 @@ class Targets:
             choice["description"] = "先明确当前作者是否实际向你说话：addressed_to_me=false 时单独调用并保持沉默；true 才确认参与并可同时设置发送方式和输出正文。只谈到你、能接梗或能补充知识不等于向你说话。"
             choice["parameters"]["properties"]["addressed_to_me"] = {"type": "boolean", "description": "当前作者是否正在向机器人本人说话，而非与别人交流时提到机器人。"}
             choice["parameters"]["required"] = ["addressed_to_me"]
+        if opt_out_enabled:
+            for control in controls:
+                control["function"]["parameters"]["properties"]["opt_out_minutes"] = {
+                    "type": "integer", "minimum": 1, "maximum": 60,
+                    "description": "模型决定暂时退出本群聊天的分钟数；省略不设置退场。真实@可解除。"}
         return [s for s in controls if s["function"]["name"] != "skip_reply"] if self.reply_required else controls
 
     def resolve_control(self, value: object, current: Delivery | None = None, *, participation_pending: bool = False) -> Delivery | None:

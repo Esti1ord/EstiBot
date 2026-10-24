@@ -136,6 +136,7 @@ async def run(messages: list[dict], *, tools: list[dict],
               participation_required: bool = False,
               understanding: turn_understanding.Understanding | None = None,
               speech_intent: speech_intent_module.SpeechIntent | None = None,
+              commit_opt_out: Callable[[int], None] | None = None,
               opportunity: bool = False,
               name_mention_gate: Callable[[bool], bool] | None = None,
               custom_role: bool = False,
@@ -201,6 +202,7 @@ async def run(messages: list[dict], *, tools: list[dict],
         session[0]["content"] += "\n\n" + turn_understanding.NAME_MENTION_POLICY
     if speech_intent is not None:
         session[0]["content"] += "\n\n" + speech_intent_module.POLICY
+        session[0]["content"] += "\n\n" + reply_actions.OPT_OUT_POLICY
     required_reminder = speech_intent_module.REQUIRED_REPLY if speech_intent is not None else reply_actions.REQUIRED_REPLY
     opportunity_participation = bool(opportunity and speech_intent is not None and not reply_required)
     participation_required = bool(targets is not None and not reply_required
@@ -214,7 +216,8 @@ async def run(messages: list[dict], *, tools: list[dict],
             "确定发言用 choose_delivery({})，可同时设置发送方式；决定沉默用 skip_reply({})。"
             "不要求原作者在向你说话，不改写理解中的交流对象；不混入正文或其他工具。")
     def participation_controls(pending: bool) -> list[dict]:
-        controls = targets.control_schemas(participation_pending=pending and not opportunity_participation)
+        controls = targets.control_schemas(participation_pending=pending and not opportunity_participation,
+                                          opt_out_enabled=speech_intent is not None)
         if pending and opportunity_participation:
             for control in controls:
                 control["function"]["description"] = (optional_reminder if control["function"]["name"] == "choose_delivery"
@@ -316,7 +319,7 @@ async def run(messages: list[dict], *, tools: list[dict],
         if step == round_limit:
             # Retain disabled schemas only when tool_choice=none is needed to
             # end a provider's stale retrieval calls. Otherwise no tools at all.
-            request_tools = targets.control_schemas() if force_plain_finish and targets else []
+            request_tools = participation_controls(False) if force_plain_finish and targets else []
             if understanding is not None and not understanding_pending and not participation_decided:
                 request_tools = participation_controls(True)
         if step == round_limit and speech_intent is not None:
@@ -496,8 +499,13 @@ async def run(messages: list[dict], *, tools: list[dict],
         if controls:
             selected_delivery = None
             understanding_mismatch = False
+            opt_out_minutes = None
             try:
                 args = json.loads(controls[0]["function"]["arguments"])
+                if speech_intent is not None:
+                    args, opt_out_minutes = reply_actions.split_opt_out(args)
+                    if opt_out_minutes is not None and turn.truncated:
+                        raise ValueError("speech_opt_out:truncated")
                 name = controls[0]["function"]["name"]
                 if not reply_required and len(controls) == 1 and name == "skip_reply" and args == {} and len(tool_calls) == 1 and not message.get("content", "").strip():
                     selected_delivery = reply_actions.Delivery("silence")
@@ -527,6 +535,8 @@ async def run(messages: list[dict], *, tools: list[dict],
                         "发送控制无效；使用目录标记，skip_reply 必须单独调用且参数为空对象。普通回答直接输出正文即可。")
                 if not participation_decided:
                     note += "\n" + optional_reminder
+                if speech_intent is not None:
+                    note = note.replace("且参数为空对象", "，除可选整数 opt_out_minutes（1..60）外不带参数")
                 if understanding_mismatch:
                     note = ("addressed_to_me=true与已提交的原话交流对象不一致，正文和发送决定未接受。"
                             "若原作者并未向机器人发话，单独skip_reply；若确有依据表明在邀请机器人，"
@@ -535,6 +545,8 @@ async def run(messages: list[dict], *, tools: list[dict],
                 for call in tool_calls:
                     session.append({"role": "tool", "tool_call_id": call["id"], "content": note})
                 continue
+            if opt_out_minutes is not None and commit_opt_out is not None:
+                commit_opt_out(opt_out_minutes)
             if not participation_decided:
                 if opportunity_participation:
                     emit("participation_decision", round=step + 1, action=selected_delivery.action, source="model")

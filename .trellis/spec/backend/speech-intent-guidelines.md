@@ -411,3 +411,66 @@ the full suite and byte-identical unaffected-path comparison evidence.
 Wrong: mark participation decided on intent acceptance and let plain body imply
 permission. Correct: require the model's standalone existing control first,
 without manufacturing an invitation or changing the actual-@ contract.
+
+## F2: structured group withdrawal
+
+### Scope and signatures
+
+Active speech-intent sessions expose optional opt_out_minutes on the existing
+controls through Targets.control_schemas(opt_out_enabled=True). The default is
+false. reply_actions.split_opt_out validates and removes the extension before
+the unchanged delivery parser. answer_agent.run(..., commit_opt_out=callback)
+invokes the callback only after full control acceptance. No extra model round.
+
+speech_exit_state.State.set(group_hash, minutes, now=..., since=...) stores an
+expiry; active(group_hash, now=..., own_until=None) checks it; clear(group_hash,
+now=...) removes it and prevents older in-flight requests from reinstating it.
+Runtime owns the State instance, group hashing, time and all mutations.
+
+### Contracts
+
+- opt_out_minutes is a strict integer 1..60; omission does nothing. Null/bool/
+  fraction/string/out-of-range values fail control validation. The suggested
+  10-minute duration is provisional until F5 approval, never a parser default.
+- A model decides withdrawal through controls. Text, keywords, names and passive
+  observations cannot set/clear state. No new probability or semantic veto.
+- Ordinary/name candidates check at entry, dequeue and the existing before_send
+  boundary after waiting/drawing. A name addressed to the bot is still optional.
+  Suppression returns ok=True/replied=False/ignored=speech_opt_out, emits a
+  successful SILENT trace at send, and leaves sent history/cooldown unchanged.
+- The committing choose_delivery turn may send its current statement, subject
+  to the original lottery. Only its own current expiry grants that exemption;
+  another withdrawal revokes it, including on quote fallback. This boundary is
+  a documented review assumption, not approval to activate production.
+- Real outer @ clears at arrival and dequeue, is always exempt at send, and may
+  commit a new withdrawal while speaking. Self/@all/other-user/text mentions
+  cannot resume. A recall purges the affected group's state and source epoch.
+- The owner retains only group hashes and expiry/last-clear timestamps. Restart
+  clears all state. Logs use fixed speech_opt_out_set/skip plus group_hash/count.
+  Feature-off schemas, prompts and normal legacy send behavior stay unchanged.
+
+### Validation matrix and required tests
+
+| Input/event | Result |
+| --- | --- |
+| Valid skip_reply with opt_out_minutes | Commit; silent now and block later candidates |
+| Valid choose_delivery with opt_out_minutes | Commit; current statement eligible; later candidates blocked |
+| Invalid target, extra field, mixed/truncated control | No withdrawal mutation |
+| Missing field or disabled feature | No new state or disabled schema/prompt change |
+| Active state from another group | No effect |
+| Expiry / actual @ | Resume only the relevant group |
+| New state while rate waiting / quote retry | Recheck before QQ; successful silence |
+| Older in-flight commit after actual @ | Ignore stale commit |
+
+test_speech_exit_state covers parsing, immediate submission, entry/dequeue/send,
+expiry/isolation/restart, @ priority, source recall, disabled compatibility and
+real log sanitizers. Existing opportunity/name/intent/required-@ tests retain
+their semantics. Full regression must add no unexpected frozen-study failures.
+
+### Good, base, bad and correction
+
+Good: skip_reply({"opt_out_minutes":10}) enforces a group-local exit. Base:
+skip_reply({}) remains one-turn silence. Bad: infer withdrawal from body words,
+let a name wake-up bypass state, or only check before a rate wait. Correct:
+validate the structured control once and enforce its state at the existing
+runtime boundaries without overriding the real-@ obligation.

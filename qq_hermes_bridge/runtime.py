@@ -31,7 +31,7 @@ from zoneinfo import ZoneInfo
 
 from qq_hermes_bridge import episodic_recall, history_query, memory_tools, history_recovery
 from qq_hermes_bridge import answer_agent, answer_tools, chat_arrivals, native_chat, reply_compression, reply_actions, reply_trace, reply_images
-from qq_hermes_bridge import turn_understanding, speech_intent, speech_gate, speech_feedback
+from qq_hermes_bridge import turn_understanding, speech_intent, speech_gate, speech_feedback, speech_exit_state
 from qq_hermes_bridge.reply_output import plain_text_reply
 
 import httpx
@@ -201,6 +201,7 @@ SPEECH_EXPERIMENT_GROUP_IDS = (frozenset(gid for gid in analysis_log_utils.parse
     if 0 < gid < group_registration.MAX_GROUP_ID) if _speech_experiment_groups_raw.strip() else None)
 REACTION_EVENT_PROBE_ENABLED = config_utils.parse_bool(os.getenv("REACTION_EVENT_PROBE_ENABLED", "false"))
 SPEECH_FEEDBACK_PROBE = speech_feedback.Probe()
+SPEECH_EXIT_STATE = speech_exit_state.State()
 SPEECH_GATE_ENGAGE_DEFAULT = speech_gate.configured_probability(os.getenv("SPEECH_GATE_ENGAGE_DEFAULT"), default=speech_gate.DEFAULT_ENGAGE)
 SPEECH_GATE_SEND_DEFAULT = speech_gate.configured_probability(os.getenv("SPEECH_GATE_SEND_DEFAULT"), default=speech_gate.DEFAULT_SEND)
 SPEECH_GATE_ENGAGE_BY_GROUP = config_utils.parse_group_float_map(os.getenv("SPEECH_GATE_ENGAGE_BY_GROUP", ""))
@@ -4984,6 +4985,30 @@ def speech_intent_active(event: dict[str, Any]) -> bool:
 
 def speech_gate_active(event: dict[str, Any]) -> bool:
     return bool(SPEECH_GATE_ENABLED and speech_intent_active(event))
+
+
+def record_speech_opt_out(group_id: int, kind: str) -> None:
+    name = "speech_opt_out_" + kind
+    fields = {"group_hash": speech_feedback_group_hash(group_id), "count": 1}
+    increment_runtime_counter(name)
+    runtime_stat(name, **fields)
+    log({"type": name, **fields})
+
+
+def speech_opt_out_blocks(event: dict[str, Any], *, own_until: float | None = None) -> bool:
+    if not speech_intent_active(event) or is_at_me(event):
+        return False
+    group_id = group_id_from_event(event)
+    if not SPEECH_EXIT_STATE.active(speech_feedback_group_hash(group_id), now=time.time(), own_until=own_until):
+        return False
+    record_speech_opt_out(group_id, "skip")
+    return True
+
+
+def resume_speech_on_at(event: dict[str, Any]) -> None:
+    if (speech_intent_active(event) and is_at_me(event)
+            and str(event.get("user_id") or "") != str(event.get("self_id") or BOT_QQ)):
+        SPEECH_EXIT_STATE.clear(speech_feedback_group_hash(group_id_from_event(event)), now=time.time())
 
 
 def speech_probe_active(group_id: int | None) -> bool:
@@ -10381,7 +10406,7 @@ def record_direct_reply_runtime_result(group_id: int, event: dict[str, Any], *, 
         e2e_ms=perf.get("e2e_ms", 0),
         duration_ms=runtime_stats.duration_ms(duration_start),
     )
-    if result.get("ignored") in {"direct_model_silent", "speech_gate_send", "speech_gate_opportunity"}:
+    if result.get("ignored") in {"direct_model_silent", "speech_gate_send", "speech_gate_opportunity", "speech_opt_out"}:
         trace_outcome = dialogue_turn_trace.TurnOutcome.SILENT
         trace_outcome_status = dialogue_turn_trace.TurnStatus.OK
     elif result.get("ignored") == "duplicate_outbound":
@@ -10651,6 +10676,7 @@ async def generate_direct_agent_reply(
     shared_accounts = account_roster_for_event(event)
     initial_snapshot = queued_intent.get("_reply_context_snapshot")
     understanding_epoch = _reply_trace_epochs.get(group_id, 0)
+    opt_out_started_at = time.time() if speech_intent_active(event) else None
     arrival_records = list(initial_snapshot.messages) if type(initial_snapshot) is reply_actions.ContextSnapshot else list(recent_messages_for_group(group_id))
     arrival_reader = chat_arrivals.Reader(group_id, shared_accounts, arrival_records, reply_actions.message_id(event))
     targets = None
@@ -10950,6 +10976,16 @@ async def generate_direct_agent_reply(
         if (DIRECT_TURN_UNDERSTANDING_ENABLED or speech_intent_active(event)) and targets is not None else None)
     name_candidate = queued_intent.get("_speech_name_mention") is True and queued_intent.get("_speech_opportunity") is True
     name_opportunity_decision: speech_gate.GateDecision | None = None
+    own_opt_out_until: float | None = None
+    def commit_opt_out(minutes: int) -> None:
+        nonlocal own_opt_out_until
+        if not speech_intent_active(event) or _reply_trace_epochs.get(group_id, 0) != understanding_epoch:
+            return
+        own_opt_out_until = SPEECH_EXIT_STATE.set(speech_feedback_group_hash(group_id), minutes,
+            now=time.time(), since=opt_out_started_at)
+        if own_opt_out_until is not None:
+            record_speech_opt_out(group_id, "set")
+
     def admit_name_mention(addressed_to_bot: bool) -> bool:
         nonlocal name_opportunity_decision
         if not speech_gate_active(event) or _reply_trace_epochs.get(group_id, 0) != understanding_epoch:
@@ -10976,6 +11012,7 @@ async def generate_direct_agent_reply(
         understanding=understanding_state,
         name_mention_gate=admit_name_mention if name_candidate else None,
         speech_intent=intent_state,
+        commit_opt_out=commit_opt_out if intent_state is not None else None,
         custom_role=custom_role,
         arrivals=lambda limit: arrival_reader.collect(list(recent_messages_for_group(group_id)), limit),
         observe=lambda stage, data: trace_reply_event(event, stage, **data))
@@ -11000,6 +11037,7 @@ async def generate_direct_agent_reply(
     return {"ok": True, "generation_failed": False, "reply": finalize_direct_reply(review_generated_reply(result.text)),
             "guard_reason": last_reason.value, "guard_action": "accept", "delivery": result.delivery,
             "_answer_model_phase": answer_model_phase,
+            **({"_speech_opt_out_until": own_opt_out_until} if own_opt_out_until is not None else {}),
             **({"_speech_name_addressed": bool(understanding_state is not None
                 and understanding_state.available() and understanding_state.addressed_to_bot())} if name_candidate else {}),
             **({"_speech_stance": intent_state.stance if intent_state is not None else "unknown"} if speech_probe_active(group_id) else {})}, search_result
@@ -11085,6 +11123,12 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
     opportunity_epoch = _reply_trace_epochs.get(group_id, 0)
     if opportunity and (not speech_gate_active(event) or group_id_from_event(event) != group_id):
         return {"ok": True, "replied": False, "ignored": "speech_opportunity_disabled"}
+    if opportunity and speech_opt_out_blocks(event):
+        return {"ok": True, "replied": False, "ignored": "speech_opt_out"}
+    # An older queued task may have committed after the @ arrived. Resume again
+    # when its own required turn starts, before accepting any new decision.
+    if group_id_from_event(event) == group_id:
+        resume_speech_on_at(event)
     model_actions = direct_reply_actions_active(event) and group_id_from_event(event) == group_id
     user_text = str(queued_intent.get("user_text") or "")
     prompt_user_text = reply_queue.coalesced_user_text_for_prompt(queued_intent, default=user_text)
@@ -11413,6 +11457,8 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
                 record_speech_gate(group_id, send_decision)
             if not send_decision.enter:
                 return "speech_gate_send"
+        if opportunity and speech_opt_out_blocks(event, own_until=generated.get("_speech_opt_out_until")):
+            return "speech_opt_out"
         return ""
     send_options = {"before_send": speech_send_check} if opportunity or (speech_gate_active(event) and not generation_failed) else {}
     send_start = runtime_now()
@@ -14775,6 +14821,7 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
         if recalled_group is not None and recalled_id:
             # Purge this group's transient observations on any source recall.
             SPEECH_FEEDBACK_PROBE.clear(speech_feedback_group_hash(recalled_group))
+            SPEECH_EXIT_STATE.clear(speech_feedback_group_hash(recalled_group))
             _reply_trace_epochs[recalled_group] = _reply_trace_epochs.get(recalled_group, 0) + 1
             try:
                 REPLY_TRACE_STORE.clear(recalled_group)
@@ -14839,6 +14886,9 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
         maybe_log_runtime_summary()
         return {"ok": True, "ignored": "missing_group_id"}
     archive_status = archive_inbound_event(event)
+    # Clear at arrival, before commands, queue waits or model work. Older
+    # in-flight controls cannot reinstate a withdrawal after this wake-up.
+    resume_speech_on_at(event)
     event["_reply_trace_epoch"] = _reply_trace_epochs.get(group_id, 0)
     trace_reply_event(event, "received", message_id=message_id_from_event(event),
         user_id=event.get("user_id"), self_id=event.get("self_id"),
@@ -14911,6 +14961,10 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
     if speech_gate_active(event) and str(event.get("user_id") or "") == str(event.get("self_id") or BOT_QQ):
         remember_message_and_schedule_context_ocr(event)
         return {"ok": True, "ignored": "speech_gate_self"}
+    if speech_gate_active(event) and speech_opt_out_blocks(event):
+        observe_session_rhythm_event(group_id, event, user_text)
+        remember_message_and_schedule_context_ocr(event)
+        return {"ok": True, "ignored": "speech_opt_out"}
     if speech_gate_active(event) and not is_at_me(event) and is_name_mention(event):
         # Name matching admits semantic review, never manufactures an @ or
         # addressed_to value. Incidental mentions draw after understanding.

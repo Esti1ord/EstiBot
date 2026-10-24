@@ -173,7 +173,7 @@ git diff --check
 
 ## 10. 执行进度（2026-10-25）
 
-- **F1 已实现并完成机械验证，等待阶段审查**：普通机会及名字候选提交正向要点后，
+- **F1 已实现并完成机械验证，用户已要求继续 F2**：普通机会及名字候选提交正向要点后，
   必须单独调用 `choose_delivery` 或 `skip_reply`；直接正文、混合工具及截断决定均不能
   绕过该边界。理解、要点或读取依据更新后重新决定；真实 @ 不增加参与判断轮。
 - 全量回归：**5653 passed / 18 failed / 1 skipped**，18 项均为既有冻结研究失败，
@@ -181,5 +181,15 @@ git diff --check
   请求、观察事件与结果同基线逐字节一致。该结果不代表线上不合时宜发言率已改善。
 - 独立记录：[F1 显式参与判断](../../.trellis/tasks/10-24-humanlike-speech-f1/research/f1-explicit-participation.md)。
   F1 与记录独立提交，提交标题为 `fix(speech): require standalone participation after opportunity intent`。
-- **F2—F4 尚未实施，F5 未启动**。试验开关继续关闭，旧事件证据及验收记录保持原样。
-  按 `AGENTS.md` 的阶段存档审查要求，在 F1 检查点等待审查后再引入下一变量。
+- **F2 已实现并完成机械验证，等待阶段审查**：模型通过可选 `opt_out_minutes` 提交群级临时退场；
+  普通机会及名字候选在入口、出队、发送前受约束。真实 @ 到达和出队时解除，并豁免发送
+  拦截；旧请求不能在较新的真实 @ 之后重新提交过时的退场。
+  独立记录：[F2 结构化退场](../../.trellis/tasks/10-24-humanlike-speech-f2/research/f2-structured-withdrawal.md)。
+- F2 验证：专项 **41 passed**；全量 **5694 passed / 18 failed / 1 skipped**，
+  18 项完全属于既有冻结研究失败，无新增失败；编译、差异检查、四类禁用路径逐字节
+  对照通过。独立提交标题为 `fix(speech): enforce structured group withdrawal across turns`。
+- F2 当前退场说明的边界已提出澄清，暂按推荐方案实现：提交退场的 `choose_delivery`
+  当前轮仍可按原发送门发送说明，后续候选立即受约束；`skip_reply` 当轮直接沉默。
+  新的退场状态会撤销当前轮的自身状态豁免。该细节尚非用户确认的上线参数。
+- **F3—F4 尚未实施，F5 未启动**。试验开关继续关闭，旧事件证据及验收记录保持原样。
+  F2 的 10 分钟建议值及 F3 的两个 30 秒仍须在 F5 前确认。
