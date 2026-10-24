@@ -692,7 +692,7 @@ def test_naturalness_guard_retries_report_once_with_targeted_instruction(monkeyp
     assert result["reply"] == "今天照常上课"
     assert len(calls) == 2
     assert str(prompt) in str(calls[1][0])
-    assert "不要标题、来源汇报或报告式开场" in str(calls[1][0])
+    assert "保留原答案的结论与必要依据，把口吻改成群聊自然话；不写标题式开场，也不堆来源清单。" in str(calls[1][0])
     assert calls[1][1]["purpose"] == "direct_reply_retry"
     assert calls[1][1]["use_context"] is False
 

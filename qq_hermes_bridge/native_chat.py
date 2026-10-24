@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from . import model_client, openai_compat, model_usage, turn_understanding
+from . import model_client, openai_compat, model_usage, speech_intent, turn_understanding
 
 
 @dataclass(frozen=True, repr=False)
@@ -48,7 +48,8 @@ def parse_turn(payload: object) -> Turn:
             return Turn(False, reason="invalid_tool_calls")
         name, arguments = fn.get("name"), fn.get("arguments")
         argument_limit = (100000 if name == "finish_turn" else turn_understanding.MAX_ARGUMENT_CHARS
-                          if name == turn_understanding.NAME else 6000)
+                          if name == turn_understanding.NAME else speech_intent.MAX_ARGUMENT_CHARS
+                          if name == speech_intent.NAME else 6000)
         if type(name) is not str or len(name) > 80 or type(arguments) is not str or len(arguments) > argument_limit:
             return Turn(False, reason="invalid_tool_calls")
         seen.add(ident)

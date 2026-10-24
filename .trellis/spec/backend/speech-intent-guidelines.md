@@ -57,3 +57,37 @@ the research record rather than silently rewriting user-approved examples.
 Tests: `test_speech_intent.py`, `test_speech_intent_replay.py`, and
 `test_speech_intent_fixture.py`. Runtime integration and no-point delivery behavior
 are separate phases, not implied by acceptance of a P1 proposal.
+
+## P2 answer-loop integration
+
+`answer_agent.run(..., speech_intent=None)` is disabled by default. When supplied,
+its targets must match the shared snapshot. Understanding precedes intent even
+if the caller omitted the standalone understanding state. Runtime enables this
+through `SPEECH_INTENT_ENABLED=false`, requiring the existing agent/actions path.
+Both owners use the same image directory and deletion epoch. Admin state reports
+enabled/active separately, shared budgets and an aggregate no-point silence count.
+
+- Pending intent exposes only submit_speech_intent. Alone/nontruncated/no-body
+  submission is mandatory; controls, reads and prose are rejected until accepted.
+- Ordinary false proposals return successful silence_no_point immediately, with
+  no extra model request. Real platform @ requires speech only (user clarification
+  2026-10-24); it does not prescribe topic, target, stance or answering the sender.
+  False proposals get at most two repair opportunities within existing budgets;
+  exhaustion follows the existing failure reply path, never no-point silence.
+- Accepted point feedback stays in tool data, never system authority. Context
+  budget includes feedback. New reads invalidate understanding and intent, using
+  the same o identifier; understanding revisions also invalidate the intent.
+  Drafts from a superseded point cannot be used as truncated fallback.
+- Source revocation before/after model or tool await suppresses content and
+  delivery. Runtime must suppress the failure reply on source_changed too.
+- The stage shares existing deadlines, rounds, the single existing wrap-up slot,
+  token/context limits and retrieval budget. Empty repair and wrap-up cannot
+  bypass a pending stage. Disabled prompts, schemas and behavior remain unchanged.
+- New passive events contain fixed stage/count/boolean/stance fields only. Point
+  text is local model state; existing explicitly enabled sensitive traces are a
+  separate facility, not a new passive proposal log.
+
+Protocol tests use mocked model turns and local corpus rendering. They establish
+ordering/delivery behavior, not semantic correctness, human flavor or API latency.
+No corpus is sent to a provider by these tests. P3 trigger expansion and P6 group
+scope/human review are separate gates.

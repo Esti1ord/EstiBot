@@ -169,7 +169,7 @@ _VISIBLE_OUTPUT_CONTRACT_RE = re.compile(
 
 NATURALNESS_RETRY_INSTRUCTIONS: dict[NaturalnessReason, str] = {
     NaturalnessReason.EMPTY: "必须输出一条能发到群里的自然回复，不要留空。",
-    NaturalnessReason.REPORT_FRAMING: "保留原答案，只用群聊口吻直接说，不要标题、来源汇报或报告式开场。",
+    NaturalnessReason.REPORT_FRAMING: "保留原答案的结论与必要依据，把口吻改成群聊自然话；不写标题式开场，也不堆来源清单。",
     NaturalnessReason.ASSISTANT_META: "只说要发给群友的话，不要提 AI、系统、提示词或回答过程。",
     NaturalnessReason.EXCESSIVE_LIST: "保留关键信息，改成一两句自然话，不要分点列清单。",
     NaturalnessReason.EXCESSIVE_PARAGRAPHS: "保留答案，压成符合当前场景的一句自然短回复。",

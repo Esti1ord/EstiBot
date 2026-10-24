@@ -31,7 +31,7 @@ from zoneinfo import ZoneInfo
 
 from qq_hermes_bridge import episodic_recall, history_query, memory_tools, history_recovery
 from qq_hermes_bridge import answer_agent, answer_tools, chat_arrivals, native_chat, reply_compression, reply_actions, reply_trace, reply_images
-from qq_hermes_bridge import turn_understanding
+from qq_hermes_bridge import turn_understanding, speech_intent
 from qq_hermes_bridge.reply_output import plain_text_reply
 
 import httpx
@@ -194,6 +194,7 @@ DIRECT_REASONING_EFFORT = MODEL_ROUTING_CONFIG.direct_reasoning_effort
 DIRECT_ANSWER_AGENT_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_ANSWER_AGENT_ENABLED", "false"))
 DIRECT_REPLY_ACTIONS_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_REPLY_ACTIONS_ENABLED", "false"))
 DIRECT_TURN_UNDERSTANDING_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_TURN_UNDERSTANDING_ENABLED", "false"))
+SPEECH_INTENT_ENABLED = config_utils.parse_bool(os.getenv("SPEECH_INTENT_ENABLED", "false"))
 DIRECT_AGENT_TIMEOUT_SECONDS = max(30, min(240, int(os.getenv("DIRECT_AGENT_TIMEOUT_SECONDS", "150"))))
 DIRECT_AGENT_MAX_ROUNDS = max(2, min(12, int(os.getenv("DIRECT_AGENT_MAX_ROUNDS", "8"))))
 DIRECT_REPLY_COMPRESSION_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_REPLY_COMPRESSION_ENABLED", "false"))
@@ -10844,7 +10845,10 @@ async def generate_direct_agent_reply(
         participation_required=targets is not None,
         understanding=turn_understanding.Understanding(targets, image_count=lambda: len(refs),
             available=lambda: _reply_trace_epochs.get(group_id, 0) == understanding_epoch)
-            if DIRECT_TURN_UNDERSTANDING_ENABLED and targets is not None else None,
+            if (DIRECT_TURN_UNDERSTANDING_ENABLED or SPEECH_INTENT_ENABLED) and targets is not None else None,
+        speech_intent=speech_intent.SpeechIntent(targets, image_count=lambda: len(refs),
+            available=lambda: _reply_trace_epochs.get(group_id, 0) == understanding_epoch)
+            if SPEECH_INTENT_ENABLED and targets is not None else None,
         custom_role=custom_role,
         arrivals=lambda limit: arrival_reader.collect(list(recent_messages_for_group(group_id)), limit),
         observe=lambda stage, data: trace_reply_event(event, stage, **data))
@@ -10853,8 +10857,11 @@ async def generate_direct_agent_reply(
          "action": "silence" if silent else "speak" if result.text else "failed",
          "rounds": result.rounds, "tool_calls": result.tool_calls, "output_tokens": result.output_tokens,
          "truncated": result.truncated})
+    if result.reason == "silence_no_point":
+        increment_runtime_counter("speech_intent_silence")
+        runtime_stat("speech_intent_silence", count=1)
     search_result = research.outcome()
-    if (result.reason in {"participation_decision_missing", "understanding_source_changed"}
+    if (result.reason in {"participation_decision_missing", "understanding_source_changed", "speech_intent_source_changed"}
             or (targets is not None and not targets.reply_required and result.delivery is None and not result.text)):
         return {"ok": False, "generation_failed": True, "reply": "", "action": "undecided",
                 "reason": result.reason}, search_result
@@ -13032,8 +13039,12 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
                                 "timeout_seconds": DIRECT_AGENT_TIMEOUT_SECONDS, "max_output_chars": direct_max_output_chars(),
                                 "max_output_tokens": DIRECT_MAX_OUTPUT_TOKENS, "reasoning_effort": DIRECT_REASONING_EFFORT},
         "direct_turn_understanding": {"enabled": DIRECT_TURN_UNDERSTANDING_ENABLED,
-                                       "active": bool(DIRECT_TURN_UNDERSTANDING_ENABLED and DIRECT_REPLY_ACTIONS_ENABLED and DIRECT_ANSWER_AGENT_ENABLED),
+                                       "active": bool((DIRECT_TURN_UNDERSTANDING_ENABLED or SPEECH_INTENT_ENABLED) and DIRECT_REPLY_ACTIONS_ENABLED and DIRECT_ANSWER_AGENT_ENABLED),
                                        "request_local": True, "shared_budget": True},
+        "speech_intent": {"enabled": SPEECH_INTENT_ENABLED,
+                          "active": bool(SPEECH_INTENT_ENABLED and DIRECT_REPLY_ACTIONS_ENABLED and DIRECT_ANSWER_AGENT_ENABLED),
+                          "request_local": True, "shared_budget": True,
+                          "silence_count": max(0, int(_runtime_counters.get("speech_intent_silence", 0)))},
         "direct_reply_actions": {"enabled": DIRECT_REPLY_ACTIONS_ENABLED,
                                   "active": bool(DIRECT_REPLY_ACTIONS_ENABLED and DIRECT_ANSWER_AGENT_ENABLED),
                                   "states": ["speak", "silence"], "model_selects_delivery": True,
