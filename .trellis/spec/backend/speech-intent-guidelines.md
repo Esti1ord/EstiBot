@@ -230,3 +230,28 @@ observer faults and failed/unidentified sends. Use invented events, no live API.
 Wrong: retain point/body for easier review or inject feedback words into prompts.
 Correct: keep bounded metadata and let humans review locally; P6 separately owns
 activation scope, actual NapCat observations and human acceptance thresholds.
+
+## P6 preparation: experiment scope
+
+- Scope/signature: speech_scope_permits(group_id), speech_intent_active(event),
+  speech_gate_active(event) and speech_probe_active(group_id) share optional
+  SPEECH_EXPERIMENT_GROUP_IDS. This selects the new experiment, not data access.
+- Contract: reuse analysis_log_utils.parse_group_ids. Blank -> None/earlier global
+  switch behavior; nonempty invalid list -> empty set/no selected groups. Native
+  agent/actions and public feature switches remain required and unchanged.
+- Apply selection to intent construction, its automatic understanding, opportunity
+  admission, pre-send revalidation, probe collection and reports. The standalone
+  understanding switch is preserved. Admin exposes scope count/effective state,
+  not the raw group list. Shared pytest explicitly uses blank scope.
+- Matrix: selected + enabled + prerequisites -> experiment; outside scope -> old
+  behavior; queued optional group removed -> cancel; invalid nonempty scope -> no
+  experiment; real @ outside scope -> old required reply, no new intent stage.
+- Good/base/bad: explicit test scope preserves others; blank retains old switch
+  contracts; assigning p=0 to all other groups is not baseline preservation.
+- Tests: config normalization, scope-specific native stage construction, outside
+  ordinary routing, unchanged standalone understanding, no implicit prerequisite
+  enabling, probe isolation, admin fields and removal during send waiting.
+- Wrong: globally enable native prerequisites or clear scope as a rollback while
+  feature switches stay on. Correct: retain explicit scope, close the public
+  feature switches for rollback, and require selected-group readiness before live
+  activation. User group/criteria and actual human review remain mandatory P6 gates.

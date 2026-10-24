@@ -196,6 +196,9 @@ DIRECT_REPLY_ACTIONS_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_REPLY_A
 DIRECT_TURN_UNDERSTANDING_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_TURN_UNDERSTANDING_ENABLED", "false"))
 SPEECH_INTENT_ENABLED = config_utils.parse_bool(os.getenv("SPEECH_INTENT_ENABLED", "false"))
 SPEECH_GATE_ENABLED = config_utils.parse_bool(os.getenv("SPEECH_GATE_ENABLED", "false"))
+_speech_experiment_groups_raw = os.getenv("SPEECH_EXPERIMENT_GROUP_IDS", "")
+SPEECH_EXPERIMENT_GROUP_IDS = (frozenset(gid for gid in analysis_log_utils.parse_group_ids(_speech_experiment_groups_raw)
+    if 0 < gid < group_registration.MAX_GROUP_ID) if _speech_experiment_groups_raw.strip() else None)
 REACTION_EVENT_PROBE_ENABLED = config_utils.parse_bool(os.getenv("REACTION_EVENT_PROBE_ENABLED", "false"))
 SPEECH_FEEDBACK_PROBE = speech_feedback.Probe()
 SPEECH_GATE_ENGAGE_DEFAULT = speech_gate.configured_probability(os.getenv("SPEECH_GATE_ENGAGE_DEFAULT"), default=speech_gate.DEFAULT_ENGAGE)
@@ -4968,9 +4971,23 @@ def direct_reply_actions_active(event: dict[str, Any]) -> bool:
                 and event.get("message_type") != "private" and group_id_from_event(event, default=None))
 
 
-def speech_gate_active(event: dict[str, Any]) -> bool:
-    return bool(SPEECH_GATE_ENABLED and SPEECH_INTENT_ENABLED
+def speech_scope_permits(group_id: int | None) -> bool:
+    # None preserves earlier global switch semantics. A supplied but invalid
+    # list is empty (no groups), never an accidental global experiment.
+    return SPEECH_EXPERIMENT_GROUP_IDS is None or group_id in SPEECH_EXPERIMENT_GROUP_IDS
+
+
+def speech_intent_active(event: dict[str, Any]) -> bool:
+    return bool(SPEECH_INTENT_ENABLED and speech_scope_permits(group_id_from_event(event, default=None))
                 and direct_reply_actions_active(event))
+
+
+def speech_gate_active(event: dict[str, Any]) -> bool:
+    return bool(SPEECH_GATE_ENABLED and speech_intent_active(event))
+
+
+def speech_probe_active(group_id: int | None) -> bool:
+    return bool(REACTION_EVENT_PROBE_ENABLED and speech_scope_permits(group_id))
 
 
 def record_speech_gate(group_id: int, decision: speech_gate.GateDecision) -> None:
@@ -4999,7 +5016,7 @@ def speech_feedback_reply_key(group_id: int, message_id: str) -> str:
 
 
 def observe_speech_sent(group_id: int, data: dict, *, stance: str, spontaneous: bool) -> None:
-    if not REACTION_EVENT_PROBE_ENABLED or not send_group_msg_succeeded(data):
+    if not speech_probe_active(group_id) or not send_group_msg_succeeded(data):
         return
     reply_key = speech_feedback_reply_key(group_id, chat_archive.outbound_message_id(data))
     SPEECH_FEEDBACK_PROBE.sent(speech_feedback_group_hash(group_id), reply_key,
@@ -5009,7 +5026,7 @@ def observe_speech_sent(group_id: int, data: dict, *, stance: str, spontaneous: 
 def observe_speech_reaction(event: dict) -> None:
     counts = onebot.reaction_counts(event)
     group_id = required_group_id_from_event(event)
-    if not counts or group_id is None or not group_access_enabled(group_id):
+    if not counts or group_id is None or not group_access_enabled(group_id) or not speech_probe_active(group_id):
         return
     group_hash = speech_feedback_group_hash(group_id)
     matched = SPEECH_FEEDBACK_PROBE.reaction(group_hash,
@@ -5018,6 +5035,8 @@ def observe_speech_reaction(event: dict) -> None:
 
 
 def observe_speech_feedback_inbound(group_id: int, event: dict) -> None:
+    if not speech_probe_active(group_id):
+        return
     if str(event.get("user_id") or "") == str(event.get("self_id") or BOT_QQ):
         return
     segments = message_content.segments(event.get("message"))
@@ -5032,11 +5051,12 @@ def observe_speech_feedback_inbound(group_id: int, event: dict) -> None:
 
 
 def speech_feedback_report(group_id: int, limit: int = 20) -> dict:
-    owner = SPEECH_FEEDBACK_PROBE if REACTION_EVENT_PROBE_ENABLED else speech_feedback.Probe()
+    active = speech_probe_active(group_id)
+    owner = SPEECH_FEEDBACK_PROBE if active else speech_feedback.Probe()
     report = owner.review(speech_feedback_group_hash(group_id), now=time.time(), limit=limit)
-    return {**report, "enabled": REACTION_EVENT_PROBE_ENABLED, "process_local": True,
+    return {**report, "enabled": REACTION_EVENT_PROBE_ENABLED, "active": active, "process_local": True,
             "errors": max(0, int(_runtime_counters.get("speech_feedback_errors", 0))),
-            "reaction_status": report["reaction_status"] if REACTION_EVENT_PROBE_ENABLED else "disabled"}
+            "reaction_status": report["reaction_status"] if active else "disabled"}
 
 
 def reply_action_targets_for_event(event: dict[str, Any], text: str = "") -> reply_actions.Targets:
@@ -10923,7 +10943,7 @@ async def generate_direct_agent_reply(
     messages.insert(max(0, len(messages) - 1), {"role": "user", "content": support})
     intent_state = speech_intent.SpeechIntent(targets, image_count=lambda: len(refs),
         available=lambda: (_reply_trace_epochs.get(group_id, 0) == understanding_epoch
-            and (not queued_intent.get("_speech_opportunity") or speech_gate_active(event)))) if SPEECH_INTENT_ENABLED and targets is not None else None
+            and (not queued_intent.get("_speech_opportunity") or speech_gate_active(event)))) if speech_intent_active(event) and targets is not None else None
     result = await answer_agent.run(messages, tools=tools, complete=complete, execute=execute,
         accept=accept, repair=lambda _: model_output.naturalness_retry_instruction(last_reason),
         timeout=DIRECT_AGENT_TIMEOUT_SECONDS, max_rounds=DIRECT_AGENT_MAX_ROUNDS, targets=targets,
@@ -10934,7 +10954,7 @@ async def generate_direct_agent_reply(
         understanding=turn_understanding.Understanding(targets, image_count=lambda: len(refs),
             available=lambda: (_reply_trace_epochs.get(group_id, 0) == understanding_epoch
                 and (not queued_intent.get("_speech_opportunity") or speech_gate_active(event))))
-            if (DIRECT_TURN_UNDERSTANDING_ENABLED or SPEECH_INTENT_ENABLED) and targets is not None else None,
+            if (DIRECT_TURN_UNDERSTANDING_ENABLED or speech_intent_active(event)) and targets is not None else None,
         speech_intent=intent_state,
         custom_role=custom_role,
         arrivals=lambda limit: arrival_reader.collect(list(recent_messages_for_group(group_id)), limit),
@@ -10959,7 +10979,7 @@ async def generate_direct_agent_reply(
     return {"ok": True, "generation_failed": False, "reply": finalize_direct_reply(review_generated_reply(result.text)),
             "guard_reason": last_reason.value, "guard_action": "accept", "delivery": result.delivery,
             "_answer_model_phase": answer_model_phase,
-            **({"_speech_stance": intent_state.stance if intent_state is not None else "unknown"} if REACTION_EVENT_PROBE_ENABLED else {})}, search_result
+            **({"_speech_stance": intent_state.stance if intent_state is not None else "unknown"} if speech_probe_active(group_id) else {})}, search_result
 
 
 async def compress_direct_reply(draft: str, question: str, *, prompt: str, group_id: int,
@@ -13168,11 +13188,13 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
                                 "timeout_seconds": DIRECT_AGENT_TIMEOUT_SECONDS, "max_output_chars": direct_max_output_chars(),
                                 "max_output_tokens": DIRECT_MAX_OUTPUT_TOKENS, "reasoning_effort": DIRECT_REASONING_EFFORT},
         "direct_turn_understanding": {"enabled": DIRECT_TURN_UNDERSTANDING_ENABLED,
-                                       "active": bool((DIRECT_TURN_UNDERSTANDING_ENABLED or SPEECH_INTENT_ENABLED) and DIRECT_REPLY_ACTIONS_ENABLED and DIRECT_ANSWER_AGENT_ENABLED),
+                                       "active": bool((DIRECT_TURN_UNDERSTANDING_ENABLED or (SPEECH_INTENT_ENABLED and speech_scope_permits(selected_group_id))) and DIRECT_REPLY_ACTIONS_ENABLED and DIRECT_ANSWER_AGENT_ENABLED),
                                        "request_local": True, "shared_budget": True},
         "speech_feedback": speech_feedback_report(selected_group_id),
         "speech_gate": {"enabled": SPEECH_GATE_ENABLED,
-                        "active": bool(SPEECH_GATE_ENABLED and SPEECH_INTENT_ENABLED and DIRECT_ANSWER_AGENT_ENABLED and DIRECT_REPLY_ACTIONS_ENABLED),
+                        "active": bool(SPEECH_GATE_ENABLED and SPEECH_INTENT_ENABLED and speech_scope_permits(selected_group_id) and DIRECT_ANSWER_AGENT_ENABLED and DIRECT_REPLY_ACTIONS_ENABLED),
+                        "scoped": SPEECH_EXPERIMENT_GROUP_IDS is not None,
+                        "scope_group_count": len(SPEECH_EXPERIMENT_GROUP_IDS or ()),
                         "opportunity_pass": max(0, int(_runtime_counters.get("speech_gate_opportunity_pass", 0))),
                         "opportunity_silent": max(0, int(_runtime_counters.get("speech_gate_opportunity_silent", 0))),
                         "send_pass": max(0, int(_runtime_counters.get("speech_gate_send_pass", 0))),
@@ -13180,7 +13202,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
                         "engage_default": SPEECH_GATE_ENGAGE_DEFAULT,
                         "send_default": SPEECH_GATE_SEND_DEFAULT},
         "speech_intent": {"enabled": SPEECH_INTENT_ENABLED,
-                          "active": bool(SPEECH_INTENT_ENABLED and DIRECT_REPLY_ACTIONS_ENABLED and DIRECT_ANSWER_AGENT_ENABLED),
+                          "active": bool(SPEECH_INTENT_ENABLED and speech_scope_permits(selected_group_id) and DIRECT_REPLY_ACTIONS_ENABLED and DIRECT_ANSWER_AGENT_ENABLED),
                           "request_local": True, "shared_budget": True,
                           "silence_count": max(0, int(_runtime_counters.get("speech_intent_silence", 0)))},
         "direct_reply_actions": {"enabled": DIRECT_REPLY_ACTIONS_ENABLED,
