@@ -504,3 +504,40 @@ settings, exact boundaries, queue/anchor expiry, missing metadata, eviction and
 recall, wait-before-check, quote fallback, @/disabled exemptions, safe counters
 and successful-silence tracing. Integration helpers supply real-shaped enqueue
 times and anchors; they must not bypass freshness to keep old mocks passing.
+
+## F4: final-body consistency
+
+Scope: CONSISTENCY_GUARD_ENABLED=false, effective only with scoped speech intent
+and native prerequisites. `speech_consistency.review` receives read-only proposal
+snapshots, visible evidence, final body, original remaining deadline/tokens and
+callbacks for transport, source validity and output normalization. Returns a
+content-private Result(text, status, checks, repairs, output_tokens).
+
+Check after compression and cleanup; never edit a passed body. Fixed checker
+instructions treat all embedded context as data, exclude hidden reasoning and
+review only uncertainty, subject relations and factual grounding. Strict verdict
+is exactly {consistent: bool, issues: [str]}, rejecting duplicate/extra keys,
+truncation/tools, contradictory issues and bounds. One repair then one recheck.
+No retrieval, semantic keyword rules, scores or naturalness-policy change.
+
+Optional/name inconsistency or unavailable check => successful
+speech_consistency_drop silence, without sent history/cooldown. Real @ sends
+last usable repaired/original body on failure and counts obligation_send. It
+still has no topic/addressee obligation. Revoked sources suppress either route,
+including when revoked during rate waiting or quote fallback. Existing failed
+notices retain their path. Do not count guard drops as voluntary model silence.
+
+Checks share the answer's remaining deadline/output budget and existing context
+limit; oversized evidence is unavailable, never silently truncated. Reuse existing
+transport/fallback; at most three logical calls. Feature-off adds no model calls.
+Per-purpose usage uses fixed speech_consistency_check/repair. Aggregate records
+contain fixed status/count/group_hash only, not issues, proposals or body.
+
+Required tests: test_speech_consistency and test_speech_consistency_runtime cover
+bounds, one repair, all three mismatch categories, final-body checking, shared
+budgets, revoked sources, @/name policy, disabled/scope cases, content safety,
+provider failure and cancellation. Mocked verdicts prove routing only.
+Good: uncertain occupation stays uncertain after repair. Base: passed text
+unchanged. Bad: check a pre-compression body, rewrite style or treat a real-@
+check failure as permission for optional speech. Correct: check final content,
+retain obligation priority and validate sources again before delivery.

@@ -31,7 +31,7 @@ from zoneinfo import ZoneInfo
 
 from qq_hermes_bridge import episodic_recall, history_query, memory_tools, history_recovery
 from qq_hermes_bridge import answer_agent, answer_tools, chat_arrivals, native_chat, reply_compression, reply_actions, reply_trace, reply_images
-from qq_hermes_bridge import turn_understanding, speech_intent, speech_gate, speech_feedback, speech_exit_state
+from qq_hermes_bridge import turn_understanding, speech_intent, speech_gate, speech_feedback, speech_exit_state, speech_consistency
 from qq_hermes_bridge.reply_output import plain_text_reply
 
 import httpx
@@ -194,6 +194,7 @@ DIRECT_REASONING_EFFORT = MODEL_ROUTING_CONFIG.direct_reasoning_effort
 DIRECT_ANSWER_AGENT_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_ANSWER_AGENT_ENABLED", "false"))
 DIRECT_REPLY_ACTIONS_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_REPLY_ACTIONS_ENABLED", "false"))
 DIRECT_TURN_UNDERSTANDING_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_TURN_UNDERSTANDING_ENABLED", "false"))
+CONSISTENCY_GUARD_ENABLED = config_utils.parse_bool(os.getenv("CONSISTENCY_GUARD_ENABLED", "false"))
 SPEECH_INTENT_ENABLED = config_utils.parse_bool(os.getenv("SPEECH_INTENT_ENABLED", "false"))
 SPEECH_GATE_ENABLED = config_utils.parse_bool(os.getenv("SPEECH_GATE_ENABLED", "false"))
 _speech_experiment_groups_raw = os.getenv("SPEECH_EXPERIMENT_GROUP_IDS", "")
@@ -10408,7 +10409,7 @@ def record_direct_reply_runtime_result(group_id: int, event: dict[str, Any], *, 
         e2e_ms=perf.get("e2e_ms", 0),
         duration_ms=runtime_stats.duration_ms(duration_start),
     )
-    if result.get("ignored") in {"direct_model_silent", "speech_gate_send", "speech_gate_opportunity", "speech_opt_out", "speech_stale_drop"}:
+    if result.get("ignored") in {"direct_model_silent", "speech_gate_send", "speech_gate_opportunity", "speech_opt_out", "speech_stale_drop", "speech_consistency_drop"}:
         trace_outcome = dialogue_turn_trace.TurnOutcome.SILENT
         trace_outcome_status = dialogue_turn_trace.TurnStatus.OK
     elif result.get("ignored") == "duplicate_outbound":
@@ -10844,7 +10845,7 @@ async def generate_direct_agent_reply(
     empty_output_offered_for_repair = False
     answer_model_phase = "primary"
     native_round = 0
-    async def complete(session, schemas, allow_tools, remaining, tokens_left):
+    async def complete(session, schemas, allow_tools, remaining, tokens_left, *, purpose="direct_reply_agent"):
         nonlocal empty_output_offered_for_repair, native_round, answer_model_phase
         native_round += 1
         started = time.monotonic()
@@ -10869,23 +10870,24 @@ async def generate_direct_agent_reply(
                     base_url=route["base_url"], model=route["model"], api_key_env=route["api_key_env"],
                     timeout=min(direct_model_timeout_seconds(), budget), max_reply_chars=direct_max_output_chars(),
                     max_output_tokens=min(DIRECT_MAX_OUTPUT_TOKENS, tokens_left - spent_tokens), reasoning_effort=DIRECT_REASONING_EFFORT,
-                    usage_purpose="direct_reply_agent", usage_phase=phase),
+                    usage_purpose=purpose, usage_phase=phase),
                 allow_tools=allow_tools, json_output=False)
             spent_tokens += turn_result.output_tokens or (max(512, len(json.dumps(turn_result.message, ensure_ascii=False))) if turn_result.message else 0)
             trace_reply_event(event, "model_attempt_result", phase=phase, model=route["model"],
-                ok=turn_result.ok, reason=turn_result.reason, message=turn_result.message,
+                ok=turn_result.ok, reason=turn_result.reason,
+                **({"message": turn_result.message} if purpose == "direct_reply_agent" else {}),
                 diagnostics=turn_result.diagnostics, duration_ms=runtime_stats.duration_ms(call_start))
             increment_runtime_counter("model_calls")
             if not turn_result.ok:
                 increment_runtime_counter("model_errors")
-            runtime_stat("model_call", purpose="direct_reply_agent", group_id=group_id,
+            runtime_stat("model_call", purpose=purpose, group_id=group_id,
                          duration_ms=runtime_stats.duration_ms(call_start), ok=turn_result.ok,
                          error=turn_result.reason, input_chars=sum(len(str(m.get("content") or "")) for m in session),
                          output_len=len(str(turn_result.message.get("content") or "")), transport="http", phase=phase)
             if turn_result.ok:
                 answer_model_phase = phase
                 break
-            if (turn_result.reason == "empty_answer" and not empty_output_offered_for_repair
+            if (purpose == "direct_reply_agent" and turn_result.reason == "empty_answer" and not empty_output_offered_for_repair
                     and native_round < max(2, min(12, DIRECT_AGENT_MAX_ROUNDS))):
                 # Repair the prompt once before sending the unchanged failed
                 # request to the fallback. The agent owns the bounded retry.
@@ -11004,6 +11006,15 @@ async def generate_direct_agent_reply(
                 return False
             record_speech_gate(group_id, name_opportunity_decision)
         return name_opportunity_decision.enter
+    consistency_enabled = bool(CONSISTENCY_GUARD_ENABLED and intent_state is not None)
+    consistency_evidence = []
+    def observe_answer(stage, data):
+        nonlocal consistency_evidence
+        if consistency_enabled and stage == "model_round_start":
+            consistency_evidence = [{"role": m.get("role", ""), "content": m.get("content", "")}
+                                    for m in data.get("messages", ())]
+        trace_reply_event(event, stage, **data)
+    answer_deadline = time.monotonic() + max(1, min(240, DIRECT_AGENT_TIMEOUT_SECONDS))
     result = await answer_agent.run(messages, tools=tools, complete=complete, execute=execute,
         accept=accept, repair=lambda _: model_output.naturalness_retry_instruction(last_reason),
         timeout=DIRECT_AGENT_TIMEOUT_SECONDS, max_rounds=DIRECT_AGENT_MAX_ROUNDS, targets=targets,
@@ -11017,7 +11028,7 @@ async def generate_direct_agent_reply(
         commit_opt_out=commit_opt_out if intent_state is not None else None,
         custom_role=custom_role,
         arrivals=lambda limit: arrival_reader.collect(list(recent_messages_for_group(group_id)), limit),
-        observe=lambda stage, data: trace_reply_event(event, stage, **data))
+        observe=observe_answer)
     silent = result.delivery is not None and result.delivery.action == "silence"
     log({"type": "direct_answer_agent", "ok": bool(result.text) or silent, "reason": result.reason,
          "action": "silence" if silent else "speak" if result.text else "failed",
@@ -11036,9 +11047,39 @@ async def generate_direct_agent_reply(
                 **({"reason": result.reason} if name_candidate and result.reason == "speech_gate_opportunity" else {})}, search_result
     if not result.text:
         return _failed_direct_generation(group_id, result.reason or "direct_model_empty"), search_result
+    consistency_fields = {}
+    if consistency_enabled:
+        # Private closure lasts only for this request, through final compression.
+        understanding_copy = json.loads(json.dumps(understanding_state.proposal))
+        intent_copy = json.loads(json.dumps(intent_state.proposal))
+        def sources_available():
+            return (intent_state.available() and understanding_state.available()
+                    and not queued_intent.get("_trigger_recalled"))
+        def normalize_repair(raw):
+            clean = plain_text_reply(finalize_direct_reply(review_generated_reply(raw)))
+            if (not clean or _direct_output_is_failure_notice(clean)
+                    or background_facts_extractor.contains_authentication_secret(clean)
+                    or not model_output.output_safe_when_guard_unavailable(clean)):
+                return ""
+            if context is not None:
+                assessment = _direct_naturalness_assessment(clean, context)
+                if assessment is not None and not assessment.acceptable:
+                    return ""
+            return clean
+        async def complete_consistency(session, phase, remaining, tokens_left):
+            return await complete(session, [], False, remaining, tokens_left,
+                                  purpose="speech_consistency_" + phase)
+        async def review_consistency(final_body):
+            return await speech_consistency.review(final_body,
+                understanding=understanding_copy, intent=intent_copy, evidence=consistency_evidence,
+                deadline=answer_deadline, token_budget=answer_agent.DEFAULT_TOKEN_BUDGET - result.output_tokens,
+                context_budget=answer_agent.DEFAULT_CONTEXT_BUDGET,
+                complete=complete_consistency, available=sources_available, normalize=normalize_repair)
+        consistency_fields = {"_speech_consistency_review": review_consistency,
+                              "_speech_consistency_available": sources_available}
     return {"ok": True, "generation_failed": False, "reply": finalize_direct_reply(review_generated_reply(result.text)),
             "guard_reason": last_reason.value, "guard_action": "accept", "delivery": result.delivery,
-            "_answer_model_phase": answer_model_phase,
+            "_answer_model_phase": answer_model_phase, **consistency_fields,
             **({"_speech_opt_out_until": own_opt_out_until} if own_opt_out_until is not None else {}),
             **({"_speech_name_addressed": bool(understanding_state is not None
                 and understanding_state.available() and understanding_state.addressed_to_bot())} if name_candidate else {}),
@@ -11423,6 +11464,27 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
     if not reply.strip():
         reply = direct_failure_notice_for_event(event)
         generation_failed = True
+    consistency_review = generated.get("_speech_consistency_review")
+    if not generation_failed and consistency_review is not None:
+        check_start = runtime_now()
+        checked = await consistency_review(reply)
+        perf["trace_validation_ms"] = perf.get("trace_validation_ms", 0) + runtime_elapsed_ms(check_start)
+        drop = checked.status == "source_changed" or (checked.status != "consistent" and not is_at_me(event))
+        outcome = "drop" if drop else "pass" if checked.status == "consistent" else "obligation_send"
+        increment_runtime_counter("speech_consistency_" + outcome)
+        increment_runtime_counter("speech_consistency_checks", checked.checks)
+        increment_runtime_counter("speech_consistency_repairs", checked.repairs)
+        fields = {"group_hash": speech_feedback_group_hash(group_id), "reason": checked.status, "count": 1}
+        log({"type": "speech_consistency_" + outcome, **fields})
+        runtime_stat("speech_consistency_" + outcome, **fields)
+        if drop:
+            perf["trace_validation_status"], perf["trace_send_status"] = "ok", "skipped"
+            result = {"ok": True, "replied": False, "ignored": "speech_consistency_drop",
+                      "trigger": trigger, "queue_remaining": reply_queue_size(group_id)}
+            record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result,
+                                              output_len=0, duration_start=start, perf=perf)
+            return result
+        reply = checked.text
     if generation_failed:
         outbound_reply = reply
     elif model_actions and type(delivery) is reply_actions.Delivery:
@@ -11457,6 +11519,13 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
                 record_speech_gate(group_id, send_decision)
             if not send_decision.enter:
                 return "speech_gate_send"
+        available = generated.get("_speech_consistency_available")
+        if available is not None and not available():
+            increment_runtime_counter("speech_consistency_drop")
+            fields = {"group_hash": speech_feedback_group_hash(group_id), "reason": "source_changed", "count": 1}
+            log({"type": "speech_consistency_drop", **fields})
+            runtime_stat("speech_consistency_drop", **fields)
+            return "speech_consistency_drop"
         if opportunity and speech_opt_out_blocks(event, own_until=generated.get("_speech_opt_out_until")):
             return "speech_opt_out"
         if opportunity and not is_at_me(event):
@@ -11475,7 +11544,7 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
         if opportunity and (_reply_trace_epochs.get(group_id, 0) != opportunity_epoch or queued_intent.get("_trigger_recalled")):
             return "speech_opportunity_source_changed"
         return ""
-    send_options = {"before_send": speech_send_check} if opportunity or (speech_gate_active(event) and not generation_failed) else {}
+    send_options = {"before_send": speech_send_check} if opportunity or consistency_review is not None or (speech_gate_active(event) and not generation_failed) else {}
     send_start = runtime_now()
     trace_reply_event(event, "send_start", message=outbound_reply, failure_notice=generation_failed)
     try:
@@ -13293,6 +13362,11 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
                         "stale_anchor_drops": max(0, int(_runtime_counters.get("speech_stale_drop_anchor_stale", 0))),
                         "engage_default": SPEECH_GATE_ENGAGE_DEFAULT,
                         "send_default": SPEECH_GATE_SEND_DEFAULT},
+        "speech_consistency": {"enabled": CONSISTENCY_GUARD_ENABLED,
+                               "active": bool(CONSISTENCY_GUARD_ENABLED and SPEECH_INTENT_ENABLED and speech_scope_permits(selected_group_id) and DIRECT_REPLY_ACTIONS_ENABLED and DIRECT_ANSWER_AGENT_ENABLED),
+                               "shared_budget": True, "max_repairs": 1,
+                               "drops": max(0, int(_runtime_counters.get("speech_consistency_drop", 0))),
+                               "obligation_sends": max(0, int(_runtime_counters.get("speech_consistency_obligation_send", 0)))},
         "speech_intent": {"enabled": SPEECH_INTENT_ENABLED,
                           "active": bool(SPEECH_INTENT_ENABLED and speech_scope_permits(selected_group_id) and DIRECT_REPLY_ACTIONS_ENABLED and DIRECT_ANSWER_AGENT_ENABLED),
                           "request_local": True, "shared_budget": True,

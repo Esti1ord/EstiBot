@@ -124,12 +124,16 @@ class Answer:
     delivery: reply_actions.Delivery | None = None
 
 
+DEFAULT_TOKEN_BUDGET = 24576
+DEFAULT_CONTEXT_BUDGET = 100000
+
+
 async def run(messages: list[dict], *, tools: list[dict],
               complete: Callable[..., Awaitable[native_chat.Turn]],
               execute: Callable[[str, dict, float], Awaitable[str]],
               accept: Callable[[str], bool], repair: Callable[[str], str],
               timeout: float = 150, max_rounds: int = 8,
-              token_budget: int = 24576, context_budget: int = 100000,
+              token_budget: int = DEFAULT_TOKEN_BUDGET, context_budget: int = DEFAULT_CONTEXT_BUDGET,
               targets: reply_actions.Targets | None = None,
               visible_history: tuple[tuple[str, int], ...] = (),
               reply_required: bool = False,
