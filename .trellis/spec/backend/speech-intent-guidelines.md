@@ -331,3 +331,14 @@ checks do not establish real model classification quality.
 Wrong: skip all lotteries merely because is_name_mention(event) is true.
 Correct: use name matching to request interpretation, let the model decide
 addressing and reply necessity, then derive exemption from final local state.
+
+## Live regression checkpoint (2026-10-24)
+
+P6 was rolled back after confirmed inappropriate spontaneous participation;
+see research/p6-live-regression-rollback.md in the P6 task. Keep its negative
+evidence and stopped cohort separate from any future repair. Valid has_point and
+lottery wins do not establish timely, appropriate participation. The opportunity
+path currently lacks mandatory explicit participation assessment independent of
+invitation, cross-turn withdrawal enforcement and optional-candidate freshness
+checks. These are recorded repair requirements, not already implemented contracts.
+Do not infer permission to reactivate from passing mechanical tests alone.
