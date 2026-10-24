@@ -1,5 +1,6 @@
 """Invented opportunity routing; no provider/network or real QQ sends."""
 import asyncio
+import time
 from copy import deepcopy
 import json
 
@@ -54,6 +55,7 @@ def configure(monkeypatch, *, enabled=True, p=1):
 
 def event(actual_at=False):
     value = make_at_event(text='今天这云挺像鲸鱼', message_id=771)
+    value['time'] = time.time()
     if not actual_at:
         value['message'] = [s for s in value['message'] if s['type'] != 'at']
     return value

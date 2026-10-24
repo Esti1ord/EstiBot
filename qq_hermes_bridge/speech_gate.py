@@ -1,4 +1,4 @@
-"""Deterministic, content-free lotteries; no routing, logging or sending here.
+"""Content-free lotteries and optional-candidate freshness; no IO here.
 
 Callers retain group/private checks, real-at admission, rate limits and feature
 switches. A lottery result is not a participation decision or permission to send.
@@ -14,6 +14,29 @@ from typing import Literal, Mapping
 DEFAULT_ENGAGE = 0.2
 DEFAULT_SEND = 0.5
 TIME_BUCKET_SECONDS = 60
+DEFAULT_SEND_MAX_SECONDS = 30.0
+
+
+def configured_seconds(raw: str | None) -> float:
+    try:
+        value = float(raw)
+    except (ValueError, TypeError, OverflowError):
+        return DEFAULT_SEND_MAX_SECONDS
+    return value if math.isfinite(value) and value > 0 else DEFAULT_SEND_MAX_SECONDS
+
+
+def stale_reason(*, enqueued_at: object, now: float, anchor_time: object,
+                 wall_now: float, anchor_present: bool, queue_seconds: float,
+                 anchor_seconds: float) -> str:
+    """Use separate monotonic queue and wall-clock anchor ages; never infer time."""
+    if (type(enqueued_at) not in (int, float) or not math.isfinite(enqueued_at)
+            or enqueued_at < 0 or now < enqueued_at or now - enqueued_at > queue_seconds):
+        return "queue_age"
+    if (not anchor_present or type(anchor_time) not in (int, float)
+            or not math.isfinite(anchor_time) or anchor_time <= 0
+            or wall_now - anchor_time > anchor_seconds):
+        return "anchor_stale"
+    return ""
 
 
 @dataclass(frozen=True)

@@ -5,7 +5,15 @@ from qq_hermes_bridge import config_utils, speech_gate
 from test_direct_reply_inflight import load_bridge_module
 
 KEYS = ("SPEECH_GATE_ENABLED", "SPEECH_GATE_ENGAGE_DEFAULT", "SPEECH_GATE_SEND_DEFAULT",
-        "SPEECH_GATE_ENGAGE_BY_GROUP", "SPEECH_GATE_SEND_BY_GROUP")
+        "SPEECH_GATE_ENGAGE_BY_GROUP", "SPEECH_GATE_SEND_BY_GROUP",
+        "SPEECH_SEND_MAX_QUEUE_SECONDS", "SPEECH_SEND_MAX_ANCHOR_SECONDS")
+
+
+@pytest.mark.parametrize('raw,expected', [('42.5', 42.5), ('0', 30), ('nan', 30)])
+def test_runtime_freshness_settings(monkeypatch, raw, expected):
+    bridge = load(monkeypatch, SPEECH_SEND_MAX_QUEUE_SECONDS=raw, SPEECH_SEND_MAX_ANCHOR_SECONDS=raw)
+    assert bridge.SPEECH_SEND_MAX_QUEUE_SECONDS == expected
+    assert bridge.SPEECH_SEND_MAX_ANCHOR_SECONDS == expected
 
 
 def load(monkeypatch, **values):

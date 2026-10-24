@@ -140,6 +140,8 @@ def test_probe_on_off_preserves_native_model_requests_and_send_and_keeps_only_st
         monkeypatch.setattr(bridge, 'SPEECH_FEEDBACK_PROBE', sf.Probe())
         monkeypatch.setattr(bridge, 'datetime', FixedDateTime)
         value = event()
+        value['time'] = 1800000000
+        bridge.remember_message(value)
         selected = bridge.reply_action_targets_for_event(value)
         replies = iter([turn(calls=[(tu.NAME, group_understanding(selected))]),
                         submit(proposal(point='这次我接一个虚构梗', target='group', stance='banter', evidence=[])),

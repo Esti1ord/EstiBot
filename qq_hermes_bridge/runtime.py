@@ -206,6 +206,8 @@ SPEECH_GATE_ENGAGE_DEFAULT = speech_gate.configured_probability(os.getenv("SPEEC
 SPEECH_GATE_SEND_DEFAULT = speech_gate.configured_probability(os.getenv("SPEECH_GATE_SEND_DEFAULT"), default=speech_gate.DEFAULT_SEND)
 SPEECH_GATE_ENGAGE_BY_GROUP = config_utils.parse_group_float_map(os.getenv("SPEECH_GATE_ENGAGE_BY_GROUP", ""))
 SPEECH_GATE_SEND_BY_GROUP = config_utils.parse_group_float_map(os.getenv("SPEECH_GATE_SEND_BY_GROUP", ""))
+SPEECH_SEND_MAX_QUEUE_SECONDS = speech_gate.configured_seconds(os.getenv("SPEECH_SEND_MAX_QUEUE_SECONDS"))
+SPEECH_SEND_MAX_ANCHOR_SECONDS = speech_gate.configured_seconds(os.getenv("SPEECH_SEND_MAX_ANCHOR_SECONDS"))
 DIRECT_AGENT_TIMEOUT_SECONDS = max(30, min(240, int(os.getenv("DIRECT_AGENT_TIMEOUT_SECONDS", "150"))))
 DIRECT_AGENT_MAX_ROUNDS = max(2, min(12, int(os.getenv("DIRECT_AGENT_MAX_ROUNDS", "8"))))
 DIRECT_REPLY_COMPRESSION_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_REPLY_COMPRESSION_ENABLED", "false"))
@@ -10406,7 +10408,7 @@ def record_direct_reply_runtime_result(group_id: int, event: dict[str, Any], *, 
         e2e_ms=perf.get("e2e_ms", 0),
         duration_ms=runtime_stats.duration_ms(duration_start),
     )
-    if result.get("ignored") in {"direct_model_silent", "speech_gate_send", "speech_gate_opportunity", "speech_opt_out"}:
+    if result.get("ignored") in {"direct_model_silent", "speech_gate_send", "speech_gate_opportunity", "speech_opt_out", "speech_stale_drop"}:
         trace_outcome = dialogue_turn_trace.TurnOutcome.SILENT
         trace_outcome_status = dialogue_turn_trace.TurnStatus.OK
     elif result.get("ignored") == "duplicate_outbound":
@@ -11441,8 +11443,6 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
                 return "speech_opportunity_unavailable"
             if not speech_gate_active(event):
                 return "speech_opportunity_disabled"
-            if _reply_trace_epochs.get(group_id, 0) != opportunity_epoch or queued_intent.get("_trigger_recalled"):
-                return "speech_opportunity_source_changed"
         if speech_gate_active(event) and not generation_failed:
             # Called under the group send lock, after rate waiting. Reuse the
             # same decision on rejected-quote fallback; never redraw to win.
@@ -11459,6 +11459,21 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
                 return "speech_gate_send"
         if opportunity and speech_opt_out_blocks(event, own_until=generated.get("_speech_opt_out_until")):
             return "speech_opt_out"
+        if opportunity and not is_at_me(event):
+            anchor = reply_actions.message_id(event)
+            reason = speech_gate.stale_reason(enqueued_at=queued_intent.get("_perf_enqueued_at"), now=runtime_now(),
+                anchor_time=prompt_time.message_timestamp(event.get("time")), wall_now=time.time(),
+                anchor_present=bool(anchor) and not queued_intent.get("_trigger_recalled") and any(reply_actions.message_id(row) == anchor
+                    for row in recent_messages_for_group(group_id)),
+                queue_seconds=SPEECH_SEND_MAX_QUEUE_SECONDS, anchor_seconds=SPEECH_SEND_MAX_ANCHOR_SECONDS)
+            if reason:
+                increment_runtime_counter("speech_stale_drop_" + reason)
+                fields = {"group_hash": speech_feedback_group_hash(group_id), "reason": reason, "count": 1}
+                runtime_stat("speech_stale_drop", **fields)
+                log({"type": "speech_stale_drop", **fields})
+                return "speech_stale_drop"
+        if opportunity and (_reply_trace_epochs.get(group_id, 0) != opportunity_epoch or queued_intent.get("_trigger_recalled")):
+            return "speech_opportunity_source_changed"
         return ""
     send_options = {"before_send": speech_send_check} if opportunity or (speech_gate_active(event) and not generation_failed) else {}
     send_start = runtime_now()
@@ -13272,6 +13287,10 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
                         "opportunity_silent": max(0, int(_runtime_counters.get("speech_gate_opportunity_silent", 0))),
                         "send_pass": max(0, int(_runtime_counters.get("speech_gate_send_pass", 0))),
                         "send_silent": max(0, int(_runtime_counters.get("speech_gate_send_silent", 0))),
+                        "send_max_queue_seconds": SPEECH_SEND_MAX_QUEUE_SECONDS,
+                        "send_max_anchor_seconds": SPEECH_SEND_MAX_ANCHOR_SECONDS,
+                        "stale_queue_drops": max(0, int(_runtime_counters.get("speech_stale_drop_queue_age", 0))),
+                        "stale_anchor_drops": max(0, int(_runtime_counters.get("speech_stale_drop_anchor_stale", 0))),
                         "engage_default": SPEECH_GATE_ENGAGE_DEFAULT,
                         "send_default": SPEECH_GATE_SEND_DEFAULT},
         "speech_intent": {"enabled": SPEECH_INTENT_ENABLED,

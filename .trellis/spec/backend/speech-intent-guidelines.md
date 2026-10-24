@@ -431,7 +431,8 @@ Runtime owns the State instance, group hashing, time and all mutations.
 
 - opt_out_minutes is a strict integer 1..60; omission does nothing. Null/bool/
   fraction/string/out-of-range values fail control validation. The suggested
-  10-minute duration is provisional until F5 approval, never a parser default.
+  10-minute suggestion was selected under the user's delegated decision authority
+  on 2026-10-25; it is never an absent-field parser default.
 - A model decides withdrawal through controls. Text, keywords, names and passive
   observations cannot set/clear state. No new probability or semantic veto.
 - Ordinary/name candidates check at entry, dequeue and the existing before_send
@@ -440,8 +441,8 @@ Runtime owns the State instance, group hashing, time and all mutations.
   successful SILENT trace at send, and leaves sent history/cooldown unchanged.
 - The committing choose_delivery turn may send its current statement, subject
   to the original lottery. Only its own current expiry grants that exemption;
-  another withdrawal revokes it, including on quote fallback. This boundary is
-  a documented review assumption, not approval to activate production.
+  another withdrawal revokes it, including on quote fallback. This boundary was
+  retained under the user's delegated decision authority on 2026-10-25.
 - Real outer @ clears at arrival and dequeue, is always exempt at send, and may
   commit a new withdrawal while speaking. Self/@all/other-user/text mentions
   cannot resume. A recall purges the affected group's state and source epoch.
@@ -474,3 +475,32 @@ skip_reply({}) remains one-turn silence. Bad: infer withdrawal from body words,
 let a name wake-up bypass state, or only check before a rate wait. Correct:
 validate the structured control once and enforce its state at the existing
 runtime boundaries without overriding the real-@ obligation.
+
+## F3: send-time freshness
+
+Scope: active optional opportunity/name sends, including addressed name replies.
+Real platform @ is exempt. Positive finite SPEECH_SEND_MAX_QUEUE_SECONDS and
+SPEECH_SEND_MAX_ANCHOR_SECONDS default to 30; invalid configuration uses 30.
+
+speech_gate.stale_reason uses monotonic enqueue-to-send age and wall-clock anchor
+age separately. Current anchor presence comes from the live group window, not
+the frozen prompt snapshot. Missing queue time -> queue_age; absent/recalled/
+evicted/undated anchor -> anchor_stale. Exact threshold is allowed; greater age
+expires. Never replace absent timing with now or skip the check for a name.
+
+Run under before_send after rate waiting and the lottery, rechecking on quote
+fallback. Keep other source-epoch checks before sending. Drops are successful
+speech_stale_drop silence, with no send timestamp/cooldown/bot-history mutation.
+Logs use fixed reason/group_hash/count and separate per-reason counters; admin
+shows effective limits. Feature-off legacy behavior and real-@ obligation stay.
+
+Good: a 31-second queued optional response is silently discarded. Base: a fresh
+candidate proceeds through existing gates. Bad: use wall time for monotonic
+queue age, or consult only the old snapshot. Correct: compare each clock with
+its owner and read current-window membership under the send lock.
+
+Required tests: test_speech_send_gate and test_speech_gate_config cover invalid
+settings, exact boundaries, queue/anchor expiry, missing metadata, eviction and
+recall, wait-before-check, quote fallback, @/disabled exemptions, safe counters
+and successful-silence tracing. Integration helpers supply real-shaped enqueue
+times and anchors; they must not bypass freshness to keep old mocks passing.
