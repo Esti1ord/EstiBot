@@ -10381,7 +10381,7 @@ def record_direct_reply_runtime_result(group_id: int, event: dict[str, Any], *, 
         e2e_ms=perf.get("e2e_ms", 0),
         duration_ms=runtime_stats.duration_ms(duration_start),
     )
-    if result.get("ignored") in {"direct_model_silent", "speech_gate_send"}:
+    if result.get("ignored") in {"direct_model_silent", "speech_gate_send", "speech_gate_opportunity"}:
         trace_outcome = dialogue_turn_trace.TurnOutcome.SILENT
         trace_outcome_status = dialogue_turn_trace.TurnStatus.OK
     elif result.get("ignored") == "duplicate_outbound":
@@ -10944,6 +10944,28 @@ async def generate_direct_agent_reply(
     intent_state = speech_intent.SpeechIntent(targets, image_count=lambda: len(refs),
         available=lambda: (_reply_trace_epochs.get(group_id, 0) == understanding_epoch
             and (not queued_intent.get("_speech_opportunity") or speech_gate_active(event)))) if speech_intent_active(event) and targets is not None else None
+    understanding_state = (turn_understanding.Understanding(targets, image_count=lambda: len(refs),
+        available=lambda: (_reply_trace_epochs.get(group_id, 0) == understanding_epoch
+            and (not queued_intent.get("_speech_opportunity") or speech_gate_active(event))))
+        if (DIRECT_TURN_UNDERSTANDING_ENABLED or speech_intent_active(event)) and targets is not None else None)
+    name_candidate = queued_intent.get("_speech_name_mention") is True and queued_intent.get("_speech_opportunity") is True
+    name_opportunity_decision: speech_gate.GateDecision | None = None
+    def admit_name_mention(addressed_to_bot: bool) -> bool:
+        nonlocal name_opportunity_decision
+        if not speech_gate_active(event) or _reply_trace_epochs.get(group_id, 0) != understanding_epoch:
+            return False
+        if addressed_to_bot:
+            return True
+        # Incidental names use the ordinary lottery after interpretation. Reuse
+        # the same draw if a later read revises understanding within this turn.
+        if name_opportunity_decision is None:
+            try:
+                name_opportunity_decision = speech_gate.opportunity_gate(group_id, event,
+                    engage_by_group=SPEECH_GATE_ENGAGE_BY_GROUP, default_p=SPEECH_GATE_ENGAGE_DEFAULT)
+            except ValueError:
+                return False
+            record_speech_gate(group_id, name_opportunity_decision)
+        return name_opportunity_decision.enter
     result = await answer_agent.run(messages, tools=tools, complete=complete, execute=execute,
         accept=accept, repair=lambda _: model_output.naturalness_retry_instruction(last_reason),
         timeout=DIRECT_AGENT_TIMEOUT_SECONDS, max_rounds=DIRECT_AGENT_MAX_ROUNDS, targets=targets,
@@ -10951,10 +10973,8 @@ async def generate_direct_agent_reply(
         reply_required=is_at_me(event),
         participation_required=targets is not None,
         opportunity=queued_intent.get("_speech_opportunity") is True,
-        understanding=turn_understanding.Understanding(targets, image_count=lambda: len(refs),
-            available=lambda: (_reply_trace_epochs.get(group_id, 0) == understanding_epoch
-                and (not queued_intent.get("_speech_opportunity") or speech_gate_active(event))))
-            if (DIRECT_TURN_UNDERSTANDING_ENABLED or speech_intent_active(event)) and targets is not None else None,
+        understanding=understanding_state,
+        name_mention_gate=admit_name_mention if name_candidate else None,
         speech_intent=intent_state,
         custom_role=custom_role,
         arrivals=lambda limit: arrival_reader.collect(list(recent_messages_for_group(group_id)), limit),
@@ -10973,12 +10993,15 @@ async def generate_direct_agent_reply(
         return {"ok": False, "generation_failed": True, "reply": "", "action": "undecided",
                 "reason": result.reason}, search_result
     if silent:
-        return {"ok": True, "generation_failed": False, "reply": "", "action": "silence", "delivery": result.delivery}, search_result
+        return {"ok": True, "generation_failed": False, "reply": "", "action": "silence", "delivery": result.delivery,
+                **({"reason": result.reason} if name_candidate and result.reason == "speech_gate_opportunity" else {})}, search_result
     if not result.text:
         return _failed_direct_generation(group_id, result.reason or "direct_model_empty"), search_result
     return {"ok": True, "generation_failed": False, "reply": finalize_direct_reply(review_generated_reply(result.text)),
             "guard_reason": last_reason.value, "guard_action": "accept", "delivery": result.delivery,
             "_answer_model_phase": answer_model_phase,
+            **({"_speech_name_addressed": bool(understanding_state is not None
+                and understanding_state.available() and understanding_state.addressed_to_bot())} if name_candidate else {}),
             **({"_speech_stance": intent_state.stance if intent_state is not None else "unknown"} if speech_probe_active(group_id) else {})}, search_result
 
 
@@ -11288,7 +11311,8 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
     if model_actions and generated.get("action") == "silence" and not generated.get("generation_failed"):
         perf["trace_validation_status"] = "ok"
         perf["trace_send_status"] = "skipped"
-        result = {"ok": True, "replied": False, "ignored": "direct_model_silent",
+        result = {"ok": True, "replied": False,
+                  "ignored": "speech_gate_opportunity" if generated.get("reason") == "speech_gate_opportunity" else "direct_model_silent",
                   "trigger": trigger, "queue_remaining": reply_queue_size(group_id)}
         log({"type": "direct_reply_action", "action": "silence"})
         record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result, output_len=0, duration_start=start, perf=perf)
@@ -11382,7 +11406,8 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
                 try:
                     send_decision = speech_gate.send_gate(group_id, event,
                         send_by_group=SPEECH_GATE_SEND_BY_GROUP, default_p=SPEECH_GATE_SEND_DEFAULT,
-                        obligation=is_at_me(event))
+                        obligation=is_at_me(event) or (queued_intent.get("_speech_name_mention") is True
+                            and generated.get("_speech_name_addressed") is True))
                 except ValueError:
                     return "speech_gate_send_invalid"
                 record_speech_gate(group_id, send_decision)
@@ -11517,7 +11542,9 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
         record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result, output_len=len(reply), duration_start=start, perf=perf)
         return result
     if REACTION_EVENT_PROBE_ENABLED:
-        _observe_speech_probe(observe_speech_sent, group_id, data, stance=generated.get("_speech_stance", "unknown"), spontaneous=opportunity)
+        _observe_speech_probe(observe_speech_sent, group_id, data, stance=generated.get("_speech_stance", "unknown"),
+            spontaneous=opportunity and not (queued_intent.get("_speech_name_mention") is True
+                and generated.get("_speech_name_addressed") is True))
     web_research_status = search_provenance.from_outcome(search_result)
     capsule = evidence_capsule.normalize(search_result.get("public_evidence")) if search_result.get("model_owned") is True else {}
     if model_actions:
@@ -14884,7 +14911,12 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
     if speech_gate_active(event) and str(event.get("user_id") or "") == str(event.get("self_id") or BOT_QQ):
         remember_message_and_schedule_context_ocr(event)
         return {"ok": True, "ignored": "speech_gate_self"}
-    if speech_gate_active(event) and not is_at_me(event):
+    if speech_gate_active(event) and not is_at_me(event) and is_name_mention(event):
+        # Name matching admits semantic review, never manufactures an @ or
+        # addressed_to value. Incidental mentions draw after understanding.
+        speech_opportunity = True
+        direct_trigger = True
+    elif speech_gate_active(event) and not is_at_me(event):
         try:
             decision = speech_gate.opportunity_gate(group_id, event,
                 engage_by_group=SPEECH_GATE_ENGAGE_BY_GROUP, default_p=SPEECH_GATE_ENGAGE_DEFAULT)

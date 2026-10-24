@@ -137,6 +137,7 @@ async def run(messages: list[dict], *, tools: list[dict],
               understanding: turn_understanding.Understanding | None = None,
               speech_intent: speech_intent_module.SpeechIntent | None = None,
               opportunity: bool = False,
+              name_mention_gate: Callable[[bool], bool] | None = None,
               custom_role: bool = False,
               arrivals: Callable[[int], str] | None = None,
               observe: Callable[[str, dict], None] | None = None) -> Answer:
@@ -153,6 +154,8 @@ async def run(messages: list[dict], *, tools: list[dict],
     if opportunity and (targets is None or speech_intent is None):
         return Answer(reason="speech_opportunity_prerequisite")
     opportunity = bool(opportunity and not (reply_required or targets and targets.reply_required))
+    if name_mention_gate is not None and not opportunity:
+        return Answer(reason="speech_name_prerequisite")
     session = [dict(m) for m in messages]
     if opportunity:
         # The transcript compiler already embeds the shared policy. Replace it
@@ -191,6 +194,11 @@ async def run(messages: list[dict], *, tools: list[dict],
             + targets.control_catalog(visible_history)})
     if understanding is not None:
         session[0]["content"] += "\n\n" + (turn_understanding.OPPORTUNITY_POLICY if opportunity else turn_understanding.POLICY)
+    if name_mention_gate is not None:
+        session[0]["content"] = (session[0]["content"]
+            .replace("本轮是抽中的普通消息", "本轮是名字提及候选")
+            .replace("本轮是抽中的普通群消息", "本轮是名字提及候选"))
+        session[0]["content"] += "\n\n" + turn_understanding.NAME_MENTION_POLICY
     if speech_intent is not None:
         session[0]["content"] += "\n\n" + speech_intent_module.POLICY
     required_reminder = speech_intent_module.REQUIRED_REPLY if speech_intent is not None else reply_actions.REQUIRED_REPLY
@@ -367,13 +375,16 @@ async def run(messages: list[dict], *, tools: list[dict],
                     speech_intent.proposal = None
                     force_plain_finish = False
                     finish_instruction_added = False
-                note = understanding.result()
+                note = understanding.result(content_driven=opportunity)
                 result_message = {"role": "tool", "tool_call_id": submissions[0]["id"],
                                   "content": prompt_service.neutralize_untrusted_prompt_text(note)}
                 if sum(len(json.dumps(m, ensure_ascii=False)) for m in [*session, result_message]) > context_budget:
                     reason = "understanding_context_budget"
                     break
                 emit("turn_understanding", round=step + 1, proposal=understanding.proposal)
+                if name_mention_gate is not None and not name_mention_gate(understanding.addressed_to_bot()):
+                    return Answer(reason="speech_gate_opportunity", rounds=rounds, tool_calls=calls,
+                                  output_tokens=used, delivery=reply_actions.Delivery("silence"))
                 if step == round_limit - 1:
                     # Reuse the same single wrap-up slot as delivery selection.
                     delivery_wrapup = True

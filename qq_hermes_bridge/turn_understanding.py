@@ -34,6 +34,11 @@ OPTIONAL_REPLY = """【平台参与提醒：候选消息，先理解再决定】
 理解后的下一轮，判断作者是否实际在向你说话。谈论你、比较时提到你、引用你或你能补充内容，不等于邀请。
 决定发言用 choose_delivery({"addressed_to_me":true})；不应发言则单独调用 skip_reply({}) 或 choose_delivery({"addressed_to_me":false})。原话交流对象与最终QQ收件对象分开，其他被@者和引用作者不自动变成你。"""
 
+NAME_MENTION_POLICY = """【名字提及候选】
+名字提及只唤起理解，不等于真实@或必须回复。结合当前原话、引用关系和上下文，先如实判断 addressed_to：是在向你说话，还是仅谈论、比较或引用你；不要仅因出现名字就填成你。
+如果在向你说话，再判断是否需要回应：提问、请求、邀请互动通常需要回应；结束语、无需接话的告知可以沉默。没有值得回应的内容就提交 has_point=false，已有要点但决定不接话时单独 skip_reply。需要回应则组织正文，可选择发送方式，不受随机门限制。
+如果仅谈论你或交流对象未知，系统按普通群聊机会门决定是否继续；继续后仍按内容价值决定发言或沉默，不要为了加入而改写 addressed_to。"""
+
 
 def schema() -> dict:
     def obj(properties, required=None):
@@ -129,8 +134,10 @@ class Understanding:
         self.error = ""
         return True
 
-    def result(self) -> str:
-        return ("已记录临时解释（来源和结构有效，不代表语义已证实；原话优先，可修订）。下一轮决定参与及回复，真实@仍须回应；无真实@须确认原作者确在向机器人发话，比较或谈论机器人不等于邀请。\n"
+    def result(self, *, content_driven: bool = False) -> str:
+        return (("已记录临时解释（来源和结构有效，不代表语义已证实；原话优先，可修订）。下一轮提交发言要点并判断是否需要发言；保持原话交流对象，谈论机器人不等于向机器人说话。\n"
+                 if content_driven else
+                 "已记录临时解释（来源和结构有效，不代表语义已证实；原话优先，可修订）。下一轮决定参与及回复，真实@仍须回应；无真实@须确认原作者确在向机器人发话，比较或谈论机器人不等于邀请。\n")
                 + json.dumps(self.proposal, ensure_ascii=False, separators=(",", ":")))
 
     def addressed_to_bot(self) -> bool:

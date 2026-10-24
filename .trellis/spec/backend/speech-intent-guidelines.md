@@ -268,3 +268,66 @@ self-assessment/probe totals cannot substitute for review. Keep activation and
 human acceptance distinct; the probe's 24-hour process-local retention requires
 daily review records for the multi-day gate. Private identifiers, raw content and
 local configuration backups stay outside version control.
+
+## P6 name-candidate revision (2026-10-24)
+
+### Scope and signatures
+
+The user requested name-triggered interpretation before continuing long human
+review. Within the active experiment only, configured name/alias matching admits
+the native understanding stage before engage lottery. The queue-owned trigger
+is speech_name_mention, carrying _speech_opportunity and _speech_name_mention.
+answer_agent.run(..., name_mention_gate: Callable[[bool], bool] | None = None)
+calls the callback after each valid understanding submission. It requires the
+existing opportunity/intent prerequisites and cannot be combined with real @.
+Understanding.result(content_driven=False) retains exact legacy feedback by
+default; content-driven feedback cannot reinstate the invitation prerequisite.
+
+### Contracts
+
+The boolean callback input is the existing model-understood addressed_to_bot,
+not lexical detection or a manufactured addressed_to_me. Bot-addressed candidates
+continue without engage draw; incidental/unknown addressing draws the ordinary
+gate once and caches it across revisions. A miss is successful silence with
+ignored=speech_gate_opportunity, distinct from direct_model_silent in traces.
+Intent/no-point and skip_reply retain authority to choose silence even when
+addressed to the bot. Names do not create mandatory speech or failure notices.
+
+Only a successful substantive reply's final available understanding determines
+the local _speech_name_addressed result. That result plus the queue-owned name
+mode exempts the send lottery; it does not bypass scope/epoch/rate-limit checks.
+Quote fallback reuses the same send decision. Addressed-name replies are not
+spontaneous probe samples. Other groups, real @ and disabled behavior remain
+unchanged; inherited name matching never becomes a semantic keyword classifier.
+
+### Validation and error matrix
+
+| Condition | Result |
+| --- | --- |
+| Named, model addresses bot, chooses speech | No engage/send draw |
+| Named, model addresses bot, no point or skip | Model-chosen silence |
+| Named, incidental or unknown, engage miss | Lottery control, no intent/body |
+| Named, incidental, engage pass | Existing optional intent/send path |
+| Understanding revised away from bot | Re-evaluate admission; no stale send exemption |
+| Switch/scope/source revoked | Cancel optional work, no failure notice |
+| Inbound private mode fields | No authority to admit or exempt |
+
+### Good/base/bad cases and required tests
+
+Good: a direct name call can get an answer with both probabilities zero, while
+a closing remark can remain silent. Base: real @ still requires speech, and
+ordinary unnamed messages retain the original lotteries. Bad: make every name
+mention obligatory, treat an incidental reference as bot addressing, or count
+post-understanding lottery misses toward human voluntary-silence samples.
+
+test_speech_name_mention.py exercises the real entry/queue/model/send chain,
+revision caching/final send exemption, source/scope/switch revocation, truthful
+probe classification, queue ownership and distinct @ triggers. Existing
+opportunity/scope/send/understanding tests retain baseline contracts. Mechanical
+checks do not establish real model classification quality.
+
+### Wrong versus correct
+
+Wrong: skip all lotteries merely because is_name_mention(event) is true.
+Correct: use name matching to request interpretation, let the model decide
+addressing and reply necessity, then derive exemption from final local state.

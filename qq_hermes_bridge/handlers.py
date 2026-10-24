@@ -125,12 +125,13 @@ def direct_action_for_event(
         return {"ok": True, "ignored": "no_group_id"}
     trigger = direct_trigger_name(is_reply_to_bot=is_reply_to_me_fn(event), is_at_bot=at_bot, is_name_mention=is_name_mention_fn(event))
     if speech_opportunity:
-        trigger = "speech_opportunity"
+        trigger = "speech_name_mention" if is_name_mention_fn(event) else "speech_opportunity"
     queued = enqueue_reply_intent_fn(
         group_id,
         {
             "kind": "direct",
             **({"_speech_opportunity": True} if speech_opportunity else {}),
+            **({"_speech_name_mention": True} if trigger == "speech_name_mention" else {}),
             "event": event,
             "user_text": user_text,
             "trigger": trigger,
