@@ -179,3 +179,54 @@ leaving old controls and disabled-mode prompts unchanged.
 - Wrong: draw before the limiter or use duplicate suppression to represent a
   missed lottery. Correct: decide under the existing lock after waiting and
   return the explicit silent reason before any send side effect.
+
+## P5 passive feedback contract
+
+### Scope and signatures
+
+REACTION_EVENT_PROBE_ENABLED=false gates passive observations only.
+onebot.reaction_counts(event) -> tuple[(numeric_emoji_id, reported_total), ...].
+speech_feedback.Probe owns sent/reaction/inbound/review/clear operations.
+GET /admin/speech-feedback requires the existing local admin authorization,
+selected group and limit=1..200. /admin/state reports enabled/status/counts.
+
+### Contracts
+
+The parser supports NapCat group_msg_emoji_like with at most 32 likes entries.
+Counts replace previous per-emoji totals; zero removes. Never sum repeat snapshots
+as new votes or call non-like emojis disapproval. Bind to locally registered,
+successfully sent bot IDs in the same group. Native optional misses and failed or
+unidentifiable sends are not feedback targets. Real-@ and command records are
+not spontaneous samples. Only the final validated stance enum is propagated.
+
+Short words use the fixed exact map, explicit quote or first following message,
+and 300-second window. They never become model prompts, preferences or decision
+inputs. Registry bounds are 200 records/200 notices, displayed retention 24h;
+process-local storage resets on restart. Cross-thread reports share a small lock,
+perform no IO and do not mutate the registry. Any recall clears the current
+group's observations; no cross-group clear. Report only group_hash/time/stance/
+fixed counts, never reply keys or content. Passive observer failures cannot
+change sending. Disabled probes collect nothing and expose no retained rows.
+
+### Validation and error matrix
+
+Unknown/malformed notice -> no observation; valid unmatched notice -> unmatched;
+no observed notices -> no_events (reaction 无事件), without guessing a cause.
+Out-of-range admin limit -> 400; unauthorized request -> 403. Missing send ID or
+failed send -> no registration. Unknown stance -> unknown, never inferred from
+text. Duplicate inbound messages remain filtered by the existing event owner.
+
+### Good / base / bad
+
+Good: repeated count=2 remains 2; recall clears same-group observations.
+Base: disabled probe preserves identical model requests and outbound content.
+Bad: count every repeated notice as another vote or treat counts as human gold.
+
+### Required tests and wrong-versus-correct
+
+Parser boundaries, isolation, snapshot replacement/removal, temporal association,
+expiry/capacity, recall, auth/limits, content safety, off/on request/send parity,
+observer faults and failed/unidentified sends. Use invented events, no live API.
+Wrong: retain point/body for easier review or inject feedback words into prompts.
+Correct: keep bounded metadata and let humans review locally; P6 separately owns
+activation scope, actual NapCat observations and human acceptance thresholds.

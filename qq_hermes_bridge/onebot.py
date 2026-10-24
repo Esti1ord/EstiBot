@@ -144,3 +144,29 @@ def is_reply_to_me(event: dict[str, Any], *, bot_qq: str = "") -> bool:
         if qq == self_id:
             return True
     return False
+
+
+def reaction_counts(event: object) -> tuple[tuple[str, int], ...]:
+    """Parse NapCat group_msg_emoji_like reported totals, not vote increments.
+
+    Unrecognized event versions/shapes stay unobserved. No fetching or guessing.
+    Group/message binding belongs to the caller's local sent-message registry.
+    """
+    if (type(event) is not dict or event.get("post_type") != "notice"
+            or event.get("notice_type") != "group_msg_emoji_like"):
+        return ()
+    likes = event.get("likes")
+    if type(likes) is not list or not 1 <= len(likes) <= 32:
+        return ()
+    counts = []
+    for item in likes:
+        if type(item) is not dict:
+            return ()
+        emoji, count = item.get("emoji_id"), item.get("count")
+        if type(emoji) not in (str, int) or type(count) is not int or not 0 <= count <= 1_000_000:
+            return ()
+        emoji = str(emoji)
+        if not 1 <= len(emoji) <= 20 or not emoji.isascii() or not emoji.isdigit():
+            return ()
+        counts.append((emoji, count))
+    return tuple(counts)

@@ -31,7 +31,7 @@ from zoneinfo import ZoneInfo
 
 from qq_hermes_bridge import episodic_recall, history_query, memory_tools, history_recovery
 from qq_hermes_bridge import answer_agent, answer_tools, chat_arrivals, native_chat, reply_compression, reply_actions, reply_trace, reply_images
-from qq_hermes_bridge import turn_understanding, speech_intent, speech_gate
+from qq_hermes_bridge import turn_understanding, speech_intent, speech_gate, speech_feedback
 from qq_hermes_bridge.reply_output import plain_text_reply
 
 import httpx
@@ -196,6 +196,8 @@ DIRECT_REPLY_ACTIONS_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_REPLY_A
 DIRECT_TURN_UNDERSTANDING_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_TURN_UNDERSTANDING_ENABLED", "false"))
 SPEECH_INTENT_ENABLED = config_utils.parse_bool(os.getenv("SPEECH_INTENT_ENABLED", "false"))
 SPEECH_GATE_ENABLED = config_utils.parse_bool(os.getenv("SPEECH_GATE_ENABLED", "false"))
+REACTION_EVENT_PROBE_ENABLED = config_utils.parse_bool(os.getenv("REACTION_EVENT_PROBE_ENABLED", "false"))
+SPEECH_FEEDBACK_PROBE = speech_feedback.Probe()
 SPEECH_GATE_ENGAGE_DEFAULT = speech_gate.configured_probability(os.getenv("SPEECH_GATE_ENGAGE_DEFAULT"), default=speech_gate.DEFAULT_ENGAGE)
 SPEECH_GATE_SEND_DEFAULT = speech_gate.configured_probability(os.getenv("SPEECH_GATE_SEND_DEFAULT"), default=speech_gate.DEFAULT_SEND)
 SPEECH_GATE_ENGAGE_BY_GROUP = config_utils.parse_group_float_map(os.getenv("SPEECH_GATE_ENGAGE_BY_GROUP", ""))
@@ -4978,6 +4980,63 @@ def record_speech_gate(group_id: int, decision: speech_gate.GateDecision) -> Non
     increment_runtime_counter(name if decision.enter else "speech_gate_" + decision.kind + "_silent")
     runtime_stat(name, **fields)
     log({"type": name, **fields})
+
+
+def _observe_speech_probe(callback: Callable, *args, **kwargs) -> None:
+    try:
+        callback(*args, **kwargs)
+    except Exception:
+        # Passive diagnostics cannot fail a reply or start another one.
+        _runtime_counters["speech_feedback_errors"] = int(_runtime_counters.get("speech_feedback_errors", 0)) + 1
+
+
+def speech_feedback_group_hash(group_id: int) -> str:
+    return runtime_stats.safe_hash(group_id, salt=RUNTIME_STATS_USER_HASH_SALT)
+
+
+def speech_feedback_reply_key(group_id: int, message_id: str) -> str:
+    return runtime_stats.safe_hash(f"{group_id}:{message_id}", salt=RUNTIME_STATS_USER_HASH_SALT, length=32) if message_id else ""
+
+
+def observe_speech_sent(group_id: int, data: dict, *, stance: str, spontaneous: bool) -> None:
+    if not REACTION_EVENT_PROBE_ENABLED or not send_group_msg_succeeded(data):
+        return
+    reply_key = speech_feedback_reply_key(group_id, chat_archive.outbound_message_id(data))
+    SPEECH_FEEDBACK_PROBE.sent(speech_feedback_group_hash(group_id), reply_key,
+        now=time.time(), stance=stance, spontaneous=spontaneous)
+
+
+def observe_speech_reaction(event: dict) -> None:
+    counts = onebot.reaction_counts(event)
+    group_id = required_group_id_from_event(event)
+    if not counts or group_id is None or not group_access_enabled(group_id):
+        return
+    group_hash = speech_feedback_group_hash(group_id)
+    matched = SPEECH_FEEDBACK_PROBE.reaction(group_hash,
+        speech_feedback_reply_key(group_id, str(message_id_from_event(event) or "")), counts, now=time.time())
+    runtime_stat("speech_reaction", group_hash=group_hash, matched=matched, count=1)
+
+
+def observe_speech_feedback_inbound(group_id: int, event: dict) -> None:
+    if str(event.get("user_id") or "") == str(event.get("self_id") or BOT_QQ):
+        return
+    segments = message_content.segments(event.get("message"))
+    text = "".join(str(seg.get("data", {}).get("text") or "") for seg in segments if seg.get("type") == "text" and isinstance(seg.get("data"), dict))
+    if any(seg.get("type") not in {"text", "reply", "at"} for seg in segments):
+        text = ""
+    group_hash = speech_feedback_group_hash(group_id)
+    kind = SPEECH_FEEDBACK_PROBE.inbound(group_hash, text,
+        reply_key=speech_feedback_reply_key(group_id, feedback_reply_id_from_event(event)), now=time.time())
+    if kind:
+        runtime_stat("speech_feedback", group_hash=group_hash, kind=kind, count=1)
+
+
+def speech_feedback_report(group_id: int, limit: int = 20) -> dict:
+    owner = SPEECH_FEEDBACK_PROBE if REACTION_EVENT_PROBE_ENABLED else speech_feedback.Probe()
+    report = owner.review(speech_feedback_group_hash(group_id), now=time.time(), limit=limit)
+    return {**report, "enabled": REACTION_EVENT_PROBE_ENABLED, "process_local": True,
+            "errors": max(0, int(_runtime_counters.get("speech_feedback_errors", 0))),
+            "reaction_status": report["reaction_status"] if REACTION_EVENT_PROBE_ENABLED else "disabled"}
 
 
 def reply_action_targets_for_event(event: dict[str, Any], text: str = "") -> reply_actions.Targets:
@@ -10052,6 +10111,8 @@ async def send_immediate_reply(group_id: int, reply: str, event: dict[str, Any],
             "onebot_status": str(data.get("status") or "")[:40] if isinstance(data, dict) else "",
         })
         return {"ok": False, "replied": False, "trigger": trigger, "error": "send_failed", "response": data}
+    if REACTION_EVENT_PROBE_ENABLED:
+        _observe_speech_probe(observe_speech_sent, group_id, data, stance="unknown", spontaneous=False)
     if remember_context:
         remember_bot_reply(group_id, reply, event.get("self_id"))
     content_analysis_log(
@@ -10860,6 +10921,9 @@ async def generate_direct_agent_reply(
         images=image_catalog, observations=observation_blocks,
         links=json.loads(research.available_links()), shared=shared_owner.catalog())
     messages.insert(max(0, len(messages) - 1), {"role": "user", "content": support})
+    intent_state = speech_intent.SpeechIntent(targets, image_count=lambda: len(refs),
+        available=lambda: (_reply_trace_epochs.get(group_id, 0) == understanding_epoch
+            and (not queued_intent.get("_speech_opportunity") or speech_gate_active(event)))) if SPEECH_INTENT_ENABLED and targets is not None else None
     result = await answer_agent.run(messages, tools=tools, complete=complete, execute=execute,
         accept=accept, repair=lambda _: model_output.naturalness_retry_instruction(last_reason),
         timeout=DIRECT_AGENT_TIMEOUT_SECONDS, max_rounds=DIRECT_AGENT_MAX_ROUNDS, targets=targets,
@@ -10871,10 +10935,7 @@ async def generate_direct_agent_reply(
             available=lambda: (_reply_trace_epochs.get(group_id, 0) == understanding_epoch
                 and (not queued_intent.get("_speech_opportunity") or speech_gate_active(event))))
             if (DIRECT_TURN_UNDERSTANDING_ENABLED or SPEECH_INTENT_ENABLED) and targets is not None else None,
-        speech_intent=speech_intent.SpeechIntent(targets, image_count=lambda: len(refs),
-            available=lambda: (_reply_trace_epochs.get(group_id, 0) == understanding_epoch
-                and (not queued_intent.get("_speech_opportunity") or speech_gate_active(event))))
-            if SPEECH_INTENT_ENABLED and targets is not None else None,
+        speech_intent=intent_state,
         custom_role=custom_role,
         arrivals=lambda limit: arrival_reader.collect(list(recent_messages_for_group(group_id)), limit),
         observe=lambda stage, data: trace_reply_event(event, stage, **data))
@@ -10897,7 +10958,8 @@ async def generate_direct_agent_reply(
         return _failed_direct_generation(group_id, result.reason or "direct_model_empty"), search_result
     return {"ok": True, "generation_failed": False, "reply": finalize_direct_reply(review_generated_reply(result.text)),
             "guard_reason": last_reason.value, "guard_action": "accept", "delivery": result.delivery,
-            "_answer_model_phase": answer_model_phase}, search_result
+            "_answer_model_phase": answer_model_phase,
+            **({"_speech_stance": intent_state.stance if intent_state is not None else "unknown"} if REACTION_EVENT_PROBE_ENABLED else {})}, search_result
 
 
 async def compress_direct_reply(draft: str, question: str, *, prompt: str, group_id: int,
@@ -11434,6 +11496,8 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
         )
         record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result, output_len=len(reply), duration_start=start, perf=perf)
         return result
+    if REACTION_EVENT_PROBE_ENABLED:
+        _observe_speech_probe(observe_speech_sent, group_id, data, stance=generated.get("_speech_stance", "unknown"), spontaneous=opportunity)
     web_research_status = search_provenance.from_outcome(search_result)
     capsule = evidence_capsule.normalize(search_result.get("public_evidence")) if search_result.get("model_owned") is True else {}
     if model_actions:
@@ -11926,6 +11990,8 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
             record_proactive_runtime_result(group_id, event, proactive, result=result, output_len=len(reply), suppressed_duplicate=False, duration_start=start, perf=perf)
             return result
         perf["trace_send_status"] = "ok"
+        if REACTION_EVENT_PROBE_ENABLED:
+            _observe_speech_probe(observe_speech_sent, group_id, data, stance="unknown", spontaneous=True)
         remember_bot_reply(group_id, reply, event.get("self_id"))
         trace_candidate = generation_event.get("_style_application_trace")
         if type(trace_candidate) is style_learning.StyleApplicationTrace:
@@ -13104,6 +13170,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         "direct_turn_understanding": {"enabled": DIRECT_TURN_UNDERSTANDING_ENABLED,
                                        "active": bool((DIRECT_TURN_UNDERSTANDING_ENABLED or SPEECH_INTENT_ENABLED) and DIRECT_REPLY_ACTIONS_ENABLED and DIRECT_ANSWER_AGENT_ENABLED),
                                        "request_local": True, "shared_budget": True},
+        "speech_feedback": speech_feedback_report(selected_group_id),
         "speech_gate": {"enabled": SPEECH_GATE_ENABLED,
                         "active": bool(SPEECH_GATE_ENABLED and SPEECH_INTENT_ENABLED and DIRECT_ANSWER_AGENT_ENABLED and DIRECT_REPLY_ACTIONS_ENABLED),
                         "opportunity_pass": max(0, int(_runtime_counters.get("speech_gate_opportunity_pass", 0))),
@@ -13307,6 +13374,16 @@ async def admin_reply_traces(req: Request, group_id: int, limit: int = 20) -> di
     except Exception:
         raise HTTPException(status_code=503, detail="reply_trace_unavailable") from None
     return {"ok": True, "summary": REPLY_TRACE_STORE.summary(), "traces": rows}
+
+
+@app.get("/admin/speech-feedback")
+async def admin_speech_feedback(req: Request, group_id: int, limit: int = 20) -> dict[str, Any]:
+    require_admin_access(req)
+    if not group_access_enabled(group_id):
+        raise HTTPException(status_code=403, detail="group_not_allowed")
+    if not 1 <= limit <= 200:
+        raise HTTPException(status_code=400, detail="invalid_feedback_limit")
+    return speech_feedback_report(group_id, limit)
 
 
 @app.get("/admin/model-usage")
@@ -14639,12 +14716,16 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="invalid event")
     if event.get("message_type") == "private":
         return {"ok": True, "ignored": "not_group_message"}
+    if REACTION_EVENT_PROBE_ENABLED:
+        _observe_speech_probe(observe_speech_reaction, event)
     await initialize_discovered_group(event)
     request_start = runtime_now()
     if event.get("post_type") == "notice" and event.get("notice_type") in {"group_recall", "message_recall"}:
         recalled_group = required_group_id_from_event(event)
         recalled_id = str(event.get("message_id") or "")
         if recalled_group is not None and recalled_id:
+            # Purge this group's transient observations on any source recall.
+            SPEECH_FEEDBACK_PROBE.clear(speech_feedback_group_hash(recalled_group))
             _reply_trace_epochs[recalled_group] = _reply_trace_epochs.get(recalled_group, 0) + 1
             try:
                 REPLY_TRACE_STORE.clear(recalled_group)
@@ -14737,6 +14818,8 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
         segment_types=segment_types_for_analysis(event),
     )
 
+    if REACTION_EVENT_PROBE_ENABLED:
+        _observe_speech_probe(observe_speech_feedback_inbound, group_id, event)
     user_text = onebot.message_to_text(event.get("message"), bot_qq=BOT_QQ, include_rich=False)
     command_action = select_command_action(event, user_text, group_id)
     if command_action is not None:
