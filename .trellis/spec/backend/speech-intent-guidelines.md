@@ -255,3 +255,16 @@ activation scope, actual NapCat observations and human acceptance thresholds.
   feature switches stay on. Correct: retain explicit scope, close the public
   feature switches for rollback, and require selected-group readiness before live
   activation. User group/criteria and actual human review remain mandatory P6 gates.
+
+## P6 approved live review (2026-10-24)
+
+The user approved one privately configured test group and the frozen criteria in
+the P6 task's research/p6-live-human-review.md: point correctness >=90%, reasonable
+model silence >=85%, spontaneous misparticipation <=10%, real-@ missed speech 0%,
+mean human naturalness >=3.5/5. Minimum review is 100 distinct decisions across
+at least three days (50 spontaneous sends, 30 model silences, 20 real @ cases).
+Lottery misses are controls only. Empty human labels are not success, and model
+self-assessment/probe totals cannot substitute for review. Keep activation and
+human acceptance distinct; the probe's 24-hour process-local retention requires
+daily review records for the multi-day gate. Private identifiers, raw content and
+local configuration backups stay outside version control.
