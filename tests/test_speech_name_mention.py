@@ -12,12 +12,12 @@ from test_turn_understanding import proposal as interpretation
 
 
 @pytest.mark.parametrize('addressed,ending,engage,send_p,expected,rounds', [
-    (True, 'speak', 0, 0, 1, 3),
+    (True, 'speak', 0, 0, 1, 4),
     (True, 'no_point', 0, 0, 0, 2),
     (True, 'skip', 0, 0, 0, 3),
     (False, 'speak', 0, 1, 0, 1),
-    (False, 'speak', 1, 0, 0, 3),
-    (False, 'speak', 1, 1, 1, 3),
+    (False, 'speak', 1, 0, 0, 4),
+    (False, 'speak', 1, 1, 1, 4),
 ])
 def test_name_entry_understanding_then_optional_response(monkeypatch, addressed, ending, engage, send_p, expected, rounds):
     bridge = configure(monkeypatch, p=engage)
@@ -40,6 +40,8 @@ def test_name_entry_understanding_then_optional_response(monkeypatch, addressed,
             return turn(calls=[(tu.NAME, interpretation(selected) if addressed else group_understanding(selected))])
         if {s['function']['name'] for s in schemas} == {si.NAME}:
             return submit(FALSE) if ending == 'no_point' else submit()
+        if {s['function']['name'] for s in schemas} == {'choose_delivery', 'skip_reply'}:
+            return turn(calls=[('skip_reply' if ending == 'skip' else 'choose_delivery', {})])
         return turn(calls=[('skip_reply', {})]) if ending == 'skip' else turn('虚构群聊观点')
     async def send(group, message):
         sent.append(message)
@@ -82,7 +84,7 @@ def test_send_exemption_tracks_final_interpretation_and_draw_is_cached(monkeypat
         turn(calls=[(tu.NAME, interpretation(selected))]), submit(),
         turn(calls=[(tu.NAME, group_understanding(selected))]), submit(),
         turn(calls=[(tu.NAME, interpretation(selected) if final_addressed else group_understanding(selected))]),
-        submit(), turn('修订理解后的虚构回复'),
+        submit(), turn(calls=[('choose_delivery', {})]), turn('修订理解后的虚构回复'),
     ])
     sent, audits = [], []
     async def complete(*args, **kwargs):

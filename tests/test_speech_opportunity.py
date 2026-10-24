@@ -26,7 +26,9 @@ def test_content_participation_preserves_truthful_group_addressing(ending):
     replies = [turn(calls=[(tu.NAME, group_understanding(targets()))]),
                submit(FALSE if ending == 'no_point' else proposal())]
     if ending != 'no_point':
-        replies.append(turn('虚构观点') if ending == 'speak' else turn(calls=[('skip_reply', {})]))
+        replies.append(turn(calls=[('choose_delivery', {})]) if ending == 'speak' else turn(calls=[('skip_reply', {})]))
+        if ending == 'speak':
+            replies.append(turn('虚构观点'))
     result, seen, _, _, _ = run(replies, opportunity=True)
     assert bool(result.text) == (ending == 'speak')
     assert len(seen) == len(replies)
@@ -71,6 +73,8 @@ def test_real_entry_queue_agent_send(monkeypatch, actual_at, p, point):
             return turn(calls=[(tu.NAME, interpretation(selected) if actual_at else group_understanding(selected))])
         if names == {si.NAME}:
             return submit(proposal() if point else FALSE)
+        if names == {'choose_delivery', 'skip_reply'}:
+            return turn(calls=[('choose_delivery', {})])
         return turn('我觉得更像一条飞鱼')
     async def send(group, message):
         sent.append(message)
@@ -83,7 +87,7 @@ def test_real_entry_queue_agent_send(monkeypatch, actual_at, p, point):
         return result
     result = asyncio.run(scenario())
     assert len(sent) == int((actual_at or p == 1) and point)
-    assert len(seen) == ((3 if point else 2) if (actual_at or p) else 0)
+    assert len(seen) == ((3 + int(not actual_at) if point else 2) if (actual_at or p) else 0)
     if not actual_at and p:
         assert '没有实际向你接话' not in seen[0][0]['content']
         assert '不以被邀请为前提' in seen[0][0]['content']
@@ -179,7 +183,8 @@ def test_transcript_embedded_policy_is_replaced_on_private_copy():
     selected = targets()
     messages = [{'role': 'system', 'content': reply_actions.POLICY}, {'role': 'user', 'content': '虚构消息'}]
     original = deepcopy(messages)
-    replies = iter([turn(calls=[(tu.NAME, group_understanding(selected))]), submit(), turn('虚构观点')])
+    replies = iter([turn(calls=[(tu.NAME, group_understanding(selected))]), submit(),
+                    turn(calls=[('choose_delivery', {})]), turn('虚构观点')])
     async def complete(session, *args):
         assert session[0]['content'].count('不以被邀请为前提') == 2
         assert '没有实际向你接话' not in session[0]['content']

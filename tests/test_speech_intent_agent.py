@@ -66,6 +66,99 @@ def test_order_and_point_feedback():
         ("speech_intent", {"round": 2, "has_point": True, "stance": "answer"})]
 
 
+def test_opportunity_requires_standalone_participation_after_point():
+    value = interpretation(targets())
+    value['addressed_to'] = {'kind': 'group', 'ref': '', 'label': '全群'}
+    result, seen, executed, observed, _ = run([
+        turn(calls=[(tu.NAME, value)]), submit(),
+        turn(calls=[('choose_delivery', {})]), turn('虚构观点'),
+    ], opportunity=True)
+    assert result.text == '虚构观点' and len(seen) == 4 and not executed
+    assert names(seen[2]) == {'choose_delivery', 'skip_reply'}
+    choice = next(s['function'] for s in seen[2][1] if s['function']['name'] == 'choose_delivery')
+    assert 'addressed_to_me' not in choice['parameters'].get('required', [])
+    assert '单独' in choice['description'] and '不输出正文' in choice['description']
+    assert any('先单独判断此刻是否适合介入' in m.get('content', '') for m in seen[2][0])
+    assert any(stage == 'participation_decision' for stage, _ in observed)
+
+
+@pytest.mark.parametrize('bad', [
+    turn('未选择就输出'),
+    turn('混合正文', calls=[('choose_delivery', {})]),
+    turn(calls=[('choose_delivery', {}), ('query_history', {'mode': 'stats'})]),
+    turn(calls=[('choose_delivery', {})], truncated=True),
+    turn(calls=[('query_history', {'mode': 'stats'})]),
+])
+def test_opportunity_pending_decision_rejects_mixed_body_tools_and_truncation(bad):
+    result, seen, executed, _, _ = run([
+        understand(), submit(), bad, turn(calls=[('skip_reply', {})]),
+    ], opportunity=True)
+    assert not result.text and not executed and result.delivery.action == 'silence'
+    assert len(seen) == 4
+
+
+def test_opportunity_repeated_body_without_decision_cannot_escape():
+    result, _, executed, _, _ = run([
+        understand(), submit(), turn('未选择的正文'), turn('仍然不选择'),
+    ], opportunity=True)
+    assert not result.text and result.reason == 'participation_decision_missing' and not executed
+
+
+def test_opportunity_round_exhaustion_cannot_output_without_later_body_round():
+    result, seen, _, _, _ = run([
+        understand(), submit(), turn(calls=[('choose_delivery', {})]),
+    ], opportunity=True, max_rounds=2)
+    assert not result.text and len(seen) == 3
+
+
+def test_opportunity_final_decision_uses_existing_single_wrapup():
+    result, seen, _, _, _ = run([
+        understand(), submit(), turn(calls=[('choose_delivery', {})]), turn('虚构观点'),
+    ], opportunity=True, max_rounds=3)
+    assert result.text == '虚构观点' and len(seen) == 4
+
+
+def test_opportunity_no_point_still_stops_before_participation():
+    result, seen, _, _, _ = run([understand(), submit(FALSE)], opportunity=True)
+    assert result.reason == 'silence_no_point' and len(seen) == 2
+
+
+def test_opportunity_revised_point_requires_a_new_participation_decision():
+    result, seen, _, _, _ = run([
+        understand(), submit(), turn(calls=[('choose_delivery', {})]),
+        submit(proposal(point='另一项虚构观点')), turn(calls=[('skip_reply', {})]),
+    ], opportunity=True)
+    assert not result.text and result.delivery.action == 'silence'
+    assert names(seen[4]) == {'choose_delivery', 'skip_reply'}
+
+
+def test_opportunity_empty_repair_cannot_force_body_before_decision():
+    result, seen, _, _, _ = run([
+        understand(), submit(), native_chat.Turn(False, reason='empty_answer'),
+        turn(calls=[('skip_reply', {})]),
+    ], opportunity=True)
+    assert not result.text and result.delivery.action == 'silence'
+    assert '先单独判断此刻是否适合介入' in seen[3][0][-1]['content']
+
+
+def test_opportunity_read_invalidates_old_participation_and_requires_new_decision():
+    value = proposal(evidence=[{'kind': 'observation', 'ref': 'o1'}])
+    result, seen, executed, _, _ = run([
+        understand(), submit(), turn(calls=[('choose_delivery', {})]),
+        turn(calls=[('query_history', {'mode': 'stats'})]),
+        understand(), submit(value), turn(calls=[('skip_reply', {})]),
+    ], opportunity=True)
+    assert not result.text and result.delivery.action == 'silence' and len(executed) == 1
+    assert names(seen[6]) == {'choose_delivery', 'skip_reply'}
+
+
+def test_opportunity_last_round_repair_never_returns_an_unapproved_truncated_body():
+    result, seen, _, _, _ = run([
+        understand(), submit(), turn('未确认的截断正文', truncated=True),
+    ], opportunity=True, max_rounds=2)
+    assert not result.text and result.reason == 'participation_decision_missing' and len(seen) == 3
+
+
 def test_ordinary_no_point_is_immediate_successful_silence():
     result, seen, executed, observed, _ = run([understand(), submit(FALSE)])
     assert result.reason == "silence_no_point" and result.delivery.action == "silence"

@@ -342,3 +342,72 @@ path currently lacks mandatory explicit participation assessment independent of
 invitation, cross-turn withdrawal enforcement and optional-candidate freshness
 checks. These are recorded repair requirements, not already implemented contracts.
 Do not infer permission to reactivate from passing mechanical tests alone.
+
+## F1: explicit opportunity participation
+
+### Scope / trigger
+
+The post-incident repair plan requires a standalone model participation decision
+after positive intent in opportunity mode, including name candidates. Activation
+uses existing speech scope/intent/gate switches, all still off in deployment.
+Real @ and non-opportunity behavior retain their earlier contracts.
+
+### Signatures
+
+answer_agent.run(..., opportunity=True, speech_intent=state) requires participation
+even when the optional caller participation_required argument is false. No new
+public parameter or reply_actions schema is introduced. The existing
+choose_delivery({}) selects speech; skip_reply({}) selects silence.
+
+### Contracts
+
+Pending participation advertises only the two controls, with local descriptions
+requiring one standalone, nontruncated call and no body/retrieval. Do not require
+addressed_to_me=true or change its meaning to worth_speaking. Explicit claims of
+bot addressing still cannot contradict Understanding. Ordinary group-addressed
+speech remains allowed after choose_delivery({}). Positive intent alone cannot
+authorize body output or a truncated fallback.
+
+No-point intent stops immediately as before. Revised intent/understanding or
+successful reads invalidate participation and require a new decision. A fresh
+decision may select silence after previous speech selection; existing send-target
+immutability otherwise stays in force. One existing participation repair and one
+existing wrap-up slot remain shared with the original budgets; do not allocate
+extra rounds to finish a newly selected delivery after wrap-up exhaustion.
+
+Opportunity decision observations use action=speak/silence rather than falsely
+marking addressed_to_me. Disabled and real-@ requests keep legacy observation and
+prompt payloads. Withdrawal, freshness and semantic consistency remain F2-F4.
+
+### Validation / error matrix
+
+| Input | Outcome |
+| --- | --- |
+| Positive intent then standalone choose_delivery | Next round may generate body |
+| Positive intent then standalone skip_reply | Successful silence |
+| Plain/mixed/truncated participation attempt | No body or retrieval; bounded repair |
+| Repeated missing decision or exhausted budget | No unapproved body; missing-decision failure |
+| New point/read after prior decision | Re-enter participation stage |
+| False point | Existing immediate silence_no_point |
+| Real @ or disabled feature | No new participation stage |
+
+### Good / base / bad cases
+
+Good: group addressing remains truthful while a separate decision chooses speech.
+Base: real @ still requires speech with unchanged model requests. Bad: use an
+invitation boolean as participation value, accept a mixed decision/body request,
+or generate an unapproved body merely because the budget is almost exhausted.
+
+### Tests required
+
+test_speech_intent_agent covers ordering, mixed tools/body/truncation, bounded
+repairs/wrap-up, no-point, redecisions and empty-result repair. Opportunity/name
+runtime tests include the added decision request before send; probe on/off still
+produces identical requests and sends. Keep exact frozen-failure accounting in
+the full suite and byte-identical unaffected-path comparison evidence.
+
+### Wrong versus correct
+
+Wrong: mark participation decided on intent acceptance and let plain body imply
+permission. Correct: require the model's standalone existing control first,
+without manufacturing an invitation or changing the actual-@ contract.

@@ -143,6 +143,7 @@ def test_probe_on_off_preserves_native_model_requests_and_send_and_keeps_only_st
         selected = bridge.reply_action_targets_for_event(value)
         replies = iter([turn(calls=[(tu.NAME, group_understanding(selected))]),
                         submit(proposal(point='这次我接一个虚构梗', target='group', stance='banter', evidence=[])),
+                        turn(calls=[('choose_delivery', {})]),
                         turn('这云怕不是游丢了')])
         seen, sent = [], []
         async def complete(messages, schemas, **kwargs):
