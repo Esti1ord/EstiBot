@@ -42,6 +42,9 @@ def configure(monkeypatch, *, enabled=True, p=1):
     monkeypatch.setattr(bridge, 'SPEECH_INTENT_ENABLED', True)
     monkeypatch.setattr(bridge, 'SPEECH_GATE_ENGAGE_DEFAULT', p)
     monkeypatch.setattr(bridge, 'SPEECH_GATE_ENGAGE_BY_GROUP', {})
+    # Isolate opportunity routing from the separate P4 send lottery.
+    monkeypatch.setattr(bridge, 'SPEECH_GATE_SEND_DEFAULT', 1)
+    monkeypatch.setattr(bridge, 'SPEECH_GATE_SEND_BY_GROUP', {})
     monkeypatch.setattr(bridge, 'PROACTIVE_ENABLED', False)
     monkeypatch.setattr(bridge, 'SKIP_UNCLEAR_MENTIONS', True)
     return bridge

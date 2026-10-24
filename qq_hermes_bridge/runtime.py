@@ -10300,7 +10300,7 @@ def record_direct_reply_runtime_result(group_id: int, event: dict[str, Any], *, 
         e2e_ms=perf.get("e2e_ms", 0),
         duration_ms=runtime_stats.duration_ms(duration_start),
     )
-    if result.get("ignored") == "direct_model_silent":
+    if result.get("ignored") in {"direct_model_silent", "speech_gate_send"}:
         trace_outcome = dialogue_turn_trace.TurnOutcome.SILENT
         trace_outcome_status = dialogue_turn_trace.TurnStatus.OK
     elif result.get("ignored") == "duplicate_outbound":
@@ -11283,15 +11283,31 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
         if REPLY_PREFIX:
             reply = REPLY_PREFIX + reply
         outbound_reply = reply_message_for_event(event, reply)
-    def opportunity_send_check() -> str:
-        if generation_failed:
-            return "speech_opportunity_unavailable"
-        if not speech_gate_active(event):
-            return "speech_opportunity_disabled"
-        if _reply_trace_epochs.get(group_id, 0) != opportunity_epoch or queued_intent.get("_trigger_recalled"):
-            return "speech_opportunity_source_changed"
+    send_decision: speech_gate.GateDecision | None = None
+    def speech_send_check() -> str:
+        nonlocal send_decision
+        if opportunity:
+            if generation_failed:
+                return "speech_opportunity_unavailable"
+            if not speech_gate_active(event):
+                return "speech_opportunity_disabled"
+            if _reply_trace_epochs.get(group_id, 0) != opportunity_epoch or queued_intent.get("_trigger_recalled"):
+                return "speech_opportunity_source_changed"
+        if speech_gate_active(event) and not generation_failed:
+            # Called under the group send lock, after rate waiting. Reuse the
+            # same decision on rejected-quote fallback; never redraw to win.
+            if send_decision is None:
+                try:
+                    send_decision = speech_gate.send_gate(group_id, event,
+                        send_by_group=SPEECH_GATE_SEND_BY_GROUP, default_p=SPEECH_GATE_SEND_DEFAULT,
+                        obligation=is_at_me(event))
+                except ValueError:
+                    return "speech_gate_send_invalid"
+                record_speech_gate(group_id, send_decision)
+            if not send_decision.enter:
+                return "speech_gate_send"
         return ""
-    send_options = {"before_send": opportunity_send_check} if opportunity else {}
+    send_options = {"before_send": speech_send_check} if opportunity or (speech_gate_active(event) and not generation_failed) else {}
     send_start = runtime_now()
     trace_reply_event(event, "send_start", message=outbound_reply, failure_notice=generation_failed)
     try:
@@ -13091,7 +13107,11 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         "speech_gate": {"enabled": SPEECH_GATE_ENABLED,
                         "active": bool(SPEECH_GATE_ENABLED and SPEECH_INTENT_ENABLED and DIRECT_ANSWER_AGENT_ENABLED and DIRECT_REPLY_ACTIONS_ENABLED),
                         "opportunity_pass": max(0, int(_runtime_counters.get("speech_gate_opportunity_pass", 0))),
-                        "opportunity_silent": max(0, int(_runtime_counters.get("speech_gate_opportunity_silent", 0)))},
+                        "opportunity_silent": max(0, int(_runtime_counters.get("speech_gate_opportunity_silent", 0))),
+                        "send_pass": max(0, int(_runtime_counters.get("speech_gate_send_pass", 0))),
+                        "send_silent": max(0, int(_runtime_counters.get("speech_gate_send_silent", 0))),
+                        "engage_default": SPEECH_GATE_ENGAGE_DEFAULT,
+                        "send_default": SPEECH_GATE_SEND_DEFAULT},
         "speech_intent": {"enabled": SPEECH_INTENT_ENABLED,
                           "active": bool(SPEECH_INTENT_ENABLED and DIRECT_REPLY_ACTIONS_ENABLED and DIRECT_ANSWER_AGENT_ENABLED),
                           "request_local": True, "shared_budget": True,

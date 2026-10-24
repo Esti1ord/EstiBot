@@ -159,3 +159,23 @@ Wrong: send winners through the old proactive path, where invitation rules still
 reject them; or change global addressed_to_me semantics.
 Correct: use the authorized queue-owned opportunity mode in the existing P2 loop,
 leaving old controls and disabled-mode prompts unchanged.
+
+## P4 send lottery boundary
+
+- Scope: accepted optional intent replies only; no new generation variable.
+- Interface: compose speech_gate.send_gate with the existing before_send callback
+  inside send_group_msg_rate_limited, after the group rate wait and before QQ.
+- Contract: cache one decision per request across rejected-quote fallback. Real
+  platform @ has p=1/empty seed and performs no draw. Required failure notices
+  bypass the lottery. SPEECH_GATE_ENABLED=false performs no lottery call.
+- Validation: missing/invalid optional event metadata suppresses with a fixed
+  reason. A normal miss is ok=True/replied=False/ignored=speech_gate_send, not
+  an error or duplicate. Its turn trace is SILENT/OK with send stage skipped.
+- Good/base/bad: miss preserves successful-send timestamps; off preserves old
+  sends; retrying a miss or redrawing after quote rejection is forbidden.
+- Tests: rate-before-draw, p=0/1, group override, @ exemption/failure notice,
+  callback-off parity, one audit across quote fallback, no history/cache/cooldown
+  on a miss, and successful-silence trace classification.
+- Wrong: draw before the limiter or use duplicate suppression to represent a
+  missed lottery. Correct: decide under the existing lock after waiting and
+  return the explicit silent reason before any send side effect.
