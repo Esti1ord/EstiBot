@@ -541,3 +541,19 @@ Good: uncertain occupation stays uncertain after repair. Base: passed text
 unchanged. Bad: check a pre-compression body, rewrite style or treat a real-@
 check failure as permission for optional speech. Correct: check final content,
 retain obligation priority and validate sources again before delivery.
+
+## F5 repaired single-group activation (2026-10-25)
+
+Under the user's delegated choices and explicit continuous implementation
+authority, F1-F4 are active in the previously approved single group. Four flags
+(intent/gate/probe/consistency) share that explicit scope; private/legacy proactive
+remain off, probabilities 0.2/0.5 unchanged. Rollback closes all four flags and
+retains scope. Source baseline 80c89e8, full suite 5748 passes with the exact 18
+frozen research failures and no new failures. Old P6 evidence is unchanged.
+
+New ignored reports/speech-f5/ owns the fresh >=72-hour window, 100 blank review
+slots (50 ordinary spontaneous/30 voluntary silence/20 real @) and separate name
+review. Lottery/withdrawal/stale/consistency drops are controls, not voluntary
+silence. Previous human thresholds remain frozen. Activation is complete; human
+acceptance is pending, never inferred from health or mocked judgments. No
+automatic later review is scheduled. See the standalone F5 research record.
