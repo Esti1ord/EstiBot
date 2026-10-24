@@ -104,6 +104,7 @@ def direct_action_for_event(
     is_at_me_fn: Callable[[dict[str, Any]], bool],
     enqueue_reply_intent_fn: Callable[[int, dict[str, Any]], dict[str, Any]],
     log_fn: Callable[[dict[str, Any]], None],
+    speech_opportunity: bool = False,
     media_context: str = "",
     ocr_task: Any = None,
     base_context_text: str = "",
@@ -111,7 +112,8 @@ def direct_action_for_event(
     is_name_mention_fn: Callable[[dict[str, Any]], bool] = lambda event: False,
 ) -> dict[str, Any]:
     at_bot = is_at_me_fn(event)
-    if not at_bot and skip_unclear_mentions and should_skip_unclear_mention_fn(user_text):
+    speech_opportunity = bool(speech_opportunity and not at_bot)
+    if not at_bot and not speech_opportunity and skip_unclear_mentions and should_skip_unclear_mention_fn(user_text):
         log_fn({"type": "ignored", "reason": "unclear_mention", "user_id": event.get("user_id")})
         return {"ok": True, "ignored": "unclear_mention"}
     group_id = group_id_fn(event)
@@ -122,10 +124,13 @@ def direct_action_for_event(
     if group_id is None:
         return {"ok": True, "ignored": "no_group_id"}
     trigger = direct_trigger_name(is_reply_to_bot=is_reply_to_me_fn(event), is_at_bot=at_bot, is_name_mention=is_name_mention_fn(event))
+    if speech_opportunity:
+        trigger = "speech_opportunity"
     queued = enqueue_reply_intent_fn(
         group_id,
         {
             "kind": "direct",
+            **({"_speech_opportunity": True} if speech_opportunity else {}),
             "event": event,
             "user_text": user_text,
             "trigger": trigger,

@@ -91,3 +91,71 @@ Protocol tests use mocked model turns and local corpus rendering. They establish
 ordering/delivery behavior, not semantic correctness, human flavor or API latency.
 No corpus is sent to a provider by these tests. P3 trigger expansion and P6 group
 scope/human review are separate gates.
+
+
+## P3 content-driven opportunity contract
+
+### Scope / trigger
+
+The user explicitly authorized ordinary-message participation without an
+invitation prerequisite (2026-10-24). This applies only to gate-admitted native
+speech-intent requests; disabled legacy participation remains unchanged.
+
+### Signatures
+
+- speech_gate.opportunity_gate(group_id, event, *, engage_by_group, default_p)
+- speech_gate.send_gate(group_id, event, *, send_by_group, default_p, obligation)
+- answer_agent.run(..., opportunity=False)
+- handlers.direct_action_for_event(..., speech_opportunity=False)
+- send_group_msg_rate_limited(..., before_send: Callable[[], str] | None = None)
+
+### Contracts
+
+SPEECH_GATE_ENABLED defaults false; effective activation also requires intent,
+native agent and reply actions. Engage/send defaults are 0.2/0.5; group maps reuse
+the existing parser. Invalid probabilities fall back, never clamp to admission.
+The v1 SHA-256 seed uses group, normalized numeric message ID, event-time minute
+bucket (missing time = zero), and gate kind. It ignores content and process hash
+randomization. GateDecision contains enter/p/seed/kind only. P3 wires opportunity
+only; send_gate remains pure until P4.
+
+Only the route mints _speech_opportunity in queue intent; ignore inbound markers.
+Use distinct speech_opportunity trigger to prevent coalescing into at/name work.
+Actual @ bypasses opportunity; private/self messages cannot start optional work.
+Opportunity Understanding retains truthful addressed_to. Replace the compiler's
+embedded invitation policy in a copied session; do not merely append conflicting
+instructions. Complete understanding and intent before optional body/controls.
+
+before_send runs after rate waiting and before QQ under the group lock. Empty
+string permits sending; fixed reason returns suppressed_reason without send,
+cooldown or history updates. Optional requests use it to recheck switches and
+source epoch even on quote fallback. A failed optional answer stays silent.
+
+### Validation / error matrix
+
+- Invalid gate metadata: fixed ValueError; runtime optional route stays silent.
+- Missing target/intent for opportunity: speech_opportunity_prerequisite.
+- Switch rollback after enqueue: no legacy fallback; cancel optional work.
+- Source revocation during generation or rate waiting: no optional send.
+- False point: immediate silence; real @ follows P2 bounded repair instead.
+
+### Good / base / bad cases
+
+Good: ordinary group-addressed message produces a point, then optional speech.
+Base: gate off retains invitation-based legacy behavior and real-@ obligation.
+Bad: rewrite addressed_to=bot to manufacture permission for an ordinary message.
+
+### Required tests
+
+Gate vectors/cross-process determinism, 0/1 and invalid probabilities, mode-off
+and missing dependencies, real-at exemption, truthful group addressing, optional
+skip/no-point, compiled policy replacement, private/self/forged-marker rejection,
+rollback at queue/model/send-wait, source revocation, and sanitized audit fields.
+Full suite must add no failures beyond the exact frozen research inventory.
+
+### Wrong versus correct
+
+Wrong: send winners through the old proactive path, where invitation rules still
+reject them; or change global addressed_to_me semantics.
+Correct: use the authorized queue-owned opportunity mode in the existing P2 loop,
+leaving old controls and disabled-mode prompts unchanged.

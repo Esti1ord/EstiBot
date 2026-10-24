@@ -26,12 +26,12 @@ from contextvars import ContextVar
 from datetime import datetime
 from dataclasses import replace
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Callable, Literal
 from zoneinfo import ZoneInfo
 
 from qq_hermes_bridge import episodic_recall, history_query, memory_tools, history_recovery
 from qq_hermes_bridge import answer_agent, answer_tools, chat_arrivals, native_chat, reply_compression, reply_actions, reply_trace, reply_images
-from qq_hermes_bridge import turn_understanding, speech_intent
+from qq_hermes_bridge import turn_understanding, speech_intent, speech_gate
 from qq_hermes_bridge.reply_output import plain_text_reply
 
 import httpx
@@ -195,6 +195,11 @@ DIRECT_ANSWER_AGENT_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_ANSWER_A
 DIRECT_REPLY_ACTIONS_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_REPLY_ACTIONS_ENABLED", "false"))
 DIRECT_TURN_UNDERSTANDING_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_TURN_UNDERSTANDING_ENABLED", "false"))
 SPEECH_INTENT_ENABLED = config_utils.parse_bool(os.getenv("SPEECH_INTENT_ENABLED", "false"))
+SPEECH_GATE_ENABLED = config_utils.parse_bool(os.getenv("SPEECH_GATE_ENABLED", "false"))
+SPEECH_GATE_ENGAGE_DEFAULT = speech_gate.configured_probability(os.getenv("SPEECH_GATE_ENGAGE_DEFAULT"), default=speech_gate.DEFAULT_ENGAGE)
+SPEECH_GATE_SEND_DEFAULT = speech_gate.configured_probability(os.getenv("SPEECH_GATE_SEND_DEFAULT"), default=speech_gate.DEFAULT_SEND)
+SPEECH_GATE_ENGAGE_BY_GROUP = config_utils.parse_group_float_map(os.getenv("SPEECH_GATE_ENGAGE_BY_GROUP", ""))
+SPEECH_GATE_SEND_BY_GROUP = config_utils.parse_group_float_map(os.getenv("SPEECH_GATE_SEND_BY_GROUP", ""))
 DIRECT_AGENT_TIMEOUT_SECONDS = max(30, min(240, int(os.getenv("DIRECT_AGENT_TIMEOUT_SECONDS", "150"))))
 DIRECT_AGENT_MAX_ROUNDS = max(2, min(12, int(os.getenv("DIRECT_AGENT_MAX_ROUNDS", "8"))))
 DIRECT_REPLY_COMPRESSION_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_REPLY_COMPRESSION_ENABLED", "false"))
@@ -4959,6 +4964,20 @@ def account_roster_for_event(event: dict[str, Any]) -> speaker_identity.GroupAcc
 def direct_reply_actions_active(event: dict[str, Any]) -> bool:
     return bool(DIRECT_REPLY_ACTIONS_ENABLED and DIRECT_ANSWER_AGENT_ENABLED
                 and event.get("message_type") != "private" and group_id_from_event(event, default=None))
+
+
+def speech_gate_active(event: dict[str, Any]) -> bool:
+    return bool(SPEECH_GATE_ENABLED and SPEECH_INTENT_ENABLED
+                and direct_reply_actions_active(event))
+
+
+def record_speech_gate(group_id: int, decision: speech_gate.GateDecision) -> None:
+    fields = {"group_hash": runtime_stats.safe_hash(group_id, salt=RUNTIME_STATS_USER_HASH_SALT),
+              "kind": decision.kind, "passed": int(decision.enter), "p": decision.p, "seed": decision.seed}
+    name = "speech_gate_" + decision.kind + "_pass"
+    increment_runtime_counter(name if decision.enter else "speech_gate_" + decision.kind + "_silent")
+    runtime_stat(name, **fields)
+    log({"type": name, **fields})
 
 
 def reply_action_targets_for_event(event: dict[str, Any], text: str = "") -> reply_actions.Targets:
@@ -9980,7 +9999,8 @@ async def send_group_msg_once(group_id: int, message: str | list[dict], duplicat
         )
 
 
-async def send_group_msg_rate_limited(group_id: int, message: str | list[dict], *, once: bool = False, duplicate_window: float = 30.0, scope: str = "") -> tuple[dict[str, Any], bool]:
+async def send_group_msg_rate_limited(group_id: int, message: str | list[dict], *, once: bool = False, duplicate_window: float = 30.0, scope: str = "",
+                                      before_send: Callable[[], str] | None = None) -> tuple[dict[str, Any], bool]:
     global _last_reply_at
     start = runtime_now()
     waited_ms = 0
@@ -9993,6 +10013,9 @@ async def send_group_msg_rate_limited(group_id: int, message: str | list[dict], 
             wait_start = runtime_now()
             await asyncio.sleep(wait)
             waited_ms = runtime_elapsed_ms(wait_start)
+        suppression_reason = before_send() if before_send is not None else ""
+        if suppression_reason:
+            return {"ok": True, "suppressed_reason": suppression_reason}, True
         if once:
             data, suppressed = await send_group_msg_once(group_id, message, duplicate_window=duplicate_window, scope=scope)
         else:
@@ -10843,11 +10866,14 @@ async def generate_direct_agent_reply(
         visible_history=getattr(prompt, "visible_history", ()),
         reply_required=is_at_me(event),
         participation_required=targets is not None,
+        opportunity=queued_intent.get("_speech_opportunity") is True,
         understanding=turn_understanding.Understanding(targets, image_count=lambda: len(refs),
-            available=lambda: _reply_trace_epochs.get(group_id, 0) == understanding_epoch)
+            available=lambda: (_reply_trace_epochs.get(group_id, 0) == understanding_epoch
+                and (not queued_intent.get("_speech_opportunity") or speech_gate_active(event))))
             if (DIRECT_TURN_UNDERSTANDING_ENABLED or SPEECH_INTENT_ENABLED) and targets is not None else None,
         speech_intent=speech_intent.SpeechIntent(targets, image_count=lambda: len(refs),
-            available=lambda: _reply_trace_epochs.get(group_id, 0) == understanding_epoch)
+            available=lambda: (_reply_trace_epochs.get(group_id, 0) == understanding_epoch
+                and (not queued_intent.get("_speech_opportunity") or speech_gate_active(event))))
             if SPEECH_INTENT_ENABLED and targets is not None else None,
         custom_role=custom_role,
         arrivals=lambda limit: arrival_reader.collect(list(recent_messages_for_group(group_id)), limit),
@@ -10950,6 +10976,10 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
 
 async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, Any], *, pending_id: str) -> dict[str, Any]:
     event = queued_intent.get("event") or {}
+    opportunity = queued_intent.get("_speech_opportunity") is True
+    opportunity_epoch = _reply_trace_epochs.get(group_id, 0)
+    if opportunity and (not speech_gate_active(event) or group_id_from_event(event) != group_id):
+        return {"ok": True, "replied": False, "ignored": "speech_opportunity_disabled"}
     model_actions = direct_reply_actions_active(event) and group_id_from_event(event) == group_id
     user_text = str(queued_intent.get("user_text") or "")
     prompt_user_text = reply_queue.coalesced_user_text_for_prompt(queued_intent, default=user_text)
@@ -11160,6 +11190,8 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
     perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
     perf["guard_action"] = str(generated.get("guard_action") or "none")
     perf["guard_reason"] = str(generated.get("guard_reason") or "none")
+    if opportunity and (not speech_gate_active(event) or generated.get("generation_failed")):
+        return {"ok": True, "replied": False, "ignored": "speech_opportunity_unavailable"}
     if model_actions and generated.get("action") == "undecided":
         # A malformed candidate decision is a local failure, not an invitation
         # to post either its unsolicited draft or a failure notice to the group.
@@ -11251,6 +11283,15 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
         if REPLY_PREFIX:
             reply = REPLY_PREFIX + reply
         outbound_reply = reply_message_for_event(event, reply)
+    def opportunity_send_check() -> str:
+        if generation_failed:
+            return "speech_opportunity_unavailable"
+        if not speech_gate_active(event):
+            return "speech_opportunity_disabled"
+        if _reply_trace_epochs.get(group_id, 0) != opportunity_epoch or queued_intent.get("_trigger_recalled"):
+            return "speech_opportunity_source_changed"
+        return ""
+    send_options = {"before_send": opportunity_send_check} if opportunity else {}
     send_start = runtime_now()
     trace_reply_event(event, "send_start", message=outbound_reply, failure_notice=generation_failed)
     try:
@@ -11258,6 +11299,7 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
             group_id,
             outbound_reply,
             once=not generation_failed,
+            **send_options,
             **({"scope": interaction_id} if model_actions else {}),
         )
         if (model_actions and not generation_failed and type(delivery) is reply_actions.Delivery
@@ -11267,7 +11309,7 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
             delivery = replace(delivery, reply_id="", mention_ids=())
             outbound_reply = reply_actions.segments(delivery, reply)
             trace_reply_event(event, "delivery_fallback", reason="platform_rejected_quote", message=outbound_reply)
-            data, suppressed = await send_group_msg_rate_limited(group_id, outbound_reply, once=True, scope=interaction_id)
+            data, suppressed = await send_group_msg_rate_limited(group_id, outbound_reply, once=True, scope=interaction_id, **send_options)
     except Exception as exc:
         trace_reply_event(event, "completed", status="failed", reason="send_exception", error_type=type(exc).__name__)
         try:
@@ -11284,6 +11326,11 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
     perf["trace_send_ms"] = runtime_elapsed_ms(send_start)
     trace_reply_event(event, "send_result", response=data, suppressed=suppressed, duration_ms=perf["trace_send_ms"])
     perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
+    if suppressed and data.get("suppressed_reason"):
+        perf["trace_send_status"] = "skipped"
+        result = {"ok": True, "replied": False, "ignored": data["suppressed_reason"], "trigger": trigger}
+        record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result, output_len=0, duration_start=start, perf=perf)
+        return result
     if suppressed:
         perf["trace_send_status"] = "suppressed"
         drop_last_bot_pending_reply(group_id, pending_id=pending_id)
@@ -13041,6 +13088,10 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         "direct_turn_understanding": {"enabled": DIRECT_TURN_UNDERSTANDING_ENABLED,
                                        "active": bool((DIRECT_TURN_UNDERSTANDING_ENABLED or SPEECH_INTENT_ENABLED) and DIRECT_REPLY_ACTIONS_ENABLED and DIRECT_ANSWER_AGENT_ENABLED),
                                        "request_local": True, "shared_budget": True},
+        "speech_gate": {"enabled": SPEECH_GATE_ENABLED,
+                        "active": bool(SPEECH_GATE_ENABLED and SPEECH_INTENT_ENABLED and DIRECT_ANSWER_AGENT_ENABLED and DIRECT_REPLY_ACTIONS_ENABLED),
+                        "opportunity_pass": max(0, int(_runtime_counters.get("speech_gate_opportunity_pass", 0))),
+                        "opportunity_silent": max(0, int(_runtime_counters.get("speech_gate_opportunity_silent", 0)))},
         "speech_intent": {"enabled": SPEECH_INTENT_ENABLED,
                           "active": bool(SPEECH_INTENT_ENABLED and DIRECT_REPLY_ACTIONS_ENABLED and DIRECT_ANSWER_AGENT_ENABLED),
                           "request_local": True, "shared_budget": True,
@@ -14506,6 +14557,7 @@ def select_direct_route_action(
     media_context: str = "",
     *,
     group_id: int | None = None,
+    speech_opportunity: bool = False,
     ocr_task: asyncio.Task | None = None,
     base_context_text: str = "",
     message_identity: dict[str, str] | None = None,
@@ -14514,6 +14566,7 @@ def select_direct_route_action(
     return handlers.direct_action_for_event(
         event,
         user_text=user_text,
+        speech_opportunity=speech_opportunity,
         skip_unclear_mentions=SKIP_UNCLEAR_MENTIONS,
         should_skip_unclear_mention_fn=lambda text: should_skip_unclear_mention(
             message_to_text(event.get("message"), include_at=False)
@@ -14702,6 +14755,24 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
         message_to_text(event.get("message"), include_at=False),
         direct_to_bot=direct_trigger,
     )
+    speech_opportunity = False
+    if speech_gate_active(event) and str(event.get("user_id") or "") == str(event.get("self_id") or BOT_QQ):
+        remember_message_and_schedule_context_ocr(event)
+        return {"ok": True, "ignored": "speech_gate_self"}
+    if speech_gate_active(event) and not is_at_me(event):
+        try:
+            decision = speech_gate.opportunity_gate(group_id, event,
+                engage_by_group=SPEECH_GATE_ENGAGE_BY_GROUP, default_p=SPEECH_GATE_ENGAGE_DEFAULT)
+        except ValueError:
+            decision = None
+        if decision is not None:
+            record_speech_gate(group_id, decision)
+        if decision is None or not decision.enter:
+            observe_session_rhythm_event(group_id, event, user_text)
+            remember_message_and_schedule_context_ocr(event)
+            return {"ok": True, "ignored": "speech_gate_opportunity"}
+        speech_opportunity = True
+        direct_trigger = True
     if not direct_trigger:
         observe_session_rhythm_event(group_id, event, user_text)
         remember_message_and_schedule_context_ocr(event)
@@ -14719,7 +14790,7 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
         maybe_log_runtime_summary()
         return action
 
-    user_text = handlers.prepare_direct_user_text(message_to_text(event.get("message")))
+    user_text = (message_to_text(event.get("message")) or "（非文本消息）") if speech_opportunity else handlers.prepare_direct_user_text(message_to_text(event.get("message")))
     base_context_text = message_to_text(event.get("message"), include_at=False) or "（非文本消息）"
     message_identity = message_identity_from_event(event)
     observe_session_rhythm_event(group_id, event, base_context_text)
@@ -14734,6 +14805,7 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
         user_text,
         "（当前消息没有图片识别结果）",
         group_id=group_id,
+        speech_opportunity=speech_opportunity,
         ocr_task=ocr_task,
         base_context_text=base_context_text,
         message_identity=message_identity,

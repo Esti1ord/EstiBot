@@ -136,6 +136,7 @@ async def run(messages: list[dict], *, tools: list[dict],
               participation_required: bool = False,
               understanding: turn_understanding.Understanding | None = None,
               speech_intent: speech_intent_module.SpeechIntent | None = None,
+              opportunity: bool = False,
               custom_role: bool = False,
               arrivals: Callable[[int], str] | None = None,
               observe: Callable[[str, dict], None] | None = None) -> Answer:
@@ -149,7 +150,18 @@ async def run(messages: list[dict], *, tools: list[dict],
             understanding = turn_understanding.Understanding(targets,
                 image_count=speech_intent.image_count, available=speech_intent.available,
                 observations=speech_intent.observations)
+    if opportunity and (targets is None or speech_intent is None):
+        return Answer(reason="speech_opportunity_prerequisite")
+    opportunity = bool(opportunity and not (reply_required or targets and targets.reply_required))
     session = [dict(m) for m in messages]
+    if opportunity:
+        # The transcript compiler already embeds the shared policy. Replace it
+        # in our private copy rather than stacking contradictory instructions.
+        for message in session:
+            if message.get("role") == "system":
+                message["content"] = str(message.get("content") or "").replace(
+                    reply_actions.POLICY, reply_actions.OPPORTUNITY_POLICY)
+
     # The compiler owns shared speech rules. Standalone/legacy calls add only
     # the missing blocks, so native tools do not repeat the transcript policy.
     existing = str(session[0].get("content") or "") if session and session[0].get("role") == "system" else ""
@@ -167,8 +179,9 @@ async def run(messages: list[dict], *, tools: list[dict],
     if reply_actions.CONTEXT_POLICY not in session[0]["content"]:
         session[0]["content"] += "\n\n" + reply_actions.CONTEXT_POLICY
     if targets is not None:
-        if reply_actions.POLICY not in session[0]["content"]:
-            session[0]["content"] += "\n\n" + reply_actions.POLICY
+        delivery_policy = reply_actions.OPPORTUNITY_POLICY if opportunity else reply_actions.POLICY
+        if delivery_policy not in session[0]["content"]:
+            session[0]["content"] += "\n\n" + delivery_policy
         session.insert(max(1, len(session) - 1), {"role": "user", "content":
             "本轮可选发送目录：people 的键用于 addressee/mentions。reply_to 使用原始消息ID："
             "history_messages 是允许选择的历史#编号闭区间，直接使用对应原话的 message；messages 补充未完整显示的候选消息。"
@@ -177,11 +190,11 @@ async def run(messages: list[dict], *, tools: list[dict],
             "unshown 仅提供未完整显示消息的预览，truncated 时可用 query_history 查 lookup_message_id；其余消息为近期原话。\n"
             + targets.control_catalog(visible_history)})
     if understanding is not None:
-        session[0]["content"] += "\n\n" + turn_understanding.POLICY
+        session[0]["content"] += "\n\n" + (turn_understanding.OPPORTUNITY_POLICY if opportunity else turn_understanding.POLICY)
     if speech_intent is not None:
         session[0]["content"] += "\n\n" + speech_intent_module.POLICY
     required_reminder = speech_intent_module.REQUIRED_REPLY if speech_intent is not None else reply_actions.REQUIRED_REPLY
-    participation_required = bool(participation_required and targets is not None and not reply_required)
+    participation_required = bool(participation_required and targets is not None and not reply_required and not opportunity)
     # Per-turn participation belongs after the stable prefix, once, beside the
     # current message. Generic platform policy remains in the system block.
     optional_reminder = turn_understanding.OPTIONAL_REPLY if understanding is not None else reply_actions.OPTIONAL_REPLY
