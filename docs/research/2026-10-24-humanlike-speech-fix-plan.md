@@ -229,3 +229,10 @@ git diff --check
 [独立复核与回滚报告](../../.trellis/tasks/10-25-humanlike-speech-f5/research/f5-interim-regression-rollback.md)
 记录统计口径、证据限制、主线路由失败、丢弃耗时低估和下一修复边界。未修改实现代码、
 概率、人工评分或旧失败证据，未擅自启动下一轮试验。
+
+## 12. 用户调整下一步方向（2026-10-26）
+
+用户要求超越逐个事故补丁，从一般层面重新设计发言回路、信息获取/组织/查看，以及逻辑和
+拟人表达。新的[整体设计提案](../../.trellis/tasks/10-25-humanlike-speech-f5/research/conversation-loop-redesign.md)
+以统一信息视图和主控制器为基础，分开验证参与、社会动作、语言及连续性；不把更多检查器
+作为主方案。目前仅完成设计，未实施、迁移或重新上线；F5 保持停止，原失败证据保留。
