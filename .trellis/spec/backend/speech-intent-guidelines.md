@@ -557,3 +557,16 @@ review. Lottery/withdrawal/stale/consistency drops are controls, not voluntary
 silence. Previous human thresholds remain frozen. Activation is complete; human
 acceptance is pending, never inferred from health or mocked judgments. No
 automatic later review is scheduled. See the standalone F5 research record.
+
+## F5 live review rollback (2026-10-26)
+
+The repaired cohort is stopped after retained replies demonstrated unsupported
+explanations of a known generation failure and a consistency false negative.
+All four experiment flags are off; explicit scope and baseline direct behavior
+remain. See F5 research/f5-interim-regression-rollback.md for bounded samples and
+persistent counts. No human acceptance passed or automatic reactivation exists.
+A consistency pass is not factual proof; required-speech inconsistency override
+is an observed quality limitation. Gate event names ending in pass still require
+reading the passed field. Current process counters are not cross-restart totals;
+consistency-drop e2e currently omits the check and must not be used uncorrected.
+Keep old negative evidence and do not fill human labels from automated counts.
