@@ -158,4 +158,9 @@ B candidate implementation is ready for review, with defaults off. No deployment
 service restart, C variable or auxiliary model is part of this phase. Before
 visible rollout, review A1/B attribution and evidence-use failures, make any next
 variable explicit, and use fresh confirmation material with the frozen semantic
-criteria. Commit/rollback identifier will be recorded after final verification.
+criteria.
+
+Implementation commit: `b6c5d809c8661f12f2f76279ec6e782c13800a3a`. Parent/rollback code point: `1015fda`
+(with the pre-existing A1 baseline preserved). Operational rollback is to leave
+`CONVERSATION_CONTROLLER_ENABLED=false`; no data migration or service restart
+was performed by this phase.
