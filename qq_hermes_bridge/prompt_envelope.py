@@ -216,6 +216,7 @@ class RenderedPromptEnvelope:
     profile: str = "rich"
     total_budget_chars: int | None = None
     total_truncated: bool = False
+    source_text: str | None = field(default=None, repr=False)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "messages", _safe_tuple(
@@ -232,6 +233,8 @@ class RenderedPromptEnvelope:
         ))
         if type(self.compatibility_text) is not str:
             raise TypeError("compatibility prompt must be text")
+        if self.source_text is not None and type(self.source_text) is not str:
+            raise TypeError("prompt source projection must be text")
         object.__setattr__(self, "profile", _safe_profile(self.profile))
         if self.total_budget_chars is not None and (
             type(self.total_budget_chars) is not int or self.total_budget_chars <= 0

@@ -51,6 +51,7 @@ Before changing backend runtime, configuration, logging, or metrics:
 | [Logging Guidelines](./logging-guidelines.md) | JSONL runtime stats and Prometheus `/metrics` contracts | Active |
 | [Prompt Guidelines](./prompt-guidelines.md) | Direct/proactive prompt construction, search factuality, and external metric evidence gates | Active |
 | [Transcript Prompt Guidelines](./transcript-prompt-guidelines.md) | Source-separated role turns, quote hydration and current-question anchoring | Active |
+| [Conversation View Guidelines](./conversation-view-guidelines.md) | A1 same-material, single-test-group source projection | Active |
 | [Image Recovery Guidelines](./image-recovery-guidelines.md) | OneBot image-link refresh, shared deadline and acquisition boundaries | Active |
 | [Vision Comparison Guidelines](./vision-comparison-guidelines.md) | Authorized synthetic route screening, fixed budgets and unknown relay pricing | Active |
 | [Chat Archive Guidelines](./chat-archive-guidelines.md) | Private monthly chat archive schema, filesystem safety, runtime hooks, privacy, and rollback | Active |

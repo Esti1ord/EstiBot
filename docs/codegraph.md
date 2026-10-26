@@ -27,7 +27,8 @@ qq_hermes_bridge/runtime.py
         +-- offline OCR research ----> ocr_payload_*.py / ocr_output_budget_benchmark.py / ocr_model_benchmark.py / ocr_prompt_benchmark.py / ocr_local_angle_benchmark.py / ocr_local_det_side_benchmark.py / ocr_local_two_tile_benchmark.py / runtime_stat_snapshot.py / ocr_background_confidence_gate.py / ocr_direct_visual_grace_gate.py / ocr_direct_ambiguous_grace_gate.py / ocr_direct_local_inclusion_gate.py / ocr_local_empty_gate.py
         +-- search -------------------> search/runtime.py
         +-- prompt rollout -----------> prompt_rollout*.py
-        +-- prompt compilation -------> prompt_envelope.py / prompt_service.py
+        +-- prompt compilation -------> prompt_envelope.py / prompt_service.py / transcript_prompt.py
+        |   +-- scoped source view ---> conversation_view.py (request-local A1, no helper)
         +-- generation ---------------> generation_service.py / model_client.py
         +-- output control -----------> model_output.py / reply_processing.py
         +-- outbound -----------------> outbound.py / onebot.py
@@ -41,6 +42,15 @@ search ranking, prompt assignment, style storage, release thresholds, or model
 transport rules.
 
 ## 2. Direct reply flow
+
+The default-off A1 information view wraps only the transcript compiler's retained
+sources, with one explicitly selected test group. `conversation_view.py` owns
+source/interpretation/platform metadata and coverage, not new reads or decisions.
+Insufficient budget returns the original projection whole. The original projection
+travels privately as `source_text` for existing image-observation deduplication;
+it is never an additional model message. Runtime owns enrollment and a selected
+group's deletion-epoch check under the existing send lock, independently of the
+disabled F5 experiment. Other groups keep their previous model requests.
 
 ```text
 group event

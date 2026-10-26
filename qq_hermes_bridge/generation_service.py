@@ -22,6 +22,7 @@ class StructuredPromptText(str):
     voice_context: conversation_voice.VoiceContext | None
     public_records: tuple[PublicRecord, ...]
     visible_history: tuple[tuple[str, int], ...]
+    source_text: str | None
 
     def __new__(
         cls,
@@ -31,9 +32,12 @@ class StructuredPromptText(str):
         voice_context: conversation_voice.VoiceContext | None = None,
         public_records: tuple[PublicRecord, ...] = (),
         visible_history: tuple[tuple[str, int], ...] = (),
+        source_text: str | None = None,
     ):
         if type(compatibility_prompt) is not str:
             raise TypeError("structured compatibility prompt must be text")
+        if source_text is not None and type(source_text) is not str:
+            raise TypeError("structured source projection must be text")
         if type(messages) not in {tuple, list}:
             raise TypeError("structured messages must be a tuple or list")
         copied = tuple(messages)
@@ -55,6 +59,7 @@ class StructuredPromptText(str):
         object.__setattr__(value, "voice_context", voice_context)
         object.__setattr__(value, "public_records", public_records)
         object.__setattr__(value, "visible_history", visible_history)
+        object.__setattr__(value, "source_text", source_text)
         return value
 
     def __setattr__(self, name: str, value: object) -> None:
@@ -62,9 +67,9 @@ class StructuredPromptText(str):
 
     def __reduce_ex__(self, protocol: int) -> tuple[
         object, tuple[str, tuple[PromptMessage, ...], model_output.NaturalnessContext | None,
-                      conversation_voice.VoiceContext | None, tuple[PublicRecord, ...], tuple[tuple[str, int], ...]],
+                      conversation_voice.VoiceContext | None, tuple[PublicRecord, ...], tuple[tuple[str, int], ...], str | None],
     ]:
-        return type(self), (str(self), self.messages, self.naturalness_context, self.voice_context, self.public_records, self.visible_history)
+        return type(self), (str(self), self.messages, self.naturalness_context, self.voice_context, self.public_records, self.visible_history, self.source_text)
 
     def __repr__(self) -> str:
         return (

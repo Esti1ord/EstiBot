@@ -43,7 +43,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from qq_hermes_bridge import admin_memory, admin_view, app_helpers, background_facts_adapters, background_facts_contracts, background_facts_extractor, background_facts_repository, background_facts_runtime, background_facts_service, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, dialogue_planner_shadow, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, language_realization_shadow, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, ocr_background_confidence_shadow, ocr_direct_local_inclusion_gate, ocr_dispatch_shadow, ocr_local_empty_shadow, onebot, outbound, participation_shadow, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
 from qq_hermes_bridge import dialogue_frame, dialogue_turn_trace
-from qq_hermes_bridge import conversation_voice, message_content, persona_prompt, reply_resolution, shared_messages, transcript_prompt
+from qq_hermes_bridge import conversation_view, conversation_voice, message_content, persona_prompt, reply_resolution, shared_messages, transcript_prompt
 from qq_hermes_bridge import image_recovery
 from qq_hermes_bridge import vision_review
 from qq_hermes_bridge import model_usage
@@ -195,6 +195,8 @@ DIRECT_ANSWER_AGENT_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_ANSWER_A
 DIRECT_REPLY_ACTIONS_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_REPLY_ACTIONS_ENABLED", "false"))
 DIRECT_TURN_UNDERSTANDING_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_TURN_UNDERSTANDING_ENABLED", "false"))
 CONSISTENCY_GUARD_ENABLED = config_utils.parse_bool(os.getenv("CONSISTENCY_GUARD_ENABLED", "false"))
+CONVERSATION_VIEW_ENABLED = config_utils.parse_bool(os.getenv("CONVERSATION_VIEW_ENABLED", "false"))
+CONVERSATION_VIEW_TEST_GROUP_ID = conversation_view.parse_test_group(os.getenv("CONVERSATION_VIEW_TEST_GROUP_ID", ""))
 SPEECH_INTENT_ENABLED = config_utils.parse_bool(os.getenv("SPEECH_INTENT_ENABLED", "false"))
 SPEECH_GATE_ENABLED = config_utils.parse_bool(os.getenv("SPEECH_GATE_ENABLED", "false"))
 _speech_experiment_groups_raw = os.getenv("SPEECH_EXPERIMENT_GROUP_IDS", "")
@@ -4830,7 +4832,8 @@ def prompt_render_diagnostics(kind: str, group_id: int | None, rendered: Any) ->
         "section_count": len(sections),
         "truncated_sections": truncated_sections,
         "profile": profile,
-        "compiler_version": ("transcript_v1" if profile.startswith("transcript_v1_") else
+        "compiler_version": ("conversation_view_v1" if profile.startswith("conversation_view_v1_") else
+                             "transcript_v1" if profile.startswith("transcript_v1_") else
                              "social_v2" if profile.startswith("social_v2_") else "compatibility_v1"),
         "total_budget_chars": getattr(rendered, "total_budget_chars", None),
         "total_truncated": bool(getattr(rendered, "total_truncated", False)),
@@ -5101,7 +5104,13 @@ def reply_context_messages(event: dict[str, Any]) -> list[dict]:
     return list(recent_messages_for_group(group_id_from_event(event)))
 
 
-def render_direct_transcript_prompt(event, user_text, prompt_kwargs, accounts=None):
+def conversation_view_active(event: dict[str, Any]) -> bool:
+    return bool(CONVERSATION_VIEW_ENABLED and CONVERSATION_VIEW_TEST_GROUP_ID is not None
+                and DIRECT_ANSWER_AGENT_ENABLED and event.get("message_type") == "group"
+                and group_id_from_event(event, default=None) == CONVERSATION_VIEW_TEST_GROUP_ID)
+
+
+def render_direct_transcript_prompt(event, user_text, prompt_kwargs, accounts=None, *, information_view=False):
     """Use the same transcript inputs for live and rollout shadow compilation."""
     group_id = group_id_from_event(event)
     user_id = event.get("user_id")
@@ -5145,7 +5154,12 @@ def render_direct_transcript_prompt(event, user_text, prompt_kwargs, accounts=No
                                          account_context=account_context, reply_required=is_at_me(event),
                                          initiator_account=accounts.label(user_id),
                                          history_block_size=max(1, min(100, CONTEXT_SUMMARIZE_BATCH)),
-                                         quotes=transcript_quotes)
+                                         quotes=transcript_quotes,
+                                         view_context=(conversation_view.ViewContext(
+                                             group_id, _reply_trace_epochs.get(group_id, 0),
+                                             reply_actions.message_id(event), prompt_time.message_timestamp(event.get("time")),
+                                             is_at_me(event), "at" if is_at_me(event) else "non_at")
+                                             if information_view and conversation_view_active(event) else None))
     voice_context = transcript_prompt.voice_for_editor(transcript_request, rendered)
     public_records = transcript_prompt.retained_public_records(group_id, tuple(history), rendered)
     visible_history = transcript_prompt.visible_history(tuple(history), rendered)
@@ -5292,7 +5306,7 @@ def build_prompt(
             user_style_card = user_style_card_object_for_prompt(group_id, user_id, clipped)
     if live_renderer == "transcript_v1":
         rendered, voice_context, public_records, visible_history = render_direct_transcript_prompt(
-            event, user_text, prompt_kwargs, accounts)
+            event, user_text, prompt_kwargs, accounts, information_view=True)
     elif live_renderer == "social_v2":
         if not live_features.group_style:
             group_style_card = style_learning.StyleCard()
@@ -5377,7 +5391,7 @@ def build_prompt(
     log_prompt_render("direct", group_id, rendered)
     if not NATURALNESS_GUARD_ENABLED:
         if isinstance(rendered, prompt_envelope.RenderedPromptEnvelope):
-            return generation_service.StructuredPromptText(rendered.compatibility_text, rendered.messages, voice_context=voice_context, public_records=public_records, visible_history=visible_history)
+            return generation_service.StructuredPromptText(rendered.compatibility_text, rendered.messages, voice_context=voice_context, public_records=public_records, visible_history=visible_history, source_text=rendered.source_text)
         return generation_service.StructuredPromptText(rendered.text, (), voice_context=voice_context)
     naturalness_context = naturalness_context_for_reply(
         route="direct",
@@ -5394,6 +5408,7 @@ def build_prompt(
             voice_context=voice_context,
             public_records=public_records,
             visible_history=visible_history,
+            source_text=rendered.source_text,
         )
     return attach_naturalness_context(rendered.text, context=naturalness_context, voice_context=voice_context)
 
@@ -9088,8 +9103,9 @@ def attach_naturalness_context(
     voice_context: conversation_voice.VoiceContext | None = None,
     public_records: tuple[evidence_capsule.PublicRecord, ...] = (),
     visible_history: tuple[tuple[str, int], ...] = (),
+    source_text: str | None = None,
 ) -> generation_service.StructuredPromptText:
-    return generation_service.StructuredPromptText(rendered_text, messages, context, voice_context, public_records, visible_history)
+    return generation_service.StructuredPromptText(rendered_text, messages, context, voice_context, public_records, visible_history, source_text)
 
 
 def _proactive_output_repeats_recent_bot_wording(group_id: int | None, output: str) -> bool:
@@ -10929,7 +10945,11 @@ async def generate_direct_agent_reply(
                 conversation_voice.CUSTOM_RULES + "\n" + persona_prompt.bundle(
                     voice_context.persona, voice_context.group_preferences)})
     cached_images = []
-    visible_prompt = str(prompt)
+    # Format changes must not cause the existing observation deduplicator to
+    # re-inject OCR/image memory merely because new wrappers escape newlines.
+    visible_prompt = getattr(prompt, "source_text", None)
+    if visible_prompt is None:
+        visible_prompt = str(prompt)
     for ref in refs:
         cached = cached_ocr_reference_result(ref, policy_key=shared_policy, route="direct")
         if isinstance(cached, media.MediaRecognition) and cached.status == "ok":
@@ -11164,6 +11184,10 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
     event = queued_intent.get("event") or {}
     opportunity = queued_intent.get("_speech_opportunity") is True
     opportunity_epoch = _reply_trace_epochs.get(group_id, 0)
+    # A1's source lifetime must not depend on the disabled F5 intent/guard.
+    # Capture enrollment now so disabling a switch mid-request cannot release
+    # an already revoked view. The ordinary-group path is unchanged.
+    view_source_guard = conversation_view_active(event) and group_id_from_event(event) == group_id
     if opportunity and (not speech_gate_active(event) or group_id_from_event(event) != group_id):
         return {"ok": True, "replied": False, "ignored": "speech_opportunity_disabled"}
     if opportunity and speech_opt_out_blocks(event):
@@ -11500,6 +11524,9 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
     send_decision: speech_gate.GateDecision | None = None
     def speech_send_check() -> str:
         nonlocal send_decision
+        if view_source_guard and (_reply_trace_epochs.get(group_id, 0) != opportunity_epoch
+                                  or queued_intent.get("_trigger_recalled")):
+            return "conversation_view_source_changed"
         if opportunity:
             if generation_failed:
                 return "speech_opportunity_unavailable"
@@ -11544,7 +11571,7 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
         if opportunity and (_reply_trace_epochs.get(group_id, 0) != opportunity_epoch or queued_intent.get("_trigger_recalled")):
             return "speech_opportunity_source_changed"
         return ""
-    send_options = {"before_send": speech_send_check} if opportunity or consistency_review is not None or (speech_gate_active(event) and not generation_failed) else {}
+    send_options = {"before_send": speech_send_check} if view_source_guard or opportunity or consistency_review is not None or (speech_gate_active(event) and not generation_failed) else {}
     send_start = runtime_now()
     trace_reply_event(event, "send_start", message=outbound_reply, failure_notice=generation_failed)
     try:
@@ -13347,6 +13374,11 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         "direct_turn_understanding": {"enabled": DIRECT_TURN_UNDERSTANDING_ENABLED,
                                        "active": bool((DIRECT_TURN_UNDERSTANDING_ENABLED or (SPEECH_INTENT_ENABLED and speech_scope_permits(selected_group_id))) and DIRECT_REPLY_ACTIONS_ENABLED and DIRECT_ANSWER_AGENT_ENABLED),
                                        "request_local": True, "shared_budget": True},
+        "conversation_view": {"enabled": CONVERSATION_VIEW_ENABLED,
+                              "eligible": conversation_view_active({"message_type": "group", "group_id": selected_group_id}),
+                              "required_renderer": "transcript_v1", "request_local": True,
+                              "budget_fallback": True, "auxiliary_model": False,
+                              "scope_group_count": int(CONVERSATION_VIEW_TEST_GROUP_ID is not None)},
         "speech_feedback": speech_feedback_report(selected_group_id),
         "speech_gate": {"enabled": SPEECH_GATE_ENABLED,
                         "active": bool(SPEECH_GATE_ENABLED and SPEECH_INTENT_ENABLED and speech_scope_permits(selected_group_id) and DIRECT_ANSWER_AGENT_ENABLED and DIRECT_REPLY_ACTIONS_ENABLED),
