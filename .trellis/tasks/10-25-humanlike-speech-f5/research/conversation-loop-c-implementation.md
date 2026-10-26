@@ -183,7 +183,18 @@ SSRF and cost/time owners remain unchanged. Local invented raw responses and
 prompts are ignored artifacts; this committed report contains aggregate evidence
 and fixture paths only.
 
-Rollback: revert the implementation commit containing this phase (exact hash
-recorded in the follow-up checkpoint note). Default runtime does not use C or the fixed-decision seam, so no service
+Implementation and rollback commit: `91137a39fee942aa2c1c14243c4084f977aa10d4`.
+Revert that commit to remove this offline phase. Default runtime does not use C or the fixed-decision seam, so no service
 restart or configuration rollback is needed. Preserve unrelated working-tree
 changes and all prior negative research evidence.
+
+
+## Checkpoint decision
+
+C is implemented and mechanically verified, but **not accepted for visible
+traffic**: speech completion regressed from 20/20 to 18/20 in the development
+comparison, assistant inspection found semantic risks, and human reviews remain
+0/20 speech pairs (plus four unscored host controls). Stop here for review. The
+next work must address protocol reliability and semantic behavior as separately
+controlled variables, with fresh confirmation material; D/style work and a C
+rollout are not unlocked by this checkpoint.
