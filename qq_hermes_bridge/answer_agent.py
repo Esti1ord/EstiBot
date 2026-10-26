@@ -509,9 +509,9 @@ async def run(messages: list[dict], *, tools: list[dict],
                     emit("controller_plan", round=rounds, focus_count=len(controller.plan.focus_refs),
                          unresolved_count=len(controller.plan.unresolved))
                     continue
-                except (ValueError, TypeError, KeyError):
+                except (ValueError, TypeError, KeyError) as error:
                     reason = "controller_protocol"
-                    if reject():
+                    if reject(controller.repair_note(error)):
                         continue
                     break
             if tool_calls:

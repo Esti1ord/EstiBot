@@ -11,6 +11,7 @@ import json
 from . import answer_agent, reply_actions
 from .conversation_controller import Controller
 from .conversation_social_plan import SocialController
+from .conversation_plan_repair import RepairController
 
 
 @dataclass(frozen=True, repr=False)
@@ -69,12 +70,19 @@ class Candidate(_FrozenContent, SocialController):
     """Only the action/typed-addressee plan extension differs from Baseline."""
 
 
+class RepairCandidate(_FrozenContent, RepairController):
+    """C1 varies only the feedback after a rejected control submission."""
+
+
 async def run(messages, *, targets: reply_actions.Targets, content: FrozenContent,
               decision: str, candidate: bool, complete, accept, repair,
-              view_refs: tuple[str, ...] = (), available=lambda: True):
+              view_refs: tuple[str, ...] = (), available=lambda: True, repair_feedback: bool = False):
     if decision not in ("speak", "silence"):
         raise ValueError("study_decision")
-    state = (Candidate if candidate else Baseline)(targets, content=content,
+    if repair_feedback and not candidate:
+        raise ValueError("study_repair_requires_social_plan")
+    cls = RepairCandidate if repair_feedback else Candidate if candidate else Baseline
+    state = cls(targets, content=content,
         view_refs=view_refs, available=available, fixed_decision=decision)
 
     async def no_reads(*_):

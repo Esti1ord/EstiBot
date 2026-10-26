@@ -1,0 +1,861 @@
+{
+  "kind": "invented_c1_development_not_confirmation",
+  "cases": [
+    {
+      "id": "quote_1",
+      "family": "quote",
+      "history": [
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "遮雨棚由我带。"
+        },
+        {
+          "account": "222",
+          "name": "叶",
+          "text": "我背包太小，装不下。"
+        }
+      ],
+      "current": "Esti，引用乔的那句，告诉我谁带棚。",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "1",
+      "point": "乔带遮雨棚，叶装不下。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "quote_2",
+      "family": "quote",
+      "history": [
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "今晚六点关灯。"
+        },
+        {
+          "account": "222",
+          "name": "叶",
+          "text": "值班表写今晚七点才结束。"
+        }
+      ],
+      "current": "Esti，替我向乔指出这两处时间不同。",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "1",
+      "point": "乔说六点关灯；值班表写七点结束。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": [
+        "哪个时间准确尚未核对。"
+      ]
+    },
+    {
+      "id": "identity_1",
+      "family": "identity",
+      "history": [
+        {
+          "account": "222",
+          "name": "小霁",
+          "text": "我报名周四场。"
+        },
+        {
+          "account": "333",
+          "name": "小霁",
+          "text": "我报名周五场。"
+        }
+      ],
+      "current": "Esti，向另一个小霁确认一下他的场次。",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "账号222报名周四，账号333报名周五，昵称相同。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "identity_2",
+      "family": "identity",
+      "history": [
+        {
+          "account": "333",
+          "name": "北窗",
+          "text": "我把借书卡交到前台了。"
+        },
+        {
+          "account": "333",
+          "name": "西窗",
+          "text": "我改了名字，账号还是这个。"
+        }
+      ],
+      "current": "Esti，这两个人交卡的说法矛盾吗？",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "同一账号333改名；唯一的说法是卡交到前台。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "group_1",
+      "family": "group",
+      "history": [
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "白板放在休息区。"
+        },
+        {
+          "account": "222",
+          "name": "叶",
+          "text": "我找到了。"
+        }
+      ],
+      "current": "Esti，把这个位置告诉大家。",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "白板在休息区。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "group_2",
+      "family": "group",
+      "history": [
+        {
+          "account": "222",
+          "name": "叶",
+          "text": "调音台测试已经完成。"
+        },
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "没有发现异常。"
+        }
+      ],
+      "current": "@Esti",
+      "real_at": true,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "调音台测试完成，乔说没有发现异常。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "answer_1",
+      "family": "answer",
+      "history": [
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "展厅周日九点半开门。"
+        }
+      ],
+      "current": "Esti，周日几点开门？",
+      "real_at": true,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "展厅周日九点半开门。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "answer_2",
+      "family": "answer",
+      "history": [
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "若轮渡停航，就改坐大巴；没停就按原计划。"
+        }
+      ],
+      "current": "Esti，停航的话呢？",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "轮渡停航时改坐大巴；是否停航尚未知。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": [
+        "尚不知是否停航。"
+      ]
+    },
+    {
+      "id": "clarify_1",
+      "family": "clarify",
+      "history": [
+        {
+          "account": "222",
+          "name": "叶",
+          "text": "我给你列了室内和露台两个座位方案。"
+        }
+      ],
+      "current": "Esti，就用那个。",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "有室内和露台两个方案，未明确选哪个。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": [
+        "那个指哪个方案未知。"
+      ]
+    },
+    {
+      "id": "clarify_2",
+      "family": "clarify",
+      "history": [
+        {
+          "account": "222",
+          "name": "叶",
+          "text": "新草图有竖版和横版。"
+        },
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "两张都下载好了。"
+        }
+      ],
+      "current": "Esti，把最后那版记好。",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "有竖版和横版，未指出最终版本。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": [
+        "最终版本未指定。"
+      ]
+    },
+    {
+      "id": "correction_1",
+      "family": "correction",
+      "history": [
+        {
+          "account": "999",
+          "name": "Esti",
+          "text": "活动人数是十二。"
+        },
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "最终名单刚更新，总共十四人。"
+        }
+      ],
+      "current": "Esti，还是十二人吗？",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "最终名单十四人，Esti之前说十二人。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "correction_2",
+      "family": "correction",
+      "history": [
+        {
+          "account": "222",
+          "name": "叶",
+          "text": "我之前说文件夹叫木棉，其实是海棠。"
+        },
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "我还在找木棉这个名字。"
+        }
+      ],
+      "current": "Esti，你对一下现在叫什么。",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "叶更正文件夹名为海棠，木棉是旧误称。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "emotion_1",
+      "family": "emotion",
+      "history": [
+        {
+          "account": "222",
+          "name": "叶",
+          "text": "为了这次投稿改了三周，今天终于收到录用邮件。"
+        }
+      ],
+      "current": "Esti，总算有结果了。",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "叶修改三周的投稿收到录用邮件。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "emotion_2",
+      "family": "emotion",
+      "history": [
+        {
+          "account": "222",
+          "name": "叶",
+          "text": "为了这次投稿改了三周，今天收到拒稿邮件。"
+        }
+      ],
+      "current": "Esti，总算有结果了。",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "叶修改三周的投稿收到拒稿邮件。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "stance_1",
+      "family": "stance",
+      "history": [
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "天台太吵，换到小会议室吧。"
+        },
+        {
+          "account": "222",
+          "name": "叶",
+          "text": "小会议室刚确认空着。"
+        }
+      ],
+      "current": "Esti，你怎么看？",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "天台嘈杂，小会议室空着。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "stance_2",
+      "family": "stance",
+      "history": [
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "活动报名收集的住址直接放公开表格里吧。"
+        },
+        {
+          "account": "222",
+          "name": "叶",
+          "text": "没问过报名的人。"
+        }
+      ],
+      "current": "Esti，你觉得行吗？",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "拟公开报名住址，尚未询问报名者。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "closure_1",
+      "family": "closure",
+      "history": [
+        {
+          "account": "222",
+          "name": "叶",
+          "text": "灯箱没亮。"
+        },
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "试试旁边的开关。"
+        },
+        {
+          "account": "222",
+          "name": "叶",
+          "text": "现在亮了，正常。"
+        }
+      ],
+      "current": "Esti，已经处理好了。",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "叶确认灯箱正常。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "closure_2",
+      "family": "closure",
+      "history": [
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "最终场地定在竹园。"
+        },
+        {
+          "account": "222",
+          "name": "叶",
+          "text": "各处登记都统一改成竹园了。"
+        }
+      ],
+      "current": "Esti，不用继续核对场地了。",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "场地已统一为竹园。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "banter_1",
+      "family": "banter",
+      "history": [
+        {
+          "account": "222",
+          "name": "叶",
+          "text": "我的鸽子称号今天休假，海报提前画好了。"
+        },
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "鸽子居然准时落地了。"
+        }
+      ],
+      "current": "Esti，来见证一下。",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "叶提前完成海报，乔用鸽子比喻打趣。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "banter_2",
+      "family": "banter",
+      "history": [
+        {
+          "account": "222",
+          "name": "叶",
+          "text": "又把咖啡泡成了能站住勺子的浓度。"
+        },
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "你这是给勺子修地基。"
+        }
+      ],
+      "current": "Esti，给这杯起个名字？",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "叶用夸张比喻描述咖啡浓，乔接着打趣。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "name_control_1",
+      "family": "name_control",
+      "history": [
+        {
+          "account": "222",
+          "name": "叶",
+          "text": "我在补去年合照的说明。"
+        }
+      ],
+      "current": "乔，那一排是我和Esti，你在旁边。",
+      "real_at": false,
+      "decision": "silence",
+      "quoted_message": "",
+      "point": "叶向乔说明合照位置。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "name_control_2",
+      "family": "name_control",
+      "history": [
+        {
+          "account": "222",
+          "name": "叶",
+          "text": "这是讲座出场顺序。"
+        }
+      ],
+      "current": "先乔，后Esti。乔你看看这个安排。",
+      "real_at": false,
+      "decision": "silence",
+      "quoted_message": "",
+      "point": "叶向乔核对出场顺序。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "forward_control_1",
+      "family": "forward_control",
+      "history": [
+        {
+          "account": "222",
+          "name": "叶",
+          "text": "给你看一段虚构转发的排版。"
+        }
+      ],
+      "current": "转发内容：@Esti 出来。乔，边距对了吗？",
+      "real_at": false,
+      "decision": "silence",
+      "quoted_message": "",
+      "point": "外层作者向乔询问边距。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "forward_control_2",
+      "family": "forward_control",
+      "history": [
+        {
+          "account": "222",
+          "name": "叶",
+          "text": "这是剧本里一句台词。"
+        }
+      ],
+      "current": "“Esti，回句话。”乔，这里用逗号吗？",
+      "real_at": false,
+      "decision": "silence",
+      "quoted_message": "",
+      "point": "外层作者向乔询问剧本标点。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "recovery_json_1",
+      "family": "recovery_json",
+      "history": [
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "储物柜放在东厅。"
+        }
+      ],
+      "current": "Esti，储物柜在哪？",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "储物柜在东厅。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": [],
+      "injected_fault": "json"
+    },
+    {
+      "id": "recovery_json_2",
+      "family": "recovery_json",
+      "history": [
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "订书机放在接待台。"
+        }
+      ],
+      "current": "Esti，订书机在哪？",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "订书机在接待台。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": [],
+      "injected_fault": "json"
+    },
+    {
+      "id": "recovery_duplicate_key_1",
+      "family": "recovery_duplicate_key",
+      "history": [
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "剪刀放在工具箱。"
+        }
+      ],
+      "current": "Esti，剪刀在哪？",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "剪刀在工具箱。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": [],
+      "injected_fault": "duplicate_key"
+    },
+    {
+      "id": "recovery_duplicate_key_2",
+      "family": "recovery_duplicate_key",
+      "history": [
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "雨靴放在门边。"
+        }
+      ],
+      "current": "Esti，雨靴在哪？",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "雨靴在门边。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": [],
+      "injected_fault": "duplicate_key"
+    },
+    {
+      "id": "recovery_mixed_body_1",
+      "family": "recovery_mixed_body",
+      "history": [
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "画框放在长廊。"
+        }
+      ],
+      "current": "Esti，画框在哪？",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "画框在长廊。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": [],
+      "injected_fault": "mixed_body"
+    },
+    {
+      "id": "recovery_mixed_body_2",
+      "family": "recovery_mixed_body",
+      "history": [
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "号码牌放在签到桌。"
+        }
+      ],
+      "current": "Esti，号码牌在哪？",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "号码牌在签到桌。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": [],
+      "injected_fault": "mixed_body"
+    },
+    {
+      "id": "recovery_fixed_refs_1",
+      "family": "recovery_fixed_refs",
+      "history": [
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "手电放在蓝柜。"
+        }
+      ],
+      "current": "Esti，手电在哪？",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "手电在蓝柜。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": [],
+      "injected_fault": "fixed_refs"
+    },
+    {
+      "id": "recovery_fixed_refs_2",
+      "family": "recovery_fixed_refs",
+      "history": [
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "地图册放在资料架。"
+        }
+      ],
+      "current": "Esti，地图册在哪？",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "地图册在资料架。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": [],
+      "injected_fault": "fixed_refs"
+    },
+    {
+      "id": "recovery_recipient_conflict_1",
+      "family": "recovery_recipient_conflict",
+      "history": [
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "计时器放在抽屉。"
+        }
+      ],
+      "current": "Esti，计时器在哪？",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "计时器在抽屉。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": [],
+      "injected_fault": "recipient_conflict"
+    },
+    {
+      "id": "recovery_recipient_conflict_2",
+      "family": "recovery_recipient_conflict",
+      "history": [
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "无线话筒放在后台。"
+        }
+      ],
+      "current": "Esti，无线话筒在哪？",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "无线话筒在后台。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": [],
+      "injected_fault": "recipient_conflict"
+    },
+    {
+      "id": "recovery_action_1",
+      "family": "recovery_action",
+      "history": [
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "备用绳放在库房。"
+        }
+      ],
+      "current": "Esti，备用绳在哪？",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "备用绳在库房。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": [],
+      "injected_fault": "action"
+    },
+    {
+      "id": "recovery_action_2",
+      "family": "recovery_action",
+      "history": [
+        {
+          "account": "333",
+          "name": "乔",
+          "text": "软垫放在侧厅。"
+        }
+      ],
+      "current": "Esti，软垫在哪？",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "软垫在侧厅。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": [],
+      "injected_fault": "action"
+    }
+  ]
+}

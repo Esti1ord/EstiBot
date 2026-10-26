@@ -84,3 +84,70 @@ Correct: use the explicit host fixed-decision seam and keep platform metadata tr
 Wrong: repair B's unresolved source-attribution failures while testing C actions.
 Correct: preserve those negatives and require separate semantic review before
 planning any visible experiment or independent attribution repair.
+
+## C1: classified rejection feedback (offline)
+
+### Scope / trigger
+
+After the C checkpoint, C1 varies only the feedback after rejected control-tool
+submissions. It must not change accepted plan syntax, participation, social
+choices, facts, language rules, model routing or repair budgets.
+
+### Signatures
+
+- `Controller.repair_note(error: Exception) -> str` returns the original `REPAIR`
+  verbatim. `answer_agent.run` calls it only in the control-submission catch path.
+- `RepairController(SocialController).repair_note(error)` appends a static note
+  for a recognized category. No runtime instantiates this class.
+- Study `run(..., repair_feedback=False)` preserves B/C. `True` requires the C
+  contract (`candidate=True`) and selects `RepairCandidate`.
+- Evaluator `--study repair` selects new C1 fixtures and compares C with generic
+  feedback against identical C with classified feedback; default `social` stays B/C.
+
+### Contracts
+
+Inspect exception class and exact allowlisted codes only. Never stringify an
+exception, echo its JSON document, repair JSON automatically, strip mixed body
+text to accept a call, or add a second retry. Successful calls have identical
+schemas, materials, plan acceptance and body handling in both arms. Source
+revocation, shared fuses, opt-out and delivery parsing remain with their owners.
+
+The repair study separates natural cases, zero-call silence controls and explicit
+synthetic first-turn faults. Both arms get the same rejected synthetic turn; it
+consumes one loop round and one declared synthetic budget token, but no provider
+request. Record synthetic turns and provider tokens separately. Do not report
+injected errors as natural model failures or combine recovery rates with natural
+completion rates. Review fields remain null and model action labels stay hidden.
+
+### Validation / error matrix
+
+| Rejection | Static feedback |
+| --- | --- |
+| JSONDecodeError | Single JSON object, valid brackets/quotes/commas |
+| `controller_duplicate_key` | Do not repeat a key in one object |
+| `controller_standalone` | One complete control call, no body/explanation/mixed calls |
+| `study_content_changed` | Restore the exact host-fixed content/ref/unknown fields |
+| `social_addressee_conflict` | Root and plan recipient must resolve to the same target |
+| `social_action` | One schema-enumerated action string |
+| Any other error or exception subclass with arbitrary text | Original generic feedback |
+
+### Good / base / bad cases
+
+Good: reject malformed input and explain its category within the existing repair.
+Base: no error means identical C/C1 input and output handling.
+Bad: silently remove an extra brace, auto-select a recipient, reset the repair
+counter or treat a scripted injected failure as provider evidence.
+
+### Tests required
+
+`test_conversation_plan_repair.py`: six categories through the actual answer loop,
+unchanged first-call schemas/materials, atomic rejection, one shared repair,
+round exhaustion, revocation, raw-exception non-disclosure, disjoint fixtures,
+zero-network preflight and separate synthetic/provider accounting. Existing C/B,
+runner umask isolation, runtime/view, native-answer and delivery tests remain.
+
+### Wrong versus correct
+
+Wrong: `return str(error)` or another model call to diagnose the malformed plan.
+Correct: select a short static message from trusted category codes and let the
+same answering model use its remaining original repair opportunity.

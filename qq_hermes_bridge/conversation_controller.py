@@ -74,6 +74,10 @@ class Controller:
         if self.fixed_decision == "silence" and self.targets.reply_required:
             raise ValueError("controller_fixed_real_at")
 
+    def repair_note(self, error: Exception) -> str:
+        # Default B/C feedback stays byte-identical; offline subclasses may vary it.
+        return REPAIR
+
     def repair_once(self) -> bool:
         if self.repairs:
             return False
