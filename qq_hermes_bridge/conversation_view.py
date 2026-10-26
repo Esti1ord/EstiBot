@@ -163,4 +163,4 @@ def project(baseline: pe.RenderedPromptEnvelope, entries: list[tuple],
         rendered_char_count=overhead, truncated=False)
     return replace(baseline, messages=tuple(messages), compatibility_text=text,
                    diagnostics=baseline.diagnostics + (diagnostic,), profile="conversation_view_v1_direct",
-                   source_text=baseline.compatibility_text)
+                   source_text=baseline.compatibility_text, view_refs=tuple(r.ref.alias for r in records))

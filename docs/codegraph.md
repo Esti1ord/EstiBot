@@ -29,6 +29,7 @@ qq_hermes_bridge/runtime.py
         +-- prompt rollout -----------> prompt_rollout*.py
         +-- prompt compilation -------> prompt_envelope.py / prompt_service.py / transcript_prompt.py
         |   +-- scoped source view ---> conversation_view.py (request-local A1, no helper)
+        |   +-- scoped turn control --> conversation_controller.py -> answer_agent.py (single native loop)
         +-- generation ---------------> generation_service.py / model_client.py
         +-- output control -----------> model_output.py / reply_processing.py
         +-- outbound -----------------> outbound.py / onebot.py
@@ -51,6 +52,15 @@ travels privately as `source_text` for existing image-observation deduplication;
 it is never an additional model message. Runtime owns enrollment and a selected
 group's deletion-epoch check under the existing send lock, independently of the
 disabled F5 experiment. Other groups keep their previous model requests.
+
+The default-off B controller requires that same enrollment and an actual A1
+view. `conversation_controller.py` validates the short plan and its registered
+locators; `answer_agent.run` alone calls the model and existing read tools. Reads
+may precede participation, and a plan/body boundary replaces the mandatory
+understanding/intent chain only on this path. Returning from a plan to reading
+invalidates it once. Runtime rechecks enrollment, source epoch and permission
+through the final send lock; the legacy loop remains the rollback. No helper,
+new memory owner or proactive admission is introduced.
 
 ```text
 group event

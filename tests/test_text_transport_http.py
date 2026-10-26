@@ -217,6 +217,8 @@ def test_generate_text_result_uses_structured_roles_from_string_compatible_promp
 
 def test_structured_roles_and_compatibility_shape_survive_primary_fallback(monkeypatch):
     bridge = load_bridge_module()
+    # This test exercises fallback deliberately, independently of deployment.
+    configure_http_routes(bridge)
     calls = []
     messages = (
         bridge.prompt_envelope.PromptMessage(role="system", content="policy"),
