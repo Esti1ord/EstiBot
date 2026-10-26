@@ -156,7 +156,7 @@ source-attribution repair or ordinary/test-group deployment is introduced. Exist
 SSRF, permissions, deletion and spending owners are unchanged. Contentful invented
 artifacts remain ignored local reports; this document records aggregate evidence.
 
-Rollback is the C1 implementation commit (to be recorded after commit). Reverting
+Implementation and rollback commit: `1cae33a5bf219778f6d25a303bf51faeb2e84535`. Reverting
 it restores the generic feedback seam's previous owner; runtime defaults already
 remain on the original generic feedback. Preserve unrelated working-tree edits.
 
