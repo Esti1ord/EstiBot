@@ -186,6 +186,12 @@ rollout。
 
 ## 模型配置
 
+当前部署的文本调用统一使用 DeepSeek 官方 `deepseek-flash`，包括回答、工具调用、
+回复编辑、摘要和后台记忆。OpenCode 免费模型已退出使用，本地代理停止并禁用自启动；
+相同官方 Flash 路由的重复备用调用关闭。操作与验证见
+[官方 DeepSeek 路由](docs/official-deepseek-routing.md)。
+普通识图继续使用 DeepSeek 官方，图片精读按用户要求保留现有 GPT 模型。
+
 `qq_hermes_bridge/model_routing.py` 是文本与图片路由的唯一解析入口。日常切换模型主要维护四组 canonical 配置。
 
 主文本模型：
