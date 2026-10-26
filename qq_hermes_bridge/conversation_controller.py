@@ -60,11 +60,19 @@ class Controller:
     available: Callable[[], bool] = field(default=lambda: True)
     opt_out_enabled: bool = False
     send_time_remaining: Callable[[], float | None] = field(default=lambda: None)
+    # Offline controlled studies only; runtime never sets this field.
+    fixed_decision: str | None = None
     plan: Plan | None = field(default=None, init=False)
     addressed_to_me: bool = field(default=False, init=False)
     observations: set[str] = field(default_factory=set, init=False)
     reading_returns: int = field(default=0, init=False)
     repairs: int = field(default=0, init=False)
+
+    def __post_init__(self):
+        if self.fixed_decision not in (None, "speak", "silence"):
+            raise ValueError("controller_fixed_decision")
+        if self.fixed_decision == "silence" and self.targets.reply_required:
+            raise ValueError("controller_fixed_real_at")
 
     def repair_once(self) -> bool:
         if self.repairs:
@@ -82,6 +90,8 @@ class Controller:
                 "。current 是当前输入；message: 前缀定位发送目录中的原话或预览；s 编号定位信息视图。")
 
     def schemas(self, *, required: bool, addressed_required: bool) -> list[dict]:
+        required = required or self.fixed_decision == "speak"
+        addressed_required = addressed_required and self.fixed_decision is None
         controls = self.targets.control_schemas(opt_out_enabled=self.opt_out_enabled)
         controls = [c for c in controls if not required or c["function"]["name"] != "skip_reply"]
         for control in controls:
@@ -107,6 +117,10 @@ class Controller:
 
     def choose(self, args: dict, *, addressed_required: bool,
                invitation_required: bool) -> tuple[reply_actions.Delivery, int | None]:
+        if self.fixed_decision == "silence":
+            raise ValueError("controller_fixed_silence")
+        if self.fixed_decision == "speak":
+            addressed_required = invitation_required = False
         if self.plan is not None:
             raise ValueError("controller_plan_already_set")
         if self.opt_out_enabled:
@@ -145,7 +159,7 @@ class Controller:
         minutes = None
         if self.opt_out_enabled:
             args, minutes = reply_actions.split_opt_out(args)
-        if required or args:
+        if required or self.fixed_decision == "speak" or args:
             raise ValueError("controller_skip")
         return minutes
 

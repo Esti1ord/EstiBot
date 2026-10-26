@@ -62,6 +62,13 @@ invalidates it once. Runtime rechecks enrollment, source epoch and permission
 through the final send lock; the legacy loop remains the rollback. No helper,
 new memory owner or proactive admission is introduced.
 
+C is currently offline only: `conversation_social_plan.py` extends B's plan with
+one social action and a typed addressee, resolving through the original delivery
+owner. `conversation_social_study.py` fixes participation and content in both
+arms and reuses `answer_agent.run`; the invented-only evaluation script has no
+read tools or QQ send path. Runtime does not instantiate either C controller or
+the host fixed-decision study seam. No auxiliary model or style rewrite is added.
+
 ```text
 group event
   -> authorization + allowed-group check

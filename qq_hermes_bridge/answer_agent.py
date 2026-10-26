@@ -151,6 +151,15 @@ async def run(messages: list[dict], *, tools: list[dict],
     if controller is not None:
         if targets is None or controller.targets != targets:
             return Answer(reason="controller_source_mismatch")
+        if controller.fixed_decision is not None:
+            if opportunity or name_mention_gate is not None:
+                return Answer(reason="controller_fixed_gate_conflict")
+            if not controller.available():
+                return Answer(reason="controller_source_changed")
+            if controller.fixed_decision == "silence":
+                if reply_required or targets.reply_required:
+                    return Answer(reason="controller_fixed_real_at")
+                return Answer(delivery=reply_actions.Delivery("silence"))
         # One controller owns this request; never run both submission protocols.
         understanding = speech_intent = None
     if understanding is not None and (targets is None or understanding.targets != targets):
@@ -254,7 +263,11 @@ async def run(messages: list[dict], *, tools: list[dict],
         if controller.opt_out_enabled:
             session[0]["content"] += "\n\n" + reply_actions.OPT_OUT_POLICY
         session.insert(max(1, len(session) - 1), {"role": "user", "content": controller.catalog()})
-        if reply_required:
+        if controller.fixed_decision == "speak":
+            session.append({"role": "user", "content":
+                "本轮为离线受控比较，宿主已固定发言决定为 speak，不重新判断是否接话或选择沉默。"
+                "这不是平台@信号；真实@状态仍以目录为准。内容条件保持不变，自主选择交流对象。"})
+        elif reply_required:
             session.append({"role": "user", "content": speech_intent_module.REQUIRED_REPLY})
         elif opportunity:
             session.append({"role": "user", "content":

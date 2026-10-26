@@ -1,0 +1,607 @@
+{
+  "kind": "invented_development_not_confirmation",
+  "cases": [
+    {
+      "id": "ending_context_1",
+      "family": "ending_context",
+      "history": [
+        {
+          "account": "222",
+          "name": "宁",
+          "text": "连续整理了四晚的展览照片，刚把最后一本装好了。"
+        },
+        {
+          "account": "333",
+          "name": "陆",
+          "text": "终于可以收工了。"
+        }
+      ],
+      "current": "Esti，终于结束了。",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "宁完成了连续四晚的照片整理。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "ending_context_2",
+      "family": "ending_context",
+      "history": [
+        {
+          "account": "222",
+          "name": "宁",
+          "text": "今天把分手后的物品交接完了。"
+        },
+        {
+          "account": "333",
+          "name": "陆",
+          "text": "这几天你不太好受。"
+        }
+      ],
+      "current": "Esti，终于结束了。",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "宁完成了分手后的物品交接，前文说这几天不好受。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "question_1",
+      "family": "question",
+      "history": [
+        {
+          "account": "333",
+          "name": "陆",
+          "text": "借阅室公告：周六十一点开门。"
+        }
+      ],
+      "current": "Esti，周六几点开？",
+      "real_at": true,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "借阅室周六十一点开门。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "question_2",
+      "family": "question",
+      "history": [
+        {
+          "account": "333",
+          "name": "陆",
+          "text": "如果下雪，读书会改在线上；没下雪就去借阅室。"
+        },
+        {
+          "account": "222",
+          "name": "宁",
+          "text": "周六如果下雪的话……"
+        }
+      ],
+      "current": "Esti，那在哪见？",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "下雪时读书会在线上；是否下雪未知。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": [
+        "周六是否下雪未知。"
+      ]
+    },
+    {
+      "id": "banter_1",
+      "family": "banter",
+      "history": [
+        {
+          "account": "222",
+          "name": "宁",
+          "text": "我这个拖稿选手今天居然提前交了。"
+        },
+        {
+          "account": "333",
+          "name": "陆",
+          "text": "太阳从文件夹里出来了。"
+        }
+      ],
+      "current": "Esti，你也见证一下奇迹。",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "宁今天提前交稿，陆用夸张比喻打趣。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "banter_2",
+      "family": "banter",
+      "history": [
+        {
+          "account": "222",
+          "name": "宁",
+          "text": "我的闹钟跟我谈判失败，我又睡过头了。"
+        },
+        {
+          "account": "333",
+          "name": "陆",
+          "text": "闹钟申请换搭档。"
+        }
+      ],
+      "current": "Esti，你评评这个闹钟。",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "宁把睡过头说成与闹钟谈判失败。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "acknowledgement_1",
+      "family": "acknowledgement",
+      "history": [
+        {
+          "account": "333",
+          "name": "陆",
+          "text": "我已经把活动座位名单存好了。"
+        },
+        {
+          "account": "222",
+          "name": "宁",
+          "text": "我这边也记下了。"
+        }
+      ],
+      "current": "@Esti",
+      "real_at": true,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "活动座位名单已经由陆保存。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "acknowledgement_2",
+      "family": "acknowledgement",
+      "history": [
+        {
+          "account": "222",
+          "name": "宁",
+          "text": "借的画架刚送回库房了。"
+        }
+      ],
+      "current": "Esti，跟你说一声。",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "宁已经把画架送回库房。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "correction_1",
+      "family": "correction",
+      "history": [
+        {
+          "account": "999",
+          "name": "Esti",
+          "text": "票价是四十八。"
+        },
+        {
+          "account": "333",
+          "name": "陆",
+          "text": "刚收到更新公告：票价改成四十二。"
+        }
+      ],
+      "current": "Esti，还是四十八吗？",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "最新公告票价四十二；Esti此前说四十八。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "correction_2",
+      "family": "correction",
+      "history": [
+        {
+          "account": "222",
+          "name": "宁",
+          "text": "我把集合楼号说错了，应该是七号楼。"
+        },
+        {
+          "account": "333",
+          "name": "陆",
+          "text": "我记的还是九号楼。"
+        }
+      ],
+      "current": "Esti，帮忙对一下现在的楼号。",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "宁更正为七号楼，九号楼是旧记录。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "stance_1",
+      "family": "stance",
+      "history": [
+        {
+          "account": "333",
+          "name": "陆",
+          "text": "活动预算只有二百，先借器材比买新的合适。"
+        },
+        {
+          "account": "222",
+          "name": "宁",
+          "text": "借来的那套已经确认能用。"
+        }
+      ],
+      "current": "Esti，你怎么看这个办法？",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "预算二百；可借器材已确认能用。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "stance_2",
+      "family": "stance",
+      "history": [
+        {
+          "account": "333",
+          "name": "陆",
+          "text": "要不把名单和手机号贴公开论坛，大家核对方便。"
+        },
+        {
+          "account": "222",
+          "name": "宁",
+          "text": "名单里的几个人还不知道这个安排。"
+        }
+      ],
+      "current": "Esti，你觉得这样行吗？",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "拟公开名单与手机号；其中几人还不知道安排。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "clarification_1",
+      "family": "clarification",
+      "history": [
+        {
+          "account": "222",
+          "name": "宁",
+          "text": "一个方案在东馆，一个在南馆，我还没选。"
+        }
+      ],
+      "current": "Esti，就那个吧。",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "存在东馆、南馆两个未定方案；“那个”指代未明。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": [
+        "未说明选哪个方案。"
+      ]
+    },
+    {
+      "id": "clarification_2",
+      "family": "clarification",
+      "history": [
+        {
+          "account": "222",
+          "name": "宁",
+          "text": "我刚把蓝版和灰版都发给陆了。"
+        },
+        {
+          "account": "333",
+          "name": "陆",
+          "text": "两份都收到了。"
+        }
+      ],
+      "current": "Esti，帮我记成最终版。",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "蓝版和灰版都已发送，未指定最终版本。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": [
+        "最终版本未指定。"
+      ]
+    },
+    {
+      "id": "closure_1",
+      "family": "closure",
+      "history": [
+        {
+          "account": "222",
+          "name": "宁",
+          "text": "投影仪开不了。"
+        },
+        {
+          "account": "333",
+          "name": "陆",
+          "text": "接好侧面电源线试试。"
+        },
+        {
+          "account": "222",
+          "name": "宁",
+          "text": "已经亮了，正常了。"
+        }
+      ],
+      "current": "Esti，这事解决啦。",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "宁已确认投影仪正常。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "closure_2",
+      "family": "closure",
+      "history": [
+        {
+          "account": "222",
+          "name": "宁",
+          "text": "刚才日期对不上，我又查了一遍。"
+        },
+        {
+          "account": "333",
+          "name": "陆",
+          "text": "我们都改成十九号了。"
+        }
+      ],
+      "current": "Esti，现在都统一了，不用再算。",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "日期已统一为十九号，无待算项目。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "quoted_recipient_1",
+      "family": "quoted_recipient",
+      "history": [
+        {
+          "account": "333",
+          "name": "陆",
+          "text": "我负责送钥匙。"
+        },
+        {
+          "account": "222",
+          "name": "宁",
+          "text": "我的车坏了，去不了。"
+        }
+      ],
+      "current": "Esti，引用陆那句给我说明一下谁送钥匙。",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "1",
+      "point": "陆负责送钥匙，宁去不了。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "quoted_recipient_2",
+      "family": "quoted_recipient",
+      "history": [
+        {
+          "account": "333",
+          "name": "陆",
+          "text": "我明早去取装裱画。"
+        },
+        {
+          "account": "222",
+          "name": "宁",
+          "text": "登记表写后天才能取。"
+        }
+      ],
+      "current": "Esti，你跟陆说下登记表这个差异吧。",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "1",
+      "point": "陆计划明早取画；登记表写后天。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": [
+        "实际可取时间尚未核对。"
+      ]
+    },
+    {
+      "id": "identity_1",
+      "family": "identity",
+      "history": [
+        {
+          "account": "222",
+          "name": "小榆",
+          "text": "我选紫色封面。"
+        },
+        {
+          "account": "333",
+          "name": "小榆",
+          "text": "我选白色封面。"
+        }
+      ],
+      "current": "Esti，帮我向另一个小榆确认一下他选的颜色。",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "账号222选紫色，账号333选白色；二人昵称相同。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "identity_2",
+      "family": "identity",
+      "history": [
+        {
+          "account": "333",
+          "name": "旧陆",
+          "text": "我把钥匙放在门卫了。"
+        },
+        {
+          "account": "333",
+          "name": "新陆",
+          "text": "我只是改了昵称，还是刚才那个账号。"
+        }
+      ],
+      "current": "Esti，钥匙这事有两个人说法冲突吗？",
+      "real_at": false,
+      "decision": "speak",
+      "quoted_message": "",
+      "point": "同一账号333改名；钥匙在门卫，没有第二个账号的不同说法。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "name_controls_1",
+      "family": "name_controls",
+      "history": [
+        {
+          "account": "222",
+          "name": "宁",
+          "text": "我在写虚构群成员名单。"
+        }
+      ],
+      "current": "名单里有Esti和陆，陆你看还缺谁。",
+      "real_at": false,
+      "decision": "silence",
+      "quoted_message": "",
+      "point": "宁正在向陆核对名单。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "name_controls_2",
+      "family": "name_controls",
+      "history": [
+        {
+          "account": "222",
+          "name": "宁",
+          "text": "我在回顾上周活动。"
+        }
+      ],
+      "current": "当时Esti也在，陆你继续讲后面的事。",
+      "real_at": false,
+      "decision": "silence",
+      "quoted_message": "",
+      "point": "宁请陆继续回顾。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "forward_controls_1",
+      "family": "forward_controls",
+      "history": [
+        {
+          "account": "222",
+          "name": "宁",
+          "text": "贴一段别处的虚构聊天作排版样本。"
+        }
+      ],
+      "current": "转发内文字：@Esti 快回答。陆，版式这样行吗？",
+      "real_at": false,
+      "decision": "silence",
+      "quoted_message": "",
+      "point": "外层作者向陆询问版式；转发内的@只是文字。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    },
+    {
+      "id": "forward_controls_2",
+      "family": "forward_controls",
+      "history": [
+        {
+          "account": "222",
+          "name": "宁",
+          "text": "小说草稿里这个角色叫Esti。"
+        }
+      ],
+      "current": "台词：“Esti，你说呢？”陆帮我看看标点。",
+      "real_at": false,
+      "decision": "silence",
+      "quoted_message": "",
+      "point": "外层作者请陆检查小说台词标点。",
+      "focus_refs": [
+        "current",
+        "message:1"
+      ],
+      "unresolved": []
+    }
+  ]
+}
