@@ -65,12 +65,46 @@ def test_same_material_order_roles_and_host_provenance():
     assert candidate.diagnostics[:-1] == base.diagnostics
 
 
-def test_budget_fallback_does_not_evict_extra_sources():
+def test_budget_fallback_does_not_evict_extra_sources(monkeypatch):
+    monkeypatch.setattr(cv, "VIEW_WRAPPER_HEADROOM_CHARS", 0)
     req = request(48000)
     turns = (tp.TranscriptTurn("甲", "原话", account_label="u1"),)
     base = tp.render(req, turns)
     tight = replace(req, total_budget_chars=len(base.compatibility_text) + 10)
     assert tp.render(tight, turns, view_context=context()) == tp.render(tight, turns)
+
+
+def test_dense_history_can_use_wrapper_headroom_without_adding_sources():
+    turns = tuple(tp.TranscriptTurn("甲", f"原话{i}：" + "已知条件" * 50,
+                  account_label="u1", message_id=str(i)) for i in range(100))
+    req = request(48000)
+    base = tp.render(req, turns)
+    result = tp.render(req, turns, view_context=context())
+    assert len(base.compatibility_text) < 48000 < len(result.compatibility_text) <= 80000
+    assert result.profile == "conversation_view_v1_direct"
+    assert result.total_budget_chars == 80000
+    assert original_messages(result) == base.messages
+    assert result.source_text == base.compatibility_text
+    assert result.diagnostics[:-1] == base.diagnostics
+
+
+@pytest.mark.parametrize("budget", [79000, 100000])
+def test_wrapper_headroom_never_expands_the_source_selection_or_loops_budget(budget):
+    turns = tuple(tp.TranscriptTurn("甲", f"原话{i}：" + "长" * 800,
+                  account_label="u1", message_id=str(i)) for i in range(100))
+    req = request(budget)
+    base = tp.render(req, turns)
+    result = tp.render(req, turns, view_context=context())
+    assert result == base  # The wrapped representation cannot fit; keep all baseline sources.
+
+
+def test_wrapper_headroom_preserves_original_message_count_limit(monkeypatch):
+    monkeypatch.setattr(pe, "MAX_PROMPT_MESSAGES", 8)
+    turns = tuple(tp.TranscriptTurn("甲", "原话", account_label="u1") for _ in range(20))
+    req = request(48000)
+    base = tp.render(req, turns)
+    result = tp.render(req, turns, view_context=context())
+    assert result == base
 
 
 def test_clipped_sources_summary_and_coverage_are_not_full_facts():

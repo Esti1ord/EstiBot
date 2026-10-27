@@ -61,6 +61,9 @@ def test_ineligible_model_inputs_and_schemas_match_legacy_byte_for_byte(monkeypa
     elif disabled == "renderer":
         monkeypatch.setattr(bridge, "PROMPT_RENDERER", "social_v2")
     elif disabled == "budget_fallback":
+        # Exhaust projection headroom too; fallback must still select the exact
+        # legacy loop, without a second controller or narrower source set.
+        monkeypatch.setattr(bridge.conversation_view, "VIEW_WRAPPER_HEADROOM_CHARS", 0)
         monkeypatch.setattr(bridge, "CONVERSATION_VIEW_ENABLED", False)
         baseline = bridge.build_prompt(event, "怎么看")
         monkeypatch.setattr(bridge, "DIRECT_PROMPT_TOTAL_BUDGET_CHARS", len(baseline) + 100)

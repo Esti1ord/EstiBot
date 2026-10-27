@@ -11,8 +11,14 @@ model, background job, database, scene cache or source-reading API is introduced
   path. Do not enable the former F5 flags as a dependency.
 - Run the existing budget/quote/eviction compiler first. Wrap precisely those
   retained pieces, keeping role, order, account identity, message ID, time, source
-  text, quotation and previous-evidence indices. If wrapper overhead exceeds the
-  original character/message budget, return the entire baseline, not fewer sources.
+  text, quotation and previous-evidence indices. Source selection retains the
+  original character budget. The selected view may add up to 32,000 characters
+  of budget headroom for wrappers, capped at 80,000 total; an explicitly larger
+  baseline budget gets no additional headroom. This does not read more sources
+  or enlarge the native loop's 100,000-character context/round/token/deadline
+  budgets. Report the expanded budget only when actually used. If the projection
+  still exceeds that budget or the original message limit, return the entire
+  baseline, not fewer sources. Small projections remain byte-identical to A1.
 - `SourceRef` is bound to a host-owned `ViewContext`; aliases are local to one
   request. They are not tool selectors, file paths or durable identifiers. A1 has
   no `read_source` API. Group/source lifetime remains with existing runtime owners.
@@ -42,6 +48,8 @@ model, background job, database, scene cache or source-reading API is introduced
   used the view. Actual use is the fixed `conversation_view_v1_direct` prompt
   profile; budget fallback retains `transcript_v1_direct`. No source directory,
   content, account, group, raw epoch or original projection enters passive admin.
+  Deployment verification must observe the actual prompt profile/controller
+  plan, since a healthy eligible process can still fall back on dense history.
 
 Tests: `test_conversation_view.py`, `test_conversation_view_runtime.py`, existing
 transcript/input-optimization and speech regressions. Mechanical parity is not

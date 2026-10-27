@@ -12,6 +12,12 @@ from collections.abc import Callable
 from . import prompt_envelope as pe, prompt_time
 from .group_registration import MAX_GROUP_ID
 
+# Source selection keeps its original budget. Only the enrolled projection may
+# spend this bounded headroom on wrappers; leave room in the 100k answer loop
+# for planning, tool observations and the expression handoff.
+VIEW_WRAPPER_HEADROOM_CHARS = 32000
+VIEW_EXPANSION_CEILING_CHARS = 80000
+
 
 def parse_test_group(raw: str) -> int | None:
     value = raw.strip()
@@ -154,7 +160,10 @@ def project(baseline: pe.RenderedPromptEnvelope, entries: list[tuple],
     insert_at = next((i for i, m in enumerate(messages) if m.role != "system"), len(messages))
     messages.insert(insert_at, pe.PromptMessage("user", introduction))
     text = "\n\n".join(f"[{m.role}]\n{m.content}" for m in messages)
-    if len(messages) > message_limit or len(text) > (baseline.total_budget_chars or 48000):
+    source_budget = baseline.total_budget_chars or 48000
+    view_budget = source_budget + min(VIEW_WRAPPER_HEADROOM_CHARS,
+                                     max(0, VIEW_EXPANSION_CEILING_CHARS - source_budget))
+    if len(messages) > message_limit or len(text) > view_budget:
         return baseline
     overhead = len(text) - len(baseline.compatibility_text)
     diagnostic = pe.PromptPartDiagnostic(
@@ -163,4 +172,5 @@ def project(baseline: pe.RenderedPromptEnvelope, entries: list[tuple],
         rendered_char_count=overhead, truncated=False)
     return replace(baseline, messages=tuple(messages), compatibility_text=text,
                    diagnostics=baseline.diagnostics + (diagnostic,), profile="conversation_view_v1_direct",
+                   total_budget_chars=source_budget if len(text) <= source_budget else view_budget,
                    source_text=baseline.compatibility_text, view_refs=tuple(r.ref.alias for r in records))

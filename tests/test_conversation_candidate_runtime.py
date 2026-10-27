@@ -13,9 +13,13 @@ from test_reply_actions import GROUP
 from test_answer_agent import turn
 
 
-def scenario(monkeypatch, stage, *, verdict=True, recheck=True, unavailable='', outside=False, revoke=False, delta=False):
+def scenario(monkeypatch, stage, *, verdict=True, recheck=True, unavailable='', outside=False, revoke=False, delta=False, dense=False):
     bridge=configure(monkeypatch)
     monkeypatch.setattr(bridge,'CONVERSATION_CANDIDATE_STAGE',stage)
+    if dense:
+        bridge.recent_messages_for_group(GROUP).extend(
+            {'message_id':str(1000+i),'user_id':222,'name':'甲',
+             'text':f'已有条件{i}：'+'虚构的背景条件。'*25} for i in range(100))
     monkeypatch.setattr(bridge,'DIRECT_REPLY_COMPRESSION_ENABLED',True)
     if outside:monkeypatch.setattr(bridge,'CONVERSATION_VIEW_TEST_GROUP_ID',GROUP+1)
     calls=[];sent=[];edited=[];events=[]
@@ -66,6 +70,16 @@ def test_each_stage_uses_one_loop_one_send_and_expected_editor_review(monkeypatc
     assert (HANDOFF in body)==(stage!='participation')
     assert (LANGUAGE in body)==(stage not in ('participation','context'))
     assert 'submit_speech_intent' not in str(model)
+
+
+def test_dense_history_enters_context_controller_and_sends_once(monkeypatch):
+    result,calls,sent,_,events=scenario(monkeypatch,'context',dense=True)
+    assert result['replied'] and len(sent)==1
+    model=[m for p,m in calls if p=='direct_reply_agent']
+    assert len(model)==2
+    assert 48000 < sum(len(m.get('content','')) for m in model[0]) < 100000
+    assert HANDOFF in '\n'.join(m.get('content','') for m in model[-1])
+    assert any(stage=='controller_plan' for stage,_ in events)
 
 
 @pytest.mark.parametrize('unavailable',['','repair'])
