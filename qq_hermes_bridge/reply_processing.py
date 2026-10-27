@@ -3,6 +3,64 @@ from __future__ import annotations
 
 from typing import Any
 
+from . import matching
+
+
+DEFAULT_GENERATION_FAILURE_NOTICE = "本次回答生成失败，请稍后重试。"
+LEGACY_GENERATION_FAILURE_NOTICE = "没有油烧了谁给我加加油"
+
+# Fixed text only: never expose provider bodies, exceptions or private context.
+GENERATION_FAILURE_NOTICES = {
+    reason: notice
+    for reasons, notice in (
+        (("direct_generation_failed",), DEFAULT_GENERATION_FAILURE_NOTICE),
+        (("understanding_context_budget", "speech_intent_context_budget", "controller_context_budget"),
+         "本次对话内容过长，超出上下文容量，未能完成回答。"),
+        (("token_budget",), "本次回答的输出额度已用尽，未能完成回答。"),
+        (("round_budget",), "本次处理已达到轮次上限，未能完成回答。"),
+        (("attempt_budget_exhausted",), "本次模型调用次数已达上限，未能完成回答。"),
+        (("timeout",), "本次回答处理超时，请稍后重试。"),
+        (("understanding_invalid", "understanding_missing", "understanding_source_mismatch"),
+         "本次对话理解校验失败，未能完成回答。"),
+        (("speech_intent_invalid", "speech_intent_missing", "speech_intent_required",
+          "controller_protocol", "controller_plan_missing", "controller_source_mismatch",
+          "controller_fixed_gate_conflict", "participation_decision_missing"),
+         "本次回答流程校验失败，未能完成回答。"),
+        (("direct_model_empty", "empty_answer"), "模型未返回有效回答，请重试。"),
+        (("invalid_response", "invalid_tool_calls", "completion_format"),
+         "模型返回格式异常，未能完成回答。"),
+        (("http_status",), "模型服务返回错误，本次回答失败，请稍后重试。"),
+        (("transport_error",), "连接模型服务失败，请稍后重试。"),
+        (("http_config_missing",), "模型服务配置异常，暂时无法回答。"),
+        (("direct_naturalness_failed", "output_guard"),
+         "生成的回复未通过检查，本次未发送正文。"),
+        (("direct_delivery_missing",), "未能确定有效的回复对象，本次未发送正文。"),
+        (("completion_target_changed", "direct_target_changed", "direct_context_changed",
+          "understanding_source_changed", "speech_intent_source_changed", "controller_source_changed"),
+         "生成期间相关消息或上下文发生变化，本次回答已中止。"),
+        (("direct_reply_failed",), "本次回答处理发生内部异常，请稍后重试。"),
+    )
+    for reason in reasons
+}
+
+
+def generation_failure_reason(reason: object) -> str:
+    return reason if type(reason) is str and reason in GENERATION_FAILURE_NOTICES else "direct_generation_failed"
+
+
+def generation_failure_notice(reason: object = "") -> str:
+    return GENERATION_FAILURE_NOTICES[generation_failure_reason(reason)]
+
+
+_FAILURE_NOTICE_KEYS = frozenset(
+    matching.compact_text_key(text)
+    for text in (*GENERATION_FAILURE_NOTICES.values(), LEGACY_GENERATION_FAILURE_NOTICE)
+)
+
+
+def is_generation_failure_notice(output: object) -> bool:
+    return type(output) is str and matching.compact_text_key(output) in _FAILURE_NOTICE_KEYS
+
 
 def direct_reply_success_result(*, trigger: str, queue_remaining: int) -> dict[str, Any]:
     return {

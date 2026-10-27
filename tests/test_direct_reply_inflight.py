@@ -511,7 +511,7 @@ def test_compatible_generate_text_raw_typeerror_is_not_masked(monkeypatch):
     assert result["generation_failed"] is True
     assert result["failure_notice_sent"] is True
     assert any(item.get("type") == "direct_reply_error" and item.get("error") == "TypeError" for item in logs)
-    assert sent == [(975688631, "[CQ:reply,id=307][CQ:at,qq=1] 没有油烧了谁给我加加油")]
+    assert sent == [(975688631, "[CQ:reply,id=307][CQ:at,qq=1] 本次回答处理发生内部异常，请稍后重试。")]
 
 
 def test_slow_group_direct_worker_does_not_block_other_group_direct_send(monkeypatch):
@@ -609,7 +609,7 @@ def test_group_worker_generation_and_send_failure_does_not_stop_other_group_drai
 
     assert all(result["queued"] is True for result in results)
     assert (1079839771, "[CQ:reply,id=9401]B回答") in sent
-    assert any(group_id == 975805598 and "没有油烧了谁给我加加油" in message for group_id, message in sent)
+    assert any(group_id == 975805598 and "本次回答处理发生内部异常，请稍后重试。" in message for group_id, message in sent)
     assert bridge.reply_queue_size(1079839771) == 0
     assert bridge.reply_worker_idle(1079839771) is True
 
@@ -635,10 +635,10 @@ def test_direct_reply_empty_model_output_sends_visible_failure_notice(monkeypatc
     assert result["generation_failed"] is True
     assert result["failure_notice_sent"] is True
     assert result["error"] == "direct_model_empty"
-    assert sent == [(975688631, "[CQ:reply,id=301][CQ:at,qq=1] 没有油烧了谁给我加加油")]
+    assert sent == [(975688631, "[CQ:reply,id=301][CQ:at,qq=1] 模型未返回有效回答，请重试。")]
     recent_context = bridge.format_recent_context(975688631)
     assert "机器人，正在生成回复" not in recent_context
-    assert bridge.DIRECT_GENERATION_FAILURE_NOTICE in recent_context
+    assert "模型未返回有效回答，请重试。" in recent_context
     assert "平台错误提示：本轮回答生成失败（direct_model_empty）" in recent_context
 
 
@@ -781,8 +781,8 @@ def test_repeated_failure_notice_model_echo_uses_bounded_visible_failure(monkeyp
     assert len(calls) == 2
     assert result["generation_failed"] is True
     assert result["failure_notice_sent"] is True
-    assert sent == [(975688631, "[CQ:reply,id=305][CQ:at,qq=1] 没有油烧了谁给我加加油")]
-    assert bridge.DIRECT_GENERATION_FAILURE_NOTICE in bridge.format_recent_context(975688631)
+    assert sent == [(975688631, "[CQ:reply,id=305][CQ:at,qq=1] 生成的回复未通过检查，本次未发送正文。")]
+    assert "生成的回复未通过检查，本次未发送正文。" in bridge.format_recent_context(975688631)
     assert "平台错误提示：本轮回答生成失败（direct_naturalness_failed）" in bridge.format_recent_context(975688631)
 
 
@@ -999,7 +999,7 @@ def test_failed_direct_reply_generation_drains_next_queued_reply(monkeypatch):
     assert calls[1]["purpose"] == "direct_reply_retry"
     assert calls[1]["use_context"] is False
     assert calls[2]["purpose"] == "direct_reply"
-    assert sent == [(975688631, "[CQ:reply,id=811][CQ:at,qq=1] 没有油烧了谁给我加加油"), (975688631, "[CQ:reply,id=812]恢复后的回答")]
+    assert sent == [(975688631, "[CQ:reply,id=811][CQ:at,qq=1] 模型未返回有效回答，请重试。"), (975688631, "[CQ:reply,id=812]恢复后的回答")]
 
 
 def test_repeated_direct_generation_failures_are_not_duplicate_suppressed(monkeypatch):
@@ -1025,8 +1025,8 @@ def test_repeated_direct_generation_failures_are_not_duplicate_suppressed(monkey
     asyncio.run(run_two())
 
     assert sent == [
-        (975688631, "[CQ:reply,id=901][CQ:at,qq=1] 没有油烧了谁给我加加油"),
-        (975688631, "[CQ:reply,id=902][CQ:at,qq=2] 没有油烧了谁给我加加油"),
+        (975688631, "[CQ:reply,id=901][CQ:at,qq=1] 模型未返回有效回答，请重试。"),
+        (975688631, "[CQ:reply,id=902][CQ:at,qq=2] 模型未返回有效回答，请重试。"),
     ]
 
 

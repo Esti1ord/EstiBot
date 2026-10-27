@@ -1044,7 +1044,7 @@ REPLY_TEMPLATES = {
     ],
 }
 
-DIRECT_GENERATION_FAILURE_NOTICE = "没有油烧了谁给我加加油"
+DIRECT_GENERATION_FAILURE_NOTICE = reply_processing.DEFAULT_GENERATION_FAILURE_NOTICE
 
 
 def pick_template(name: str, key: str = "") -> str:
@@ -9823,23 +9823,14 @@ def assess_naturalness_safely(
 
 
 def _failed_direct_generation(group_id: int | None, reason: str) -> dict[str, Any]:
-    known = {"direct_model_empty", "direct_naturalness_failed", "empty_answer", "timeout",
-             "http_status", "transport_error", "http_config_missing", "invalid_response",
-             "invalid_tool_calls", "completion_format", "completion_target_changed",
-             "understanding_invalid", "understanding_missing", "understanding_context_budget", "understanding_source_mismatch",
-             "round_budget", "token_budget", "output_guard", "direct_delivery_missing", "direct_target_changed", "direct_context_changed"}
-    fixed_reason = reason if reason in known else "direct_generation_failed"
-    reply = pick_template("model_error", str(group_id or ""))
+    fixed_reason = reply_processing.generation_failure_reason(reason)
+    reply = reply_processing.generation_failure_notice(fixed_reason)
     log({"type": "direct_reply_generation_failed", "group_id": group_id, "reason": fixed_reason})
     return {"ok": False, "generation_failed": True, "reason": fixed_reason, "reply": reply}
 
 
 def _direct_output_is_failure_notice(output: object) -> bool:
-    if type(output) is not str:
-        return False
-    return matching.compact_text_key(output) == matching.compact_text_key(
-        DIRECT_GENERATION_FAILURE_NOTICE
-    )
+    return reply_processing.is_generation_failure_notice(output)
 
 
 def _direct_naturalness_assessment(
@@ -9992,7 +9983,7 @@ def generate_direct_reply(prompt: str, group_id: int | None = None, *, strong: b
         _direct_provider_attempts_remaining.reset(budget_token)
 
 
-def direct_failure_notice_for_event(event: dict[str, Any]) -> str:
+def direct_failure_notice_for_event(event: dict[str, Any], reason: str = "") -> str:
     parts: list[str] = []
     message_id = event.get("message_id") or event.get("id") or event.get("message_seq") or event.get("real_id")
     if message_id not in (None, ""):
@@ -10000,7 +9991,7 @@ def direct_failure_notice_for_event(event: dict[str, Any]) -> str:
     user_id = event.get("user_id")
     if user_id not in (None, ""):
         parts.append(f"[CQ:at,qq={user_id}]")
-    parts.append(f" {DIRECT_GENERATION_FAILURE_NOTICE}")
+    parts.append(" " + reply_processing.generation_failure_notice(reason))
     return "".join(parts).strip()
 
 
@@ -11502,7 +11493,8 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
     else:
         perf["trace_validation_status"] = "ok"
     if generation_failed:
-        reply = direct_failure_notice_for_event(event)
+        reason = reply_processing.generation_failure_reason(reason)
+        reply = direct_failure_notice_for_event(event, reason)
     elif reply:
         search_backed = search_result_has_usable_evidence(search_result)
         visible_prefix, visible_reply_segment, visible_body_budget = search_reply_visible_envelope(
@@ -11530,7 +11522,8 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
     # to a second prose-cleanup pass. Send and successful history share this text.
     reply = plain_text_reply(reply)
     if not reply.strip():
-        reply = direct_failure_notice_for_event(event)
+        reason = reply_processing.generation_failure_reason(reason or "direct_model_empty")
+        reply = direct_failure_notice_for_event(event, reason)
         generation_failed = True
     consistency_review = generated.get("_speech_consistency_review")
     if not generation_failed and consistency_review is not None:

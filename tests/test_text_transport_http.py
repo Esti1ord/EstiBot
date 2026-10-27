@@ -387,7 +387,8 @@ def test_direct_repair_provider_budget_and_safe_recovery(
     assert len(calls) == len(outputs) <= 4
     assert result["generation_failed"] is failed
     if failed:
-        assert result["reply"] == "生成失败请稍后再试"
+        assert result["reason"] in {"direct_model_empty", "direct_naturalness_failed"}
+        assert result["reply"] == bridge.reply_processing.generation_failure_notice(result["reason"])
     else:
         assert result["reply"] == expected_reply
 

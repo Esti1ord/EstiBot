@@ -61,9 +61,9 @@ secret value is read only at call time. Canonical provider aliases are
   prompt contents out of repr, exceptions, logs, and model-call diagnostics.
 - Business code calls `generate_text*` or `generate_direct_text*`; do not add
   forwarding wrappers for removed historical call names.
-- Empty direct output or an exact model echo of the configured direct failure
+- Empty direct output or an exact model echo of a classified or historical failure
   notice receives one retry with `use_context=False`; a second unusable output
-  produces the configured visible failure notice.
+  produces the classified visible failure notice.
 - With the naturalness guard enabled, direct generation reserves at most two
   actual provider HTTP attempts for the first pass and two for its single
   empty/naturalness repair (four total). Reset the scoped budget only once, at
@@ -74,9 +74,57 @@ secret value is read only at call time. Canonical provider aliases are
 - After one naturalness retry, prefer a safe finalized retry candidate and then
   the safe first candidate before mapping an unresolved failure to the visible
   direct failure. Never recover known assistant-meta/silence-control output or
-  the configured failure notice itself. A sent failure notice removes the
+  the failure notice itself. A sent failure notice removes the
   pending placeholder and is not stored as ordinary bot conversation. Proactive
   guard failure is silent and never regenerated.
+
+### Scenario: Classified visible generation failures
+
+#### 1. Scope / Trigger
+
+User-visible direct failure notifications, including native answer-loop failures.
+
+#### 2. Signatures
+
+`reply_processing.generation_failure_reason(object) -> str`,
+`generation_failure_notice(object) -> str`, and
+`is_generation_failure_notice(object) -> bool` own fixed error labels and text.
+`runtime.direct_failure_notice_for_event(event, reason="")` adds the existing
+quote/@ envelope to that text.
+
+#### 3. Contracts
+
+Use the final normalized reason at send time. Retain the same reason in the
+failure result and platform-error history annotation. Never interpolate raw
+provider errors, exception messages or private data into the notice. Preserve
+optional-speech suppression, provider budgets, repair limits and one final send.
+
+#### 4. Validation & Error Matrix
+
+Context-budget errors explain excessive context, `token_budget` explains output
+allowance, `round_budget` explains processing rounds, and `timeout` explains time.
+Understanding/protocol failures explain validation; empty output, invalid format,
+connection, provider response and configuration failures have distinct notices.
+Unknown labels normalize to `direct_generation_failed` and generic fixed text.
+
+#### 5. Good / Base / Bad Cases
+
+Good: context exhaustion reaches the final QQ notification without becoming an
+account-balance claim. Base: empty-output retries and queued successors still run.
+Bad: forwarding a provider body or replacing all failures with the fuel metaphor.
+
+#### 6. Tests Required
+
+`test_generation_failure_notices.py` covers native failure through final send and
+annotated history, unknown-detail protection, exact legacy/current notice echoes,
+and the existing bounded repair. Queue, repeated-failure and cross-group behavior
+remain covered by `test_direct_reply_inflight.py` and `test_text_transport_http.py`.
+
+#### 7. Wrong vs Correct
+
+Wrong: choose a category during generation but overwrite it at final send.
+Correct: pass the normalized reason through both final-notice construction paths;
+recognize all fixed notice texts when checking an echoed model answer.
 
 ### Scenario: End-to-end model deadlines and direct readiness probe
 
