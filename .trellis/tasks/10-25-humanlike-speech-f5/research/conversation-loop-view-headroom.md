@@ -54,3 +54,28 @@ view_budget = source_budget + min(32000, max(0, 80000 - source_budget))
 必须查看实际 controller_plan / C2 handoff，不能只看eligible。没有自然新请求时只报告
 配置上线、实际流量待验证。代码可回退至本修复父提交；运行行为优先关闭单群试验四项，
 不重置共享工作区。首次试用的失败和新窗口的结果分别保存。
+
+## 实现提交与修复后上线
+
+实现/测试/规范提交：`ea069ca`。2026-10-27 **14:24:34 Asia/Shanghai** 在队列和平台
+pending均为0时重启，重新启用相同四项单群context设置；其他配置逐项相同。
+新窗口材料：`reports/conversation-context-trial-headroom-20261027/`（0700/0600，Git忽略）。
+进程环境再次核对四项实际生效；测试群view/controller eligible=true、stage=context，
+抽查既有普通群eligible=false。私聊、主动发言、F5 intent/gate仍关闭，主模型ready。
+
+首次重启检查已连接但尚未收到首个在线心跳，未将其记作上线通过；等待后复核
+online_confirmed=true、心跳正常、health正常、服务active/running、NRestarts=0。
+截至**14:26:19**，新窗口尚无自然请求；因此当前结论是部署/连接和虚构运行路径通过，
+真实新回路命中、语义质量及延迟仍待自然流量和人工评价。没有发送探测消息或重放旧对话
+至模型来伪造新流量。此前首轮走旧路径的1条sent不混入本窗口。
+
+当前回滚命令（只移除本窗口四项设置，然后重启）：
+
+```sh
+./venv/bin/python reports/conversation-context-trial-headroom-20261027/rollout.py rollback
+systemctl --user restart qq-bot.service
+```
+
+若配置块被修改则脚本停止，需核对后再回滚；不覆盖其他配置。配置检查可运行同目录
+`rollout.py verify`，但它只验证准入和连接，不能代替逐条trace中的controller_plan和
+表达交接检查。下一步是在实际新请求出现后评审结果，暂停增加D1/D2/D3/E2等其他变量。
