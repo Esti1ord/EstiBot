@@ -10146,13 +10146,13 @@ async def send_group_msg_rate_limited(group_id: int, message: str | list[dict], 
             waited_ms = runtime_elapsed_ms(wait_start)
         suppression_reason = before_send() if before_send is not None else ""
         if suppression_reason:
-            return {"ok": True, "suppressed_reason": suppression_reason}, True
-        if once:
+            data, suppressed = {"ok": True, "suppressed_reason": suppression_reason}, True
+        elif once:
             data, suppressed = await send_group_msg_once(group_id, message, duplicate_window=duplicate_window, scope=scope)
         else:
             data = await send_group_msg(group_id, message)
             suppressed = False
-        if send_group_msg_succeeded(data):
+        if not suppression_reason and send_group_msg_succeeded(data):
             sent_at = time.time()
             _last_reply_at_by_group[group_id] = sent_at
             _last_reply_at = sent_at
@@ -10161,9 +10161,10 @@ async def send_group_msg_rate_limited(group_id: int, message: str | list[dict], 
         group_id=group_id,
         duration_ms=runtime_elapsed_ms(start),
         rate_limit_wait_ms=waited_ms,
-        ok=send_group_msg_succeeded(data),
+        ok=not suppressed and send_group_msg_succeeded(data),
         output_len=outbound.message_length(message),
-        suppressed_duplicate=suppressed,
+        suppressed_duplicate=suppressed and not suppression_reason,
+        suppressed_before_send=bool(suppression_reason),
     )
     return data, suppressed
 
