@@ -137,3 +137,19 @@ score stays excluded from the relevant denominator; optional empty fields and
 the literal `null` example are handled as documented rather than used to ask
 the user to repeat already understandable preferences. No runtime behavior was
 changed by this resolution.
+
+### Follow-up: the tone of the stop acknowledgment
+
+The user further specified the social response: after the bot has intruded
+unsolicited and a participant mentions it to request that it stop, the preferred
+response is a single brief, mildly complaining acknowledgment, followed by
+actually stopping unsolicited intervention. Mild complaint can fit the character;
+do not prohibit all irritation or require a uniformly formal acknowledgment.
+It must not become continued argument, hostility or a reason to ignore future
+real mentions. This is a contextual preference, not a global instruction to
+complain on every mention or a fixed utterance for all stop requests.
+
+Updated the relevant local case's acceptable action, tone, avoidance guidance,
+example and note, and refreshed the audit hash. Existing historical ratings,
+other cases and raw conversations remain unchanged. This records user intent;
+it does not claim that the runtime behavior has already been implemented.
