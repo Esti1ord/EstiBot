@@ -174,7 +174,9 @@ old F5 shutdown and ordinary-group behavior are unchanged.
 
 ## Implementation checkpoint
 
-Evaluator/test/spec commit will be recorded after selective staging. Only the
-new evaluator, its invented tests, applicable specs and research status belong
-to this commit. Real review material, provider output, credentials and unrelated
-working-tree edits stay out of Git.
+Evaluator/test/spec implementation commit: `a53113d`. The staged evaluator hash
+matched the one used in the single live run, and the staged test hash matched
+the full verification manifest. Final source revalidation still matched all 530
+originals. Only the new evaluator, its invented tests, applicable specs and
+research status were committed. Real review material, provider output,
+credentials and unrelated working-tree edits stayed out of Git.
