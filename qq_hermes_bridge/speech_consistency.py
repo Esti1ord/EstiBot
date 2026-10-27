@@ -54,17 +54,23 @@ async def review(draft: str, *, understanding: dict, intent: dict, evidence: lis
                  deadline: float, token_budget: int,
                  complete: Callable[[list[dict], str, float, int], Awaitable[native_chat.Turn]],
                  available: Callable[[], bool], normalize: Callable[[str], str],
-                 context_budget: int = 100000) -> Result:
+                 context_budget: int = 100000, strict_final: bool = False) -> Result:
     """At most check/repair/check, sharing the caller's remaining turn budget."""
     text, checks, repairs, used = draft, 0, 0, 0
     # Only visible content is evidence. Never forward hidden model reasoning.
     context = [{'role': m.get('role', ''), 'content': m.get('content', '')} for m in evidence]
     issues = []
     def result(status):
+        # Opt-in D3 retains knowledge of a rejected draft even when its repair
+        # or recheck becomes unavailable. Legacy F4 statuses remain unchanged.
+        if strict_final and status == 'unavailable' and issues:
+            status = 'inconsistent_unavailable'
         return Result(text, status, checks, repairs, used)
     for phase in ('check', 'repair', 'check'):
         if not available():
             return result('source_changed')
+        if strict_final and (time.monotonic() >= deadline or used > token_budget):
+            return result('unavailable')
         remaining, tokens_left = deadline - time.monotonic(), token_budget - used
         if remaining <= .05 or tokens_left < 64:
             return result('unavailable')
@@ -86,6 +92,8 @@ async def review(draft: str, *, understanding: dict, intent: dict, evidence: lis
         used += turn.output_tokens or max(512, len(json.dumps(turn.message, ensure_ascii=False)))
         if not available():
             return result('source_changed')
+        if strict_final and (time.monotonic() >= deadline or used > token_budget):
+            return result('unavailable')
         if (not turn.ok or turn.truncated or turn.message.get('tool_calls')
                 or type(turn.message.get('content')) is not str):
             return result('unavailable')
