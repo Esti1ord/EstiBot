@@ -276,3 +276,85 @@ reads use a 64 MiB scan bound and a 2-second deadline.
 `test_shared_message_improvements.py` covers unchanged originals, ordinary
 archive replay, warm and restarted history reads, long corrections, deletion,
 recall, fingerprint/group mismatches and unsafe supplement files.
+
+
+## Local lexical RAG acceleration (2026-10-28)
+
+### Scope / trigger
+
+Speed up `search_history` without changing its literal match, chronological page,
+source-reading, account, deletion or group-bound contracts. This is the retrieval
+index for the existing retrieve/read/generate loop, not semantic vector search.
+
+### Signatures and schema
+
+`history_lexical.install(connection) -> bool` adds contentless FTS5
+`history_lexical_fts(tokens)`, `history_lexical_docs(id, fingerprint)` and
+`history_lexical_dirty(fingerprint)` to the existing private group index.
+`refresh(connection, select, text, seconds=0.5)` catches up dirty documents;
+`expression(branches) -> str | None` supplies an optional necessary condition.
+The base `user_version=2` and original archive files stay unchanged.
+
+### Contracts
+
+Casefold source text and encode adjacent Unicode character pairs as safe ASCII
+FTS terms; deduplicate per document and store no FTS text content/positions.
+These reversible lexical features remain private data, not anonymized data.
+Index the same effective parent text plus individual forward-node texts. FTS
+returns a superset: always run the original exact SQL conditions, same-node
+forward-author predicates and fresh eligibility overlay before pagination.
+Do not cap candidates or reorder by relevance. At most eight necessary pairs
+from one positive term per OR branch bound query complexity without losing hits.
+Any branch without a positive two-character term retains the original scan.
+
+Ordinary-table triggers enqueue affected fingerprints on message/supplement
+insert/update/delete and revocation changes, including writes by a rolled-back
+bridge. Use explicit NOT EXISTS inserts in triggers: outer supplement UPSERT
+can override a trigger's INSERT OR IGNORE and cause uniqueness errors.
+FTS updates are ordinary Python SQL under the existing group lock, not virtual
+operations in triggers; keep trusted_schema OFF. Refresh between-document budget
+is 0.5 seconds; one already-started source row can overrun this scheduling slice.
+Until the dirty queue is empty, scan authoritative rows. Pin readiness and all
+result reads in one SQLite read transaction to prevent concurrent-writer gaps.
+
+SQLite below 3.43 or absent FTS5 uses the existing scan. Installation is atomic;
+genuine database errors still return the existing unavailable-history result.
+No new external API, embedding, model call, private-history consent or speech
+scope is introduced. Existing private path and sidecar validation applies.
+
+### Validation / error matrix
+
+| Condition | Required behavior |
+| --- | --- |
+| Index ready, every branch has a positive multi-character term | Narrow via FTS, then exact predicates and eligibility |
+| Single-character / exclusion-only branch, or browse | Original scan |
+| Pending build/update or restart during catch-up | Original scan; resume dirty queue later |
+| Source or supplement replaced/deleted | Queue removal/reindex; no obsolete term can produce a returned source |
+| QQ recall / memory exclusion / foreign group | Existing source/overlay boundaries remain authoritative |
+| Unsupported SQLite / missing FTS5 | No partially installed schema; scan |
+| Concurrent writer after readiness read | Same reader snapshot; writer cannot expose unmatched new rows |
+
+### Good / base / bad cases
+
+Good: the index narrows candidates for a two-character Chinese query, followed
+by exact phrase/negation/author checks. Base: a one-character query uses a scan.
+Bad: return FTS hits directly, limit recent candidates, or market lexical search
+as synonym-aware embeddings.
+
+### Tests required
+
+`test_history_lexical.py` compares complete pages and continuation against the
+scan for Chinese, Unicode casefold, emoji, operators, phrases and exclusions;
+it covers migration, bounded catch-up/restart, missing-extension fallback,
+source/supplement removal, recall, memory exclusion, cross-group access,
+forward-node attribution, old-writer invalidation and the shared read snapshot.
+Also run existing history, runtime, recovery, archive, memory and shared-message
+regressions. `scripts/benchmark-history-lexical.py` compares invented records or
+an explicitly selected read-only database copied only into RAM; output aggregates
+only. Distinguish SQL timings, rendered page timings and actual end-to-end latency.
+
+### Wrong versus correct
+
+Wrong: accept approximate bigram overlap as a match or use a partial FTS index
+as the complete history. Correct: treat it solely as an optional candidate
+predicate, recheck exact conditions, and scan whenever completeness is unknown.

@@ -18,7 +18,7 @@ import threading
 import time
 from zoneinfo import ZoneInfo
 
-from . import chat_archive, speaker_identity
+from . import chat_archive, history_lexical, speaker_identity
 from .background_facts_extractor import contains_authentication_secret
 
 LOCAL_ZONE = ZoneInfo("Asia/Shanghai")
@@ -66,6 +66,8 @@ class HistoryIndex:
         self.path = self.directory / "history-index.sqlite3" if self.directory else None
         self.partial = False
         self.bytes_read = 0
+        self.lexical_available = False
+        self.lexical_ready = False
 
     def _open(self):
         chat_archive._validate_parent(self.config.root)
@@ -107,6 +109,7 @@ class HistoryIndex:
             connection.execute('ALTER TABLE messages ADD COLUMN position INTEGER NOT NULL DEFAULT 0')
             connection.execute('DELETE FROM files')  # rebuild ordinal positions from sources
             connection.execute('DELETE FROM messages')
+        self.lexical_available = history_lexical.install(connection)
         connection.execute('PRAGMA user_version=2')
         connection.commit()
         return connection
@@ -252,6 +255,14 @@ class HistoryIndex:
         connection = self._open()
         try:
             self.sync(connection)
+            self.lexical_ready = False
+            if self.lexical_available:
+                history_lexical.refresh(connection, select=HistoryTools._select(), text=HistoryTools._text)
+            # Keep readiness and results in one SQLite snapshot. Another bridge
+            # process may enqueue newer rows after our in-process lock was taken.
+            connection.execute('BEGIN')
+            if self.lexical_available:
+                self.lexical_ready = history_lexical.ready(connection)
             return connection
         except BaseException:
             connection.close()
@@ -266,7 +277,7 @@ class HistoryIndex:
             with closing(connection):
                 count = connection.execute('SELECT COUNT(*) FROM messages').fetchone()[0]
                 return {'status':'partial' if self.partial else 'ok', 'indexed_messages':count,
-                        'bytes_read':self.bytes_read}
+                        'bytes_read':self.bytes_read, 'lexical_ready':self.lexical_ready}
 
 
 class HistoryTools:
@@ -424,6 +435,10 @@ class HistoryTools:
         body = self._body_sql()
         haystack = f"casefold(m.name || ' ' || {body})"
         branches = _query_branches(query)
+        candidate = history_lexical.expression(branches) if self.index.lexical_ready else None
+        if candidate:
+            clauses.append(history_lexical.CANDIDATE_CLAUSE)
+            params.append(candidate)
         forward_speaker = args.get('forward_speaker', '')
         if query.strip() and not forward_speaker:
             alternatives = []

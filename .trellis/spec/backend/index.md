@@ -58,7 +58,7 @@ Before changing backend runtime, configuration, logging, or metrics:
 | [Conversation Context Replay](./conversation-context-replay-guidelines.md) | Authorized real-source validation, shared plans and blind C2 review | Active |
 | [Image Recovery Guidelines](./image-recovery-guidelines.md) | OneBot image-link refresh, shared deadline and acquisition boundaries | Active |
 | [Vision Comparison Guidelines](./vision-comparison-guidelines.md) | Authorized synthetic route screening, fixed budgets and unknown relay pricing | Active |
-| [Chat Archive Guidelines](./chat-archive-guidelines.md) | Private monthly chat archive schema, filesystem safety, runtime hooks, privacy, and rollback | Active |
+| [Chat Archive Guidelines](./chat-archive-guidelines.md) | Private archives, source-bound lexical history indexes, filesystem safety, privacy and rollback | Active |
 | [Participation Shadow Guidelines](./participation-shadow-guidelines.md) | Default-off A4/A5, fixed-speak ReplyBrief, and role-action Shadow contracts | Active |
 | [Dialogue Planner Shadow Guidelines](./dialogue-planner-shadow-guidelines.md) | Same-frame ambiguity/reference treatment, aggregate-only runtime Shadow and frozen gates | Active |
 | [Background Facts Guidelines](./background-facts-guidelines.md) | Group-isolated automatic facts, confidence/lifecycle gates, retrieval, prompts, observability, and admin contracts | Active |
