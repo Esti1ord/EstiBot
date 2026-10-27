@@ -168,4 +168,7 @@ Study `run(..., expression_stage="", fixed_plan=None)` preserves the old default
 before expression, so both arms can share action, recipient and content exactly.
 It is not a human annotation or runtime-selected plan. New expression seams are
 API-only; existing CLI `social` and `repair` studies keep their original cohorts.
-Real historical review exports remain local pending separately authorized use.
+The user authorized the existing 24 real scenes for offline official-provider
+comparison on 2026-10-27. This specific consent is implemented by the separate
+context-replay evaluator; see `conversation-context-replay-guidelines.md`.
+It does not alter the invented-only inputs of the older social/repair CLI.
