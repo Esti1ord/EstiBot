@@ -383,7 +383,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                 optional_reminder if opportunity_participation and not participation_decided else
                 ("本轮资料读取已经结束，按已提交要点直接输出正文；" if speech_intent is not None else
                  "本轮资料读取已经结束，不再调用资料工具。现在回应最初的当前消息，直接输出正文；")
-                + "已取得的资料仍然有效，能确认的部分直接说明，不能确认的部分保留不确定或澄清，不猜结论。"
+                + "已取得的资料仍然有效，按当前问题使用有依据的内容，不猜结论。"
                 "不用因资料不完整而报系统错误，也不要继续尝试被关闭的查询。已有发送方式保持不变。"
                 + ("\n" + optional_reminder if not participation_decided else ""))})
             finish_instruction_added = True
@@ -408,7 +408,7 @@ async def run(messages: list[dict], *, tools: list[dict],
             send_remaining = controller.send_time_remaining()
             session.append({"role": "user", "content":
                 f"本轮剩余模型回合：{round_limit - step}；共享时限约 {max(0, int(remaining))} 秒。"
-                + ("资料读取可用。" if allow_tools else "资料读取已结束，使用已有材料并保留未知。")
+                + ("资料读取可用。" if allow_tools else "资料读取已结束，使用已有材料。")
                 + ("已有计划，直接表达或明确放弃可选发言。" if controller.plan is not None else
                    "发言须先单独提交计划，另留一轮正文；可选沉默可直接提交。")
                 + (f"可选发送机会约剩 {max(0, int(send_remaining))} 秒，过时后宿主会取消。"
@@ -875,7 +875,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                 tool_error = ""
                 retrieved = False
                 if not allow_tools or pending_finish or calls > 24 or remaining <= 8:
-                    observation = "工具预算已用完。请根据已取得资料回答，注明缺口。"
+                    observation = "工具预算已用完。请根据已取得资料回答当前问题。"
                     pending_finish = True
                 elif name not in specs or not valid_arguments(args, specs[name]):
                     observation = "工具参数无效或该工具不可用。请按提供的参数格式重试或回答。"
@@ -925,7 +925,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                 remaining_context = max(0, context_budget - control_reserve - sum(len(json.dumps(m, ensure_ascii=False)) for m in session))
                 limit = min(14000, remaining_context)
                 if retrieved and len(clean) > limit:
-                    note = ("\n（上下文预算已用完，本轮不再读取资料；根据已保留资料回答，缺口如实说明）"
+                    note = ("\n（上下文预算已用完，本轮不再读取资料；根据当前问题和已保留资料回答）"
                             if remaining_context < 14000 else
                             "\n（工具结果较长，本次只展示部分；预算内可细化查询）")
                     clean = clean[:max(0, limit - len(note))] + note

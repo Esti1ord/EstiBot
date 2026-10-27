@@ -11,10 +11,10 @@ from typing import Callable
 
 from . import matching, persona_prompt
 
-DEFAULT_KNOWLEDGE_FALLBACK = "（本群没有配置知识库；涉及实时或不确定事实时不要编造，可以直接说明无法实时核查。）"
+DEFAULT_KNOWLEDGE_FALLBACK = "（本群没有配置知识库。）"
 DEFAULT_GROUP_PROMPT_FALLBACK = persona_prompt.EMPTY_GROUP
 DEFAULT_BASE_PERSONA_FALLBACK = "你是 QQ 群里的机器人伙伴 Esti，像熟人群友一样自然、简短、有边界地聊天。"
-NORMAL_CHAT_KNOWLEDGE_NOTICE = "（普通聊天不读取知识库；涉及实时或不确定事实时不要编造，可以直接说明无法实时核查。）"
+NORMAL_CHAT_KNOWLEDGE_NOTICE = "（普通聊天不读取知识库。）"
 
 SEARCH_GUIDANCE_MARKERS = [
     "联网搜索",

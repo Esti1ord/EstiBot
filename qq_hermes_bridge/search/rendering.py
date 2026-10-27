@@ -88,17 +88,17 @@ def render_context(
     if status == "not_required":
         return "状态：本次问题无需联网搜索。按本地上下文、用户提供的材料和稳定知识自然回答，不要声称搜索过。"
     if status == "disabled":
-        return "状态：这个问题需要联网核查，但搜索当前未启用。只给一句自然、简短的不确定说明或追问，不要承诺稍后搜索。"
+        return "状态：这个问题需要联网核查，但搜索当前未启用。依据已有材料回应当前问题，不虚构核查结果或承诺稍后搜索。"
     if status != "ok" or response is None or not response.results:
-        return "状态：这个问题需要联网核查，但这次没有拿到可用资料。只给一句自然、简短的不确定说明或追问，不要承诺稍后搜索。"
+        return "状态：这个问题需要联网核查，但这次没有拿到可用资料。依据已有材料回应当前问题，不虚构核查结果或承诺稍后搜索。"
     evidence = render_evidence(response, max_chars=max_chars)
     assessment_status = assessment.status if isinstance(assessment, EvidenceAssessment) else ""
     if assessment_status == "conflicting":
-        lead = "状态：资料之间有实质冲突。像正常聊天一样说清分歧和目前能确认的部分，别硬选结论，也别写成资料汇编。\n"
+        lead = "状态：资料之间有实质冲突。别硬选结论，按当前问题使用有依据的内容。\n"
     elif assessment_status == "qualified":
-        lead = "状态：资料与问题较吻合，可以先直接回答；结尾最多补一句自然的保留说明，不要用‘无法确认’回避已有答案。\n"
+        lead = "状态：资料与问题较吻合，可以先直接回答，不要用‘无法确认’回避已有答案。\n"
     elif assessment_status == "insufficient":
-        lead = "状态：有相关资料，但还不足以支持确定结论。自然说清缺的关键点，不要拿弱证据补数字或硬下结论。\n"
+        lead = "状态：有相关资料，但还不足以支持确定结论。不要拿弱证据补数字或硬下结论。\n"
     else:
         lead = ""
     limit = max(240, min(10_000, int(max_chars or 2200)))

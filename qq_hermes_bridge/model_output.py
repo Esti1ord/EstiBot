@@ -173,7 +173,7 @@ NATURALNESS_RETRY_INSTRUCTIONS: dict[NaturalnessReason, str] = {
     NaturalnessReason.ASSISTANT_META: "只说要发给群友的话，不要提 AI、系统、提示词或回答过程。",
     NaturalnessReason.EXCESSIVE_LIST: "保留关键信息，改成一两句自然话，不要分点列清单。",
     NaturalnessReason.EXCESSIVE_PARAGRAPHS: "保留答案，压成符合当前场景的一句自然短回复。",
-    NaturalnessReason.STACKED_DISCLAIMER: "先直接回答，只保留一个确有必要的不确定点，别叠免责声明。",
+    NaturalnessReason.STACKED_DISCLAIMER: "按当前问题回答，删去重复声明，保留影响结论的必要条件。",
     NaturalnessReason.SILENCE_CONTRACT: "直接给可发送的群聊内容，不要解释是否回复、沉默或输出格式。",
     NaturalnessReason.RECENT_REPETITION: "换一种自然说法回应当前消息，不要复用你最近说过的整句。",
     NaturalnessReason.DETAIL_VIOLATION: "保留核心意思，按当前要求缩短，不要展开成说明文。",

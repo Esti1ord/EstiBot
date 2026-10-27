@@ -600,7 +600,7 @@ def style_guidance_for(brief: ReplyBrief) -> str:
     elif brief.stance is Stance.EMPATHETIC:
         parts.append("别调侃，也别急着讲道理")
     elif brief.stance is Stance.TENTATIVE:
-        parts.append("把不确定性自然说清楚")
+        parts.append("不把推测说成确定事实")
     else:
         parts.append("语气自然，不写成报告")
     return "；".join(parts) + "。"

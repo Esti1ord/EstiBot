@@ -12,7 +12,8 @@ defaults, not platform account attribution or tool protocols. Legacy unbundled
 DTOs retain section-budget compatibility. All direct paths pass the same immutable
 role snapshot to the existing editor; no added classifier/provider call. See
 `docs/group-role-prompts.md` and transcript guidelines for budget and knowledge
-semantics. Keep the user's existing base file unchanged until they edit it.
+semantics. Keep the user's base file unchanged unless they authorize an edit; the 2026-10-27
+expression-rule cleanup is explicitly authorized.
 
 ## Main-model finalization and optional editing before direct delivery
 
@@ -1077,3 +1078,25 @@ Proactive night/day calculations share that timezone without enabling proactive
 speech. Check midnight boundaries with `test_chat_timezone.py`.
 Legacy/envelope direct search evidence rules have one common-rules owner; the
 compact social policy stays separate (`test_search_rules_single_owner.py`).
+
+
+## Knowledge boundaries versus spoken deficiency statements (2026-10-27)
+
+Bridge-owned generation, handoff, retrieval closure and repair guidance must not
+turn every unknown/tool failure into a prescribed disclaimer, clarification or
+fallback joke. Keep factual support constraints and necessary conditions; do not
+require narrating irrelevant missing information. This applies to default/custom
+voice, native/controller and legacy/search branches, including optional editing.
+
+`TurnPlan.unresolved` remains structured epistemic data, not a list of points the
+body must mention. Keep source provenance, missing/partial observations, actual
+errors and identity relations; never mark an unavailable result as verified.
+No output keyword filter or global ban on saying that something is unknown.
+An appropriate uncertainty statement or necessary question may remain the exact
+accepted body. Do not add model calls or change participation to enforce style.
+
+`tests/test_expression_rule_retirement.py` exercises default/custom renderers,
+accepted-body preservation with unresolved data and failed/disabled search
+contexts. Regress native budget closure, factuality, numerical assumptions,
+real-mention obligation, controller planning and optional-editor contracts.
+These tests prove prompt composition and protocol preservation, not naturalness.
