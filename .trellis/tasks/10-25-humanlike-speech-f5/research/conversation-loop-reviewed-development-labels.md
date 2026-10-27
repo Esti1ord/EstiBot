@@ -3,6 +3,10 @@
 Date: 2026-10-27. Follows `conversation-loop-real-context-review.md`.
 This is a review analysis, not a new runtime experiment or confirmation result.
 
+Current status: the user resolved the rule and score questions later on
+2026-10-27. See the resolution below; the earlier pending observations record
+the initial review, not outstanding requests for approval.
+
 ## Provenance and validation
 
 The user reports completing the 24-case local form. The form explicitly records
@@ -107,3 +111,29 @@ This turn changed no runtime code, raw human labels, source conversations,
 provider routing, deployment configuration or service state. No external model
 requests were made. Verification was local source/form consistency checking;
 the runtime suite was not rerun for this documentation-only analysis.
+
+## User resolution (2026-10-27)
+
+The user explicitly retained mandatory speech for real platform mentions. The
+complaint concerned inappropriate unsolicited intervention, not a request to
+disable responses to real mentions. Do not add a silent-stop exception. In that
+specific interaction, a brief acknowledgment followed by stopping unsolicited
+intervention remains appropriate; it must not suppress later valid real mentions.
+Real mentions still do not prescribe a topic or recipient.
+
+The user retained the integer 1–5 naturalness scale: the former 0 becomes 1,
+and the user explicitly selected 5 for the former 4.5. Updated only the two
+score fields and the contradicted exception proposal in the relevant case note;
+all other labels and source materials remain unchanged. The local audit records
+both prior values and authorized replacements and binds the new review hash.
+
+The 21 supplied historical outputs now have 21 valid integer scores, totaling
+62, for a descriptive mean of **62/21 = 2.9524/5**. This remains an AI-assisted,
+user-reviewed, purposively selected development set with overlapping episodes,
+not an independent confirmation result or an estimate of overall bot quality.
+
+No rule or score clarification remains pending. The missing-output historical
+score stays excluded from the relevant denominator; optional empty fields and
+the literal `null` example are handled as documented rather than used to ask
+the user to repeat already understandable preferences. No runtime behavior was
+changed by this resolution.
