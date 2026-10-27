@@ -12,6 +12,7 @@ from . import answer_agent, reply_actions
 from .conversation_controller import Controller
 from .conversation_social_plan import SocialController
 from .conversation_plan_repair import RepairController
+from .conversation_expression import ExpressionContextController, DirectExpressionController
 
 
 @dataclass(frozen=True, repr=False)
@@ -74,16 +75,39 @@ class RepairCandidate(_FrozenContent, RepairController):
     """C1 varies only the feedback after a rejected control submission."""
 
 
+class ContextCandidate(_FrozenContent, ExpressionContextController):
+    """C2 resolved source/object handoff; content and participation stay fixed."""
+
+
+class LanguageCandidate(_FrozenContent, DirectExpressionController):
+    """D1 realization candidate; use fixed_plan to hold the social decision fixed."""
+
+
 async def run(messages, *, targets: reply_actions.Targets, content: FrozenContent,
               decision: str, candidate: bool, complete, accept, repair,
-              view_refs: tuple[str, ...] = (), available=lambda: True, repair_feedback: bool = False):
+              view_refs: tuple[str, ...] = (), available=lambda: True, repair_feedback: bool = False,
+              expression_stage: str = "", fixed_plan: dict | None = None):
     if decision not in ("speak", "silence"):
         raise ValueError("study_decision")
     if repair_feedback and not candidate:
         raise ValueError("study_repair_requires_social_plan")
+    if expression_stage not in ("", "context", "language"):
+        raise ValueError("study_expression_stage")
+    if expression_stage and (not candidate or not repair_feedback):
+        raise ValueError("study_expression_requires_repair_candidate")
     cls = RepairCandidate if repair_feedback else Candidate if candidate else Baseline
+    cls = {"context": ContextCandidate, "language": LanguageCandidate}.get(expression_stage, cls)
     state = cls(targets, content=content,
         view_refs=view_refs, available=available, fixed_decision=decision)
+    if fixed_plan is not None:
+        if decision != "speak":
+            raise ValueError("study_fixed_plan_requires_speech")
+        # Pre-accept exactly the same frozen social decision in both arms.
+        # A schema enum cannot freeze an independently sampled model decision.
+        state.choose(json.loads(json.dumps(fixed_plan)),
+                     addressed_required=False, invitation_required=False)
+        messages = [*messages, {"role": "user", "content":
+            "离线固定计划已由宿主验证，本次只比较表达；不重新选择动作或对象。\n" + state.result()}]
 
     async def no_reads(*_):
         raise AssertionError("study_has_no_read_tools")

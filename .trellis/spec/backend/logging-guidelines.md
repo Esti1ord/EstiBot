@@ -1519,3 +1519,15 @@ trace/result/aggregate contract without raw exception or message text. Request
 identities are internal ownership keys, not new metric labels or log payloads.
 `test_reply_lifecycle_observability.py` covers overlap, cancellation, failure and
 terminal counts. Pending cleanup is request-specific, including send failure.
+
+## Conversation-loop continuation measurements
+
+Before-send suppression after rate waiting must still emit the existing
+`send_group_msg_rate_limited` measurement. Suppressed results are not successful
+platform sends: `ok=false`, with distinct `suppressed_before_send` and
+`suppressed_duplicate` flags. Do not update send cooldown on cancellation.
+Candidate final-release counters use only fixed result kinds (substantive,
+unchecked, minimal acknowledgment, control drop/source change/output rejection).
+They count release selection, not confirmed delivery or human correctness.
+Plans and resolved source context remain request-local or in existing explicitly
+enabled private traces; passive admin state exposes only the fixed stage enum.

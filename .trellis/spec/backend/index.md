@@ -54,6 +54,7 @@ Before changing backend runtime, configuration, logging, or metrics:
 | [Conversation View Guidelines](./conversation-view-guidelines.md) | A1 same-material, single-test-group source projection | Active |
 | [Conversation Controller Guidelines](./conversation-controller-guidelines.md) | B single-loop reading, plan boundary, shared budgets and scoped release | Active |
 | [Conversation Social Plan Guidelines](./conversation-social-plan-guidelines.md) | C offline action/addressee planning with fixed participation and content | Active |
+| [Conversation Expression Guidelines](./conversation-expression-guidelines.md) | Scoped C2/D/E candidates, exact final body and bounded delta redecision | Active |
 | [Image Recovery Guidelines](./image-recovery-guidelines.md) | OneBot image-link refresh, shared deadline and acquisition boundaries | Active |
 | [Vision Comparison Guidelines](./vision-comparison-guidelines.md) | Authorized synthetic route screening, fixed budgets and unknown relay pricing | Active |
 | [Chat Archive Guidelines](./chat-archive-guidelines.md) | Private monthly chat archive schema, filesystem safety, runtime hooks, privacy, and rollback | Active |

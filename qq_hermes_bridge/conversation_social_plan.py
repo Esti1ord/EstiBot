@@ -77,6 +77,10 @@ class SocialController(Controller):
             self.action = self.addressee = None
         return accepted
 
+    def invalidate_plan(self) -> None:
+        super().invalidate_plan()
+        self.action = self.addressee = None
+
     def result(self) -> str:
         result = super().result()
         assert self.action is not None and self.addressee is not None

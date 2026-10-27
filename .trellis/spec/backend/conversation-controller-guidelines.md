@@ -42,3 +42,20 @@ retain history/search/media permissions and retrieval semantics.
 
 Tests: `test_conversation_controller.py`, `test_conversation_controller_runtime.py`,
 A1 projection/runtime tests and unchanged native/intent regressions.
+
+## Selectable continuation candidates (default off)
+
+The explicit `CONVERSATION_CANDIDATE_STAGE` enum is interpreted only after the
+existing B enrollment, rendered A1 view and source checks pass. Empty or invalid
+values retain B. Valid stages are cumulative: `participation`, `context`,
+`language`, `unedited`, `release`, `continuity`. They select C1 social planning,
+name-entry participation, C2 context, D1 wording, D2 editor bypass, D3 release
+and E2 final delta as documented in `conversation-expression-guidelines.md`.
+A stage change invalidates an in-flight enrolled request. No fallback to a
+second controller, ordinary-group enrollment or proactive dispatch is allowed.
+
+`allow_unaddressed` is for host-admitted name entries only: address interpretation
+stays explicit but does not alone determine whether the bot may contribute.
+Existing chance callbacks still apply; names remain optional and real mentions
+remain obligatory. `fixed_decision` and the study's fixed social plans stay
+strictly offline. Candidate stages are implemented, not semantically accepted.

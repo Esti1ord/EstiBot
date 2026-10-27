@@ -45,7 +45,7 @@ class Reader:
                 and item.get("message_type") != "private"
                 and not context_store.is_pending_bot_context_item(item)]
 
-    def collect(self, records: list[dict], max_chars: int) -> str:
+    def collect(self, records: list[dict], max_chars: int, *, report_omitted: bool = False) -> str:
         current = self._eligible(records)
         keys = {self._key(item) for item in current}
         gap = bool(self.has_initial_window and keys and not keys & self.seen)
@@ -58,8 +58,12 @@ class Reader:
         def cost(text):
             return len(json.dumps({"role": "user", "content": text}, ensure_ascii=False))
 
-        if not fresh or max_chars < cost(HEADER + OMITTED):
+        if not fresh:
             return ""
+        if max_chars < cost(HEADER + OMITTED):
+            # E2 must distinguish unread arrivals from an actually quiet group.
+            # The caller still owns serialized context-budget rejection.
+            return OMITTED.strip() if report_omitted else ""
         rows = []
         # Keep omissions honest without splitting JSON, dropping successful
         # tool results or spending a new model round to re-plan this context.

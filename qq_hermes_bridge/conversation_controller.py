@@ -62,11 +62,16 @@ class Controller:
     send_time_remaining: Callable[[], float | None] = field(default=lambda: None)
     # Offline controlled studies only; runtime never sets this field.
     fixed_decision: str | None = None
+    # Opt-in E2 candidate only; default B/C never performs a final delta read.
+    final_recheck: bool = False
+    # Only a host-admitted name entry may separate address from participation.
+    allow_unaddressed: bool = False
     plan: Plan | None = field(default=None, init=False)
     addressed_to_me: bool = field(default=False, init=False)
     observations: set[str] = field(default_factory=set, init=False)
     reading_returns: int = field(default=0, init=False)
     repairs: int = field(default=0, init=False)
+    delta_redecisions: int = field(default=0, init=False)
 
     def __post_init__(self):
         if self.fixed_decision not in (None, "speak", "silence"):
@@ -147,7 +152,7 @@ class Controller:
         addressed = args.get("addressed_to_me")
         if (addressed_required or "addressed_to_me" in args) and type(addressed) is not bool:
             raise ValueError("controller_addressed_to_me")
-        if invitation_required and addressed is not True:
+        if invitation_required and not self.allow_unaddressed and addressed is not True:
             raise ValueError("controller_invitation_use_skip")
         delivery_args = {k: v for k, v in args.items() if k not in {"turn_plan", "addressed_to_me"}}
         # False means incidental mention only on the existing opportunity route.
@@ -172,7 +177,17 @@ class Controller:
             if self.reading_returns:
                 return False
             self.reading_returns += 1
-            self.plan = None
+            self.invalidate_plan()
+        return True
+
+    def invalidate_plan(self) -> None:
+        self.plan = None
+
+    def reconsider_delta(self) -> bool:
+        if not self.final_recheck or self.delta_redecisions:
+            return False
+        self.delta_redecisions += 1
+        self.invalidate_plan()
         return True
 
     def result(self) -> str:

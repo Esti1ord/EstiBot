@@ -3,8 +3,9 @@
 ## 1. Scope / trigger
 
 C adds a single social action and typed addressee to B's request-local plan.
-It has no runtime import, environment flag, enrollment or sending hook. Only
-invented offline comparisons are authorized here. The old social-action shadows,
+The original C checkpoint had no runtime import, environment flag, enrollment
+or sending hook. Its original study uses invented offline comparisons. Later
+explicit candidate wiring is documented in the continuation section below. The old social-action shadows,
 A1/B source-attribution negatives, persona and language realization remain frozen.
 
 ## 2. Signatures
@@ -98,7 +99,8 @@ choices, facts, language rules, model routing or repair budgets.
 - `Controller.repair_note(error: Exception) -> str` returns the original `REPAIR`
   verbatim. `answer_agent.run` calls it only in the control-submission catch path.
 - `RepairController(SocialController).repair_note(error)` appends a static note
-  for a recognized category. No runtime instantiates this class.
+  for a recognized category. Original B/C do not instantiate this class; the
+  later explicit scoped candidate can select it.
 - Study `run(..., repair_feedback=False)` preserves B/C. `True` requires the C
   contract (`candidate=True`) and selects `RepairCandidate`.
 - Evaluator `--study repair` selects new C1 fixtures and compares C with generic
@@ -151,3 +153,19 @@ runner umask isolation, runtime/view, native-answer and delivery tests remain.
 Wrong: `return str(error)` or another model call to diagnose the malformed plan.
 Correct: select a short static message from trusted category codes and let the
 same answering model use its remaining original repair opportunity.
+
+## C2/D1 and scoped continuation
+
+`ExpressionContextController(RepairController)` resolves the accepted plan's
+source/person relationships. `DirectExpressionController` adds only post-plan
+wording instructions. See `conversation-expression-guidelines.md` for ownership,
+exact-source and release boundaries. Returning to reading or final-delta
+redecision clears action/addressee along with the plan.
+
+Study `run(..., expression_stage="", fixed_plan=None)` preserves the old defaults.
+`context` or `language` requires `candidate=True, repair_feedback=True`.
+`fixed_plan` requires fixed speech and is copied/validated through `choose`
+before expression, so both arms can share action, recipient and content exactly.
+It is not a human annotation or runtime-selected plan. New expression seams are
+API-only; existing CLI `social` and `repair` studies keep their original cohorts.
+Real historical review exports remain local pending separately authorized use.

@@ -43,7 +43,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from qq_hermes_bridge import admin_memory, admin_view, app_helpers, background_facts_adapters, background_facts_contracts, background_facts_extractor, background_facts_repository, background_facts_runtime, background_facts_service, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, dialogue_planner_shadow, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, language_realization_shadow, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, ocr_background_confidence_shadow, ocr_direct_local_inclusion_gate, ocr_dispatch_shadow, ocr_local_empty_shadow, onebot, outbound, participation_shadow, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
 from qq_hermes_bridge import dialogue_frame, dialogue_turn_trace
-from qq_hermes_bridge import conversation_controller, conversation_view, conversation_voice, message_content, persona_prompt, reply_resolution, shared_messages, transcript_prompt
+from qq_hermes_bridge import conversation_candidate, conversation_release, conversation_controller, conversation_view, conversation_voice, message_content, persona_prompt, reply_resolution, shared_messages, transcript_prompt
 from qq_hermes_bridge import image_recovery
 from qq_hermes_bridge import vision_review
 from qq_hermes_bridge import model_usage
@@ -196,6 +196,7 @@ DIRECT_REPLY_ACTIONS_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_REPLY_A
 DIRECT_TURN_UNDERSTANDING_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_TURN_UNDERSTANDING_ENABLED", "false"))
 CONSISTENCY_GUARD_ENABLED = config_utils.parse_bool(os.getenv("CONSISTENCY_GUARD_ENABLED", "false"))
 CONVERSATION_CONTROLLER_ENABLED = config_utils.parse_bool(os.getenv("CONVERSATION_CONTROLLER_ENABLED", "false"))
+CONVERSATION_CANDIDATE_STAGE = conversation_candidate.parse_stage(os.getenv("CONVERSATION_CANDIDATE_STAGE", ""))
 CONVERSATION_VIEW_ENABLED = config_utils.parse_bool(os.getenv("CONVERSATION_VIEW_ENABLED", "false"))
 CONVERSATION_VIEW_TEST_GROUP_ID = conversation_view.parse_test_group(os.getenv("CONVERSATION_VIEW_TEST_GROUP_ID", ""))
 SPEECH_INTENT_ENABLED = config_utils.parse_bool(os.getenv("SPEECH_INTENT_ENABLED", "false"))
@@ -11036,10 +11037,13 @@ async def generate_direct_agent_reply(
             record_speech_gate(group_id, name_opportunity_decision)
         return name_opportunity_decision.enter
     controller_state = None
+    candidate_stage = ""
     if conversation_controller_active(event) and targets is not None and getattr(prompt, "view_refs", ()):
         # Capture the enrolled request. A later switch/scope change cancels it;
         # it must never fall through to a second legacy answer loop.
-        controller_state = conversation_controller.Controller(targets,
+        candidate_stage = CONVERSATION_CANDIDATE_STAGE
+        controller_state = conversation_candidate.build(candidate_stage, targets,
+            name_entry=is_name_mention(event),
             view_refs=getattr(prompt, "view_refs", ()),
             opt_out_enabled=intent_state is not None,
             send_time_remaining=lambda: (min(
@@ -11047,13 +11051,15 @@ async def generate_direct_agent_reply(
                 SPEECH_SEND_MAX_ANCHOR_SECONDS - max(0, time.time() - (prompt_time.message_timestamp(event.get("time")) or time.time())))
                 if queued_intent.get("_speech_opportunity") else None),
             available=lambda: (conversation_controller_active(event)
+                and CONVERSATION_CANDIDATE_STAGE == candidate_stage
                 and group_id_from_event(event, default=None) == group_id
                 and targets.matches(event) and is_allowed_group(event)
                 and _reply_trace_epochs.get(group_id, 0) == understanding_epoch
                 and not queued_intent.get("_trigger_recalled")
                 and (not queued_intent.get("_speech_opportunity") or speech_gate_active(event))))
         intent_state = understanding_state = None
-    consistency_enabled = bool(CONSISTENCY_GUARD_ENABLED and intent_state is not None)
+    candidate_review = controller_state is not None and conversation_candidate.reviewed(candidate_stage)
+    consistency_enabled = bool((CONSISTENCY_GUARD_ENABLED and intent_state is not None) or candidate_review)
     consistency_evidence = []
     def observe_answer(stage, data):
         nonlocal consistency_evidence
@@ -11075,7 +11081,8 @@ async def generate_direct_agent_reply(
         controller=controller_state,
         commit_opt_out=commit_opt_out if intent_state is not None or (controller_state is not None and controller_state.opt_out_enabled) else None,
         custom_role=custom_role,
-        arrivals=lambda limit: arrival_reader.collect(list(recent_messages_for_group(group_id)), limit),
+        arrivals=lambda limit: arrival_reader.collect(list(recent_messages_for_group(group_id)), limit,
+            **({"report_omitted": True} if candidate_stage == "continuity" else {})),
         observe=observe_answer)
     silent = result.delivery is not None and result.delivery.action == "silence"
     log({"type": "direct_answer_agent", "ok": bool(result.text) or silent, "reason": result.reason,
@@ -11098,10 +11105,14 @@ async def generate_direct_agent_reply(
     consistency_fields = {}
     if consistency_enabled:
         # Private closure lasts only for this request, through final compression.
-        understanding_copy = json.loads(json.dumps(understanding_state.proposal))
-        intent_copy = json.loads(json.dumps(intent_state.proposal))
+        understanding_copy = (controller_state.expression_context() if candidate_review else
+                              json.loads(json.dumps(understanding_state.proposal)))
+        intent_copy = ({"point": controller_state.plan.point, "unresolved": controller_state.plan.unresolved,
+                        "action": controller_state.action} if candidate_review else
+                       json.loads(json.dumps(intent_state.proposal)))
         def sources_available():
-            return (intent_state.available() and understanding_state.available()
+            return ((controller_state.available() if candidate_review else
+                     intent_state.available() and understanding_state.available())
                     and not queued_intent.get("_trigger_recalled"))
         def normalize_repair(raw):
             clean = plain_text_reply(finalize_direct_reply(review_generated_reply(raw)))
@@ -11122,12 +11133,14 @@ async def generate_direct_agent_reply(
                 understanding=understanding_copy, intent=intent_copy, evidence=consistency_evidence,
                 deadline=answer_deadline, token_budget=answer_agent.DEFAULT_TOKEN_BUDGET - result.output_tokens,
                 context_budget=answer_agent.DEFAULT_CONTEXT_BUDGET,
-                complete=complete_consistency, available=sources_available, normalize=normalize_repair)
+                complete=complete_consistency, available=sources_available, normalize=normalize_repair,
+                **({"strict_final": True} if candidate_review else {}))
         consistency_fields = {"_speech_consistency_review": review_consistency,
                               "_speech_consistency_available": sources_available}
     return {"ok": True, "generation_failed": False, "reply": finalize_direct_reply(review_generated_reply(result.text)),
             "guard_reason": last_reason.value, "guard_action": "accept", "delivery": result.delivery,
             "_answer_model_phase": answer_model_phase, **consistency_fields,
+            **({"_conversation_candidate_stage": candidate_stage} if candidate_stage else {}),
             **({"_speech_opt_out_until": own_opt_out_until} if own_opt_out_until is not None else {}),
             **({"_conversation_controller_available": controller_state.available} if controller_state is not None else {}),
             **({"_speech_name_addressed": bool(controller_state.addressed_to_me if controller_state is not None else understanding_state is not None
@@ -11396,7 +11409,8 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
         if model_actions and generated.get("reply") and not generated.get("generation_failed") and not inherited_search_subject:
             WEB_SEARCH_RUNTIME.remember_subject(group_id, event.get("user_id"), search_user_text, model_owned=True)
         if generated.get("reply") and not generated.get("generation_failed"):
-            if DIRECT_REPLY_COMPRESSION_ENABLED:
+            if (DIRECT_REPLY_COMPRESSION_ENABLED
+                    and not conversation_candidate.unedited(generated.get("_conversation_candidate_stage", ""))):
                 generated = dict(generated)
                 edit_start = runtime_now()
                 draft = str(generated["reply"])
@@ -11523,7 +11537,16 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
         check_start = runtime_now()
         checked = await consistency_review(reply)
         perf["trace_validation_ms"] = perf.get("trace_validation_ms", 0) + runtime_elapsed_ms(check_start)
-        drop = checked.status == "source_changed" or (checked.status != "consistent" and not is_at_me(event))
+        candidate_release = conversation_candidate.reviewed(generated.get("_conversation_candidate_stage", ""))
+        released = (conversation_release.select(reply, checked,
+            available=generated["_speech_consistency_available"], reply_required=is_at_me(event),
+            normalize=lambda text: plain_text_reply(text).strip()) if candidate_release else None)
+        drop = (not released.text if released is not None else
+                checked.status == "source_changed" or (checked.status != "consistent" and not is_at_me(event)))
+        if released is not None:
+            increment_runtime_counter("conversation_release_" + released.kind)
+            trace_reply_event(event, "conversation_release", kind=released.kind, checks=checked.checks,
+                              repairs=checked.repairs, duration_ms=runtime_elapsed_ms(check_start))
         outcome = "drop" if drop else "pass" if checked.status == "consistent" else "obligation_send"
         increment_runtime_counter("speech_consistency_" + outcome)
         increment_runtime_counter("speech_consistency_checks", checked.checks)
@@ -11538,7 +11561,7 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
             record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result,
                                               output_len=0, duration_start=start, perf=perf)
             return result
-        reply = checked.text
+        reply = released.text if released is not None else checked.text
     if generation_failed:
         outbound_reply = reply
     elif model_actions and type(delivery) is reply_actions.Delivery:
@@ -13411,6 +13434,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
                                        "active": bool((DIRECT_TURN_UNDERSTANDING_ENABLED or (SPEECH_INTENT_ENABLED and speech_scope_permits(selected_group_id))) and DIRECT_REPLY_ACTIONS_ENABLED and DIRECT_ANSWER_AGENT_ENABLED),
                                        "request_local": True, "shared_budget": True},
         "conversation_controller": {"enabled": CONVERSATION_CONTROLLER_ENABLED,
+            "candidate_stage": CONVERSATION_CANDIDATE_STAGE,
             "eligible": conversation_controller_active({"message_type": "group", "group_id": selected_group_id}),
             "request_local": True, "shared_budget": True, "auxiliary_model": False},
         "conversation_view": {"enabled": CONVERSATION_VIEW_ENABLED,
