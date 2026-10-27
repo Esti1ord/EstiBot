@@ -64,49 +64,19 @@ def knowledge_file_for_group(group_id: int, *, group_config_dir: Path) -> Path:
     return group_config_dir / str(group_id) / "knowledge.md"
 
 
-def group_people_file_for_group(
-    group_id: int,
-    *,
-    group_config_dir: Path,
-    target_group_id: int,
-    people_file: Path,
-    default_people_file: Path,
-    default_group_config_dir: Path,
-) -> Path | None:
-    candidate = group_config_dir / str(group_id) / "people.md"
-    if candidate.exists():
-        return candidate
-    if group_id == target_group_id and (people_file != default_people_file or group_config_dir == default_group_config_dir):
-        return people_file
-    return None
 
 
-def group_people_file_for_prompt(
-    group_id: int,
-    *,
-    target_group_id: int,
-    people_file: Path,
-    persona_file: Path,
-    default_people_file: Path,
-    default_persona_file: Path,
-    group_people_file_for_group_fn: Callable[[int], Path | None],
-) -> Path | None:
-    if group_id == target_group_id and (people_file != default_people_file or persona_file != default_persona_file):
-        return people_file
-    return group_people_file_for_group_fn(group_id)
 
 
 def persona_file_for_prompt(
     group_id: int,
     *,
     target_group_id: int,
-    people_file: Path,
     persona_file: Path,
-    default_people_file: Path,
     default_persona_file: Path,
     persona_file_for_group_fn: Callable[[int], Path],
 ) -> Path:
-    if group_id == target_group_id and (people_file != default_people_file or persona_file != default_persona_file):
+    if group_id == target_group_id and persona_file != default_persona_file:
         return persona_file
     return persona_file_for_group_fn(group_id)
 

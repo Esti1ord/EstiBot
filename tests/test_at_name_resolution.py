@@ -14,7 +14,7 @@ def load_bridge_module():
     return module
 
 
-def test_at_segment_with_name_matches_people_profile(tmp_path):
+def test_at_segment_keeps_platform_name_without_people_profile(tmp_path):
     bridge = load_bridge_module()
     bridge.PEOPLE_FILE = tmp_path / "people.md"
     bridge.PERSONA_FILE = tmp_path / "persona.md"
@@ -39,12 +39,12 @@ def test_at_segment_with_name_matches_people_profile(tmp_path):
 
     prompt = bridge.build_prompt(event, bridge.message_to_text(event["message"]))
 
-    assert "群友曲的资料" in prompt
+    assert "群友曲的资料" not in prompt
     assert "不应匹配" not in prompt
     assert "@曲" in prompt
 
 
-def test_cq_at_with_qq_keeps_at_name_from_people_profile(tmp_path):
+def test_cq_at_without_name_keeps_account_without_profile_alias(tmp_path):
     bridge = load_bridge_module()
     bridge.PEOPLE_FILE = tmp_path / "people.md"
     bridge.PERSONA_FILE = tmp_path / "persona.md"
@@ -65,5 +65,6 @@ def test_cq_at_with_qq_keeps_at_name_from_people_profile(tmp_path):
 
     prompt = bridge.build_prompt(event, bridge.message_to_text(event["message"]))
 
-    assert "群友曲的资料" in prompt
-    assert "@曲" in prompt
+    assert "群友曲的资料" not in prompt
+    assert "@曲" not in prompt
+    assert "2544866989" in prompt

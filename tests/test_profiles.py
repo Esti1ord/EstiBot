@@ -34,7 +34,7 @@ def test_load_text_file_returns_fallback_when_missing(tmp_path):
     assert result == "默认内容"
 
 
-def test_prompt_includes_persona_and_matching_person_profile(tmp_path):
+def test_prompt_keeps_persona_but_ignores_retired_person_profile(tmp_path):
     bridge = load_bridge_module()
     bridge.PERSONA_FILE = tmp_path / "persona.md"
     bridge.PEOPLE_FILE = tmp_path / "people.md"
@@ -47,11 +47,11 @@ def test_prompt_includes_persona_and_matching_person_profile(tmp_path):
     prompt = bridge.build_prompt(make_event(user_id=123456789, nickname="小明"), "怎么配环境？")
 
     assert "像朋友一样简短回复" in prompt
-    assert "喜欢 Linux" in prompt
+    assert "喜欢 Linux" not in prompt
     assert "准备考试" not in prompt
 
 
-def test_prompt_falls_back_to_nickname_profile_when_qq_id_missing(tmp_path):
+def test_prompt_does_not_use_retired_nickname_profile(tmp_path):
     bridge = load_bridge_module()
     bridge.PERSONA_FILE = tmp_path / "persona.md"
     bridge.PEOPLE_FILE = tmp_path / "people.md"
@@ -63,4 +63,4 @@ def test_prompt_falls_back_to_nickname_profile_when_qq_id_missing(tmp_path):
 
     prompt = bridge.build_prompt(make_event(user_id=111, nickname="明哥"), "这咋办？")
 
-    assert "喜欢折腾电脑" in prompt
+    assert "喜欢折腾电脑" not in prompt

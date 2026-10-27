@@ -14,7 +14,9 @@ are admitted. Legacy `GROUP_ALLOW_ALL=false` is ignored. `GROUP_IDS`,
 - All-group mode requires message_type=group and an exact integer group_id in
   `(0, group_registration.MAX_GROUP_ID)`.
 - Discovery runs before downstream handlers so their known-group checks work.
-- The existing registration owner creates missing defaults without overwriting.
+- The existing registration owner creates missing `persona.md` and `knowledge.md`
+  without overwriting. Handwritten `people.md` defaults are retired; existing files
+  remain untouched. See [Manual Profile Retirement](manual-profile-retirement-guidelines.md).
 - Private events return `ignored=not_group_message` before discovery, archives,
   model calls or sends, even if a private event carries a group_id.
 - Known groups are not an admission allowlist in all-group mode. Memory access uses the same global switches in every group.

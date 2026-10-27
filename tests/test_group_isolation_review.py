@@ -65,7 +65,7 @@ def test_second_group_does_not_receive_global_people_profiles(tmp_path):
     assert "旧群的武汉资料" not in prompt
 
 
-def test_default_group_still_receives_global_people_profiles(tmp_path):
+def test_default_group_also_ignores_retired_global_people_profiles(tmp_path):
     bridge = load_bridge_module()
     bridge.PERSONA_FILE = tmp_path / "persona.md"
     bridge.PEOPLE_FILE = tmp_path / "people.md"
@@ -75,7 +75,7 @@ def test_default_group_still_receives_global_people_profiles(tmp_path):
 
     prompt = bridge.build_prompt(make_event(975688631, "武汉怎么样"), "武汉怎么样")
 
-    assert "旧群的武汉资料" in prompt
+    assert "旧群的武汉资料" not in prompt
 
 
 

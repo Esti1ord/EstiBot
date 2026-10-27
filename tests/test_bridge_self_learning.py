@@ -106,8 +106,7 @@ def test_build_prompt_includes_group_self_learning_context(monkeypatch, tmp_path
     monkeypatch.setattr(bridge, "format_recent_context", lambda group_id=None: "最近")
     monkeypatch.setattr(bridge, "reply_context_from_event", lambda event: "引用")
     monkeypatch.setattr(bridge, "is_reply_to_me", lambda event: False)
-    monkeypatch.setattr(bridge, "mentioned_people_labels", lambda event: [])
-    monkeypatch.setattr(bridge, "group_people_file_for_prompt", lambda group_id: None)
+    monkeypatch.setattr(bridge, "mentioned_people_labels", lambda event, **kwargs: [])
     monkeypatch.setattr(bridge, "normal_chat_persona_bundle_for_prompt", lambda group_id: "人设")
     prompt = bridge.build_prompt(make_group_event("Esti 怎么看", user_id=222, message_id=2003), "Esti 怎么看")
 
@@ -129,8 +128,7 @@ def test_build_prompt_logs_section_diagnostics_without_prompt_text(monkeypatch, 
     monkeypatch.setattr(bridge, "format_recent_context", lambda group_id=None: "最近")
     monkeypatch.setattr(bridge, "reply_context_from_event", lambda event: "引用")
     monkeypatch.setattr(bridge, "is_reply_to_me", lambda event: False)
-    monkeypatch.setattr(bridge, "mentioned_people_labels", lambda event: [])
-    monkeypatch.setattr(bridge, "group_people_file_for_prompt", lambda group_id: None)
+    monkeypatch.setattr(bridge, "mentioned_people_labels", lambda event, **kwargs: [])
     monkeypatch.setattr(bridge, "normal_chat_persona_bundle_for_prompt", lambda group_id: "人设")
     prompt = bridge.build_prompt(make_group_event("Esti 怎么看", user_id=222, message_id=2003), "Esti 怎么看")
 

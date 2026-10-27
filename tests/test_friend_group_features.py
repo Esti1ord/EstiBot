@@ -202,21 +202,6 @@ def test_search_fact_mode_accepts_only_the_canonical_typed_decision():
     assert bridge.search_fact_mode_for_result({"status": "not_required", "decision": HostileDecision()}) is bridge.conversation_state.FactMode.LOCAL_CONTEXT
 
 
-def test_tags_in_people_md_are_prioritized_for_related_profiles(tmp_path):
-    bridge = load_bridge_module()
-    bridge.PEOPLE_FILE = tmp_path / "people.md"
-    bridge.PERSONA_FILE = tmp_path / "persona.md"
-    bridge.PERSONA_FILE.write_text("简短回复", encoding="utf-8")
-    bridge.PEOPLE_FILE.write_text(
-        """# 群成员资料\n\n## 1\n- 昵称：标签命中\n- 标签：武汉、读研、华科\n- 经历/背景：标签命中的资料。\n\n## 2\n- 昵称：正文弱命中\n- 经历/背景：武汉相关但不是优先。\n""",
-        encoding="utf-8",
-    )
-
-    profiles = bridge.keyword_related_profiles("武汉怎么样")
-
-    assert profiles.index("标签命中") < profiles.index("正文弱命中")
-
-
 def test_context_can_be_saved_and_loaded_from_disk(tmp_path):
     bridge = load_bridge_module()
     bridge.CONTEXT_CACHE_FILE = tmp_path / "context.jsonl"

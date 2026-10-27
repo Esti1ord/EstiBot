@@ -32,7 +32,7 @@ def make_event(user_id=2544866989, nickname="曲", message=None):
     }
 
 
-def test_prompt_includes_profile_for_mentioned_qq(tmp_path):
+def test_prompt_ignores_retired_profile_for_mentioned_qq(tmp_path):
     bridge = load_bridge_module()
     bridge.PERSONA_FILE = tmp_path / "persona.md"
     bridge.PEOPLE_FILE = tmp_path / "people.md"
@@ -45,12 +45,12 @@ def test_prompt_includes_profile_for_mentioned_qq(tmp_path):
     event = make_event()
     prompt = bridge.build_prompt(event, bridge.message_to_text(event["message"]))
 
-    assert "被提及成员背景" in prompt
-    assert "河海大学学生" in prompt
+    assert "被提及成员背景" not in prompt
+    assert "河海大学学生" not in prompt
     assert "不应该出现" not in prompt
 
 
-def test_prompt_includes_profile_for_name_in_question(tmp_path):
+def test_prompt_ignores_retired_profile_for_name_in_question(tmp_path):
     bridge = load_bridge_module()
     bridge.PERSONA_FILE = tmp_path / "persona.md"
     bridge.PEOPLE_FILE = tmp_path / "people.md"
@@ -66,4 +66,4 @@ def test_prompt_includes_profile_for_name_in_question(tmp_path):
 
     prompt = bridge.build_prompt(event, bridge.message_to_text(event["message"]))
 
-    assert "申请到了香港大学研究生" in prompt
+    assert "申请到了香港大学研究生" not in prompt

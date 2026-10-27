@@ -30,20 +30,6 @@ EOF
   fi
 fi
 
-if [ ! -f "$group_dir/people.md" ]; then
-  cat > "$group_dir/people.md" <<EOF
-# 群 $group_id 群友资料
-
-按需补充群友资料；这是弱提示，不是事实裁判。建议格式：
-
-## QQ号或主要昵称
-- 昵称：常用昵称、别名
-- 标签：关键词、梗、关系
-- 经历/背景：只写用户允许记录且对聊天理解有帮助的信息
-- 备注：可选
-EOF
-fi
-
 if [ ! -f "$group_dir/knowledge.md" ]; then
   cat > "$group_dir/knowledge.md" <<EOF
 # 群 $group_id 知识库
@@ -61,6 +47,5 @@ fi
 echo "已接入群聊: $group_id"
 echo "群列表: groups/groups.txt"
 echo "群提示词: $group_dir/persona.md"
-echo "群友资料: $group_dir/people.md"
 echo "群知识库: $group_dir/knowledge.md"
 echo "如修改 .env/允许群配置，请重启 bridge；修改群 markdown 文件通常下次回复自动生效。"

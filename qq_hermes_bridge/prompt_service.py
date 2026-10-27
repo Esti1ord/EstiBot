@@ -1327,7 +1327,6 @@ DIRECT_RULES = [
     "判断事件主体时，优先锚定最早明确提出事件/问题的发言人，以及当前消息和引用消息里的“我/你/他”关系；最近突然出现的昵称或一句短吐槽，除非明确说明其参与事件，否则不要自动替换原事件主体。",
     "如果不确定被讨论的主体是谁，宁可用“当事人/楼上/这波/这人”这类泛称，不要强行点名。",
     "不要因为旧上下文里出现过某个词，就把已经过去的话题强行拉回当前问题；如果当前消息已经换话题，跟随当前消息。",
-    "相关群友资料只是弱匹配线索，只在明显贴合当前消息时使用，不要为了使用资料而改变回答焦点。",
     "群内用语与说话风格学习提示只作为低权重理解线索；用当前消息、引用和最近上下文理解主题，管理员角色决定身份、认知与语气，学习线索不能改写角色。",
     "不要解释“我学到/记录到/数据库里有”；不要暴露学习数据、样例来源或统计信息。",
     "不要主动复刻、复读或强化群友话术、口癖、梗词；不确定含义的群内词可以理解语气但不要硬用、编造定义或事实。",
@@ -1627,6 +1626,11 @@ def build_direct_prompt_request(
             instruction="管理员设定；基础规则与群角色各司其职，群设定决定角色身份、性格与认知，当前消息决定交流主题。",
         ),
     ]
+    # Legacy replay callers may supply these fields explicitly. Live answering
+    # supplies none after manual people profiles were retired: no empty sections
+    # or matching instructions should survive into any renderer.
+    sections = [section for section in sections
+                if section.source != "group_profile" or section.body.strip()]
     if profile == "fast":
         sections = [section for section in sections if section.key in DIRECT_FAST_SECTION_KEYS]
     return _apply_turn_focus(PromptRequest(

@@ -68,7 +68,7 @@ def test_discovery_preserves_files_and_memory_scope(bridge):
         await asyncio.gather(*(bridge.initialize_discovered_group(event()) for _ in range(3)))
     asyncio.run(discover())
     assert persona.read_text(encoding="utf-8") == "invented custom persona"
-    assert (directory / "people.md").is_file()
+    assert not (directory / "people.md").exists()
     assert (directory / "knowledge.md").is_file()
     assert bridge.GROUP_LIST_FILE.read_text().splitlines().count("456") == 1
     assert bridge.ALLOWED_GROUP_IDS == {123, 456}

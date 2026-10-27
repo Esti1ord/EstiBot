@@ -372,7 +372,7 @@ def test_admin_group_registration_activates_a_persisted_inactive_group(tmp_path)
 
     assert result["active"] is True
     assert result["persistent"] is True
-    assert result["default_file_count"] == 3
+    assert result["default_file_count"] == 2
     assert group_id in bridge.ALLOWED_GROUP_IDS
     assert registry.read_text(encoding="utf-8") == f"# retained comment\n{group_id} # persisted\n"
 
@@ -1291,7 +1291,6 @@ def test_phase9_admin_persona_updates_legacy_custom_prompt_path_then_resets(tmp_
     custom.write_text("tracked legacy persona", encoding="utf-8")
     bridge.GROUP_CONFIG_DIR = tmp_path / "groups"
     bridge.PERSONA_FILE = custom
-    bridge.PEOPLE_FILE = bridge.DEFAULT_PEOPLE_FILE
     bridge.PERSONA_ADMIN_SERVICE = persona_service.PersonaService(
         bridge.GROUP_CONFIG_DIR,
         path_overrides={group_id: custom},

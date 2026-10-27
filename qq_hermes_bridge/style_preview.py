@@ -117,9 +117,9 @@ def preview_style(
             "user_id": 0,
             "mentioned_labels": "（无）",
             "user_text": preview.current_text,
-            "person_profile": "（合成预览不读取群友资料）",
-            "mentioned_profiles": "（无）",
-            "related_profiles": "（无）",
+            "person_profile": "",
+            "mentioned_profiles": "",
+            "related_profiles": "",
             "max_prompt_chars": 1200,
             "style_hint": (
                 prompt_service.PINNED_LEGACY_STYLE_HINT

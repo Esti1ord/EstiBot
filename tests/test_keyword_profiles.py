@@ -29,7 +29,7 @@ def make_event(text="武汉这地方咋样", user_id=111, nickname="提问者"):
     }
 
 
-def test_prompt_includes_related_people_when_query_mentions_background_keyword(tmp_path):
+def test_background_keywords_do_not_inject_retired_people(tmp_path):
     bridge = load_bridge_module()
     bridge.PEOPLE_FILE = tmp_path / "people.md"
     bridge.PERSONA_FILE = tmp_path / "persona.md"
@@ -42,12 +42,12 @@ def test_prompt_includes_related_people_when_query_mentions_background_keyword(t
     event = make_event("武汉读研体验怎么样")
     prompt = bridge.build_prompt(event, bridge.message_to_text(event["message"]))
 
-    assert "可能相关的成员背景" in prompt
-    assert "在武汉上学" in prompt
+    assert "可能相关的成员背景" not in prompt
+    assert "在武汉上学" not in prompt
     assert "在青岛工作" not in prompt
 
 
-def test_keyword_related_profiles_limit_matches_to_avoid_dumping_people_file(tmp_path):
+def test_retired_profile_limits_cannot_restore_injection(tmp_path):
     bridge = load_bridge_module()
     bridge.PEOPLE_FILE = tmp_path / "people.md"
     bridge.PERSONA_FILE = tmp_path / "persona.md"
@@ -61,6 +61,6 @@ def test_keyword_related_profiles_limit_matches_to_avoid_dumping_people_file(tmp
     event = make_event("武汉有什么好玩的")
     prompt = bridge.build_prompt(event, bridge.message_to_text(event["message"]))
 
-    assert "一号" in prompt
-    assert "二号" in prompt
+    assert "一号" not in prompt
+    assert "二号" not in prompt
     assert "三号" not in prompt

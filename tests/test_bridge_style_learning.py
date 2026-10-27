@@ -150,8 +150,7 @@ def test_observe_mode_changes_no_social_prompt_and_inject_uses_cached_abstract_c
     monkeypatch.setattr(bridge, "format_recent_context", lambda group_id=None: "最近")
     monkeypatch.setattr(bridge, "reply_context_from_event", lambda value: "引用")
     monkeypatch.setattr(bridge, "is_reply_to_me", lambda value: False)
-    monkeypatch.setattr(bridge, "mentioned_people_labels", lambda value: [])
-    monkeypatch.setattr(bridge, "group_people_file_for_prompt", lambda value: None)
+    monkeypatch.setattr(bridge, "mentioned_people_labels", lambda value, **kwargs: [])
     monkeypatch.setattr(bridge, "normal_chat_persona_bundle_for_prompt", lambda value: "Esti 是群里的熟人。")
     normal = bridge.build_prompt(event("怎么看", message_id=10), "怎么看")
     assert "这个群平时" not in normal
@@ -272,8 +271,7 @@ def test_mode_lookup_failure_never_blocks_ingestion_prompt_or_admin_actions(tmp_
     monkeypatch.setattr(bridge, "format_recent_context", lambda group_id=None: "")
     monkeypatch.setattr(bridge, "reply_context_from_event", lambda value: "")
     monkeypatch.setattr(bridge, "is_reply_to_me", lambda value: False)
-    monkeypatch.setattr(bridge, "mentioned_people_labels", lambda value: [])
-    monkeypatch.setattr(bridge, "group_people_file_for_prompt", lambda value: None)
+    monkeypatch.setattr(bridge, "mentioned_people_labels", lambda value, **kwargs: [])
     monkeypatch.setattr(bridge, "normal_chat_persona_bundle_for_prompt", lambda value: "Esti 是群里的熟人。")
 
     async def exercise():

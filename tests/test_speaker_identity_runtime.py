@@ -21,7 +21,6 @@ def bridge(monkeypatch):
     monkeypatch.setattr(module, "PROACTIVE_NAME_TRIGGERS", ["Esti", "Lamp", "小灯"])
     monkeypatch.setattr(module, "NATURALNESS_GUARD_ENABLED", False)
     monkeypatch.setattr(module, "current_date_context", lambda: "")
-    monkeypatch.setattr(module, "group_people_file_for_prompt", lambda *a: None)
     monkeypatch.setattr(module, "normal_chat_persona_bundle_for_prompt", lambda *a: "")
     monkeypatch.setattr(module, "background_fact_context_for_prompt", lambda *a, **kw: "")
     monkeypatch.setattr(module, "self_learning_context_for_prompt", lambda *a: "")

@@ -22,7 +22,6 @@ def text(body):
 def setup_event(monkeypatch, *, custom=False):
     bridge = configure_native(monkeypatch)
     monkeypatch.setattr(bridge, "PROMPT_RENDERER", "transcript_v1")
-    monkeypatch.setattr(bridge, "group_people_file_for_prompt", lambda *a, **k: None)
     monkeypatch.setattr(bridge, "PROACTIVE_NAME_TRIGGERS", ("esti",))
     if custom:
         from qq_hermes_bridge import persona_prompt as pp

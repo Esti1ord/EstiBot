@@ -158,8 +158,7 @@ def configured_persona(group):
     default = groups / str(target) / 'persona.md'
     persona_file = Path(os.getenv('PERSONA_FILE', str(default)))
     path = group_files.persona_file_for_prompt(group, target_group_id=target,
-        people_file=Path(os.getenv('PEOPLE_FILE', str(groups / str(target) / 'people.md'))),
-        persona_file=persona_file, default_people_file=groups / str(target) / 'people.md',
+        persona_file=persona_file,
         default_persona_file=default, persona_file_for_group_fn=lambda gid: group_files.persona_file_for_group(
             gid, group_config_dir=groups, target_group_id=target, persona_file=persona_file,
             default_persona_file=default, default_group_config_dir=ROOT / 'groups'))

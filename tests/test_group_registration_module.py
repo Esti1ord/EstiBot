@@ -35,11 +35,11 @@ def test_register_group_creates_defaults_and_preserves_registry_comments(tmp_pat
     )
 
     assert result.persistent is True
-    assert result.created_file_count == 3
+    assert result.created_file_count == 2
     assert registry.read_text(encoding="utf-8") == "# one ID per line\n24681012 # existing\n\n123456789\n"
     created = group_dir / "123456789"
     assert "群 123456789 提示词" in (created / "persona.md").read_text(encoding="utf-8")
-    assert "## QQ号或主要昵称" in (created / "people.md").read_text(encoding="utf-8")
+    assert not (created / "people.md").exists()
     assert "稳定知识" in (created / "knowledge.md").read_text(encoding="utf-8")
 
 
@@ -58,7 +58,7 @@ def test_register_group_persisted_entry_is_idempotent_and_fills_only_missing_def
         group_list_file=registry,
     )
 
-    assert result.created_file_count == 2
+    assert result.created_file_count == 1
     assert persona.read_text(encoding="utf-8") == "管理员已有配置\n"
     assert registry.read_text(encoding="utf-8") == "123456789 # persisted while inactive\n"
 

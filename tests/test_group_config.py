@@ -71,10 +71,8 @@ def test_add_group_script_default_files_describe_expected_formats(tmp_path):
     subprocess.run([str(script_dst), "123456789"], cwd=project, check=True)
 
     persona = (project / "groups" / "123456789" / "persona.md").read_text(encoding="utf-8")
-    people = (project / "groups" / "123456789" / "people.md").read_text(encoding="utf-8")
+    assert not (project / "groups" / "123456789" / "people.md").exists()
     knowledge = (project / "groups" / "123456789" / "knowledge.md").read_text(encoding="utf-8")
     assert "群 123456789 提示词" in persona
-    assert "## QQ号或主要昵称" in people
-    assert "昵称" in people and "标签" in people
     assert "稳定知识" in knowledge and "普通闲聊不会直接读取" in knowledge
     assert "查证方向" not in knowledge

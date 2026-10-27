@@ -38,16 +38,6 @@ def _persona_text(group_id: int) -> str:
     )
 
 
-def _people_text(group_id: int) -> str:
-    return (
-        f"# 群 {group_id} 群友资料\n\n"
-        "按需补充群友资料；这是弱提示，不是事实裁判。建议格式：\n\n"
-        "## QQ号或主要昵称\n"
-        "- 昵称：常用昵称、别名\n"
-        "- 标签：关键词、梗、关系\n"
-        "- 经历/背景：只写用户允许记录且对聊天理解有帮助的信息\n"
-        "- 备注：可选\n"
-    )
 
 
 def _knowledge_text(group_id: int) -> str:
@@ -291,7 +281,6 @@ def register_group(group_id: object, *, group_config_dir: Path, group_list_file:
             _mkdir_checked(group_directory, created_directories)
             for name, content in (
                 ("persona.md", _persona_text(gid)),
-                ("people.md", _people_text(gid)),
                 ("knowledge.md", _knowledge_text(gid)),
             ):
                 path = group_directory / name

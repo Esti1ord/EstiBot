@@ -58,7 +58,6 @@ def test_non_group_account_roster_never_reads_group_data(monkeypatch, event):
 
     monkeypatch.setattr(bridge, 'episodic_memory_service_runtime', unexpected)
     monkeypatch.setattr(bridge, 'recent_messages_for_group', unexpected)
-    monkeypatch.setattr(bridge, 'group_people_file_for_prompt', unexpected)
     assert bridge.account_roster_for_event(event).group_id == 0
 
 
@@ -114,7 +113,6 @@ def test_real_prompt_joins_self_sender_mentions_quote_and_memory_labels(monkeypa
     monkeypatch.setattr(bridge, 'PROMPT_RENDERER', 'transcript_v1')
     monkeypatch.setattr(bridge, 'EPISODIC_MEMORY_SETTINGS', SimpleNamespace(prompt_enabled=True, permits=lambda gid: gid == 101))
     monkeypatch.setattr(bridge, 'episodic_memory_service_runtime', lambda: service)
-    monkeypatch.setattr(bridge, 'group_people_file_for_prompt', lambda gid: None)
     monkeypatch.setattr(bridge, 'episodic_context_for_prompt', lambda *args: '')
     monkeypatch.setattr(bridge, 'background_fact_context_for_prompt', lambda *args, **kwargs: '')
     monkeypatch.setattr(bridge, 'PROACTIVE_NAME_TRIGGERS', ('esti', '小E'))

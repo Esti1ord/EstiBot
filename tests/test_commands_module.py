@@ -36,7 +36,7 @@ def test_build_chat_prompt_renders_runtime_context_and_rules():
     assert "（暂无群内用语/风格学习提示）" in prompt
     assert "当前被 @ 的消息和被回复/引用的消息是本次任务" in prompt
     assert "不是必须复用的话题清单" in prompt
-    assert "相关群友资料只是弱匹配线索" in prompt
+    assert "相关群友资料只是弱匹配线索" not in prompt
     assert "群内用语与说话风格学习提示只作为低权重理解线索" in prompt
     assert "管理员角色决定身份、认知与语气" in prompt
     assert "不要主动复刻、复读或强化群友话术" in prompt

@@ -72,8 +72,7 @@ def patch_prompt_context(monkeypatch, bridge):
     monkeypatch.setattr(bridge, "format_context_summaries", lambda group_id=None: "")
     monkeypatch.setattr(bridge, "format_recent_context", lambda group_id=None: "甲：刚才的话题")
     monkeypatch.setattr(bridge, "reply_context_from_event", lambda value: "")
-    monkeypatch.setattr(bridge, "mentioned_people_labels", lambda value: [])
-    monkeypatch.setattr(bridge, "group_people_file_for_prompt", lambda value: None)
+    monkeypatch.setattr(bridge, "mentioned_people_labels", lambda value, **kwargs: [])
     monkeypatch.setattr(bridge, "normal_chat_persona_bundle_for_prompt", lambda value: "Esti 是群里的熟人。")
     bridge.PROMPT_RENDERER = "social_v2"
 

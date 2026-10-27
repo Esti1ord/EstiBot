@@ -65,6 +65,7 @@ Before changing backend runtime, configuration, logging, or metrics:
 | [Episodic Recall Guidelines](./episodic-recall-guidelines.md) | Small-group direct recall, existing scope/switches, prompt consumption and rollback | Active |
 | [Image Memory Guidelines](./image-memory-guidelines.md) | Bounded image observations and source/time/uploader/topic joint retrieval | Active |
 | [Group Admission Guidelines](./group-admission-guidelines.md) | All-group discovery, private-message rejection, independent memory scope | Active |
+| [Manual Profile Retirement](./manual-profile-retirement-guidelines.md) | Removal of handwritten member data, alias matching and synchronization | Active |
 
 ---
 

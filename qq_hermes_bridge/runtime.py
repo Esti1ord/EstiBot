@@ -41,7 +41,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, background_facts_adapters, background_facts_contracts, background_facts_extractor, background_facts_repository, background_facts_runtime, background_facts_service, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, dialogue_planner_shadow, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, language_realization_shadow, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, ocr_background_confidence_shadow, ocr_direct_local_inclusion_gate, ocr_dispatch_shadow, ocr_local_empty_shadow, onebot, outbound, participation_shadow, persona_service, proactive, profiles, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
+from qq_hermes_bridge import admin_memory, admin_view, app_helpers, background_facts_adapters, background_facts_contracts, background_facts_extractor, background_facts_repository, background_facts_runtime, background_facts_service, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, dialogue_planner_shadow, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, language_realization_shadow, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, ocr_background_confidence_shadow, ocr_direct_local_inclusion_gate, ocr_dispatch_shadow, ocr_local_empty_shadow, onebot, outbound, participation_shadow, persona_service, proactive, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
 from qq_hermes_bridge import dialogue_frame, dialogue_turn_trace
 from qq_hermes_bridge import conversation_candidate, conversation_release, conversation_controller, conversation_view, conversation_voice, message_content, persona_prompt, reply_resolution, shared_messages, transcript_prompt
 from qq_hermes_bridge import image_recovery
@@ -113,7 +113,6 @@ EPISODIC_MEMORY_SETTINGS = episodic_memory_runtime.load_episodic_memory_settings
 DEFAULT_GROUP_CONFIG_DIR = GROUP_CONFIG_DIR
 BASE_PERSONA_FILE = Path(os.getenv("BASE_PERSONA_FILE", str(BASE_DIR / "qq_hermes_bridge" / "base_persona.md")))
 DEFAULT_PERSONA_FILE = GROUP_CONFIG_DIR / str(TARGET_GROUP_ID) / "persona.md"
-DEFAULT_PEOPLE_FILE = GROUP_CONFIG_DIR / str(TARGET_GROUP_ID) / "people.md"
 BOT_QQ = os.getenv("BOT_QQ", "").strip()
 CHAT_ARCHIVE_CONFIG = chat_archive.config_from_values(
     os.getenv("CHAT_ARCHIVE_ENABLED", "false"),
@@ -179,9 +178,6 @@ CONTEXT_SUMMARY_MAX_CHARS = int(os.getenv("CONTEXT_SUMMARY_MAX_CHARS", "180"))
 CONTEXT_SUMMARIZE_ENABLED = os.getenv("CONTEXT_SUMMARIZE_ENABLED", "true").lower() in {"1", "true", "yes"}
 CONTEXT_MAX_CHARS_PER_MESSAGE = max(300, min(12000, int(os.getenv("CONTEXT_MAX_CHARS_PER_MESSAGE", "4000"))))
 PERSONA_FILE = Path(os.getenv("PERSONA_FILE", str(DEFAULT_PERSONA_FILE)))
-PEOPLE_FILE = Path(os.getenv("PEOPLE_FILE", str(DEFAULT_PEOPLE_FILE)))
-RELATED_PROFILE_MAX_MATCHES = int(os.getenv("RELATED_PROFILE_MAX_MATCHES", "3"))
-RELATED_PROFILE_MIN_KEYWORD_LEN = int(os.getenv("RELATED_PROFILE_MIN_KEYWORD_LEN", "2"))
 KNOWLEDGE_MAX_CHARS = int(os.getenv("KNOWLEDGE_MAX_CHARS", "3500"))
 USER_COOLDOWN_SECONDS = float(os.getenv("USER_COOLDOWN_SECONDS", "20"))
 MAX_PENDING_REPLIES = int(os.getenv("MAX_PENDING_REPLIES", "3"))
@@ -1449,7 +1445,6 @@ def message_to_text(message: Any, include_at: bool = True) -> str:
     return onebot.message_to_text(
         message,
         include_at=include_at,
-        display_name_by_qq_fn=profile_display_name_by_qq,
         bot_qq=BOT_QQ,
     )
 
@@ -1769,25 +1764,11 @@ def knowledge_for_prompt(group_id: int | None) -> str:
     )
 
 
-def group_people_file_for_prompt(group_id: int) -> Path | None:
-    return group_files.group_people_file_for_prompt(
-        group_id,
-        target_group_id=TARGET_GROUP_ID,
-        people_file=PEOPLE_FILE,
-        persona_file=PERSONA_FILE,
-        default_people_file=DEFAULT_PEOPLE_FILE,
-        default_persona_file=DEFAULT_PERSONA_FILE,
-        group_people_file_for_group_fn=group_people_file_for_group,
-    )
-
-
 def persona_file_for_prompt(group_id: int) -> Path:
     return group_files.persona_file_for_prompt(
         group_id,
         target_group_id=TARGET_GROUP_ID,
-        people_file=PEOPLE_FILE,
         persona_file=PERSONA_FILE,
-        default_people_file=DEFAULT_PEOPLE_FILE,
         default_persona_file=DEFAULT_PERSONA_FILE,
         persona_file_for_group_fn=persona_file_for_group,
     )
@@ -1993,10 +1974,6 @@ def load_text_file(path: Path, fallback: str) -> str:
         log({"type": "profile_file_error", "path": str(error_path), "error": type(exc).__name__})
 
     return group_files.load_text_file(path, fallback, on_error=on_error)
-
-
-def field_values_from_section(section: str, field: str) -> list[str]:
-    return profiles.field_values_from_section(section, field)
 
 
 def reply_segments(event: dict[str, Any]) -> list[dict[str, Any]]:
@@ -2656,66 +2633,6 @@ def resolve_conversation_reply(
 
 def current_date_context(now: datetime | None = None) -> str:
     return prompt_time.current_date_context(now)
-
-def extract_person_profile(user_id: Any, nickname: str, people_file: Path | None = None) -> str:
-    if people_file is None:
-        people_file = PEOPLE_FILE
-    return profiles.extract_person_profile(
-        user_id,
-        nickname,
-        people_text=load_text_file(people_file, ""),
-    )
-
-
-def group_people_file_for_group(group_id: int) -> Path | None:
-    return group_files.group_people_file_for_group(
-        group_id,
-        group_config_dir=GROUP_CONFIG_DIR,
-        target_group_id=TARGET_GROUP_ID,
-        people_file=PEOPLE_FILE,
-        default_people_file=DEFAULT_PEOPLE_FILE,
-        default_group_config_dir=DEFAULT_GROUP_CONFIG_DIR,
-    )
-
-
-def _people_sections(path: Path | None = None) -> list[str]:
-    return profiles.people_sections(path, default_path=PEOPLE_FILE, load_text_file_fn=load_text_file)
-
-
-def primary_alias_from_section(section: str) -> str:
-    return profiles.primary_alias_from_section(section)
-
-
-def profile_display_name_by_qq(qq: str) -> str:
-    return profiles.profile_display_name_by_qq(qq, _people_sections())
-
-
-def mentioned_people_labels(event: dict[str, Any]) -> list[str]:
-    return profiles.mentioned_people_labels(
-        event,
-        self_id=str(event.get("self_id") or BOT_QQ or ""),
-        display_name_by_qq_fn=profile_display_name_by_qq,
-    )
-
-
-def extract_profiles_for_query(event: dict[str, Any], user_text: str, people_file: Path | None = None) -> str:
-    """提取当前问题涉及的人：被 @ 的 QQ，以及文本里出现的昵称。"""
-    return profiles.extract_profiles_for_query(
-        event,
-        user_text,
-        sections=_people_sections(people_file),
-        self_id=str(event.get("self_id") or BOT_QQ or ""),
-    )
-
-
-def keyword_related_profiles(user_text: str, people_file: Path | None = None) -> str:
-    """根据问题里的关键词，从 people.md 找可能相关的群友资料。"""
-    return profiles.keyword_related_profiles(
-        user_text,
-        sections=_people_sections(people_file),
-        min_keyword_len=RELATED_PROFILE_MIN_KEYWORD_LEN,
-        max_matches=RELATED_PROFILE_MAX_MATCHES,
-    )
 
 
 def summary_source_line(message: dict[str, Any]) -> str:
@@ -4959,20 +4876,14 @@ def account_roster_for_event(event: dict[str, Any]) -> speaker_identity.GroupAcc
         uid = reply_segment_sender_qq(data)
         if uid and uid not in accounts.names:
             accounts.observe(uid, str(data.get("name") or ""))
-    # Registered group-local profiles are a fallback only. Never match an ID
-    # occurring in another person's prose or a profile from a different group.
-    people_file = group_people_file_for_prompt(group_id)
-    if people_file:
-        sections = _people_sections(people_file)
-        for uid in onebot.mentioned_account_ids(event.get("message")):
-            if uid in accounts.names or uid == self_id or uid == "all":
-                continue
-            for section in sections:
-                header = section.splitlines()[0]
-                if re.search(r"(?<!\d)" + re.escape(uid) + r"(?!\d)", header):
-                    accounts.observe(uid, primary_alias_from_section(section))
-                    break
     return accounts
+
+
+def mentioned_people_labels(event: dict[str, Any], *, accounts=None) -> list[str]:
+    """Resolve only platform mentions using this group's observed account names."""
+    accounts = accounts or account_roster_for_event(event)
+    return ["@" + accounts.describe(uid) for uid in onebot.mentioned_account_ids(event.get("message"))
+            if uid not in {"all", accounts.self_id}]
 
 
 def direct_reply_actions_active(event: dict[str, Any]) -> bool:
@@ -5206,7 +5117,6 @@ def build_prompt(
         if user_text.strip() in source_forms:
             user_text = speaker_identity.prompt_message_text(event.get("message"), accounts)
     clipped = text_utils.clip_context_text(user_text, MAX_PROMPT_CHARS)
-    people_file = group_people_file_for_prompt(group_id)
     fact_mode = event.get("_conversation_fact_mode")
     if type(fact_mode) is not conversation_state.FactMode:
         fact_mode = conversation_state.FactMode.LOCAL_CONTEXT
@@ -5254,11 +5164,11 @@ def build_prompt(
         reply_to_bot_note="用户正在回复机器人上一条发言；把它视作连续对话，优先承接机器人上一条回答和用户这句短回复。" if is_reply_to_me(event) else "（不是回复机器人消息）",
         nick=nick,
         user_id=user_id,
-        mentioned_labels="、".join(mentioned_people_labels(event)) or "（当前消息没有额外 @ 其他人）",
+        mentioned_labels="、".join(mentioned_people_labels(event, accounts=accounts)) or "（当前消息没有额外 @ 其他人）",
         user_text=clipped,
-        person_profile=extract_person_profile(user_id, nick, people_file) if people_file else "（本群没有配置群友资料）",
-        mentioned_profiles=extract_profiles_for_query(event, clipped, people_file) if people_file else "（本群没有配置被询问对象资料）",
-        related_profiles=keyword_related_profiles(clipped, people_file) if people_file else "（本群没有配置相关群友资料）",
+        person_profile="",
+        mentioned_profiles="",
+        related_profiles="",
         persona=normal_chat_persona_bundle_for_prompt(group_id),
         max_prompt_chars=MAX_PROMPT_CHARS,
         style_hint=(
