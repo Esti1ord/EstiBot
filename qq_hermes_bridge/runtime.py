@@ -192,6 +192,8 @@ DIRECT_REPLY_ACTIONS_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_REPLY_A
 DIRECT_TURN_UNDERSTANDING_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_TURN_UNDERSTANDING_ENABLED", "false"))
 CONSISTENCY_GUARD_ENABLED = config_utils.parse_bool(os.getenv("CONSISTENCY_GUARD_ENABLED", "false"))
 CONVERSATION_CONTROLLER_ENABLED = config_utils.parse_bool(os.getenv("CONVERSATION_CONTROLLER_ENABLED", "false"))
+CONVERSATION_CONTROLLER_CONTEXT_BUDGET_CHARS = answer_agent.configured_context_budget(
+    os.getenv("CONVERSATION_CONTROLLER_CONTEXT_BUDGET_CHARS"))
 CONVERSATION_CANDIDATE_STAGE = conversation_candidate.parse_stage(os.getenv("CONVERSATION_CANDIDATE_STAGE", ""))
 CONVERSATION_VIEW_ENABLED = config_utils.parse_bool(os.getenv("CONVERSATION_VIEW_ENABLED", "false"))
 CONVERSATION_VIEW_TEST_GROUP_ID = conversation_view.parse_test_group(os.getenv("CONVERSATION_VIEW_TEST_GROUP_ID", ""))
@@ -10964,14 +10966,19 @@ async def generate_direct_agent_reply(
     consistency_evidence = []
     def observe_answer(stage, data):
         nonlocal consistency_evidence
+        if stage == "controller_context_budget":
+            log({"type": stage, **data})
         if consistency_enabled and stage == "model_round_start":
             consistency_evidence = [{"role": m.get("role", ""), "content": m.get("content", "")}
                                     for m in data.get("messages", ())]
         trace_reply_event(event, stage, **data)
     answer_deadline = time.monotonic() + max(1, min(240, DIRECT_AGENT_TIMEOUT_SECONDS))
+    context_budget = (CONVERSATION_CONTROLLER_CONTEXT_BUDGET_CHARS if controller_state is not None
+                      else answer_agent.DEFAULT_CONTEXT_BUDGET)
     result = await answer_agent.run(messages, tools=tools, complete=complete, execute=execute,
         accept=accept, repair=lambda _: model_output.naturalness_retry_instruction(last_reason),
         timeout=DIRECT_AGENT_TIMEOUT_SECONDS, max_rounds=DIRECT_AGENT_MAX_ROUNDS, targets=targets,
+        context_budget=context_budget,
         visible_history=getattr(prompt, "visible_history", ()),
         reply_required=is_at_me(event),
         participation_required=targets is not None,
@@ -11033,7 +11040,7 @@ async def generate_direct_agent_reply(
             return await speech_consistency.review(final_body,
                 understanding=understanding_copy, intent=intent_copy, evidence=consistency_evidence,
                 deadline=answer_deadline, token_budget=answer_agent.DEFAULT_TOKEN_BUDGET - result.output_tokens,
-                context_budget=answer_agent.DEFAULT_CONTEXT_BUDGET,
+                context_budget=context_budget,
                 complete=complete_consistency, available=sources_available, normalize=normalize_repair,
                 **({"strict_final": True} if candidate_review else {}))
         consistency_fields = {"_speech_consistency_review": review_consistency,
@@ -13338,6 +13345,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
                                        "request_local": True, "shared_budget": True},
         "conversation_controller": {"enabled": CONVERSATION_CONTROLLER_ENABLED,
             "candidate_stage": CONVERSATION_CANDIDATE_STAGE,
+            "context_budget_chars": CONVERSATION_CONTROLLER_CONTEXT_BUDGET_CHARS,
             "eligible": conversation_controller_active({"message_type": "group", "group_id": selected_group_id}),
             "request_local": True, "shared_budget": True, "auxiliary_model": False},
         "conversation_view": {"enabled": CONVERSATION_VIEW_ENABLED,

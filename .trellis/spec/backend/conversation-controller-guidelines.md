@@ -59,3 +59,66 @@ stays explicit but does not alone determine whether the bot may contribute.
 Existing chance callbacks still apply; names remain optional and real mentions
 remain obligatory. `fixed_decision` and the study's fixed social plans stay
 strictly offline. Candidate stages are implemented, not semantically accepted.
+
+## Scoped serialized-context budget
+
+### 1. Scope / trigger
+
+A rendered view can fit its 80,000-character ceiling while JSON serialization,
+delivery catalogs and controller handoffs exceed the answer loop's 100,000-char
+default. Raise capacity only for an actually instantiated enrolled controller.
+
+### 2. Signatures
+
+- `answer_agent.configured_context_budget(raw: str | None) -> int`.
+- `CONVERSATION_CONTROLLER_CONTEXT_BUDGET_CHARS` defaults to `100000`, with
+  inclusive bounds `100000..200000`; invalid values use the default.
+- `answer_agent.run(..., context_budget=...)` and any later
+  `speech_consistency.review(..., context_budget=...)` receive the same captured
+  request budget. The answer-agent default remains unchanged.
+
+### 3. Contracts
+
+The setting applies only after enrollment, renderer, view and controller checks.
+Ordinary groups, disabled controllers and projection fallback retain 100000.
+It does not increase selected history, rendered view size, message count, model
+output tokens, provider attempts, rounds, deadlines or participation scope.
+The passive admin controller object exposes configured `context_budget_chars`;
+`eligible` and actual projection still determine whether a request uses it.
+
+A rejected controller context emits `controller_context_budget` to its observer
+and the passive runtime log with fixed `phase=model|tool`, `context_chars`,
+`context_budget_chars`, `message_count`, `message_limit`, `reserve_chars` only.
+The tool phase reports its control reserve separately. Never log source content,
+IDs, prompts, tools, URLs or provider diagnostics as part of this event.
+
+### 4. Validation / error matrix
+
+| Input or path | Result |
+| --- | --- |
+| Missing/invalid/below minimum setting | 100000 |
+| Setting 160000 | Enrolled controller receives 160000 |
+| Setting above 200000 | Clamp to 200000 |
+| Ordinary group/disabled/projection fallback | Original 100000 |
+| Later semantic review | Same captured request budget |
+| Escaped JSON exceeds old budget but fits new one | Preserve sources and reach normal plan/body loop |
+| New char cap or 128-message fuse exceeded | No model call; content-free diagnostic and existing failure result |
+
+### 5. Good / base / bad cases
+
+Good: increase serialized headroom for already-selected dense context. Base:
+legacy default remains fixed. Bad: raise output tokens/timeouts to address a
+zero-round input rejection, or silently drop original messages to pass the fuse.
+
+### 6. Required tests
+
+`test_controller_context_budget.py` exercises parsing, escaped dense input,
+source preservation, native HTTP payload preservation, char/message fuses,
+runtime scope/fallback, later review propagation and content-free error logging.
+Existing controller, view, candidate, transport and admin regressions still run.
+
+### 7. Wrong versus correct
+
+Wrong: change only the renderer ceiling or globally relax the answer-agent
+default, overlooking the loop and review. Correct: capture one bounded budget
+for the eligible controller and pass it through the complete existing path.

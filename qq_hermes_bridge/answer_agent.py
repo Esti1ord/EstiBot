@@ -128,6 +128,15 @@ DEFAULT_TOKEN_BUDGET = 24576
 DEFAULT_CONTEXT_BUDGET = 100000
 
 
+def configured_context_budget(raw: str | None) -> int:
+    """Bound the enrolled controller's serialized context, not output tokens."""
+    try:
+        value = int(raw) if raw is not None else DEFAULT_CONTEXT_BUDGET
+    except (TypeError, ValueError, OverflowError):
+        value = DEFAULT_CONTEXT_BUDGET
+    return max(DEFAULT_CONTEXT_BUDGET, min(200000, value))
+
+
 async def run(messages: list[dict], *, tools: list[dict],
               complete: Callable[..., Awaitable[native_chat.Turn]],
               execute: Callable[[str, dict, float], Awaitable[str]],
@@ -406,6 +415,9 @@ async def run(messages: list[dict], *, tools: list[dict],
                    if send_remaining is not None else "")})
             context_size = sum(len(json.dumps(m, ensure_ascii=False)) for m in session)
             if context_size > context_budget or len(session) > MAX_PROMPT_MESSAGES:
+                emit("controller_context_budget", phase="model", context_chars=context_size,
+                     context_budget_chars=context_budget, message_count=len(session),
+                     message_limit=MAX_PROMPT_MESSAGES, reserve_chars=0)
                 reason = "controller_context_budget"
                 break
         tool_choice_allowed = (allow_tools if targets is None else bool(request_tools)) and not force_plain_finish
@@ -934,6 +946,10 @@ async def run(messages: list[dict], *, tools: list[dict],
                         tool_message["content"] = controller.observation(calls, clean, returned=retrieved, partial=True)
                     if len(json.dumps(tool_message, ensure_ascii=False)) > capacity:
                         controller.observations.discard(f"o{calls}")
+                        emit("controller_context_budget", phase="tool",
+                             context_chars=sum(len(json.dumps(m, ensure_ascii=False)) for m in [*session, tool_message]),
+                             context_budget_chars=context_budget, message_count=len(session) + 1,
+                             message_limit=MAX_PROMPT_MESSAGES, reserve_chars=control_reserve)
                         return Answer(reason="controller_context_budget", rounds=rounds, tool_calls=calls, output_tokens=used)
                     clean = tool_message["content"]
                     if partial and capacity < 14000:
