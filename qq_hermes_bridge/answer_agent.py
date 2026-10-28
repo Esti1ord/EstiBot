@@ -10,6 +10,7 @@ from typing import Awaitable, Callable
 from . import conversation_controller, conversation_voice, native_chat, prompt_service, reply_actions, turn_understanding
 from . import speech_intent as speech_intent_module
 from .prompt_envelope import MAX_PROMPT_MESSAGES
+from . import subagent_context
 
 from .answer_policy import COMMON_POLICY
 
@@ -155,7 +156,8 @@ async def run(messages: list[dict], *, tools: list[dict],
               name_mention_gate: Callable[[bool], bool] | None = None,
               custom_role: bool = False,
               arrivals: Callable[[int], str] | None = None,
-              observe: Callable[[str, dict], None] | None = None) -> Answer:
+              observe: Callable[[str, dict], None] | None = None,
+              budget=None, delegation=None) -> Answer:
     """Cost/time fuses never judge evidence quality or override a model topic."""
     if controller is not None:
         if targets is None or controller.targets != targets:
@@ -297,7 +299,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                 observe(stage, data)
             except Exception:
                 pass
-    deadline = time.monotonic() + max(1, min(240, timeout))
+    deadline = budget.deadline if budget is not None else time.monotonic() + max(1, min(240, timeout))
     used = calls = 0
     repair_used = False
     completion_repair_used = False
@@ -328,7 +330,9 @@ async def run(messages: list[dict], *, tools: list[dict],
         speech_intent_pending = speech_intent is not None and speech_intent.proposal is None
         if speech_intent is not None and not speech_intent.available():
             return Answer(reason="speech_intent_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
-        tokens_left = token_budget - used
+        if delegation is not None and not delegation.valid():
+            return Answer(reason="subagent_source_changed", rounds=rounds, tool_calls=calls, output_tokens=budget.used)
+        tokens_left = budget.remaining_tokens if budget is not None else token_budget - used
         if remaining <= .05 or tokens_left < 64:
             reason = "timeout" if remaining <= .05 else "token_budget"
             break
@@ -435,16 +439,16 @@ async def run(messages: list[dict], *, tools: list[dict],
              duration_ms=int((time.monotonic() - call_start) * 1000), output_tokens=turn.output_tokens,
              truncated=turn.truncated, diagnostics=turn.diagnostics, message=turn.message)
         if understanding is not None and not understanding.available():
-            used += turn.output_tokens or (max(512, len(json.dumps(turn.message, ensure_ascii=False))) if turn.message else 0)
+            used = budget.used if budget is not None else used + (turn.output_tokens or (max(512, len(json.dumps(turn.message, ensure_ascii=False))) if turn.message else 0))
             return Answer(reason="understanding_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
         if speech_intent is not None and not speech_intent.available():
-            used += turn.output_tokens or (max(512, len(json.dumps(turn.message, ensure_ascii=False))) if turn.message else 0)
+            used = budget.used if budget is not None else used + (turn.output_tokens or (max(512, len(json.dumps(turn.message, ensure_ascii=False))) if turn.message else 0))
             return Answer(reason="speech_intent_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
         if controller is not None and not controller.available():
-            used += turn.output_tokens or (max(512, len(json.dumps(turn.message, ensure_ascii=False))) if turn.message else 0)
+            used = budget.used if budget is not None else used + (turn.output_tokens or (max(512, len(json.dumps(turn.message, ensure_ascii=False))) if turn.message else 0))
             return Answer(reason="controller_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
         if controller is not None and not turn.ok:
-            used += turn.output_tokens or (max(512, len(json.dumps(turn.message, ensure_ascii=False))) if turn.message else 0)
+            used = budget.used if budget is not None else used + (turn.output_tokens or (max(512, len(json.dumps(turn.message, ensure_ascii=False))) if turn.message else 0))
             reason = turn.reason
             if (turn.reason in {"empty_answer", "invalid_response", "invalid_tool_calls"}
                     and step < round_limit - 1 and controller.repair_once()):
@@ -453,7 +457,7 @@ async def run(messages: list[dict], *, tools: list[dict],
             break
         if not turn.ok:
             if turn.output_tokens or turn.message:
-                used += turn.output_tokens or max(512, len(json.dumps(turn.message, ensure_ascii=False)))
+                used = budget.used if budget is not None else used + (turn.output_tokens or max(512, len(json.dumps(turn.message, ensure_ascii=False))))
             if turn.reason in {"empty_answer", "invalid_response", "invalid_tool_calls"} and not empty_repair_used and step < round_limit:
                 empty_repair_used = True
                 pending_finish = True
@@ -482,7 +486,9 @@ async def run(messages: list[dict], *, tools: list[dict],
             break
         message = turn.message
         # Missing usage still spends a conservative request estimate.
-        used += turn.output_tokens or max(512, len(json.dumps(message, ensure_ascii=False)))
+        used = budget.used if budget is not None else used + (turn.output_tokens or max(512, len(json.dumps(message, ensure_ascii=False))))
+        if delegation is not None and not delegation.valid():
+            return Answer(reason="subagent_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
         if controller is not None and (time.monotonic() >= deadline or used > token_budget):
             reason = "timeout" if time.monotonic() >= deadline else "token_budget"
             break
@@ -865,7 +871,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                 calls += 1
                 name = call["function"]["name"]
                 try:
-                    args = json.loads(call["function"]["arguments"])
+                    args = subagent_context.parse(call["function"]["arguments"]) if name in {"delegate_task", "read_task_result"} else json.loads(call["function"]["arguments"])
                 except ValueError:
                     args = None
                 remaining = deadline - time.monotonic()
@@ -874,19 +880,31 @@ async def run(messages: list[dict], *, tools: list[dict],
                 tool_start = time.monotonic()
                 tool_error = ""
                 retrieved = False
-                if not allow_tools or pending_finish or calls > 24 or remaining <= 8:
+                shared_tool_allowed = budget.take_tool() if budget is not None else True
+                if not allow_tools or pending_finish or calls > 24 or remaining <= 8 or not shared_tool_allowed:
                     observation = "工具预算已用完。请根据已取得资料回答当前问题。"
                     pending_finish = True
                 elif name not in specs or not valid_arguments(args, specs[name]):
                     observation = "工具参数无效或该工具不可用。请按提供的参数格式重试或回答。"
+                elif (delegation is not None and name in {"delegate_task", "read_task_result"}
+                      and controller is None and not participation_decided):
+                    # A model can emit a hidden tool name during understanding.
+                    # Ordinary optional speech must still choose participation first.
+                    observation = optional_reminder
                 else:
                     retrieved = True
                     try:
-                        observation = await asyncio.wait_for(execute(name, args, min(22, remaining - 8)), min(22, remaining - 8))
+                        if delegation is not None and name in {"delegate_task", "read_task_result"}:
+                            observation = await delegation.execute(name, args, max(.01, remaining - 25))
+                            used = budget.used
+                        else:
+                            observation = await asyncio.wait_for(execute(name, args, min(22, remaining - 8)), min(22, remaining - 8))
                     except Exception as exc:
                         retrieved = False
                         tool_error = type(exc).__name__
                         observation = "本次工具未取得结果。此前成功资料仍可用，不声称本次已核实。"
+                if delegation is not None and not delegation.valid():
+                    return Answer(reason="subagent_source_changed", rounds=rounds, tool_calls=calls, output_tokens=budget.used)
                 if type(observation) is not str:
                     retrieved = False
                     observation = "工具返回格式无效。"
@@ -928,7 +946,9 @@ async def run(messages: list[dict], *, tools: list[dict],
                     note = ("\n（上下文预算已用完，本轮不再读取资料；根据当前问题和已保留资料回答）"
                             if remaining_context < 14000 else
                             "\n（工具结果较长，本次只展示部分；预算内可细化查询）")
-                    clean = clean[:max(0, limit - len(note))] + note
+                    clean = (subagent_context.compact_result(observation)
+                             if delegation is not None and name in {"delegate_task", "read_task_result"}
+                             else clean[:max(0, limit - len(note))] + note)
                     if remaining_context < 14000:
                         pending_finish = True
                         force_plain_finish = not understanding_pending and not speech_intent_pending and (targets is None or reply_required or delivery is not None)
@@ -941,7 +961,13 @@ async def run(messages: list[dict], *, tools: list[dict],
                     candidate = controller.observation(calls, clean, returned=retrieved, partial=partial)
                     tool_message = {"role": "tool", "tool_call_id": call["id"], "content": candidate}
                     while clean and len(json.dumps(tool_message, ensure_ascii=False)) > capacity:
-                        clean = clean[:len(clean) // 2]
+                        if delegation is not None and name in {"delegate_task", "read_task_result"}:
+                            compact = subagent_context.compact_result(observation)
+                            if clean == compact:
+                                break  # Too small even for a valid continuation: existing capacity failure.
+                            clean = compact
+                        else:
+                            clean = clean[:len(clean) // 2]
                         partial = True
                         tool_message["content"] = controller.observation(calls, clean, returned=retrieved, partial=True)
                     if len(json.dumps(tool_message, ensure_ascii=False)) > capacity:

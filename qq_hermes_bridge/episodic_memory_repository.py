@@ -1,6 +1,8 @@
 """Private transactional SQLite owner for one group's episodic memory."""
 from __future__ import annotations
 
+from . import source_lifetime
+
 import hashlib
 import json
 import os
@@ -1431,6 +1433,7 @@ class EpisodicMemoryRepository:
             finally:
                 connection.close()
 
+    @source_lifetime.invalidates
     def transition_item(
         self,
         item_key: str,
@@ -2197,6 +2200,7 @@ class EpisodicMemoryRepository:
         finally:
             connection.close()
 
+    @source_lifetime.invalidates
     def set_enabled(self, episode_key: str, enabled: bool) -> str:
         if type(episode_key) is not str or not episode_key or type(enabled) is not bool:
             return "invalid"
@@ -2245,6 +2249,7 @@ class EpisodicMemoryRepository:
             finally:
                 connection.close()
 
+    @source_lifetime.invalidates
     def delete_item(
         self,
         item_key: str,
@@ -2297,6 +2302,7 @@ class EpisodicMemoryRepository:
             finally:
                 connection.close()
 
+    @source_lifetime.invalidates
     def delete_episode(
         self,
         episode_key: str,
@@ -2387,6 +2393,7 @@ class EpisodicMemoryRepository:
             finally:
                 connection.close()
 
+    @source_lifetime.invalidates
     def delete_participant(
         self,
         speaker_key: str,
@@ -2703,6 +2710,7 @@ class EpisodicMemoryRepository:
         destination.close()
         source.close()
 
+    @source_lifetime.invalidates
     def reset(self) -> str:
         with self._write_lock:
             self._validate_directory(create=False)

@@ -30,6 +30,7 @@ from typing import Any, Callable, Literal
 from zoneinfo import ZoneInfo
 
 from qq_hermes_bridge import episodic_recall, history_query, memory_tools, history_recovery
+from qq_hermes_bridge import answer_budget, subagent, subagent_context, subagent_tools, source_lifetime
 from qq_hermes_bridge import answer_agent, answer_tools, chat_arrivals, native_chat, reply_compression, reply_actions, reply_trace, reply_images
 from qq_hermes_bridge import turn_understanding, speech_intent, speech_gate, speech_feedback, speech_exit_state, speech_consistency
 from qq_hermes_bridge.reply_output import plain_text_reply
@@ -213,6 +214,8 @@ SPEECH_SEND_MAX_QUEUE_SECONDS = speech_gate.configured_seconds(os.getenv("SPEECH
 SPEECH_SEND_MAX_ANCHOR_SECONDS = speech_gate.configured_seconds(os.getenv("SPEECH_SEND_MAX_ANCHOR_SECONDS"))
 DIRECT_AGENT_TIMEOUT_SECONDS = max(30, min(240, int(os.getenv("DIRECT_AGENT_TIMEOUT_SECONDS", "150"))))
 DIRECT_AGENT_MAX_ROUNDS = max(2, min(12, int(os.getenv("DIRECT_AGENT_MAX_ROUNDS", "8"))))
+SUBAGENT_ENABLED = config_utils.parse_bool(os.getenv("SUBAGENT_ENABLED", "false"))
+SUBAGENT_GROUP_IDS = frozenset(analysis_log_utils.parse_group_ids(os.getenv("SUBAGENT_GROUP_IDS", "")))
 DIRECT_REPLY_COMPRESSION_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_REPLY_COMPRESSION_ENABLED", "false"))
 DIRECT_REPLY_COMPRESSION_TIMEOUT_SECONDS = max(1, min(30, int(os.getenv("DIRECT_REPLY_COMPRESSION_TIMEOUT_SECONDS", "8"))))
 PUNCTUATION_STYLE_ENABLED = os.getenv("PUNCTUATION_STYLE_ENABLED", "false").lower() in {"1", "true", "yes"}
@@ -5017,6 +5020,13 @@ def reply_context_messages(event: dict[str, Any]) -> list[dict]:
             raise ValueError("direct_context_changed")
         return list(snapshot.messages)
     return list(recent_messages_for_group(group_id_from_event(event)))
+
+
+def subagent_active(event: dict[str, Any]) -> bool:
+    return bool(SUBAGENT_ENABLED and DIRECT_ANSWER_AGENT_ENABLED
+                and event.get("message_type") == "group"
+                and group_id_from_event(event, default=None) in SUBAGENT_GROUP_IDS
+                and is_allowed_group(event))
 
 
 def conversation_view_active(event: dict[str, Any]) -> bool:
@@ -10771,12 +10781,15 @@ async def generate_direct_agent_reply(
             return basic + "\n深度看图未取得结果；不能声称相关细节已核实。"
         return "工具不可用。"
 
+    ledger = None
+    delegation = None
     empty_output_offered_for_repair = False
     answer_model_phase = "primary"
     native_round = 0
     async def complete(session, schemas, allow_tools, remaining, tokens_left, *, purpose="direct_reply_agent"):
         nonlocal empty_output_offered_for_repair, native_round, answer_model_phase
-        native_round += 1
+        if purpose == "direct_reply_agent":
+            native_round += 1
         started = time.monotonic()
         routes = [(config, "primary")]
         if model_fallback_available(group_id, active_model=config.get("model"), active_provider=config.get("provider"),
@@ -10791,17 +10804,36 @@ async def generate_direct_agent_reply(
             budget = remaining - (time.monotonic() - started)
             if budget <= .1 or tokens_left - spent_tokens < 64:
                 break
+            if delegation is not None and not delegation.valid():
+                turn_result = native_chat.Turn(False, reason="subagent_source_changed")
+                break
+            ticket = None
+            maximum = min(DIRECT_MAX_OUTPUT_TOKENS, tokens_left - spent_tokens, 16384)
+            if ledger is not None:
+                ticket = ledger.reserve(maximum, child=purpose == "subagent")
+                if ticket is None:
+                    turn_result = native_chat.Turn(False, reason="attempt_budget")
+                    break
+                maximum = ticket.tokens
+                budget = min(budget, ledger.deadline - time.monotonic() - (25 if purpose == "subagent" else 0))
             call_start = time.monotonic()
             trace_reply_event(event, "model_attempt_start", phase=phase, model=route["model"],
                               timeout=min(direct_model_timeout_seconds(), budget), tokens_left=tokens_left - spent_tokens)
-            turn_result = await native_chat.complete(session, schemas,
-                config=model_client.OpenAICompatibleTextConfig(
-                    base_url=route["base_url"], model=route["model"], api_key_env=route["api_key_env"],
-                    timeout=min(direct_model_timeout_seconds(), budget), max_reply_chars=direct_max_output_chars(),
-                    max_output_tokens=min(DIRECT_MAX_OUTPUT_TOKENS, tokens_left - spent_tokens), reasoning_effort=DIRECT_REASONING_EFFORT,
-                    usage_purpose=purpose, usage_phase=phase),
-                allow_tools=allow_tools, json_output=False)
-            spent_tokens += turn_result.output_tokens or (max(512, len(json.dumps(turn_result.message, ensure_ascii=False))) if turn_result.message else 0)
+            attempt_result = None
+            try:
+                turn_result = await native_chat.complete(session, schemas,
+                    config=model_client.OpenAICompatibleTextConfig(
+                        base_url=route["base_url"], model=route["model"], api_key_env=route["api_key_env"],
+                        timeout=min(direct_model_timeout_seconds(), budget), max_reply_chars=direct_max_output_chars(),
+                        max_output_tokens=maximum, reasoning_effort=DIRECT_REASONING_EFFORT,
+                        usage_purpose=purpose, usage_phase=phase),
+                    allow_tools=allow_tools, json_output=False)
+                attempt_result = turn_result
+            finally:
+                if ticket is not None:
+                    spent_tokens += ledger.settle(ticket, attempt_result)
+            if ledger is None:
+                spent_tokens += turn_result.output_tokens or (max(512, len(json.dumps(turn_result.message, ensure_ascii=False))) if turn_result.message else 0)
             trace_reply_event(event, "model_attempt_result", phase=phase, model=route["model"],
                 ok=turn_result.ok, reason=turn_result.reason,
                 **({"message": turn_result.message} if purpose == "direct_reply_agent" else {}),
@@ -10814,7 +10846,8 @@ async def generate_direct_agent_reply(
                          error=turn_result.reason, input_chars=sum(len(str(m.get("content") or "")) for m in session),
                          output_len=len(str(turn_result.message.get("content") or "")), transport="http", phase=phase)
             if turn_result.ok:
-                answer_model_phase = phase
+                if purpose != "subagent":
+                    answer_model_phase = phase
                 break
             if (purpose == "direct_reply_agent" and turn_result.reason == "empty_answer" and not empty_output_offered_for_repair
                     and native_round < max(2, min(12, DIRECT_AGENT_MAX_ROUNDS))):
@@ -10975,6 +11008,66 @@ async def generate_direct_agent_reply(
     answer_deadline = time.monotonic() + max(1, min(240, DIRECT_AGENT_TIMEOUT_SECONDS))
     context_budget = (CONVERSATION_CONTROLLER_CONTEXT_BUDGET_CHARS if controller_state is not None
                       else answer_agent.DEFAULT_CONTEXT_BUDGET)
+    if subagent_active(event):
+        ledger = answer_budget.Budget(answer_deadline)
+        def worker_available():
+            return (subagent_active(event) and group_id_from_event(event, default=None) == group_id
+                and _reply_trace_epochs.get(group_id, 0) == understanding_epoch
+                and not queued_intent.get("_trigger_recalled")
+                and (controller_state is None or controller_state.available()))
+
+        def worker_permitted(name):
+            if not worker_available():
+                return False
+            if name in {"web_search", "read_url", "read_evidence"}:
+                return WEB_SEARCH_CONFIG.enabled
+            if name == "read_shared_message":
+                return bool(shared_records) and all(not record.parent_id or recent_message_by_id(group_id, record.parent_id) is not None
+                    for record in shared_records)
+            return (EPISODIC_MEMORY_SETTINGS.prompt_enabled and EPISODIC_MEMORY_SETTINGS.model_recall_enabled
+                    and EPISODIC_MEMORY_SETTINGS.permits(group_id))
+
+        def worker_memory():
+            service = episodic_memory_service_runtime()
+            facts = background_fact_service_runtime()
+            return memory_tools.MemoryTools(service.repository_for_group(group_id),
+                episodic_memory_source_reader.EpisodicMemorySourceReader(CHAT_ARCHIVE_CONFIG, keyer=service.opaque_key),
+                bot_id=BOT_QQ, fact_repository=facts.repository_for_group(group_id), fact_keyer=facts.opaque_key)
+
+        def worker_shared():
+            # Text-only: do not mutate the parent's image directory or account roster.
+            return shared_messages.SharedMessages(shared_records, group_id=group_id,
+                fetch_forward=fetch_forward_message, fetch_message=fetch_quoted_message,
+                on_read=keep_shared_read,
+                available=lambda mid: worker_available() and recent_message_by_id(group_id, mid) is not None)
+
+        def worker_factory(task, names):
+            # Selected memory summaries also depend on the stores, even when
+            # the worker only analyzes supplied material without memory tools.
+            leases = []
+            if memory_enabled:
+                leases.append(lambda: (EPISODIC_MEMORY_SETTINGS.prompt_enabled
+                    and EPISODIC_MEMORY_SETTINGS.model_recall_enabled
+                    and EPISODIC_MEMORY_SETTINGS.permits(group_id)))
+                for repository in (episodic_memory_service_runtime().repository_for_group(group_id),
+                                   background_fact_service_runtime().repository_for_group(group_id)):
+                    leases.append(source_lifetime.watch(repository.database_path))
+            return subagent_tools.session(task=task, names=names, turn=turn, group_id=group_id,
+                search_runtime=WEB_SEARCH_RUNTIME, memory_factory=worker_memory,
+                shared_factory=worker_shared, permitted=worker_permitted, context_leases=leases)
+
+        async def worker_complete(session, schemas, allowed, remaining, tokens):
+            return await complete(session, schemas, allowed, remaining, tokens, purpose="subagent")
+
+        selected_materials = subagent_context.materials(messages, getattr(prompt, "view_refs", ()))
+        if not getattr(prompt, "messages", ()):
+            selected_materials = {"current": subagent_context.encode({"kind": "current_input", "content": question,
+                "outer_sender": shared_accounts.label(event.get("user_id")), "real_at": is_at_me(event),
+                "quoted_roles": "retain_original_speakers"})}
+        delegation = subagent.Delegation(budget=ledger, schemas=tools, materials=selected_materials,
+            factory=worker_factory, complete=worker_complete, available=worker_available,
+            observe=lambda data: log({"type": "subagent_task", **data}))
+        tools = [*tools, *subagent.TOOLS]
     result = await answer_agent.run(messages, tools=tools, complete=complete, execute=execute,
         accept=accept, repair=lambda _: model_output.naturalness_retry_instruction(last_reason),
         timeout=DIRECT_AGENT_TIMEOUT_SECONDS, max_rounds=DIRECT_AGENT_MAX_ROUNDS, targets=targets,
@@ -10991,7 +11084,13 @@ async def generate_direct_agent_reply(
         custom_role=custom_role,
         arrivals=lambda limit: arrival_reader.collect(list(recent_messages_for_group(group_id)), limit,
             **({"report_omitted": True} if candidate_stage == "continuity" else {})),
-        observe=observe_answer)
+        observe=observe_answer,
+        **({"budget": ledger, "delegation": delegation} if delegation is not None else {}))
+    if ledger is not None:
+        result = replace(result, output_tokens=ledger.used, tool_calls=ledger.tool_calls)
+    if delegation is not None and not delegation.valid():
+        return {"ok": False, "generation_failed": True, "reply": "", "action": "undecided",
+                "reason": "subagent_source_changed"}, research.outcome()
     silent = result.delivery is not None and result.delivery.action == "silence"
     log({"type": "direct_answer_agent", "ok": bool(result.text) or silent, "reason": result.reason,
          "action": "silence" if silent else "speak" if result.text else "failed",
@@ -11051,6 +11150,7 @@ async def generate_direct_agent_reply(
             **({"_conversation_candidate_stage": candidate_stage} if candidate_stage else {}),
             **({"_speech_opt_out_until": own_opt_out_until} if own_opt_out_until is not None else {}),
             **({"_conversation_controller_available": controller_state.available} if controller_state is not None else {}),
+            **({"_subagent_available": delegation.valid} if delegation is not None else {}),
             **({"_speech_name_addressed": bool(controller_state.addressed_to_me if controller_state is not None else understanding_state is not None
                 and understanding_state.available() and understanding_state.addressed_to_bot())} if name_candidate else {}),
             **({"_speech_stance": intent_state.stance if intent_state is not None else "unknown"} if speech_probe_active(group_id) else {})}, search_result
@@ -11493,6 +11593,9 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
         if controller_source_guard and (not conversation_controller_active(event)
                                         or not is_allowed_group(event)):
             return "controller_source_changed"
+        worker_available = generated.get("_subagent_available")
+        if worker_available is not None and not worker_available():
+            return "subagent_source_changed"
         controller_available = generated.get("_conversation_controller_available")
         if controller_available is not None and not controller_available():
             return "controller_source_changed"
@@ -13340,6 +13443,10 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         "direct_answer_agent": {"enabled": DIRECT_ANSWER_AGENT_ENABLED, "max_rounds": DIRECT_AGENT_MAX_ROUNDS,
                                 "timeout_seconds": DIRECT_AGENT_TIMEOUT_SECONDS, "max_output_chars": direct_max_output_chars(),
                                 "max_output_tokens": DIRECT_MAX_OUTPUT_TOKENS, "reasoning_effort": DIRECT_REASONING_EFFORT},
+        "subagent": {"enabled": SUBAGENT_ENABLED, "scope_group_count": len(SUBAGENT_GROUP_IDS),
+            "eligible": subagent_active({"message_type": "group", "group_id": selected_group_id}),
+            "max_tasks": 1, "max_worker_rounds": 3, "worker_output_tokens": 6144,
+            "worker_seconds": 45, "request_attempts": 11, "request_tool_calls": 24},
         "direct_turn_understanding": {"enabled": DIRECT_TURN_UNDERSTANDING_ENABLED,
                                        "active": bool((DIRECT_TURN_UNDERSTANDING_ENABLED or (SPEECH_INTENT_ENABLED and speech_scope_permits(selected_group_id))) and DIRECT_REPLY_ACTIONS_ENABLED and DIRECT_ANSWER_AGENT_ENABLED),
                                        "request_local": True, "shared_budget": True},

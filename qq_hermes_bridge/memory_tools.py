@@ -60,6 +60,7 @@ class MemoryTools:
         self._episodes: dict[str, str] = {}
         self._episode_orders: dict[str, tuple[str, ...]] = {}
         self._history = None
+        self.source_observer = None
         self._bot_id = bot_id
         self.fact_repository = fact_repository
         self.fact_keyer = fact_keyer
@@ -76,7 +77,7 @@ class MemoryTools:
                 self._history = history_query.HistoryTools(
                     chat_archive.ChatArchive(self.reader._config), self.repository.group_id,
                     keyer=self.reader._keyer, excluded=self.repository.history_excluded_turn_keys,
-                    now=self.now, bot_id=self._bot_id)
+                    now=self.now, bot_id=self._bot_id, source_observer=self.source_observer)
             return self._history.execute(action)
         query = action.get("query", "")
         if type(query) is not str or len(query) > 1200:
@@ -300,6 +301,11 @@ class MemoryTools:
                 if status == "capacity":
                     break
                 continue
+            if self.source_observer is not None and daily:
+                for suffix in (".jsonl", ".details", ".shared"):
+                    path = directory / (day + suffix)
+                    if path.exists():
+                        self.source_observer(path)
             found.update(daily)
         self._found = found
         partial = partial or len(found) < len(expected)

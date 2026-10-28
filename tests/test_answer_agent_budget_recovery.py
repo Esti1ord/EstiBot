@@ -34,7 +34,9 @@ def test_context_exhaustion_preserves_closure_and_earlier_evidence():
         turn(calls=[("query_history", {"mode": "read", "message": "h2"})]),
         turn("能确认的是已有那条记录；具体身份还不能确定。"),
     ], ["EARLIER_EVIDENCE", "detail " * 1500],
-       selected=targets(make_at_event()), context_budget=6000)
+       # Leave room for today's protocol/catalog and the first source; the
+       # 10,500-char second source must still overflow this synthetic budget.
+       selected=targets(make_at_event()), context_budget=9000)
     assert result.text and not result.reason and result.rounds == 3
     assert len(executed) == 2  # The rest of the batch is already out of input space.
     final, schemas, allow = seen[-1]

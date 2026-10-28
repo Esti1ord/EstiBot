@@ -11,6 +11,9 @@ import httpx
 from . import model_client, openai_compat, model_usage, speech_intent, turn_understanding
 
 
+FINISH_TASK_ARGUMENT_CHARS = 16000
+
+
 @dataclass(frozen=True, repr=False)
 class Turn:
     ok: bool
@@ -49,7 +52,7 @@ def parse_turn(payload: object) -> Turn:
         name, arguments = fn.get("name"), fn.get("arguments")
         argument_limit = (100000 if name == "finish_turn" else turn_understanding.MAX_ARGUMENT_CHARS
                           if name == turn_understanding.NAME else speech_intent.MAX_ARGUMENT_CHARS
-                          if name == speech_intent.NAME else 6000)
+                          if name == speech_intent.NAME else FINISH_TASK_ARGUMENT_CHARS if name == "finish_task" else 6000)
         if type(name) is not str or len(name) > 80 or type(arguments) is not str or len(arguments) > argument_limit:
             return Turn(False, reason="invalid_tool_calls")
         seen.add(ident)
@@ -68,7 +71,8 @@ def parse_turn(payload: object) -> Turn:
     diagnostics = {"finish_reason": finish if finish in {"stop", "tool_calls", "length", "content_filter"} else "unknown",
                    "content_chars": len(content), "whitespace_only": bool(content) and not content.strip(),
                    "tool_call_count": len(copied), "reasoning_chars": len(reasoning) if type(reasoning) is str else 0,
-                   "completion_tokens": count}
+                   "completion_tokens": count,
+                   "usage_reported": type(usage) is dict and type(usage.get("completion_tokens")) is int and usage["completion_tokens"] >= 0}
     diagnostics.update(model_usage.normalize_usage(payload))
     return Turn(bool(content.strip() or copied), message,
                 "" if content.strip() or copied else "empty_answer", count,

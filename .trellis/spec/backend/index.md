@@ -66,6 +66,7 @@ Before changing backend runtime, configuration, logging, or metrics:
 | [Image Memory Guidelines](./image-memory-guidelines.md) | Bounded image observations and source/time/uploader/topic joint retrieval | Active |
 | [Group Admission Guidelines](./group-admission-guidelines.md) | All-group discovery, private-message rejection, independent memory scope | Active |
 | [Manual Profile Retirement](./manual-profile-retirement-guidelines.md) | Removal of handwritten member data, alias matching and synchronization | Active |
+| [Subagent Guidelines](./subagent-guidelines.md) | Default-off single text worker, shared request budget, source leases and parent-owned sending | Active (D1 protocol only) |
 
 ---
 
@@ -74,7 +75,7 @@ Before changing backend runtime, configuration, logging, or metrics:
 
 ## Planning references (not implemented contracts)
 
-[General Esti subagent design](../../../docs/esti-subagent-design.md) proposes
-request-local delegation, source namespaces and shared budgets. It is a design
-review artifact only; no subagent tools, switches or runtime guarantees should be
-assumed present until implementation is independently recorded and validated.
+[General Esti subagent design](../../../docs/esti-subagent-design.md) is the
+reviewed D0 baseline. [Implementation plan](../../../docs/esti-subagent-implementation-plan.md)
+tracks D1 through D5. Only D1's single-worker protocol is implemented; use the
+executable contracts above. Model-quality comparison and live rollout are pending.

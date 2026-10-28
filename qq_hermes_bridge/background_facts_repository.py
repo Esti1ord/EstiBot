@@ -1,6 +1,8 @@
 """Private transactional SQLite repository for one group's learned facts."""
 from __future__ import annotations
 
+from . import source_lifetime
+
 import hashlib
 import json
 import math
@@ -678,6 +680,7 @@ class BackgroundFactRepository(AssertionRepositoryMixin):
         finally:
             connection.close()
 
+    @source_lifetime.invalidates
     def set_enabled(self, fact_key: str, enabled: bool, *, now: float | None = None) -> str:
         if type(fact_key) is not str or type(enabled) is not bool:
             return "invalid"
@@ -727,6 +730,7 @@ class BackgroundFactRepository(AssertionRepositoryMixin):
             finally:
                 connection.close()
 
+    @source_lifetime.invalidates
     def delete_fact(self, fact_key: str, *, reason: str = "admin", now: float | None = None) -> str:
         if type(fact_key) is not str or not fact_key or type(reason) is not str or not reason:
             return "invalid"
@@ -769,6 +773,7 @@ class BackgroundFactRepository(AssertionRepositoryMixin):
             finally:
                 connection.close()
 
+    @source_lifetime.invalidates
     def delete_subject(self, subject_key: str, *, reason: str = "admin", now: float | None = None) -> int:
         if type(subject_key) is not str or not subject_key:
             return 0
@@ -857,6 +862,7 @@ class BackgroundFactRepository(AssertionRepositoryMixin):
         destination.close()
         source.close()
 
+    @source_lifetime.invalidates
     def reset(self) -> str:
         with self._write_lock:
             self._validate_directory(create=False)

@@ -13,7 +13,7 @@ from collections.abc import Callable, Iterable
 from urllib.parse import urlsplit
 
 PURPOSES = frozenset({
-    "direct_reply_agent", "direct_reply_compression", "direct_reply",
+    "direct_reply_agent", "subagent", "direct_reply_compression", "direct_reply",
     "speech_consistency_check", "speech_consistency_repair",
     "direct_reply_retry", "direct_reply_fallback", "proactive_reply",
     "context_summary", "background_fact_extraction", "episodic_projection", "memory_organization",

@@ -1,6 +1,8 @@
 """Assertion storage mixed into the existing per-group fact database owner."""
 from __future__ import annotations
 
+from . import source_lifetime
+
 import json
 import time
 
@@ -199,6 +201,7 @@ class AssertionRepositoryMixin:
         finally:
             c.close()
 
+    @source_lifetime.invalidates
     def commit_organization(self, batch, sources, *, group_id, checkpoint, completed_day="", now=None, expected_checkpoint=None,
                             legacy_checkpoint=None, expected_legacy_checkpoint=None, commit_allowed=lambda: True):
         """Validated output and durable archive watermark commit as one transaction."""
@@ -438,6 +441,7 @@ class AssertionRepositoryMixin:
         finally:
             c.close()
 
+    @source_lifetime.invalidates
     def delete_assertions(self, ids=(), *, subject="", now=None):
         with self._write_lock:
             c = self._open_write()

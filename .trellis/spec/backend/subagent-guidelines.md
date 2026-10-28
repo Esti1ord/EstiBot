@@ -1,0 +1,161 @@
+# Request-scoped text workers (D1)
+
+## 1. Scope / trigger
+
+`subagent_active(event)` enrolls a direct answer request only when
+`SUBAGENT_ENABLED=true`, the native answer agent is enabled, the event is a
+permitted group message, and its group is explicitly in `SUBAGENT_GROUP_IDS`.
+Defaults are false / empty. Empty never means all groups. Enrollment changes
+neither private/proactive admission nor real-mention obligations.
+
+This is implemented protocol infrastructure, not evidence of improved model
+quality. D2 comparison, human scoring, live rollout, parallel workers, image
+tools, background work and alternate models remain separate checkpoints.
+
+## 2. Signatures
+
+- `answer_budget.Budget(deadline, tokens=24576, attempts=11, tools=24)`:
+  `reserve(tokens, child=False)`, `settle(ticket, turn=None)`, `take_tool()`.
+- `answer_agent.run(..., budget=None, delegation=None)`: optional enrolled
+  integration; the runtime completion closure accounts every actual HTTP attempt.
+- `delegate_task(task, context_refs, tools)` and
+  `read_task_result(task_id, section, ref?, offset=0, limit=2400)`.
+- Worker-only `finish_task(summary, findings, open_questions)`; no business-write,
+  delivery, participation, administrative or recursive-delegation tools.
+- `source_lifetime.watch(database_path)` / `file_watch(path)` return transient
+  availability closures. `@invalidates` wraps existing repository mutations.
+- `HistoryTools(..., source_observer=None)` and request-local
+  `MemoryTools.source_observer` publish only host-selected archive paths.
+
+## 3. Contracts
+
+### Budgets and scheduling
+
+Use one absolute parent deadline. Default parent duration/round settings remain
+150 seconds / 8 rounds; the worker gets at most 3 rounds, 6144 output tokens and
+45 seconds, ending at least 25 seconds before the parent deadline. Leave 4096
+output tokens and two actual model attempts for the parent. Earlier worker calls
+allow up to 4096 tokens while reserving 1024 for a worker finish; low worker
+balance or the third round exposes only `finish_task`.
+
+The ledger uses atomic reservations, counts fallback attempts, and settles actual
+reported usage. Missing usage and cancellation consume the full reservation as an
+estimate; reported zero is distinguishable from missing usage. Input/cache token
+totals are reported separately. Existing provider cost accounting uses purpose
+`subagent`; external tool cost remains unknown. Existing ordinary tool-internal
+OCR/provider accounting is unchanged; workers cannot request those tools.
+
+Delegate/result reads and parent/worker source tools share 24 executions. Main
+rounds are not incremented by child calls. The normal 22-second source-tool
+timeout stays unchanged; delegation has its own bounded dispatch, not a nested
+22-second `wait_for`. Do not recursively run the full answer agent.
+
+### Data and lifecycle
+
+Only selected `current` / host-known `sN` source records enter a worker; system
+persona and the full transcript are not copied. Initial serialized worker input
+is at most 24000 characters, growing evidence context at most 48000. Overlarge
+initial packages return `not_started`, without consuming the single task slot.
+
+Each worker has separate `PublicResearch`, lazy `MemoryTools` and `SharedMessages`
+owners. The immutable received shared-record list and authorized backing stores
+can be reused. Child web/episode/cursor/image-like numbers are never imported into
+parent owners. Text-only shared reads do not modify the parent's image directory.
+
+Host snapshots become `t1:eN`; their content and original completeness/error
+fields are preserved. A returned tool result is not verification of its claims.
+The model chooses existing refs for findings and cannot supply source excerpts or
+success metadata. `completed` means protocol completion only.
+
+The first projection is at most 6000 serialized characters. A longer report uses
+a continuation envelope; `read_task_result` pages the stored section as text
+inside complete JSON, with `offset`, `total_chars`, `next_offset`, `complete`.
+Its 200–12000 limit covers the encoded envelope. Concatenate page text to rebuild
+the section's JSON. A tight parent context uses a valid continuation envelope or
+the existing context-capacity failure; never slice a task JSON document in half.
+
+Source validity is sticky. Request recall epochs, live feature/group/tool
+permissions, repository leases and captured archive-file leases are rechecked
+during work, reading, merge and final send. In D1 a relevant lease change revokes
+the **whole task**, including its summary; this deliberately does not attempt
+claim-by-claim dependency repair. Repository delete/disable/reset/item-transition
+and assertion organization changes revoke leases even through another repository
+instance. File leases retain the original inode to distinguish unlink/recreate,
+allow canonical append-only growth, and reject removal, replacement, truncation,
+same-size rewrite and unsafe parent changes. They are request-local and close on
+invalidation/owner collection; no persistent descriptor registry is introduced.
+
+In-process repository APIs are the supported mutation path. Arbitrary external
+SQL/in-place archive rewriting is not a new live-update API. Selected legacy
+memory remains a snapshot with its original unknown/summary provenance; it is not
+upgraded to a freshly verified original. No child evidence is persisted as a new
+cross-turn evidence store.
+
+### Control and expression
+
+The existing controller read transition invalidates an accepted plan, permits
+one reading return and requires replanning. On the ordinary optional route,
+delegation cannot execute before participation, including a hidden tool name
+emitted during pending understanding. Real @ still requires a parent response;
+worker failure alone does not change that obligation. Worker `open_questions`
+does not require a spoken disclaimer.
+
+Worker `finish_task` has a native-parser limit of 16000 characters and a strict
+nested validator. It must be alone, without body or another call. Reject the
+entire invalid/mixed batch before tools execute. One repair fits inside the same
+three-round budget. Partial raw evidence survives timeout/model/format failure;
+absent summaries are never fabricated. Cancellation propagates to cooperative
+awaitables; late synchronous-thread results are discarded, not described as
+physically terminated.
+
+General logs contain fixed task states/reasons, duration, evidence count and
+request-ledger aggregates only. They contain no tasks, prompts, chats, URLs,
+source payloads or hidden reasoning. Existing controlled reply traces retain
+their original policy. The admin surface is passive and content-free.
+
+## 4. Validation / error matrix
+
+| Input / event | Required outcome |
+| --- | --- |
+| Disabled, empty scope, another group, private input | No worker tool or worker call |
+| Unknown fields, bool-as-int, duplicate keys, invalid refs | Reject; no source execution |
+| Unauthorized tool, group/path/model override | `not_started`; no broadened capability |
+| Parent balance/deadline/attempt reserve insufficient | `not_started: insufficient_parent_budget` |
+| Mixed finish/read or forbidden worker batch | Entire batch unexecuted; at most one repair |
+| Third worker round requests a read | No read; partial or failed result |
+| Result exceeds initial preview | Expand locally with complete JSON pages |
+| Parent source changed / task deleted / scope disabled | Erase task report and evidence; block derived send |
+| Failed model with useful source snapshots | `partial`, no invented summary |
+| Worker fails on a real mention | Parent can still answer from its own material |
+
+## 5. Good / base / bad cases
+
+Good: investigate a long shared text in a separate owner, return source-bound
+findings, then let the parent replan and express once. Base: disabled ordinary
+chat uses the previous tools and routing. Bad: treat child `source=1` as parent
+source 1, silently use deleted evidence, or give each worker another 150 seconds.
+
+## 6. Required tests
+
+`test_subagent*.py` covers atomic budget competition, missing usage/fallback,
+restricted finishing, one repair, partial failure, cancellation, permissions,
+owner collisions, outer/quoted attribution, native argument limits, JSON paging,
+file deletion/inode reuse, real repository deletion, optional admission, replan,
+disabled scope, final invalidation and one mocked send. Existing answer/controller,
+transport, history, memory, shared-message, attribution and usage regressions must
+remain green. Fixtures are synthetic and provider/OneBot calls mocked.
+
+Use `scripts/verify-tests.py` and retain the same-run manifest/JUnit/result. Verify
+source hashes after the run. Synthetic protocol passes do not establish actual
+naturalness, quality gains, price or latency gains.
+
+## 7. Wrong versus correct
+
+Wrong: `await answer_agent.run(parent_messages, timeout=150, ...)` as a worker,
+then append its prose and numerical source IDs to the parent.
+
+Correct: reserve from the parent's ledger at each provider attempt, run the small
+worker protocol on selected materials with new tool owners, register host evidence,
+return a task result, and keep final participation/plan/expression/send in the
+existing parent loop. Roll back behavior with `SUBAGENT_ENABLED=false`; D1 has no
+database migration or persistent task state.

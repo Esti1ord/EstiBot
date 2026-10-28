@@ -1,5 +1,7 @@
 # Esti 通用子 Agent 设计报告
 
+> 本文保留 D0 设计基线。后续实施进度和检查点见 [实施流程计划](esti-subagent-implementation-plan.md)；D1 的代码契约见 [子任务规范](../.trellis/spec/backend/subagent-guidelines.md)。
+
 - 日期：2026-10-28
 - 代码基线：`b2af499`
 - 状态：设计提案，尚未实现、未启用；本文不改变线上行为。
