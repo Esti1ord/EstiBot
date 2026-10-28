@@ -70,3 +70,11 @@ Before changing backend runtime, configuration, logging, or metrics:
 ---
 
 **Language**: All documentation should be written in **English**.
+
+
+## Planning references (not implemented contracts)
+
+[General Esti subagent design](../../../docs/esti-subagent-design.md) proposes
+request-local delegation, source namespaces and shared budgets. It is a design
+review artifact only; no subagent tools, switches or runtime guarantees should be
+assumed present until implementation is independently recorded and validated.
