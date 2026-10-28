@@ -195,7 +195,10 @@ memory, enable the feature, or write to the production usage database.
 - Review validation binds every answer and input back to the frozen result, checks
   score types and requires all 72 pairs. Completion, serious errors, conditions,
   naturalness, preference and unnecessary work are human judgments. Summaries may
-  flag a gate candidate, but must never set production eligibility or enable D3.
+  flag a gate candidate only with matching frozen sources and actual worker
+  execution as well as human/resource gates. Zero worker use cannot establish
+  worker quality gains from output preference alone. Never set production
+  eligibility or enable D3.
 
 D2 is not a live retrieval or final-send experiment and does not replay the
 production post-generation naturalness guard. The technical-heavy reading corpus

@@ -89,7 +89,7 @@ def test_unknown_usage_failure_is_not_free_or_a_human_pass():
 
 
 def manifest(cases):
-    return {'cases':cases,'assignments':{c['id']:{'display':['delegate','direct']} for c in cases},'freeze_sha256':'frozen'}
+    return {'cases':cases,'source_hashes':{},'assignments':{c['id']:{'display':['delegate','direct']} for c in cases},'freeze_sha256':'frozen'}
 
 
 def test_blind_packet_excludes_arm_metrics_reasoning_and_keeps_nulls():
@@ -198,4 +198,5 @@ def test_complete_reviews_compute_class_results_without_enabling_production(tmp_
     study.summarize(tmp_path)
     result=study.read(tmp_path/'summary.json')
     assert result['human_completed_pairs']==72 and result['classes']['reading']['wins']==16
-    assert result['automatic_gate_candidate'] and not result['d3_eligible']
+    assert not result['automatic_gate_candidate'] and not result['d3_eligible']
+    assert not result['worker_exercised'] and not result['current_sources_match_freeze']

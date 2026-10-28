@@ -406,7 +406,8 @@ def summarize(out):
     manifest=load_frozen(out)
     results=all_results(out,manifest)
     report={'freeze_sha256':manifest['freeze_sha256'],'arms':{},'classes':{},'human_gate':'pending',
-            'monetary_gate':'unverified','d3_eligible':False}
+            'monetary_gate':'unverified','d3_eligible':False, 'automatic_gate_candidate':False,
+            'current_sources_match_freeze':sources()==manifest['source_hashes']}
     for arm in ARMS:
         rows=[r for (ident,a),r in results.items() if a==arm]
         known=[r for r in rows if r['ledger'] is not None]
@@ -430,6 +431,7 @@ def summarize(out):
         ids=[c['id'] for c in manifest['cases'] if c['kind']==kind]
         report['classes'][kind]={'pairs':len(ids),'actual_delegation':sum(results[(i,'delegate')]['delegated'] is True for i in ids),
                                 'wins':None,'losses':None,'ties':None}
+    report['worker_exercised']=report['arms']['delegate']['actual_delegation']>0
     a,b=(report['arms'][arm] for arm in ARMS)
     report['p95_latency_ratio']=b['elapsed_p95']/a['elapsed_p95'] if a['elapsed_p95'] and b['elapsed_p95'] else None
     report['median_estimated_cost_ratio']=(b['median_estimated_cost']/a['median_estimated_cost']
@@ -499,7 +501,7 @@ def summarize(out):
             report['naturalness_gate']=all(v is not None for v in medians.values()) and medians['delegate']>=max(4,medians['direct'])
             # Same-quality resource alternative requires a separate reproducibility audit.
             # No code path enables production; even apparent passage awaits checkpoint review.
-            report['automatic_gate_candidate']=bool(serious==0 and report['quality_win_gate'] and report['naturalness_gate']
+            report['automatic_gate_candidate']=bool(report['current_sources_match_freeze'] and report['worker_exercised'] and serious==0 and report['quality_win_gate'] and report['naturalness_gate']
                 and report['latency_gate'] and report['monetary_gate']=='estimated_pass'
                 and all(v['ledger_violations']==v['deadline_exceeded']==v['resource_unknown_arms']==0 for v in report['arms'].values()))
     write(out/'summary.json',report)
