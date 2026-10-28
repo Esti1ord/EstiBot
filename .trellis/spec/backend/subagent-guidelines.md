@@ -159,3 +159,47 @@ worker protocol on selected materials with new tool owners, register host eviden
 return a task result, and keep final participation/plan/expression/send in the
 existing parent loop. Roll back behavior with `SUBAGENT_ENABLED=false`; D1 has no
 database migration or persistent task state.
+
+## 8. D2 fixed-evidence comparison
+
+`scripts/evaluate-subagent.py` is an offline evaluator, never a runtime feature.
+Its `freeze`, explicit `run --live`, `export`, and `summarize` commands own a new
+ignored run directory. It must not import runtime, invoke OneBot, mutate group
+memory, enable the feature, or write to the production usage database.
+
+- Freeze 16 investigation, 16 long-reading, 16 analysis and 24 conversational
+  regressions before paid calls. Fictionalized local-topic structures and public
+  document snapshots are permitted; tracked fixtures contain no raw private chat.
+  Human rubrics never enter the model messages.
+- Use the existing transcript compiler, context-stage controller, main answer
+  loop, single-worker executor and shared ledger in both arms. Only delegation
+  availability differs. Use the same configured official model, parameters,
+  group role, fixed evidence and budgets. Never force delegation to reach a quota.
+- Fixed search returns the case's candidate snapshot, explicitly not live ranked
+  search; local page/find and separate parent/worker handle directories remain.
+  Source status and excerpt truncation must stay visible. No source can reach the
+  network. Private role material and generated answers stay in ignored artifacts.
+- Freeze source/input/configuration hashes, independent balanced execution and
+  display orders, limits and gates. Reject settings/source drift on run/resume.
+  A pre-call started marker prevents repeating a possibly paid arm after a crash;
+  retain interrupted/failed results rather than retrying for better scores. A
+  running lock rejects concurrent execution against the same output directory.
+- Never persist hidden reasoning, provider error payloads or credentials. Record
+  final replies, safe tool names, outcomes, request totals, actual delegation and
+  optional existing price estimates. Unknown usage/cache/price is unknown, not
+  zero; official peak estimates are not an account invoice.
+- Blind exports include context, documents, platform at/quote metadata and A/B
+  answers, but no arm labels, timings, task reports or call counts. Existing review
+  JSON is never overwritten. Keep all human scores null initially; naturalness is
+  integer 1–5 (4.5 becomes 5), and no-body outcomes have no naturalness rating.
+- Review validation binds every answer and input back to the frozen result, checks
+  score types and requires all 72 pairs. Completion, serious errors, conditions,
+  naturalness, preference and unnecessary work are human judgments. Summaries may
+  flag a gate candidate, but must never set production eligibility or enable D3.
+
+D2 is not a live retrieval or final-send experiment and does not replay the
+production post-generation naturalness guard. The technical-heavy reading corpus
+and correlated investigation/analysis topic families limit generalization.
+Protocol tests and successful provider calls alone do not prove quality gains.
+`tests/test_subagent_study.py` covers these experiment-integrity contracts; retain
+same-run `verify-tests.py` artifacts and a separate D2 research record.
