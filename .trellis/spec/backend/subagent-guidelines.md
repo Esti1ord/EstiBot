@@ -206,3 +206,54 @@ and correlated investigation/analysis topic families limit generalization.
 Protocol tests and successful provider calls alone do not prove quality gains.
 `tests/test_subagent_study.py` covers these experiment-integrity contracts; retain
 same-run `verify-tests.py` artifacts and a separate D2 research record.
+
+## 9. Requested-worker diagnostics and description experiments
+
+### Scope and signatures
+
+`probe-subagent.py --output NEW_DIRECTORY [--live]` is a four-case protocol
+probe. Its inputs explicitly request a worker and must not be counted as evidence
+of autonomous selection or conversational quality. `evaluate-subagent-description.py`
+provides `freeze/run --live/export/summarize` for a preregistered three-arm
+experiment: direct, legacy description, one clarified description.
+
+### Contracts
+
+Both reuse D2's `run_arm` and existing runtime primitives. The description
+experiment copies schemas at the transport boundary and changes only the parent
+`delegate_task.function.description`. Never mutate the shared schema, force tool
+choice, change parameter types, relax a budget, or include worker-invocation
+instructions in ordinary challenge inputs. The direct/candidate blind export is
+primary; legacy results diagnose selection, not a post-hoc alternative winner.
+
+Each new experiment freezes its own imported project-source manifest, runner,
+fixture, model parameters, role, descriptions and order before paid calls.
+Revalidate at the end and include new dynamic project imports. This scoped
+manifest belongs to the new experiment; it cannot retroactively clear D2's
+whole-source mismatch. Explicitly distinguish the inherited scorer's collector
+from the new experiment collector. Default-off runtime behavior is unchanged.
+
+### Validation matrix
+
+| Condition | Outcome |
+| --- | --- |
+| No `--live` / freeze only | Zero provider calls |
+| Existing probe output directory | Refuse a duplicate one-shot run |
+| Existing comparison `.started` without result | Persist interrupted, no paid retry |
+| Existing running lock | Refuse concurrent execution against the same artifacts |
+| New description requests extra tools or changes argument schema | Test failure |
+| Only explicit-request probes use workers | Capability evidence, not autonomous benefit |
+| Candidate unused or human/resource gates incomplete | No D3 promotion |
+
+### Examples and tests
+
+Good: prove a requested worker can return a report, then independently compare a
+single description on fixed ordinary tasks. Base: retain old description and
+no-delegation contemporaneous controls. Bad: append "must delegate" to all tasks
+and call the resulting invocation rate an autonomous-selection improvement.
+
+`test_subagent_description_study.py` checks deep schema immutability, the exact
+one-description delta, unchanged parameters, balanced three-arm execution and
+independent display order, frozen-source mismatch, one-shot markers/resumption,
+process locking and separation of requested-worker probes from the challenge.
+A protocol `completed` status never supplies human ratings.
