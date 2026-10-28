@@ -1,4 +1,5 @@
 import math
+import random
 from collections import Counter
 from datetime import datetime
 
@@ -110,49 +111,51 @@ def test_score_for_seed_is_deterministic_integer_in_range():
     assert score == jrrp.score_for_seed(FIXED_SEED)
 
 
-def test_score_for_seed_keeps_main_peak_near_75_with_more_visible_tails():
-    def density(score):
-        total = 0.0
-        for weight, mean, stdev in jrrp.JRRP_SCORE_COMPONENTS:
-            total += weight * math.exp(-((score - mean) ** 2) / (2 * stdev**2)) / stdev
-        return total
+def test_score_probabilities_have_one_peak_exactly_at_75():
+    probabilities = jrrp.JRRP_SCORE_PROBABILITIES
 
-    scores = list(range(101))
-    mode = max(scores, key=density)
-
-    assert mode == 75
-    assert density(50) > density(100)
-    assert density(0) < density(25) < density(75)
-    assert density(75) > density(94) > density(100)
+    assert len(probabilities) == 101
+    assert all(math.isfinite(p) and p > 0 for p in probabilities)
+    assert sum(probabilities) == pytest.approx(1)
+    assert all(probabilities[s] < probabilities[s + 1] for s in range(75))
+    assert all(probabilities[s] > probabilities[s + 1] for s in range(75, 100))
 
 
-def test_integer_tail_probabilities_include_rejection_and_rounding():
-    def mass(low, high):
-        total = 0.0
-        for weight, mean, stdev in jrrp.JRRP_SCORE_COMPONENTS:
-            cdf = lambda x: (1 + math.erf((x - mean) / (stdev * math.sqrt(2)))) / 2
-            total += weight * (cdf(high) - cdf(low))
-        return total
+def test_extreme_scores_are_rare_with_approximate_user_targets():
+    probabilities = jrrp.JRRP_SCORE_PROBABILITIES
 
-    accepted = mass(0, 100)
-    # Score 10 includes samples through 10.5, and 95 starts at 94.5. Out-of-
-    # range samples are rejected before rounding rather than clamped to 0/100.
-    assert .045 <= mass(0, 10.5) / accepted <= .06
-    assert .045 <= mass(94.5, 100) / accepted <= .06
-    assert .0007 <= mass(99.5, 100) / accepted <= .0013
+    # Approximate targets: 1% combined for 1..5, and 0.1% for exactly 100.
+    assert .005 <= sum(probabilities[1:6]) <= .015
+    assert .0005 <= probabilities[100] <= .0015
+    assert probabilities[0] < probabilities[1]
 
 
-def test_score_for_seed_distribution_keeps_100_rare_without_clamping_pileup():
-    scores = [jrrp.score_for_seed(f"shape:{idx}") for idx in range(100_000)]
-    counts = Counter(scores)
-    mode = max(counts, key=counts.get)
+def test_sampler_maps_each_probability_interval_to_its_score(monkeypatch):
+    # Exercise the actual seeded sampler with controlled uniform draws, including
+    # both endpoints. This catches off-by-one scores and accidental uniform draws.
+    rng = random.Random(0)
+    monkeypatch.setattr(jrrp.random, "Random", lambda seed: rng)
+    cumulative = 0.0
+    for score, probability in enumerate(jrrp.JRRP_SCORE_PROBABILITIES):
+        marker = cumulative + probability / 2
+        monkeypatch.setattr(rng, "random", lambda: marker)
+        assert jrrp.score_for_seed("synthetic") == score
+        cumulative += probability
+    monkeypatch.setattr(rng, "random", lambda: 0.0)
+    assert jrrp.score_for_seed("synthetic") == 0
+    monkeypatch.setattr(rng, "random", lambda: math.nextafter(1.0, 0.0))
+    assert jrrp.score_for_seed("synthetic") == 100
 
-    assert 70 <= mode <= 80
-    assert counts[100] < counts[99] < counts[95] < counts[75]
-    assert .04 <= sum(score <= 10 for score in scores) / len(scores) <= .065
-    assert .04 <= sum(score >= 95 for score in scores) / len(scores) <= .065
-    assert .0006 <= counts[100] / len(scores) <= .0014
-    assert sum(counts[score] for score in range(0, 40)) > sum(counts[score] for score in range(90, 101))
+
+def test_seeded_samples_follow_the_probability_table():
+    sample_count = 100_000
+    counts = Counter(jrrp.score_for_seed(f"shape:{idx}") for idx in range(sample_count))
+
+    assert set(counts) == set(range(101))
+    for score, probability in enumerate(jrrp.JRRP_SCORE_PROBABILITIES):
+        expected = sample_count * probability
+        sigma = math.sqrt(sample_count * probability * (1 - probability))
+        assert abs(counts[score] - expected) <= 6 * sigma
 
 
 def test_existing_daily_draw_is_not_recomputed_or_reopened(monkeypatch):

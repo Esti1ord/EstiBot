@@ -1307,11 +1307,13 @@ group_interval = cluster_bootstrap(test_cases, cluster="group")
 - Missing, malformed, reversed, or unmatched local ranges fall back to the
   matching built-in grade rather than collapsing to `平`.
 - Tests cover every range boundary plus valid override and malformed fallback.
-- Score sampling uses Gaussian components `(weight, mean, standard deviation)`:
-  `(0.45, 75, 8)`, `(0.45, 25, 32)`, `(0.10, 94, 2.5)`. Reject samples
-  outside `[0, 100]`, then round; do not clamp overflow onto endpoints.
-  Rounded probabilities are approximately 5.42% for 0–10, 5.20% for 95–100,
-  and 0.095% for exactly 100. These are long-run targets, not sample quotas.
+- Score sampling uses discrete weights `exp(-0.5 * ((score - 75) / sigma)**2)`
+  over integers 0–100, with `sigma=33` at/below 75 and `sigma=10` above 75.
+  Normalize the weights and sample directly: no mixture, rounding or clamping.
+  Probabilities strictly increase to the sole peak at 75 and decrease thereafter.
+  The approximate tail targets are 1% combined for 1–5 and 0.1% for exactly 100;
+  actual probabilities are about 0.879% and 0.083%, respectively. These are
+  long-run probabilities, not sample quotas. Plots must use the sampler's table.
 - Preserve deterministic per-user/day draws and the `sign-v2` state version.
   Parameter updates must not erase existing daily draws or allow a second draw.
 

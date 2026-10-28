@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import random
 from datetime import datetime
 from pathlib import Path
@@ -37,17 +38,17 @@ def _load_builtin_results() -> dict[str, Any]:
 
 
 DEFAULT_RESULTS: dict[str, Any] = _load_builtin_results()
-JRRP_SCORE_COMPONENTS: tuple[tuple[float, float, float], ...] = (
-    # Weight, mean, standard deviation. After rejection and integer rounding:
-    # P(0..10) ~= 5.42%, P(95..100) ~= 5.20%, P(100) ~= 0.095%.
-    # Keep the global mode near 75; the broad left and narrow high components
-    # make both tails visible without clamping overflow into endpoint scores.
-    (0.45, 75.0, 8.0),
-    (0.45, 25.0, 32.0),
-    (0.10, 94.0, 2.5),
+# Discrete split-Gaussian weights, normalized over integer scores 0..100.
+# One peak at 75, with a wider low-score side: P(1..5) ~= 0.879%,
+# P(100) ~= 0.083%. No mixture, rounding, rejection or endpoint clamping.
+JRRP_SCORE_WEIGHTS: tuple[float, ...] = tuple(
+    math.exp(-0.5 * ((score - 75) / (33 if score <= 75 else 10)) ** 2)
+    for score in range(101)
 )
-JRRP_SCORE_TOTAL_WEIGHT = sum(weight for weight, _, _ in JRRP_SCORE_COMPONENTS)
-JRRP_SCORE_RETRY_LIMIT = 64
+JRRP_SCORE_TOTAL_WEIGHT = sum(JRRP_SCORE_WEIGHTS)
+JRRP_SCORE_PROBABILITIES: tuple[float, ...] = tuple(
+    weight / JRRP_SCORE_TOTAL_WEIGHT for weight in JRRP_SCORE_WEIGHTS
+)
 DEFAULT_LEVEL = DEFAULT_RESULTS["levels"][3]
 JRRP_DRAW_VERSION = "sign-v2"
 ALREADY_DRAWN_REPLY = "今朝签已定，翌日卦重求"
@@ -85,25 +86,9 @@ def pick_sign_part(options: Any, seed: str, salt: str) -> Any:
     return options[index]
 
 
-def _score_component(rng: random.Random) -> tuple[float, float]:
-    marker = rng.random() * JRRP_SCORE_TOTAL_WEIGHT
-    cumulative = 0.0
-    for weight, mean, stdev in JRRP_SCORE_COMPONENTS:
-        cumulative += weight
-        if marker <= cumulative:
-            return mean, stdev
-    _, mean, stdev = JRRP_SCORE_COMPONENTS[-1]
-    return mean, stdev
-
-
 def score_for_seed(seed: str) -> int:
     rng = random.Random(f"{seed}:score")
-    for _ in range(JRRP_SCORE_RETRY_LIMIT):
-        mean, stdev = _score_component(rng)
-        sample = rng.gauss(mean, stdev)
-        if 0 <= sample <= 100:
-            return round(sample)
-    return round(JRRP_SCORE_COMPONENTS[0][1])
+    return rng.choices(range(101), weights=JRRP_SCORE_PROBABILITIES, k=1)[0]
 
 
 def _matching_level(levels: Any, score: int) -> dict[str, Any] | None:
