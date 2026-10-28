@@ -120,7 +120,7 @@ class Controller:
             params["required"] = ["turn_plan"]
             if addressed_required:
                 params["properties"]["addressed_to_me"] = {"type": "boolean",
-                    "description": "原作者是否实际向机器人说话，单纯谈到名字不算。"}
+                    "description": reply_actions.ADDRESS_DESCRIPTION}
                 params["required"].append("addressed_to_me")
         return controls
 

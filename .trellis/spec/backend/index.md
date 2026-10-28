@@ -49,7 +49,7 @@ Before changing backend runtime, configuration, logging, or metrics:
 | [Speech Intent Guidelines](./speech-intent-guidelines.md) | Request-local proposals, sources and offline review | Active |
 | [Quality Guidelines](./quality-guidelines.md) | Code standards, forbidden patterns | Active |
 | [Logging Guidelines](./logging-guidelines.md) | JSONL runtime stats and Prometheus `/metrics` contracts | Active |
-| [Prompt Guidelines](./prompt-guidelines.md) | Direct/proactive prompts, knowledge-versus-expression boundaries, search factuality and metric evidence gates | Active |
+| [Prompt Guidelines](./prompt-guidelines.md) | Direct/proactive prompts, address/quote and knowledge/expression boundaries, search factuality and metric evidence gates | Active |
 | [Transcript Prompt Guidelines](./transcript-prompt-guidelines.md) | Source-separated role turns, quote hydration and current-question anchoring | Active |
 | [Conversation View Guidelines](./conversation-view-guidelines.md) | A1 same-material, single-test-group source projection | Active |
 | [Conversation Controller Guidelines](./conversation-controller-guidelines.md) | B single-loop reading, plan boundary, shared budgets and scoped release | Active |

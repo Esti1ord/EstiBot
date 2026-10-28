@@ -1100,3 +1100,39 @@ accepted-body preservation with unresolved data and failed/disabled search
 contexts. Regress native budget closure, factuality, numerical assumptions,
 real-mention obligation, controller planning and optional-editor contracts.
 These tests prove prompt composition and protocol preservation, not naturalness.
+
+
+## Outer address versus quoted/content referents (2026-10-28)
+
+`addressed_to_me` means the current sender is communicating with the bot. It
+neither asserts that the content is about the bot nor binds a quoted speaker or
+addressee to the current sender/bot. Showing the bot a sentence for a response
+can be addressed communication even when every proposition is about someone
+else. A forwarded or copied assertion is not automatically the sender's belief
+or experience. Embedded mentions still do not create a platform reply obligation.
+
+`reply_actions.ADDRESS_DESCRIPTION` is the shared schema-description owner for
+native and controller optional decisions. `CONTEXT_POLICY` is the shared semantic
+owner injected once by transcript/native assembly; it survives removal of the
+legacy delivery policy when the controller is active. Put this distinction before
+planning as well as respecting it during expression: correcting only the final
+body cannot undo an already accepted self-referential plan reliably.
+
+The legacy `Understanding.addressed_to` denotes the outer sender's communication
+target. Proposition subject/object and attributed relations retain the content's
+own referents. Existing validation still checks structure and source membership,
+not semantic truth. Social-plan and C2 pronoun guidance applies delivery identity
+to the bot's own narration; quoted pronouns preserve their source relationships.
+Do not invent an original quote author or require a new model/JSON stage.
+
+True platform @ remains mandatory speech without restricting topic, recipient,
+stance or chosen social action. Names stay optional. No new field, classifier,
+keyword veto, forced response template, global ban on self-reference or output
+filter is introduced. Direct personal requests may still call for self-reference.
+
+`test_address_semantics.py` checks the shared optional schemas, single context
+policy injection in controller rounds, required/optional delivery of commentary
+on unrelated quoted content, exact body preservation, no extra calls and legacy
+understanding with bot address but external subject/object. Regress real mentions,
+name gates, controller/runtime and transcript assembly. Scripted outputs prove
+protocol/prompt contracts, not improved model comprehension or human naturalness.
