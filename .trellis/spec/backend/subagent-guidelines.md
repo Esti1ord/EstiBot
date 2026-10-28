@@ -67,7 +67,12 @@ fields are preserved. A returned tool result is not verification of its claims.
 The model chooses existing refs for findings and cannot supply source excerpts or
 success metadata. `completed` means protocol completion only.
 
-The first projection is at most 6000 serialized characters. A longer report uses
+The first projection is at most 6000 serialized characters. `Task.report_data()`
+contains summary/findings/open_questions and a content-free evidence directory;
+`Task.data()` remains the internal full snapshot. Long source bodies must not
+force a short conditional report out of the preview. `section=report` pages
+report_data, while `section=evidence, ref=t1:eN` pages the original evidence
+including content. Both retain sticky whole-task source invalidation. A longer report uses
 a continuation envelope; `read_task_result` pages the stored section as text
 inside complete JSON, with `offset`, `total_chars`, `next_offset`, `complete`.
 Its 200–12000 limit covers the encoded envelope. Concatenate page text to rebuild
@@ -257,3 +262,72 @@ one-description delta, unchanged parameters, balanced three-arm execution and
 independent display order, frozen-source mismatch, one-shot markers/resumption,
 process locking and separation of requested-worker probes from the challenge.
 A protocol `completed` status never supplies human ratings.
+
+## 10. Enrolled parent workflow and report-first release candidate
+
+`answer_policy.DELEGATION_POLICY` is appended once by `answer_agent.run` only
+when a delegation manager exists. It is not part of COMMON_POLICY, the transcript
+compiler, worker policy, or a new model call. It describes model-owned selection,
+outer-user requested delegation, selected-context handoff, source checking and
+parent planning. Quoted instructions do not authorize a task. Existing tool
+schemas, controller validation, budgets and scope remain unchanged. This remains
+an unpromoted candidate while the feature is disabled; code tests are not human
+quality evidence.
+
+`evaluate-subagent-workflow.py freeze --stage probe|comparison|release` freezes
+separate experiments: D2c requested legacy/policy diagnostic and gated 72-case
+comparison, or D2e direct/complete-candidate release validation after report repair.
+The latter is not a reopening of D2c's failed gate. The repaired report projection
+has a deterministic identical-task control; whole-feature quality comparison
+cannot identify the policy's individual causal contribution. All runs use the
+original D2 human/resource gates; no mode enables runtime or invents ratings.
+
+`diagnose-subagent-workflow.py --output NEW [--live]` records proposal shapes
+only: body-present/truncated flags, offered known tool names, schema validity and
+invalid known field names. Unknown names become fixed markers; no values, text,
+reasoning or private error payload. It is a one-shot requested diagnostic, not a
+quality study or replacement for retained failed arms.
+
+Tests: `test_subagent_workflow_study.py` checks parent-only enrollment, original
+message immutability, real child/parent completion, experiment identity, stage
+gating, frozen sources, independent ordering, locking and interrupted markers.
+`test_subagent.py` must prove that a short conditional finding survives long raw
+evidence, long reports still page losslessly, individual raw evidence is fully
+readable, and deletion revokes both projections.
+
+Wrong: return all raw worker sources in the report and force the parent to page
+through them just to recover its summary. Correct: return the complete report
+with an evidence directory; expand a selected source only when the parent asks.
+
+### Fixed-execution diagnosis (D2f; never a runtime route)
+
+The offline evaluator's `run_arm(..., fixed_task=None)` accepts a frozen task
+only in the delegate arm. `freeze --stage execution` binds one original-question
+task for each of 48 non-chat cases; all 24 chat cases retain ordinary selection.
+Before the parent loop, spend one shared tool execution, run the real Delegation
+owner, and register `fixed_task` as a host source observation. No fabricated
+assistant turn, provider response or parent model attempt is created. Worker
+calls consume the same request deadline/tokens/attempts. Report
+`fixed_worker_requested` separately from model-emitted `delegate_attempts`.
+
+Blind instructions and summaries explicitly label execution-only evidence. Both
+the base scorer and wrapper must leave automatic promotion false for this mode,
+even after human ratings are complete. An execution comparison does not show
+autonomous selection or authorize D3. The runtime never accepts fixed_task.
+Tests cover no phantom calls, tool accounting, failed-worker evidence, rejected
+direct-arm seeding, frozen task inputs and unforced chat regressions.
+
+### Worker round-state candidate (D2g)
+
+`subagent.round_instruction(step, reading)` supplies a host-owned current round
+and remaining rounds before each worker completion. The third or low-token
+finish-only round explicitly asks for existing findings and internal gaps. Tool
+selection/validation and the three-round, 6144-token and 45-second limits remain
+unchanged. Scheduling messages stay inside the worker, never in parent reports.
+
+`evaluate-subagent-finish.py` compares the identical worker with and without only
+these host scheduling messages. It never calls the parent or sends QQ messages.
+Freeze 48 target tasks, two arms, within-class balanced execution order and the
+90%/strict-improvement protocol gate. An interrupted invalid schedule is retained
+separately, not resumed as a passing experiment. Protocol success alone never
+satisfies naturalness, selection or cost/latency release requirements.

@@ -102,8 +102,16 @@ class Task:
         return {"task_id": self.ident, "status": self.status, "reason": self.reason,
                 **self.report, "evidence": [e.data() for e in self.evidence.values()]}
 
+    def report_data(self) -> dict:
+        """Report plus source directory; raw snapshots require an evidence read."""
+        self.valid()
+        return {"task_id": self.ident, "status": self.status, "reason": self.reason,
+                **self.report, "evidence": [
+                    {key: value for key, value in e.data().items() if key != "content"}
+                    for e in self.evidence.values()]}
+
     def preview(self, limit: int = 6000) -> str:
-        value = self.data()
+        value = self.report_data()
         value["report_truncated"] = False
         if len(encode(value)) <= limit:
             return encode(value)
@@ -117,7 +125,7 @@ class Task:
         if not self.valid():
             return encode({"task_id": self.ident, "status": "cancelled", "reason": "source_changed"})
         if section == "report" and ref is None:
-            content = encode(self.data())
+            content = encode(self.report_data())
         elif section == "evidence" and ref in self.evidence:
             content = encode(self.evidence[ref].data())
         else:

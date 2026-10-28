@@ -200,3 +200,32 @@ def test_complete_reviews_compute_class_results_without_enabling_production(tmp_
     assert result['human_completed_pairs']==72 and result['classes']['reading']['wins']==16
     assert not result['automatic_gate_candidate'] and not result['d3_eligible']
     assert not result['worker_exercised'] and not result['current_sources_match_freeze']
+
+
+@pytest.mark.parametrize('failed',[False,True])
+def test_fixed_execution_has_real_child_calls_without_phantom_parent_attempt(failed):
+    final_plan=turn(calls=[('choose_delivery',{'addressed_to_me':True,'turn_plan':{
+        'point':'评论引文','focus_refs':['fixed_task'],'action':'answer','addressee':{'kind':'person','ref':'p1'}}})])
+    replies=[native_chat.Turn(False,reason='timeout') if failed else
+             turn(calls=[('finish_task',{'summary':'引文原话针对第三人。','findings':[],'open_questions':[]})]),
+             final_plan,turn('这是对原来的那个人说的。')]
+    seen=[]
+    async def complete(messages,schemas,**kwargs):
+        seen.append(deepcopy(messages))
+        return replies.pop(0)
+    task={'task':'解释引文','context_refs':['current'],'tools':[]}
+    result=asyncio.run(study.run_arm(case(),'delegate','你是Esti。',config(),
+        transport_complete=complete,fixed_task=task))
+    assert result['status']=='speak' and result['delegated'] and result['fixed_worker_requested']
+    assert result['delegate_attempts']==0
+    assert result['ledger']['model_attempts']==3
+    assert result['ledger']['tool_calls']==1
+    assert [c['owner'] for c in result['calls']]==['child','parent','parent']
+    assert result['tasks'][0]['status']==('partial' if failed else 'completed')
+    assert any('offline_fixed_worker_result' in m.get('content','') for m in seen[1])
+    assert not any(m.get('role')=='assistant' for m in seen[1])
+
+
+def test_fixed_execution_rejects_direct_arm_before_any_call():
+    with pytest.raises(ValueError,match='fixed_worker_requires_delegate_arm'):
+        asyncio.run(study.run_arm(case(),'direct','invented',config(),fixed_task={}))

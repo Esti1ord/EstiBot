@@ -12,7 +12,7 @@ from . import speech_intent as speech_intent_module
 from .prompt_envelope import MAX_PROMPT_MESSAGES
 from . import subagent_context
 
-from .answer_policy import COMMON_POLICY
+from .answer_policy import COMMON_POLICY, DELEGATION_POLICY
 
 
 DEFAULT_GENERATION_POLICY = conversation_voice.INTENT_RULE
@@ -292,6 +292,8 @@ async def run(messages: list[dict], *, tools: list[dict],
         else:
             session.append({"role": "user", "content":
                 "本轮是可选接话。可以先读资料；只有作者实际向你说话才提交 addressed_to_me=true 的计划，否则单独 skip_reply。"})
+    if delegation is not None and DELEGATION_POLICY not in session[0]["content"]:
+        session[0]["content"] += "\n\n" + DELEGATION_POLICY
     specs = {t["function"]["name"]: t for t in tools}
     def emit(stage, **data):
         if observe is not None:

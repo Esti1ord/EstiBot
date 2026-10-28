@@ -156,7 +156,11 @@ def test_json_paging_roundtrip_and_invalidated_report():
     state=[True]
     task=sc.Task('t1',lambda:state[0],status='completed',report=report())
     task.capture('web_search','"\\\n中文'*3000,lambda:state[0])
-    assert len(task.preview())<=6000 and json.loads(task.preview())['report_truncated']
+    assert len(sc.encode(task.data())) > 6000  # Old projection hid even this short report.
+    preview = json.loads(task.preview())
+    assert len(task.preview()) <= 6000 and not preview['report_truncated']
+    assert preview['findings'] == report()['findings']
+    assert 'content' not in preview['evidence'][0]
     text=''; offset=0
     while True:
         raw=task.read('report',None,offset,200)
@@ -166,7 +170,15 @@ def test_json_paging_roundtrip_and_invalidated_report():
             break
         assert value['next_offset']>offset
         offset=value['next_offset']
-    assert json.loads(text)==task.data()
+    assert json.loads(text)==task.report_data()
+    source_text=''; offset=0
+    while True:
+        raw=task.read('evidence','t1:e1',offset,300)
+        assert len(raw)<=300
+        value=json.loads(raw);source_text+=value['text']
+        if value['next_offset'] is None:break
+        offset=value['next_offset']
+    assert json.loads(source_text)==task.evidence['t1:e1'].data()
     state[0]=False
     assert json.loads(task.read('report',None,0,200))['status']=='cancelled'
     assert not task.evidence and not task.report
@@ -259,3 +271,33 @@ def test_hidden_delegation_during_optional_understanding_is_not_executed():
         accept=bool,repair=lambda _:'repair',targets=chosen,participation_required=True,
         understanding=turn_understanding.Understanding(chosen),budget=budget,delegation=Worker(),max_rounds=2))
     assert not result.text and not result.delivery
+
+
+def test_long_report_pages_conditions_separately_from_raw_evidence():
+    task=sc.Task('t1',lambda:True,status='completed',report=report())
+    task.report['findings']=[dict(task.report['findings'][0], text='条件推论'*500) for _ in range(8)]
+    evidence=task.capture('read_url','原文'*6000,lambda:True)
+    preview=json.loads(task.preview())
+    assert preview['report_truncated'] and 'findings' not in preview
+    chunks=[]; offset=0
+    while True:
+        page=json.loads(task.read('report',None,offset,2400))
+        chunks.append(page['text'])
+        if page['next_offset'] is None:break
+        offset=page['next_offset']
+    data=json.loads(''.join(chunks))
+    assert data['findings']==task.report['findings']
+    assert 'content' not in data['evidence'][0]
+    assert json.loads(task.read('evidence',evidence.ref,0,2400))['next_offset']
+
+
+def test_completed_worker_keeps_short_report_when_source_is_long():
+    async def read(*args):return '长原始材料\n'*3000
+    manager,budget,seen,events,calls=fixture([
+        turn(calls=[('read_url',{'url':'https://example.com/'})]),finish(('t1:e1',))],execute=read)
+    preview=json.loads(asyncio.run(delegate(manager,names=['read_url'])))
+    assert preview['status']=='completed' and not preview['report_truncated']
+    assert preview['findings']==report(('t1:e1',))['findings']
+    assert 'content' not in preview['evidence'][0]
+    assert manager.tasks['t1'].evidence['t1:e1'].content.startswith('长原始材料')
+    assert budget.snapshot()['reserved_tokens']==0

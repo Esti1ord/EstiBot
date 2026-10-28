@@ -209,7 +209,9 @@ class EvidenceSession:
         return sc.page(text, offset=offset, limit=max(200,min(12000,size)), metadata={'mode':'fixed_snapshot'})
 
 
-async def run_arm(case, arm, role, config, *, transport_complete=native_chat.complete):
+async def run_arm(case, arm, role, config, *, transport_complete=native_chat.complete, fixed_task=None):
+    if fixed_task is not None and arm != "delegate":
+        raise ValueError("fixed_worker_requires_delegate_arm")
     started = time.monotonic()
     budget = Budget(started + LIMITS['seconds'])
     messages, targets, refs, history = prepare(case, role)
@@ -248,6 +250,14 @@ async def run_arm(case, arm, role, config, *, transport_complete=native_chat.com
         available=lambda:True, observe=events.append) if arm == 'delegate' else None
     controller = ExpressionContextController(targets, view_refs=refs)
     try:
+        if fixed_task is not None:
+            if not budget.take_tool():
+                raise ValueError("fixed_worker_tool_budget")
+            raw = await delegation.execute('delegate_task', fixed_task, LIMITS['seconds'])
+            controller.observations.add('fixed_task')
+            messages.insert(len(messages)-1, {'role':'user', 'content':sc.encode({
+                'ref':'fixed_task', 'kind':'offline_fixed_worker_result',
+                'status':'returned_not_verified', 'content':raw})})
         result = await answer_agent.run(messages, tools=[*SCHEMAS, *(subagent.TOOLS if delegation else [])],
             complete=complete, execute=parent.execute, accept=model_output.output_safe_when_guard_unavailable,
             repair=lambda _: '请按已接受计划输出可发送的完整正文。', timeout=LIMITS['seconds'],
@@ -267,7 +277,8 @@ async def run_arm(case, arm, role, config, *, transport_complete=native_chat.com
     return {**outcome, 'estimated_cost':money, 'estimated_currency':next(iter(currencies)) if len(currencies)==1 else 'unknown',
             'seconds':round(time.monotonic()-started,3), 'ledger':budget.snapshot(),
             'calls':calls, 'tasks':events, 'delegated':any(c['owner']=='child' for c in calls),
-            'delegate_attempts':sum(c.get('tools',[]).count('delegate_task') for c in calls)}
+            'delegate_attempts':sum(c.get('tools',[]).count('delegate_task') for c in calls),
+            'fixed_worker_requested':fixed_task is not None}
 
 
 def freeze(out):
@@ -364,7 +375,9 @@ def packets(manifest, results):
             row['answers'][label]={'status':result['status'], 'reply':result['reply'], 'human':human_fields()}
         row.update(preference=None, notes=None)
         rows.append(row)
-    return {'instructions':'只填写human、preference和notes。completion=0完全未完成/1部分完成/2完成；错误/遗漏/无必要工作填true或false；自然度整数1–5，4.5取5；沉默或无正文的失败答案自然度留null。preference填A/B/tie/neither，备注可空。失败和不当沉默也应评价任务完成度，不能删掉。',
+    interpretation = ('这是固定执行能力对照，不证明模型自主委派，也不直接决定上线。'
+                      if manifest.get('stage')=='execution' else '')
+    return {'instructions':interpretation+'只填写human、preference和notes。completion=0完全未完成/1部分完成/2完成；错误/遗漏/无必要工作填true或false；自然度整数1–5，4.5取5；沉默或无正文的失败答案自然度留null。preference填A/B/tie/neither，备注可空。失败和不当沉默也应评价任务完成度，不能删掉。',
             'freeze_sha256':manifest['freeze_sha256'],'reviewer':'','cases':rows}
 
 
@@ -504,6 +517,9 @@ def summarize(out):
             report['automatic_gate_candidate']=bool(report['current_sources_match_freeze'] and report['worker_exercised'] and serious==0 and report['quality_win_gate'] and report['naturalness_gate']
                 and report['latency_gate'] and report['monetary_gate']=='estimated_pass'
                 and all(v['ledger_violations']==v['deadline_exceeded']==v['resource_unknown_arms']==0 for v in report['arms'].values()))
+    if manifest.get('stage')=='execution':
+        report['automatic_gate_candidate']=False
+        report['interpretation']='execution_only_not_autonomous_selection_or_rollout'
     write(out/'summary.json',report)
     print(sc.encode(report))
 

@@ -47,6 +47,16 @@ POLICY = (
 )
 
 
+ROUND_MARKER = "【子任务当前调度状态】"
+
+
+def round_instruction(step: int, reading: bool) -> str:
+    return (ROUND_MARKER + f"第 {step + 1}/3 轮，含本轮还剩 {3 - step} 轮。"
+            + ("可以读取资料，也可以单独调用 finish_task 完成；为成果提交留一轮。" if reading else
+               "资料读取已结束，现在单独调用 finish_task 提交已有成果，不再读取。"
+               "未完成的核对放入 open_questions，保留结论所需条件，不补造证据。"))
+
+
 def validate_finish(raw: str, refs: set[str]) -> dict:
     if len(raw) > MAX_ARGUMENT_CHARS:
         raise ValueError("finish_too_large")
@@ -203,6 +213,7 @@ class Delegation:
             reading = step < 2 and tokens >= 1088
             allowance = min(4096, tokens - 1024) if reading else tokens
             specs = {name: self.schemas[name] for name in names} if reading else {}
+            messages.append({"role": "user", "content": round_instruction(step, reading)})
             turn = await checked(self.complete(messages, [*specs.values(), FINISH], True,
                 deadline - time.monotonic(), allowance), deadline=deadline, available=task.valid)
             if not turn.ok:
