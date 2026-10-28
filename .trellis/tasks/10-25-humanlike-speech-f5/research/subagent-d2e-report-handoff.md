@@ -63,3 +63,9 @@ The deterministic long-source/short-report repair passes 149 regressions.
 Artifacts: `reports/subagent-d2e-handoff-20261028`; freeze
 `fc42bf9817cfd80810a23f251fb5681bc315b5fb88695ccb16e5f1cc7a01c0fc`.
 A private snapshot preserves exact frozen sources before further diagnostics.
+
+Implementation checkpoint: `f00f141` (consolidated final candidate). Earlier
+intermediate experiment code is retained in each run's private frozen-source
+snapshot; this commit does not relabel those runs as the final version. Behavior
+rollback: keep `SUBAGENT_ENABLED=false`; code rollback is a selective revert of
+`f00f141`, preserving unrelated work. No database migration.

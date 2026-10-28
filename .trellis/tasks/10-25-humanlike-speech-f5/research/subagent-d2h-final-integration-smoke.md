@@ -34,3 +34,9 @@ The current rollout question is whether the first release must autonomously
 select ordinary tasks or may begin with explicitly requested delegation. No
 answer has been received and no scope reduction is assumed. Original full-release
 gates remain unsatisfied; do not enable the feature on this smoke alone.
+
+Implementation checkpoint: `f00f141` (consolidated final candidate). Earlier
+intermediate experiment code is retained in each run's private frozen-source
+snapshot; this commit does not relabel those runs as the final version. Behavior
+rollback: keep `SUBAGENT_ENABLED=false`; code rollback is a selective revert of
+`f00f141`, preserving unrelated work. No database migration.

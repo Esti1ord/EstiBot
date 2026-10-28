@@ -65,3 +65,9 @@ Preflight after execution-label safeguards: 160 tests passed across ten modules.
 The next bounded repair targets actual third-round stale read proposals, with
 its own control and no budget expansion. Launch scope and human judgments remain
 open; no production switch or service restart occurred.
+
+Implementation checkpoint: `f00f141` (consolidated final candidate). Earlier
+intermediate experiment code is retained in each run's private frozen-source
+snapshot; this commit does not relabel those runs as the final version. Behavior
+rollback: keep `SUBAGENT_ENABLED=false`; code rollback is a selective revert of
+`f00f141`, preserving unrelated work. No database migration.

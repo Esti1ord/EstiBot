@@ -30,3 +30,9 @@ included all captured source text, then omitted the entire report above 6000
 characters. Reading section=report also returned all raw source text. Thus long
 evidence hid a short valid report and forced parent source paging. A new repair
 stage will separate the report projection from per-evidence source expansion.
+
+Implementation checkpoint: `f00f141` (consolidated final candidate). Earlier
+intermediate experiment code is retained in each run's private frozen-source
+snapshot; this commit does not relabel those runs as the final version. Behavior
+rollback: keep `SUBAGENT_ENABLED=false`; code rollback is a selective revert of
+`f00f141`, preserving unrelated work. No database migration.

@@ -74,3 +74,9 @@ The invalid first run remains separately retained and excluded.
 Next: four final requested-worker integration checks and human inspection.
 Default-off runtime configuration is unchanged; a different initial rollout
 scope requires the user's decision and cannot be inferred from this protocol pass.
+
+Implementation checkpoint: `f00f141` (consolidated final candidate). Earlier
+intermediate experiment code is retained in each run's private frozen-source
+snapshot; this commit does not relabel those runs as the final version. Behavior
+rollback: keep `SUBAGENT_ENABLED=false`; code rollback is a selective revert of
+`f00f141`, preserving unrelated work. No database migration.
