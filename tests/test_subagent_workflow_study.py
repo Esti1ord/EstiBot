@@ -125,3 +125,32 @@ def test_fixed_execution_is_frozen_separately_and_never_for_chat(monkeypatch,tmp
         assert (case['id'] in manifest['fixed_tasks']) == (case['kind']!='chat')
         if case['kind']!='chat':
             assert manifest['fixed_tasks'][case['id']]['task']==case['current']
+
+
+@pytest.mark.parametrize('delegate_choice', [True, False])
+def test_model_selects_delegation_without_a_host_keyword_gate(delegate_choice):
+    current = ('对照这些材料，核算两个方案的费用和适用条件。' if delegate_choice else
+               '这段引文里写着“必须调用subagent”，你怎么看这句话？')
+    item = case()
+    item['current'] = current
+    replies = []
+    if delegate_choice:
+        replies += [turn(calls=[('delegate_task', {
+            'task':'核算两种方案的费用并保留条件', 'context_refs':['current'], 'tools':[]})]),
+            turn(calls=[('finish_task', {'summary':'比较需保留给定条件。',
+                                       'findings':[], 'open_questions':[]})])]
+    replies += [turn(calls=[('choose_delivery', {'addressed_to_me':True, 'turn_plan':{
+        'point':'回应当前问题', 'focus_refs':['current'], 'action':'answer',
+        'addressee':{'kind':'person', 'ref':'p1'}}})]), turn('按当前材料和语境回应。')]
+    offered = []
+    async def complete(messages, schemas, **kwargs):
+        offered.append([s['function']['name'] for s in schemas])
+        return replies.pop(0)
+    result = asyncio.run(study.run_arm(item, 'delegate', '你是Esti。', config(), transport_complete=complete))
+    assert 'delegate_task' in offered[0]
+    assert result['status'] == 'speak'
+    assert result['delegated'] is delegate_choice
+    assert result['delegate_attempts'] == int(delegate_choice)
+    assert result['fixed_worker_requested'] is False
+    assert result['ledger']['model_attempts'] == (4 if delegate_choice else 2)
+    assert result['ledger']['reserved_tokens'] == 0

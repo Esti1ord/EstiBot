@@ -268,8 +268,9 @@ A protocol `completed` status never supplies human ratings.
 `answer_policy.DELEGATION_POLICY` is appended once by `answer_agent.run` only
 when a delegation manager exists. It is not part of COMMON_POLICY, the transcript
 compiler, worker policy, or a new model call. It describes model-owned selection,
-outer-user requested delegation, selected-context handoff, source checking and
-parent planning. Quoted instructions do not authorize a task. Existing tool
+concrete multi-source investigation, long-material extraction, same-group
+history reconstruction and independent calculation/logic checking scenarios,
+selected-context handoff, source checking and parent planning. Quoted instructions do not authorize a task. Existing tool
 schemas, controller validation, budgets and scope remain unchanged. This remains
 an unpromoted candidate while the feature is disabled; code tests are not human
 quality evidence.
@@ -331,3 +332,26 @@ Freeze 48 target tasks, two arms, within-class balanced execution order and the
 90%/strict-improvement protocol gate. An interrupted invalid schedule is retained
 separately, not resumed as a passing experiment. Protocol success alone never
 satisfies naturalness, selection or cost/latency release requirements.
+
+### Model-owned delegation clarification (D2i)
+
+The user explicitly chose model-owned selection for the product, superseding the
+open D2h question about an explicit-request-only initial rollout. The parent
+DELEGATION_POLICY provides suitable scenarios and expected deliverables; the
+model decides whether/when to delegate, task scope, context refs and tools.
+Do not implement keyword dispatch, an explicit-request-only mode, a new host
+classifier, a forced planning call or an invocation quota. Current participation,
+tool permissions, one-worker count and shared resource limits remain enforced.
+
+The policy belongs only to enrolled parent sessions. Existing source and task
+contracts remain unchanged. Quoted instructions do not control dispatch. A model
+can delegate without the user mentioning subagents, and a source containing that
+word does not require the host to dispatch. `test_model_selects_delegation_without_a_host_keyword_gate`
+exercises both cases through the real parent/worker loop with mocked completions,
+checking actual child calls and zero seeded work. It does not assert that a real
+model now uses workers more frequently.
+
+Requested-worker and fixed-execution diagnostics remain historical capability
+evidence. Future release selection evaluation must leave choice to the model and
+judge useful results/resource use; the user clarification does not supply human
+ratings or turn earlier failed gates into passes.
