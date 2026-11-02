@@ -742,6 +742,12 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         return safe
     if stat == "model_usage":
         return {**safe, **model_usage.safe_event(fields)}
+    if stat == "controller_protocol":
+        from .conversation_controller import PROTOCOL_ERRORS
+        fields = {key: value for key, value in fields.items()
+                  if key in {"interaction_id", "reason", "round", "repair_available", "uptime_s"}}
+        reason = fields.get("reason")
+        fields["reason"] = reason if type(reason) is str and reason in PROTOCOL_ERRORS else "unknown"
     stat_allowlists = {
         "web_search_result": SEARCH_RESULT_SAFE_FIELDS,
         "web_search_reply_quality": SEARCH_REPLY_QUALITY_SAFE_FIELDS,

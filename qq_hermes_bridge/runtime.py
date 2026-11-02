@@ -11010,6 +11010,8 @@ async def generate_direct_agent_reply(
         nonlocal consistency_evidence
         if stage == "controller_context_budget":
             log({"type": stage, **data})
+        if stage == "controller_protocol":
+            runtime_stat(stage, interaction_id=runtime_interaction_id(event), **data)
         if consistency_enabled and stage == "model_round_start":
             consistency_evidence = [{"role": m.get("role", ""), "content": m.get("content", "")}
                                     for m in data.get("messages", ())]

@@ -27,6 +27,24 @@ focus_refs 是本轮可见资料的定位，不是真实性证明，也不是工
 
 REPAIR = "本次输出未接受，也未执行混合工具。按本轮阶段单独读取、单独提交有效计划或沉默；已接受计划后才能单独输出正文。"
 
+PROTOCOL_ERRORS = frozenset({
+    "json", "unknown", "controller_duplicate_key", "controller_arguments", "controller_constant",
+    "controller_nesting", "controller_object", "controller_standalone", "controller_plan",
+    "controller_plan_already_set", "controller_point", "controller_focus_refs", "controller_unresolved",
+    "controller_addressed_to_me", "controller_invitation_use_skip", "controller_delivery", "controller_skip",
+    "controller_fixed_silence", "controller_reads_invalid", "controller_read_return_exhausted",
+    "controller_plan_missing", "social_plan", "social_action", "social_addressee",
+    "social_addressee_conflict", "study_content_changed",
+})
+
+
+def protocol_error_code(error: Exception) -> str:
+    if isinstance(error, json.JSONDecodeError):
+        return "json"
+    if type(error) is ValueError and len(error.args) == 1 and type(error.args[0]) is str:
+        return error.args[0] if error.args[0] in PROTOCOL_ERRORS else "unknown"
+    return "unknown"
+
 
 def parse_arguments(raw: str) -> dict:
     def unique(pairs):
@@ -114,6 +132,8 @@ class Controller:
         addressed_required = addressed_required and self.fixed_decision is None
         controls = self.targets.control_schemas(opt_out_enabled=self.opt_out_enabled)
         controls = [c for c in controls if not required or c["function"]["name"] != "skip_reply"]
+        if self.plan is not None:
+            controls = [c for c in controls if c["function"]["name"] != "choose_delivery"]
         for control in controls:
             fn = control["function"]
             if fn["name"] != "choose_delivery":

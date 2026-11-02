@@ -503,6 +503,11 @@ async def run(messages: list[dict], *, tools: list[dict],
         session.append(message)
         tool_calls = message.get("tool_calls") or []
         if controller is not None:
+            def protocol_rejection(error):
+                emit("controller_protocol", reason=conversation_controller.protocol_error_code(error),
+                     round=rounds, repair_available=step < round_limit - 1 and not controller.repairs)
+                return controller.repair_note(error)
+
             def reject(note=conversation_controller.REPAIR):
                 for call in tool_calls:
                     session.append({"role": "tool", "tool_call_id": call["id"], "content": note})
@@ -544,7 +549,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                     continue
                 except (ValueError, TypeError, KeyError) as error:
                     reason = "controller_protocol"
-                    if reject(controller.repair_note(error)):
+                    if reject(protocol_rejection(error)):
                         continue
                     break
             if tool_calls:
@@ -558,7 +563,8 @@ async def run(messages: list[dict], *, tools: list[dict],
                     valid_reads = False
                 if not valid_reads or not controller.start_read():
                     reason = "controller_protocol"
-                    if reject():
+                    error = ValueError("controller_reads_invalid" if not valid_reads else "controller_read_return_exhausted")
+                    if reject(protocol_rejection(error)):
                         continue
                     break
                 # Invalidation occurs before the await, including failed reads.
@@ -568,7 +574,7 @@ async def run(messages: list[dict], *, tools: list[dict],
             else:
                 if controller.plan is None:
                     reason = "controller_plan_missing"
-                    if reject():
+                    if reject(protocol_rejection(ValueError(reason))):
                         continue
                     break
                 accepted = bool(body.strip()) and accept(body)

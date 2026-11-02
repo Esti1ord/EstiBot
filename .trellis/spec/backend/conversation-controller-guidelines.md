@@ -57,6 +57,15 @@ retain history/search/media permissions and retrieval semantics.
   counts and error categories only. Existing opt-in traces keep their own policy.
   Mechanical tests are not semantic/human acceptance. Keep A1 and F5 negative
   evidence unchanged; no automatic C stage or deployment after passing tests.
+- After a plan is accepted, hide `choose_delivery` until a read invalidates it.
+  Still reject stale/repeated calls with the original single repair budget.
+  C1+ feedback identifies invalid refs, missing plan, repeated plan, schema and
+  read-phase errors. Never auto-correct refs, execute a mixed batch or widen the
+  parser. `protocol_error_code` only returns fixed `PROTOCOL_ERRORS` members.
+- Persist `controller_protocol` with the existing interaction hash, fixed reason,
+  round and repair-available boolean. Runtime-stat sanitation drops every other
+  supplied field and maps unknown reasons to `unknown`. This survives content
+  trace deletion without preserving source content or claiming semantic failure.
 
 Tests: `test_conversation_controller.py`, `test_conversation_controller_runtime.py`,
 A1 projection/runtime tests and unchanged native/intent regressions.
@@ -64,6 +73,8 @@ A1 projection/runtime tests and unchanged native/intent regressions.
 scope with invented attribution cases; scripted passing outputs are not proof
 of model comprehension. `conversation_attribution_s2.json` also supports the
 bounded development comparison recorded separately in D8.
+`test_controller_protocol_recovery.py` covers stage exposure, stale calls,
+specific bounded recovery, persistent safe reasons and private-data rejection.
 
 ## Scoped decimal calculator
 
