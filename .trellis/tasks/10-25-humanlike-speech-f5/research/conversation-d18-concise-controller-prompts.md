@@ -92,8 +92,7 @@ do not reset the workspace or include unrelated watchdog/configuration changes.
 
 Next observe spontaneous replies for attribution, factual consistency, tone and
 protocol completion. Mechanical success is not permission to expand groups or
-restore proactive speech. Implementation commit and actual health results will
-be appended after verification.
+restore proactive speech. Implementation and health results follow below.
 
 Preflight passed: service/QQ healthy, all reply counters idle, controller scope
 and stage unchanged, configuration digest and tested Python source manifest
@@ -102,3 +101,24 @@ one automatic restart, with an exit-code failure and recovery at 23:08:47 local
 time. A bounded journal check found no watchdog/timeout/traceback marker in that
 window. This existing observation is retained; its cause is not established by
 the prompt change and must not be described as a clean pre-rollout uptime period.
+
+Implementation commit: **`d95a90d`**. The inverse runtime patch passed
+`git apply --reverse --check` and is saved as
+`/tmp/esti-concise-prompts-rollout-20261102/rollback.patch`.
+
+The authorized shared service restarted at **23:39:03 CST**, loading the tested
+workspace. Final short check at **23:41:10 CST**, 127 seconds after the restart
+request: health OK, service active/running, QQ connected/online with a fresh
+heartbeat, no automatic restart, availability recording with zero errors.
+The enrolled controller remains at the context stage with one eligible group;
+the outside-group negative check remains ineligible. Private messages and both
+proactive entry points remain off. Model/worker budgets, private configuration
+digest and all tested Python source hashes match the preflight snapshot.
+
+568 post-restart journal entries contained one startup completion and zero
+ERROR/CRITICAL severity, Traceback, watchdog-timeout or automatic-restart
+markers. Count severity markers explicitly: lowercase `error_count` fields in
+ordinary status logging are not ERROR records. This is a short health check,
+not long-term reliability or naturalness acceptance. No diagnostic QQ message
+or additional provider trial was sent. Safe snapshots are in
+`/tmp/esti-concise-prompts-rollout-20261102/`.
