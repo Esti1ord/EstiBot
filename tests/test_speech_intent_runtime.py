@@ -93,5 +93,6 @@ def test_admin_state_exposes_effective_dependencies_and_safe_counts(monkeypatch,
     monkeypatch.setitem(bridge._runtime_counters, "speech_intent_silence", 3)
     status = bridge.build_admin_state(GROUP)
     assert status["speech_intent"] == {"enabled": enabled, "active": agent and actions and enabled,
+        "eligible": agent and actions and enabled, "fallback_only": False,
         "request_local": True, "shared_budget": True, "silence_count": 3}
     assert status["direct_turn_understanding"]["active"] == (agent and actions and enabled)

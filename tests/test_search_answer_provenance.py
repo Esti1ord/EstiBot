@@ -58,7 +58,7 @@ def test_legacy_foreign_and_empty_answers_cannot_supply_platform_notes():
     assert not any("【平台检索记录" in m.content for m in rendered.messages)
 
 
-@pytest.mark.parametrize("budget", [6000, 100000])
+@pytest.mark.parametrize("budget", [6000, 6500, 100000])
 def test_eviction_keeps_notes_with_answers_and_transport_bound(budget):
     turns = tuple(tp.TranscriptTurn("Esti", f"fixture answer {i}", True, "results_received") for i in range(100))
     rendered = tp.render(request(budget), turns)
@@ -70,7 +70,15 @@ def test_eviction_keeps_notes_with_answers_and_transport_bound(budget):
             assert message.role == "user" and message.content.startswith("#")
             event = event_data(message.content)
             assert event["self"] is True and event["text"].startswith("fixture answer ")
-    assert "fixture answer 99" in rendered.compatibility_text
+    # Fixed instructions/current quote can leave less than one paired history
+    # unit at 6000 chars. Never detach its provenance merely to keep the body.
+    has_history = "fixture answer " in rendered.compatibility_text
+    if budget >= 6500:
+        assert has_history
+    if has_history:
+        assert "fixture answer 99" in rendered.compatibility_text
+    else:
+        assert "【平台检索记录" not in rendered.compatibility_text
     assert "刚收到的消息" in rendered.messages[-1].content
 
 

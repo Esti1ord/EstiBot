@@ -12506,19 +12506,22 @@ async def wait_ocr_semantic_tasks(group_id: int | None = None) -> None:
 @asynccontextmanager
 async def app_lifespan(app: FastAPI):
     availability_task = None
+    availability_recorder = None
     projection_recovery_task = None
     if AVAILABILITY_STORE.path is not None:
+        availability_recorder = availability.AvailabilityRecorder(AVAILABILITY_STORE)
+
         def observe_connection(status):
-            AVAILABILITY_STORE.observe({"enabled": ONEBOT_REVERSE_WS_ENABLED, **status})
+            availability_recorder.submit({"enabled": ONEBOT_REVERSE_WS_ENABLED, **status})
 
         async def checkpoint_availability():
             while True:
                 await asyncio.sleep(5)
                 snapshot = {"enabled": ONEBOT_REVERSE_WS_ENABLED, **ONEBOT_REVERSE_WS.status()}
-                # Keep observations ordered with transport callbacks on this loop.
-                AVAILABILITY_STORE.observe(snapshot)
+                # Snapshot order/time belongs to this loop; disk I/O does not.
+                availability_recorder.submit(snapshot)
 
-        AVAILABILITY_STORE.start({"enabled": ONEBOT_REVERSE_WS_ENABLED, **ONEBOT_REVERSE_WS.status()})
+        availability_recorder.start({"enabled": ONEBOT_REVERSE_WS_ENABLED, **ONEBOT_REVERSE_WS.status()})
         ONEBOT_REVERSE_WS.on_status = observe_connection
         availability_task = asyncio.create_task(checkpoint_availability())
     try:
@@ -12543,7 +12546,7 @@ async def app_lifespan(app: FastAPI):
         if availability_task is not None:
             availability_task.cancel()
             await asyncio.gather(availability_task, return_exceptions=True)
-            await asyncio.to_thread(AVAILABILITY_STORE.stop)
+            await asyncio.to_thread(availability_recorder.stop)
         if _MEMORY_ORGANIZATION_COORDINATOR is not None:
             await _MEMORY_ORGANIZATION_COORDINATOR.shutdown(timeout_seconds=5)
         if _BACKGROUND_FACT_COORDINATOR is not None:

@@ -60,6 +60,29 @@ handles, UUIDs, keys, or identifier values embedded in field names.
   open. Disable `AVAILABILITY_ENABLED` in shared tests and use temporary owners
   in focused persistence tests.
 
+### Availability persistence must not block transport (2026-11-02)
+
+1. **Scope:** lifespan startup, five-second checkpoints and reverse-WS status
+   callbacks enqueue snapshots; no filesystem or SQLite work runs on the loop.
+2. **Signatures:** `AvailabilityRecorder.start(status)`, `submit(status)` and
+   `stop(timeout=5)` own one daemon writer. Store `start/observe` accept optional
+   `observed_at`; `observe(..., gap=True)` marks an explicitly lost span unknown.
+3. **Contract:** one FIFO writer, at most 64 pending boolean-only snapshots,
+   captured event-loop timestamps, unchanged tables/report/auth. Shutdown detaches
+   callbacks and cancels checkpoints before a bounded off-loop writer join.
+4. **Errors:** slow disk cannot block message receipt; overflow discards pending
+   snapshots, keeps the latest and marks the discarded span `monitoring_gap`.
+   Store errors remain fail-open. A writer still blocked after shutdown's join
+   stays daemonized; incomplete persistence is recovered as unknown after restart.
+5. **Cases:** normal transitions retain ordering; delayed writes retain original
+   observation time; lost observations must never inflate online coverage.
+6. **Tests:** `test_availability_recorder.py` blocks real lifespan persistence,
+   checks loop responsiveness, timestamp/FIFO preservation, bounded overflow with
+   unknown coverage, and stop ordering/deadline. Retain store/report/WS tests.
+7. **Wrong vs correct:** calling `store.observe` or `store.start` in an async
+   transport callback can stall the entire loop. Enqueue in the callback and let
+   the one recorder serialize all writes and the terminal stop instead.
+
 - Use `logging_utils.log()` for JSONL records.
 - Route runtime stats through `runtime_stat()` / `emit_perf_stat()` in
   `qq_hermes_bridge/runtime.py` so `runtime_stats.sanitize_stat_fields()` can

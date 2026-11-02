@@ -136,7 +136,9 @@ def test_social_v2_searched_and_uncertain_policies_are_relevant_only():
         reply_brief=_brief(fact_mode=conversation_state.FactMode.UNCERTAIN),
         external_search_context="状态：这次没有拿到可用资料。",
     ).messages[1].content
-    assert "自然说明目前缺的关键点" in uncertain
+    assert "资料不足不自动追问" in uncertain
+    assert "只有无法自行核实且会改变答案的关键条件才简短澄清" in uncertain
+    assert "自然说明目前缺的关键点" not in uncertain
     assert "先直接回答已有结论" not in uncertain
 
 

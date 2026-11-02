@@ -1,6 +1,7 @@
 """Content-free, durable QQ transport availability; no active probes or model calls."""
 from __future__ import annotations
 
+import queue
 import sqlite3
 import threading
 import time
@@ -51,7 +52,7 @@ class AvailabilityStore:
             db.execute("UPDATE availability_intervals SET end=? WHERE id=?", (at, row["id"]))
         db.execute("INSERT INTO availability_intervals(start,state,reason) VALUES(?,?,?)", (at, state, reason))
 
-    def start(self, status: dict[str, Any]) -> None:
+    def start(self, status: dict[str, Any], *, observed_at: float | None = None) -> None:
         if self.path is None:
             return
         with self._lock:
@@ -62,7 +63,7 @@ class AvailabilityStore:
                 db = self._open()
                 with db:
                     meta = db.execute("SELECT * FROM availability_meta WHERE id=1").fetchone()
-                    at = max(self.now(), meta["observed"] if meta else 0)
+                    at = max(self.now() if observed_at is None else observed_at, meta["observed"] if meta else 0)
                     if meta:
                         # Never stretch the last online observation across a crash/power loss.
                         if meta["running"] and at > meta["observed"]:
@@ -79,23 +80,23 @@ class AvailabilityStore:
                 if db is not None:
                     db.close()
 
-    def observe(self, status: dict[str, Any]) -> None:
+    def observe(self, status: dict[str, Any], *, observed_at: float | None = None, gap: bool = False) -> None:
         if self.path is None:
             return
         with self._lock:
             if not self._started:
-                self.start(status)
+                self.start(status, observed_at=observed_at)
                 return
-            self._write(*connection_state(status), running=True)
+            self._write(*connection_state(status), running=True, observed_at=observed_at, gap=gap)
 
-    def _write(self, state: str, reason: str, *, running: bool):
+    def _write(self, state: str, reason: str, *, running: bool, observed_at: float | None = None, gap: bool = False):
         db = None
         try:
             db = self._open()
             with db:
                 meta = db.execute("SELECT observed FROM availability_meta WHERE id=1").fetchone()
-                at = max(self.now(), meta["observed"])
-                if at - meta["observed"] > 15:
+                at = max(self.now() if observed_at is None else observed_at, meta["observed"])
+                if gap or at - meta["observed"] > 15:
                     # Also covers laptop suspend without a process restart.
                     self._transition(db, meta["observed"], "unknown", "monitoring_gap")
                 self._transition(db, at, state, reason)
@@ -169,3 +170,61 @@ class AvailabilityStore:
                 if db is not None:
                     db.close()
         return result
+
+
+class AvailabilityRecorder:
+    """One bounded, ordered writer; transport callbacks never perform disk I/O.
+
+    submit/start/stop are owned by the event loop. The daemon worker only owns
+    persistence, so a stalled filesystem cannot block receiving or process exit.
+    """
+
+    def __init__(self, store: AvailabilityStore):
+        self.store = store
+        self.pending: queue.Queue = queue.Queue(maxsize=64)
+        self.closing = threading.Event()
+        self.worker = threading.Thread(target=self._run, daemon=True)
+
+    def start(self, status: dict[str, Any]) -> None:
+        self.submit(status)
+        self.worker.start()
+
+    def submit(self, status: dict[str, Any]) -> None:
+        if self.closing.is_set():
+            return
+        # Retain only the booleans used by connection_state, never payloads.
+        snapshot = {key: bool(status.get(key, default)) for key, default in (
+            ("enabled", True), ("connected", False), ("heartbeat_stale", False),
+            ("online_confirmed", False), ("online", False))}
+        record = (snapshot, self.store.now(), False)
+        try:
+            self.pending.put_nowait(record)
+        except queue.Full:
+            # Keep current state, but never pretend discarded transitions were
+            # continuously online. The writer marks the lost span unknown.
+            while True:
+                try:
+                    self.pending.get_nowait()
+                except queue.Empty:
+                    break
+            self.pending.put_nowait((snapshot, record[1], True))
+
+    def _run(self) -> None:
+        while True:
+            try:
+                status, observed_at, gap = self.pending.get(timeout=.1)
+            except queue.Empty:
+                if self.closing.is_set():
+                    self.store.stop()
+                    return
+                continue
+            try:
+                self.store.observe(status, observed_at=observed_at, gap=gap)
+            except Exception:
+                # Passive recording must not kill its worker or log content.
+                self.store.errors += 1
+                self.store.recording = False
+
+    def stop(self, timeout: float = 5) -> None:
+        self.closing.set()
+        self.worker.join(timeout=max(0, timeout))

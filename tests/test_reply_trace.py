@@ -76,7 +76,7 @@ def test_empty_diagnostics_preserve_finish_usage_and_whitespace():
     assert result.diagnostics == {"finish_reason": "stop", "content_chars": 3,
         "whitespace_only": True, "tool_call_count": 0, "reasoning_chars": 25,
         "completion_tokens": 91, "prompt_tokens": 17, "total_tokens": 108,
-        "cache_status": "unknown"}
+        "cache_status": "unknown", "usage_reported": True}
 
 
 @pytest.mark.parametrize("completion", [finish(), silent()])
