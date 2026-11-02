@@ -748,6 +748,13 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
                   if key in {"interaction_id", "reason", "round", "repair_available", "uptime_s"}}
         reason = fields.get("reason")
         fields["reason"] = reason if type(reason) is str and reason in PROTOCOL_ERRORS else "unknown"
+    if stat == "answer_owner":
+        fields = {key: value for key, value in fields.items()
+                  if key in {"interaction_id", "owner", "candidate_stage", "understanding", "intent", "uptime_s"}}
+        fields["owner"] = fields.get("owner") if fields.get("owner") in (
+            "controller", "legacy_understanding", "native") else "unknown"
+        fields["candidate_stage"] = fields.get("candidate_stage") if fields.get("candidate_stage") in (
+            "", "participation", "context", "language", "unedited", "release", "continuity") else "unknown"
     stat_allowlists = {
         "web_search_result": SEARCH_RESULT_SAFE_FIELDS,
         "web_search_reply_quality": SEARCH_REPLY_QUALITY_SAFE_FIELDS,

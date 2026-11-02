@@ -1537,6 +1537,24 @@ No retries, timeouts, concurrency limits or budgets change for this diagnosis.
 `test_answer_latency_observability.py` covers two overlapping request joins,
 tool/model privacy, interrupted-attempt accounting and cancellation propagation.
 
+`answer_owner` records the route actually selected for each native request:
+controller/legacy_understanding/native, fixed candidate stage, understanding and
+intent booleans, and the existing interaction hash. Selection can be cancelled
+before model I/O; it does not prove successful completion. The strict sanitizer
+drops extra fields and unknown enums. Admin `active` flags describe the preferred
+eligible path, not historical execution; controller eligibility can still fall
+back when a rendered view does not fit. Expose eligibility/fallback-only and
+`answer_flow` explicitly. Final consistency is active on release/continuity or
+the eligible legacy intent+guard route, not merely because an old flag is enabled.
+Native model-call records may include the numeric HTTP status (100..599), never
+the provider error body. A 402 is an API rejection, not a semantic failure.
+
+`test_answer_flow_status.py` covers selected controller, out-of-scope, actual view
+budget fallback, native mode, legacy/admin compatibility, final-review stages,
+safe owner fields and HTTP classification. Failure notices describe invalid
+format/steps/source mismatch without claiming detected semantic misunderstanding;
+recognize retired notices as failure echoes too.
+
 Before-send suppression after rate waiting must still emit the existing
 `send_group_msg_rate_limited` measurement. Suppressed results are not successful
 platform sends: `ok=false`, with distinct `suppressed_before_send` and

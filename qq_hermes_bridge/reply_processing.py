@@ -8,6 +8,7 @@ from . import matching
 
 DEFAULT_GENERATION_FAILURE_NOTICE = "本次回答生成失败，请稍后重试。"
 LEGACY_GENERATION_FAILURE_NOTICE = "没有油烧了谁给我加加油"
+RETIRED_FAILURE_NOTICES = ("本次对话理解校验失败，未能完成回答。", "本次回答流程校验失败，未能完成回答。")
 
 # Fixed text only: never expose provider bodies, exceptions or private context.
 GENERATION_FAILURE_NOTICES = {
@@ -20,12 +21,14 @@ GENERATION_FAILURE_NOTICES = {
         (("round_budget",), "本次处理已达到轮次上限，未能完成回答。"),
         (("attempt_budget_exhausted",), "本次模型调用次数已达上限，未能完成回答。"),
         (("timeout",), "本次回答处理超时，请稍后重试。"),
-        (("understanding_invalid", "understanding_missing", "understanding_source_mismatch"),
-         "本次对话理解校验失败，未能完成回答。"),
+        (("understanding_invalid", "understanding_missing"),
+         "模型返回格式异常，未能完成回答。"),
         (("speech_intent_invalid", "speech_intent_missing", "speech_intent_required",
-          "controller_protocol", "controller_plan_missing", "controller_source_mismatch",
+          "controller_protocol", "controller_plan_missing",
           "controller_fixed_gate_conflict", "participation_decision_missing"),
-         "本次回答流程校验失败，未能完成回答。"),
+         "模型未按要求完成回答步骤，未能完成回答。"),
+        (("understanding_source_mismatch", "controller_source_mismatch"),
+         "相关消息或引用无法匹配，本次回答已中止。"),
         (("direct_model_empty", "empty_answer"), "模型未返回有效回答，请重试。"),
         (("invalid_response", "invalid_tool_calls", "completion_format"),
          "模型返回格式异常，未能完成回答。"),
@@ -54,7 +57,7 @@ def generation_failure_notice(reason: object = "") -> str:
 
 _FAILURE_NOTICE_KEYS = frozenset(
     matching.compact_text_key(text)
-    for text in (*GENERATION_FAILURE_NOTICES.values(), LEGACY_GENERATION_FAILURE_NOTICE)
+    for text in (*GENERATION_FAILURE_NOTICES.values(), LEGACY_GENERATION_FAILURE_NOTICE, *RETIRED_FAILURE_NOTICES)
 )
 
 

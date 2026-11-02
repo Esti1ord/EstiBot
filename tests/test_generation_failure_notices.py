@@ -12,8 +12,9 @@ from test_direct_reply_inflight import configure_bridge, load_bridge_module, mak
     ("token_budget", "本次回答的输出额度已用尽，未能完成回答。"),
     ("round_budget", "本次处理已达到轮次上限，未能完成回答。"),
     ("timeout", "本次回答处理超时，请稍后重试。"),
-    ("understanding_invalid", "本次对话理解校验失败，未能完成回答。"),
-    ("controller_protocol", "本次回答流程校验失败，未能完成回答。"),
+    ("understanding_invalid", "模型返回格式异常，未能完成回答。"),
+    ("controller_protocol", "模型未按要求完成回答步骤，未能完成回答。"),
+    ("understanding_source_mismatch", "相关消息或引用无法匹配，本次回答已中止。"),
     ("empty_answer", "模型未返回有效回答，请重试。"),
     ("invalid_tool_calls", "模型返回格式异常，未能完成回答。"),
     ("transport_error", "连接模型服务失败，请稍后重试。"),
@@ -56,6 +57,7 @@ def test_native_failure_reason_reaches_send_and_annotated_history(monkeypatch, r
 
 @pytest.mark.parametrize("notice", sorted(set(reply_processing.GENERATION_FAILURE_NOTICES.values())) + [
     reply_processing.LEGACY_GENERATION_FAILURE_NOTICE,
+    *reply_processing.RETIRED_FAILURE_NOTICES,
 ])
 def test_notice_echo_is_repaired_once_instead_of_sent_as_an_answer(monkeypatch, notice):
     bridge = load_bridge_module()

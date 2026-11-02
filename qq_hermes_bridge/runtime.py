@@ -10852,8 +10852,10 @@ async def generate_direct_agent_reply(
             increment_runtime_counter("model_calls")
             if not turn_result.ok:
                 increment_runtime_counter("model_errors")
+            http_status = turn_result.diagnostics.get("http_status")
             runtime_stat("model_call", purpose=purpose, group_id=group_id,
                          interaction_id=runtime_interaction_id(event),
+                         http_status=http_status if type(http_status) is int and 100 <= http_status <= 599 else None,
                          duration_ms=runtime_stats.duration_ms(call_start), ok=turn_result.ok,
                          error=turn_result.reason, input_chars=sum(len(str(m.get("content") or "")) for m in session),
                          output_len=len(str(turn_result.message.get("content") or "")), transport="http", phase=phase)
@@ -11092,6 +11094,10 @@ async def generate_direct_agent_reply(
             factory=worker_factory, complete=worker_complete, available=worker_available,
             observe=lambda data: log({"type": "subagent_task", **data}))
         tools = [*tools, *subagent.TOOLS]
+    runtime_stat("answer_owner", interaction_id=runtime_interaction_id(event),
+        owner="controller" if controller_state is not None else "legacy_understanding" if understanding_state is not None else "native",
+        candidate_stage=candidate_stage if controller_state is not None else "",
+        understanding=understanding_state is not None, intent=intent_state is not None)
     result = await answer_agent.run(messages, tools=tools, complete=complete, execute=execute,
         accept=accept, repair=lambda _: model_output.naturalness_retry_instruction(last_reason),
         timeout=DIRECT_AGENT_TIMEOUT_SECONDS, max_rounds=DIRECT_AGENT_MAX_ROUNDS, targets=targets,
@@ -13338,6 +13344,12 @@ def admin_api_routes(group_id: int | None = None) -> list[dict[str, Any]]:
 
 def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
     selected_group_id = group_id if group_id is not None else TARGET_GROUP_ID
+    selected_event = {"message_type": "group", "group_id": selected_group_id}
+    controller_eligible = conversation_controller_active(selected_event)
+    intent_eligible = speech_intent_active(selected_event)
+    understanding_eligible = bool((DIRECT_TURN_UNDERSTANDING_ENABLED or intent_eligible)
+                                 and direct_reply_actions_active(selected_event))
+    legacy_active = not controller_eligible
     now = time.time()
     group_states = [_admin_group_state(gid, now) for gid in _admin_group_ids(selected_group_id)]
     selected_proactive = next((group.get("proactive") for group in group_states if group.get("group_id") == selected_group_id), _admin_proactive_state_for_group(selected_group_id, now))
@@ -13472,8 +13484,14 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "max_tasks": 1, "max_worker_rounds": 3, "worker_output_tokens": 6144,
             "worker_seconds": 45, "request_attempts": 11, "request_tool_calls": 24},
         "direct_turn_understanding": {"enabled": DIRECT_TURN_UNDERSTANDING_ENABLED,
-                                       "active": bool((DIRECT_TURN_UNDERSTANDING_ENABLED or (SPEECH_INTENT_ENABLED and speech_scope_permits(selected_group_id))) and DIRECT_REPLY_ACTIONS_ENABLED and DIRECT_ANSWER_AGENT_ENABLED),
+                                       "eligible": understanding_eligible,
+                                       "active": understanding_eligible and legacy_active,
+                                       "fallback_only": understanding_eligible and controller_eligible,
                                        "request_local": True, "shared_budget": True},
+        "answer_flow": {"preferred_owner": "disabled" if not DIRECT_ANSWER_AGENT_ENABLED else
+            "controller" if controller_eligible else "legacy_understanding" if understanding_eligible else "native",
+            "active_means": "preferred_path_not_request_execution",
+            "actual_owner_stat": "answer_owner", "view_budget_fallback": controller_eligible},
         "conversation_controller": {"enabled": CONVERSATION_CONTROLLER_ENABLED,
             "candidate_stage": CONVERSATION_CANDIDATE_STAGE,
             "context_budget_chars": CONVERSATION_CONTROLLER_CONTEXT_BUDGET_CHARS,
@@ -13500,12 +13518,14 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
                         "engage_default": SPEECH_GATE_ENGAGE_DEFAULT,
                         "send_default": SPEECH_GATE_SEND_DEFAULT},
         "speech_consistency": {"enabled": CONSISTENCY_GUARD_ENABLED,
-                               "active": bool(CONSISTENCY_GUARD_ENABLED and SPEECH_INTENT_ENABLED and speech_scope_permits(selected_group_id) and DIRECT_REPLY_ACTIONS_ENABLED and DIRECT_ANSWER_AGENT_ENABLED),
+                               "active": (conversation_candidate.reviewed(CONVERSATION_CANDIDATE_STAGE) if controller_eligible
+                                          else bool(CONSISTENCY_GUARD_ENABLED and intent_eligible)),
                                "shared_budget": True, "max_repairs": 1,
                                "drops": max(0, int(_runtime_counters.get("speech_consistency_drop", 0))),
                                "obligation_sends": max(0, int(_runtime_counters.get("speech_consistency_obligation_send", 0)))},
         "speech_intent": {"enabled": SPEECH_INTENT_ENABLED,
-                          "active": bool(SPEECH_INTENT_ENABLED and speech_scope_permits(selected_group_id) and DIRECT_REPLY_ACTIONS_ENABLED and DIRECT_ANSWER_AGENT_ENABLED),
+                          "eligible": intent_eligible, "active": intent_eligible and legacy_active,
+                          "fallback_only": intent_eligible and controller_eligible,
                           "request_local": True, "shared_budget": True,
                           "silence_count": max(0, int(_runtime_counters.get("speech_intent_silence", 0)))},
         "direct_reply_actions": {"enabled": DIRECT_REPLY_ACTIONS_ENABLED,
