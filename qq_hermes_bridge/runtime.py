@@ -10712,6 +10712,9 @@ async def generate_direct_agent_reply(
     owner = None
     async def execute(name: str, args: dict, timeout: float) -> str:
         nonlocal owner
+        if name == "calculate" and controller_state is not None:
+            from qq_hermes_bridge import calculator
+            return calculator.calculate(args.get("expression"))
         if name in {"web_search", "read_url", "read_evidence"}:
             return await research.execute(name, args, timeout)
         if name == "read_shared_message":
@@ -10999,6 +11002,7 @@ async def generate_direct_agent_reply(
                 and not queued_intent.get("_trigger_recalled")
                 and (not queued_intent.get("_speech_opportunity") or speech_gate_active(event))))
         intent_state = understanding_state = None
+        tools = [*tools, answer_agent.CALCULATE_TOOL]
     candidate_review = controller_state is not None and conversation_candidate.reviewed(candidate_stage)
     consistency_enabled = bool((CONSISTENCY_GUARD_ENABLED and intent_state is not None) or candidate_review)
     consistency_evidence = []

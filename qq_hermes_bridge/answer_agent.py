@@ -97,6 +97,10 @@ TOOLS.append(schema("open_images", "仔细查看图片目录中的当前、引�
     "images": {"type": "array", "items": {"type": "integer", "minimum": 1}, "minItems": 1, "maxItems": 12},
     "question": {"type": "string", "maxLength": 2000}}, ("images", "question")))
 
+# Added only by the enrolled controller runtime, not by ordinary tool discovery.
+CALCULATE_TOOL = schema("calculate", "本地核算十进制算式，支持 + - * / 和括号。按需核对算术；先统一单位、时间区间、总量/净量等条件，工具不验证公式或前提。百分数写成除以100；rounded 表示结果有舍入。", {
+    "expression": {"type": "string", "maxLength": 512}}, ("expression",))
+
 
 def valid_arguments(args: object, spec: dict) -> bool:
     params = spec["function"]["parameters"]

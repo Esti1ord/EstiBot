@@ -65,6 +65,40 @@ scope with invented attribution cases; scripted passing outputs are not proof
 of model comprehension. `conversation_attribution_s2.json` also supports the
 bounded development comparison recorded separately in D8.
 
+## Scoped decimal calculator
+
+### Scope / trigger
+Only an actually constructed controller adds `calculate` to the parent tools.
+Ordinary groups, disabled controllers and view-budget fallback do not expose it.
+
+### Signatures
+`calculator.calculate(expression: object) -> str` returns JSON. The tool takes
+one required string `expression` (at most 512 characters).
+
+### Contracts
+Support decimal literals, parentheses, unary signs and `+ - * /`, with 34-digit
+decimal precision, at most 128 AST nodes, depth 32 and nonzero magnitudes within
+1e-100..1e100. No eval, names, calls, powers, files, network or state. Return
+`ok`, the expression, result text and `rounded`; do not certify units/formulas.
+The model chooses whether to call it under the existing tool/round/time budget.
+
+### Validation / errors
+Invalid/unsupported syntax, excessive complexity, division by zero and range
+overflow return fixed errors, never raw exceptions or a fabricated result.
+
+### Good / base / bad cases
+Good: `(24-20)+4` after identifying the intended midnight interval. Base: simple
+chat uses no tool. Bad: execute arbitrary Python or treat a correct sum as proof
+of a health assumption or gross/net formula.
+
+### Required tests
+`test_calculator.py`: exact decimal arithmetic, rounding, units/assumptions,
+hostile/expensive expressions, actual parent execution and disabled-scope absence.
+
+### Wrong versus correct
+Wrong: use `eval` or globally append the tool. Correct: parse a small arithmetic
+AST and register only after controller admission, returning a normal observation.
+
 ## Selectable continuation candidates (default off)
 
 The explicit `CONVERSATION_CANDIDATE_STAGE` enum is interpreted only after the
