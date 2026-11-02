@@ -25,6 +25,11 @@ retain history/search/media permissions and retrieval semantics.
   and never use an earlier bot answer as independent evidence. A challenge is
   not automatically true. No correction classifier, persistent dispute store,
   additional validation round or unconditional apology is introduced.
+- Factual conclusions keep the accepted evidence/plan's conditions, comparison
+  direction, dates, units and gross/net basis. Assumptions stay assumptions;
+  time-sensitive conflicts may use existing model-selected reads. Extra causal
+  or personal claims are not justified by banter. No mandatory verifier or
+  universal disclaimer is added; semantic acceptance remains separate.
 - Observe may read or explicitly skip before deciding to speak. Plan, reading
   and body cannot share one assistant response. No-read speech takes two rounds;
   optional silence takes one. Real platform at cannot skip and does not dictate
