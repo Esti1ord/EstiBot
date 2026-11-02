@@ -172,3 +172,12 @@ S1 实施与验证见 [D7 独立记录](conversation-d7-selected-source-handoff.
 正确，但纠正地点时仍新增了原资料不支持的图片拍摄者断言，不能标为语义全部通过。
 本轮未重启服务、未部署、未改线上配置或发送 QQ 消息。S7 完成诊断缺口，不宣称降低
 延迟。真实语境质量与上线效果仍未验收；详见 [D15 完成记录](conversation-d15-plan-implementation-completion.md)。
+
+## 后续综合复核与授权上线
+
+用户要求检查后直接上线。复核补修了在线状态落盘阻塞事件循环的问题，并同步了遗漏的
+测试合同（`40fdff0`，见 [D16](conversation-d16-rollout-blocker-review.md)）。最终全库
+6235 passed、18 项原有冻结研究失败、1 项原有跳过；无新增失败/测试错误。已于
+2026-11-02 17:43:42 CST 重启共享服务，沿用唯一授权测试群启用新回路，未扩群、
+改预算或开启主动/私聊。运行检查及回滚见 [D17 上线记录](conversation-d17-reviewed-test-group-rollout.md)。
+以上更新部署状态，不改变此前语义负面结果和真实语境尚待验收的结论。
