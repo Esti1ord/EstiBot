@@ -10,9 +10,9 @@ from typing import Awaitable, Callable
 from . import conversation_controller, conversation_voice, native_chat, prompt_service, reply_actions, turn_understanding
 from . import speech_intent as speech_intent_module
 from .prompt_envelope import MAX_PROMPT_MESSAGES
-from . import subagent_context
+from . import subagent_context, transcript_prompt
 
-from .answer_policy import COMMON_POLICY, DELEGATION_POLICY
+from .answer_policy import COMMON_POLICY, DELEGATION_POLICY, CONVERSATION_POLICY, CONCISE_DELEGATION_POLICY
 
 
 DEFAULT_GENERATION_POLICY = conversation_voice.INTENT_RULE
@@ -192,7 +192,9 @@ async def run(messages: list[dict], *, tools: list[dict],
     if name_mention_gate is not None and not opportunity:
         return Answer(reason="speech_name_prerequisite")
     session = [dict(m) for m in messages]
-    if opportunity:
+    if controller is not None and session and session[0].get("role") == "system":
+        session[0]["content"] = transcript_prompt.concise_controller_system(str(session[0].get("content") or ""))
+    if opportunity and controller is None:
         # The transcript compiler already embeds the shared policy. Replace it
         # in our private copy rather than stacking contradictory instructions.
         for message in session:
@@ -203,8 +205,11 @@ async def run(messages: list[dict], *, tools: list[dict],
     # The compiler owns shared speech rules. Standalone/legacy calls add only
     # the missing blocks, so native tools do not repeat the transcript policy.
     existing = str(session[0].get("content") or "") if session and session[0].get("role") == "system" else ""
-    blocks = [] if COMMON_POLICY in existing else [COMMON_POLICY]
-    for block in (conversation_voice.generation_rules(custom_role), conversation_voice.PLAIN_TEXT_RULE):
+    shared = CONVERSATION_POLICY if controller is not None else COMMON_POLICY
+    blocks = [] if shared in existing else [shared]
+    voice_blocks = ((conversation_voice.PLAIN_TEXT_RULE,) if controller is not None else
+                    (conversation_voice.generation_rules(custom_role), conversation_voice.PLAIN_TEXT_RULE))
+    for block in voice_blocks:
         if block not in existing:
             blocks.append(block)
     policy = "\n".join(blocks)
@@ -214,11 +219,11 @@ async def run(messages: list[dict], *, tools: list[dict],
     else:
         session.insert(0, {"role": "system", "content": policy})
     reply_required = reply_required or bool(targets and targets.reply_required)
-    if reply_actions.CONTEXT_POLICY not in session[0]["content"]:
+    if controller is None and reply_actions.CONTEXT_POLICY not in session[0]["content"]:
         session[0]["content"] += "\n\n" + reply_actions.CONTEXT_POLICY
     if targets is not None:
         delivery_policy = reply_actions.OPPORTUNITY_POLICY if opportunity else reply_actions.POLICY
-        if delivery_policy not in session[0]["content"]:
+        if controller is None and delivery_policy not in session[0]["content"]:
             session[0]["content"] += "\n\n" + delivery_policy
         session.insert(max(1, len(session) - 1), {"role": "user", "content":
             "本轮可选发送目录：people 的键用于 addressee/mentions。reply_to 使用原始消息ID："
@@ -229,7 +234,7 @@ async def run(messages: list[dict], *, tools: list[dict],
             + targets.control_catalog(visible_history)})
     if understanding is not None:
         session[0]["content"] += "\n\n" + (turn_understanding.OPPORTUNITY_POLICY if opportunity else turn_understanding.POLICY)
-    if name_mention_gate is not None:
+    if name_mention_gate is not None and controller is None:
         session[0]["content"] = (session[0]["content"]
             .replace("本轮是抽中的普通消息", "本轮是名字提及候选")
             .replace("本轮是抽中的普通群消息", "本轮是名字提及候选"))
@@ -258,19 +263,17 @@ async def run(messages: list[dict], *, tools: list[dict],
                     else "本轮不适合介入时单独调用，选择沉默，不输出正文或同时调用其他工具。")
         return controls
     reminder = required_reminder if reply_required else optional_reminder if participation_required and not opportunity_participation else ""
-    if reminder:
+    if reminder and controller is None:
         if session[-1].get("role") == "user":
             if reminder not in str(session[-1].get("content") or ""):
                 session[-1]["content"] = str(session[-1].get("content") or "") + "\n\n" + reminder
         else:
             session.append({"role": "user", "content": reminder})
     if controller is not None:
-        # Remove only compiler-owned protocol blocks in our private session.
+        # The compiler prefix was replaced above without touching role text.
+        # Retain the existing removal of legacy per-turn participation reminders.
         for item in session:
-            if item.get("role") == "system":
-                for old in (reply_actions.POLICY, reply_actions.OPPORTUNITY_POLICY):
-                    item["content"] = item["content"].replace(old, "")
-            if item.get("role") in {"system", "user"}:
+            if item.get("role") == "user":
                 for old in (reply_actions.REQUIRED_REPLY, reply_actions.OPTIONAL_REPLY,
                             turn_understanding.NAME_MENTION_POLICY):
                     item["content"] = str(item.get("content") or "").replace(old, "")
@@ -296,8 +299,9 @@ async def run(messages: list[dict], *, tools: list[dict],
         else:
             session.append({"role": "user", "content":
                 "本轮是可选接话。可以先读资料；只有作者实际向你说话才提交 addressed_to_me=true 的计划，否则单独 skip_reply。"})
-    if delegation is not None and DELEGATION_POLICY not in session[0]["content"]:
-        session[0]["content"] += "\n\n" + DELEGATION_POLICY
+    delegation_policy = CONCISE_DELEGATION_POLICY if controller is not None else DELEGATION_POLICY
+    if delegation is not None and delegation_policy not in session[0]["content"]:
+        session[0]["content"] += "\n\n" + delegation_policy
     specs = {t["function"]["name"]: t for t in tools}
     def emit(stage, **data):
         if observe is not None:

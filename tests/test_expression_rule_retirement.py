@@ -50,7 +50,7 @@ def test_unresolved_is_retained_as_data_without_body_or_word_filter(body):
     assert result.text == body and result.rounds == 2 and not executed
     assert state.plan.unresolved == ("虚构且与这次接话无关的日期缺口",)
     expression = "\n".join(m.get("content", "") for m in seen[-1][0])
-    assert "只约束事实依据，不是正文待答清单" in expression
+    assert "unresolved 是内部事实缺口，不是正文待答清单" in expression
     assert not any(rule in expression for rule in RETIRED)
 
 

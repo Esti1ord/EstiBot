@@ -76,6 +76,35 @@ bounded development comparison recorded separately in D8.
 `test_controller_protocol_recovery.py` covers stage exposure, stale calls,
 specific bounded recovery, persistent safe reasons and private-data rejection.
 
+## Concise controller instructions (2026-11-02)
+
+- Scope: only an instantiated controller selects `CONVERSATION_POLICY` and
+  `CONCISE_DELEGATION_POLICY`. Ordinary native requests retain their policies.
+- Signature: `transcript_prompt.concise_controller_system(text: str) -> str`
+  replaces the complete recognized compiler prefix in the answer loop's private
+  message copy. It consumes the existing ordered optional focus/evidence/role
+  blocks and stops at `IDENTITY_HEADING`; everything after that boundary is
+  byte-preserved. It never searches inside administrator role text.
+- Contracts: compilation, source selection, view metadata and fallback remain
+  unchanged. The view guide, controller protocol and expression handoff are
+  shorter. Voice/organization prohibitions are not re-added after compaction.
+  Existing schemas, budgets, real-at obligation, name participation, opt-out,
+  read invalidation and source revocation still enforce the same behavior.
+- Validation: unknown/incomplete prefixes are returned unchanged; repeated
+  compaction is idempotent. Disabled/outside/fallback paths use legacy rules.
+  Runtime data or role text containing policy literals cannot become a match
+  unless the entire compiler-owned leading sequence matches.
+- Examples: compact a recognized compiler prefix, preserve an identical policy
+  quoted inside the role; preserve custom standalone system messages. Never use
+  unrestricted replacement across the complete system message to remove prose.
+- Tests: `test_concise_controller_prompt.py` checks actual request composition,
+  role/source preservation and reduction; existing controller/runtime/candidate
+  tests cover admission and protocol. Subagent workflow studies must import the
+  active concise delegation block so removal, measurement and frozen manifests
+  describe the actual request. Existing frozen study artifacts remain frozen.
+- Shorter instructions and scripted tests do not establish improved semantic
+  accuracy or naturalness; record those as subsequent natural-traffic outcomes.
+
 ## Scoped decimal calculator
 
 ### Scope / trigger

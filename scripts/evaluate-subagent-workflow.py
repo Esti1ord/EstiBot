@@ -17,7 +17,7 @@ SPEC = importlib.util.spec_from_file_location('workflow_probe', ROOT/'scripts/pr
 probe = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(probe)
 study = probe.study
-from qq_hermes_bridge.answer_policy import DELEGATION_POLICY
+from qq_hermes_bridge.answer_policy import CONCISE_DELEGATION_POLICY as DELEGATION_POLICY
 
 
 def sources():

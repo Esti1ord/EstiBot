@@ -7,6 +7,7 @@ from dataclasses import replace
 import pytest
 
 from qq_hermes_bridge import reply_actions
+from qq_hermes_bridge.answer_policy import CONVERSATION_POLICY
 from qq_hermes_bridge.conversation_expression import ExpressionContextController
 from test_answer_agent import turn
 from test_conversation_controller import run, submit
@@ -37,7 +38,7 @@ def test_addressed_quote_can_receive_a_reply_without_becoming_about_bot(required
     assert not result.delivery.mention_ids
     for messages, *_ in seen:
         system = '\n'.join(m['content'] for m in messages if m['role']=='system')
-        assert system.count(reply_actions.CONTEXT_POLICY)==1
+        assert system.count(CONVERSATION_POLICY)==1
         assert '和内容是否关于你是两回事' in system
     assert quoted in state.expression_context()['current_message']['preview']
     assert state.expression_context()['selected_addressee']['account']=='acct:222'
