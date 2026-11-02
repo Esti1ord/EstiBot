@@ -20,6 +20,11 @@ retain history/search/media permissions and retrieval semantics.
   not establish different speakers. Ordinary banter still needs no identity
   inventory. These are model instructions, not new fields, semantic validators,
   required reads or spoken disclaimers; parser and repair contracts stay fixed.
+- Corrections reuse the next request's existing plan: revisit the challenged
+  statement and original material, update `point` when subjects/conditions change,
+  and never use an earlier bot answer as independent evidence. A challenge is
+  not automatically true. No correction classifier, persistent dispute store,
+  additional validation round or unconditional apology is introduced.
 - Observe may read or explicitly skip before deciding to speak. Plan, reading
   and body cannot share one assistant response. No-read speech takes two rounds;
   optional silence takes one. Real platform at cannot skip and does not dictate
