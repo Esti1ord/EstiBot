@@ -1522,6 +1522,21 @@ terminal counts. Pending cleanup is request-specific, including send failure.
 
 ## Conversation-loop continuation measurements
 
+Native parent/worker `model_call` records carry the existing minted interaction
+hash so request attribution does not depend on neighboring timestamps. An
+interrupted await records one `ok=false,error=interrupted` duration and propagates
+cancellation; do not double-count completed calls. `answer_tool` retains only
+the registered tool name (otherwise unknown), round, duration, returned boolean
+and that hash, never tool arguments/results. Returned means an observation was
+obtained, not that its claims or formula are correct. Worker/parent/tool spans
+can overlap; do not sum nested spans as wall time. Reuse direct_reply_result's
+queue and generation measurements rather than adding another queue owner.
+
+The answer loop labels a deadline TimeoutError as timeout, not transport_error.
+No retries, timeouts, concurrency limits or budgets change for this diagnosis.
+`test_answer_latency_observability.py` covers two overlapping request joins,
+tool/model privacy, interrupted-attempt accounting and cancellation propagation.
+
 Before-send suppression after rate waiting must still emit the existing
 `send_group_msg_rate_limited` measurement. Suppressed results are not successful
 platform sends: `ok=false`, with distinct `suppressed_before_send` and

@@ -10837,6 +10837,12 @@ async def generate_direct_agent_reply(
             finally:
                 if ticket is not None:
                     spent_tokens += ledger.settle(ticket, attempt_result)
+                if attempt_result is None:
+                    increment_runtime_counter("model_calls")
+                    increment_runtime_counter("model_errors")
+                    runtime_stat("model_call", purpose=purpose, interaction_id=runtime_interaction_id(event),
+                        duration_ms=runtime_stats.duration_ms(call_start), ok=False,
+                        error="interrupted", transport="http", phase=phase)
             if ledger is None:
                 spent_tokens += turn_result.output_tokens or (max(512, len(json.dumps(turn_result.message, ensure_ascii=False))) if turn_result.message else 0)
             trace_reply_event(event, "model_attempt_result", phase=phase, model=route["model"],
@@ -10847,6 +10853,7 @@ async def generate_direct_agent_reply(
             if not turn_result.ok:
                 increment_runtime_counter("model_errors")
             runtime_stat("model_call", purpose=purpose, group_id=group_id,
+                         interaction_id=runtime_interaction_id(event),
                          duration_ms=runtime_stats.duration_ms(call_start), ok=turn_result.ok,
                          error=turn_result.reason, input_chars=sum(len(str(m.get("content") or "")) for m in session),
                          output_len=len(str(turn_result.message.get("content") or "")), transport="http", phase=phase)
@@ -11012,6 +11019,12 @@ async def generate_direct_agent_reply(
             log({"type": stage, **data})
         if stage == "controller_protocol":
             runtime_stat(stage, interaction_id=runtime_interaction_id(event), **data)
+        if stage == "tool_result":
+            name = data.get("tool")
+            runtime_stat("answer_tool", interaction_id=runtime_interaction_id(event),
+                tool=name if name in {t["function"]["name"] for t in tools} else "unknown",
+                round=data.get("round"), duration_ms=data.get("duration_ms"),
+                returned=data.get("returned") is True)
         if consistency_enabled and stage == "model_round_start":
             consistency_evidence = [{"role": m.get("role", ""), "content": m.get("content", "")}
                                     for m in data.get("messages", ())]

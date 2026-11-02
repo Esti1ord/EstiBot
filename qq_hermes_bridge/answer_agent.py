@@ -439,6 +439,8 @@ async def run(messages: list[dict], *, tools: list[dict],
         rounds = step + 1
         try:
             turn = await asyncio.wait_for(complete(session, request_tools, tool_choice_allowed, remaining, tokens_left), remaining)
+        except TimeoutError:
+            turn = native_chat.Turn(False, reason="timeout")
         except Exception:
             turn = native_chat.Turn(False, reason="transport_error")
         emit("model_round_result", round=step + 1, ok=turn.ok, reason=turn.reason,
@@ -999,7 +1001,8 @@ async def run(messages: list[dict], *, tools: list[dict],
                     force_plain_finish = False
                 session.append({"role": "tool", "tool_call_id": call["id"], "content": clean})
                 emit("tool_result", round=step + 1, tool=name, observation=clean,
-                     duration_ms=int((time.monotonic() - tool_start) * 1000), error_type=tool_error)
+                     duration_ms=int((time.monotonic() - tool_start) * 1000), error_type=tool_error,
+                     returned=retrieved)
             check_arrivals = True
             if not allow_tools:
                 # An obsolete retrieval call must not spin until round_budget.
