@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 import json
 from typing import Callable
 
-from . import reply_actions
+from . import conversation_view, reply_actions
 
 
 POLICY = """【统一发言回路 B】
@@ -66,14 +66,21 @@ class Controller:
     final_recheck: bool = False
     # Only a host-admitted name entry may separate address from participation.
     allow_unaddressed: bool = False
+    view_sources: tuple[conversation_view.SourceRecord, ...] = field(default=(), repr=False)
     plan: Plan | None = field(default=None, init=False)
     addressed_to_me: bool = field(default=False, init=False)
     observations: set[str] = field(default_factory=set, init=False)
+    observation_sources: dict[str, dict] = field(default_factory=dict, init=False, repr=False)
     reading_returns: int = field(default=0, init=False)
     repairs: int = field(default=0, init=False)
     delta_redecisions: int = field(default=0, init=False)
 
     def __post_init__(self):
+        conversation_view.validate_sources(self.view_sources, self.view_refs)
+        if any(r.ref.scope.group_id != self.targets.group_id
+               or r.ref.scope.current_message_id != self.targets.current_message_id
+               for r in self.view_sources):
+            raise ValueError("controller_source_scope")
         if self.fixed_decision not in (None, "speak", "silence"):
             raise ValueError("controller_fixed_decision")
         if self.fixed_decision == "silence" and self.targets.reply_required:
@@ -200,7 +207,19 @@ class Controller:
         ref = f"o{number}"
         if returned:
             self.observations.add(ref)
-        return json.dumps({"ref": ref if returned else None, "kind": "tool_observation",
+        data = {"ref": ref if returned else None, "kind": "tool_observation",
             "status": "returned" if returned else "unavailable",
             "completeness": "partial" if partial else "unknown",
-            "verified": False, "content": content}, ensure_ascii=False)
+            "verified": False, "content": content}
+        if returned:
+            # Replaced when the answer loop trims the observation to fit. Keep
+            # only the exact retained version, never its discarded longer input.
+            self.observation_sources[ref] = data
+        else:
+            self.observations.discard(ref)
+            self.observation_sources.pop(ref, None)
+        return json.dumps(data, ensure_ascii=False)
+
+    def result_for_budget(self, max_chars: int) -> str:
+        """Default stages retain their original result byte for byte."""
+        return self.result()

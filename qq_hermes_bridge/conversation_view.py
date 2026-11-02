@@ -91,6 +91,25 @@ def section_metadata(key: str) -> SourceMetadata:
     return SourceMetadata("runtime_context", "host_projection")
 
 
+def validate_sources(records: tuple, refs: tuple[str, ...]) -> None:
+    """Validate the private carrier without examining source prose."""
+    if type(records) is not tuple:
+        raise TypeError("invalid view sources")
+    aliases = set()
+    scope = None
+    for record in records:
+        if (type(record) is not SourceRecord or type(record.ref) is not SourceRef
+                or type(record.ref.scope) is not ViewContext
+                or type(record.ref.alias) is not str or record.ref.alias not in refs
+                or record.ref.alias in aliases or type(record.metadata) is not SourceMetadata
+                or type(record.content) is not str):
+            raise TypeError("invalid view source")
+        if scope is not None and record.ref.scope != scope:
+            raise ValueError("mixed view source scope")
+        aliases.add(record.ref.alias)
+        scope = record.ref.scope
+
+
 READING_GUIDE = (
     "【本轮信息视图 v1】\n"
     "以下每个 JSON 来源的 content 保留原投影；ref 只定位本视图，不能当作消息ID或工具参数。"
@@ -155,7 +174,7 @@ def project(baseline: pe.RenderedPromptEnvelope, entries: list[tuple],
     }
     introduction = READING_GUIDE + json.dumps(header, ensure_ascii=False, separators=(",", ":"))
     # Preserve the reusable system prefix and chronological order, including the
-    # final current message. No records are retained beyond this pure call.
+    # final current message. Records travel only with this request's prompt.
     messages = list(compose(projected))
     insert_at = next((i for i, m in enumerate(messages) if m.role != "system"), len(messages))
     messages.insert(insert_at, pe.PromptMessage("user", introduction))
@@ -173,4 +192,5 @@ def project(baseline: pe.RenderedPromptEnvelope, entries: list[tuple],
     return replace(baseline, messages=tuple(messages), compatibility_text=text,
                    diagnostics=baseline.diagnostics + (diagnostic,), profile="conversation_view_v1_direct",
                    total_budget_chars=source_budget if len(text) <= source_budget else view_budget,
-                   source_text=baseline.compatibility_text, view_refs=tuple(r.ref.alias for r in records))
+                   source_text=baseline.compatibility_text, view_refs=tuple(r.ref.alias for r in records),
+                   view_sources=tuple(records))

@@ -529,8 +529,12 @@ async def run(messages: list[dict], *, tools: list[dict],
                         commit_opt_out(minutes)
                     delivery = selected
                     participation_decided = True
+                    result_shell = {"role": "tool", "tool_call_id": call["id"], "content": ""}
+                    result_capacity = max(0, context_budget - 2000 - sum(
+                        len(json.dumps(m, ensure_ascii=False)) for m in [*session, result_shell]))
                     session.append({"role": "tool", "tool_call_id": call["id"],
-                        "content": prompt_service.neutralize_untrusted_prompt_text(controller.result())})
+                        "content": prompt_service.neutralize_untrusted_prompt_text(
+                            controller.result_for_budget(result_capacity))})
                     emit("controller_plan", round=rounds, focus_count=len(controller.plan.focus_refs),
                          unresolved_count=len(controller.plan.unresolved))
                     continue

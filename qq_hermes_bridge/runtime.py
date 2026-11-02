@@ -5320,7 +5320,7 @@ def build_prompt(
     log_prompt_render("direct", group_id, rendered)
     if not NATURALNESS_GUARD_ENABLED:
         if isinstance(rendered, prompt_envelope.RenderedPromptEnvelope):
-            return generation_service.StructuredPromptText(rendered.compatibility_text, rendered.messages, voice_context=voice_context, public_records=public_records, visible_history=visible_history, source_text=rendered.source_text, view_refs=rendered.view_refs)
+            return generation_service.StructuredPromptText(rendered.compatibility_text, rendered.messages, voice_context=voice_context, public_records=public_records, visible_history=visible_history, source_text=rendered.source_text, view_refs=rendered.view_refs, view_sources=rendered.view_sources)
         return generation_service.StructuredPromptText(rendered.text, (), voice_context=voice_context)
     naturalness_context = naturalness_context_for_reply(
         route="direct",
@@ -5339,6 +5339,7 @@ def build_prompt(
             visible_history=visible_history,
             source_text=rendered.source_text,
             view_refs=rendered.view_refs,
+            view_sources=rendered.view_sources,
         )
     return attach_naturalness_context(rendered.text, context=naturalness_context, voice_context=voice_context)
 
@@ -9035,8 +9036,9 @@ def attach_naturalness_context(
     visible_history: tuple[tuple[str, int], ...] = (),
     source_text: str | None = None,
     view_refs: tuple[str, ...] = (),
+    view_sources: tuple[conversation_view.SourceRecord, ...] = (),
 ) -> generation_service.StructuredPromptText:
-    return generation_service.StructuredPromptText(rendered_text, messages, context, voice_context, public_records, visible_history, source_text, view_refs)
+    return generation_service.StructuredPromptText(rendered_text, messages, context, voice_context, public_records, visible_history, source_text, view_refs, view_sources)
 
 
 def _proactive_output_repeats_recent_bot_wording(group_id: int | None, output: str) -> bool:
@@ -10978,9 +10980,11 @@ async def generate_direct_agent_reply(
         # Capture the enrolled request. A later switch/scope change cancels it;
         # it must never fall through to a second legacy answer loop.
         candidate_stage = CONVERSATION_CANDIDATE_STAGE
+        view_sources = getattr(prompt, "view_sources", ())
         controller_state = conversation_candidate.build(candidate_stage, targets,
             name_entry=is_name_mention(event),
             view_refs=getattr(prompt, "view_refs", ()),
+            view_sources=view_sources,
             opt_out_enabled=intent_state is not None,
             send_time_remaining=lambda: (min(
                 SPEECH_SEND_MAX_QUEUE_SECONDS - max(0, runtime_now() - queued_intent.get("_perf_enqueued_at", runtime_now())),
@@ -10990,6 +10994,7 @@ async def generate_direct_agent_reply(
                 and CONVERSATION_CANDIDATE_STAGE == candidate_stage
                 and group_id_from_event(event, default=None) == group_id
                 and targets.matches(event) and is_allowed_group(event)
+                and (not view_sources or view_sources[0].ref.scope.source_epoch == understanding_epoch)
                 and _reply_trace_epochs.get(group_id, 0) == understanding_epoch
                 and not queued_intent.get("_trigger_recalled")
                 and (not queued_intent.get("_speech_opportunity") or speech_gate_active(event))))

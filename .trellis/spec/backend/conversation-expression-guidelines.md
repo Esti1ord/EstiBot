@@ -15,10 +15,26 @@ Defaults remain off; mechanical tests cannot establish semantic acceptance.
 `ExpressionContextController.expression_context()` distinguishes current author,
 input quoted author, selected addressee and outgoing quote/mentions through the
 existing immutable `Targets`. Previews are partial, absent originals unavailable,
-and non-message refs refer back to original session evidence without verification.
+and selected `sN/oN` refs resolve to host-owned retained view/tool records without
+verification. Missing records still refer back to original session evidence.
 Names do not resolve identity. No new reads, implicit mentions, persistent state
 or source authority are created. Raw strings are JSON data, not instructions.
 The handoff occurs only after accepted planning; initial schemas stay unchanged.
+
+The source author is not automatically the proposition's subject. Preserve
+kind/basis, author/self attribution, unknown times and original completeness.
+Tool records contain only the final text actually retained by the existing loop,
+including partial/error information; never restore discarded tails or certify a
+returned result. `handoff_completeness` describes this copy (retained/excerpt/
+omitted), independently of the source's own completeness. Ref resolution does
+not establish semantic correctness or update a prior mistaken interpretation.
+
+`result_for_budget` counts JSON escaping inside the provider message and caps the
+handoff at 12,000 encoded characters within the existing context budget, leaving
+the loop's control reserve. If metadata cannot fit, retain the exact prior C2
+handoff; never evict prior evidence or enlarge the request budget for duplication.
+Default B/C1 results remain byte-identical. D1 retains its suffix and is charged
+within the same handoff limit. No extra model/read call or automatic plan repair.
 
 D1 realization follows the accepted action and administrator persona: preserve
 necessary facts/conditions, allow complete short reactions, do not always add

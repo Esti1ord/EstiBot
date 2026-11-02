@@ -78,7 +78,9 @@ def test_read_invalidates_old_expression_context_and_replan_uses_new_recipient()
     assert len(executed) == 1 and state.reading_returns == 1
     assert result.delivery.addressee_id == '222'
     context = state.expression_context()
-    assert context['focus'][0]['status'] == 'see_original_session'
+    assert context['focus'][0]['status'] == 'retained_source'
+    assert context['focus'][0]['source']['content'] == '虚构的原始资料'
+    assert context['focus'][0]['verified'] is False
     assert context['selected_addressee']['account'] == 'acct:222'
     assert len(seen) == 4
 

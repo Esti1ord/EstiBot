@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Callable, Literal
 
-from . import conversation_voice, model_output
+from . import conversation_view, conversation_voice, model_output
 from .search.evidence_capsule import PublicRecord
 from .prompt_envelope import MAX_PROMPT_MESSAGES, PromptMessage
 
@@ -24,6 +24,7 @@ class StructuredPromptText(str):
     visible_history: tuple[tuple[str, int], ...]
     source_text: str | None
     view_refs: tuple[str, ...]
+    view_sources: tuple[conversation_view.SourceRecord, ...]
 
     def __new__(
         cls,
@@ -35,9 +36,11 @@ class StructuredPromptText(str):
         visible_history: tuple[tuple[str, int], ...] = (),
         source_text: str | None = None,
         view_refs: tuple[str, ...] = (),
+        view_sources: tuple[conversation_view.SourceRecord, ...] = (),
     ):
         if type(view_refs) is not tuple or any(type(v) is not str for v in view_refs):
             raise TypeError("invalid structured view refs")
+        conversation_view.validate_sources(view_sources, view_refs)
         if type(compatibility_prompt) is not str:
             raise TypeError("structured compatibility prompt must be text")
         if source_text is not None and type(source_text) is not str:
@@ -65,6 +68,7 @@ class StructuredPromptText(str):
         object.__setattr__(value, "visible_history", visible_history)
         object.__setattr__(value, "source_text", source_text)
         object.__setattr__(value, "view_refs", view_refs)
+        object.__setattr__(value, "view_sources", view_sources)
         return value
 
     def __setattr__(self, name: str, value: object) -> None:
@@ -72,9 +76,9 @@ class StructuredPromptText(str):
 
     def __reduce_ex__(self, protocol: int) -> tuple[
         object, tuple[str, tuple[PromptMessage, ...], model_output.NaturalnessContext | None,
-                      conversation_voice.VoiceContext | None, tuple[PublicRecord, ...], tuple[tuple[str, int], ...], str | None, tuple[str, ...]],
+                      conversation_voice.VoiceContext | None, tuple[PublicRecord, ...], tuple[tuple[str, int], ...], str | None, tuple[str, ...], tuple[conversation_view.SourceRecord, ...]],
     ]:
-        return type(self), (str(self), self.messages, self.naturalness_context, self.voice_context, self.public_records, self.visible_history, self.source_text, self.view_refs)
+        return type(self), (str(self), self.messages, self.naturalness_context, self.voice_context, self.public_records, self.visible_history, self.source_text, self.view_refs, self.view_sources)
 
     def __repr__(self) -> str:
         return (

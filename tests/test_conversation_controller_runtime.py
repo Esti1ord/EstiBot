@@ -21,6 +21,7 @@ def configure(monkeypatch):
             return cls(2026, 10, 1, 12, tzinfo=tz)
     monkeypatch.setattr(bridge, "datetime", FixedDateTime)
     monkeypatch.setattr(bridge, "CONVERSATION_CONTROLLER_ENABLED", True)
+    monkeypatch.setattr(bridge, "CONVERSATION_CANDIDATE_STAGE", "")
     monkeypatch.setattr(bridge, "SPEECH_INTENT_ENABLED", False)
     monkeypatch.setattr(bridge, "SPEECH_GATE_ENABLED", False)
     monkeypatch.setattr(bridge, "DIRECT_TURN_UNDERSTANDING_ENABLED", False)
@@ -88,6 +89,7 @@ def test_host_refs_survive_prompt_copy_and_naturalness_attachment(monkeypatch, n
     monkeypatch.setattr(bridge, "NATURALNESS_GUARD_ENABLED", naturalness)
     prompt = bridge.build_prompt(make_at_event(message_id=51), "怎么看")
     assert prompt.view_refs and deepcopy(prompt).view_refs == prompt.view_refs
+    assert prompt.view_sources and deepcopy(prompt).view_sources == prompt.view_sources
     assert "s1" not in repr(prompt)
 
 

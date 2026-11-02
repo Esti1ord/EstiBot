@@ -40,6 +40,13 @@ model, background job, database, scene cache or source-reading API is introduced
   attachment and copy. It is only the already selected baseline projection for
   existing OCR/image-memory deduplication. Never transmit it as an extra message,
   log it or persist it independently. Do not parse escaped prompts to recover it.
+- The immutable `view_sources` tuple carries the exact retained `SourceRecord`
+  objects alongside `view_refs`, through envelope, structured prompt, naturalness
+  attachment and copy. It has no separate persistence or diagnostic rendering.
+  Aliases must be registered and unique, all records must share a snapshot, and
+  the controller must match its group/current message. Runtime also checks the
+  carried epoch against the current request epoch before model dispatch. Never
+  recover authoritative metadata by parsing source-body or model-supplied JSON.
 - Selected-group source revocation is checked under the existing send lock after
   rate waiting, including quote-rejection retry and generation-failure notices.
   Enrollment is captured before awaits so a mid-request switch change cannot
