@@ -12,6 +12,14 @@ retain history/search/media permissions and retrieval semantics.
 - Candidate-only `choose_delivery.turn_plan` contains point, registered focus
   refs and optional unresolved items. Existing `Targets` resolves delivery.
   No new social-action taxonomy or language style is selected in B.
+- Attribution guidance runs before planning in this same scoped controller.
+  Reuse `point` to state the relevant subject/conditions in multi-person or
+  quoted material, and `focus_refs` to locate the corresponding originals.
+  Distinguish account identity, material speakers and uploaders; follow the
+  referenced image instead of a newer distractor. Bubble boundaries alone do
+  not establish different speakers. Ordinary banter still needs no identity
+  inventory. These are model instructions, not new fields, semantic validators,
+  required reads or spoken disclaimers; parser and repair contracts stay fixed.
 - Observe may read or explicitly skip before deciding to speak. Plan, reading
   and body cannot share one assistant response. No-read speech takes two rounds;
   optional silence takes one. Real platform at cannot skip and does not dictate
@@ -42,6 +50,10 @@ retain history/search/media permissions and retrieval semantics.
 
 Tests: `test_conversation_controller.py`, `test_conversation_controller_runtime.py`,
 A1 projection/runtime tests and unchanged native/intent regressions.
+`test_conversation_attribution.py` verifies existing plan/body acceptance and
+scope with invented attribution cases; scripted passing outputs are not proof
+of model comprehension. `conversation_attribution_s2.json` also supports the
+bounded development comparison recorded separately in D8.
 
 ## Selectable continuation candidates (default off)
 

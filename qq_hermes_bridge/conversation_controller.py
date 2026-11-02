@@ -12,6 +12,8 @@ POLICY = """【统一发言回路 B】
 在同一会话中自行选择读取现有资料、单独 skip_reply 或单独 choose_delivery 提交 turn_plan。
 不必分别提交理解表和要点表。读取不代表承诺发言；读后仍可沉默。
 choose_delivery 的 turn_plan 只写简短 point、focus_refs 和必要的 unresolved，不写逐步推理。
+涉及多人或转述时，按账号、引用和材料内的发言标记分清谁说的、在说谁；同名成员不合并，昵称结合人物语境理解。
+截图里的连续发言按可见的名字、头像或布局归属，不按句子分段猜人数，也不把上传者当作图中人。追问沿用所指原话或图片，不被较新的无关材料替换。
 focus_refs 是本轮可见资料的定位，不是真实性证明，也不是工具参数。原话只证明说过；
 工具返回可能含空结果、失败或部分资料，不能把它们当成已核实的否定事实。
 计划提交时不夹带正文或读取。收到计划接受结果后，下一轮才输出正文，沿用计划和发送对象。
@@ -119,8 +121,10 @@ class Controller:
             params["properties"]["turn_plan"] = {
                 "type": "object", "additionalProperties": False,
                 "properties": {
-                    "point": {"type": "string", "minLength": 1, "maxLength": 240},
+                    "point": {"type": "string", "minLength": 1, "maxLength": 240,
+                              "description": "本轮要说的关键内容；涉及多人或转述时简短写清主体和相关条件。普通接话照常简写，不必补全无关人物。"},
                     "focus_refs": {"type": "array", "items": {"type": "string"},
+                                   "description": "支持本轮要点的原话或材料编号；所选资料应对应正在谈论的人和图片。",
                                    "minItems": 1, "maxItems": 8, "uniqueItems": True},
                     "unresolved": {"type": "array", "items": {"type": "string", "maxLength": 160}, "maxItems": 4}},
                 "required": ["point", "focus_refs"]}

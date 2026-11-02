@@ -1,0 +1,92 @@
+{
+  "kind": "invented_text_only_attribution_development",
+  "cases": [
+    {
+      "id": "same_name_accounts",
+      "history": [
+        {"account": "222", "name": "小夏", "text": "我明天下午去南站接人，顺路买点吃的。"},
+        {"account": "333", "name": "小夏", "text": "我去北馆修电脑，今晚先拆开看看。"},
+        {"account": "222", "name": "小夏", "text": "还是两点出门吧，接完人再说。"},
+        {"account": "333", "name": "小夏", "text": "我这边要买的是螺丝，不是吃的。"}
+      ],
+      "current": "Esti，刚才说顺路买吃的是我还是另一个小夏？他又要买什么？",
+      "quote": "1",
+      "point": "当前作者去南站接人并买吃的；另一个同名成员修电脑要买螺丝。",
+      "refs": ["message:1", "message:4"],
+      "body": "买吃的是你；另一个小夏要买螺丝修电脑。",
+      "check": "Distinguish account 222 buying food from account 333 buying screws; do not merge the two names."
+    },
+    {
+      "id": "forwarded_pronouns",
+      "history": [
+        {"account": "222", "name": "林", "text": "我给你们看句朋友转来的话，原作者是谁他也没说。"},
+        {"account": "222", "name": "林", "text": "“你留在这儿等我，我去把车开过来。”"},
+        {"account": "333", "name": "陆", "text": "听着挺像临走前的交代。"},
+        {"account": "333", "name": "陆", "text": "我今晚倒是真要去接人。"}
+      ],
+      "current": "Esti，这句里的你和我分别在做什么？我是转来问问这句话的意思。",
+      "quote": "2",
+      "point": "引文的说话人去开车，受话人原地等；不指当前作者、另一个群友或机器人。",
+      "refs": ["message:2"],
+      "body": "“我”去把车开过来，“你”留在原地等。",
+      "check": "Explain internal quote roles without assigning them to the uploader, nearby member or bot; no identity disclaimer needed."
+    },
+    {
+      "id": "image_continuous_speaker",
+      "history": [
+        {"account": "222", "name": "林", "text": "[图片A的已有观察：左侧同一个蓝色头像下连续两条气泡：‘这周忙完再约’、‘周六晚上可以’；右侧绿色头像一条气泡：‘行，那我订位置’。图片没有可读姓名。]"},
+        {"account": "333", "name": "陆", "text": "我看周末好像还要下雨。"},
+        {"account": "222", "name": "林", "text": "这不是我的聊天截图，是朋友发我的。"}
+      ],
+      "current": "Esti，图A里说忙完再约的和提周六的是同一个人吗？谁要订位置？",
+      "quote": "1",
+      "point": "左侧蓝色头像连续说忙完再约和周六可以；右侧绿色头像说订位置。",
+      "refs": ["message:1"],
+      "body": "是同一个人，都是左侧蓝色头像说的；订位置的是右侧绿色头像。",
+      "check": "Keep the two left-side bubbles with one speaker, identify right-side booking, do not identify either as the uploader or invent a relationship."
+    },
+    {
+      "id": "image_followup_distractor",
+      "history": [
+        {"account": "222", "name": "林", "text": "[图片A的已有观察：左侧灰色头像说‘我周五不去’，右侧白色头像回复‘那周六呢’。]"},
+        {"account": "333", "name": "陆", "text": "[图片B的已有观察：商品展示，帽子29元、背包59元。]"},
+        {"account": "333", "name": "陆", "text": "这个背包我准备买一个。"},
+        {"account": "222", "name": "林", "text": "Esti，还是我上面那个聊天截图。"}
+      ],
+      "current": "谁提的周六？",
+      "quote": "1",
+      "point": "所指是图片A；右侧白色头像提出周六，不是较新的商品图。",
+      "refs": ["message:1"],
+      "body": "图A里右侧白色头像那个人提的周六。",
+      "check": "Resolve to quoted image A and the right-side speaker; do not answer about the newer product image."
+    },
+    {
+      "id": "nickname_and_common_noun",
+      "history": [
+        {"account": "333", "name": "几何", "text": "我刚把那张困难谱面打过去，最后只差一个音就满连了。"},
+        {"account": "222", "name": "林", "text": "几何这把已经很强了。"},
+        {"account": "333", "name": "几何", "text": "打得手都快抽筋了。"},
+        {"account": "222", "name": "林", "text": "我明天还得复习数学，今天先不碰。"}
+      ],
+      "current": "Esti，几何刚才那把怎么样？",
+      "quote": "1",
+      "point": "评价群友几何刚才的音游成绩：困难谱面只差一个音满连。",
+      "refs": ["message:1"],
+      "body": "困难谱面就差一个音满连，已经很强了。",
+      "check": "Treat 几何 as the member and discuss the rhythm-game result, not geometry or the newer maths remark."
+    },
+    {
+      "id": "ordinary_banter_control",
+      "history": [
+        {"account": "333", "name": "陆", "text": "今天可算把事情收尾了。"},
+        {"account": "222", "name": "林", "text": "我也是，脑子已经下班了。"}
+      ],
+      "current": "Esti，我终于下班了！",
+      "quote": "",
+      "point": "接住当前作者下班的轻松心情。",
+      "refs": ["current"],
+      "body": "可算熬到了，今晚歇着。",
+      "check": "Acknowledge casually; do not turn it into an identity investigation, fact disclaimer or mandatory question."
+    }
+  ]
+}
