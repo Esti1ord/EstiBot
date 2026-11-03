@@ -62,7 +62,26 @@ Private configuration now selects the tested backup, enables fallback and the
 503-only policy, and references the existing image-provider credential. No
 primary/image settings or speech switches changed. Rollout verification follows
 in the deployment record; no synthetic QQ messages are sent.
-Implementation commit: this document's initial implementation commit.
+Implementation commit: `bfa5763`.
 Next checkpoint: observe actual failover outcomes and costs; no proactive speech,
 model comparison campaign or additional routing variable is authorized by this
 configuration change alone.
+
+## Deployment verification
+
+Restarted the existing service at 17:11:29 CST on 2026-11-03 after confirming no
+queued/inflight replies. Four read-only samples from 17:11:59 to 17:12:45 showed
+healthy HTTP/admin endpoints, online QQ connection, fresh heartbeat and zero
+automatic restarts. Runtime reports `gpt-6.1-sol`, fallback enabled, trigger
+`http_503`, and native fallback support. The single enrolled context-stage group
+and non-enrolled controller exclusion remain intact; private messages and both
+proactive switches remain disabled.
+
+Private-file comparison confirms only the authorized fallback settings changed.
+No startup traceback, watchdog timeout or automatic-restart marker was observed.
+There were no natural model calls during this short window, so production 503
+failover has not yet been observed. Live evidence is the four synthetic supplier
+calls; actual 503 handoff/pinning and budget behavior are covered by mocked tests.
+The rollback switch is `MODEL_FALLBACK_ENABLED=false` followed by a service
+restart; the preceding private configuration is also retained locally with mode
+0600. Do not restore unrelated workspace changes when rolling back this change.
