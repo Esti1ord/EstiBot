@@ -4,6 +4,7 @@
 Add optional Roxy speech output to the designated group's existing legacy reply route, using local GPU inference. Preserve the general legacy route and the separate conversation-controller test route.
 
 ## Requirements
+- Latest user constraint: Chinese and Japanese speech only; spoken text must be separately determined. Whether this means operator-provided test scripts or independent runtime speech text is awaiting clarification. This supersedes the direct-final-reply assumption below; do not proceed to playback/enrollment until resolved.
 - Local GPU-first GPT-SoVITS service, one pinned Roxy voice and one fixed reference clip/transcript.
 - Separate Python environment and systemd user service bound to loopback; no Torch dependency inside the bridge.
 - Current rollout: prepare manual private playback with the operator-designated account; do not enroll any group yet. Later group integration remains limited to the designated legacy route. All other groups retain their existing tool schemas and delivery behavior.
@@ -19,7 +20,7 @@ Add optional Roxy speech output to the designated group's existing legacy reply 
 Use a separate host service and the existing bot process, with a group-scoped delivery capability. No third full bot checkout, extra message consumer, extra classification model, RVC conversion chain or new memory database.
 
 ## Acceptance criteria
-- [ ] NVIDIA module loads with Secure Boot retained; nvidia-smi works; isolated Torch reports CUDA available and completes a small GPU tensor operation.
+- [x] NVIDIA module loads with Secure Boot retained; nvidia-smi works; isolated Torch reports CUDA available and completes a small GPU tensor operation.
 - [ ] Model architecture compatibility, engine revision, dependency versions and checkpoint checksums are recorded.
 - [ ] Local invented short Chinese phrases, numbers and mixed-language phrases produce intelligible nonempty audio. Record warm/cold synthesis latency, duration, peak VRAM and failures; human listening confirms acceptable voice quality.
 - [ ] The measured normal workload fits the configured timeout; any initial numeric limit is revisited against measurements.

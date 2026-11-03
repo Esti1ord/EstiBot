@@ -48,6 +48,16 @@ assets include Chinese RoBERTa, Chinese HuBERT, G2PW and the ProPlus speaker
 embedding checkpoint `GPT_SoVITS/pretrained_models/sv/pretrained_eres2netv2w24s4ep4.ckpt`.
 The reference audio/transcript must be selected and listened to before rollout.
 
+Actual GPU inference additionally requires `resampy==0.4.3` and the fastText
+`lid.176.bin` model under the engine's
+`GPT_SoVITS/pretrained_models/fast_langdetect/` directory. Create that directory
+before downloading; the pinned engine overrides fast-langdetect's default cache.
+The model checksum is recorded in assets.json. Prepared NLTK data must not be
+group/world-writable: `chmod -R go-w deploy/voice/.runtime/nltk-data`. Otherwise
+NLTK rejects the local resources and upstream may attempt downloads during inference.
+Use explicit UTF-8 for discarded diagnostic streams; Japanese preprocessing can
+leave later calls with a non-UTF-8 locale. The environment now has 145 packages.
+
 Copy `config.example.json` into `.runtime/config.json` and replace its paths and
 reference fields. Launch with the dedicated Python and `VOICE_ENGINE_CONFIG`
 pointing to the local config. `run.py` binds only loopback, disables access logs,
@@ -104,6 +114,11 @@ Asset checksums are recorded in assets.json. The current reference selection is
 provisional and has not passed human listening or Chinese synthesis validation.
 
 ## Private playback preparation
+
+Updated scope: speech is restricted to Chinese and Japanese. The operator is
+clarifying how spoken text is selected separately. Do not send the diagnostic
+samples until the test script is settled; the existing English-mixed diagnostic
+sample is not an approved playback test. No private test message has been sent.
 
 NapCat on this host exposes the existing reverse WebSocket, not a local OneBot
 HTTP server. The bridge's operator-only `/voice/private-smoke` routes reuse that

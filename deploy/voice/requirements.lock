@@ -108,6 +108,7 @@ pytorch-lightning==2.5.1
 pyyaml==6.0.3
 regex==2026.9.29
 requests==2.34.2
+resampy==0.4.3
 robust-downloader==0.0.2
 rotary-embedding-torch==0.9.1
 safetensors==0.8.0

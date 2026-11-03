@@ -2,6 +2,11 @@
 
 ## 1. Scope
 
+Pending requirement revision: the user has limited speech to Chinese and Japanese
+and requires separately determined spoken text. The final-reply-direct-synthesis
+contract below describes the disabled implementation, not the agreed next rollout.
+Resolve script ownership before further playback or enrollment.
+
 `voice_output.py` owns the bridge's local TTS client. `voice_service.py` runs in
 a separate Python environment and owns one GPT-SoVITS GPU worker. This capability
 is default-off and group-scoped; the conversation-view/controller route is excluded.
@@ -109,3 +114,13 @@ recipient/action/path parameters, health checks that send, or deleting an uncert
 marker to retry without checking delivery. Tests cover auth/scope, durable duplicate
 suppression, cancellation and recall ownership. This probe does not validate the
 group answering model, source recall races or archive integration end to end.
+
+## 9. Actual engine initialization
+
+Engine import alone does not prove inference readiness. GPU resampling needs
+resampy, and automatic language segmentation needs the fixed fastText model in
+the upstream-selected pretrained_models/fast_langdetect directory. NLTK rejects
+group/world-writable data directories; fix local resource permissions rather than
+disable that check. Discarded diagnostic streams must explicitly use UTF-8 so
+Chinese upstream print calls survive locale changes during Japanese preprocessing.
+Cover that behavior with an ASCII-default regression and verify actual synthesis.

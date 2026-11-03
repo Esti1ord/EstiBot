@@ -2,6 +2,9 @@ import asyncio
 import io
 import json
 import threading
+import builtins
+import sys
+from types import SimpleNamespace
 import wave
 from dataclasses import replace
 
@@ -22,6 +25,46 @@ def wav(seconds=0.1):
         stream.setframerate(16000)
         stream.writeframes(b"\x01\x00" * int(seconds * 16000))
     return data.getvalue()
+
+
+def test_engine_discards_unicode_diagnostics_under_ascii_locale(tmp_path, monkeypatch):
+    """A later inference must survive a dependency changing the process locale."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(cuda=SimpleNamespace(is_available=lambda: True)))
+
+    class Samples:
+        def astype(self, dtype):
+            return self
+
+        def tobytes(self):
+            return b"\0\0" * 1600
+
+    class Engine:
+        def __init__(self, config):
+            pass
+
+        def run(self, inputs):
+            print("串行推理模式已开启")
+            yield 16000, Samples()
+
+    monkeypatch.setitem(sys.modules, "GPT_SoVITS.TTS_infer_pack.TTS",
+                        SimpleNamespace(TTS=Engine, TTS_Config=lambda value: value))
+    real_open = builtins.open
+
+    def ascii_default_open(*args, **kwargs):
+        kwargs.setdefault("encoding", "ascii")
+        return real_open(*args, **kwargs)
+
+    monkeypatch.setattr(voice_service, "open", ascii_default_open, raising=False)
+    asset = tmp_path / "asset"
+    asset.touch()
+    config = {key: str(asset) for key in ("gpt_weights", "sovits_weights", "bert_path", "hubert_path", "reference_audio")}
+    config.update(engine_root=str(tmp_path), version="v2ProPlus", reference_text="invented", reference_language="ja")
+    target = tmp_path / "config.json"
+    target.write_text(json.dumps(config))
+    synthesize = voice_service.load_engine(target)
+    assert voice_output.validate_wav(synthesize("invented")).status == "ok"
 
 
 @pytest.mark.parametrize("url", ["https://example.test", "http://localhost:9880", "http://127.0.0.1:9880/path", "http://u:p@127.0.0.1", "http://127.0.0.1/?a=b", "http://127.0.0.1:bad", "http://127.0.0.1:65536"])

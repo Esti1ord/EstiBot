@@ -23,7 +23,7 @@ def main():
         return 2
     config = ROOT / ".runtime/config.json"
     started = time.monotonic()
-    with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
+    with open(os.devnull, "w", encoding="utf-8") as sink, redirect_stdout(sink), redirect_stderr(sink):
         synthesize = load_engine(config)
     torch.cuda.synchronize()
     report = {"load_seconds": round(time.monotonic() - started, 3), "cases": []}

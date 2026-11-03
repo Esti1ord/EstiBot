@@ -4,6 +4,7 @@ torchaudio==2.6.0
 numpy==1.26.4
 scipy
 librosa==0.10.2
+resampy==0.4.3
 numba
 pytorch-lightning==2.5.1
 torchmetrics==1.5.2

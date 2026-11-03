@@ -65,7 +65,7 @@ def load_engine(config_path):
         chunks, sample_rate, size = [], None, 0
         # Upstream prints input text and may print exceptions. Never send these
         # to the service journal. The bridge observes fixed status enums only.
-        with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
+        with open(os.devnull, "w", encoding="utf-8") as sink, redirect_stdout(sink), redirect_stderr(sink):
             for rate, samples in model.run({
                 "text": text, "text_lang": "auto", "ref_audio_path": config["reference_audio"],
                 "prompt_text": config["reference_text"], "prompt_lang": config["reference_language"],
@@ -97,7 +97,7 @@ def create_app(synthesize=None):
     @asynccontextmanager
     async def lifespan(app):
         if synthesize is None:
-            with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
+            with open(os.devnull, "w", encoding="utf-8") as sink, redirect_stdout(sink), redirect_stderr(sink):
                 function = load_engine(os.environ["VOICE_ENGINE_CONFIG"])
             app.state.worker = SingleFlight(function)
             warmup = await app.state.worker.run("你好，今天也请多关照。")

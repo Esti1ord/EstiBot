@@ -4,6 +4,10 @@
   "architecture": "v2ProPlus",
   "base_revision": "8f8857563c040d542de108a2c18b0425abd6c9c5",
   "files": {
+    "fast_langdetect/lid.176.bin": {
+      "sha256": "7e69ec5451bc261cc7844e49e4792a85d7f09c06789ec800fc4a44aec362764e",
+      "bytes": 131266198
+    },
     "Roxy3.0.ckpt": {
       "sha256": "68c4da0eea4658e95cf4dabb1f5fb1696f1e1af5376532a259aecb50108ddfc4"
     },
