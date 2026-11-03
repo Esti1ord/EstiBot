@@ -1136,3 +1136,22 @@ on unrelated quoted content, exact body preservation, no extra calls and legacy
 understanding with bot address but external subject/object. Regress real mentions,
 name gates, controller/runtime and transcript assembly. Scripted outputs prove
 protocol/prompt contracts, not improved model comprehension or human naturalness.
+
+## Administrator role-expression supplements
+
+An approved character refinement can be deployed by appending a reviewed fragment
+once to the existing resolved per-group persona file; `deploy/personas/` contains
+operator-readable fragments, not a runtime skill registry. Keep the complete-role
+header and existing identity/knowledge/relationship constraints. Never inject a
+specific character fragment into the global generation rules, voice policy or
+base role. Text and /speak already consume the same full role snapshot through
+`group_prompt_for_prompt` and the existing prompt compiler/editor.
+
+Back up private configuration, compare unrelated group/base files before/after,
+and validate the complete role survives prompt budgeting and boundary escaping.
+The loader rereads on each new turn; existing in-flight snapshots stay unchanged.
+No extra provider pass, mandatory phrase validator or automatic external-script
+execution is implied by importing style guidance. Invented examples are examples,
+not evidence of a relationship or event. Roll back only the fragment and preserve
+later administrator edits. Existing role/voice tests verify plumbing; perceived
+character fidelity requires human conversation review.
