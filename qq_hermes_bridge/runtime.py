@@ -11201,10 +11201,13 @@ async def generate_direct_agent_reply(
     # It passes the same guard, finalization and consistency review as any reply.
     if result.delivery is not None and result.delivery.output_mode == "voice":
         spoken = voice_output.script_text(result.delivery.voice_script)
+        written_reason = last_reason
         if (voice_output_active(event) and not result.delivery.reply_id and not result.delivery.mention_ids
-                and spoken and accept(spoken)):
+                and not result.truncated and spoken
+                and not background_facts_extractor.contains_authentication_secret(spoken) and accept(spoken)):
             result = replace(result, text=spoken)
         else:
+            last_reason = written_reason
             result = replace(result, delivery=replace(result.delivery, output_mode="text", voice_script=()))
     consistency_fields = {}
     if consistency_enabled:

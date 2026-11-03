@@ -2,10 +2,9 @@
 
 ## 1. Scope
 
-Pending requirement revision: the user has limited speech to Chinese and Japanese
-and requires separately determined spoken text. The final-reply-direct-synthesis
-contract below describes the disabled implementation, not the agreed next rollout.
-Resolve script ownership before further playback or enrollment.
+Speech is Chinese/Japanese only, including mixed utterances. The same answering
+model separately writes a spoken script; ordinary answer text is not automatically
+read aloud. Group enrollment remains deferred pending playback review.
 
 `voice_output.py` owns the bridge's local TTS client. `voice_service.py` runs in
 a separate Python environment and owns one GPT-SoVITS GPU worker. This capability
@@ -15,11 +14,14 @@ It does not change participation, private-message or proactive switches.
 ## 2. Signatures
 
 - `Settings.from_env(env)`, `Settings.active(group_id)`
-- `Client.synthesize(text) -> Audio(status, data, duration)`
+- `Script = tuple[tuple[str, str], ...]`, ordered `(language, text)` spans
+- `parse_script(wire_list)`, `script_payload(script)`, `script_text(script)`
+- `Client.synthesize(script) -> Audio(status, data, duration)`
 - `Targets.control_schemas(..., voice_enabled=False)`
 - `Targets.resolve_control(..., voice_enabled=False)`
 - `Delivery.output_mode`: `text` by default, or `voice`
-- Local service: `POST /tts` with exactly `{"text": "..."}`, WAV response;
+- `Delivery.voice_script`: immutable spans, required for voice output
+- Local service: `POST /tts` with exactly `{"segments": [{"language":"zh","text":"你好。"}]}`, WAV response;
   `GET /health` returns readiness/busy flags without model inference.
 - `ChatArchive.archive_outbound(..., synthesis_text="")` accepts a trusted local
   transcript only for a record-only outgoing message with a message ID.
@@ -31,19 +33,37 @@ It does not change participation, private-message or proactive switches.
 literal HTTP loopback, without credentials/path/query/fragment; invalid settings
 disable the capability. No automatic CPU or external-provider fallback exists.
 
-Expose output_mode and the request-local policy only in enrolled legacy turns.
+Expose output_mode, voice_script and the request-local policy only in enrolled legacy turns.
 The answering model selects voice for an explicit current request. Other routes
 retain their tool schema. Quote/@ delivery keeps text in the first version.
 
-Synthesize the accepted final reply outside the group send lock. Recheck source
+The same answer conversation produces ordinary text plus a separate voice_script
+in choose_delivery. A model may set/revise that script after its participation
+decision without changing the frozen addressee, quote or mentions. No separate
+classifier or mandatory second generation call. Script spans have exact keys
+language/text and languages zh/ja only. Reject other alphabetic scripts, empty
+spans and excess total length; the model owns transliteration, not a regex rewrite.
+
+When voice is eligible, the concatenated script becomes the actual reply candidate
+and passes the existing output guard, finalization and consistency review. Guard
+rejection preserves the independently accepted written reply and disables voice.
+If later editing/prefixing/consistency repair changes the candidate, send its
+accepted text rather than synthesize stale spans. Synthesis/platform failure falls
+back to the accepted script's text. History contains the actual sent/spoken body,
+not an unsent written draft. A truncated answer cannot select voice.
+
+Synthesize the accepted script outside the group send lock. Recheck source
 epoch, recall, group access and enrollment under the existing send guard. All
 delivery goes through the existing rate-limited owner. Send one record segment
 with base64 bytes; do not introduce a media server or second message consumer.
 
-Limits are 4000 synthesis input characters, 8 MiB PCM WAV, mono 16-bit, 8–96 kHz,
+Limits are 32 spans and 4000 total input characters, 8 MiB PCM WAV, mono 16-bit, 8–96 kHz,
 and 60 seconds. Bounds cause complete text fallback, never silent cropping.
 Service concurrency is one. Shield the actual worker from request cancellation
 and hold the slot until it completes; release the task's retained audio afterward.
+The worker uses all_zh/all_ja per span, concatenates PCM in order and enforces
+combined byte/duration bounds. One script owns the slot until all spans complete.
+The old text-only /tts payload and English language tags are rejected.
 
 `ARCHIVE_TRANSCRIPT` is a request-local ContextVar carrying group and synthesis
 input only while sending voice. Reset it in finally and clear before text fallback.
@@ -60,6 +80,8 @@ No audio or reference transcript goes into ordinary logs, feedback or memory.
 | Condition | Outcome |
 |---|---|
 | Busy, timeout, bad WAV, excessive size/duration | Send complete text once |
+| Final accepted body differs from script | Send accepted text, no stale-script synthesis |
+| Invalid language/script at service boundary | HTTP 400 before inference |
 | Explicit OneBot rejection | Text fallback once through the same guards |
 | Transport error or missing voice message receipt | No automatic replacement send |
 | Recall, deletion or enrollment removed while synthesizing | Suppress send |
@@ -99,7 +121,7 @@ while omitting binary media and media locations.
 ## 8. Manual private playback probe
 
 `voice_private_smoke.Probe` and `/voice/private-smoke` reuse the existing reverse
-WebSocket. GET returns readiness only; POST `/{send|recall}/{short|numbers|mixed}`
+WebSocket. GET returns readiness only; POST `/{send|recall}/{short|numbers|japanese|zh_ja}`
 operates only on fixed local smoke WAVs and one locally configured recipient.
 Both routes require a loopback caller and a nonempty existing OneBot bearer token.
 Missing `.runtime/private-smoke.json` disables sending. Do not enable general

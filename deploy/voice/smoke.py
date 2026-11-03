@@ -29,14 +29,15 @@ def main():
     report = {"load_seconds": round(time.monotonic() - started, 3), "cases": []}
     output = ROOT / ".runtime/smoke"
     output.mkdir(mode=0o700, exist_ok=True)
-    for label, text in (
-        ("short", "你好，今天也请多关照。"),
-        ("numbers", "今天下午三点半出发，记得带上两瓶水。"),
-        ("mixed", "这段 Python 代码可以明天再看，先休息一下吧。"),
+    for label, script in (
+        ("short", (("zh", "你好，今天也请多关照。"),)),
+        ("numbers", (("zh", "今天下午三点半出发，记得带上两瓶水。"),)),
+        ("japanese", (("ja", "こんにちは。今日もよろしくお願いします。"),)),
+        ("zh_ja", (("zh", "今天辛苦了。"), ("ja", "ゆっくり休んでくださいね。"))),
     ):
         torch.cuda.reset_peak_memory_stats()
         started = time.monotonic()
-        audio = validate_wav(synthesize(text))
+        audio = validate_wav(synthesize(script))
         torch.cuda.synchronize()
         elapsed = time.monotonic() - started
         result = {"case": label, "status": audio.status, "seconds": round(elapsed, 3),

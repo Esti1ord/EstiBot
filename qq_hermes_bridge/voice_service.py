@@ -13,7 +13,7 @@ import wave
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 
-from .voice_output import Audio, MAX_AUDIO_BYTES, validate_wav
+from .voice_output import Audio, MAX_AUDIO_BYTES, parse_script, script_payload, validate_wav
 
 
 class SingleFlight:
@@ -47,7 +47,7 @@ def load_engine(config_path):
         config[key] = str(Path(config[key]).resolve(strict=True))
     if config["version"] not in {"v1", "v2", "v2Pro", "v2ProPlus"}:
         raise ValueError("voice:model_version")
-    if not config.get("reference_text") or config.get("reference_language") not in {"ja", "zh", "en"}:
+    if not config.get("reference_text") or config.get("reference_language") not in {"ja", "zh"}:
         raise ValueError("voice:reference")
     os.chdir(engine)
     sys.path[:0] = [str(engine), str(engine / "GPT_SoVITS")]
@@ -61,25 +61,28 @@ def load_engine(config_path):
         "bert_base_path": config["bert_path"], "cnhuhbert_base_path": config["hubert_path"],
     }}))
 
-    def synthesize(text):
+    def synthesize(script):
+        if not parse_script(script_payload(script)):
+            raise ValueError("voice:script")
         chunks, sample_rate, size = [], None, 0
         # Upstream prints input text and may print exceptions. Never send these
         # to the service journal. The bridge observes fixed status enums only.
         with open(os.devnull, "w", encoding="utf-8") as sink, redirect_stdout(sink), redirect_stderr(sink):
-            for rate, samples in model.run({
-                "text": text, "text_lang": "auto", "ref_audio_path": config["reference_audio"],
-                "prompt_text": config["reference_text"], "prompt_lang": config["reference_language"],
-                "text_split_method": "cut5", "batch_size": 1, "parallel_infer": False,
-                "return_fragment": True, "streaming_mode": False, "seed": 42,
-            }):
-                if sample_rate is not None and sample_rate != rate:
-                    raise ValueError("voice:rate")
-                sample_rate = rate
-                chunk = samples.astype("<i2").tobytes()
-                size += len(chunk)
-                if size > MAX_AUDIO_BYTES - 44 or size > rate * 2 * 60:
-                    raise ValueError("voice:size")
-                chunks.append(chunk)
+            for language, text in script:
+                for rate, samples in model.run({
+                    "text": text, "text_lang": "all_" + language, "ref_audio_path": config["reference_audio"],
+                    "prompt_text": config["reference_text"], "prompt_lang": config["reference_language"],
+                    "text_split_method": "cut5", "batch_size": 1, "parallel_infer": False,
+                    "return_fragment": True, "streaming_mode": False, "seed": 42,
+                }):
+                    if sample_rate is not None and sample_rate != rate:
+                        raise ValueError("voice:rate")
+                    sample_rate = rate
+                    chunk = samples.astype("<i2").tobytes()
+                    size += len(chunk)
+                    if size > MAX_AUDIO_BYTES - 44 or size > rate * 2 * 60:
+                        raise ValueError("voice:size")
+                    chunks.append(chunk)
         if not sample_rate or not chunks:
             raise ValueError("voice:empty")
         result = io.BytesIO()
@@ -100,7 +103,7 @@ def create_app(synthesize=None):
             with open(os.devnull, "w", encoding="utf-8") as sink, redirect_stdout(sink), redirect_stderr(sink):
                 function = load_engine(os.environ["VOICE_ENGINE_CONFIG"])
             app.state.worker = SingleFlight(function)
-            warmup = await app.state.worker.run("你好，今天也请多关照。")
+            warmup = await app.state.worker.run((("zh", "你好，今天也请多关照。"),))
             if warmup.status != "ok":
                 raise RuntimeError("voice:warmup_failed")
         yield
@@ -124,12 +127,14 @@ def create_app(synthesize=None):
             payload.extend(chunk)
         try:
             data = json.loads(payload)
-            if (type(data) is not dict or set(data) != {"text"} or type(data["text"]) is not str
-                    or not data["text"].strip() or len(data["text"]) > 4000):
+            if type(data) is not dict or set(data) != {"segments"}:
+                raise ValueError()
+            script = parse_script(data["segments"])
+            if not script:
                 raise ValueError()
         except (ValueError, UnicodeError):
             return JSONResponse({"status": "input"}, status_code=400)
-        result = await app.state.worker.run(data["text"])
+        result = await app.state.worker.run(script)
         if result.status != "ok":
             return JSONResponse({"status": result.status}, status_code=503 if result.status == "busy" else 502)
         return Response(result.data, media_type="audio/wav")

@@ -4,13 +4,13 @@
 Add optional Roxy speech output to the designated group's existing legacy reply route, using local GPU inference. Preserve the general legacy route and the separate conversation-controller test route.
 
 ## Requirements
-- Latest user constraint: Chinese and Japanese speech only; spoken text must be separately determined. Whether this means operator-provided test scripts or independent runtime speech text is awaiting clarification. This supersedes the direct-final-reply assumption below; do not proceed to playback/enrollment until resolved.
+- Confirmed user constraint: Chinese/Japanese only, allowing both within one utterance. The answering model separately writes a spoken script as language-tagged spans in the existing answer conversation.
 - Local GPU-first GPT-SoVITS service, one pinned Roxy voice and one fixed reference clip/transcript.
 - Separate Python environment and systemd user service bound to loopback; no Torch dependency inside the bridge.
 - Current rollout: prepare manual private playback with the operator-designated account; do not enroll any group yet. Later group integration remains limited to the designated legacy route. All other groups retain their existing tool schemas and delivery behavior.
 - Reuse choose_delivery with an optional output_mode=text|voice field exposed only in the enrolled route. The answering model interprets explicit current voice requests; avoid a separate classifier and brittle keyword interception.
 - Default text. Voice preference is per turn, not persistent. Plain voice output contains one record segment; preserve addressee semantics in history. Requests needing QQ quote/@, images, code or exact links use text in the first version, with a short explanation when necessary.
-- Synthesize the final accepted reply after normal reply processing; do not independently rewrite, summarize or truncate its meaning.
+- The separately generated script becomes the spoken reply candidate and passes existing reply checks. Synthesize only when its spans still match the final accepted body; later edits cause text delivery. Keep key facts, conditions and uncertainty; no silent truncation or mechanical translation.
 - Local GPU synthesis only. If unavailable, busy or failed, use text; do not silently send content to another provider or switch the live service to CPU.
 - Reuse group sending locks, rate limits, participation/source/deletion checks and the existing one-interaction send owner.
 - Keep synthesized text with the confirmed outgoing message ID in the existing group context/archive. Never treat reference/training audio text as conversation memory.
@@ -38,7 +38,7 @@ Use a separate host service and the existing bot process, with a group-scoped de
 Speech recognition, singing/RVC, persistent voice preference, automatic unsolicited voice, general private conversational replies, multiple voice models, streaming QQ playback, third-party TTS, and changes to participation or model routing. The explicitly authorized manual private playback probe is an exception to the original private-message exclusion.
 
 ## Implementation sequence
-See info.md. The immediate next executable step is the GPU prerequisite stage, followed by local synthesis. Implementation was authorized and the default-off integration is now present. GPU activation, listening and live playback remain pending; this checkpoint does not claim deployment.
+See info.md. GPU execution and real Chinese/Japanese/mixed synthesis now pass. The revised script-based integration remains disabled. Human listening and private playback/recall are the next checkpoint; this does not claim deployment.
 
 ## Research
 See research/gpu-and-delivery-feasibility.md.

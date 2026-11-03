@@ -37,7 +37,7 @@ async def run(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("status", "send", "recall"), nargs="?", default="status")
-    parser.add_argument("--sample", choices=("short", "numbers", "mixed"), default="short")
+    parser.add_argument("--sample", choices=("short", "numbers", "japanese", "zh_ja"), default="short")
     args = parser.parse_args()
     try:
         result = asyncio.run(run(args))

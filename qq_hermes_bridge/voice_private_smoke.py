@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from . import app_helpers, outbound, voice_output
 
-SAMPLES = ("short", "numbers", "mixed")
+SAMPLES = ("short", "numbers", "japanese", "zh_ja")
 
 
 class Probe:

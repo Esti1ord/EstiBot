@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import json
 import time
 from typing import Awaitable, Callable
@@ -777,7 +777,10 @@ async def run(messages: list[dict], *, tools: list[dict],
                         selected_delivery = None
             except (ValueError, TypeError, KeyError):
                 pass
-            changed = (selected_delivery is not None and delivery is not None and selected_delivery != delivery
+            comparable_delivery = (replace(selected_delivery, output_mode=delivery.output_mode,
+                voice_script=delivery.voice_script) if voice_enabled and selected_delivery is not None
+                and delivery is not None else selected_delivery)
+            changed = (selected_delivery is not None and delivery is not None and comparable_delivery != delivery
                 and not (opportunity_participation and not participation_decided and selected_delivery.action == "silence"))
             if selected_delivery is None or changed:
                 emit("completion_invalid", round=step + 1, reason="target_changed" if changed else "format", message=message)

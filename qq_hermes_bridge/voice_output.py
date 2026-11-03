@@ -6,6 +6,7 @@ import base64
 from dataclasses import dataclass, field
 from contextvars import ContextVar
 import io
+import unicodedata
 from urllib.parse import urlsplit
 import wave
 
@@ -16,10 +17,47 @@ ARCHIVE_TRANSCRIPT: ContextVar[tuple[int, str] | None] = ContextVar("voice_trans
 
 MAX_AUDIO_BYTES = 8 * 1024 * 1024
 MAX_AUDIO_SECONDS = 60
-POLICY = ("本群支持按需语音：只有当前用户明确要求用语音回答时，才在 choose_delivery 中设置 "
-          "output_mode=voice；默认 text，不继承历史语音偏好。语音只发一条语音，不带QQ引用或@。"
-          "需要图片、代码、精确链接或QQ引用/@时选text，必要时简短说明。直接输出要说的完整正文，"
-          "不输出文件路径、音频地址或CQ码。语音选择不改变是否参与及交流对象。")
+POLICY = ("本群支持按需语音：仅当前用户明确要求语音时，在最终作答时用 choose_delivery 设置 "
+          "output_mode=voice，并单独编写 voice_script 口播稿；默认text，不继承历史语音偏好。"
+          "voice_script 是按朗读顺序排列的片段数组，每段只有 language（zh或ja）和text。"
+          "只说中文、日文，允许同条中日混合；按语言切段，英文名称等改写为中文或日文读法。"
+          "口播稿应自然适合听，保留回答的关键事实、条件和不确定性，不额外编造内容；"
+          "各段自行保留标点，不输出舞台指示、Markdown、网址、文件路径或CQ码。"
+          "正文仍单独输出普通文字回复，口播稿不自动照抄正文。语音发送与记录以校验后的口播稿为准，"
+          "合成失败回退为口播稿文字版。只发一条语音，不带QQ引用或@；需要图片、代码、精确链接或"
+          "QQ引用/@时选text。语音选择不改变是否参与及交流对象。")
+
+Script = tuple[tuple[str, str], ...]
+
+
+def parse_script(value: object) -> Script:
+    """Only model-declared Chinese/Japanese spans, bounded as one utterance."""
+    if type(value) is not list or not 1 <= len(value) <= 32:
+        return ()
+    parts = []
+    for part in value:
+        if type(part) is not dict or set(part) != {"language", "text"}:
+            return ()
+        language, text = part["language"], part["text"]
+        if type(language) is not str or language not in {"zh", "ja"} or type(text) is not str:
+            return ()
+        if not text.strip() or len(text) > 4000:
+            return ()
+        for char in text:
+            name = unicodedata.name(char, "")
+            if char.isalpha() and not ("CJK" in name and "IDEOGRAPH" in name
+                    or name.startswith(("HIRAGANA", "KATAKANA")) or char in "々〆〇〻ー"):
+                return ()
+        parts.append((language, text))
+    return tuple(parts) if sum(len(text) for _, text in parts) <= 4000 else ()
+
+
+def script_payload(script: Script) -> list[dict]:
+    return [{"language": language, "text": text} for language, text in script]
+
+
+def script_text(script: Script) -> str:
+    return "".join(text for _, text in script)
 
 
 @dataclass(frozen=True, repr=False)
@@ -82,17 +120,17 @@ class Client:
         self.transport = transport
         self.busy = False
 
-    async def synthesize(self, text: str) -> Audio:
+    async def synthesize(self, script: Script) -> Audio:
         if self.busy:
             return Audio("busy")
-        if not text.strip() or len(text) > 4000:
-            return Audio("text_size")
+        if not parse_script(script_payload(script)):
+            return Audio("script")
         self.busy = True
         try:
             async with asyncio.timeout(self.settings.timeout):
                 async with httpx.AsyncClient(timeout=self.settings.timeout, trust_env=False,
                                              transport=self.transport, follow_redirects=False) as client:
-                    async with client.stream("POST", self.settings.url + "/tts", json={"text": text}) as response:
+                    async with client.stream("POST", self.settings.url + "/tts", json={"segments": script_payload(script)}) as response:
                         if response.status_code != 200:
                             return Audio("busy" if response.status_code == 503 else "unavailable")
                         data = bytearray()

@@ -25,7 +25,7 @@ Choose one clean, single-speaker reference clip meeting the selected engine's du
 
 Run the existing API as a loopback-only systemd user service. Configure CUDA, one process/worker and half precision if supported by the verified model. Warm up with an invented phrase at startup. Avoid per-request weight switching and repeated model loading.
 
-Return a complete WAV via non-streaming /tts. QQ voice messages require a complete upload, so streaming adds no useful first-version interface. The bridge passes only the final reply and fixed reference settings, never group history or provider credentials.
+Return a complete WAV via non-streaming /tts. QQ voice messages require a complete upload, so streaming adds no useful first-version interface. The bridge passes only the model-authored language-tagged spoken script, never group history or provider credentials; reference settings remain fixed in the service.
 
 Initial operational fuses, subject to measurement:
 - One active synthesis with no unbounded queue.
@@ -35,22 +35,22 @@ Initial operational fuses, subject to measurement:
 
 If upstream cannot enforce serialized work across timeout/disconnect, add a small single-flight worker adapter. Do not let repeated timed-out client calls accumulate GPU jobs.
 
-Use a small invented phrase set covering conversational Chinese, punctuation, numerals, proper names and mixed English. Report cold/warm latency, real-time factor, VRAM and listening results. No claim of an acceptable latency before measurement. Stop for voice-quality review before changing the live group.
+Use invented scripts covering Chinese, Japanese, punctuation, numerals and mixed Chinese/Japanese. English-mixed diagnostics are historical only. Report cold/warm latency, real-time factor, VRAM and listening results. No claim of an acceptable latency before measurement. Stop for voice-quality review before changing the live group.
 
 ## 3. Bridge delivery integration
 Proposed module: qq_hermes_bridge/voice_output.py, owning settings, the async bounded HTTP client, audio validation and content-free status results. Avoid confusing it with conversation_voice.py, which owns text/persona expression.
 
 Settings should remain small: enabled flag, enrolled group IDs, loopback service address and synthesis deadline. Fix the model/reference in the synthesis service rather than expose them as model-controlled paths.
 
-Extend the existing choose_delivery schema only for the enabled legacy group with output_mode=text|voice (default text). Carry the selection through Delivery/Answer without changing participation, addressee resolution or controller behavior. Evaluate every control-dispatch branch, including participation-stage handling and tool follow-up completion. The model chooses voice only for the user's explicit request in this initial scope; it may explain text fallback for content requiring visual structure.
+Extend the existing choose_delivery schema only for the enabled legacy group with output_mode=text|voice (default text) and a separately authored voice_script of zh/ja text spans. Carry the selection through Delivery/Answer without changing participation, addressee resolution or controller behavior. Evaluate every control-dispatch branch, including participation-stage handling and tool follow-up completion. The model chooses voice only for the user's explicit request in this initial scope; it may explain text fallback for content requiring visual structure.
 
-After the accepted final text is produced, attempt synthesis outside the group send lock. Recheck deletion/source epoch, group enrollment and existing send guards immediately before sending. Do not resample participation probabilities to obtain permission.
+The separately authored script becomes the candidate body and passes existing output/final-consistency checks. Synthesize only if the final body still matches its spans; otherwise send the edited text. Attempt synthesis outside the group send lock. Recheck deletion/source epoch, group enrollment and existing send guards immediately before sending. Do not resample participation probabilities to obtain permission.
 
 For voice use a single record segment with base64 audio over the existing authenticated reverse WebSocket. This avoids shared-volume changes or an additional file server. Validate the actual bridge/WS message-size limits against the selected audio cap. NapCat converts WAV to Silk. Test plain record delivery first; defer mixed record+quote/@ payloads and preserve existing text delivery when those features are needed.
 
 Use the existing send owner and interaction scope. Audit and minimally extend outbound deduplication so record segments do not map to an empty text key, while retaining exact text-only behavior. Use stable interaction/transcript identity for synthesis caching within the turn and a bounded digest of the file field for generic record payload identity; never use full base64 as a log label.
 
-Synthesis failure or an explicit platform rejection may fall back to the original complete text once. A transport timeout/disconnect is ambiguous: do not send replacement text or retry voice blindly. Suppression/deletion remains suppression, not fallback. Do not blindly apply the existing quote-rejection retry to an audio payload.
+Synthesis failure or an explicit platform rejection may fall back to the accepted spoken candidate's complete text once. A transport timeout/disconnect is ambiguous: do not send replacement text or retry voice blindly. Suppression/deletion remains suppression, not fallback. Do not blindly apply the existing quote-rejection retry to an audio payload.
 
 ## 4. History, cleanup and observations
 Recent context already retains the accepted reply text. Add a trusted synthesis-transcript annotation to the existing outbound archive path, bound to group and successful outgoing message ID; retain actual record segment type. Label it as the text supplied for synthesis, not an independently recognized transcript. Do not add a second memory store.
@@ -81,10 +81,10 @@ health-check side effect. No group enrollment is planned at this checkpoint.
 Rollback: disable the voice flag to restore the prior text path; stop the independent service to free VRAM. Driver rollback is separate host maintenance and should not be needed to roll back the feature.
 
 ## Execution checkpoint status
-The default-off bridge integration, separate synthesis worker, tests and service/smoke templates are implemented. Roxy is confirmed as v2ProPlus; its verified weights, fixed base assets and provisional reference candidates are prepared. The isolated CUDA PyTorch environment has 144 compatible packages and passes actual engine import. A copied NapCat native addon converts an invented WAV to Silk locally.
+The default-off bridge integration, separate synthesis worker, tests and service/smoke templates are implemented. Roxy is confirmed as v2ProPlus; its verified weights, fixed base assets and provisional reference candidates are prepared. The isolated CUDA PyTorch environment has 145 compatible packages and passes actual GPU inference. A copied NapCat native addon converts an invented WAV to Silk locally.
 
-The operator reports completing driver installation and has deferred reboot.
-GPU activation/listening remain pending. The manual private probe is prepared;
+The operator rebooted: NVIDIA 595.99.02 and CUDA tensor execution pass with Secure Boot enabled.
+Chinese, Japanese and mixed-language WAV generation pass; human listening remains pending. The manual private probe is prepared;
 the production environment and running service have not been changed or restarted,
 and no QQ test message has been sent. See research/phase-2-private-playback-preparation.md
 for the updated sequence; phase-1 evidence remains the historical checkpoint.
