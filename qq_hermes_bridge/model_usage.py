@@ -1,6 +1,7 @@
 """Content-free provider usage ledger; unknown usage/cost never means zero."""
 from __future__ import annotations
 
+from contextlib import closing
 import hashlib
 import json
 import math
@@ -258,7 +259,7 @@ def record(payload: object, *, base_url: str, model: str, purpose: str = "other"
             if _path is not None:
                 try:
                     _path.parent.mkdir(parents=True, exist_ok=True)
-                    with sqlite3.connect(_path, timeout=2) as db:
+                    with closing(sqlite3.connect(_path, timeout=2)) as db, db:
                         db.execute("CREATE TABLE IF NOT EXISTS usage_calls (ts REAL NOT NULL, fields TEXT NOT NULL)")
                         db.execute("CREATE INDEX IF NOT EXISTS usage_calls_ts ON usage_calls(ts)")
                         db.execute("INSERT INTO usage_calls VALUES (?, ?)", (time.time(), json.dumps(fields)))
@@ -292,7 +293,7 @@ def route_observations(route_ids: Iterable[str], *, now: float | None = None) ->
         return result
     durations = {key: [] for key in buckets}
     try:
-        with sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, timeout=2) as db:
+        with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, timeout=2)) as db:
             for ts, raw in db.execute("SELECT ts, fields FROM usage_calls WHERE ts >= ? AND ts <= ? ORDER BY ts, rowid", (start, end)):
                 e = safe_event(json.loads(raw))
                 key = e.get("requested_model_route_hash", e.get("model_route_hash"))
@@ -344,7 +345,7 @@ def report(*, hours: int = 24, now: float | None = None) -> dict:
     if path is None or not path.exists():
         return result
     try:
-        with sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, timeout=2) as db:
+        with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, timeout=2)) as db:
             result["first_record_at"] = db.execute("SELECT MIN(ts) FROM usage_calls").fetchone()[0]
             for (raw,) in db.execute("SELECT fields FROM usage_calls WHERE ts >= ? AND ts <= ?", (end - hours * 3600, end)):
                 e = safe_event(json.loads(raw))

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from contextlib import closing
 import hashlib
 import json
 import math
@@ -213,14 +214,14 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
             if not stat.S_ISREG(metadata.st_mode) or metadata.st_nlink != 1:
                 raise sqlite3.OperationalError("unsafe storage")
             self._path.chmod(0o600)
+            connection.execute("PRAGMA journal_mode=WAL")
+            connection.execute("PRAGMA synchronous=NORMAL")
+            connection.execute("PRAGMA busy_timeout=3000")
+            connection.execute("PRAGMA foreign_keys=ON")
+            self._ensure_schema(connection)
         except Exception:
             connection.close()
-            raise sqlite3.OperationalError("unsafe storage")
-        connection.execute("PRAGMA journal_mode=WAL")
-        connection.execute("PRAGMA synchronous=NORMAL")
-        connection.execute("PRAGMA busy_timeout=3000")
-        connection.execute("PRAGMA foreign_keys=ON")
-        self._ensure_schema(connection)
+            raise
         return connection
 
     def _connect_readonly(self) -> sqlite3.Connection:
@@ -505,7 +506,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
         if not self._write_lock.acquire(timeout=3.5):
             return IngestionResult("busy")
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 connection.execute("BEGIN IMMEDIATE")
                 for name, value in entries:
                     self._upsert_signal(connection, name, value, current, normalized_source)
@@ -590,7 +591,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
         current = _safe_time(now)
         try:
             connect = self._connect_readonly if readonly else self._connect
-            with connect() as connection:
+            with closing(connect()) as connection, connection:
                 rows = connection.execute(
                     """
                     SELECT s.feature_name, s.feature_value, s.sample_count,
@@ -699,7 +700,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
         if not self._write_lock.acquire(timeout=3.5):
             return IngestionResult("busy")
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 connection.execute("BEGIN IMMEDIATE")
                 prior = connection.execute(
                     "SELECT last_seen FROM user_profiles WHERE speaker_key=?",
@@ -846,7 +847,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
         current = _safe_time(now)
         try:
             connect = self._connect_readonly if readonly else self._connect
-            with connect() as connection:
+            with closing(connect()) as connection, connection:
                 profile_row = connection.execute(
                     "SELECT last_seen, enabled FROM user_profiles WHERE speaker_key=?",
                     (speaker_key,),
@@ -992,7 +993,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
         current = _safe_time(now)
         bounded_limit = max(1, min(self._policy.max_user_profiles, limit if type(limit) is int else self._policy.max_user_profiles))
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 keys = [
                     str(row[0])
                     for row in connection.execute(
@@ -1021,7 +1022,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
             return False
         current = _safe_time(now)
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 connection.execute("BEGIN IMMEDIATE")
                 connection.execute(
                     """
@@ -1060,7 +1061,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
             return False
         current = _safe_time(now)
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 cursor = connection.execute(
                     "UPDATE user_profiles SET enabled=?, last_seen=MAX(last_seen, ?) WHERE speaker_key=?",
                     (int(enabled), current, speaker_key),
@@ -1073,7 +1074,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
         if not _valid_speaker_key(speaker_key) or type(keep_controls) is not bool:
             return False
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 connection.execute("BEGIN IMMEDIATE")
                 connection.execute(
                     "DELETE FROM feedback_aggregates WHERE target='user' AND owner_key=?",
@@ -1156,7 +1157,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
         if not self._write_lock.acquire(timeout=3.5):
             return FeedbackResult(FeedbackResultStatus.BUSY, signal.kind)
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 connection.execute("BEGIN IMMEDIATE")
                 inserted = connection.execute(
                     "INSERT OR IGNORE INTO feedback_events(event_key, signal_kind, recorded_at) VALUES(?, ?, ?)",
@@ -1496,7 +1497,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
 
     def feedback_diagnostics(self) -> dict[str, int | str | bool]:
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 row = connection.execute(
                     """
                     SELECT COUNT(*), COALESCE(SUM(positive_count), 0),
@@ -1544,7 +1545,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
             return default
         try:
             connect = self._connect_readonly if readonly else self._connect
-            with connect() as connection:
+            with closing(connect()) as connection, connection:
                 row = connection.execute("SELECT mode FROM admin_modes WHERE target=?", (target.value,)).fetchone()
             if row is None:
                 return default
@@ -1567,7 +1568,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
         if not valid or type(authorization_source) is not AuthorizationSource:
             return AdminResult.REJECTED
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 connection.execute("BEGIN IMMEDIATE")
                 prior = connection.execute("SELECT mode FROM admin_modes WHERE target=?", (target.value,)).fetchone()
                 connection.execute(
@@ -1602,7 +1603,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
                 self.record_admin_audit(action, AdminTarget.GROUP_FEATURE, AdminResult.REJECTED, authorization_source)
             return AdminResult.REJECTED
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 connection.execute("BEGIN IMMEDIATE")
                 row = connection.execute(
                     "SELECT sample_count, enabled, pinned, source FROM aggregate_signals WHERE feature_name=? AND feature_value=?",
@@ -1668,7 +1669,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
             return AdminResult.REJECTED
         current = _safe_time(now)
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 connection.execute("BEGIN IMMEDIATE")
                 row = connection.execute(
                     "SELECT enabled, pinned FROM user_preference_signals "
@@ -1717,7 +1718,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
         bounded = max(0, min(64, limit if type(limit) is int else 32))
         try:
             connect = self._connect_readonly if readonly else self._connect
-            with connect() as connection:
+            with closing(connect()) as connection, connection:
                 rows = connection.execute(
                     "SELECT sequence, action, target, result, authorization_source, changed, delta_count, day_bucket "
                     "FROM admin_audit ORDER BY sequence DESC LIMIT ?", (bounded,),
@@ -1730,7 +1731,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
     def user_admin_counts_read_only(self, *, now: float | None = None) -> dict[str, int]:
         current = _safe_time(now)
         try:
-            with self._connect_readonly() as connection:
+            with closing(self._connect_readonly()) as connection, connection:
                 rows = connection.execute(
                     "SELECT speaker_key, last_seen FROM user_profiles ORDER BY speaker_key LIMIT ?",
                     (self._policy.max_user_profiles,),
@@ -1776,7 +1777,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
                 type(changed) is not bool, type(delta_count) is not int)):
             return False
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 connection.execute("BEGIN IMMEDIATE")
                 self._append_audit(connection, action, target, result, authorization_source, changed, delta_count, now)
                 connection.execute("COMMIT")
@@ -1820,7 +1821,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
                 or type(feedback_mode) is not FeedbackMode or type(authorization_source) is not AuthorizationSource):
             return None
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 connection.execute("BEGIN IMMEDIATE")
                 features_rows = connection.execute(
                     "SELECT feature_name, feature_value, enabled, pinned, sample_count FROM aggregate_signals "
@@ -1902,7 +1903,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
                 self.record_admin_audit(AdminAction.RESTORE, AdminTarget.CONFIGURATION, AdminResult.REJECTED, authorization_source)
             return AdminResult.REJECTED
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 connection.execute("BEGIN IMMEDIATE")
                 row = connection.execute(
                     "SELECT digest, payload FROM admin_snapshots WHERE snapshot_id=?", (export.snapshot_id,),
@@ -2045,7 +2046,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
                 self.record_admin_audit(AdminAction.RESET, target, AdminResult.REJECTED, authorization_source)
             return AdminResult.REJECTED
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 connection.execute("BEGIN IMMEDIATE")
                 before = connection.total_changes
                 if target in {AdminTarget.GROUP_AUTOMATIC, AdminTarget.ALL_LEARNED}:
@@ -2070,7 +2071,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
 
     def migration_state(self) -> MigrationState:
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 version = int(connection.execute("PRAGMA user_version").fetchone()[0])
             return MigrationState.READY if version == SCHEMA_VERSION else MigrationState.NEEDS_RETRY
         except sqlite3.DatabaseError:
@@ -2082,7 +2083,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
         try:
             if not self._path.exists() and not self._path.is_symlink():
                 return MigrationState.MISSING
-            with self._connect_readonly():
+            with closing(self._connect_readonly()):
                 return MigrationState.READY
         except sqlite3.DatabaseError:
             try:
@@ -2115,7 +2116,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
             return False
         current = _safe_time(now)
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 connection.execute("BEGIN IMMEDIATE")
                 self._ensure_manual_token_signal(connection, control, current)
                 self._upsert_control_row(connection, control, current, source)
@@ -2190,7 +2191,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
             self._set_migration_status("corrupt")
             return MigrationResult("corrupt", backup_created=backup_created)
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 prior = connection.execute(
                     "SELECT value FROM schema_meta WHERE key='legacy_v1_digest'"
                 ).fetchone()
@@ -2253,7 +2254,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
         )
         imported_controls = len(legacy_controls)
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 connection.execute("BEGIN IMMEDIATE")
                 for observation, timestamp, strengthened in legacy_observations:
                     signal_entries = list(observation.features)
@@ -2298,7 +2299,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
 
     def _set_migration_status(self, status: str) -> None:
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 connection.execute(
                     "INSERT INTO schema_meta(key, value) VALUES('legacy_migration_status', ?) "
                     "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
@@ -2311,7 +2312,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
         profile = self.load_profile(now=now)
         current = _safe_time(now)
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 speaker_count = int(connection.execute("SELECT COUNT(DISTINCT speaker_key) FROM signal_speakers").fetchone()[0])
                 control_count = int(connection.execute("SELECT COUNT(*) FROM token_controls").fetchone()[0])
                 user_rows = connection.execute(
@@ -2402,7 +2403,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
             if target == self._path or not _safe_storage_path(target.parent) or not _safe_database_target(target):
                 return False
             target.parent.mkdir(parents=True, exist_ok=True)
-            with self._connect() as source, sqlite3.connect(target) as backup:
+            with closing(self._connect()) as source, source, closing(sqlite3.connect(target)) as backup, backup:
                 source.backup(backup)
             target.chmod(0o600)
             return True
@@ -2411,7 +2412,7 @@ class SQLiteStyleProfileRepository(StyleProfileRepository):
 
     def reset(self, *, keep_controls: bool = True) -> bool:
         try:
-            with self._connect() as connection:
+            with closing(self._connect()) as connection, connection:
                 connection.execute("BEGIN IMMEDIATE")
                 connection.execute("DELETE FROM signal_speakers")
                 connection.execute("DELETE FROM aggregate_signals")

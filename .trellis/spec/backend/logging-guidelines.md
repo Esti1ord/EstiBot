@@ -83,6 +83,19 @@ handles, UUIDs, keys, or identifier values embedded in field names.
    transport callback can stall the entire loop. Enqueue in the callback and let
    the one recorder serialize all writes and the terminal stop instead.
 
+### SQLite connection lifetime (2026-11-03)
+
+`sqlite3.Connection.__exit__` commits or rolls back; it does not close the
+connection. Model usage writes use `with closing(connect(...)) as db, db:` so
+the transaction exits before closure. Read-only ledger reports use `closing`.
+The same lifetime contract applies to all style repository read/write, dynamic
+read-only connector, migration and backup paths; setup failures close too.
+Preserve transactions, group paths, permissions, schemas and result semantics.
+`test_sqlite_connection_lifetime.py` keeps strong connection references and
+asserts explicit close on success/failure, along with persisted write visibility.
+Do not depend on garbage collection or treat a SQLite busy timeout as a wall-clock
+bound for every native operation.
+
 - Use `logging_utils.log()` for JSONL records.
 - Route runtime stats through `runtime_stat()` / `emit_perf_stat()` in
   `qq_hermes_bridge/runtime.py` so `runtime_stats.sanitize_stat_fields()` can

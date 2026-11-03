@@ -10,6 +10,34 @@ low-cardinality diagnostics. Never log prompts, chat content, model output, OCR
 text, search queries/results, provider URLs, API-key env names/values, image
 URLs, or response bodies.
 
+## Bounded direct-context storage (2026-11-03)
+
+1. **Scope:** direct reply context construction calls synchronous local stores.
+   It must run outside the event loop, including the native/controller path.
+2. **Signatures:** `blocking_work.BoundedWork.run(key, callback, timeout=...)`
+   copies contextvars and returns the callback result. `runtime.build_prompt_async`
+   uses one process-local owner, four active slots, one per group, and a 10-second
+   wait deadline. `build_prompt` remains the synchronous renderer API.
+3. **Contracts:** no pending work queue and no duplicate group worker. Timeout or
+   cancellation stops waiting, not the thread; its slot remains occupied until
+   actual completion. Daemon threads cannot hold process shutdown open. Consume
+   late exceptions and discard late prompt results. Successful results preserve
+   renderer, source selection, role text, tools and model budgets.
+4. **Errors:** a context wait timeout maps to `context_timeout`; occupied capacity
+   maps to `context_busy`. Real-at requests use the existing failure-notice path,
+   optional requests remain silent. Recheck recall, source epoch and any change
+   in group admission before passing retrieved material to a model. Never return
+   a partial prompt or relabel the failure as model-understanding validation.
+5. **Cases:** slow group A cannot stop transport or fast group B. Recalled or
+   deleted material finishing after an await cannot be used. A timed-out group
+   cannot create a new thread for every subsequent message.
+6. **Tests:** `test_blocking_work.py`, `test_prompt_build_isolation.py` use blocked
+   real threads and event-loop progress, actual reply dispatch, timeout/cancel,
+   late exceptions, capacity, optional silence and revocation checks.
+7. **Wrong/correct:** neither inline synchronous I/O nor `wait_for(to_thread(...))`
+   alone provides bounded ownership. Retain the actual running operation, limit
+   admission, and check source lifetime after the await.
+
 ## Canonical configuration
 
 `model_routing.load_model_routing_config()` is the single source of truth.

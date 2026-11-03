@@ -50,6 +50,7 @@ from qq_hermes_bridge import image_recovery
 from qq_hermes_bridge import vision_review
 from qq_hermes_bridge import model_usage
 from qq_hermes_bridge import availability
+from qq_hermes_bridge import blocking_work
 from qq_hermes_bridge import memory_assertions, memory_organization
 from qq_hermes_bridge.onebot_reverse_ws import ReverseOneBot
 from qq_hermes_bridge import speaker_identity, dialogue_focus, response_discipline
@@ -5107,6 +5108,19 @@ def render_direct_transcript_prompt(event, user_text, prompt_kwargs, accounts=No
     public_records = transcript_prompt.retained_public_records(group_id, tuple(history), rendered)
     visible_history = transcript_prompt.visible_history(tuple(history), rendered)
     return rendered, voice_context, public_records, visible_history
+
+
+_prompt_build_work = blocking_work.BoundedWork(capacity=4)
+PROMPT_BUILD_TIMEOUT_SECONDS = 10.0
+
+
+async def build_prompt_async(event: dict[str, Any], user_text: str,
+                             media_context: str, *, external_search_context: str) -> str:
+    """Keep synchronous context storage off the loop with bounded ownership."""
+    group_id = group_id_from_event(event)
+    return await _prompt_build_work.run(group_id, lambda: build_prompt(
+        event, user_text, media_context, external_search_context=external_search_context),
+        timeout=PROMPT_BUILD_TIMEOUT_SECONDS)
 
 
 def build_prompt(
@@ -11429,13 +11443,20 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
         if type(conversation_frame) is dialogue_frame.ConversationFrame:
             prompt_event["_conversation_frame"] = conversation_frame
         prompt_event["_conversation_fact_mode"] = search_fact_mode_for_result(search_result)
-        prompt = build_prompt(
+        prompt_group_allowed = is_allowed_group(event)
+        prompt = await build_prompt_async(
             prompt_event,
             prompt_user_text,
             prompt_media_context,
             external_search_context=("本轮尚未联网或查档，可由回答模型按需调用工具。" if use_answer_agent
                                      else str(search_result.get("context") or "")),
         )
+        # Off-loop retrieval can finish after deletion/revocation. Do not pass
+        # that material to a provider, even if the renderer read a newer epoch.
+        if (_reply_trace_epochs.get(group_id, 0) != opportunity_epoch
+                or queued_intent.get("_trigger_recalled")
+                or is_allowed_group(event) != prompt_group_allowed):
+            return {"ok": True, "replied": False, "ignored": "direct_context_changed"}
         trace_reply_event(event, "context", messages=model_client.safe_chat_messages(getattr(prompt, "messages", ())),
                           prompt=str(prompt), media_context=prompt_media_context)
         trace_candidate = prompt_event.get("_style_application_trace")
@@ -11494,7 +11515,9 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
         generated = {
             "ok": False,
             "generation_failed": True,
-            "reason": "direct_reply_failed",
+            "reason": ("context_timeout" if isinstance(exc, blocking_work.TimedOut)
+                       else "context_busy" if isinstance(exc, blocking_work.Busy)
+                       else "direct_reply_failed"),
             "reply": pick_template("model_error", str(group_id or "")),
         }
         if model_actions and not is_at_me(event):

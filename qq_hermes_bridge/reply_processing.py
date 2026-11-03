@@ -21,6 +21,8 @@ GENERATION_FAILURE_NOTICES = {
         (("round_budget",), "本次处理已达到轮次上限，未能完成回答。"),
         (("attempt_budget_exhausted",), "本次模型调用次数已达上限，未能完成回答。"),
         (("timeout",), "本次回答处理超时，请稍后重试。"),
+        (("context_timeout",), "读取聊天资料超时，请稍后重试。"),
+        (("context_busy",), "聊天资料仍在处理中，请稍后重试。"),
         (("understanding_invalid", "understanding_missing"),
          "模型返回格式异常，未能完成回答。"),
         (("speech_intent_invalid", "speech_intent_missing", "speech_intent_required",
