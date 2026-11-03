@@ -79,3 +79,35 @@ context-read path from freezing the event loop, but does not kill a blocked nati
 thread or certify all synchronous I/O paths. If database operations still stall,
 retain the evidence and investigate the SQLite/native layer separately rather
 than repeatedly increasing timeouts or deleting memory.
+
+## Implemented rollout result
+
+Implementation commit: **`ec4e9e0`**. Service restarted at **16:36:17 CST** after
+an idle preflight (all pending/active reply counts zero). Configuration digest
+and all **641** Python source hashes matched the final regression manifest.
+The ordinary-context inverse patch conflicted with the adjacent pre-existing
+watchdog import; the zero-context inverse patch passed
+`git apply --reverse --unidiff-zero --check`. Use the checked
+`/tmp/esti-db-stall-rollout-20261103/rollback-u0.patch`, rechecking before applying.
+No rollback was performed and the unrelated watchdog edits remain uncommitted.
+
+Ten read-only checks between **16:37:00 and 16:41:33 CST** all passed. Each checked
+health, current test-group state, an outside-group negative, and availability.
+The combined per-check HTTP time ranged from **49 to 883 ms**. QQ stayed online
+and connected with fresh heartbeats; service stayed active/running with zero
+automatic restarts; availability recording remained healthy with zero errors.
+Controller stage/context, single test-group scope, private/proactive switches,
+configuration digest and source-manifest checks remained unchanged throughout.
+
+The 1856 post-restart journal entries contained no ERROR/CRITICAL severity,
+Traceback, 120-second watchdog timeout, automatic restart, context timeout or
+context-busy marker. This is short-window recovery evidence, not a guarantee
+against recurrence. The interim natural-request snapshot had no completed direct
+request; no artificial QQ message was sent to create a success sample. Actual
+model/send behavior is covered by the mocked regression suite, not asserted as
+a measured natural-dialogue outcome in this window.
+
+Local safe artifacts: `/tmp/esti-db-stall-rollout-20261103/` contains preflight,
+restart time, ten samples, summary and rollback patch. Python compilation and
+diff whitespace checks passed. Source data, API credentials, role prompts and
+private conversation content are not copied into this report.
