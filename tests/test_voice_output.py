@@ -271,7 +271,7 @@ def test_audio_dedup_and_trace_redaction():
 @pytest.mark.parametrize("mode", ["ok", "busy", "recalled", "disabled", "rejected", "uncertain", "edited", "guard_rejected"])
 def test_runtime_voice_delivery_and_fallback(monkeypatch, mode):
     bridge = configure_native(monkeypatch)
-    event = make_at_event(message_id=51)
+    event = {**make_at_event(message_id=51), "_speak_command": True}
     selected = targets(event)
     bridge.VOICE_OUTPUT_SETTINGS = voice_output.Settings(True, frozenset({GROUP}))
     monkeypatch.setattr(bridge, "group_access_enabled", lambda group: True)
@@ -351,6 +351,8 @@ def test_voice_scope_excludes_other_groups_private_and_controller(monkeypatch):
     bridge.VOICE_OUTPUT_SETTINGS = voice_output.Settings(True, frozenset({GROUP}))
     monkeypatch.setattr(bridge, "group_access_enabled", lambda _: True)
     event = make_at_event()
+    assert not bridge.voice_output_active(event)
+    event["_speak_command"] = True
     assert bridge.voice_output_active(event)
     assert not bridge.voice_output_active({**event, "group_id": GROUP + 1})
     assert not bridge.voice_output_active({**event, "message_type": "private"})

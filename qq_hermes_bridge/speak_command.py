@@ -1,0 +1,102 @@
+"""Explicit speech requests: one running job and one waiting job globally."""
+from __future__ import annotations
+
+import asyncio
+from collections import deque
+from dataclasses import dataclass
+import time
+
+from . import matching
+
+
+POLICY = (
+    "本轮用户调用了 /speak，这是明确的日文语音请求，必须回应，不需要再次判断是否被邀请。"
+    "结合本群角色设定、当前引用、近期对话和请求者，自主决定此刻适合说什么；"
+    "不要解释命令，也不要要求用户另外提供台词。没有明确话题时可以自然打招呼或接话。"
+    "/speak只是文字命令，不代表收到音频；没有对应证据时不要声称听见对方声音或看到了图片。"
+    "用 choose_delivery 设置 output_mode=voice，单独编写纯日文 voice_script，language固定ja。"
+    "这次只发送语音，不发送普通文字草稿；口播必须独立完整，不能依赖未发送的文字。"
+    "通常是一小段自然对话，表达符合情境的观点或反应，不把近期聊天逐条翻译或总结。"
+    "不固定套用安慰、说教、害羞或魔法比喻；不编造事实、共同经历或关系承诺。"
+    "保持当前请求者为交流对象，不设置reply_to或mentions；平台负责绑定命令消息。"
+    "可按需使用现有工具核实内容，但不为没有事实问题的问候强行搜索。"
+)
+
+
+def is_speak_command(text: str) -> bool:
+    return matching.exact_normalized_match(text, "/speak")
+
+
+@dataclass
+class Request:
+    event: dict
+    group_id: int
+    epoch: int
+    queued_at: float
+    cancelled: bool = False
+    send_started: bool = False
+
+
+class Queue:
+    def __init__(self, *, timeout: float = 120, max_wait: float = 150):
+        self.timeout = timeout
+        self.max_wait = max_wait
+        self.waiting = deque()
+        self.active = None
+        self.task = None
+        self.closed = False
+
+    def submit(self, event: dict, epoch: int, run, failed) -> str:
+        if self.closed:
+            return "unavailable"
+        key = (event["group_id"], str(event.get("message_id") or ""))
+        jobs = list(self.waiting) + ([self.active] if self.active else [])
+        if any((job.group_id, str(job.event.get("message_id") or "")) == key for job in jobs):
+            return "duplicate"
+        if len(jobs) >= 2:
+            return "busy"
+        self.waiting.append(Request(dict(event), event["group_id"], epoch, time.monotonic()))
+        if self.task is None or self.task.done():
+            self.task = asyncio.create_task(self._work(run, failed))
+        return "queued"
+
+    async def _work(self, run, failed):
+        try:
+            while self.waiting:
+                job = self.waiting.popleft()
+                self.active = job
+                try:
+                    if job.cancelled:
+                        continue
+                    if time.monotonic() - job.queued_at > self.max_wait:
+                        await failed(job, "expired")
+                        continue
+                    await asyncio.wait_for(run(job), self.timeout)
+                except asyncio.CancelledError:
+                    raise
+                except Exception as error:
+                    # A cancelled/uncertain dispatch must not produce a second send.
+                    if not job.cancelled and not job.send_started:
+                        try:
+                            await asyncio.wait_for(failed(job, "timeout" if isinstance(error, TimeoutError) else "failed"), 10)
+                        except Exception:
+                            pass
+                finally:
+                    self.active = None
+        finally:
+            self.task = None
+
+    def invalidate(self, group_id: int) -> None:
+        if self.active and self.active.group_id == group_id:
+            self.active.cancelled = True
+        self.waiting = deque(job for job in self.waiting if job.group_id != group_id)
+
+    async def close(self):
+        self.closed = True
+        self.waiting.clear()
+        if self.active:
+            self.active.cancelled = True
+        task = self.task
+        if task:
+            task.cancel()
+            await asyncio.gather(task, return_exceptions=True)

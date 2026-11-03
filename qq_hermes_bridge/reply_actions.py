@@ -176,7 +176,7 @@ class Targets:
         if voice_enabled:
             controls[1]["function"]["parameters"]["properties"]["output_mode"] = {
                 "type": "string", "enum": ["text", "voice"],
-                "description": "仅本轮明确要求语音时选voice，默认text；不改变参与和交流对象。"}
+                "description": "本轮 /speak 请求应选voice；不改变交流对象。"}
             controls[1]["function"]["parameters"]["properties"]["voice_script"] = {
                 "type": "array", "minItems": 1, "maxItems": 32,
                 "description": "语音必填：单独生成的纯日文口播稿，language固定ja，不混入中文，总计不超过4000字符。",

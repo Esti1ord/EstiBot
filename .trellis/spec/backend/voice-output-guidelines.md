@@ -4,7 +4,7 @@
 
 Speech is Japanese only; Chinese and mixed-language utterances are no longer accepted. The same answering
 model separately writes a spoken script; ordinary answer text is not automatically
-read aloud. Group enrollment remains deferred pending playback review.
+read aloud. The authorized legacy test group may be enrolled for the explicit /speak command.
 
 `voice_output.py` owns the bridge's local TTS client. `voice_service.py` runs in
 a separate Python environment and owns one GPT-SoVITS GPU worker. This capability
@@ -33,9 +33,10 @@ It does not change participation, private-message or proactive switches.
 literal HTTP loopback, without credentials/path/query/fragment; invalid settings
 disable the capability. No automatic CPU or external-provider fallback exists.
 
-Expose output_mode, voice_script and the request-local policy only in enrolled legacy turns.
-The answering model selects voice for an explicit current request. Other routes
-retain their tool schema. Quote/@ delivery keeps text in the first version.
+Expose output_mode, voice_script and the request-local policy only for internally
+marked /speak requests in enrolled legacy groups. Ordinary messages retain text
+behavior even when they mention voice. The controller route remains excluded.
+The command binds the requester; model-selected quote/@ delivery is not allowed.
 
 The same answer conversation produces ordinary text plus a separate voice_script
 in choose_delivery. A model may set/revise that script after its participation
@@ -128,7 +129,8 @@ reply queue, trace, conversation controller and history query.
 
 Mocked tests do not establish GPU quality, latency or QQ playback. Require a local
 CUDA synthesis/listening checkpoint, followed by the user-designated private
-playback probe. Group enrollment is deferred by the current user instruction.
+playback probe. The operator subsequently authorized the explicit command rollout
+described in section 10; the earlier private-only rollout restriction is superseded.
 
 ## 7. Wrong versus correct
 
@@ -173,3 +175,71 @@ group/world-writable data directories; fix local resource permissions rather tha
 disable that check. Discarded diagnostic streams must explicitly use UTF-8 so
 Chinese upstream print calls survive locale changes during Japanese preprocessing.
 Cover that behavior with an ASCII-default regression and verify actual synthesis.
+
+## 10. Explicit /speak command (current deployment contract)
+
+### Scope and signatures
+`handlers.command_action_for_text` recognizes only the complete normalized /speak
+command (case-insensitive), like existing immediate commands. No @ is required.
+Embedded occurrences, plain speak and arguments are not command invocations.
+Private messages retain the existing precheck rejection.
+
+`speak_command.Queue.submit(event, epoch, run, failed)` returns queued, duplicate,
+busy or unavailable. One global worker owns generation through send completion,
+with at most one additional waiting request. HTTP event handlers return promptly
+for admitted work. `invalidate(group_id)` removes waiting work and invalidates
+active work; `close()` cancels work during shutdown without later sends.
+
+### Content and lifecycle contracts
+The same existing prompt builder reads only this group's current context/persona.
+The existing native answer agent and model routing/fallback generate the separate
+Japanese script. /speak is explicit participation, so ordinary invitation/lottery
+controls do not run for it. This does not change ordinary-message participation.
+The model chooses what to say from current context and the hydrated quote, not
+from an operator-written fixed response or a translation of an old answer. No
+mandatory second translation model call. Do not claim the command contains audio.
+
+Command processing is bounded to 120 seconds; waiting requests older than 150
+seconds expire without generation. Build context when dequeued. Existing source
+epoch, enrollment and group-access checks apply before model submission, after
+generation/synthesis and again under the actual send lock. Recall invalidates
+that group's waiting/active requests. A timed-out client cannot free the speech
+server's still-running GPU worker; its existing single-flight guard remains.
+
+Commands bypass normal message learning/OCR/participation paths. Busy/failure
+notices are quoted plain text and are not added to conversational context. A
+successful record stores only the accepted spoken script and actual message ID
+in recent context and archives. Unsent ordinary text is never recorded as sent.
+No text-plus-voice reply mode was introduced.
+
+### Errors (command-specific, superseding generic text fallback above)
+| Condition | Result |
+|---|---|
+| One active plus one waiting | Quote incoming /speak and ask to retry later; no model/TTS |
+| Group not enrolled | Quoted not-enabled notice; no generation |
+| Queue expiry, model/TTS failure, invalid or edited script | Quoted short retry notice |
+| Source recalled, group access/enrollment removed | Suppress stale result |
+| Explicit record send rejection | One quoted failure notice; no spoken-text fallback |
+| Transport uncertainty, timeout during send, missing receipt | No automatic resend or replacement notice |
+| Successful send | Record-only Japanese response, actual transcript in history |
+
+### Cases and tests
+Good: bare /speak admits a contextual Japanese response without @. Base: ordinary
+chat still receives its original text flow. Bad: queueing unlimited requests,
+using another group's context, restarting a cancelled GPU job, or retrying an
+uncertain send. Tests cover exact routing, private exclusion, global FIFO capacity,
+expiry, shutdown, recall, source guards, script changes, success/history and
+rejected versus uncertain/missing-receipt outcomes. Existing voice/action/answer/
+command/archive regressions remain applicable.
+
+### Authorized operator greeting
+`POST /voice/group-greeting` is loopback-only and requires the existing nonempty
+OneBot bearer token. It accepts no recipient, text or file arguments: local
+.runtime/group-greeting.json fixes group_id and must pass current enrollment.
+A fixed Japanese SCRIPT is synthesized into .runtime/smoke/greeting.wav during
+operator preparation; no runtime filenames are supplied by the caller.
+The existing send owner binds its transcript and actual receipt. An exclusive
+mode-0600 marker is persisted before dispatch; any attempted marker blocks repeat
+sends across restart. No automatic retry and no change to general proactive
+speech. Use this only for the operator-authorized rollout greeting. Remove the
+local group-greeting configuration after that send to disable the route.

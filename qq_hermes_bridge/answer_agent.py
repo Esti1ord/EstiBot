@@ -245,6 +245,8 @@ async def run(messages: list[dict], *, tools: list[dict],
         session[0]["content"] += "\n\n" + speech_intent_module.POLICY
         session[0]["content"] += "\n\n" + reply_actions.OPT_OUT_POLICY
     required_reminder = speech_intent_module.REQUIRED_REPLY if speech_intent is not None else reply_actions.REQUIRED_REPLY
+    if voice_enabled:
+        required_reminder = "本轮用户明确发起 /speak 语音请求，必须完成日文口播；结合本群语境决定说什么，不能选择沉默。"
     opportunity_participation = bool(opportunity and speech_intent is not None and not reply_required)
     participation_required = bool(targets is not None and not reply_required
         and (opportunity_participation or (participation_required and not opportunity)))

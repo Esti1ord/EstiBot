@@ -17,16 +17,16 @@ ARCHIVE_TRANSCRIPT: ContextVar[tuple[int, str] | None] = ContextVar("voice_trans
 
 MAX_AUDIO_BYTES = 8 * 1024 * 1024
 MAX_AUDIO_SECONDS = 60
-POLICY = ("本群支持按需语音：仅当前用户明确要求语音时，在最终作答时用 choose_delivery 设置 "
-          "output_mode=voice，并单独编写 voice_script 口播稿；默认text，不继承历史语音偏好。"
+POLICY = ("本轮为 /speak 独立语音请求，在最终作答时用 choose_delivery 设置 "
+          "output_mode=voice，并单独编写 voice_script 口播稿，不继承历史语音偏好。"
           "voice_script 是按朗读顺序排列的片段数组，每段只有 language（固定ja）和text。"
           "语音只说日文，不混入中文或其他语言；即使用户用中文提问，也单独生成自然的日文口播稿。"
           "外语名称等改写为日文读法，普通文字回复仍按对话需要选择语言。"
           "口播稿应自然适合听，保留回答的关键事实、条件和不确定性，不额外编造内容；"
           "各段自行保留标点，不输出舞台指示、Markdown、网址、文件路径或CQ码。"
           "正文仍单独输出普通文字回复，口播稿不自动照抄正文。语音发送与记录以校验后的口播稿为准，"
-          "合成失败回退为口播稿文字版。只发一条语音，不带QQ引用或@；需要图片、代码、精确链接或"
-          "QQ引用/@时选text。语音选择不改变是否参与及交流对象。")
+          "只发一条语音，不设置QQ引用或@，不依赖未发送的正文、图片、代码或精确链接。"
+          "语音选择不改变交流对象。")
 
 Script = tuple[tuple[str, str], ...]
 

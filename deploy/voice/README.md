@@ -91,37 +91,45 @@ Synthesis uses one worker and retains the busy slot even if a request is
 cancelled. The bridge has a 30-second total deadline, 8 MiB audio cap and
 60-second audio duration cap. The 8 MiB raw cap leaves room for base64 under
 ordinary 16 MiB WebSocket bounds; actual NapCat conversion still needs testing.
-Oversized work falls back to the complete text rather than clipping speech.
+Oversized /speak work produces a short retry notice rather than clipped speech.
 
 ## Bridge integration
 
-Current rollout is **private playback testing only**. Keep group voice disabled;
-the previously proposed group is not enrolled. The manual probe below does not
-enable private conversational replies.
+Current rollout is **explicit /speak in the operator-designated legacy test group**.
+The same group allowlist gates this command. Other groups and private conversational
+replies stay disabled. Ordinary messages retain their text behavior.
 
 Set `VOICE_OUTPUT_ENABLED=true`, enroll the intended group using
 `VOICE_OUTPUT_GROUP_IDS`, and configure `VOICE_OUTPUT_URL` if needed. Keep the
 flag false until CUDA, local synthesis/listening and NapCat conversion pass.
 
-Only the enrolled legacy route receives `choose_delivery.output_mode` and the
-on-demand voice instructions. The conversation-view test route remains excluded.
-Voice is per turn and defaults to text. The model handles explicit requests;
-there is no keyword classifier or additional model call. Quote/@ delivery uses
-the original text path in this first version.
+Only an exact `/speak` command in the enrolled legacy group receives the voice
+policy and script schema. No @ is required; `/speak extra`, plain `speak` and
+embedded mentions are not commands. The conversation-view route stays excluded.
+The model uses this group’s current role, quote and recent context to decide the
+Japanese utterance. Ordinary chat does not select voice. There is no extra
+translation model or text-plus-voice mode.
+
+One global job runs from generation through sending; only one more request may
+wait. Further commands receive a quoted retry-later notice. Queued context is
+built when work begins. Processing times out after 120 seconds; waiting work
+older than 150 seconds expires. Recall/access changes suppress stale work.
+Commands and notices do not enter normal context learning. Successful spoken
+text and its actual message ID are retained in the existing context/archive.
+Failures produce a short quoted notice; uncertain sending never triggers a retry.
 
 The answering model writes a separate `voice_script` in `choose_delivery`, using
 ordered language/text spans with language fixed to ja. It writes natural Japanese
 even when asked in Chinese; ordinary written replies keep their own language. It can do this after deciding participation, without
 changing the recipient. Foreign names must be rendered in Japanese by
 the model. The spoken candidate passes the same output/final-consistency guards;
-an unsafe script falls back to the accepted written reply. Later edits that change
-the script cause text delivery rather than reading a stale draft. Synthesis failure
-falls back to the accepted spoken candidate's text. The bridge submits only the
+an unsafe or later-edited script is not synthesized. The command reports a short
+quoted failure notice if generation or synthesis fails. The bridge submits only the
 script to the local service and sends one record through existing group locks. Successful voice
 history retains its synthesis text with the outgoing message ID. Logs/traces do
 not store audio/base64. Existing recall/deletion checks invalidate pending work.
 
-Busy/failed synthesis and explicit platform rejection fall back once to text.
+Busy/failed synthesis and explicit platform rejection produce a short quoted failure notice.
 Uncertain delivery or missing message receipt does not trigger another send.
 Disable the voice flag to roll back; stop the speech service to release VRAM.
 
@@ -141,7 +149,7 @@ first-inference costs; these timings are diagnostics, not a latency study.
 
 Prepared base-model snapshot: 8f8857563c040d542de108a2c18b0425abd6c9c5.
 Asset checksums are recorded in assets.json. The current reference selection is
-provisional; final voice quality approval remains pending.
+accepted for the current Japanese test deployment; remaining noise was not removed.
 
 ## Private playback preparation
 
@@ -149,8 +157,8 @@ Speech is restricted to Japanese. The earlier Chinese/mixed-language allowance
 has been superseded by the operator.
 The user confirmed that the model separately writes the runtime spoken script.
 The old English-mixed diagnostic file is excluded from the probe's sample choices.
-Private samples have been sent and heard. Revised loudness and remaining noise
-are under human listening review; group enrollment remains deferred.
+Private Japanese samples have been sent, heard and accepted at the current volume.
+The operator subsequently authorized /speak deployment in the designated legacy group.
 
 NapCat on this host exposes the existing reverse WebSocket, not a local OneBot
 HTTP server. The bridge's operator-only `/voice/private-smoke` routes reuse that
@@ -199,3 +207,21 @@ commands are blocked even after successful recall. Remove the config to disable
 the probe; retain receipts until playback/recall review, then delete these local
 test files and generated WAVs. QQ recall does not prove NapCat cache deletion;
 inspect temporary-file retention separately during the live test.
+
+## Resident service and deployment greeting
+
+Install the existing esti-voice.service template as a systemd user unit, reload
+the user daemon and enable/start it. Check loopback :9880/health for ready=true
+and busy=false before enabling the bridge group allowlist and reloading the bot.
+`/stat` reports the command's enrollment. Keep current local gain 16, speed 0.85
+and leading silence 0.3. Stopping the unit releases GPU resources.
+
+The operator-authorized one-time greeting uses `voice_group_greeting.SCRIPT` and
+the local TTS client to prepare .runtime/smoke/greeting.wav. Configure exactly
+{"group_id": <authorized group>} in .runtime/group-greeting.json (mode 0600),
+then POST /voice/group-greeting through loopback with the existing OneBot token.
+No request fields choose recipient/content. Group enrollment and access are
+rechecked under the send lock; actual transcript and message ID are recorded.
+The durable group-greeting-receipt.json blocks every repeat, including uncertain
+sends. Remove group-greeting.json after the authorized send. Do not delete an
+uncertain marker to retry. This manual operation does not enable proactive speech.

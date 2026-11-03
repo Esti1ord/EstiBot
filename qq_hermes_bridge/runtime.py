@@ -51,7 +51,7 @@ from qq_hermes_bridge import vision_review
 from qq_hermes_bridge import model_usage
 from qq_hermes_bridge import availability
 from qq_hermes_bridge import blocking_work
-from qq_hermes_bridge import stat_command
+from qq_hermes_bridge import stat_command, speak_command, voice_group_greeting
 from qq_hermes_bridge import memory_assertions, memory_organization
 from qq_hermes_bridge.onebot_reverse_ws import ReverseOneBot
 from qq_hermes_bridge import speaker_identity, dialogue_focus, response_discipline
@@ -199,6 +199,7 @@ DIRECT_TURN_UNDERSTANDING_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_TU
 CONSISTENCY_GUARD_ENABLED = config_utils.parse_bool(os.getenv("CONSISTENCY_GUARD_ENABLED", "false"))
 VOICE_OUTPUT_SETTINGS = voice_output.Settings.from_env(os.environ)
 VOICE_OUTPUT_CLIENT = voice_output.Client(VOICE_OUTPUT_SETTINGS)
+SPEAK_QUEUE = speak_command.Queue()
 
 CONVERSATION_CONTROLLER_ENABLED = config_utils.parse_bool(os.getenv("CONVERSATION_CONTROLLER_ENABLED", "false"))
 CONVERSATION_CONTROLLER_CONTEXT_BUDGET_CHARS = answer_agent.configured_context_budget(
@@ -2909,7 +2910,7 @@ def collect_self_learning_sample_for_item(group_id: int, item: dict[str, Any]) -
     is_command = (
         is_context_command(text_for_command_check)
         or is_jrrp_command(text_for_command_check)
-        or stat_command.is_stat_command(text_for_command_check)
+        or (stat_command.is_stat_command(text_for_command_check) or speak_command.is_speak_command(text_for_command_check))
     )
     self_learning.collect_learning_sample(
         group_id,
@@ -3147,7 +3148,7 @@ def schedule_background_fact_learning(event: object, text: object) -> str:
     group_id = required_group_id_from_event(event)
     if not BACKGROUND_FACT_SETTINGS.learning_active(group_id):
         return finish("disabled")
-    if is_context_command(text) or is_jrrp_command(text) or stat_command.is_stat_command(text):
+    if is_context_command(text) or is_jrrp_command(text) or (stat_command.is_stat_command(text) or speak_command.is_speak_command(text)):
         return finish("filtered")
     if event.get("user_id") in {event.get("self_id"), BOT_QQ}:
         return finish("filtered")
@@ -3447,7 +3448,7 @@ def schedule_episodic_memory_learning(
     group_id = required_group_id_from_event(event)
     if not EPISODIC_MEMORY_SETTINGS.learning_active(group_id):
         return finish("disabled")
-    if is_context_command(text) or is_jrrp_command(text) or stat_command.is_stat_command(text):
+    if is_context_command(text) or is_jrrp_command(text) or (stat_command.is_stat_command(text) or speak_command.is_speak_command(text)):
         return finish("filtered")
     if event.get("user_id") in {event.get("self_id"), BOT_QQ}:
         return finish("filtered")
@@ -4044,7 +4045,7 @@ def schedule_style_learning_for_item(
     if type(message) is not str:
         _record_style_learning_status("filtered", mode)
         return "filtered"
-    if is_context_command(message) or is_jrrp_command(message) or stat_command.is_stat_command(message):
+    if is_context_command(message) or is_jrrp_command(message) or (stat_command.is_stat_command(message) or speak_command.is_speak_command(message)):
         _record_style_learning_status("filtered", mode)
         return "filtered"
     speaker_key = style_learning_speaker_key(group_id, item.get("user_id"))
@@ -4178,7 +4179,7 @@ def schedule_user_style_learning_for_event(
         or not should_trigger_direct_reply(event)
         or is_context_command(message)
         or is_jrrp_command(message)
-        or stat_command.is_stat_command(message)
+        or (stat_command.is_stat_command(message) or speak_command.is_speak_command(message))
     ):
         _record_user_style_status("filtered", mode)
         return "filtered"
@@ -5043,7 +5044,8 @@ def subagent_active(event: dict[str, Any]) -> bool:
 
 
 def voice_output_active(event: dict[str, Any]) -> bool:
-    return bool(event.get("message_type") == "group" and direct_reply_actions_active(event)
+    return bool(event.get("_speak_command") is True
+                and event.get("message_type") == "group" and direct_reply_actions_active(event)
                 and VOICE_OUTPUT_SETTINGS.active(group_id_from_event(event, default=None))
                 and group_access_enabled(group_id_from_event(event, default=None))
                 and not conversation_view_active(event))
@@ -11012,13 +11014,16 @@ async def generate_direct_agent_reply(
         images=image_catalog, observations=observation_blocks,
         links=json.loads(research.available_links()), shared=shared_owner.catalog())
     messages.insert(max(0, len(messages) - 1), {"role": "user", "content": support})
+    speak_request = event.get("_speak_command") is True
+    if speak_request:
+        messages.insert(0, {"role": "system", "content": speak_command.POLICY})
     intent_state = speech_intent.SpeechIntent(targets, image_count=lambda: len(refs),
         available=lambda: (_reply_trace_epochs.get(group_id, 0) == understanding_epoch
-            and (not queued_intent.get("_speech_opportunity") or speech_gate_active(event)))) if speech_intent_active(event) and targets is not None else None
+            and (not queued_intent.get("_speech_opportunity") or speech_gate_active(event)))) if not speak_request and speech_intent_active(event) and targets is not None else None
     understanding_state = (turn_understanding.Understanding(targets, image_count=lambda: len(refs),
         available=lambda: (_reply_trace_epochs.get(group_id, 0) == understanding_epoch
             and (not queued_intent.get("_speech_opportunity") or speech_gate_active(event))))
-        if (DIRECT_TURN_UNDERSTANDING_ENABLED or speech_intent_active(event)) and targets is not None else None)
+        if not speak_request and (DIRECT_TURN_UNDERSTANDING_ENABLED or speech_intent_active(event)) and targets is not None else None)
     name_candidate = queued_intent.get("_speech_name_mention") is True and queued_intent.get("_speech_opportunity") is True
     name_opportunity_decision: speech_gate.GateDecision | None = None
     own_opt_out_until: float | None = None
@@ -11164,8 +11169,8 @@ async def generate_direct_agent_reply(
         timeout=DIRECT_AGENT_TIMEOUT_SECONDS, max_rounds=DIRECT_AGENT_MAX_ROUNDS, targets=targets,
         context_budget=context_budget,
         visible_history=getattr(prompt, "visible_history", ()),
-        reply_required=is_at_me(event),
-        participation_required=targets is not None,
+        reply_required=is_at_me(event) or speak_request,
+        participation_required=targets is not None and not speak_request,
         opportunity=queued_intent.get("_speech_opportunity") is True,
         understanding=understanding_state,
         name_mention_gate=admit_name_mention if name_candidate else None,
@@ -12661,6 +12666,7 @@ async def app_lifespan(app: FastAPI):
         start_memory_organization()
         yield
     finally:
+        await SPEAK_QUEUE.close()
         if projection_recovery_task is not None:
             projection_recovery_task.cancel()
             await asyncio.gather(projection_recovery_task, return_exceptions=True)
@@ -12696,7 +12702,37 @@ async def app_lifespan(app: FastAPI):
                 task.cancel()
 
 
+def voice_greeting_permitted(group_id: int) -> bool:
+    return bool(VOICE_OUTPUT_SETTINGS.active(group_id) and group_access_enabled(group_id)
+        and is_allowed_group({"message_type": "group", "group_id": group_id})
+        and not (CONVERSATION_VIEW_ENABLED and CONVERSATION_VIEW_TEST_GROUP_ID == group_id))
+
+
+async def send_voice_greeting(group_id: int, message: list[dict], transcript: str) -> dict:
+    epoch = _reply_trace_epochs.get(group_id, 0)
+    token = voice_output.ARCHIVE_TRANSCRIPT.set((group_id, transcript))
+    try:
+        data, suppressed = await send_group_msg_rate_limited(group_id, message, once=True, scope="voice-group-greeting",
+            before_send=lambda: "voice_disabled" if not voice_greeting_permitted(group_id)
+            or _reply_trace_epochs.get(group_id, 0) != epoch else "")
+    finally:
+        voice_output.ARCHIVE_TRANSCRIPT.reset(token)
+    if suppressed:
+        return {"status": "failed", "retcode": 1}
+    if send_group_msg_succeeded(data) and chat_archive.outbound_message_id(data) and _reply_trace_epochs.get(group_id, 0) == epoch:
+        remember_bot_reply(group_id, transcript, BOT_QQ)
+        item = recent_messages_for_group(group_id)[-1]
+        item["message_id"] = chat_archive.outbound_message_id(data)
+        item["annotation"] = "操作员授权的打招呼语音；正文为语音合成输入文本"
+        if CONTEXT_PERSIST_ENABLED:
+            save_context_cache()
+    return data
+
+
 app = FastAPI(title="QQ Bot Bridge", lifespan=app_lifespan)
+app.include_router(voice_group_greeting.router(voice_group_greeting.Greeting(
+    BASE_DIR / "deploy/voice/.runtime", permitted=voice_greeting_permitted, send=send_voice_greeting),
+    lambda: ONEBOT_ACCESS_TOKEN))
 app.include_router(voice_private_smoke.router(
     voice_private_smoke.Probe(BASE_DIR / "deploy/voice/.runtime", ONEBOT_REVERSE_WS),
     lambda: ONEBOT_ACCESS_TOKEN,
@@ -15049,6 +15085,118 @@ def select_command_action(event: dict[str, Any], user_text: str, group_id: int |
     )
 
 
+async def speak_notice(event: dict[str, Any], text: str, *, epoch: int) -> dict[str, Any]:
+    group_id = group_id_from_event(event, default=None)
+    mid = message_id_from_event(event)
+    message = ([{"type": "reply", "data": {"id": mid}}] if mid else [])
+    message.append({"type": "text", "data": {"text": text}})
+    data, suppressed = await send_group_msg_rate_limited(group_id, message, once=True,
+        scope="speak-notice:" + runtime_interaction_id(event),
+        before_send=lambda: "speak_source_changed" if (
+            not is_allowed_group(event) or not group_access_enabled(group_id)
+            or _reply_trace_epochs.get(group_id, 0) != epoch) else "")
+    return {"ok": not suppressed and send_group_msg_succeeded(data), "replied": not suppressed
+            and send_group_msg_succeeded(data), "trigger": "speak"}
+
+
+def speak_request_available(job: speak_command.Request) -> bool:
+    return bool(not job.cancelled and voice_output_active(job.event)
+                and is_allowed_group(job.event)
+                and _reply_trace_epochs.get(job.group_id, 0) == job.epoch)
+
+
+async def speak_request_failed(job: speak_command.Request, reason: str) -> None:
+    increment_runtime_counter("voice_output_" + reason)
+    if speak_request_available(job):
+        await speak_notice(job.event, "这次语音没能完成，请稍后再试。", epoch=job.epoch)
+
+
+async def process_speak_request(job: speak_command.Request) -> None:
+    start = runtime_now()
+    event, group_id = job.event, job.group_id
+    if not speak_request_available(job):
+        return
+    await asyncio.wait_for(reply_resolution.hydrate_quotes(
+        event, cached=recent_message_by_id, fetch=fetch_quoted_message), 10)
+    targets = replace(reply_action_targets_for_event(event, "/speak"), reply_required=True)
+    intent = {"kind": "direct", "event": event, "trigger": "speak",
+              "_reply_action_targets": targets}
+    prompt = await build_prompt_async(event, "/speak", "",
+        external_search_context="本轮是独立的日文语音命令。结合当前引用和本群近期对话决定口播内容；尚未调用联网工具。")
+    if not speak_request_available(job):
+        return
+    generated, search_result = await generate_direct_agent_reply(prompt, group_id, event, intent, "/speak")
+    if not speak_request_available(job):
+        return
+    delivery = generated.get("delivery")
+    if (generated.get("generation_failed") or type(delivery) is not reply_actions.Delivery
+            or delivery.output_mode != "voice" or delivery.addressee_id != targets.initiator_id
+            or delivery.reply_id or delivery.mention_ids):
+        await speak_request_failed(job, "generation_failed")
+        return
+    script = delivery.voice_script
+    spoken = voice_output.script_text(script)
+    if (not voice_output.parse_script(voice_output.script_payload(script))
+            or not spoken or generated.get("reply") != spoken
+            or background_facts_extractor.contains_authentication_secret(spoken)):
+        await speak_request_failed(job, "script_changed")
+        return
+    synthesis_start = runtime_now()
+    audio = await VOICE_OUTPUT_CLIENT.synthesize(script)
+    emit_perf_stat("voice_synthesis", group_id=group_id, duration_ms=runtime_elapsed_ms(synthesis_start),
+                   output_len=len(spoken), reason=audio.status, ok=audio.status == "ok")
+    if not speak_request_available(job):
+        return
+    if audio.status != "ok":
+        await speak_request_failed(job, audio.status)
+        return
+    token = voice_output.ARCHIVE_TRANSCRIPT.set((group_id, spoken))
+    try:
+        # Once dispatch starts, timeout/transport uncertainty must not resend.
+        job.send_started = True
+        data, suppressed = await send_group_msg_rate_limited(group_id, audio.segments(), once=True,
+            scope="speak:" + runtime_interaction_id(event),
+            before_send=lambda: "speak_source_changed" if not speak_request_available(job) else "")
+    finally:
+        voice_output.ARCHIVE_TRANSCRIPT.reset(token)
+    if suppressed:
+        return
+    if outbound.definitely_rejected(data):
+        await speak_request_failed(job, "send_rejected")
+        return
+    mid = chat_archive.outbound_message_id(data)
+    if not send_group_msg_succeeded(data) or not mid:
+        increment_runtime_counter("voice_output_send_uncertain")
+        return
+    # A recall during dispatch cannot retract confirmed delivery, but must not
+    # repopulate deleted context. The central owner retains the actual receipt.
+    if speak_request_available(job):
+        remember_bot_reply(group_id, spoken, event.get("self_id"),
+            web_research_status=search_provenance.from_outcome(search_result))
+        item = recent_messages_for_group(group_id)[-1]
+        item["message_id"] = mid
+        item["annotation"] = reply_actions.history_note(delivery, targets) + "；实际发送语音，所记正文为语音合成输入文本"
+        if CONTEXT_PERSIST_ENABLED:
+            save_context_cache()
+    increment_runtime_counter("voice_output_sent")
+    emit_perf_stat("speak_command", group_id=group_id, trigger="speak", ok=True,
+                   duration_ms=runtime_elapsed_ms(start), output_len=len(spoken),
+                   queue_wait_ms=max(0, int((time.monotonic() - job.queued_at) * 1000) - runtime_elapsed_ms(start)))
+
+
+async def enqueue_speak_command(event: dict[str, Any]) -> dict[str, Any]:
+    event = {**event, "_speak_command": True}
+    group_id = group_id_from_event(event, default=None)
+    epoch = _reply_trace_epochs.get(group_id, 0)
+    if not voice_output_active(event):
+        return await speak_notice(event, "本群暂未启用语音。", epoch=epoch)
+    status = SPEAK_QUEUE.submit(event, epoch, process_speak_request, speak_request_failed)
+    increment_runtime_counter("commands_total")
+    if status in {"busy", "unavailable"}:
+        return await speak_notice(event, "语音正在处理，等候名额已满，请稍后再试。", epoch=epoch)
+    return {"ok": True, "queued": status == "queued", "trigger": "speak", "status": status}
+
+
 async def build_stat_command_reply(group_id: int, event: dict[str, Any]) -> str:
     routes = admin_api_routes(group_id)
     try:
@@ -15060,10 +15208,12 @@ async def build_stat_command_reply(group_id: int, event: dict[str, Any]) -> str:
     snapshot = admin_view.build_api_status(routes, observations)
     return stat_command.render(snapshot,
         search_enabled=WEB_SEARCH_CONFIG.enabled, image_enabled=OCR_ENABLED,
-        voice_enabled=voice_output_active(event))
+        voice_enabled=voice_output_active({**event, "_speak_command": True}))
 
 
 async def execute_command_action(group_id: int | None, event: dict[str, Any], command_action: dict[str, Any]) -> dict[str, Any]:
+    if command_action.get("command") == "speak":
+        return await enqueue_speak_command(event)
     start = runtime_now()
     interaction_id = str(command_action.get("interaction_id") or runtime_interaction_id(event))
     reply = (await build_stat_command_reply(group_id, event) if command_action.get("command") == "stat"
@@ -15220,6 +15370,7 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
             SPEECH_FEEDBACK_PROBE.clear(speech_feedback_group_hash(recalled_group))
             SPEECH_EXIT_STATE.clear(speech_feedback_group_hash(recalled_group))
             _reply_trace_epochs[recalled_group] = _reply_trace_epochs.get(recalled_group, 0) + 1
+            SPEAK_QUEUE.invalidate(recalled_group)
             try:
                 REPLY_TRACE_STORE.clear(recalled_group)
             except Exception:
@@ -15319,7 +15470,7 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
     user_text = onebot.message_to_text(event.get("message"), bot_qq=BOT_QQ, include_rich=False)
     command_action = select_command_action(event, user_text, group_id)
     if command_action is not None:
-        if command_action.get("command") != "stat":
+        if command_action.get("command") not in {"stat", "speak"}:
             remember_message_and_schedule_context_ocr(event)
         command_action["interaction_id"] = interaction_id
         runtime_route_decision("command", interaction_id=interaction_id, group_id=group_id, user_hash=runtime_user_hash(event.get("user_id")), command=command_action.get("command") or command_action.get("trigger"), trigger=command_action.get("trigger"), duration_ms=runtime_elapsed_ms(request_start))
