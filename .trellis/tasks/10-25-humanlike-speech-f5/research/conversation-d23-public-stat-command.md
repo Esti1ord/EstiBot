@@ -41,3 +41,24 @@ Rollback is the inverse of this scoped implementation commit followed by service
 restart; do not revert unrelated voice/watchdog changes or private configuration.
 No new feature flag or runtime configuration is needed. Natural user requests are
 the final QQ display verification; mocked integration establishes dispatch only.
+
+## Deployment verification — 2026-11-03
+
+Implementation commit: `a559dfb`. Restarted the existing bridge service after
+confirming pending work was drained; active since 18:35:31 CST. Three read-only
+health samples at 18:36:11, 18:36:21 and 18:36:31 CST passed: bridge health and
+API status succeeded, transport connected/online, heartbeat fresh, no automatic
+service restarts. The private environment digest was unchanged. Primary remains
+`gpt-6.1-sol`, backup remains `deepseek-flash`; private and proactive speech remain
+disabled. Tested source hashes matched the deployed workspace.
+
+Bounded post-restart journal inspection found no error/failure/watchdog event
+types or service failure/traceback markers. It also recorded one natural
+`stat_reply_sent` event. This confirms the live command send path; visual rendering
+in the QQ client was not independently inspected. No synthetic QQ messages were
+sent. Runtime evidence contains only aggregate metadata, not message bodies.
+
+Local validation artifacts: `/tmp/esti-stat-release-tests/`; rollout health
+evidence: `/tmp/esti-stat-rollout/`. These temporary artifacts are not durable
+repository fixtures. Rollback remains the inverse of `a559dfb` plus a bridge
+restart, preserving unrelated workspace work and private configuration.
