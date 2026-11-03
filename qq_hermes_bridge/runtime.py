@@ -147,6 +147,7 @@ AUXILIARY_MODEL_PROVIDER = MODEL_ROUTING_CONFIG.auxiliary_provider
 AUXILIARY_MODEL_BASE_URL = MODEL_ROUTING_CONFIG.auxiliary_base_url
 AUXILIARY_MODEL_API_KEY_ENV = MODEL_ROUTING_CONFIG.auxiliary_api_key_env
 MODEL_FALLBACK_ENABLED = MODEL_ROUTING_CONFIG.fallback_enabled
+MODEL_FALLBACK_503_ONLY = MODEL_ROUTING_CONFIG.fallback_503_only
 FALLBACK_MODEL = MODEL_ROUTING_CONFIG.fallback_model
 FALLBACK_MODEL_PROVIDER = MODEL_ROUTING_CONFIG.fallback_provider
 FALLBACK_MODEL_BASE_URL = MODEL_ROUTING_CONFIG.fallback_base_url
@@ -9377,8 +9378,13 @@ def model_fallback_available(
     return fallback != active
 
 
+def _model_failure_allows_fallback(status: object) -> bool:
+    return not MODEL_FALLBACK_503_ONLY or (type(status) is int and status == 503)
+
+
 def _model_result_needs_fallback(result: dict[str, Any]) -> bool:
-    return not result.get("ok") or not str(result.get("text") or "").strip()
+    failed = not result.get("ok") or not str(result.get("text") or "").strip()
+    return failed and _model_failure_allows_fallback(result.get("status_code"))
 
 
 def run_model_fallback_result(
@@ -10821,9 +10827,10 @@ async def generate_direct_agent_reply(
     delegation = None
     empty_output_offered_for_repair = False
     answer_model_phase = "primary"
+    fallback_session_active = False
     native_round = 0
     async def complete(session, schemas, allow_tools, remaining, tokens_left, *, purpose="direct_reply_agent"):
-        nonlocal empty_output_offered_for_repair, native_round, answer_model_phase
+        nonlocal empty_output_offered_for_repair, native_round, answer_model_phase, fallback_session_active
         if purpose == "direct_reply_agent":
             native_round += 1
         started = time.monotonic()
@@ -10831,9 +10838,9 @@ async def generate_direct_agent_reply(
         if model_fallback_available(group_id, active_model=config.get("model"), active_provider=config.get("provider"),
                                     active_base_url=config.get("base_url"), active_api_key_env=config.get("api_key_env")):
             fallback = fallback_text_http_config()
-            # A configured relay may also fail over to the existing official route.
-            if fallback and native_chat.is_official_deepseek_endpoint(fallback["base_url"]):
-                routes.append((fallback, "fallback"))
+            # Use the explicitly configured compatible backup for native tools too.
+            if fallback:
+                routes = [(fallback, "fallback")] if fallback_session_active else routes + [(fallback, "fallback")]
         spent_tokens = 0
         turn_result = native_chat.Turn(False, reason="http_config_missing")
         for route, phase in routes:
@@ -10894,6 +10901,10 @@ async def generate_direct_agent_reply(
                 if purpose != "subagent":
                     answer_model_phase = phase
                 break
+            if not _model_failure_allows_fallback(http_status):
+                break
+            if MODEL_FALLBACK_503_ONLY and phase == "primary" and len(routes) > 1:
+                fallback_session_active = True
             if (purpose == "direct_reply_agent" and turn_result.reason == "empty_answer" and not empty_output_offered_for_repair
                     and native_round < max(2, min(12, DIRECT_AGENT_MAX_ROUNDS))):
                 # Repair the prompt once before sending the unchanged failed
@@ -13416,7 +13427,7 @@ def admin_api_routes(group_id: int | None = None) -> list[dict[str, Any]]:
             direct_base, direct_key, True, direct_source)
     add("fallback", "文字备用模型", FALLBACK_MODEL, FALLBACK_MODEL_PROVIDER,
         FALLBACK_MODEL_BASE_URL, FALLBACK_MODEL_API_KEY_ENV, MODEL_FALLBACK_ENABLED, "VICE_MODEL_SOURCE_LABEL")
-    routes[-1]["native_fallback_supported"] = native_chat.is_official_deepseek_endpoint(FALLBACK_MODEL_BASE_URL)
+    routes[-1]["native_fallback_supported"] = fallback_text_http_config() is not None
     add("vision", "图片识别", OCR_MODEL, OCR_PROVIDER, OCR_PROVIDER_BASE_URL, OCR_API_KEY_ENV,
         OCR_ENABLED and OCR_EXTERNAL_PROVIDER_ALLOWED, "PRIMARY_IMAGE_MODEL_SOURCE_LABEL")
     add("vision_review", "图片深度识别", OCR_FALLBACK_MODEL, OCR_FALLBACK_PROVIDER,
@@ -13540,6 +13551,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "fallback": {
                 **fallback_model,
                 "enabled": MODEL_FALLBACK_ENABLED,
+                "trigger": "http_503" if MODEL_FALLBACK_503_ONLY else "failure_or_empty",
                 "available_for_selected_group": model_fallback_available(selected_group_id),
             },
             "direct_strong": {

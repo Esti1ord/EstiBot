@@ -208,16 +208,20 @@ def test_classifier_failure_does_not_interrupt_the_provider_response():
     assert row["calls"] == 1 and row["status"] == "unknown"
 
 
-@pytest.mark.parametrize("fallback_url,supported", [
-    ("https://api.deepseek.com/v1", True),
-    ("http://127.0.0.1:18890/v1", False),
-    ("https://api.deepseek.com.invalid/v1", False),
+@pytest.mark.parametrize("fallback_url,provider,supported", [
+    ("https://api.deepseek.com/v1", "openai_compatible", True),
+    ("http://127.0.0.1:18890/v1", "custom", True),
+    ("https://relay.example/v1", "custom", True),
+    ("", "custom", False),
+    ("https://relay.example/v1", "unsupported", False),
 ])
-def test_admin_explains_native_fallback_destination_policy(monkeypatch, fallback_url, supported):
+def test_admin_explains_native_fallback_destination_policy(monkeypatch, fallback_url, provider, supported):
     spec = importlib.util.spec_from_file_location("bridge_fallback_status_test", Path(__file__).resolve().parents[1] / "bridge.py")
     bridge = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(bridge)
     monkeypatch.setattr(bridge, "FALLBACK_MODEL_BASE_URL", fallback_url)
+    monkeypatch.setattr(bridge, "FALLBACK_MODEL_PROVIDER", provider)
+    monkeypatch.setattr(bridge, "FALLBACK_MODEL_API_KEY_ENV", "SYNTHETIC_KEY")
     row = next(r for r in bridge.admin_api_routes() if r["role"] == "fallback")
     assert row["native_fallback_supported"] is supported
 

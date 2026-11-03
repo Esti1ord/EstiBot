@@ -152,21 +152,14 @@ def test_native_runtime_memory_owner_remains_bound_to_current_group(monkeypatch)
     generated,_=asyncio.run(bridge.generate_direct_agent_reply('test',975688631,event,{},'test'))
     assert generated['ok'] and bound==[975688631] and actions==[{'action':'search_history','query':'fixture'}]
 
-@pytest.mark.parametrize('url,expected',[
-    ('https://api.deepseek.com/v1',True),('https://api.deepseek.com:443/v1',True),
-    ('http://api.deepseek.com/v1',False),('https://api.deepseek.com:444/v1',False),
-    ('https://user@api.deepseek.com/v1',False),('https://api.deepseek.com.invalid/v1',False),
-    ('https://other.example/v1',False),('https://api.deepseek.com:invalid/v1',False),
-])
-def test_fallback_only_approved_official_https_endpoint(url,expected):
-    assert native_chat.is_official_deepseek_endpoint(url) is expected
-
 @pytest.mark.parametrize('fallback_url,expected_models',[
     ('https://api.deepseek.com/v1',['first','first','second']),
-    ('https://other.example/v1',['first','first']),
+    ('https://other.example/v1',['first','first','second']),
+    ('http://127.0.0.1:18890/v1',['first','first','second']),
 ])
 @pytest.mark.parametrize('primary_url',['https://api.deepseek.com/v1','http://127.0.0.1:18890/v1'])
-def test_native_fallback_keeps_observations_only_with_approved_destination(monkeypatch,fallback_url,expected_models,primary_url):
+@pytest.mark.parametrize('failure_reason',['timeout','http_status'])
+def test_native_fallback_keeps_observations_with_configured_destination(monkeypatch,fallback_url,expected_models,primary_url,failure_reason):
     from test_direct_reply_inflight import configure_bridge,load_bridge_module,make_at_event
     from dataclasses import replace
     bridge=load_bridge_module();configure_bridge(bridge)
@@ -175,7 +168,7 @@ def test_native_fallback_keeps_observations_only_with_approved_destination(monke
     monkeypatch.setattr(bridge,'model_fallback_available',lambda *a,**k:True)
     monkeypatch.setattr(bridge,'NATURALNESS_GUARD_ENABLED',False)
     calls=[]
-    replies=iter([turn(calls=[('web_search',{'query':'invented public query'})]),native_chat.Turn(False,reason='timeout'),turn('利用先前证据完成回答。')])
+    replies=iter([turn(calls=[('web_search',{'query':'invented public query'})]),native_chat.Turn(False,reason=failure_reason),turn('利用先前证据完成回答。')])
     async def complete(session,*args,**kwargs):
         calls.append((kwargs['config'].model,json.loads(json.dumps(session))))
         return next(replies)
@@ -186,8 +179,32 @@ def test_native_fallback_keeps_observations_only_with_approved_destination(monke
     event=make_at_event(text='test')
     generated,_=asyncio.run(bridge.generate_direct_agent_reply('test',975688631,event,{},'test'))
     assert [c[0] for c in calls]==expected_models
-    if fallback_url=='https://api.deepseek.com/v1':
-        assert generated['ok'] and calls[1][1]==calls[2][1]
-        assert any(m.get('content')=='successful public fixture' for m in calls[-1][1])
-    else:
-        assert generated['generation_failed']
+    assert generated['ok'] and calls[1][1]==calls[2][1]
+    assert generated['_answer_model_phase']=='fallback'
+    assert any(m.get('content')=='successful public fixture' for m in calls[-1][1])
+
+
+@pytest.mark.parametrize('enabled,configured,primary_ok,models',[
+    (False,True,False,['first']),
+    (True,False,False,['first']),
+    (True,True,True,['first']),
+    (True,True,False,['first','second']),
+])
+def test_native_fallback_switch_missing_config_success_and_exhaustion(monkeypatch,enabled,configured,primary_ok,models):
+    from test_direct_reply_inflight import configure_bridge,load_bridge_module,make_at_event
+    bridge=load_bridge_module();configure_bridge(bridge)
+    monkeypatch.setattr(bridge,'direct_text_http_config_for_group',lambda *a,**k:{'model':'first','provider':'custom','base_url':'https://primary.example/v1','api_key_env':'SYNTHETIC'})
+    monkeypatch.setattr(bridge,'fallback_text_http_config',lambda: {'model':'second','provider':'custom','base_url':'https://backup.example/v1','api_key_env':'SYNTHETIC'} if configured else None)
+    monkeypatch.setattr(bridge,'MODEL_FALLBACK_ENABLED',enabled)
+    monkeypatch.setattr(bridge,'FALLBACK_MODEL','second')
+    monkeypatch.setattr(bridge,'NATURALNESS_GUARD_ENABLED',False)
+    seen=[]
+    async def complete(*args,**kwargs):
+        seen.append(kwargs['config'].model)
+        return turn('好呀。') if primary_ok else native_chat.Turn(False,reason='http_status')
+    monkeypatch.setattr(bridge.native_chat,'complete',complete)
+    generated,_=asyncio.run(bridge.generate_direct_agent_reply('test',975688631,make_at_event(text='test'),{},'test'))
+    assert seen==models
+    assert generated['ok'] is primary_ok
+    if not primary_ok:
+        assert generated['generation_failed'] and generated['reason']=='http_status'

@@ -114,15 +114,17 @@ def test_worker_failure_still_allows_real_at_answer(monkeypatch):
     assert run(bridge)['replied'] and len(sent)==1
 
 
-def test_every_real_fallback_attempt_charged_and_worker_does_not_steal_parent_repair(monkeypatch):
+@pytest.mark.parametrize("only_503", [False, True])
+def test_every_real_fallback_attempt_charged_and_worker_does_not_steal_parent_repair(monkeypatch, only_503):
     bridge=setup(monkeypatch)
+    monkeypatch.setattr(bridge,"MODEL_FALLBACK_503_ONLY",only_503)
     monkeypatch.setattr(bridge,'model_fallback_available',lambda *a,**k:True)
-    monkeypatch.setattr(bridge,'fallback_text_http_config',lambda:{'model':'backup','base_url':'https://api.deepseek.com/v1','api_key_env':'SYNTHETIC'})
+    monkeypatch.setattr(bridge,'fallback_text_http_config',lambda:{'model':'backup','base_url':'https://relay.example/v1','api_key_env':'SYNTHETIC'})
     ledgers=[]
     class Ledger(answer_budget.Budget):
         def __init__(self,*a,**k):super().__init__(*a,**k);ledgers.append(self)
     monkeypatch.setattr(bridge.answer_budget,'Budget',Ledger)
-    responses=iter([delegation(),native_chat.Turn(False,reason='http_status',output_tokens=25),finish(['t1:e1']),submit(plan(['o1'])),turn('按条件来看是这样。')])
+    responses=iter([delegation(),native_chat.Turn(False,reason='http_status',output_tokens=25,diagnostics={'http_status':503}),finish(['t1:e1']),submit(plan(['o1'])),turn('按条件来看是这样。')])
     configs=[]
     async def complete(*a,**kw):configs.append(kw['config']);return next(responses)
     async def send(*a):return {'status':'ok','data':{'message_id':61}}
@@ -131,7 +133,7 @@ def test_every_real_fallback_attempt_charged_and_worker_does_not_steal_parent_re
     assert run(bridge)['replied']
     ledger=ledgers[0]
     assert ledger.attempts==5 and ledger.used==225 and ledger.child_used==75
-    assert configs[2].model=='backup' and configs[-1].usage_phase=='primary'
+    assert configs[2].model=='backup' and configs[-1].usage_phase==('fallback' if only_503 else 'primary')
     assert ledger.snapshot()['reserved_tokens']==0
 
 

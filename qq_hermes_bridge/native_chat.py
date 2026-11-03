@@ -128,13 +128,3 @@ async def complete(messages: list[dict], tools: list[dict], *,
         return Turn(False, reason="timeout")
     except Exception:
         return Turn(False, reason="transport_error")
-
-
-def is_official_deepseek_endpoint(base_url: str) -> bool:
-    """Private answer transcripts may fail over only within the approved API."""
-    try:
-        parsed = urlsplit(base_url)
-        return (parsed.scheme == "https" and parsed.hostname == "api.deepseek.com"
-                and parsed.port in (None, 443) and parsed.username is None and parsed.password is None)
-    except (ValueError, TypeError):
-        return False

@@ -46,7 +46,7 @@ Runtime code must not add fallback alias chains.
 | Route | Canonical keys |
 |---|---|
 | Primary text | `PRIMARY_MODEL`, `PRIMARY_MODEL_PROVIDER`, `PRIMARY_MODEL_URL` / `PRIMARY_MODEL_BASE_URL`, `PRIMARY_MODEL_APIKEY` or `PRIMARY_MODEL_API_KEY_ENV` |
-| Text fallback | `MODEL_FALLBACK_ENABLED`, `VICE_MODEL`, `VICE_MODEL_PROVIDER`, `VICE_MODEL_URL` / `VICE_MODEL_BASE_URL`, `VICE_MODEL_API_KEY_ENV` |
+| Text fallback | `MODEL_FALLBACK_ENABLED`, `MODEL_FALLBACK_503_ONLY`, `VICE_MODEL`, `VICE_MODEL_PROVIDER`, `VICE_MODEL_URL` / `VICE_MODEL_BASE_URL`, `VICE_MODEL_API_KEY_ENV` |
 | Per-group text | `PRIMARY_MODEL_BY_GROUP`, `PRIMARY_MODEL_PROVIDER_BY_GROUP` |
 | Direct override | `DIRECT_FAST_MODEL_ALIAS`, `DIRECT_STRONG_MODEL_ALIAS`, `DIRECT_CHAT_MODEL_PROVIDER`, `DIRECT_CHAT_MODEL_URL` / `DIRECT_CHAT_MODEL_BASE_URL`, `DIRECT_CHAT_MODEL_API_KEY_ENV` |
 | Text limits | `MODEL_TIMEOUT_SECONDS`, `DIRECT_MODEL_TIMEOUT_SECONDS`, `MAX_REPLY_CHARS`, `DIRECT_MAX_OUTPUT_CHARS` |
@@ -71,15 +71,17 @@ secret value is read only at call time. Canonical provider aliases are
   `model_errors` metadata only.
 - `model_fallback_available()` suppresses fallback when the normalized model,
   provider, endpoint, and key-env identity equal the active route.
-- Native answer-tool sessions may start from a configured compatible relay and
-  fail over to the existing official DeepSeek fallback. Do not require the
-  primary endpoint itself to be official. Preserve the same session/tool results,
-  remaining token/time budgets, distinct-route check and configured fallback
-  switch; successful primary calls must not trigger a second request.
-  Admin source/status reporting must disclose when a configured ordinary-text
-  backup is not an allowed native destination; configuration readiness does not
-  imply native failover support.
-- `run_model_fallback_result()` runs only after primary failure or empty output.
+- Native answer-tool sessions use the same explicitly configured compatible
+  text backup as ordinary text. The user's 2026-11-03 authorization of the
+  existing image relay for text supersedes the earlier official-only destination
+  restriction. Preserve the same session/tool results, remaining token/time
+  budgets, distinct-route check and configured fallback switch; successful
+  primary calls must not trigger a second request. Admin native support reports
+  compatible HTTP configuration, not provider health or model quality.
+- `run_model_fallback_result()` runs only after an eligible primary failure.
+  `MODEL_FALLBACK_503_ONLY=true` requires integer HTTP 503; timeout, other HTTP
+  statuses, empty output and protocol failures do not qualify. The default false
+  preserves the historical failure-or-empty policy for other deployments.
 - Provider-neutral structured `system`/`user` prompt messages must survive the
   primary-to-fallback path unchanged. Providers/adapters without structured-role
   support receive the immutable compatibility prompt; an empty message tuple
@@ -105,6 +107,35 @@ secret value is read only at call time. Canonical provider aliases are
   the failure notice itself. A sent failure notice removes the
   pending placeholder and is not stored as ordinary bot conversation. Proactive
   guard failure is silent and never regenerated.
+
+### Scenario: Configured native text fallback (2026-11-03)
+
+1. **Scope / trigger:** primary text provider fails; the operator has explicitly
+   configured an authorized, compatible text backup. No endpoint is model-chosen.
+2. **Signatures:** `fallback_text_http_config()` returns the existing compatible
+   HTTP configuration or `None`; `model_fallback_available()` retains switch and
+   distinct-route checks. `admin_api_routes()` reports `native_fallback_supported`.
+3. **Contracts:** use `VICE_MODEL*`, `MODEL_FALLBACK_ENABLED` and the opt-in
+   `MODEL_FALLBACK_503_ONLY`; key references may
+   reuse the authorized image-provider secret without copying it. All native
+   parent/worker attempts retain the same tools, session, deadlines and ledger.
+4. **Validation / errors:** primary success -> no backup; disabled/missing config
+   -> no backup; eligible failed primary -> one backup per existing turn budget;
+   failed backup -> classified failure. In 503-only mode, native parent/worker
+   calls stay on the configured backup for this answer after the first 503; each
+   new answer starts from the primary. There is no global cooldown or probe loop. This does not enable OCR failover or proactive
+   speech. A route can be configured while unavailable or out of budget.
+5. **Cases:** custom HTTPS and local compatible relays are supported alongside
+   official routes. Reuse successful tool observations across the handoff.
+6. **Tests:** `test_answer_agent.py` covers timeout/HTTP error, session retention,
+   switch, missing config, healthy primary and failed backup; `test_api_status.py`
+   checks configuration reporting; `test_subagent_runtime.py` charges every
+   custom-relay attempt and preserves the parent's budget reservation.
+   `test_fallback_503_policy.py` exercises real text transport status propagation,
+   negative statuses/timeouts, request-local native route pinning and reset.
+7. **Wrong / correct:** merely changing private env while hard-coding an official
+   native destination silently disables the intended backup. Use the canonical
+   configured backup in both dispatch and admin reporting.
 
 ### Scenario: Classified visible generation failures
 

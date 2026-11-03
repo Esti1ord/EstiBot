@@ -42,6 +42,7 @@ class ModelRoutingConfig:
     fallback_image_model: str
     fallback_image_base_url: str
     fallback_image_api_key_env: str
+    fallback_503_only: bool = False
     auxiliary_model: str = ""
     auxiliary_provider: str = ""
     auxiliary_base_url: str = ""
@@ -52,6 +53,7 @@ def load_model_routing_config() -> ModelRoutingConfig:
     """Resolve all canonical text and OCR routes from the environment."""
 
     return ModelRoutingConfig(
+        fallback_503_only=config_utils.parse_bool(os.getenv("MODEL_FALLBACK_503_ONLY", "false")),
         auxiliary_model=config_utils.env_first("AUXILIARY_MODEL"),
         auxiliary_provider=config_utils.env_first("AUXILIARY_MODEL_PROVIDER"),
         auxiliary_base_url=config_utils.env_first("AUXILIARY_MODEL_URL", "AUXILIARY_MODEL_BASE_URL"),
