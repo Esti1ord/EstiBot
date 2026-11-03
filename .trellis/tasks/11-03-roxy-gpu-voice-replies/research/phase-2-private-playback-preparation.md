@@ -48,4 +48,7 @@ the dedicated local smoke and listen. Check the probe status, explicitly send on
 short sample, collect human playback feedback, then explicitly recall it. Commands
 are in deploy/voice/README.md. Keep group enrollment deferred. Existing phase-1
 evidence remains unchanged. Repository baseline is 56dbcec; implementation commit
-will be recorded once staged changes have been separated from existing work.
+is 76e1148. It contains the default-off voice integration and this manual probe;
+pre-existing watchdog and other unrelated changes were excluded. Removing the
+local probe configuration disables the test entry without reverting group code.
+Deployment, GPU and playback acceptance remain pending; the task stays in progress.
