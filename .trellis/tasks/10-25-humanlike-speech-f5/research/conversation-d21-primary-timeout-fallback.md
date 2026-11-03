@@ -56,10 +56,27 @@ a full-suite or long-term production reliability claim.
 Rollback: set `DIRECT_PRIMARY_TIMEOUT_SECONDS=0` and restart to restore the
 previous 503-only policy. Disable the existing fallback switch to stop all backup
 use. Private configuration is backed up locally with restrictive permissions.
-Implementation commit: this document's initial implementation commit. Deployment
-verification will be recorded after the service loads the new setting.
+Implementation commit: `1fa8f4e`.
 
 ## Follow-up
 
 Observe natural primary timeout duration, successful backup completion and costs.
 No automatic threshold adjustment or global provider cooldown is introduced.
+
+## Deployment checkpoint
+
+Restarted the existing service at 18:07:24 CST on 2026-11-03 after confirming no
+queued or inflight replies. Three samples at 18:07:43, 18:07:53 and 18:08:04
+confirmed healthy endpoints, online QQ with fresh heartbeat, zero automatic
+restarts, backup enabled, `http_503_or_timeout` and a six-second primary cap.
+The backup remains the selected custom-provider model; the single enrolled
+context-stage group and disabled private/proactive switches are unchanged.
+Only the primary-cap setting changed in private configuration. No startup
+traceback/watchdog/restart markers or natural direct calls occurred in this
+short verification window; live timeout failover still awaits natural traffic.
+
+A concurrent, unrelated voice-delivery branch edit changed the working runtime
+fingerprint after the 309-test run. It was preserved and excluded from this
+commit. A new verification invocation on the current workspace passed all 50
+focused timeout/503/subagent-runtime tests with zero failures/errors/skips.
+This does not claim validation or ownership of the separate voice changes.
