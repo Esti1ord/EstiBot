@@ -2,7 +2,7 @@
 
 ## 1. Scope
 
-Speech is Chinese/Japanese only, including mixed utterances. The same answering
+Speech is Japanese only; Chinese and mixed-language utterances are no longer accepted. The same answering
 model separately writes a spoken script; ordinary answer text is not automatically
 read aloud. Group enrollment remains deferred pending playback review.
 
@@ -21,7 +21,7 @@ It does not change participation, private-message or proactive switches.
 - `Targets.resolve_control(..., voice_enabled=False)`
 - `Delivery.output_mode`: `text` by default, or `voice`
 - `Delivery.voice_script`: immutable spans, required for voice output
-- Local service: `POST /tts` with exactly `{"segments": [{"language":"zh","text":"你好。"}]}`, WAV response;
+- Local service: `POST /tts` with exactly `{"segments": [{"language":"ja","text":"こんにちは。"}]}`, WAV response;
   `GET /health` returns readiness/busy flags without model inference.
 - `ChatArchive.archive_outbound(..., synthesis_text="")` accepts a trusted local
   transcript only for a record-only outgoing message with a message ID.
@@ -41,7 +41,7 @@ The same answer conversation produces ordinary text plus a separate voice_script
 in choose_delivery. A model may set/revise that script after its participation
 decision without changing the frozen addressee, quote or mentions. No separate
 classifier or mandatory second generation call. Script spans have exact keys
-language/text and languages zh/ja only. Reject other alphabetic scripts, empty
+language/text and language ja only. Reject zh spans, including mixed zh/ja scripts. Reject other alphabetic scripts, empty
 spans and excess total length; the model owns transliteration, not a regex rewrite.
 
 When voice is eligible, the concatenated script becomes the actual reply candidate
@@ -61,13 +61,17 @@ Limits are 32 spans and 4000 total input characters, 8 MiB PCM WAV, mono 16-bit,
 and 60 seconds. Bounds cause complete text fallback, never silent cropping.
 Service concurrency is one. Shield the actual worker from request cancellation
 and hold the slot until it completes; release the task's retained audio afterward.
-The worker uses all_zh/all_ja per span, concatenates PCM in order and enforces
+The worker uses all_ja per span, concatenates PCM in order and enforces
 combined byte/duration bounds. One script owns the slot until all spans complete.
-The old text-only /tts payload and English language tags are rejected.
+The old text-only /tts payload and non-ja language tags are rejected.
+The answering model writes natural Japanese even for Chinese questions; ordinary
+written reply language is unchanged. Keep valid Japanese kanji: Unicode blocks
+cannot distinguish Chinese prose from Japanese kanji. Semantic language choice
+belongs to the model policy, not an extra classifier or a kana-presence heuristic.
 
 Local engine settings own pacing: speed_factor defaults to 0.85 (0.5..2.0),
 leading_silence_seconds to 0.3 (0..2.0). Do not expose them as model/request
-controls. Pass speed_factor to upstream inference for every language span;
+controls. Pass speed_factor to upstream inference for every script span;
 prepend zero PCM frames only once, at the utterance start. Include those bytes
 and frames in the existing combined size/duration limits. Original pacing is
 1.0/0.0. Tests verify exact silence and absence of repeated prefixes across spans.
@@ -98,7 +102,7 @@ No audio or reference transcript goes into ordinary logs, feedback or memory.
 |---|---|
 | Busy, timeout, bad WAV, excessive size/duration | Send complete text once |
 | Final accepted body differs from script | Send accepted text, no stale-script synthesis |
-| Invalid language/script at service boundary | HTTP 400 before inference |
+| Non-ja language tag or invalid script at service boundary | HTTP 400 before inference |
 | Explicit OneBot rejection | Text fallback once through the same guards |
 | Transport error or missing voice message receipt | No automatic replacement send |
 | Recall, deletion or enrollment removed while synthesizing | Suppress send |
@@ -109,7 +113,8 @@ No audio or reference transcript goes into ordinary logs, feedback or memory.
 
 Good: an enrolled explicit request selects voice, receives one playable record,
 and keeps synthesis input bound to its group/message ID. Base: disabled or other
-group uses the original text path. Bad: synthesize from raw history, bypass the
+group uses the original text path. Bad: accept an old zh/ja mixed script or strip
+kanji to enforce Japanese. Bad: synthesize from raw history, bypass the
 send guard, expose model/file switches to the answering model, or retry an
 ambiguous send.
 
@@ -153,6 +158,11 @@ recipient/action/path parameters, health checks that send, or deleting an uncert
 marker to retry without checking delivery. Tests cover auth/scope, durable duplicate
 suppression, cancellation and recall ownership. This probe does not validate the
 group answering model, source recall races or archive integration end to end.
+
+The legacy zh_ja slot is retained for old receipt recall only; smoke generation
+now produces Japanese scripts in short/numbers/japanese, with --long writing
+japanese.wav. Remove old bilingual WAVs from active sample storage and preserve
+their receipts. Never infer a WAV language from its filename.
 
 ## 9. Actual engine initialization
 

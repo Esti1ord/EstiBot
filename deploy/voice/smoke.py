@@ -32,14 +32,12 @@ def main(long_sample=False):
     output = ROOT / ".runtime/smoke"
     output.mkdir(mode=0o700, exist_ok=True)
     cases = (
-        ("short", (("zh", "你好，今天也请多关照。"),)),
-        ("numbers", (("zh", "今天下午三点半出发，记得带上两瓶水。"),)),
+        ("short", (("ja", "こんにちは。今日もよろしくお願いします。"),)),
+        ("numbers", (("ja", "今日の午後三時半に出発します。お水を二本、忘れずに持ってきてくださいね。"),)),
         ("japanese", (("ja", "こんにちは。今日もよろしくお願いします。"),)),
-        ("zh_ja", (("zh", "今天辛苦了。"), ("ja", "ゆっくり休んでくださいね。"))),
     )
     if long_sample:
-        cases = (("zh_ja", (
-            ("zh", "今天辛苦了，先放下手里的事情，喝一点水，慢慢休息一下。如果还有没做完的工作，也不用着急，我们可以一件一件来。等精神恢复了，再继续也不迟。"),
+        cases = (("japanese", (
             ("ja", "今日はお疲れさまでした。温かいお茶を飲んで、少しゆっくりしましょう。急がなくても大丈夫です。明日も、あなたのペースで進んでいきましょう。"),
         )),)
     for label, script in cases:
@@ -63,7 +61,7 @@ def main(long_sample=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--long", action="store_true", help="Generate only the longer Chinese/Japanese playback sample")
+    parser.add_argument("--long", action="store_true", help="Generate only the longer Japanese playback sample")
     args = parser.parse_args()
     try:
         sys.exit(main(long_sample=args.long))

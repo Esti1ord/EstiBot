@@ -158,7 +158,7 @@ def create_app(synthesize=None):
             with open(os.devnull, "w", encoding="utf-8") as sink, redirect_stdout(sink), redirect_stderr(sink):
                 function = load_engine(os.environ["VOICE_ENGINE_CONFIG"])
             app.state.worker = SingleFlight(function)
-            warmup = await app.state.worker.run((("zh", "你好，今天也请多关照。"),))
+            warmup = await app.state.worker.run((("ja", "こんにちは。今日もよろしくお願いします。"),))
             if warmup.status != "ok":
                 raise RuntimeError("voice:warmup_failed")
         yield

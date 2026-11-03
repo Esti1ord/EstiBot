@@ -179,10 +179,10 @@ class Targets:
                 "description": "仅本轮明确要求语音时选voice，默认text；不改变参与和交流对象。"}
             controls[1]["function"]["parameters"]["properties"]["voice_script"] = {
                 "type": "array", "minItems": 1, "maxItems": 32,
-                "description": "语音必填：单独生成的口播稿，按语言切段，仅中文/日文，总计不超过4000字符。",
+                "description": "语音必填：单独生成的纯日文口播稿，language固定ja，不混入中文，总计不超过4000字符。",
                 "items": {"type": "object", "additionalProperties": False,
                           "required": ["language", "text"], "properties": {
-                              "language": {"type": "string", "enum": ["zh", "ja"]},
+                              "language": {"type": "string", "enum": ["ja"]},
                               "text": {"type": "string", "minLength": 1, "maxLength": 4000}}}}
         if opt_out_enabled:
             for control in controls:

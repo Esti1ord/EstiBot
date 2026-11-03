@@ -19,8 +19,9 @@ MAX_AUDIO_BYTES = 8 * 1024 * 1024
 MAX_AUDIO_SECONDS = 60
 POLICY = ("本群支持按需语音：仅当前用户明确要求语音时，在最终作答时用 choose_delivery 设置 "
           "output_mode=voice，并单独编写 voice_script 口播稿；默认text，不继承历史语音偏好。"
-          "voice_script 是按朗读顺序排列的片段数组，每段只有 language（zh或ja）和text。"
-          "只说中文、日文，允许同条中日混合；按语言切段，英文名称等改写为中文或日文读法。"
+          "voice_script 是按朗读顺序排列的片段数组，每段只有 language（固定ja）和text。"
+          "语音只说日文，不混入中文或其他语言；即使用户用中文提问，也单独生成自然的日文口播稿。"
+          "外语名称等改写为日文读法，普通文字回复仍按对话需要选择语言。"
           "口播稿应自然适合听，保留回答的关键事实、条件和不确定性，不额外编造内容；"
           "各段自行保留标点，不输出舞台指示、Markdown、网址、文件路径或CQ码。"
           "正文仍单独输出普通文字回复，口播稿不自动照抄正文。语音发送与记录以校验后的口播稿为准，"
@@ -31,7 +32,7 @@ Script = tuple[tuple[str, str], ...]
 
 
 def parse_script(value: object) -> Script:
-    """Only model-declared Chinese/Japanese spans, bounded as one utterance."""
+    """Only model-declared Japanese spans, bounded as one utterance."""
     if type(value) is not list or not 1 <= len(value) <= 32:
         return ()
     parts = []
@@ -39,7 +40,7 @@ def parse_script(value: object) -> Script:
         if type(part) is not dict or set(part) != {"language", "text"}:
             return ()
         language, text = part["language"], part["text"]
-        if type(language) is not str or language not in {"zh", "ja"} or type(text) is not str:
+        if type(language) is not str or language != "ja" or type(text) is not str:
             return ()
         if not text.strip() or len(text) > 4000:
             return ()

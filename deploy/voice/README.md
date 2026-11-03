@@ -62,9 +62,9 @@ Copy `config.example.json` into `.runtime/config.json` and replace its paths and
 reference fields. Launch with the dedicated Python and `VOICE_ENGINE_CONFIG`
 pointing to the local config. `run.py` binds only loopback, disables access logs,
 warms the GPU model, and exposes `/health` plus `/tts` accepting only `segments`:
-`{"segments":[{"language":"zh","text":"你好。"},{"language":"ja","text":"こんにちは。"}]}`.
-Only zh/ja are accepted; the old text-only payload is rejected. The fixed model
-uses all_zh/all_ja for each span and joins them into one WAV.
+`{"segments":[{"language":"ja","text":"こんにちは。"}]}`.
+Only ja is accepted; Chinese and mixed zh/ja scripts are rejected; the old text-only payload is rejected. The fixed model
+uses all_ja for each span and joins them into one WAV.
 The systemd user unit is a template; installation/enabling is explicit.
 
 Playback pacing is fixed by local engine config, not model tool arguments:
@@ -83,7 +83,7 @@ preserves the silence prefix and avoids hard sample clipping; it does not remove
 noise or guarantee unchanged timbre. Set 0 for bit-preserving gain bypass. Noise
 removal is not enabled because the reported noise source has not been identified.
 Run `deploy/voice/.runtime/python-env/bin/python deploy/voice/smoke.py --long`
-to generate only the longer Chinese/Japanese sample in the existing zh_ja slot.
+to generate only the longer Japanese sample in the japanese slot.
 Preserve any prior sample and confirmed receipt before an explicitly requested
 new attempt; never reset an uncertain send marker to retry.
 
@@ -110,8 +110,9 @@ there is no keyword classifier or additional model call. Quote/@ delivery uses
 the original text path in this first version.
 
 The answering model writes a separate `voice_script` in `choose_delivery`, using
-ordered language/text spans. It can do this after deciding participation, without
-changing the recipient. English names must be rendered in Chinese/Japanese by
+ordered language/text spans with language fixed to ja. It writes natural Japanese
+even when asked in Chinese; ordinary written replies keep their own language. It can do this after deciding participation, without
+changing the recipient. Foreign names must be rendered in Japanese by
 the model. The spoken candidate passes the same output/final-consistency guards;
 an unsafe script falls back to the accepted written reply. Later edits that change
 the script cause text delivery rather than reading a stale draft. Synthesis failure
@@ -127,24 +128,25 @@ Disable the voice flag to roll back; stop the speech service to release VRAM.
 ## Validation before enrollment
 
 Run `tests/test_voice_output.py` and relevant answer/action/outbound/archive
-regressions. Verify CUDA, checkpoint loading and short invented Chinese audio;
+regressions. Verify CUDA, checkpoint loading and short invented Japanese audio;
 measure warm/cold latency and VRAM, and perform human listening. Then separately
 review a single QQ voice smoke test for conversion, playback, recall and NapCat
 temporary-file cleanup. Mocked tests do not prove these live properties.
 
 `deploy/voice/.runtime/python-env/bin/python deploy/voice/smoke.py` performs the
-local GPU gate with four invented Chinese, Japanese and mixed Chinese/Japanese scripts and writes WAVs/report under
+local GPU gate with invented Japanese scripts and writes WAVs/report under
 `.runtime/smoke/`. It exits with `cuda_unavailable` before loading the engine if
 the driver is not ready. It never sends a QQ message. The first case includes
 first-inference costs; these timings are diagnostics, not a latency study.
 
 Prepared base-model snapshot: 8f8857563c040d542de108a2c18b0425abd6c9c5.
 Asset checksums are recorded in assets.json. The current reference selection is
-provisional and has not passed human listening or Chinese synthesis validation.
+provisional; final voice quality approval remains pending.
 
 ## Private playback preparation
 
-Speech is restricted to Chinese/Japanese, including mixing within one utterance.
+Speech is restricted to Japanese. The earlier Chinese/mixed-language allowance
+has been superseded by the operator.
 The user confirmed that the model separately writes the runtime spoken script.
 The old English-mixed diagnostic file is excluded from the probe's sample choices.
 Private samples have been sent and heard. Revised loudness and remaining noise
@@ -162,8 +164,8 @@ arbitrary audio path, message body or OneBot action.
 After the operator reboots and completes any MOK enrollment:
 
 1. Verify `nvidia-smi` and CUDA execution; run the local `smoke.py` above.
-2. Listen to the reference and generated samples. Confirm Chinese intelligibility,
-   acceptable voice, numbers, Japanese and language transitions; inspect latency and VRAM report.
+2. Listen to the reference and generated samples. Confirm Japanese intelligibility,
+   acceptable voice, numbers and pacing; inspect latency and VRAM report.
 3. Confirm `qq-bot.service` is active and the reverse connection is online.
    The updated bridge must be loaded for the probe routes to exist. The CLI reports
    `bridge_reload_pending` on 404; preparation does not restart the live service.
@@ -181,8 +183,9 @@ After the operator reboots and completes any MOK enrollment:
    venv/bin/python deploy/voice/private_smoke.py recall --sample short
    ```
 
-Other fixed samples are `numbers`, `japanese` and `zh_ja`, each sent only by an explicit
-command. Status never synthesizes, sends, recalls or loads chat history. The
+Other generated samples are `numbers` and `japanese`, each sent only by an explicit
+command. The legacy `zh_ja` slot remains for old receipt recall; archive its old
+bilingual WAV outside the active smoke directory. No new bilingual sample is generated. Status never synthesizes, sends, recalls or loads chat history. The
 bridge uses the same bounded WAV validation and base64 record shape as group
 delivery, without invoking the answering model or changing private-input rejection.
 This checks transport/playback, not the full group answer-selection/history path.

@@ -18,7 +18,7 @@ from test_reply_actions import GROUP, configure_native, targets
 from test_direct_reply_inflight import make_at_event
 
 
-SCRIPT = (("zh", "你好。"), ("ja", "ゆっくり休んでくださいね。"))
+SCRIPT = (("ja", "こんにちは。"), ("ja", "ゆっくり休んでくださいね。"))
 SPOKEN = voice_output.script_text(SCRIPT)
 WRITTEN = "你好。请好好休息。"
 VOICE_CONTROL = {"output_mode": "voice", "voice_script": voice_output.script_payload(SCRIPT)}
@@ -81,7 +81,7 @@ def test_engine_discards_unicode_diagnostics_under_ascii_locale(tmp_path, monkey
     audio = voice_output.validate_wav(synthesize(SCRIPT))
     speed, lead = pacing or (0.85, 0.3)
     assert audio.status == "ok" and audio.duration == pytest.approx(0.2 + lead)
-    assert calls == [("all_zh", SCRIPT[0][1], speed), ("all_ja", SCRIPT[1][1], speed)]
+    assert calls == [("all_ja", SCRIPT[0][1], speed), ("all_ja", SCRIPT[1][1], speed)]
     with wave.open(io.BytesIO(audio.data), "rb") as result:
         assert result.readframes(round(16000 * lead)) == b"\0\0" * round(16000 * lead)
         assert result.readframes(3200) == b"\1\0" * 3200
@@ -186,6 +186,8 @@ def test_scoped_control_schema_and_validation():
     voice = selected.control_schemas(voice_enabled=True)
     assert "output_mode" not in plain[1]["function"]["parameters"]["properties"]
     assert "output_mode" in voice[1]["function"]["parameters"]["properties"]
+    script_schema = voice[1]["function"]["parameters"]["properties"]["voice_script"]
+    assert script_schema["items"]["properties"]["language"]["enum"] == ["ja"]
     assert selected.resolve_control({"output_mode": "voice"}) is None
     result = selected.resolve_control(VOICE_CONTROL, voice_enabled=True)
     assert result.output_mode == "voice" and result.action == "speak"
@@ -228,17 +230,19 @@ def test_script_can_be_selected_after_participation_without_changing_recipient()
 
 
 @pytest.mark.parametrize("value", [
-    [], [{"language": "en", "text": "hello"}], [{"language": "zh", "text": "Python"}],
-    [{"language": "ja", "text": "한국어"}], [{"language": "zh", "text": "你好", "path": "/tmp/a"}],
-    [{"language": "zh", "text": " "}], [{"language": "zh", "text": "好" * 4001}],
-    [{"language": "zh", "text": "好" * 2001}, {"language": "ja", "text": "あ" * 2000}],
+    [], [{"language": "en", "text": "hello"}], [{"language": "ja", "text": "Python"}],
+    [{"language": "ja", "text": "한국어"}], [{"language": "ja", "text": "こんにちは。", "path": "/tmp/a"}],
+    [{"language": "ja", "text": " "}], [{"language": "ja", "text": "あ" * 4001}],
+    [{"language": "ja", "text": "あ" * 2001}, {"language": "ja", "text": "あ" * 2000}],
+    [{"language": "zh", "text": "你好。"}],
+    [{"language": "zh", "text": "你好。"}, {"language": "ja", "text": "こんにちは。"}],
 ])
-def test_only_bounded_chinese_japanese_scripts_are_accepted(value):
+def test_only_bounded_japanese_scripts_are_accepted(value):
     assert not voice_output.parse_script(value)
     assert targets().resolve_control({"output_mode": "voice", "voice_script": value}, voice_enabled=True) is None
 
 
-def test_service_rejects_old_text_api_and_english_before_worker():
+def test_service_rejects_old_text_api_and_non_japanese_before_worker():
     seen = []
     def synthesize(script):
         seen.append(script)
@@ -247,7 +251,8 @@ def test_service_rejects_old_text_api_and_english_before_worker():
         app = voice_service.create_app(synthesize)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://local") as client:
             for data in ({"text": "你好"}, {"segments": [{"language": "en", "text": "hello"}]},
-                         {"segments": [{"language": "zh", "text": "hello"}]}):
+                         {"segments": [{"language": "zh", "text": "你好。"}]},
+                         {"segments": [{"language": "zh", "text": "你好。"}, {"language": "ja", "text": "こんにちは。"}]}):
                 assert (await client.post("/tts", json=data)).status_code == 400
             assert not seen
             assert (await client.post("/tts", json={"segments": voice_output.script_payload(SCRIPT)})).status_code == 200
