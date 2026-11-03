@@ -31,6 +31,7 @@ from zoneinfo import ZoneInfo
 
 from qq_hermes_bridge import episodic_recall, history_query, memory_tools, history_recovery
 from qq_hermes_bridge import answer_budget, subagent, subagent_context, subagent_tools, source_lifetime
+from qq_hermes_bridge import voice_output, voice_private_smoke
 from qq_hermes_bridge import answer_agent, answer_tools, chat_arrivals, native_chat, reply_compression, reply_actions, reply_trace, reply_images
 from qq_hermes_bridge import turn_understanding, speech_intent, speech_gate, speech_feedback, speech_exit_state, speech_consistency
 from qq_hermes_bridge.reply_output import plain_text_reply
@@ -192,6 +193,9 @@ DIRECT_ANSWER_AGENT_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_ANSWER_A
 DIRECT_REPLY_ACTIONS_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_REPLY_ACTIONS_ENABLED", "false"))
 DIRECT_TURN_UNDERSTANDING_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_TURN_UNDERSTANDING_ENABLED", "false"))
 CONSISTENCY_GUARD_ENABLED = config_utils.parse_bool(os.getenv("CONSISTENCY_GUARD_ENABLED", "false"))
+VOICE_OUTPUT_SETTINGS = voice_output.Settings.from_env(os.environ)
+VOICE_OUTPUT_CLIENT = voice_output.Client(VOICE_OUTPUT_SETTINGS)
+
 CONVERSATION_CONTROLLER_ENABLED = config_utils.parse_bool(os.getenv("CONVERSATION_CONTROLLER_ENABLED", "false"))
 CONVERSATION_CONTROLLER_CONTEXT_BUDGET_CHARS = answer_agent.configured_context_budget(
     os.getenv("CONVERSATION_CONTROLLER_CONTEXT_BUDGET_CHARS"))
@@ -1433,7 +1437,9 @@ def archive_inbound_event(event: object) -> str:
 def archive_outbound_message(group_id: object, message: object, response: object) -> str:
     detail_errors_before = getattr(CHAT_ARCHIVE_SERVICE, "detail_errors", 0)
     try:
-        status = CHAT_ARCHIVE_SERVICE.archive_outbound(group_id, BOT_QQ, message, response)
+        transcript = voice_output.ARCHIVE_TRANSCRIPT.get()
+        options = {"synthesis_text": transcript[1]} if transcript and transcript[0] == group_id else {}
+        status = CHAT_ARCHIVE_SERVICE.archive_outbound(group_id, BOT_QQ, message, response, **options)
     except Exception:
         status = "error"
     observe_chat_archive_status(status)
@@ -5027,6 +5033,13 @@ def subagent_active(event: dict[str, Any]) -> bool:
                 and event.get("message_type") == "group"
                 and group_id_from_event(event, default=None) in SUBAGENT_GROUP_IDS
                 and is_allowed_group(event))
+
+
+def voice_output_active(event: dict[str, Any]) -> bool:
+    return bool(event.get("message_type") == "group" and direct_reply_actions_active(event)
+                and VOICE_OUTPUT_SETTINGS.active(group_id_from_event(event, default=None))
+                and group_access_enabled(group_id_from_event(event, default=None))
+                and not conversation_view_active(event))
 
 
 def conversation_view_active(event: dict[str, Any]) -> bool:
@@ -9934,6 +9947,10 @@ async def send_group_msg(group_id: int, message: str | list[dict]) -> dict[str, 
                 onebot_http_url=ONEBOT_HTTP_URL,
                 access_token=ONEBOT_ACCESS_TOKEN,
             )
+        transcript = voice_output.ARCHIVE_TRANSCRIPT.get()
+        if (transcript and transcript[0] == group_id and send_group_msg_succeeded(data)
+                and not chat_archive.outbound_message_id(data)):
+            data = {"error": "voice_receipt_missing"}
         if send_group_msg_succeeded(data):
             archive_outbound_message(group_id, message, data)
         status_code = data.get("status_code") if isinstance(data, dict) else None
@@ -11110,6 +11127,7 @@ async def generate_direct_agent_reply(
         name_mention_gate=admit_name_mention if name_candidate else None,
         speech_intent=intent_state,
         controller=controller_state,
+        **({"voice_enabled": True} if voice_output_active(event) else {}),
         commit_opt_out=commit_opt_out if intent_state is not None or (controller_state is not None and controller_state.opt_out_enabled) else None,
         custom_role=custom_role,
         arrivals=lambda limit: arrival_reader.collect(list(recent_messages_for_group(group_id)), limit,
@@ -11614,9 +11632,32 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
         if REPLY_PREFIX:
             reply = REPLY_PREFIX + reply
         outbound_reply = reply_message_for_event(event, reply)
+    voice_requested = bool(not generation_failed and model_actions
+        and type(delivery) is reply_actions.Delivery and delivery.output_mode == "voice")
+    voice_audio = None
+    text_outbound_reply = outbound_reply
+    if voice_requested:
+        voice_start = runtime_now()
+        if not voice_output_active(event):
+            voice_status = "disabled"
+        elif delivery.reply_id or delivery.mention_ids:
+            voice_status = "text_delivery"
+        else:
+            audio = await VOICE_OUTPUT_CLIENT.synthesize(reply)
+            voice_status = audio.status
+            if audio.status == "ok":
+                voice_audio = audio
+                outbound_reply = audio.segments()
+        increment_runtime_counter("voice_output_" + voice_status)
+        emit_perf_stat("voice_synthesis", group_id=group_id, duration_ms=runtime_elapsed_ms(voice_start),
+                       output_len=len(reply), reason=voice_status, ok=voice_audio is not None)
     send_decision: speech_gate.GateDecision | None = None
     def speech_send_check() -> str:
         nonlocal send_decision
+        if voice_requested and (not voice_output_active(event)
+                or _reply_trace_epochs.get(group_id, 0) != opportunity_epoch
+                or queued_intent.get("_trigger_recalled")):
+            return "voice_source_changed"
         if view_source_guard and (_reply_trace_epochs.get(group_id, 0) != opportunity_epoch
                                   or queued_intent.get("_trigger_recalled")):
             return "conversation_view_source_changed"
@@ -11673,9 +11714,10 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
         if opportunity and (_reply_trace_epochs.get(group_id, 0) != opportunity_epoch or queued_intent.get("_trigger_recalled")):
             return "speech_opportunity_source_changed"
         return ""
-    send_options = {"before_send": speech_send_check} if view_source_guard or opportunity or consistency_review is not None or (speech_gate_active(event) and not generation_failed) else {}
+    send_options = {"before_send": speech_send_check} if voice_requested or view_source_guard or opportunity or consistency_review is not None or (speech_gate_active(event) and not generation_failed) else {}
     send_start = runtime_now()
     trace_reply_event(event, "send_start", message=outbound_reply, failure_notice=generation_failed)
+    voice_token = voice_output.ARCHIVE_TRANSCRIPT.set((group_id, reply) if voice_audio else None)
     try:
         data, suppressed = await send_group_msg_rate_limited(
             group_id,
@@ -11684,7 +11726,14 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
             **send_options,
             **({"scope": interaction_id} if model_actions else {}),
         )
-        if (model_actions and not generation_failed and type(delivery) is reply_actions.Delivery
+        if voice_audio and not suppressed and outbound.definitely_rejected(data):
+            voice_output.ARCHIVE_TRANSCRIPT.set(None)
+            voice_audio = None
+            outbound_reply = text_outbound_reply
+            increment_runtime_counter("voice_output_send_rejected")
+            data, suppressed = await send_group_msg_rate_limited(
+                group_id, outbound_reply, once=True, scope=interaction_id, **send_options)
+        elif (not voice_audio and model_actions and not generation_failed and type(delivery) is reply_actions.Delivery
                 and delivery.reply_id and not suppressed and outbound.definitely_rejected(data)):
             trace_reply_event(event, "send_result", response=data, suppressed=False,
                               duration_ms=runtime_elapsed_ms(send_start), phase="quoted_rejected")
@@ -11705,6 +11754,8 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
         record_direct_reply_runtime_result(group_id, event, trigger=trigger,
             result=result, output_len=0, duration_start=start, perf=perf)
         raise
+    finally:
+        voice_output.ARCHIVE_TRANSCRIPT.reset(voice_token)
     perf["trace_send_ms"] = runtime_elapsed_ms(send_start)
     trace_reply_event(event, "send_result", response=data, suppressed=suppressed, duration_ms=perf["trace_send_ms"])
     perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
@@ -11813,6 +11864,8 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
         if sent_message_id:
             item["message_id"] = sent_message_id
         item["annotation"] = reply_actions.history_note(delivery, queued_intent["_reply_action_targets"])
+        if voice_audio:
+            item["annotation"] += "；实际发送语音，所记正文为语音合成输入文本"
         if CONTEXT_PERSIST_ENABLED:
             save_context_cache()
     elif capsule:
@@ -11827,7 +11880,7 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
             user_id=event.get("user_id"),
             data=data,
             trace=application_trace,
-            outbound_text=outbound_reply,
+            outbound_text=reply_actions.segments(delivery, reply) if voice_audio else outbound_reply,
         )
         if application_trace.guard_action == "retry":
             group_key = feedback_opaque_key(group_id, "group")
@@ -12575,6 +12628,10 @@ async def app_lifespan(app: FastAPI):
 
 
 app = FastAPI(title="QQ Bot Bridge", lifespan=app_lifespan)
+app.include_router(voice_private_smoke.router(
+    voice_private_smoke.Probe(BASE_DIR / "deploy/voice/.runtime", ONEBOT_REVERSE_WS),
+    lambda: ONEBOT_ACCESS_TOKEN,
+))
 
 
 class _DuplicateAdminField(ValueError):

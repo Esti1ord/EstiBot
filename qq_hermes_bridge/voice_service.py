@@ -1,0 +1,137 @@
+"""Loopback-only, single-flight adapter for a separately installed GPT-SoVITS."""
+from __future__ import annotations
+
+import asyncio
+from contextlib import asynccontextmanager, redirect_stdout, redirect_stderr
+import io
+import json
+import os
+from pathlib import Path
+import sys
+import wave
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse, Response
+
+from .voice_output import Audio, MAX_AUDIO_BYTES, validate_wav
+
+
+class SingleFlight:
+    def __init__(self, synthesize):
+        self.synthesize = synthesize
+        self.pending = None
+
+    def _run(self, text):
+        try:
+            return validate_wav(self.synthesize(text))
+        except Exception:
+            return Audio("failed")
+
+    async def run(self, text):
+        if self.pending is not None and not self.pending.done():
+            return Audio("busy")
+        task = asyncio.create_task(asyncio.to_thread(self._run, text))
+        self.pending = task
+        def completed(done):
+            if self.pending is done:
+                self.pending = None
+        task.add_done_callback(completed)
+        # Disconnect/cancellation cannot release the GPU slot prematurely.
+        return await asyncio.shield(task)
+
+
+def load_engine(config_path):
+    config = json.loads(Path(config_path).read_text())
+    engine = Path(config["engine_root"]).resolve(strict=True)
+    for key in ("gpt_weights", "sovits_weights", "bert_path", "hubert_path", "reference_audio"):
+        config[key] = str(Path(config[key]).resolve(strict=True))
+    if config["version"] not in {"v1", "v2", "v2Pro", "v2ProPlus"}:
+        raise ValueError("voice:model_version")
+    if not config.get("reference_text") or config.get("reference_language") not in {"ja", "zh", "en"}:
+        raise ValueError("voice:reference")
+    os.chdir(engine)
+    sys.path[:0] = [str(engine), str(engine / "GPT_SoVITS")]
+    import torch
+    if not torch.cuda.is_available():
+        raise RuntimeError("voice:cuda_unavailable")
+    from GPT_SoVITS.TTS_infer_pack.TTS import TTS, TTS_Config
+    model = TTS(TTS_Config({"custom": {
+        "version": config["version"], "device": "cuda", "is_half": True,
+        "t2s_weights_path": config["gpt_weights"], "vits_weights_path": config["sovits_weights"],
+        "bert_base_path": config["bert_path"], "cnhuhbert_base_path": config["hubert_path"],
+    }}))
+
+    def synthesize(text):
+        chunks, sample_rate, size = [], None, 0
+        # Upstream prints input text and may print exceptions. Never send these
+        # to the service journal. The bridge observes fixed status enums only.
+        with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
+            for rate, samples in model.run({
+                "text": text, "text_lang": "auto", "ref_audio_path": config["reference_audio"],
+                "prompt_text": config["reference_text"], "prompt_lang": config["reference_language"],
+                "text_split_method": "cut5", "batch_size": 1, "parallel_infer": False,
+                "return_fragment": True, "streaming_mode": False, "seed": 42,
+            }):
+                if sample_rate is not None and sample_rate != rate:
+                    raise ValueError("voice:rate")
+                sample_rate = rate
+                chunk = samples.astype("<i2").tobytes()
+                size += len(chunk)
+                if size > MAX_AUDIO_BYTES - 44 or size > rate * 2 * 60:
+                    raise ValueError("voice:size")
+                chunks.append(chunk)
+        if not sample_rate or not chunks:
+            raise ValueError("voice:empty")
+        result = io.BytesIO()
+        with wave.open(result, "wb") as wav:
+            wav.setnchannels(1)
+            wav.setsampwidth(2)
+            wav.setframerate(sample_rate)
+            wav.writeframes(b"".join(chunks))
+        return result.getvalue()
+
+    return synthesize
+
+
+def create_app(synthesize=None):
+    @asynccontextmanager
+    async def lifespan(app):
+        if synthesize is None:
+            with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
+                function = load_engine(os.environ["VOICE_ENGINE_CONFIG"])
+            app.state.worker = SingleFlight(function)
+            warmup = await app.state.worker.run("你好，今天也请多关照。")
+            if warmup.status != "ok":
+                raise RuntimeError("voice:warmup_failed")
+        yield
+
+    app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    if synthesize is not None:
+        app.state.worker = SingleFlight(synthesize)
+
+    @app.get("/health")
+    async def health():
+        worker = getattr(app.state, "worker", None)
+        return {"ready": worker is not None, "busy": bool(worker and worker.pending and not worker.pending.done())}
+
+    @app.post("/tts")
+    async def tts(request: Request):
+        # Bound before JSON parsing; no arbitrary audio paths or model controls.
+        payload = bytearray()
+        async for chunk in request.stream():
+            if len(payload) + len(chunk) > 32768:
+                return JSONResponse({"status": "size"}, status_code=413)
+            payload.extend(chunk)
+        try:
+            data = json.loads(payload)
+            if (type(data) is not dict or set(data) != {"text"} or type(data["text"]) is not str
+                    or not data["text"].strip() or len(data["text"]) > 4000):
+                raise ValueError()
+        except (ValueError, UnicodeError):
+            return JSONResponse({"status": "input"}, status_code=400)
+        result = await app.state.worker.run(data["text"])
+        if result.status != "ok":
+            return JSONResponse({"status": result.status}, status_code=503 if result.status == "busy" else 502)
+        return Response(result.data, media_type="audio/wav")
+
+    return app

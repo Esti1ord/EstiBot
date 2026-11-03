@@ -1,0 +1,153 @@
+# Local GPU voice output
+
+The bridge feature defaults off. This directory describes the independent speech
+service; it does not start a third bot process or change group routing.
+
+## Pinned sources
+
+- GPT-SoVITS: `04a44eb977586645f33594b72af13a035a2056c6`,
+  https://github.com/RVC-Boss/GPT-SoVITS
+- Roxy weights: `6cb63d0cfbc67d8fc6dc83cd9a1ea751871e1294`,
+  https://github.com/Shinowing/Shinowing_AI_model
+- Author: Bilibili 独孤欲雪 / Shinowing. The resource README says learning use
+  only and requires attribution of both software and model. Retain this notice.
+- Roxy3.0 is **v2ProPlus**, confirmed by its `06` file header and pickle metadata,
+  not GPT-SoVITS v3. The full checkpoint pair is required.
+
+Keep source, models, references, environment and local config in `.runtime/`,
+which is excluded from Git. Do not download the whole character collection.
+
+## GPU prerequisite
+
+Verify `nvidia-smi`, then CUDA execution from the independent environment. On
+this host Ubuntu recommends `nvidia-driver-595-open`; verify the recommendation
+again at installation. Secure Boot is enabled. The dry run selects DKMS even
+with the available current-kernel module, so signing/MOK enrollment may require
+operator interaction. Do not disable Secure Boot or hot-unload Nouveau.
+
+Host driver installation and the required reboot are separate maintenance steps.
+They interrupt other services; code installation does not imply permission to
+reboot. No automatic CPU or external-provider fallback is used by this service.
+
+## Independent environment and assets
+
+Use Python 3.12 and a separate environment, for example:
+
+```sh
+uv venv --python /usr/bin/python3.12 deploy/voice/.runtime/python-env
+uv pip install --python deploy/voice/.runtime/python-env/bin/python --index-url https://download.pytorch.org/whl/cu124 torch==2.6.0 torchaudio==2.6.0
+```
+
+Install `deploy/voice/requirements.in` into that environment and record a resolved
+lock after import validation. The prepared environment is frozen in requirements.lock and passes uv pip check and actual engine import. Do not install these packages into the bot's venv.
+Source builds such as jieba-fast require Python development headers. On this host
+the matching Ubuntu libpython3.12-dev package was extracted under `.runtime/`
+and its include paths passed via CPATH for both C/C++; no system packages were changed.
+Required model
+assets include Chinese RoBERTa, Chinese HuBERT, G2PW and the ProPlus speaker
+embedding checkpoint `GPT_SoVITS/pretrained_models/sv/pretrained_eres2netv2w24s4ep4.ckpt`.
+The reference audio/transcript must be selected and listened to before rollout.
+
+Copy `config.example.json` into `.runtime/config.json` and replace its paths and
+reference fields. Launch with the dedicated Python and `VOICE_ENGINE_CONFIG`
+pointing to the local config. `run.py` binds only loopback, disables access logs,
+warms the GPU model, and exposes `/health` plus `/tts` accepting only `text`.
+The systemd user unit is a template; installation/enabling is explicit.
+
+Synthesis uses one worker and retains the busy slot even if a request is
+cancelled. The bridge has a 30-second total deadline, 8 MiB audio cap and
+60-second audio duration cap. The 8 MiB raw cap leaves room for base64 under
+ordinary 16 MiB WebSocket bounds; actual NapCat conversion still needs testing.
+Oversized work falls back to the complete text rather than clipping speech.
+
+## Bridge integration
+
+Current rollout is **private playback testing only**. Keep group voice disabled;
+the previously proposed group is not enrolled. The manual probe below does not
+enable private conversational replies.
+
+Set `VOICE_OUTPUT_ENABLED=true`, enroll the intended group using
+`VOICE_OUTPUT_GROUP_IDS`, and configure `VOICE_OUTPUT_URL` if needed. Keep the
+flag false until CUDA, local synthesis/listening and NapCat conversion pass.
+
+Only the enrolled legacy route receives `choose_delivery.output_mode` and the
+on-demand voice instructions. The conversation-view test route remains excluded.
+Voice is per turn and defaults to text. The model handles explicit requests;
+there is no keyword classifier or additional model call. Quote/@ delivery uses
+the original text path in this first version.
+
+The bridge submits only the completed reply to the local service and sends one
+record segment through the existing transport and group locks. Successful voice
+history retains its synthesis text with the outgoing message ID. Logs/traces do
+not store audio/base64. Existing recall/deletion checks invalidate pending work.
+
+Busy/failed synthesis and explicit platform rejection fall back once to text.
+Uncertain delivery or missing message receipt does not trigger another send.
+Disable the voice flag to roll back; stop the speech service to release VRAM.
+
+## Validation before enrollment
+
+Run `tests/test_voice_output.py` and relevant answer/action/outbound/archive
+regressions. Verify CUDA, checkpoint loading and short invented Chinese audio;
+measure warm/cold latency and VRAM, and perform human listening. Then separately
+review a single QQ voice smoke test for conversion, playback, recall and NapCat
+temporary-file cleanup. Mocked tests do not prove these live properties.
+
+`deploy/voice/.runtime/python-env/bin/python deploy/voice/smoke.py` performs the
+local GPU gate with three invented phrases and writes WAVs/report under
+`.runtime/smoke/`. It exits with `cuda_unavailable` before loading the engine if
+the driver is not ready. It never sends a QQ message. The first case includes
+first-inference costs; these three timings are diagnostics, not a latency study.
+
+Prepared base-model snapshot: 8f8857563c040d542de108a2c18b0425abd6c9c5.
+Asset checksums are recorded in assets.json. The current reference selection is
+provisional and has not passed human listening or Chinese synthesis validation.
+
+## Private playback preparation
+
+NapCat on this host exposes the existing reverse WebSocket, not a local OneBot
+HTTP server. The bridge's operator-only `/voice/private-smoke` routes reuse that
+connection. No extra NapCat listener, port mapping or event consumer is needed.
+They require both a loopback client and the existing nonempty OneBot bearer token.
+The recipient is read only from `.runtime/private-smoke.json` with the exact
+shape `{"user_id": <operator-designated account>}` (mode 0600, never committed).
+Absence/invalid configuration disables sends. Requests cannot choose a recipient,
+arbitrary audio path, message body or OneBot action.
+
+After the operator reboots and completes any MOK enrollment:
+
+1. Verify `nvidia-smi` and CUDA execution; run the local `smoke.py` above.
+2. Listen to the reference and generated samples. Confirm Chinese intelligibility,
+   acceptable voice, numbers and mixed English; inspect latency and VRAM report.
+3. Confirm `qq-bot.service` is active and the reverse connection is online.
+   The updated bridge must be loaded for the probe routes to exist. The CLI reports
+   `bridge_reload_pending` on 404; preparation does not restart the live service.
+4. Check preparation, then explicitly send **one** sample to the configured peer:
+
+   ```sh
+   venv/bin/python deploy/voice/private_smoke.py status
+   venv/bin/python deploy/voice/private_smoke.py send --sample short
+   ```
+
+5. Have the recipient play it in QQ and report audibility, timbre and pronunciation.
+   Only after listening, test recall:
+
+   ```sh
+   venv/bin/python deploy/voice/private_smoke.py recall --sample short
+   ```
+
+Other fixed samples are `numbers` and `mixed`, each sent only by an explicit
+command. Status never synthesizes, sends, recalls or loads chat history. The
+bridge uses the same bounded WAV validation and base64 record shape as group
+delivery, without invoking the answering model or changing private-input rejection.
+This checks transport/playback, not the full group answer-selection/history path.
+
+Before dispatch, the probe exclusively creates a private per-sample receipt marker.
+Timeout, cancellation, missing receipt, rejection and process restart never cause
+automatic retries or replacement text. `sent` means a nonzero message ID was
+received, not confirmed playback. Recall can only address the saved ID for the
+configured peer. Check the QQ client before any manual marker reset; repeated
+commands are blocked even after successful recall. Remove the config to disable
+the probe; retain receipts until playback/recall review, then delete these local
+test files and generated WAVs. QQ recall does not prove NapCat cache deletion;
+inspect temporary-file retention separately during the live test.

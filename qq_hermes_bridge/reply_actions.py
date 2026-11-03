@@ -69,6 +69,7 @@ class Delivery:
     addressee_id: str = ""
     reply_id: str = ""
     mention_ids: tuple[str, ...] = ()
+    output_mode: str = "text"
 
 
 @dataclass(frozen=True, repr=False)
@@ -157,7 +158,7 @@ class Targets:
             raise ValueError("reply_actions:initiator")
         return Delivery("speak", self.initiator_id)
 
-    def control_schemas(self, *, participation_pending: bool = False, opt_out_enabled: bool = False) -> list[dict]:
+    def control_schemas(self, *, participation_pending: bool = False, opt_out_enabled: bool = False, voice_enabled: bool = False) -> list[dict]:
         legacy = self.schema()["function"]["parameters"]["properties"]
         controls = [
             {"type": "function", "function": {"name": "skip_reply", "description": "本轮不发言。只在当前不是与你交流、不需要接话时单独调用；不发沉默说明。",
@@ -171,6 +172,10 @@ class Targets:
             choice["description"] = "先明确当前作者是否实际向你说话：addressed_to_me=false 时单独调用并保持沉默；true 才确认参与并可同时设置发送方式和输出正文。只谈到你、能接梗或能补充知识不等于向你说话。"
             choice["parameters"]["properties"]["addressed_to_me"] = {"type": "boolean", "description": ADDRESS_DESCRIPTION}
             choice["parameters"]["required"] = ["addressed_to_me"]
+        if voice_enabled:
+            controls[1]["function"]["parameters"]["properties"]["output_mode"] = {
+                "type": "string", "enum": ["text", "voice"],
+                "description": "仅本轮明确要求语音时选voice，默认text；不改变参与和交流对象。"}
         if opt_out_enabled:
             for control in controls:
                 control["function"]["parameters"]["properties"]["opt_out_minutes"] = {
@@ -178,8 +183,14 @@ class Targets:
                     "description": "模型决定暂时退出本群聊天的分钟数；省略不设置退场。真实@可解除。"}
         return [s for s in controls if s["function"]["name"] != "skip_reply"] if self.reply_required else controls
 
-    def resolve_control(self, value: object, current: Delivery | None = None, *, participation_pending: bool = False) -> Delivery | None:
-        if type(value) is not dict or set(value) - {"addressee", "reply_to", "mentions", "addressed_to_me"}:
+    def resolve_control(self, value: object, current: Delivery | None = None, *, participation_pending: bool = False, voice_enabled: bool = False) -> Delivery | None:
+        if type(value) is not dict:
+            return None
+        mode = value.get("output_mode", current.output_mode if current else "text")
+        if "output_mode" in value and (not voice_enabled or type(mode) is not str or mode not in {"text", "voice"}):
+            return None
+        value = {k: v for k, v in value.items() if k != "output_mode"}
+        if set(value) - {"addressee", "reply_to", "mentions", "addressed_to_me"}:
             return None
         if "addressed_to_me" in value:
             decision = value["addressed_to_me"]
@@ -197,7 +208,7 @@ class Targets:
                                  "reply_to": messages.get(base.reply_id, ""),
                                  "mentions": [people[uid] for uid in base.mention_ids],
                                  "text": "control", **value})
-        return selected[0] if selected else None
+        return replace(selected[0], output_mode=mode) if selected else None
 
     def schema(self) -> dict:
         # Candidate handles belong in the current-turn catalog, not the tool

@@ -57,6 +57,7 @@ Before changing backend runtime, configuration, logging, or metrics:
 | [Conversation Expression Guidelines](./conversation-expression-guidelines.md) | Scoped C2/D/E candidates, exact final body and bounded delta redecision | Active |
 | [Conversation Context Replay](./conversation-context-replay-guidelines.md) | Authorized real-source validation, shared plans and blind C2 review | Active |
 | [Image Recovery Guidelines](./image-recovery-guidelines.md) | OneBot image-link refresh, shared deadline and acquisition boundaries | Active |
+| [Voice Output Guidelines](./voice-output-guidelines.md) | Default-off group-scoped GPU synthesis, delivery, fallback and transcript ownership | Implemented; live validation pending |
 | [Vision Comparison Guidelines](./vision-comparison-guidelines.md) | Authorized synthetic route screening, fixed budgets and unknown relay pricing | Active |
 | [Chat Archive Guidelines](./chat-archive-guidelines.md) | Private archives, source-bound lexical history indexes, filesystem safety, privacy and rollback | Active |
 | [Participation Shadow Guidelines](./participation-shadow-guidelines.md) | Default-off A4/A5, fixed-speak ReplyBrief, and role-action Shadow contracts | Active |

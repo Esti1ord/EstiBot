@@ -1143,12 +1143,18 @@ class ChatArchive:
                 return {key: {"revoked": True} for key in parents}, True
             return {key: value for key, value in result.items() if value.get("revoked")}, True
 
-    def archive_outbound(self, group_id: object, user_id: object, message: object, response: object) -> ArchiveStatus:
+    def archive_outbound(self, group_id: object, user_id: object, message: object, response: object, *, synthesis_text: str = "") -> ArchiveStatus:
         if not self.config.enabled:
             return "disabled"
         record = outbound_record(group_id, user_id, message, response, max_text_chars=self.config.max_text_chars, now_fn=self._now)
         if record is None:
             return "skipped"
+        if synthesis_text and type(synthesis_text) is str and record.segment_types == ("record",) and record.message_id:
+            text, _ = normalize_message("[语音合成文本] " + synthesis_text, self.config.max_text_chars)
+            record = replace(record, text=text)
+            # The canonical row is the trusted synthesis annotation. Do not let
+            # a placeholder-only wire supplement mask it during history reads.
+            return self._store(record)
         status = self._store(record)
         if status == "stored":
             self.store_details(record, message)

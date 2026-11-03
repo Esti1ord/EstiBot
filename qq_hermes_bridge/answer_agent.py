@@ -10,7 +10,7 @@ from typing import Awaitable, Callable
 from . import conversation_controller, conversation_voice, native_chat, prompt_service, reply_actions, turn_understanding
 from . import speech_intent as speech_intent_module
 from .prompt_envelope import MAX_PROMPT_MESSAGES
-from . import subagent_context, transcript_prompt
+from . import subagent_context, transcript_prompt, voice_output
 
 from .answer_policy import COMMON_POLICY, DELEGATION_POLICY, CONVERSATION_POLICY, CONCISE_DELEGATION_POLICY
 
@@ -159,10 +159,12 @@ async def run(messages: list[dict], *, tools: list[dict],
               opportunity: bool = False,
               name_mention_gate: Callable[[bool], bool] | None = None,
               custom_role: bool = False,
+              voice_enabled: bool = False,
               arrivals: Callable[[int], str] | None = None,
               observe: Callable[[str, dict], None] | None = None,
               budget=None, delegation=None) -> Answer:
     """Cost/time fuses never judge evidence quality or override a model topic."""
+    voice_enabled = voice_enabled and controller is None and targets is not None
     if controller is not None:
         if targets is None or controller.targets != targets:
             return Answer(reason="controller_source_mismatch")
@@ -254,9 +256,11 @@ async def run(messages: list[dict], *, tools: list[dict],
             "考虑当前语境、自己的要点是否值得此刻加入，以及是否应保持沉默；有要点不自动代表应发言。"
             "确定发言用 choose_delivery({})，可同时设置发送方式；决定沉默用 skip_reply({})。"
             "不要求原作者在向你说话，不改写理解中的交流对象；不混入正文或其他工具。")
+    if voice_enabled:
+        session[0]["content"] += "\n\n" + voice_output.POLICY
     def participation_controls(pending: bool) -> list[dict]:
         controls = targets.control_schemas(participation_pending=pending and not opportunity_participation,
-                                          opt_out_enabled=speech_intent is not None)
+                                          opt_out_enabled=speech_intent is not None, voice_enabled=voice_enabled)
         if pending and opportunity_participation:
             for control in controls:
                 control["function"]["description"] = (optional_reminder if control["function"]["name"] == "choose_delivery"
@@ -763,7 +767,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                     selected_delivery = reply_actions.Delivery("silence")
                 elif len(controls) == 1 and name == "choose_delivery":
                     selected_delivery = targets.resolve_control(args, delivery,
-                        participation_pending=not participation_decided and not opportunity_participation)
+                        participation_pending=not participation_decided and not opportunity_participation, voice_enabled=voice_enabled)
                     if selected_delivery and selected_delivery.action == "silence" and (len(tool_calls) != 1 or message.get("content", "").strip()):
                         selected_delivery = None
                     if (selected_delivery and selected_delivery.action == "speak" and not participation_decided

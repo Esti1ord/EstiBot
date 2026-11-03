@@ -57,3 +57,6 @@ docs/future-agent-research-topics.md
 # Local test/artifact fixtures
 ocr_input.jpg
 jrrp_gmm_density.svg
+
+# Local speech engine, checkpoints and isolated environment
+deploy/voice/.runtime/

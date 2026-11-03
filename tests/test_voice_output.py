@@ -1,0 +1,205 @@
+import asyncio
+import io
+import json
+import threading
+import wave
+from dataclasses import replace
+
+import httpx
+import pytest
+
+from qq_hermes_bridge import answer_agent, chat_archive, outbound, reply_trace, voice_output, voice_service
+from test_answer_agent import turn
+from test_reply_actions import GROUP, configure_native, targets
+from test_direct_reply_inflight import make_at_event
+
+
+def wav(seconds=0.1):
+    data = io.BytesIO()
+    with wave.open(data, "wb") as stream:
+        stream.setnchannels(1)
+        stream.setsampwidth(2)
+        stream.setframerate(16000)
+        stream.writeframes(b"\x01\x00" * int(seconds * 16000))
+    return data.getvalue()
+
+
+@pytest.mark.parametrize("url", ["https://example.test", "http://localhost:9880", "http://127.0.0.1:9880/path", "http://u:p@127.0.0.1", "http://127.0.0.1/?a=b", "http://127.0.0.1:bad", "http://127.0.0.1:65536"])
+def test_settings_reject_nonlocal_or_ambiguous_endpoint(url):
+    assert not voice_output.Settings.from_env({"VOICE_OUTPUT_ENABLED": "true", "VOICE_OUTPUT_URL": url}).enabled
+
+
+def test_wav_validation_rejects_truncated_long_and_non_audio():
+    assert voice_output.validate_wav(wav()).status == "ok"
+    assert voice_output.validate_wav(wav()[:-4]).status == "format"
+    assert voice_output.validate_wav(wav(61)).status == "format"
+    assert voice_output.validate_wav(b"not audio").status == "format"
+
+
+@pytest.mark.parametrize("status,body,expected", [(200, wav(), "ok"), (200, b"invalid", "format"), (503, b"private failure", "busy"), (302, b"", "unavailable")])
+def test_client_status_and_exact_payload(status, body, expected):
+    def handler(request):
+        assert json.loads(request.content) == {"text": "invented sentence"}
+        return httpx.Response(status, content=body)
+    client = voice_output.Client(voice_output.Settings(), transport=httpx.MockTransport(handler))
+    result = asyncio.run(client.synthesize("invented sentence"))
+    assert result.status == expected and "invented" not in repr(result)
+    assert not client.busy
+
+
+def test_service_cancellation_keeps_gpu_slot_and_rejects_control_fields():
+    entered, release = threading.Event(), threading.Event()
+    def synthesize(text):
+        entered.set()
+        release.wait(5)
+        return wav()
+    async def run():
+        worker = voice_service.SingleFlight(synthesize)
+        first = asyncio.create_task(worker.run("first"))
+        try:
+            await asyncio.to_thread(entered.wait, 2)
+            first.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await first
+            assert (await worker.run("second")).status == "busy"
+        finally:
+            release.set()
+        assert (await worker.pending).status == "ok"
+        app = voice_service.create_app(lambda text: wav())
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://local") as client:
+            assert (await client.post("/tts", json={"text": "hello", "ref_audio_path": "/secret"})).status_code == 400
+            response = await client.post("/tts", json={"text": "hello"})
+            assert voice_output.validate_wav(response.content).status == "ok"
+            assert (await client.post("/tts", content=b"x" * 32769)).status_code == 413
+    asyncio.run(run())
+
+
+def test_scoped_control_schema_and_validation():
+    selected = targets()
+    plain = selected.control_schemas()
+    voice = selected.control_schemas(voice_enabled=True)
+    assert "output_mode" not in plain[1]["function"]["parameters"]["properties"]
+    assert "output_mode" in voice[1]["function"]["parameters"]["properties"]
+    assert selected.resolve_control({"output_mode": "voice"}) is None
+    result = selected.resolve_control({"output_mode": "voice"}, voice_enabled=True)
+    assert result.output_mode == "voice" and result.action == "speak"
+    assert selected.resolve_control({"output_mode": True}, voice_enabled=True) is None
+    assert selected.resolve_control({}, result, voice_enabled=True).output_mode == "voice"
+    assert selected.resolve_control({"addressed_to_me": False, "output_mode": "voice"},
+        participation_pending=True, voice_enabled=True).action == "silence"
+
+
+def test_voice_selection_in_answer_loop_and_no_extra_classifier():
+    async def run():
+        seen = []
+        async def complete(session, tools, *args):
+            seen.append(tools)
+            return turn("你好。", calls=[("choose_delivery", {"output_mode": "voice"})])
+        async def execute(*args):
+            raise AssertionError("unexpected tool")
+        result = await answer_agent.run([{"role": "user", "content": "请用语音回答"}], tools=[],
+            complete=complete, execute=execute, accept=bool, repair=lambda _: "repair",
+            targets=targets(make_at_event(message_id=51)), reply_required=True, voice_enabled=True)
+        assert result.text == "你好。" and result.delivery.output_mode == "voice" and len(seen) == 1
+    asyncio.run(run())
+
+
+def test_audio_dedup_and_trace_redaction():
+    one = voice_output.validate_wav(wav()).segments()
+    two = voice_output.validate_wav(wav(0.2)).segments()
+    assert outbound.outbound_key(one) != outbound.outbound_key(two)
+    assert outbound.outbound_key(one, scope="a") != outbound.outbound_key(one, scope="b")
+    assert "base64" not in json.dumps(reply_trace.Store()._clean({"message": one}))
+
+
+@pytest.mark.parametrize("mode", ["ok", "busy", "recalled", "disabled", "rejected", "uncertain"])
+def test_runtime_voice_delivery_and_fallback(monkeypatch, mode):
+    bridge = configure_native(monkeypatch)
+    event = make_at_event(message_id=51)
+    selected = targets(event)
+    bridge.VOICE_OUTPUT_SETTINGS = voice_output.Settings(True, frozenset({GROUP}))
+    monkeypatch.setattr(bridge, "group_access_enabled", lambda group: True)
+    async def complete(*args, **kwargs):
+        return turn("你好。", calls=[("choose_delivery", {"output_mode": "voice"})])
+    async def synthesize(text):
+        assert text == "你好。"
+        if mode == "recalled":
+            bridge._reply_trace_epochs[GROUP] = bridge._reply_trace_epochs.get(GROUP, 0) + 1
+        if mode == "disabled":
+            bridge.VOICE_OUTPUT_SETTINGS = voice_output.Settings()
+        return voice_output.Audio("busy") if mode == "busy" else voice_output.validate_wav(wav())
+    sent, transcripts = [], []
+    async def send(group, message):
+        sent.append(message)
+        transcripts.append(voice_output.ARCHIVE_TRANSCRIPT.get())
+        if len(sent) == 1 and mode in {"rejected", "uncertain"}:
+            return {"status": "failed", "retcode": 1} if mode == "rejected" else {"error": "TimeoutError"}
+        return {"status": "ok", "data": {"message_id": 61}}
+    monkeypatch.setattr(bridge.native_chat, "complete", complete)
+    monkeypatch.setattr(bridge.VOICE_OUTPUT_CLIENT, "synthesize", synthesize)
+    monkeypatch.setattr(bridge, "send_group_msg", send)
+    result = asyncio.run(bridge.process_direct_reply_intent(GROUP, {"event": event,
+        "user_text": "请用语音回答", "trigger": "at", "_reply_action_targets": selected}))
+    assert voice_output.ARCHIVE_TRANSCRIPT.get() is None
+    if mode in {"recalled", "disabled"}:
+        assert not sent and not result.get("replied")
+    elif mode == "uncertain":
+        assert len(sent) == 1 and not result.get("replied")
+    else:
+        assert result["replied"]
+        assert len(sent) == (2 if mode == "rejected" else 1)
+        assert sent[-1][0]["type"] == ("text" if mode in {"busy", "rejected"} else "record")
+        assert transcripts[-1] == (None if mode in {"busy", "rejected"} else (GROUP, "你好。"))
+        assert bridge.recent_messages_for_group(GROUP)[-1]["text"] == "你好。"
+
+
+def test_archive_retains_synthesis_text_without_audio(tmp_path):
+    config = chat_archive.config_from_values("true", "jsonl", str(tmp_path / "archive"), "12000")
+    service = chat_archive.ChatArchive(config)
+    message = voice_output.validate_wav(wav()).segments()
+    assert service.archive_outbound(101, 999, message, {"data": {"message_id": 17}},
+        synthesis_text="你好。") == "stored"
+    rows = list((tmp_path / "archive").rglob("*.jsonl"))
+    data = json.loads(rows[0].read_text())
+    assert data["segment_types"] == ["record"] and "你好。" in data["text"]
+    assert data["message_id"] == "17" and "base64" not in rows[0].read_text()
+
+
+def test_voice_missing_receipt_does_not_archive_or_count_as_success(monkeypatch):
+    bridge = configure_native(monkeypatch)
+    monkeypatch.setattr(bridge, "ONEBOT_REVERSE_WS_ENABLED", True)
+    async def call(*args, **kwargs):
+        return {"status": "ok", "data": {}}
+    monkeypatch.setattr(bridge.ONEBOT_REVERSE_WS, "call", call)
+    stored = []
+    monkeypatch.setattr(bridge, "archive_outbound_message", lambda *args: stored.append(args))
+    async def run():
+        token = voice_output.ARCHIVE_TRANSCRIPT.set((GROUP, "你好。"))
+        try:
+            response = await bridge.send_group_msg(GROUP, voice_output.validate_wav(wav()).segments())
+        finally:
+            voice_output.ARCHIVE_TRANSCRIPT.reset(token)
+        assert response == {"error": "voice_receipt_missing"} and not stored
+    asyncio.run(run())
+
+
+def test_voice_scope_excludes_other_groups_private_and_controller(monkeypatch):
+    bridge = configure_native(monkeypatch)
+    bridge.VOICE_OUTPUT_SETTINGS = voice_output.Settings(True, frozenset({GROUP}))
+    monkeypatch.setattr(bridge, "group_access_enabled", lambda _: True)
+    event = make_at_event()
+    assert bridge.voice_output_active(event)
+    assert not bridge.voice_output_active({**event, "group_id": GROUP + 1})
+    assert not bridge.voice_output_active({**event, "message_type": "private"})
+    monkeypatch.setattr(bridge, "CONVERSATION_VIEW_ENABLED", True)
+    monkeypatch.setattr(bridge, "CONVERSATION_VIEW_TEST_GROUP_ID", GROUP)
+    assert not bridge.voice_output_active(event)
+
+
+def test_client_timeout_does_not_leak_busy_slot():
+    async def handler(request):
+        await asyncio.sleep(1)
+        return httpx.Response(200, content=wav())
+    client = voice_output.Client(voice_output.Settings(timeout=0.01), transport=httpx.MockTransport(handler))
+    assert asyncio.run(client.synthesize("invented")).status == "timeout"
+    assert not client.busy

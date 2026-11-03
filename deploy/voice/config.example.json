@@ -1,0 +1,11 @@
+{
+  "engine_root": "/absolute/path/to/GPT-SoVITS",
+  "version": "v2ProPlus",
+  "gpt_weights": "/absolute/path/to/Roxy3.0.ckpt",
+  "sovits_weights": "/absolute/path/to/Roxy3.0.pth",
+  "bert_path": "/absolute/path/to/chinese-roberta-wwm-ext-large",
+  "hubert_path": "/absolute/path/to/chinese-hubert-base",
+  "reference_audio": "/absolute/path/to/reviewed-reference.wav",
+  "reference_language": "ja",
+  "reference_text": "Replace with the verified transcript of the selected reference."
+}
