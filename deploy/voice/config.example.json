@@ -1,6 +1,8 @@
 {
   "engine_root": "/absolute/path/to/GPT-SoVITS",
   "version": "v2ProPlus",
+  "speed_factor": 0.85,
+  "leading_silence_seconds": 0.3,
   "gpt_weights": "/absolute/path/to/Roxy3.0.ckpt",
   "sovits_weights": "/absolute/path/to/Roxy3.0.pth",
   "bert_path": "/absolute/path/to/chinese-roberta-wwm-ext-large",

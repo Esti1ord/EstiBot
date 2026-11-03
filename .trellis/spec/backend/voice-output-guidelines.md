@@ -65,6 +65,13 @@ The worker uses all_zh/all_ja per span, concatenates PCM in order and enforces
 combined byte/duration bounds. One script owns the slot until all spans complete.
 The old text-only /tts payload and English language tags are rejected.
 
+Local engine settings own pacing: speed_factor defaults to 0.85 (0.5..2.0),
+leading_silence_seconds to 0.3 (0..2.0). Do not expose them as model/request
+controls. Pass speed_factor to upstream inference for every language span;
+prepend zero PCM frames only once, at the utterance start. Include those bytes
+and frames in the existing combined size/duration limits. Original pacing is
+1.0/0.0. Tests verify exact silence and absence of repeated prefixes across spans.
+
 `ARCHIVE_TRANSCRIPT` is a request-local ContextVar carrying group and synthesis
 input only while sending voice. Reset it in finally and clear before text fallback.
 The central send owner rejects missing voice message receipts before archiving.

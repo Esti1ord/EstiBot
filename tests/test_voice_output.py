@@ -33,7 +33,8 @@ def wav(seconds=0.1):
     return data.getvalue()
 
 
-def test_engine_discards_unicode_diagnostics_under_ascii_locale(tmp_path, monkeypatch):
+@pytest.mark.parametrize("pacing", [None, (1.0, 0.0), (0.9, 0.2)])
+def test_engine_discards_unicode_diagnostics_under_ascii_locale(tmp_path, monkeypatch, pacing):
     """A later inference must survive a dependency changing the process locale."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(sys, "path", list(sys.path))
@@ -44,7 +45,7 @@ def test_engine_discards_unicode_diagnostics_under_ascii_locale(tmp_path, monkey
             return self
 
         def tobytes(self):
-            return b"\0\0" * 1600
+            return b"\1\0" * 1600
 
     calls = []
 
@@ -53,7 +54,7 @@ def test_engine_discards_unicode_diagnostics_under_ascii_locale(tmp_path, monkey
             pass
 
         def run(self, inputs):
-            calls.append((inputs["text_lang"], inputs["text"]))
+            calls.append((inputs["text_lang"], inputs["text"], inputs["speed_factor"]))
             print("串行推理模式已开启")
             yield 16000, Samples()
 
@@ -70,12 +71,18 @@ def test_engine_discards_unicode_diagnostics_under_ascii_locale(tmp_path, monkey
     asset.touch()
     config = {key: str(asset) for key in ("gpt_weights", "sovits_weights", "bert_path", "hubert_path", "reference_audio")}
     config.update(engine_root=str(tmp_path), version="v2ProPlus", reference_text="invented", reference_language="ja")
+    if pacing is not None:
+        config.update(speed_factor=pacing[0], leading_silence_seconds=pacing[1])
     target = tmp_path / "config.json"
     target.write_text(json.dumps(config))
     synthesize = voice_service.load_engine(target)
     audio = voice_output.validate_wav(synthesize(SCRIPT))
-    assert audio.status == "ok" and audio.duration == 0.2
-    assert calls == [("all_zh", SCRIPT[0][1]), ("all_ja", SCRIPT[1][1])]
+    speed, lead = pacing or (0.85, 0.3)
+    assert audio.status == "ok" and audio.duration == pytest.approx(0.2 + lead)
+    assert calls == [("all_zh", SCRIPT[0][1], speed), ("all_ja", SCRIPT[1][1], speed)]
+    with wave.open(io.BytesIO(audio.data), "rb") as result:
+        assert result.readframes(round(16000 * lead)) == b"\0\0" * round(16000 * lead)
+        assert result.readframes(3200) == b"\1\0" * 3200
 
 
 @pytest.mark.parametrize("url", ["https://example.test", "http://localhost:9880", "http://127.0.0.1:9880/path", "http://u:p@127.0.0.1", "http://127.0.0.1/?a=b", "http://127.0.0.1:bad", "http://127.0.0.1:65536"])

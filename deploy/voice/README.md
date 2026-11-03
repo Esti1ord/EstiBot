@@ -67,6 +67,14 @@ Only zh/ja are accepted; the old text-only payload is rejected. The fixed model
 uses all_zh/all_ja for each span and joins them into one WAV.
 The systemd user unit is a template; installation/enabling is explicit.
 
+Playback pacing is fixed by local engine config, not model tool arguments:
+`speed_factor` defaults to `0.85` and `leading_silence_seconds` to `0.3`, following
+the first private listening feedback. The engine applies the speed to each span;
+one PCM silence prefix is added to the entire utterance. Silence counts toward
+the combined byte/duration bounds. Restore `1.0` and `0.0` for the original pace.
+Changing these settings requires reloading a running speech worker; local smoke
+loads them on each invocation. Current revised playback quality awaits feedback.
+
 Synthesis uses one worker and retains the busy slot even if a request is
 cancelled. The bridge has a 30-second total deadline, 8 MiB audio cap and
 60-second audio duration cap. The 8 MiB raw cap leaves room for base64 under

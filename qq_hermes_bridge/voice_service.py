@@ -49,6 +49,10 @@ def load_engine(config_path):
         raise ValueError("voice:model_version")
     if not config.get("reference_text") or config.get("reference_language") not in {"ja", "zh"}:
         raise ValueError("voice:reference")
+    speed = float(config.get("speed_factor", 0.85))
+    leading_silence = float(config.get("leading_silence_seconds", 0.3))
+    if not 0.5 <= speed <= 2.0 or not 0 <= leading_silence <= 2.0:
+        raise ValueError("voice:pacing")
     os.chdir(engine)
     sys.path[:0] = [str(engine), str(engine / "GPT_SoVITS")]
     import torch
@@ -73,10 +77,16 @@ def load_engine(config_path):
                     "text": text, "text_lang": "all_" + language, "ref_audio_path": config["reference_audio"],
                     "prompt_text": config["reference_text"], "prompt_lang": config["reference_language"],
                     "text_split_method": "cut5", "batch_size": 1, "parallel_infer": False,
+                    "speed_factor": speed,
                     "return_fragment": True, "streaming_mode": False, "seed": 42,
                 }):
                     if sample_rate is not None and sample_rate != rate:
                         raise ValueError("voice:rate")
+                    if sample_rate is None:
+                        # One lead-in for the whole utterance, not per language span.
+                        silence = b"\0\0" * round(rate * leading_silence)
+                        chunks.append(silence)
+                        size += len(silence)
                     sample_rate = rate
                     chunk = samples.astype("<i2").tobytes()
                     size += len(chunk)
