@@ -72,12 +72,15 @@ prepend zero PCM frames only once, at the utterance start. Include those bytes
 and frames in the existing combined size/duration limits. Original pacing is
 1.0/0.0. Tests verify exact silence and absence of repeated prefixes across spans.
 
-`output_gain_db` is local-only (default 6, range 0..12). `amplify_pcm` applies one
-constant gain after all spans are joined, capped by the whole utterance's peak
-headroom to -1 dBFS. Zero gain is a byte-identical bypass. Preserve zeros and
-relative amplitudes; do not normalize each chunk separately or clip int16 output.
-This is gain adjustment, not denoising. Test quiet gain, loud peak caps, silence
-and bypass. Noise-source attribution and perceptual improvement require listening.
+`output_gain_db` is local-only (default 16, range 0..24). `amplify_pcm` applies gain
+after all spans are joined, with a smoothed -1 dBFS sample-peak limiter using the
+actual sample rate. Forward 80 ms recovery and backward 5 ms anticipatory attack
+only lower the per-sample permitted gain. A transient must not reduce gain for
+the whole utterance. Zero gain is a byte-identical bypass. Preserve zeros and
+duration; do not normalize each chunk separately or hard-clip int16 output.
+Measured RMS gain can be below configured gain, and limiting can alter timbre.
+This is gain adjustment, not denoising. Test quiet gain, loud peak caps, smooth
+attack/recovery, silence and bypass. Perceptual improvement requires listening.
 
 `ARCHIVE_TRANSCRIPT` is a request-local ContextVar carrying group and synthesis
 input only while sending voice. Reset it in finally and clear before text fallback.

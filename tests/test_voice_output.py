@@ -106,8 +106,28 @@ def test_gain_preserves_lead_in_and_caps_peaks_without_clipping():
     assert boosted[2:] == [1995, -3991, 5986]
     loud = decode(voice_service.amplify_pcm(encode([0, 15000, -30000]), 6))
     assert max(abs(value) for value in loud) <= int(32767 * 10 ** (-1 / 20))
-    assert loud[1] / -loud[2] == pytest.approx(0.5, abs=0.0001)
+    assert loud[0] == 0 and loud[1] > 0 and loud[2] < 0
     assert voice_service.amplify_pcm(encode([0, 0]), 6) == encode([0, 0])
+
+
+def test_limiter_preserves_requested_gain_away_from_loud_transients():
+    # A distant transient must not turn down the entire utterance.
+    samples = array("h", [1000] * 8000 + [30000] + [1000] * 8000)
+    if sys.byteorder != "little":
+        samples.byteswap()
+    output = array("h")
+    output.frombytes(voice_service.amplify_pcm(samples.tobytes(), 16, 8000))
+    if sys.byteorder != "little":
+        output.byteswap()
+    assert len(output) == len(samples)
+    assert output[0] == output[-1] == round(1000 * 10 ** (16 / 20))
+    assert max(abs(value) for value in output) <= int(32767 * 10 ** (-1 / 20))
+    # Both sides of the transient are attenuated, with gradual attack/recovery.
+    assert output[7999] < output[7900] < output[7000]
+    assert output[8001] < output[8100] < output[15000]
+    for bad_gain in (float("nan"), float("inf"), -1, 25):
+        with pytest.raises(ValueError):
+            voice_service.amplify_pcm(samples.tobytes(), bad_gain, 8000)
 
 
 @pytest.mark.parametrize("url", ["https://example.test", "http://localhost:9880", "http://127.0.0.1:9880/path", "http://u:p@127.0.0.1", "http://127.0.0.1/?a=b", "http://127.0.0.1:bad", "http://127.0.0.1:65536"])

@@ -75,11 +75,13 @@ the combined byte/duration bounds. Restore `1.0` and `0.0` for the original pace
 Changing these settings requires reloading a running speech worker; local smoke
 loads them on each invocation. Current revised playback quality awaits feedback.
 
-`output_gain_db` defaults to `6.0` (local range 0..12). Apply one constant gain to
-the complete utterance, reducing it when necessary to keep the peak at or below
--1 dBFS. This preserves the silence prefix and avoids introducing hard clipping;
-it does not remove noise. Set 0 for bit-preserving gain bypass. Noise removal is
-not enabled because the reported noise source has not been identified.
+`output_gain_db` defaults to `16.0` (local range 0..24). Apply gain to the complete
+utterance with a smoothed peak limiter at -1 dBFS: 5 ms anticipatory attack and
+80 ms recovery. Loud transients no longer reduce the gain of the entire file.
+Limiting can make measured RMS gain smaller than the configured gain. This
+preserves the silence prefix and avoids hard sample clipping; it does not remove
+noise or guarantee unchanged timbre. Set 0 for bit-preserving gain bypass. Noise
+removal is not enabled because the reported noise source has not been identified.
 Run `deploy/voice/.runtime/python-env/bin/python deploy/voice/smoke.py --long`
 to generate only the longer Chinese/Japanese sample in the existing zh_ja slot.
 Preserve any prior sample and confirmed receipt before an explicitly requested
@@ -145,7 +147,8 @@ provisional and has not passed human listening or Chinese synthesis validation.
 Speech is restricted to Chinese/Japanese, including mixing within one utterance.
 The user confirmed that the model separately writes the runtime spoken script.
 The old English-mixed diagnostic file is excluded from the probe's sample choices.
-No private test message has been sent; human listening remains pending.
+Private samples have been sent and heard. Revised loudness and remaining noise
+are under human listening review; group enrollment remains deferred.
 
 NapCat on this host exposes the existing reverse WebSocket, not a local OneBot
 HTTP server. The bridge's operator-only `/voice/private-smoke` routes reuse that

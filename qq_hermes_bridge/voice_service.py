@@ -6,6 +6,7 @@ from array import array
 from contextlib import asynccontextmanager, redirect_stdout, redirect_stderr
 import io
 import json
+import math
 import os
 from pathlib import Path
 import sys
@@ -17,9 +18,9 @@ from fastapi.responses import JSONResponse, Response
 from .voice_output import Audio, MAX_AUDIO_BYTES, parse_script, script_payload, validate_wav
 
 
-def amplify_pcm(pcm: bytes, gain_db: float) -> bytes:
-    """One gain for the whole utterance, capped by peak headroom; no denoising."""
-    if not 0 <= gain_db <= 12:
+def amplify_pcm(pcm: bytes, gain_db: float, sample_rate: int = 32000) -> bytes:
+    """Gain plus an offline smoothed peak limiter; never a noise-removal claim."""
+    if not 0 <= gain_db <= 24 or not 8000 <= sample_rate <= 96000:
         raise ValueError("voice:gain")
     if not pcm or gain_db == 0:
         return pcm
@@ -31,8 +32,27 @@ def amplify_pcm(pcm: bytes, gain_db: float) -> bytes:
     if not peak:
         return pcm
     ceiling = int(32767 * 10 ** (-1 / 20))
-    gain = min(10 ** (gain_db / 20), ceiling / peak)
-    output = array("h", (round(sample * gain) for sample in samples))
+    gain = 10 ** (gain_db / 20)
+    if peak * gain <= ceiling:
+        output = array("h", (round(sample * gain) for sample in samples))
+    else:
+        # The complete utterance is available: smooth recovery forwards, then
+        # smooth attack backwards so attenuation starts before each transient.
+        # Each pass only lowers gain, preserving the per-sample peak constraint.
+        release = math.exp(-1 / (sample_rate * 0.08))
+        attack = math.exp(-1 / (sample_rate * 0.005))
+        envelope = array("d")
+        level = 1.0
+        for sample in samples:
+            magnitude = abs(sample) * gain
+            bound = min(1.0, ceiling / magnitude) if magnitude else 1.0
+            level = min(bound, 1 - (1 - level) * release)
+            envelope.append(level)
+        level = 1.0
+        for index in range(len(envelope) - 1, -1, -1):
+            level = min(envelope[index], 1 - (1 - level) * attack)
+            envelope[index] = level
+        output = array("h", (round(sample * gain * level) for sample, level in zip(samples, envelope)))
     if sys.byteorder != "little":
         output.byteswap()
     return output.tobytes()
@@ -73,10 +93,10 @@ def load_engine(config_path):
         raise ValueError("voice:reference")
     speed = float(config.get("speed_factor", 0.85))
     leading_silence = float(config.get("leading_silence_seconds", 0.3))
-    gain_db = float(config.get("output_gain_db", 6.0))
+    gain_db = float(config.get("output_gain_db", 16.0))
     if not 0.5 <= speed <= 2.0 or not 0 <= leading_silence <= 2.0:
         raise ValueError("voice:pacing")
-    if not 0 <= gain_db <= 12:
+    if not 0 <= gain_db <= 24:
         raise ValueError("voice:gain")
     os.chdir(engine)
     sys.path[:0] = [str(engine), str(engine / "GPT_SoVITS")]
@@ -125,7 +145,7 @@ def load_engine(config_path):
             wav.setnchannels(1)
             wav.setsampwidth(2)
             wav.setframerate(sample_rate)
-            wav.writeframes(amplify_pcm(b"".join(chunks), gain_db))
+            wav.writeframes(amplify_pcm(b"".join(chunks), gain_db, sample_rate))
         return result.getvalue()
 
     return synthesize
