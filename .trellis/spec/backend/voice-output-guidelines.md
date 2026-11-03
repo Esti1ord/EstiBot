@@ -21,6 +21,7 @@ It does not change participation, private-message or proactive switches.
 - `Targets.resolve_control(..., voice_enabled=False)`
 - `Delivery.output_mode`: `text` by default, or `voice`
 - `Delivery.voice_script`: immutable spans, required for voice output
+- `Delivery.voice_translation`: complete Chinese translation, required with the script
 - Local service: `POST /tts` with exactly `{"segments": [{"language":"ja","text":"こんにちは。"}]}`, WAV response;
   `GET /health` returns readiness/busy flags without model inference.
 - `ChatArchive.archive_outbound(..., synthesis_text="")` accepts a trusted local
@@ -59,7 +60,7 @@ delivery goes through the existing rate-limited owner. Send one record segment
 with base64 bytes; do not introduce a media server or second message consumer.
 
 Limits are 32 spans and 4000 total input characters, 8 MiB PCM WAV, mono 16-bit, 8–96 kHz,
-and 60 seconds. Bounds cause complete text fallback, never silent cropping.
+and 30 seconds including leading silence. Bounds cause complete text fallback, never silent cropping.
 Service concurrency is one. Shield the actual worker from request cancellation
 and hold the slot until it completes; release the task's retained audio afterward.
 The worker uses all_ja per span, concatenates PCM in order and enforces
@@ -179,9 +180,11 @@ Cover that behavior with an ASCII-default regression and verify actual synthesis
 ## 10. Explicit /speak command (current deployment contract)
 
 ### Scope and signatures
-`handlers.command_action_for_text` recognizes only the complete normalized /speak
-command (case-insensitive), like existing immediate commands. No @ is required.
-Embedded occurrences, plain speak and arguments are not command invocations.
+`handlers.command_action_for_text` recognizes /speak and /speak followed by
+whitespace and content (case-insensitive command, preserved argument). No @ is
+required. Embedded occurrences, /speaker and plain speak are not commands.
+`speak_command.command_content(text)` returns None for noncommands, an empty
+string for bare commands, or the preserved content for a focused request.
 Private messages retain the existing precheck rejection.
 
 `speak_command.Queue.submit(event, epoch, run, failed)` returns queued, duplicate,
@@ -210,7 +213,21 @@ Commands bypass normal message learning/OCR/participation paths. Busy/failure
 notices are quoted plain text and are not added to conversational context. A
 successful record stores only the accepted spoken script and actual message ID
 in recent context and archives. Unsent ordinary text is never recorded as sent.
-No text-plus-voice reply mode was introduced.
+Every successful command now sends the corresponding Chinese translation after
+the confirmed Japanese voice receipt, quoting its message ID. The model supplies
+`voice_translation` together with `voice_script` in the same turn. A changed
+script requires a new translation; unchanged delivery retains the pair, and text
+mode clears both. Translation is bounded, nonempty and passes credential/meta
+checks before synthesis. Chinese language and semantic fidelity are model
+contracts, not extra classifier calls. Neither draft is an independent reply.
+Attached command content is the question for targets, prompt and answer/tools;
+context supports that question. Bare commands retain autonomous contextual choice.
+The model aims for about 20 seconds (usually 60–90 Japanese characters); actual
+service and client WAV validation reject >30 seconds, never clip speech.
+Both sends share the queue job, source guards and central sender. Reset the
+transcript ContextVar before translation. Only confirmed sends enter history
+with their own IDs. Missing/failed/uncertain translation receipts do not replay
+audio or retry text. Recall before translation suppresses it.
 
 ### Errors (command-specific, superseding generic text fallback above)
 | Condition | Result |
@@ -221,7 +238,7 @@ No text-plus-voice reply mode was introduced.
 | Source recalled, group access/enrollment removed | Suppress stale result |
 | Explicit record send rejection | One quoted failure notice; no spoken-text fallback |
 | Transport uncertainty, timeout during send, missing receipt | No automatic resend or replacement notice |
-| Successful send | Record-only Japanese response, actual transcript in history |
+| Successful record send | Japanese voice followed by corresponding Chinese text; each confirmed message recorded independently |
 
 ### Cases and tests
 Good: bare /speak admits a contextual Japanese response without @. Base: ordinary

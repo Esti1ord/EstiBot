@@ -780,7 +780,7 @@ async def run(messages: list[dict], *, tools: list[dict],
             except (ValueError, TypeError, KeyError):
                 pass
             comparable_delivery = (replace(selected_delivery, output_mode=delivery.output_mode,
-                voice_script=delivery.voice_script) if voice_enabled and selected_delivery is not None
+                voice_script=delivery.voice_script, voice_translation=delivery.voice_translation) if voice_enabled and selected_delivery is not None
                 and delivery is not None else selected_delivery)
             changed = (selected_delivery is not None and delivery is not None and comparable_delivery != delivery
                 and not (opportunity_participation and not participation_decided and selected_delivery.action == "silence"))

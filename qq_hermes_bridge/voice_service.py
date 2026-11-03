@@ -15,7 +15,7 @@ import wave
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 
-from .voice_output import Audio, MAX_AUDIO_BYTES, parse_script, script_payload, validate_wav
+from .voice_output import Audio, MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, parse_script, script_payload, validate_wav
 
 
 def amplify_pcm(pcm: bytes, gain_db: float, sample_rate: int = 32000) -> bytes:
@@ -135,7 +135,7 @@ def load_engine(config_path):
                     sample_rate = rate
                     chunk = samples.astype("<i2").tobytes()
                     size += len(chunk)
-                    if size > MAX_AUDIO_BYTES - 44 or size > rate * 2 * 60:
+                    if size > MAX_AUDIO_BYTES - 44 or size > rate * 2 * MAX_AUDIO_SECONDS:
                         raise ValueError("voice:size")
                     chunks.append(chunk)
         if not sample_rate or not chunks:

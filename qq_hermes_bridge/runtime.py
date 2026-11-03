@@ -11217,7 +11217,7 @@ async def generate_direct_agent_reply(
             result = replace(result, text=spoken)
         else:
             last_reason = written_reason
-            result = replace(result, delivery=replace(result.delivery, output_mode="text", voice_script=()))
+            result = replace(result, delivery=replace(result.delivery, output_mode="text", voice_script=(), voice_translation=""))
     consistency_fields = {}
     if consistency_enabled:
         # Private closure lasts only for this request, through final compression.
@@ -15118,14 +15118,20 @@ async def process_speak_request(job: speak_command.Request) -> None:
         return
     await asyncio.wait_for(reply_resolution.hydrate_quotes(
         event, cached=recent_message_by_id, fetch=fetch_quoted_message), 10)
-    targets = replace(reply_action_targets_for_event(event, "/speak"), reply_required=True)
+    content = speak_command.command_content(onebot.message_to_text(
+        event.get("message"), bot_qq=BOT_QQ, include_rich=False))
+    if content is None:
+        await speak_request_failed(job, "invalid_command")
+        return
+    question = content or "/speak"
+    targets = replace(reply_action_targets_for_event(event, question), reply_required=True)
     intent = {"kind": "direct", "event": event, "trigger": "speak",
               "_reply_action_targets": targets}
-    prompt = await build_prompt_async(event, "/speak", "",
-        external_search_context="本轮是独立的日文语音命令。结合当前引用和本群近期对话决定口播内容；尚未调用联网工具。")
+    prompt = await build_prompt_async(event, question, "",
+        external_search_context="本轮是独立的日文语音命令。优先回应命令附带的当前内容；未附带内容时结合当前引用和本群近期对话决定口播内容；尚未调用联网工具。")
     if not speak_request_available(job):
         return
-    generated, search_result = await generate_direct_agent_reply(prompt, group_id, event, intent, "/speak")
+    generated, search_result = await generate_direct_agent_reply(prompt, group_id, event, intent, question)
     if not speak_request_available(job):
         return
     delivery = generated.get("delivery")
@@ -15140,6 +15146,11 @@ async def process_speak_request(job: speak_command.Request) -> None:
             or not spoken or generated.get("reply") != spoken
             or background_facts_extractor.contains_authentication_secret(spoken)):
         await speak_request_failed(job, "script_changed")
+        return
+    translation = voice_output.parse_translation(delivery.voice_translation)
+    if (not translation or background_facts_extractor.contains_authentication_secret(translation)
+            or not model_output.output_safe_when_guard_unavailable(translation)):
+        await speak_request_failed(job, "translation_invalid")
         return
     synthesis_start = runtime_now()
     audio = await VOICE_OUTPUT_CLIENT.synthesize(script)
@@ -15179,6 +15190,25 @@ async def process_speak_request(job: speak_command.Request) -> None:
         if CONTEXT_PERSIST_ENABLED:
             save_context_cache()
     increment_runtime_counter("voice_output_sent")
+    if speak_request_available(job):
+        translated, suppressed = await send_group_msg_rate_limited(group_id, [
+            {"type": "reply", "data": {"id": mid}},
+            {"type": "text", "data": {"text": translation}}], once=True,
+            scope="speak_translation:" + runtime_interaction_id(event),
+            before_send=lambda: "speak_source_changed" if not speak_request_available(job) else "")
+        translated_mid = chat_archive.outbound_message_id(translated)
+        if not suppressed and send_group_msg_succeeded(translated) and translated_mid:
+            increment_runtime_counter("voice_translation_sent")
+            if speak_request_available(job):
+                remember_bot_reply(group_id, translation, event.get("self_id"),
+                    web_research_status=search_provenance.from_outcome(search_result))
+                item = recent_messages_for_group(group_id)[-1]
+                item["message_id"] = translated_mid
+                item["annotation"] = "对应上一条日文语音的中文译文"
+                if CONTEXT_PERSIST_ENABLED:
+                    save_context_cache()
+        elif not suppressed:
+            increment_runtime_counter("voice_translation_send_failed")
     emit_perf_stat("speak_command", group_id=group_id, trigger="speak", ok=True,
                    duration_ms=runtime_elapsed_ms(start), output_len=len(spoken),
                    queue_wait_ms=max(0, int((time.monotonic() - job.queued_at) * 1000) - runtime_elapsed_ms(start)))

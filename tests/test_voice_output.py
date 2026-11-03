@@ -21,7 +21,7 @@ from test_direct_reply_inflight import make_at_event
 SCRIPT = (("ja", "こんにちは。"), ("ja", "ゆっくり休んでくださいね。"))
 SPOKEN = voice_output.script_text(SCRIPT)
 WRITTEN = "你好。请好好休息。"
-VOICE_CONTROL = {"output_mode": "voice", "voice_script": voice_output.script_payload(SCRIPT)}
+VOICE_CONTROL = {"output_mode": "voice", "voice_script": voice_output.script_payload(SCRIPT), "voice_translation": WRITTEN}
 
 
 def wav(seconds=0.1):
@@ -34,8 +34,9 @@ def wav(seconds=0.1):
     return data.getvalue()
 
 
+@pytest.mark.parametrize("span_seconds", [0.1, 15])
 @pytest.mark.parametrize("pacing", [None, (1.0, 0.0), (0.9, 0.2)])
-def test_engine_discards_unicode_diagnostics_under_ascii_locale(tmp_path, monkeypatch, pacing):
+def test_engine_discards_unicode_diagnostics_under_ascii_locale(tmp_path, monkeypatch, pacing, span_seconds):
     """A later inference must survive a dependency changing the process locale."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(sys, "path", list(sys.path))
@@ -46,7 +47,7 @@ def test_engine_discards_unicode_diagnostics_under_ascii_locale(tmp_path, monkey
             return self
 
         def tobytes(self):
-            return b"\1\0" * 1600
+            return b"\1\0" * int(16000 * span_seconds)
 
     calls = []
 
@@ -78,13 +79,17 @@ def test_engine_discards_unicode_diagnostics_under_ascii_locale(tmp_path, monkey
     target = tmp_path / "config.json"
     target.write_text(json.dumps(config))
     synthesize = voice_service.load_engine(target)
-    audio = voice_output.validate_wav(synthesize(SCRIPT))
     speed, lead = pacing or (0.85, 0.3)
-    assert audio.status == "ok" and audio.duration == pytest.approx(0.2 + lead)
+    if 2 * span_seconds + lead > 30:
+        with pytest.raises(ValueError, match="voice:size"):
+            synthesize(SCRIPT)
+        return
+    audio = voice_output.validate_wav(synthesize(SCRIPT))
+    assert audio.status == "ok" and audio.duration == pytest.approx(2 * span_seconds + lead)
     assert calls == [("all_ja", SCRIPT[0][1], speed), ("all_ja", SCRIPT[1][1], speed)]
     with wave.open(io.BytesIO(audio.data), "rb") as result:
         assert result.readframes(round(16000 * lead)) == b"\0\0" * round(16000 * lead)
-        assert result.readframes(3200) == b"\1\0" * 3200
+        assert result.readframes(int(32000 * span_seconds)) == b"\1\0" * int(32000 * span_seconds)
 
 
 def test_gain_preserves_lead_in_and_caps_peaks_without_clipping():
@@ -138,7 +143,7 @@ def test_settings_reject_nonlocal_or_ambiguous_endpoint(url):
 def test_wav_validation_rejects_truncated_long_and_non_audio():
     assert voice_output.validate_wav(wav()).status == "ok"
     assert voice_output.validate_wav(wav()[:-4]).status == "format"
-    assert voice_output.validate_wav(wav(61)).status == "format"
+    assert voice_output.validate_wav(wav(30.001)).status == "format"
     assert voice_output.validate_wav(b"not audio").status == "format"
 
 
@@ -368,3 +373,29 @@ def test_client_timeout_does_not_leak_busy_slot():
     client = voice_output.Client(voice_output.Settings(timeout=0.01), transport=httpx.MockTransport(handler))
     assert asyncio.run(client.synthesize(SCRIPT)).status == "timeout"
     assert not client.busy
+
+
+def test_translation_is_required_paired_and_cleared_for_text():
+    selected = targets()
+    delivery = selected.resolve_control(VOICE_CONTROL, voice_enabled=True)
+    assert delivery.voice_translation == WRITTEN
+    assert selected.resolve_control({k: v for k, v in VOICE_CONTROL.items() if k != 'voice_translation'}, voice_enabled=True) is None
+    assert selected.resolve_control({'voice_script': [{'language': 'ja', 'text': 'おやすみ。'}]}, delivery, voice_enabled=True) is None
+    revised = selected.resolve_control({'voice_script': [{'language': 'ja', 'text': 'おやすみ。'}], 'voice_translation': '晚安。'}, delivery, voice_enabled=True)
+    assert revised.voice_translation == '晚安。'
+    assert selected.resolve_control({}, revised, voice_enabled=True) == revised
+    text = selected.resolve_control({'output_mode': 'text'}, revised, voice_enabled=True)
+    assert text.voice_script == () and text.voice_translation == ''
+    assert selected.resolve_control({'voice_translation': '中文'}, voice_enabled=False) is None
+
+
+@pytest.mark.parametrize('seconds,accepted', [(29.999, True), (30, True), (30.001, False)])
+def test_thirty_second_limit_at_client_and_service(seconds, accepted):
+    async def run():
+        data = wav(seconds)
+        worker = voice_service.SingleFlight(lambda script: data)
+        assert ((await worker.run(SCRIPT)).status == 'ok') == accepted
+        client = voice_output.Client(voice_output.Settings(), transport=httpx.MockTransport(
+            lambda request: httpx.Response(200, content=data)))
+        assert ((await client.synthesize(SCRIPT)).status == 'ok') == accepted
+    asyncio.run(run())

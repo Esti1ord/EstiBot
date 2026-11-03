@@ -4,18 +4,17 @@ from __future__ import annotations
 import asyncio
 from collections import deque
 from dataclasses import dataclass
+import re
 import time
-
-from . import matching
 
 
 POLICY = (
     "本轮用户调用了 /speak，这是明确的日文语音请求，必须回应，不需要再次判断是否被邀请。"
-    "结合本群角色设定、当前引用、近期对话和请求者，自主决定此刻适合说什么；"
+    "命令后有内容时，将其作为当前明确向你提出的话，优先针对它回应，近期聊天只作背景；没有附加内容时，结合本群角色设定、当前引用、近期对话和请求者，自主决定此刻适合说什么；"
     "不要解释命令，也不要要求用户另外提供台词。没有明确话题时可以自然打招呼或接话。"
     "/speak只是文字命令，不代表收到音频；没有对应证据时不要声称听见对方声音或看到了图片。"
     "用 choose_delivery 设置 output_mode=voice，单独编写纯日文 voice_script，language固定ja。"
-    "这次只发送语音，不发送普通文字草稿；口播必须独立完整，不能依赖未发送的文字。"
+    "口播必须独立完整，随后会发送voice_translation中的对应中文译文，不发送普通文字草稿。"
     "通常是一小段自然对话，表达符合情境的观点或反应，不把近期聊天逐条翻译或总结。"
     "不固定套用安慰、说教、害羞或魔法比喻；不编造事实、共同经历或关系承诺。"
     "保持当前请求者为交流对象，不设置reply_to或mentions；平台负责绑定命令消息。"
@@ -23,8 +22,14 @@ POLICY = (
 )
 
 
+def command_content(text: str) -> str | None:
+    """Match the command boundary while preserving the supplied message."""
+    match = re.fullmatch(r"/speak(?:\s+(.*))?", str(text or "").strip(), re.IGNORECASE | re.DOTALL)
+    return (match.group(1) or "").strip() if match else None
+
+
 def is_speak_command(text: str) -> bool:
-    return matching.exact_normalized_match(text, "/speak")
+    return command_content(text) is not None
 
 
 @dataclass

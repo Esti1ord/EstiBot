@@ -89,7 +89,7 @@ new attempt; never reset an uncertain send marker to retry.
 
 Synthesis uses one worker and retains the busy slot even if a request is
 cancelled. The bridge has a 30-second total deadline, 8 MiB audio cap and
-60-second audio duration cap. The 8 MiB raw cap leaves room for base64 under
+30-second audio duration cap (including leading silence). The 8 MiB raw cap leaves room for base64 under
 ordinary 16 MiB WebSocket bounds; actual NapCat conversion still needs testing.
 Oversized /speak work produces a short retry notice rather than clipped speech.
 
@@ -103,12 +103,13 @@ Set `VOICE_OUTPUT_ENABLED=true`, enroll the intended group using
 `VOICE_OUTPUT_GROUP_IDS`, and configure `VOICE_OUTPUT_URL` if needed. Keep the
 flag false until CUDA, local synthesis/listening and NapCat conversion pass.
 
-Only an exact `/speak` command in the enrolled legacy group receives the voice
-policy and script schema. No @ is required; `/speak extra`, plain `speak` and
-embedded mentions are not commands. The conversation-view route stays excluded.
+An enrolled legacy group accepts `/speak` and `/speak <content>` (whitespace
+boundary, case-insensitive command). No @ is required. Attached content is the
+current request and takes priority over recent context; bare `/speak` chooses
+what to say from context. Plain `speak`, `/speaker` and embedded occurrences are not commands. The conversation-view route stays excluded.
 The model uses this group’s current role, quote and recent context to decide the
-Japanese utterance. Ordinary chat does not select voice. There is no extra
-translation model or text-plus-voice mode.
+Japanese utterance. Ordinary chat does not select voice. The same model turn also writes `voice_translation`, the Chinese translation
+of the final Japanese script; no separate translation model call is required.
 
 One global job runs from generation through sending; only one more request may
 wait. Further commands receive a quoted retry-later notice. Queued context is
@@ -116,11 +117,17 @@ built when work begins. Processing times out after 120 seconds; waiting work
 older than 150 seconds expires. Recall/access changes suppress stale work.
 Commands and notices do not enter normal context learning. Successful spoken
 text and its actual message ID are retained in the existing context/archive.
+After a confirmed record receipt, send the Chinese translation quoting that voice
+message. Record the translation only on its own confirmed receipt. Translation
+failure/uncertainty never replays the voice; source recall/access checks apply
+again before the text dispatch. The queue slot includes both sends.
 Failures produce a short quoted notice; uncertain sending never triggers a retry.
 
 The answering model writes a separate `voice_script` in `choose_delivery`, using
 ordered language/text spans with language fixed to ja. It writes natural Japanese
-even when asked in Chinese; ordinary written replies keep their own language. It can do this after deciding participation, without
+even when asked in Chinese, with a matching complete Chinese `voice_translation`.
+Aim for 60–90 Japanese characters / about 20 seconds. Actual WAV duration must
+not exceed 30 seconds; reject overlength audio without clipping. It can do this after deciding participation, without
 changing the recipient. Foreign names must be rendered in Japanese by
 the model. The spoken candidate passes the same output/final-consistency guards;
 an unsafe or later-edited script is not synthesized. The command reports a short

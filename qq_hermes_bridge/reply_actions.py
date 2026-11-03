@@ -71,6 +71,7 @@ class Delivery:
     mention_ids: tuple[str, ...] = ()
     output_mode: str = "text"
     voice_script: voice_output.Script = ()
+    voice_translation: str = ""
 
 
 @dataclass(frozen=True, repr=False)
@@ -179,11 +180,14 @@ class Targets:
                 "description": "本轮 /speak 请求应选voice；不改变交流对象。"}
             controls[1]["function"]["parameters"]["properties"]["voice_script"] = {
                 "type": "array", "minItems": 1, "maxItems": 32,
-                "description": "语音必填：单独生成的纯日文口播稿，language固定ja，不混入中文，总计不超过4000字符。",
+                "description": "语音必填：单独生成的纯日文口播稿，language固定ja，不混入中文，预计20秒左右、通常60至90字符，成品含停顿不得超过30秒。",
                 "items": {"type": "object", "additionalProperties": False,
                           "required": ["language", "text"], "properties": {
                               "language": {"type": "string", "enum": ["ja"]},
                               "text": {"type": "string", "minLength": 1, "maxLength": 4000}}}}
+            controls[1]["function"]["parameters"]["properties"]["voice_translation"] = {
+                "type": "string", "minLength": 1, "maxLength": 4000,
+                "description": "语音必填：最终voice_script的完整中文译文，事实和语气一致；修改口播时必须同时更新。语音成功后发送。"}
         if opt_out_enabled:
             for control in controls:
                 control["function"]["parameters"]["properties"]["opt_out_minutes"] = {
@@ -204,7 +208,14 @@ class Targets:
             script = voice_output.parse_script(value["voice_script"])
             if not script:
                 return None
-        value = {k: v for k, v in value.items() if k not in {"output_mode", "voice_script"}}
+        translation = current.voice_translation if current and script == current.voice_script else ""
+        if "voice_translation" in value:
+            if not voice_enabled or mode != "voice":
+                return None
+            translation = voice_output.parse_translation(value["voice_translation"])
+            if not translation:
+                return None
+        value = {k: v for k, v in value.items() if k not in {"output_mode", "voice_script", "voice_translation"}}
         if set(value) - {"addressee", "reply_to", "mentions", "addressed_to_me"}:
             return None
         if "addressed_to_me" in value:
@@ -215,7 +226,7 @@ class Targets:
                 return Delivery("silence") if participation_pending and not self.reply_required and len(value) == 1 else None
         elif participation_pending:
             return None
-        if mode == "voice" and (not voice_enabled or not script):
+        if mode == "voice" and (not voice_enabled or not script or not translation):
             return None
         value = {k: v for k, v in value.items() if k != "addressed_to_me"}
         base = current or self.default_delivery()
@@ -225,7 +236,8 @@ class Targets:
                                  "reply_to": messages.get(base.reply_id, ""),
                                  "mentions": [people[uid] for uid in base.mention_ids],
                                  "text": "control", **value})
-        return replace(selected[0], output_mode=mode, voice_script=script if mode == "voice" else ()) if selected else None
+        return replace(selected[0], output_mode=mode, voice_script=script if mode == "voice" else (),
+                       voice_translation=translation if mode == "voice" else "") if selected else None
 
     def schema(self) -> dict:
         # Candidate handles belong in the current-turn catalog, not the tool
