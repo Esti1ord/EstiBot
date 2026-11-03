@@ -38,6 +38,31 @@ URLs, or response bodies.
    alone provides bounded ownership. Retain the actual running operation, limit
    admission, and check source lifetime after the await.
 
+## Recovery of permanently blocked context workers (2026-11-04)
+
+- `BoundedWork.oldest_active_age()` measures monotonic age of actual unfinished
+  callbacks, including those whose awaiter timed out or was cancelled. Completed
+  work and failed thread starts release both admission and age tracking.
+- `context_watchdog.ContextWatchdog(_prompt_build_work)` starts/stops with the
+  app lifespan. Every five seconds it checks a fixed 120-second recovery deadline.
+  Only the direct-context owner is monitored: provider latency, `/stat` reads,
+  normal queue depth and model failover cannot trigger this restart.
+- A persistently stuck callback emits `context_worker_stalled`, dumps code-only
+  thread stacks using `faulthandler` (no locals/source text), and exits with code
+  70. The deployed supervisor owns recovery (`Restart=always`, five-second delay).
+  This is process recovery, not a retry of the failed group message; unfinished
+  in-memory tasks are lost. SQLite committed data and private configuration are
+  preserved. Never clear the worker slot while its native thread is still alive.
+- The normal 10-second wait and all model budgets remain unchanged. A timeout
+  that actually completes before 120 seconds does not cause recovery. The timer
+  stops before app shutdown; it does not interfere with planned shutdown.
+- `test_context_watchdog.py` covers real timeout/cancelled workers, late completion,
+  one recovery, lifespan wiring and an actual isolated-process exit with absence
+  of invented chat/group sentinels from stderr. Existing isolation/revocation and
+  daemon-work ownership tests remain required.
+- This bounds recurrence impact; it does not prove the SQLite/native mutex root
+  cause is fixed. Retain code-stack evidence on recurrence for a separate fix.
+
 ## Canonical configuration
 
 `model_routing.load_model_routing_config()` is the single source of truth.

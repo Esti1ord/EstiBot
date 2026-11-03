@@ -50,7 +50,7 @@ from qq_hermes_bridge import image_recovery
 from qq_hermes_bridge import vision_review
 from qq_hermes_bridge import model_usage
 from qq_hermes_bridge import availability
-from qq_hermes_bridge import blocking_work
+from qq_hermes_bridge import blocking_work, context_watchdog
 from qq_hermes_bridge import stat_command, speak_command, voice_group_greeting
 from qq_hermes_bridge import memory_assertions, memory_organization
 from qq_hermes_bridge.onebot_reverse_ws import ReverseOneBot
@@ -12635,6 +12635,7 @@ async def app_lifespan(app: FastAPI):
     availability_task = None
     availability_recorder = None
     projection_recovery_task = None
+    context_recovery = context_watchdog.ContextWatchdog(_prompt_build_work)
     if AVAILABILITY_STORE.path is not None:
         availability_recorder = availability.AvailabilityRecorder(AVAILABILITY_STORE)
 
@@ -12664,8 +12665,10 @@ async def app_lifespan(app: FastAPI):
                 )
             )
         start_memory_organization()
+        context_recovery.start()
         yield
     finally:
+        context_recovery.stop()
         await SPEAK_QUEUE.close()
         if projection_recovery_task is not None:
             projection_recovery_task.cancel()

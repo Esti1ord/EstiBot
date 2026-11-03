@@ -5,6 +5,7 @@ import asyncio
 from concurrent.futures import Future
 from contextvars import copy_context
 import threading
+import time
 from typing import Callable, TypeVar
 
 T = TypeVar("T")
@@ -25,6 +26,14 @@ class BoundedWork:
         self.capacity = capacity
         self._active: dict[object, Future] = {}
         self._lock = threading.Lock()
+        self._started: dict[object, float] = {}
+
+    def oldest_active_age(self) -> float:
+        """Age of real unfinished work, including timed-out/cancelled waiters."""
+        now = time.monotonic()
+        with self._lock:
+            return max((max(0.0, now - self._started[key])
+                        for key, future in self._active.items() if not future.done()), default=0.0)
 
     async def run(self, key: object, callback: Callable[[], T], *, timeout: float) -> T:
         context = copy_context()
@@ -33,6 +42,7 @@ class BoundedWork:
             if key in self._active or len(self._active) >= self.capacity:
                 raise Busy("blocking_work_busy")
             self._active[key] = future
+            self._started[key] = time.monotonic()
 
         def work():
             try:
@@ -42,6 +52,7 @@ class BoundedWork:
             finally:
                 with self._lock:
                     self._active.pop(key, None)
+                    self._started.pop(key, None)
 
         try:
             # A stalled native call cannot be killed safely. Daemon ownership
@@ -50,6 +61,7 @@ class BoundedWork:
         except BaseException:
             with self._lock:
                 self._active.pop(key, None)
+                self._started.pop(key, None)
             raise
         wrapped = asyncio.wrap_future(future)
         # Retrieve late failures even when the waiting request was cancelled.
