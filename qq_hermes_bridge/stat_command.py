@@ -15,8 +15,13 @@ _LABELS = {'primary': '主模型', 'direct': '本群回答', 'direct_strong': '�
            'vision_review': '深度识图'}
 _STATES = {'available': '近期可用', 'unavailable': '近期失败', 'disabled': '未启用',
            'not_configured': '配置未就绪', 'unknown': '待确认', 'stale': '待确认（记录较旧）'}
-_REASONS = {'timeout': '超时', 'transport_error': '连接失败', 'invalid_json': '格式异常',
-            'empty_response': '空回复', 'invalid_response': '响应异常'}
+_REASONS = {'timeout': '请求超时', 'transport_error': '连接失败', 'invalid_json': '返回内容不是有效 JSON',
+            'empty_response': '模型返回空内容', 'invalid_response': '模型响应格式异常'}
+
+_HTTP_ERRORS = {400: '请求参数错误', 401: '身份验证失败', 402: '付费或额度要求未满足',
+                403: '访问被拒绝', 404: '请求资源不存在', 408: '请求超时',
+                413: '请求内容过大', 422: '请求内容无法处理', 429: '请求受限',
+                500: '服务内部错误', 502: '网关错误', 503: '服务暂不可用', 504: '网关超时'}
 
 
 def _number(value: object) -> float | None:
@@ -25,7 +30,7 @@ def _number(value: object) -> float | None:
 
 def render(snapshot: dict, *, search_enabled: bool, image_enabled: bool,
            voice_enabled: bool) -> str:
-    lines = ['机器人状态', '']
+    lines = ['当前状态', '']
     for row in snapshot.get('routes', []):
         label = _LABELS.get(row.get('role'))
         if label is None:
@@ -36,7 +41,7 @@ def render(snapshot: dict, *, search_enabled: bool, image_enabled: bool,
         detail = _STATES.get(status, '待确认')
         if status == 'unavailable':
             code = row.get('last_http_status')
-            reason = (f'HTTP {code}' if type(code) is int and 400 <= code <= 599 else
+            reason = (f'HTTP {code}：{_HTTP_ERRORS.get(code, "请求失败")}' if type(code) is int and 400 <= code <= 599 else
                       _REASONS.get(row.get('last_reason'), '调用失败'))
             detail += f'（{reason}）'
         latency = _number(row.get('last_duration_ms'))

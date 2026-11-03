@@ -1614,7 +1614,11 @@ enabled private traces; passive admin state exposes only the fixed stage enum.
    status/last duration, fixed error categories or HTTP status and current-group
    search/image/voice switches. No endpoints, credentials, source labels, other
    group data or chat content. CQ-shaped dynamic labels are escaped. The approved
-   card omits failover policy, uptime, queue counts and explanatory footer.
+   card uses the heading `当前状态` and omits failover policy, uptime, queue counts
+   and explanatory footer. Unavailable routes include a fixed Chinese explanation
+   beside the HTTP code (e.g. `HTTP 503：服务暂不可用`), or a known timeout/transport/
+   response-format reason. Unknown errors use `调用失败` or `请求失败`; never display
+   arbitrary provider error bodies or infer a more specific cause from a code.
 4. **Errors / availability:** configuration alone is not availability. Preserve
    disabled/not-configured/unknown/stale/unavailable states from the shared owner.
    Read the ledger outside the event loop through one `BoundedWork` slot with a

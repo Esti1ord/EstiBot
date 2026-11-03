@@ -29,8 +29,9 @@ def test_safe_useful_status_fields_and_unknown_not_claimed_available():
         {'role': 'vision', 'model': 'model-c', 'status': 'stale', 'last_duration_ms': 1200},
         {'role': 'vision_review', 'model': 'model-d', 'status': 'unknown'},
     ])
+    assert text.startswith('当前状态\n\n')
     assert '主模型：model-a｜近期可用 · 最近 4.2 秒' in text
-    assert '备用模型：model-b｜近期失败（HTTP 503）' in text
+    assert '备用模型：model-b｜近期失败（HTTP 503：服务暂不可用）' in text
     assert 'model-c｜待确认（记录较旧）' in text and 'model-d｜待确认' in text
     assert '本群功能：联网开 / 识图开 / 语音关' in text
     assert all(label not in text for label in ['切换：', '本次运行：', '本群排队：', '状态依据', '非实时探测'])
@@ -90,7 +91,7 @@ def test_real_pipeline_all_groups_no_at_no_model_and_no_cross_group_data(monkeyp
     assert f'主模型：model-{group}' in sent[0][1]
     assert ('语音开' if group == 202 else '语音关') in sent[0][1]
     assert 'other group private fact' not in sent[0][1]
-    assert not any('机器人状态' in m.get('text', '') for m in bridge.recent_messages_for_group(group))
+    assert not any('当前状态' in m.get('text', '') for m in bridge.recent_messages_for_group(group))
 
 
 def test_private_message_does_not_read_or_send_status(monkeypatch):
@@ -127,3 +128,24 @@ def test_read_runs_off_loop(monkeypatch):
                 'window_seconds': 900, 'fresh_seconds': 300, 'routes': {}}
     monkeypatch.setattr(bridge.model_usage, 'route_observations', read)
     assert '待确认' in asyncio.run(bridge.build_stat_command_reply(101, make_event(group_id=101)))
+
+
+@pytest.mark.parametrize('fields, expected', [
+    ({'last_http_status': 401}, 'HTTP 401：身份验证失败'),
+    ({'last_http_status': 402}, 'HTTP 402：付费或额度要求未满足'),
+    ({'last_http_status': 429}, 'HTTP 429：请求受限'),
+    ({'last_http_status': 502}, 'HTTP 502：网关错误'),
+    ({'last_http_status': 504}, 'HTTP 504：网关超时'),
+    ({'last_http_status': 499}, 'HTTP 499：请求失败'),
+    ({'last_reason': 'timeout'}, '请求超时'),
+    ({'last_reason': 'transport_error'}, '连接失败'),
+    ({'last_http_status': 200, 'last_reason': 'invalid_json'}, '返回内容不是有效 JSON'),
+    ({'last_http_status': 200, 'last_reason': 'empty_response'}, '模型返回空内容'),
+    ({'last_http_status': 200, 'last_reason': 'invalid_response'}, '模型响应格式异常'),
+    ({'last_reason': 'private provider diagnostic'}, '调用失败'),
+])
+def test_failed_models_explain_only_known_error_metadata(fields, expected):
+    text = render([{'role': 'primary', 'model': 'model-a', 'status': 'unavailable',
+                    'raw_error': 'private provider diagnostic', **fields}])
+    assert f'近期失败（{expected}）' in text
+    assert 'private provider diagnostic' not in text
