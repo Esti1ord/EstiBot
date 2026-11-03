@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from array import array
 from contextlib import asynccontextmanager, redirect_stdout, redirect_stderr
 import io
 import json
@@ -14,6 +15,27 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, Response
 
 from .voice_output import Audio, MAX_AUDIO_BYTES, parse_script, script_payload, validate_wav
+
+
+def amplify_pcm(pcm: bytes, gain_db: float) -> bytes:
+    """One gain for the whole utterance, capped by peak headroom; no denoising."""
+    if not 0 <= gain_db <= 12:
+        raise ValueError("voice:gain")
+    if not pcm or gain_db == 0:
+        return pcm
+    samples = array("h")
+    samples.frombytes(pcm)
+    if sys.byteorder != "little":
+        samples.byteswap()
+    peak = max(abs(sample) for sample in samples)
+    if not peak:
+        return pcm
+    ceiling = int(32767 * 10 ** (-1 / 20))
+    gain = min(10 ** (gain_db / 20), ceiling / peak)
+    output = array("h", (round(sample * gain) for sample in samples))
+    if sys.byteorder != "little":
+        output.byteswap()
+    return output.tobytes()
 
 
 class SingleFlight:
@@ -51,8 +73,11 @@ def load_engine(config_path):
         raise ValueError("voice:reference")
     speed = float(config.get("speed_factor", 0.85))
     leading_silence = float(config.get("leading_silence_seconds", 0.3))
+    gain_db = float(config.get("output_gain_db", 6.0))
     if not 0.5 <= speed <= 2.0 or not 0 <= leading_silence <= 2.0:
         raise ValueError("voice:pacing")
+    if not 0 <= gain_db <= 12:
+        raise ValueError("voice:gain")
     os.chdir(engine)
     sys.path[:0] = [str(engine), str(engine / "GPT_SoVITS")]
     import torch
@@ -100,7 +125,7 @@ def load_engine(config_path):
             wav.setnchannels(1)
             wav.setsampwidth(2)
             wav.setframerate(sample_rate)
-            wav.writeframes(b"".join(chunks))
+            wav.writeframes(amplify_pcm(b"".join(chunks), gain_db))
         return result.getvalue()
 
     return synthesize

@@ -1,4 +1,5 @@
 import asyncio
+from array import array
 import io
 import json
 import threading
@@ -71,6 +72,7 @@ def test_engine_discards_unicode_diagnostics_under_ascii_locale(tmp_path, monkey
     asset.touch()
     config = {key: str(asset) for key in ("gpt_weights", "sovits_weights", "bert_path", "hubert_path", "reference_audio")}
     config.update(engine_root=str(tmp_path), version="v2ProPlus", reference_text="invented", reference_language="ja")
+    config["output_gain_db"] = 0
     if pacing is not None:
         config.update(speed_factor=pacing[0], leading_silence_seconds=pacing[1])
     target = tmp_path / "config.json"
@@ -83,6 +85,29 @@ def test_engine_discards_unicode_diagnostics_under_ascii_locale(tmp_path, monkey
     with wave.open(io.BytesIO(audio.data), "rb") as result:
         assert result.readframes(round(16000 * lead)) == b"\0\0" * round(16000 * lead)
         assert result.readframes(3200) == b"\1\0" * 3200
+
+
+def test_gain_preserves_lead_in_and_caps_peaks_without_clipping():
+    def encode(values):
+        data = array("h", values)
+        if sys.byteorder != "little":
+            data.byteswap()
+        return data.tobytes()
+    def decode(data):
+        result = array("h")
+        result.frombytes(data)
+        if sys.byteorder != "little":
+            result.byteswap()
+        return list(result)
+    quiet = encode([0, 0, 1000, -2000, 3000])
+    assert voice_service.amplify_pcm(quiet, 0) == quiet
+    boosted = decode(voice_service.amplify_pcm(quiet, 6))
+    assert boosted[:2] == [0, 0]
+    assert boosted[2:] == [1995, -3991, 5986]
+    loud = decode(voice_service.amplify_pcm(encode([0, 15000, -30000]), 6))
+    assert max(abs(value) for value in loud) <= int(32767 * 10 ** (-1 / 20))
+    assert loud[1] / -loud[2] == pytest.approx(0.5, abs=0.0001)
+    assert voice_service.amplify_pcm(encode([0, 0]), 6) == encode([0, 0])
 
 
 @pytest.mark.parametrize("url", ["https://example.test", "http://localhost:9880", "http://127.0.0.1:9880/path", "http://u:p@127.0.0.1", "http://127.0.0.1/?a=b", "http://127.0.0.1:bad", "http://127.0.0.1:65536"])

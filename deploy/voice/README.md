@@ -75,6 +75,16 @@ the combined byte/duration bounds. Restore `1.0` and `0.0` for the original pace
 Changing these settings requires reloading a running speech worker; local smoke
 loads them on each invocation. Current revised playback quality awaits feedback.
 
+`output_gain_db` defaults to `6.0` (local range 0..12). Apply one constant gain to
+the complete utterance, reducing it when necessary to keep the peak at or below
+-1 dBFS. This preserves the silence prefix and avoids introducing hard clipping;
+it does not remove noise. Set 0 for bit-preserving gain bypass. Noise removal is
+not enabled because the reported noise source has not been identified.
+Run `deploy/voice/.runtime/python-env/bin/python deploy/voice/smoke.py --long`
+to generate only the longer Chinese/Japanese sample in the existing zh_ja slot.
+Preserve any prior sample and confirmed receipt before an explicitly requested
+new attempt; never reset an uncertain send marker to retry.
+
 Synthesis uses one worker and retains the busy slot even if a request is
 cancelled. The bridge has a 30-second total deadline, 8 MiB audio cap and
 60-second audio duration cap. The 8 MiB raw cap leaves room for base64 under
