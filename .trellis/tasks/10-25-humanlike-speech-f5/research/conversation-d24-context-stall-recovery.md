@@ -61,3 +61,20 @@ Final expanded gate: **149 passed**, exit zero (21.19 seconds), covering context
 recovery, bounded work, reply isolation/inflight, existing loop watchdog, episodic
 and organization lifecycle, availability, stat and connection closure. Compilation
 and diff checks passed. Test log: `/tmp/esti-context-recovery-final-tests.log`.
+
+## Deployment result
+
+Implementation commit: `98fbb18`. The old process also stalled during graceful
+shutdown; systemd completed the existing 90-second stop deadline and replaced it.
+New service active since 2026-11-04 01:55:01 CST. Three subsequent admin samples
+completed in 0.305, 0.211 and 0.278 seconds, all connected/online with fresh
+heartbeat and zero queued/active replies. No automatic restarts after startup.
+Private environment digest unchanged. Post-start journal inspection found no new
+error/recovery events, and a background text call completed again. No natural
+direct reply was observed in this short verification window; no synthetic QQ
+messages were sent. Local artifacts: `/tmp/esti-context-recovery-rollout/`.
+
+The current incident is operationally cleared and persistent context stalls now
+have bounded recovery. The underlying SQLite/native stall remains an explicit
+open diagnosis; a future occurrence will produce code-stack evidence before
+automatic restart. Do not present this as proof of permanent root-cause removal.
