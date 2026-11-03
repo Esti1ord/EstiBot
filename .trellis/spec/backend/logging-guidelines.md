@@ -1600,3 +1600,34 @@ unchecked, minimal acknowledgment, control drop/source change/output rejection).
 They count release selection, not confirmed delivery or human correctness.
 Plans and resolved source context remain request-local or in existing explicitly
 enabled private traces; passive admin state exposes only the fixed stage enum.
+
+## Public group status command (2026-11-03)
+
+1. **Scope / trigger:** all admitted group messages may request `/stat` or `stat`
+   without an @. Use the same whole-text, trimmed, case-insensitive matching as
+   jrrp; embedded words, extra arguments and private messages do not trigger it.
+2. **Signatures:** `stat_command.is_stat_command(text) -> bool`,
+   `stat_command.render(snapshot, *, search_enabled, image_enabled, voice_enabled)
+   -> str`, and `runtime.build_stat_command_reply(group_id, event) -> str`.
+3. **Contracts:** reuse `admin_api_routes(group_id)`, `model_usage.route_observations`
+   and `admin_view.build_api_status`. Display only safe model names, recent route
+   status/last duration, fixed error categories or HTTP status and current-group
+   search/image/voice switches. No endpoints, credentials, source labels, other
+   group data or chat content. CQ-shaped dynamic labels are escaped. The approved
+   card omits failover policy, uptime, queue counts and explanatory footer.
+4. **Errors / availability:** configuration alone is not availability. Preserve
+   disabled/not-configured/unknown/stale/unavailable states from the shared owner.
+   Read the ledger outside the event loop through one `BoundedWork` slot with a
+   two-second wait. Busy, timeout or read failure gives unknown availability while
+   retaining configuration. Timed-out work keeps its slot until actual completion.
+5. **Cases:** return one deterministic text message through the existing immediate
+   command sender/rate guard, with no model, OCR/TTS, learning, compaction or
+   conversational-memory insertion. Normal transport archives remain in effect.
+   The command has no new group allowlist or private-message path.
+6. **Tests:** `test_stat_command.py` covers exact matching, all-group event routing,
+   private exclusion, per-group flags, no model/learning/OCR scheduling, safe
+   rendering, no cross-group chat exposure, off-loop reads and failed-read fallback.
+   Existing command, admission, model-usage/status and bounded-work tests apply.
+7. **Wrong / correct:** dumping `/admin/state` or probing providers exposes too
+   much or incurs costs. Project only the approved fields from existing recent
+   observations; do not label unobserved models as healthy.

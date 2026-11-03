@@ -1,0 +1,129 @@
+"""Public /stat formatting and actual group routing without network/model calls."""
+import asyncio
+import time
+
+import pytest
+
+from qq_hermes_bridge import stat_command, blocking_work
+from test_persona_and_commands import load_bridge_module, make_event
+
+
+@pytest.mark.parametrize('text', ['/stat', 'stat', ' /STAT\n', ' STAT '])
+def test_exact_trigger(text):
+    assert stat_command.is_stat_command(text)
+
+
+@pytest.mark.parametrize('text', ['status', '/stats', '/stat extra', '看看/stat', '他说 stat', 'stat。', '@Esti stat', 'https://example.org/stat'])
+def test_no_embedded_trigger(text):
+    assert not stat_command.is_stat_command(text)
+
+
+def render(rows):
+    return stat_command.render({'routes': rows}, search_enabled=True, image_enabled=True, voice_enabled=False)
+
+
+def test_safe_useful_status_fields_and_unknown_not_claimed_available():
+    text = render([
+        {'role': 'primary', 'model': 'model-a', 'status': 'available', 'last_duration_ms': 4200},
+        {'role': 'fallback', 'model': 'model-b', 'status': 'unavailable', 'last_http_status': 503},
+        {'role': 'vision', 'model': 'model-c', 'status': 'stale', 'last_duration_ms': 1200},
+        {'role': 'vision_review', 'model': 'model-d', 'status': 'unknown'},
+    ])
+    assert '主模型：model-a｜近期可用 · 最近 4.2 秒' in text
+    assert '备用模型：model-b｜近期失败（HTTP 503）' in text
+    assert 'model-c｜待确认（记录较旧）' in text and 'model-d｜待确认' in text
+    assert '本群功能：联网开 / 识图开 / 语音关' in text
+    assert all(label not in text for label in ['切换：', '本次运行：', '本群排队：', '状态依据', '非实时探测'])
+
+
+@pytest.mark.parametrize('secret', ['https://private.example/v1', 'sk-inventedsecret123', '/private/credentials'])
+def test_sensitive_model_labels_and_unlisted_fields_cannot_escape(secret):
+    text = render([{'role': 'primary', 'model': secret, 'status': 'unknown',
+                    'source': 'private source', 'api_key': 'private key', 'raw_error': 'private body'}])
+    assert secret not in text
+    assert all(x not in text for x in ['private source', 'private key', 'private body'])
+    cq = render([{'role': 'primary', 'model': '[CQ:at,qq=123]\nsecond line', 'status': 'unknown'}])
+    assert '[CQ:' not in cq and '\nsecond line' not in cq
+
+
+def configure(monkeypatch):
+    bridge = load_bridge_module()
+    bridge.BRIDGE_INBOUND_TOKEN = ''
+    bridge.MIN_SECONDS_BETWEEN_REPLIES = 0
+    bridge._reply_queue_by_group.clear()
+    bridge._reply_workers_by_group.clear()
+    bridge._recent_messages_by_group.clear()
+    bridge._context_summaries_by_group.clear()
+    monkeypatch.setattr(bridge, 'voice_output_active', lambda event: event.get('group_id') == 202)
+    monkeypatch.setattr(bridge, 'admin_api_routes', lambda group: [
+        {'role': 'primary', 'model': 'model-' + str(group), 'enabled': True, 'ready': True, 'route_hash': 'route'},
+        {'role': 'fallback', 'model': 'backup', 'enabled': False, 'ready': True, 'route_hash': 'backup'},
+    ])
+    def observations(ids):
+        assert ids == ['route', 'backup']
+        return {'generated_at': time.time(), 'enabled': True, 'ledger_unavailable': False,
+                'window_seconds': 900, 'fresh_seconds': 300,
+                'routes': {'route': {'last_at': time.time(), 'last_outcome': 'ok', 'last_response_state': 'valid', 'last_duration_ms': 1234}}}
+    monkeypatch.setattr(bridge.model_usage, 'route_observations', observations)
+    def forbidden(*a, **kw):
+        pytest.fail('stat must not call a model, TTS or learning path')
+    for name in ['generate_text', 'generate_text_raw', 'generate_direct_text_raw', 'schedule_background_fact_learning', 'schedule_episodic_memory_learning', 'remember_message_and_schedule_context_ocr']:
+        monkeypatch.setattr(bridge, name, forbidden)
+    monkeypatch.setattr(bridge.native_chat, 'complete', forbidden)
+    return bridge
+
+
+@pytest.mark.parametrize('group', [101, 202, 303])
+def test_real_pipeline_all_groups_no_at_no_model_and_no_cross_group_data(monkeypatch, group):
+    bridge = configure(monkeypatch)
+    bridge.recent_messages_for_group(999).append({'role': '用户', 'text': 'other group private fact'})
+    sent = []
+    async def send(gid, text):
+        sent.append((gid, text));return {'ok': True}
+    monkeypatch.setattr(bridge, 'send_group_msg', send)
+    class Request:
+        async def json(self):
+            return {**make_event(text='/stat', group_id=group), 'message_id': f'invented-stat-{group}'}
+    result = asyncio.run(bridge.onebot_event(Request()))
+    assert result['replied'] and result['trigger'] == 'stat'
+    assert len(sent) == 1 and sent[0][0] == group
+    assert f'主模型：model-{group}' in sent[0][1]
+    assert ('语音开' if group == 202 else '语音关') in sent[0][1]
+    assert 'other group private fact' not in sent[0][1]
+    assert not any('机器人状态' in m.get('text', '') for m in bridge.recent_messages_for_group(group))
+
+
+def test_private_message_does_not_read_or_send_status(monkeypatch):
+    bridge = configure(monkeypatch)
+    def forbidden(*a, **kw):
+        pytest.fail('private stat must not read or send')
+    monkeypatch.setattr(bridge, 'admin_api_routes', forbidden)
+    monkeypatch.setattr(bridge, 'send_group_msg', forbidden)
+    class Request:
+        async def json(self):
+            return {**make_event(text='/stat', group_id=101), 'message_type': 'private'}
+    assert asyncio.run(bridge.onebot_event(Request()))['ignored'] == 'not_group_message'
+
+
+@pytest.mark.parametrize('error', [blocking_work.Busy, blocking_work.TimedOut, OSError])
+def test_unavailable_ledger_preserves_configuration_without_false_health(monkeypatch, error):
+    bridge = configure(monkeypatch)
+    class BrokenWork:
+        async def run(self, *args, **kwargs):
+            raise error('private diagnostic')
+    monkeypatch.setattr(bridge, '_stat_read_work', BrokenWork())
+    text = asyncio.run(bridge.build_stat_command_reply(101, make_event(text='/stat', group_id=101)))
+    assert '主模型：model-101｜待确认' in text and 'private diagnostic' not in text
+    assert '近期可用' not in text
+
+
+def test_read_runs_off_loop(monkeypatch):
+    import threading
+    bridge = configure(monkeypatch)
+    main = threading.get_ident()
+    def read(ids):
+        assert threading.get_ident() != main
+        return {'generated_at': time.time(), 'enabled': False, 'ledger_unavailable': False,
+                'window_seconds': 900, 'fresh_seconds': 300, 'routes': {}}
+    monkeypatch.setattr(bridge.model_usage, 'route_observations', read)
+    assert '待确认' in asyncio.run(bridge.build_stat_command_reply(101, make_event(group_id=101)))

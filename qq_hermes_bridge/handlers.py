@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
+from . import stat_command
+
 
 CommandAction = dict[str, Any]
 
@@ -40,6 +42,9 @@ def command_action_for_text(
     build_context_reply_fn: Callable[[int | None], str],
     build_jrrp_reply_fn: Callable[[Any, str], tuple[str, bool]],
 ) -> CommandAction | None:
+    if stat_command.is_stat_command(user_text):
+        return {"kind": "immediate", "command": "stat", "reply": "",
+                "trigger": "stat", "log_type": "stat", "remember_context": False, "extra": {}}
     if is_context_command_fn(user_text):
         return {
             "kind": "immediate",

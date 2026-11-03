@@ -51,6 +51,7 @@ from qq_hermes_bridge import vision_review
 from qq_hermes_bridge import model_usage
 from qq_hermes_bridge import availability
 from qq_hermes_bridge import blocking_work
+from qq_hermes_bridge import stat_command
 from qq_hermes_bridge import memory_assertions, memory_organization
 from qq_hermes_bridge.onebot_reverse_ws import ReverseOneBot
 from qq_hermes_bridge import speaker_identity, dialogue_focus, response_discipline
@@ -1079,6 +1080,7 @@ _last_reply_at_by_group: dict[int, float] = {}
 _reply_workers_by_group: dict[int, asyncio.Task] = {}
 _recent_outbound_by_group: dict[int, deque[dict[str, Any]]] = {}
 _outbound_inflight_by_group: dict[int, set[str]] = {}
+_stat_read_work = blocking_work.BoundedWork(capacity=1)
 _runtime_started_at = time.time()
 _last_runtime_summary_at = _runtime_started_at
 _runtime_counters: dict[str, int] = {}
@@ -2907,6 +2909,7 @@ def collect_self_learning_sample_for_item(group_id: int, item: dict[str, Any]) -
     is_command = (
         is_context_command(text_for_command_check)
         or is_jrrp_command(text_for_command_check)
+        or stat_command.is_stat_command(text_for_command_check)
     )
     self_learning.collect_learning_sample(
         group_id,
@@ -3144,7 +3147,7 @@ def schedule_background_fact_learning(event: object, text: object) -> str:
     group_id = required_group_id_from_event(event)
     if not BACKGROUND_FACT_SETTINGS.learning_active(group_id):
         return finish("disabled")
-    if is_context_command(text) or is_jrrp_command(text):
+    if is_context_command(text) or is_jrrp_command(text) or stat_command.is_stat_command(text):
         return finish("filtered")
     if event.get("user_id") in {event.get("self_id"), BOT_QQ}:
         return finish("filtered")
@@ -3444,7 +3447,7 @@ def schedule_episodic_memory_learning(
     group_id = required_group_id_from_event(event)
     if not EPISODIC_MEMORY_SETTINGS.learning_active(group_id):
         return finish("disabled")
-    if is_context_command(text) or is_jrrp_command(text):
+    if is_context_command(text) or is_jrrp_command(text) or stat_command.is_stat_command(text):
         return finish("filtered")
     if event.get("user_id") in {event.get("self_id"), BOT_QQ}:
         return finish("filtered")
@@ -4041,7 +4044,7 @@ def schedule_style_learning_for_item(
     if type(message) is not str:
         _record_style_learning_status("filtered", mode)
         return "filtered"
-    if is_context_command(message) or is_jrrp_command(message):
+    if is_context_command(message) or is_jrrp_command(message) or stat_command.is_stat_command(message):
         _record_style_learning_status("filtered", mode)
         return "filtered"
     speaker_key = style_learning_speaker_key(group_id, item.get("user_id"))
@@ -4175,6 +4178,7 @@ def schedule_user_style_learning_for_event(
         or not should_trigger_direct_reply(event)
         or is_context_command(message)
         or is_jrrp_command(message)
+        or stat_command.is_stat_command(message)
     ):
         _record_user_style_status("filtered", mode)
         return "filtered"
@@ -15045,10 +15049,25 @@ def select_command_action(event: dict[str, Any], user_text: str, group_id: int |
     )
 
 
+async def build_stat_command_reply(group_id: int, event: dict[str, Any]) -> str:
+    routes = admin_api_routes(group_id)
+    try:
+        observations = await _stat_read_work.run("stat", lambda: model_usage.route_observations(
+            [route["route_hash"] for route in routes]), timeout=2.0)
+    except Exception:
+        observations = {"enabled": True, "ledger_unavailable": True, "generated_at": time.time(),
+                        "window_seconds": 900, "fresh_seconds": 300, "routes": {}}
+    snapshot = admin_view.build_api_status(routes, observations)
+    return stat_command.render(snapshot,
+        search_enabled=WEB_SEARCH_CONFIG.enabled, image_enabled=OCR_ENABLED,
+        voice_enabled=voice_output_active(event))
+
+
 async def execute_command_action(group_id: int | None, event: dict[str, Any], command_action: dict[str, Any]) -> dict[str, Any]:
     start = runtime_now()
     interaction_id = str(command_action.get("interaction_id") or runtime_interaction_id(event))
-    reply = command_action["reply"]
+    reply = (await build_stat_command_reply(group_id, event) if command_action.get("command") == "stat"
+             else command_action["reply"])
     trace_reply_event(event, "command", command=command_action.get("command"), reply=reply)
     result = await send_immediate_reply(
         group_id,
@@ -15300,7 +15319,8 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
     user_text = onebot.message_to_text(event.get("message"), bot_qq=BOT_QQ, include_rich=False)
     command_action = select_command_action(event, user_text, group_id)
     if command_action is not None:
-        remember_message_and_schedule_context_ocr(event)
+        if command_action.get("command") != "stat":
+            remember_message_and_schedule_context_ocr(event)
         command_action["interaction_id"] = interaction_id
         runtime_route_decision("command", interaction_id=interaction_id, group_id=group_id, user_hash=runtime_user_hash(event.get("user_id")), command=command_action.get("command") or command_action.get("trigger"), trigger=command_action.get("trigger"), duration_ms=runtime_elapsed_ms(request_start))
         result = await execute_command_action(group_id, event, command_action)
