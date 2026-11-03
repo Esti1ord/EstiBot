@@ -28,6 +28,7 @@ os.environ["DIRECT_REPLY_COMPRESSION_ENABLED"] = "false"
 os.environ["REPLY_TRACE_ENABLED"] = "false"
 os.environ["MODEL_USAGE_ENABLED"] = "false"
 os.environ["MODEL_FALLBACK_503_ONLY"] = "false"
+os.environ["DIRECT_PRIMARY_TIMEOUT_SECONDS"] = "0"
 os.environ["TEXT_MODEL_THINKING_DISABLED"] = "false"
 for _auxiliary_key in ("AUXILIARY_MODEL", "AUXILIARY_MODEL_PROVIDER", "AUXILIARY_MODEL_URL",
                        "AUXILIARY_MODEL_BASE_URL", "AUXILIARY_MODEL_API_KEY_ENV"):

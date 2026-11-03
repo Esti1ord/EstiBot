@@ -49,7 +49,7 @@ Runtime code must not add fallback alias chains.
 | Text fallback | `MODEL_FALLBACK_ENABLED`, `MODEL_FALLBACK_503_ONLY`, `VICE_MODEL`, `VICE_MODEL_PROVIDER`, `VICE_MODEL_URL` / `VICE_MODEL_BASE_URL`, `VICE_MODEL_API_KEY_ENV` |
 | Per-group text | `PRIMARY_MODEL_BY_GROUP`, `PRIMARY_MODEL_PROVIDER_BY_GROUP` |
 | Direct override | `DIRECT_FAST_MODEL_ALIAS`, `DIRECT_STRONG_MODEL_ALIAS`, `DIRECT_CHAT_MODEL_PROVIDER`, `DIRECT_CHAT_MODEL_URL` / `DIRECT_CHAT_MODEL_BASE_URL`, `DIRECT_CHAT_MODEL_API_KEY_ENV` |
-| Text limits | `MODEL_TIMEOUT_SECONDS`, `DIRECT_MODEL_TIMEOUT_SECONDS`, `MAX_REPLY_CHARS`, `DIRECT_MAX_OUTPUT_CHARS` |
+| Text limits | `MODEL_TIMEOUT_SECONDS`, `DIRECT_MODEL_TIMEOUT_SECONDS`, `DIRECT_PRIMARY_TIMEOUT_SECONDS`, `MAX_REPLY_CHARS`, `DIRECT_MAX_OUTPUT_CHARS` |
 | Primary image | `PRIMARY_IMAGE_MODEL`, `PRIMARY_IMAGE_MODEL_PROVIDER`, `PRIMARY_IMAGE_MODEL_URL` / `PRIMARY_IMAGE_MODEL_BASE_URL`, `PRIMARY_IMAGE_MODEL_API_KEY_ENV` |
 | Image fallback | `OCR_FALLBACK_ENABLED`, `VICE_IMAGE_MODEL`, `VICE_IMAGE_MODEL_PROVIDER`, `VICE_IMAGE_MODEL_URL` / `VICE_IMAGE_MODEL_BASE_URL`, `VICE_IMAGE_MODEL_API_KEY_ENV` |
 
@@ -79,8 +79,10 @@ secret value is read only at call time. Canonical provider aliases are
   primary calls must not trigger a second request. Admin native support reports
   compatible HTTP configuration, not provider health or model quality.
 - `run_model_fallback_result()` runs only after an eligible primary failure.
-  `MODEL_FALLBACK_503_ONLY=true` requires integer HTTP 503; timeout, other HTTP
-  statuses, empty output and protocol failures do not qualify. The default false
+  `MODEL_FALLBACK_503_ONLY=true` restricts HTTP-error failover to integer 503.
+  With `DIRECT_PRIMARY_TIMEOUT_SECONDS>0`, direct-answer timeout also qualifies;
+  other HTTP statuses, empty output and protocol failures remain ineligible.
+  Background text and OCR keep their prior timeout policies. The default false
   preserves the historical failure-or-empty policy for other deployments.
 - Provider-neutral structured `system`/`user` prompt messages must survive the
   primary-to-fallback path unchanged. Providers/adapters without structured-role
@@ -122,7 +124,8 @@ secret value is read only at call time. Canonical provider aliases are
 4. **Validation / errors:** primary success -> no backup; disabled/missing config
    -> no backup; eligible failed primary -> one backup per existing turn budget;
    failed backup -> classified failure. In 503-only mode, native parent/worker
-   calls stay on the configured backup for this answer after the first 503; each
+   calls stay on the configured backup for this answer after the first eligible
+   503 or opted-in direct timeout; each
    new answer starts from the primary. There is no global cooldown or probe loop. This does not enable OCR failover or proactive
    speech. A route can be configured while unavailable or out of budget.
 5. **Cases:** custom HTTPS and local compatible relays are supported alongside
@@ -136,6 +139,39 @@ secret value is read only at call time. Canonical provider aliases are
 7. **Wrong / correct:** merely changing private env while hard-coding an official
    native destination silently disables the intended backup. Use the canonical
    configured backup in both dispatch and admin reporting.
+
+### Scenario: Short primary wait before direct fallback (2026-11-03)
+
+1. **Scope / trigger:** user-authorized primary latency cap for direct text,
+   native answer rounds and native worker calls. This is per HTTP call, not a
+   deadline for the entire answer or its tools.
+2. **Signatures:** `direct_primary_timeout_seconds(config, group_id) -> int`
+   resolves the primary cap. `_model_failure_allows_fallback(status, reason,
+   direct=False)` adds direct timeout eligibility. Admin fallback state reports
+   `direct_primary_timeout_seconds` and `http_503_or_timeout` when opted in.
+3. **Contracts:** `DIRECT_PRIMARY_TIMEOUT_SECONDS` is an integer in 0..60;
+   default 0 preserves the previous behavior. Positive values cap primary calls
+   only when an enabled, distinct, compatible backup has complete configuration
+   and a nonempty credential. Use the minimum of this cap, the usual direct
+   timeout and the remaining shared budget. Backup calls retain the usual direct
+   timeout bounded by the remaining shared budget. Source checks and token/attempt
+   charges remain intact. No parallel hedged calls or new retry loop.
+4. **Validation / errors:** cancelled primary HTTP wait -> `timeout` -> backup;
+   real 503 -> immediate backup; successful primary -> no backup; other errors
+   retain existing handling. No usable backup -> retain the ordinary primary
+   timeout. The existing HTTP total-deadline owner cancels the old request before
+   handing off. Provider-side cancellation/billing cannot be guaranteed.
+5. **Cases:** deployed 6-second primary cap leaves the 60-second backup allowance
+   unchanged. Request-local pinning under the deployed restricted policy persists
+   across tools and workers; each new answer tries primary again. Background
+   extraction, summarization, OCR and standalone compression are not shortened.
+6. **Tests:** `test_fallback_timeout_policy.py` covers real async HTTP cancellation
+   before the backup begins, retained evidence, request reset, independent direct
+   deadlines, unavailable/identical routes, status filtering and bounds. Existing
+   subagent and transport tests cover ledger/deadline behavior.
+7. **Wrong / correct:** reducing the shared direct timeout also cuts off the
+   backup. Apply the short cap only to the primary and preserve the backup's
+   existing allowance within the original request budget.
 
 ### Scenario: Classified visible generation failures
 

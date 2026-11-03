@@ -174,6 +174,7 @@ NATURALNESS_GUARD_ENABLED = config_utils.parse_bool(os.getenv("NATURALNESS_GUARD
 DIRECT_PROMPT_TOTAL_BUDGET_CHARS = max(2000, min(100000, int(os.getenv("DIRECT_PROMPT_TOTAL_BUDGET_CHARS", "48000"))))
 MODEL_TIMEOUT_SECONDS = int(os.getenv("MODEL_TIMEOUT_SECONDS", "180"))
 DIRECT_MODEL_TIMEOUT_SECONDS = MODEL_ROUTING_CONFIG.direct_timeout_seconds
+DIRECT_PRIMARY_TIMEOUT_SECONDS = MODEL_ROUTING_CONFIG.direct_primary_timeout_seconds
 MIN_SECONDS_BETWEEN_REPLIES = float(os.getenv("MIN_SECONDS_BETWEEN_REPLIES", "2"))
 CONTEXT_MAX_MESSAGES = max(1, min(100, int(os.getenv("CONTEXT_MAX_MESSAGES", "80"))))
 CONTEXT_SUMMARY_MAX = int(os.getenv("CONTEXT_SUMMARY_MAX", "30"))
@@ -9378,13 +9379,25 @@ def model_fallback_available(
     return fallback != active
 
 
-def _model_failure_allows_fallback(status: object) -> bool:
-    return not MODEL_FALLBACK_503_ONLY or (type(status) is int and status == 503)
+def direct_primary_timeout_seconds(config: dict[str, str], group_id: int | None) -> int:
+    timeout = direct_model_timeout_seconds()
+    if (DIRECT_PRIMARY_TIMEOUT_SECONDS > 0
+            and text_http_config_status(fallback_text_http_config())["ready"]
+            and model_fallback_available(group_id, active_model=config.get("model"),
+                active_provider=config.get("provider"), active_base_url=config.get("base_url"),
+                active_api_key_env=config.get("api_key_env"))):
+        return min(timeout, DIRECT_PRIMARY_TIMEOUT_SECONDS)
+    return timeout
 
 
-def _model_result_needs_fallback(result: dict[str, Any]) -> bool:
+def _model_failure_allows_fallback(status: object, reason: str = "", *, direct: bool = False) -> bool:
+    return (not MODEL_FALLBACK_503_ONLY or (type(status) is int and status == 503)
+            or (direct and DIRECT_PRIMARY_TIMEOUT_SECONDS > 0 and reason == "timeout"))
+
+
+def _model_result_needs_fallback(result: dict[str, Any], *, direct: bool = False) -> bool:
     failed = not result.get("ok") or not str(result.get("text") or "").strip()
-    return failed and _model_failure_allows_fallback(result.get("status_code"))
+    return failed and _model_failure_allows_fallback(result.get("status_code"), result.get("reason", ""), direct=direct)
 
 
 def run_model_fallback_result(
@@ -9489,7 +9502,7 @@ def _generate_direct_text_result(
             group_id=group_id,
             purpose=purpose,
             phase="primary",
-            timeout_s=timeout_s,
+            timeout_s=direct_primary_timeout_seconds(http_config, group_id),
             max_reply_chars=max_output_chars,
         )
         active_model = http_config.get("model") or ""
@@ -9502,7 +9515,7 @@ def _generate_direct_text_result(
         active_provider = direct_provider_for_group(group_id)
         active_base_url = DIRECT_CHAT_MODEL_BASE_URL if direct_transport_override_configured() else PRIMARY_MODEL_BASE_URL
         active_api_key_env = DIRECT_CHAT_MODEL_API_KEY_ENV if direct_transport_override_configured() else PRIMARY_MODEL_API_KEY_ENV
-    if _model_result_needs_fallback(primary):
+    if _model_result_needs_fallback(primary, direct=True):
         fallback = run_model_fallback_result(
             prompt,
             group_id,
@@ -10859,15 +10872,17 @@ async def generate_direct_agent_reply(
                     break
                 maximum = ticket.tokens
                 budget = min(budget, ledger.deadline - time.monotonic() - (25 if purpose == "subagent" else 0))
+            call_timeout = min(budget, direct_primary_timeout_seconds(route, group_id)
+                               if phase == "primary" else direct_model_timeout_seconds())
             call_start = time.monotonic()
             trace_reply_event(event, "model_attempt_start", phase=phase, model=route["model"],
-                              timeout=min(direct_model_timeout_seconds(), budget), tokens_left=tokens_left - spent_tokens)
+                              timeout=call_timeout, tokens_left=tokens_left - spent_tokens)
             attempt_result = None
             try:
                 turn_result = await native_chat.complete(session, schemas,
                     config=model_client.OpenAICompatibleTextConfig(
                         base_url=route["base_url"], model=route["model"], api_key_env=route["api_key_env"],
-                        timeout=min(direct_model_timeout_seconds(), budget), max_reply_chars=direct_max_output_chars(),
+                        timeout=call_timeout, max_reply_chars=direct_max_output_chars(),
                         max_output_tokens=maximum, reasoning_effort=DIRECT_REASONING_EFFORT,
                         usage_purpose=purpose, usage_phase=phase),
                     allow_tools=allow_tools, json_output=False)
@@ -10901,7 +10916,7 @@ async def generate_direct_agent_reply(
                 if purpose != "subagent":
                     answer_model_phase = phase
                 break
-            if not _model_failure_allows_fallback(http_status):
+            if not _model_failure_allows_fallback(http_status, turn_result.reason, direct=True):
                 break
             if MODEL_FALLBACK_503_ONLY and phase == "primary" and len(routes) > 1:
                 fallback_session_active = True
@@ -11182,6 +11197,15 @@ async def generate_direct_agent_reply(
                 **({"reason": result.reason} if name_candidate and result.reason == "speech_gate_opportunity" else {})}, search_result
     if not result.text:
         return _failed_direct_generation(group_id, result.reason or "direct_model_empty"), search_result
+    # A separately generated spoken script becomes the actual candidate body.
+    # It passes the same guard, finalization and consistency review as any reply.
+    if result.delivery is not None and result.delivery.output_mode == "voice":
+        spoken = voice_output.script_text(result.delivery.voice_script)
+        if (voice_output_active(event) and not result.delivery.reply_id and not result.delivery.mention_ids
+                and spoken and accept(spoken)):
+            result = replace(result, text=spoken)
+        else:
+            result = replace(result, delivery=replace(result.delivery, output_mode="text", voice_script=()))
     consistency_fields = {}
     if consistency_enabled:
         # Private closure lasts only for this request, through final compression.
@@ -11676,8 +11700,12 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
             voice_status = "disabled"
         elif delivery.reply_id or delivery.mention_ids:
             voice_status = "text_delivery"
+        elif voice_output.script_text(delivery.voice_script) != reply:
+            # Later editing/consistency repair owns the final body. Never read
+            # the stale script if that body changed; send the accepted text.
+            voice_status = "script_changed"
         else:
-            audio = await VOICE_OUTPUT_CLIENT.synthesize(reply)
+            audio = await VOICE_OUTPUT_CLIENT.synthesize(delivery.voice_script)
             voice_status = audio.status
             if audio.status == "ok":
                 voice_audio = audio
@@ -13551,7 +13579,9 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "fallback": {
                 **fallback_model,
                 "enabled": MODEL_FALLBACK_ENABLED,
-                "trigger": "http_503" if MODEL_FALLBACK_503_ONLY else "failure_or_empty",
+                "trigger": ("http_503_or_timeout" if DIRECT_PRIMARY_TIMEOUT_SECONDS > 0 else "http_503")
+                           if MODEL_FALLBACK_503_ONLY else "failure_or_empty",
+                "direct_primary_timeout_seconds": DIRECT_PRIMARY_TIMEOUT_SECONDS,
                 "available_for_selected_group": model_fallback_available(selected_group_id),
             },
             "direct_strong": {
