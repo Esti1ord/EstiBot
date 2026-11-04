@@ -60,3 +60,6 @@ jrrp_gmm_density.svg
 
 # Local speech engine, checkpoints and isolated environment
 deploy/voice/.runtime/
+
+# Project-local SQLite native runtime (reproducible installer under scripts/)
+deploy/sqlite/.runtime/

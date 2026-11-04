@@ -19,6 +19,14 @@ if [ ! -x "$PYTHON_BIN" ]; then
   exit 1
 fi
 
+# Load the project-local patched SQLite before Python imports _sqlite3. Keep
+# Conda/system installations untouched and apply the same library to workers.
+SQLITE_LIBRARY="$BASE_DIR/deploy/sqlite/.runtime/libsqlite3.so.0"
+if [ -f "$SQLITE_LIBRARY" ]; then
+  export LD_PRELOAD="$SQLITE_LIBRARY${LD_PRELOAD:+:$LD_PRELOAD}"
+fi
+"$PYTHON_BIN" "$BASE_DIR/scripts/check-sqlite-runtime.py"
+
 mkdir -p "$BASE_DIR/logs"
 
 if [ -z "${BRIDGE_INBOUND_TOKEN:-}" ]; then

@@ -63,6 +63,45 @@ URLs, or response bodies.
 - This bounds recurrence impact; it does not prove the SQLite/native mutex root
   cause is fixed. Retain code-stack evidence on recurrence for a separate fix.
 
+## SQLite WAL native deadlock dependency repair (2026-11-04)
+
+1. **Scope:** SQLite 3.51.0/3.51.1 introduced a broken-POSIX-lock detection
+   deadlock. An invented-only multithreaded reproducer stalls without bridge
+   imports; native stacks identify the WAL shared-memory mutex path. It can
+   block separate databases, so raising per-query or reply timeouts is not a fix.
+2. **Signatures:** `scripts/install-sqlite-runtime.py` installs a pinned 3.51.3
+   shared library below `deploy/sqlite/.runtime/`. `start-bridge.sh` selects it
+   with `LD_PRELOAD` before Python startup and runs `check-sqlite-runtime.py`.
+   Direct Python/test commands must explicitly use the same library selection.
+3. **Contracts:** validate the upstream source SHA3-256 before compiling; stage
+   and probe before atomic binary replacement. Preserve JSON, FTS5 contentless
+   deletion, thread safety and existing database owners. No global interpreter
+   modification, schema migration, config rewrite, automatic service restart,
+   model call or QQ send belongs in the installer. Version-only preflight output
+   is safe; never include local database contents or credentials.
+4. **Errors:** known-bad versions fail startup with an installer instruction;
+   checksum/build/probe failure must not replace the installed library. An
+   absent local library is permitted when the interpreter has an unaffected
+   version. Existing 10-second waits and 120-second recovery remain in force.
+5. **Cases:** good = verified patch library plus successful concurrent WAL
+   probe; base = unaffected runtime without local override; bad = a global SQL
+   lock, increasing budgets, disabling WAL or silently using 3.51.0 again.
+6. **Tests:** `test_sqlite_runtime.py` covers version boundaries, source integrity,
+   startup rejection, preload propagation and an actual temporary-database
+   subprocess. Retain repository/FTS/deletion/usage/availability and direct reply
+   regressions under the deployed library. Stress results distinguish expected
+   bounded SQLITE_BUSY contention from errors and stalls.
+7. **Correct invocation:**
+
+   ```bash
+   LD_PRELOAD="$PWD/deploy/sqlite/.runtime/libsqlite3.so.0" \
+     ./venv/bin/python scripts/probe-sqlite-concurrency.py --seconds 60
+   ```
+
+The D24 watchdog's recovery-only evidence remains frozen. This later dependency
+repair has independent reproduction evidence; long-term production recurrence
+still requires observation. See `deploy/sqlite/README.md` for build and rollback.
+
 ## Canonical configuration
 
 `model_routing.load_model_routing_config()` is the single source of truth.
