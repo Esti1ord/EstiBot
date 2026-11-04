@@ -83,7 +83,30 @@ inflight handling, status command, background facts and episodic integration.
 Combined result: **365 passed**. Shell syntax, Python compilation and scoped
 diff whitespace checks also passed.
 
-Deployment checks and commit identifiers will be recorded after completion.
+## Deployment
+
+Implementation commit: `61857f3` (`fix(runtime): patch SQLite WAL deadlock with
+local verified library`). The unrelated dirty workspace was preserved and
+excluded from that commit.
+
+At **2026-11-04 20:56:42 CST**, restarted the existing service after checking
+that its queue, active workers and direct/proactive inflight counts were all
+zero. Post-restart verification confirmed:
+
+- Startup preflight reports SQLite **3.51.3**; the live process maps only the
+  project-local `libsqlite3.so.0`, not the Conda library.
+- Service active, automatic restart count zero, health endpoint `ok=true` and
+  admin endpoint responsive. Private configuration digest is unchanged.
+- QQ connected and online confirmed by a fresh heartbeat; no pending calls or
+  connection event errors. One natural incoming group event was archived during
+  the initial observation, and memory reconciliation/projection events occurred.
+- No `context_timeout`, `context_busy`, `context_worker_stalled`, traceback or
+  ERROR markers in the post-restart journal through the initial 44-second check.
+
+This is startup and real inbound/storage validation, not a completed natural
+direct-answer trial: no direct request arrived in that short window. No synthetic
+group message or provider probe was sent. Long-term recurrence remains an
+observation item rather than a claim supported by a brief healthy restart.
 
 ## Rollback and follow-up
 
