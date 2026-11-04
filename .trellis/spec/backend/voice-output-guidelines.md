@@ -260,3 +260,25 @@ mode-0600 marker is persisted before dispatch; any attempted marker blocks repea
 sends across restart. No automatic retry and no change to general proactive
 speech. Use this only for the operator-authorized rollout greeting. Remove the
 local group-greeting configuration after that send to disable the route.
+
+## 11. Required voice completion after retrieval
+
+For `answer_agent.run(..., voice_enabled=True)`, ordinary text is not a complete
+/speak answer. Before accepting a terminal body, require a selected voice
+Delivery with both voice_script and voice_translation. Missing voice mode or
+fields consumes the existing single completion-repair allowance, retains all
+successful observations, closes retrieval and asks for choose_delivery using
+`voice_output.COMPLETION_REMINDER`. A second incomplete body fails with
+voice_delivery_missing rather than returning default text as success.
+
+Keep choose_delivery callable during final/repair requests, including an already
+allocated stale-retrieval wrap-up. Do not increase round, token, deadline or
+transport budgets or force a named/required tool choice. A missing control on the
+last ordinary round does not allocate another round. Existing malformed-control
+repair uses the same voice-specific instruction and allowance. Legacy finish_turn
+cannot bypass the required paired voice control. Ordinary text requests retain
+their default delivery behavior; valid voice completions add no model round.
+
+Tests cover read→plain body→voice repair with retained evidence, explicit text
+mode, missing translation, repeated failure, final-round exhaustion, existing
+wrap-up control availability and the complete record-then-Chinese send path.

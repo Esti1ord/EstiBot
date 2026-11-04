@@ -248,7 +248,7 @@ async def run(messages: list[dict], *, tools: list[dict],
         session[0]["content"] += "\n\n" + reply_actions.OPT_OUT_POLICY
     required_reminder = speech_intent_module.REQUIRED_REPLY if speech_intent is not None else reply_actions.REQUIRED_REPLY
     if voice_enabled:
-        required_reminder = "本轮用户明确发起 /speak 语音请求，必须完成日文口播；结合本群语境决定说什么，不能选择沉默。"
+        required_reminder = "本轮用户明确发起 /speak，必须回应，不能选择沉默。" + voice_output.COMPLETION_REMINDER
     opportunity_participation = bool(opportunity and speech_intent is not None and not reply_required)
     participation_required = bool(targets is not None and not reply_required
         and (opportunity_participation or (participation_required and not opportunity)))
@@ -328,6 +328,9 @@ async def run(messages: list[dict], *, tools: list[dict],
     best_partial = ""
     reason = "round_budget"
     delivery = None
+    def voice_incomplete():
+        return bool(voice_enabled and (delivery is None or delivery.output_mode != "voice"
+                    or not delivery.voice_script or not delivery.voice_translation))
     delivery_wrapup = False
     finish_instruction_added = False
     force_plain_finish = False
@@ -407,7 +410,8 @@ async def run(messages: list[dict], *, tools: list[dict],
                  "本轮资料读取已经结束，不再调用资料工具。现在回应最初的当前消息，直接输出正文；")
                 + "已取得的资料仍然有效，按当前问题使用有依据的内容，不猜结论。"
                 "不用因资料不完整而报系统错误，也不要继续尝试被关闭的查询。已有发送方式保持不变。"
-                + ("\n" + optional_reminder if not participation_decided else ""))})
+                + ("\n" + optional_reminder if not participation_decided else "")
+                + ("\n" + voice_output.COMPLETION_REMINDER if voice_enabled else ""))})
             finish_instruction_added = True
         if step == round_limit:
             # Retain disabled schemas only when tool_choice=none is needed to
@@ -442,6 +446,11 @@ async def run(messages: list[dict], *, tools: list[dict],
                      reserve_chars=0)
                 reason = "controller_context_budget"
                 break
+        if voice_incomplete():
+            # Closing retrieval must not also disable the required voice control.
+            force_plain_finish = False
+            if not any(s["function"]["name"] == "choose_delivery" for s in request_tools):
+                request_tools = participation_controls(not participation_decided)
         tool_choice_allowed = (allow_tools if targets is None else bool(request_tools)) and not force_plain_finish
         emit("model_round_start", round=step + 1, messages=session, tools=request_tools,
              retrieval_allowed=allow_tools, tool_calls_allowed=tool_choice_allowed, tokens_left=tokens_left,
@@ -796,6 +805,9 @@ async def run(messages: list[dict], *, tools: list[dict],
                         if reply_required and any(c["function"]["name"] == "skip_reply" for c in controls) else
                         "交流对象、引用和@已确定，只修正文，保留原发送方式。" if changed else
                         "发送控制无效；使用目录标记，skip_reply 必须单独调用且参数为空对象。普通回答直接输出正文即可。")
+                if voice_enabled:
+                    note = voice_output.COMPLETION_REMINDER
+                    pending_finish = True
                 if not participation_decided:
                     note += "\n" + optional_reminder
                 if speech_intent is not None:
@@ -838,6 +850,8 @@ async def run(messages: list[dict], *, tools: list[dict],
         if finish_calls:
             try:
                 selected = targets.resolve(json.loads(finish_calls[0]["function"]["arguments"]))
+                if voice_enabled:
+                    selected = None  # Legacy completion cannot supply a paired voice script.
                 if selected and reply_required and selected[0].action == "silence":
                     selected = None
                 if selected and not participation_decided and selected[0].action == "speak":
@@ -1027,6 +1041,15 @@ async def run(messages: list[dict], *, tools: list[dict],
                     delivery_wrapup = True
             continue
         text = message.get("content", "")
+        if voice_incomplete():
+            reason = "voice_delivery_missing"
+            emit("completion_invalid", round=step + 1, reason=reason, message=message)
+            if completion_repair_used:
+                break
+            completion_repair_used = True
+            session.append({"role": "user", "content": voice_output.COMPLETION_REMINDER})
+            pending_finish = True
+            continue
         if targets is not None:
             delivery = delivery or targets.default_delivery()
         if turn.truncated:

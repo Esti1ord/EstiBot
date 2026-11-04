@@ -399,3 +399,80 @@ def test_thirty_second_limit_at_client_and_service(seconds, accepted):
             lambda request: httpx.Response(200, content=data)))
         assert ((await client.synthesize(SCRIPT)).status == 'ok') == accepted
     asyncio.run(run())
+
+
+@pytest.mark.parametrize('initial_control', [None, {'output_mode': 'text'},
+    {'output_mode': 'voice', 'voice_script': voice_output.script_payload(SCRIPT)}])
+def test_missing_voice_completion_repaired_with_retained_evidence(initial_control):
+    async def run():
+        seen, executed = [], []
+        responses = iter([
+            turn(calls=[('query_facts', {'subject': 'invented', 'limit': 1})]),
+            turn(WRITTEN, calls=[] if initial_control is None else [('choose_delivery', initial_control)]),
+            turn(WRITTEN, calls=[('choose_delivery', VOICE_CONTROL)]),
+        ])
+        async def complete(session, tools, allowed, *args):
+            seen.append((json.loads(json.dumps(session)), tools, allowed))
+            return next(responses)
+        async def execute(name, args, timeout):
+            executed.append(name)
+            return 'invented retained evidence'
+        result = await answer_agent.run([{'role':'user','content':'/speak 测试'}],
+            tools=answer_agent.TOOLS, complete=complete, execute=execute, accept=bool,
+            repair=lambda _: 'repair', targets=targets(make_at_event()), reply_required=True,
+            voice_enabled=True, max_rounds=4)
+        assert result.text == WRITTEN and result.delivery.voice_script == SCRIPT
+        assert result.delivery.voice_translation == WRITTEN and result.rounds == 3
+        assert executed == ['query_facts']
+        session, schemas, allowed = seen[-1]
+        assert allowed and [s['function']['name'] for s in schemas] == ['choose_delivery']
+        assert any('invented retained evidence' in str(m.get('content')) for m in session)
+        assert any(voice_output.COMPLETION_REMINDER in str(m.get('content')) for m in session)
+    asyncio.run(run())
+
+
+def test_missing_voice_completion_has_one_repair_and_never_returns_plain_success():
+    async def run():
+        seen=[]
+        async def complete(*args):
+            seen.append(1)
+            return turn(WRITTEN)
+        async def execute(*args):
+            pytest.fail('no retrieval expected')
+        result = await answer_agent.run([], tools=[], complete=complete, execute=execute,
+            accept=bool, repair=lambda _: 'repair', targets=targets(make_at_event()),
+            reply_required=True, voice_enabled=True, max_rounds=6)
+        assert len(seen) == 2 and not result.text and result.reason == 'voice_delivery_missing'
+    asyncio.run(run())
+
+
+def test_missing_voice_on_last_round_does_not_extend_round_budget():
+    async def run():
+        seen=[]
+        async def complete(*args):
+            seen.append(1)
+            return (turn(calls=[('query_facts', {'subject':'invented','limit':1})])
+                    if len(seen)==1 else turn(WRITTEN))
+        async def execute(*args): return 'retained fact'
+        result = await answer_agent.run([], tools=answer_agent.TOOLS, complete=complete,
+            execute=execute, accept=bool, repair=lambda _: 'repair', targets=targets(make_at_event()),
+            reply_required=True, voice_enabled=True, max_rounds=2)
+        assert len(seen)==2 and not result.text and result.reason=='voice_delivery_missing'
+    asyncio.run(run())
+
+
+def test_voice_control_survives_existing_final_wrapup_after_stale_retrieval():
+    async def run():
+        seen=[]
+        async def complete(session, schemas, allowed, *args):
+            seen.append((schemas,allowed))
+            if len(seen)<3:
+                return turn(calls=[('query_facts', {'subject':'invented','limit':1})])
+            assert [s['function']['name'] for s in schemas] == ['choose_delivery'] and allowed
+            return turn(WRITTEN,calls=[('choose_delivery',VOICE_CONTROL)])
+        async def execute(*args):return 'retained fact'
+        result=await answer_agent.run([],tools=answer_agent.TOOLS,complete=complete,execute=execute,
+            accept=bool,repair=lambda _:'repair',targets=targets(make_at_event()),
+            reply_required=True,voice_enabled=True,max_rounds=2)
+        assert len(seen)==3 and result.delivery.voice_script==SCRIPT
+    asyncio.run(run())

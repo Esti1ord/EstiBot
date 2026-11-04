@@ -17,6 +17,12 @@ ARCHIVE_TRANSCRIPT: ContextVar[tuple[int, str] | None] = ContextVar("voice_trans
 
 MAX_AUDIO_BYTES = 8 * 1024 * 1024
 MAX_AUDIO_SECONDS = 30
+COMPLETION_REMINDER = (
+    "本轮必须提交语音：调用 choose_delivery，设置 output_mode=voice，"
+    "同时填写纯日文 voice_script（language固定ja）和对应的完整中文 voice_translation。"
+    "仅输出普通文字不能完成 /speak。保留已有资料和交流对象，不设置引用或@；"
+    "口播预计20秒左右，成品含停顿不超过30秒。正文可同时输出对应中文译文。"
+)
 POLICY = ("本轮为 /speak 独立语音请求，在最终作答时用 choose_delivery 设置 "
           "output_mode=voice，并单独编写 voice_script 口播稿，不继承历史语音偏好。"
           "voice_script 是按朗读顺序排列的片段数组，每段只有 language（固定ja）和text。"

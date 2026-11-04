@@ -267,3 +267,28 @@ def test_translation_is_after_confirmed_voice_and_never_replays(monkeypatch, mod
     assert bool(translated) == (mode == 'ok')
     if translated:
         assert translated[0]['message_id'] == '902'
+
+
+def test_plain_answer_recovers_into_voice_and_translation(monkeypatch):
+    bridge,event=configure(monkeypatch)
+    rounds=[]
+    async def complete(session,tools,**kwargs):
+        rounds.append(1)
+        if len(rounds)==1:
+            return turn(WRITTEN)
+        assert any(voice_output.COMPLETION_REMINDER in str(m.get('content','')) for m in session)
+        return turn(WRITTEN,calls=[('choose_delivery',VOICE_CONTROL)])
+    async def synthesize(script):
+        assert script==SCRIPT
+        return voice_output.validate_wav(wav())
+    sent=[]
+    async def send(group,message):
+        sent.append(message)
+        return {'status':'ok','data':{'message_id':900+len(sent)}}
+    monkeypatch.setattr(bridge.native_chat,'complete',complete)
+    monkeypatch.setattr(bridge.VOICE_OUTPUT_CLIENT,'synthesize',synthesize)
+    monkeypatch.setattr(bridge,'send_group_msg',send)
+    asyncio.run(bridge.process_speak_request(speak_command.Request(event,GROUP,0,time.monotonic())))
+    assert len(rounds)==2 and len(sent)==2
+    assert sent[0][0]['type']=='record'
+    assert sent[1]==[{'type':'reply','data':{'id':'901'}},{'type':'text','data':{'text':WRITTEN}}]
