@@ -225,7 +225,7 @@ secret value is read only at call time. Canonical provider aliases are
    retain existing handling. No usable backup -> retain the ordinary primary
    timeout. The existing HTTP total-deadline owner cancels the old request before
    handing off. Provider-side cancellation/billing cannot be guaranteed.
-5. **Cases:** deployed 6-second primary cap leaves the 60-second backup allowance
+5. **Cases:** the initial 6-second primary cap leaves the 60-second backup allowance
    unchanged. Request-local pinning under the deployed restricted policy persists
    across tools and workers; each new answer tries primary again. Background
    extraction, summarization, OCR and standalone compression are not shortened.
@@ -236,6 +236,16 @@ secret value is read only at call time. Canonical provider aliases are
 7. **Wrong / correct:** reducing the shared direct timeout also cuts off the
    backup. Apply the short cap only to the primary and preserve the backup's
    existing allowance within the original request budget.
+
+**Deployment adjustment (2026-11-04):** user approved raising the private
+`DIRECT_PRIMARY_TIMEOUT_SECONDS` setting from 10 to **15 seconds** for
+`gpt-6.1-sol`. The preceding 24-hour ledger recorded 39 timeouts in 275 primary
+direct-answer calls (14.2%); successful calls had a 7.0-second median. These are
+per-call observations, not per-request failure rates. Keep DeepSeek fallback,
+503 eligibility, shared budgets and request-local fallback pinning unchanged.
+Verify the live admin fallback field reports 15 after restart; rollback is the
+same setting at 10 followed by restart. Longer waiting has not yet demonstrated
+a measured reduction in timeout rate.
 
 ### Scenario: Classified visible generation failures
 
