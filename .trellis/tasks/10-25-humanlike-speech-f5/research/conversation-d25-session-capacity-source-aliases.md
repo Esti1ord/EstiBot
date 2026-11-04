@@ -60,3 +60,15 @@ agent, controller/intent runtime wiring, transcript/cache/focus and view project
 Compilation and diff checks passed. Log: `/tmp/esti-source-capacity-release-tests.log`.
 The first expanded invocation named a nonexistent test file and collected no
 tests; the corrected invocation above is the authoritative final gate.
+
+## Deployment verification
+
+Implementation commit: `d6ebcc5`. Waited for active replies to drain, then restarted
+the existing bridge; active since 2026-11-04 17:19:13 CST. Three health/admin
+samples passed in 0.242, 0.106 and 0.107 seconds with QQ connected/online and fresh
+heartbeat. Environment digest unchanged; private/proactive speech remains off.
+No automatic restart after deployment. By 17:20:52, journal metadata recorded two
+successful natural direct replies and 17 successful model calls, with no new
+reply failure or service error marker in the inspected interval. This is a short
+operational check, not proof of long-term semantic quality. No diagnostic QQ
+messages were sent. Temporary rollout artifacts: `/tmp/esti-source-capacity-rollout/`.
