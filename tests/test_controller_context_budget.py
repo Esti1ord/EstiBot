@@ -52,9 +52,8 @@ def test_serialized_dense_context_reaches_model_and_keeps_all_sources(monkeypatc
     assert before.reason == "controller_context_budget" and not old_calls
     diagnostic = dict(events)["controller_context_budget"]
     assert diagnostic["context_chars"] > 100000
-    assert diagnostic["message_count"] < diagnostic["message_limit"]
     assert set(diagnostic) == {"phase", "context_chars", "context_budget_chars",
-                               "message_count", "message_limit", "reserve_chars"}
+                               "message_count", "reserve_chars"}
     assert "source-" not in json.dumps(diagnostic)
 
     after, calls, events = dense_run(messages, 160000)
@@ -78,16 +77,45 @@ def test_serialized_dense_context_reaches_model_and_keeps_all_sources(monkeypatc
     assert result.ok
 
 
-@pytest.mark.parametrize("messages,dimension", [
-    ([{"role": "user", "content": "虚构" * 81000}], "context_chars"),
-    ([{"role": "user", "content": "虚构"}] * 129, "message_count"),
-])
-def test_larger_budget_keeps_character_and_message_fuses(messages, dimension):
+def test_larger_budget_keeps_character_fuse():
+    messages = [{"role": "user", "content": "虚构" * 81000}]
     result, calls, events = dense_run(messages, 160000)
     assert result.reason == "controller_context_budget" and not calls
     diagnostic = dict(events)["controller_context_budget"]
-    limit = "context_budget_chars" if dimension == "context_chars" else "message_limit"
-    assert diagnostic[dimension] > diagnostic[limit]
+    assert diagnostic["context_chars"] > diagnostic["context_budget_chars"]
+
+
+def test_live_tool_session_crosses_old_message_limit_and_reaches_transport(monkeypatch):
+    messages = [{"role": "user", "content": f"原话{i}"} for i in range(118)]
+    responses = iter([
+        turn(calls=[("query_history", {"mode": "stats"}) for _ in range(8)]),
+        submit(), turn("完整回答。"),
+    ])
+    seen = []
+    executed = []
+    async def complete(session, *args):
+        seen.append(deepcopy(session))
+        return next(responses)
+    async def execute(*args):
+        executed.append(args)
+        return "查得的资料"
+    state = cc.Controller(targets(), view_refs=("s1",))
+    result = asyncio.run(answer_agent.run(messages, tools=answer_agent.TOOLS,
+        complete=complete, execute=execute, accept=bool, repair=lambda _: "修正",
+        targets=state.targets, controller=state, reply_required=True, context_budget=160000))
+    assert result.text == "完整回答。" and len(executed) == 8
+    assert len(seen[0]) <= 128 < len(seen[-1])
+    assert all(item in seen[-1] for item in messages)
+    assert len([m for m in seen[-1] if m["role"] == "tool"]) == 9
+    monkeypatch.setenv("CONTEXT_BUDGET_TEST_KEY", "invented-key")
+    def handler(request):
+        assert json.loads(request.content)["messages"] == seen[-1]
+        return httpx.Response(200, json={"choices": [{"message": {"content": "完整回答。"}}]})
+    transported = asyncio.run(native_chat.complete(seen[-1], [],
+        config=model_client.OpenAICompatibleTextConfig(
+            "https://api.example.test/v1", "invented-model", "CONTEXT_BUDGET_TEST_KEY", 2, 0, 8192, "off"),
+        transport=httpx.MockTransport(handler)))
+    assert transported.ok
 
 
 @pytest.mark.parametrize("mode,expected", [

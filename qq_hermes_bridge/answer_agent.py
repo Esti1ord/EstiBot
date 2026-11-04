@@ -9,7 +9,6 @@ from typing import Awaitable, Callable
 
 from . import conversation_controller, conversation_voice, native_chat, prompt_service, reply_actions, turn_understanding
 from . import speech_intent as speech_intent_module
-from .prompt_envelope import MAX_PROMPT_MESSAGES
 from . import subagent_context, transcript_prompt, voice_output
 
 from .answer_policy import COMMON_POLICY, DELEGATION_POLICY, CONVERSATION_POLICY, CONCISE_DELEGATION_POLICY
@@ -235,6 +234,8 @@ async def run(messages: list[dict], *, tools: list[dict],
             "unshown 仅提供未完整显示消息的预览，truncated 时可用 query_history 查 lookup_message_id；其余消息为近期原话。\n"
             + targets.control_catalog(visible_history)})
     if understanding is not None:
+        # Use the same frozen, fully visible history catalog shown to the model.
+        understanding.visible_history = tuple(visible_history)
         session[0]["content"] += "\n\n" + (turn_understanding.OPPORTUNITY_POLICY if opportunity else turn_understanding.POLICY)
     if name_mention_gate is not None and controller is None:
         session[0]["content"] = (session[0]["content"]
@@ -242,6 +243,7 @@ async def run(messages: list[dict], *, tools: list[dict],
             .replace("本轮是抽中的普通群消息", "本轮是名字提及候选"))
         session[0]["content"] += "\n\n" + turn_understanding.NAME_MENTION_POLICY
     if speech_intent is not None:
+        speech_intent.visible_history = tuple(visible_history)
         session[0]["content"] += "\n\n" + speech_intent_module.POLICY
         session[0]["content"] += "\n\n" + reply_actions.OPT_OUT_POLICY
     required_reminder = speech_intent_module.REQUIRED_REPLY if speech_intent is not None else reply_actions.REQUIRED_REPLY
@@ -358,7 +360,7 @@ async def run(messages: list[dict], *, tools: list[dict],
             # observation is appended. Keep the initial prefix and tool pairs.
             reserve = min(2000, max(0, context_budget // 50))
             available = max(0, context_budget - reserve - sum(len(json.dumps(m, ensure_ascii=False)) for m in session))
-            if available > 0 and len(session) < MAX_PROMPT_MESSAGES - 2:
+            if available > 0:
                 try:
                     extra = arrivals(min(14000, available))
                     arrival_ref = f"a{step + 1}"
@@ -434,10 +436,10 @@ async def run(messages: list[dict], *, tools: list[dict],
                 + (f"可选发送机会约剩 {max(0, int(send_remaining))} 秒，过时后宿主会取消。"
                    if send_remaining is not None else "")})
             context_size = sum(len(json.dumps(m, ensure_ascii=False)) for m in session)
-            if context_size > context_budget or len(session) > MAX_PROMPT_MESSAGES:
+            if context_size > context_budget:
                 emit("controller_context_budget", phase="model", context_chars=context_size,
                      context_budget_chars=context_budget, message_count=len(session),
-                     message_limit=MAX_PROMPT_MESSAGES, reserve_chars=0)
+                     reserve_chars=0)
                 reason = "controller_context_budget"
                 break
         tool_choice_allowed = (allow_tools if targets is None else bool(request_tools)) and not force_plain_finish
@@ -596,7 +598,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                         # the original loop budget and cannot trigger a new loop.
                         reserve = 2000
                         room = context_budget - reserve - sum(len(json.dumps(m, ensure_ascii=False)) for m in session)
-                        if room <= 0 or len(session) >= MAX_PROMPT_MESSAGES - 3:
+                        if room <= 0:
                             reason = "controller_delta_budget"
                             break
                         try:
@@ -1006,7 +1008,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                         emit("controller_context_budget", phase="tool",
                              context_chars=sum(len(json.dumps(m, ensure_ascii=False)) for m in [*session, tool_message]),
                              context_budget_chars=context_budget, message_count=len(session) + 1,
-                             message_limit=MAX_PROMPT_MESSAGES, reserve_chars=control_reserve)
+                             reserve_chars=control_reserve)
                         return Answer(reason="controller_context_budget", rounds=rounds, tool_calls=calls, output_tokens=used)
                     clean = tool_message["content"]
                     if partial and capacity < 14000:

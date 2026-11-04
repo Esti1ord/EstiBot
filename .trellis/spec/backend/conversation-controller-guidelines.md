@@ -184,7 +184,7 @@ The passive admin controller object exposes configured `context_budget_chars`;
 
 A rejected controller context emits `controller_context_budget` to its observer
 and the passive runtime log with fixed `phase=model|tool`, `context_chars`,
-`context_budget_chars`, `message_count`, `message_limit`, `reserve_chars` only.
+`context_budget_chars`, `message_count`, `reserve_chars` only.
 The tool phase reports its control reserve separately. Never log source content,
 IDs, prompts, tools, URLs or provider diagnostics as part of this event.
 
@@ -198,7 +198,8 @@ IDs, prompts, tools, URLs or provider diagnostics as part of this event.
 | Ordinary group/disabled/projection fallback | Original 100000 |
 | Later semantic review | Same captured request budget |
 | Escaped JSON exceeds old budget but fits new one | Preserve sources and reach normal plan/body loop |
-| New char cap or 128-message fuse exceeded | No model call; content-free diagnostic and existing failure result |
+| Character cap exceeded | No model call; content-free diagnostic and existing failure result |
+| Tool-session growth crosses 128 messages within the character cap | Continue with the same session, tool pairs and source records |
 
 ### 5. Good / base / bad cases
 
@@ -218,3 +219,14 @@ Existing controller, view, candidate, transport and admin regressions still run.
 Wrong: change only the renderer ceiling or globally relax the answer-agent
 default, overlooking the loop and review. Correct: capture one bounded budget
 for the eligible controller and pass it through the complete existing path.
+
+## Native session growth and source aliases (2026-11-04)
+
+The 128-message constant bounds initial rendered snapshots, not evolving native
+sessions. `answer_agent.run` no longer rejects a controller round or skips an
+arrival/final recheck based on session message count. The serialized character,
+round, tool, token and wall-time budgets remain authoritative. `native_chat`
+transmits admitted sessions unchanged; do not drop tool pairs/history to reduce
+message count. `test_controller_context_budget.py` verifies a real tool sequence
+starting below 128 and ending above it, retained source/tool messages and the
+mocked HTTP payload, alongside the remaining character-budget rejection.

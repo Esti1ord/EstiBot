@@ -17,6 +17,7 @@ if TYPE_CHECKING:
 
 PromptKind = Literal["direct", "proactive"]
 MessageRole = Literal["system", "user", "assistant"]
+# Initial rendered snapshots only; native tool sessions use their character budget.
 MAX_PROMPT_MESSAGES = 128
 EnvelopeLayer = Literal[
     "hard_invariant",

@@ -155,3 +155,12 @@ def test_exact_boundaries_and_argument_budget(monkeypatch):
 def test_nonobjects_rejected(value):
     state = si.SpeechIntent(targets())
     assert not state.submit(value) and state.error
+
+
+@pytest.mark.parametrize("ref", ["12", "#12"])
+def test_visible_history_evidence_uses_same_source_mapping_as_understanding(ref):
+    state = si.SpeechIntent(targets(), visible_history=(("100", 12),))
+    value = proposal(evidence=[{"kind": "message", "ref": ref}])
+    assert state.submit(value) and state.evidence == [{"kind": "message", "ref": "100"}]
+    assert not si.SpeechIntent(targets()).submit(value)
+    assert not si.SpeechIntent(targets(), visible_history=(("foreign", 12),)).submit(value)

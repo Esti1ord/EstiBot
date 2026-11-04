@@ -341,7 +341,9 @@ platform quotation metadata and exact excerpt fallbacks; legacy callers omit it.
   after it. Native requirements merge into the existing first system message;
   a second competing system owner must not displace the addressed turn. Tool
   observations and repair turns may subsequently append as part of the session.
-- One shared 128-message bound applies through envelope, generation and HTTP.
+- One shared 128-message bound applies to initial envelope/generation snapshots.
+  Evolving native tool sessions use their serialized character budget, not this
+  initial message-count bound.
 - Default direct total budget is 16,000 characters. Evict optional background and
   oldest complete turns, not speakerless suffixes; retain current task and quote.
 - `get_msg` is read-only, bounded by one deadline and bound to group/message IDs.
@@ -354,7 +356,8 @@ platform quotation metadata and exact excerpt fallbacks; legacy callers omit it.
 - Cache hit: no RPC. Missing quote: one bounded RPC. Timeout/error: unavailable.
 - Private/cross-group/mismatched message: never hydrate. Cancellation: propagates.
 - More than eight legitimate turns: event identities and model-run roles remain
-  separate. More than 128 API messages: rejected.
+  separate. Initial rendered snapshots above 128 messages: rejected; native
+  tool sessions may grow past 128 within their existing character/time budgets.
 - Contradictory bot claims: not independent corroboration or automatic correction.
 - `test_chat_event_input.py`: same-name distinct authors, forged metadata inside
   JSON text, missing/invalid/aware times, context cache restart, complete/clipped
@@ -751,3 +754,29 @@ turns, and run terminal cleanup in `finally`. Pending placeholders are excluded
 from cache writes, old cache loads and summary inputs on eviction.
 `test_functional_review_context_lifecycle.py`, `test_rollout_transcript_renderer.py`
 and `test_transcript_prompt.py` cover these boundaries and pure history projection.
+
+## Interpretation source alias normalization (2026-11-04)
+
+1. **Scope:** understanding and speech-intent tools may cite a visible history
+   ordinal instead of repeating its raw message ID. Sending choices remain on
+   their existing target resolver.
+2. **Signatures:** `Targets.evidence_message_refs(visible_history=()) -> dict[str,str]`;
+   `Understanding.visible_history` and `SpeechIntent.visible_history` receive the
+   same frozen tuple that `answer_agent.run` passes to the model's control catalog.
+3. **Contract:** retain exact raw IDs/legacy handles and add `N`/`#N` only when that
+   fully visible ordinal maps to a message already in this request's targets.
+   Normalize accepted evidence back to the raw ID. No display-name lookup,
+   cross-group expansion, hidden-history lookup or new source lease is allowed.
+4. **Errors:** unknown ordinals and foreign IDs still fail; ambiguous bare numeric
+   aliases fail and `#N` disambiguates an ordinal. Source revocation still fails.
+   An explicit unresolved person ref (`""` or `"unknown"`) canonicalizes to
+   `kind="unknown", ref=""`, preserving its label. A named/foreign account ref is
+   not silently accepted or mapped to the sender.
+5. **Cases:** model cites a visible history ordinal and identifies a subject as an
+   unknown person: normalize both and proceed. Current-message evidence remains
+   supported. A fabricated account/message or missing image evidence still fails.
+6. **Tests:** understanding real-loop ordinal + unresolved-person case, caller
+   immutability, exact raw-ID normalization, hidden/foreign/ambiguous rejection,
+   explicit `#N` resolution and the same mapping in speech-intent validation.
+7. **Wrong/correct:** do not remove source membership checks or guess identity to
+   reduce failures; normalize equivalent known references and explicit unknowns.

@@ -154,6 +154,21 @@ class Targets:
             value["unshown"] = unshown
         return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
 
+    def evidence_message_refs(self, visible_history: tuple[tuple[str, int], ...] = ()) -> dict[str, str]:
+        """Exact source aliases for interpretation; does not expand send targets."""
+        message_keys = {key: mid for handle, mid, *_ in self.messages for key in (handle, mid)}
+        owned_messages = set(message_keys.values())
+        ambiguous = set()
+        for mid, index in visible_history:
+            if mid not in owned_messages or type(index) is not int or not 1 <= index <= 100:
+                continue
+            for alias in (str(index), f"#{index}"):
+                if alias in message_keys and message_keys[alias] != mid:
+                    ambiguous.add(alias)
+                else:
+                    message_keys[alias] = mid
+        return {key: mid for key, mid in message_keys.items() if key not in ambiguous}
+
     def default_delivery(self) -> Delivery:
         people = {uid for _, uid, *_ in self.people if uid != self.self_id}
         if self.initiator_id not in people:

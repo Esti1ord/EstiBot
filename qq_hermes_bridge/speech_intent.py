@@ -98,6 +98,7 @@ class SpeechIntent:
     image_count: Callable[[], int] = field(default=lambda: 0, repr=False)
     available: Callable[[], bool] = field(default=lambda: True, repr=False)
     observations: set[str] = field(default_factory=set, repr=False)
+    visible_history: tuple[tuple[str, int], ...] = field(default=(), repr=False)
     proposal: dict | None = field(default=None, init=False, repr=False)
     error: str = field(default="", init=False, repr=False)
     error_code: str = field(default="", init=False, repr=False)
@@ -125,7 +126,7 @@ class SpeechIntent:
             return self._reject("shape", "point：has_point=false时必须缺省或为空。")
 
         evidence, unresolved = value.get("evidence", []), value.get("unresolved", [])
-        message_keys = {key: mid for handle, mid, *_ in self.targets.messages for key in (handle, mid)}
+        message_keys = self.targets.evidence_message_refs(self.visible_history)
         sources = {"message": set(message_keys) | {"current"},
                    "image": {str(i) for i in range(1, self.image_count() + 1)},
                    "observation": self.observations}

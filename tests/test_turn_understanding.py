@@ -100,7 +100,7 @@ def test_invalid_source_repair_explains_exact_contract(missing):
     if missing == "image":
         bad["evidence"] = [{"kind": "message", "ref": "current"}]
     else:
-        bad["addressed_to"] = entity("person", "", "某个未确认账号的人")
+        bad["addressed_to"] = entity("person", "foreign-account", "某个未确认账号的人")
     result, seen, _, _, _ = run([submit(bad), submit(), turn(calls=[("skip_reply", {})])])
     assert result.delivery.action == "silence"
     feedback = seen[1][0][-1]["content"]
@@ -444,3 +444,49 @@ def test_recall_with_provider_failure_does_not_recover_old_partial():
         tools=answer_agent.TOOLS, complete=complete, execute=execute, accept=bool,
         repair=lambda _: "修正文", targets=selected, understanding=scope))
     assert result.reason == "understanding_source_changed" and not result.text and result.delivery is None
+
+
+@pytest.mark.parametrize("ref", ["12", "#12"])
+def test_visible_history_ordinal_is_normalized_in_real_answer_loop(ref):
+    value = proposal()
+    value["evidence"].append({"kind": "message", "ref": ref})
+    value["propositions"][0]["subject"] = entity("person", "unknown", "未确定的对象")
+    result, seen, executed, observed, state = run(
+        [submit(value), turn("明确回答。", calls=[("choose_delivery", {"addressed_to_me": True})])],
+        visible_history=(("50", 12),))
+    assert result.text == "明确回答。" and len(seen) == 2
+    assert state.proposal["evidence"][-1]["ref"] == "50"
+    assert not any(stage == "understanding_invalid" for stage, _ in observed)
+    assert not executed
+
+
+@pytest.mark.parametrize("history,ref", [
+    ((), "12"),                         # Not visible.
+    ((("foreign-message", 12),), "12"),  # Not in this group's authorized targets.
+    ((("50", 12),), "13"),              # Not a visible ordinal.
+    ((("50", 49),), "49"),              # Ambiguous with a different real ID.
+])
+def test_unknown_or_ambiguous_history_ordinals_remain_rejected(history, ref):
+    state = tu.Understanding(targets(), visible_history=history)
+    value = proposal()
+    value["evidence"] = [{"kind": "message", "ref": ref}]
+    assert not state.submit(value) and state.proposal is None
+
+
+def test_explicit_history_marker_disambiguates_small_real_message_id():
+    state = tu.Understanding(targets(), visible_history=(("50", 49),))
+    value = proposal()
+    value["evidence"] = [{"kind": "message", "ref": "#49"}]
+    assert state.submit(value) and state.proposal["evidence"][0]["ref"] == "50"
+
+
+@pytest.mark.parametrize("ref", ["", "unknown"])
+def test_explicit_unknown_person_does_not_become_author_or_block_answer(ref):
+    value = proposal()
+    value["propositions"][0]["subject"] = entity("person", ref, "未确定的原话作者")
+    original = deepcopy(value)
+    state = tu.Understanding(targets())
+    assert state.submit(value)
+    subject = state.proposal["propositions"][0]["subject"]
+    assert subject == entity("unknown", "", "未确定的原话作者")
+    assert subject["ref"] != state.proposal["speaker"] and value == original
