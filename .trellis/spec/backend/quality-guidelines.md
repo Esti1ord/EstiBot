@@ -1307,19 +1307,21 @@ group_interval = cluster_bootstrap(test_cases, cluster="group")
 - Missing, malformed, reversed, or unmatched local ranges fall back to the
   matching built-in grade rather than collapsing to `平`.
 - Tests cover every range boundary plus valid override and malformed fallback.
-- Score sampling uses discrete weights `exp(-0.5 * ((score - 75) / sigma)**2)`
-  over integers 0–100, with `sigma=25` below 75 and `sigma=8` at/above 75.
-  Scale weights below 75 by `sum(raw[76:]) / sum(raw[:75])` before normalization,
-  so the strict sides have equal mass. Counting half of `P(75)` on either side
+- Score sampling uses a discrete flat top: raw weight 1 for 70–80 inclusive,
+  `exp((score-70)/8)` below 70 and `exp(-0.5*((score-80)/6.4)**2)` above 80.
+  Scale weights below 70 by `sum(raw[81:]) / sum(raw[:70])` before normalization,
+  so the outer tails have equal mass. Counting half of `P(75)` on either side
   gives exactly 50% each; do not claim `P(score<75)=P(score>75)=50%` when 75
   itself has positive mass. Normalize and sample directly: no rounding/clamping.
-  Probabilities strictly increase to the sole peak at 75 and decrease thereafter.
-  Side balancing changes the amplitude at the center; do not smooth the plot
-  into a different probability distribution. The 2026-11-05 median/tail request
-  supersedes the previous aggregate 1–5 target: `P(1)` is about 0.0193% and
-  `P(100)` about 0.0378%, each below 0.1%. Scores below 40 retain about 7.4% mass.
-  Tests cover normalized positive weights, strict unimodality, exact half-mass,
+  The 2026-11-05 follow-up replaces the single peak with identical probabilities
+  across 70–80 (about 3.843% each). Tails strictly increase/decrease outside that
+  plateau; adjacent boundary ratios must remain below 1.2, avoiding a moved spike.
+  `P(1)` is about 0.000690% and `P(100)` about 0.0291%, each below 0.1%.
+  The new shape supersedes the earlier broad-low-side assumption and 1–5 target.
+  Tests cover normalized positive weights, plateau/edge shape, exact half-mass,
   rare endpoints, full sampler intervals, empirical agreement and daily locks.
+  A finite sample need not include all rare scores; verify every score's interval
+  separately rather than requiring all endpoints to appear in 100,000 draws.
   These are long-run probabilities, not sample quotas. Plots use the actual table.
 - Preserve deterministic per-user/day draws and the `sign-v2` state version.
   Parameter updates must not erase existing daily draws or allow a second draw.
