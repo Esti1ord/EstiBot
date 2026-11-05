@@ -1307,19 +1307,22 @@ group_interval = cluster_bootstrap(test_cases, cluster="group")
 - Missing, malformed, reversed, or unmatched local ranges fall back to the
   matching built-in grade rather than collapsing to `平`.
 - Tests cover every range boundary plus valid override and malformed fallback.
-- Score sampling uses a discrete flat top: raw weight 1 for 70–80 inclusive,
-  `exp((score-70)/8)` below 70 and `exp(-0.5*((score-80)/6.4)**2)` above 80.
-  Scale weights below 70 by `sum(raw[81:]) / sum(raw[:70])` before normalization,
-  so the outer tails have equal mass. Counting half of `P(75)` on either side
+- Score sampling uses one Gaussian weight formula over all integers 0–100:
+  `exp(-0.5*((score-75.95733186001465)/15.0)**2)`. The calibrated center solves
+  equality of the sums strictly below/above 75 on this finite support; retain
+  the balance test when tuning. Counting half of `P(75)` on either side
   gives exactly 50% each; do not claim `P(score<75)=P(score>75)=50%` when 75
   itself has positive mass. Normalize and sample directly: no rounding/clamping.
-  The 2026-11-05 follow-up replaces the single peak with identical probabilities
-  across 70–80 (about 3.843% each). Tails strictly increase/decrease outside that
-  plateau; adjacent boundary ratios must remain below 1.2, avoiding a moved spike.
-  `P(1)` is about 0.000690% and `P(100)` about 0.0291%, each below 0.1%.
-  The new shape supersedes the earlier broad-low-side assumption and 1–5 target.
-  Tests cover normalized positive weights, plateau/edge shape, exact half-mass,
-  rare endpoints, full sampler intervals, empirical agreement and daily locks.
+  The latest 2026-11-05 clarification removes the equal-probability plateau as
+  well as numeric extreme-tail targets. No piecewise tail/center formulas or
+  amplitude rescaling remain. The underlying Gaussian is smooth throughout;
+  the unique integer mode is 76, while the median remains 75. Scores 70–80 vary
+  gently (about 2.590%–2.802%) rather than sharing a fixed weight.
+  Tests bound adjacent changes below 0.0015 probability units and second
+  differences below 0.0002, with strict increase/decrease around a single summit.
+  This supersedes earlier plateau, broad-low-side and extreme-tail targets.
+  Tests cover normalized positive weights, summit/smoothness, exact half-mass,
+  possible endpoints, full sampler intervals, empirical agreement and daily locks.
   A finite sample need not include all rare scores; verify every score's interval
   separately rather than requiring all endpoints to appear in 100,000 draws.
   These are long-run probabilities, not sample quotas. Plots use the actual table.

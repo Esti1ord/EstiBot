@@ -111,20 +111,28 @@ def test_score_for_seed_is_deterministic_integer_in_range():
     assert score == jrrp.score_for_seed(FIXED_SEED)
 
 
-def test_score_probabilities_have_a_flat_top_from_70_to_80():
+def test_score_probabilities_have_one_broad_peak_without_a_plateau():
     probabilities = jrrp.JRRP_SCORE_PROBABILITIES
 
     assert len(probabilities) == 101
     assert all(math.isfinite(p) and p > 0 for p in probabilities)
     assert sum(probabilities) == pytest.approx(1)
-    assert all(probabilities[s] < probabilities[s + 1] for s in range(70))
-    assert all(probabilities[s] > probabilities[s + 1] for s in range(80, 100))
-    assert all(probabilities[s] == probabilities[75] for s in range(70, 81))
-    assert probabilities[75] == max(probabilities)
-    assert probabilities[75] < .04
-    # Flattening must not relocate the former jump to a plateau boundary.
-    assert probabilities[70] / probabilities[69] < 1.2
-    assert probabilities[80] / probabilities[81] < 1.2
+    mode = probabilities.index(max(probabilities))
+    assert 70 <= mode <= 80
+    assert all(probabilities[s] < probabilities[s + 1] for s in range(mode))
+    assert all(probabilities[s] > probabilities[s + 1] for s in range(mode, 100))
+    assert len(set(probabilities[70:81])) == 11
+    # A gentle summit rather than a special center score or level platform.
+    assert min(probabilities[70:81]) > .9 * max(probabilities)
+
+
+def test_entire_probability_curve_changes_smoothly():
+    probabilities = jrrp.JRRP_SCORE_PROBABILITIES
+    # Bounds are probability units: 0.15 percentage points for adjacent scores,
+    # and 0.02 points for changes in slope. Catch steps/shoulders anywhere.
+    differences = [b - a for a, b in zip(probabilities, probabilities[1:])]
+    assert max(abs(d) for d in differences) < .0015
+    assert max(abs(b - a) for a, b in zip(differences, differences[1:])) < .0002
 
 
 def test_75_is_the_balanced_midpoint():
@@ -139,14 +147,12 @@ def test_75_is_the_balanced_midpoint():
     assert left < .5 < left + center
 
 
-def test_extreme_scores_are_rare_without_removing_the_low_score_range():
+def test_endpoint_scores_remain_possible_without_clamping():
     probabilities = jrrp.JRRP_SCORE_PROBABILITIES
 
-    # The current request supersedes the former 1..5 aggregate target.
-    # Endpoints remain possible but each occurs in fewer than 1 in 1,000 draws.
-    assert 0 < probabilities[1] < .001
-    assert 0 < probabilities[100] < .001
-    assert probabilities[0] < probabilities[1]
+    # The user dropped numerical tail targets in favor of overall smoothness.
+    assert 0 < probabilities[0] < probabilities[1] < probabilities[2]
+    assert 0 < probabilities[100] < probabilities[99] < probabilities[98]
 
 
 def test_sampler_maps_each_probability_interval_to_its_score(monkeypatch):

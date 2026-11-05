@@ -67,6 +67,13 @@ Keep `sign-v2`, score seed, grades and sign text unchanged. Existing results are
 not recalculated and users do not receive another daily draw. No private records,
 model requests or synthetic QQ messages are used for validation.
 
-Implementation commit and idle-restart verification will be recorded after
-deployment. Rollback restores only the baseline probability-table change and
+Implementation commit: `d481762`. Restarted the service at 2026-11-05 09:32:27
+CST after queues, active workers, inflight replies and pending RPCs reached zero.
+Health was `ok=true`, QQ was connected/online with a fresh heartbeat, automatic
+restart and event-error counts were zero, and the initial journal had no context
+timeout/busy/stall, traceback or ERROR markers. No live draw was issued.
+The user's subsequent smoothness request supersedes this shape in a separate
+report, preserving these results as the tested/deployed baseline.
+
+Rollback restores only the baseline probability-table change and
 restarts the service when idle, preserving daily state and unrelated edits.

@@ -38,21 +38,15 @@ def _load_builtin_results() -> dict[str, Any]:
 
 
 DEFAULT_RESULTS: dict[str, Any] = _load_builtin_results()
-# Flat top at 70..80, with an exponential low tail and Gaussian high tail.
-# Balance the outer tails; the plateau is symmetric around integer score 75.
-# Count half of P(75) on each side: both halves have exactly 50% probability.
-# P(75) ~= 3.843%, P(1) ~= 0.00069%, P(100) ~= 0.0291%.
-# No rounding, rejection, endpoint clamping or spike at either plateau edge.
-_JRRP_RAW_SCORE_WEIGHTS: tuple[float, ...] = tuple(
-    math.exp((score - 70) / 8) if score < 70 else
-    1.0 if score <= 80 else
-    math.exp(-0.5 * ((score - 80) / 6.4) ** 2)
-    for score in range(101)
-)
-_JRRP_LOW_SIDE_SCALE = sum(_JRRP_RAW_SCORE_WEIGHTS[81:]) / sum(_JRRP_RAW_SCORE_WEIGHTS[:70])
+# One Gaussian over all integer scores: no plateau or piecewise joins.
+# Correct the center for the finite 0..100 support so that the sums strictly
+# below/above 75 match. Half of P(75) then gives 50% on either side. This makes
+# 75 the median; the rounded mode is 76. Tests guard the calibrated constants.
+_JRRP_SCORE_CENTER = 75.95733186001465
+_JRRP_SCORE_SIGMA = 15.0
 JRRP_SCORE_WEIGHTS: tuple[float, ...] = tuple(
-    weight * _JRRP_LOW_SIDE_SCALE if score < 70 else weight
-    for score, weight in enumerate(_JRRP_RAW_SCORE_WEIGHTS)
+    math.exp(-0.5 * ((score - _JRRP_SCORE_CENTER) / _JRRP_SCORE_SIGMA) ** 2)
+    for score in range(101)
 )
 JRRP_SCORE_TOTAL_WEIGHT = sum(JRRP_SCORE_WEIGHTS)
 JRRP_SCORE_PROBABILITIES: tuple[float, ...] = tuple(
