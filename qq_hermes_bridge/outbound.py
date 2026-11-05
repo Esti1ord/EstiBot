@@ -74,9 +74,9 @@ def message_key_text(message: str | list[dict]) -> str:
             parts.append(cq_reply_segment(data.get("id")))
         elif segment.get("type") == "at":
             parts.append("[CQ:at,qq=" + cq_escape_param(data.get("qq")) + "]")
-        elif segment.get("type") == "record":
+        elif segment.get("type") in {"record", "image"}:
             value = str(data.get("file") or "")
-            parts.append("[record:" + hashlib.sha256(value.encode()).hexdigest() + "]")
+            parts.append("[" + segment["type"] + ":" + hashlib.sha256(value.encode()).hexdigest() + "]")
         elif segment.get("type") == "text":
             text = str(data.get("text") or "")
             parts.append(text.replace("&", "&amp;").replace("[", "&#91;").replace("]", "&#93;"))

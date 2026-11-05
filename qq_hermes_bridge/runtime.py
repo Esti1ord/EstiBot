@@ -52,6 +52,7 @@ from qq_hermes_bridge import model_usage
 from qq_hermes_bridge import availability
 from qq_hermes_bridge import blocking_work, context_watchdog
 from qq_hermes_bridge import stat_command, speak_command, voice_group_greeting
+from qq_hermes_bridge import draw_command, image_generation
 from qq_hermes_bridge import memory_assertions, memory_organization
 from qq_hermes_bridge.onebot_reverse_ws import ReverseOneBot
 from qq_hermes_bridge import speaker_identity, dialogue_focus, response_discipline
@@ -200,6 +201,13 @@ CONSISTENCY_GUARD_ENABLED = config_utils.parse_bool(os.getenv("CONSISTENCY_GUARD
 VOICE_OUTPUT_SETTINGS = voice_output.Settings.from_env(os.environ)
 VOICE_OUTPUT_CLIENT = voice_output.Client(VOICE_OUTPUT_SETTINGS)
 SPEAK_QUEUE = speak_command.Queue()
+DRAW_ENABLED = config_utils.parse_bool(os.getenv("DRAW_ENABLED", "false"))
+DRAW_FLIGHT = draw_command.SingleFlight()
+DRAW_CLIENT = image_generation.Client(
+    image_generation.Route(PRIMARY_MODEL_BASE_URL, PRIMARY_MODEL_API_KEY_ENV,
+                           os.getenv("DRAW_MODEL", "gpt-image-2")),
+    image_generation.Route(FALLBACK_MODEL_BASE_URL, FALLBACK_MODEL_API_KEY_ENV, FALLBACK_MODEL),
+)
 
 CONVERSATION_CONTROLLER_ENABLED = config_utils.parse_bool(os.getenv("CONVERSATION_CONTROLLER_ENABLED", "false"))
 CONVERSATION_CONTROLLER_CONTEXT_BUDGET_CHARS = answer_agent.configured_context_budget(
@@ -2910,7 +2918,7 @@ def collect_self_learning_sample_for_item(group_id: int, item: dict[str, Any]) -
     is_command = (
         is_context_command(text_for_command_check)
         or is_jrrp_command(text_for_command_check)
-        or (stat_command.is_stat_command(text_for_command_check) or speak_command.is_speak_command(text_for_command_check))
+        or (stat_command.is_stat_command(text_for_command_check) or speak_command.is_speak_command(text_for_command_check) or draw_command.is_draw_command(text_for_command_check))
     )
     self_learning.collect_learning_sample(
         group_id,
@@ -3148,7 +3156,7 @@ def schedule_background_fact_learning(event: object, text: object) -> str:
     group_id = required_group_id_from_event(event)
     if not BACKGROUND_FACT_SETTINGS.learning_active(group_id):
         return finish("disabled")
-    if is_context_command(text) or is_jrrp_command(text) or (stat_command.is_stat_command(text) or speak_command.is_speak_command(text)):
+    if is_context_command(text) or is_jrrp_command(text) or (stat_command.is_stat_command(text) or speak_command.is_speak_command(text) or draw_command.is_draw_command(text)):
         return finish("filtered")
     if event.get("user_id") in {event.get("self_id"), BOT_QQ}:
         return finish("filtered")
@@ -3448,7 +3456,7 @@ def schedule_episodic_memory_learning(
     group_id = required_group_id_from_event(event)
     if not EPISODIC_MEMORY_SETTINGS.learning_active(group_id):
         return finish("disabled")
-    if is_context_command(text) or is_jrrp_command(text) or (stat_command.is_stat_command(text) or speak_command.is_speak_command(text)):
+    if is_context_command(text) or is_jrrp_command(text) or (stat_command.is_stat_command(text) or speak_command.is_speak_command(text) or draw_command.is_draw_command(text)):
         return finish("filtered")
     if event.get("user_id") in {event.get("self_id"), BOT_QQ}:
         return finish("filtered")
@@ -4045,7 +4053,7 @@ def schedule_style_learning_for_item(
     if type(message) is not str:
         _record_style_learning_status("filtered", mode)
         return "filtered"
-    if is_context_command(message) or is_jrrp_command(message) or (stat_command.is_stat_command(message) or speak_command.is_speak_command(message)):
+    if is_context_command(message) or is_jrrp_command(message) or (stat_command.is_stat_command(message) or speak_command.is_speak_command(message) or draw_command.is_draw_command(message)):
         _record_style_learning_status("filtered", mode)
         return "filtered"
     speaker_key = style_learning_speaker_key(group_id, item.get("user_id"))
@@ -4179,7 +4187,7 @@ def schedule_user_style_learning_for_event(
         or not should_trigger_direct_reply(event)
         or is_context_command(message)
         or is_jrrp_command(message)
-        or (stat_command.is_stat_command(message) or speak_command.is_speak_command(message))
+        or (stat_command.is_stat_command(message) or speak_command.is_speak_command(message) or draw_command.is_draw_command(message))
     ):
         _record_user_style_status("filtered", mode)
         return "filtered"
@@ -12670,6 +12678,7 @@ async def app_lifespan(app: FastAPI):
     finally:
         context_recovery.stop()
         await SPEAK_QUEUE.close()
+        await DRAW_FLIGHT.close()
         if projection_recovery_task is not None:
             projection_recovery_task.cancel()
             await asyncio.gather(projection_recovery_task, return_exceptions=True)
@@ -13586,6 +13595,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "schedule": f"{MEMORY_ORGANIZATION_POLICY.hour:02d}:{MEMORY_ORGANIZATION_POLICY.minute:02d}",
             "timezone": "Asia/Shanghai", "counts": {}},
         "connection": {"enabled": ONEBOT_REVERSE_WS_ENABLED, **ONEBOT_REVERSE_WS.status()},
+        "draw": draw_status(),
         "selected_group_id": selected_group_id,
         "runtime": {
             "status": "running",
@@ -15058,13 +15068,16 @@ async def admin_style_preview(req: Request, payload: AdminPreviewRequest) -> dic
 @app.get("/health")
 async def health(req: Request) -> dict[str, Any]:
     detailed = bool(BRIDGE_INBOUND_TOKEN) and app_helpers.request_is_authorized(req.headers, BRIDGE_INBOUND_TOKEN)
-    return app_helpers.health_response(
+    result = app_helpers.health_response(
         target_group_id=TARGET_GROUP_ID,
         allowed_group_ids=ALLOWED_GROUP_IDS,
         bot_qq=BOT_QQ,
         onebot_http_url=ONEBOT_HTTP_URL,
         detailed=detailed,
     )
+    if detailed:
+        result["draw"] = draw_status()
+    return result
 
 
 @app.get("/metrics", response_class=PlainTextResponse)
@@ -15086,6 +15099,109 @@ def select_command_action(event: dict[str, Any], user_text: str, group_id: int |
         build_context_reply_fn=build_context_command_reply,
         build_jrrp_reply_fn=build_jrrp_reply,
     )
+
+
+def draw_status() -> dict[str, Any]:
+    return {"enabled": DRAW_ENABLED, "busy": DRAW_FLIGHT.active is not None,
+            "waiting": 0, "retained_result": DRAW_FLIGHT.retained is not None}
+
+
+def draw_request_available(job: draw_command.Request) -> bool:
+    return bool(DRAW_ENABLED and not job.cancelled and is_allowed_group(job.event)
+                and _reply_trace_epochs.get(job.group_id, 0) == job.epoch)
+
+
+async def draw_notice(event: dict[str, Any], text: str, *, epoch: int) -> dict[str, Any]:
+    group_id = group_id_from_event(event, default=None)
+    mid = message_id_from_event(event)
+    message = ([{"type": "reply", "data": {"id": mid}}] if mid else [])
+    message.append({"type": "text", "data": {"text": text}})
+    data, suppressed = await send_group_msg_rate_limited(group_id, message, once=True,
+        scope="draw-notice:" + runtime_interaction_id(event),
+        before_send=lambda: "draw_source_changed" if (
+            not is_allowed_group(event) or _reply_trace_epochs.get(group_id, 0) != epoch) else "")
+    return {"ok": not suppressed and send_group_msg_succeeded(data),
+            "replied": not suppressed and send_group_msg_succeeded(data), "trigger": "draw"}
+
+
+async def draw_request_failed(job: draw_command.Request, reason: str) -> None:
+    emit_perf_stat("draw_command", group_id=job.group_id, reason=reason, ok=False)
+    if draw_request_available(job):
+        await draw_notice(job.event, "这张没画成，请稍后再试。", epoch=job.epoch)
+
+
+async def process_draw_request(job: draw_command.Request) -> None:
+    if not draw_request_available(job):
+        return
+    started = runtime_now()
+    content = draw_command.event_content(job.event)
+    if content == "重发":
+        png = DRAW_FLIGHT.retained_image(job)
+        if png is None:
+            await draw_notice(job.event, "没有可以重发的图片了，请重新用 /draw 描述想画的内容。", epoch=job.epoch)
+            return
+    else:
+        quote = ""
+        status = await reply_resolution.hydrate_quotes(job.event, cached=recent_message_by_id,
+                                                      fetch=fetch_quoted_message)
+        if status == "resolved":
+            quote = str((onebot.reply_segments(job.event)[0].get("data") or {}).get("text") or "")
+        if not draw_request_available(job):
+            return
+        if background_facts_extractor.contains_authentication_secret((content or "") + quote):
+            await draw_notice(job.event, "描述里似乎含有密钥，请去掉后再试。", epoch=job.epoch)
+            return
+        prompt = await DRAW_CLIENT.refine(content, quote)
+        if not draw_request_available(job):
+            return
+        if background_facts_extractor.contains_authentication_secret(prompt):
+            await draw_request_failed(job, "unsafe_prompt")
+            return
+        try:
+            png = await DRAW_CLIENT.generate(prompt)
+        except image_generation.GenerationError as error:
+            await draw_request_failed(job, str(error))
+            return
+    if not draw_request_available(job):
+        return
+    # Keep only one decoded result in memory for ten minutes, never on disk.
+    DRAW_FLIGHT.retain(job, png)
+    job.send_started = True
+    data, suppressed = await send_group_msg_rate_limited(job.group_id,
+        image_generation.segments(png, job.event["user_id"]), once=True,
+        scope="draw:" + runtime_interaction_id(job.event),
+        before_send=lambda: "draw_source_changed" if not draw_request_available(job) else "")
+    if not draw_request_available(job):
+        DRAW_FLIGHT.clear_retained()
+        return
+    if not suppressed and send_group_msg_succeeded(data) and chat_archive.outbound_message_id(data):
+        DRAW_FLIGHT.clear_retained()
+        emit_perf_stat("draw_command", group_id=job.group_id, ok=True,
+                       duration_ms=runtime_elapsed_ms(started), output_len=len(png))
+    elif not suppressed:
+        # No automatic resend on uncertain delivery. Explicit /draw 重发 only.
+        text = ("图片画好了，但发送失败。十分钟内可用 /draw 重发。" if outbound.definitely_rejected(data)
+                else "图片画好了，但没确认是否送达。如果没收到，十分钟内可用 /draw 重发。")
+        await draw_notice(job.event, text, epoch=job.epoch)
+        emit_perf_stat("draw_command", group_id=job.group_id, ok=False, reason="send_failed")
+
+
+async def submit_draw_command(event: dict[str, Any]) -> dict[str, Any]:
+    if not is_allowed_group(event):
+        return {"ok": True, "ignored": "not_group_message"}
+    epoch = _reply_trace_epochs.get(event["group_id"], 0)
+    content = draw_command.event_content(event)
+    if not DRAW_ENABLED:
+        return await draw_notice(event, "生图暂未启用。", epoch=epoch)
+    if not content:
+        return await draw_notice(event, "想画什么？用 /draw 加上描述就可以了。", epoch=epoch)
+    if len(content) > 12000:
+        return await draw_notice(event, "描述太长了，请缩短到 12000 字以内。", epoch=epoch)
+    status = DRAW_FLIGHT.submit(event, epoch, process_draw_request, draw_request_failed)
+    increment_runtime_counter("commands_total")
+    if status in {"busy", "unavailable"}:
+        return await draw_notice(event, "上一张还在画，等画完再叫我吧。", epoch=epoch)
+    return {"ok": True, "trigger": "draw", "status": status}
 
 
 async def speak_notice(event: dict[str, Any], text: str, *, epoch: int) -> dict[str, Any]:
@@ -15245,6 +15361,8 @@ async def build_stat_command_reply(group_id: int, event: dict[str, Any]) -> str:
 
 
 async def execute_command_action(group_id: int | None, event: dict[str, Any], command_action: dict[str, Any]) -> dict[str, Any]:
+    if command_action.get("command") == "draw":
+        return await submit_draw_command(event)
     if command_action.get("command") == "speak":
         return await enqueue_speak_command(event)
     start = runtime_now()
@@ -15404,6 +15522,7 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
             SPEECH_EXIT_STATE.clear(speech_feedback_group_hash(recalled_group))
             _reply_trace_epochs[recalled_group] = _reply_trace_epochs.get(recalled_group, 0) + 1
             SPEAK_QUEUE.invalidate(recalled_group)
+            DRAW_FLIGHT.invalidate(recalled_group)
             try:
                 REPLY_TRACE_STORE.clear(recalled_group)
             except Exception:
@@ -15503,7 +15622,7 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
     user_text = onebot.message_to_text(event.get("message"), bot_qq=BOT_QQ, include_rich=False)
     command_action = select_command_action(event, user_text, group_id)
     if command_action is not None:
-        if command_action.get("command") not in {"stat", "speak"}:
+        if command_action.get("command") not in {"stat", "speak", "draw"}:
             remember_message_and_schedule_context_ocr(event)
         command_action["interaction_id"] = interaction_id
         runtime_route_decision("command", interaction_id=interaction_id, group_id=group_id, user_hash=runtime_user_hash(event.get("user_id")), command=command_action.get("command") or command_action.get("trigger"), trigger=command_action.get("trigger"), duration_ms=runtime_elapsed_ms(request_start))

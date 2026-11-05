@@ -19,7 +19,7 @@ PURPOSES = frozenset({
     "direct_reply_retry", "direct_reply_fallback", "proactive_reply",
     "context_summary", "background_fact_extraction", "episodic_projection", "memory_organization",
     "search_planning", "memory_planning", "vision_planning", "vision_ocr",
-    "vision_deep", "language_realization_shadow", "test_endpoint", "other",
+    "vision_deep", "draw_prompt", "image_generation", "language_realization_shadow", "test_endpoint", "other",
 })
 TOKEN_FIELDS = frozenset({
     "prompt_tokens", "completion_tokens", "total_tokens", "cached_input_tokens",

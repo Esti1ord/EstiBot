@@ -1,0 +1,129 @@
+"""Explicit image requests: one global running job, no waiting jobs."""
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass
+import re
+import time
+
+from . import message_content, onebot
+
+
+def command_content(text: str) -> str | None:
+    match = re.fullmatch(r"/draw(?:\s+(.*))?", str(text or "").strip(), re.I | re.S)
+    return (match.group(1) or "").strip() if match else None
+
+
+def is_draw_command(text: str) -> bool:
+    return command_content(text) is not None
+
+
+def event_content(event: dict) -> str | None:
+    """Ignore quote headers and leading mentions, never nested forwarded commands."""
+    parts = []
+    started = False
+    for segment in message_content.segments(event.get("message")):
+        if segment.get("type") == "reply":
+            continue
+        if not started:
+            if segment.get("type") == "at":
+                continue
+            if segment.get("type") == "text" and not str((segment.get("data") or {}).get("text") or "").strip():
+                continue
+        started = True
+        parts.append(segment)
+    return command_content(onebot.message_to_text(parts, include_rich=False))
+
+
+@dataclass(repr=False)
+class Request:
+    event: dict
+    group_id: int
+    epoch: int
+    cancelled: bool = False
+    send_started: bool = False
+
+
+class SingleFlight:
+    def __init__(self, *, timeout: float = 145, retention_seconds: float = 600):
+        self.timeout = timeout
+        self.retention_seconds = retention_seconds
+        self.active = None
+        self.task = None
+        self.closed = False
+        self.retained = None
+        self.expiry = None
+        self.seen = {}
+
+    def submit(self, event: dict, epoch: int, run, failed) -> str:
+        if self.closed:
+            return "unavailable"
+        now = time.monotonic()
+        self.seen = {key: ts for key, ts in self.seen.items() if now - ts < 600}
+        key = (event["group_id"], str(event.get("message_id") or ""))
+        if key[1] and key in self.seen:
+            return "duplicate"
+        if key[1]:
+            if len(self.seen) >= 1024:
+                self.seen.pop(next(iter(self.seen)))
+            self.seen[key] = now
+        if self.active is not None:
+            return "busy"
+        # Reserve synchronously, before even the first task starts running.
+        job = Request(dict(event), event["group_id"], epoch)
+        self.active = job
+        self.task = asyncio.create_task(self._work(job, run, failed))
+        return "accepted"
+
+    async def _work(self, job, run, failed):
+        try:
+            if not job.cancelled:
+                await asyncio.wait_for(run(job), self.timeout)
+        except asyncio.CancelledError:
+            raise
+        except Exception as error:
+            if not job.cancelled and not job.send_started:
+                try:
+                    await asyncio.wait_for(failed(job, "timeout" if isinstance(error, TimeoutError) else "failed"), 10)
+                except Exception:
+                    pass
+        finally:
+            self.active = None
+            self.task = None
+
+    def retain(self, job: Request, png: bytes) -> None:
+        self.clear_retained()
+        self.retained = (job, png)
+        self.expiry = asyncio.get_running_loop().call_later(self.retention_seconds, self.clear_retained)
+
+    def clear_retained(self) -> None:
+        self.retained = None
+        if self.expiry:
+            self.expiry.cancel()
+            self.expiry = None
+
+    def retained_image(self, job: Request) -> bytes | None:
+        if self.retained:
+            source, png = self.retained
+            if (not source.cancelled and source.group_id == job.group_id and source.epoch == job.epoch
+                    and str(source.event.get("user_id")) == str(job.event.get("user_id"))):
+                return png
+        return None
+
+    def invalidate(self, group_id: int) -> None:
+        if self.active and self.active.group_id == group_id:
+            self.active.cancelled = True
+        if self.retained and self.retained[0].group_id == group_id:
+            self.clear_retained()
+
+    async def close(self) -> None:
+        self.closed = True
+        self.clear_retained()
+        if self.active:
+            self.active.cancelled = True
+        if self.task:
+            self.task.cancel()
+            await asyncio.gather(self.task, return_exceptions=True)
+        # A task cancelled before its first step never enters _work's finally.
+        self.active = None
+        self.task = None

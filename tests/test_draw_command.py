@@ -1,0 +1,363 @@
+import asyncio
+import base64
+import io
+import json
+
+import httpx
+import pytest
+from PIL import Image
+
+from qq_hermes_bridge import draw_command, image_generation, outbound, chat_archive
+from test_reply_actions import configure_native, GROUP
+from test_direct_reply_inflight import make_at_event
+
+
+def png(size=(24, 16)):
+    output = io.BytesIO()
+    Image.new('RGB', size, 'blue').save(output, format='PNG')
+    return output.getvalue()
+
+
+@pytest.mark.parametrize('value,expected', [('/draw', ''), (' /DRAW cat ', 'cat'),
+    ('/draw\n猫', '猫'), ('/drawer', None), ('/draw猫', None), ('他说/draw cat', None)])
+def test_command_boundary(value, expected):
+    assert draw_command.command_content(value) == expected
+
+
+def test_single_global_slot_before_task_start_and_busy_never_queued():
+    async def run():
+        owner = draw_command.SingleFlight()
+        started, finish = asyncio.Event(), asyncio.Event()
+        calls = []
+        async def process(job):
+            calls.append(job.group_id)
+            started.set()
+            await finish.wait()
+        async def failed(*args):
+            pytest.fail('unexpected failure')
+        assert owner.submit({'group_id': 1, 'message_id': 1}, 0, process, failed) == 'accepted'
+        assert owner.submit({'group_id': 2, 'message_id': 2}, 0, process, failed) == 'busy'
+        assert owner.submit({'group_id': 1, 'message_id': 1}, 0, process, failed) == 'duplicate'
+        task = owner.task
+        await started.wait()
+        finish.set()
+        await task
+        assert calls == [1] and owner.active is None
+        # Replayed rejected events must not become new paid jobs after release.
+        assert owner.submit({'group_id': 2, 'message_id': 2}, 0, process, failed) == 'duplicate'
+        await owner.close()
+    asyncio.run(run())
+
+
+def test_timeout_recall_close_and_retained_result_scope_expiry():
+    async def run():
+        owner = draw_command.SingleFlight(timeout=.01, retention_seconds=.01)
+        errors = []
+        async def process(job):
+            await asyncio.sleep(1)
+        async def failed(job, reason):
+            errors.append(reason)
+        event = {'group_id': 1, 'message_id': 1, 'user_id': 2}
+        owner.submit(event, 0, process, failed)
+        await owner.task
+        assert errors == ['timeout'] and owner.active is None
+        source = draw_command.Request(event, 1, 0)
+        owner.retain(source, b'image')
+        assert owner.retained_image(source) == b'image'
+        assert owner.retained_image(draw_command.Request({**event, 'user_id': 3}, 1, 0)) is None
+        assert owner.retained_image(draw_command.Request(event, 2, 0)) is None
+        assert owner.retained_image(draw_command.Request(event, 1, 1)) is None
+        await asyncio.sleep(.02)
+        assert owner.retained is None
+        owner.retain(source, b'image')
+        owner.invalidate(1)
+        assert owner.retained is None
+        owner.submit({**event, 'message_id': 3}, 0, process, failed)
+        owner.invalidate(1)
+        await owner.close()
+        assert owner.active is None and owner.task is None and errors == ['timeout']
+    asyncio.run(run())
+
+
+def test_bounded_provider_and_refinement(monkeypatch):
+    monkeypatch.setenv('DRAW_TEST_KEY', 'invented')
+    calls = []
+    def handler(request):
+        body = json.loads(request.content)
+        calls.append((request.url.path, body))
+        if request.url.path.endswith('/chat/completions'):
+            return httpx.Response(200, json={'choices': [{'message': {'content': '蓝色小猫，柔光'}}]})
+        return httpx.Response(200, json={'data': [{'b64_json': base64.b64encode(png()).decode()}]})
+    route = image_generation.Route('https://provider.test', 'DRAW_TEST_KEY', 'gpt-image-2')
+    client = image_generation.Client(route, route, transport=httpx.MockTransport(handler))
+    async def run():
+        prompt = await client.refine('蓝猫，不要文字', '参考语境')
+        assert '蓝猫，不要文字' in prompt and '参考语境' in prompt and '柔光' in prompt
+        result = await client.generate(prompt)
+        with Image.open(io.BytesIO(result)) as img:
+            assert img.size == (24, 16)  # Supplier size mismatch is supported.
+    asyncio.run(run())
+    assert [x[0] for x in calls] == ['/v1/chat/completions', '/v1/images/generations']
+    assert calls[1][1]['n'] == 1
+
+
+@pytest.mark.parametrize('mode', ['503', 'html', 'bad_base64', 'url_only', 'oversize', 'slow', 'invalid_pixels'])
+def test_provider_failure_no_retry(monkeypatch, mode):
+    monkeypatch.setenv('DRAW_TEST_KEY', 'invented')
+    count = 0
+    async def handler(request):
+        nonlocal count
+        count += 1
+        if mode == 'slow':
+            await asyncio.sleep(.05)
+        if mode == '503': return httpx.Response(503, text='private upstream error')
+        if mode == 'html': return httpx.Response(200, text='<html>error</html>')
+        if mode == 'oversize': return httpx.Response(200, content=b'x'*200)
+        if mode == 'url_only': return httpx.Response(200, json={'data': [{'url': 'http://127.0.0.1/private'}]})
+        value = '!!!' if mode == 'bad_base64' else base64.b64encode(b'not an image').decode()
+        return httpx.Response(200, json={'data': [{'b64_json': value}]})
+    if mode == 'oversize': monkeypatch.setattr(image_generation, 'MAX_RESPONSE_BYTES', 100)
+    route = image_generation.Route('https://provider.test/v1', 'DRAW_TEST_KEY', 'image')
+    client = image_generation.Client(route, route, transport=httpx.MockTransport(handler), image_timeout=.01)
+    with pytest.raises(image_generation.GenerationError):
+        asyncio.run(client.generate('invented subject'))
+    assert count == 1
+
+
+@pytest.mark.parametrize('mode', ['timeout', 'empty', '503'])
+def test_rewrite_falls_back_to_original(monkeypatch, mode):
+    monkeypatch.setenv('DRAW_TEST_KEY', 'invented')
+    async def handler(request):
+        if mode == 'timeout': await asyncio.sleep(.05)
+        return httpx.Response(503 if mode == '503' else 200, json={'choices': [{'message': {'content': ''}}]})
+    route = image_generation.Route('https://provider.test', 'DRAW_TEST_KEY', 'deepseek-flash')
+    client = image_generation.Client(route, route, transport=httpx.MockTransport(handler), rewrite_timeout=.01)
+    assert asyncio.run(client.refine('小猫')) == '小猫'
+
+
+def configure(monkeypatch):
+    bridge = configure_native(monkeypatch)
+    monkeypatch.setattr(bridge, 'DRAW_ENABLED', True)
+    monkeypatch.setattr(bridge, 'DRAW_FLIGHT', draw_command.SingleFlight())
+    monkeypatch.setattr(bridge, 'MIN_SECONDS_BETWEEN_REPLIES', 0)
+    monkeypatch.setattr(bridge, 'is_allowed_group', lambda event: event.get('message_type') == 'group')
+    bridge._reply_trace_epochs.clear()
+    async def unexpected_send(*args, **kwargs):
+        pytest.fail('test must explicitly mock expected sends')
+    monkeypatch.setattr(bridge, 'send_group_msg', unexpected_send)
+    event = {**make_at_event(message_id=701), 'message': [{'type': 'text', 'data': {'text': '/draw 小猫'}}]}
+    return bridge, event
+
+
+@pytest.mark.parametrize('mode', ['ok', 'recall', 'disabled', 'rejected', 'uncertain', 'no_receipt'])
+def test_runtime_pipeline_and_manual_resend(monkeypatch, mode):
+    bridge, event = configure(monkeypatch)
+    calls, sent = [], []
+    async def refine(content, quote):
+        calls.append('refine')
+        assert content == '小猫'
+        return content
+    async def generate(prompt):
+        calls.append('generate')
+        if mode == 'recall':
+            bridge._reply_trace_epochs[GROUP] = 1
+            bridge.DRAW_FLIGHT.invalidate(GROUP)
+        if mode == 'disabled': monkeypatch.setattr(bridge, 'DRAW_ENABLED', False)
+        return png()
+    async def send(group, message):
+        sent.append((group, message))
+        if any(p['type'] == 'image' for p in message) and len(sent) == 1:
+            if mode == 'rejected': return {'status': 'failed', 'retcode': 100}
+            if mode == 'uncertain': return {'error': 'timeout'}
+            if mode == 'no_receipt': return {'status': 'ok', 'data': {}}
+        return {'status': 'ok', 'data': {'message_id': 901}}
+    monkeypatch.setattr(bridge.DRAW_CLIENT, 'refine', refine)
+    monkeypatch.setattr(bridge.DRAW_CLIENT, 'generate', generate)
+    monkeypatch.setattr(bridge, 'send_group_msg', send)
+    async def run():
+        assert bridge.select_command_action(event, '/draw 小猫', GROUP)['command'] == 'draw'
+        result = await bridge.submit_draw_command(event)
+        assert result['status'] == 'accepted'
+        await bridge.DRAW_FLIGHT.task
+        assert calls == ['refine', 'generate']
+        if mode in {'recall', 'disabled'}:
+            assert not sent and bridge.DRAW_FLIGHT.retained is None
+        else:
+            assert sent[0][0] == GROUP
+            assert sent[0][1][0] == {'type': 'at', 'data': {'qq': str(event['user_id'])}}
+            assert sent[0][1][1]['type'] == 'image'
+            if mode == 'ok': assert bridge.DRAW_FLIGHT.retained is None
+            else:
+                assert bridge.DRAW_FLIGHT.retained is not None
+                retry = {**event, 'message_id': 702, 'message': [{'type': 'text', 'data': {'text': '/draw 重发'}}]}
+                await bridge.submit_draw_command(retry)
+                await bridge.DRAW_FLIGHT.task
+                assert calls == ['refine', 'generate']
+                assert len(sent) == 3 and bridge.DRAW_FLIGHT.retained is None
+        await bridge.DRAW_FLIGHT.close()
+    asyncio.run(run())
+
+
+def test_busy_notice_no_second_model_call_and_chat_is_independent(monkeypatch):
+    bridge, event = configure(monkeypatch)
+    release, started = asyncio.Event(), asyncio.Event()
+    calls, notices = [], []
+    async def process(job):
+        calls.append(job.group_id)
+        started.set()
+        await release.wait()
+    async def notice(event, text, *, epoch):
+        notices.append(text)
+        return {'ok': True}
+    monkeypatch.setattr(bridge, 'process_draw_request', process)
+    monkeypatch.setattr(bridge, 'draw_notice', notice)
+    async def run():
+        await bridge.submit_draw_command(event)
+        await started.wait()
+        await bridge.submit_draw_command({**event, 'group_id': GROUP+1, 'message_id': 702})
+        assert notices == ['上一张还在画，等画完再叫我吧。']
+        chat_event = {**event, 'message': [{'type': 'text', 'data': {'text': '普通聊天'}}]}
+        assert bridge.select_command_action(chat_event, '普通聊天', GROUP) is None
+        task = bridge.DRAW_FLIGHT.task
+        release.set()
+        await task
+        assert calls == [GROUP]
+        await bridge.DRAW_FLIGHT.close()
+    asyncio.run(run())
+
+
+def test_empty_disabled_and_private_no_provider(monkeypatch):
+    bridge, event = configure(monkeypatch)
+    seen = []
+    async def notice(event, text, *, epoch):
+        seen.append(text)
+        return {'ok': True}
+    monkeypatch.setattr(bridge, 'draw_notice', notice)
+    async def run():
+        await bridge.submit_draw_command({**event, 'message': [{'type': 'text', 'data': {'text': '/draw'}}]})
+        assert '想画什么' in seen[-1]
+        monkeypatch.setattr(bridge, 'DRAW_ENABLED', False)
+        await bridge.submit_draw_command(event)
+        assert '暂未启用' in seen[-1]
+        result = await bridge.submit_draw_command({**event, 'message_type': 'private'})
+        assert result['ignored'] == 'not_group_message'
+        assert bridge.DRAW_FLIGHT.task is None
+    asyncio.run(run())
+
+
+def test_media_dedup_and_archive_do_not_embed_bytes():
+    message = image_generation.segments(png(), 42)
+    key = outbound.message_key_text(message)
+    assert 'base64' not in key and len(key) < 120
+    assert outbound.outbound_key(message) != outbound.outbound_key(image_generation.segments(png((12,12)), 42))
+    from datetime import datetime
+    record = chat_archive.outbound_record(1, 2, message, {'data': {'message_id': 3}},
+        max_text_chars=12000, now_fn=lambda: datetime.now().astimezone())
+    rendered = chat_archive.render_jsonl(record).decode() + json.dumps(chat_archive.message_details(record, message))
+    assert 'base64' not in rendered and message[1]['data']['file'][9:] not in rendered
+
+
+def test_webhook_routes_draw_before_normal_learning(monkeypatch):
+    bridge, event = configure(monkeypatch)
+    submitted = []
+    class Capture:
+        def submit(self, event, *args):
+            submitted.append(event)
+            return 'accepted'
+    monkeypatch.setattr(bridge, 'DRAW_FLIGHT', Capture())
+    def forbidden(*args, **kwargs):
+        pytest.fail('draw must not run ordinary learning, context OCR, or send inline')
+    for name in ('remember_message_and_schedule_context_ocr', 'schedule_background_fact_learning',
+                 'schedule_episodic_memory_learning', 'send_group_msg'):
+        monkeypatch.setattr(bridge, name, forbidden)
+    monkeypatch.setattr(bridge, 'BRIDGE_INBOUND_TOKEN', '')
+    class Request:
+        async def json(self): return event
+    async def run():
+        result = await bridge.onebot_event(Request())
+        assert result['status'] == 'accepted' and len(submitted) == 1
+        event['message_type'] = 'private'
+        assert (await bridge.onebot_event(Request()))['ignored'] == 'not_group_message'
+        assert len(submitted) == 1
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('quote_group,expected', [(GROUP, True), (GROUP+1, False)])
+def test_only_explicit_same_group_quote_reaches_refiner(monkeypatch, quote_group, expected):
+    bridge, event = configure(monkeypatch)
+    event['message'].insert(0, {'type': 'reply', 'data': {'id': '123'}})
+    seen = []
+    monkeypatch.setattr(bridge, 'recent_message_by_id', lambda *args: None)
+    async def fetch(mid):
+        return {'status': 'ok', 'retcode': 0, 'data': {'group_id': quote_group,
+            'message_id': 123, 'message_type': 'group', 'message': '蓝色背景'}}
+    async def refine(content, quote):
+        seen.append(quote)
+        bridge._reply_trace_epochs[GROUP] = 1  # Stop before a paid image request.
+        return content
+    monkeypatch.setattr(bridge, 'fetch_quoted_message', fetch)
+    monkeypatch.setattr(bridge.DRAW_CLIENT, 'refine', refine)
+    async def run():
+        await bridge.submit_draw_command(event)
+        await bridge.DRAW_FLIGHT.task
+        assert ('蓝色背景' in seen[0]) is expected
+    asyncio.run(run())
+
+
+def test_recall_while_waiting_for_send_lock_suppresses_image(monkeypatch):
+    bridge, event = configure(monkeypatch)
+    sent = []
+    async def refine(*args): return '小猫'
+    async def generate(*args): return png()
+    async def send(*args): sent.append(args)
+    monkeypatch.setattr(bridge.DRAW_CLIENT, 'refine', refine)
+    monkeypatch.setattr(bridge.DRAW_CLIENT, 'generate', generate)
+    monkeypatch.setattr(bridge, 'send_group_msg', send)
+    async def run():
+        lock = bridge.send_lock_for_group(GROUP)
+        await lock.acquire()
+        await bridge.submit_draw_command(event)
+        task = bridge.DRAW_FLIGHT.task
+        for _ in range(10):
+            await asyncio.sleep(0)
+            if bridge.DRAW_FLIGHT.active.send_started: break
+        assert bridge.DRAW_FLIGHT.active.send_started
+        bridge._reply_trace_epochs[GROUP] = 1
+        bridge.DRAW_FLIGHT.invalidate(GROUP)
+        lock.release()
+        await task
+        assert not sent and bridge.DRAW_FLIGHT.retained is None
+    asyncio.run(run())
+
+
+def test_event_command_quote_mention_and_forward_boundaries():
+    assert draw_command.event_content({'message': '[CQ:reply,id=123][CQ:at,qq=42] /draw 小猫'}) == '小猫'
+    assert draw_command.event_content({'message': [{'type': 'node', 'data': {
+        'content': [{'type': 'text', 'data': {'text': '/draw 小猫'}}]}}]}) is None
+    assert draw_command.event_content({'message': '/drawer cat'}) is None
+
+
+def test_decoded_pixel_and_byte_bounds(monkeypatch):
+    payload = {'data': [{'b64_json': base64.b64encode(png()).decode()}]}
+    monkeypatch.setattr(image_generation, 'MAX_PIXELS', 100)
+    with pytest.raises(image_generation.GenerationError, match='invalid_image'):
+        image_generation.decode_image(payload)
+    monkeypatch.setattr(image_generation, 'MAX_PIXELS', 1000)
+    monkeypatch.setattr(image_generation, 'MAX_IMAGE_BYTES', 10)
+    with pytest.raises(image_generation.GenerationError, match='invalid_image'):
+        image_generation.decode_image(payload)
+
+
+def test_health_draw_state_requires_authorization(monkeypatch):
+    bridge, _ = configure(monkeypatch)
+    monkeypatch.setattr(bridge, 'BRIDGE_INBOUND_TOKEN', 'invented')
+    class Request:
+        headers = {}
+    async def run():
+        req = Request()
+        assert 'draw' not in await bridge.health(req)
+        req.headers = {'authorization': 'Bearer invented'}
+        data = await bridge.health(req)
+        assert data['draw'] == {'enabled': True, 'busy': False, 'waiting': 0, 'retained_result': False}
+        assert bridge.build_admin_state(GROUP)['draw'] == data['draw']
+    asyncio.run(run())
