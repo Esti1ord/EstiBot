@@ -75,3 +75,23 @@ implementation commit is the commit introducing this document. Pre-existing
 runtime loop-watchdog hunks and other unrelated local changes are excluded.
 Deployment verification follows below after activation. Remaining checkpoint: observe the first real user-triggered
 QQ image delivery and repeated real latency; do not automatically generate probes.
+
+## Deployment checkpoint
+
+Implementation commit: `a2f962c`. Enabled `DRAW_ENABLED=true` and
+`DRAW_MODEL=gpt-image-2` in the ignored deployment configuration. Restarted
+`qq-bot.service` at 2026-11-05 21:00:40 CST after confirming zero queued replies,
+zero active reply workers and zero pending transport calls.
+
+Post-restart `/health` succeeds. Protected admin state confirms enabled/idle
+image processing, waiting=0 and no retained result. The reverse WebSocket is
+connected; the first new heartbeat confirms online=true/online_confirmed=true
+with fresh heartbeat, zero event errors and zero pending calls. Service is active
+with NRestarts=0; journal inspection confirms application startup completion and
+no traceback/ERROR lines during rollout. Private and proactive speech stay off.
+
+No synthetic QQ image was sent. The first actual user `/draw` delivery remains
+the final visual/transport acceptance check. Keep the known single-smoke latency
+and supplier-dimension limitations above; do not treat deployment health as proof
+of repeated delivery reliability. The feature can be disabled independently via
+`DRAW_ENABLED=false`; the previous code checkpoint is `ddcf551`.
