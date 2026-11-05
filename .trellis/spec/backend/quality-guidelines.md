@@ -1308,12 +1308,19 @@ group_interval = cluster_bootstrap(test_cases, cluster="group")
   matching built-in grade rather than collapsing to `平`.
 - Tests cover every range boundary plus valid override and malformed fallback.
 - Score sampling uses discrete weights `exp(-0.5 * ((score - 75) / sigma)**2)`
-  over integers 0–100, with `sigma=33` at/below 75 and `sigma=10` above 75.
-  Normalize the weights and sample directly: no mixture, rounding or clamping.
+  over integers 0–100, with `sigma=25` below 75 and `sigma=8` at/above 75.
+  Scale weights below 75 by `sum(raw[76:]) / sum(raw[:75])` before normalization,
+  so the strict sides have equal mass. Counting half of `P(75)` on either side
+  gives exactly 50% each; do not claim `P(score<75)=P(score>75)=50%` when 75
+  itself has positive mass. Normalize and sample directly: no rounding/clamping.
   Probabilities strictly increase to the sole peak at 75 and decrease thereafter.
-  The approximate tail targets are 1% combined for 1–5 and 0.1% for exactly 100;
-  actual probabilities are about 0.879% and 0.083%, respectively. These are
-  long-run probabilities, not sample quotas. Plots must use the sampler's table.
+  Side balancing changes the amplitude at the center; do not smooth the plot
+  into a different probability distribution. The 2026-11-05 median/tail request
+  supersedes the previous aggregate 1–5 target: `P(1)` is about 0.0193% and
+  `P(100)` about 0.0378%, each below 0.1%. Scores below 40 retain about 7.4% mass.
+  Tests cover normalized positive weights, strict unimodality, exact half-mass,
+  rare endpoints, full sampler intervals, empirical agreement and daily locks.
+  These are long-run probabilities, not sample quotas. Plots use the actual table.
 - Preserve deterministic per-user/day draws and the `sign-v2` state version.
   Parameter updates must not erase existing daily draws or allow a second draw.
 

@@ -121,13 +121,27 @@ def test_score_probabilities_have_one_peak_exactly_at_75():
     assert all(probabilities[s] > probabilities[s + 1] for s in range(75, 100))
 
 
-def test_extreme_scores_are_rare_with_approximate_user_targets():
+def test_75_is_the_balanced_midpoint_not_just_the_mode():
     probabilities = jrrp.JRRP_SCORE_PROBABILITIES
 
-    # Approximate targets: 1% combined for 1..5, and 0.1% for exactly 100.
-    assert .005 <= sum(probabilities[1:6]) <= .015
-    assert .0005 <= probabilities[100] <= .0015
+    left = sum(probabilities[:75])
+    right = sum(probabilities[76:])
+    center = probabilities[75]
+    assert left == pytest.approx(right, abs=1e-12)
+    assert left + center / 2 == pytest.approx(.5, abs=1e-12)
+    assert right + center / 2 == pytest.approx(.5, abs=1e-12)
+    assert left < .5 < left + center
+
+
+def test_extreme_scores_are_rare_without_removing_the_low_score_range():
+    probabilities = jrrp.JRRP_SCORE_PROBABILITIES
+
+    # The current request supersedes the former 1..5 aggregate target.
+    # Endpoints remain possible but each occurs in fewer than 1 in 1,000 draws.
+    assert 0 < probabilities[1] < .001
+    assert 0 < probabilities[100] < .001
     assert probabilities[0] < probabilities[1]
+    assert .05 < sum(probabilities[:40]) < .15
 
 
 def test_sampler_maps_each_probability_interval_to_its_score(monkeypatch):
@@ -156,6 +170,8 @@ def test_seeded_samples_follow_the_probability_table():
         expected = sample_count * probability
         sigma = math.sqrt(sample_count * probability * (1 - probability))
         assert abs(counts[score] - expected) <= 6 * sigma
+    half_left = sum(counts[s] for s in range(75)) + counts[75] / 2
+    assert abs(half_left / sample_count - .5) < .01
 
 
 def test_existing_daily_draw_is_not_recomputed_or_reopened(monkeypatch):

@@ -38,12 +38,18 @@ def _load_builtin_results() -> dict[str, Any]:
 
 
 DEFAULT_RESULTS: dict[str, Any] = _load_builtin_results()
-# Discrete split-Gaussian weights, normalized over integer scores 0..100.
-# One peak at 75, with a wider low-score side: P(1..5) ~= 0.879%,
-# P(100) ~= 0.083%. No mixture, rounding, rejection or endpoint clamping.
-JRRP_SCORE_WEIGHTS: tuple[float, ...] = tuple(
-    math.exp(-0.5 * ((score - 75) / (33 if score <= 75 else 10)) ** 2)
+# Discrete split-Gaussian weights with equal mass strictly below/above 75.
+# Count half of P(75) on each side: both halves have exactly 50% probability.
+# Retain a broad low side and one peak at 75; P(1) ~= 0.019%, P(100) ~= 0.038%.
+# No mixture, rounding, rejection or endpoint clamping.
+_JRRP_RAW_SCORE_WEIGHTS: tuple[float, ...] = tuple(
+    math.exp(-0.5 * ((score - 75) / (25 if score < 75 else 8)) ** 2)
     for score in range(101)
+)
+_JRRP_LOW_SIDE_SCALE = sum(_JRRP_RAW_SCORE_WEIGHTS[76:]) / sum(_JRRP_RAW_SCORE_WEIGHTS[:75])
+JRRP_SCORE_WEIGHTS: tuple[float, ...] = tuple(
+    weight * _JRRP_LOW_SIDE_SCALE if score < 75 else weight
+    for score, weight in enumerate(_JRRP_RAW_SCORE_WEIGHTS)
 )
 JRRP_SCORE_TOTAL_WEIGHT = sum(JRRP_SCORE_WEIGHTS)
 JRRP_SCORE_PROBABILITIES: tuple[float, ...] = tuple(
