@@ -68,6 +68,12 @@ model calls, synthetic QQ messages or consumed daily draws enter validation.
 
 ## Rollout and rollback
 
-Commit and idle-restart health verification will be recorded after rollout.
+Implementation commit: `c827d53`. Restarted the service at **2026-11-05
+09:39:50 CST**, after queued/active/inflight work and pending RPCs reached zero.
+Service active, automatic restarts zero, health `ok=true`, QQ online confirmed
+with a fresh heartbeat, and connection event errors zero. The initial
+post-restart journal contained no context timeout/busy/stall, traceback or ERROR
+markers. No live draw was consumed for validation.
+
 Rollback restores only the baseline probability-table change and restarts the
 service when idle, without changing stored daily results or unrelated edits.
