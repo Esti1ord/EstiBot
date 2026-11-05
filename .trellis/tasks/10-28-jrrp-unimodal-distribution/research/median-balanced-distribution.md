@@ -71,7 +71,14 @@ model requests or outgoing QQ messages. Unrelated worktree edits are preserved.
 
 ## Rollout and rollback
 
-Commit and deployment verification will be added after the idle service restart.
+Implementation commit: `4e61084`. Restarted `qq-bot.service` at
+**2026-11-05 09:27:52 CST**, after queue, active workers, inflight replies and
+pending RPCs drained to zero. Service is active with no automatic restarts;
+health returned `ok=true`, QQ online was confirmed by a fresh heartbeat, and
+connection event errors remained zero. No context timeout/busy/stall, traceback
+or ERROR markers appeared in the initial post-restart journal. No live JRRP draw
+was issued for validation, so no user's daily opportunity was consumed.
+
 Rollback restores only the probability-table change from the baseline and
 restarts the service when idle; keep daily state and its version intact.
 Further shape tuning requires user feedback rather than an unrelated variable.
