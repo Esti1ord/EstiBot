@@ -37,6 +37,35 @@ def test_safe_useful_status_fields_and_unknown_not_claimed_available():
     assert all(label not in text for label in ['切换：', '本次运行：', '本群排队：', '状态依据', '非实时探测'])
 
 
+@pytest.mark.parametrize('enabled,outcome,expected', [
+    (True, 'ok', '近期可用'), (True, 'http_error', 'HTTP 503：服务暂不可用'),
+    (True, None, '待确认'), (False, 'ok', '未启用'),
+])
+def test_draw_status_uses_actual_image_route_and_observations(monkeypatch, enabled, outcome, expected):
+    from qq_hermes_bridge import image_generation, model_usage
+    bridge = load_bridge_module()
+    monkeypatch.setenv('INVENTED_DRAW_KEY', 'invented-test-value')
+    route = image_generation.Route('https://image.test/v1', 'INVENTED_DRAW_KEY', 'invented-image-model')
+    monkeypatch.setattr(bridge.DRAW_CLIENT, 'image', route)
+    monkeypatch.setattr(bridge, 'DRAW_ENABLED', enabled)
+    key = model_usage.route_hash(route.base_url, route.model)
+    row = next(r for r in bridge.admin_api_routes(101) if r['role'] == 'image_generation')
+    assert row['route_hash'] == key and row['ready'] == enabled
+    def observations(ids):
+        assert key in ids
+        return {'generated_at': time.time(), 'enabled': True, 'ledger_unavailable': False,
+                'window_seconds': 900, 'fresh_seconds': 300,
+                'routes': {key: {'last_at': time.time(), 'last_outcome': outcome,
+                    'last_response_state': 'valid' if outcome == 'ok' else None,
+                    'last_http_status': 503 if outcome == 'http_error' else None}} if outcome else {}}
+    monkeypatch.setattr(bridge.model_usage, 'route_observations', observations)
+    monkeypatch.setattr(bridge, '_stat_read_work', blocking_work.BoundedWork(capacity=1))
+    result = asyncio.run(bridge.build_stat_command_reply(101, {'group_id': 101}))
+    assert '生图模型：invented-image-model' in result and expected in result
+    assert ('生图开' if enabled else '生图关') in result
+    assert 'https://image.test' not in result and 'invented-test-value' not in result
+
+
 @pytest.mark.parametrize('secret', ['https://private.example/v1', 'sk-inventedsecret123', '/private/credentials'])
 def test_sensitive_model_labels_and_unlisted_fields_cannot_escape(secret):
     text = render([{'role': 'primary', 'model': secret, 'status': 'unknown',

@@ -45,6 +45,25 @@ def test_unremembered_messages_are_searchable_without_creating_memory_database(t
     assert not (tmp_path/'groups'/'101'/'episodic-memory.sqlite3').exists()
 
 
+def test_generated_image_prompt_search_keeps_mentions_and_deletion(tmp_path):
+    archive, service, repo, tool = setup(tmp_path)
+    message = [{'type': 'at', 'data': {'qq': '22'}},
+               {'type': 'image', 'data': {'file': 'base64://inventedpixels'}}]
+    assert archive.archive_outbound(101, 999, message, {'message_id': 5},
+                                    image_prompt='一只蓝色小猫，柔光') == 'stored'
+    result = run(tool, query='蓝色小猫', mention='22', direction='outbound')
+    assert len(result['results']) == 1
+    assert '绘图提示词' in result['results'][0]['text']
+    assert result['results'][0]['author'] == 'Esti（机器人自己）'
+    for path in (tmp_path/'archive').rglob('*'):
+        if path.is_file():
+            assert b'base64' not in path.read_bytes() and b'inventedpixels' not in path.read_bytes()
+    # Existing source deletion must remove both the description and its index row.
+    for path in (tmp_path/'archive').rglob('*.jsonl'):
+        path.unlink()
+    assert not run(tool, query='蓝色小猫')['results']
+
+
 def test_beijing_dates_cross_utc_midnight_and_exact_time(tmp_path):
     archive,_,_,tool=setup(tmp_path)
     early=datetime.fromisoformat('2026-10-14T00:15:00+08:00').timestamp()

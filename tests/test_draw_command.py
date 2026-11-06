@@ -135,7 +135,7 @@ def test_rewrite_falls_back_to_original(monkeypatch, mode):
     assert asyncio.run(client.refine('小猫')) == '小猫'
 
 
-def configure(monkeypatch):
+def configure(monkeypatch, *, mock_send=True):
     bridge = configure_native(monkeypatch)
     monkeypatch.setattr(bridge, 'DRAW_ENABLED', True)
     monkeypatch.setattr(bridge, 'DRAW_FLIGHT', draw_command.SingleFlight())
@@ -146,12 +146,14 @@ def configure(monkeypatch):
     bridge._reply_trace_epochs.clear()
     async def unexpected_send(*args, **kwargs):
         pytest.fail('test must explicitly mock expected sends')
-    monkeypatch.setattr(bridge, 'send_group_msg', unexpected_send)
+    if mock_send:
+        monkeypatch.setattr(bridge, 'send_group_msg', unexpected_send)
     event = {**make_at_event(message_id=701), 'message': [{'type': 'text', 'data': {'text': '/draw 小猫'}}]}
     return bridge, event
 
 
-@pytest.mark.parametrize('mode', ['ok', 'recall', 'disabled', 'rejected', 'uncertain', 'no_receipt'])
+@pytest.mark.parametrize('mode', ['ok', 'recall', 'disabled', 'rejected', 'uncertain', 'no_receipt',
+                                  'send_recall', 'send_disabled'])
 def test_runtime_pipeline_and_manual_resend(monkeypatch, mode):
     bridge, event = configure(monkeypatch)
     calls, sent = [], []
@@ -159,9 +161,10 @@ def test_runtime_pipeline_and_manual_resend(monkeypatch, mode):
         calls.append('refine')
         assert content == '小猫'
         assert sent[0][1][-1]['data']['text'] == '任务收到，生成中。'
-        return content
+        return '蓝色小猫，柔光'
     async def generate(prompt):
         calls.append('generate')
+        assert prompt == '蓝色小猫，柔光'
         if mode == 'recall':
             bridge._reply_trace_epochs[GROUP] = 1
             bridge.DRAW_FLIGHT.invalidate(GROUP)
@@ -169,7 +172,12 @@ def test_runtime_pipeline_and_manual_resend(monkeypatch, mode):
         return png()
     async def send(group, message):
         sent.append((group, message))
+        metadata = draw_command.ARCHIVE_REQUEST.get()
+        assert (metadata.image_prompt if metadata else None) == (
+            '蓝色小猫，柔光' if any(p['type'] == 'image' for p in message) else None)
         if any(p['type'] == 'image' for p in message) and len(sent) == 2:
+            if mode == 'send_recall': bridge._reply_trace_epochs[GROUP] = 1
+            if mode == 'send_disabled': monkeypatch.setattr(bridge, 'DRAW_ENABLED', False)
             if mode == 'rejected': return {'status': 'failed', 'retcode': 100}
             if mode == 'uncertain': return {'error': 'timeout'}
             if mode == 'no_receipt': return {'status': 'ok', 'data': {}}
@@ -183,8 +191,11 @@ def test_runtime_pipeline_and_manual_resend(monkeypatch, mode):
         assert result['status'] == 'accepted'
         await bridge.DRAW_FLIGHT.task
         assert calls == ['refine', 'generate']
-        if mode in {'recall', 'disabled'}:
-            assert len(sent) == 1 and bridge.DRAW_FLIGHT.retained is None
+        if mode != 'ok':
+            assert not bridge.recent_messages_for_group(GROUP)
+        if mode in {'recall', 'disabled', 'send_recall', 'send_disabled'}:
+            assert len(sent) == (2 if mode.startswith('send_') else 1)
+            assert bridge.DRAW_FLIGHT.retained is None
         else:
             assert sent[0][0] == GROUP
             assert sent[0][1][0] == {'type': 'reply', 'data': {'id': '701'}}
@@ -198,6 +209,13 @@ def test_runtime_pipeline_and_manual_resend(monkeypatch, mode):
                 await bridge.DRAW_FLIGHT.task
                 assert calls == ['refine', 'generate']
                 assert len(sent) == 4 and bridge.DRAW_FLIGHT.retained is None
+        if mode not in {'recall', 'disabled', 'send_recall', 'send_disabled'}:
+            item = bridge.recent_messages_for_group(GROUP)[-1]
+            assert item['message_id'] == '901'
+            assert item['text'] == '[生成图片内容说明（绘图提示词）] 蓝色小猫，柔光'
+            assert '绘图提示词' in item['annotation']
+            assert not bridge.recent_messages_for_group(GROUP+1)
+        assert draw_command.ARCHIVE_REQUEST.get() is None
         await bridge.DRAW_FLIGHT.close()
     asyncio.run(run())
 
@@ -257,6 +275,39 @@ def test_media_dedup_and_archive_do_not_embed_bytes():
         max_text_chars=12000, now_fn=lambda: datetime.now().astimezone())
     rendered = chat_archive.render_jsonl(record).decode() + json.dumps(chat_archive.message_details(record, message))
     assert 'base64' not in rendered and message[1]['data']['file'][9:] not in rendered
+
+
+@pytest.mark.parametrize('mode', ['ok', 'no_receipt', 'recalled', 'disabled', 'other_group'])
+def test_real_send_archive_metadata_is_receipt_and_source_bound(monkeypatch, tmp_path, mode):
+    # Exercise the actual transport/archive hook, not the mocked pipeline sender.
+    bridge, event = configure(monkeypatch, mock_send=False)
+    monkeypatch.setattr(bridge, 'ONEBOT_REVERSE_WS_ENABLED', True)
+    service = chat_archive.ChatArchive(chat_archive.config_from_values(
+        'true', 'jsonl', str(tmp_path/'archive'), '12000'))
+    monkeypatch.setattr(bridge, 'CHAT_ARCHIVE_SERVICE', service)
+    monkeypatch.setattr(bridge, 'schedule_history_index', lambda *a: None)
+    job = draw_command.Request(event, GROUP, 0, image_prompt='蓝色小猫，柔光')
+    async def call(*args, **kwargs):
+        if mode == 'recalled': bridge._reply_trace_epochs[GROUP] = 1
+        if mode == 'disabled': monkeypatch.setattr(bridge, 'DRAW_ENABLED', False)
+        return {'status': 'ok', 'data': {} if mode == 'no_receipt' else {'message_id': 901}}
+    monkeypatch.setattr(bridge.ONEBOT_REVERSE_WS, 'call', call)
+    async def run():
+        token = draw_command.ARCHIVE_REQUEST.set(job)
+        try:
+            return await bridge.send_group_msg(GROUP+1 if mode == 'other_group' else GROUP,
+                                               image_generation.segments(png(), event['user_id']))
+        finally:
+            draw_command.ARCHIVE_REQUEST.reset(token)
+    result = asyncio.run(run())
+    rows = list((tmp_path/'archive').rglob('*.jsonl'))
+    if mode == 'no_receipt':
+        assert result == {'error': 'draw_receipt_missing'} and not rows
+    else:
+        body = rows[0].read_text()
+        assert ('蓝色小猫' in body) == (mode == 'ok')
+        assert 'base64' not in body
+    assert draw_command.ARCHIVE_REQUEST.get() is None
 
 
 def test_webhook_routes_draw_before_normal_learning(monkeypatch):

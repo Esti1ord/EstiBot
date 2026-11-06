@@ -1454,6 +1454,9 @@ def archive_outbound_message(group_id: object, message: object, response: object
     try:
         transcript = voice_output.ARCHIVE_TRANSCRIPT.get()
         options = {"synthesis_text": transcript[1]} if transcript and transcript[0] == group_id else {}
+        draw = draw_command.ARCHIVE_REQUEST.get()
+        if draw and draw.group_id == group_id and draw_request_available(draw):
+            options["image_prompt"] = draw.image_prompt
         status = CHAT_ARCHIVE_SERVICE.archive_outbound(group_id, BOT_QQ, message, response, **options)
     except Exception:
         status = "error"
@@ -9999,6 +10002,10 @@ async def send_group_msg(group_id: int, message: str | list[dict]) -> dict[str, 
         if (transcript and transcript[0] == group_id and send_group_msg_succeeded(data)
                 and not chat_archive.outbound_message_id(data)):
             data = {"error": "voice_receipt_missing"}
+        draw = draw_command.ARCHIVE_REQUEST.get()
+        if (draw and draw.group_id == group_id and send_group_msg_succeeded(data)
+                and not chat_archive.outbound_message_id(data)):
+            data = {"error": "draw_receipt_missing"}
         if send_group_msg_succeeded(data):
             archive_outbound_message(group_id, message, data)
         status_code = data.get("status_code") if isinstance(data, dict) else None
@@ -13517,6 +13524,8 @@ def admin_api_routes(group_id: int | None = None) -> list[dict[str, Any]]:
     add("vision_review", "图片深度识别", OCR_FALLBACK_MODEL, OCR_FALLBACK_PROVIDER,
         OCR_FALLBACK_PROVIDER_BASE_URL, OCR_FALLBACK_API_KEY_ENV,
         OCR_ENABLED and OCR_EXTERNAL_PROVIDER_ALLOWED and OCR_MODEL_REVIEW_ENABLED, "VICE_IMAGE_MODEL_SOURCE_LABEL")
+    add("image_generation", "生图模型", DRAW_CLIENT.image.model, PRIMARY_MODEL_PROVIDER,
+        DRAW_CLIENT.image.base_url, DRAW_CLIENT.image.api_key_env, DRAW_ENABLED, "PRIMARY_MODEL_SOURCE_LABEL")
     return routes
 
 
@@ -15194,6 +15203,7 @@ async def process_draw_request(job: draw_command.Request) -> None:
         if background_facts_extractor.contains_authentication_secret(prompt):
             await draw_request_failed(job, "unsafe_prompt")
             return
+        job.image_prompt = prompt
         try:
             png = await DRAW_CLIENT.generate(prompt)
         except image_generation.GenerationError as error:
@@ -15204,15 +15214,26 @@ async def process_draw_request(job: draw_command.Request) -> None:
     # Keep only one decoded result in memory for ten minutes, never on disk.
     DRAW_FLIGHT.retain(job, png)
     job.send_started = True
-    data, suppressed = await send_group_msg_rate_limited(job.group_id,
-        image_generation.segments(png, job.event["user_id"]), once=True,
-        scope="draw:" + runtime_interaction_id(job.event),
-        before_send=lambda: "draw_source_changed" if not draw_request_available(job) else "")
+    token = draw_command.ARCHIVE_REQUEST.set(job)
+    try:
+        data, suppressed = await send_group_msg_rate_limited(job.group_id,
+            image_generation.segments(png, job.event["user_id"]), once=True,
+            scope="draw:" + runtime_interaction_id(job.event),
+            before_send=lambda: "draw_source_changed" if not draw_request_available(job) else "")
+    finally:
+        draw_command.ARCHIVE_REQUEST.reset(token)
     if not draw_request_available(job):
         DRAW_FLIGHT.clear_retained()
         return
     if not suppressed and send_group_msg_succeeded(data) and chat_archive.outbound_message_id(data):
         DRAW_FLIGHT.clear_retained()
+        remember_bot_reply(job.group_id, "[生成图片内容说明（绘图提示词）] " + job.image_prompt,
+                           job.event.get("self_id"))
+        item = recent_messages_for_group(job.group_id)[-1]
+        item["message_id"] = chat_archive.outbound_message_id(data)
+        item["annotation"] = "已发送的生成图片；内容说明来自绘图提示词，不是实际像素识别或人物事实。"
+        if CONTEXT_PERSIST_ENABLED:
+            save_context_cache()
         emit_perf_stat("draw_command", group_id=job.group_id, ok=True,
                        duration_ms=runtime_elapsed_ms(started), output_len=len(png))
     elif not suppressed:
@@ -15394,7 +15415,7 @@ async def build_stat_command_reply(group_id: int, event: dict[str, Any]) -> str:
     snapshot = admin_view.build_api_status(routes, observations)
     return stat_command.render(snapshot,
         search_enabled=WEB_SEARCH_CONFIG.enabled, image_enabled=OCR_ENABLED,
-        voice_enabled=voice_output_active({**event, "_speak_command": True}))
+        voice_enabled=voice_output_active({**event, "_speak_command": True}), draw_enabled=DRAW_ENABLED)
 
 
 async def execute_command_action(group_id: int | None, event: dict[str, Any], command_action: dict[str, Any]) -> dict[str, Any]:

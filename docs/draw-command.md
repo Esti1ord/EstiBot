@@ -41,6 +41,21 @@ process-wide; a later completed image can replace it. Restart, expiration or a
 recall in its group clears it. Successful delivery clears the retained image.
 No generated image cache is written to disk by the bot.
 
+`/stat` includes the image model, its recent observed availability/error and
+latency, plus the image-generation switch. It reads existing call records and
+does not spend an image request on a health probe. With no recent observation,
+availability is shown as pending confirmation.
+
+After confirmed delivery, the final refined prompt becomes the image's content
+description in this group's recent context and searchable local history, under
+the actual sent message ID. It is labelled as a drawing prompt, rather than an
+independent inspection of the resulting pixels. No extra recognition/model call
+or text message is needed. Mention metadata remains searchable. Ordinary context
+and archive text bounds still apply. Failed or unconfirmed sends, and results
+whose source was invalidated during sending, do not add the description. Manual
+resend carries the original prompt together with the retained image. Existing
+group separation, source deletion and recall exclusions continue to apply.
+
 ## Configuration and operations
 
 - `DRAW_ENABLED=false` by default; set `true` in the private `.env` and restart

@@ -1005,11 +1005,14 @@ class ChatArchive:
                 self.store_shared(record, text, complete)
         return status
 
-    def store_details(self, record: ArchiveRecord, message: object) -> ArchiveStatus:
+    def store_details(self, record: ArchiveRecord, message: object, *, canonical_text: bool = False) -> ArchiveStatus:
         if not self.config.enabled or "jsonl" not in self.config.formats:
             return "disabled"
         try:
             value = message_details(record, message)
+            if canonical_text:
+                # Keep mention/segment metadata without masking the annotated row.
+                value["text"] = ""
             raw = (json.dumps(value, ensure_ascii=False, separators=(",", ":"))+"\n").encode()
             if len(raw) > MAX_DETAIL_BYTES:
                 self.detail_errors += 1
@@ -1143,7 +1146,7 @@ class ChatArchive:
                 return {key: {"revoked": True} for key in parents}, True
             return {key: value for key, value in result.items() if value.get("revoked")}, True
 
-    def archive_outbound(self, group_id: object, user_id: object, message: object, response: object, *, synthesis_text: str = "") -> ArchiveStatus:
+    def archive_outbound(self, group_id: object, user_id: object, message: object, response: object, *, synthesis_text: str = "", image_prompt: str = "") -> ArchiveStatus:
         if not self.config.enabled:
             return "disabled"
         record = outbound_record(group_id, user_id, message, response, max_text_chars=self.config.max_text_chars, now_fn=self._now)
@@ -1155,9 +1158,15 @@ class ChatArchive:
             # The canonical row is the trusted synthesis annotation. Do not let
             # a placeholder-only wire supplement mask it during history reads.
             return self._store(record)
+        annotated_image = bool(type(image_prompt) is str and image_prompt
+                               and "image" in record.segment_types and record.message_id)
+        if annotated_image:
+            text, _ = normalize_message(record.text + "\n[生成图片内容说明（绘图提示词）] " + image_prompt,
+                                        self.config.max_text_chars)
+            record = replace(record, text=text)
         status = self._store(record)
         if status == "stored":
-            self.store_details(record, message)
+            self.store_details(record, message, canonical_text=annotated_image)
         return status
 
     def _store(self, record: ArchiveRecord) -> ArchiveStatus:

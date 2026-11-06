@@ -68,13 +68,32 @@ still precedes ordinary learning/context OCR.
 Send `[at(original user), image(base64://verified PNG)]` in the original group
 through `send_group_msg_rate_limited` with once/scope/source guard. Require an
 actual message receipt for confirmed success. Outbound dedup hashes image bytes;
-archives retain placeholders, never base64. Content-free usage uses `draw_prompt`
+archives retain image placeholders and a labelled prompt description, never base64. Content-free usage uses `draw_prompt`
 and `image_generation`, with unknown provider prices left unknown.
 
 Only one failed-delivery image is retained in process memory, at most ten minutes.
 `/draw 重发` checks original user, group and source epoch; it never invokes models.
 Recall and shutdown clear retention. Recall suppresses late completion but keeps
 an ongoing provider call owned until completion, preventing overlapping calls.
+
+`Request.image_prompt` stays paired with retained bytes; `retained_image` copies
+it to an authorized resend job. `ARCHIVE_REQUEST` is task-local metadata set only
+around the image send and reset in `finally`. Missing receipts become
+`draw_receipt_missing` before archiving. The archive hook passes `image_prompt`
+only for the same still-valid group/source. `archive_outbound(..., image_prompt='')`
+annotates only confirmed image records; `store_details(..., canonical_text=True)`
+preserves mention/segment metadata with empty supplement text so history reads
+use the annotated canonical row. No schema migration or pixel storage is added.
+The successful runtime path also remembers the description with the actual
+outbound message ID and drawing-prompt provenance, then persists context. It is
+not an OCR observation or a new statement of real member facts. Failed/unknown
+delivery and invalidated sources must not add this context. Existing text bounds
+and deletion paths remain the owners.
+
+`admin_api_routes` exports role `image_generation` from `DRAW_CLIENT.image` and
+`DRAW_ENABLED`; `/stat` uses the same ledger route hash as actual image calls.
+`stat_command.render(..., draw_enabled=False)` displays the model's observed
+status/error/latency and appends the 生图 switch. No probe or paid request.
 
 ## 4. Validation & Error Matrix
 
@@ -108,6 +127,10 @@ valid decoded pixels with mismatched size, no retries, at+image ownership,
 uncertain delivery/manual resend, recall while waiting for outbound lock,
 archive/dedup byte privacy, acknowledgment before model calls, acknowledgment
 failure/timeout, empty-command model creativity and its failure path. Retain speak/stat/outbound/usage/archive regressions.
+Also verify successful/resend prompt identity, missing-receipt archive suppression,
+source invalidation during send, metadata reset/group binding, and indexed search
+of annotated images with mention filters and source deletion. Status tests cover
+available/failed/unknown/disabled image routes and secret-free output.
 
 ## 7. Wrong vs Correct
 

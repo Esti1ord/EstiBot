@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextvars import ContextVar
 from dataclasses import dataclass
 import re
 import time
@@ -42,6 +43,11 @@ class Request:
     epoch: int
     cancelled: bool = False
     send_started: bool = False
+    image_prompt: str = ""
+
+
+# Task-local metadata for the confirmed outbound image, never sent as QQ text.
+ARCHIVE_REQUEST: ContextVar[Request | None] = ContextVar("draw_archive_request", default=None)
 
 
 class SingleFlight:
@@ -107,6 +113,7 @@ class SingleFlight:
             source, png = self.retained
             if (not source.cancelled and source.group_id == job.group_id and source.epoch == job.epoch
                     and str(source.event.get("user_id")) == str(job.event.get("user_id"))):
+                job.image_prompt = source.image_prompt
                 return png
         return None
 
