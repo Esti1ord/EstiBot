@@ -78,3 +78,14 @@ LD_PRELOAD="$PWD/deploy/sqlite/.runtime/libsqlite3.so.0" ./venv/bin/python -m py
 ```
 
 Changed Python files pass compileall; diff whitespace checks pass.
+
+## Deployment checkpoint
+
+Implementation: `e0e7687`. Deployed at 2026-11-06 13:35:51 CST after confirming
+no queued/active reply, active image, retained image or pending transport call.
+Post-restart admin state is healthy: draw enabled/idle, waiting=0; QQ connected
+and confirmed online with a fresh heartbeat, zero event errors/pending calls.
+Service is active with NRestarts=0. Startup completed without traceback/ERROR
+lines in the rollout journal window. No synthetic QQ message/image was sent.
+Real-group relevance, local-query latency and creative output quality remain
+observational follow-ups; the five-second limit is unchanged.
