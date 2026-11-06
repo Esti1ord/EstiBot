@@ -12,7 +12,7 @@ from dataclasses import dataclass
 import httpx
 from PIL import Image
 
-from . import model_usage, openai_compat
+from . import model_usage, openai_compat, native_chat, draw_context
 
 MAX_RESPONSE_BYTES = 16 * 1024 * 1024
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
@@ -105,11 +105,12 @@ class Client:
                 if image:
                     result = await asyncio.to_thread(decode_image, payload)
                 else:
-                    result = openai_compat.extract_chat_text(payload)
-                    if not result or len(result) > 8000:
+                    turn = native_chat.parse_turn(payload)
+                    result = str(turn.message.get("content") or "")
+                    if not turn.ok or len(result) > 8000:
                         raise GenerationError("empty_answer")
                 outcome = "ok"
-                return {"result": result}
+                return {"result": result, **({"message": turn.message} if not image else {})}
         except (TimeoutError, httpx.TimeoutException):
             outcome = "timeout"
             raise GenerationError("timeout") from None
@@ -130,24 +131,57 @@ class Client:
                 http_status=status, duration_ms=(time.monotonic() - started) * 1000,
                 response_classifier=lambda _: "valid" if outcome == "ok" else "invalid")
 
-    async def refine(self, description: str, quote: str = "") -> str:
+    async def refine(self, description: str, quote: str = "", *, context: str = "",
+                     execute=None, available=lambda: True, timeout: float | None = None) -> str:
         original = description + ("\n引用参考：\n" + quote if quote else "")
         free_choice = not description.strip()
         request = ("用户未提供绘图描述，请自由构思一张图片并给出完整生图提示词。\n" + original
                    if free_choice else original)
+        budget = min(self.rewrite_timeout, timeout) if timeout is not None else self.rewrite_timeout
+        deadline = time.monotonic() + budget
+        messages = [{"role": "system", "content": REFINE_POLICY + (draw_context.POLICY if context else "")},
+                    {"role": "user", "content": request + ("\n本群资料：\n" + context if context else "")}]
+        async def complete(allow_tools):
+            if not available():
+                raise GenerationError("source_changed")
+            body = {"model": self.rewrite.model, "messages": messages,
+                    "max_tokens": 700, "thinking": {"type": "disabled"}}
+            if execute is not None:
+                body.update(tools=draw_context.tools(), tool_choice="auto" if allow_tools else "none",
+                            parallel_tool_calls=False)
+            return await self._post(self.rewrite, body, image=False, timeout=max(0.001, deadline - time.monotonic()))
         try:
-            result = await asyncio.wait_for(self._post(self.rewrite, {
-                "model": self.rewrite.model, "messages": [
-                    {"role": "system", "content": REFINE_POLICY},
-                    {"role": "user", "content": request}],
-                "max_tokens": 700, "thinking": {"type": "disabled"},
-            }, image=False, timeout=self.rewrite_timeout), self.rewrite_timeout)
-            if free_choice:
+            async with asyncio.timeout(max(0, budget)):
+                result = await complete(True)
+                calls = result.get("message", {}).get("tool_calls") or []
+                if calls:
+                    if execute is None:
+                        raise GenerationError("invalid_lookup")
+                    call = calls[0]
+                    name = call["function"]["name"]
+                    try:
+                        args = json.loads(call["function"]["arguments"])
+                    except ValueError:
+                        raise GenerationError("invalid_lookup") from None
+                    if not draw_context.valid_arguments(name, args) or not available():
+                        raise GenerationError("invalid_lookup")
+                    evidence = await execute(name, args, max(0.001, deadline - time.monotonic()))
+                    messages.extend([result["message"], {"role": "tool", "tool_call_id": call["id"],
+                        "content": draw_context.safe_text(str(evidence), 4000)}])
+                    # Some relays ignore parallel_tool_calls=False. Complete the
+                    # protocol for extra calls without actually performing them.
+                    messages.extend({"role": "tool", "tool_call_id": extra["id"],
+                        "content": "本轮仅查询一次，此查询未执行。请根据已有资料完成提示词。"}
+                        for extra in calls[1:])
+                    result = await complete(False)
+                if not result.get("result", "").strip() or result.get("message", {}).get("tool_calls"):
+                    raise GenerationError("prompt_unavailable")
+            if free_choice or context:
                 return result["result"]
             # Preserve the actual request even if refinement omits a requirement.
             return original + "\n绘图细化（与原始要求冲突时以原始要求为准）：\n" + result["result"]
         except (GenerationError, TimeoutError):
-            if free_choice:
+            if free_choice or context:
                 raise GenerationError("prompt_unavailable") from None
             return original
 

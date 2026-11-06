@@ -12,7 +12,7 @@ approved all-group deployment and busy-drop behavior on 2026-11-05.
 - `draw_command.event_content(event) -> str | None`: removes reply headers and
   leading mentions only; never walks forwarded/nested commands.
 - `SingleFlight.submit(event, epoch, run, failed) -> accepted|busy|duplicate|unavailable`.
-- `image_generation.Client.refine(description, quote='') -> str`.
+- `image_generation.Client.refine(description, quote='', *, context='', execute=None, available=..., timeout=None) -> str`.
 - `Client.generate(prompt) -> bytes`: verified, metadata-free PNG.
 - Runtime owner: `submit_draw_command`, `process_draw_request`, `draw_notice`.
 
@@ -26,7 +26,7 @@ existing chat URL normalizer before replacing `/chat/completions`.
 Reserve `active` synchronously before creating the task. Reject later requests
 without rewrite, generation or delayed processing. Replayed IDs, including busy
 ones, are suppressed for ten minutes (bounded 1024 entries). Rewrite gets five
-seconds; images get 90; overall job 145. One actual image HTTP attempt, n=1.
+seconds shared with quote hydration, context and local lookup; images get 90; overall job 145. One actual image HTTP attempt, n=1.
 
 After admission, acknowledge the original command with `任务收到，生成中。` before
 model work. Bound this notice to five seconds; failed or uncertain notice delivery
@@ -38,9 +38,32 @@ a specific subject/setting/style/composition and its returned prompt feeds the
 image model directly. Refinement failure raises `prompt_unavailable`: no empty
 prompt or arbitrary hardcoded image is generated.
 
-Keep original requirements alongside refinement when a description exists. Quote hydration verifies group
-and message identity. Do not attach normal chat history, tools or role prompts.
-Command routing must run before ordinary learning/context OCR.
+`prepare_draw_prompt` starts one five-second deadline after acknowledgment.
+Quote hydration (at most one second), context assembly, optional lookup and both
+model calls consume the same deadline. Existing `BoundedWork(capacity=1)` owns
+local context/storage callbacks through actual completion, including timeout.
+No local wait queue or unbounded abandoned database workers.
+
+`draw_context.render` uses at most 20 same-group recent messages and 12,000 total
+context characters, existing `GroupAccounts`/`history_from_context` projections,
+requester identity, in-place mentions and the verified quote author. History rows
+retain account, message and time fields. Credential-bearing material is omitted.
+Do not inject normal conversation policies, write memories or load full archives.
+
+Reuse the three schemas from `answer_agent.TOOLS`: `query_facts`, `search_history`,
+`query_history`. The model chooses zero or one query. Validate tool names and
+argument keys; no group/path/action override is permitted. Bind `MemoryTools` to
+the request group and existing memory permissions. Pass only 4,000 bounded result
+characters to the final model turn. If the supplier ignores parallel=false and
+returns multiple calls, execute only the first and provide explicit unexecuted
+results for the others. The second model call has tool_choice=none and must return
+a finished prompt. Never start a new five-second allowance for it.
+
+Recheck the source after local work and before each model call/image dispatch.
+Runtime context preparation failures do not fall back to unexpanded short user
+requests. Return only the prepared image prompt to the image provider; the legacy
+no-context client mode retains original-description fallback. Command routing
+still precedes ordinary learning/context OCR.
 
 Send `[at(original user), image(base64://verified PNG)]` in the original group
 through `send_group_msg_rate_limited` with once/scope/source guard. Require an
@@ -59,7 +82,7 @@ an ongoing provider call owned until completion, preventing overlapping calls.
 | --- | --- |
 | Empty command | Acknowledge, model invents prompt, generate one image |
 | Active job | Busy notice, discard |
-| Rewrite failure/empty/timeout | Original description if supplied; otherwise failure notice, no image call |
+| Runtime preparation failure/empty/timeout | Failure notice, no image call with unresolved references |
 | Image HTTP error/timeout/invalid bytes | Brief failure notice, no retry |
 | Provider URL instead of bytes | Reject, do not fetch |
 | More than 16 MiB JSON / 10 MiB image / 16 MP | Reject bounded result |
@@ -92,3 +115,9 @@ Wrong: set `active` inside the worker, allowing two submissions before it runs;
 apply chat retries to the image endpoint; save raw responses for diagnosis.
 Correct: reserve before `create_task`, bound one request, log only fixed outcomes
 and numeric usage, keep temporary resend pixels in one expiring memory slot.
+
+Context tests: `tests/test_draw_context.py` covers group/account attribution,
+credential omission, bounded snapshots, zero/one lookup, real mock-HTTP tool
+protocol, rejected tool/argument overrides, shared deadline, source revocation,
+existing memory switches, repository group binding and off-loop reads, plus
+supplier parallel-call noncompliance without extra lookups.

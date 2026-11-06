@@ -52,7 +52,7 @@ from qq_hermes_bridge import model_usage
 from qq_hermes_bridge import availability
 from qq_hermes_bridge import blocking_work, context_watchdog
 from qq_hermes_bridge import stat_command, speak_command, voice_group_greeting
-from qq_hermes_bridge import draw_command, image_generation
+from qq_hermes_bridge import draw_command, image_generation, draw_context
 from qq_hermes_bridge import memory_assertions, memory_organization
 from qq_hermes_bridge.onebot_reverse_ws import ReverseOneBot
 from qq_hermes_bridge import speaker_identity, dialogue_focus, response_discipline
@@ -203,6 +203,7 @@ VOICE_OUTPUT_CLIENT = voice_output.Client(VOICE_OUTPUT_SETTINGS)
 SPEAK_QUEUE = speak_command.Queue()
 DRAW_ENABLED = config_utils.parse_bool(os.getenv("DRAW_ENABLED", "false"))
 DRAW_FLIGHT = draw_command.SingleFlight()
+DRAW_CONTEXT_WORK = blocking_work.BoundedWork(capacity=1)
 DRAW_CLIENT = image_generation.Client(
     image_generation.Route(PRIMARY_MODEL_BASE_URL, PRIMARY_MODEL_API_KEY_ENV,
                            os.getenv("DRAW_MODEL", "gpt-image-2")),
@@ -15130,6 +15131,42 @@ async def draw_request_failed(job: draw_command.Request, reason: str) -> None:
         await draw_notice(job.event, "这张没画成，请稍后再试。", epoch=job.epoch)
 
 
+async def prepare_draw_prompt(job: draw_command.Request, content: str) -> str:
+    # One shared deadline includes quote lookup, local context, tools and both
+    # model turns. No stage starts a fresh five-second budget.
+    deadline = time.monotonic() + draw_context.PREPARATION_SECONDS
+    async with asyncio.timeout(draw_context.PREPARATION_SECONDS):
+        status = await reply_resolution.hydrate_quotes(job.event, cached=recent_message_by_id,
+                                                      fetch=fetch_quoted_message, timeout=1)
+        items = list(recent_messages_for_group(job.group_id))[-20:]
+        def snapshot():
+            return draw_context.render(job.event, items, account_roster_for_event(job.event),
+                quote=status == "resolved", current_time=datetime.now(ZoneInfo("Asia/Shanghai")).isoformat())
+        context = await DRAW_CONTEXT_WORK.run("draw", snapshot, timeout=max(.001, deadline - time.monotonic()))
+        if not draw_request_available(job):
+            raise image_generation.GenerationError("source_changed")
+        settings = EPISODIC_MEMORY_SETTINGS
+        memory_enabled = settings.prompt_enabled and settings.model_recall_enabled and settings.permits(job.group_id)
+        async def lookup(name: str, args: dict, remaining: float) -> str:
+            if not draw_request_available(job):
+                raise image_generation.GenerationError("source_changed")
+            def read():
+                service = episodic_memory_service_runtime()
+                facts = background_fact_service_runtime() if name == "query_facts" else None
+                owner = memory_tools.MemoryTools(service.repository_for_group(job.group_id),
+                    episodic_memory_source_reader.EpisodicMemorySourceReader(CHAT_ARCHIVE_CONFIG, keyer=service.opaque_key),
+                    bot_id=BOT_QQ, fact_repository=facts.repository_for_group(job.group_id) if facts else None,
+                    fact_keyer=facts.opaque_key if facts else None)
+                return owner.execute({**args, "action": name})
+            try:
+                return await DRAW_CONTEXT_WORK.run("draw", read, timeout=remaining)
+            except blocking_work.Busy:
+                return "本次本地资料读取忙碌，未完成查询。"
+        return await DRAW_CLIENT.refine(content, context=context,
+            execute=lookup if memory_enabled else None, available=lambda: draw_request_available(job),
+            timeout=max(.001, deadline - time.monotonic()))
+
+
 async def process_draw_request(job: draw_command.Request) -> None:
     if not draw_request_available(job):
         return
@@ -15148,17 +15185,10 @@ async def process_draw_request(job: draw_command.Request) -> None:
             emit_perf_stat("draw_command", group_id=job.group_id, ok=False, reason="ack_timeout")
         if not draw_request_available(job):
             return
-        quote = ""
-        status = await reply_resolution.hydrate_quotes(job.event, cached=recent_message_by_id,
-                                                      fetch=fetch_quoted_message)
-        if status == "resolved":
-            quote = str((onebot.reply_segments(job.event)[0].get("data") or {}).get("text") or "")
-        if not draw_request_available(job):
-            return
-        if background_facts_extractor.contains_authentication_secret((content or "") + quote):
+        if background_facts_extractor.contains_authentication_secret(content or ""):
             await draw_notice(job.event, "描述里似乎含有密钥，请去掉后再试。", epoch=job.epoch)
             return
-        prompt = await DRAW_CLIENT.refine(content, quote)
+        prompt = await prepare_draw_prompt(job, content)
         if not draw_request_available(job):
             return
         if background_facts_extractor.contains_authentication_secret(prompt):

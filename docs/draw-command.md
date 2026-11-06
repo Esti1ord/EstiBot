@@ -11,13 +11,21 @@ While occupied, later requests receive `上一张还在画，等画完再叫我�
 They are never generated later. Normal conversation and `/speak` use their own
 processing owners; only the existing per-group outbound rate limit is shared.
 
-A short DeepSeek Flash call refines the description (five-second budget). Failure
-uses the original description when provided. For an empty command, the model
-chooses the subject, setting, style and composition; if this call fails, the bot
-reports failure without calling the image API with an empty prompt. The original
-requirements, when provided, remain in the final
-image prompt. Only the command and an explicitly quoted, resolved same-group text
-are used; normal chat prompts, history retrieval and tools are not run.
+DeepSeek Flash prepares the image prompt within **one shared five-second budget**.
+It receives the command, requester/mention identities, a verified explicit quote
+and up to 20 recent messages from this group. Source labels distinguish authors,
+quoted people, and same-name accounts. No full chat prompt or entire archive is
+loaded. An empty command can take inspiration from recent conversation or freely
+invent a scene.
+
+The model can finish immediately or make **one** read-only local lookup using
+`query_facts`, `search_history` or `query_history`, then finish the prompt. It
+chooses whether/what to query; there is no topic-keyword routing or planning
+model. Quotes, context assembly, lookup and the maximum two model calls share
+the five seconds after acknowledgment. Existing memory switches remain effective.
+Only the completed visual prompt goes to the image provider, not the context
+bundle, raw conversation or internal account labels. If preparation cannot finish,
+the bot sends a failure notice and does not generate from unresolved shorthand.
 
 The image call uses `gpt-image-2` with a separate 90-second budget, one image and
 no automatic retry/fallback. The supplier previously returned 1536×1024 despite

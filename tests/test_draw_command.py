@@ -7,7 +7,7 @@ import httpx
 import pytest
 from PIL import Image
 
-from qq_hermes_bridge import draw_command, image_generation, outbound, chat_archive
+from qq_hermes_bridge import draw_command, image_generation, outbound, chat_archive, blocking_work, speaker_identity
 from test_reply_actions import configure_native, GROUP
 from test_direct_reply_inflight import make_at_event
 
@@ -139,6 +139,8 @@ def configure(monkeypatch):
     bridge = configure_native(monkeypatch)
     monkeypatch.setattr(bridge, 'DRAW_ENABLED', True)
     monkeypatch.setattr(bridge, 'DRAW_FLIGHT', draw_command.SingleFlight())
+    monkeypatch.setattr(bridge, 'DRAW_CONTEXT_WORK', blocking_work.BoundedWork(capacity=1))
+    monkeypatch.setattr(bridge, 'account_roster_for_event', lambda e: speaker_identity.GroupAccounts(e['group_id'], str(e.get('self_id') or '')))
     monkeypatch.setattr(bridge, 'MIN_SECONDS_BETWEEN_REPLIES', 0)
     monkeypatch.setattr(bridge, 'is_allowed_group', lambda event: event.get('message_type') == 'group')
     bridge._reply_trace_epochs.clear()
@@ -153,7 +155,7 @@ def configure(monkeypatch):
 def test_runtime_pipeline_and_manual_resend(monkeypatch, mode):
     bridge, event = configure(monkeypatch)
     calls, sent = [], []
-    async def refine(content, quote):
+    async def refine(content, quote="", **kwargs):
         calls.append('refine')
         assert content == '小猫'
         assert sent[0][1][-1]['data']['text'] == '任务收到，生成中。'
@@ -293,8 +295,8 @@ def test_only_explicit_same_group_quote_reaches_refiner(monkeypatch, quote_group
     async def fetch(mid):
         return {'status': 'ok', 'retcode': 0, 'data': {'group_id': quote_group,
             'message_id': 123, 'message_type': 'group', 'message': '蓝色背景'}}
-    async def refine(content, quote):
-        seen.append(quote)
+    async def refine(content, quote="", **kwargs):
+        seen.append(kwargs.get("context", quote))
         bridge._reply_trace_epochs[GROUP] = 1  # Stop before a paid image request.
         return content
     monkeypatch.setattr(bridge, 'fetch_quoted_message', fetch)
@@ -311,7 +313,7 @@ def test_recall_while_waiting_for_send_lock_suppresses_image(monkeypatch):
     sent = []
     async def notice(*args, **kwargs): return {'ok': True}
     monkeypatch.setattr(bridge, 'draw_notice', notice)
-    async def refine(*args): return '小猫'
+    async def refine(*args, **kwargs): return '小猫'
     async def generate(*args): return png()
     async def send(*args): sent.append(args)
     monkeypatch.setattr(bridge.DRAW_CLIENT, 'refine', refine)
@@ -322,8 +324,8 @@ def test_recall_while_waiting_for_send_lock_suppresses_image(monkeypatch):
         await lock.acquire()
         await bridge.submit_draw_command(event)
         task = bridge.DRAW_FLIGHT.task
-        for _ in range(10):
-            await asyncio.sleep(0)
+        for _ in range(100):
+            await asyncio.sleep(.005)
             if bridge.DRAW_FLIGHT.active.send_started: break
         assert bridge.DRAW_FLIGHT.active.send_started
         bridge._reply_trace_epochs[GROUP] = 1
@@ -417,7 +419,7 @@ def test_empty_draw_is_busy_dropped_and_duplicate_not_acknowledged(monkeypatch):
     event['message'] = [{'type': 'text', 'data': {'text': '/draw'}}]
     entered, release = asyncio.Event(), asyncio.Event()
     messages, rewrites = [], []
-    async def refine(*args):
+    async def refine(*args, **kwargs):
         rewrites.append(args)
         entered.set()
         await release.wait()
