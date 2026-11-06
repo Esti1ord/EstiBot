@@ -75,3 +75,14 @@ calls. Check service health and the configured image route after restart. Natura
 use can validate conversation usefulness; these tests do not establish visual
 fidelity or a measured naturalness improvement. No further model or image-quality
 variable is introduced by this phase.
+
+## Deployment verification
+
+Implementation commit: `aaa028b`. Deployed to the existing all-group runtime at
+2026-11-06 14:18:40 CST after confirming zero pending conversation/transport work,
+idle image generation and no retained image. Service is active with NRestarts=0;
+QQ is connected and online-confirmed after restart. The live API-status endpoint
+exposes the enabled, configured `gpt-image-2` route; its older observation correctly
+renders as pending confirmation (stale). No health-check image was generated.
+Post-restart image ownership and conversation counters were idle. Natural image
+delivery/context use remains to be observed in ordinary use.
