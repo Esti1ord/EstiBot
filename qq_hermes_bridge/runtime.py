@@ -15141,6 +15141,13 @@ async def process_draw_request(job: draw_command.Request) -> None:
             await draw_notice(job.event, "没有可以重发的图片了，请重新用 /draw 描述想画的内容。", epoch=job.epoch)
             return
     else:
+        # Admission is already reserved. A notice failure must not lose the job.
+        try:
+            await asyncio.wait_for(draw_notice(job.event, "任务收到，生成中。", epoch=job.epoch), 5)
+        except TimeoutError:
+            emit_perf_stat("draw_command", group_id=job.group_id, ok=False, reason="ack_timeout")
+        if not draw_request_available(job):
+            return
         quote = ""
         status = await reply_resolution.hydrate_quotes(job.event, cached=recent_message_by_id,
                                                       fetch=fetch_quoted_message)
@@ -15193,8 +15200,8 @@ async def submit_draw_command(event: dict[str, Any]) -> dict[str, Any]:
     content = draw_command.event_content(event)
     if not DRAW_ENABLED:
         return await draw_notice(event, "生图暂未启用。", epoch=epoch)
-    if not content:
-        return await draw_notice(event, "想画什么？用 /draw 加上描述就可以了。", epoch=epoch)
+    if content is None:
+        return {"ok": True, "ignored": "not_draw_command"}
     if len(content) > 12000:
         return await draw_notice(event, "描述太长了，请缩短到 12000 字以内。", epoch=epoch)
     status = DRAW_FLIGHT.submit(event, epoch, process_draw_request, draw_request_failed)

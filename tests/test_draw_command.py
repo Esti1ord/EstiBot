@@ -156,6 +156,7 @@ def test_runtime_pipeline_and_manual_resend(monkeypatch, mode):
     async def refine(content, quote):
         calls.append('refine')
         assert content == '小猫'
+        assert sent[0][1][-1]['data']['text'] == '任务收到，生成中。'
         return content
     async def generate(prompt):
         calls.append('generate')
@@ -166,7 +167,7 @@ def test_runtime_pipeline_and_manual_resend(monkeypatch, mode):
         return png()
     async def send(group, message):
         sent.append((group, message))
-        if any(p['type'] == 'image' for p in message) and len(sent) == 1:
+        if any(p['type'] == 'image' for p in message) and len(sent) == 2:
             if mode == 'rejected': return {'status': 'failed', 'retcode': 100}
             if mode == 'uncertain': return {'error': 'timeout'}
             if mode == 'no_receipt': return {'status': 'ok', 'data': {}}
@@ -181,11 +182,12 @@ def test_runtime_pipeline_and_manual_resend(monkeypatch, mode):
         await bridge.DRAW_FLIGHT.task
         assert calls == ['refine', 'generate']
         if mode in {'recall', 'disabled'}:
-            assert not sent and bridge.DRAW_FLIGHT.retained is None
+            assert len(sent) == 1 and bridge.DRAW_FLIGHT.retained is None
         else:
             assert sent[0][0] == GROUP
-            assert sent[0][1][0] == {'type': 'at', 'data': {'qq': str(event['user_id'])}}
-            assert sent[0][1][1]['type'] == 'image'
+            assert sent[0][1][0] == {'type': 'reply', 'data': {'id': '701'}}
+            assert sent[1][1][0] == {'type': 'at', 'data': {'qq': str(event['user_id'])}}
+            assert sent[1][1][1]['type'] == 'image'
             if mode == 'ok': assert bridge.DRAW_FLIGHT.retained is None
             else:
                 assert bridge.DRAW_FLIGHT.retained is not None
@@ -193,7 +195,7 @@ def test_runtime_pipeline_and_manual_resend(monkeypatch, mode):
                 await bridge.submit_draw_command(retry)
                 await bridge.DRAW_FLIGHT.task
                 assert calls == ['refine', 'generate']
-                assert len(sent) == 3 and bridge.DRAW_FLIGHT.retained is None
+                assert len(sent) == 4 and bridge.DRAW_FLIGHT.retained is None
         await bridge.DRAW_FLIGHT.close()
     asyncio.run(run())
 
@@ -226,7 +228,7 @@ def test_busy_notice_no_second_model_call_and_chat_is_independent(monkeypatch):
     asyncio.run(run())
 
 
-def test_empty_disabled_and_private_no_provider(monkeypatch):
+def test_disabled_and_private_no_provider(monkeypatch):
     bridge, event = configure(monkeypatch)
     seen = []
     async def notice(event, text, *, epoch):
@@ -234,8 +236,6 @@ def test_empty_disabled_and_private_no_provider(monkeypatch):
         return {'ok': True}
     monkeypatch.setattr(bridge, 'draw_notice', notice)
     async def run():
-        await bridge.submit_draw_command({**event, 'message': [{'type': 'text', 'data': {'text': '/draw'}}]})
-        assert '想画什么' in seen[-1]
         monkeypatch.setattr(bridge, 'DRAW_ENABLED', False)
         await bridge.submit_draw_command(event)
         assert '暂未启用' in seen[-1]
@@ -287,6 +287,8 @@ def test_only_explicit_same_group_quote_reaches_refiner(monkeypatch, quote_group
     bridge, event = configure(monkeypatch)
     event['message'].insert(0, {'type': 'reply', 'data': {'id': '123'}})
     seen = []
+    async def notice(*args, **kwargs): return {'ok': True}
+    monkeypatch.setattr(bridge, 'draw_notice', notice)
     monkeypatch.setattr(bridge, 'recent_message_by_id', lambda *args: None)
     async def fetch(mid):
         return {'status': 'ok', 'retcode': 0, 'data': {'group_id': quote_group,
@@ -307,6 +309,8 @@ def test_only_explicit_same_group_quote_reaches_refiner(monkeypatch, quote_group
 def test_recall_while_waiting_for_send_lock_suppresses_image(monkeypatch):
     bridge, event = configure(monkeypatch)
     sent = []
+    async def notice(*args, **kwargs): return {'ok': True}
+    monkeypatch.setattr(bridge, 'draw_notice', notice)
     async def refine(*args): return '小猫'
     async def generate(*args): return png()
     async def send(*args): sent.append(args)
@@ -360,4 +364,79 @@ def test_health_draw_state_requires_authorization(monkeypatch):
         data = await bridge.health(req)
         assert data['draw'] == {'enabled': True, 'busy': False, 'waiting': 0, 'retained_result': False}
         assert bridge.build_admin_state(GROUP)['draw'] == data['draw']
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('mode', ['ok', 'rewrite_failed', 'ack_failed', 'ack_timeout', 'recalled_during_ack'])
+def test_empty_draw_is_acknowledged_then_model_invents_prompt(monkeypatch, mode):
+    bridge, event = configure(monkeypatch)
+    event['message'] = [{'type': 'text', 'data': {'text': '/draw   '}}]
+    calls, messages = [], []
+    async def post(route, body, **kwargs):
+        calls.append(body)
+        assert messages[0][-1]['data']['text'] == '任务收到，生成中。'
+        assert '未提供' in body['messages'][1]['content']
+        if mode == 'rewrite_failed': raise image_generation.GenerationError('timeout')
+        return {'result': '山顶的一座白色灯塔，夜空，水彩画。'}
+    async def generate(prompt):
+        assert prompt == '山顶的一座白色灯塔，夜空，水彩画。'
+        calls.append('image')
+        return png()
+    async def send(group, message):
+        messages.append(message)
+        assert group == GROUP
+        if len(messages) == 1:
+            if mode == 'ack_failed': return {'status': 'failed', 'retcode': 100}
+            if mode == 'ack_timeout': raise TimeoutError
+            if mode == 'recalled_during_ack':
+                bridge._reply_trace_epochs[GROUP] = 1
+                bridge.DRAW_FLIGHT.invalidate(GROUP)
+        return {'status': 'ok', 'data': {'message_id': 902}}
+    monkeypatch.setattr(bridge.DRAW_CLIENT, '_post', post)
+    monkeypatch.setattr(bridge.DRAW_CLIENT, 'generate', generate)
+    monkeypatch.setattr(bridge, 'send_group_msg', send)
+    async def run():
+        result = await bridge.submit_draw_command(event)
+        assert result['status'] == 'accepted'
+        await bridge.DRAW_FLIGHT.task
+        assert bridge.DRAW_FLIGHT.active is None
+        if mode == 'recalled_during_ack':
+            assert not calls and len(messages) == 1
+        elif mode == 'rewrite_failed':
+            assert len(calls) == 1 and len(messages) == 2
+            assert messages[1][-1]['data']['text'] == '这张没画成，请稍后再试。'
+        else:
+            assert len(calls) == 2 and len(messages) == 2
+            assert messages[1][0] == {'type': 'at', 'data': {'qq': str(event['user_id'])}}
+            assert messages[1][1]['type'] == 'image'
+    asyncio.run(run())
+
+
+def test_empty_draw_is_busy_dropped_and_duplicate_not_acknowledged(monkeypatch):
+    bridge, event = configure(monkeypatch)
+    event['message'] = [{'type': 'text', 'data': {'text': '/draw'}}]
+    entered, release = asyncio.Event(), asyncio.Event()
+    messages, rewrites = [], []
+    async def refine(*args):
+        rewrites.append(args)
+        entered.set()
+        await release.wait()
+        return '小猫'
+    async def generate(*args): return png()
+    async def send(group, message):
+        messages.append(message)
+        return {'status': 'ok', 'data': {'message_id': 903}}
+    monkeypatch.setattr(bridge.DRAW_CLIENT, 'refine', refine)
+    monkeypatch.setattr(bridge.DRAW_CLIENT, 'generate', generate)
+    monkeypatch.setattr(bridge, 'send_group_msg', send)
+    async def run():
+        await bridge.submit_draw_command(event)
+        await entered.wait()
+        assert (await bridge.submit_draw_command(event))['status'] == 'duplicate'
+        await bridge.submit_draw_command({**event, 'message_id': 702})
+        assert [m[-1]['data']['text'] for m in messages] == ['任务收到，生成中。', '上一张还在画，等画完再叫我吧。']
+        assert len(rewrites) == 1
+        task = bridge.DRAW_FLIGHT.task
+        release.set()
+        await task
     asyncio.run(run())

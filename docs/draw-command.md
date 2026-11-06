@@ -2,8 +2,9 @@
 
 Use `/draw <description>` in a group; mentioning the bot is optional. For example:
 `/draw a small blue paper boat, watercolor, no text`. The result mentions the
-requester and attaches one image in the original group. An empty command returns
-usage help. This is text-to-image, not image editing or recognition of attachments.
+requester and attaches one image in the original group. Once accepted, the bot
+replies to the command message with `任务收到，生成中。` before model work. An empty
+`/draw` lets the refinement model freely invent a concrete image prompt. This is text-to-image, not image editing or recognition of attachments.
 
 There is one global active request across all groups and **no waiting slot**.
 While occupied, later requests receive `上一张还在画，等画完再叫我吧。` and end.
@@ -11,7 +12,10 @@ They are never generated later. Normal conversation and `/speak` use their own
 processing owners; only the existing per-group outbound rate limit is shared.
 
 A short DeepSeek Flash call refines the description (five-second budget). Failure
-uses the original description. The original requirements remain in the final
+uses the original description when provided. For an empty command, the model
+chooses the subject, setting, style and composition; if this call fails, the bot
+reports failure without calling the image API with an empty prompt. The original
+requirements, when provided, remain in the final
 image prompt. Only the command and an explicitly quoted, resolved same-group text
 are used; normal chat prompts, history retrieval and tools are not run.
 

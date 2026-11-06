@@ -28,7 +28,17 @@ without rewrite, generation or delayed processing. Replayed IDs, including busy
 ones, are suppressed for ten minutes (bounded 1024 entries). Rewrite gets five
 seconds; images get 90; overall job 145. One actual image HTTP attempt, n=1.
 
-Keep original requirements alongside refinement. Quote hydration verifies group
+After admission, acknowledge the original command with `任务收到，生成中。` before
+model work. Bound this notice to five seconds; failed or uncertain notice delivery
+does not cancel generation or cause a notice retry. Recheck source validity after
+it. Busy/duplicate requests and `/draw 重发` do not emit a generation acknowledgment.
+
+Empty `/draw` requests use the same admission path. The refinement model invents
+a specific subject/setting/style/composition and its returned prompt feeds the
+image model directly. Refinement failure raises `prompt_unavailable`: no empty
+prompt or arbitrary hardcoded image is generated.
+
+Keep original requirements alongside refinement when a description exists. Quote hydration verifies group
 and message identity. Do not attach normal chat history, tools or role prompts.
 Command routing must run before ordinary learning/context OCR.
 
@@ -47,9 +57,9 @@ an ongoing provider call owned until completion, preventing overlapping calls.
 
 | Input/state | Result |
 | --- | --- |
-| Empty command | Usage help, no model call |
+| Empty command | Acknowledge, model invents prompt, generate one image |
 | Active job | Busy notice, discard |
-| Rewrite failure/empty/timeout | Original description |
+| Rewrite failure/empty/timeout | Original description if supplied; otherwise failure notice, no image call |
 | Image HTTP error/timeout/invalid bytes | Brief failure notice, no retry |
 | Provider URL instead of bytes | Reject, do not fetch |
 | More than 16 MiB JSON / 10 MiB image / 16 MP | Reject bounded result |
@@ -73,7 +83,8 @@ retention TTL/scope, exact parsing, actual webhook ordering, quoted commands,
 cross-group quote rejection, rewrite fallback, native mock HTTP response bounds,
 valid decoded pixels with mismatched size, no retries, at+image ownership,
 uncertain delivery/manual resend, recall while waiting for outbound lock,
-archive/dedup byte privacy. Retain speak/stat/outbound/usage/archive regressions.
+archive/dedup byte privacy, acknowledgment before model calls, acknowledgment
+failure/timeout, empty-command model creativity and its failure path. Retain speak/stat/outbound/usage/archive regressions.
 
 ## 7. Wrong vs Correct
 
