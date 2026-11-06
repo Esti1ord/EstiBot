@@ -111,3 +111,14 @@ provider concurrency and the new fixed invalid-image stages. This phase does not
 claim to fix the upstream 400, transport failures, or 90-second image timeouts.
 Change provider limits/response handling only when new evidence identifies a
 specific cause; no blind paid retries or extra recognition model are introduced.
+
+## Deployment
+
+Implementation commit: `54d0cac`. Restarted the existing all-group service at
+2026-11-06 17:34:55 CST after confirming no active conversation/image work,
+retained image or transport call. After restart, the service is active with
+NRestarts=0, QQ is connected and online-confirmed, and the live protected state
+includes `draw.active_groups=0` and `draw.retained_groups=0`, proving the new
+group registry is loaded. No paid image probe or synthetic QQ send was made.
+Actual natural-language selection and cross-group provider concurrency remain
+for observation during ordinary use.
