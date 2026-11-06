@@ -42,3 +42,12 @@ acknowledgment rejection/timeout, recall during acknowledgment, and existing
 image delivery/manual resend. Compileall and diff whitespace checks pass. No paid
 provider call or synthetic QQ send was needed for this change. Creative quality
 and actual acknowledgment delivery remain observable through real user requests.
+
+## Deployment
+
+Implementation commit: `cdf297f`. Deployed at 2026-11-06 13:14:19 CST after
+confirming no active/queued chat request, active image request, retained image or
+pending transport call. Post-restart admin state is healthy; image generation is
+enabled and idle, waiting=0. QQ is connected and confirmed online with a fresh
+heartbeat, zero event errors and zero pending calls. The service is active with
+NRestarts=0. No synthetic group message was sent during verification.
