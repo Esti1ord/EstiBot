@@ -28,6 +28,10 @@ REFINE_POLICY = (
 class GenerationError(Exception):
     """Fixed content-free failure category; never contains provider bodies."""
 
+    def __init__(self, reason: str, *, stage: str = ""):
+        super().__init__(reason)
+        self.stage = stage
+
 
 @dataclass(frozen=True, repr=False)
 class Route:
@@ -37,19 +41,27 @@ class Route:
 
 
 def decode_image(payload: dict) -> bytes:
+    stage = "response_shape"
     try:
         data = payload.get("data")
         if not isinstance(data, list) or len(data) != 1:
             raise ValueError
+        stage = "image_field"
         encoded = data[0]["b64_json"]
+        stage = "encoded_size"
         if not isinstance(encoded, str) or len(encoded) > (MAX_IMAGE_BYTES * 4 // 3 + 4):
             raise ValueError
+        stage = "base64_decode"
         raw = base64.b64decode(encoded, validate=True)
+        stage = "image_size"
         if len(raw) > MAX_IMAGE_BYTES:
             raise ValueError
+        stage = "pixel_decode"
         with Image.open(io.BytesIO(raw)) as img:
+            stage = "pixel_bounds"
             if img.format not in {"PNG", "JPEG", "WEBP"} or img.width * img.height > MAX_PIXELS:
                 raise ValueError
+            stage = "pixel_decode"
             img.load()
             # Re-encode decoded pixels: no metadata or provider URLs leave this boundary.
             clean = img.convert("RGB")
@@ -57,11 +69,12 @@ def decode_image(payload: dict) -> bytes:
             output = io.BytesIO()
             clean.save(output, format="PNG")
         result = output.getvalue()
+        stage = "output_size"
         if len(result) > MAX_IMAGE_BYTES:
             raise ValueError
         return result
     except Exception as error:
-        raise GenerationError("invalid_image") from error
+        raise GenerationError("invalid_image", stage=stage) from error
 
 
 class Client:
@@ -127,7 +140,8 @@ class Client:
             usage = {"usage": payload.get("usage")} if isinstance(payload, dict) else None
             await asyncio.to_thread(model_usage.record, usage, base_url=route.base_url, model=route.model,
                 purpose="image_generation" if image else "draw_prompt", kind="vision" if image else "text",
-                outcome=outcome if outcome in {"ok", "timeout", "http_error", "cancelled", "transport_error"} else "invalid_json",
+                outcome=("ok" if outcome == "invalid_image" else outcome
+                         if outcome in {"ok", "timeout", "http_error", "cancelled", "transport_error"} else "invalid_json"),
                 http_status=status, duration_ms=(time.monotonic() - started) * 1000,
                 response_classifier=lambda _: "valid" if outcome == "ok" else "invalid")
 

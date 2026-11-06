@@ -100,6 +100,10 @@ TOOLS.append(schema("open_images", "仔细查看图片目录中的当前、引�
 CALCULATE_TOOL = schema("calculate", "本地核算十进制算式，支持 + - * / 和括号。按需核对算术；先统一单位、时间区间、总量/净量等条件，工具不验证公式或前提。百分数写成除以100；rounded 表示结果有舍入。", {
     "expression": {"type": "string", "maxLength": 512}}, ("expression",))
 
+DRAW_TOOL = schema("draw", "群友希望你画图、生成插画/海报或自由创作一张图时使用。提交后后台生成，系统会确认收到，完成后在本群发图并@当前请求人；accepted仅表示已接单，不表示画好。同群忙碌时不排队，每条消息只提交一次。识图和修改已有图片不适用。", {
+    "description": {"type": "string", "maxLength": 12000,
+                    "description": "绘图要求，补全上下文指代和必要细节；留空由润色模型自由构思。"}}, ("description",))
+
 
 def valid_arguments(args: object, spec: dict) -> bool:
     params = spec["function"]["parameters"]
@@ -451,6 +455,8 @@ async def run(messages: list[dict], *, tools: list[dict],
             force_plain_finish = False
             if not any(s["function"]["name"] == "choose_delivery" for s in request_tools):
                 request_tools = participation_controls(not participation_decided)
+        if controller is not None and not reply_required and controller.plan is None:
+            request_tools = [s for s in request_tools if s["function"]["name"] != "draw"]
         tool_choice_allowed = (allow_tools if targets is None else bool(request_tools)) and not force_plain_finish
         emit("model_round_start", round=step + 1, messages=session, tools=request_tools,
              retrieval_allowed=allow_tools, tool_calls_allowed=tool_choice_allowed, tokens_left=tokens_left,
@@ -576,6 +582,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                         continue
                     break
             if tool_calls:
+                drawing = any(c["function"]["name"] == "draw" for c in tool_calls)
                 valid_reads = allow_tools and not body.strip() and not turn.truncated
                 try:
                     for call in tool_calls:
@@ -584,16 +591,19 @@ async def run(messages: list[dict], *, tools: list[dict],
                         valid_reads = valid_reads and name in specs and valid_arguments(args, specs[name])
                 except (ValueError, TypeError, KeyError):
                     valid_reads = False
-                if not valid_reads or not controller.start_read():
+                if drawing:
+                    valid_reads = valid_reads and len(tool_calls) == 1 and (reply_required or controller.plan is not None)
+                if not valid_reads or (not drawing and not controller.start_read()):
                     reason = "controller_protocol"
                     error = ValueError("controller_reads_invalid" if not valid_reads else "controller_read_return_exhausted")
                     if reject(protocol_rejection(error)):
                         continue
                     break
-                # Invalidation occurs before the await, including failed reads.
-                delivery = None
-                participation_decided = False
-                best_partial = ""
+                if not drawing:
+                    # Reading invalidates the plan; submitting a drawing does not.
+                    delivery = None
+                    participation_decided = False
+                    best_partial = ""
             else:
                 if controller.plan is None:
                     reason = "controller_plan_missing"
@@ -961,7 +971,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                     return Answer(reason="speech_intent_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
                 if controller is not None and not controller.available():
                     return Answer(reason="controller_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
-                if speech_intent is not None and retrieved:
+                if speech_intent is not None and retrieved and name != "draw":
                     speech_intent.observations.add(f"o{calls}")
                     speech_intent.proposal = None
                     understanding.proposal = None
@@ -973,7 +983,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                     finish_instruction_added = False
                     observation += ("\n新增资料后先重新提交理解和要点，再单独决定是否介入；已确定发送方式保持不变。"
                         if opportunity_participation else "\n新增资料后先重新提交理解和要点，再继续正文；已确定发送方式保持不变。")
-                if understanding is not None and retrieved:
+                if understanding is not None and retrieved and name != "draw":
                     if not participation_decided and understanding.proposal is not None:
                         # New evidence before participation requires a fresh
                         # interpretation, not a decision from the stale one.

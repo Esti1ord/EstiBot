@@ -38,6 +38,7 @@ def test_cap_only_applies_with_usable_distinct_backup(monkeypatch, condition):
 
 @pytest.mark.parametrize('reason,status,expected', [
     ('timeout', None, True), ('http_status', 503, True),
+    ('http_status', 408, True),
     ('http_status', 500, False), ('http_status', 429, False),
     ('invalid_response', None, False), ('empty_answer', None, False),
 ])
@@ -57,6 +58,20 @@ def test_ordinary_direct_has_separate_primary_and_fallback_deadlines(monkeypatch
     monkeypatch.setattr(bridge, 'run_text_http_result', generate)
     assert bridge._generate_direct_text_result('invented', 975688631)['ok']
     assert calls == [('primary', 6), ('fallback', 60)]
+
+
+def test_native_http_408_switches_to_backup(monkeypatch):
+    bridge = configured(monkeypatch)
+    models = []
+    async def complete(*args, **kwargs):
+        model = kwargs['config'].model
+        models.append(model)
+        return (native_chat.Turn(False, reason='http_status', diagnostics={'http_status': 408})
+                if model == 'first' else turn('好呀。'))
+    monkeypatch.setattr(bridge.native_chat, 'complete', complete)
+    result, _ = asyncio.run(bridge.generate_direct_agent_reply(
+        'test', 975688631, make_at_event(text='test'), {}, 'test'))
+    assert result['ok'] and models == ['first', 'second']
 
 
 def test_native_cancels_primary_then_pins_backup_without_resetting_next_request(monkeypatch):

@@ -202,8 +202,7 @@ VOICE_OUTPUT_SETTINGS = voice_output.Settings.from_env(os.environ)
 VOICE_OUTPUT_CLIENT = voice_output.Client(VOICE_OUTPUT_SETTINGS)
 SPEAK_QUEUE = speak_command.Queue()
 DRAW_ENABLED = config_utils.parse_bool(os.getenv("DRAW_ENABLED", "false"))
-DRAW_FLIGHT = draw_command.SingleFlight()
-DRAW_CONTEXT_WORK = blocking_work.BoundedWork(capacity=1)
+DRAW_FLIGHT = draw_command.GroupFlights()
 DRAW_CLIENT = image_generation.Client(
     image_generation.Route(PRIMARY_MODEL_BASE_URL, PRIMARY_MODEL_API_KEY_ENV,
                            os.getenv("DRAW_MODEL", "gpt-image-2")),
@@ -9410,7 +9409,8 @@ def direct_primary_timeout_seconds(config: dict[str, str], group_id: int | None)
 
 def _model_failure_allows_fallback(status: object, reason: str = "", *, direct: bool = False) -> bool:
     return (not MODEL_FALLBACK_503_ONLY or (type(status) is int and status == 503)
-            or (direct and DIRECT_PRIMARY_TIMEOUT_SECONDS > 0 and reason == "timeout"))
+            or (direct and DIRECT_PRIMARY_TIMEOUT_SECONDS > 0
+                and (reason == "timeout" or (type(status) is int and status == 408))))
 
 
 def _model_result_needs_fallback(result: dict[str, Any], *, direct: bool = False) -> bool:
@@ -10780,10 +10780,18 @@ async def generate_direct_agent_reply(
     await shared_owner.prepare_inline()
     tools = answer_tools.enabled_tools(web=WEB_SEARCH_CONFIG.enabled, memory=memory_enabled,
                                       images=bool(refs) or bool(images_enabled and shared_records), shared=bool(shared_records),
-                                      image_memory=IMAGE_MEMORY_ENABLED, saved_evidence=bool(research.previous))
+                                      image_memory=IMAGE_MEMORY_ENABLED, saved_evidence=bool(research.previous),
+                                      draw=DRAW_ENABLED and is_allowed_group(event)
+                                      and group_id_from_event(event, default=None) == group_id
+                                      and not queued_intent.get("_speech_opportunity") and not event.get("_speak_command"))
     owner = None
     async def execute(name: str, args: dict, timeout: float) -> str:
         nonlocal owner
+        if name == "draw":
+            if (queued_intent.get("_trigger_recalled") or queued_intent.get("_speech_opportunity")
+                    or group_id_from_event(event, default=None) != group_id):
+                return '{"status":"unavailable"}'
+            return submit_draw_tool(event, args, epoch=understanding_epoch)
         if name == "calculate" and controller_state is not None:
             from qq_hermes_bridge import calculator
             return calculator.calculate(args.get("expression"))
@@ -15112,8 +15120,7 @@ def select_command_action(event: dict[str, Any], user_text: str, group_id: int |
 
 
 def draw_status() -> dict[str, Any]:
-    return {"enabled": DRAW_ENABLED, "busy": DRAW_FLIGHT.active is not None,
-            "waiting": 0, "retained_result": DRAW_FLIGHT.retained is not None}
+    return {"enabled": DRAW_ENABLED, **DRAW_FLIGHT.status()}
 
 
 def draw_request_available(job: draw_command.Request) -> bool:
@@ -15134,8 +15141,8 @@ async def draw_notice(event: dict[str, Any], text: str, *, epoch: int) -> dict[s
             "replied": not suppressed and send_group_msg_succeeded(data), "trigger": "draw"}
 
 
-async def draw_request_failed(job: draw_command.Request, reason: str) -> None:
-    emit_perf_stat("draw_command", group_id=job.group_id, reason=reason, ok=False)
+async def draw_request_failed(job: draw_command.Request, reason: str, *, stage: str = "") -> None:
+    emit_perf_stat("draw_command", group_id=job.group_id, reason=reason, error_stage=stage, ok=False)
     if draw_request_available(job):
         await draw_notice(job.event, "这张没画成，请稍后再试。", epoch=job.epoch)
 
@@ -15151,7 +15158,8 @@ async def prepare_draw_prompt(job: draw_command.Request, content: str) -> str:
         def snapshot():
             return draw_context.render(job.event, items, account_roster_for_event(job.event),
                 quote=status == "resolved", current_time=datetime.now(ZoneInfo("Asia/Shanghai")).isoformat())
-        context = await DRAW_CONTEXT_WORK.run("draw", snapshot, timeout=max(.001, deadline - time.monotonic()))
+        work = DRAW_FLIGHT.for_group(job.group_id).context_work
+        context = await work.run("draw", snapshot, timeout=max(.001, deadline - time.monotonic()))
         if not draw_request_available(job):
             raise image_generation.GenerationError("source_changed")
         settings = EPISODIC_MEMORY_SETTINGS
@@ -15168,7 +15176,7 @@ async def prepare_draw_prompt(job: draw_command.Request, content: str) -> str:
                     fact_keyer=facts.opaque_key if facts else None)
                 return owner.execute({**args, "action": name})
             try:
-                return await DRAW_CONTEXT_WORK.run("draw", read, timeout=remaining)
+                return await work.run("draw", read, timeout=remaining)
             except blocking_work.Busy:
                 return "本次本地资料读取忙碌，未完成查询。"
         return await DRAW_CLIENT.refine(content, context=context,
@@ -15180,9 +15188,10 @@ async def process_draw_request(job: draw_command.Request) -> None:
     if not draw_request_available(job):
         return
     started = runtime_now()
-    content = draw_command.event_content(job.event)
-    if content == "重发":
-        png = DRAW_FLIGHT.retained_image(job)
+    flight = DRAW_FLIGHT.for_group(job.group_id)
+    content = job.description if job.description is not None else draw_command.event_content(job.event)
+    if job.description is None and content == "重发":
+        png = flight.retained_image(job)
         if png is None:
             await draw_notice(job.event, "没有可以重发的图片了，请重新用 /draw 描述想画的内容。", epoch=job.epoch)
             return
@@ -15207,12 +15216,12 @@ async def process_draw_request(job: draw_command.Request) -> None:
         try:
             png = await DRAW_CLIENT.generate(prompt)
         except image_generation.GenerationError as error:
-            await draw_request_failed(job, str(error))
+            await draw_request_failed(job, str(error), stage=error.stage)
             return
     if not draw_request_available(job):
         return
     # Keep only one decoded result in memory for ten minutes, never on disk.
-    DRAW_FLIGHT.retain(job, png)
+    flight.retain(job, png)
     job.send_started = True
     token = draw_command.ARCHIVE_REQUEST.set(job)
     try:
@@ -15223,10 +15232,10 @@ async def process_draw_request(job: draw_command.Request) -> None:
     finally:
         draw_command.ARCHIVE_REQUEST.reset(token)
     if not draw_request_available(job):
-        DRAW_FLIGHT.clear_retained()
+        flight.clear_retained()
         return
     if not suppressed and send_group_msg_succeeded(data) and chat_archive.outbound_message_id(data):
-        DRAW_FLIGHT.clear_retained()
+        flight.clear_retained()
         remember_bot_reply(job.group_id, "[生成图片内容说明（绘图提示词）] " + job.image_prompt,
                            job.event.get("self_id"))
         item = recent_messages_for_group(job.group_id)[-1]
@@ -15242,6 +15251,22 @@ async def process_draw_request(job: draw_command.Request) -> None:
                 else "图片画好了，但没确认是否送达。如果没收到，十分钟内可用 /draw 重发。")
         await draw_notice(job.event, text, epoch=job.epoch)
         emit_perf_stat("draw_command", group_id=job.group_id, ok=False, reason="send_failed")
+
+
+def submit_draw_tool(event: dict[str, Any], args: dict, *, epoch: int) -> str:
+    """Admission only: image work owns its lifetime outside the answer deadline."""
+    if not answer_agent.valid_arguments(args, answer_agent.DRAW_TOOL):
+        return '{"status":"invalid_arguments"}'
+    group_id = group_id_from_event(event, default=None)
+    if (not DRAW_ENABLED or not is_allowed_group(event) or group_id is None
+            or _reply_trace_epochs.get(group_id, 0) != epoch):
+        return '{"status":"unavailable"}'
+    status = DRAW_FLIGHT.submit(event, epoch, process_draw_request, draw_request_failed,
+                               description=args["description"])
+    notes = {"accepted": "任务已接收，后台生成中，系统将确认接单并在完成后自动发图。",
+             "busy": "本群上一张还在画，本次未接单；请稍后再提。",
+             "duplicate": "本条消息已处理，不会重复生成。", "unavailable": "生图当前不可用。"}
+    return json.dumps({"status": status, "message": notes[status]}, ensure_ascii=False)
 
 
 async def submit_draw_command(event: dict[str, Any]) -> dict[str, Any]:

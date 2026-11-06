@@ -138,8 +138,7 @@ def test_rewrite_falls_back_to_original(monkeypatch, mode):
 def configure(monkeypatch, *, mock_send=True):
     bridge = configure_native(monkeypatch)
     monkeypatch.setattr(bridge, 'DRAW_ENABLED', True)
-    monkeypatch.setattr(bridge, 'DRAW_FLIGHT', draw_command.SingleFlight())
-    monkeypatch.setattr(bridge, 'DRAW_CONTEXT_WORK', blocking_work.BoundedWork(capacity=1))
+    monkeypatch.setattr(bridge, 'DRAW_FLIGHT', draw_command.GroupFlights())
     monkeypatch.setattr(bridge, 'account_roster_for_event', lambda e: speaker_identity.GroupAccounts(e['group_id'], str(e.get('self_id') or '')))
     monkeypatch.setattr(bridge, 'MIN_SECONDS_BETWEEN_REPLIES', 0)
     monkeypatch.setattr(bridge, 'is_allowed_group', lambda event: event.get('message_type') == 'group')
@@ -189,26 +188,26 @@ def test_runtime_pipeline_and_manual_resend(monkeypatch, mode):
         assert bridge.select_command_action(event, '/draw 小猫', GROUP)['command'] == 'draw'
         result = await bridge.submit_draw_command(event)
         assert result['status'] == 'accepted'
-        await bridge.DRAW_FLIGHT.task
+        await bridge.DRAW_FLIGHT.for_group(GROUP).task
         assert calls == ['refine', 'generate']
         if mode != 'ok':
             assert not bridge.recent_messages_for_group(GROUP)
         if mode in {'recall', 'disabled', 'send_recall', 'send_disabled'}:
             assert len(sent) == (2 if mode.startswith('send_') else 1)
-            assert bridge.DRAW_FLIGHT.retained is None
+            assert bridge.DRAW_FLIGHT.for_group(GROUP).retained is None
         else:
             assert sent[0][0] == GROUP
             assert sent[0][1][0] == {'type': 'reply', 'data': {'id': '701'}}
             assert sent[1][1][0] == {'type': 'at', 'data': {'qq': str(event['user_id'])}}
             assert sent[1][1][1]['type'] == 'image'
-            if mode == 'ok': assert bridge.DRAW_FLIGHT.retained is None
+            if mode == 'ok': assert bridge.DRAW_FLIGHT.for_group(GROUP).retained is None
             else:
-                assert bridge.DRAW_FLIGHT.retained is not None
+                assert bridge.DRAW_FLIGHT.for_group(GROUP).retained is not None
                 retry = {**event, 'message_id': 702, 'message': [{'type': 'text', 'data': {'text': '/draw 重发'}}]}
                 await bridge.submit_draw_command(retry)
-                await bridge.DRAW_FLIGHT.task
+                await bridge.DRAW_FLIGHT.for_group(GROUP).task
                 assert calls == ['refine', 'generate']
-                assert len(sent) == 4 and bridge.DRAW_FLIGHT.retained is None
+                assert len(sent) == 4 and bridge.DRAW_FLIGHT.for_group(GROUP).retained is None
         if mode not in {'recall', 'disabled', 'send_recall', 'send_disabled'}:
             item = bridge.recent_messages_for_group(GROUP)[-1]
             assert item['message_id'] == '901'
@@ -220,7 +219,7 @@ def test_runtime_pipeline_and_manual_resend(monkeypatch, mode):
     asyncio.run(run())
 
 
-def test_busy_notice_no_second_model_call_and_chat_is_independent(monkeypatch):
+def test_same_group_busy_notice_no_second_model_call_and_chat_is_independent(monkeypatch):
     bridge, event = configure(monkeypatch)
     release, started = asyncio.Event(), asyncio.Event()
     calls, notices = [], []
@@ -236,11 +235,11 @@ def test_busy_notice_no_second_model_call_and_chat_is_independent(monkeypatch):
     async def run():
         await bridge.submit_draw_command(event)
         await started.wait()
-        await bridge.submit_draw_command({**event, 'group_id': GROUP+1, 'message_id': 702})
+        await bridge.submit_draw_command({**event, 'message_id': 702})
         assert notices == ['上一张还在画，等画完再叫我吧。']
         chat_event = {**event, 'message': [{'type': 'text', 'data': {'text': '普通聊天'}}]}
         assert bridge.select_command_action(chat_event, '普通聊天', GROUP) is None
-        task = bridge.DRAW_FLIGHT.task
+        task = bridge.DRAW_FLIGHT.for_group(GROUP).task
         release.set()
         await task
         assert calls == [GROUP]
@@ -261,7 +260,7 @@ def test_disabled_and_private_no_provider(monkeypatch):
         assert '暂未启用' in seen[-1]
         result = await bridge.submit_draw_command({**event, 'message_type': 'private'})
         assert result['ignored'] == 'not_group_message'
-        assert bridge.DRAW_FLIGHT.task is None
+        assert bridge.DRAW_FLIGHT.for_group(GROUP).task is None
     asyncio.run(run())
 
 
@@ -354,7 +353,7 @@ def test_only_explicit_same_group_quote_reaches_refiner(monkeypatch, quote_group
     monkeypatch.setattr(bridge.DRAW_CLIENT, 'refine', refine)
     async def run():
         await bridge.submit_draw_command(event)
-        await bridge.DRAW_FLIGHT.task
+        await bridge.DRAW_FLIGHT.for_group(GROUP).task
         assert ('蓝色背景' in seen[0]) is expected
     asyncio.run(run())
 
@@ -374,16 +373,16 @@ def test_recall_while_waiting_for_send_lock_suppresses_image(monkeypatch):
         lock = bridge.send_lock_for_group(GROUP)
         await lock.acquire()
         await bridge.submit_draw_command(event)
-        task = bridge.DRAW_FLIGHT.task
+        task = bridge.DRAW_FLIGHT.for_group(GROUP).task
         for _ in range(100):
             await asyncio.sleep(.005)
-            if bridge.DRAW_FLIGHT.active.send_started: break
-        assert bridge.DRAW_FLIGHT.active.send_started
+            if bridge.DRAW_FLIGHT.for_group(GROUP).active.send_started: break
+        assert bridge.DRAW_FLIGHT.for_group(GROUP).active.send_started
         bridge._reply_trace_epochs[GROUP] = 1
         bridge.DRAW_FLIGHT.invalidate(GROUP)
         lock.release()
         await task
-        assert not sent and bridge.DRAW_FLIGHT.retained is None
+        assert not sent and bridge.DRAW_FLIGHT.for_group(GROUP).retained is None
     asyncio.run(run())
 
 
@@ -415,7 +414,8 @@ def test_health_draw_state_requires_authorization(monkeypatch):
         assert 'draw' not in await bridge.health(req)
         req.headers = {'authorization': 'Bearer invented'}
         data = await bridge.health(req)
-        assert data['draw'] == {'enabled': True, 'busy': False, 'waiting': 0, 'retained_result': False}
+        assert data['draw'] == {'enabled': True, 'busy': False, 'waiting': 0, 'retained_result': False,
+                                'active_groups': 0, 'retained_groups': 0}
         assert bridge.build_admin_state(GROUP)['draw'] == data['draw']
     asyncio.run(run())
 
@@ -451,8 +451,8 @@ def test_empty_draw_is_acknowledged_then_model_invents_prompt(monkeypatch, mode)
     async def run():
         result = await bridge.submit_draw_command(event)
         assert result['status'] == 'accepted'
-        await bridge.DRAW_FLIGHT.task
-        assert bridge.DRAW_FLIGHT.active is None
+        await bridge.DRAW_FLIGHT.for_group(GROUP).task
+        assert bridge.DRAW_FLIGHT.for_group(GROUP).active is None
         if mode == 'recalled_during_ack':
             assert not calls and len(messages) == 1
         elif mode == 'rewrite_failed':
@@ -489,7 +489,7 @@ def test_empty_draw_is_busy_dropped_and_duplicate_not_acknowledged(monkeypatch):
         await bridge.submit_draw_command({**event, 'message_id': 702})
         assert [m[-1]['data']['text'] for m in messages] == ['任务收到，生成中。', '上一张还在画，等画完再叫我吧。']
         assert len(rewrites) == 1
-        task = bridge.DRAW_FLIGHT.task
+        task = bridge.DRAW_FLIGHT.for_group(GROUP).task
         release.set()
         await task
     asyncio.run(run())

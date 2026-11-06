@@ -1,4 +1,4 @@
-"""Explicit image requests: one global running job, no waiting jobs."""
+"""Image requests: independent group owners, one running job and no waiting."""
 from __future__ import annotations
 
 import asyncio
@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import re
 import time
 
-from . import message_content, onebot
+from . import blocking_work, message_content, onebot
 
 
 def command_content(text: str) -> str | None:
@@ -44,6 +44,7 @@ class Request:
     cancelled: bool = False
     send_started: bool = False
     image_prompt: str = ""
+    description: str | None = None
 
 
 # Task-local metadata for the confirmed outbound image, never sent as QQ text.
@@ -60,8 +61,9 @@ class SingleFlight:
         self.retained = None
         self.expiry = None
         self.seen = {}
+        self.context_work = blocking_work.BoundedWork(capacity=1)
 
-    def submit(self, event: dict, epoch: int, run, failed) -> str:
+    def submit(self, event: dict, epoch: int, run, failed, *, description: str | None = None) -> str:
         if self.closed:
             return "unavailable"
         now = time.monotonic()
@@ -76,7 +78,7 @@ class SingleFlight:
         if self.active is not None:
             return "busy"
         # Reserve synchronously, before even the first task starts running.
-        job = Request(dict(event), event["group_id"], epoch)
+        job = Request(dict(event), event["group_id"], epoch, description=description)
         self.active = job
         self.task = asyncio.create_task(self._work(job, run, failed))
         return "accepted"
@@ -134,3 +136,44 @@ class SingleFlight:
         # A task cancelled before its first step never enters _work's finally.
         self.active = None
         self.task = None
+
+
+class GroupFlights:
+    """Keep pixels, dedup and bounded preparation work within their group."""
+
+    def __init__(self):
+        self.groups: dict[int, SingleFlight] = {}
+        self.closed = False
+
+    def for_group(self, group_id: int) -> SingleFlight:
+        now = time.monotonic()
+        for gid, owner in list(self.groups.items()):
+            if (gid != group_id and owner.active is None and owner.retained is None
+                    and owner.context_work.oldest_active_age() == 0
+                    and all(now - ts >= 600 for ts in owner.seen.values())):
+                del self.groups[gid]
+        if group_id not in self.groups:
+            owner = SingleFlight()
+            owner.closed = self.closed
+            self.groups[group_id] = owner
+        return self.groups[group_id]
+
+    def submit(self, event: dict, epoch: int, run, failed, *, description: str | None = None) -> str:
+        if self.closed:
+            return "unavailable"
+        return self.for_group(event["group_id"]).submit(event, epoch, run, failed, description=description)
+
+    def invalidate(self, group_id: int) -> None:
+        if group_id in self.groups:
+            self.groups[group_id].invalidate(group_id)
+
+    def status(self) -> dict:
+        active = sum(owner.active is not None for owner in self.groups.values())
+        retained = sum(owner.retained is not None for owner in self.groups.values())
+        return {"busy": bool(active), "waiting": 0, "retained_result": bool(retained),
+                "active_groups": active, "retained_groups": retained}
+
+    async def close(self) -> None:
+        self.closed = True
+        await asyncio.gather(*(owner.close() for owner in self.groups.values()))
+        self.groups.clear()

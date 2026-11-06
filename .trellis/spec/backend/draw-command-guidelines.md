@@ -2,16 +2,19 @@
 
 ## 1. Scope / Trigger
 
-`/draw` is an explicit group command with one global active image request and no
-waiting slots, independent of chat and speech processing. Default off; the user
-approved all-group deployment and busy-drop behavior on 2026-11-05.
+`/draw` and the answering model's `draw` tool share one active image request per
+group, with no waiting slots. Groups run concurrently, independently of chat and
+speech processing. Default off; all-group deployment was approved on 2026-11-05,
+and per-group independent single flight with no waiting was confirmed on 2026-11-06.
 
 ## 2. Signatures
 
 - `draw_command.command_content(text) -> str | None`: exact command boundary.
 - `draw_command.event_content(event) -> str | None`: removes reply headers and
   leading mentions only; never walks forwarded/nested commands.
-- `SingleFlight.submit(event, epoch, run, failed) -> accepted|busy|duplicate|unavailable`.
+- `GroupFlights.for_group(group_id) -> SingleFlight`.
+- `GroupFlights.submit(event, epoch, run, failed, description=None) -> accepted|busy|duplicate|unavailable`.
+- `submit_draw_tool(event, args, epoch=...) -> str`: serialized admission status, no wait for generation.
 - `image_generation.Client.refine(description, quote='', *, context='', execute=None, available=..., timeout=None) -> str`.
 - `Client.generate(prompt) -> bytes`: verified, metadata-free PNG.
 - Runtime owner: `submit_draw_command`, `process_draw_request`, `draw_notice`.
@@ -23,7 +26,7 @@ canonical primary text route; rewrite URL/model/credential from the fallback
 text route. Do not use OCR routing. Normalize the images endpoint through the
 existing chat URL normalizer before replacing `/chat/completions`.
 
-Reserve `active` synchronously before creating the task. Reject later requests
+Reserve per-group `active` synchronously before creating the task. Reject later requests in that group
 without rewrite, generation or delayed processing. Replayed IDs, including busy
 ones, are suppressed for ten minutes (bounded 1024 entries). Rewrite gets five
 seconds shared with quote hydration, context and local lookup; images get 90; overall job 145. One actual image HTTP attempt, n=1.
@@ -40,7 +43,7 @@ prompt or arbitrary hardcoded image is generated.
 
 `prepare_draw_prompt` starts one five-second deadline after acknowledgment.
 Quote hydration (at most one second), context assembly, optional lookup and both
-model calls consume the same deadline. Existing `BoundedWork(capacity=1)` owns
+model calls consume the same deadline. Each group's `SingleFlight.context_work`, a `BoundedWork(capacity=1)`, owns
 local context/storage callbacks through actual completion, including timeout.
 No local wait queue or unbounded abandoned database workers.
 
@@ -71,10 +74,32 @@ actual message receipt for confirmed success. Outbound dedup hashes image bytes;
 archives retain image placeholders and a labelled prompt description, never base64. Content-free usage uses `draw_prompt`
 and `image_generation`, with unknown provider prices left unknown.
 
-Only one failed-delivery image is retained in process memory, at most ten minutes.
+Only one failed-delivery image per group is retained in process memory, at most ten minutes.
 `/draw 重发` checks original user, group and source epoch; it never invokes models.
 Recall and shutdown clear retention. Recall suppresses late completion but keeps
 an ongoing provider call owned until completion, preventing overlapping calls.
+Recall only invalidates its own group. Shutdown closes every group owner. Empty
+owners can be removed on next admission after dedup expiry; never discard an
+owner with active work, retained bytes or a still-running local callback.
+
+`answer_agent.DRAW_TOOL` is enabled through `answer_tools.enabled_tools(draw=...)`
+only for allowed ordinary group-answer turns. It accepts `description` alone;
+the runtime binds original event, requester and epoch. No model-selected group,
+recipient, URL or credential. Command and tool use the same message-ID dedup and
+group slot. Empty tool description uses existing creative preparation; literal
+description "重发" is drawing material, not a control command. No new paid retry.
+Tool submission is synchronous admission; the owned task survives normal parent
+answer completion and shares all source invalidation rules. Actual image work
+uses the five-second preparation and 90-second image budget, not the 22-second
+answer-tool deadline. The existing worker sends acceptance and later pixels.
+Do not interpret `accepted` as delivered or repeat a busy/duplicate request.
+
+Draw is absent from subagent and understanding read-tool allowlists. Optional
+controller turns expose it only after a speaking plan; premature or mixed
+controller action batches cannot execute. Unlike evidence reads, submitting a
+drawing does not invalidate an accepted plan or restart understanding. Real-at
+turns may submit before their final plan because participation is already required.
+Proactive opportunities do not expose or execute it. This adds no new name trigger.
 
 `Request.image_prompt` stays paired with retained bytes; `retained_image` copies
 it to an authorized resend job. `ARCHIVE_REQUEST` is task-local metadata set only
@@ -110,9 +135,14 @@ status/error/latency and appends the 生图 switch. No probe or paid request.
 | Explicit rejection or uncertain receipt | Retain briefly; explicit resend only |
 | Private message | Existing rejection before command processing |
 
+`GenerationError.stage` carries only fixed decoder labels. HTTP-200 parsed JSON
+with invalid pixels uses ledger `outcome=ok,response_state=invalid` so availability
+shows invalid response rather than incorrectly claiming JSON parsing failed.
+The image worker logs `invalid_image` plus stage; no response/pixel content.
+
 ## 5. Good / Base / Bad Cases
 
-Good: group A generates while group B chats; B's draw request gets a busy notice.
+Good: groups A and B generate concurrently; another request in A gets a busy notice.
 Base: plain `/draw cat` produces one image plus requester mention.
 Bad: a waiting queue, automatic paid retries, cross-group quotes, or using the
 ordinary 15-second chat failover budget for images.
@@ -144,3 +174,10 @@ credential omission, bounded snapshots, zero/one lookup, real mock-HTTP tool
 protocol, rejected tool/argument overrides, shared deadline, source revocation,
 existing memory switches, repository group binding and off-loop reads, plus
 supplier parallel-call noncompliance without extra lookups.
+
+`tests/test_draw_group_tools.py` covers group concurrency, independent retention/
+recall/shutdown, shared command/tool admission and dedup, actual native tool use
+without waiting for pixels, normal acceptance/image/context delivery, empty tool
+description, group override rejection, current switches/epoch, controller action
+ordering and non-invalidation, no worker/proactive read access, and fixed decoder
+failure stages. Preserve existing single-owner tests as unit contracts.

@@ -144,7 +144,7 @@ secret value is read only at call time. Canonical provider aliases are
   compatible HTTP configuration, not provider health or model quality.
 - `run_model_fallback_result()` runs only after an eligible primary failure.
   `MODEL_FALLBACK_503_ONLY=true` restricts HTTP-error failover to integer 503.
-  With `DIRECT_PRIMARY_TIMEOUT_SECONDS>0`, direct-answer timeout also qualifies;
+  With `DIRECT_PRIMARY_TIMEOUT_SECONDS>0`, direct-answer timeout (including an integer HTTP 408) also qualifies;
   other HTTP statuses, empty output and protocol failures remain ineligible.
   Background text and OCR keep their prior timeout policies. The default false
   preserves the historical failure-or-empty policy for other deployments.
@@ -221,6 +221,7 @@ secret value is read only at call time. Canonical provider aliases are
    timeout bounded by the remaining shared budget. Source checks and token/attempt
    charges remain intact. No parallel hedged calls or new retry loop.
 4. **Validation / errors:** cancelled primary HTTP wait -> `timeout` -> backup;
+   integer HTTP 408 -> backup when the direct timeout policy is enabled;
    real 503 -> immediate backup; successful primary -> no backup; other errors
    retain existing handling. No usable backup -> retain the ordinary primary
    timeout. The existing HTTP total-deadline owner cancels the old request before

@@ -206,7 +206,7 @@ class PublicResearch:
 
 
 def enabled_tools(*, web: bool, memory: bool, images: bool, shared: bool = False,
-                  image_memory: bool = False, saved_evidence: bool = False) -> list[dict]:
+                  image_memory: bool = False, saved_evidence: bool = False, draw: bool = False) -> list[dict]:
     names = set()
     if shared:
         names.add("read_shared_message")
@@ -220,4 +220,4 @@ def enabled_tools(*, web: bool, memory: bool, images: bool, shared: bool = False
         names.add("search_images")
     if images:
         names.add("open_images")
-    return [t for t in answer_agent.TOOLS if t["function"]["name"] in names]
+    return [t for t in answer_agent.TOOLS if t["function"]["name"] in names] + ([answer_agent.DRAW_TOOL] if draw else [])
