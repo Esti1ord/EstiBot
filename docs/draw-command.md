@@ -28,11 +28,14 @@ Only the completed visual prompt goes to the image provider, not the context
 bundle, raw conversation or internal account labels. If preparation cannot finish,
 the bot sends a failure notice and does not generate from unresolved shorthand.
 
-The image call uses `gpt-image-2` with a separate 90-second budget, one image and
+The deployed image call uses `gpt-image-2.5` with a separate 90-second budget, one image and
 no automatic retry/fallback. The supplier previously returned 1536×1024 despite
 a 1024×1024 request; actual dimensions are validated for safety, not equality.
 The tested client completed refinement in 0.743 seconds and generation in 18.752
 seconds on 2026-11-05. This is one measurement, not a latency guarantee.
+That measurement used the earlier `gpt-image-2` deployment. The 2026-11-07
+`gpt-image-2.5` compatibility call completed in 21.218 seconds; see the
+[upgrade record](draw-model-upgrade-2026-11-07.md).
 
 If delivery fails or cannot be confirmed, the bot keeps the latest such result
 in memory for up to ten minutes. The same requester can use `/draw 重发` in the
@@ -74,7 +77,8 @@ dispatch; proactive opportunities and read-only subagents do not get this tool.
 
 - `DRAW_ENABLED=false` by default; set `true` in the private `.env` and restart
   `qq-bot.service` to enable in all accessible groups. Private messages stay off.
-- `DRAW_MODEL=gpt-image-2` by default.
+- `DRAW_MODEL=gpt-image-2` by default; the current private deployment explicitly
+  selects `gpt-image-2.5`.
 - Images reuse the canonical **primary text** route's URL/API key, not the OCR
   route. Refinement reuses the canonical fallback text route (currently
   `deepseek-flash`) without changing ordinary reply fallback behavior.

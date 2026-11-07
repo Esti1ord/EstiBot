@@ -26,6 +26,12 @@ canonical primary text route; rewrite URL/model/credential from the fallback
 text route. Do not use OCR routing. Normalize the images endpoint through the
 existing chat URL normalizer before replacing `/chat/completions`.
 
+The 2026-11-07 deployment explicitly sets `DRAW_MODEL=gpt-image-2.5` on the same
+channel. The code default remains `gpt-image-2`. Model upgrades are configuration
+changes: verify the existing image-generation request and pixel decoder before
+restart, preserving queue ownership, prompt preparation and budgets. See the
+[upgrade record](../../../docs/draw-model-upgrade-2026-11-07.md).
+
 Reserve per-group `active` synchronously before creating the task. Reject later requests in that group
 without rewrite, generation or delayed processing. Replayed IDs, including busy
 ones, are suppressed for ten minutes (bounded 1024 entries). Rewrite gets five
