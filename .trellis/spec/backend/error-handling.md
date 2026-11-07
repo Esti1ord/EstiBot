@@ -122,6 +122,16 @@ secret value is read only at call time. Canonical provider aliases are
 `custom`, `model`, `openai`, `openai_compatible`, `openai-gpt`, `axonhub`, and
 `siliconflow`.
 
+`VICE_IMAGE_MODEL` also owns question-directed deep inspection through
+`deep_vision_provider()` when `OCR_MODEL_REVIEW_ENABLED` is enabled; this path
+does not require automatic `OCR_FALLBACK_ENABLED`. Upgrading that model must not
+silently replace `PRIMARY_IMAGE_MODEL` or enable automatic fallback. On
+2026-11-07, the deployment upgraded the existing Terra channel from
+`gpt-5.6-terra` to `gpt-6.1-terra` after two synthetic image calls. Preserve the
+channel credentials and existing deadlines; see
+[`docs/vision-model-upgrade-2026-11-07.md`](../../../docs/vision-model-upgrade-2026-11-07.md)
+for verification and the single-field rollback.
+
 ## Text generation contract
 
 - `primary_model_for_group()` and `primary_model_provider_for_group()` apply
