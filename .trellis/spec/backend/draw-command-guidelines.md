@@ -29,13 +29,24 @@ existing chat URL normalizer before replacing `/chat/completions`.
 The 2026-11-07 deployment explicitly sets `DRAW_MODEL=gpt-image-2.5` on the same
 channel. The code default remains `gpt-image-2`. Model upgrades are configuration
 changes: verify the existing image-generation request and pixel decoder before
-restart, preserving queue ownership, prompt preparation and budgets. See the
+restart, preserving queue ownership and the separately defined stage budgets. See the
 [upgrade record](../../../docs/draw-model-upgrade-2026-11-07.md).
 
 Reserve per-group `active` synchronously before creating the task. Reject later requests in that group
 without rewrite, generation or delayed processing. Replayed IDs, including busy
-ones, are suppressed for ten minutes (bounded 1024 entries). Rewrite gets five
-seconds shared with quote hydration, context and local lookup; images get 90; overall job 145. One actual image HTTP attempt, n=1.
+ones, are suppressed for ten minutes (bounded 1024 entries). Rewrite gets ten
+seconds shared with quote hydration, context, local lookup and both possible
+rewrite calls, as authorized on 2026-11-07. One actual image HTTP attempt, n=1.
+
+`Client.image_timeout` and `SingleFlight.timeout` default to `None`: no 90-second
+image deadline or 145-second outer job deadline. Explicit finite constructor
+overrides remain available for controlled tests. The image transport instead
+uses connect/pool=10, write=30 and read inactivity=300 seconds. Read progress
+resets the inactivity bound; the synchronous endpoint supplies no reliable
+rendering progress or cancellation token. HTTP 200 headers alone do not prove
+that a complete image was returned. A read timeout means absent network data,
+not proof that upstream computation stopped. Preserve byte/pixel caps, one
+attempt, per-group ownership, recall suppression and shutdown cancellation.
 
 After admission, acknowledge the original command with `任务收到，生成中。` before
 model work. Bound this notice to five seconds; failed or uncertain notice delivery
@@ -47,7 +58,7 @@ a specific subject/setting/style/composition and its returned prompt feeds the
 image model directly. Refinement failure raises `prompt_unavailable`: no empty
 prompt or arbitrary hardcoded image is generated.
 
-`prepare_draw_prompt` starts one five-second deadline after acknowledgment.
+`prepare_draw_prompt` starts one ten-second deadline after acknowledgment.
 Quote hydration (at most one second), context assembly, optional lookup and both
 model calls consume the same deadline. Each group's `SingleFlight.context_work`, a `BoundedWork(capacity=1)`, owns
 local context/storage callbacks through actual completion, including timeout.
@@ -66,7 +77,15 @@ the request group and existing memory permissions. Pass only 4,000 bounded resul
 characters to the final model turn. If the supplier ignores parallel=false and
 returns multiple calls, execute only the first and provide explicit unexecuted
 results for the others. The second model call has tool_choice=none and must return
-a finished prompt. Never start a new five-second allowance for it.
+a finished prompt. Never start a new ten-second allowance for it.
+
+For a nonempty description, rewrite wording only. Preserve the requested
+content, subjects, counts, relationships, style, text and exclusions. Context
+may resolve the user's references, not supply unsolicited scene details;
+unknown appearance is not a license to invent a cartoon version. Do not add
+composition, setting, lighting or story. Empty descriptions retain the user's
+earlier free-composition behavior. Both `REFINE_POLICY` and `draw_context.POLICY`
+own this distinction; changing only one leaves conflicting instructions.
 
 Recheck the source after local work and before each model call/image dispatch.
 Runtime context preparation failures do not fall back to unexpanded short user
@@ -96,8 +115,8 @@ group slot. Empty tool description uses existing creative preparation; literal
 description "重发" is drawing material, not a control command. No new paid retry.
 Tool submission is synchronous admission; the owned task survives normal parent
 answer completion and shares all source invalidation rules. Actual image work
-uses the five-second preparation and 90-second image budget, not the 22-second
-answer-tool deadline. The existing worker sends acceptance and later pixels.
+uses the ten-second preparation budget and image transport inactivity bounds,
+not the 22-second answer-tool deadline. The existing worker sends acceptance and later pixels.
 Do not interpret `accepted` as delivered or repeat a busy/duplicate request.
 
 Draw is absent from subagent and understanding read-tool allowlists. Optional
@@ -141,7 +160,11 @@ status/error/latency and appends the 生图 switch. No probe or paid request.
 | Explicit rejection or uncertain receipt | Retain briefly; explicit resend only |
 | Private message | Existing rejection before command processing |
 
-`GenerationError.stage` carries only fixed decoder labels. HTTP-200 parsed JSON
+`GenerationError.stage` carries only fixed decoder or transport labels. Transport
+labels distinguish `connect`, `request_write`, `connection_pool`,
+`response_headers`, `response_body` and an explicitly configured `total_deadline`.
+These reach the existing content-free `draw_command.error_stage` field.
+HTTP-200 parsed JSON
 with invalid pixels uses ledger `outcome=ok,response_state=invalid` so availability
 shows invalid response rather than incorrectly claiming JSON parsing failed.
 The image worker logs `invalid_image` plus stage; no response/pixel content.

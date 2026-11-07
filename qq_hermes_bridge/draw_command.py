@@ -52,7 +52,7 @@ ARCHIVE_REQUEST: ContextVar[Request | None] = ContextVar("draw_archive_request",
 
 
 class SingleFlight:
-    def __init__(self, *, timeout: float = 145, retention_seconds: float = 600):
+    def __init__(self, *, timeout: float | None = None, retention_seconds: float = 600):
         self.timeout = timeout
         self.retention_seconds = retention_seconds
         self.active = None
@@ -86,6 +86,8 @@ class SingleFlight:
     async def _work(self, job, run, failed):
         try:
             if not job.cancelled:
+                # Preparation/send have their own bounds; generation may take
+                # longer while its connection is still receiving data.
                 await asyncio.wait_for(run(job), self.timeout)
         except asyncio.CancelledError:
             raise

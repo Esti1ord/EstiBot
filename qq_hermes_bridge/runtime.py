@@ -15149,7 +15149,7 @@ async def draw_request_failed(job: draw_command.Request, reason: str, *, stage: 
 
 async def prepare_draw_prompt(job: draw_command.Request, content: str) -> str:
     # One shared deadline includes quote lookup, local context, tools and both
-    # model turns. No stage starts a fresh five-second budget.
+    # model turns. No stage starts a fresh preparation budget.
     deadline = time.monotonic() + draw_context.PREPARATION_SECONDS
     async with asyncio.timeout(draw_context.PREPARATION_SECONDS):
         status = await reply_resolution.hydrate_quotes(job.event, cached=recent_message_by_id,

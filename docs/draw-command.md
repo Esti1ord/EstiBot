@@ -12,7 +12,7 @@ While occupied, later requests receive `上一张还在画，等画完再叫我�
 They are never generated later. Normal conversation and `/speak` use their own
 processing owners; only the existing per-group outbound rate limit is shared.
 
-DeepSeek Flash prepares the image prompt within **one shared five-second budget**.
+DeepSeek Flash prepares the image prompt within **one shared ten-second budget**.
 It receives the command, requester/mention identities, a verified explicit quote
 and up to 20 recent messages from this group. Source labels distinguish authors,
 quoted people, and same-name accounts. No full chat prompt or entire archive is
@@ -23,13 +23,23 @@ The model can finish immediately or make **one** read-only local lookup using
 `query_facts`, `search_history` or `query_history`, then finish the prompt. It
 chooses whether/what to query; there is no topic-keyword routing or planning
 model. Quotes, context assembly, lookup and the maximum two model calls share
-the five seconds after acknowledgment. Existing memory switches remain effective.
+the ten seconds after acknowledgment. Existing memory switches remain effective.
 Only the completed visual prompt goes to the image provider, not the context
 bundle, raw conversation or internal account labels. If preparation cannot finish,
 the bot sends a failure notice and does not generate from unresolved shorthand.
 
-The deployed image call uses `gpt-image-2.5` with a separate 90-second budget, one image and
-no automatic retry/fallback. The supplier previously returned 1536×1024 despite
+With a description, refinement only improves wording and resolves relevant
+references. It preserves content, number, relationships, style and explicit
+constraints; it must not invent composition, lighting, scenery, appearance or
+story. Empty `/draw` remains the explicit free-composition exception.
+
+The deployed image call uses `gpt-image-2.5`, one image and no automatic
+retry/fallback. It has **no fixed generation or overall job deadline**. Network
+timeouts are 10 seconds for connection/pool, 30 for writing, and 300 seconds of
+read inactivity. Received data resets the read timer; continued transfer may
+exceed 300 seconds overall. Silence does not reveal whether the provider is
+still rendering; the inactivity limit bounds an unresponsive connection, not
+model computation. The supplier previously returned 1536×1024 despite
 a 1024×1024 request; actual dimensions are validated for safety, not equality.
 The tested client completed refinement in 0.743 seconds and generation in 18.752
 seconds on 2026-11-05. This is one measurement, not a latency guarantee.
@@ -99,7 +109,10 @@ dispatch; proactive opportunities and read-only subagents do not get this tool.
 
 Generation responses are capped at 16 MiB, decoded input/output at 10 MiB and
 16 million pixels. Only actual PNG/JPEG/WebP bytes are decoded, then re-encoded
-as a metadata-free PNG. Provider-returned URLs are not fetched. The overall task
-has a 145-second cleanup/dispatch fuse. Source validity is checked after awaits
+as a metadata-free PNG. Provider-returned URLs are not fetched. Preparation,
+connection and platform send retain their separate bounds. Source validity is checked after awaits
 and immediately before dispatch; recalls invalidate the group epoch and suppress
 late results. A send already handed to QQ cannot be retroactively prevented.
+
+See [the waiting and refinement update](draw-wait-and-refinement-2026-11-07.md)
+for transport evidence, failure-stage diagnostics and rollback.

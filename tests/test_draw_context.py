@@ -66,7 +66,7 @@ def test_real_protocol_optional_one_lookup_then_final_prompt(monkeypatch, lookup
         return httpx.Response(200, json={'choices': [{'message': {'content': '两位卡通角色在旧书店里看书，柔和光线。'}}]})
     async def execute(name, args, remaining):
         executions.append((name, args))
-        assert 0 < remaining <= 5
+        assert 5 < remaining <= 10
         return '原作者甲：我想开一家旧书店。'
     route = image_generation.Route('https://provider.test', 'DRAW_CONTEXT_TEST_KEY', 'deepseek-flash')
     client = image_generation.Client(route, route, transport=httpx.MockTransport(http))
@@ -148,7 +148,7 @@ def test_runtime_passes_only_group_snapshot_and_respects_memory_switch(monkeypat
     monkeypatch.setattr(bridge, 'EPISODIC_MEMORY_SETTINGS', replace(bridge.EPISODIC_MEMORY_SETTINGS, model_recall_enabled=False))
     async def refine(content, **kwargs):
         assert 'local-bookstore' in kwargs['context'] and 'foreign-secret' not in kwargs['context']
-        assert kwargs['execute'] is None and 0 < kwargs['timeout'] <= 5
+        assert kwargs['execute'] is None and 5 < kwargs['timeout'] <= 10
         return '具体画面'
     monkeypatch.setattr(bridge.DRAW_CLIENT, 'refine', refine)
     assert asyncio.run(bridge.prepare_draw_prompt(draw_command.Request(event, GROUP, 0), '画我们')) == '具体画面'
