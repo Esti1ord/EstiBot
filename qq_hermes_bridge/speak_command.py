@@ -1,4 +1,4 @@
-"""Explicit speech requests: one running job and one waiting job globally."""
+"""Command and model-tool speech requests: one running job and one waiting job globally."""
 from __future__ import annotations
 
 import asyncio
@@ -6,6 +6,8 @@ from collections import deque
 from dataclasses import dataclass
 import re
 import time
+
+from . import voice_output
 
 
 POLICY = (
@@ -32,7 +34,7 @@ def is_speak_command(text: str) -> bool:
     return command_content(text) is not None
 
 
-@dataclass
+@dataclass(repr=False)
 class Request:
     event: dict
     group_id: int
@@ -40,6 +42,8 @@ class Request:
     queued_at: float
     cancelled: bool = False
     send_started: bool = False
+    script: voice_output.Script | None = None
+    translation: str = ""
 
 
 class Queue:
@@ -50,17 +54,28 @@ class Queue:
         self.active = None
         self.task = None
         self.closed = False
+        self.seen = {}
 
-    def submit(self, event: dict, epoch: int, run, failed) -> str:
+    def submit(self, event: dict, epoch: int, run, failed, *,
+               script: voice_output.Script | None = None, translation: str = "") -> str:
         if self.closed:
             return "unavailable"
         key = (event["group_id"], str(event.get("message_id") or ""))
         jobs = list(self.waiting) + ([self.active] if self.active else [])
         if any((job.group_id, str(job.event.get("message_id") or "")) == key for job in jobs):
             return "duplicate"
+        now = time.monotonic()
+        self.seen = {k: ts for k, ts in self.seen.items() if now - ts < 600}
+        if key[1] and key in self.seen:
+            return "duplicate"
+        if key[1]:
+            if len(self.seen) >= 1024:
+                self.seen.pop(next(iter(self.seen)))
+            self.seen[key] = now
         if len(jobs) >= 2:
             return "busy"
-        self.waiting.append(Request(dict(event), event["group_id"], epoch, time.monotonic()))
+        self.waiting.append(Request(dict(event), event["group_id"], epoch, now,
+                                    script=script, translation=translation))
         if self.task is None or self.task.done():
             self.task = asyncio.create_task(self._work(run, failed))
         return "queued"

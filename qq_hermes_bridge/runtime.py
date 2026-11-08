@@ -5062,6 +5062,13 @@ def voice_output_active(event: dict[str, Any]) -> bool:
                 and not conversation_view_active(event))
 
 
+def speak_tool_active(event: dict[str, Any]) -> bool:
+    """Reuse voice enrollment without enabling mandatory /speak completion."""
+    return bool(not event.get("_speak_command")
+                and voice_output_active({**event, "_speak_command": True})
+                and is_allowed_group(event))
+
+
 def conversation_view_active(event: dict[str, Any]) -> bool:
     return bool(CONVERSATION_VIEW_ENABLED and CONVERSATION_VIEW_TEST_GROUP_ID is not None
                 and DIRECT_ANSWER_AGENT_ENABLED and event.get("message_type") == "group"
@@ -10783,15 +10790,17 @@ async def generate_direct_agent_reply(
                                       image_memory=IMAGE_MEMORY_ENABLED, saved_evidence=bool(research.previous),
                                       draw=DRAW_ENABLED and is_allowed_group(event)
                                       and group_id_from_event(event, default=None) == group_id
-                                      and not queued_intent.get("_speech_opportunity") and not event.get("_speak_command"))
+                                      and not queued_intent.get("_speech_opportunity") and not event.get("_speak_command"),
+                                      speak=speak_tool_active(event) and not queued_intent.get("_speech_opportunity"))
     owner = None
     async def execute(name: str, args: dict, timeout: float) -> str:
         nonlocal owner
-        if name == "draw":
+        if name in {"draw", "speak"}:
             if (queued_intent.get("_trigger_recalled") or queued_intent.get("_speech_opportunity")
                     or group_id_from_event(event, default=None) != group_id):
                 return '{"status":"unavailable"}'
-            return submit_draw_tool(event, args, epoch=understanding_epoch)
+            submit = submit_draw_tool if name == "draw" else submit_speak_tool
+            return submit(event, args, epoch=understanding_epoch)
         if name == "calculate" and controller_state is not None:
             from qq_hermes_bridge import calculator
             return calculator.calculate(args.get("expression"))
@@ -15302,7 +15311,8 @@ async def speak_notice(event: dict[str, Any], text: str, *, epoch: int) -> dict[
 
 
 def speak_request_available(job: speak_command.Request) -> bool:
-    return bool(not job.cancelled and voice_output_active(job.event)
+    return bool(not job.cancelled
+                and (speak_tool_active(job.event) if job.script is not None else voice_output_active(job.event))
                 and is_allowed_group(job.event)
                 and _reply_trace_epochs.get(job.group_id, 0) == job.epoch)
 
@@ -15318,34 +15328,40 @@ async def process_speak_request(job: speak_command.Request) -> None:
     event, group_id = job.event, job.group_id
     if not speak_request_available(job):
         return
-    await asyncio.wait_for(reply_resolution.hydrate_quotes(
-        event, cached=recent_message_by_id, fetch=fetch_quoted_message), 10)
-    content = speak_command.command_content(onebot.message_to_text(
-        event.get("message"), bot_qq=BOT_QQ, include_rich=False))
-    if content is None:
-        await speak_request_failed(job, "invalid_command")
-        return
-    question = content or "/speak"
-    targets = replace(reply_action_targets_for_event(event, question), reply_required=True)
-    intent = {"kind": "direct", "event": event, "trigger": "speak",
-              "_reply_action_targets": targets}
-    prompt = await build_prompt_async(event, question, "",
-        external_search_context="本轮是独立的日文语音命令。优先回应命令附带的当前内容；未附带内容时结合当前引用和本群近期对话决定口播内容；尚未调用联网工具。")
-    if not speak_request_available(job):
-        return
-    generated, search_result = await generate_direct_agent_reply(prompt, group_id, event, intent, question)
-    if not speak_request_available(job):
-        return
-    delivery = generated.get("delivery")
-    if (generated.get("generation_failed") or type(delivery) is not reply_actions.Delivery
-            or delivery.output_mode != "voice" or delivery.addressee_id != targets.initiator_id
-            or delivery.reply_id or delivery.mention_ids):
-        await speak_request_failed(job, "generation_failed")
-        return
+    search_result = None
+    if job.script is not None:
+        targets = reply_action_targets_for_event(event, "")
+        delivery = replace(targets.default_delivery(), output_mode="voice",
+                           voice_script=job.script, voice_translation=job.translation)
+    else:
+        await asyncio.wait_for(reply_resolution.hydrate_quotes(
+            event, cached=recent_message_by_id, fetch=fetch_quoted_message), 10)
+        content = speak_command.command_content(onebot.message_to_text(
+            event.get("message"), bot_qq=BOT_QQ, include_rich=False))
+        if content is None:
+            await speak_request_failed(job, "invalid_command")
+            return
+        question = content or "/speak"
+        targets = replace(reply_action_targets_for_event(event, question), reply_required=True)
+        intent = {"kind": "direct", "event": event, "trigger": "speak",
+                  "_reply_action_targets": targets}
+        prompt = await build_prompt_async(event, question, "",
+            external_search_context="本轮是独立的日文语音命令。优先回应命令附带的当前内容；未附带内容时结合当前引用和本群近期对话决定口播内容；尚未调用联网工具。")
+        if not speak_request_available(job):
+            return
+        generated, search_result = await generate_direct_agent_reply(prompt, group_id, event, intent, question)
+        if not speak_request_available(job):
+            return
+        delivery = generated.get("delivery")
+        if (generated.get("generation_failed") or type(delivery) is not reply_actions.Delivery
+                or delivery.output_mode != "voice" or delivery.addressee_id != targets.initiator_id
+                or delivery.reply_id or delivery.mention_ids):
+            await speak_request_failed(job, "generation_failed")
+            return
     script = delivery.voice_script
     spoken = voice_output.script_text(script)
     if (not voice_output.parse_script(voice_output.script_payload(script))
-            or not spoken or generated.get("reply") != spoken
+            or not spoken or (job.script is None and generated.get("reply") != spoken)
             or background_facts_extractor.contains_authentication_secret(spoken)):
         await speak_request_failed(job, "script_changed")
         return
@@ -15414,6 +15430,28 @@ async def process_speak_request(job: speak_command.Request) -> None:
     emit_perf_stat("speak_command", group_id=group_id, trigger="speak", ok=True,
                    duration_ms=runtime_elapsed_ms(start), output_len=len(spoken),
                    queue_wait_ms=max(0, int((time.monotonic() - job.queued_at) * 1000) - runtime_elapsed_ms(start)))
+
+
+def submit_speak_tool(event: dict[str, Any], args: dict, *, epoch: int) -> str:
+    """Admit prepared speech without holding the main answer open for TTS."""
+    if not answer_agent.valid_arguments(args, answer_agent.SPEAK_TOOL):
+        return '{"status":"invalid_arguments"}'
+    script = voice_output.parse_script([{"language": "ja", "text": args["text"]}])
+    translation = voice_output.parse_translation(args["translation"])
+    if (not script or not translation
+            or any(background_facts_extractor.contains_authentication_secret(value)
+                   or not model_output.output_safe_when_guard_unavailable(value)
+                   for value in (args["text"], translation))):
+        return '{"status":"invalid_arguments","message":"需要纯日文口播和完整中文译文。"}'
+    group_id = group_id_from_event(event, default=None)
+    if not speak_tool_active(event) or _reply_trace_epochs.get(group_id, 0) != epoch:
+        return '{"status":"unavailable"}'
+    status = SPEAK_QUEUE.submit(event, epoch, process_speak_request, speak_request_failed,
+                                script=script, translation=translation)
+    notes = {"queued": "语音任务已接收，后台合成后自动发送日文语音和中文译文。",
+             "busy": "语音正在处理，等候名额已满，本次未接单；请稍后再提。",
+             "duplicate": "本条消息已处理，不会重复合成发送。", "unavailable": "语音当前不可用。"}
+    return json.dumps({"status": status, "message": notes[status]}, ensure_ascii=False)
 
 
 async def enqueue_speak_command(event: dict[str, Any]) -> dict[str, Any]:

@@ -4,7 +4,8 @@
 
 Speech is Japanese only; Chinese and mixed-language utterances are no longer accepted. The same answering
 model separately writes a spoken script; ordinary answer text is not automatically
-read aloud. The authorized legacy test group may be enrolled for the explicit /speak command.
+read aloud. Enrolled legacy groups support both the explicit /speak command and
+the main answering model's speak tool (section 12).
 
 `voice_output.py` owns the bridge's local TTS client. `voice_service.py` runs in
 a separate Python environment and owns one GPT-SoVITS GPU worker. This capability
@@ -282,3 +283,87 @@ their default delivery behavior; valid voice completions add no model round.
 Tests cover read→plain body→voice repair with retained evidence, explicit text
 mode, missing translation, repeated failure, final-round exhaustion, existing
 wrap-up control availability and the complete record-then-Chinese send path.
+
+
+## 12. Main-model speak tool
+
+### Scope / trigger
+
+The user authorized exposing existing voice output alongside draw. In enrolled
+legacy groups, the main model may choose speech for a voice request, greeting,
+congratulation, reassurance or a short character line. No keyword classifier,
+extra script-writing model call or mandatory voice completion is added to ordinary
+chat. Existing participation and private/proactive switches still apply.
+The conversation-view/controller group remains outside voice enrollment.
+
+### Signatures
+
+- `SPEAK_TOOL`: `speak(text: str, translation: str)`; both required, each at most
+  4000 characters. No group, recipient, file or model override arguments.
+- `enabled_tools(..., speak=False)` appends only the opt-in tool schema.
+- `speak_tool_active(event)` checks existing voice enrollment and group access,
+  and excludes internally marked command requests.
+- `submit_speak_tool(event, args, *, epoch)` returns JSON admission status.
+- `Queue.submit(..., script: Script | None = None, translation: str = "")`;
+  `None` means an existing /speak job that must still generate its own script.
+
+### Contracts
+
+The model supplies pure Japanese text and its complete Chinese translation.
+The runtime converts text to one `ja` span and applies the existing parsers and
+secret/output guards. Recommend roughly 60–90 characters and twenty seconds;
+the existing thirty-second audio cap is unchanged. Language fidelity remains a
+model contract, with no new classification call.
+
+Tool and command jobs use the **same global queue and process_speak_request**:
+one running, one waiting, 120-second execution, 150-second wait expiry. Prepared
+tool jobs skip prompt construction/chat generation and enter the shared TTS,
+record send, Chinese translation and confirmed-history path. The original event
+binds the source/group/initiator; it is not rewritten into a command. Runtime
+epoch/access/enrollment checks apply on admission, execution and actual dispatch.
+
+`SEND_TOOLS={draw,speak}` separates admission receipts from read evidence:
+receipts never invalidate the accepted understanding/intent/controller plan.
+Controller participation restrictions still apply, though voice is not currently
+exposed in its runtime enrollment. Neither sending tool is a subagent read tool.
+No changes to environment settings or TTS service protocol.
+
+### Validation / errors
+
+| Condition | Result |
+|---|---|
+| Valid enabled request and capacity | `queued`; background work, not proof of delivery |
+| Invalid fields, empty/invalid script or translation | `invalid_arguments`; no job |
+| Disabled, private, wrong group, stale epoch or command recursion | `unavailable`; no job |
+| Active plus waiting capacity occupied | `busy`; rejected, no additional waiting slot |
+| Same source message already submitted | `duplicate`; no second synthesis |
+| Recalled / access removed before send | Suppress stale job using existing guards |
+| Synthesis failure or definite send rejection | Existing short failure notice |
+| Uncertain send or missing receipt | No automatic retry or replacement notice |
+
+Dedup keys are `(group_id, message_id)`, retained ten minutes with at most 1024
+entries; currently active/waiting jobs are checked independently of expiry.
+Busy submissions also consume their key, preventing a later model round from
+silently retrying the same message. This is process-local, not crash persistence.
+
+### Cases and tests
+
+Good: the answering model calls speak with a short Japanese greeting and Chinese
+translation, receives queued immediately and gives a short textual acknowledgement.
+Base: /speak retains its mandatory paired voice completion and command behavior.
+Bad: interpreting queued as delivered, opening voice in other groups, generating
+a second script, treating an admission receipt as factual evidence, or exposing
+TTS to subagents.
+
+`tests/test_speak_tool.py` covers actual runtime tool discovery/execution,
+nonblocking admission, command/tool shared capacity, post-completion dedup,
+invalid arguments, private/group/command/proactive exclusions, recall/disable,
+record and translation order, actual message IDs/transcript ownership, send
+uncertainty and controller plan/participation. Existing command, voice, drawing,
+answer, action and controller regressions remain required.
+
+### Wrong vs correct
+
+Wrong: set `voice_enabled=True` for every ordinary reply or start a second full
+answer model to write the tool's script. Correct: keep ordinary delivery controls
+unchanged; send the validated tool arguments through the existing queue owner.
