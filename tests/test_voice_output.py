@@ -34,10 +34,11 @@ def wav(seconds=0.1):
     return data.getvalue()
 
 
-@pytest.mark.parametrize("language", ["zh", "ja"])
+@pytest.mark.parametrize("gain", [0, 16])
+@pytest.mark.parametrize("language", ["zh", "ja", "mixed"])
 @pytest.mark.parametrize("span_seconds", [0.1, 15])
 @pytest.mark.parametrize("pacing", [None, (1.0, 0.0), (0.9, 0.2)])
-def test_engine_discards_unicode_diagnostics_under_ascii_locale(tmp_path, monkeypatch, pacing, span_seconds, language):
+def test_engine_discards_unicode_diagnostics_under_ascii_locale(tmp_path, monkeypatch, pacing, span_seconds, language, gain):
     """A later inference must survive a dependency changing the process locale."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(sys, "path", list(sys.path))
@@ -57,7 +58,7 @@ def test_engine_discards_unicode_diagnostics_under_ascii_locale(tmp_path, monkey
             pass
 
         def run(self, inputs):
-            calls.append((inputs["text_lang"], inputs["text"], inputs["speed_factor"]))
+            calls.append(dict(inputs))
             print("串行推理模式已开启")
             yield 16000, Samples()
 
@@ -74,24 +75,36 @@ def test_engine_discards_unicode_diagnostics_under_ascii_locale(tmp_path, monkey
     asset.touch()
     config = {key: str(asset) for key in ("gpt_weights", "sovits_weights", "bert_path", "hubert_path", "reference_audio")}
     config.update(engine_root=str(tmp_path), version="v2ProPlus", reference_text="invented", reference_language="ja")
-    config["output_gain_db"] = 0
+    config["output_gain_db"] = gain
     if pacing is not None:
         config.update(speed_factor=pacing[0], leading_silence_seconds=pacing[1])
     target = tmp_path / "config.json"
     target.write_text(json.dumps(config))
     synthesize = voice_service.load_engine(target)
     script = SCRIPT if language == "ja" else (("zh", "你好。"), ("zh", "今天过得怎么样？"))
+    if language == "mixed": script = (script[0], SCRIPT[0])
     speed, lead = pacing or (0.85, 0.3)
+    if language != "ja": lead = 0.0
     if 2 * span_seconds + lead > 30:
         with pytest.raises(ValueError, match="voice:size"):
             synthesize(script)
         return
     audio = voice_output.validate_wav(synthesize(script))
     assert audio.status == "ok" and audio.duration == pytest.approx(2 * span_seconds + lead)
-    assert calls == [("all_" + language, script[0][1], speed), ("all_" + language, script[1][1], speed)]
+    assert [(c["text_lang"], c["text"], c["speed_factor"]) for c in calls] == [
+        ("all_" + lang, text, 1.0 if lang == "zh" else speed) for lang, text in script]
+    for call, (lang, _) in zip(calls, script):
+        if lang == "zh":
+            assert not set(call) & {"text_split_method", "batch_size", "parallel_infer", "return_fragment", "streaming_mode", "seed"}
+        else:
+            assert {k: call[k] for k in ("text_split_method", "batch_size", "parallel_infer", "return_fragment", "streaming_mode", "seed")} == {
+                "text_split_method": "cut5", "batch_size": 1, "parallel_infer": False,
+                "return_fragment": True, "streaming_mode": False, "seed": 42}
     with wave.open(io.BytesIO(audio.data), "rb") as result:
         assert result.readframes(round(16000 * lead)) == b"\0\0" * round(16000 * lead)
-        assert result.readframes(int(32000 * span_seconds)) == b"\1\0" * int(32000 * span_seconds)
+        for lang, _ in script:
+            expected = 1 if lang == "zh" else round(10 ** (gain / 20))
+            assert result.readframes(int(16000 * span_seconds)) == expected.to_bytes(2, "little") * int(16000 * span_seconds)
 
 
 def test_gain_preserves_lead_in_and_caps_peaks_without_clipping():
@@ -476,3 +489,21 @@ def test_voice_control_survives_existing_final_wrapup_after_stale_retrieval():
             reply_required=True,voice_enabled=True,max_rounds=2)
         assert len(seen)==3 and result.delivery.voice_script==SCRIPT
     asyncio.run(run())
+
+
+def test_language_profiles_are_independent_and_legacy_values_apply_only_to_japanese():
+    config = {"speed_factor": 0.9, "leading_silence_seconds": 0.4, "output_gain_db": 12}
+    zh, lead, gain = voice_service.language_parameters(config, "zh")
+    assert (zh, lead, gain) == ({"speed_factor": 1.0}, 0.0, 0.0)
+    ja, lead, gain = voice_service.language_parameters(config, "ja")
+    assert (ja["speed_factor"], lead, gain, ja["seed"]) == (0.9, 0.4, 12, 42)
+    config["language_profiles"] = {"zh": {"speed_factor": 1.1}, "ja": {"speed_factor": 0.85}}
+    assert voice_service.language_parameters(config, "zh") == ({"speed_factor": 1.1}, 0.0, 0.0)
+    assert voice_service.language_parameters(config, "ja")[0]["speed_factor"] == 0.85
+
+
+@pytest.mark.parametrize("key,value", [("speed_factor", 0), ("speed_factor", float("nan")),
+    ("leading_silence_seconds", -1), ("output_gain_db", 25)])
+def test_language_profile_rejects_invalid_parameters(key, value):
+    with pytest.raises(ValueError):
+        voice_service.language_parameters({"language_profiles": {"zh": {key: value}}}, "zh")

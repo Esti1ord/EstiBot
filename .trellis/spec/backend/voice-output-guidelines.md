@@ -448,3 +448,48 @@ Wrong: remove only the tool's Japanese wording while parser, completion gate or
 service still rejects Chinese; allow parallel inference on the same GPU model.
 Correct: share language defaults across schema/parser/completion/send and
 separate per-group admission from serialized GPU access.
+
+## 14. Language-specific synthesis parameters
+
+The user requested Chinese model defaults while preserving Japanese settings.
+This supersedes the shared pacing/gain description above. `language_parameters`
+returns `(inference_parameters, leading_silence_seconds, output_gain_db)` for zh/ja.
+Local `language_profiles.zh` and `.ja` independently configure speed/lead/gain;
+legacy top-level values apply only to Japanese as a backward-compatible fallback.
+
+| Parameter | Chinese | Japanese baseline |
+|---|---|---|
+| speed_factor | 1.0 | Existing local value, default 0.85 |
+| leading_silence_seconds | 0 | Existing local value, default 0.3 |
+| output_gain_db | 0 | Existing local value, default 16 |
+| text_split_method | Upstream default cut1 | cut5 |
+| seed | Upstream default -1 (random) | 42 |
+| parallel_infer | Upstream default true | false |
+| return_fragment | Upstream default false | true |
+
+Chinese omits previous inference overrides so the installed engine owns defaults.
+Batch size remains one and streaming remains false through their upstream defaults;
+top_k=15, top_p=1, temperature=1 and repetition_penalty=1.35 were already inherited.
+Japanese passes exactly its previous inference overrides. Model weights, reference
+voice, GPU device/precision, language, limits and queue ownership are unchanged.
+Inference-level parallelism does not mean concurrent group GPU jobs.
+
+Validate each profile's speed (0.5..2), leading silence (0..2) and gain (0..24)
+before loading the engine. Invalid values fail startup. Profiles are local settings,
+not model tool or HTTP arguments. All-Japanese spans are amplified together as
+before. Mixed scripts group adjacent equal-language spans and apply only that
+language's gain; the first group's profile owns the single utterance lead-in.
+Size/duration limits still cover the complete utterance.
+
+Good: Chinese bypasses added gain/silence while Japanese retains the exact former
+payload and PCM processing. Base: old config without language_profiles preserves
+Japanese. Bad: apply Japanese gain to the combined mixed-language audio, or carry
+Chinese's parallel/seed options into the next Japanese call. The installed engine
+reselects its inference method and random seed for each run.
+
+Tests assert full Japanese inference overrides, omitted Chinese overrides,
+independent profiles, invalid bounds, exact PCM gain/lead-in across same-language
+and mixed spans, and complete-wave duration bounds. Local before/after Japanese
+synthesis can compare identical fixed-seed invented inputs without a QQ send.
+Rollback this implementation and remove language_profiles to restore the previous
+shared settings; restart only the speech service after the speech owners drain.

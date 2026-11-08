@@ -5,6 +5,7 @@ import asyncio
 from array import array
 from contextlib import asynccontextmanager, redirect_stdout, redirect_stderr
 import io
+from itertools import groupby
 import json
 import math
 import os
@@ -82,6 +83,28 @@ class SingleFlight:
         return await asyncio.shield(task)
 
 
+def language_parameters(config: dict, language: str) -> tuple[dict, float, float]:
+    """Chinese uses upstream defaults; Japanese keeps the existing listening setup."""
+    if language not in {"zh", "ja"}:
+        raise ValueError("voice:language")
+    defaults = (1.0, 0.0, 0.0) if language == "zh" else (
+        config.get("speed_factor", 0.85), config.get("leading_silence_seconds", 0.3),
+        config.get("output_gain_db", 16.0))
+    profile = config.get("language_profiles", {}).get(language, {})
+    speed, lead, gain = (float(profile.get(key, default)) for key, default in zip(
+        ("speed_factor", "leading_silence_seconds", "output_gain_db"), defaults))
+    if not 0.5 <= speed <= 2.0 or not 0 <= lead <= 2.0:
+        raise ValueError("voice:pacing")
+    if not 0 <= gain <= 24:
+        raise ValueError("voice:gain")
+    # Omitted Chinese controls are resolved by the installed engine itself.
+    inference = {"speed_factor": speed}
+    if language == "ja":
+        inference.update(text_split_method="cut5", batch_size=1, parallel_infer=False,
+                         return_fragment=True, streaming_mode=False, seed=42)
+    return inference, lead, gain
+
+
 def load_engine(config_path):
     config = json.loads(Path(config_path).read_text())
     engine = Path(config["engine_root"]).resolve(strict=True)
@@ -91,13 +114,7 @@ def load_engine(config_path):
         raise ValueError("voice:model_version")
     if not config.get("reference_text") or config.get("reference_language") not in {"ja", "zh"}:
         raise ValueError("voice:reference")
-    speed = float(config.get("speed_factor", 0.85))
-    leading_silence = float(config.get("leading_silence_seconds", 0.3))
-    gain_db = float(config.get("output_gain_db", 16.0))
-    if not 0.5 <= speed <= 2.0 or not 0 <= leading_silence <= 2.0:
-        raise ValueError("voice:pacing")
-    if not 0 <= gain_db <= 24:
-        raise ValueError("voice:gain")
+    profiles = {language: language_parameters(config, language) for language in ("zh", "ja")}
     os.chdir(engine)
     sys.path[:0] = [str(engine), str(engine / "GPT_SoVITS")]
     import torch
@@ -117,27 +134,31 @@ def load_engine(config_path):
         # Upstream prints input text and may print exceptions. Never send these
         # to the service journal. The bridge observes fixed status enums only.
         with open(os.devnull, "w", encoding="utf-8") as sink, redirect_stdout(sink), redirect_stderr(sink):
-            for language, text in script:
-                for rate, samples in model.run({
-                    "text": text, "text_lang": "all_" + language, "ref_audio_path": config["reference_audio"],
-                    "prompt_text": config["reference_text"], "prompt_lang": config["reference_language"],
-                    "text_split_method": "cut5", "batch_size": 1, "parallel_infer": False,
-                    "speed_factor": speed,
-                    "return_fragment": True, "streaming_mode": False, "seed": 42,
-                }):
-                    if sample_rate is not None and sample_rate != rate:
-                        raise ValueError("voice:rate")
-                    if sample_rate is None:
-                        # One lead-in for the whole utterance, not per language span.
-                        silence = b"\0\0" * round(rate * leading_silence)
-                        chunks.append(silence)
-                        size += len(silence)
-                    sample_rate = rate
-                    chunk = samples.astype("<i2").tobytes()
-                    size += len(chunk)
-                    if size > MAX_AUDIO_BYTES - 44 or size > rate * 2 * MAX_AUDIO_SECONDS:
-                        raise ValueError("voice:size")
-                    chunks.append(chunk)
+            for language, spans in groupby(script, key=lambda span: span[0]):
+                inference, leading_silence, gain_db = profiles[language]
+                language_chunks = []
+                for _, text in spans:
+                    for rate, samples in model.run({
+                        "text": text, "text_lang": "all_" + language, "ref_audio_path": config["reference_audio"],
+                        "prompt_text": config["reference_text"], "prompt_lang": config["reference_language"],
+                        **inference,
+                    }):
+                        if sample_rate is not None and sample_rate != rate:
+                            raise ValueError("voice:rate")
+                        if sample_rate is None:
+                            # One lead-in for the whole utterance, not per language span.
+                            silence = b"\0\0" * round(rate * leading_silence)
+                            language_chunks.append(silence)
+                            size += len(silence)
+                        sample_rate = rate
+                        chunk = samples.astype("<i2").tobytes()
+                        size += len(chunk)
+                        if size > MAX_AUDIO_BYTES - 44 or size > rate * 2 * MAX_AUDIO_SECONDS:
+                            raise ValueError("voice:size")
+                        language_chunks.append(chunk)
+                if not language_chunks or sample_rate is None:
+                    raise ValueError("voice:empty")
+                chunks.append(amplify_pcm(b"".join(language_chunks), gain_db, sample_rate))
         if not sample_rate or not chunks:
             raise ValueError("voice:empty")
         result = io.BytesIO()
@@ -145,7 +166,7 @@ def load_engine(config_path):
             wav.setnchannels(1)
             wav.setsampwidth(2)
             wav.setframerate(sample_rate)
-            wav.writeframes(amplify_pcm(b"".join(chunks), gain_db, sample_rate))
+            wav.writeframes(b"".join(chunks))
         return result.getvalue()
 
     return synthesize

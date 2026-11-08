@@ -232,3 +232,25 @@ rechecked under the send lock; actual transcript and message ID are recorded.
 The durable group-greeting-receipt.json blocks every repeat, including uncertain
 sends. Remove group-greeting.json after the authorized send. Do not delete an
 uncertain marker to retry. This manual operation does not enable proactive speech.
+
+### Current per-language synthesis profiles (2026-11-08)
+
+Chinese now uses model defaults: speed 1.0, no added leading silence or gain,
+and upstream split/seed/parallel/fragment defaults. Japanese keeps the previous
+speed 0.85, 0.3-second lead-in, +16 dB gain, cut5, seed 42, serial inference and
+fragment return. These override the historical shared/Japanese-only descriptions
+above; voice supports both languages and independent group admission.
+
+The private engine config supports two independent local profiles:
+
+```json
+"language_profiles": {
+  "zh": {"speed_factor": 1.0, "leading_silence_seconds": 0.0, "output_gain_db": 0.0},
+  "ja": {"speed_factor": 0.85, "leading_silence_seconds": 0.3, "output_gain_db": 16.0}
+}
+```
+
+Existing top-level pacing/gain values remain a Japanese-only fallback. Restart
+the speech service to reload profiles. Model weights and reference voice remain
+the same. Mixed spans receive their own language's gain, with a single lead-in
+based on the first language. GPU jobs across groups still run one at a time.
