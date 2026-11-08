@@ -200,7 +200,7 @@ DIRECT_TURN_UNDERSTANDING_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_TU
 CONSISTENCY_GUARD_ENABLED = config_utils.parse_bool(os.getenv("CONSISTENCY_GUARD_ENABLED", "false"))
 VOICE_OUTPUT_SETTINGS = voice_output.Settings.from_env(os.environ)
 VOICE_OUTPUT_CLIENT = voice_output.Client(VOICE_OUTPUT_SETTINGS)
-SPEAK_QUEUE = speak_command.Queue()
+SPEAK_QUEUE = speak_command.GroupQueues()
 DRAW_ENABLED = config_utils.parse_bool(os.getenv("DRAW_ENABLED", "false"))
 DRAW_FLIGHT = draw_command.GroupFlights()
 DRAW_CLIENT = image_generation.Client(
@@ -5058,8 +5058,7 @@ def voice_output_active(event: dict[str, Any]) -> bool:
     return bool(event.get("_speak_command") is True
                 and event.get("message_type") == "group" and direct_reply_actions_active(event)
                 and VOICE_OUTPUT_SETTINGS.active(group_id_from_event(event, default=None))
-                and group_access_enabled(group_id_from_event(event, default=None))
-                and not conversation_view_active(event))
+                and group_access_enabled(group_id_from_event(event, default=None)))
 
 
 def speak_tool_active(event: dict[str, Any]) -> bool:
@@ -11087,7 +11086,7 @@ async def generate_direct_agent_reply(
         return name_opportunity_decision.enter
     controller_state = None
     candidate_stage = ""
-    if conversation_controller_active(event) and targets is not None and getattr(prompt, "view_refs", ()):
+    if not speak_request and conversation_controller_active(event) and targets is not None and getattr(prompt, "view_refs", ()):
         # Capture the enrolled request. A later switch/scope change cancels it;
         # it must never fall through to a second legacy answer loop.
         candidate_stage = CONVERSATION_CANDIDATE_STAGE
@@ -13623,6 +13622,8 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "timezone": "Asia/Shanghai", "counts": {}},
         "connection": {"enabled": ONEBOT_REVERSE_WS_ENABLED, **ONEBOT_REVERSE_WS.status()},
         "draw": draw_status(),
+        "voice": {"enabled": VOICE_OUTPUT_SETTINGS.enabled,
+                  "all_groups": VOICE_OUTPUT_SETTINGS.all_groups, **SPEAK_QUEUE.status()},
         "selected_group_id": selected_group_id,
         "runtime": {
             "status": "running",
@@ -15346,7 +15347,7 @@ async def process_speak_request(job: speak_command.Request) -> None:
         intent = {"kind": "direct", "event": event, "trigger": "speak",
                   "_reply_action_targets": targets}
         prompt = await build_prompt_async(event, question, "",
-            external_search_context="本轮是独立的日文语音命令。优先回应命令附带的当前内容；未附带内容时结合当前引用和本群近期对话决定口播内容；尚未调用联网工具。")
+            external_search_context="本轮是独立语音命令，未指定语言默认中文，明确要求日文时用日文。优先回应命令附带的当前内容；未附带内容时结合当前引用和本群近期对话决定口播内容；尚未调用联网工具。")
         if not speak_request_available(job):
             return
         generated, search_result = await generate_direct_agent_reply(prompt, group_id, event, intent, question)
@@ -15365,13 +15366,15 @@ async def process_speak_request(job: speak_command.Request) -> None:
             or background_facts_extractor.contains_authentication_secret(spoken)):
         await speak_request_failed(job, "script_changed")
         return
-    translation = voice_output.parse_translation(delivery.voice_translation)
-    if (not translation or background_facts_extractor.contains_authentication_secret(translation)
-            or not model_output.output_safe_when_guard_unavailable(translation)):
+    translation = (voice_output.parse_translation(delivery.voice_translation)
+                   if voice_output.needs_translation(script) else "")
+    if (voice_output.needs_translation(script) and (not translation
+            or background_facts_extractor.contains_authentication_secret(translation)
+            or not model_output.output_safe_when_guard_unavailable(translation))):
         await speak_request_failed(job, "translation_invalid")
         return
     synthesis_start = runtime_now()
-    audio = await VOICE_OUTPUT_CLIENT.synthesize(script)
+    audio = await VOICE_OUTPUT_CLIENT.synthesize(script, available=lambda: speak_request_available(job))
     emit_perf_stat("voice_synthesis", group_id=group_id, duration_ms=runtime_elapsed_ms(synthesis_start),
                    output_len=len(spoken), reason=audio.status, ok=audio.status == "ok")
     if not speak_request_available(job):
@@ -15408,7 +15411,7 @@ async def process_speak_request(job: speak_command.Request) -> None:
         if CONTEXT_PERSIST_ENABLED:
             save_context_cache()
     increment_runtime_counter("voice_output_sent")
-    if speak_request_available(job):
+    if translation and speak_request_available(job):
         translated, suppressed = await send_group_msg_rate_limited(group_id, [
             {"type": "reply", "data": {"id": mid}},
             {"type": "text", "data": {"text": translation}}], once=True,
@@ -15436,20 +15439,21 @@ def submit_speak_tool(event: dict[str, Any], args: dict, *, epoch: int) -> str:
     """Admit prepared speech without holding the main answer open for TTS."""
     if not answer_agent.valid_arguments(args, answer_agent.SPEAK_TOOL):
         return '{"status":"invalid_arguments"}'
-    script = voice_output.parse_script([{"language": "ja", "text": args["text"]}])
-    translation = voice_output.parse_translation(args["translation"])
-    if (not script or not translation
+    script = voice_output.parse_script([{"language": args.get("language", "zh"), "text": args["text"]}])
+    translation = (voice_output.parse_translation(args.get("translation"))
+                   if voice_output.needs_translation(script) else "")
+    if (not script or (voice_output.needs_translation(script) and not translation)
             or any(background_facts_extractor.contains_authentication_secret(value)
                    or not model_output.output_safe_when_guard_unavailable(value)
-                   for value in (args["text"], translation))):
-        return '{"status":"invalid_arguments","message":"需要纯日文口播和完整中文译文。"}'
+                   for value in (args["text"], translation) if value)):
+        return '{"status":"invalid_arguments","message":"需要中文或日文口播；日文需完整中文译文。"}'
     group_id = group_id_from_event(event, default=None)
     if not speak_tool_active(event) or _reply_trace_epochs.get(group_id, 0) != epoch:
         return '{"status":"unavailable"}'
     status = SPEAK_QUEUE.submit(event, epoch, process_speak_request, speak_request_failed,
                                 script=script, translation=translation)
-    notes = {"queued": "语音任务已接收，后台合成后自动发送日文语音和中文译文。",
-             "busy": "语音正在处理，等候名额已满，本次未接单；请稍后再提。",
+    notes = {"queued": "语音任务已接收，后台合成后自动发送语音；日文语音附中文译文。",
+             "busy": "本群上一条语音正在处理，本次未接单；请稍后再提。",
              "duplicate": "本条消息已处理，不会重复合成发送。", "unavailable": "语音当前不可用。"}
     return json.dumps({"status": status, "message": notes[status]}, ensure_ascii=False)
 
@@ -15463,7 +15467,7 @@ async def enqueue_speak_command(event: dict[str, Any]) -> dict[str, Any]:
     status = SPEAK_QUEUE.submit(event, epoch, process_speak_request, speak_request_failed)
     increment_runtime_counter("commands_total")
     if status in {"busy", "unavailable"}:
-        return await speak_notice(event, "语音正在处理，等候名额已满，请稍后再试。", epoch=epoch)
+        return await speak_notice(event, "本群上一条语音正在处理，请稍后再试。", epoch=epoch)
     return {"ok": True, "queued": status == "queued", "trigger": "speak", "status": status}
 
 

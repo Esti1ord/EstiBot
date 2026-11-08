@@ -22,7 +22,7 @@ def test_not_embedded(text):
 
 def test_queue_one_running_one_waiting_global_and_duplicate():
     async def run():
-        queue = speak_command.Queue()
+        queue = speak_command.Queue(capacity=2)
         entered, release = asyncio.Event(), asyncio.Event()
         seen, errors = [], []
         async def process(job):
@@ -48,7 +48,7 @@ def test_queue_one_running_one_waiting_global_and_duplicate():
 
 def test_timeout_releases_queue_but_uncertain_send_has_no_notice():
     async def run():
-        q=speak_command.Queue(timeout=.01)
+        q=speak_command.Queue(timeout=.01, capacity=2)
         notices=[]
         async def process(job):
             job.send_started = job.event['message_id'] == 2
@@ -65,7 +65,7 @@ def test_timeout_releases_queue_but_uncertain_send_has_no_notice():
 
 def test_invalidation_removes_waiting_and_close_stops_active():
     async def run():
-        q=speak_command.Queue()
+        q=speak_command.Queue(capacity=2)
         started=asyncio.Event()
         async def process(job):
             started.set()
@@ -83,8 +83,8 @@ def test_invalidation_removes_waiting_and_close_stops_active():
 
 def configure(monkeypatch):
     bridge=configure_native(monkeypatch)
-    bridge.VOICE_OUTPUT_SETTINGS=voice_output.Settings(True,frozenset({GROUP}))
-    bridge.SPEAK_QUEUE=speak_command.Queue()
+    monkeypatch.setattr(bridge, "VOICE_OUTPUT_SETTINGS", voice_output.Settings(True,frozenset({GROUP})))
+    monkeypatch.setattr(bridge, "SPEAK_QUEUE", speak_command.Queue())
     monkeypatch.setattr(bridge,'group_access_enabled',lambda _:True)
     monkeypatch.setattr(bridge,'is_allowed_group',lambda e:e.get('group_id')==GROUP)
     monkeypatch.setattr(bridge,'MIN_SECONDS_BETWEEN_REPLIES',0)
@@ -103,7 +103,7 @@ def test_request_generation_synthesis_delivery(monkeypatch,mode):
         return turn(WRITTEN,calls=[('choose_delivery',VOICE_CONTROL)])
     monkeypatch.setattr(bridge.native_chat,'complete',complete)
     seen=[]
-    async def synthesize(script):
+    async def synthesize(script, **kwargs):
         assert script==SCRIPT
         if mode=='recalled': bridge._reply_trace_epochs[GROUP]=1
         if mode=='disabled': bridge.VOICE_OUTPUT_SETTINGS=voice_output.Settings()
@@ -219,7 +219,7 @@ def test_argument_reaches_prompt_targets_and_answer(monkeypatch, content):
         seen.append(('answer', text))
         return {'reply': SPOKEN, 'delivery': replace(targets().default_delivery(),
             output_mode='voice', voice_script=SCRIPT, voice_translation=WRITTEN)}, None
-    async def synthesize(script):
+    async def synthesize(script, **kwargs):
         return voice_output.Audio('busy')
     async def notice(*args, **kwargs):
         pass
@@ -237,7 +237,7 @@ def test_translation_is_after_confirmed_voice_and_never_replays(monkeypatch, mod
     bridge, event = configure(monkeypatch)
     async def complete(*args, **kwargs):
         return turn(WRITTEN, calls=[('choose_delivery', VOICE_CONTROL)])
-    async def synthesize(script):
+    async def synthesize(script, **kwargs):
         return voice_output.validate_wav(wav())
     sent = []
     async def send(group, message, **kwargs):
@@ -278,7 +278,7 @@ def test_plain_answer_recovers_into_voice_and_translation(monkeypatch):
             return turn(WRITTEN)
         assert any(voice_output.COMPLETION_REMINDER in str(m.get('content','')) for m in session)
         return turn(WRITTEN,calls=[('choose_delivery',VOICE_CONTROL)])
-    async def synthesize(script):
+    async def synthesize(script, **kwargs):
         assert script==SCRIPT
         return voice_output.validate_wav(wav())
     sent=[]

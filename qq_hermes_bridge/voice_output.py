@@ -18,46 +18,49 @@ ARCHIVE_TRANSCRIPT: ContextVar[tuple[int, str] | None] = ContextVar("voice_trans
 MAX_AUDIO_BYTES = 8 * 1024 * 1024
 MAX_AUDIO_SECONDS = 30
 COMPLETION_REMINDER = (
-    "本轮必须提交语音：调用 choose_delivery，设置 output_mode=voice，"
-    "同时填写纯日文 voice_script（language固定ja）和对应的完整中文 voice_translation。"
+    "本轮必须提交语音：调用 choose_delivery，设置 output_mode=voice，填写 voice_script。"
+    "未指定语言时用中文zh，明确要求日文时用ja；日文须同时填写完整中文 voice_translation。"
     "仅输出普通文字不能完成 /speak。保留已有资料和交流对象，不设置引用或@；"
-    "口播预计20秒左右，成品含停顿不超过30秒。正文可同时输出对应中文译文。"
+    "口播预计20秒左右，成品含停顿不超过30秒。"
 )
-POLICY = ("本轮为 /speak 独立语音请求，在最终作答时用 choose_delivery 设置 "
-          "output_mode=voice，并单独编写 voice_script 口播稿，不继承历史语音偏好。"
-          "voice_script 是按朗读顺序排列的片段数组，每段只有 language（固定ja）和text。"
-          "语音只说日文，不混入中文或其他语言；即使用户用中文提问，也单独生成自然的日文口播稿。"
-          "外语名称等改写为日文读法。口播控制在约两三句、通常60至90个日文字符，预计20秒左右，含开头停顿不得超过30秒；内容多时只回应重点。"
-          "口播稿应自然适合听，保留回答的关键事实、条件和不确定性，不额外编造内容；"
-          "各段自行保留标点，不输出舞台指示、Markdown、网址、文件路径或CQ码。"
-          "同时在choose_delivery填写voice_translation：最终日文口播的完整自然中文译文，保持事实、数字、称呼、条件和不确定性一致，不增加解释或新观点。修改口播时必须同时更新译文。"
-          "正文可输出同一中文译文；实际中文发送以voice_translation为准。语音发送与记录以校验后的口播稿为准，"
-          "只发一条语音，不设置QQ引用或@，不依赖未发送的正文、图片、代码或精确链接。"
-          "语音选择不改变交流对象。")
+POLICY = ("本轮为 /speak 独立语音请求，用 choose_delivery 设置 output_mode=voice，"
+          "单独编写自然口语 voice_script，每段包含text和language。"
+          "默认中文zh；当前请求明确指定日文时用ja，不沿用历史日文偏好。"
+          "约两三句、20秒，成品含停顿不超过30秒；保留关键事实和条件，不编造内容。"
+          "不输出舞台指示、Markdown、网址、文件路径或CQ码；日文中的外语名称改为日文读法。"
+          "日文口播同时填写voice_translation，提供事实、数字、称呼和语气一致的完整中文译文；"
+          "修改日文口播时同时更新译文。中文口播无需译文。"
+          "平台发送语音，日文语音成功后另发中文译文；中文语音不重复发文本。"
+          "不设置QQ引用或@，不改变交流对象。")
 
 Script = tuple[tuple[str, str], ...]
 
 
 def parse_script(value: object) -> Script:
-    """Only model-declared Japanese spans, bounded as one utterance."""
+    """Chinese (default) or explicitly selected Japanese, bounded as one utterance."""
     if type(value) is not list or not 1 <= len(value) <= 32:
         return ()
     parts = []
     for part in value:
-        if type(part) is not dict or set(part) != {"language", "text"}:
+        if type(part) is not dict or "text" not in part or set(part) - {"language", "text"}:
             return ()
-        language, text = part["language"], part["text"]
-        if type(language) is not str or language != "ja" or type(text) is not str:
+        language, text = part.get("language", "zh"), part["text"]
+        if type(language) is not str or language not in {"zh", "ja"} or type(text) is not str:
             return ()
         if not text.strip() or len(text) > 4000:
             return ()
         for char in text:
             name = unicodedata.name(char, "")
             if char.isalpha() and not ("CJK" in name and "IDEOGRAPH" in name
-                    or name.startswith(("HIRAGANA", "KATAKANA")) or char in "々〆〇〻ー"):
+                    or (language == "ja" and (name.startswith(("HIRAGANA", "KATAKANA")) or char in "々〆〇〻ー"))
+                    or (language == "zh" and name.startswith("LATIN"))):
                 return ()
         parts.append((language, text))
     return tuple(parts) if sum(len(text) for _, text in parts) <= 4000 else ()
+
+
+def needs_translation(script: Script) -> bool:
+    return any(language == "ja" for language, _ in script)
 
 
 def parse_translation(value: object) -> str:
@@ -78,6 +81,7 @@ class Settings:
     groups: frozenset[int] = frozenset()
     url: str = "http://127.0.0.1:9880"
     timeout: float = 30.0
+    all_groups: bool = False
 
     @classmethod
     def from_env(cls, env):
@@ -92,12 +96,14 @@ class Settings:
             timeout = float(env.get("VOICE_OUTPUT_TIMEOUT_SECONDS", "30"))
             if not 1 <= timeout <= 120 or any(not 0 < g < 10**15 for g in groups):
                 return cls()
-            return cls(env.get("VOICE_OUTPUT_ENABLED", "false").lower() == "true", groups, url, timeout)
+            return cls(env.get("VOICE_OUTPUT_ENABLED", "false").lower() == "true", groups, url, timeout,
+                       env.get("VOICE_OUTPUT_ALL_GROUPS", "false").lower() == "true")
         except (ValueError, TypeError):
             return cls()
 
     def active(self, group_id):
-        return self.enabled and type(group_id) is int and group_id in self.groups
+        return (self.enabled and type(group_id) is int and 0 < group_id < 10**15
+                and (self.all_groups or group_id in self.groups))
 
 
 @dataclass(frozen=True, repr=False)
@@ -131,12 +137,18 @@ class Client:
         self.settings = settings
         self.transport = transport
         self.busy = False
+        self._gpu_lock = asyncio.Lock()
 
-    async def synthesize(self, script: Script) -> Audio:
-        if self.busy:
-            return Audio("busy")
+    async def synthesize(self, script: Script, *, available=None) -> Audio:
         if not parse_script(script_payload(script)):
             return Audio("script")
+        # Group admission is independent; only the GPU transport is serialized.
+        async with self._gpu_lock:
+            if available is not None and not available():
+                return Audio("cancelled")
+            return await self._synthesize(script)
+
+    async def _synthesize(self, script: Script) -> Audio:
         self.busy = True
         try:
             async with asyncio.timeout(self.settings.timeout):

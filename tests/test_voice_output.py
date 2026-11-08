@@ -34,9 +34,10 @@ def wav(seconds=0.1):
     return data.getvalue()
 
 
+@pytest.mark.parametrize("language", ["zh", "ja"])
 @pytest.mark.parametrize("span_seconds", [0.1, 15])
 @pytest.mark.parametrize("pacing", [None, (1.0, 0.0), (0.9, 0.2)])
-def test_engine_discards_unicode_diagnostics_under_ascii_locale(tmp_path, monkeypatch, pacing, span_seconds):
+def test_engine_discards_unicode_diagnostics_under_ascii_locale(tmp_path, monkeypatch, pacing, span_seconds, language):
     """A later inference must survive a dependency changing the process locale."""
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr(sys, "path", list(sys.path))
@@ -79,14 +80,15 @@ def test_engine_discards_unicode_diagnostics_under_ascii_locale(tmp_path, monkey
     target = tmp_path / "config.json"
     target.write_text(json.dumps(config))
     synthesize = voice_service.load_engine(target)
+    script = SCRIPT if language == "ja" else (("zh", "你好。"), ("zh", "今天过得怎么样？"))
     speed, lead = pacing or (0.85, 0.3)
     if 2 * span_seconds + lead > 30:
         with pytest.raises(ValueError, match="voice:size"):
-            synthesize(SCRIPT)
+            synthesize(script)
         return
-    audio = voice_output.validate_wav(synthesize(SCRIPT))
+    audio = voice_output.validate_wav(synthesize(script))
     assert audio.status == "ok" and audio.duration == pytest.approx(2 * span_seconds + lead)
-    assert calls == [("all_ja", SCRIPT[0][1], speed), ("all_ja", SCRIPT[1][1], speed)]
+    assert calls == [("all_" + language, script[0][1], speed), ("all_" + language, script[1][1], speed)]
     with wave.open(io.BytesIO(audio.data), "rb") as result:
         assert result.readframes(round(16000 * lead)) == b"\0\0" * round(16000 * lead)
         assert result.readframes(int(32000 * span_seconds)) == b"\1\0" * int(32000 * span_seconds)
@@ -192,7 +194,7 @@ def test_scoped_control_schema_and_validation():
     assert "output_mode" not in plain[1]["function"]["parameters"]["properties"]
     assert "output_mode" in voice[1]["function"]["parameters"]["properties"]
     script_schema = voice[1]["function"]["parameters"]["properties"]["voice_script"]
-    assert script_schema["items"]["properties"]["language"]["enum"] == ["ja"]
+    assert script_schema["items"]["properties"]["language"]["enum"] == ["zh", "ja"]
     assert selected.resolve_control({"output_mode": "voice"}) is None
     result = selected.resolve_control(VOICE_CONTROL, voice_enabled=True)
     assert result.output_mode == "voice" and result.action == "speak"
@@ -239,15 +241,14 @@ def test_script_can_be_selected_after_participation_without_changing_recipient()
     [{"language": "ja", "text": "한국어"}], [{"language": "ja", "text": "こんにちは。", "path": "/tmp/a"}],
     [{"language": "ja", "text": " "}], [{"language": "ja", "text": "あ" * 4001}],
     [{"language": "ja", "text": "あ" * 2001}, {"language": "ja", "text": "あ" * 2000}],
-    [{"language": "zh", "text": "你好。"}],
-    [{"language": "zh", "text": "你好。"}, {"language": "ja", "text": "こんにちは。"}],
+    [{"language": "zh", "text": "한국어"}],
 ])
-def test_only_bounded_japanese_scripts_are_accepted(value):
+def test_only_bounded_supported_scripts_are_accepted(value):
     assert not voice_output.parse_script(value)
     assert targets().resolve_control({"output_mode": "voice", "voice_script": value}, voice_enabled=True) is None
 
 
-def test_service_rejects_old_text_api_and_non_japanese_before_worker():
+def test_service_rejects_old_text_api_and_unsupported_language_before_worker():
     seen = []
     def synthesize(script):
         seen.append(script)
@@ -256,8 +257,7 @@ def test_service_rejects_old_text_api_and_non_japanese_before_worker():
         app = voice_service.create_app(synthesize)
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://local") as client:
             for data in ({"text": "你好"}, {"segments": [{"language": "en", "text": "hello"}]},
-                         {"segments": [{"language": "zh", "text": "你好。"}]},
-                         {"segments": [{"language": "zh", "text": "你好。"}, {"language": "ja", "text": "こんにちは。"}]}):
+                         {"segments": [{"language": "invalid", "text": "你好"}]}):
                 assert (await client.post("/tts", json=data)).status_code == 400
             assert not seen
             assert (await client.post("/tts", json={"segments": voice_output.script_payload(SCRIPT)})).status_code == 200
@@ -351,7 +351,7 @@ def test_voice_missing_receipt_does_not_archive_or_count_as_success(monkeypatch)
     asyncio.run(run())
 
 
-def test_voice_scope_excludes_other_groups_private_and_controller(monkeypatch):
+def test_restricted_voice_scope_excludes_other_groups_and_private_but_allows_controller(monkeypatch):
     bridge = configure_native(monkeypatch)
     bridge.VOICE_OUTPUT_SETTINGS = voice_output.Settings(True, frozenset({GROUP}))
     monkeypatch.setattr(bridge, "group_access_enabled", lambda _: True)
@@ -363,7 +363,7 @@ def test_voice_scope_excludes_other_groups_private_and_controller(monkeypatch):
     assert not bridge.voice_output_active({**event, "message_type": "private"})
     monkeypatch.setattr(bridge, "CONVERSATION_VIEW_ENABLED", True)
     monkeypatch.setattr(bridge, "CONVERSATION_VIEW_TEST_GROUP_ID", GROUP)
-    assert not bridge.voice_output_active(event)
+    assert bridge.voice_output_active(event)
 
 
 def test_client_timeout_does_not_leak_busy_slot():

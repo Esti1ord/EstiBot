@@ -105,11 +105,13 @@ DRAW_TOOL = schema("draw", "群友希望你画图、生成插画/海报或自由
                     "description": "绘图要求，补全上下文指代和必要细节；留空由润色模型自由构思。"}}, ("description",))
 
 
-SPEAK_TOOL = schema("speak", "需要语音回应，或当前对话适合用声音问候、祝贺、安慰、简短角色台词时使用；由你按语境决定，不必要求用户输入/speak。直接编写日文口播及完整中文译文。提交后后台合成并在本群发送语音和译文，queued只表示接单，未确认送达；每条消息只提交一次，忙碌时告知稍后再试。随后文字简短承接即可，不重复整段台词。", {
+SPEAK_TOOL = schema("speak", "需要语音回应，或当前对话适合用声音问候、祝贺、安慰、简短角色台词时使用；由你按语境决定，不必要求用户输入/speak。默认中文口播；当前请求明确指定日文时选ja并填写中文译文。提交后后台合成并在本群发送语音（日文附中文译文），queued只表示接单，未确认送达；每群一次处理一条、不设等待位；其他群独立接单。每条消息只提交一次，忙碌时告知稍后再试。随后文字简短承接即可，不重复整段台词。", {
     "text": {"type": "string", "maxLength": 4000,
-             "description": "自然纯日文口播，通常60–90字、约20秒；外语名称改为日文读法，不含舞台指示、网址或Markdown。"},
+             "description": "自然口播，约20秒；日文中的外语名称改为日文读法，不含舞台指示、网址或Markdown。"},
+    "language": {"type": "string", "enum": ["zh", "ja"], "default": "zh",
+                 "description": "默认zh中文；当前请求指定日文才使用ja。"},
     "translation": {"type": "string", "maxLength": 4000,
-                    "description": "口播的完整中文译文，事实、数字、称呼和语气对应，不新增内容。"}}, ("text", "translation"))
+                    "description": "日文必填完整中文译文，事实、数字、称呼和语气对应；中文无需填写。"}}, ("text",))
 
 # Sending tools do not add factual evidence or invalidate a settled reply plan.
 SEND_TOOLS = frozenset({"draw", "speak"})
@@ -344,7 +346,8 @@ async def run(messages: list[dict], *, tools: list[dict],
     delivery = None
     def voice_incomplete():
         return bool(voice_enabled and (delivery is None or delivery.output_mode != "voice"
-                    or not delivery.voice_script or not delivery.voice_translation))
+                    or not delivery.voice_script
+                    or (voice_output.needs_translation(delivery.voice_script) and not delivery.voice_translation)))
     delivery_wrapup = False
     finish_instruction_added = False
     force_plain_finish = False

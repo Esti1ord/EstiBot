@@ -2,15 +2,20 @@
 
 ## 1. Scope
 
-Speech is Japanese only; Chinese and mixed-language utterances are no longer accepted. The same answering
-model separately writes a spoken script; ordinary answer text is not automatically
-read aloud. Enrolled legacy groups support both the explicit /speak command and
-the main answering model's speak tool (section 12).
+Speech defaults to Chinese (`zh`); a current request can explicitly select
+Japanese (`ja`). Japanese speech includes a Chinese translation, while Chinese
+speech sends audio without duplicating its transcript as text. Ordinary answer
+text is not automatically read aloud. Both /speak and the main model's speak tool
+are supported, including the conversation-view/controller group.
 
-`voice_output.py` owns the bridge's local TTS client. `voice_service.py` runs in
-a separate Python environment and owns one GPT-SoVITS GPU worker. This capability
-is default-off and group-scoped; the conversation-view/controller route is excluded.
-It does not change participation, private-message or proactive switches.
+`voice_output.py` owns the local TTS client; `voice_service.py` owns one GPT-SoVITS
+GPU worker. `VOICE_OUTPUT_ALL_GROUPS=true` enables all admitted groups under the
+existing master switch; false retains explicit group enrollment. Group admission
+is independent, one speech job per group with no same-group waiting slot. Only
+GPU transport is serialized across groups. Private/proactive switches do not change.
+
+**Current contract:** section 13 supersedes older Japanese-only, legacy-only and
+global running-plus-waiting descriptions retained below as historical context.
 
 ## 2. Signatures
 
@@ -22,7 +27,7 @@ It does not change participation, private-message or proactive switches.
 - `Targets.resolve_control(..., voice_enabled=False)`
 - `Delivery.output_mode`: `text` by default, or `voice`
 - `Delivery.voice_script`: immutable spans, required for voice output
-- `Delivery.voice_translation`: complete Chinese translation, required with the script
+- `Delivery.voice_translation`: complete Chinese translation, required for Japanese spans
 - Local service: `POST /tts` with exactly `{"segments": [{"language":"ja","text":"こんにちは。"}]}`, WAV response;
   `GET /health` returns readiness/busy flags without model inference.
 - `ChatArchive.archive_outbound(..., synthesis_text="")` accepts a trusted local
@@ -30,7 +35,7 @@ It does not change participation, private-message or proactive switches.
 
 ## 3. Contracts
 
-`VOICE_OUTPUT_ENABLED=false`, `VOICE_OUTPUT_GROUP_IDS`, `VOICE_OUTPUT_URL` and
+`VOICE_OUTPUT_ENABLED=false`, `VOICE_OUTPUT_ALL_GROUPS=false`, `VOICE_OUTPUT_GROUP_IDS`, `VOICE_OUTPUT_URL` and
 `VOICE_OUTPUT_TIMEOUT_SECONDS=30` are the only bridge settings. The URL must be
 literal HTTP loopback, without credentials/path/query/fragment; invalid settings
 disable the capability. No automatic CPU or external-provider fallback exists.
@@ -367,3 +372,79 @@ answer, action and controller regressions remain required.
 Wrong: set `voice_enabled=True` for every ordinary reply or start a second full
 answer model to write the tool's script. Correct: keep ordinary delivery controls
 unchanged; send the validated tool arguments through the existing queue owner.
+
+
+## 13. All-group bilingual voice and independent group admission
+
+### Scope / trigger
+
+The user authorized voice in all groups, Chinese by default and Japanese on
+request, then requested per-group queues matching drawing. This overrides older
+language/enrollment/queue restrictions. Existing group access, private/proactive
+switches, sender, archive ownership and GPU single flight remain in force.
+
+### Signatures and contracts
+
+- `Settings(..., all_groups=False)` and `VOICE_OUTPUT_ALL_GROUPS=false` retain a
+  restricted rollback; true makes `active(group_id)` accept any positive valid
+  group ID while `enabled` remains the master switch. Runtime still verifies
+  allowed-group and group-access checks.
+- `speak(text, language="zh", translation=optional)`: language is zh or ja. Japanese
+  requires a complete Chinese translation; Chinese does not. No recipient override.
+- `parse_script` accepts spans with text and optional language (default zh), at
+  most 32 spans and 4000 total characters. The /speak schema uses the same default.
+- `needs_translation(script)` is true for Japanese spans. Paired translation
+  validation and completion repair are conditional on that result. Chinese voice
+  is a complete answer without translation and sends exactly one record.
+- `/speak` retains its dedicated choose_delivery completion even in controller
+  groups; ordinary messages there keep the controller and may call speak as a
+  side-effect tool. No new conversation protocol is introduced.
+- `GroupQueues` binds one `Queue(capacity=1)` to each group; group jobs can prepare
+  independently. Tool/command dedup and same-group busy status share one owner.
+  A second request in that group returns busy immediately, without a waiting slot.
+- `Client.synthesize(script, available=None)` serializes GPU HTTP work using a
+  lock. It rechecks availability after acquiring the GPU lock, so recalled jobs
+  do not synthesize after waiting. TTS timeout starts at transport; the existing
+  120-second job budget bounds model work, resource waiting and delivery overall.
+- `/admin/state.voice` exposes enabled, all_groups, busy, active_groups and waiting
+  (always zero for group admission). This does not count GPU wait as an extra
+  same-group request slot.
+- The service maps zh/ja to all_zh/all_ja and warms up in Chinese. Keep existing
+  audio/model/reference/gain settings and thirty-second WAV validation.
+
+### Validation / error matrix
+
+| Condition | Outcome |
+|---|---|
+| No language field | Chinese in tool and script parsing |
+| Chinese, no translation | Valid; one record, no redundant text |
+| Japanese, missing translation | Invalid/completion repair; no synthesis |
+| Other language, malformed/empty script | Invalid; no synthesis |
+| Same group busy | Busy; request ignored, key deduplicated |
+| Different group busy | Independently admitted; waits only for GPU resource |
+| Waiting source recalled or access removed | Suppressed before synthesis/send |
+| Global voice disabled, private, disallowed group | Unavailable |
+| Client cancelled while server still computing | Server retains its worker slot; no duplicate inference or automatic voice resend |
+
+Existing uncertainty, missing-receipt and translation-send handling remains as
+specified in section 10. Dedup is process-local for ten minutes, max 1024 keys per
+group; idle group owners can be discarded after their dedup window expires.
+Global close cancels all owners; invalidate affects only the specified group.
+
+### Cases, tests and wrong/correct distinction
+
+Good: two groups submit concurrently, both receive queued; GPU synthesis runs
+serially and each result goes to its source group. Base: an explicit Japanese
+request retains voice plus Chinese translation. Bad: a second same-group request
+silently waits, or Chinese is rejected for omitting a needless translation.
+
+`test_voice_all_groups.py` covers scope/kill switch, defaults at API and tool
+boundaries, language-specific delivery, actual controller tool and command paths,
+independent admission, dedup, recall, shutdown and GPU serialization. Engine
+fixtures check both all_zh and all_ja. Retain ordinary answer, draw, admin, /stat,
+command, voice and controller regressions.
+
+Wrong: remove only the tool's Japanese wording while parser, completion gate or
+service still rejects Chinese; allow parallel inference on the same GPU model.
+Correct: share language defaults across schema/parser/completion/send and
+separate per-group admission from serialized GPU access.

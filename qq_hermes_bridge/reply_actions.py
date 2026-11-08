@@ -195,14 +195,14 @@ class Targets:
                 "description": "本轮 /speak 请求应选voice；不改变交流对象。"}
             controls[1]["function"]["parameters"]["properties"]["voice_script"] = {
                 "type": "array", "minItems": 1, "maxItems": 32,
-                "description": "语音必填：单独生成的纯日文口播稿，language固定ja，不混入中文，预计20秒左右、通常60至90字符，成品含停顿不得超过30秒。",
+                "description": "语音必填：自然口播稿，未指定语言默认中文zh，明确要求日文才用ja。预计20秒左右，成品含停顿不得超过30秒。",
                 "items": {"type": "object", "additionalProperties": False,
-                          "required": ["language", "text"], "properties": {
-                              "language": {"type": "string", "enum": ["ja"]},
+                          "required": ["text"], "properties": {
+                              "language": {"type": "string", "enum": ["zh", "ja"], "default": "zh"},
                               "text": {"type": "string", "minLength": 1, "maxLength": 4000}}}}
             controls[1]["function"]["parameters"]["properties"]["voice_translation"] = {
                 "type": "string", "minLength": 1, "maxLength": 4000,
-                "description": "语音必填：最终voice_script的完整中文译文，事实和语气一致；修改口播时必须同时更新。语音成功后发送。"}
+                "description": "日文语音必填：最终voice_script的完整中文译文，事实和语气一致；修改日文口播时同时更新。中文语音无需填写。"}
         if opt_out_enabled:
             for control in controls:
                 control["function"]["parameters"]["properties"]["opt_out_minutes"] = {
@@ -241,7 +241,8 @@ class Targets:
                 return Delivery("silence") if participation_pending and not self.reply_required and len(value) == 1 else None
         elif participation_pending:
             return None
-        if mode == "voice" and (not voice_enabled or not script or not translation):
+        if mode == "voice" and (not voice_enabled or not script
+                                or (voice_output.needs_translation(script) and not translation)):
             return None
         value = {k: v for k, v in value.items() if k != "addressed_to_me"}
         base = current or self.default_delivery()
@@ -252,7 +253,7 @@ class Targets:
                                  "mentions": [people[uid] for uid in base.mention_ids],
                                  "text": "control", **value})
         return replace(selected[0], output_mode=mode, voice_script=script if mode == "voice" else (),
-                       voice_translation=translation if mode == "voice" else "") if selected else None
+                       voice_translation=translation if mode == "voice" and voice_output.needs_translation(script) else "") if selected else None
 
     def schema(self) -> dict:
         # Candidate handles belong in the current-turn catalog, not the tool

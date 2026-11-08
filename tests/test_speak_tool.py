@@ -10,7 +10,7 @@ from test_direct_reply_inflight import make_at_event
 from test_speak_command import configure, GROUP
 from test_voice_output import SPOKEN, WRITTEN, wav
 
-ARGS = {'text': SPOKEN, 'translation': WRITTEN}
+ARGS = {'text': SPOKEN, 'translation': WRITTEN, 'language': 'ja'}
 
 
 def setup(monkeypatch):
@@ -25,7 +25,7 @@ def test_tool_is_opt_in_and_not_a_subagent_read():
     assert answer_tools.enabled_tools(web=False, memory=False, images=False, speak=True) == [answer_agent.SPEAK_TOOL]
 
 
-@pytest.mark.parametrize('mode', ['disabled', 'private', 'other_group', 'recalled', 'controller', 'command'])
+@pytest.mark.parametrize('mode', ['disabled', 'private', 'other_group', 'recalled', 'command'])
 def test_admission_rechecks_scope(monkeypatch, mode):
     bridge, event = setup(monkeypatch)
     if mode == 'disabled': bridge.VOICE_OUTPUT_SETTINGS = voice_output.Settings()
@@ -38,8 +38,8 @@ def test_admission_rechecks_scope(monkeypatch, mode):
     assert bridge.SPEAK_QUEUE.task is None
 
 
-@pytest.mark.parametrize('args', [{}, {'text': 'hello', 'translation': WRITTEN},
-    {'text': '', 'translation': WRITTEN}, {'text': SPOKEN, 'translation': ''},
+@pytest.mark.parametrize('args', [{}, {'text': 'hello', 'translation': WRITTEN, 'language': 'ja'},
+    {'text': '', 'translation': WRITTEN}, {'text': SPOKEN, 'translation': '', 'language': 'ja'},
     {**ARGS, 'group_id': 1}, {**ARGS, 'user_id': 1}, {**ARGS, 'text': 'あ' * 4001}])
 def test_invalid_script_or_external_target_never_queues(monkeypatch, args):
     bridge, event = setup(monkeypatch)
@@ -79,7 +79,7 @@ def test_main_model_submits_without_waiting_or_mandatory_voice_controls(monkeypa
     asyncio.run(run())
 
 
-def test_tool_and_command_share_queue_and_do_not_retry_busy_message(monkeypatch):
+def test_tool_and_command_share_slot_and_do_not_retry_busy_message(monkeypatch):
     bridge, event = setup(monkeypatch)
     release, started = asyncio.Event(), asyncio.Event()
     jobs = []
@@ -93,13 +93,13 @@ def test_tool_and_command_share_queue_and_do_not_retry_busy_message(monkeypatch)
     async def run():
         assert json.loads(bridge.submit_speak_tool(event, ARGS, epoch=0))['status'] == 'queued'
         await started.wait()
-        assert (await bridge.enqueue_speak_command({**event, 'message_id': 802}))['status'] == 'queued'
+        assert (await bridge.enqueue_speak_command({**event, 'message_id': 802}))['ok']
         third = {**event, 'message_id': 803}
         assert json.loads(bridge.submit_speak_tool(third, ARGS, epoch=0))['status'] == 'busy'
         task = bridge.SPEAK_QUEUE.task
         release.set()
         await task
-        assert len(jobs) == 2 and jobs[0].script and jobs[1].script is None
+        assert len(jobs) == 1 and jobs[0].script
         assert json.loads(bridge.submit_speak_tool(third, ARGS, epoch=0))['status'] == 'duplicate'
         await bridge.SPEAK_QUEUE.close()
     asyncio.run(run())
@@ -112,7 +112,7 @@ def test_tool_uses_existing_tts_send_translation_and_archive_owner(monkeypatch, 
     sent = []
     def forbidden(*args, **kwargs): pytest.fail('prepared tool must not generate a second script')
     monkeypatch.setattr(bridge, 'generate_direct_agent_reply', forbidden)
-    async def synthesize(script):
+    async def synthesize(script, **kwargs):
         assert script == (('ja', SPOKEN),)
         if mode == 'recalled': bridge._reply_trace_epochs[GROUP] = 1
         if mode == 'disabled': bridge.VOICE_OUTPUT_SETTINGS = voice_output.Settings()
