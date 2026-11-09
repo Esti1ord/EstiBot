@@ -52,7 +52,7 @@ from qq_hermes_bridge import model_usage
 from qq_hermes_bridge import availability
 from qq_hermes_bridge import blocking_work, context_watchdog
 from qq_hermes_bridge import stat_command, speak_command, voice_group_greeting
-from qq_hermes_bridge import draw_command, image_generation, draw_context, draw_quota
+from qq_hermes_bridge import draw_command, image_generation, draw_context, draw_quota, draw_review
 from qq_hermes_bridge import memory_assertions, memory_organization
 from qq_hermes_bridge.onebot_reverse_ws import ReverseOneBot
 from qq_hermes_bridge import speaker_identity, dialogue_focus, response_discipline
@@ -15164,7 +15164,7 @@ async def draw_notice(event: dict[str, Any], text: str, *, epoch: int) -> dict[s
 async def draw_request_failed(job: draw_command.Request, reason: str, *, stage: str = "") -> None:
     emit_perf_stat("draw_command", group_id=job.group_id, reason=reason, error_stage=stage, ok=False)
     if draw_request_available(job):
-        await draw_notice(job.event, "这张没画成，请稍后再试。", epoch=job.epoch)
+        await draw_notice(job.event, draw_review.NOTICES.get(reason, "这张没画成，请稍后再试。"), epoch=job.epoch)
 
 
 async def prepare_draw_prompt(job: draw_command.Request, content: str) -> str:
@@ -15251,7 +15251,14 @@ async def execute_draw_request(job: draw_command.Request) -> None:
         if background_facts_extractor.contains_authentication_secret(content or ""):
             await draw_notice(job.event, "描述里似乎含有密钥，请去掉后再试。", epoch=job.epoch)
             return
-        prompt = await prepare_draw_prompt(job, content)
+        try:
+            prompt = await prepare_draw_prompt(job, content)
+        except image_generation.GenerationError as error:
+            await draw_request_failed(job, str(error), stage=error.stage)
+            return
+        except TimeoutError:
+            await draw_request_failed(job, "review_unavailable", stage="prompt_review")
+            return
         if not draw_request_available(job):
             return
         if background_facts_extractor.contains_authentication_secret(prompt):
@@ -15322,7 +15329,7 @@ def submit_draw_tool(event: dict[str, Any], args: dict, *, epoch: int) -> str:
         return '{"status":"unavailable"}'
     status = DRAW_FLIGHT.submit(event, epoch, process_draw_request, draw_request_failed,
                                description=args["description"])
-    notes = {"accepted": "请求已提交，系统将检查每日额度；通过后确认生成，完成后自动发图。",
+    notes = {"accepted": "请求已提交，系统将检查每日额度和绘图内容；审核通过后才会生成，完成后自动发图。",
              "busy": "本群上一张还在画，本次未接单；请稍后再提。",
              "duplicate": "本条消息已处理，不会重复生成。", "unavailable": "生图当前不可用。"}
     return json.dumps({"status": status, "message": notes[status]}, ensure_ascii=False)
