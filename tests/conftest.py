@@ -10,6 +10,8 @@ os.environ["GROUP_LIST_FILE"] = os.path.join(_test_group_storage.name, "groups.t
 os.environ["DRAW_QUOTA_FILE"] = os.path.join(_test_group_storage.name, "draw_quota.json")
 
 # All-group discovery writes defaults; focused tests use temporary directories.
+os.environ["FUN_COMMAND_GROUPS"] = ""
+os.environ["FUN_DAILY_MODEL_ENABLED"] = "false"
 os.environ["DIRECT_ANSWER_AGENT_ENABLED"] = "false"
 os.environ["VOICE_OUTPUT_ENABLED"] = "false"
 os.environ["VOICE_OUTPUT_ALL_GROUPS"] = "false"

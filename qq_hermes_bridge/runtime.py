@@ -9,6 +9,7 @@ QQ 群聊天机器人桥接服务。
 from __future__ import annotations
 
 import asyncio
+import base64
 import hashlib
 import hmac
 import ipaddress
@@ -53,6 +54,7 @@ from qq_hermes_bridge import availability
 from qq_hermes_bridge import blocking_work, context_watchdog
 from qq_hermes_bridge import stat_command, speak_command, voice_group_greeting
 from qq_hermes_bridge import draw_command, image_generation, draw_context, draw_quota, draw_review
+from qq_hermes_bridge import fun_commands, daily_report, meme_workshop
 from qq_hermes_bridge import memory_assertions, memory_organization
 from qq_hermes_bridge.onebot_reverse_ws import ReverseOneBot
 from qq_hermes_bridge import speaker_identity, dialogue_focus, response_discipline
@@ -203,6 +205,9 @@ VOICE_OUTPUT_CLIENT = voice_output.Client(VOICE_OUTPUT_SETTINGS)
 SPEAK_QUEUE = speak_command.GroupQueues()
 DRAW_ENABLED = config_utils.parse_bool(os.getenv("DRAW_ENABLED", "false"))
 DRAW_FLIGHT = draw_command.GroupFlights()
+FUN_GROUPS = fun_commands.groups(os.getenv("FUN_COMMAND_GROUPS", ""))
+FUN_DAILY_MODEL_ENABLED = config_utils.parse_bool(os.getenv("FUN_DAILY_MODEL_ENABLED", "false"))
+FUN_JOBS = fun_commands.Jobs()
 DRAW_QUOTA = draw_quota.Store(Path(os.getenv("DRAW_QUOTA_FILE", str(LOG_DIR / "draw_quota.json"))))
 DRAW_CLIENT = image_generation.Client(
     image_generation.Route(PRIMARY_MODEL_BASE_URL, PRIMARY_MODEL_API_KEY_ENV,
@@ -2924,7 +2929,7 @@ def collect_self_learning_sample_for_item(group_id: int, item: dict[str, Any]) -
     is_command = (
         is_context_command(text_for_command_check)
         or is_jrrp_command(text_for_command_check)
-        or (stat_command.is_stat_command(text_for_command_check) or speak_command.is_speak_command(text_for_command_check) or draw_command.is_draw_command(text_for_command_check))
+        or (stat_command.is_stat_command(text_for_command_check) or speak_command.is_speak_command(text_for_command_check) or draw_command.is_draw_command(text_for_command_check) or fun_commands.parse_text(text_for_command_check) is not None)
     )
     self_learning.collect_learning_sample(
         group_id,
@@ -3162,7 +3167,7 @@ def schedule_background_fact_learning(event: object, text: object) -> str:
     group_id = required_group_id_from_event(event)
     if not BACKGROUND_FACT_SETTINGS.learning_active(group_id):
         return finish("disabled")
-    if is_context_command(text) or is_jrrp_command(text) or (stat_command.is_stat_command(text) or speak_command.is_speak_command(text) or draw_command.is_draw_command(text)):
+    if is_context_command(text) or is_jrrp_command(text) or (stat_command.is_stat_command(text) or speak_command.is_speak_command(text) or draw_command.is_draw_command(text) or fun_commands.parse_text(text) is not None):
         return finish("filtered")
     if event.get("user_id") in {event.get("self_id"), BOT_QQ}:
         return finish("filtered")
@@ -3462,7 +3467,7 @@ def schedule_episodic_memory_learning(
     group_id = required_group_id_from_event(event)
     if not EPISODIC_MEMORY_SETTINGS.learning_active(group_id):
         return finish("disabled")
-    if is_context_command(text) or is_jrrp_command(text) or (stat_command.is_stat_command(text) or speak_command.is_speak_command(text) or draw_command.is_draw_command(text)):
+    if is_context_command(text) or is_jrrp_command(text) or (stat_command.is_stat_command(text) or speak_command.is_speak_command(text) or draw_command.is_draw_command(text) or fun_commands.parse_text(text) is not None):
         return finish("filtered")
     if event.get("user_id") in {event.get("self_id"), BOT_QQ}:
         return finish("filtered")
@@ -4059,7 +4064,7 @@ def schedule_style_learning_for_item(
     if type(message) is not str:
         _record_style_learning_status("filtered", mode)
         return "filtered"
-    if is_context_command(message) or is_jrrp_command(message) or (stat_command.is_stat_command(message) or speak_command.is_speak_command(message) or draw_command.is_draw_command(message)):
+    if is_context_command(message) or is_jrrp_command(message) or (stat_command.is_stat_command(message) or speak_command.is_speak_command(message) or draw_command.is_draw_command(message) or fun_commands.parse_text(message) is not None):
         _record_style_learning_status("filtered", mode)
         return "filtered"
     speaker_key = style_learning_speaker_key(group_id, item.get("user_id"))
@@ -4193,7 +4198,7 @@ def schedule_user_style_learning_for_event(
         or not should_trigger_direct_reply(event)
         or is_context_command(message)
         or is_jrrp_command(message)
-        or (stat_command.is_stat_command(message) or speak_command.is_speak_command(message) or draw_command.is_draw_command(message))
+        or (stat_command.is_stat_command(message) or speak_command.is_speak_command(message) or draw_command.is_draw_command(message) or fun_commands.parse_text(message) is not None)
     ):
         _record_user_style_status("filtered", mode)
         return "filtered"
@@ -12711,6 +12716,7 @@ async def app_lifespan(app: FastAPI):
         context_recovery.stop()
         await SPEAK_QUEUE.close()
         await DRAW_FLIGHT.close()
+        await FUN_JOBS.close()
         if projection_recovery_task is not None:
             projection_recovery_task.cancel()
             await asyncio.gather(projection_recovery_task, return_exceptions=True)
@@ -13630,6 +13636,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "timezone": "Asia/Shanghai", "counts": {}},
         "connection": {"enabled": ONEBOT_REVERSE_WS_ENABLED, **ONEBOT_REVERSE_WS.status()},
         "draw": draw_status(),
+        "fun_commands": fun_status(),
         "voice": {"enabled": VOICE_OUTPUT_SETTINGS.enabled,
                   "all_groups": VOICE_OUTPUT_SETTINGS.all_groups, **SPEAK_QUEUE.status()},
         "selected_group_id": selected_group_id,
@@ -15115,6 +15122,7 @@ async def health(req: Request) -> dict[str, Any]:
     )
     if detailed:
         result["draw"] = draw_status()
+        result["fun_commands"] = fun_status()
     return result
 
 
@@ -15137,6 +15145,192 @@ def select_command_action(event: dict[str, Any], user_text: str, group_id: int |
         build_context_reply_fn=build_context_command_reply,
         build_jrrp_reply_fn=build_jrrp_reply,
     )
+
+
+def fun_status() -> dict:
+    return {"enabled_groups": sorted(FUN_GROUPS), "active_jobs": len(FUN_JOBS.active),
+            "templates": sorted(meme_workshop.TEMPLATES), "daily_model_enabled": FUN_DAILY_MODEL_ENABLED,
+            "daily_scheduled": False}
+
+
+def fun_request_available(job: fun_commands.Job) -> bool:
+    return bool(job.group_id in FUN_GROUPS and is_allowed_group(job.event)
+                and _reply_trace_epochs.get(job.group_id, 0) == job.epoch and job.sources_available())
+
+
+async def fun_notice(event, text, *, epoch, stage="notice"):
+    group = group_id_from_event(event, default=None)
+    mid = message_id_from_event(event)
+    message = ([{"type": "reply", "data": {"id": mid}}] if mid else [])
+    message.append({"type": "text", "data": {"text": text}})
+    data, suppressed = await send_group_msg_rate_limited(group, message, once=True,
+        scope="fun-" + stage + ":" + runtime_interaction_id(event),
+        before_send=lambda: "fun_source_changed" if not is_allowed_group(event)
+        or _reply_trace_epochs.get(group, 0) != epoch else "")
+    return {"ok": not suppressed and send_group_msg_succeeded(data), "trigger": "fun"}
+
+
+async def fun_failed(job, reason):
+    emit_perf_stat("fun_command", group_id=job.group_id, ok=False, reason=reason)
+    if fun_request_available(job):
+        await fun_notice(job.event, "这次制作没完成，请稍后再试。", epoch=job.epoch, stage="failed")
+
+
+async def fun_image_ref(job):
+    refs = media.extract_media_refs(job.event.get("message"), max_refs=1)
+    if refs:
+        return refs[0]
+    for segment in reply_segments(job.event)[:1]:
+        mid = reply_segment_message_id(segment.get("data") or {})
+        cached = recent_message_by_id(job.group_id, mid)
+        refs = cached.get("media_refs") if cached else None
+        if refs:
+            return refs[0]
+        if not mid:
+            continue
+        response = await fetch_quoted_message(mid)
+        data = response.get("data") if isinstance(response, dict) else None
+        if (not isinstance(data, dict) or response.get("status") != "ok" or response.get("retcode") not in (0, "0")
+                or str(data.get("group_id")) != str(job.group_id) or data.get("message_type") == "private"
+                or str(data.get("message_id")) != mid):
+            raise fun_commands.InputError("引用图片读不到了，请重新上传图片。")
+        refs = media.extract_media_refs(data.get("message"), max_refs=1)
+        if refs:
+            return refs[0]
+    user = str(job.event.get("user_id") or "")
+    for segment in message_content.segments(job.event.get("message")):
+        if segment.get("type") == "at":
+            candidate = str((segment.get("data") or {}).get("qq") or "")
+            if candidate.isdigit() and candidate != str(BOT_QQ):
+                user = candidate
+                break
+    if not user.isdigit():
+        raise fun_commands.InputError("请附上一张图片，或 @ 想使用头像的群友。")
+    return media.MediaRef(0, "image", url=f"https://q1.qlogo.cn/g?b=qq&nk={user}&s=640")
+
+
+async def fun_image_bytes(job):
+    ref = await fun_image_ref(job)
+    async def download(url):
+        return await FUN_JOBS.work.run((job.group_id, job.kind),
+            lambda: meme_workshop.download(url), timeout=15)
+    try:
+        if ref.url:
+            return await download(ref.url)
+    except (ValueError, httpx.HTTPError):
+        pass
+    if not image_recovery._opaque_file_id(ref.file_id):
+        raise fun_commands.InputError("图片下载失败，请重新上传图片。")
+    response = await resolve_onebot_image(ref.file_id)
+    data = response.get("data") if isinstance(response, dict) else None
+    if (not isinstance(data, dict) or response.get("status") != "ok"
+            or response.get("retcode") not in (0, "0") or not isinstance(data.get("url"), str)):
+        raise fun_commands.InputError("图片下载失败，请重新上传图片。")
+    # Recovered links pass the same pinned-public-address check; never read local files.
+    return await download(data["url"])
+
+
+def prepare_daily_report(job, day, cutoff):
+    service = episodic_memory_service_runtime()
+    repo = service.repository_for_group(job.group_id)
+    job.guards.append(source_lifetime.watch(repo.database_path))
+    owner = history_query.HistoryTools(CHAT_ARCHIVE_SERVICE, job.group_id,
+        keyer=service.opaque_key, excluded=repo.history_excluded_turn_keys, bot_id=BOT_QQ,
+        source_observer=lambda path: job.guards.append(source_lifetime.file_watch(path)))
+    return owner.daily_snapshot(day, cutoff=cutoff)
+
+
+def generate_daily_report(job, snapshot):
+    config = auxiliary_text_http_config_for_group(job.group_id)
+    if not FUN_DAILY_MODEL_ENABLED:
+        report = daily_report.normalize("", snapshot)
+        report["comment"] = "当前启用本地统计版，趣事与金句整理尚未开启。"
+        return report
+    if not config or not fun_request_available(job):
+        return daily_report.normalize("", snapshot)
+    result = run_text_http_result(daily_report.prompt(snapshot), config=config, group_id=job.group_id,
+        purpose="group_daily_report", timeout_s=65, max_reply_chars=6000,
+        max_output_tokens=2400, json_output=True)
+    return daily_report.normalize(result.get("text", "") if result.get("ok") else "", snapshot)
+
+
+async def process_fun_request(job):
+    if not fun_request_available(job):
+        return
+    key = (job.group_id, job.kind)
+    try:
+        if job.kind == "daily":
+            day = daily_report.report_day(job.content)
+            cutoff = time.time()
+            try:
+                await asyncio.wait_for(fun_notice(job.event, "正在整理这一天的群聊小报。", epoch=job.epoch, stage="ack"), 5)
+            except TimeoutError:
+                pass
+            snapshot = await FUN_JOBS.work.run(key, lambda: prepare_daily_report(job, day, cutoff), timeout=20)
+            if not snapshot["count"]:
+                FUN_JOBS.last.pop(key, None)
+                await fun_notice(job.event, "这一天暂无可用于日报的本群记录；不代表当天没有聊天。", epoch=job.epoch, stage="empty")
+                return
+            if not fun_request_available(job):
+                return
+            report = await FUN_JOBS.work.run(key, lambda: generate_daily_report(job, snapshot), timeout=72)
+            image = await FUN_JOBS.work.run(key, lambda: daily_report.render(snapshot, report), timeout=10)
+            label = snapshot["day"] + " 群聊小报"
+            if report["fallback"]:
+                label += "（趣事整理暂不可用，附聊天统计）" if FUN_DAILY_MODEL_ENABLED else "（本地统计版）"
+        else:
+            name, caption = meme_workshop.parse(job.content)
+            raw = None if name == "举牌" else await fun_image_bytes(job)
+            if not fun_request_available(job):
+                return
+            image, extension = await FUN_JOBS.work.run(key, lambda: meme_workshop.render(name, caption, raw), timeout=10)
+            label = "表情工坊 · " + name
+    except fun_commands.InputError as error:
+        # Only local fixed user-facing validation errors pass here; provider bodies never do.
+        if fun_request_available(job):
+            await fun_notice(job.event, str(error), epoch=job.epoch, stage="input")
+        return
+    if not fun_request_available(job):
+        return
+    mid = message_id_from_event(job.event)
+    message = ([{"type": "reply", "data": {"id": mid}}] if mid else [])
+    message += [{"type": "image", "data": {"file": "base64://" + base64.b64encode(image).decode("ascii")}},
+                {"type": "text", "data": {"text": label}}]
+    job.send_started = True
+    data, suppressed = await send_group_msg_rate_limited(job.group_id, message, once=True,
+        scope="fun-" + job.kind + ":" + runtime_interaction_id(job.event),
+        before_send=lambda: "fun_source_changed" if not fun_request_available(job) else "")
+    ok = not suppressed and send_group_msg_succeeded(data) and bool(chat_archive.outbound_message_id(data))
+    emit_perf_stat("fun_command", group_id=job.group_id, ok=ok, output_len=len(image))
+    if not ok and not suppressed and fun_request_available(job):
+        await fun_notice(job.event, "图片已做好，但没有确认送达。请先看看是否收到，避免重复制作。", epoch=job.epoch, stage="receipt")
+
+
+async def submit_fun_command(event):
+    parsed = fun_commands.parse_event(event)
+    if not parsed or not is_allowed_group(event):
+        return {"ok": True, "ignored": "not_fun_command"}
+    group = event["group_id"]
+    epoch = _reply_trace_epochs.get(group, 0)
+    if group not in FUN_GROUPS:
+        return await fun_notice(event, "这两个功能目前仅在测试群开放。", epoch=epoch)
+    kind, content = parsed
+    if content in {"帮助", "help", "列表"} or kind == "meme" and not content:
+        return await fun_notice(event, daily_report.HELP if kind == "daily" else meme_workshop.HELP, epoch=epoch)
+    try:
+        if kind == "daily":
+            daily_report.report_day(content)
+        else:
+            meme_workshop.parse(content)
+    except fun_commands.InputError as error:
+        return await fun_notice(event, str(error), epoch=epoch)
+    status = FUN_JOBS.submit(event, kind, content, epoch, process_fun_request, fun_failed)
+    increment_runtime_counter("commands_total")
+    if status in {"busy", "unavailable", "cooldown"}:
+        notice = ("日报每两分钟可制作一次，请稍后再试。" if status == "cooldown" and kind == "daily"
+                  else "正在制作中或刚完成一条，请稍后再试。")
+        return await fun_notice(event, notice, epoch=epoch)
+    return {"ok": True, "trigger": kind, "status": status}
 
 
 def draw_status() -> dict[str, Any]:
@@ -15542,6 +15736,8 @@ async def build_stat_command_reply(group_id: int, event: dict[str, Any]) -> str:
 
 
 async def execute_command_action(group_id: int | None, event: dict[str, Any], command_action: dict[str, Any]) -> dict[str, Any]:
+    if command_action.get("command") in {"daily", "meme"}:
+        return await submit_fun_command(event)
     if command_action.get("command") == "draw":
         return await submit_draw_command(event)
     if command_action.get("command") == "speak":
@@ -15704,6 +15900,7 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
             _reply_trace_epochs[recalled_group] = _reply_trace_epochs.get(recalled_group, 0) + 1
             SPEAK_QUEUE.invalidate(recalled_group)
             DRAW_FLIGHT.invalidate(recalled_group)
+            FUN_JOBS.invalidate(recalled_group)
             try:
                 REPLY_TRACE_STORE.clear(recalled_group)
             except Exception:
@@ -15803,7 +16000,7 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
     user_text = onebot.message_to_text(event.get("message"), bot_qq=BOT_QQ, include_rich=False)
     command_action = select_command_action(event, user_text, group_id)
     if command_action is not None:
-        if command_action.get("command") not in {"stat", "speak", "draw"}:
+        if command_action.get("command") not in {"stat", "speak", "draw", "daily", "meme"}:
             remember_message_and_schedule_context_ocr(event)
         command_action["interaction_id"] = interaction_id
         runtime_route_decision("command", interaction_id=interaction_id, group_id=group_id, user_hash=runtime_user_hash(event.get("user_id")), command=command_action.get("command") or command_action.get("trigger"), trigger=command_action.get("trigger"), duration_ms=runtime_elapsed_ms(request_start))

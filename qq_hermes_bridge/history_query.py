@@ -351,6 +351,57 @@ class HistoryTools:
                 "complete": bool(shared.get('complete') or details.get('complete')) if shared or details else None,
                 "source": "分享资料：本条作者为分享者，内部作者为转发标注" if shared or details.get('nodes') else "实际群消息"}
 
+    def daily_snapshot(self, day, *, cutoff):
+        """Bounded same-group report input, reusing current exclusions and sources."""
+        from collections import Counter
+        from datetime import timedelta
+        since = datetime.combine(day, datetime.min.time(), LOCAL_ZONE).timestamp()
+        until = min(cutoff, since + timedelta(days=1).total_seconds())
+        rows, members, hours = [], set(), Counter()
+        partial, observed = False, set()
+        with _lock(self.index.path):
+            connection = self.index.connect_synced()
+            if connection is not None:
+                with closing(connection):
+                    excluded = self.excluded()
+                    partial = self.index.partial
+                    deadline = time.monotonic() + 4
+                    query = self._select() + " AND m.ts>=? AND m.ts<? AND m.direction='inbound' ORDER BY m.ts,m.ref LIMIT 20001"
+                    for index, row in enumerate(connection.execute(query, (since, until))):
+                        if index >= 20000 or time.monotonic() > deadline:
+                            partial = True
+                            break
+                        if row['uid'] == self.bot_id or not self._eligible(row, excluded):
+                            continue
+                        body = self._text(row).strip()
+                        if not body or body.startswith('/'):
+                            continue
+                        if self.source_observer:
+                            for field in ('file', 'details_file', 'shared_file'):
+                                if row[field] and row[field] not in observed:
+                                    self.source_observer(self.index.directory / row[field])
+                                    observed.add(row[field])
+                        stamp = datetime.fromtimestamp(row['ts'], LOCAL_ZONE)
+                        if row['uid']:
+                            members.add(row['uid'])
+                        hours[stamp.hour] += 1
+                        details = json.loads(row['details']) if row['details'] else {}
+                        types = set(json.loads(row['types']))
+                        rows.append({'author': row['name'][:30] or '群友', 'time': stamp.strftime('%H:%M'),
+                                     'text': body[:300], 'truncated': len(body) > 300,
+                                     'quotable': not (row['shared'] or details.get('nodes') or details.get('reply_to')
+                                                       or types & {'forward', 'node', 'json', 'xml', 'reply'})})
+        count = len(rows)
+        # Uniform chronological sample includes both ends, without a second scan.
+        if count > 160:
+            rows = [rows[i * (count - 1) // 159] for i in range(160)]
+        samples = [{'id': f'm{i}', **row} for i, row in enumerate(rows, 1)]
+        peak = hours.most_common(1)[0][0] if hours else None
+        return {'day': day.isoformat(), 'count': count, 'members': len(members),
+                'peak': f'{peak:02d}:00–{peak + 1:02d}:00' if peak is not None else '暂无记录',
+                'samples': samples, 'partial': partial,
+                'cutoff': datetime.fromtimestamp(cutoff, LOCAL_ZONE).strftime('%Y-%m-%d %H:%M')}
+
     def execute(self, action):
         if type(action) is not dict:
             return "查询格式无效。"

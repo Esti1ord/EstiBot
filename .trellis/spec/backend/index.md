@@ -43,6 +43,7 @@ Before changing backend runtime, configuration, logging, or metrics:
 
 | Guide | Description | Status |
 |-------|-------------|--------|
+| [Group Fun Commands](./group-fun-guidelines.md) | Manual daily posters, local meme templates, bounded jobs and source lifetime | Active |
 | [Directory Structure](./directory-structure.md) | Module organization, runtime split, `bridge:app` compatibility contract | Active |
 | [Database Guidelines](./database-guidelines.md) | Database and migration conventions | Not applicable |
 | [Error Handling](./error-handling.md) | Error types, handling strategies, model provider fallback contracts | Active |

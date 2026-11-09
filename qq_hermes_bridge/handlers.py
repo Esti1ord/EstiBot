@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from . import stat_command, speak_command, draw_command
+from . import stat_command, speak_command, draw_command, fun_commands
 
 
 CommandAction = dict[str, Any]
@@ -42,6 +42,10 @@ def command_action_for_text(
     build_context_reply_fn: Callable[[int | None], str],
     build_jrrp_reply_fn: Callable[[Any, str], tuple[str, bool]],
 ) -> CommandAction | None:
+    fun = fun_commands.parse_event(event)
+    if fun is not None:
+        return {"kind": "immediate", "command": fun[0], "reply": "",
+                "trigger": fun[0], "log_type": fun[0], "remember_context": False, "extra": {}}
     if draw_command.is_draw_command(user_text) or draw_command.event_content(event) is not None:
         return {"kind": "immediate", "command": "draw", "reply": "",
                 "trigger": "draw", "log_type": "draw", "remember_context": False, "extra": {}}

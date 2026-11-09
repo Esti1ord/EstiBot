@@ -17,7 +17,7 @@ PURPOSES = frozenset({
     "direct_reply_agent", "subagent", "direct_reply_compression", "direct_reply",
     "speech_consistency_check", "speech_consistency_repair",
     "direct_reply_retry", "direct_reply_fallback", "proactive_reply",
-    "context_summary", "background_fact_extraction", "episodic_projection", "memory_organization",
+    "group_daily_report", "context_summary", "background_fact_extraction", "episodic_projection", "memory_organization",
     "search_planning", "memory_planning", "vision_planning", "vision_ocr",
     "vision_deep", "draw_prompt", "image_generation", "language_realization_shadow", "test_endpoint", "other",
 })
