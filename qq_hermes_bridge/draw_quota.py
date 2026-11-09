@@ -12,9 +12,9 @@ import re
 import tempfile
 from zoneinfo import ZoneInfo
 
-LIMIT = 10
+LIMIT = 5
 ZONE = ZoneInfo('Asia/Shanghai')
-EXHAUSTED = '今日绘图次数已用尽（10/10），北京时间每天 08:00 刷新。'
+EXHAUSTED = f'今日绘图次数已用尽（{LIMIT}/{LIMIT}），北京时间每天 08:00 刷新。'
 
 
 def period(now: datetime | None = None) -> str:
@@ -53,11 +53,13 @@ class Store:
         data = json.loads(self.path.read_text())
         if data.get('version') != 1 or type(data.get('days')) is not dict:
             raise ValueError('quota_shape')
+        # Usage is historical fact: lowering today's limit must not invalidate
+        # or clamp counts earned under a previous, higher allowance.
         for day, accounts in data['days'].items():
             if datetime.strptime(day, '%Y-%m-%d').date().isoformat() != day or type(accounts) is not dict:
                 raise ValueError('quota_day')
             if any(not re.fullmatch('[0-9a-f]{64}', key) or type(count) is not int
-                   or not 0 <= count <= LIMIT for key, count in accounts.items()):
+                   or count < 0 for key, count in accounts.items()):
                 raise ValueError('quota_count')
         return data['days']
 

@@ -27,17 +27,17 @@ def test_concurrent_reservations_account_isolation_restart_and_refresh(tmp_path)
     async def run():
         store = draw_quota.Store(path, now=lambda: clock[0])
         jobs = await asyncio.gather(*(store.reserve(111) for _ in range(12)))
-        assert sum(r is not None for r in jobs) == 10
+        assert sum(r is not None for r in jobs) == 5
         assert await store.used(111) == 0
         other = await store.reserve(222)
         assert other is not None
         store.release(other)
-        for number, job in enumerate(jobs[:10], 1):
+        for number, job in enumerate(jobs[:5], 1):
             assert await store.complete(job) == number
             assert await store.complete(job) == number  # Same result is never charged twice.
         assert await store.reserve(111) is None
         restarted = draw_quota.Store(path, now=lambda: clock[0])
-        assert await restarted.used(111) == 10 and await restarted.used(222) == 0
+        assert await restarted.used(111) == 5 and await restarted.used(222) == 0
         assert await restarted.reserve(111) is None
         clock[0] = moment('2026-11-09T08:00:00')
         assert await restarted.used(111) == 0
@@ -132,10 +132,10 @@ def setup(monkeypatch, tmp_path):
     return bridge, event, sent, calls
 
 
-def test_success_ten_images_tool_and_command_share_account_across_groups(monkeypatch, tmp_path):
+def test_success_five_images_tool_and_command_share_account_across_groups(monkeypatch, tmp_path):
     bridge, event, sent, calls = setup(monkeypatch, tmp_path)
     async def run():
-        for i in range(10):
+        for i in range(5):
             request = {**event, 'group_id': GROUP + i % 2, 'message_id': 100 + i}
             if i % 2:
                 assert json.loads(bridge.submit_draw_tool(request, {'description': 'cat'}, epoch=0))['status'] == 'accepted'
@@ -144,14 +144,14 @@ def test_success_ten_images_tool_and_command_share_account_across_groups(monkeyp
             await bridge.DRAW_FLIGHT.for_group(request['group_id']).task
             group, message = sent[-1]
             assert group == request['group_id'] and message[0] == {'type': 'at', 'data': {'qq': str(event['user_id'])}}
-            assert message[1]['type'] == 'image' and message[2]['data']['text'] == f' ({i+1}/10)'
-        assert calls.count('generate') == 10
+            assert message[1]['type'] == 'image' and message[2]['data']['text'] == f' ({i+1}/5)'
+        assert calls.count('generate') == 5
         before = len(sent)
         assert json.loads(bridge.submit_draw_tool({**event, 'message_id': 999}, {'description': 'cat'}, epoch=0))['status'] == 'accepted'
         await bridge.DRAW_FLIGHT.for_group(GROUP).task
         assert len(sent) == before + 1 and '已用尽' in sent[-1][1][-1]['data']['text']
-        assert calls.count('prepare') == 10 and calls.count('generate') == 10
-        assert await bridge.DRAW_QUOTA.used(event['user_id']) == 10
+        assert calls.count('prepare') == 5 and calls.count('generate') == 5
+        assert await bridge.DRAW_QUOTA.used(event['user_id']) == 5
         await bridge.DRAW_FLIGHT.close()
     asyncio.run(run())
 
@@ -192,17 +192,17 @@ def test_send_failure_and_resend_charge_once_even_at_limit(monkeypatch, tmp_path
         return {'status': 'ok', 'data': {'message_id': 900 + len(sent)}}
     monkeypatch.setattr(bridge, 'send_group_msg', send)
     async def run():
-        for _ in range(9):
+        for _ in range(4):
             await bridge.DRAW_QUOTA.complete(await bridge.DRAW_QUOTA.reserve(event['user_id']))
         await bridge.submit_draw_command(event)
         await bridge.DRAW_FLIGHT.for_group(GROUP).task
-        assert await bridge.DRAW_QUOTA.used(event['user_id']) == 10
+        assert await bridge.DRAW_QUOTA.used(event['user_id']) == 5
         fail[0] = False
         retry = {**event, 'message_id': 999, 'message': [{'type': 'text', 'data': {'text': '/draw 重发'}}]}
         await bridge.submit_draw_command(retry)
         await bridge.DRAW_FLIGHT.for_group(GROUP).task
-        assert calls.count('generate') == 1 and await bridge.DRAW_QUOTA.used(event['user_id']) == 10
-        assert sent[-1][1][-1]['data']['text'] == ' (10/10)'
+        assert calls.count('generate') == 1 and await bridge.DRAW_QUOTA.used(event['user_id']) == 5
+        assert sent[-1][1][-1]['data']['text'] == ' (5/5)'
         await bridge.DRAW_FLIGHT.close()
     asyncio.run(run())
 
@@ -217,7 +217,7 @@ def test_last_credit_cannot_be_spent_twice_in_different_groups(monkeypatch, tmp_
         return png()
     monkeypatch.setattr(bridge.DRAW_CLIENT, 'generate', generate)
     async def run():
-        for _ in range(9):
+        for _ in range(4):
             await bridge.DRAW_QUOTA.complete(await bridge.DRAW_QUOTA.reserve(event['user_id']))
         await bridge.submit_draw_command(event)
         first = bridge.DRAW_FLIGHT.for_group(GROUP).task
@@ -228,7 +228,7 @@ def test_last_credit_cannot_be_spent_twice_in_different_groups(monkeypatch, tmp_
         assert '进行中的任务占用' in sent[-1][1][-1]['data']['text']
         finish.set()
         await first
-        assert await bridge.DRAW_QUOTA.used(event['user_id']) == 10
+        assert await bridge.DRAW_QUOTA.used(event['user_id']) == 5
         await bridge.DRAW_FLIGHT.close()
     asyncio.run(run())
 
@@ -240,10 +240,47 @@ def test_store_error_does_not_discard_generated_image_or_allow_more_work(monkeyp
     async def run():
         await bridge.submit_draw_command(event)
         await bridge.DRAW_FLIGHT.for_group(GROUP).task
-        assert sent[-1][1][1]['type'] == 'image' and sent[-1][1][-1]['data']['text'] == ' (1/10)'
+        assert sent[-1][1][1]['type'] == 'image' and sent[-1][1][-1]['data']['text'] == ' (1/5)'
         await bridge.submit_draw_command({**event, 'message_id': 999})
         await bridge.DRAW_FLIGHT.for_group(GROUP).task
         assert '次数暂时读取失败' in sent[-1][1][-1]['data']['text']
         assert calls.count('generate') == 1
         await bridge.DRAW_FLIGHT.close()
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('previous_count', [4, 5, 7, 10])
+def test_lower_limit_preserves_existing_usage_and_refresh(tmp_path, previous_count):
+    clock = [moment('2026-11-09T19:00:00')]
+    path = tmp_path / 'quota.json'
+    key = draw_quota.Store.account(111)
+    path.write_text(json.dumps({'version': 1, 'days': {'2026-11-09': {key: previous_count}}}))
+    async def run():
+        store = draw_quota.Store(path, now=lambda: clock[0])
+        assert await store.used(111) == previous_count
+        reservation = await store.reserve(111)
+        assert (reservation is not None) == (previous_count < 5)
+        if reservation is not None:
+            assert await store.complete(reservation) == 5
+        # A historical over-limit account must not invalidate everyone else's ledger.
+        assert await store.complete(await store.reserve(222)) == 1
+        restarted = draw_quota.Store(path, now=lambda: clock[0])
+        assert await restarted.used(111) == max(5, previous_count)
+        assert await restarted.reserve(111) is None
+        clock[0] = moment('2026-11-10T08:00:00')
+        assert await restarted.used(111) == 0
+        reservations = [await restarted.reserve(111) for _ in range(6)]
+        assert sum(r is not None for r in reservations) == 5
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('count', [-1, True, 1.5, '5'])
+def test_count_validation_still_rejects_invalid_values(tmp_path, count):
+    path = tmp_path / 'quota.json'
+    path.write_text(json.dumps({'version': 1, 'days': {
+        '2026-11-09': {draw_quota.Store.account(111): count}}}))
+    async def run():
+        store = draw_quota.Store(path)
+        with pytest.raises(draw_quota.Unavailable):
+            await store.used(111)
     asyncio.run(run())

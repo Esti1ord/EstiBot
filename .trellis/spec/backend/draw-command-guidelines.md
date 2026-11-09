@@ -215,14 +215,20 @@ failure stages. Preserve existing single-owner tests as unit contracts.
 
 ### Scope and signatures
 
-The user authorized **10 successfully generated images per account across all
-groups**, refreshed at 08:00 Asia/Shanghai each day. No scheduler or midnight reset.
+The user authorized **5 successfully generated images per account across all
+groups**, refreshed at 08:00 Asia/Shanghai each day. The initial ten-image limit
+was reduced to five later on 2026-11-09, effective immediately on deployment.
+No scheduler or midnight reset. Existing counts are preserved, even above five;
+ledger validation accepts nonnegative integer counts independently of LIMIT.
+Such accounts cannot start another image until refresh. Neither clamping nor
+resetting previous usage is permitted. Tool text, exhausted notice and image
+suffix derive their limits from `draw_quota.LIMIT`.
 Both /draw and the main model draw tool run through process_draw_request's quota
 wrapper before acknowledgement, prompt preparation or image generation.
 
 - `draw_quota.period(now)` is the local calendar date after subtracting eight hours.
 - `Store(path, now=...)` owns serialized accounting; None is in-memory for tests.
-- `await reserve(user_id) -> Reservation | None` reserves one of ten slots,
+- `await reserve(user_id) -> Reservation | None` reserves one of five slots,
   counting completed images plus in-flight reservations for that account/period.
 - `await complete(reservation) -> used` charges once for validated generated PNG
   bytes, before QQ sending. `release(reservation)` frees uncompleted reservations.
@@ -255,7 +261,7 @@ today's. The source account is always bound from the event, never tool arguments
 
 | Condition | Result |
 |---|---|
-| Ten completed images | Quoted 已用尽 notice with 10/10 and 08:00 refresh; no model calls |
+| Five or more completed images | Quoted 已用尽 notice with 5/5 and 08:00 refresh; no model calls |
 | Remaining credits reserved by in-flight jobs | Explain that ongoing tasks occupy the remaining allowance; no model calls |
 | Busy group or duplicate | Existing admission behavior; no quota reservation |
 | Preparation/generation failure | Release reservation, no charge |
@@ -265,7 +271,7 @@ today's. The source account is always bound from the event, never tool arguments
 | Write failure after successful generation | Keep in-memory charge and send completed image; block later generation until recovery |
 
 Every sent generated image retains original `at` and `image` segments and appends
-`text: " (4/10)"` for the successful count at completion. The ordinal/day travels
+`text: " (4/5)"` for the successful count at completion. The ordinal/day travels
 with retained pixels on manual resend; resend never increments it. Tool accepted
 means background admission pending the quota check; the system's acknowledgement
 is sent only after a reservation exists. Tool descriptions/results make this clear.
@@ -273,7 +279,7 @@ is sent only after a reservation exists. Tool descriptions/results make this cle
 ### Good/base/bad and required tests
 
 Good: two groups compete for the same account's last allowance; only one invokes
-generation. Base: failure does not consume credit, and resending the tenth image
+generation. Base: failure does not consume credit, and resending the fifth image
 still works. Bad: per-group counting, midnight reset, counting an acknowledgement,
 resetting a corrupt ledger, or charging a repeated send of retained bytes.
 
