@@ -86,13 +86,14 @@ def test_bounded_provider_and_refinement(monkeypatch):
         body = json.loads(request.content)
         calls.append((request.url.path, body))
         if request.url.path.endswith('/chat/completions'):
-            return httpx.Response(200, json={'choices': [{'message': {'content': '蓝色小猫，柔光'}}]})
+            return httpx.Response(200, json={'choices': [{'message': {'content': json.dumps({'decision': 'allow', 'prompt': '蓝色小猫，不要文字'})}}]})
         return httpx.Response(200, json={'data': [{'b64_json': base64.b64encode(png()).decode()}]})
     route = image_generation.Route('https://provider.test', 'DRAW_TEST_KEY', 'gpt-image-2')
     client = image_generation.Client(route, route, transport=httpx.MockTransport(handler))
     async def run():
         prompt = await client.refine('蓝猫，不要文字', '参考语境')
-        assert '蓝猫，不要文字' in prompt and '参考语境' in prompt and '柔光' in prompt
+        assert prompt == '蓝色小猫，不要文字'
+        assert '参考语境' in calls[0][1]['messages'][1]['content']
         result = await client.generate(prompt)
         with Image.open(io.BytesIO(result)) as img:
             assert img.size == (24, 16)  # Supplier size mismatch is supported.
@@ -125,14 +126,15 @@ def test_provider_failure_no_retry(monkeypatch, mode):
 
 
 @pytest.mark.parametrize('mode', ['timeout', 'empty', '503'])
-def test_rewrite_falls_back_to_original(monkeypatch, mode):
+def test_rewrite_failure_never_bypasses_review(monkeypatch, mode):
     monkeypatch.setenv('DRAW_TEST_KEY', 'invented')
     async def handler(request):
         if mode == 'timeout': await asyncio.sleep(.05)
         return httpx.Response(503 if mode == '503' else 200, json={'choices': [{'message': {'content': ''}}]})
     route = image_generation.Route('https://provider.test', 'DRAW_TEST_KEY', 'deepseek-flash')
     client = image_generation.Client(route, route, transport=httpx.MockTransport(handler), rewrite_timeout=.01)
-    assert asyncio.run(client.refine('小猫')) == '小猫'
+    with pytest.raises(image_generation.GenerationError, match='review_unavailable'):
+        asyncio.run(client.refine('小猫'))
 
 
 def configure(monkeypatch, *, mock_send=True):
@@ -431,7 +433,7 @@ def test_empty_draw_is_acknowledged_then_model_invents_prompt(monkeypatch, mode)
         assert messages[0][-1]['data']['text'] == '任务收到，生成中。'
         assert '未提供' in body['messages'][1]['content']
         if mode == 'rewrite_failed': raise image_generation.GenerationError('timeout')
-        return {'result': '山顶的一座白色灯塔，夜空，水彩画。'}
+        return {'result': json.dumps({'decision': 'allow', 'prompt': '山顶的一座白色灯塔，夜空，水彩画。'})}
     async def generate(prompt):
         assert prompt == '山顶的一座白色灯塔，夜空，水彩画。'
         calls.append('image')
@@ -458,7 +460,7 @@ def test_empty_draw_is_acknowledged_then_model_invents_prompt(monkeypatch, mode)
             assert not calls and len(messages) == 1
         elif mode == 'rewrite_failed':
             assert len(calls) == 1 and len(messages) == 2
-            assert messages[1][-1]['data']['text'] == '这张没画成，请稍后再试。'
+            assert messages[1][-1]['data']['text'] == '这次未能完成绘图审核，请稍后再试。本次不计入绘图次数。'
         else:
             assert len(calls) == 2 and len(messages) == 2
             assert messages[1][0] == {'type': 'at', 'data': {'qq': str(event['user_id'])}}

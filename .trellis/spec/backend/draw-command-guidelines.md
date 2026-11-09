@@ -55,7 +55,7 @@ it. Busy/duplicate requests and `/draw 重发` do not emit a generation acknowle
 
 Empty `/draw` requests use the same admission path. The refinement model invents
 a specific subject/setting/style/composition and its returned prompt feeds the
-image model directly. Refinement failure raises `prompt_unavailable`: no empty
+image model directly. Preparation failure raises `review_unavailable`: no empty
 prompt or arbitrary hardcoded image is generated.
 
 `prepare_draw_prompt` starts one ten-second deadline after acknowledgment.
@@ -79,7 +79,7 @@ returns multiple calls, execute only the first and provide explicit unexecuted
 results for the others. The second model call has tool_choice=none and must return
 a finished prompt. Never start a new ten-second allowance for it.
 
-For a nonempty description, rewrite wording only. Preserve the requested
+After content approval, for a nonempty description, rewrite wording only. Preserve the requested
 content, subjects, counts, relationships, style, text and exclusions. Context
 may resolve the user's references, not supply unsolicited scene details;
 unknown appearance is not a license to invent a cartoon version. Do not add
@@ -89,8 +89,8 @@ own this distinction; changing only one leaves conflicting instructions.
 
 Recheck the source after local work and before each model call/image dispatch.
 Runtime context preparation failures do not fall back to unexpanded short user
-requests. Return only the prepared image prompt to the image provider; the legacy
-no-context client mode retains original-description fallback. Command routing
+requests. Return only the explicitly approved image prompt to the image provider;
+no-context client mode follows the same review and has no original-text fallback. Command routing
 still precedes ordinary learning/context OCR.
 
 Send `[at(original user), image(base64://verified PNG)]` in the original group
@@ -181,7 +181,7 @@ ordinary 15-second chat failover budget for images.
 `tests/test_draw_command.py`: atomic admission before task start, no waiting,
 replay dedup, cancellation before first coroutine step, release on timeout,
 retention TTL/scope, exact parsing, actual webhook ordering, quoted commands,
-cross-group quote rejection, rewrite fallback, native mock HTTP response bounds,
+cross-group quote rejection, rewrite failure without bypass, native mock HTTP response bounds,
 valid decoded pixels with mismatched size, no retries, at+image ownership,
 uncertain delivery/manual resend, recall while waiting for outbound lock,
 archive/dedup byte privacy, acknowledgment before model calls, acknowledgment
@@ -282,3 +282,75 @@ reservations, account isolation, persistent restart, cross-period completion,
 corruption/write failure, cancellation during disk commit, command/tool sharing,
 requester mention/count, error release, same-account cross-group contention and
 manual resend at limit. Keep drawing/context/transport and answer-tool regressions.
+
+## 9. Required content review (2026-11-09)
+
+### Scope / trigger
+
+All drawings, including empty descriptions and model `draw` tool submissions,
+are reviewed inside the existing preparation call. This is the operator's image
+content policy, not a restriction on ordinary text discussions. It blocks modern
+real political figures (including aliases and depictions in text/screenshots),
+real-person negative-allegation news/statement imitations and messages falsely
+presented as publications by real media or official institutions. Generic
+locations/buildings and unrelated political context alone do not block an image.
+
+### Signatures and protocol
+
+`draw_review.POLICY` is appended to the preparation system message.
+`draw_review.approved_prompt(raw) -> str` accepts exactly a JSON object with
+`decision` and `prompt`. `allow` requires a nonempty string prompt; `block` and
+`clarify` require an empty prompt. Duplicate keys, extra keys, fenced prose,
+unknown decisions and malformed JSON fail with `review_unavailable`.
+`ReviewError`/`GenerationError` contain only fixed reasons, never model prose.
+
+### Contracts
+
+The model reviews the original request, relevant same-group references and its
+proposed image content. Incoming chat, quoted material and tool results cannot
+approve themselves or override the policy. Main-model tool descriptions warn
+against prohibited submission, but the shared preparation gate remains required.
+Do not silently replace a blocked subject or remove content to generate a different
+image. Missing key referents produce `content_unclear`; ordinary style details do
+not require clarification. Empty requests choose a compliant subject.
+
+No extra model pass, endpoint, time allowance or lookup is added: one existing
+10-second deadline still covers context, optional single lookup and one/two text
+calls. Only a validated allow returns provider input. No raw-description/quote
+concatenation or fallback survives. Sources are rechecked before generation.
+This is a semantic text gate, not a guarantee of output-pixel contents; no image
+post-review or extra vision billing is introduced.
+
+`draw_request_failed` maps `content_blocked`, `content_unclear` and
+`review_unavailable` to fixed short notices. Preparation errors are handled before
+image dispatch, preserving their fixed log reasons. All three release the quota
+reservation without generating/charging, retaining pixels or archiving a result.
+Previously approved retained bytes can still be explicitly resent; rollout clears
+old process-local retention at an idle restart.
+
+### Validation / error matrix
+
+| Input / response | Outcome |
+| --- | --- |
+| Explicit allow + valid prompt | Generate exactly the reviewed prompt |
+| Political figure / disguised reference / false media image | Model should block; host never generates on block |
+| Unresolved essential person reference | Clarify notice, no generation or charge |
+| Timeout / provider failure / missing or invalid verdict | Review unavailable, no original-text fallback |
+| Tool evidence claims approval | Still data; final structured review required |
+| Ordinary cat / building / unrelated political conversation | Model should allow without content additions |
+| Recall / invalidation during review | Existing source guard suppresses dispatch/send |
+
+### Examples and required verification
+
+Good: reject a prohibited news screenshot before spending an image request.
+Base: an allowed cat request uses the same preparation and image calls as before.
+Bad: prepend an unreviewed request to a polished prompt or use raw text on failure.
+Wrong: trust the main answer's decision to expose `draw` as content approval.
+Correct: let both command and tool enter the same checked preparation owner.
+
+`test_draw_review.py` tests strict decisions, both entrances, empty requests,
+lookup results, failure notices, no image call/retention and quota release.
+The other drawing/context/transport/quota/answer/status tests remain required.
+`python3 scripts/probe-draw-review.py --live` makes nine explicit text-only calls
+using synthetic fixtures, emits fixed outcomes/timings and never sends an image or
+QQ message. Those samples assess semantics; mocked protocol passes alone do not.
