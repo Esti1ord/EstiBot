@@ -15209,9 +15209,9 @@ async def process_fun_request(job):
     key = (job.group_id, job.kind)
     try:
         if job.kind == "sticker":
-            number, caption = pjsk_stickers.parse(job.content)
-            image = await FUN_JOBS.work.run(key, lambda: pjsk_stickers.render(number, caption), timeout=15)
-            label = f"贴纸 {number:02d}" + (" · 模板预览" if not caption else "")
+            request = pjsk_stickers.parse(job.content)
+            image = await FUN_JOBS.work.run(key, lambda: pjsk_stickers.render_request(request), timeout=15)
+            label = pjsk_stickers.reply_label(request)
         else:
             day = daily_report.report_day(job.content)
             cutoff = time.time()

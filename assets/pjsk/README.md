@@ -1,4 +1,4 @@
-# Pinned PJSK / Miku resources
+# Pinned PJSK character resources
 
 These are unmodified upstream images and fonts used for local personal-group
 sticker composition, not AI-generated character assets. No runtime downloads.
@@ -20,7 +20,15 @@ Japanese-first/Chinese-fallback selection and explicit missing-glyph errors.
 Tests verify every byte against both hashes. Runtime verifies templates at read
 and fonts once before caching; arbitrary user paths are never accepted.
 
-Local IDs 01–13 are permanent and explicitly map to upstream Miku images
-01, 02, 03, 04, 06, 07, 08, 09, 11, 12, 13, 14, 16. Their Chinese names describe
-visible poses. Do not renumber them when adding assets. New templates must append
-IDs, record exact provenance, keep asset notices, and pass layout/preview tests.
+Internal asset IDs 01–13 retain the original Miku images 01, 02, 03, 04, 06,
+07, 08, 09, 11, 12, 13, 14, 16 and their descriptive names. Internal IDs 14–359
+append the other 25 characters. Never reorder or renumber existing entries.
+
+The public command uses **character ID + action ID**, not these internal asset
+IDs. `character_id` fixes the 01–26 character ordering; `action_id` is sequential
+within each character. Append future actions without changing existing mappings.
+`character` is the case-folded upstream key, `character_name` its Chinese display
+name. The catalog contains all 359 entries from the same pinned upstream catalog;
+`catalog_source` records its verified Git blob. Per-template color and layout
+remain unchanged; fonts and notices are shared. Tests verify every preview,
+caption placement and action-sheet mapping.

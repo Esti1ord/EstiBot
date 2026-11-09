@@ -86,14 +86,17 @@ that source, check leases inside the send lock, and require a confirmed receipt.
 
 ## PJSK sticker addition
 
-The user approved exactly `/贴纸` (help and numbered names), `/贴纸 01` (blank
-preview), and `/贴纸 01 text` (caption). No `/模板`, `/表情` or `/meme` alias.
-`pjsk_stickers.parse(content) -> (id, text) | None` validates a fixed manifest ID,
+The current interface is `/贴纸` (help and numbered characters), `/贴纸 01`
+(character action sheet), `/贴纸 01 02` (blank action preview), and
+`/贴纸 01 02 text` (caption). No `/模板`, `/表情` or `/meme` alias.
+`pjsk_stickers.parse(content) -> Request | None` validates character/action IDs,
 80 codepoints and four explicit lines, preserving internal whitespace/newlines.
-`render(id, text='') -> bytes` composes only pinned local assets, never URLs or
-user paths. `STICKER_COMMAND_GROUPS` is a separate default-empty group allowlist.
+`render_request(Request) -> bytes` composes only pinned local assets, never URLs
+or user paths. Internal `render(asset_id, text='')` retains the same renderer.
+`STICKER_COMMAND_GROUPS` is a separate default-empty group allowlist.
 
-Thirteen append-only numeric IDs map to upstream Miku templates. Font coverage
+359 append-only numeric IDs map to all 26 characters in the pinned upstream
+catalog. Original Miku IDs 01–13, names and images remain unchanged. Font coverage
 comes from the checked-in cmap ranges; use original YurukaStd then the Chinese
 font, reject missing glyphs instead of drawing tofu. Validate asset hashes,
 retain upstream notices, and keep original font bytes/metadata unchanged.
@@ -109,3 +112,26 @@ check group/epoch after rate-limit waits. Receipt loss never triggers resend.
 Tests in `test_pjsk_stickers.py` exercise all assets, parsing, font fallback,
 overflow, preview/help/generation, default-off/group scope, obsolete aliases,
 per-user cooldown, concurrency, recall/disable-at-send and uncertain receipts.
+
+## Character and action selection
+
+- Scope: browse all 26 characters / 359 templates through `/贴纸` only.
+- Signatures: `help_text() -> str`, `characters() -> dict[int, list[dict]]`,
+  `Request(character_id, action_id=None, caption='')`, `reply_label(Request)`.
+  Missing content returns help; one ID requests an action contact sheet; two IDs
+  preview; text after both IDs is the literal caption, including numeric text.
+- Contract: public role IDs 01–26 and per-role action IDs are fixed in the
+  manifest. Internal original Miku asset IDs remain intact, mapped to role01
+  actions01–13. The user explicitly replaced the old single-ID syntax. Help
+  lists all roles; one bounded image shows numbered actions, up to16 cells.
+  Sheets use the same workers, cooldown, group gate and send guard as previews.
+- Error matrix: unknown role/action or missing action before a caption -> fixed
+  notice; no implicit action, fuzzy interpretation or legacy fallback. Pure help
+  creates no job/cooldown. A valid sheet request produces only one image.
+- Good/base/bad: good is `/贴纸 02` then `/贴纸 02 01 你好`; base is the help
+  directory; bad is guessing that old `/贴纸 02 你好` means a Miku template.
+- Tests: all asset hashes, transparent previews, caption placements, numbered
+  sheets and action-to-asset mappings; bounded help, last valid/first invalid
+  IDs, numeric captions, retired aliases and existing routing/send boundaries.
+- Wrong: sort IDs anew when upstream changes or burst separate action previews.
+  Correct: persist both IDs and generate one local numbered contact sheet.

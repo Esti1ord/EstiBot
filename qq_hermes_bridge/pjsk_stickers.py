@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from bisect import bisect_right
+from dataclasses import dataclass
 from functools import lru_cache
 import hashlib
 import io
@@ -29,33 +30,87 @@ def catalog():
     return {item['id']: item for item in manifest['templates']}
 
 
+@lru_cache(maxsize=1)
+def characters():
+    groups = {}
+    for item in catalog().values():
+        groups.setdefault(item['character_id'], []).append(item)
+    return groups
+
+
 def help_text():
-    names = '\n'.join(f'{number:02d} · {item["name"]}' for number, item in catalog().items())
-    return ('PJSK 初音贴纸\n'
-            '/贴纸 编号 文字 → 生成贴纸\n'
-            '/贴纸 编号 → 查看无字模板\n'
-            '例如：/贴纸 01 今天也要加油\n\n'
-            '可用模板：\n' + names + '\n\n'
-            '1 与 01 等效。正文支持换行，最多80字、4行；太长放不下会提示缩短。'
+    names = '\n'.join(f'{number:02d} · {items[0]["character_name"]}（{len(items)}个动作）'
+                      for number, items in characters().items())
+    return (f'PJSK 贴纸 · {len(characters())}个角色 / {len(catalog())}张模板\n'
+            '/贴纸 角色编号 → 动作编号预览图\n'
+            '/贴纸 角色编号 动作编号 → 无字模板\n'
+            '/贴纸 角色编号 动作编号 文字 → 加字贴纸\n'
+            '例如：/贴纸 01 02 今天也要加油\n\n'
+            + names + '\n\n'
+            '01与1等效；旧单层编号用法已改为角色＋动作。'
+            '正文支持换行，最多80字、4行；放不下会提示缩短。'
             '每人间隔5秒，每群同时制作一张。')
 
 
+@dataclass(frozen=True)
+class Request:
+    character_id: int
+    action_id: int | None = None
+    caption: str = ''
+
+
 def parse(content):
-    """The first positional token is the stable ID; everything after is text."""
+    """Two positional IDs; after the action ID all remaining content is literal."""
     value = str(content or '').replace('\r\n', '\n').strip()
     if not value:
         return None
-    match = re.fullmatch(r'([0-9]{1,3})(?:\s+([\s\S]*))?', value)
-    if not match or int(match[1]) not in catalog():
-        raise InputError(f'模板编号无效，请使用 01–{len(catalog()):02d}；发送 /贴纸 查看列表。')
-    caption = (match[2] or '').strip()
+    match = re.fullmatch(r'([0-9]{1,2})(?:\s+([0-9]{1,2})(?:\s+([\s\S]*))?)?', value)
+    if not match:
+        raise InputError('用法：/贴纸 角色编号 动作编号 文字；只填角色编号查看动作图。')
+    character_id = int(match[1])
+    items = characters().get(character_id)
+    if items is None:
+        raise InputError(f'角色编号无效，请使用01–{len(characters()):02d}；发送 /贴纸 查看列表。')
+    action_id = int(match[2]) if match[2] is not None else None
+    if action_id is not None and not 1 <= action_id <= len(items):
+        raise InputError(f'该角色动作编号为01–{len(items):02d}；发送 /贴纸 {character_id:02d} 查看动作图。')
+    caption = (match[3] or '').strip()
     if len(caption) > MAX_TEXT:
         raise InputError('文字最多80个字符，请缩短后再试。')
     if len(caption.split('\n')) > MAX_LINES:
         raise InputError('文字最多4行，请合并或缩短后再试。')
     if any(unicodedata.category(c).startswith('C') and c != '\n' for c in caption):
         raise InputError('文字包含无法绘制的控制字符或组合 Emoji，请去掉后再试。')
-    return int(match[1]), caption
+    return Request(character_id, action_id, caption)
+
+
+def reply_label(request):
+    name = characters()[request.character_id][0]['character_name']
+    prefix = f'贴纸 {request.character_id:02d}'
+    if request.action_id is None:
+        return (f'{name} · 动作目录\n'
+                f'/贴纸 {request.character_id:02d} 01 → 无字预览\n'
+                f'/贴纸 {request.character_id:02d} 01 文字 → 生成贴纸')
+    return f'{prefix} {request.action_id:02d} · {name}' + (' · 模板预览' if not request.caption else '')
+
+
+def render_request(request):
+    items = characters()[request.character_id]
+    if request.action_id is not None:
+        return render(items[request.action_id - 1]['id'], request.caption)
+    # One bounded image for the character, never a burst of separate previews.
+    sheet = Image.new('RGBA', (960, math.ceil(len(items) / 4) * 224), 'white')
+    draw = ImageDraw.Draw(sheet)
+    for index, item in enumerate(items):
+        x, y = (index % 4) * 240, (index // 4) * 224
+        with Image.open(io.BytesIO(_verified_bytes(item))) as source:
+            tile = ImageOps.contain(source.convert('RGBA'), (222, 192), Image.Resampling.LANCZOS)
+        sheet.alpha_composite(tile, (x + (240 - tile.width) // 2, y))
+        draw.text((x + 120, y + 193), f'{item["action_id"]:02d}', font=_face(0, 9),
+                  anchor='mt', fill='#222222')
+    out = io.BytesIO()
+    sheet.save(out, format='PNG')
+    return out.getvalue()
 
 
 def _verified_bytes(item):
