@@ -214,6 +214,7 @@ CONVERSATION_CONTROLLER_ENABLED = config_utils.parse_bool(os.getenv("CONVERSATIO
 CONVERSATION_CONTROLLER_CONTEXT_BUDGET_CHARS = answer_agent.configured_context_budget(
     os.getenv("CONVERSATION_CONTROLLER_CONTEXT_BUDGET_CHARS"))
 CONVERSATION_CANDIDATE_STAGE = conversation_candidate.parse_stage(os.getenv("CONVERSATION_CANDIDATE_STAGE", ""))
+CONVERSATION_VIEW_ALL_GROUPS = config_utils.parse_bool(os.getenv("CONVERSATION_VIEW_ALL_GROUPS", "false"))
 CONVERSATION_VIEW_ENABLED = config_utils.parse_bool(os.getenv("CONVERSATION_VIEW_ENABLED", "false"))
 CONVERSATION_VIEW_TEST_GROUP_ID = conversation_view.parse_test_group(os.getenv("CONVERSATION_VIEW_TEST_GROUP_ID", ""))
 SPEECH_INTENT_ENABLED = config_utils.parse_bool(os.getenv("SPEECH_INTENT_ENABLED", "false"))
@@ -232,6 +233,7 @@ SPEECH_SEND_MAX_QUEUE_SECONDS = speech_gate.configured_seconds(os.getenv("SPEECH
 SPEECH_SEND_MAX_ANCHOR_SECONDS = speech_gate.configured_seconds(os.getenv("SPEECH_SEND_MAX_ANCHOR_SECONDS"))
 DIRECT_AGENT_TIMEOUT_SECONDS = max(30, min(240, int(os.getenv("DIRECT_AGENT_TIMEOUT_SECONDS", "150"))))
 DIRECT_AGENT_MAX_ROUNDS = max(2, min(12, int(os.getenv("DIRECT_AGENT_MAX_ROUNDS", "8"))))
+SUBAGENT_ALL_GROUPS = config_utils.parse_bool(os.getenv("SUBAGENT_ALL_GROUPS", "false"))
 SUBAGENT_ENABLED = config_utils.parse_bool(os.getenv("SUBAGENT_ENABLED", "false"))
 SUBAGENT_GROUP_IDS = frozenset(analysis_log_utils.parse_group_ids(os.getenv("SUBAGENT_GROUP_IDS", "")))
 DIRECT_REPLY_COMPRESSION_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_REPLY_COMPRESSION_ENABLED", "false"))
@@ -5051,7 +5053,7 @@ def reply_context_messages(event: dict[str, Any]) -> list[dict]:
 def subagent_active(event: dict[str, Any]) -> bool:
     return bool(SUBAGENT_ENABLED and DIRECT_ANSWER_AGENT_ENABLED
                 and event.get("message_type") == "group"
-                and group_id_from_event(event, default=None) in SUBAGENT_GROUP_IDS
+                and (SUBAGENT_ALL_GROUPS or group_id_from_event(event, default=None) in SUBAGENT_GROUP_IDS)
                 and is_allowed_group(event))
 
 
@@ -5069,10 +5071,15 @@ def speak_tool_active(event: dict[str, Any]) -> bool:
                 and is_allowed_group(event))
 
 
+def conversation_view_scope_permits(group_id: int | None) -> bool:
+    return bool(group_access_enabled(group_id) and (CONVERSATION_VIEW_ALL_GROUPS
+                or group_id == CONVERSATION_VIEW_TEST_GROUP_ID))
+
+
 def conversation_view_active(event: dict[str, Any]) -> bool:
-    return bool(CONVERSATION_VIEW_ENABLED and CONVERSATION_VIEW_TEST_GROUP_ID is not None
-                and DIRECT_ANSWER_AGENT_ENABLED and event.get("message_type") == "group"
-                and group_id_from_event(event, default=None) == CONVERSATION_VIEW_TEST_GROUP_ID)
+    return bool(CONVERSATION_VIEW_ENABLED and DIRECT_ANSWER_AGENT_ENABLED
+                and is_allowed_group(event)
+                and conversation_view_scope_permits(group_id_from_event(event, default=None)))
 
 
 def conversation_controller_active(event: dict[str, Any]) -> bool:
@@ -12742,7 +12749,7 @@ async def app_lifespan(app: FastAPI):
 def voice_greeting_permitted(group_id: int) -> bool:
     return bool(VOICE_OUTPUT_SETTINGS.active(group_id) and group_access_enabled(group_id)
         and is_allowed_group({"message_type": "group", "group_id": group_id})
-        and not (CONVERSATION_VIEW_ENABLED and CONVERSATION_VIEW_TEST_GROUP_ID == group_id))
+        and not (CONVERSATION_VIEW_ENABLED and conversation_view_scope_permits(group_id)))
 
 
 async def send_voice_greeting(group_id: int, message: list[dict], transcript: str) -> dict:
@@ -13689,7 +13696,8 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         "direct_answer_agent": {"enabled": DIRECT_ANSWER_AGENT_ENABLED, "max_rounds": DIRECT_AGENT_MAX_ROUNDS,
                                 "timeout_seconds": DIRECT_AGENT_TIMEOUT_SECONDS, "max_output_chars": direct_max_output_chars(),
                                 "max_output_tokens": DIRECT_MAX_OUTPUT_TOKENS, "reasoning_effort": DIRECT_REASONING_EFFORT},
-        "subagent": {"enabled": SUBAGENT_ENABLED, "scope_group_count": len(SUBAGENT_GROUP_IDS),
+        "subagent": {"enabled": SUBAGENT_ENABLED, "all_groups": SUBAGENT_ALL_GROUPS,
+            "scope_group_count": len(ALLOWED_GROUP_IDS) if SUBAGENT_ALL_GROUPS else len(SUBAGENT_GROUP_IDS),
             "eligible": subagent_active({"message_type": "group", "group_id": selected_group_id}),
             "max_tasks": 1, "max_worker_rounds": 3, "worker_output_tokens": 6144,
             "worker_seconds": 45, "request_attempts": 11, "request_tool_calls": 24},
@@ -13711,7 +13719,8 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
                               "eligible": conversation_view_active({"message_type": "group", "group_id": selected_group_id}),
                               "required_renderer": "transcript_v1", "request_local": True,
                               "budget_fallback": True, "auxiliary_model": False,
-                              "scope_group_count": int(CONVERSATION_VIEW_TEST_GROUP_ID is not None)},
+                              "all_groups": CONVERSATION_VIEW_ALL_GROUPS,
+                              "scope_group_count": len(ALLOWED_GROUP_IDS) if CONVERSATION_VIEW_ALL_GROUPS else int(CONVERSATION_VIEW_TEST_GROUP_ID is not None)},
         "speech_feedback": speech_feedback_report(selected_group_id),
         "speech_gate": {"enabled": SPEECH_GATE_ENABLED,
                         "active": bool(SPEECH_GATE_ENABLED and SPEECH_INTENT_ENABLED and speech_scope_permits(selected_group_id) and DIRECT_ANSWER_AGENT_ENABLED and DIRECT_REPLY_ACTIONS_ENABLED),

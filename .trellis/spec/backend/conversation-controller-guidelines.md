@@ -5,8 +5,8 @@
 source lifetime, model routing, queue state and sending; original tool owners
 retain history/search/media permissions and retrieval semantics.
 
-- Default-off `CONVERSATION_CONTROLLER_ENABLED` requires A1's single enrolled
-  group, native answering, delivery actions, transcript renderer and an actually
+- Default-off `CONVERSATION_CONTROLLER_ENABLED` requires A1's enrolled
+  scope (single test group or explicit all-group rollout), native answering, delivery actions, transcript renderer and an actually
   rendered information view. A1 budget fallback also falls back to the legacy
   controller. No private or proactive admission is added; old F5 stays optional.
 - Candidate-only `choose_delivery.turn_plan` contains point, registered focus

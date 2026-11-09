@@ -4,8 +4,9 @@
 
 `subagent_active(event)` enrolls a direct answer request only when
 `SUBAGENT_ENABLED=true`, the native answer agent is enabled, the event is a
-permitted group message, and its group is explicitly in `SUBAGENT_GROUP_IDS`.
-Defaults are false / empty. Empty never means all groups. Enrollment changes
+permitted group message, and either `SUBAGENT_ALL_GROUPS=true` or its group is
+explicitly in `SUBAGENT_GROUP_IDS`. The all-group switch defaults to false; an
+empty list alone never means all groups. Master disable still wins. Enrollment changes
 neither private/proactive admission nor real-mention obligations.
 
 This is implemented protocol infrastructure, not evidence of improved model

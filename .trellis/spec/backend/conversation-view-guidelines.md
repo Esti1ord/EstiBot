@@ -4,9 +4,10 @@
 It is not a second history, retrieval, fact or participation owner. No auxiliary
 model, background job, database, scene cache or source-reading API is introduced.
 
-- `CONVERSATION_VIEW_ENABLED=false` plus exactly one valid
-  `CONVERSATION_VIEW_TEST_GROUP_ID` is required. Empty/invalid enrollment disables
-  it; it never means all groups. Only explicit group events using native answering
+- `CONVERSATION_VIEW_ENABLED` defaults to false. With
+  `CONVERSATION_VIEW_ALL_GROUPS=true`, every admitted group is enrolled; otherwise
+  exactly one valid `CONVERSATION_VIEW_TEST_GROUP_ID` is required. Empty/invalid
+  test enrollment never means all groups. Only explicit group events using native answering
   and the live transcript renderer enter. Shadow compilation stays on its original
   path. Do not enable the former F5 flags as a dependency.
 - Run the existing budget/quote/eviction compiler first. Wrap precisely those
@@ -61,4 +62,30 @@ model, background job, database, scene cache or source-reading API is introduced
 Tests: `test_conversation_view.py`, `test_conversation_view_runtime.py`, existing
 transcript/input-optimization and speech regressions. Mechanical parity is not
 evidence of semantic improvement; report model comparison and human assessment
-separately. Keep unrelated groups and the frozen negative studies unchanged.
+separately. Keep the frozen negative studies unchanged; group enrollment follows the explicit rollout switches.
+
+## Authorized all-group rollout (2026-11-09)
+
+The explicit all-group switch preserves per-group persona, history and source
+lifetimes. Admin exposes `all_groups`; its scope count is the known registry size,
+not an admission ceiling. Voice greetings reuse this scope exclusion. Turning
+off the all-group switch restores the single test group without deleting data.
+`test_all_group_conversation.py` covers new groups, invalid/private input, master
+switches, rollback, independent personas/history and mocked controller sends.
+
+### Validation matrix and examples
+
+| Condition | Required outcome |
+| --- | --- |
+| All-groups on, valid new group | Controller eligible; own persona/history only |
+| All-groups off | Only the retained test-group setting enrolls |
+| Master view/agent switch off | No information-view/controller routing |
+| Private or invalid group ID | No information view or worker admission |
+| Controller source revoked while awaiting | Existing source guard suppresses output |
+| All-groups on in admin | `all_groups=true`; count denotes known groups only |
+
+Good: enable `CONVERSATION_VIEW_ALL_GROUPS` while keeping every retrieval bound
+by the incoming group ID. Base: switch false retains the test-group enrollment.
+Bad/wrong: copy the test group's persona/history to implement global routing.
+Correct: call `conversation_view_scope_permits(group_id)` to select the same
+pipeline, preserving its existing per-group data owners and source guards.
