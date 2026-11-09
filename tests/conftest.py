@@ -7,6 +7,7 @@ import tempfile
 _test_group_storage = tempfile.TemporaryDirectory(prefix="esti-pytest-groups-")
 os.environ["GROUP_CONFIG_DIR"] = _test_group_storage.name
 os.environ["GROUP_LIST_FILE"] = os.path.join(_test_group_storage.name, "groups.txt")
+os.environ["DRAW_QUOTA_FILE"] = os.path.join(_test_group_storage.name, "draw_quota.json")
 
 # All-group discovery writes defaults; focused tests use temporary directories.
 os.environ["DIRECT_ANSWER_AGENT_ENABLED"] = "false"

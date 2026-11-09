@@ -52,7 +52,7 @@ from qq_hermes_bridge import model_usage
 from qq_hermes_bridge import availability
 from qq_hermes_bridge import blocking_work, context_watchdog
 from qq_hermes_bridge import stat_command, speak_command, voice_group_greeting
-from qq_hermes_bridge import draw_command, image_generation, draw_context
+from qq_hermes_bridge import draw_command, image_generation, draw_context, draw_quota
 from qq_hermes_bridge import memory_assertions, memory_organization
 from qq_hermes_bridge.onebot_reverse_ws import ReverseOneBot
 from qq_hermes_bridge import speaker_identity, dialogue_focus, response_discipline
@@ -203,6 +203,7 @@ VOICE_OUTPUT_CLIENT = voice_output.Client(VOICE_OUTPUT_SETTINGS)
 SPEAK_QUEUE = speak_command.GroupQueues()
 DRAW_ENABLED = config_utils.parse_bool(os.getenv("DRAW_ENABLED", "false"))
 DRAW_FLIGHT = draw_command.GroupFlights()
+DRAW_QUOTA = draw_quota.Store(Path(os.getenv("DRAW_QUOTA_FILE", str(LOG_DIR / "draw_quota.json"))))
 DRAW_CLIENT = image_generation.Client(
     image_generation.Route(PRIMARY_MODEL_BASE_URL, PRIMARY_MODEL_API_KEY_ENV,
                            os.getenv("DRAW_MODEL", "gpt-image-2")),
@@ -15197,6 +15198,31 @@ async def prepare_draw_prompt(job: draw_command.Request, content: str) -> str:
 async def process_draw_request(job: draw_command.Request) -> None:
     if not draw_request_available(job):
         return
+    resend = job.description is None and draw_command.event_content(job.event) == "重发"
+    if not resend:
+        try:
+            job.quota = await DRAW_QUOTA.reserve(job.event.get("user_id"))
+        except draw_quota.Unavailable:
+            await draw_notice(job.event, "绘图次数暂时读取失败，请稍后再试。", epoch=job.epoch)
+            return
+        if job.quota is None:
+            account = DRAW_QUOTA.account(job.event.get("user_id"))
+            pending = any(r.account == account and r.day == draw_quota.period(DRAW_QUOTA.now())
+                          for r in DRAW_QUOTA.pending)
+            message = ("今日剩余绘图次数已被进行中的任务占用，请等完成后再试。" if pending
+                       else draw_quota.EXHAUSTED)
+            await draw_notice(job.event, message, epoch=job.epoch)
+            return
+    try:
+        await execute_draw_request(job)
+    finally:
+        if job.quota is not None:
+            DRAW_QUOTA.release(job.quota)
+
+
+async def execute_draw_request(job: draw_command.Request) -> None:
+    if not draw_request_available(job):
+        return
     started = runtime_now()
     flight = DRAW_FLIGHT.for_group(job.group_id)
     content = job.description if job.description is not None else draw_command.event_content(job.event)
@@ -15228,15 +15254,29 @@ async def process_draw_request(job: draw_command.Request) -> None:
         except image_generation.GenerationError as error:
             await draw_request_failed(job, str(error), stage=error.stage)
             return
+        if job.quota is not None:
+            job.quota_day = job.quota.day
+            try:
+                job.quota_used = await DRAW_QUOTA.complete(job.quota)
+            except draw_quota.Unavailable:
+                job.quota_used = job.quota.used
+                emit_perf_stat("draw_command", group_id=job.group_id, ok=False, reason="quota_storage")
     if not draw_request_available(job):
         return
+    # Retried sends reuse the image and charge, even when today's quota is full.
+    count = job.quota_used
+    label = ""
+    if job.quota_day and job.quota_day != draw_quota.period(DRAW_QUOTA.now()):
+        label = "本图计入上一周期 "
+    suffix = f" {label}({count}/{draw_quota.LIMIT})"
     # Keep only one decoded result in memory for ten minutes, never on disk.
     flight.retain(job, png)
     job.send_started = True
     token = draw_command.ARCHIVE_REQUEST.set(job)
     try:
         data, suppressed = await send_group_msg_rate_limited(job.group_id,
-            image_generation.segments(png, job.event["user_id"]), once=True,
+            image_generation.segments(png, job.event["user_id"])
+            + [{"type": "text", "data": {"text": suffix}}], once=True,
             scope="draw:" + runtime_interaction_id(job.event),
             before_send=lambda: "draw_source_changed" if not draw_request_available(job) else "")
     finally:
@@ -15273,7 +15313,7 @@ def submit_draw_tool(event: dict[str, Any], args: dict, *, epoch: int) -> str:
         return '{"status":"unavailable"}'
     status = DRAW_FLIGHT.submit(event, epoch, process_draw_request, draw_request_failed,
                                description=args["description"])
-    notes = {"accepted": "任务已接收，后台生成中，系统将确认接单并在完成后自动发图。",
+    notes = {"accepted": "请求已提交，系统将检查每日额度；通过后确认生成，完成后自动发图。",
              "busy": "本群上一张还在画，本次未接单；请稍后再提。",
              "duplicate": "本条消息已处理，不会重复生成。", "unavailable": "生图当前不可用。"}
     return json.dumps({"status": status, "message": notes[status]}, ensure_ascii=False)

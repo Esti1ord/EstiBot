@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import re
 import time
 
-from . import blocking_work, message_content, onebot
+from . import blocking_work, message_content, onebot, draw_quota
 
 
 def command_content(text: str) -> str | None:
@@ -45,6 +45,9 @@ class Request:
     send_started: bool = False
     image_prompt: str = ""
     description: str | None = None
+    quota: draw_quota.Reservation | None = None
+    quota_used: int = 0
+    quota_day: str = ""
 
 
 # Task-local metadata for the confirmed outbound image, never sent as QQ text.
@@ -118,6 +121,8 @@ class SingleFlight:
             if (not source.cancelled and source.group_id == job.group_id and source.epoch == job.epoch
                     and str(source.event.get("user_id")) == str(job.event.get("user_id"))):
                 job.image_prompt = source.image_prompt
+                job.quota_used = source.quota_used
+                job.quota_day = source.quota_day
                 return png
         return None
 

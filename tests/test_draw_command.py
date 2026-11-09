@@ -7,7 +7,7 @@ import httpx
 import pytest
 from PIL import Image
 
-from qq_hermes_bridge import draw_command, image_generation, outbound, chat_archive, blocking_work, speaker_identity
+from qq_hermes_bridge import draw_quota, draw_command, image_generation, outbound, chat_archive, blocking_work, speaker_identity
 from test_reply_actions import configure_native, GROUP
 from test_direct_reply_inflight import make_at_event
 
@@ -139,6 +139,7 @@ def configure(monkeypatch, *, mock_send=True):
     bridge = configure_native(monkeypatch)
     monkeypatch.setattr(bridge, 'DRAW_ENABLED', True)
     monkeypatch.setattr(bridge, 'DRAW_FLIGHT', draw_command.GroupFlights())
+    monkeypatch.setattr(bridge, 'DRAW_QUOTA', draw_quota.Store(None))
     monkeypatch.setattr(bridge, 'account_roster_for_event', lambda e: speaker_identity.GroupAccounts(e['group_id'], str(e.get('self_id') or '')))
     monkeypatch.setattr(bridge, 'MIN_SECONDS_BETWEEN_REPLIES', 0)
     monkeypatch.setattr(bridge, 'is_allowed_group', lambda event: event.get('message_type') == 'group')

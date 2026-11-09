@@ -210,3 +210,75 @@ without waiting for pixels, normal acceptance/image/context delivery, empty tool
 description, group override rejection, current switches/epoch, controller action
 ordering and non-invalidation, no worker/proactive read access, and fixed decoder
 failure stages. Preserve existing single-owner tests as unit contracts.
+
+## 8. Account daily quota (2026-11-09)
+
+### Scope and signatures
+
+The user authorized **10 successfully generated images per account across all
+groups**, refreshed at 08:00 Asia/Shanghai each day. No scheduler or midnight reset.
+Both /draw and the main model draw tool run through process_draw_request's quota
+wrapper before acknowledgement, prompt preparation or image generation.
+
+- `draw_quota.period(now)` is the local calendar date after subtracting eight hours.
+- `Store(path, now=...)` owns serialized accounting; None is in-memory for tests.
+- `await reserve(user_id) -> Reservation | None` reserves one of ten slots,
+  counting completed images plus in-flight reservations for that account/period.
+- `await complete(reservation) -> used` charges once for validated generated PNG
+  bytes, before QQ sending. `release(reservation)` frees uncompleted reservations.
+- `DRAW_QUOTA_FILE` defaults to `logs/draw_quota.json`; limit and reset time are
+  fixed by the user requirement, not model-controlled arguments.
+
+### Persistence and boundary behavior
+
+The single bridge process serializes quota updates with an asyncio lock. File
+reads/writes run off-loop; mode-0600 temporary files are fsynced and atomically
+replaced. Commit cancellation waits for its writer before releasing the lock.
+The ledger contains only version=1, day buckets and SHA-256 account keys/counts,
+without group IDs, prompts, images, message IDs or credentials. Hashes are local
+pseudonyms, not an anonymization guarantee. Completed old buckets are pruned after
+two days, retaining any still-active reservation periods.
+
+Counters begin when this feature is deployed; no history is replayed/backfilled.
+Successful counters survive process restarts. Reservations are process-local and
+are released on failed/cancelled tasks. An abrupt process crash between provider
+completion and local commit cannot reconstruct an unrecorded result; no automatic
+paid retry or historical-content scan is added. This store assumes one bridge
+process (the existing deployment), not concurrent writer processes.
+
+A job counts against its admission period, even if generation finishes after
+08:00. New requests after 08:00 use the new period immediately. Cross-boundary
+image messages identify the previous period rather than presenting its count as
+today's. The source account is always bound from the event, never tool arguments.
+
+### Validation / error matrix
+
+| Condition | Result |
+|---|---|
+| Ten completed images | Quoted 已用尽 notice with 10/10 and 08:00 refresh; no model calls |
+| Remaining credits reserved by in-flight jobs | Explain that ongoing tasks occupy the remaining allowance; no model calls |
+| Busy group or duplicate | Existing admission behavior; no quota reservation |
+| Preparation/generation failure | Release reservation, no charge |
+| Valid PNG, QQ sending fails | Charge once; existing retained-image resend remains available |
+| Explicit /draw 重发 | Reuse original charge and label; allowed even at limit; no model call |
+| Corrupt/unreadable ledger | Quota unavailable notice; do not reset or generate |
+| Write failure after successful generation | Keep in-memory charge and send completed image; block later generation until recovery |
+
+Every sent generated image retains original `at` and `image` segments and appends
+`text: " (4/10)"` for the successful count at completion. The ordinal/day travels
+with retained pixels on manual resend; resend never increments it. Tool accepted
+means background admission pending the quota check; the system's acknowledgement
+is sent only after a reservation exists. Tool descriptions/results make this clear.
+
+### Good/base/bad and required tests
+
+Good: two groups compete for the same account's last allowance; only one invokes
+generation. Base: failure does not consume credit, and resending the tenth image
+still works. Bad: per-group counting, midnight reset, counting an acknowledgement,
+resetting a corrupt ledger, or charging a repeated send of retained bytes.
+
+`tests/test_draw_quota.py` covers 08:00 and UTC conversion, concurrent account
+reservations, account isolation, persistent restart, cross-period completion,
+corruption/write failure, cancellation during disk commit, command/tool sharing,
+requester mention/count, error release, same-account cross-group contention and
+manual resend at limit. Keep drawing/context/transport and answer-tool regressions.
