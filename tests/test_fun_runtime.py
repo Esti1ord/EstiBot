@@ -79,7 +79,7 @@ def test_removed_workshop_has_no_command_or_job(monkeypatch, command):
     result = asyncio.run(bridge.submit_fun_command(event))
     assert result['ignored'] == 'not_fun_command'
     assert not bridge.FUN_JOBS.active
-    assert bridge.fun_status()['commands'] == ['/日报', '/daily']
+    assert bridge.fun_status()['commands'] == ['/日报', '/daily', '/贴纸']
 
 
 @pytest.mark.parametrize('mode', ['ok', 'model_failure', 'source_removed'])

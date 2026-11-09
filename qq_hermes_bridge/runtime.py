@@ -54,7 +54,7 @@ from qq_hermes_bridge import availability
 from qq_hermes_bridge import blocking_work, context_watchdog
 from qq_hermes_bridge import stat_command, speak_command, voice_group_greeting
 from qq_hermes_bridge import draw_command, image_generation, draw_context, draw_quota, draw_review
-from qq_hermes_bridge import fun_commands, daily_report
+from qq_hermes_bridge import fun_commands, daily_report, pjsk_stickers
 from qq_hermes_bridge import memory_assertions, memory_organization
 from qq_hermes_bridge.onebot_reverse_ws import ReverseOneBot
 from qq_hermes_bridge import speaker_identity, dialogue_focus, response_discipline
@@ -207,6 +207,7 @@ DRAW_ENABLED = config_utils.parse_bool(os.getenv("DRAW_ENABLED", "false"))
 DRAW_FLIGHT = draw_command.GroupFlights()
 FUN_GROUPS = fun_commands.groups(os.getenv("FUN_COMMAND_GROUPS", ""))
 FUN_DAILY_MODEL_ENABLED = config_utils.parse_bool(os.getenv("FUN_DAILY_MODEL_ENABLED", "false"))
+STICKER_GROUPS = fun_commands.groups(os.getenv("STICKER_COMMAND_GROUPS", ""))
 FUN_JOBS = fun_commands.Jobs()
 DRAW_QUOTA = draw_quota.Store(Path(os.getenv("DRAW_QUOTA_FILE", str(LOG_DIR / "draw_quota.json"))))
 DRAW_CLIENT = image_generation.Client(
@@ -15149,12 +15150,14 @@ def select_command_action(event: dict[str, Any], user_text: str, group_id: int |
 
 def fun_status() -> dict:
     return {"enabled_groups": sorted(FUN_GROUPS), "active_jobs": len(FUN_JOBS.active),
-            "commands": ["/日报", "/daily"], "daily_model_enabled": FUN_DAILY_MODEL_ENABLED,
+            "commands": ["/日报", "/daily", "/贴纸"], "daily_model_enabled": FUN_DAILY_MODEL_ENABLED,
+            "sticker_enabled_groups": sorted(STICKER_GROUPS), "sticker_templates": len(pjsk_stickers.catalog()),
             "daily_scheduled": False}
 
 
 def fun_request_available(job: fun_commands.Job) -> bool:
-    return bool(job.group_id in FUN_GROUPS and is_allowed_group(job.event)
+    groups = STICKER_GROUPS if job.kind == "sticker" else FUN_GROUPS
+    return bool(job.group_id in groups and is_allowed_group(job.event)
                 and _reply_trace_epochs.get(job.group_id, 0) == job.epoch and job.sources_available())
 
 
@@ -15205,24 +15208,29 @@ async def process_fun_request(job):
         return
     key = (job.group_id, job.kind)
     try:
-        day = daily_report.report_day(job.content)
-        cutoff = time.time()
-        try:
-            await asyncio.wait_for(fun_notice(job.event, "正在整理这一天的群聊小报。", epoch=job.epoch, stage="ack"), 5)
-        except TimeoutError:
-            pass
-        snapshot = await FUN_JOBS.work.run(key, lambda: prepare_daily_report(job, day, cutoff), timeout=20)
-        if not snapshot["count"]:
-            FUN_JOBS.last.pop(key, None)
-            await fun_notice(job.event, "这一天暂无可用于日报的本群记录；不代表当天没有聊天。", epoch=job.epoch, stage="empty")
-            return
-        if not fun_request_available(job):
-            return
-        report = await FUN_JOBS.work.run(key, lambda: generate_daily_report(job, snapshot), timeout=72)
-        image = await FUN_JOBS.work.run(key, lambda: daily_report.render(snapshot, report), timeout=10)
-        label = snapshot["day"] + " 群聊小报"
-        if report["fallback"]:
-            label += "（趣事整理暂不可用，附聊天统计）" if FUN_DAILY_MODEL_ENABLED else "（本地统计版）"
+        if job.kind == "sticker":
+            number, caption = pjsk_stickers.parse(job.content)
+            image = await FUN_JOBS.work.run(key, lambda: pjsk_stickers.render(number, caption), timeout=15)
+            label = f"贴纸 {number:02d}" + (" · 模板预览" if not caption else "")
+        else:
+            day = daily_report.report_day(job.content)
+            cutoff = time.time()
+            try:
+                await asyncio.wait_for(fun_notice(job.event, "正在整理这一天的群聊小报。", epoch=job.epoch, stage="ack"), 5)
+            except TimeoutError:
+                pass
+            snapshot = await FUN_JOBS.work.run(key, lambda: prepare_daily_report(job, day, cutoff), timeout=20)
+            if not snapshot["count"]:
+                FUN_JOBS.last.pop(key, None)
+                await fun_notice(job.event, "这一天暂无可用于日报的本群记录；不代表当天没有聊天。", epoch=job.epoch, stage="empty")
+                return
+            if not fun_request_available(job):
+                return
+            report = await FUN_JOBS.work.run(key, lambda: generate_daily_report(job, snapshot), timeout=72)
+            image = await FUN_JOBS.work.run(key, lambda: daily_report.render(snapshot, report), timeout=10)
+            label = snapshot["day"] + " 群聊小报"
+            if report["fallback"]:
+                label += "（趣事整理暂不可用，附聊天统计）" if FUN_DAILY_MODEL_ENABLED else "（本地统计版）"
     except fun_commands.InputError as error:
         # Only local fixed user-facing validation errors pass here; provider bodies never do.
         if fun_request_available(job):
@@ -15250,20 +15258,27 @@ async def submit_fun_command(event):
         return {"ok": True, "ignored": "not_fun_command"}
     group = event["group_id"]
     epoch = _reply_trace_epochs.get(group, 0)
-    if group not in FUN_GROUPS:
-        return await fun_notice(event, "日报目前仅在测试群开放。", epoch=epoch)
     kind, content = parsed
-    if content in {"帮助", "help", "列表"}:
+    groups = STICKER_GROUPS if kind == "sticker" else FUN_GROUPS
+    if group not in groups:
+        return await fun_notice(event, "这个功能目前仅在测试群开放。", epoch=epoch)
+    if kind == "sticker" and not content:
+        return await fun_notice(event, pjsk_stickers.help_text(), epoch=epoch)
+    if kind == "daily" and content in {"帮助", "help", "列表"}:
         return await fun_notice(event, daily_report.HELP, epoch=epoch)
     try:
-        daily_report.report_day(content)
+        if kind == "sticker":
+            pjsk_stickers.parse(content)
+        else:
+            daily_report.report_day(content)
     except fun_commands.InputError as error:
         return await fun_notice(event, str(error), epoch=epoch)
     status = FUN_JOBS.submit(event, kind, content, epoch, process_fun_request, fun_failed)
     increment_runtime_counter("commands_total")
     if status in {"busy", "unavailable", "cooldown"}:
-        notice = ("日报每两分钟可制作一次，请稍后再试。" if status == "cooldown"
-                  else "正在制作中或刚完成一条，请稍后再试。")
+        notice = ("每人制作贴纸需间隔5秒，请稍后再试。" if status == "cooldown" and kind == "sticker"
+                  else "日报每两分钟可制作一次，请稍后再试。" if status == "cooldown"
+                  else "正在制作中，请稍后再试。")
         return await fun_notice(event, notice, epoch=epoch)
     return {"ok": True, "trigger": kind, "status": status}
 
@@ -15671,7 +15686,7 @@ async def build_stat_command_reply(group_id: int, event: dict[str, Any]) -> str:
 
 
 async def execute_command_action(group_id: int | None, event: dict[str, Any], command_action: dict[str, Any]) -> dict[str, Any]:
-    if command_action.get("command") == "daily":
+    if command_action.get("command") in {"daily", "sticker"}:
         return await submit_fun_command(event)
     if command_action.get("command") == "draw":
         return await submit_draw_command(event)
@@ -15935,7 +15950,7 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
     user_text = onebot.message_to_text(event.get("message"), bot_qq=BOT_QQ, include_rich=False)
     command_action = select_command_action(event, user_text, group_id)
     if command_action is not None:
-        if command_action.get("command") not in {"stat", "speak", "draw", "daily"}:
+        if command_action.get("command") not in {"stat", "speak", "draw", "daily", "sticker"}:
             remember_message_and_schedule_context_ocr(event)
         command_action["interaction_id"] = interaction_id
         runtime_route_decision("command", interaction_id=interaction_id, group_id=group_id, user_hash=runtime_user_hash(event.get("user_id")), command=command_action.get("command") or command_action.get("trigger"), trigger=command_action.get("trigger"), duration_ms=runtime_elapsed_ms(request_start))

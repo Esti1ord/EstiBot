@@ -1,4 +1,4 @@
-# Explicit daily report commands
+# Explicit daily report and sticker commands
 
 ## 1. Scope / Trigger
 
@@ -44,8 +44,10 @@ rate-limit waits. The shared file guard permits append but blocks unlink, replac
 truncate and same-size rewrites; offline source deletion must follow the existing
 stop-service procedure. No report cache or retained old source snapshot.
 
-Only daily jobs are admitted, one per group; two jobs/two actual threads globally,
-without queues. Accepted reports have a 120-second cooldown. Dedupe
+Only daily and sticker jobs are admitted, one per group and kind; two jobs/two
+actual threads globally, without queues. Accepted reports have a 120-second
+group cooldown; sticker preview/generation has a five-second per-user cooldown.
+Retired meme jobs remain unavailable. The last-admission map is capped at 1024. Dedupe
 received IDs for ten minutes, bounded 1024 entries. Keep real thread capacity held
 after timeout/cancellation. Shutdown cancels send work; recall invalidates the
 group. No automatic resend after unknown delivery, and success requires a receipt.
@@ -81,3 +83,29 @@ models/transports/sends; never import live rollout settings into test scenarios.
 Wrong: accept the model's author/quote fields and retry an uncertain send.
 Correct: match continuous quote text to a valid source, derive author/time from
 that source, check leases inside the send lock, and require a confirmed receipt.
+
+## PJSK sticker addition
+
+The user approved exactly `/贴纸` (help and numbered names), `/贴纸 01` (blank
+preview), and `/贴纸 01 text` (caption). No `/模板`, `/表情` or `/meme` alias.
+`pjsk_stickers.parse(content) -> (id, text) | None` validates a fixed manifest ID,
+80 codepoints and four explicit lines, preserving internal whitespace/newlines.
+`render(id, text='') -> bytes` composes only pinned local assets, never URLs or
+user paths. `STICKER_COMMAND_GROUPS` is a separate default-empty group allowlist.
+
+Thirteen append-only numeric IDs map to upstream Miku templates. Font coverage
+comes from the checked-in cmap ranges; use original YurukaStd then the Chinese
+font, reject missing glyphs instead of drawing tofu. Validate asset hashes,
+retain upstream notices, and keep original font bytes/metadata unchanged.
+Render at 3x 296x256 on CPU; measure actual glyph ink, outline and rotation before
+placement. Prefer fewer lines, retain user breaks, do not exceed four layout
+lines, and reject overflow below nominal 18px. No text is silently truncated.
+Fonts and glyph lookups have bounded caches; outputs are memory-only PNGs.
+
+The shared owner retains real thread capacity after cancellation/timeouts;
+per-group sticker singleflight and per-user cooldown do not replace daily limits.
+Help/invalid input never starts work. Replies use quoted command messages and
+check group/epoch after rate-limit waits. Receipt loss never triggers resend.
+Tests in `test_pjsk_stickers.py` exercise all assets, parsing, font fallback,
+overflow, preview/help/generation, default-off/group scope, obsolete aliases,
+per-user cooldown, concurrency, recall/disable-at-send and uncertain receipts.
