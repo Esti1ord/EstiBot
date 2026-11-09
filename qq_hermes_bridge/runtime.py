@@ -54,7 +54,7 @@ from qq_hermes_bridge import availability
 from qq_hermes_bridge import blocking_work, context_watchdog
 from qq_hermes_bridge import stat_command, speak_command, voice_group_greeting
 from qq_hermes_bridge import draw_command, image_generation, draw_context, draw_quota, draw_review
-from qq_hermes_bridge import fun_commands, daily_report, meme_workshop
+from qq_hermes_bridge import fun_commands, daily_report
 from qq_hermes_bridge import memory_assertions, memory_organization
 from qq_hermes_bridge.onebot_reverse_ws import ReverseOneBot
 from qq_hermes_bridge import speaker_identity, dialogue_focus, response_discipline
@@ -15149,7 +15149,7 @@ def select_command_action(event: dict[str, Any], user_text: str, group_id: int |
 
 def fun_status() -> dict:
     return {"enabled_groups": sorted(FUN_GROUPS), "active_jobs": len(FUN_JOBS.active),
-            "templates": sorted(meme_workshop.TEMPLATES), "daily_model_enabled": FUN_DAILY_MODEL_ENABLED,
+            "commands": ["/日报", "/daily"], "daily_model_enabled": FUN_DAILY_MODEL_ENABLED,
             "daily_scheduled": False}
 
 
@@ -15174,60 +15174,6 @@ async def fun_failed(job, reason):
     emit_perf_stat("fun_command", group_id=job.group_id, ok=False, reason=reason)
     if fun_request_available(job):
         await fun_notice(job.event, "这次制作没完成，请稍后再试。", epoch=job.epoch, stage="failed")
-
-
-async def fun_image_ref(job):
-    refs = media.extract_media_refs(job.event.get("message"), max_refs=1)
-    if refs:
-        return refs[0]
-    for segment in reply_segments(job.event)[:1]:
-        mid = reply_segment_message_id(segment.get("data") or {})
-        cached = recent_message_by_id(job.group_id, mid)
-        refs = cached.get("media_refs") if cached else None
-        if refs:
-            return refs[0]
-        if not mid:
-            continue
-        response = await fetch_quoted_message(mid)
-        data = response.get("data") if isinstance(response, dict) else None
-        if (not isinstance(data, dict) or response.get("status") != "ok" or response.get("retcode") not in (0, "0")
-                or str(data.get("group_id")) != str(job.group_id) or data.get("message_type") == "private"
-                or str(data.get("message_id")) != mid):
-            raise fun_commands.InputError("引用图片读不到了，请重新上传图片。")
-        refs = media.extract_media_refs(data.get("message"), max_refs=1)
-        if refs:
-            return refs[0]
-    user = str(job.event.get("user_id") or "")
-    for segment in message_content.segments(job.event.get("message")):
-        if segment.get("type") == "at":
-            candidate = str((segment.get("data") or {}).get("qq") or "")
-            if candidate.isdigit() and candidate != str(BOT_QQ):
-                user = candidate
-                break
-    if not user.isdigit():
-        raise fun_commands.InputError("请附上一张图片，或 @ 想使用头像的群友。")
-    return media.MediaRef(0, "image", url=f"https://q1.qlogo.cn/g?b=qq&nk={user}&s=640")
-
-
-async def fun_image_bytes(job):
-    ref = await fun_image_ref(job)
-    async def download(url):
-        return await FUN_JOBS.work.run((job.group_id, job.kind),
-            lambda: meme_workshop.download(url), timeout=15)
-    try:
-        if ref.url:
-            return await download(ref.url)
-    except (ValueError, httpx.HTTPError):
-        pass
-    if not image_recovery._opaque_file_id(ref.file_id):
-        raise fun_commands.InputError("图片下载失败，请重新上传图片。")
-    response = await resolve_onebot_image(ref.file_id)
-    data = response.get("data") if isinstance(response, dict) else None
-    if (not isinstance(data, dict) or response.get("status") != "ok"
-            or response.get("retcode") not in (0, "0") or not isinstance(data.get("url"), str)):
-        raise fun_commands.InputError("图片下载失败，请重新上传图片。")
-    # Recovered links pass the same pinned-public-address check; never read local files.
-    return await download(data["url"])
 
 
 def prepare_daily_report(job, day, cutoff):
@@ -15259,32 +15205,24 @@ async def process_fun_request(job):
         return
     key = (job.group_id, job.kind)
     try:
-        if job.kind == "daily":
-            day = daily_report.report_day(job.content)
-            cutoff = time.time()
-            try:
-                await asyncio.wait_for(fun_notice(job.event, "正在整理这一天的群聊小报。", epoch=job.epoch, stage="ack"), 5)
-            except TimeoutError:
-                pass
-            snapshot = await FUN_JOBS.work.run(key, lambda: prepare_daily_report(job, day, cutoff), timeout=20)
-            if not snapshot["count"]:
-                FUN_JOBS.last.pop(key, None)
-                await fun_notice(job.event, "这一天暂无可用于日报的本群记录；不代表当天没有聊天。", epoch=job.epoch, stage="empty")
-                return
-            if not fun_request_available(job):
-                return
-            report = await FUN_JOBS.work.run(key, lambda: generate_daily_report(job, snapshot), timeout=72)
-            image = await FUN_JOBS.work.run(key, lambda: daily_report.render(snapshot, report), timeout=10)
-            label = snapshot["day"] + " 群聊小报"
-            if report["fallback"]:
-                label += "（趣事整理暂不可用，附聊天统计）" if FUN_DAILY_MODEL_ENABLED else "（本地统计版）"
-        else:
-            name, caption = meme_workshop.parse(job.content)
-            raw = None if name == "举牌" else await fun_image_bytes(job)
-            if not fun_request_available(job):
-                return
-            image, extension = await FUN_JOBS.work.run(key, lambda: meme_workshop.render(name, caption, raw), timeout=10)
-            label = "表情工坊 · " + name
+        day = daily_report.report_day(job.content)
+        cutoff = time.time()
+        try:
+            await asyncio.wait_for(fun_notice(job.event, "正在整理这一天的群聊小报。", epoch=job.epoch, stage="ack"), 5)
+        except TimeoutError:
+            pass
+        snapshot = await FUN_JOBS.work.run(key, lambda: prepare_daily_report(job, day, cutoff), timeout=20)
+        if not snapshot["count"]:
+            FUN_JOBS.last.pop(key, None)
+            await fun_notice(job.event, "这一天暂无可用于日报的本群记录；不代表当天没有聊天。", epoch=job.epoch, stage="empty")
+            return
+        if not fun_request_available(job):
+            return
+        report = await FUN_JOBS.work.run(key, lambda: generate_daily_report(job, snapshot), timeout=72)
+        image = await FUN_JOBS.work.run(key, lambda: daily_report.render(snapshot, report), timeout=10)
+        label = snapshot["day"] + " 群聊小报"
+        if report["fallback"]:
+            label += "（趣事整理暂不可用，附聊天统计）" if FUN_DAILY_MODEL_ENABLED else "（本地统计版）"
     except fun_commands.InputError as error:
         # Only local fixed user-facing validation errors pass here; provider bodies never do.
         if fun_request_available(job):
@@ -15313,21 +15251,18 @@ async def submit_fun_command(event):
     group = event["group_id"]
     epoch = _reply_trace_epochs.get(group, 0)
     if group not in FUN_GROUPS:
-        return await fun_notice(event, "这两个功能目前仅在测试群开放。", epoch=epoch)
+        return await fun_notice(event, "日报目前仅在测试群开放。", epoch=epoch)
     kind, content = parsed
-    if content in {"帮助", "help", "列表"} or kind == "meme" and not content:
-        return await fun_notice(event, daily_report.HELP if kind == "daily" else meme_workshop.HELP, epoch=epoch)
+    if content in {"帮助", "help", "列表"}:
+        return await fun_notice(event, daily_report.HELP, epoch=epoch)
     try:
-        if kind == "daily":
-            daily_report.report_day(content)
-        else:
-            meme_workshop.parse(content)
+        daily_report.report_day(content)
     except fun_commands.InputError as error:
         return await fun_notice(event, str(error), epoch=epoch)
     status = FUN_JOBS.submit(event, kind, content, epoch, process_fun_request, fun_failed)
     increment_runtime_counter("commands_total")
     if status in {"busy", "unavailable", "cooldown"}:
-        notice = ("日报每两分钟可制作一次，请稍后再试。" if status == "cooldown" and kind == "daily"
+        notice = ("日报每两分钟可制作一次，请稍后再试。" if status == "cooldown"
                   else "正在制作中或刚完成一条，请稍后再试。")
         return await fun_notice(event, notice, epoch=epoch)
     return {"ok": True, "trigger": kind, "status": status}
@@ -15736,7 +15671,7 @@ async def build_stat_command_reply(group_id: int, event: dict[str, Any]) -> str:
 
 
 async def execute_command_action(group_id: int | None, event: dict[str, Any], command_action: dict[str, Any]) -> dict[str, Any]:
-    if command_action.get("command") in {"daily", "meme"}:
+    if command_action.get("command") == "daily":
         return await submit_fun_command(event)
     if command_action.get("command") == "draw":
         return await submit_draw_command(event)
@@ -16000,7 +15935,7 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
     user_text = onebot.message_to_text(event.get("message"), bot_qq=BOT_QQ, include_rich=False)
     command_action = select_command_action(event, user_text, group_id)
     if command_action is not None:
-        if command_action.get("command") not in {"stat", "speak", "draw", "daily", "meme"}:
+        if command_action.get("command") not in {"stat", "speak", "draw", "daily"}:
             remember_message_and_schedule_context_ocr(event)
         command_action["interaction_id"] = interaction_id
         runtime_route_decision("command", interaction_id=interaction_id, group_id=group_id, user_hash=runtime_user_hash(event.get("user_id")), command=command_action.get("command") or command_action.get("trigger"), trigger=command_action.get("trigger"), duration_ms=runtime_elapsed_ms(request_start))

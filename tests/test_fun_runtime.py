@@ -4,12 +4,12 @@ import json
 
 import pytest
 
-from qq_hermes_bridge import daily_report, fun_commands, media, meme_workshop
+from qq_hermes_bridge import daily_report, fun_commands
 from test_draw_command import configure, GROUP
-from test_fun_commands import png, owner, add, NOW
+from test_fun_commands import owner, add, NOW
 
 
-def setup_runtime(monkeypatch, command='/表情 举牌 今天也要加油'):
+def setup_runtime(monkeypatch, command='/日报'):
     bridge, event = configure(monkeypatch)
     event['message'] = [{'type': 'text', 'data': {'text': command}}]
     monkeypatch.setattr(bridge, 'FUN_GROUPS', frozenset({GROUP}))
@@ -19,15 +19,16 @@ def setup_runtime(monkeypatch, command='/表情 举牌 今天也要加油'):
 
 
 @pytest.mark.parametrize('mode', ['ok', 'no_receipt', 'uncertain', 'before_send_recall', 'disabled_during_render'])
-def test_meme_dispatch_sends_once_and_checks_sources_at_send(monkeypatch, mode):
+def test_daily_dispatch_sends_once_and_checks_sources_at_send(monkeypatch, mode):
     bridge, event = setup_runtime(monkeypatch)
     sent = []
-    original_render = meme_workshop.render
+    monkeypatch.setattr(bridge, 'prepare_daily_report', lambda *args: {'count': 1, 'day': '2026-11-09'})
+    monkeypatch.setattr(bridge, 'generate_daily_report', lambda *args: {'fallback': False})
     def render(*args):
         if mode == 'disabled_during_render':
             bridge.FUN_GROUPS = frozenset()
-        return original_render(*args)
-    monkeypatch.setattr(meme_workshop, 'render', render)
+        return b'invented-rendered-png'
+    monkeypatch.setattr(daily_report, 'render', render)
     async def send(group, message, *, before_send, **kwargs):
         assert group == GROUP
         if any(p['type'] == 'image' for p in message) and mode == 'before_send_recall':
@@ -42,7 +43,7 @@ def test_meme_dispatch_sends_once_and_checks_sources_at_send(monkeypatch, mode):
     monkeypatch.setattr(bridge, 'send_group_msg_rate_limited', send)
     async def run():
         action = bridge.select_command_action(event, '', GROUP)
-        assert action['command'] == 'meme'
+        assert action['command'] == 'daily'
         assert (await bridge.execute_command_action(GROUP, event, action))['status'] == 'accepted'
         await next(iter(bridge.FUN_JOBS.active.values()))[1]
         images = [m for m in sent if any(p['type'] == 'image' for p in m)]
@@ -64,42 +65,21 @@ def test_group_gate_and_help_never_start_work(monkeypatch):
     monkeypatch.setattr(bridge, 'fun_notice', notice)
     async def run():
         await bridge.submit_fun_command({**event, 'group_id': GROUP+1})
-        await bridge.submit_fun_command({**event, 'message': '/表情'})
+        await bridge.submit_fun_command({**event, 'message': '/日报 帮助'})
         await bridge.submit_fun_command({**event, 'message': '/日报 错误日期'})
         assert not bridge.FUN_JOBS.active
-        assert '测试群' in sent[0] and '摸摸' in sent[1] and '/日报' in sent[2]
+        assert '测试群' in sent[0] and '昨天' in sent[1] and '/日报' in sent[2]
     asyncio.run(run())
 
 
-@pytest.mark.parametrize('scope', ['same', 'other', 'private'])
-def test_quoted_image_scope_and_attachment_precedence(monkeypatch, scope):
-    bridge, event = setup_runtime(monkeypatch, '/表情 加字 测试')
-    event['message'].insert(0, {'type': 'reply', 'data': {'id': '42'}})
-    monkeypatch.setattr(bridge, 'recent_message_by_id', lambda *args: None)
-    async def fetch(mid):
-        assert mid == '42'
-        return {'status': 'ok', 'retcode': 0, 'data': {'message_id': 42,
-            'group_id': GROUP if scope != 'other' else GROUP+1,
-            'message_type': 'private' if scope == 'private' else 'group',
-            'message': [{'type': 'image', 'data': {'url': 'https://example.test/quote.png'}}]}}
-    monkeypatch.setattr(bridge, 'fetch_quoted_message', fetch)
-    async def run():
-        job = fun_commands.Job(event, 'meme', '加字 测试', 0)
-        if scope == 'same':
-            assert (await bridge.fun_image_ref(job)).url.endswith('/quote.png')
-        else:
-            with pytest.raises(fun_commands.InputError):
-                await bridge.fun_image_ref(job)
-        event['message'].append({'type': 'image', 'data': {'url': 'https://example.test/attached.png'}})
-        assert (await bridge.fun_image_ref(job)).url.endswith('/attached.png')
-    asyncio.run(run())
-
-
-def test_mentions_choose_target_avatar(monkeypatch):
-    bridge, event = setup_runtime(monkeypatch, '/表情 摸摸')
-    event['message'].extend([{'type': 'at', 'data': {'qq': bridge.BOT_QQ}}, {'type': 'at', 'data': {'qq': '12345'}}])
-    ref = asyncio.run(bridge.fun_image_ref(fun_commands.Job(event, 'meme', '摸摸', 0)))
-    assert 'nk=12345&' in ref.url
+@pytest.mark.parametrize('command', ['/表情', '/表情 摸摸', '/meme', '/meme 加字 测试'])
+def test_removed_workshop_has_no_command_or_job(monkeypatch, command):
+    bridge, event = setup_runtime(monkeypatch, command)
+    assert bridge.select_command_action(event, command, GROUP) is None
+    result = asyncio.run(bridge.submit_fun_command(event))
+    assert result['ignored'] == 'not_fun_command'
+    assert not bridge.FUN_JOBS.active
+    assert bridge.fun_status()['commands'] == ['/日报', '/daily']
 
 
 @pytest.mark.parametrize('mode', ['ok', 'model_failure', 'source_removed'])

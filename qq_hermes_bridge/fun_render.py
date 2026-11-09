@@ -1,4 +1,4 @@
-"""CPU-only typography shared by local report and meme renderers."""
+"""CPU-only typography for local report rendering."""
 from functools import lru_cache
 import io
 import os

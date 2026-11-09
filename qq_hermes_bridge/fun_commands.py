@@ -1,4 +1,4 @@
-"""Explicit, group-scoped fun commands and bounded background ownership."""
+"""Explicit, group-scoped daily report commands and bounded background ownership."""
 from __future__ import annotations
 
 import asyncio
@@ -13,11 +13,11 @@ class InputError(ValueError):
     """Fixed local validation notice safe to show in chat."""
 
 
-ALIASES = {'日报': 'daily', 'daily': 'daily', '表情': 'meme', 'meme': 'meme'}
+ALIASES = {'日报': 'daily', 'daily': 'daily'}
 
 
 def parse_text(text):
-    match = re.fullmatch(r'/(日报|daily|表情|meme)(?:\s+(.*))?', str(text or '').strip(), re.I | re.S)
+    match = re.fullmatch(r'/(日报|daily)(?:\s+(.*))?', str(text or '').strip(), re.I | re.S)
     return (ALIASES[match[1].lower()], (match[2] or '').strip()) if match else None
 
 
@@ -65,7 +65,7 @@ class Jobs:
         self.work = blocking_work.BoundedWork(capacity=2)
 
     def submit(self, event, kind, content, epoch, run, failed):
-        if self.closed:
+        if self.closed or kind != 'daily':
             return 'unavailable'
         key = (event['group_id'], kind)
         identity = (event['group_id'], str(event.get('message_id') or ''))
@@ -79,7 +79,7 @@ class Jobs:
         if key in self.active or len(self.active) >= 2:
             return 'busy'
         self.last = {k: t for k, t in self.last.items() if now - t < 120}
-        if now - self.last.get(key, -1e9) < (120 if kind == 'daily' else 5):
+        if now - self.last.get(key, -1e9) < 120:
             return 'cooldown'
         job = Job(dict(event), kind, content, epoch)
         self.last[key] = now

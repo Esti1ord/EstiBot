@@ -1,14 +1,14 @@
-# Explicit group fun commands
+# Explicit daily report commands
 
 ## 1. Scope / Trigger
 
-Changes to manual daily reports, local memes or their command/send integration.
+Changes to manual daily reports and their command/send integration. The original
+meme workshop was removed at the user's request; `/表情` and `/meme` are not commands.
 
 `fun_commands` owns outer-message parsing, a typed safe input notice, bounded
 background jobs and real-thread work. `daily_report` owns date/prompt/validated
-model prose/poster rendering; `meme_workshop` owns original local templates and
-binary acquisition. `fun_render` shares CPU typography. Runtime only connects
-existing group, archive, model, quote, source-lifetime and confirmed-send owners.
+model prose/poster rendering. `fun_render` owns CPU typography. Runtime only
+connects existing group, archive, model, source-lifetime and confirmed-send owners.
 
 ## 2. Signatures
 
@@ -18,11 +18,11 @@ existing group, archive, model, quote, source-lifetime and confirmed-send owners
 - `HistoryTools.daily_snapshot(day, cutoff=...) -> dict` returns count, members,
   peak, samples, partial and cutoff; samples carry local IDs, names and text.
 - `normalize(raw, snapshot) -> dict` validates model proposals.
-- `render(name, text, raw=None) -> (bytes, extension)` renders local memes.
+- `daily_report.render(snapshot, report) -> bytes` renders a PNG poster.
 
 ## 3. Contracts
 
-Both features are opt-in via `FUN_COMMAND_GROUPS`; daily model use is separately
+Reports are opt-in via `FUN_COMMAND_GROUPS`; daily model use is separately
 off by default via `FUN_DAILY_MODEL_ENABLED`. Never enable private/proactive
 speech, scheduled reports, unrelated groups, tool loops or additional models.
 
@@ -44,16 +44,8 @@ rate-limit waits. The shared file guard permits append but blocks unlink, replac
 truncate and same-size rewrites; offline source deletion must follow the existing
 stop-service procedure. No report cache or retained old source snapshot.
 
-Meme operands come from received attached images, strictly same-group quotes or
-numeric QQ avatars. Resolve only opaque image IDs; never use `get_image` local
-paths/base64. Binary GET reuses `page_fetch` URL validation, public DNS checks and
-pinned HTTP transport. No redirects, credentials or compressed downloads; cap
-8 MiB, 12-second download, 16M decoded pixels. Decode first frame, apply EXIF
-orientation, strip metadata and locally render bounded PNG/GIF. No remote asset
-packs, executable templates or external model calls for memes.
-
-One active job per group and feature; two jobs/two actual threads globally,
-without queues. Accepted report and meme cooldowns are 120 / 5 seconds. Dedupe
+Only daily jobs are admitted, one per group; two jobs/two actual threads globally,
+without queues. Accepted reports have a 120-second cooldown. Dedupe
 received IDs for ten minutes, bounded 1024 entries. Keep real thread capacity held
 after timeout/cancellation. Shutdown cancels send work; recall invalidates the
 group. No automatic resend after unknown delivery, and success requires a receipt.
@@ -62,22 +54,21 @@ group. No automatic resend after unknown delivery, and success requires a receip
 
 | Condition | Behavior |
 |---|---|
-| Group not enabled | Fixed notice; no history/model/image work |
+| Group not enabled | Fixed notice; no history/model work |
+| Removed meme command/kind | No command action or background job |
 | Model switch off | No provider call; explicitly local statistics |
 | No eligible daily records | Honest notice; release report cooldown |
 | Model failure/malformed output | Statistics poster; no invented quote |
 | Busy/cooldown | Quoted notice; no queued work |
 | Recall or source change before send | Suppress old result |
-| Cross-group/private quoted message | Reject quote |
-| Unsafe address, redirect, decode/size failure | Fixed input notice or bounded failure |
 | Unknown delivery/missing receipt | No automatic resend |
 
 ## 5. Good / Base / Bad Cases
 
 Good: same-group samples produce a sourced report and a confirmed poster send.
 Base: missing model support produces visibly labelled local statistics.
-Bad: inventing statistics, attributing forwarded text to the sharer, or fetching
-a quoted private message based only on a global message ID.
+Bad: inventing statistics, attributing forwarded text to the sharer, or re-enabling
+retired meme commands through a generic job kind.
 
 ## 6. Tests Required
 

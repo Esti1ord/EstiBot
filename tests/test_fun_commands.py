@@ -1,26 +1,18 @@
-"""Invented-only report/meme coverage; no real model, QQ sends or downloads."""
+"""Invented-only report coverage; no real model, QQ sends or downloads."""
 import asyncio
 from datetime import date, datetime
 import io
 import json
-import socket
 
-import httpx
 from PIL import Image
 import pytest
 
-from qq_hermes_bridge import daily_report, fun_commands, history_query, meme_workshop, source_lifetime
+from qq_hermes_bridge import daily_report, fun_commands, history_query, source_lifetime
 from test_history_query import setup, add, NOW
 
 
-def png():
-    output = io.BytesIO()
-    Image.new('RGB', (100, 140), '#759bdd').save(output, format='PNG')
-    return output.getvalue()
-
-
 @pytest.mark.parametrize('text,expected', [('/日报', ('daily', '')), (' /DAILY 昨天 ', ('daily', '昨天')),
-    ('/表情 上下 好 | 坏', ('meme', '上下 好 | 坏')), ('/meme 摸摸', ('meme', '摸摸')),
+    ('/表情 上下 好 | 坏', None), ('/meme 摸摸', None),
     ('他说/日报', None), ('/日报foo', None), ('/dailyish', None)])
 def test_command_boundaries(text, expected):
     assert fun_commands.parse_text(text) == expected
@@ -30,9 +22,9 @@ def test_outer_segments_only_and_operand_mentions():
     assert fun_commands.parse_event({'message': [
         {'type': 'reply', 'data': {'id': 1, 'text': '/日报'}},
         {'type': 'at', 'data': {'qq': '222'}},
-        {'type': 'text', 'data': {'text': '/表情 摸摸'}},
+        {'type': 'text', 'data': {'text': '/日报 昨天'}},
         {'type': 'image', 'data': {'url': 'https://example.test/a.png'}},
-    ]}) == ('meme', '摸摸')
+    ]}) == ('daily', '昨天')
     assert fun_commands.parse_event({'message': [{'type': 'forward', 'data': {'content': '/日报'}}]}) is None
     assert fun_commands.parse_event({'message': [{'type': 'reply', 'data': {'text': '/日报'}}]}) is None
 
@@ -108,45 +100,11 @@ def test_report_never_accepts_invented_quote_author_or_missing_sources(tmp_path)
         assert result.width == 960 and result.height > 600
 
 
-def test_dates_and_template_validation():
+def test_dates_validation():
     now = datetime.fromisoformat('2026-11-09T02:00:00+08:00')
     assert daily_report.report_day('昨天', now) == date(2026, 11, 8)
     with pytest.raises(fun_commands.InputError):
         daily_report.report_day('2026-11-10', now)
-    for text in ['不存在 a', '上下 只有一句', '加字', '摸摸 ' + '长'*21]:
-        with pytest.raises(fun_commands.InputError):
-            meme_workshop.parse(text)
-
-
-@pytest.mark.parametrize('name,text', [('加字', '今天天气真不错'), ('上下', '理想 | 现实'),
-    ('震惊', '什么？！'), ('摸摸', ''), ('举牌', '洛琪希老师最棒')])
-def test_templates_render_valid_bounded_images(name, text):
-    raw, ext = meme_workshop.render(name, text, png())
-    with Image.open(io.BytesIO(raw)) as result:
-        assert result.width <= 640 and result.height <= 900
-        assert (result.n_frames == 6 and ext == 'gif') if name == '摸摸' else ext == 'png'
-    assert len(raw) < 2_000_000
-
-
-def test_bad_images_and_private_addresses_are_rejected():
-    with pytest.raises(fun_commands.InputError):
-        meme_workshop.decode(b'not an image')
-    for url in ['file:///etc/passwd', 'http://127.0.0.1/a', 'http://localhost/a', 'http://user:pass@example.com/a']:
-        with pytest.raises(fun_commands.InputError):
-            meme_workshop.download(url)
-    with pytest.raises(fun_commands.InputError):
-        meme_workshop.download('https://example.com/a', resolver=lambda *a, **k: [(socket.AF_INET, 1, 6, '', ('10.0.0.1', 443))])
-
-
-def test_downloader_does_not_follow_redirects():
-    called = []
-    def handler(request):
-        called.append(str(request.url))
-        return httpx.Response(302, headers={'location': 'http://127.0.0.1/secret'})
-    with pytest.raises(fun_commands.InputError):
-        meme_workshop.download('https://example.com/a', transport=httpx.MockTransport(handler),
-            resolver=lambda *a, **k: [(socket.AF_INET, 1, 6, '', ('1.1.1.1', 443))])
-    assert len(called) == 1
 
 
 def test_jobs_no_queue_dedup_recall_and_shutdown():
@@ -163,9 +121,10 @@ def test_jobs_no_queue_dedup_recall_and_shutdown():
         assert jobs.submit(event, 'daily', '', 0, process, failed) == 'accepted'
         assert jobs.submit(event, 'daily', '', 0, process, failed) == 'duplicate'
         assert jobs.submit({**event, 'message_id': 2}, 'daily', '', 0, process, failed) == 'busy'
-        assert jobs.submit({**event, 'message_id': 3}, 'meme', '', 0, process, failed) == 'accepted'
+        assert jobs.submit({**event, 'message_id': 3}, 'meme', '', 0, process, failed) == 'unavailable'
+        assert jobs.submit({**event, 'group_id': 2, 'message_id': 4}, 'daily', '', 0, process, failed) == 'accepted'
         await asyncio.sleep(0)
-        assert set(calls) == {'daily', 'meme'}
+        assert calls == ['daily', 'daily']
         jobs.invalidate(1)
         await jobs.close()
         assert not jobs.active
