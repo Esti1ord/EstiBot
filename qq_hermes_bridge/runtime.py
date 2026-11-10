@@ -206,8 +206,10 @@ SPEAK_QUEUE = speak_command.GroupQueues()
 DRAW_ENABLED = config_utils.parse_bool(os.getenv("DRAW_ENABLED", "false"))
 DRAW_FLIGHT = draw_command.GroupFlights()
 FUN_GROUPS = fun_commands.groups(os.getenv("FUN_COMMAND_GROUPS", ""))
+FUN_ALL_GROUPS = config_utils.parse_bool(os.getenv("FUN_COMMAND_ALL_GROUPS", "false"))
 FUN_DAILY_MODEL_ENABLED = config_utils.parse_bool(os.getenv("FUN_DAILY_MODEL_ENABLED", "false"))
 STICKER_GROUPS = fun_commands.groups(os.getenv("STICKER_COMMAND_GROUPS", ""))
+STICKER_ALL_GROUPS = config_utils.parse_bool(os.getenv("STICKER_COMMAND_ALL_GROUPS", "false"))
 FUN_JOBS = fun_commands.Jobs()
 DRAW_QUOTA = draw_quota.Store(Path(os.getenv("DRAW_QUOTA_FILE", str(LOG_DIR / "draw_quota.json"))))
 DRAW_CLIENT = image_generation.Client(
@@ -15149,15 +15151,23 @@ def select_command_action(event: dict[str, Any], user_text: str, group_id: int |
 
 
 def fun_status() -> dict:
-    return {"enabled_groups": sorted(FUN_GROUPS), "active_jobs": len(FUN_JOBS.active),
+    return {"enabled_groups": sorted(FUN_GROUPS), "all_groups": FUN_ALL_GROUPS, "active_jobs": len(FUN_JOBS.active),
             "commands": ["/日报", "/daily", "/贴纸"], "daily_model_enabled": FUN_DAILY_MODEL_ENABLED,
-            "sticker_enabled_groups": sorted(STICKER_GROUPS), "sticker_templates": len(pjsk_stickers.catalog()),
+            "sticker_enabled_groups": sorted(STICKER_GROUPS), "sticker_all_groups": STICKER_ALL_GROUPS,
+            "sticker_templates": len(pjsk_stickers.catalog()),
             "daily_scheduled": False}
 
 
+def fun_group_enabled(kind: str, group_id: int) -> bool:
+    if kind == "sticker":
+        return STICKER_ALL_GROUPS or group_id in STICKER_GROUPS
+    if kind == "daily":
+        return FUN_ALL_GROUPS or group_id in FUN_GROUPS
+    return False
+
+
 def fun_request_available(job: fun_commands.Job) -> bool:
-    groups = STICKER_GROUPS if job.kind == "sticker" else FUN_GROUPS
-    return bool(job.group_id in groups and is_allowed_group(job.event)
+    return bool(fun_group_enabled(job.kind, job.group_id) and is_allowed_group(job.event)
                 and _reply_trace_epochs.get(job.group_id, 0) == job.epoch and job.sources_available())
 
 
@@ -15259,9 +15269,8 @@ async def submit_fun_command(event):
     group = event["group_id"]
     epoch = _reply_trace_epochs.get(group, 0)
     kind, content = parsed
-    groups = STICKER_GROUPS if kind == "sticker" else FUN_GROUPS
-    if group not in groups:
-        return await fun_notice(event, "这个功能目前仅在测试群开放。", epoch=epoch)
+    if not fun_group_enabled(kind, group):
+        return await fun_notice(event, "本群尚未开启这个功能。", epoch=epoch)
     if kind == "sticker" and not content:
         return await fun_notice(event, pjsk_stickers.help_text(), epoch=epoch)
     if kind == "daily" and content in {"帮助", "help", "列表"}:

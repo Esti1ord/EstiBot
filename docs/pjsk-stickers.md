@@ -1,6 +1,6 @@
 # PJSK 多角色贴纸
 
-首批在 Roxy 测试群开放。只有 `/贴纸` 一个入口：
+已在所有群聊开放，包括新加入的群。只有 `/贴纸` 一个入口：
 
 | 命令 | 功能 |
 |---|---|
@@ -35,12 +35,15 @@
 ## 运维
 
 ```dotenv
-# 默认空，仅指定群启用；与日报范围独立
+# 默认 false；当前部署开启，与日报范围独立
+STICKER_COMMAND_ALL_GROUPS=true
+# 全群开关关闭时使用；默认空
 STICKER_COMMAND_GROUPS=<group_id>
 ```
 
 修改后重启 `qq-bot.service`。本地 `/admin/state` 的 `fun_commands` 包含
-`sticker_enabled_groups` 和 `sticker_templates`。清空该变量并重启可单独关闭
+`sticker_all_groups`、`sticker_enabled_groups` 和 `sticker_templates`。
+将全群开关关闭且清空群列表，再重启可单独关闭
 贴纸，日报和语音不受影响。运行环境沿用 Pillow，没有增加 Python 依赖。
 
 全部模板和字体在 `assets/pjsk` 中固定版本收录，来源和哈希见该目录 README

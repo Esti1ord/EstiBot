@@ -1,6 +1,6 @@
 # 群聊趣事日报
 
-目前仅在 Roxy 测试群启用。手动触发，不定时群发。
+已在所有群聊启用，包括新加入的群。手动触发，不定时群发。
 
 - `/日报` 或 `/daily`：今天截至请求时的群聊小报。
 - `/日报 昨天`：昨天的小报。
@@ -14,7 +14,9 @@
 ## 部署配置
 
 ```dotenv
-# 默认空，逗号分隔群号；仅这些群可以制作日报
+# 默认 false；当前部署开启，对所有有效群消息生效
+FUN_COMMAND_ALL_GROUPS=true
+# 全群开关关闭时，使用默认空的逗号分隔群号列表
 FUN_COMMAND_GROUPS=<group_id>
 # 默认 false；取得所用模型服务的数据发送授权后启用
 FUN_DAILY_MODEL_ENABLED=true
@@ -24,10 +26,10 @@ FUN_DAILY_MODEL_ENABLED=true
 
 启用模型后沿用本群当前辅助文本模型路由，并计入 `group_daily_report` 用量。每次至多一次请求，65 秒模型时限，2400 输出 token；无搜索、工具循环或自动重试。图片排版使用 CPU，依赖 Pillow 与 Noto Sans CJK 字体，不占用语音 GPU。
 
-配置改变后重启 `qq-bot.service`。本地管理接口 `/admin/state`（或带鉴权的 `/health`）中 `fun_commands` 显示群范围、模型开关、命令和任务数量。清空 `FUN_COMMAND_GROUPS` 并重启即可关闭日报；只关闭 `FUN_DAILY_MODEL_ENABLED` 则保留本地统计日报。
+配置改变后重启 `qq-bot.service`。本地管理接口 `/admin/state`（或带鉴权的 `/health`）中 `fun_commands` 显示 `all_groups`、群列表、模型开关、命令和任务数量。将 `FUN_COMMAND_ALL_GROUPS=false` 且清空 `FUN_COMMAND_GROUPS` 后重启即可关闭日报；只关闭 `FUN_DAILY_MODEL_ENABLED` 则保留本地统计日报。
 
 图片仅在内存生成，通过既有 NapCat 发送接口发回请求群。不新增永久图片缓存；不记录原始图片、模型提示词或聊天摘录。发送结果不确定时提示先检查是否收到，不自动重发。源消息撤回、来源文件删除/替换或群权限变化会阻止未发送的结果。
 
 ## 已移除功能
 
-用户试用后要求移除原表情工坊。`/表情`、`/meme` 及加字、上下、震惊、摸摸、举牌五种原创模板已删除，也不再进行相应的图片/头像下载。替代功能已通过独立的 `/贴纸` 入口接入，详见 [PJSK 初音贴纸](pjsk-stickers.md)。
+用户试用后要求移除原表情工坊。`/表情`、`/meme` 及加字、上下、震惊、摸摸、举牌五种原创模板已删除，也不再进行相应的图片/头像下载。替代功能已通过独立的 `/贴纸` 入口接入，详见 [PJSK 多角色贴纸](pjsk-stickers.md)。

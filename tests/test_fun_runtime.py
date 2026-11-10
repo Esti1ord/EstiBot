@@ -68,7 +68,7 @@ def test_group_gate_and_help_never_start_work(monkeypatch):
         await bridge.submit_fun_command({**event, 'message': '/日报 帮助'})
         await bridge.submit_fun_command({**event, 'message': '/日报 错误日期'})
         assert not bridge.FUN_JOBS.active
-        assert '测试群' in sent[0] and '昨天' in sent[1] and '/日报' in sent[2]
+        assert '尚未开启' in sent[0] and '昨天' in sent[1] and '/日报' in sent[2]
     asyncio.run(run())
 
 
@@ -128,3 +128,59 @@ def test_daily_model_off_never_calls_provider(monkeypatch):
     monkeypatch.setattr(bridge, 'run_text_http_result', lambda *a, **k: pytest.fail('model must stay off'))
     report = bridge.generate_daily_report(fun_commands.Job(event, 'daily', '', 0), {'samples': []})
     assert report['fallback'] and '尚未开启' in report['comment']
+
+
+@pytest.mark.parametrize('kind,command,flag', [
+    ('daily', '/日报', 'FUN_ALL_GROUPS'),
+    ('sticker', '/贴纸 02 01 你好', 'STICKER_ALL_GROUPS')])
+def test_all_group_commands_admit_new_groups_and_keep_job_scope(monkeypatch, kind, command, flag):
+    bridge, event = setup_runtime(monkeypatch, command)
+    monkeypatch.setattr(bridge, 'FUN_GROUPS', frozenset())
+    monkeypatch.setattr(bridge, 'STICKER_GROUPS', frozenset())
+    monkeypatch.setattr(bridge, flag, True)
+    monkeypatch.setattr(bridge, 'ALLOWED_GROUP_IDS', set())
+    calls = []
+    async def process(job):
+        assert job.kind == kind and bridge.fun_request_available(job)
+        calls.append(job.group_id)
+    monkeypatch.setattr(bridge, 'process_fun_request', process)
+    async def run():
+        for group in (GROUP + 101, GROUP + 102):
+            e = {**event, 'group_id': group}
+            assert (await bridge.submit_fun_command(e))['status'] == 'accepted'
+            await bridge.FUN_JOBS.active[(group, kind)][1]
+            await asyncio.sleep(0)
+        assert calls == [GROUP + 101, GROUP + 102]
+        await bridge.FUN_JOBS.close()
+    asyncio.run(run())
+    other = 'sticker' if kind == 'daily' else 'daily'
+    assert not bridge.fun_group_enabled(other, GROUP + 101)
+
+
+@pytest.mark.parametrize('kind,flag', [('daily', 'FUN_ALL_GROUPS'), ('sticker', 'STICKER_ALL_GROUPS')])
+def test_all_group_final_send_still_checks_feature_recall_and_private(monkeypatch, kind, flag):
+    bridge, event = setup_runtime(monkeypatch)
+    monkeypatch.setattr(bridge, 'FUN_GROUPS', frozenset())
+    monkeypatch.setattr(bridge, 'STICKER_GROUPS', frozenset())
+    monkeypatch.setattr(bridge, flag, True)
+    job = fun_commands.Job(event, kind, '', 0)
+    assert bridge.fun_request_available(job)
+    monkeypatch.setattr(bridge, flag, False)
+    assert not bridge.fun_request_available(job)
+    monkeypatch.setattr(bridge, flag, True)
+    bridge._reply_trace_epochs[GROUP] = 1
+    assert not bridge.fun_request_available(job)
+    private = {**event, 'message_type': 'private'}
+    assert not bridge.fun_request_available(fun_commands.Job(private, kind, '', 1))
+    result = asyncio.run(bridge.submit_fun_command(private))
+    assert result['ignored'] == 'not_fun_command'
+    assert not bridge.FUN_JOBS.active
+
+
+def test_all_group_status_reports_independent_switches(monkeypatch):
+    bridge, _ = setup_runtime(monkeypatch)
+    monkeypatch.setattr(bridge, 'FUN_ALL_GROUPS', True)
+    monkeypatch.setattr(bridge, 'STICKER_ALL_GROUPS', True)
+    status = bridge.fun_status()
+    assert status['all_groups'] and status['sticker_all_groups']
+    assert status['daily_scheduled'] is False

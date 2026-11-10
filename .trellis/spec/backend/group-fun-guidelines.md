@@ -22,9 +22,12 @@ connects existing group, archive, model, source-lifetime and confirmed-send owne
 
 ## 3. Contracts
 
-Reports are opt-in via `FUN_COMMAND_GROUPS`; daily model use is separately
+Reports use `FUN_COMMAND_ALL_GROUPS` (default false) or `FUN_COMMAND_GROUPS`;
+stickers independently use `STICKER_COMMAND_ALL_GROUPS` or their group list.
+The user authorized both features in every group, including newly joined groups.
+Daily model use is separately
 off by default via `FUN_DAILY_MODEL_ENABLED`. Never enable private/proactive
-speech, scheduled reports, unrelated groups, tool loops or additional models.
+speech, scheduled reports, tool loops or additional models.
 
 `HistoryTools.daily_snapshot(day, cutoff=...)` uses the same synchronized group
 index, secret filter, current memory exclusions and recall overlay as historical
@@ -93,7 +96,8 @@ The current interface is `/贴纸` (help and numbered characters), `/贴纸 01`
 80 codepoints and four explicit lines, preserving internal whitespace/newlines.
 `render_request(Request) -> bytes` composes only pinned local assets, never URLs
 or user paths. Internal `render(asset_id, text='')` retains the same renderer.
-`STICKER_COMMAND_GROUPS` is a separate default-empty group allowlist.
+`STICKER_COMMAND_GROUPS` is a separate default-empty scoped fallback when
+`STICKER_COMMAND_ALL_GROUPS` is false.
 
 359 append-only numeric IDs map to all 26 characters in the pinned upstream
 catalog. Original Miku IDs 01–13, names and images remain unchanged. Font coverage
@@ -135,3 +139,24 @@ per-user cooldown, concurrency, recall/disable-at-send and uncertain receipts.
   IDs, numeric captions, retired aliases and existing routing/send boundaries.
 - Wrong: sort IDs anew when upstream changes or burst separate action previews.
   Correct: persist both IDs and generate one local numbered contact sheet.
+
+## All-group rollout
+
+- Scope/signature: `fun_group_enabled(kind, group_id) -> bool` is shared by
+  admission and `fun_request_available`. Known feature all-group switches OR
+  their explicit group lists; unknown kinds fail closed. Both switches default
+  false in source and synthetic test environments.
+- Contract: `submit_fun_command` still rejects private/invalid group events
+  before any work. The final send additionally checks valid group admission,
+  feature switch, recall epoch and source leases. Never enumerate the current
+  group registry to approximate all-group mode; new groups work immediately.
+- Status: `fun_commands.all_groups` and `sticker_all_groups` explicitly expose
+  mode while the existing arrays retain fallback configuration.
+- Error/cases: all-group true accepts an unregistered valid group; false plus
+  empty list yields a fixed unavailable notice; private events do no work.
+  Turning a feature off before send suppresses pending images.
+- Validation: all-group/new-group routing, independent switches, private denial,
+  recall/disable guards and existing per-group daily snapshot/model tests.
+- Wrong: combine group histories or enable scheduled posting during expansion.
+  Correct: retain the requesting group ID throughout snapshot, provider and send,
+  with current job capacity, report cooldown and sticker user cooldown unchanged.
