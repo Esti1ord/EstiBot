@@ -53,6 +53,7 @@ from qq_hermes_bridge import model_usage
 from qq_hermes_bridge import availability
 from qq_hermes_bridge import blocking_work, context_watchdog
 from qq_hermes_bridge import stat_command, speak_command, voice_group_greeting
+from qq_hermes_bridge import group_moderation
 from qq_hermes_bridge import draw_command, image_generation, draw_context, draw_quota, draw_review
 from qq_hermes_bridge import fun_commands, daily_report, pjsk_stickers
 from qq_hermes_bridge import memory_assertions, memory_organization
@@ -211,6 +212,8 @@ FUN_DAILY_MODEL_ENABLED = config_utils.parse_bool(os.getenv("FUN_DAILY_MODEL_ENA
 STICKER_GROUPS = fun_commands.groups(os.getenv("STICKER_COMMAND_GROUPS", ""))
 STICKER_ALL_GROUPS = config_utils.parse_bool(os.getenv("STICKER_COMMAND_ALL_GROUPS", "false"))
 FUN_JOBS = fun_commands.Jobs()
+BOT_ADMIN_IDS = group_moderation.admin_ids(os.getenv("BOT_ADMIN_IDS", ""))
+GROUP_MODERATION = group_moderation.Store(Path(os.getenv("GROUP_MODERATION_FILE", str(LOG_DIR / "group_moderation.json"))))
 DRAW_QUOTA = draw_quota.Store(Path(os.getenv("DRAW_QUOTA_FILE", str(LOG_DIR / "draw_quota.json"))))
 DRAW_CLIENT = image_generation.Client(
     image_generation.Route(PRIMARY_MODEL_BASE_URL, PRIMARY_MODEL_API_KEY_ENV,
@@ -1505,8 +1508,22 @@ def group_access_enabled(group_id: object) -> bool:
     return type(group_id) is int and 0 < group_id < group_registration.MAX_GROUP_ID
 
 
+def bot_admin(event: dict[str, Any]) -> bool:
+    return group_moderation.account(event.get("user_id")) in BOT_ADMIN_IDS
+
+
+def sender_access_permitted(event: dict[str, Any]) -> bool:
+    if bot_admin(event):
+        return True
+    gid, uid = event.get("group_id"), event.get("user_id")
+    return (not GROUP_MODERATION.blocked(gid, uid)
+            and event.get("_user_access_revision", GROUP_MODERATION.revision(gid, uid))
+            == GROUP_MODERATION.revision(gid, uid))
+
+
 def is_allowed_group(event: dict[str, Any]) -> bool:
-    return event.get("message_type") == "group" and group_access_enabled(event.get("group_id"))
+    return (event.get("message_type") == "group" and group_access_enabled(event.get("group_id"))
+            and sender_access_permitted(event))
 
 
 async def initialize_discovered_group(event: dict[str, Any]) -> None:
@@ -10183,7 +10200,10 @@ async def send_immediate_reply(group_id: int, reply: str, event: dict[str, Any],
     """发送不进普通回复队列的命令回复，统一限速、失败判断和用户冷却标记。"""
     if REPLY_PREFIX:
         reply = REPLY_PREFIX + reply
-    data, _suppressed = await send_group_msg_rate_limited(group_id, reply)
+    data, _suppressed = await send_group_msg_rate_limited(group_id, reply,
+        before_send=lambda: "blocked_user" if not sender_access_permitted(event) else "")
+    if _suppressed:
+        return {"ok": True, "replied": False, "ignored": "blocked_user", "trigger": trigger}
     if not send_group_msg_succeeded(data):
         log({
             "type": f"{log_type}_send_failed",
@@ -11373,6 +11393,8 @@ async def compress_direct_reply(draft: str, question: str, *, prompt: str, group
 
 
 async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, Any]) -> dict[str, Any]:
+    if not sender_access_permitted(queued_intent.get("event") or {}):
+        return {"ok": True, "replied": False, "ignored": "blocked_user"}
     pending_id = uuid.uuid4().hex
     owners = _direct_reply_inflight_groups.setdefault(group_id, set())
     owners.add(pending_id)
@@ -11776,6 +11798,8 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
     send_decision: speech_gate.GateDecision | None = None
     def speech_send_check() -> str:
         nonlocal send_decision
+        if not sender_access_permitted(event):
+            return "blocked_user"
         if voice_requested and (not voice_output_active(event)
                 or _reply_trace_epochs.get(group_id, 0) != opportunity_epoch
                 or queued_intent.get("_trigger_recalled")):
@@ -13706,6 +13730,9 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         "direct_answer_agent": {"enabled": DIRECT_ANSWER_AGENT_ENABLED, "max_rounds": DIRECT_AGENT_MAX_ROUNDS,
                                 "timeout_seconds": DIRECT_AGENT_TIMEOUT_SECONDS, "max_output_chars": direct_max_output_chars(),
                                 "max_output_tokens": DIRECT_MAX_OUTPUT_TOKENS, "reasoning_effort": DIRECT_REASONING_EFFORT},
+        "moderation": {"admin_count": len(BOT_ADMIN_IDS), "group_scoped": True,
+            "blocked_count": len(GROUP_MODERATION.groups.get(selected_group_id, ())),
+            "loaded": GROUP_MODERATION.loaded, "storage_failed": GROUP_MODERATION.failed},
         "subagent": {"enabled": SUBAGENT_ENABLED, "all_groups": SUBAGENT_ALL_GROUPS,
             "scope_group_count": len(ALLOWED_GROUP_IDS) if SUBAGENT_ALL_GROUPS else len(SUBAGENT_GROUP_IDS),
             "eligible": subagent_active({"message_type": "group", "group_id": selected_group_id}),
@@ -15361,7 +15388,7 @@ async def process_draw_request(job: draw_command.Request) -> None:
     if not draw_request_available(job):
         return
     resend = job.description is None and draw_command.event_content(job.event) == "重发"
-    if not resend:
+    if not resend and not bot_admin(job.event):
         try:
             job.quota = await DRAW_QUOTA.reserve(job.event.get("user_id"))
         except draw_quota.Unavailable:
@@ -15437,7 +15464,7 @@ async def execute_draw_request(job: draw_command.Request) -> None:
     label = ""
     if job.quota_day and job.quota_day != draw_quota.period(DRAW_QUOTA.now()):
         label = "本图计入上一周期 "
-    suffix = f" {label}({count}/{draw_quota.LIMIT})"
+    suffix = " (管理员，不限次数)" if bot_admin(job.event) else f" {label}({count}/{draw_quota.LIMIT})"
     # Keep only one decoded result in memory for ten minutes, never on disk.
     flight.retain(job, png)
     job.send_started = True
@@ -15840,11 +15867,50 @@ async def onebot_reverse_status(req: Request):
     return {"enabled": ONEBOT_REVERSE_WS_ENABLED, **ONEBOT_REVERSE_WS.status()}
 
 
+async def process_moderation_command(event: dict[str, Any], command: tuple) -> dict[str, Any]:
+    action, target = command
+    group = event["group_id"]
+    if not mark_event_seen(event):
+        return {"ok": True, "ignored": "duplicate_event"}
+    if not bot_admin(event):
+        message = "只有机器人管理员可以使用这个命令。"
+    elif target is None:
+        message = "请使用 /屏蔽 @用户 或 /取消屏蔽 @用户，每次指定一位群友。"
+    elif target in BOT_ADMIN_IDS or target == group_moderation.account(event.get("self_id")):
+        message = "不能屏蔽机器人或机器人管理员。"
+    else:
+        try:
+            changed = await GROUP_MODERATION.change(group, target, blocked=action == "block")
+            message = (("已在本群屏蔽该用户。" if changed else "该用户已被本群屏蔽。") if action == "block"
+                       else ("已取消本群对该用户的屏蔽。" if changed else "该用户未被本群屏蔽。"))
+        except group_moderation.Unavailable:
+            message = "屏蔽设置暂时无法保存，请稍后再试。"
+    data, suppressed = await send_group_msg_rate_limited(group,
+        [{"type": "reply", "data": {"id": message_id_from_event(event)}},
+         {"type": "text", "data": {"text": message}}], once=True,
+        scope="moderation:" + runtime_interaction_id(event),
+        before_send=lambda: "blocked_user" if not sender_access_permitted(event) else "")
+    return {"ok": not suppressed and send_group_msg_succeeded(data), "command": action,
+            "replied": not suppressed and send_group_msg_succeeded(data)}
+
+
 async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
     if type(event) is not dict:
         raise HTTPException(status_code=400, detail="invalid event")
     if event.get("message_type") == "private":
         return {"ok": True, "ignored": "not_group_message"}
+    if (event.get("post_type") == "message" and event.get("message_type") == "group"
+            and group_access_enabled(event.get("group_id"))):
+        try:
+            await GROUP_MODERATION.ready()
+        except group_moderation.Unavailable:
+            return {"ok": False, "ignored": "moderation_unavailable"}
+        event["_user_access_revision"] = GROUP_MODERATION.revision(event["group_id"], event.get("user_id"))
+        if not sender_access_permitted(event):
+            return {"ok": True, "ignored": "blocked_user"}
+        management = group_moderation.command(event)
+        if management is not None:
+            return await process_moderation_command(event, management)
     if REACTION_EVENT_PROBE_ENABLED:
         _observe_speech_probe(observe_speech_reaction, event)
     await initialize_discovered_group(event)

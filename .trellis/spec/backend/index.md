@@ -43,6 +43,7 @@ Before changing backend runtime, configuration, logging, or metrics:
 
 | Guide | Description | Status |
 |-------|-------------|--------|
+| [Group Moderation](./group-moderation-guidelines.md) | Bot operators, group-local ignored senders and drawing quota exemptions | Active |
 | [Group Fun Commands](./group-fun-guidelines.md) | Manual daily posters, PJSK stickers, bounded jobs and source lifetime | Active |
 | [Directory Structure](./directory-structure.md) | Module organization, runtime split, `bridge:app` compatibility contract | Active |
 | [Database Guidelines](./database-guidelines.md) | Database and migration conventions | Not applicable |

@@ -360,3 +360,10 @@ The other drawing/context/transport/quota/answer/status tests remain required.
 `python3 scripts/probe-draw-review.py --live` makes nine explicit text-only calls
 using synthetic fixtures, emits fixed outcomes/timings and never sends an image or
 QQ message. Those samples assess semantics; mocked protocol passes alone do not.
+
+## 10. Operator quota exemption (2026-11-10)
+
+Configured `BOT_ADMIN_IDS` accounts skip daily quota reservation/completion on
+both drawing entrances and display `(管理员，不限次数)` on success/resend.
+Content review, one active drawing per group, source guards and failure handling
+remain in force. See [Group Moderation](group-moderation-guidelines.md).
