@@ -1028,6 +1028,13 @@ PROACTIVE_BURST_WINDOW_SECONDS = float(os.getenv("PROACTIVE_BURST_WINDOW_SECONDS
 PROACTIVE_NAME_TRIGGERS = proactive.normalize_name_triggers(
     env_list("PROACTIVE_NAME_TRIGGERS", "Esti,Estilord,Esti1ord,小E")
 )
+# Extra names belong only to their configured group, including direct routing.
+PROACTIVE_NAME_TRIGGERS_BY_GROUP = {
+    gid: proactive.normalize_name_triggers(names.split("|"))
+    for gid, names in config_utils.parse_group_str_map(
+        os.getenv("PROACTIVE_NAME_TRIGGERS_BY_GROUP", "")
+    ).items()
+}
 SPEAKER_IDENTITY_PROMPT_ENABLED = config_utils.parse_bool(
     os.getenv("SPEAKER_IDENTITY_PROMPT_ENABLED", "false")
 )
@@ -1331,9 +1338,16 @@ def reply_message_for_event(event: dict[str, Any], message: str) -> str:
     return outbound.reply_to_message(message, message_id_from_event(event))
 
 
+def name_triggers_for_group(group_id: int | None) -> list[str]:
+    return proactive.normalize_name_triggers([
+        *PROACTIVE_NAME_TRIGGERS,
+        *PROACTIVE_NAME_TRIGGERS_BY_GROUP.get(group_id, ()),
+    ])
+
+
 def is_name_mention(event: dict[str, Any]) -> bool:
     text = onebot.message_to_text(event.get("message"), include_at=False, include_rich=False)
-    return bool(proactive.first_name_trigger(text, PROACTIVE_NAME_TRIGGERS))
+    return bool(proactive.first_name_trigger(text, name_triggers_for_group(group_id_from_event(event))))
 
 
 def message_identity_from_event(event: dict[str, Any]) -> dict[str, str]:
@@ -4613,10 +4627,10 @@ def proactive_add_recent_activity(group_id: int, event: dict[str, Any], text: st
     )
 
 
-def proactive_message_score(text: str) -> tuple[float, list[str]]:
+def proactive_message_score(text: str, group_id: int | None = None) -> tuple[float, list[str]]:
     return proactive.message_score(
         text,
-        name_triggers=PROACTIVE_NAME_TRIGGERS,
+        name_triggers=name_triggers_for_group(group_id),
         topic_keywords=PROACTIVE_TOPIC_KEYWORDS,
         light_keywords=PROACTIVE_LIGHT_KEYWORDS,
         score_name_trigger=PROACTIVE_SCORE_NAME_TRIGGER,
@@ -4682,7 +4696,7 @@ def update_proactive_score(event: dict[str, Any], now: float | None = None, grou
         return {"score": state["score"], "should_trigger": False, "reasons": ["sensitive"], "blocked": "sensitive"}
 
     activity = proactive_add_recent_activity(group_id, event, text, now)
-    _legacy_add, reasons = proactive_message_score(text)
+    _legacy_add, reasons = proactive_message_score(text, group_id)
     result = proactive.update_score_core(
         state,
         activity=activity,
@@ -4860,7 +4874,7 @@ def speaker_identity_context_for_prompt(
             and policy.percent == 0
         ):
             return None
-    return speaker_identity.from_name_triggers(PROACTIVE_NAME_TRIGGERS)
+    return speaker_identity.from_name_triggers(name_triggers_for_group(group_id))
 
 
 def response_discipline_context_for_prompt(
@@ -5136,7 +5150,7 @@ def render_direct_transcript_prompt(event, user_text, prompt_kwargs, accounts=No
             quoted_authors.append(accounts.describe(uid))
     if quoted_authors:
         prompt_kwargs["reply_context"] += "\n引用作者（不是自动被询问对象）：" + "、".join(quoted_authors)
-    own_aliases = speaker_identity.from_name_triggers(PROACTIVE_NAME_TRIGGERS)
+    own_aliases = speaker_identity.from_name_triggers(name_triggers_for_group(group_id))
     account_context = json.dumps({
         "self": accounts.describe(accounts.self_id),
         "self_aliases": own_aliases.aliases if own_aliases else (),

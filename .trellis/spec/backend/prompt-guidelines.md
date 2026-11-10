@@ -723,7 +723,8 @@ speaker_identity_context: SpeakerIdentity | None = None
 - `SpeakerIdentity.aliases` is an immutable repr-hidden tuple, at most 16 names,
   40 characters each and 160 total. Reuse `proactive.normalize_name_triggers`,
   preserving its generic-name exclusion, case-insensitive deduplication and
-  explicit empty configuration. No second alias environment variable exists.
+  explicit empty configuration. Routing and prompt identity share the global list
+  plus the group-local additions described below; there is no prompt-only alias list.
 - Exact types only; reject oversized sources, control/format/surrogate characters,
   long numeric IDs and URLs. Revalidate frozen fields on use. Invalid runtime
   configuration returns `None` without affecting the original prompt.
@@ -1155,3 +1156,20 @@ execution is implied by importing style guidance. Invented examples are examples
 not evidence of a relationship or event. Roll back only the fragment and preserve
 later administrator edits. Existing role/voice tests verify plumbing; perceived
 character fidelity requires human conversation review.
+
+## Group-local bot aliases (2026-11-10)
+
+`PROACTIVE_NAME_TRIGGERS` remains the global default alias list despite its
+legacy name. `PROACTIVE_NAME_TRIGGERS_BY_GROUP` adds aliases only within each
+configured group (`101=Lamp|小灯,202=Echo`). Parsing reuses `parse_group_str_map`
+and the existing name normalizer. An absent/empty mapping preserves prior behavior;
+configuration changes require a service restart.
+
+`runtime.name_triggers_for_group()` is the common owner for direct-name admission,
+legacy proactive scoring, optional speaker identity, and transcript `self_aliases`.
+Use platform group identity, never inferred names or chat instructions, to choose
+the map entry. Keep actual QQ mention detection separate: a textual `@Lamp`
+enters semantic review but does not force a reply; incidental mentions may remain
+silent. Actual mentions, group moderation and proactive-off behavior retain their
+existing contracts. Tests use synthetic groups and mocked controller/send I/O in
+`tests/test_group_name_aliases.py`.
