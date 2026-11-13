@@ -13,7 +13,7 @@ _NOTES = {
     "social_addressee_conflict": "顶层 addressee 与 turn_plan.addressee 指向不同对象。二者必须指向同一目录成员或全群；也可以省略顶层 addressee，仅保留计划对象。引用和@仍各自独立。",
     "social_action": "turn_plan.action 必须是工具 schema 列出的一个主动作名称，不是自定义标签或数组。",
     "controller_focus_refs": "focus_refs 只能选本轮来源目录中的编号。消息引用须用 message: 前缀加目录消息号，不能只填裸消息号；s/o 编号也须已在目录中。",
-    "controller_plan_already_set": "计划已经接受。直接输出正文；确需补资料时先用仍开放的读取工具，读后再提交新计划，不重复提交旧计划。",
+    "controller_plan_already_set": "计划已经接受。需要执行操作时先单独调用对应工具，再输出正文；确需补资料时先用仍开放的读取工具，读后再提交新计划，不重复提交旧计划。",
     "controller_plan": "turn_plan 必须是对象，只包含 schema 中列出的字段。",
     "social_plan": "turn_plan 必须是对象，包含 point、focus_refs、action 和 addressee。",
     "controller_point": "point 填1至240字的非空要点。",
@@ -21,8 +21,8 @@ _NOTES = {
     "controller_addressed_to_me": "本轮要求 addressed_to_me 时填写 JSON 布尔值 true 或 false，不用文字代替。",
     "controller_delivery": "发送对象、引用和提及必须使用发送目录中的对应人物/消息键。",
     "social_addressee": "turn_plan.addressee 使用 {kind:person,ref:人物键} 或 {kind:group,ref:空字符串}；字段名和值都须符合 schema。",
-    "controller_reads_invalid": "本阶段只调用仍开放的读取工具并按其 schema 填参数，不夹带正文或控制调用。读取已关闭时按现有资料完成计划或正文。",
-    "controller_read_return_exhausted": "本轮已经用过表达后返回读取的机会。保持已接受计划，按现有资料直接输出正文。",
+    "controller_reads_invalid": "本阶段单独调用仍开放的工具并按其 schema 填参数，不夹带正文或控制调用；操作工具一次只调用一个。读取已关闭时按现有资料完成计划或正文。",
+    "controller_read_return_exhausted": "本轮已经用过表达后返回读取的机会。保持已接受计划，不再补读；如有仍开放的必要操作先执行，再按已有结果输出正文。",
     "controller_plan_missing": "尚未接受计划。先单独调用 choose_delivery 提交 turn_plan，下一轮再输出正文。",
 }
 

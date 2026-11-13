@@ -367,3 +367,59 @@ Configured `BOT_ADMIN_IDS` accounts skip daily quota reservation/completion on
 both drawing entrances and display `(管理员，不限次数)` on success/resend.
 Content review, one active drawing per group, source guards and failure handling
 remain in force. See [Group Moderation](group-moderation-guidelines.md).
+
+## Main-model execution grounding (2026-11-13)
+
+### Scope and signatures
+
+`answer_agent.draw_submission_status(observation: object) -> str` projects only
+an actual `draw` executor response into a fixed current-request state. This is
+answer-loop guidance, not command parsing, automatic dispatch or a claim verifier.
+
+### Contracts
+
+- When `draw` is in the offered tool set, append `DRAW_EXECUTION_POLICY` once and
+  supply a host-generated current-turn status before each model call. With no
+  `draw` tool, add neither. No new classifier, provider call or output rewrite.
+- Start at `not_called`; neither `choose_delivery`, historical bot promises nor
+  a model-emitted tool call that was rejected before execution can create a receipt.
+- Only actual executor JSON statuses `accepted`, `busy`, `duplicate`,
+  `unavailable`, `invalid_arguments` are recognized. Exceptions, non-string or
+  malformed replies and unknown statuses become `unconfirmed`, never success.
+- `accepted` confirms admission only; quota/review/generation/delivery remain
+  asynchronous. `duplicate` does not establish a prior admission or completion.
+  Current status is not a query of historical job progress.
+- Controller policy, plan schema description, result handoff, round reminders
+  and repair feedback consistently permit a separate exposed operation-tool call
+  before prose. Existing participation, read invalidation and tool budgets remain.
+- Include the current-turn reminder in the controller context-size check. Keep
+  status request-local; no persistent task ledger or cross-request assumption.
+- Preserve exact `/draw` parsing, quota/review/queue owners, model routes,
+  timeouts, real-at rules, source revocation and subagent exclusions.
+
+### Validation and examples
+
+| Input / event | State |
+|---|---|
+| Plan accepted, or old bot prose claims submission | `not_called` |
+| Executor returns `{"status":"accepted"}` | `accepted`, not completed |
+| Busy / duplicate receipt | No new admitted task |
+| Exception / malformed / unknown status | `unconfirmed` |
+| New request after earlier accepted draw | `not_called` again |
+
+Good: decide to fulfill a drawing request, execute `draw`, then describe its
+receipt. Base: a status-only question does not imply a new generation request.
+Wrong: treat a plan or a spoken promise as a queued image, or invent a quota/review
+failure because no image is visible. The prompt is guidance; passing tests do not
+establish that every model-produced claim is grounded.
+
+### Verification
+
+`test_draw_execution_grounding.py` covers base/context/legacy loops, plan/receipt
+separation, known and unknown results, exceptions, request isolation, unavailable
+round budgets and disabled-tool behavior. Existing draw tests cover actual
+admission, concurrency, source revocation, review and per-account quotas.
+`probe-draw-tool-execution.py` is dry by default; `--live` sends four invented
+text-only cases through the configured fallback with all action tools stubbed.
+It makes zero real image or QQ calls and scores call counts separately from
+manual inspection of language/subject accuracy.

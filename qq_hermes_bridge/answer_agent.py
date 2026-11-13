@@ -100,7 +100,7 @@ TOOLS.append(schema("open_images", "仔细查看图片目录中的当前、引�
 CALCULATE_TOOL = schema("calculate", "本地核算十进制算式，支持 + - * / 和括号。按需核对算术；先统一单位、时间区间、总量/净量等条件，工具不验证公式或前提。百分数写成除以100；rounded 表示结果有舍入。", {
     "expression": {"type": "string", "maxLength": 512}}, ("expression",))
 
-DRAW_TOOL = schema("draw", f"群友希望你画图、生成插画/海报或自由创作一张图时使用。提交后后台生成，系统会确认收到，完成后在本群发图并@当前请求人；accepted仅表示已接单，仍需检查额度及内容审核，不表示画好。现实政治人物、涉及真实人物负面指控的仿真新闻、冒充媒体或官方发布的画面不提交；不以代称、改名、复刻或翻译绕过审核。每个账号跨群每天最多成功生成{draw_quota.LIMIT}张，北京时间08:00刷新；机器人管理员免除每日次数限制，仍需通过内容审核；额度不足由系统提示。同群忙碌时不排队，每条消息只提交一次。识图和修改已有图片不适用。", {
+DRAW_TOOL = schema("draw", f"接受群友的绘图请求时实际调用此工具；文字承诺或 choose_delivery 计划不会提交绘图。提交后后台生成，系统会确认收到，完成后在本群发图并@当前请求人；accepted仅表示已接单，仍需检查额度及内容审核，不表示画好。现实政治人物、涉及真实人物负面指控的仿真新闻、冒充媒体或官方发布的画面不提交；不以代称、改名、复刻或翻译绕过审核。每个账号跨群每天最多成功生成{draw_quota.LIMIT}张，北京时间08:00刷新；机器人管理员免除每日次数限制，仍需通过内容审核；额度不足由系统提示。同群忙碌时不排队，每条消息只提交一次。识图和修改已有图片不适用。", {
     "description": {"type": "string", "maxLength": 12000,
                     "description": "绘图要求，补全上下文指代和必要细节；留空由润色模型自由构思。"}}, ("description",))
 
@@ -112,6 +112,35 @@ SPEAK_TOOL = schema("speak", "需要语音回应，或当前对话适合用声�
                  "description": "默认zh中文；当前请求指定日文才使用ja。"},
     "translation": {"type": "string", "maxLength": 4000,
                     "description": "日文必填完整中文译文，事实、数字、称呼和语气对应；中文无需填写。"}}, ("text",))
+
+DRAW_EXECUTION_POLICY = """【绘图执行】
+接受绘图或明确催画请求、且要求已清楚时，本轮实际调用 draw，再依据回执回复；描述画面、提交发言计划或说“正在画”都不会生成图片。
+结合当前请求、引用和作者确定要画哪张，不把旁人的另一张图当成当前任务。只有需要看清相关图片细节时才识图。
+本轮绘图执行状态由程序提供；此前聊天里的承诺不是接单记录。accepted 仅确认接单，不代表审核通过、完成或送达；busy/duplicate 也不是新任务已提交。没有任务证据时不猜测卡在额度、审核或排队。
+只询问进度时不要重复生图；已明确要求继续画且没有本次接单记录时，应执行而非再次口头承诺。"""
+
+DRAW_SUBMISSION_HINTS = {
+    "not_called": "本轮尚未调用 draw，没有本轮接单记录。",
+    "accepted": "本轮 draw 已接单；后台结果尚未由此回执确认，不要重复提交。",
+    "busy": "本轮 draw 返回忙碌，本次未接单，也没有加入等待队列。",
+    "duplicate": "本轮 draw 返回重复请求，没有创建新任务；这不证明此前任务已接单或完成。",
+    "unavailable": "本轮 draw 不可用，本次未接单。",
+    "invalid_arguments": "本轮 draw 参数无效，本次未接单。",
+    "unconfirmed": "本轮尝试调用 draw，但未取得有效接单回执；不能声称已提交。",
+}
+
+
+def draw_submission_status(observation: object) -> str:
+    """Project only the executor's receipt, never plans, prose or old history."""
+    try:
+        value = json.loads(observation) if type(observation) is str else None
+    except (ValueError, TypeError):
+        return "unconfirmed"
+    status = value.get("status") if type(value) is dict else None
+    return status if type(status) is str and status in {
+        "accepted", "busy", "duplicate", "unavailable", "invalid_arguments"
+    } else "unconfirmed"
+
 
 # Sending tools do not add factual evidence or invalidate a settled reply plan.
 SEND_TOOLS = frozenset({"draw", "speak"})
@@ -327,6 +356,9 @@ async def run(messages: list[dict], *, tools: list[dict],
     if delegation is not None and delegation_policy not in session[0]["content"]:
         session[0]["content"] += "\n\n" + delegation_policy
     specs = {t["function"]["name"]: t for t in tools}
+    draw_status = "not_called" if "draw" in specs else None
+    if draw_status is not None:
+        session[0]["content"] += "\n\n" + DRAW_EXECUTION_POLICY
     def emit(stage, **data):
         if observe is not None:
             try:
@@ -452,17 +484,10 @@ async def run(messages: list[dict], *, tools: list[dict],
             session.append({"role": "user", "content":
                 f"本轮剩余模型回合：{round_limit - step}；共享时限约 {max(0, int(remaining))} 秒。"
                 + ("资料读取可用。" if allow_tools else "资料读取已结束，使用已有材料。")
-                + ("已有计划，直接表达或明确放弃可选发言。" if controller.plan is not None else
+                + ("已有计划；需要执行操作时先单独调用对应工具，再表达或明确放弃可选发言。" if controller.plan is not None else
                    "发言须先单独提交计划，另留一轮正文；可选沉默可直接提交。")
                 + (f"可选发送机会约剩 {max(0, int(send_remaining))} 秒，过时后宿主会取消。"
                    if send_remaining is not None else "")})
-            context_size = sum(len(json.dumps(m, ensure_ascii=False)) for m in session)
-            if context_size > context_budget:
-                emit("controller_context_budget", phase="model", context_chars=context_size,
-                     context_budget_chars=context_budget, message_count=len(session),
-                     reserve_chars=0)
-                reason = "controller_context_budget"
-                break
         if voice_incomplete():
             # Closing retrieval must not also disable the required voice control.
             force_plain_finish = False
@@ -471,6 +496,20 @@ async def run(messages: list[dict], *, tools: list[dict],
         if controller is not None and not reply_required and controller.plan is None:
             request_tools = [s for s in request_tools if s["function"]["name"] not in SEND_TOOLS]
         tool_choice_allowed = (allow_tools if targets is None else bool(request_tools)) and not force_plain_finish
+        if draw_status is not None:
+            draw_available = tool_choice_allowed and any(t["function"]["name"] == "draw" for t in request_tools)
+            draw_note = "【本轮绘图执行状态】" + DRAW_SUBMISSION_HINTS[draw_status]
+            draw_note += ("draw 当前可调用，按当前请求及上述回执判断是否执行。" if draw_available
+                          else "当前阶段未开放 draw；不要把计划或文字当作已提交。")
+            session.append({"role": "user", "content": draw_note})
+        if controller is not None:
+            context_size = sum(len(json.dumps(m, ensure_ascii=False)) for m in session)
+            if context_size > context_budget:
+                emit("controller_context_budget", phase="model", context_chars=context_size,
+                     context_budget_chars=context_budget, message_count=len(session),
+                     reserve_chars=0)
+                reason = "controller_context_budget"
+                break
         emit("model_round_start", round=step + 1, messages=session, tools=request_tools,
              retrieval_allowed=allow_tools, tool_calls_allowed=tool_choice_allowed, tokens_left=tokens_left,
              reply_required=reply_required, participation_required=participation_required,
@@ -973,6 +1012,8 @@ async def run(messages: list[dict], *, tools: list[dict],
                         retrieved = False
                         tool_error = type(exc).__name__
                         observation = "本次工具未取得结果。此前成功资料仍可用，不声称本次已核实。"
+                    if name == "draw":
+                        draw_status = draw_submission_status(observation) if retrieved else "unconfirmed"
                 if delegation is not None and not delegation.valid():
                     return Answer(reason="subagent_source_changed", rounds=rounds, tool_calls=calls, output_tokens=budget.used)
                 if type(observation) is not str:

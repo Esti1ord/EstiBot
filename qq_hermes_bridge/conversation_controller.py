@@ -10,8 +10,8 @@ from . import conversation_view, reply_actions
 
 POLICY = """【发言流程】
 自主读取资料，或单独 skip_reply 沉默；决定发言时单独 choose_delivery 提交 turn_plan，写简短 point、focus_refs 和必要的 unresolved，以及工具要求的动作和对象。
-读取、计划和正文分开提交。计划接受后下一轮输出正文；如需补读，可返回读取一次，旧计划失效，读后重新提交计划。空白或工具失败不算沉默。
-focus_refs 只定位资料，不是工具参数或真实性证明。计划不代表已经发送。
+读取、计划和正文分开提交。计划接受后，如需执行本轮开放的操作工具，先单独调用并取得结果，再输出正文；如需补读，可返回读取一次，旧计划失效，读后重新提交计划。空白或工具失败不算沉默。
+focus_refs 只定位资料，不是工具参数或真实性证明。计划只确定如何回复，不会执行其他工具，也不代表已经发送。
 真实平台 @ 必须发言，不限定话题、对象或立场；名字和引文中的 @ 不产生该义务。其他候选按本轮参与提醒判断。"""
 
 REPAIR = "本次输出未接受，也未执行混合工具。按本轮阶段单独读取、单独提交有效计划或沉默；已接受计划后才能单独输出正文。"
@@ -127,7 +127,7 @@ class Controller:
             fn = control["function"]
             if fn["name"] != "choose_delivery":
                 continue
-            fn["description"] = "单独提交简短发言计划及发送方式，不能同时输出正文或读取资料；下一轮才表达。"
+            fn["description"] = "单独提交简短发言计划及发送方式，不能同时输出正文或调用其他工具；计划不会代为执行工具，必要操作需另行调用后再表达。"
             params = fn["parameters"]
             params["properties"]["turn_plan"] = {
                 "type": "object", "additionalProperties": False,
@@ -214,7 +214,7 @@ class Controller:
 
     def result(self) -> str:
         assert self.plan is not None
-        return ("计划已接受，尚未发送。下一轮按此要点直接输出正文；如需读取，旧计划将失效。\n" +
+        return ("计划已接受，尚未发送。计划不会代为执行工具；需要操作时先单独调用本轮开放的对应工具，再根据结果输出正文；如需读取，旧计划将失效。\n" +
                 json.dumps({"point": self.plan.point, "focus_refs": self.plan.focus_refs,
                             "unresolved": self.plan.unresolved}, ensure_ascii=False))
 
