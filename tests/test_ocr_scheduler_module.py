@@ -335,3 +335,73 @@ def test_scheduler_observer_is_content_free_and_failure_is_non_blocking():
         "status": "admitted",
     }
     assert fields["queue_wait_ms"] >= 0
+
+
+def test_slow_active_work_does_not_spend_next_stage_queue_budget():
+    async def run():
+        now = [100.0]
+        scheduler = ocr_scheduler.OCRScheduler(
+            ocr_scheduler.OCRSchedulerConfig(), clock=lambda: now[0],
+        )
+        async def work():
+            now[0] += 6
+            return 'ok'
+        for stage in (scheduler.run_fetch, scheduler.run_preprocess,
+                      scheduler.run_local, scheduler.run_provider):
+            result = await stage('background', 100.0, work)
+            assert result.status == 'admitted' and result.value == 'ok'
+        assert not scheduler.context_result_expired(100.0)
+    asyncio.run(run())
+
+
+def test_old_initial_fetch_drops_and_result_ttl_keeps_original_age():
+    async def run():
+        scheduler = ocr_scheduler.OCRScheduler(
+            ocr_scheduler.OCRSchedulerConfig(), clock=lambda: 100.0,
+        )
+        async def forbidden():
+            raise AssertionError('stale operation dispatched')
+        assert (await scheduler.run_fetch('background', 94.0, forbidden)).status == 'stale'
+        assert scheduler.context_result_expired(54.0)
+    asyncio.run(run())
+
+
+def test_stage_queue_timeout_releases_reserved_slots():
+    async def run():
+        scheduler = ocr_scheduler.OCRScheduler(ocr_scheduler.OCRSchedulerConfig(
+            provider_limit=2, context_queue_timeout_seconds=.02,
+        ))
+        # All total slots occupied, background reservation itself is available.
+        await scheduler._provider_slots.acquire()
+        await scheduler._provider_slots.acquire()
+        async def work():
+            return 'ok'
+        blocked = await scheduler.run_provider('background', time.monotonic() - 6, work)
+        assert blocked.status == 'stale' and blocked.queue_wait_ms >= 10
+        scheduler._provider_slots.release()
+        scheduler._provider_slots.release()
+        result = await scheduler.run_provider('background', time.monotonic() - 6, work)
+        assert result.value == 'ok'
+    asyncio.run(run())
+
+
+def test_cancelling_downstream_wait_releases_reserved_slots():
+    async def run():
+        scheduler = ocr_scheduler.OCRScheduler(ocr_scheduler.OCRSchedulerConfig())
+        await scheduler._provider_slots.acquire()
+        await scheduler._provider_slots.acquire()
+        async def work():
+            return 'ok'
+        task = asyncio.create_task(scheduler.run_provider('background', time.monotonic(), work))
+        await asyncio.sleep(.01)
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+        else:
+            raise AssertionError('cancellation swallowed')
+        scheduler._provider_slots.release()
+        scheduler._provider_slots.release()
+        assert (await scheduler.run_provider('background', time.monotonic(), work)).value == 'ok'
+    asyncio.run(run())

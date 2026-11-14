@@ -61,3 +61,26 @@ decoding: existing preprocessing still enforces decoding and pixel limits.
 `test_media_missing_content_type.py` covers absent/explicit headers, allowlists,
 bounded bytes and unknown signatures. `vision.clip_result` counts its ellipsis
 inside the requested character limit (`test_vision_clip_budget.py`).
+
+## Slow CDN bodies and stage admission (2026-11-14)
+
+- `OCR_DOWNLOAD_TIMEOUT` defaults to 20 seconds, still one total acquisition
+  deadline across initial GET, resolution and refreshed GET. Fast headers do
+  not imply a completed download; retain bounded byte/type/auth checks.
+- Native `open_images` gets at most 45 seconds for acquisition and inference,
+  capped by remaining turn time minus the existing eight-second answer reserve.
+  Other ordinary tools retain their 22-second cap.
+- Selected images prepare concurrently under existing fetch/preprocess slots,
+  preserve requested order, and share the tool deadline. A task group owns all
+  downloads; cancellation or an exception must not leave sibling downloads.
+  Provider admission also consumes the same deadline.
+- Background initial fetch admission uses original enqueue age. Subsequent
+  preprocess/local/provider stages each measure actual stage queue wait, sharing
+  that deadline across background-reserved and total slots. Active work in a
+  preceding stage is not queue wait. Result TTL remains anchored to the original
+  event schedule and enforced by the existing context update owner.
+- Regressions: `test_vision_acquisition_repair.py`,
+  `test_ocr_scheduler_module.py`, and existing bridge OCR/image recovery tests.
+  Include slow successful fetch -> preprocess -> provider, stage saturation,
+  cancellation/slot release, multi-image ordering, shared deadline and unchanged
+  final stale-result handling.

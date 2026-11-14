@@ -1007,7 +1007,10 @@ async def run(messages: list[dict], *, tools: list[dict],
                             observation = await delegation.execute(name, args, max(.01, remaining - 25))
                             used = budget.used
                         else:
-                            observation = await asyncio.wait_for(execute(name, args, min(22, remaining - 8)), min(22, remaining - 8))
+                            # Images need both bounded acquisition and inference.
+                            # Keep the shared turn deadline and final-answer reserve.
+                            tool_timeout = min(45 if name == "open_images" else 22, remaining - 8)
+                            observation = await asyncio.wait_for(execute(name, args, tool_timeout), tool_timeout)
                     except Exception as exc:
                         retrieved = False
                         tool_error = type(exc).__name__

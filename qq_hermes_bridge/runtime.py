@@ -283,7 +283,7 @@ OCR_MAX_BYTES_PER_IMAGE = _ocr_env_int(
     maximum=32 * 1024 * 1024,
 )
 OCR_ALLOWED_CONTENT_TYPES = set(config_utils.env_list("OCR_ALLOWED_CONTENT_TYPES", "image/jpeg,image/png,image/webp,image/gif"))
-OCR_DOWNLOAD_TIMEOUT = float(os.getenv("OCR_DOWNLOAD_TIMEOUT", "8"))
+OCR_DOWNLOAD_TIMEOUT = float(os.getenv("OCR_DOWNLOAD_TIMEOUT", "20"))
 OCR_PROVIDER_TIMEOUT = float(os.getenv("OCR_PROVIDER_TIMEOUT", "30"))
 OCR_MAX_RESULT_CHARS = int(os.getenv("OCR_MAX_RESULT_CHARS", "800"))
 OCR_INCLUDE_IN_PROMPT = config_utils.parse_bool(os.getenv("OCR_INCLUDE_IN_PROMPT", "true"))
@@ -5624,14 +5624,20 @@ async def inspect_selected_images(
     cached = cached_ocr_reference_result(refs[0], policy_key=policy, route="direct")
     if cached is not None:
         return cached.text
-    prepared_images = []
-    for ref in refs:
-        prepared, _, _ = await fetch_and_prepare_ocr_media(
-            ref, provider, route="direct", scheduled_at=runtime_now(), policy_key=policy,
-        )
-        if prepared is None:
-            return ""
-        prepared_images.append(prepared.to_fetch_result())
+    # Share the tool deadline; fetch slots still bound concurrent downloads.
+    # Slow CDN bodies must not consume one full download window per image.
+    try:
+        async with asyncio.timeout(max(0, deadline - time.monotonic())):
+            async with asyncio.TaskGroup() as downloads:
+                tasks = [downloads.create_task(fetch_and_prepare_ocr_media(
+                    ref, provider, route="direct", scheduled_at=runtime_now(), policy_key=policy,
+                )) for ref in refs]
+            prepared_results = [task.result() for task in tasks]
+    except TimeoutError:
+        return ""
+    if any(prepared is None for prepared, _, _ in prepared_results):
+        return ""
+    prepared_images = [prepared.to_fetch_result() for prepared, _, _ in prepared_results]
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         return ""
@@ -5646,7 +5652,11 @@ async def inspect_selected_images(
             return media.MediaRecognition(refs[0].index, "image", "error", error="timeout")
         bounded_provider = replace(provider, timeout=min(provider.timeout, remaining))
         return await asyncio.to_thread(bounded_provider.recognize_images, prepared_images, prompt=prompt)
-    stage = await ocr_scheduler_runtime().run_provider("direct", runtime_now(), operation)
+    try:
+        async with asyncio.timeout(max(0, deadline - time.monotonic())):
+            stage = await ocr_scheduler_runtime().run_provider("direct", runtime_now(), operation)
+    except TimeoutError:
+        return ""
     if stage.status != "admitted" or stage.value is None or stage.value.status != "ok":
         return ""
     result = stage.value

@@ -180,6 +180,7 @@ class OCRScheduler:
                 self._background_preprocess_slots,
                 normalized_route,
                 enqueued_at,
+                queue_started_at=started,
             )
             if not background_acquired:
                 queue_wait_ms = self._elapsed_ms(started)
@@ -191,6 +192,7 @@ class OCRScheduler:
                 self._preprocess_slots,
                 normalized_route,
                 enqueued_at,
+                queue_started_at=started,
             )
             queue_wait_ms = self._elapsed_ms(started)
             if not preprocess_acquired:
@@ -218,6 +220,7 @@ class OCRScheduler:
                 self._background_local_slots,
                 normalized_route,
                 enqueued_at,
+                queue_started_at=started,
             )
             if not background_acquired:
                 queue_wait_ms = self._elapsed_ms(started)
@@ -233,6 +236,7 @@ class OCRScheduler:
                 self._local_slots,
                 normalized_route,
                 enqueued_at,
+                queue_started_at=started,
             )
             queue_wait_ms = self._elapsed_ms(started)
             if not admitted:
@@ -268,6 +272,7 @@ class OCRScheduler:
                 self._background_provider_slots,
                 normalized_route,
                 enqueued_at,
+                queue_started_at=started,
             )
             if not background_acquired:
                 queue_wait_ms = self._elapsed_ms(started)
@@ -279,6 +284,7 @@ class OCRScheduler:
                 self._provider_slots,
                 normalized_route,
                 enqueued_at,
+                queue_started_at=started,
             )
             queue_wait_ms = self._elapsed_ms(started)
             if not provider_acquired:
@@ -297,11 +303,18 @@ class OCRScheduler:
         semaphore: asyncio.Semaphore,
         route: str,
         enqueued_at: float | None,
+        *,
+        queue_started_at: float | None = None,
     ) -> bool:
         if route == "direct" or self.config.context_queue_timeout_seconds <= 0:
             await semaphore.acquire()
             return True
-        remaining = self._remaining_queue_seconds(enqueued_at)
+        # Initial fetch admission uses the original enqueue time. Later stages
+        # share their own queue deadline across reserved and total slots; active
+        # download/inference time is not queue wait. Freshness still uses origin.
+        remaining = self._remaining_queue_seconds(
+            enqueued_at if queue_started_at is None else queue_started_at
+        )
         if remaining is None or remaining <= 0:
             return False
         try:
