@@ -1,7 +1,7 @@
 # Group commands migrated to model-selected tools
 
 Date: 2026-11-14. Baseline: `9605765` (text continuation implementation `f7420ef`).
-Status: implementation verified; deployment pending.
+Status: deployed; all-group model action entrypoints enabled.
 
 ## Goal and scope
 
@@ -127,10 +127,20 @@ output directory `/tmp/action-tools-final-verification/`.
 
 ## Deployment, rollback and limitations
 
-Deployment confirmation and commit are recorded after the scoped commit and
-quiet-queue restart. Only the bot service is restarted; NapCat is not relogged,
-and no test chat message is sent. Existing unrelated workspace changes are
-preserved. No credentials or runtime configuration changes are needed.
+Implementation commit: `196022e`. Restarted only `qq-bot.service` at
+Sat 2026-11-14 18:44:13 CST after confirming all reply, drawing (including retained results),
+voice and fun jobs were idle. The subsequent real heartbeat confirmed connected,
+online and fresh, with zero event errors. `/health` returned `ok`; the startup
+journal contained no traceback/error lines. Both the ordinary test group and the
+separate persona group reported action tools enabled, command entrypoints false
+and finish-after-output true. The two-text pilot remained enrolled only in its
+existing test scope. Private messages and ordinary proactive speech remained off.
+
+NapCat was not restarted or relogged; no QQ test message was sent. No credentials
+or runtime configuration changed. Existing unrelated workspace edits, including
+the previously deployed watchdog, were preserved and excluded from the commit.
+The final source manifest still matched the deployed tree after restart. Health
+and scope are confirmed; real conversational quality remains to be observed.
 
 Rollback is the baseline code or reverting the scoped implementation commit and
 restarting after active reply/media/command jobs drain. No schema/data migration
