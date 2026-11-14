@@ -3,10 +3,15 @@
 ## 1. Scope / Trigger
 
 Group chat commands are replaced by model-selected tools in the admitted answer
-conversation. `process_onebot_event` no longer invokes either ordinary command
-routing or the early moderation-command bypass. Real mentions, name/address
+conversation, except the user-restored daily-luck entry (2026-11-15).
+`process_onebot_event` accepts the original exact normalized `jrrp`/`jrro`
+matcher after group/access/dedup checks, reuses `build_jrrp_reply` and immediate
+sending, and returns without model admission. Its native `jrrp` tool remains
+available with the same daily state. No other command entry is restored.
+`process_onebot_event` does not invoke the general command selector or early
+moderation-command bypass. Real mentions, name/address
 interpretation, reply admission, private-message denial and proactive switches
-remain unchanged. A bare legacy command creates no special invitation.
+remain unchanged. Other bare legacy commands create no special invitation.
 
 This contract supersedes the command-entry sections of the draw, voice, fun,
 moderation and text-sending specs. Existing parsing/dispatch helpers retained for

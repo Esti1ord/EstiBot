@@ -16313,6 +16313,19 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
     if REACTION_EVENT_PROBE_ENABLED:
         _observe_speech_probe(observe_speech_feedback_inbound, group_id, event)
     user_text = onebot.message_to_text(event.get("message"), bot_qq=BOT_QQ, include_rich=False)
+    # Only daily luck retains a direct command entry; all other actions stay model-owned.
+    if is_jrrp_command(user_text):
+        reply, first_draw = build_jrrp_reply(event.get("user_id"), _sender_name(event))
+        remember_message_and_schedule_context_ocr(event)
+        command_action = {"command": "jrrp", "reply": reply, "trigger": "jrrp", "log_type": "jrrp",
+                          "remember_context": False, "extra": {"first_draw": first_draw},
+                          "interaction_id": interaction_id}
+        runtime_route_decision("command", interaction_id=interaction_id, group_id=group_id,
+                               command="jrrp", trigger="jrrp", duration_ms=runtime_elapsed_ms(request_start))
+        result = await execute_command_action(group_id, event, command_action)
+        trace_reply_event(event, "completed", status="command", result=result)
+        maybe_log_runtime_summary()
+        return result
     if archive_status not in {"error", "invalid"}:
         schedule_background_fact_learning(
             event,
