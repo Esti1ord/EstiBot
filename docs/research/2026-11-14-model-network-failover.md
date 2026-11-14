@@ -79,3 +79,15 @@ Failover helps when the primary route alone fails. It cannot guarantee an answer
 when both routes lose their common TUN/network path. On recurrence, use the new
 persisted `error_type` alongside proxy/network evidence before changing host
 networking. Current successful probes do not prove the intermittent cause fixed.
+
+## Deployment checkpoint
+
+- Implementation commit: `b0262eb`; rollback baseline: `65c6e0f`.
+- Deployed at 21:48:09 CST after confirming zero queued/inflight replies, active
+  or retained draws, voice jobs, fun jobs and pending OneBot calls.
+- Only `qq-bot` was restarted. Health and confirmed QQ online/fresh heartbeat
+  passed; no event errors or new runtime errors at the startup check.
+- Live admin reports `http_503_or_network_error_or_timeout`; the primary cap
+  remains 15 seconds. No credentials, models or host networking were changed.
+- Unrelated preexisting working-tree changes were preserved and excluded from
+  the repair commit. Revert `b0262eb` rather than resetting the whole checkout.
