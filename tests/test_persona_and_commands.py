@@ -166,7 +166,7 @@ def test_direct_and_proactive_prompts_use_bridge_owned_search_sections():
         assert "转会还未官宣" not in prompt
 
 
-def test_jrrp_keyword_sends_deterministic_once_per_day_without_llm(monkeypatch, tmp_path):
+def test_jrrp_tool_sends_deterministic_once_per_day_without_extra_llm(monkeypatch, tmp_path):
     bridge = load_bridge_module()
     bridge.JRRP_STATE_FILE = tmp_path / "jrrp_state.json"
     bridge.JRRP_RESULTS_FILE = tmp_path / "jrrp_results.json"
@@ -200,8 +200,8 @@ def test_jrrp_keyword_sends_deterministic_once_per_day_without_llm(monkeypatch, 
     monkeypatch.setattr(bridge, "datetime", FixedDateTime)
 
     async def fake_send(group_id, message):
-        sent.append((group_id, message))
-        return {"ok": True}
+        sent.append((group_id, "".join(s["data"]["text"] for s in message if s["type"] == "text")))
+        return {"status": "ok", "data": {"message_id": 91 + len(sent)}}
 
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
 
@@ -214,13 +214,13 @@ def test_jrrp_keyword_sends_deterministic_once_per_day_without_llm(monkeypatch, 
             event["message_id"] = self.text + "-" + str(id(self))
             return event
 
-    first = asyncio.run(bridge.onebot_event(FakeRequest("jrrp")))
-    second = asyncio.run(bridge.onebot_event(FakeRequest("jrrp")))
+    from test_action_tools import execute_tool_for_event
+    async def invoke():
+        return await execute_tool_for_event(bridge, await FakeRequest("jrrp").json(), 'jrrp')
+    first = asyncio.run(invoke())
+    second = asyncio.run(invoke())
 
-    assert first["trigger"] == "jrrp"
-    assert first["replied"] is True
-    assert second["trigger"] == "jrrp"
-    assert second["replied"] is True
+    assert first["status"] == second["status"] == "sent"
     assert sent[0][1].startswith("【今日人品签】\n")
     assert "/100" in sent[0][1]
     assert "【签诗】" in sent[0][1]
@@ -231,7 +231,7 @@ def test_jrrp_keyword_sends_deterministic_once_per_day_without_llm(monkeypatch, 
     assert model_calls == []
 
 
-def test_direct_only_knobs_do_not_affect_jrrp_command(monkeypatch, tmp_path):
+def test_direct_only_knobs_do_not_affect_jrrp_tool(monkeypatch, tmp_path):
     bridge = load_bridge_module()
     bridge.JRRP_STATE_FILE = tmp_path / "jrrp_state.json"
     bridge.JRRP_RESULTS_FILE = tmp_path / "jrrp_results.json"
@@ -260,8 +260,8 @@ def test_direct_only_knobs_do_not_affect_jrrp_command(monkeypatch, tmp_path):
     monkeypatch.setattr(bridge, "generate_direct_text_raw", lambda *args, **kwargs: model_calls.append(("direct", args, kwargs)) or "不该调用")
 
     async def fake_send(group_id, message):
-        sent.append((group_id, message))
-        return {"ok": True}
+        sent.append((group_id, "".join(s["data"]["text"] for s in message if s["type"] == "text")))
+        return {"status": "ok", "data": {"message_id": 91 + len(sent)}}
 
     monkeypatch.setattr(bridge, "send_group_msg", fake_send)
 
@@ -272,10 +272,11 @@ def test_direct_only_knobs_do_not_affect_jrrp_command(monkeypatch, tmp_path):
             event["message_id"] = "direct-knobs-jrrp"
             return event
 
-    result = asyncio.run(bridge.onebot_event(FakeRequest()))
-
-    assert result["trigger"] == "jrrp"
-    assert result["replied"] is True
+    from test_action_tools import execute_tool_for_event
+    async def invoke():
+        return await execute_tool_for_event(bridge, await FakeRequest().json(), 'jrrp')
+    result = asyncio.run(invoke())
+    assert result['status'] == 'sent'
     assert sent[0][1].startswith("【今日人品签】\n")
     assert model_calls == []
 

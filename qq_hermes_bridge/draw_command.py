@@ -45,6 +45,7 @@ class Request:
     send_started: bool = False
     image_prompt: str = ""
     description: str | None = None
+    resend: bool = False
     quota: draw_quota.Reservation | None = None
     quota_used: int = 0
     quota_day: str = ""
@@ -66,7 +67,7 @@ class SingleFlight:
         self.seen = {}
         self.context_work = blocking_work.BoundedWork(capacity=1)
 
-    def submit(self, event: dict, epoch: int, run, failed, *, description: str | None = None) -> str:
+    def submit(self, event: dict, epoch: int, run, failed, *, description: str | None = None, resend: bool = False) -> str:
         if self.closed:
             return "unavailable"
         now = time.monotonic()
@@ -81,7 +82,7 @@ class SingleFlight:
         if self.active is not None:
             return "busy"
         # Reserve synchronously, before even the first task starts running.
-        job = Request(dict(event), event["group_id"], epoch, description=description)
+        job = Request(dict(event), event["group_id"], epoch, description=description, resend=resend)
         self.active = job
         self.task = asyncio.create_task(self._work(job, run, failed))
         return "accepted"
@@ -165,10 +166,10 @@ class GroupFlights:
             self.groups[group_id] = owner
         return self.groups[group_id]
 
-    def submit(self, event: dict, epoch: int, run, failed, *, description: str | None = None) -> str:
+    def submit(self, event: dict, epoch: int, run, failed, *, description: str | None = None, resend: bool = False) -> str:
         if self.closed:
             return "unavailable"
-        return self.for_group(event["group_id"]).submit(event, epoch, run, failed, description=description)
+        return self.for_group(event["group_id"]).submit(event, epoch, run, failed, description=description, resend=resend)
 
     def invalidate(self, group_id: int) -> None:
         if group_id in self.groups:

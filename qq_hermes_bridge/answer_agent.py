@@ -12,7 +12,7 @@ from . import speech_intent as speech_intent_module
 from . import subagent_context, transcript_prompt, voice_output, draw_quota
 
 from .answer_policy import COMMON_POLICY, DELEGATION_POLICY, CONVERSATION_POLICY, CONCISE_DELEGATION_POLICY
-from . import text_sending
+from . import text_sending, action_tools
 
 
 DEFAULT_GENERATION_POLICY = conversation_voice.INTENT_RULE
@@ -107,7 +107,7 @@ DRAW_TOOL = schema("draw", f"接受群友的绘图请求时实际调用此工具
                     "description": "绘图要求，补全上下文指代和必要细节；留空由润色模型自由构思。"}}, ("description",))
 
 
-SPEAK_TOOL = schema("speak", "需要语音回应，或当前对话适合用声音问候、祝贺、安慰、简短角色台词时使用；由你按语境决定，不必要求用户输入/speak。默认中文口播；当前请求明确指定日文时选ja并填写中文译文。提交后后台合成并在本群发送语音（日文附中文译文），queued只表示接单，未确认送达；每群一次处理一条、不设等待位；其他群独立接单。每条消息只提交一次，忙碌时告知稍后再试。随后文字简短承接即可，不重复整段台词。", {
+SPEAK_TOOL = schema("speak", "需要语音回应，或当前对话适合用声音问候、祝贺、安慰、简短角色台词时使用；由你按语境决定，不必要求用户输入指令。默认中文口播；当前请求明确指定日文时选ja并填写中文译文。提交后后台合成并在本群发送语音（日文附中文译文），queued只表示接单，未确认送达；每群一次处理一条、不设等待位；其他群独立接单。每条消息只提交一次，忙碌时告知稍后再试。已实际发出语音或提示后可 finish_reply，无需补充文字或重复台词。", {
     "text": {"type": "string", "maxLength": 4000,
              "description": "自然口播，约20秒；日文中的外语名称改为日文读法，不含舞台指示、网址或Markdown。"},
     "language": {"type": "string", "enum": ["zh", "ja"], "default": "zh",
@@ -145,7 +145,7 @@ def draw_submission_status(observation: object) -> str:
 
 
 # Sending tools do not add factual evidence or invalidate a settled reply plan.
-SEND_TOOLS = frozenset({"draw", "speak"})
+SEND_TOOLS = frozenset({"draw", "speak"}) | action_tools.SEND_NAMES
 
 
 def valid_arguments(args: object, spec: dict) -> bool:
@@ -212,6 +212,7 @@ async def run(messages: list[dict], *, tools: list[dict],
               arrivals: Callable[[int], str] | None = None,
               observe: Callable[[str, dict], None] | None = None,
               budget=None, delegation=None,
+              action_outputs: action_tools.Outputs | None = None,
               text_turn: text_sending.TextTurn | None = None,
               send_text: Callable[[Answer, float], Awaitable[dict]] | None = None) -> Answer:
     """Cost/time fuses never judge evidence quality or override a model topic."""
@@ -366,6 +367,8 @@ async def run(messages: list[dict], *, tools: list[dict],
         session[0]["content"] += "\n\n" + text_sending.POLICY
     else:
         text_turn = None
+    if action_outputs is not None:
+        session[0]["content"] += "\n\n" + action_tools.POLICY
     text_rechecks = 0
     specs = {t["function"]["name"]: t for t in tools}
     draw_status = "not_called" if "draw" in specs else None
@@ -517,6 +520,12 @@ async def run(messages: list[dict], *, tools: list[dict],
                 f"本轮已实际发送 {text_turn.sent_count} 条模型文字，剩余 {max(0, text_turn.limit - text_turn.sent_count)} 条。"
                 "已发内容不要重复；说完可 finish_reply。新增独立问题仍由其他请求处理。"
                 + ("本轮媒体工具已实际发送消息，可直接结束。" if any(r.message_id for r in text_turn.external) else "")})
+        if action_outputs is not None and action_outputs.external:
+            if not any(t["function"]["name"] == "finish_reply" for t in request_tools):
+                request_tools.extend(text_sending.schemas()[1:])
+            session.append({"role": "user", "content":
+                "本轮功能工具已实际发出消息，可直接 finish_reply 结束。" if action_outputs.has_output else
+                "本轮功能任务仍未确认消息送达；仅接单不算已回复。"})
         tool_choice_allowed = (allow_tools if targets is None else bool(request_tools)) and not force_plain_finish
         if draw_status is not None:
             draw_available = tool_choice_allowed and any(t["function"]["name"] == "draw" for t in request_tools)
@@ -605,7 +614,7 @@ async def run(messages: list[dict], *, tools: list[dict],
             return Answer(reason="understanding_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
         session.append(message)
         tool_calls = message.get("tool_calls") or []
-        if text_turn is not None and any(c["function"]["name"] in text_sending.NAMES for c in tool_calls):
+        if (text_turn is not None or action_outputs is not None) and any(c["function"]["name"] in text_sending.NAMES for c in tool_calls):
             # Immediate side effects must be standalone and based on an accepted plan.
             calls += 1
             call = tool_calls[0]
@@ -622,11 +631,12 @@ async def run(messages: list[dict], *, tools: list[dict],
                         or (budget is not None and not budget.take_tool())):
                     raise ValueError("text_protocol")
                 if name == "finish_reply":
-                    if not text_turn.has_output:
+                    if not ((text_turn is not None and text_turn.has_output) or (action_outputs is not None and action_outputs.has_output)):
                         raise ValueError("text_finish_before_send")
-                    text_turn.closed = True
+                    if text_turn is not None:
+                        text_turn.closed = True
                     return Answer(rounds=rounds, tool_calls=calls, output_tokens=used, completed=True)
-                if controller.plan is None or not controller.available():
+                if text_turn is None or controller is None or controller.plan is None or not controller.available():
                     raise ValueError("text_plan_required")
                 base = controller.plan.delivery
                 fields = {k: v for k, v in args.items() if k in {"addressee", "reply_to", "mentions"}}
@@ -662,9 +672,11 @@ async def run(messages: list[dict], *, tools: list[dict],
             except (ValueError, TypeError, KeyError):
                 outcome = {"status": "not_sent", "reason": "text_protocol",
                     "instruction": "先单独提交有效计划，再单独调用发送工具；正文和目录对象须有效。"}
-                if not controller.repair_once():
+                if (controller is not None and not controller.repair_once()) or (controller is None and empty_repair_used):
                     reason = "text_protocol"
                     break
+                if controller is None:
+                    empty_repair_used = True
             emit("tool_result", round=rounds, tool=name, result=json.dumps(outcome, ensure_ascii=False),
                  duration_ms=0, returned=outcome.get("status") == "sent")
             for rejected in tool_calls:

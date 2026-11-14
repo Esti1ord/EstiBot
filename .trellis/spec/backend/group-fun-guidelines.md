@@ -1,5 +1,9 @@
 # Explicit daily report and sticker commands
 
+> 2026-11-14: Group-chat command entrypoints are retired. See
+> [Action Tools](./action-tools-guidelines.md) for the current model-selected
+> interface and all-group confirmed-output completion; underlying owners remain.
+
 ## 1. Scope / Trigger
 
 Changes to manual daily reports and their command/send integration. The original

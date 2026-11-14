@@ -1,5 +1,9 @@
 # Explicit image generation
 
+> 2026-11-14: Group-chat command entrypoints are retired. See
+> [Action Tools](./action-tools-guidelines.md) for the current model-selected
+> interface and all-group confirmed-output completion; underlying owners remain.
+
 ## 1. Scope / Trigger
 
 `/draw` and the answering model's `draw` tool share one active image request per

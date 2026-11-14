@@ -10,7 +10,7 @@ from .fun_commands import InputError
 from . import fun_render as art
 
 ZONE = ZoneInfo('Asia/Shanghai')
-HELP = '群聊趣事日报：\n/日报 — 今天截至现在\n/日报 昨天\n/日报 2026-11-09\n仅整理本群已保存的记录，手动触发，不定时群发。'
+HELP = '群聊趣事日报：告诉我要今天、昨天或指定日期（YYYY-MM-DD）的日报。\n仅整理本群已保存记录，按请求制作，不定时群发。'
 
 
 def report_day(content, now=None):

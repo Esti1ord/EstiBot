@@ -104,23 +104,26 @@ def configure(monkeypatch):
 
 
 @pytest.mark.parametrize('group', [101, 202, 303])
-def test_real_pipeline_all_groups_no_at_no_model_and_no_cross_group_data(monkeypatch, group):
+def test_status_tool_all_groups_no_extra_model_and_no_cross_group_data(monkeypatch, group):
     bridge = configure(monkeypatch)
     bridge.recent_messages_for_group(999).append({'role': '用户', 'text': 'other group private fact'})
     sent = []
     async def send(gid, text):
-        sent.append((gid, text));return {'ok': True}
+        sent.append((gid, ''.join(s['data']['text'] for s in text if s['type'] == 'text')));return {'status': 'ok', 'data': {'message_id': 71}}
     monkeypatch.setattr(bridge, 'send_group_msg', send)
     class Request:
         async def json(self):
             return {**make_event(text='/stat', group_id=group), 'message_id': f'invented-stat-{group}'}
-    result = asyncio.run(bridge.onebot_event(Request()))
-    assert result['replied'] and result['trigger'] == 'stat'
+    from test_action_tools import execute_tool_for_event
+    async def run():
+        return await execute_tool_for_event(bridge, await Request().json(), 'stat')
+    result = asyncio.run(run())
+    assert result['status'] == 'sent'
     assert len(sent) == 1 and sent[0][0] == group
     assert f'主模型：model-{group}' in sent[0][1]
     assert ('语音开' if group == 202 else '语音关') in sent[0][1]
     assert 'other group private fact' not in sent[0][1]
-    assert not any('当前状态' in m.get('text', '') for m in bridge.recent_messages_for_group(group))
+    assert sum('当前状态' in m.get('text', '') for m in bridge.recent_messages_for_group(group)) == 1
 
 
 def test_private_message_does_not_read_or_send_status(monkeypatch):

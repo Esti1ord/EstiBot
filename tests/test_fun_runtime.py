@@ -68,7 +68,7 @@ def test_group_gate_and_help_never_start_work(monkeypatch):
         await bridge.submit_fun_command({**event, 'message': '/日报 帮助'})
         await bridge.submit_fun_command({**event, 'message': '/日报 错误日期'})
         assert not bridge.FUN_JOBS.active
-        assert '尚未开启' in sent[0] and '昨天' in sent[1] and '/日报' in sent[2]
+        assert '尚未开启' in sent[0] and '昨天' in sent[1] and 'YYYY-MM-DD' in sent[2]
     asyncio.run(run())
 
 
@@ -79,7 +79,8 @@ def test_removed_workshop_has_no_command_or_job(monkeypatch, command):
     result = asyncio.run(bridge.submit_fun_command(event))
     assert result['ignored'] == 'not_fun_command'
     assert not bridge.FUN_JOBS.active
-    assert bridge.fun_status()['commands'] == ['/日报', '/daily', '/贴纸']
+    assert bridge.fun_status()['commands'] == []
+    assert bridge.fun_status()['tools'] == ['daily_report', 'sticker_catalog', 'make_sticker']
 
 
 @pytest.mark.parametrize('mode', ['ok', 'model_failure', 'source_removed'])

@@ -202,7 +202,8 @@ def test_character_action_sheet_and_preview_mapping(character):
         assert sheet.format == 'PNG' and sheet.width == 960
         assert sheet.height <= 896
     assert len(output) < 2_000_000
-    assert f'/贴纸 {character:02d} 01' in stickers.reply_label(request)
+    assert '告诉我动作编号和想配的文字' in stickers.reply_label(request)
+    assert '/贴纸' not in stickers.reply_label(request)
     for item in stickers.characters()[character]:
         request = stickers.parse(f'{character} {item["action_id"]}')
         assert stickers.render_request(request) == stickers.render(item['id'])

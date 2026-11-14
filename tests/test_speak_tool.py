@@ -68,7 +68,8 @@ def test_main_model_submits_without_waiting_or_mandatory_voice_controls(monkeypa
         controls = [s for s in schemas[0] if s['function']['name'] == 'choose_delivery']
         assert all('voice_script' not in s['function']['parameters']['properties'] for s in controls)
         await started.wait()
-        assert len(jobs) == 1 and jobs[0].event == event
+        assert len(jobs) == 1 and {k: v for k, v in jobs[0].event.items() if k != '_text_output_receipt'} == event
+        assert isinstance(jobs[0].event['_text_output_receipt'], bridge.text_sending.ExternalReceipt)
         assert voice_output.script_text(jobs[0].script) == SPOKEN
         task = bridge.SPEAK_QUEUE.task
         assert not task.done()

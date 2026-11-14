@@ -1,5 +1,9 @@
 # Model-owned text sending
 
+> 2026-11-14: Group-chat command entrypoints are retired. See
+> [Action Tools](./action-tools-guidelines.md) for the current model-selected
+> interface and all-group confirmed-output completion; underlying owners remain.
+
 ## 1. Scope / Trigger
 
 `send_text` separates delivery from completion inside an already admitted direct

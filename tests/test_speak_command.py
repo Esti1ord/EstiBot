@@ -157,29 +157,9 @@ def test_command_without_at_queue_full_quotes_and_does_not_generate(monkeypatch)
     assert '稍后再试' in seen[0][1]['data']['text']
 
 
-def test_webhook_routes_speak_before_learning_and_private_is_ignored(monkeypatch):
-    bridge,event=configure(monkeypatch)
-    submitted=[]
-    class Capture:
-        def submit(self,event,*args):
-            submitted.append(event)
-            return 'queued'
-    monkeypatch.setattr(bridge,'SPEAK_QUEUE',Capture())
-    def forbidden(*args,**kwargs):
-        pytest.fail('command must not run ordinary learning, context OCR, or send inline')
-    for name in ('remember_message_and_schedule_context_ocr','schedule_background_fact_learning',
-                 'schedule_episodic_memory_learning','send_group_msg'):
-        monkeypatch.setattr(bridge,name,forbidden)
-    bridge.BRIDGE_INBOUND_TOKEN=''
-    class Request:
-        async def json(self):return event
-    async def run():
-        result=await bridge.onebot_event(Request())
-        assert result['queued'] and len(submitted)==1
-        event['message_type']='private'
-        assert (await bridge.onebot_event(Request()))['ignored']=='not_group_message'
-        assert len(submitted)==1
-    asyncio.run(run())
+def test_webhook_uses_normal_model_route_instead_of_command_bypass(monkeypatch):
+    from test_action_tools import test_old_commands_have_no_immediate_ingress_path
+    test_old_commands_have_no_immediate_ingress_path(monkeypatch, '/speak 你好')
 
 
 def test_expired_waiting_job_is_not_generated():

@@ -312,29 +312,9 @@ def test_real_send_archive_metadata_is_receipt_and_source_bound(monkeypatch, tmp
     assert draw_command.ARCHIVE_REQUEST.get() is None
 
 
-def test_webhook_routes_draw_before_normal_learning(monkeypatch):
-    bridge, event = configure(monkeypatch)
-    submitted = []
-    class Capture:
-        def submit(self, event, *args):
-            submitted.append(event)
-            return 'accepted'
-    monkeypatch.setattr(bridge, 'DRAW_FLIGHT', Capture())
-    def forbidden(*args, **kwargs):
-        pytest.fail('draw must not run ordinary learning, context OCR, or send inline')
-    for name in ('remember_message_and_schedule_context_ocr', 'schedule_background_fact_learning',
-                 'schedule_episodic_memory_learning', 'send_group_msg'):
-        monkeypatch.setattr(bridge, name, forbidden)
-    monkeypatch.setattr(bridge, 'BRIDGE_INBOUND_TOKEN', '')
-    class Request:
-        async def json(self): return event
-    async def run():
-        result = await bridge.onebot_event(Request())
-        assert result['status'] == 'accepted' and len(submitted) == 1
-        event['message_type'] = 'private'
-        assert (await bridge.onebot_event(Request()))['ignored'] == 'not_group_message'
-        assert len(submitted) == 1
-    asyncio.run(run())
+def test_webhook_uses_normal_model_route_instead_of_command_bypass(monkeypatch):
+    from test_action_tools import test_old_commands_have_no_immediate_ingress_path
+    test_old_commands_have_no_immediate_ingress_path(monkeypatch, '/draw 猫')
 
 
 @pytest.mark.parametrize('quote_group,expected', [(GROUP, True), (GROUP+1, False)])

@@ -16,7 +16,7 @@ def test_context_does_not_match_words_paths_or_natural_language_suffixes(text):
     assert not command_utils.is_context_command(text)
 
 
-def test_punctuated_command_routes_to_own_group_without_model_or_context_echo(monkeypatch):
+def test_context_tool_uses_own_group_without_extra_model_or_context_echo(monkeypatch):
     bridge = load_bridge_module()
     bridge.BRIDGE_INBOUND_TOKEN = ""
     bridge.MIN_SECONDS_BETWEEN_REPLIES = 0
@@ -28,14 +28,14 @@ def test_punctuated_command_routes_to_own_group_without_model_or_context_echo(mo
     sent = []
 
     def no_model(*args, **kwargs):
-        pytest.fail("deterministic context command must not call a model")
+        pytest.fail("context tool renderer must not call an extra model")
 
     for name in ("generate_text", "generate_text_raw", "generate_direct_text_raw"):
         monkeypatch.setattr(bridge, name, no_model)
 
     async def send(group_id, text):
-        sent.append((group_id, text))
-        return {"ok": True}
+        sent.append((group_id, "".join(s["data"]["text"] for s in text if s["type"] == "text")))
+        return {"status": "ok", "data": {"message_id": 91}}
 
     monkeypatch.setattr(bridge, "send_group_msg", send)
 
@@ -43,9 +43,11 @@ def test_punctuated_command_routes_to_own_group_without_model_or_context_echo(mo
         async def json(self):
             return {**make_event(text="/context。", group_id=101), "message_id": "invented-punctuation-command"}
 
-    result = asyncio.run(bridge.onebot_event(Request()))
-    assert result["replied"] is True
-    assert result["trigger"] == "context_command"
+    from test_action_tools import execute_tool_for_event
+    async def run():
+        return await execute_tool_for_event(bridge, await Request().json(), 'show_context')
+    result = asyncio.run(run())
+    assert result['status'] == 'sent'
     assert len(sent) == 1 and sent[0][0] == 101
     assert "当前群的虚构计划" in sent[0][1]
     assert "另一个群的虚构秘密" not in sent[0][1]

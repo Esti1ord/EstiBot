@@ -56,7 +56,7 @@ from qq_hermes_bridge import stat_command, speak_command, voice_group_greeting
 from qq_hermes_bridge import group_moderation
 from qq_hermes_bridge import draw_command, image_generation, draw_context, draw_quota, draw_review
 from qq_hermes_bridge import fun_commands, daily_report, pjsk_stickers
-from qq_hermes_bridge import text_sending
+from qq_hermes_bridge import text_sending, action_tools
 from qq_hermes_bridge import memory_assertions, memory_organization
 from qq_hermes_bridge.onebot_reverse_ws import ReverseOneBot
 from qq_hermes_bridge import speaker_identity, dialogue_focus, response_discipline
@@ -10857,21 +10857,38 @@ async def generate_direct_agent_reply(
                                       and group_id_from_event(event, default=None) == group_id
                                       and not queued_intent.get("_speech_opportunity") and not event.get("_speak_command"),
                                       speak=speak_tool_active(event) and not queued_intent.get("_speech_opportunity"))
+    action_outputs = None
+    if targets is not None and is_allowed_group(event) and not queued_intent.get("_speech_opportunity") and not event.get("_speak_command"):
+        action_outputs = action_tools.Outputs()
+        queued_intent["_action_outputs"] = action_outputs
+        enabled_actions = {"stat", "jrrp", "show_context"}
+        if DRAW_ENABLED:
+            enabled_actions.add("resend_draw")
+        if fun_group_enabled("daily", group_id):
+            enabled_actions.add("daily_report")
+        if fun_group_enabled("sticker", group_id):
+            enabled_actions.update(("sticker_catalog", "make_sticker"))
+        if bot_admin(event):
+            enabled_actions.add("moderate_user")
+        tools.extend(t for t in action_tools.TOOLS if t["function"]["name"] in enabled_actions)
     owner = None
     async def execute(name: str, args: dict, timeout: float) -> str:
         nonlocal owner
-        if name in {"draw", "speak"}:
-            if (queued_intent.get("_trigger_recalled") or queued_intent.get("_speech_opportunity")
-                    or group_id_from_event(event, default=None) != group_id):
+        if name in {"draw", "speak"} | action_tools.NAMES:
+            if (action_outputs is None or queued_intent.get("_trigger_recalled")
+                    or not sender_access_permitted(event) or not is_allowed_group(event)
+                    or group_id_from_event(event, default=None) != group_id
+                    or _reply_trace_epochs.get(group_id, 0) != understanding_epoch):
                 return '{"status":"unavailable"}'
+            if name in action_tools.NAMES:
+                return await execute_group_action_tool(event, name, args, targets=targets,
+                    outputs=action_outputs, epoch=understanding_epoch)
+            marker = text_sending.ExternalReceipt()
+            action_event = {**event, "_text_output_receipt": marker}
             submit = submit_draw_tool if name == "draw" else submit_speak_tool
-            action_event = event
-            if text_turn is not None:
-                marker = text_sending.ExternalReceipt()
-                action_event = {**event, "_text_output_receipt": marker}
             receipt = submit(action_event, args, epoch=understanding_epoch)
-            if text_turn is not None and json.loads(receipt).get("status") == "accepted":
-                text_turn.external.append(marker)
+            if json.loads(receipt).get("status") in {"accepted", "queued"}:
+                action_outputs.external.append(marker)
             return receipt
         if name == "calculate" and controller_state is not None:
             from qq_hermes_bridge import calculator
@@ -11334,6 +11351,8 @@ async def generate_direct_agent_reply(
     if not isinstance(text_turn, text_sending.TextTurn) or controller_state is None:
         text_turn = None
     if text_turn is not None:
+        if action_outputs is not None:
+            text_turn.external = action_outputs.external
         text_turn.deadline = answer_deadline
         if ledger is None:
             ledger = answer_budget.Budget(answer_deadline)
@@ -11367,6 +11386,7 @@ async def generate_direct_agent_reply(
             **({"report_omitted": True} if candidate_stage == "continuity" else {})),
         observe=observe_answer,
         **({"text_turn": text_turn, "send_text": send_text_candidate} if text_turn is not None else {}),
+        **({"action_outputs": action_outputs} if action_outputs is not None else {}),
         **({"budget": ledger} if ledger is not None else {}),
         **({"delegation": delegation} if delegation is not None else {}))
     if ledger is not None:
@@ -11378,6 +11398,9 @@ async def generate_direct_agent_reply(
         return {"ok": not text_turn.uncertain, "generation_failed": False, "reply": "",
                 "action": "sent", "delivery": reply_actions.Delivery("speak"),
                 "reason": result.reason}, research.outcome()
+    if action_outputs is not None and action_outputs.has_output and (result.completed or not result.text):
+        return {"ok": True, "generation_failed": False, "reply": "", "action": "sent",
+                "delivery": reply_actions.Delivery("speak"), "reason": result.reason}, research.outcome()
     silent = result.delivery is not None and result.delivery.action == "silence"
     log({"type": "direct_answer_agent", "ok": bool(result.text) or silent, "reason": result.reason,
          "action": "silence" if silent else "speak" if result.text else "failed",
@@ -11468,6 +11491,7 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
         return await _process_direct_reply_intent(group_id, queued_intent, pending_id=pending_id)
     finally:
         queued_intent.pop("_text_turn", None)
+        queued_intent.pop("_action_outputs", None)
         try:
             drop_last_bot_pending_reply(group_id, pending_id=pending_id)
         finally:
@@ -12193,6 +12217,14 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
         perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
         record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result,
             output_len=sum(len(r["text"]) for r in text_turn.receipts), duration_start=start, perf=perf)
+        return result
+    outputs = queued_intent.get("_action_outputs")
+    if isinstance(outputs, action_tools.Outputs) and outputs.has_output and (
+            generated.get("generation_failed") or not generated.get("reply")
+            or generated.get("action") in {"silence", "undecided", "sent"}):
+        result = reply_processing.direct_reply_success_result(trigger=trigger, queue_remaining=reply_queue_size(group_id))
+        record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result,
+            output_len=0, duration_start=start, perf=perf)
         return result
     return await deliver_generated(generated, search_result)
 
@@ -13792,6 +13824,9 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         "connection": {"enabled": ONEBOT_REVERSE_WS_ENABLED, **ONEBOT_REVERSE_WS.status()},
         "draw": draw_status(),
         "fun_commands": fun_status(),
+        "action_tools": {"enabled": DIRECT_ANSWER_AGENT_ENABLED and DIRECT_REPLY_ACTIONS_ENABLED,
+                         "command_entrypoints": False, "finish_after_output": True,
+                         "tools": sorted(action_tools.NAMES | {"draw", "speak"})},
         "voice": {"enabled": VOICE_OUTPUT_SETTINGS.enabled,
                   "all_groups": VOICE_OUTPUT_SETTINGS.all_groups, **SPEAK_QUEUE.status()},
         "selected_group_id": selected_group_id,
@@ -15310,7 +15345,7 @@ def select_command_action(event: dict[str, Any], user_text: str, group_id: int |
 
 def fun_status() -> dict:
     return {"enabled_groups": sorted(FUN_GROUPS), "all_groups": FUN_ALL_GROUPS, "active_jobs": len(FUN_JOBS.active),
-            "commands": ["/日报", "/daily", "/贴纸"], "daily_model_enabled": FUN_DAILY_MODEL_ENABLED,
+            "commands": [], "tools": ["daily_report", "sticker_catalog", "make_sticker"], "daily_model_enabled": FUN_DAILY_MODEL_ENABLED,
             "sticker_enabled_groups": sorted(STICKER_GROUPS), "sticker_all_groups": STICKER_ALL_GROUPS,
             "sticker_templates": len(pjsk_stickers.catalog()),
             "daily_scheduled": False}
@@ -15338,6 +15373,7 @@ async def fun_notice(event, text, *, epoch, stage="notice"):
         scope="fun-" + stage + ":" + runtime_interaction_id(event),
         before_send=lambda: "fun_source_changed" if not is_allowed_group(event)
         or _reply_trace_epochs.get(group, 0) != epoch else "")
+    record_text_tool_external_output(event, data, suppressed, text)
     return {"ok": not suppressed and send_group_msg_succeeded(data), "trigger": "fun"}
 
 
@@ -15414,6 +15450,7 @@ async def process_fun_request(job):
     data, suppressed = await send_group_msg_rate_limited(job.group_id, message, once=True,
         scope="fun-" + job.kind + ":" + runtime_interaction_id(job.event),
         before_send=lambda: "fun_source_changed" if not fun_request_available(job) else "")
+    record_text_tool_external_output(job.event, data, suppressed, label)
     ok = not suppressed and send_group_msg_succeeded(data) and bool(chat_archive.outbound_message_id(data))
     emit_perf_stat("fun_command", group_id=job.group_id, ok=ok, output_len=len(image))
     if not ok and not suppressed and fun_request_available(job):
@@ -15527,7 +15564,7 @@ async def prepare_draw_prompt(job: draw_command.Request, content: str) -> str:
 async def process_draw_request(job: draw_command.Request) -> None:
     if not draw_request_available(job):
         return
-    resend = job.description is None and draw_command.event_content(job.event) == "重发"
+    resend = job.resend or (job.description is None and draw_command.event_content(job.event) == "重发")
     if not resend and not bot_admin(job.event):
         try:
             job.quota = await DRAW_QUOTA.reserve(job.event.get("user_id"))
@@ -15555,10 +15592,10 @@ async def execute_draw_request(job: draw_command.Request) -> None:
     started = runtime_now()
     flight = DRAW_FLIGHT.for_group(job.group_id)
     content = job.description if job.description is not None else draw_command.event_content(job.event)
-    if job.description is None and content == "重发":
+    if job.resend or (job.description is None and content == "重发"):
         png = flight.retained_image(job)
         if png is None:
-            await draw_notice(job.event, "没有可以重发的图片了，请重新用 /draw 描述想画的内容。", epoch=job.epoch)
+            await draw_notice(job.event, "没有可以重发的图片了，告诉我想画什么，我再画一张。", epoch=job.epoch)
             return
     else:
         # Admission is already reserved. A notice failure must not lose the job.
@@ -15622,6 +15659,7 @@ async def execute_draw_request(job: draw_command.Request) -> None:
         return
     if not suppressed and send_group_msg_succeeded(data) and chat_archive.outbound_message_id(data):
         flight.clear_retained()
+        record_text_tool_external_output(job.event, data, suppressed, "图片已发送。")
         remember_bot_reply(job.group_id, "[生成图片内容说明（绘图提示词）] " + job.image_prompt,
                            job.event.get("self_id"))
         item = recent_messages_for_group(job.group_id)[-1]
@@ -15632,9 +15670,9 @@ async def execute_draw_request(job: draw_command.Request) -> None:
         emit_perf_stat("draw_command", group_id=job.group_id, ok=True,
                        duration_ms=runtime_elapsed_ms(started), output_len=len(png))
     elif not suppressed:
-        # No automatic resend on uncertain delivery. Explicit /draw 重发 only.
-        text = ("图片画好了，但发送失败。十分钟内可用 /draw 重发。" if outbound.definitely_rejected(data)
-                else "图片画好了，但没确认是否送达。如果没收到，十分钟内可用 /draw 重发。")
+        # No automatic resend on uncertain delivery. Explicit model-selected resend only.
+        text = ("图片画好了，但发送失败。十分钟内可以叫我重发。" if outbound.definitely_rejected(data)
+                else "图片画好了，但没确认是否送达。如果没收到，十分钟内可以叫我重发。")
         await draw_notice(job.event, text, epoch=job.epoch)
         emit_perf_stat("draw_command", group_id=job.group_id, ok=False, reason="send_failed")
 
@@ -15849,6 +15887,117 @@ async def enqueue_speak_command(event: dict[str, Any]) -> dict[str, Any]:
     return {"ok": True, "queued": status == "queued", "trigger": "speak", "status": status}
 
 
+async def send_action_tool_result(event: dict, text: str, *, epoch: int, tool: str) -> dict:
+    """Send a deterministic result through the existing guarded group transport."""
+    group = group_id_from_event(event, default=None)
+    def available():
+        return is_allowed_group(event) and sender_access_permitted(event) and _reply_trace_epochs.get(group, 0) == epoch
+    if not available():
+        return {"status": "unavailable"}
+    mid = message_id_from_event(event)
+    message = ([{"type": "reply", "data": {"id": mid}}] if mid else [])
+    message.append({"type": "text", "data": {"text": text}})
+    token = text_sending.ARCHIVE_AVAILABLE.set(available)
+    try:
+        data, suppressed = await send_group_msg_rate_limited(group, message, once=True,
+            scope="action-" + tool + ":" + runtime_interaction_id(event),
+            before_send=lambda: "action_source_changed" if not available() else "")
+    finally:
+        text_sending.ARCHIVE_AVAILABLE.reset(token)
+    record_text_tool_external_output(event, data, suppressed, text)
+    receipt = chat_archive.outbound_message_id(data)
+    if not suppressed and send_group_msg_succeeded(data) and receipt:
+        if available():
+            remember_bot_reply(group, text, event.get("self_id"))
+            recent_messages_for_group(group)[-1]["message_id"] = receipt
+            if CONTEXT_PERSIST_ENABLED:
+                save_context_cache()
+        return {"status": "sent", "message_id": receipt, "text": text}
+    return {"status": "not_sent" if suppressed or outbound.definitely_rejected(data) else "delivery_unknown"}
+
+
+async def execute_group_action_tool(event: dict, name: str, args: dict, *, targets,
+                                    outputs: action_tools.Outputs, epoch: int) -> str:
+    group = group_id_from_event(event, default=None)
+    def result(**fields):
+        return json.dumps(fields, ensure_ascii=False)
+    spec = next((t for t in action_tools.TOOLS if t["function"]["name"] == name), None)
+    if spec is None or not answer_agent.valid_arguments(args, spec):
+        return result(status="invalid_arguments")
+    if (not is_allowed_group(event) or not sender_access_permitted(event)
+            or _reply_trace_epochs.get(group, 0) != epoch or not targets.matches(event)):
+        return result(status="unavailable")
+    if name in {"sticker_catalog", "make_sticker"} and not fun_group_enabled("sticker", group):
+        return result(status="unavailable")
+    if name == "daily_report" and not fun_group_enabled("daily", group):
+        return result(status="unavailable")
+    if name == "resend_draw" and not DRAW_ENABLED:
+        return result(status="unavailable")
+    if name == "moderate_user" and not bot_admin(event):
+        return result(status="forbidden", message="只有机器人管理员可以设置屏蔽。")
+    if name == "sticker_catalog":
+        characters = pjsk_stickers.characters()
+        selected = args.get("character")
+        if selected is not None:
+            items = characters.get(selected)
+            return result(status="ok", character=selected, actions=[
+                {"action": item["action_id"], "name": item["name"]} for item in items]) if items else result(status="invalid_arguments")
+        return result(status="ok", characters=[{"character": key, "name": items[0]["character_name"],
+            "actions": len(items)} for key, items in characters.items()])
+    key = name + ":" + json.dumps(args, sort_keys=True, ensure_ascii=False)
+    if key in outputs.results:
+        return outputs.results[key]
+    # Reserve before awaiting a send/storage write: retrying the tool cannot
+    # repeat an operation whose result was lost or cancelled.
+    outputs.results[key] = result(status="unconfirmed", message="本轮已经尝试该操作，不能确认结果；不要重复执行。")
+    marker = text_sending.ExternalReceipt()
+    action_event = {**event, "_text_output_receipt": marker}
+    outputs.external.append(marker)
+    try:
+        if name == "stat":
+            text = await build_stat_command_reply(group, event)
+        elif name == "jrrp":
+            text, _ = build_jrrp_reply(event.get("user_id"), _sender_name(event))
+        elif name == "show_context":
+            text = build_context_command_reply(group)
+        elif name == "moderate_user":
+            people = {person[0]: group_moderation.account(person[1]) for person in targets.people}
+            target = people.get(args["person"])
+            if target is None or target in BOT_ADMIN_IDS or target == group_moderation.account(event.get("self_id")):
+                return result(status="invalid_target", message="目标须是本轮目录中的群友，不能屏蔽机器人或管理员。")
+            try:
+                changed = await GROUP_MODERATION.change(group, target, blocked=args["action"] == "block")
+                text = (("已在本群屏蔽该用户。" if changed else "该用户已被本群屏蔽。") if args["action"] == "block"
+                        else ("已取消本群对该用户的屏蔽。" if changed else "该用户未被本群屏蔽。"))
+            except group_moderation.Unavailable:
+                text = "屏蔽设置暂时无法保存，请稍后再试。"
+        elif name == "resend_draw":
+            status = DRAW_FLIGHT.submit(action_event, epoch, process_draw_request, draw_request_failed, resend=True)
+            outputs.results[key] = result(status=status, message="重发请求已提交。" if status == "accepted" else "未提交重发，请根据状态回应。")
+            return outputs.results[key]
+        else:
+            if name == "daily_report":
+                content = args.get("day", "")
+                daily_report.report_day(content)
+                kind = "daily"
+            else:
+                if args.get("text") and "action" not in args:
+                    return result(status="invalid_arguments", message="字幕需要指定动作；可先查看动作目录。")
+                content = str(args["character"])
+                if "action" in args:
+                    content += " " + str(args["action"]) + " " + args.get("text", "")
+                pjsk_stickers.parse(content)
+                kind = "sticker"
+            status = FUN_JOBS.submit(action_event, kind, content, epoch, process_fun_request, fun_failed)
+            outputs.results[key] = result(status=status, message="后台任务已提交，完成后自动发送。" if status == "accepted"
+                                          else "本次未新建任务，请根据忙碌、冷却或重复状态回应。")
+            return outputs.results[key]
+        outputs.results[key] = json.dumps(await send_action_tool_result(action_event, text, epoch=epoch, tool=name), ensure_ascii=False)
+    except fun_commands.InputError as error:
+        outputs.results[key] = result(status="invalid_arguments", message=str(error))
+    return outputs.results[key]
+
+
 async def build_stat_command_reply(group_id: int, event: dict[str, Any]) -> str:
     routes = admin_api_routes(group_id)
     try:
@@ -16050,9 +16199,6 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
         event["_user_access_revision"] = GROUP_MODERATION.revision(event["group_id"], event.get("user_id"))
         if not sender_access_permitted(event):
             return {"ok": True, "ignored": "blocked_user"}
-        management = group_moderation.command(event)
-        if management is not None:
-            return await process_moderation_command(event, management)
     if REACTION_EVENT_PROBE_ENABLED:
         _observe_speech_probe(observe_speech_reaction, event)
     await initialize_discovered_group(event)
@@ -16165,17 +16311,6 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
     if REACTION_EVENT_PROBE_ENABLED:
         _observe_speech_probe(observe_speech_feedback_inbound, group_id, event)
     user_text = onebot.message_to_text(event.get("message"), bot_qq=BOT_QQ, include_rich=False)
-    command_action = select_command_action(event, user_text, group_id)
-    if command_action is not None:
-        if command_action.get("command") not in {"stat", "speak", "draw", "daily", "sticker"}:
-            remember_message_and_schedule_context_ocr(event)
-        command_action["interaction_id"] = interaction_id
-        runtime_route_decision("command", interaction_id=interaction_id, group_id=group_id, user_hash=runtime_user_hash(event.get("user_id")), command=command_action.get("command") or command_action.get("trigger"), trigger=command_action.get("trigger"), duration_ms=runtime_elapsed_ms(request_start))
-        result = await execute_command_action(group_id, event, command_action)
-        trace_reply_event(event, "completed", status="command", result=result)
-        maybe_log_runtime_summary()
-        return result
-
     if archive_status not in {"error", "invalid"}:
         schedule_background_fact_learning(
             event,

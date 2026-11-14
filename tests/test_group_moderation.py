@@ -32,6 +32,16 @@ def setup(monkeypatch, tmp_path):
     return bridge, sent
 
 
+async def invoke_moderation(bridge, event):
+    from qq_hermes_bridge import action_tools
+    action, uid = gm.command(event)
+    targets = bridge.reply_action_targets_for_event(event, '虚构管理员请求')
+    token = next((p[0] for p in targets.people if str(p[1]) == str(uid)), 'missing')
+    return json.loads(await bridge.execute_group_action_tool(event, 'moderate_user',
+        {'action': action, 'person': token}, targets=targets, outputs=action_tools.Outputs(),
+        epoch=bridge._reply_trace_epochs.get(event['group_id'], 0)))
+
+
 def test_parser_uses_only_platform_mentions_and_top_level_command():
     event = command_event()
     assert gm.command(event) == ('block', USER)
@@ -88,8 +98,8 @@ def test_group_roles_and_spoofed_names_do_not_grant_operator_rights(monkeypatch,
     bridge, sent = setup(monkeypatch, tmp_path)
     event = command_event(sender=sender)
     event['sender'] = {'role': role, 'nickname': str(ADMIN), 'user_id': ADMIN}
-    asyncio.run(bridge.process_onebot_event(event))
-    assert '只有机器人管理员' in sent[-1][1][-1]['data']['text']
+    assert asyncio.run(invoke_moderation(bridge, event))['status'] == 'forbidden'
+    assert not sent
     assert not bridge.GROUP_MODERATION.blocked(GROUP, USER)
 
 
@@ -115,11 +125,11 @@ def test_admin_command_unblock_and_old_requests_remain_invalid(monkeypatch, tmp_
     old = make_at_event(user_id=USER)
     old['_user_access_revision'] = 0
     async def run():
-        result = await bridge.process_onebot_event(command_event())
-        assert result['replied'] and bridge.GROUP_MODERATION.blocked(GROUP, USER)
+        result = await invoke_moderation(bridge, command_event())
+        assert result['status'] == 'sent' and bridge.GROUP_MODERATION.blocked(GROUP, USER)
         assert not bridge.sender_access_permitted(old)
         assert (await bridge.process_direct_reply_intent(GROUP, {'event': old}))['ignored'] == 'blocked_user'
-        await bridge.process_onebot_event(command_event('/取消屏蔽', mid=301))
+        await invoke_moderation(bridge, command_event('/取消屏蔽', mid=301))
         assert not bridge.GROUP_MODERATION.blocked(GROUP, USER)
         assert not bridge.sender_access_permitted(old)
         assert bridge.sender_access_permitted(make_at_event(user_id=USER))
@@ -130,8 +140,8 @@ def test_admin_command_unblock_and_old_requests_remain_invalid(monkeypatch, tmp_
 @pytest.mark.parametrize('target', [ADMIN, 3975680980, 'all'])
 def test_protected_or_invalid_targets_not_written(monkeypatch, tmp_path, target):
     bridge, sent = setup(monkeypatch, tmp_path)
-    asyncio.run(bridge.process_onebot_event(command_event(target=target)))
-    assert not bridge.GROUP_MODERATION.groups and len(sent) == 1
+    assert asyncio.run(invoke_moderation(bridge, command_event(target=target)))['status'] == 'invalid_target'
+    assert not bridge.GROUP_MODERATION.groups and not sent
 
 
 def test_admin_draw_bypasses_only_quota_and_displays_exemption(monkeypatch, tmp_path):

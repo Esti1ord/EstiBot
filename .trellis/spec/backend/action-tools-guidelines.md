@@ -1,0 +1,103 @@
+# Model-owned group feature tools
+
+## 1. Scope / Trigger
+
+Group chat commands are replaced by model-selected tools in the admitted answer
+conversation. `process_onebot_event` no longer invokes either ordinary command
+routing or the early moderation-command bypass. Real mentions, name/address
+interpretation, reply admission, private-message denial and proactive switches
+remain unchanged. A bare legacy command creates no special invitation.
+
+This contract supersedes the command-entry sections of the draw, voice, fun,
+moderation and text-sending specs. Existing parsing/dispatch helpers retained for
+historical filters and low-level consumers are not live group ingress routes.
+HTTP administration, health and metrics endpoints are not chat commands.
+
+## 2. Signatures
+
+| Native tool | Parameters | Effect |
+| --- | --- | --- |
+| `stat` | none | Send the current safe model/function status report |
+| `jrrp` | none | Use the authenticated requester's existing daily luck owner and send its result |
+| `show_context` | none | Send the existing short current-group context view |
+| `draw` / `speak` | Existing schemas | Existing independent background media owners |
+| `resend_draw` | none | Explicitly resend retained pixels for this requester/group without new generation/charge |
+| `daily_report` | optional `day` (YYYY-MM-DD) | Existing background report for this group |
+| `sticker_catalog` | optional integer `character` | Read-only role directory or named action directory, returned only to the model |
+| `make_sticker` | integer `character`, optional integer `action`, optional `text` | Existing local sheet/preview/caption renderer and queue |
+| `moderate_user` | `action=block|unblock`, `person` token | Host-authorized group-local moderation and confirmation |
+| `finish_reply` | none | End after confirmed visible output, without additional prose |
+
+Host entry: `execute_group_action_tool(event, name, args, *, targets, outputs,
+epoch) -> str` returns JSON. `send_action_tool_result` binds transport/context to
+that event. `action_tools.Outputs` holds request-local receipts and idempotency.
+
+## 3. Contracts
+
+- Tools use existing native/reply-action prerequisites and feature switches;
+  no new slash-compatibility mode or semantic keyword router is introduced.
+- The current group and requester come from the authenticated event. Tool
+  arguments cannot supply a group/user ID, model, endpoint, credential or path.
+- Only bot operators see `moderate_user`; execution rechecks `bot_admin(event)`.
+  Resolve targets through this request's `Targets.people`, protect bot/operator
+  accounts, preserve the existing durable store/revisions and early blocked exit.
+  QQ owner/admin roles and quoted speakers do not confer bot authority.
+- Sending tools are standalone, subject to the existing participation and shared
+  budget rules. Catalog reads are ordinary reads and may invalidate an old plan.
+  No action tools are added to subagent read permissions.
+- Immediate result sends require actual success and a message ID, use rate
+  limiting/deduplication, and recheck group/access/epoch after rate waits. Source
+  invalidation during transport must not repopulate archive/context. Identical
+  immediate calls reuse their turn-local result, including delivery uncertainty.
+- Async outputs share only an `ExternalReceipt` marker with their originating
+  answer. Drawing, voice, reports and stickers retain their own delivery owners.
+  Voice admission is `queued`; drawing/fun admission is `accepted`. Neither alone
+  proves delivery. Actual confirmations, results and error notices can satisfy
+  the original reply obligation; read-only data returned to the model cannot.
+- `finish_reply` is available in all eligible groups after action activity but
+  succeeds only with a confirmed visible output. Later model failure after such
+  output must not create a generic total-failure notice. It does not expand
+  `send_text`: the existing explicit group enrollment and two-text cap remain.
+- Resend uses `Request.resend=True`, never a forged `/draw` message. Retained
+  pixels still require same group, requester, epoch and ten-minute lifetime.
+- Status reads existing observations, not a new provider probe. If all text
+  providers are unavailable, conversational tool selection is unavailable too;
+  existing local HTTP admin/status endpoints remain independent.
+
+## 4. Validation & Error Matrix
+
+| Condition | Result |
+| --- | --- |
+| Unknown fields, invalid types, unknown local target | No side effect; invalid argument/target receipt |
+| Non-operator moderation | No exposed schema; host returns forbidden if invoked anyway |
+| Disabled group feature / source changed | Unavailable; no new work/send |
+| Busy, duplicate or cooldown | Existing owner status; no waiting slot or false success |
+| Confirmed immediate send | `sent`, actual ID/text, one context entry |
+| Unknown immediate delivery | `delivery_unknown`; cached, no blind retry |
+| Accepted job without visible output | Finish rejected; no invented completion |
+| Tool output followed by finish | One aggregate completed request; no extra message |
+| Legacy command without admission | Ordinary ignored message, not immediate execution |
+
+## 5. Good / Base / Bad Cases
+
+Good: a group member asks for current status; model calls `stat`, observes its
+sent receipt and calls `finish_reply`. Base: an ordinary greeting still yields
+one normal answer without a feature call. Bad: fabricate a slash command/event,
+let the model choose a destination group, or treat queued media as already heard.
+
+## 6. Tests Required
+
+`test_action_tools.py` exercises main-loop selection, non-pilot finish, genuine
+mention obligation, async receipts, post-output failure, idempotency, operator
+scope, source invalidation, catalog/no-output behavior, explicit resend and
+retired command ingress. Keep all existing owner-level quota, review, persistence,
+font/layout, source guard and transport regressions. Provider probe
+`scripts/probe-group-action-tools.py` uses invented input and simulated outputs
+only; protocol success does not establish conversational quality.
+
+## 7. Wrong vs Correct
+
+Wrong: change an incoming message into `/draw ...` and call the old command
+handler, or expose an arbitrary admin mutation tool and trust model permission.
+Correct: pass typed arguments to existing owners, bind authenticated group/actor
+and source lifetime in the host, then finish based on actual send receipts.

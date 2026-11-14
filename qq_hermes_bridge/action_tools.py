@@ -1,0 +1,45 @@
+"""Model-selected replacements for group commands; no transport or global authority."""
+from dataclasses import dataclass, field
+
+from .text_sending import ExternalReceipt
+
+
+def schema(name, description, properties=None, required=()):
+    return {'type': 'function', 'function': {'name': name, 'description': description,
+        'parameters': {'type': 'object', 'properties': properties or {},
+                       'required': list(required), 'additionalProperties': False}}}
+
+
+TOOLS = [
+    schema('stat', '查看并在本群发送机器人的当前状态：模型、可用性及错误、绘图和语音状态。无需额外复述。'),
+    schema('jrrp', '抽取并发送当前提问者的今日人品；同账号当天保持一致，不替他人抽取。'),
+    schema('show_context', '用户想看你目前记住的前情时，发送当前群的简要上下文；不是检索全部历史。'),
+    schema('daily_report', '用户要群聊日报、小报或某天聊天统计海报时使用；后台读取本群记录并发送图片。',
+           {'day': {'type': 'string', 'maxLength': 10, 'description': 'YYYY-MM-DD；省略为今天。'}}),
+    schema('sticker_catalog', '查看本地PJSK贴纸目录；省略character列角色，指定则列该角色动作。只返回给你，不发消息；不知道编号时先查。',
+           {'character': {'type': 'integer', 'minimum': 1, 'maximum': 26}}),
+    schema('make_sticker', '发送本地PJSK角色贴纸；省略action展示该角色动作目录，给出action则生成贴纸，可填写原样字幕。',
+           {'character': {'type': 'integer', 'minimum': 1, 'maximum': 26},
+            'action': {'type': 'integer', 'minimum': 1, 'maximum': 16},
+            'text': {'type': 'string', 'maxLength': 80, 'description': '最多四行；不填则无字预览。'}}, ('character',)),
+    schema('resend_draw', '用户明确说之前生成的图没收到并要求重发时使用；只重发本群当前请求人十分钟内保留的图片，不重新生成或扣次数。'),
+    schema('moderate_user', '机器人管理员明确要求屏蔽/取消屏蔽某位群友时调用，仅当前群有效；目标用本轮people目录标记。屏蔽不是禁言或删除历史。',
+           {'action': {'type': 'string', 'enum': ['block', 'unblock']},
+            'person': {'type': 'string', 'maxLength': 40}}, ('action', 'person')),
+]
+NAMES = frozenset(t['function']['name'] for t in TOOLS)
+SEND_NAMES = NAMES - {'sticker_catalog'}
+POLICY = ('根据当前向你的请求自主选择功能工具，不要求用户输入斜杠指令。'
+          '工具已实际发送结果或提示时可单独 finish_reply 结束，不必复述或补充总结。'
+          '仅在你这边查到资料、尚未发给群聊时仍需回答；后台接单不等于送达。')
+
+
+@dataclass(repr=False)
+class Outputs:
+    external: list[ExternalReceipt] = field(default_factory=list)
+    # Cache immediate side effects per turn, including uncertain sends.
+    results: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def has_output(self):
+        return any(receipt.message_id for receipt in self.external)

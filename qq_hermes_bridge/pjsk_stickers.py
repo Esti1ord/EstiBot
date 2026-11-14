@@ -42,14 +42,8 @@ def help_text():
     names = '\n'.join(f'{number:02d} · {items[0]["character_name"]}（{len(items)}个动作）'
                       for number, items in characters().items())
     return (f'PJSK 贴纸 · {len(characters())}个角色 / {len(catalog())}张模板\n'
-            '/贴纸 角色编号 → 动作编号预览图\n'
-            '/贴纸 角色编号 动作编号 → 无字模板\n'
-            '/贴纸 角色编号 动作编号 文字 → 加字贴纸\n'
-            '例如：/贴纸 01 02 今天也要加油\n\n'
-            + names + '\n\n'
-            '01与1等效；旧单层编号用法已改为角色＋动作。'
-            '正文支持换行，最多80字、4行；放不下会提示缩短。'
-            '每人间隔5秒，每群同时制作一张。')
+            '告诉我想用的角色、动作和文字；也可以让我先展示角色动作。\n\n'
+            + names + '\n\n正文最多80字、4行；每人间隔5秒，每群同时制作一张。')
 
 
 @dataclass(frozen=True)
@@ -66,14 +60,14 @@ def parse(content):
         return None
     match = re.fullmatch(r'([0-9]{1,2})(?:\s+([0-9]{1,2})(?:\s+([\s\S]*))?)?', value)
     if not match:
-        raise InputError('用法：/贴纸 角色编号 动作编号 文字；只填角色编号查看动作图。')
+        raise InputError('请指定角色和动作，或者先让我展示角色动作目录。')
     character_id = int(match[1])
     items = characters().get(character_id)
     if items is None:
-        raise InputError(f'角色编号无效，请使用01–{len(characters()):02d}；发送 /贴纸 查看列表。')
+        raise InputError(f'角色编号无效，请使用01–{len(characters()):02d}；可以让我列出角色。')
     action_id = int(match[2]) if match[2] is not None else None
     if action_id is not None and not 1 <= action_id <= len(items):
-        raise InputError(f'该角色动作编号为01–{len(items):02d}；发送 /贴纸 {character_id:02d} 查看动作图。')
+        raise InputError(f'该角色动作编号为01–{len(items):02d}；可以让我展示该角色的动作图。')
     caption = (match[3] or '').strip()
     if len(caption) > MAX_TEXT:
         raise InputError('文字最多80个字符，请缩短后再试。')
@@ -89,8 +83,7 @@ def reply_label(request):
     prefix = f'贴纸 {request.character_id:02d}'
     if request.action_id is None:
         return (f'{name} · 动作目录\n'
-                f'/贴纸 {request.character_id:02d} 01 → 无字预览\n'
-                f'/贴纸 {request.character_id:02d} 01 文字 → 生成贴纸')
+                '告诉我动作编号和想配的文字即可。')
     return f'{prefix} {request.action_id:02d} · {name}' + (' · 模板预览' if not request.caption else '')
 
 
