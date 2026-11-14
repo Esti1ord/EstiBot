@@ -123,8 +123,14 @@ async def complete(messages: list[dict], tools: list[dict], *,
             except (ValueError, AttributeError):
                 pass
             return Turn(False, reason="http_status", diagnostics=diagnostics)
-        return parse_turn(response.json())
-    except (TimeoutError, httpx.TimeoutException):
-        return Turn(False, reason="timeout")
-    except Exception:
-        return Turn(False, reason="transport_error")
+        try:
+            payload = response.json()
+        except ValueError:
+            return Turn(False, reason="invalid_json", diagnostics={"http_status": response.status_code})
+        return parse_turn(payload)
+    except (TimeoutError, httpx.TimeoutException) as exc:
+        return Turn(False, reason="timeout", diagnostics={"error_type": openai_compat.failure_type(exc)})
+    except (httpx.NetworkError, httpx.RemoteProtocolError) as exc:
+        return Turn(False, reason="network_error", diagnostics={"error_type": openai_compat.failure_type(exc)})
+    except Exception as exc:
+        return Turn(False, reason="transport_error", diagnostics={"error_type": openai_compat.failure_type(exc)})

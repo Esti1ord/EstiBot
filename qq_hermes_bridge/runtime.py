@@ -9477,6 +9477,7 @@ def direct_primary_timeout_seconds(config: dict[str, str], group_id: int | None)
 
 def _model_failure_allows_fallback(status: object, reason: str = "", *, direct: bool = False) -> bool:
     return (not MODEL_FALLBACK_503_ONLY or (type(status) is int and status == 503)
+            or (direct and reason == "network_error")
             or (direct and DIRECT_PRIMARY_TIMEOUT_SECONDS > 0
                 and (reason == "timeout" or (type(status) is int and status == 408))))
 
@@ -13868,7 +13869,8 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "fallback": {
                 **fallback_model,
                 "enabled": MODEL_FALLBACK_ENABLED,
-                "trigger": ("http_503_or_timeout" if DIRECT_PRIMARY_TIMEOUT_SECONDS > 0 else "http_503")
+                "trigger": ("http_503_or_network_error_or_timeout" if DIRECT_PRIMARY_TIMEOUT_SECONDS > 0
+                            else "http_503_or_network_error")
                            if MODEL_FALLBACK_503_ONLY else "failure_or_empty",
                 "direct_primary_timeout_seconds": DIRECT_PRIMARY_TIMEOUT_SECONDS,
                 "available_for_selected_group": model_fallback_available(selected_group_id),

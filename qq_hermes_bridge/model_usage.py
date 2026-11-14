@@ -221,6 +221,13 @@ def safe_event(fields: object) -> dict:
     if type(status) is int and 100 <= status <= 599:
         result["http_status"] = status
     state = fields.get("response_state")
+    error_type = fields.get("error_type")
+    if type(error_type) is str and error_type in {
+        "dns_error", "tls_error", "connect_error", "read_error", "write_error",
+        "remote_protocol_error", "connect_timeout", "read_timeout", "write_timeout",
+        "pool_timeout", "timeout", "invalid_json", "transport_error",
+    }:
+        result["error_type"] = error_type
     if type(state) is str and state in {"valid", "empty", "invalid"}:
         result["response_state"] = state
     return result
@@ -236,6 +243,7 @@ def configure(path: Path | None, *, observer=None) -> None:
 def record(payload: object, *, base_url: str, model: str, purpose: str = "other",
            phase: str = "primary", kind: str = "text", outcome: str = "ok",
            duration_ms: float | None = None, http_status: int | None = None,
+           error_type: str | None = None,
            response_classifier: Callable[[object], str] | None = None) -> dict:
     global _errors
     try:
@@ -254,6 +262,7 @@ def record(payload: object, *, base_url: str, model: str, purpose: str = "other"
             "model_route_hash": route_hash(base_url, served),
             "requested_model_route_hash": route_hash(base_url, model),
             "duration_ms": duration_ms, "http_status": http_status,
+            "error_type": error_type,
             "response_state": state})
         with _lock:
             if _path is not None:

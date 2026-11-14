@@ -155,6 +155,9 @@ for verification and the single-field rollback.
 - `run_model_fallback_result()` runs only after an eligible primary failure.
   `MODEL_FALLBACK_503_ONLY=true` restricts HTTP-error failover to integer 503.
   With `DIRECT_PRIMARY_TIMEOUT_SECONDS>0`, direct-answer timeout (including an integer HTTP 408) also qualifies;
+  direct-answer `network_error` also qualifies independently of that timeout cap
+  (2026-11-14 repair). Only typed HTTP network/remote-protocol exceptions receive
+  this reason; generic exceptions and invalid JSON are not network failures.
   other HTTP statuses, empty output and protocol failures remain ineligible.
   Background text and OCR keep their prior timeout policies. The default false
   preserves the historical failure-or-empty policy for other deployments.
@@ -222,7 +225,8 @@ for verification and the single-field rollback.
 2. **Signatures:** `direct_primary_timeout_seconds(config, group_id) -> int`
    resolves the primary cap. `_model_failure_allows_fallback(status, reason,
    direct=False)` adds direct timeout eligibility. Admin fallback state reports
-   `direct_primary_timeout_seconds` and `http_503_or_timeout` when opted in.
+   `direct_primary_timeout_seconds` and `http_503_or_network_error_or_timeout`
+   when opted in (`http_503_or_network_error` without the direct latency cap).
 3. **Contracts:** `DIRECT_PRIMARY_TIMEOUT_SECONDS` is an integer in 0..60;
    default 0 preserves the previous behavior. Positive values cap primary calls
    only when an enabled, distinct, compatible backup has complete configuration

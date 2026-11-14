@@ -36,6 +36,11 @@ handles, UUIDs, keys, or identifier values embedded in field names.
   unknown, currencies and reported/estimated money remain separate, and reasoning
   counts are an output subset. `logs/model_usage.sqlite3` retains content-free
   accounting across restarts. Existing admin access protects its report endpoint.
+  Since the 2026-11-14 network repair, optional `error_type` is a fixed allowlisted
+  DNS/TLS/connect/read/write/remote-protocol/timeout/invalid-JSON label, derived
+  by `openai_compat.failure_type()` without exception messages or endpoint data.
+  Preserve the existing `outcome` taxonomy and one record per actual attempt.
+  Native traces carry the same safe label; old ledger rows without it remain valid.
   Accounting failures must not trigger generation retries. Official price
   snapshots must be dated and explicitly labelled as estimates; unknown relays
   cannot inherit official prices. See `docs/token-usage.md` for the full contract.

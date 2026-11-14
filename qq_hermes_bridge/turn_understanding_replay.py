@@ -143,7 +143,7 @@ async def live(output: Path, route: str = "primary"):
                 max_output_tokens=min(routing.direct_max_output_tokens, tokens_left),
                 reasoning_effort=routing.direct_reasoning_effort, usage_purpose="other"))
         output_tokens += result.output_tokens
-        if result.reason in {"http_status", "timeout", "transport_error", "http_config_missing"}:
+        if result.reason in {"http_status", "timeout", "network_error", "transport_error", "http_config_missing"}:
             transport_failures += 1
         return result
 

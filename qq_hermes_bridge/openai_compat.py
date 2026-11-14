@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import asyncio
+import socket
+import ssl
 import time
 from collections.abc import Callable
 from typing import Any
@@ -9,6 +11,34 @@ from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 from . import model_usage
+
+
+def failure_type(exc: BaseException) -> str:
+    """Fixed diagnostic labels only; exception messages may contain secrets."""
+    cause = exc
+    for _ in range(8):
+        if isinstance(cause, socket.gaierror):
+            return "dns_error"
+        if isinstance(cause, ssl.SSLError):
+            return "tls_error"
+        cause = cause.__cause__ or cause.__context__
+        if cause is None:
+            break
+    for cls, label in (
+        (httpx.ConnectTimeout, "connect_timeout"),
+        (httpx.ReadTimeout, "read_timeout"),
+        (httpx.WriteTimeout, "write_timeout"),
+        (httpx.PoolTimeout, "pool_timeout"),
+        (httpx.TimeoutException, "timeout"),
+        (TimeoutError, "timeout"),
+        (httpx.ConnectError, "connect_error"),
+        (httpx.ReadError, "read_error"),
+        (httpx.WriteError, "write_error"),
+        (httpx.RemoteProtocolError, "remote_protocol_error"),
+    ):
+        if isinstance(exc, cls):
+            return label
+    return "transport_error"
 
 
 async def post_json_with_total_deadline(
@@ -29,6 +59,7 @@ async def post_json_with_total_deadline(
     payload = None
     started = time.monotonic()
     http_status = None
+    error_type = None
     try:
         async with asyncio.timeout(timeout):
             async with httpx.AsyncClient(trust_env=False, transport=transport) as client:
@@ -40,17 +71,23 @@ async def post_json_with_total_deadline(
         except ValueError:
             if outcome == "ok":
                 outcome = "invalid_json"
+                error_type = "invalid_json"
         return response
-    except (TimeoutError, httpx.TimeoutException):
+    except (TimeoutError, httpx.TimeoutException) as exc:
         outcome = "timeout"
+        error_type = failure_type(exc)
         raise
     except asyncio.CancelledError:
         outcome = "cancelled"
+        raise
+    except Exception as exc:
+        error_type = failure_type(exc)
         raise
     finally:
         model_usage.record(payload, base_url=url, model=str(body.get("model") or ""),
                            purpose=usage_purpose, phase=usage_phase, kind=usage_kind, outcome=outcome,
                            duration_ms=(time.monotonic() - started) * 1000, http_status=http_status,
+                           error_type=error_type,
                            response_classifier=response_classifier)
 
 

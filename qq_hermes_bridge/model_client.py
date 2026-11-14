@@ -165,6 +165,7 @@ class OpenAICompatibleTextClient:
         try:
             if self._client is not None:
                 outcome, payload = "transport_error", None
+                error_type = None
                 started, http_status = time.monotonic(), None
                 try:
                     response = self._client.post(url, headers=headers, json=body, timeout=total_timeout)
@@ -175,13 +176,19 @@ class OpenAICompatibleTextClient:
                     except ValueError:
                         if outcome == "ok":
                             outcome = "invalid_json"
-                except (TimeoutError, httpx.TimeoutException):
+                            error_type = "invalid_json"
+                except (TimeoutError, httpx.TimeoutException) as exc:
                     outcome = "timeout"
+                    error_type = openai_compat.failure_type(exc)
+                    raise
+                except Exception as exc:
+                    error_type = openai_compat.failure_type(exc)
                     raise
                 finally:
                     model_usage.record(payload, base_url=url, model=config.model,
                                        purpose=config.usage_purpose, phase=config.usage_phase, outcome=outcome,
-                                       duration_ms=(time.monotonic() - started) * 1000, http_status=http_status)
+                                       duration_ms=(time.monotonic() - started) * 1000, http_status=http_status,
+                                       error_type=error_type)
             else:
                 response = asyncio.run(
                     openai_compat.post_json_with_total_deadline(
@@ -196,6 +203,9 @@ class OpenAICompatibleTextClient:
                 )
         except (TimeoutError, httpx.TimeoutException):
             return {"ok": False, "text": "", "reason": "timeout"}
+        except (httpx.NetworkError, httpx.RemoteProtocolError) as exc:
+            return {"ok": False, "text": "", "reason": "network_error",
+                    "error_type": openai_compat.failure_type(exc)}
         except httpx.HTTPError:
             return {"ok": False, "text": "", "reason": "http_error"}
         except Exception as exc:
