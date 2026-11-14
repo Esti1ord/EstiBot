@@ -35,7 +35,7 @@ def protocol_error_code(error: Exception) -> str:
     return "unknown"
 
 
-def parse_arguments(raw: str) -> dict:
+def parse_arguments(raw: str, *, max_chars: int = 8000) -> dict:
     def unique(pairs):
         result = {}
         for key, value in pairs:
@@ -43,7 +43,7 @@ def parse_arguments(raw: str) -> dict:
                 raise ValueError("controller_duplicate_key")
             result[key] = value
         return result
-    if type(raw) is not str or len(raw) > 8000:
+    if type(raw) is not str or len(raw) > max_chars:
         raise ValueError("controller_arguments")
     def reject_constant(_):
         raise ValueError("controller_constant")

@@ -1,0 +1,96 @@
+# Model-owned text sending
+
+## 1. Scope / Trigger
+
+`send_text` separates delivery from completion inside an already admitted direct
+request. `finish_reply` ends after confirmed output. This pilot does not create
+new invitations, proactive work, private messages or a continuation queue.
+
+## 2. Signatures
+
+```python
+send_text(text: str, addressee: str = ..., reply_to: str = ...,
+          mentions: list[str] = ..., end_turn: bool = False)
+finish_reply()
+TextTurn.send(generated: dict, research: dict, timeout: float | None) -> dict
+Reader.acknowledge_sent(message_id) -> None
+```
+
+The first two signatures describe native model tools, not Python transport APIs.
+`runtime._process_direct_reply_intent` owns the shared `deliver_generated` path;
+`answer_agent.run` receives a request-bound callback, never a raw OneBot sender.
+
+## 3. Contracts
+
+- `TEXT_SEND_TOOL_ENABLED=false` and `TEXT_SEND_TOOL_GROUP_IDS=` by default.
+  Enrollment additionally requires native answers, reply actions and the live
+  conversation controller. Opportunity and explicit voice-command paths remain
+  outside this feature. Admin state exposes `text_send_tool` scope and cap.
+- Text is nonempty, at most 10000 characters. Only existing opaque local target
+  tokens are accepted. JSON booleans are strict. Unknown keys are rejected.
+- Existing controller argument parsing stays at 8000 characters; text controls
+  use 70000 to accommodate escaped Unicode within the advertised body limit.
+- A tool must be standalone, without parallel calls or assistant prose, and
+  have an accepted delivery plan. Changing addressee clears inherited quote
+  and mentions unless explicitly supplied. It cannot select a destination group.
+- At most two confirmed model texts per request, including final prose. Same
+  deadline, rounds, token/tool budget, rate limiter and reviewed sender apply.
+  Ordinary final prose requires no additional completion solely for this feature.
+- Send receipts return `status`, `sent_count`, `remaining_messages`, and on
+  success actual `message_id` and final `text`. The common sender retains target
+  annotation, provenance and feedback. Aggregate completion is recorded once.
+- `end_turn=true` stops after confirmed send. `finish_reply` sends nothing and
+  requires confirmed text or a media job's actual visible output with an ID.
+  An accepted draw/voice job alone is insufficient. Media jobs retain ownership
+  of acknowledgements and results and do not spend the model-text allowance.
+- One context-change deferral per turn bounds pre-send reconsideration. Own
+  confirmed outputs are marked seen. Other incoming requests remain queued;
+  observing them does not transfer their response obligation to this turn.
+- Source invalidation during transport preserves a confirmed receipt but stops
+  continuation and skips context/feedback repopulation. Request-local
+  `ARCHIVE_AVAILABLE` also guards the low-level archive write after transport;
+  reset its ContextVar in finally so other sends retain their original behavior.
+- No fallback replay of sent text; uncertainty terminates continuation. The
+  repeated-body check normalizes whitespace and supplements transport dedup.
+
+## 4. Validation & Error Matrix
+
+| Condition | Outcome |
+| --- | --- |
+| Disabled or group not enrolled | No text-control schema or policy; original path |
+| Invalid body/target, mixed calls/prose | No send; existing single protocol repair |
+| New unread arrivals at bounded recheck | `context_updated`; old draft not sent |
+| Recall, deletion, permission or scope change | No future send; confirmed output remains counted |
+| Clear quote rejection | Existing unquoted fallback permitted |
+| Timeout, exception or missing receipt after dispatch | `delivery_unknown`; stop, no blind resend |
+| Failure after confirmed text | Preserve partial result; no generic failure notice |
+| Duplicate final prose | No second send |
+| Bare finish before genuine-mention response | Rejected; response obligation remains |
+| Second confirmed text / successful end_turn | End without another completion |
+
+## 5. Good / Base / Bad Cases
+
+- Good: send an independently supported answer, query a needed detail, replan
+  and send one addition. A short social afterthought is also permitted.
+- Base: plan and final prose, one output, unchanged completion count.
+- Bad: split every paragraph, repeat drawing acceptance, wait for the human to
+  answer a clarification, or answer a new independent request from the delta.
+
+## 6. Tests Required
+
+`tests/test_text_sending.py` covers shared sender/context writes, exact output
+counts, finish/end_turn, later model failures, transport uncertainty, cancellation,
+quote rejection, source invalidation, independent queue ownership, media actual
+receipts, outside-scope behavior and release-stage consistency for each body.
+Retain related reply-action, controller, arrival, draw and voice regression tests.
+`scripts/probe-text-send-tool.py` uses invented content and simulated sends only;
+its live mode checks provider protocol, not human naturalness or production quality.
+
+## 7. Wrong vs Correct
+
+Wrong: call OneBot directly from a generic model-tool executor, mark an accepted
+job as a delivered message, or let each bubble start a fresh answer budget.
+
+Correct: resolve the existing local targets, call the runtime's shared sender
+under one `TextTurn`, return the confirmed transformed body/ID, then continue or
+finish inside the original request's remaining budget.

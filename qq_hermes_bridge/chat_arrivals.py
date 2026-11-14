@@ -27,6 +27,10 @@ class Reader:
             self.seen.add(("message", str(current_message)))
         self.number = 0
 
+    def acknowledge_sent(self, message_id: str) -> None:
+        if message_id:
+            self.seen.add(("message", str(message_id)))
+
     @staticmethod
     def _key(item: dict) -> tuple:
         mid = reply_actions.message_id(item)

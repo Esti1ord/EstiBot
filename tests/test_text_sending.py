@@ -1,0 +1,386 @@
+"""Synthetic send receipts and actual queue integration; all model/QQ I/O stubbed."""
+import asyncio
+import json
+from copy import deepcopy
+
+import pytest
+
+from qq_hermes_bridge import native_chat, text_sending
+from test_answer_agent import turn
+from test_conversation_controller import submit
+from test_conversation_controller_runtime import configure
+from test_direct_reply_inflight import make_at_event
+from test_reply_actions import GROUP
+
+
+def send(text='第一条。', **kw):
+    return turn(calls=[('send_text', {'text': text, **kw})])
+
+
+def finish():
+    return turn(calls=[('finish_reply', {})])
+
+
+def scenario(monkeypatch, replies, *, transport=None, hook=None, enabled=True, stage='', setup=None):
+    b = configure(monkeypatch)
+    monkeypatch.setattr(b, 'TEXT_SEND_TOOL_ENABLED', enabled)
+    monkeypatch.setattr(b, 'TEXT_SEND_TOOL_GROUP_IDS', frozenset({GROUP}))
+    monkeypatch.setattr(b, 'CONVERSATION_CANDIDATE_STAGE', stage)
+    monkeypatch.setattr(b, 'DIRECT_REPLY_COMPRESSION_ENABLED', False)
+    monkeypatch.setattr(b, 'SUBAGENT_ENABLED', False)
+    monkeypatch.setattr(b, 'DIRECT_AGENT_MAX_ROUNDS', 10)
+    monkeypatch.setattr(b, 'DIRECT_AGENT_TIMEOUT_SECONDS', 30)
+    monkeypatch.setattr(b, 'MIN_SECONDS_BETWEEN_REPLIES', 0)
+    if setup:
+        setup(b)
+    event = make_at_event(message_id=51)
+    intent = {'event': event, 'user_text': 'Esti怎么看', 'trigger': 'at'}
+    sent, seen, traces, checks = [], [], [], []
+    responses = iter(replies)
+    async def complete(messages, tools, **kwargs):
+        # Real model I/O yields; allow independent receipt jobs to make progress.
+        await asyncio.sleep(.01)
+        if kwargs['config'].usage_purpose.startswith('speech_consistency'):
+            checks.append(deepcopy(messages))
+            return turn(json.dumps({'consistent': True, 'issues': []}))
+        seen.append((deepcopy(messages), deepcopy(tools)))
+        if hook:
+            hook(b, intent, len(seen))
+        try:
+            return next(responses)
+        except StopIteration:
+            return native_chat.Turn(False, reason='empty_answer')
+    async def deliver(group, message):
+        assert group == GROUP
+        sent.append(deepcopy(message))
+        if transport:
+            return transport(len(sent))
+        return {'status': 'ok', 'retcode': 0, 'data': {'message_id': 600 + len(sent)}}
+    monkeypatch.setattr(b.native_chat, 'complete', complete)
+    monkeypatch.setattr(b, 'send_group_msg', deliver)
+    monkeypatch.setattr(b, 'trace_reply_event', lambda event, name, **data: traces.append((name, data)))
+    result = asyncio.run(b.process_direct_reply_intent(GROUP, intent))
+    return b, result, sent, seen, traces, checks
+
+
+def bodies(sent):
+    return [''.join(seg['data']['text'] for seg in message if seg['type'] == 'text')
+            if isinstance(message, list) else message for message in sent]
+
+
+def test_tool_then_final_uses_same_sender_and_remembers_both(monkeypatch):
+    b, result, sent, seen, traces, _ = scenario(monkeypatch, [submit(), send(), turn('补充一句。')])
+    assert result['replied'] and result['text_messages_sent'] == 2
+    assert bodies(sent) == ['第一条。', '补充一句。']
+    assert len(seen) == 3
+    remembered = [m for m in b.recent_messages_for_group(GROUP) if str(m.get('message_id')) in {'601', '602'}]
+    assert [m['text'] for m in remembered] == bodies(sent)
+    assert '第一条。' in str(seen[-1][0])
+    assert sum(n == 'completed' for n, _ in traces) == 1
+
+
+@pytest.mark.parametrize('replies,count', [
+    ([submit(), send(end_turn=True)], 2),
+    ([submit(), send(), finish()], 3),
+    ([submit(), send(), send('补充。'), send('多余。')], 3),
+])
+def test_explicit_end_and_limit_never_add_final_summary(monkeypatch, replies, count):
+    _, result, sent, seen, _, _ = scenario(monkeypatch, replies)
+    assert result['replied'] and len(seen) == count
+    assert len(sent) == (2 if count == 3 and len(replies) == 4 else 1)
+
+
+def test_later_model_failure_preserves_first_without_failure_notice(monkeypatch):
+    _, result, sent, _, _, _ = scenario(monkeypatch, [submit(), send(), native_chat.Turn(False, reason='timeout')])
+    assert result['replied'] and bodies(sent) == ['第一条。']
+    assert not result.get('generation_failed')
+
+
+@pytest.mark.parametrize('response', [
+    {'error': 'timeout'}, {}, {'status': 'ok', 'data': {}},
+])
+def test_uncertain_delivery_stops_without_resending(monkeypatch, response):
+    _, result, sent, seen, _, _ = scenario(monkeypatch, [submit(), send(), send()], transport=lambda _: response)
+    assert len(sent) == 1 and len(seen) == 2
+    assert result['delivery_unknown'] and not result['replied']
+
+
+def test_confirmed_quote_rejection_falls_back_through_existing_sender(monkeypatch):
+    _, result, sent, _, _, _ = scenario(monkeypatch, [submit(), send(reply_to='m1', end_turn=True)],
+        transport=lambda n: {'status': 'failed', 'retcode': 100} if n == 1 else
+        {'status': 'ok', 'data': {'message_id': 602}})
+    assert result['replied'] and len(sent) == 2
+    assert sent[0][0]['type'] == 'reply' and all(s['type'] != 'reply' for s in sent[1])
+
+
+def test_same_final_body_is_not_sent_twice(monkeypatch):
+    _, result, sent, _, _, _ = scenario(monkeypatch, [submit(), send(), turn('第一条。')])
+    assert result['replied'] and len(sent) == 1 and result['text_messages_sent'] == 1
+
+
+def test_new_context_reaches_model_before_send(monkeypatch):
+    def arrival(b, intent, number):
+        if number == 2:
+            b.remember_message(make_at_event(text='补充一个条件', message_id=88, user_id=222))
+    _, result, sent, seen, _, _ = scenario(monkeypatch,
+        [submit(), send('旧条件。'), send('按新条件。', end_turn=True)], hook=arrival)
+    assert result['replied'] and bodies(sent) == ['按新条件。']
+    assert '补充一个条件' in str(seen[2][0])
+    assert 'context_updated' in str(seen[2][0])
+
+
+def test_source_recall_after_first_preserves_delivery_without_continuation(monkeypatch):
+    def recall(b, intent, number):
+        if number == 3:
+            intent['_trigger_recalled'] = True
+    _, result, sent, _, _, _ = scenario(monkeypatch, [submit(), send(), turn('不应发出。')], hook=recall)
+    assert result['replied'] and bodies(sent) == ['第一条。']
+
+
+@pytest.mark.parametrize('bad', [
+    turn('混合正文', calls=[('send_text', {'text': '不应发出。'})]),
+    turn(calls=[('send_text', {'text': '不应发出。'}), ('draw', {'prompt': '不应执行'})]),
+    send(addressee='outside'), send(mentions=['self']), send(text=''),
+])
+def test_invalid_send_has_no_side_effect_and_can_repair(monkeypatch, bad):
+    _, result, sent, _, _, _ = scenario(monkeypatch, [submit(), bad, turn('修复后的正文。')])
+    assert result['replied'] and bodies(sent) == ['修复后的正文。']
+
+
+def test_finish_cannot_satisfy_unanswered_real_at(monkeypatch):
+    _, result, sent, _, _, _ = scenario(monkeypatch, [finish(), submit(), turn('正常回应。')])
+    assert result['replied'] and bodies(sent) == ['正常回应。']
+
+
+def test_ordinary_single_answer_keeps_model_call_count(monkeypatch):
+    _, result, sent, seen, _, _ = scenario(monkeypatch, [submit(), turn('普通回答。')])
+    assert result['replied'] and len(seen) == 2 and bodies(sent) == ['普通回答。']
+    assert not any(t['function']['name'] == 'send_text' for t in seen[0][1])
+    assert any(t['function']['name'] == 'send_text' for t in seen[1][1])
+
+
+def test_disabled_has_no_tool_or_policy(monkeypatch):
+    _, result, sent, seen, _, _ = scenario(monkeypatch, [submit(), turn('普通回答。')], enabled=False)
+    assert result['replied'] and len(sent) == 1
+    assert all(not any(t['function']['name'] in text_sending.NAMES for t in tools) for _, tools in seen)
+    assert text_sending.POLICY not in str(seen)
+
+
+def test_read_after_first_can_replan_and_continue(monkeypatch):
+    _, result, sent, _, _, _ = scenario(monkeypatch,
+        [submit(), send(), turn(calls=[('calculate', {'expression': '12/3'})]), submit(), turn('算得四。')])
+    assert result['replied'] and bodies(sent) == ['第一条。', '算得四。']
+
+
+def test_reviewed_stage_checks_each_actual_body(monkeypatch):
+    plan = submit({'turn_plan': {'point': '说明情况', 'focus_refs': ['current'], 'unresolved': [],
+                                'action': 'answer', 'addressee': {'kind': 'group', 'ref': ''}}})
+    _, result, sent, _, _, checks = scenario(monkeypatch, [plan, send(), turn('补充。')], stage='release')
+    assert result['replied'] and len(sent) == 2 and len(checks) == 2
+
+
+def test_state_timeout_during_transport_is_unknown_and_never_retries():
+    async def run():
+        calls = []
+        async def deliver(g, r):
+            calls.append(1)
+            state.dispatching = True
+            await asyncio.Event().wait()
+        state = text_sending.TextTurn(deliver, lambda: True)
+        receipt = await state.send({}, {}, .01)
+        assert receipt['status'] == 'delivery_unknown'
+        await state.send({}, {}, .01)
+        assert calls == [1]
+    asyncio.run(run())
+
+
+def test_new_independent_request_remains_in_its_queue(monkeypatch):
+    queued = []
+    def arrival(b, intent, number):
+        if number == 3:
+            other = {'event': make_at_event(text='一个新的独立问题', message_id=88, user_id=222),
+                     'user_text': '一个新的独立问题', 'trigger': 'at', 'kind': 'direct'}
+            b.remember_message(other['event'])
+            b.enqueue_reply_intent(GROUP, other)
+            queued.append(other['event']['message_id'])
+    b, result, sent, _, _, _ = scenario(monkeypatch,
+        [submit(), send(), send('无关的新问题不能代答。'), finish()], hook=arrival)
+    assert result['replied'] and len(sent) == 1
+    assert queued == [88]
+    assert any(i['event']['message_id'] == 88 for i in b._reply_queue_by_group[(GROUP, 'direct')])
+
+
+def test_scope_change_before_send_prevents_side_effect(monkeypatch):
+    def revoke(b, intent, number):
+        if number == 2:
+            monkeypatch.setattr(b, 'TEXT_SEND_TOOL_ENABLED', False)
+    _, result, sent, _, _, _ = scenario(monkeypatch, [submit(), send(end_turn=True)], hook=revoke)
+    assert not result['replied'] and sent == []
+
+
+def test_outside_scope_exposes_no_text_tools(monkeypatch):
+    def outside(b):
+        monkeypatch.setattr(b, 'TEXT_SEND_TOOL_GROUP_IDS', frozenset({GROUP + 1}))
+    _, result, sent, seen, _, _ = scenario(monkeypatch, [submit(), turn('普通回复。')], setup=outside)
+    assert result['replied'] and len(sent) == 1
+    assert all(not any(t['function']['name'] in text_sending.NAMES for t in tools) for _, tools in seen)
+
+
+def test_delivery_exception_is_not_retried(monkeypatch):
+    def transport(n):
+        raise OSError('invented transport loss')
+    _, result, sent, seen, _, _ = scenario(monkeypatch, [submit(), send()], transport=transport)
+    assert result['delivery_unknown'] and len(sent) == 1 and len(seen) == 2
+
+
+def test_draw_actual_ack_can_end_without_extra_model_prose(monkeypatch):
+    def setup(b):
+        monkeypatch.setattr(b, 'DRAW_ENABLED', True)
+        def submit_draw(event, args, *, epoch):
+            asyncio.create_task(b.draw_notice(event, '任务收到，生成中。', epoch=epoch))
+            return json.dumps({'status': 'accepted'})
+        monkeypatch.setattr(b, 'submit_draw_tool', submit_draw)
+    _, result, sent, seen, _, _ = scenario(monkeypatch,
+        [submit(), turn(calls=[('draw', {'description': '虚构山水'})]), finish()], setup=setup)
+    assert result['replied'] and result['text_messages_sent'] == 0
+    assert bodies(sent) == ['任务收到，生成中。'] and len(seen) == 3
+
+
+def test_action_acceptance_alone_cannot_finish_real_at(monkeypatch):
+    def setup(b):
+        monkeypatch.setattr(b, 'DRAW_ENABLED', True)
+        monkeypatch.setattr(b, 'submit_draw_tool', lambda *a, **kw: json.dumps({'status': 'accepted'}))
+    _, result, sent, _, _, _ = scenario(monkeypatch,
+        [submit(), turn(calls=[('draw', {'description': '虚构山水'})]), finish(), turn('已提交请求。')], setup=setup)
+    assert result['replied'] and bodies(sent) == ['已提交请求。']
+
+
+def test_external_receipt_requires_confirmed_message_id(monkeypatch):
+    b = configure(monkeypatch)
+    marker = text_sending.ExternalReceipt()
+    event = {'_text_output_receipt': marker}
+    b.record_text_tool_external_output(event, {'status': 'ok'}, False, '尚无送达确认')
+    assert not marker.message_id
+    b.record_text_tool_external_output(event, {'status': 'ok', 'data': {'message_id': 55}}, True, '被抑制')
+    assert not marker.message_id
+    b.record_text_tool_external_output(event, {'status': 'ok', 'data': {'message_id': 55}}, False, '已经发送')
+    assert str(marker.message_id) == '55' and marker.text == '已经发送'
+
+
+def test_cancellation_releases_state_and_prevents_repeating_started_send():
+    async def run():
+        entered = asyncio.Event()
+        async def deliver(g, r):
+            state.dispatching = True
+            entered.set()
+            await asyncio.Event().wait()
+        state = text_sending.TextTurn(deliver, lambda: True)
+        task = asyncio.create_task(state.send({}, {}))
+        await entered.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert not state.busy and state.uncertain and state.closed
+        assert (await state.send({}, {}))['status'] == 'not_sent'
+    asyncio.run(run())
+
+
+def test_separate_groups_have_independent_message_allowances():
+    async def run():
+        async def deliver(g, r):
+            return {'replied': True, '_text_receipt': {'message_id': g['id'], 'text': g['text']}}
+        a = text_sending.TextTurn(deliver, lambda: True)
+        b = text_sending.TextTurn(deliver, lambda: True)
+        await asyncio.gather(a.send({'id': 'a', 'text': '甲群'}, {}), b.send({'id': 'b', 'text': '乙群'}, {}))
+        assert a.sent_count == b.sent_count == 1
+        assert a.receipts[0]['text'] == '甲群' and b.receipts[0]['text'] == '乙群'
+    asyncio.run(run())
+
+
+def test_invalidation_during_send_preserves_receipt_without_repopulating_context(monkeypatch):
+    captured = {}
+    def hook(b, intent, number):
+        captured.update(b=b, intent=intent)
+    def transport(number):
+        b = captured['b']
+        monkeypatch.setitem(b._reply_trace_epochs, GROUP, b._reply_trace_epochs.get(GROUP, 0) + 1)
+        b.recent_messages_for_group(GROUP).clear()
+        return {'status': 'ok', 'data': {'message_id': 601}}
+    b, result, sent, seen, _, _ = scenario(monkeypatch,
+        [submit(), send(), turn('不应继续。')], hook=hook, transport=transport)
+    assert result['replied'] and result['text_messages_sent'] == 1
+    assert len(sent) == 1 and len(seen) == 2
+    assert not b.recent_messages_for_group(GROUP)
+
+
+def test_invalidation_while_rate_waiting_stops_before_transport(monkeypatch):
+    def hook(b, intent, number):
+        if number == 2:
+            monkeypatch.setattr(b, 'MIN_SECONDS_BETWEEN_REPLIES', .08)
+            b._last_reply_at_by_group[GROUP] = b.time.time()
+            async def recall():
+                await asyncio.sleep(.01)
+                intent['_trigger_recalled'] = True
+            asyncio.create_task(recall())
+    _, result, sent, _, _, _ = scenario(monkeypatch, [submit(), send(end_turn=True)], hook=hook)
+    assert not result['replied'] and sent == []
+
+
+def test_real_sender_does_not_rearchive_invalidated_turn(monkeypatch):
+    b = configure(monkeypatch)
+    archived = []
+    permitted = True
+    async def platform_call(*args, **kwargs):
+        nonlocal permitted
+        permitted = False
+        return {'status': 'ok', 'data': {'message_id': 601}}
+    monkeypatch.setattr(b, 'ONEBOT_REVERSE_WS_ENABLED', True)
+    monkeypatch.setattr(b.ONEBOT_REVERSE_WS, 'call', platform_call)
+    monkeypatch.setattr(b, 'archive_outbound_message', lambda *args: archived.append(args))
+    async def run():
+        async def deliver(g, r):
+            response = await b.send_group_msg(GROUP, '已发但来源在途清除')
+            return {'replied': True, '_text_receipt': {'message_id': str(response['data']['message_id']), 'text': '已发'}}
+        state = text_sending.TextTurn(deliver, lambda: permitted)
+        assert (await state.send({}, {}))['status'] == 'sent'
+        assert text_sending.ARCHIVE_AVAILABLE.get() is None
+    asyncio.run(run())
+    assert archived == []
+
+
+def test_escaped_unicode_text_arguments_fit_declared_schema():
+    from qq_hermes_bridge import answer_agent, conversation_controller
+    raw = json.dumps({'text': '字' * 10000, 'end_turn': True})
+    assert len(raw) > 8000
+    args = conversation_controller.parse_arguments(raw, max_chars=70000)
+    assert answer_agent.valid_arguments(args, text_sending.schemas()[0])
+    assert not answer_agent.valid_arguments({'text': 'a', 'end_turn': 1}, text_sending.schemas()[0])
+    assert not answer_agent.valid_arguments({'text': '字' * 10001}, text_sending.schemas()[0])
+    with pytest.raises(ValueError):
+        conversation_controller.parse_arguments(raw)
+
+
+def test_changed_addressee_does_not_inherit_quote_or_mention(monkeypatch):
+    from test_conversation_controller import plan
+    _, result, sent, _, _, _ = scenario(monkeypatch,
+        [submit(plan(reply_to='m1', mentions=['p1'])), send(addressee='', end_turn=True)])
+    assert result['replied'] and len(sent) == 1
+    assert all(segment['type'] not in {'reply', 'at'} for segment in sent[0])
+
+
+def test_opt_out_real_at_allows_brief_reply_then_stops(monkeypatch):
+    from test_conversation_controller import plan
+    committed = []
+    def setup(b):
+        monkeypatch.setattr(b, 'speech_intent_active', lambda event: True)
+        class ExitState:
+            def clear(self, *args, **kwargs):
+                pass
+            def set(self, group, minutes, **kwargs):
+                committed.append(minutes)
+                return b.time.time() + minutes * 60
+        monkeypatch.setattr(b, 'SPEECH_EXIT_STATE', ExitState())
+    _, result, sent, seen, _, _ = scenario(monkeypatch,
+        [submit(plan(opt_out_minutes=10)), send('好吧。'), turn('不应继续辩解。')], setup=setup)
+    assert result['replied'] and bodies(sent) == ['好吧。']
+    assert committed == [10] and len(seen) == 2

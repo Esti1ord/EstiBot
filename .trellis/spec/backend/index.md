@@ -70,6 +70,7 @@ Before changing backend runtime, configuration, logging, or metrics:
 | [Image Memory Guidelines](./image-memory-guidelines.md) | Bounded image observations and source/time/uploader/topic joint retrieval | Active |
 | [Group Admission Guidelines](./group-admission-guidelines.md) | All-group discovery, private-message rejection, independent memory scope | Active |
 | [Manual Profile Retirement](./manual-profile-retirement-guidelines.md) | Removal of handwritten member data, alias matching and synchronization | Active |
+| [Text Sending Guidelines](./text-sending-guidelines.md) | Scoped model-owned immediate text delivery, receipts and same-turn completion | Active pilot |
 | [Subagent Guidelines](./subagent-guidelines.md) | Default-off single text worker, shared request budget, source leases and parent-owned sending | Active (D1 runtime; D2 offline evaluation) |
 
 ---

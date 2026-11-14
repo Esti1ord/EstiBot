@@ -56,6 +56,7 @@ from qq_hermes_bridge import stat_command, speak_command, voice_group_greeting
 from qq_hermes_bridge import group_moderation
 from qq_hermes_bridge import draw_command, image_generation, draw_context, draw_quota, draw_review
 from qq_hermes_bridge import fun_commands, daily_report, pjsk_stickers
+from qq_hermes_bridge import text_sending
 from qq_hermes_bridge import memory_assertions, memory_organization
 from qq_hermes_bridge.onebot_reverse_ws import ReverseOneBot
 from qq_hermes_bridge import speaker_identity, dialogue_focus, response_discipline
@@ -283,6 +284,10 @@ OCR_MAX_BYTES_PER_IMAGE = _ocr_env_int(
     maximum=32 * 1024 * 1024,
 )
 OCR_ALLOWED_CONTENT_TYPES = set(config_utils.env_list("OCR_ALLOWED_CONTENT_TYPES", "image/jpeg,image/png,image/webp,image/gif"))
+# Scoped rollout; normal groups retain one final-text reply.
+TEXT_SEND_TOOL_ENABLED = config_utils.parse_bool(os.getenv("TEXT_SEND_TOOL_ENABLED", "false"))
+TEXT_SEND_TOOL_GROUP_IDS = frozenset(analysis_log_utils.parse_group_ids(os.getenv("TEXT_SEND_TOOL_GROUP_IDS", "")))
+
 OCR_DOWNLOAD_TIMEOUT = float(os.getenv("OCR_DOWNLOAD_TIMEOUT", "20"))
 OCR_PROVIDER_TIMEOUT = float(os.getenv("OCR_PROVIDER_TIMEOUT", "30"))
 OCR_MAX_RESULT_CHARS = int(os.getenv("OCR_MAX_RESULT_CHARS", "800"))
@@ -10069,7 +10074,8 @@ async def send_group_msg(group_id: int, message: str | list[dict]) -> dict[str, 
         if (draw and draw.group_id == group_id and send_group_msg_succeeded(data)
                 and not chat_archive.outbound_message_id(data)):
             data = {"error": "draw_receipt_missing"}
-        if send_group_msg_succeeded(data):
+        archive_available = text_sending.ARCHIVE_AVAILABLE.get()
+        if send_group_msg_succeeded(data) and (archive_available is None or archive_available()):
             archive_outbound_message(group_id, message, data)
         status_code = data.get("status_code") if isinstance(data, dict) else None
         log({
@@ -10859,7 +10865,14 @@ async def generate_direct_agent_reply(
                     or group_id_from_event(event, default=None) != group_id):
                 return '{"status":"unavailable"}'
             submit = submit_draw_tool if name == "draw" else submit_speak_tool
-            return submit(event, args, epoch=understanding_epoch)
+            action_event = event
+            if text_turn is not None:
+                marker = text_sending.ExternalReceipt()
+                action_event = {**event, "_text_output_receipt": marker}
+            receipt = submit(action_event, args, epoch=understanding_epoch)
+            if text_turn is not None and json.loads(receipt).get("status") == "accepted":
+                text_turn.external.append(marker)
+            return receipt
         if name == "calculate" and controller_state is not None:
             from qq_hermes_bridge import calculator
             return calculator.calculate(args.get("expression"))
@@ -11182,7 +11195,7 @@ async def generate_direct_agent_reply(
         if stage == "tool_result":
             name = data.get("tool")
             runtime_stat("answer_tool", interaction_id=runtime_interaction_id(event),
-                tool=name if name in {t["function"]["name"] for t in tools} else "unknown",
+                tool=name if name in {t["function"]["name"] for t in tools} | text_sending.NAMES else "unknown",
                 round=data.get("round"), duration_ms=data.get("duration_ms"),
                 returned=data.get("returned") is True)
         if consistency_enabled and stage == "model_round_start":
@@ -11256,6 +11269,85 @@ async def generate_direct_agent_reply(
         owner="controller" if controller_state is not None else "legacy_understanding" if understanding_state is not None else "native",
         candidate_stage=candidate_stage if controller_state is not None else "",
         understanding=understanding_state is not None, intent=intent_state is not None)
+    async def package_answer(result):
+        nonlocal last_reason
+        search_result = research.outcome()
+        # A separately generated spoken script becomes the actual candidate body.
+        # It passes the same guard, finalization and consistency review as any reply.
+        if result.delivery is not None and result.delivery.output_mode == "voice":
+            spoken = voice_output.script_text(result.delivery.voice_script)
+            written_reason = last_reason
+            if (voice_output_active(event) and not result.delivery.reply_id and not result.delivery.mention_ids
+                    and not result.truncated and spoken
+                    and not background_facts_extractor.contains_authentication_secret(spoken) and accept(spoken)):
+                result = replace(result, text=spoken)
+            else:
+                last_reason = written_reason
+                result = replace(result, delivery=replace(result.delivery, output_mode="text", voice_script=(), voice_translation=""))
+        consistency_fields = {}
+        if consistency_enabled:
+            # Private closure lasts only for this request, through final compression.
+            understanding_copy = (controller_state.expression_context() if candidate_review else
+                                  json.loads(json.dumps(understanding_state.proposal)))
+            intent_copy = ({"point": controller_state.plan.point, "unresolved": controller_state.plan.unresolved,
+                            "action": controller_state.action} if candidate_review else
+                           json.loads(json.dumps(intent_state.proposal)))
+            def sources_available():
+                return ((controller_state.available() if candidate_review else
+                         intent_state.available() and understanding_state.available())
+                        and not queued_intent.get("_trigger_recalled"))
+            def normalize_repair(raw):
+                clean = plain_text_reply(finalize_direct_reply(review_generated_reply(raw)))
+                if (not clean or _direct_output_is_failure_notice(clean)
+                        or background_facts_extractor.contains_authentication_secret(clean)
+                        or not model_output.output_safe_when_guard_unavailable(clean)):
+                    return ""
+                if context is not None:
+                    assessment = _direct_naturalness_assessment(clean, context)
+                    if assessment is not None and not assessment.acceptable:
+                        return ""
+                return clean
+            async def complete_consistency(session, phase, remaining, tokens_left):
+                return await complete(session, [], False, remaining, tokens_left,
+                                      purpose="speech_consistency_" + phase)
+            async def review_consistency(final_body):
+                return await speech_consistency.review(final_body,
+                    understanding=understanding_copy, intent=intent_copy, evidence=consistency_evidence,
+                    deadline=answer_deadline, token_budget=answer_agent.DEFAULT_TOKEN_BUDGET - result.output_tokens,
+                    context_budget=context_budget,
+                    complete=complete_consistency, available=sources_available, normalize=normalize_repair,
+                    **({"strict_final": True} if candidate_review else {}))
+            consistency_fields = {"_speech_consistency_review": review_consistency,
+                                  "_speech_consistency_available": sources_available}
+        return {"ok": True, "generation_failed": False, "reply": finalize_direct_reply(review_generated_reply(result.text)),
+                "guard_reason": last_reason.value, "guard_action": "accept", "delivery": result.delivery,
+                "_answer_model_phase": answer_model_phase, **consistency_fields,
+                **({"_conversation_candidate_stage": candidate_stage} if candidate_stage else {}),
+                **({"_speech_opt_out_until": own_opt_out_until} if own_opt_out_until is not None else {}),
+                **({"_conversation_controller_available": controller_state.available} if controller_state is not None else {}),
+                **({"_subagent_available": delegation.valid} if delegation is not None else {}),
+                **({"_speech_name_addressed": bool(controller_state.addressed_to_me if controller_state is not None else understanding_state is not None
+                    and understanding_state.available() and understanding_state.addressed_to_bot())} if name_candidate else {}),
+                **({"_speech_stance": intent_state.stance if intent_state is not None else "unknown"} if speech_probe_active(group_id) else {})}, search_result
+
+    text_turn = queued_intent.get("_text_turn")
+    if not isinstance(text_turn, text_sending.TextTurn) or controller_state is None:
+        text_turn = None
+    if text_turn is not None:
+        text_turn.deadline = answer_deadline
+        if ledger is None:
+            ledger = answer_budget.Budget(answer_deadline)
+
+    async def send_text_candidate(candidate, timeout):
+        generated, evidence = await package_answer(candidate)
+        receipt = await text_turn.send(generated, evidence, timeout)
+        if receipt.get("status") == "sent":
+            arrival_reader.acknowledge_sent(receipt.get("message_id", ""))
+            if own_opt_out_until is not None:
+                text_turn.closed = True
+        runtime_stat("text_send", status=receipt["status"], count=text_turn.sent_count)
+        return receipt
+
     result = await answer_agent.run(messages, tools=tools, complete=complete, execute=execute,
         accept=accept, repair=lambda _: model_output.naturalness_retry_instruction(last_reason),
         timeout=DIRECT_AGENT_TIMEOUT_SECONDS, max_rounds=DIRECT_AGENT_MAX_ROUNDS, targets=targets,
@@ -11274,12 +11366,18 @@ async def generate_direct_agent_reply(
         arrivals=lambda limit: arrival_reader.collect(list(recent_messages_for_group(group_id)), limit,
             **({"report_omitted": True} if candidate_stage == "continuity" else {})),
         observe=observe_answer,
-        **({"budget": ledger, "delegation": delegation} if delegation is not None else {}))
+        **({"text_turn": text_turn, "send_text": send_text_candidate} if text_turn is not None else {}),
+        **({"budget": ledger} if ledger is not None else {}),
+        **({"delegation": delegation} if delegation is not None else {}))
     if ledger is not None:
         result = replace(result, output_tokens=ledger.used, tool_calls=ledger.tool_calls)
     if delegation is not None and not delegation.valid():
         return {"ok": False, "generation_failed": True, "reply": "", "action": "undecided",
                 "reason": "subagent_source_changed"}, research.outcome()
+    if text_turn is not None and (text_turn.uncertain or (text_turn.has_output and (result.completed or not result.text))):
+        return {"ok": not text_turn.uncertain, "generation_failed": False, "reply": "",
+                "action": "sent", "delivery": reply_actions.Delivery("speak"),
+                "reason": result.reason}, research.outcome()
     silent = result.delivery is not None and result.delivery.action == "silence"
     log({"type": "direct_answer_agent", "ok": bool(result.text) or silent, "reason": result.reason,
          "action": "silence" if silent else "speak" if result.text else "failed",
@@ -11298,63 +11396,7 @@ async def generate_direct_agent_reply(
                 **({"reason": result.reason} if name_candidate and result.reason == "speech_gate_opportunity" else {})}, search_result
     if not result.text:
         return _failed_direct_generation(group_id, result.reason or "direct_model_empty"), search_result
-    # A separately generated spoken script becomes the actual candidate body.
-    # It passes the same guard, finalization and consistency review as any reply.
-    if result.delivery is not None and result.delivery.output_mode == "voice":
-        spoken = voice_output.script_text(result.delivery.voice_script)
-        written_reason = last_reason
-        if (voice_output_active(event) and not result.delivery.reply_id and not result.delivery.mention_ids
-                and not result.truncated and spoken
-                and not background_facts_extractor.contains_authentication_secret(spoken) and accept(spoken)):
-            result = replace(result, text=spoken)
-        else:
-            last_reason = written_reason
-            result = replace(result, delivery=replace(result.delivery, output_mode="text", voice_script=(), voice_translation=""))
-    consistency_fields = {}
-    if consistency_enabled:
-        # Private closure lasts only for this request, through final compression.
-        understanding_copy = (controller_state.expression_context() if candidate_review else
-                              json.loads(json.dumps(understanding_state.proposal)))
-        intent_copy = ({"point": controller_state.plan.point, "unresolved": controller_state.plan.unresolved,
-                        "action": controller_state.action} if candidate_review else
-                       json.loads(json.dumps(intent_state.proposal)))
-        def sources_available():
-            return ((controller_state.available() if candidate_review else
-                     intent_state.available() and understanding_state.available())
-                    and not queued_intent.get("_trigger_recalled"))
-        def normalize_repair(raw):
-            clean = plain_text_reply(finalize_direct_reply(review_generated_reply(raw)))
-            if (not clean or _direct_output_is_failure_notice(clean)
-                    or background_facts_extractor.contains_authentication_secret(clean)
-                    or not model_output.output_safe_when_guard_unavailable(clean)):
-                return ""
-            if context is not None:
-                assessment = _direct_naturalness_assessment(clean, context)
-                if assessment is not None and not assessment.acceptable:
-                    return ""
-            return clean
-        async def complete_consistency(session, phase, remaining, tokens_left):
-            return await complete(session, [], False, remaining, tokens_left,
-                                  purpose="speech_consistency_" + phase)
-        async def review_consistency(final_body):
-            return await speech_consistency.review(final_body,
-                understanding=understanding_copy, intent=intent_copy, evidence=consistency_evidence,
-                deadline=answer_deadline, token_budget=answer_agent.DEFAULT_TOKEN_BUDGET - result.output_tokens,
-                context_budget=context_budget,
-                complete=complete_consistency, available=sources_available, normalize=normalize_repair,
-                **({"strict_final": True} if candidate_review else {}))
-        consistency_fields = {"_speech_consistency_review": review_consistency,
-                              "_speech_consistency_available": sources_available}
-    return {"ok": True, "generation_failed": False, "reply": finalize_direct_reply(review_generated_reply(result.text)),
-            "guard_reason": last_reason.value, "guard_action": "accept", "delivery": result.delivery,
-            "_answer_model_phase": answer_model_phase, **consistency_fields,
-            **({"_conversation_candidate_stage": candidate_stage} if candidate_stage else {}),
-            **({"_speech_opt_out_until": own_opt_out_until} if own_opt_out_until is not None else {}),
-            **({"_conversation_controller_available": controller_state.available} if controller_state is not None else {}),
-            **({"_subagent_available": delegation.valid} if delegation is not None else {}),
-            **({"_speech_name_addressed": bool(controller_state.addressed_to_me if controller_state is not None else understanding_state is not None
-                and understanding_state.available() and understanding_state.addressed_to_bot())} if name_candidate else {}),
-            **({"_speech_stance": intent_state.stance if intent_state is not None else "unknown"} if speech_probe_active(group_id) else {})}, search_result
+    return await package_answer(result)
 
 
 async def compress_direct_reply(draft: str, question: str, *, prompt: str, group_id: int,
@@ -11425,6 +11467,7 @@ async def process_direct_reply_intent(group_id: int, queued_intent: dict[str, An
     try:
         return await _process_direct_reply_intent(group_id, queued_intent, pending_id=pending_id)
     finally:
+        queued_intent.pop("_text_turn", None)
         try:
             drop_last_bot_pending_reply(group_id, pending_id=pending_id)
         finally:
@@ -11502,6 +11545,499 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
         result = {"ok": True, "replied": False, "ignored": "direct_message_recalled", "trigger": trigger}
         record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result, output_len=0, duration_start=start, perf=perf)
         return result
+    text_turn = None
+    def record_delivery_result(*args, **kwargs):
+        if text_turn is None:
+            record_direct_reply_runtime_result(*args, **kwargs)
+        else:
+            outcome = kwargs.get("result", {})
+            trace_reply_event(event, "text_delivery", replied=bool(outcome.get("replied")),
+                ignored=outcome.get("ignored", ""), sequence=text_turn.sent_count + 1)
+
+    async def deliver_generated(generated, search_result):
+        nonlocal application_trace
+        if generated.get("reply") and not generated.get("generation_failed"):
+            if (DIRECT_REPLY_COMPRESSION_ENABLED
+                    and not conversation_candidate.unedited(generated.get("_conversation_candidate_stage", ""))):
+                generated = dict(generated)
+                edit_start = runtime_now()
+                draft = str(generated["reply"])
+                try:
+                    editor_context = ""
+                    if type(generated.get("delivery")) is reply_actions.Delivery and model_actions:
+                        editor_context = reply_actions.editor_context(generated["delivery"], queued_intent["_reply_action_targets"])
+                    generated["reply"] = await compress_direct_reply(draft, prompt_user_text,
+                        prompt=prompt, group_id=group_id, strong=direct_model_strong, delivery_context=editor_context, trace_event=event,
+                        model_phase=generated.get("_answer_model_phase", "primary"))
+                except Exception as exc:
+                    trace_reply_event(event, "editor_error", error_type=type(exc).__name__)
+                trace_reply_event(event, "editor", enabled=True,
+                    before=draft, after=generated["reply"], duration_ms=runtime_elapsed_ms(edit_start))
+            else:
+                # The accepted answer already used the full conversation and
+                # tool results. Do not reinterpret it in a second model session.
+                trace_reply_event(event, "editor", enabled=False, outcome="disabled", duration_ms=0)
+        perf["prompt_build_ms"] = prompt_build_ms
+        perf["generation_ms"] = generation_ms
+        perf["search_ms"] = search_ms
+        perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
+        perf["guard_action"] = str(generated.get("guard_action") or "none")
+        perf["guard_reason"] = str(generated.get("guard_reason") or "none")
+        if opportunity and (not speech_gate_active(event) or generated.get("generation_failed")):
+            return {"ok": True, "replied": False, "ignored": "speech_opportunity_unavailable"}
+        if model_actions and generated.get("action") == "undecided":
+            # A malformed candidate decision is a local failure, not an invitation
+            # to post either its unsolicited draft or a failure notice to the group.
+            perf["trace_generation_status"] = "failed"
+            perf["trace_validation_status"] = "failed"
+            perf["trace_send_status"] = "skipped"
+            result = {"ok": False, "replied": False, "generation_failed": True,
+                      "ignored": "direct_participation_undecided", "reason": generated.get("reason"),
+                      "trigger": trigger, "queue_remaining": reply_queue_size(group_id)}
+            record_delivery_result(group_id, event, trigger=trigger, result=result, output_len=0, duration_start=start, perf=perf)
+            return result
+        if model_actions and generated.get("action") == "silence" and not generated.get("generation_failed"):
+            perf["trace_validation_status"] = "ok"
+            perf["trace_send_status"] = "skipped"
+            result = {"ok": True, "replied": False,
+                      "ignored": "speech_gate_opportunity" if generated.get("reason") == "speech_gate_opportunity" else "direct_model_silent",
+                      "trigger": trigger, "queue_remaining": reply_queue_size(group_id)}
+            log({"type": "direct_reply_action", "action": "silence"})
+            record_delivery_result(group_id, event, trigger=trigger, result=result, output_len=0, duration_start=start, perf=perf)
+            return result
+        delivery = generated.get("delivery")
+        reply = str(generated.get("reply") or "")
+        reason = str(generated.get("reason") or "")
+        generation_failed = bool(generated.get("generation_failed"))
+        trace_reply_event(event, "validation", failed=generation_failed, reason=reason, text=reply,
+                          guard_reason=generated.get("guard_reason"), guard_action=generated.get("guard_action"))
+        if application_trace is not None:
+            guard_reason = str(generated.get("guard_reason") or "none")
+            guard_action = str(generated.get("guard_action") or "none")
+            try:
+                application_trace = replace(
+                    application_trace,
+                    guard_reason=guard_reason,
+                    guard_action=guard_action,
+                )
+            except Exception:
+                pass
+        if not reply:
+            reply = pick_template("model_error", str(group_id or ""))
+            reason = reason or "direct_model_empty"
+            generation_failed = True
+        if generation_failed:
+            if reason == "direct_naturalness_failed":
+                if perf["trace_generation_status"] == "ok":
+                    perf["trace_validation_status"] = "failed"
+            elif perf["trace_generation_status"] == "ok":
+                perf["trace_generation_status"] = "failed"
+        else:
+            perf["trace_validation_status"] = "ok"
+        if generation_failed:
+            reason = reply_processing.generation_failure_reason(reason)
+            reply = direct_failure_notice_for_event(event, reason)
+        elif reply:
+            search_backed = search_result_has_usable_evidence(search_result)
+            visible_prefix, visible_reply_segment, visible_body_budget = search_reply_visible_envelope(
+                event,
+                route="direct",
+                total_max_chars=direct_max_output_chars(),
+            )
+            if model_actions and type(delivery) is reply_actions.Delivery:
+                visible_reply_segment = ""
+                cap = direct_max_output_chars()
+                visible_body_budget = max(1, cap - len(visible_prefix) - len(reply_actions.render(delivery, ""))) if cap else 0
+            reply = naturalize_search_backed_reply(
+                reply,
+                user_text=search_user_text,
+                search_result=search_result,
+                route="direct",
+                max_chars=visible_body_budget,
+                rollout_event=event,
+            )
+        else:
+            search_backed = False
+            visible_prefix = ""
+            visible_reply_segment = ""
+        # Format only the completed body: stripped code fences must not expose code
+        # to a second prose-cleanup pass. Send and successful history share this text.
+        reply = plain_text_reply(reply)
+        if not reply.strip():
+            reason = reply_processing.generation_failure_reason(reason or "direct_model_empty")
+            reply = direct_failure_notice_for_event(event, reason)
+            generation_failed = True
+        consistency_review = generated.get("_speech_consistency_review")
+        if not generation_failed and consistency_review is not None:
+            check_start = runtime_now()
+            checked = await consistency_review(reply)
+            perf["trace_validation_ms"] = perf.get("trace_validation_ms", 0) + runtime_elapsed_ms(check_start)
+            candidate_release = conversation_candidate.reviewed(generated.get("_conversation_candidate_stage", ""))
+            released = (conversation_release.select(reply, checked,
+                available=generated["_speech_consistency_available"], reply_required=is_at_me(event) and (text_turn is None or not text_turn.has_output),
+                normalize=lambda text: plain_text_reply(text).strip()) if candidate_release else None)
+            drop = (not released.text if released is not None else
+                    checked.status == "source_changed" or (checked.status != "consistent" and (not is_at_me(event) or (text_turn is not None and text_turn.has_output))))
+            if released is not None:
+                increment_runtime_counter("conversation_release_" + released.kind)
+                trace_reply_event(event, "conversation_release", kind=released.kind, checks=checked.checks,
+                                  repairs=checked.repairs, duration_ms=runtime_elapsed_ms(check_start))
+            outcome = "drop" if drop else "pass" if checked.status == "consistent" else "obligation_send"
+            increment_runtime_counter("speech_consistency_" + outcome)
+            increment_runtime_counter("speech_consistency_checks", checked.checks)
+            increment_runtime_counter("speech_consistency_repairs", checked.repairs)
+            fields = {"group_hash": speech_feedback_group_hash(group_id), "reason": checked.status, "count": 1}
+            log({"type": "speech_consistency_" + outcome, **fields})
+            runtime_stat("speech_consistency_" + outcome, **fields)
+            if drop:
+                perf["trace_validation_status"], perf["trace_send_status"] = "ok", "skipped"
+                result = {"ok": True, "replied": False, "ignored": "speech_consistency_drop",
+                          "trigger": trigger, "queue_remaining": reply_queue_size(group_id)}
+                record_delivery_result(group_id, event, trigger=trigger, result=result,
+                                                  output_len=0, duration_start=start, perf=perf)
+                return result
+            reply = released.text if released is not None else checked.text
+        if generation_failed:
+            outbound_reply = reply
+        elif model_actions and type(delivery) is reply_actions.Delivery:
+            if REPLY_PREFIX:
+                reply = REPLY_PREFIX + reply
+            outbound_reply = reply_actions.segments(delivery, reply)
+        elif search_backed:
+            outbound_reply = f"{visible_reply_segment}{visible_prefix}{reply}"
+        else:
+            if REPLY_PREFIX:
+                reply = REPLY_PREFIX + reply
+            outbound_reply = reply_message_for_event(event, reply)
+        voice_requested = bool(not generation_failed and model_actions
+            and type(delivery) is reply_actions.Delivery and delivery.output_mode == "voice")
+        voice_audio = None
+        text_outbound_reply = outbound_reply
+        if voice_requested:
+            voice_start = runtime_now()
+            if not voice_output_active(event):
+                voice_status = "disabled"
+            elif delivery.reply_id or delivery.mention_ids:
+                voice_status = "text_delivery"
+            elif voice_output.script_text(delivery.voice_script) != reply:
+                # Later editing/consistency repair owns the final body. Never read
+                # the stale script if that body changed; send the accepted text.
+                voice_status = "script_changed"
+            else:
+                audio = await VOICE_OUTPUT_CLIENT.synthesize(delivery.voice_script)
+                voice_status = audio.status
+                if audio.status == "ok":
+                    voice_audio = audio
+                    outbound_reply = audio.segments()
+            increment_runtime_counter("voice_output_" + voice_status)
+            emit_perf_stat("voice_synthesis", group_id=group_id, duration_ms=runtime_elapsed_ms(voice_start),
+                           output_len=len(reply), reason=voice_status, ok=voice_audio is not None)
+        send_decision: speech_gate.GateDecision | None = None
+        def speech_send_check() -> str:
+            nonlocal send_decision
+            if text_turn is not None and (not text_turn.available() or text_turn.closed):
+                return "text_source_changed"
+            if not sender_access_permitted(event):
+                return "blocked_user"
+            if voice_requested and (not voice_output_active(event)
+                    or _reply_trace_epochs.get(group_id, 0) != opportunity_epoch
+                    or queued_intent.get("_trigger_recalled")):
+                return "voice_source_changed"
+            if view_source_guard and (_reply_trace_epochs.get(group_id, 0) != opportunity_epoch
+                                      or queued_intent.get("_trigger_recalled")):
+                return "conversation_view_source_changed"
+            if controller_source_guard and (not conversation_controller_active(event)
+                                            or not is_allowed_group(event)):
+                return "controller_source_changed"
+            worker_available = generated.get("_subagent_available")
+            if worker_available is not None and not worker_available():
+                return "subagent_source_changed"
+            controller_available = generated.get("_conversation_controller_available")
+            if controller_available is not None and not controller_available():
+                return "controller_source_changed"
+            if opportunity:
+                if generation_failed:
+                    return "speech_opportunity_unavailable"
+                if not speech_gate_active(event):
+                    return "speech_opportunity_disabled"
+            if speech_gate_active(event) and not generation_failed:
+                # Called under the group send lock, after rate waiting. Reuse the
+                # same decision on rejected-quote fallback; never redraw to win.
+                if send_decision is None:
+                    try:
+                        send_decision = speech_gate.send_gate(group_id, event,
+                            send_by_group=SPEECH_GATE_SEND_BY_GROUP, default_p=SPEECH_GATE_SEND_DEFAULT,
+                            obligation=is_at_me(event) or (queued_intent.get("_speech_name_mention") is True
+                                and generated.get("_speech_name_addressed") is True))
+                    except ValueError:
+                        return "speech_gate_send_invalid"
+                    record_speech_gate(group_id, send_decision)
+                if not send_decision.enter:
+                    return "speech_gate_send"
+            available = generated.get("_speech_consistency_available")
+            if available is not None and not available():
+                increment_runtime_counter("speech_consistency_drop")
+                fields = {"group_hash": speech_feedback_group_hash(group_id), "reason": "source_changed", "count": 1}
+                log({"type": "speech_consistency_drop", **fields})
+                runtime_stat("speech_consistency_drop", **fields)
+                return "speech_consistency_drop"
+            if opportunity and speech_opt_out_blocks(event, own_until=generated.get("_speech_opt_out_until")):
+                return "speech_opt_out"
+            if opportunity and not is_at_me(event):
+                anchor = reply_actions.message_id(event)
+                reason = speech_gate.stale_reason(enqueued_at=queued_intent.get("_perf_enqueued_at"), now=runtime_now(),
+                    anchor_time=prompt_time.message_timestamp(event.get("time")), wall_now=time.time(),
+                    anchor_present=bool(anchor) and not queued_intent.get("_trigger_recalled") and any(reply_actions.message_id(row) == anchor
+                        for row in recent_messages_for_group(group_id)),
+                    queue_seconds=SPEECH_SEND_MAX_QUEUE_SECONDS, anchor_seconds=SPEECH_SEND_MAX_ANCHOR_SECONDS)
+                if reason:
+                    increment_runtime_counter("speech_stale_drop_" + reason)
+                    fields = {"group_hash": speech_feedback_group_hash(group_id), "reason": reason, "count": 1}
+                    runtime_stat("speech_stale_drop", **fields)
+                    log({"type": "speech_stale_drop", **fields})
+                    return "speech_stale_drop"
+            if opportunity and (_reply_trace_epochs.get(group_id, 0) != opportunity_epoch or queued_intent.get("_trigger_recalled")):
+                return "speech_opportunity_source_changed"
+            return ""
+        send_options = {"before_send": speech_send_check} if text_turn is not None or voice_requested or view_source_guard or opportunity or consistency_review is not None or (speech_gate_active(event) and not generation_failed) else {}
+        if text_turn is not None:
+            if text_turn.duplicate(reply):
+                return {"ok": True, "replied": False, "ignored": "duplicate_text"}
+            text_turn.dispatching = True
+        send_start = runtime_now()
+        trace_reply_event(event, "send_start", message=outbound_reply, failure_notice=generation_failed)
+        voice_token = voice_output.ARCHIVE_TRANSCRIPT.set((group_id, reply) if voice_audio else None)
+        try:
+            data, suppressed = await send_group_msg_rate_limited(
+                group_id,
+                outbound_reply,
+                once=not generation_failed,
+                **send_options,
+                **({"scope": interaction_id} if model_actions else {}),
+            )
+            if voice_audio and not suppressed and outbound.definitely_rejected(data):
+                voice_output.ARCHIVE_TRANSCRIPT.set(None)
+                voice_audio = None
+                outbound_reply = text_outbound_reply
+                increment_runtime_counter("voice_output_send_rejected")
+                data, suppressed = await send_group_msg_rate_limited(
+                    group_id, outbound_reply, once=True, scope=interaction_id, **send_options)
+            elif (not voice_audio and model_actions and not generation_failed and type(delivery) is reply_actions.Delivery
+                    and delivery.reply_id and not suppressed and outbound.definitely_rejected(data)):
+                trace_reply_event(event, "send_result", response=data, suppressed=False,
+                                  duration_ms=runtime_elapsed_ms(send_start), phase="quoted_rejected")
+                delivery = replace(delivery, reply_id="", mention_ids=())
+                outbound_reply = reply_actions.segments(delivery, reply)
+                trace_reply_event(event, "delivery_fallback", reason="platform_rejected_quote", message=outbound_reply)
+                data, suppressed = await send_group_msg_rate_limited(group_id, outbound_reply, once=True, scope=interaction_id, **send_options)
+        except Exception as exc:
+            trace_reply_event(event, "completed", status="failed", reason="send_exception", error_type=type(exc).__name__)
+            try:
+                perf["trace_send_ms"] = runtime_elapsed_ms(send_start)
+                perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
+            except Exception:
+                pass
+            perf["trace_send_status"] = "failed"
+            result = reply_processing.direct_reply_send_failed_result(
+                trigger=trigger, response={"ok": False, "error": "send_exception"})
+            record_delivery_result(group_id, event, trigger=trigger,
+                result=result, output_len=0, duration_start=start, perf=perf)
+            raise
+        finally:
+            voice_output.ARCHIVE_TRANSCRIPT.reset(voice_token)
+        perf["trace_send_ms"] = runtime_elapsed_ms(send_start)
+        trace_reply_event(event, "send_result", response=data, suppressed=suppressed, duration_ms=perf["trace_send_ms"])
+        perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
+        if suppressed and data.get("suppressed_reason"):
+            perf["trace_send_status"] = "skipped"
+            result = {"ok": True, "replied": False, "ignored": data["suppressed_reason"], "trigger": trigger}
+            record_delivery_result(group_id, event, trigger=trigger, result=result, output_len=0, duration_start=start, perf=perf)
+            return result
+        if suppressed:
+            perf["trace_send_status"] = "suppressed"
+            drop_last_bot_pending_reply(group_id, pending_id=pending_id)
+            result = reply_processing.direct_reply_duplicate_result(
+                trigger=trigger,
+                queue_remaining=reply_queue_size(group_id),
+            )
+            content_analysis_log(
+                "direct_reply_suppressed",
+                group_id,
+                **content_analysis_user_fields(event),
+                trigger=trigger,
+                reason="duplicate_outbound",
+                generation_failed=generation_failed,
+                queue_remaining=reply_queue_size(group_id),
+            )
+            record_delivery_result(group_id, event, trigger=trigger, result=result, output_len=len(reply), duration_start=start, perf=perf)
+            return result
+        if text_turn is not None and not outbound.definitely_rejected(data) and (
+                not send_group_msg_succeeded(data) or not chat_archive.outbound_message_id(data)):
+            return {"ok": False, "replied": False, "_delivery_unknown": True}
+        if not send_group_msg_succeeded(data):
+            perf["trace_send_status"] = "failed"
+            drop_last_bot_pending_reply(group_id, pending_id=pending_id)
+            log({
+                "type": "direct_reply_send_failed",
+                "group_id": group_id,
+                "user_id": event.get("user_id"),
+                "generation_failed": generation_failed,
+                "error": data.get("error") if isinstance(data, dict) else "",
+                "status_code": data.get("status_code") if isinstance(data, dict) else None,
+                "onebot_status": str(data.get("status") or "")[:40] if isinstance(data, dict) else "",
+            })
+            content_analysis_log(
+                "direct_reply_failed",
+                group_id,
+                **content_analysis_user_fields(event),
+                trigger=trigger,
+                reason="send_failed",
+                generation_failed=generation_failed,
+                queue_remaining=reply_queue_size(group_id),
+            )
+            if generation_failed:
+                result = reply_processing.direct_reply_generation_failed_result(
+                    trigger=trigger,
+                    reason=reason or "direct_model_empty",
+                    queue_remaining=reply_queue_size(group_id),
+                    failure_notice_sent=False,
+                    response=data,
+                )
+                record_delivery_result(group_id, event, trigger=trigger, result=result, output_len=len(reply), duration_start=start, perf=perf)
+                return result
+            result = reply_processing.direct_reply_send_failed_result(
+                trigger=trigger,
+                response=data,
+            )
+            record_delivery_result(group_id, event, trigger=trigger, result=result, output_len=len(reply), duration_start=start, perf=perf)
+            return result
+        perf["trace_send_status"] = "ok"
+        if text_turn is not None and not text_turn.available():
+            # Delivery already happened; retain its receipt but do not resurrect
+            # cleared context/feedback after invalidation during transport.
+            text_turn.closed = True
+            result = reply_processing.direct_reply_success_result(
+                trigger=trigger, queue_remaining=reply_queue_size(group_id))
+            result["_text_receipt"] = {"message_id": chat_archive.outbound_message_id(data), "text": reply}
+            record_delivery_result(group_id, event, trigger=trigger, result=result,
+                output_len=len(reply), duration_start=start, perf=perf)
+            return result
+        if generation_failed:
+            drop_last_bot_pending_reply(group_id, pending_id=pending_id)
+            remember_bot_reply(group_id, message_to_text(reply, include_at=False), event.get("self_id"))
+            failure_item = recent_messages_for_group(group_id)[-1]
+            failure_item["annotation"] = "平台错误提示：本轮回答生成失败（" + reason + "），没有生成有效正文；不是正常回答或主动撤回。"
+            sent_id = chat_archive.outbound_message_id(data)
+            if sent_id:
+                failure_item["message_id"] = sent_id
+            if CONTEXT_PERSIST_ENABLED:
+                save_context_cache()
+            log({"type": "direct_generation_failed_notice_sent", "group_id": group_id, "user_id": event.get("user_id"), "reason": reason})
+            result = reply_processing.direct_reply_generation_failed_result(
+                trigger=trigger,
+                reason=reason or "direct_model_empty",
+                queue_remaining=reply_queue_size(group_id),
+                failure_notice_sent=True,
+                response=data,
+            )
+            content_analysis_log(
+                "direct_reply_sent",
+                group_id,
+                **content_analysis_user_fields(event),
+                trigger=trigger,
+                reply=reply_to_analysis_text(reply),
+                generation_failed=True,
+                failure_notice_sent=True,
+                reason=reason or "direct_model_empty",
+                queue_remaining=reply_queue_size(group_id),
+            )
+            record_delivery_result(group_id, event, trigger=trigger, result=result, output_len=len(reply), duration_start=start, perf=perf)
+            return result
+        if REACTION_EVENT_PROBE_ENABLED:
+            _observe_speech_probe(observe_speech_sent, group_id, data, stance=generated.get("_speech_stance", "unknown"),
+                spontaneous=opportunity and not (queued_intent.get("_speech_name_mention") is True
+                    and generated.get("_speech_name_addressed") is True))
+        web_research_status = search_provenance.from_outcome(search_result)
+        capsule = evidence_capsule.normalize(search_result.get("public_evidence")) if search_result.get("model_owned") is True else {}
+        if model_actions:
+            remember_bot_reply(group_id, reply, event.get("self_id"), web_research_status=web_research_status, public_evidence=capsule)
+            item = recent_messages_for_group(group_id)[-1]
+            sent_message_id = chat_archive.outbound_message_id(data)
+            if sent_message_id:
+                item["message_id"] = sent_message_id
+            item["annotation"] = reply_actions.history_note(delivery, queued_intent["_reply_action_targets"])
+            if voice_audio:
+                item["annotation"] += "；实际发送语音，所记正文为语音合成输入文本"
+            if CONTEXT_PERSIST_ENABLED:
+                save_context_cache()
+        elif capsule:
+            replace_last_bot_pending_reply(group_id, reply, event.get("self_id"), pending_id=pending_id, web_research_status=web_research_status, public_evidence=capsule)
+        elif web_research_status:
+            replace_last_bot_pending_reply(group_id, reply, event.get("self_id"), pending_id=pending_id, web_research_status=web_research_status)
+        else:
+            replace_last_bot_pending_reply(group_id, reply, event.get("self_id"), pending_id=pending_id)
+        if application_trace is not None:
+            register_sent_feedback_interaction(
+                group_id,
+                user_id=event.get("user_id"),
+                data=data,
+                trace=application_trace,
+                outbound_text=reply_actions.segments(delivery, reply) if voice_audio else outbound_reply,
+            )
+            if application_trace.guard_action == "retry":
+                group_key = feedback_opaque_key(group_id, "group")
+                guard_event_key = feedback_opaque_key(group_id, "guard", message_id_from_event(event))
+                try:
+                    guard_event = style_learning.CanonicalFeedbackEvent(
+                        kind=style_learning.FeedbackEventKind.GUARD,
+                        group_key=group_key,
+                        reply_key=feedback_opaque_key(group_id, "reply", feedback_reply_id_from_send_result(data)),
+                        guard_reason=application_trace.guard_reason,
+                        guard_action="retry",
+                    )
+                    guard_signal = style_learning.classify_feedback(guard_event)
+                except Exception:
+                    guard_signal = style_learning.FeedbackSignal()
+                if guard_event_key and guard_signal.kind is style_learning.FeedbackSignalKind.NATURALNESS_REPAIR:
+                    schedule_feedback_update(
+                        group_id,
+                        event_key=guard_event_key,
+                        speaker_key=application_trace.user_key,
+                        signal=guard_signal,
+                        trace=application_trace,
+                    )
+        mark_user_replied(group_id, event.get("user_id"))
+        result = reply_processing.direct_reply_success_result(
+            trigger=trigger,
+            queue_remaining=reply_queue_size(group_id),
+        )
+        content_analysis_log(
+            "direct_reply_sent",
+            group_id,
+            **content_analysis_user_fields(event),
+            trigger=trigger,
+            reply=reply_to_analysis_text(reply),
+            generation_failed=False,
+            failure_notice_sent=False,
+            queue_remaining=reply_queue_size(group_id),
+        )
+        record_delivery_result(group_id, event, trigger=trigger, result=result, output_len=len(reply), duration_start=start, perf=perf)
+        if text_turn is not None:
+            result["_text_receipt"] = {"message_id": chat_archive.outbound_message_id(data),
+                                      "text": reply}
+        return result
+
+    if (TEXT_SEND_TOOL_ENABLED and group_id in TEXT_SEND_TOOL_GROUP_IDS and model_actions
+            and DIRECT_ANSWER_AGENT_ENABLED and controller_source_guard and not opportunity
+            and not event.get("_speak_command")):
+        text_turn = text_sending.TextTurn(deliver_generated, available=lambda: (
+            TEXT_SEND_TOOL_ENABLED and group_id in TEXT_SEND_TOOL_GROUP_IDS
+            and conversation_controller_active(event) and direct_reply_actions_active(event)
+            and is_allowed_group(event) and sender_access_permitted(event)
+            and group_id_from_event(event, default=None) == group_id
+            and _reply_trace_epochs.get(group_id, 0) == opportunity_epoch
+            and not queued_intent.get("_trigger_recalled")))
+        queued_intent["_text_turn"] = text_turn
     try:
         if not model_actions:
             remember_bot_pending_reply(group_id, user_text, event.get("self_id"), pending_id=pending_id)
@@ -11626,27 +12162,6 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
             generated = _failed_direct_generation(group_id, "direct_delivery_missing")
         if model_actions and generated.get("reply") and not generated.get("generation_failed") and not inherited_search_subject:
             WEB_SEARCH_RUNTIME.remember_subject(group_id, event.get("user_id"), search_user_text, model_owned=True)
-        if generated.get("reply") and not generated.get("generation_failed"):
-            if (DIRECT_REPLY_COMPRESSION_ENABLED
-                    and not conversation_candidate.unedited(generated.get("_conversation_candidate_stage", ""))):
-                generated = dict(generated)
-                edit_start = runtime_now()
-                draft = str(generated["reply"])
-                try:
-                    editor_context = ""
-                    if type(generated.get("delivery")) is reply_actions.Delivery and model_actions:
-                        editor_context = reply_actions.editor_context(generated["delivery"], queued_intent["_reply_action_targets"])
-                    generated["reply"] = await compress_direct_reply(draft, prompt_user_text,
-                        prompt=prompt, group_id=group_id, strong=direct_model_strong, delivery_context=editor_context, trace_event=event,
-                        model_phase=generated.get("_answer_model_phase", "primary"))
-                except Exception as exc:
-                    trace_reply_event(event, "editor_error", error_type=type(exc).__name__)
-                trace_reply_event(event, "editor", enabled=True,
-                    before=draft, after=generated["reply"], duration_ms=runtime_elapsed_ms(edit_start))
-            else:
-                # The accepted answer already used the full conversation and
-                # tool results. Do not reinterpret it in a second model session.
-                trace_reply_event(event, "editor", enabled=False, outcome="disabled", duration_ms=0)
         generation_ms = runtime_elapsed_ms(generation_start)
         perf["trace_generation_status"] = "ok"
     except Exception as exc:
@@ -11664,433 +12179,22 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
         if model_actions and not is_at_me(event):
             # A pipeline exception is not a participation decision either.
             generated.update(action="undecided", reply="")
-    perf["prompt_build_ms"] = prompt_build_ms
-    perf["generation_ms"] = generation_ms
-    perf["search_ms"] = search_ms
-    perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
-    perf["guard_action"] = str(generated.get("guard_action") or "none")
-    perf["guard_reason"] = str(generated.get("guard_reason") or "none")
-    if opportunity and (not speech_gate_active(event) or generated.get("generation_failed")):
-        return {"ok": True, "replied": False, "ignored": "speech_opportunity_unavailable"}
-    if model_actions and generated.get("action") == "undecided":
-        # A malformed candidate decision is a local failure, not an invitation
-        # to post either its unsolicited draft or a failure notice to the group.
-        perf["trace_generation_status"] = "failed"
-        perf["trace_validation_status"] = "failed"
-        perf["trace_send_status"] = "skipped"
-        result = {"ok": False, "replied": False, "generation_failed": True,
-                  "ignored": "direct_participation_undecided", "reason": generated.get("reason"),
-                  "trigger": trigger, "queue_remaining": reply_queue_size(group_id)}
-        record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result, output_len=0, duration_start=start, perf=perf)
-        return result
-    if model_actions and generated.get("action") == "silence" and not generated.get("generation_failed"):
-        perf["trace_validation_status"] = "ok"
-        perf["trace_send_status"] = "skipped"
-        result = {"ok": True, "replied": False,
-                  "ignored": "speech_gate_opportunity" if generated.get("reason") == "speech_gate_opportunity" else "direct_model_silent",
-                  "trigger": trigger, "queue_remaining": reply_queue_size(group_id)}
-        log({"type": "direct_reply_action", "action": "silence"})
-        record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result, output_len=0, duration_start=start, perf=perf)
-        return result
-    delivery = generated.get("delivery")
-    reply = str(generated.get("reply") or "")
-    reason = str(generated.get("reason") or "")
-    generation_failed = bool(generated.get("generation_failed"))
-    trace_reply_event(event, "validation", failed=generation_failed, reason=reason, text=reply,
-                      guard_reason=generated.get("guard_reason"), guard_action=generated.get("guard_action"))
-    if application_trace is not None:
-        guard_reason = str(generated.get("guard_reason") or "none")
-        guard_action = str(generated.get("guard_action") or "none")
-        try:
-            application_trace = replace(
-                application_trace,
-                guard_reason=guard_reason,
-                guard_action=guard_action,
-            )
-        except Exception:
-            pass
-    if not reply:
-        reply = pick_template("model_error", str(group_id or ""))
-        reason = reason or "direct_model_empty"
-        generation_failed = True
-    if generation_failed:
-        if reason == "direct_naturalness_failed":
-            if perf["trace_generation_status"] == "ok":
-                perf["trace_validation_status"] = "failed"
-        elif perf["trace_generation_status"] == "ok":
-            perf["trace_generation_status"] = "failed"
-    else:
-        perf["trace_validation_status"] = "ok"
-    if generation_failed:
-        reason = reply_processing.generation_failure_reason(reason)
-        reply = direct_failure_notice_for_event(event, reason)
-    elif reply:
-        search_backed = search_result_has_usable_evidence(search_result)
-        visible_prefix, visible_reply_segment, visible_body_budget = search_reply_visible_envelope(
-            event,
-            route="direct",
-            total_max_chars=direct_max_output_chars(),
-        )
-        if model_actions and type(delivery) is reply_actions.Delivery:
-            visible_reply_segment = ""
-            cap = direct_max_output_chars()
-            visible_body_budget = max(1, cap - len(visible_prefix) - len(reply_actions.render(delivery, ""))) if cap else 0
-        reply = naturalize_search_backed_reply(
-            reply,
-            user_text=search_user_text,
-            search_result=search_result,
-            route="direct",
-            max_chars=visible_body_budget,
-            rollout_event=event,
-        )
-    else:
-        search_backed = False
-        visible_prefix = ""
-        visible_reply_segment = ""
-    # Format only the completed body: stripped code fences must not expose code
-    # to a second prose-cleanup pass. Send and successful history share this text.
-    reply = plain_text_reply(reply)
-    if not reply.strip():
-        reason = reply_processing.generation_failure_reason(reason or "direct_model_empty")
-        reply = direct_failure_notice_for_event(event, reason)
-        generation_failed = True
-    consistency_review = generated.get("_speech_consistency_review")
-    if not generation_failed and consistency_review is not None:
-        check_start = runtime_now()
-        checked = await consistency_review(reply)
-        perf["trace_validation_ms"] = perf.get("trace_validation_ms", 0) + runtime_elapsed_ms(check_start)
-        candidate_release = conversation_candidate.reviewed(generated.get("_conversation_candidate_stage", ""))
-        released = (conversation_release.select(reply, checked,
-            available=generated["_speech_consistency_available"], reply_required=is_at_me(event),
-            normalize=lambda text: plain_text_reply(text).strip()) if candidate_release else None)
-        drop = (not released.text if released is not None else
-                checked.status == "source_changed" or (checked.status != "consistent" and not is_at_me(event)))
-        if released is not None:
-            increment_runtime_counter("conversation_release_" + released.kind)
-            trace_reply_event(event, "conversation_release", kind=released.kind, checks=checked.checks,
-                              repairs=checked.repairs, duration_ms=runtime_elapsed_ms(check_start))
-        outcome = "drop" if drop else "pass" if checked.status == "consistent" else "obligation_send"
-        increment_runtime_counter("speech_consistency_" + outcome)
-        increment_runtime_counter("speech_consistency_checks", checked.checks)
-        increment_runtime_counter("speech_consistency_repairs", checked.repairs)
-        fields = {"group_hash": speech_feedback_group_hash(group_id), "reason": checked.status, "count": 1}
-        log({"type": "speech_consistency_" + outcome, **fields})
-        runtime_stat("speech_consistency_" + outcome, **fields)
-        if drop:
-            perf["trace_validation_status"], perf["trace_send_status"] = "ok", "skipped"
-            result = {"ok": True, "replied": False, "ignored": "speech_consistency_drop",
-                      "trigger": trigger, "queue_remaining": reply_queue_size(group_id)}
-            record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result,
-                                              output_len=0, duration_start=start, perf=perf)
-            return result
-        reply = released.text if released is not None else checked.text
-    if generation_failed:
-        outbound_reply = reply
-    elif model_actions and type(delivery) is reply_actions.Delivery:
-        if REPLY_PREFIX:
-            reply = REPLY_PREFIX + reply
-        outbound_reply = reply_actions.segments(delivery, reply)
-    elif search_backed:
-        outbound_reply = f"{visible_reply_segment}{visible_prefix}{reply}"
-    else:
-        if REPLY_PREFIX:
-            reply = REPLY_PREFIX + reply
-        outbound_reply = reply_message_for_event(event, reply)
-    voice_requested = bool(not generation_failed and model_actions
-        and type(delivery) is reply_actions.Delivery and delivery.output_mode == "voice")
-    voice_audio = None
-    text_outbound_reply = outbound_reply
-    if voice_requested:
-        voice_start = runtime_now()
-        if not voice_output_active(event):
-            voice_status = "disabled"
-        elif delivery.reply_id or delivery.mention_ids:
-            voice_status = "text_delivery"
-        elif voice_output.script_text(delivery.voice_script) != reply:
-            # Later editing/consistency repair owns the final body. Never read
-            # the stale script if that body changed; send the accepted text.
-            voice_status = "script_changed"
+    if text_turn is not None:
+        if text_turn.uncertain or text_turn.closed or (text_turn.has_output and
+                (generated.get("generation_failed") or not generated.get("reply") or generated.get("action") in {"silence", "undecided"})):
+            result = text_turn.outcome(trigger, reply_queue_size(group_id))
         else:
-            audio = await VOICE_OUTPUT_CLIENT.synthesize(delivery.voice_script)
-            voice_status = audio.status
-            if audio.status == "ok":
-                voice_audio = audio
-                outbound_reply = audio.segments()
-        increment_runtime_counter("voice_output_" + voice_status)
-        emit_perf_stat("voice_synthesis", group_id=group_id, duration_ms=runtime_elapsed_ms(voice_start),
-                       output_len=len(reply), reason=voice_status, ok=voice_audio is not None)
-    send_decision: speech_gate.GateDecision | None = None
-    def speech_send_check() -> str:
-        nonlocal send_decision
-        if not sender_access_permitted(event):
-            return "blocked_user"
-        if voice_requested and (not voice_output_active(event)
-                or _reply_trace_epochs.get(group_id, 0) != opportunity_epoch
-                or queued_intent.get("_trigger_recalled")):
-            return "voice_source_changed"
-        if view_source_guard and (_reply_trace_epochs.get(group_id, 0) != opportunity_epoch
-                                  or queued_intent.get("_trigger_recalled")):
-            return "conversation_view_source_changed"
-        if controller_source_guard and (not conversation_controller_active(event)
-                                        or not is_allowed_group(event)):
-            return "controller_source_changed"
-        worker_available = generated.get("_subagent_available")
-        if worker_available is not None and not worker_available():
-            return "subagent_source_changed"
-        controller_available = generated.get("_conversation_controller_available")
-        if controller_available is not None and not controller_available():
-            return "controller_source_changed"
-        if opportunity:
-            if generation_failed:
-                return "speech_opportunity_unavailable"
-            if not speech_gate_active(event):
-                return "speech_opportunity_disabled"
-        if speech_gate_active(event) and not generation_failed:
-            # Called under the group send lock, after rate waiting. Reuse the
-            # same decision on rejected-quote fallback; never redraw to win.
-            if send_decision is None:
-                try:
-                    send_decision = speech_gate.send_gate(group_id, event,
-                        send_by_group=SPEECH_GATE_SEND_BY_GROUP, default_p=SPEECH_GATE_SEND_DEFAULT,
-                        obligation=is_at_me(event) or (queued_intent.get("_speech_name_mention") is True
-                            and generated.get("_speech_name_addressed") is True))
-                except ValueError:
-                    return "speech_gate_send_invalid"
-                record_speech_gate(group_id, send_decision)
-            if not send_decision.enter:
-                return "speech_gate_send"
-        available = generated.get("_speech_consistency_available")
-        if available is not None and not available():
-            increment_runtime_counter("speech_consistency_drop")
-            fields = {"group_hash": speech_feedback_group_hash(group_id), "reason": "source_changed", "count": 1}
-            log({"type": "speech_consistency_drop", **fields})
-            runtime_stat("speech_consistency_drop", **fields)
-            return "speech_consistency_drop"
-        if opportunity and speech_opt_out_blocks(event, own_until=generated.get("_speech_opt_out_until")):
-            return "speech_opt_out"
-        if opportunity and not is_at_me(event):
-            anchor = reply_actions.message_id(event)
-            reason = speech_gate.stale_reason(enqueued_at=queued_intent.get("_perf_enqueued_at"), now=runtime_now(),
-                anchor_time=prompt_time.message_timestamp(event.get("time")), wall_now=time.time(),
-                anchor_present=bool(anchor) and not queued_intent.get("_trigger_recalled") and any(reply_actions.message_id(row) == anchor
-                    for row in recent_messages_for_group(group_id)),
-                queue_seconds=SPEECH_SEND_MAX_QUEUE_SECONDS, anchor_seconds=SPEECH_SEND_MAX_ANCHOR_SECONDS)
-            if reason:
-                increment_runtime_counter("speech_stale_drop_" + reason)
-                fields = {"group_hash": speech_feedback_group_hash(group_id), "reason": reason, "count": 1}
-                runtime_stat("speech_stale_drop", **fields)
-                log({"type": "speech_stale_drop", **fields})
-                return "speech_stale_drop"
-        if opportunity and (_reply_trace_epochs.get(group_id, 0) != opportunity_epoch or queued_intent.get("_trigger_recalled")):
-            return "speech_opportunity_source_changed"
-        return ""
-    send_options = {"before_send": speech_send_check} if voice_requested or view_source_guard or opportunity or consistency_review is not None or (speech_gate_active(event) and not generation_failed) else {}
-    send_start = runtime_now()
-    trace_reply_event(event, "send_start", message=outbound_reply, failure_notice=generation_failed)
-    voice_token = voice_output.ARCHIVE_TRANSCRIPT.set((group_id, reply) if voice_audio else None)
-    try:
-        data, suppressed = await send_group_msg_rate_limited(
-            group_id,
-            outbound_reply,
-            once=not generation_failed,
-            **send_options,
-            **({"scope": interaction_id} if model_actions else {}),
-        )
-        if voice_audio and not suppressed and outbound.definitely_rejected(data):
-            voice_output.ARCHIVE_TRANSCRIPT.set(None)
-            voice_audio = None
-            outbound_reply = text_outbound_reply
-            increment_runtime_counter("voice_output_send_rejected")
-            data, suppressed = await send_group_msg_rate_limited(
-                group_id, outbound_reply, once=True, scope=interaction_id, **send_options)
-        elif (not voice_audio and model_actions and not generation_failed and type(delivery) is reply_actions.Delivery
-                and delivery.reply_id and not suppressed and outbound.definitely_rejected(data)):
-            trace_reply_event(event, "send_result", response=data, suppressed=False,
-                              duration_ms=runtime_elapsed_ms(send_start), phase="quoted_rejected")
-            delivery = replace(delivery, reply_id="", mention_ids=())
-            outbound_reply = reply_actions.segments(delivery, reply)
-            trace_reply_event(event, "delivery_fallback", reason="platform_rejected_quote", message=outbound_reply)
-            data, suppressed = await send_group_msg_rate_limited(group_id, outbound_reply, once=True, scope=interaction_id, **send_options)
-    except Exception as exc:
-        trace_reply_event(event, "completed", status="failed", reason="send_exception", error_type=type(exc).__name__)
-        try:
-            perf["trace_send_ms"] = runtime_elapsed_ms(send_start)
-            perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
-        except Exception:
-            pass
-        perf["trace_send_status"] = "failed"
-        result = reply_processing.direct_reply_send_failed_result(
-            trigger=trigger, response={"ok": False, "error": "send_exception"})
-        record_direct_reply_runtime_result(group_id, event, trigger=trigger,
-            result=result, output_len=0, duration_start=start, perf=perf)
-        raise
-    finally:
-        voice_output.ARCHIVE_TRANSCRIPT.reset(voice_token)
-    perf["trace_send_ms"] = runtime_elapsed_ms(send_start)
-    trace_reply_event(event, "send_result", response=data, suppressed=suppressed, duration_ms=perf["trace_send_ms"])
-    perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
-    if suppressed and data.get("suppressed_reason"):
-        perf["trace_send_status"] = "skipped"
-        result = {"ok": True, "replied": False, "ignored": data["suppressed_reason"], "trigger": trigger}
-        record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result, output_len=0, duration_start=start, perf=perf)
+            await text_turn.send(generated, search_result,
+                max(.001, text_turn.deadline - time.monotonic()) if text_turn.deadline else None)
+            result = (text_turn.outcome(trigger, reply_queue_size(group_id))
+                      if text_turn.has_output or text_turn.uncertain else text_turn.last_result
+                      or {"ok": False, "replied": False, "reason": "text_not_delivered", "trigger": trigger})
+        perf["generation_ms"] = generation_ms
+        perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
+        record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result,
+            output_len=sum(len(r["text"]) for r in text_turn.receipts), duration_start=start, perf=perf)
         return result
-    if suppressed:
-        perf["trace_send_status"] = "suppressed"
-        drop_last_bot_pending_reply(group_id, pending_id=pending_id)
-        result = reply_processing.direct_reply_duplicate_result(
-            trigger=trigger,
-            queue_remaining=reply_queue_size(group_id),
-        )
-        content_analysis_log(
-            "direct_reply_suppressed",
-            group_id,
-            **content_analysis_user_fields(event),
-            trigger=trigger,
-            reason="duplicate_outbound",
-            generation_failed=generation_failed,
-            queue_remaining=reply_queue_size(group_id),
-        )
-        record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result, output_len=len(reply), duration_start=start, perf=perf)
-        return result
-    if not send_group_msg_succeeded(data):
-        perf["trace_send_status"] = "failed"
-        drop_last_bot_pending_reply(group_id, pending_id=pending_id)
-        log({
-            "type": "direct_reply_send_failed",
-            "group_id": group_id,
-            "user_id": event.get("user_id"),
-            "generation_failed": generation_failed,
-            "error": data.get("error") if isinstance(data, dict) else "",
-            "status_code": data.get("status_code") if isinstance(data, dict) else None,
-            "onebot_status": str(data.get("status") or "")[:40] if isinstance(data, dict) else "",
-        })
-        content_analysis_log(
-            "direct_reply_failed",
-            group_id,
-            **content_analysis_user_fields(event),
-            trigger=trigger,
-            reason="send_failed",
-            generation_failed=generation_failed,
-            queue_remaining=reply_queue_size(group_id),
-        )
-        if generation_failed:
-            result = reply_processing.direct_reply_generation_failed_result(
-                trigger=trigger,
-                reason=reason or "direct_model_empty",
-                queue_remaining=reply_queue_size(group_id),
-                failure_notice_sent=False,
-                response=data,
-            )
-            record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result, output_len=len(reply), duration_start=start, perf=perf)
-            return result
-        result = reply_processing.direct_reply_send_failed_result(
-            trigger=trigger,
-            response=data,
-        )
-        record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result, output_len=len(reply), duration_start=start, perf=perf)
-        return result
-    perf["trace_send_status"] = "ok"
-    if generation_failed:
-        drop_last_bot_pending_reply(group_id, pending_id=pending_id)
-        remember_bot_reply(group_id, message_to_text(reply, include_at=False), event.get("self_id"))
-        failure_item = recent_messages_for_group(group_id)[-1]
-        failure_item["annotation"] = "平台错误提示：本轮回答生成失败（" + reason + "），没有生成有效正文；不是正常回答或主动撤回。"
-        sent_id = chat_archive.outbound_message_id(data)
-        if sent_id:
-            failure_item["message_id"] = sent_id
-        if CONTEXT_PERSIST_ENABLED:
-            save_context_cache()
-        log({"type": "direct_generation_failed_notice_sent", "group_id": group_id, "user_id": event.get("user_id"), "reason": reason})
-        result = reply_processing.direct_reply_generation_failed_result(
-            trigger=trigger,
-            reason=reason or "direct_model_empty",
-            queue_remaining=reply_queue_size(group_id),
-            failure_notice_sent=True,
-            response=data,
-        )
-        content_analysis_log(
-            "direct_reply_sent",
-            group_id,
-            **content_analysis_user_fields(event),
-            trigger=trigger,
-            reply=reply_to_analysis_text(reply),
-            generation_failed=True,
-            failure_notice_sent=True,
-            reason=reason or "direct_model_empty",
-            queue_remaining=reply_queue_size(group_id),
-        )
-        record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result, output_len=len(reply), duration_start=start, perf=perf)
-        return result
-    if REACTION_EVENT_PROBE_ENABLED:
-        _observe_speech_probe(observe_speech_sent, group_id, data, stance=generated.get("_speech_stance", "unknown"),
-            spontaneous=opportunity and not (queued_intent.get("_speech_name_mention") is True
-                and generated.get("_speech_name_addressed") is True))
-    web_research_status = search_provenance.from_outcome(search_result)
-    capsule = evidence_capsule.normalize(search_result.get("public_evidence")) if search_result.get("model_owned") is True else {}
-    if model_actions:
-        remember_bot_reply(group_id, reply, event.get("self_id"), web_research_status=web_research_status, public_evidence=capsule)
-        item = recent_messages_for_group(group_id)[-1]
-        sent_message_id = chat_archive.outbound_message_id(data)
-        if sent_message_id:
-            item["message_id"] = sent_message_id
-        item["annotation"] = reply_actions.history_note(delivery, queued_intent["_reply_action_targets"])
-        if voice_audio:
-            item["annotation"] += "；实际发送语音，所记正文为语音合成输入文本"
-        if CONTEXT_PERSIST_ENABLED:
-            save_context_cache()
-    elif capsule:
-        replace_last_bot_pending_reply(group_id, reply, event.get("self_id"), pending_id=pending_id, web_research_status=web_research_status, public_evidence=capsule)
-    elif web_research_status:
-        replace_last_bot_pending_reply(group_id, reply, event.get("self_id"), pending_id=pending_id, web_research_status=web_research_status)
-    else:
-        replace_last_bot_pending_reply(group_id, reply, event.get("self_id"), pending_id=pending_id)
-    if application_trace is not None:
-        register_sent_feedback_interaction(
-            group_id,
-            user_id=event.get("user_id"),
-            data=data,
-            trace=application_trace,
-            outbound_text=reply_actions.segments(delivery, reply) if voice_audio else outbound_reply,
-        )
-        if application_trace.guard_action == "retry":
-            group_key = feedback_opaque_key(group_id, "group")
-            guard_event_key = feedback_opaque_key(group_id, "guard", message_id_from_event(event))
-            try:
-                guard_event = style_learning.CanonicalFeedbackEvent(
-                    kind=style_learning.FeedbackEventKind.GUARD,
-                    group_key=group_key,
-                    reply_key=feedback_opaque_key(group_id, "reply", feedback_reply_id_from_send_result(data)),
-                    guard_reason=application_trace.guard_reason,
-                    guard_action="retry",
-                )
-                guard_signal = style_learning.classify_feedback(guard_event)
-            except Exception:
-                guard_signal = style_learning.FeedbackSignal()
-            if guard_event_key and guard_signal.kind is style_learning.FeedbackSignalKind.NATURALNESS_REPAIR:
-                schedule_feedback_update(
-                    group_id,
-                    event_key=guard_event_key,
-                    speaker_key=application_trace.user_key,
-                    signal=guard_signal,
-                    trace=application_trace,
-                )
-    mark_user_replied(group_id, event.get("user_id"))
-    result = reply_processing.direct_reply_success_result(
-        trigger=trigger,
-        queue_remaining=reply_queue_size(group_id),
-    )
-    content_analysis_log(
-        "direct_reply_sent",
-        group_id,
-        **content_analysis_user_fields(event),
-        trigger=trigger,
-        reply=reply_to_analysis_text(reply),
-        generation_failed=False,
-        failure_notice_sent=False,
-        queue_remaining=reply_queue_size(group_id),
-    )
-    record_direct_reply_runtime_result(group_id, event, trigger=trigger, result=result, output_len=len(reply), duration_start=start, perf=perf)
-    return result
+    return await deliver_generated(generated, search_result)
 
 
 def record_proactive_runtime_result(group_id: int, event: dict[str, Any], proactive_data: dict[str, Any], *, result: dict[str, Any], output_len: int, suppressed_duplicate: bool, duration_start: float, perf: dict[str, Any] | None = None) -> None:
@@ -13751,6 +13855,9 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "reconciliation": _EPISODIC_MEMORY_RECONCILIATION_COORDINATOR.health() if _EPISODIC_MEMORY_RECONCILIATION_COORDINATOR else None,
             "projection": _EPISODIC_MEMORY_PROJECTION_COORDINATOR.health() if _EPISODIC_MEMORY_PROJECTION_COORDINATOR else None,
         },
+        "text_send_tool": {"enabled": TEXT_SEND_TOOL_ENABLED,
+                           "selected_group_enabled": TEXT_SEND_TOOL_ENABLED and selected_group_id in TEXT_SEND_TOOL_GROUP_IDS,
+                           "max_text_messages_per_turn": 2},
         "direct_answer_agent": {"enabled": DIRECT_ANSWER_AGENT_ENABLED, "max_rounds": DIRECT_AGENT_MAX_ROUNDS,
                                 "timeout_seconds": DIRECT_AGENT_TIMEOUT_SECONDS, "max_output_chars": direct_max_output_chars(),
                                 "max_output_tokens": DIRECT_MAX_OUTPUT_TOKENS, "reasoning_effort": DIRECT_REASONING_EFFORT},
@@ -15352,6 +15459,14 @@ def draw_request_available(job: draw_command.Request) -> bool:
                 and _reply_trace_epochs.get(job.group_id, 0) == job.epoch)
 
 
+def record_text_tool_external_output(event: dict, data: dict, suppressed: bool, text: str) -> None:
+    marker = event.get("_text_output_receipt")
+    if (type(marker) is text_sending.ExternalReceipt and not suppressed
+            and send_group_msg_succeeded(data) and chat_archive.outbound_message_id(data)):
+        marker.message_id = chat_archive.outbound_message_id(data)
+        marker.text = text
+
+
 async def draw_notice(event: dict[str, Any], text: str, *, epoch: int) -> dict[str, Any]:
     group_id = group_id_from_event(event, default=None)
     mid = message_id_from_event(event)
@@ -15361,6 +15476,7 @@ async def draw_notice(event: dict[str, Any], text: str, *, epoch: int) -> dict[s
         scope="draw-notice:" + runtime_interaction_id(event),
         before_send=lambda: "draw_source_changed" if (
             not is_allowed_group(event) or _reply_trace_epochs.get(group_id, 0) != epoch) else "")
+    record_text_tool_external_output(event, data, suppressed, text)
     return {"ok": not suppressed and send_group_msg_succeeded(data),
             "replied": not suppressed and send_group_msg_succeeded(data), "trigger": "draw"}
 
@@ -15567,6 +15683,7 @@ async def speak_notice(event: dict[str, Any], text: str, *, epoch: int) -> dict[
         before_send=lambda: "speak_source_changed" if (
             not is_allowed_group(event) or not group_access_enabled(group_id)
             or _reply_trace_epochs.get(group_id, 0) != epoch) else "")
+    record_text_tool_external_output(event, data, suppressed, text)
     return {"ok": not suppressed and send_group_msg_succeeded(data), "replied": not suppressed
             and send_group_msg_succeeded(data), "trigger": "speak"}
 
@@ -15660,6 +15777,7 @@ async def process_speak_request(job: speak_command.Request) -> None:
     if not send_group_msg_succeeded(data) or not mid:
         increment_runtime_counter("voice_output_send_uncertain")
         return
+    record_text_tool_external_output(event, data, suppressed, spoken)
     # A recall during dispatch cannot retract confirmed delivery, but must not
     # repopulate deleted context. The central owner retains the actual receipt.
     if speak_request_available(job):

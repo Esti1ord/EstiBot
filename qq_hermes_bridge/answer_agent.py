@@ -12,10 +12,12 @@ from . import speech_intent as speech_intent_module
 from . import subagent_context, transcript_prompt, voice_output, draw_quota
 
 from .answer_policy import COMMON_POLICY, DELEGATION_POLICY, CONVERSATION_POLICY, CONCISE_DELEGATION_POLICY
+from . import text_sending
 
 
 DEFAULT_GENERATION_POLICY = conversation_voice.INTENT_RULE
 POLICY = COMMON_POLICY + "\n" + conversation_voice.RULES + "\n" + conversation_voice.PLAIN_TEXT_RULE
+
 
 
 def schema(name: str, description: str, properties: dict, required=()) -> dict:
@@ -154,6 +156,8 @@ def valid_arguments(args: object, spec: dict) -> bool:
         typ = prop["type"]
         if typ == "string":
             return type(value) is str and len(value) <= prop.get("maxLength", 6000) and ("enum" not in prop or value in prop["enum"])
+        if typ == "boolean":
+            return type(value) is bool
         if typ == "integer":
             return type(value) is int and prop.get("minimum", 0) <= value <= prop.get("maximum", 1000000)
         if typ == "array":
@@ -171,6 +175,7 @@ class Answer:
     output_tokens: int = 0
     truncated: bool = False
     delivery: reply_actions.Delivery | None = None
+    completed: bool = False
 
 
 DEFAULT_TOKEN_BUDGET = 24576
@@ -206,7 +211,9 @@ async def run(messages: list[dict], *, tools: list[dict],
               voice_enabled: bool = False,
               arrivals: Callable[[int], str] | None = None,
               observe: Callable[[str, dict], None] | None = None,
-              budget=None, delegation=None) -> Answer:
+              budget=None, delegation=None,
+              text_turn: text_sending.TextTurn | None = None,
+              send_text: Callable[[Answer, float], Awaitable[dict]] | None = None) -> Answer:
     """Cost/time fuses never judge evidence quality or override a model topic."""
     voice_enabled = voice_enabled and controller is None and targets is not None
     if controller is not None:
@@ -355,6 +362,11 @@ async def run(messages: list[dict], *, tools: list[dict],
     delegation_policy = CONCISE_DELEGATION_POLICY if controller is not None else DELEGATION_POLICY
     if delegation is not None and delegation_policy not in session[0]["content"]:
         session[0]["content"] += "\n\n" + delegation_policy
+    if text_turn is not None and send_text is not None and controller is not None:
+        session[0]["content"] += "\n\n" + text_sending.POLICY
+    else:
+        text_turn = None
+    text_rechecks = 0
     specs = {t["function"]["name"]: t for t in tools}
     draw_status = "not_called" if "draw" in specs else None
     if draw_status is not None:
@@ -495,6 +507,16 @@ async def run(messages: list[dict], *, tools: list[dict],
                 request_tools = participation_controls(not participation_decided)
         if controller is not None and not reply_required and controller.plan is None:
             request_tools = [s for s in request_tools if s["function"]["name"] not in SEND_TOOLS]
+        if text_turn is not None:
+            # These controls complete speech; closing retrieval must not hide them.
+            if controller.plan is not None and not text_turn.closed and text_turn.sent_count < text_turn.limit:
+                request_tools.extend(text_sending.schemas()[:1])
+            if text_turn.has_output or text_turn.external:
+                request_tools.extend(text_sending.schemas()[1:])
+            session.append({"role": "user", "content":
+                f"本轮已实际发送 {text_turn.sent_count} 条模型文字，剩余 {max(0, text_turn.limit - text_turn.sent_count)} 条。"
+                "已发内容不要重复；说完可 finish_reply。新增独立问题仍由其他请求处理。"
+                + ("本轮媒体工具已实际发送消息，可直接结束。" if any(r.message_id for r in text_turn.external) else "")})
         tool_choice_allowed = (allow_tools if targets is None else bool(request_tools)) and not force_plain_finish
         if draw_status is not None:
             draw_available = tool_choice_allowed and any(t["function"]["name"] == "draw" for t in request_tools)
@@ -583,6 +605,82 @@ async def run(messages: list[dict], *, tools: list[dict],
             return Answer(reason="understanding_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
         session.append(message)
         tool_calls = message.get("tool_calls") or []
+        if text_turn is not None and any(c["function"]["name"] in text_sending.NAMES for c in tool_calls):
+            # Immediate side effects must be standalone and based on an accepted plan.
+            calls += 1
+            call = tool_calls[0]
+            name = call["function"]["name"]
+            outcome = None
+            selected = None
+            args = {}
+            try:
+                advertised = {t["function"]["name"]: t for t in request_tools}
+                args = conversation_controller.parse_arguments(call["function"]["arguments"], max_chars=70000)
+                if (len(tool_calls) != 1 or (message.get("content") or "").strip() or turn.truncated
+                        or name not in advertised or not valid_arguments(args, advertised[name])
+                        or not tool_choice_allowed or calls > 24
+                        or (budget is not None and not budget.take_tool())):
+                    raise ValueError("text_protocol")
+                if name == "finish_reply":
+                    if not text_turn.has_output:
+                        raise ValueError("text_finish_before_send")
+                    text_turn.closed = True
+                    return Answer(rounds=rounds, tool_calls=calls, output_tokens=used, completed=True)
+                if controller.plan is None or not controller.available():
+                    raise ValueError("text_plan_required")
+                base = controller.plan.delivery
+                fields = {k: v for k, v in args.items() if k in {"addressee", "reply_to", "mentions"}}
+                # Explicit changes of addressee must not retain someone else's quote/@.
+                if "addressee" in fields:
+                    fields.setdefault("reply_to", "")
+                    fields.setdefault("mentions", [])
+                selected = targets.resolve_control(fields, base)
+                if selected is None or selected.action != "speak" or not accept(args["text"]):
+                    raise ValueError("text_invalid_body_or_target")
+                if arrivals is not None and text_rechecks < 1:
+                    room = context_budget - 2000 - sum(len(json.dumps(m, ensure_ascii=False)) for m in session)
+                    if room < 2000:
+                        raise ValueError("text_context_budget")
+                    delta = arrivals(min(10000, room // 2))
+                    if type(delta) is not str:
+                        raise ValueError("text_arrivals_unavailable")
+                    if delta.strip():
+                        text_rechecks += 1
+                        controller.observations.add("text_delta")
+                        outcome = {"status": "context_updated", "sent_count": text_turn.sent_count,
+                            "ref": "text_delta", "content": delta,
+                            "instruction": "本条尚未发送。结合新增记录修改或保留本轮回复，独立新问题不要代答。"}
+                if outcome is None:
+                    # Delivery context for final consistency review must match this send.
+                    controller.plan = replace(controller.plan, delivery=selected)
+                    delivery = selected
+                    outgoing = Answer(args["text"], rounds=rounds, tool_calls=calls,
+                                      output_tokens=used, delivery=selected)
+                    outcome = await send_text(outgoing, max(.001, deadline - time.monotonic()))
+                    if budget is not None:
+                        used = budget.used
+            except (ValueError, TypeError, KeyError):
+                outcome = {"status": "not_sent", "reason": "text_protocol",
+                    "instruction": "先单独提交有效计划，再单独调用发送工具；正文和目录对象须有效。"}
+                if not controller.repair_once():
+                    reason = "text_protocol"
+                    break
+            emit("tool_result", round=rounds, tool=name, result=json.dumps(outcome, ensure_ascii=False),
+                 duration_ms=0, returned=outcome.get("status") == "sent")
+            for rejected in tool_calls:
+                session.append({"role": "tool", "tool_call_id": rejected["id"],
+                    "content": prompt_service.neutralize_untrusted_prompt_text(json.dumps(outcome, ensure_ascii=False))})
+            if outcome.get("status") == "delivery_unknown":
+                return Answer(reason="text_delivery_unknown", rounds=rounds, tool_calls=calls,
+                              output_tokens=used, completed=True)
+            if outcome.get("status") == "sent":
+                # Prior delivered messages are immutable; a later plan/read only changes the next one.
+                if args.get("end_turn") or text_turn.closed or text_turn.sent_count >= text_turn.limit:
+                    text_turn.closed = True
+                    return Answer(rounds=rounds, tool_calls=calls, output_tokens=used, completed=True)
+                best_partial = ""
+                check_arrivals = True
+            continue
         if controller is not None:
             def protocol_rejection(error):
                 emit("controller_protocol", reason=conversation_controller.protocol_error_code(error),
