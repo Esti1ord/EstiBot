@@ -2,7 +2,7 @@
 
 Date: 2026-11-14. Implementation baseline: `7b20ace`.
 Approved design: [send-text tool design](2026-11-14-send-text-tool-design.md).
-Status: implementation and verification complete; scoped deployment pending.
+Status: implemented and deployed to the approved single-group pilot.
 
 ## Goal, hypothesis and scope
 
@@ -117,10 +117,23 @@ reliability. No prompt retuning or repeated sampling was used to erase them.
 
 ## Deployment and follow-up gate
 
-Deployment health and scoped-configuration results will be recorded after the
-implementation commit and a quiet-queue restart. Preserve unrelated workspace
-changes and previously deployed watchdog code. Commit/rollback reference will
-be recorded here after the scoped commit exists.
+Implementation commit: `f7420ef`; pre-feature rollback baseline: `7b20ace`.
+Unrelated workspace changes, including the previously deployed watchdog, were
+preserved and excluded from this commit. The final related-run source manifest
+still matched the deployed tree after the restart.
+
+At 17:33:42 CST on 2026-11-14, restarted only `qq-bot.service` after confirming
+reply, draw (including retained results), voice and command jobs were idle.
+Changed only the two text-tool deployment keys. Health returned `ok`; systemd
+was active/running; the subsequent real heartbeat confirmed connected and online
+with no stale heartbeat or event errors. The two-minute startup journal had no
+traceback or error lines. Admin state confirmed the two-text cap and enrollment
+in the test group, with the other inspected persona group not enrolled. Private
+messaging and ordinary proactive speech remained disabled. NapCat was not
+restarted; no QQ test message was sent.
+
+These checks establish deployment health and scope, not a naturally occurring
+end-to-end tool invocation or human acceptance of conversational quality.
 
 After rollout, inspect naturally occurring requests for useful first-content
 latency, second-message frequency, extra calls/tokens, duplicate or uncertain
