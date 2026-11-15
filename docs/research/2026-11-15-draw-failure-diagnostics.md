@@ -74,3 +74,9 @@ Commit the scoped repair after review and restart only the bridge when ordinary
 reply/media jobs are idle. Preserve unrelated working-tree edits. Revert this
 repair commit to remove the diagnostic fields; existing old/new ledger records
 remain compatible. A probe success does not establish all future requests work.
+
+Deployment completed at 22:33:50 CST on 2026-11-15, implementation `dee44b6`.
+All reply/media jobs were idle before the bridge-only restart. Health, confirmed
+QQ online/fresh heartbeat, zero event errors and empty reply queues passed.
+Rollback: revert `dee44b6` and restart the bridge when idle; preserve unrelated
+working-tree changes. No NapCat, model credential or host-network change.
