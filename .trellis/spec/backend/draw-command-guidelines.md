@@ -103,6 +103,33 @@ actual message receipt for confirmed success. Outbound dedup hashes image bytes;
 archives retain image placeholders and a labelled prompt description, never base64. Content-free usage uses `draw_prompt`
 and `image_generation`, with unknown provider prices left unknown.
 
+### Safe provider diagnostics (2026-11-15)
+
+`image_diagnostics.describe(payload, status)` inspects only response structure
+and the provider error envelope. Persist fixed `provider_error`, `response_format`,
+`image_data_shape`, `image_field`, and `image_error_stage` labels through the
+existing `model_usage.record(..., diagnostics=...)` JSON ledger. Both the writer
+and runtime-stat projection apply `image_diagnostics.safe_fields`; arbitrary
+keys/values cannot override billing, HTTP status, or carry response text.
+`GenerationError.diagnostics` exposes the same labels to local callers. Shared
+`openai_compat.failure_type` classifies network exceptions without exception text.
+
+Read non-2xx response bodies only for classification, at most 64 KiB and five
+seconds within any existing preparation deadline. A truncated, malformed or
+unreadable error body preserves the known HTTP error. Do not save raw bodies,
+provider error messages, prompts, URLs, image bytes or arbitrary provider codes
+in ordinary diagnostics. Unknown errors remain `other`/`invalid_request`;
+absence of an image is not proof of a policy refusal. Categories are operational
+interpretations, not provider explanations verbatim.
+
+HTTP 200 with `data=[]` is distinguishable from missing/non-array/multiple
+results and URL-only output, but all retain existing image validation and
+failure behavior. Do not add URL fetching, relax limits, alter prompts, retry,
+or change models as part of diagnostic observation. Existing route accounting
+keeps `outcome=ok, response_state=invalid` for invalid image payloads.
+`test_image_diagnostics.py` covers classification, bounds, partial-body errors,
+shape/type distinctions, privacy and non-overridable usage fields.
+
 Only one failed-delivery image per group is retained in process memory, at most ten minutes.
 `/draw 重发` checks original user, group and source epoch; it never invokes models.
 Recall and shutdown clear retention. Recall suppresses late completion but keeps

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 import httpx
 from PIL import Image
 
-from . import model_usage, openai_compat, native_chat, draw_context, draw_review
+from . import model_usage, openai_compat, native_chat, draw_context, draw_review, image_diagnostics
 
 MAX_RESPONSE_BYTES = 16 * 1024 * 1024
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
@@ -29,9 +29,10 @@ REFINE_POLICY = (
 class GenerationError(Exception):
     """Fixed content-free failure category; never contains provider bodies."""
 
-    def __init__(self, reason: str, *, stage: str = ""):
+    def __init__(self, reason: str, *, stage: str = "", diagnostics: dict | None = None):
         super().__init__(reason)
         self.stage = stage
+        self.diagnostics = image_diagnostics.safe_fields(diagnostics)
 
 
 @dataclass(frozen=True, repr=False)
@@ -98,6 +99,7 @@ class Client:
             url = url.removesuffix("/chat/completions") + "/images/generations"
         limit = MAX_RESPONSE_BYTES if image else 64 * 1024
         outcome, status, payload = "transport_error", None, None
+        diagnostics, error_type = {}, None
         started = time.monotonic()
         stage = "response_headers"
         # The synchronous image endpoint can remain silent while generating.
@@ -111,19 +113,45 @@ class Client:
                     async with client.stream("POST", url, headers={"Authorization": f"Bearer {key}"}, json=body) as response:
                         status = response.status_code
                         if not 200 <= status < 300:
+                            # Bound diagnostic reads separately; preserve the HTTP failure
+                            # even when its body is slow, malformed or oversized.
+                            raw = bytearray()
+                            try:
+                                async with asyncio.timeout(5):
+                                    async for chunk in response.aiter_bytes():
+                                        if len(raw) + len(chunk) > 64 * 1024:
+                                            diagnostics["response_format"] = "truncated"
+                                            break
+                                        raw.extend(chunk)
+                                    else:
+                                        diagnostics["response_format"] = "empty" if not raw else "non_json"
+                                        if raw:
+                                            try:
+                                                payload = json.loads(raw)
+                                                diagnostics["response_format"] = "json"
+                                            except (ValueError, UnicodeError):
+                                                pass
+                            except (TimeoutError, httpx.HTTPError):
+                                diagnostics["response_format"] = "unreadable"
+                            diagnostics.update(image_diagnostics.describe(payload, status))
                             raise GenerationError("http_error", stage=stage)
                         stage = "response_body"
                         raw = bytearray()
                         async for chunk in response.aiter_bytes():
                             raw.extend(chunk)
                             if len(raw) > limit:
+                                diagnostics["response_format"] = "truncated"
                                 raise GenerationError("response_too_large")
+                        diagnostics["response_format"] = "empty" if not raw else "non_json"
                         try:
                             payload = json.loads(raw)
                         except (ValueError, UnicodeError):
                             raise GenerationError("invalid_json") from None
+                        diagnostics["response_format"] = "json"
                         if not isinstance(payload, dict):
                             raise GenerationError("invalid_json")
+                        if image:
+                            diagnostics.update(image_diagnostics.describe(payload, status))
                 if image:
                     result = await asyncio.to_thread(decode_image, payload)
                 else:
@@ -135,21 +163,29 @@ class Client:
                 return {"result": result, **({"message": turn.message} if not image else {})}
         except httpx.TimeoutException as error:
             outcome = "timeout"
+            error_type = openai_compat.failure_type(error)
             stage = ("connect" if isinstance(error, httpx.ConnectTimeout) else
                      "request_write" if isinstance(error, httpx.WriteTimeout) else
                      "connection_pool" if isinstance(error, httpx.PoolTimeout) else stage)
-            raise GenerationError("timeout", stage=stage) from None
+            diagnostics["image_error_stage"] = stage
+            raise GenerationError("timeout", stage=stage, diagnostics=diagnostics) from None
         except TimeoutError:
             outcome = "timeout"
-            raise GenerationError("timeout", stage="total_deadline") from None
+            error_type = "timeout"
+            diagnostics["image_error_stage"] = "total_deadline"
+            raise GenerationError("timeout", stage="total_deadline", diagnostics=diagnostics) from None
         except GenerationError as error:
             outcome = str(error)
+            diagnostics["image_error_stage"] = error.stage or stage
+            error.diagnostics = image_diagnostics.safe_fields(diagnostics)
             raise
         except asyncio.CancelledError:
             outcome = "cancelled"
             raise
-        except httpx.HTTPError:
-            raise GenerationError("transport_error", stage=stage) from None
+        except httpx.HTTPError as error:
+            error_type = openai_compat.failure_type(error)
+            diagnostics["image_error_stage"] = stage
+            raise GenerationError("transport_error", stage=stage, diagnostics=diagnostics) from None
         finally:
             # Only normalized usage reaches storage; no b64 or prompt is retained.
             usage = {"usage": payload.get("usage")} if isinstance(payload, dict) else None
@@ -158,6 +194,7 @@ class Client:
                 outcome=("ok" if outcome == "invalid_image" else outcome
                          if outcome in {"ok", "timeout", "http_error", "cancelled", "transport_error"} else "invalid_json"),
                 http_status=status, duration_ms=(time.monotonic() - started) * 1000,
+                error_type=error_type, diagnostics=diagnostics,
                 response_classifier=lambda _: "valid" if outcome == "ok" else "invalid")
 
     async def refine(self, description: str, quote: str = "", *, context: str = "",

@@ -12,6 +12,7 @@ import threading
 import time
 from collections.abc import Callable, Iterable
 from urllib.parse import urlsplit
+from . import image_diagnostics
 
 PURPOSES = frozenset({
     "direct_reply_agent", "subagent", "direct_reply_compression", "direct_reply",
@@ -190,7 +191,7 @@ def safe_event(fields: object) -> dict:
     """Strict scalar allowlist shared by the ledger and runtime-stat sanitizer."""
     if type(fields) is not dict:
         return {}
-    result = {}
+    result = image_diagnostics.safe_fields(fields)
     for key in TOKEN_FIELDS:
         value = _count(fields.get(key))
         if value is not None:
@@ -244,6 +245,7 @@ def record(payload: object, *, base_url: str, model: str, purpose: str = "other"
            phase: str = "primary", kind: str = "text", outcome: str = "ok",
            duration_ms: float | None = None, http_status: int | None = None,
            error_type: str | None = None,
+           diagnostics: dict | None = None,
            response_classifier: Callable[[object], str] | None = None) -> dict:
     global _errors
     try:
@@ -257,7 +259,8 @@ def record(payload: object, *, base_url: str, model: str, purpose: str = "other"
             state = (response_classifier or response_state)(payload)
         except Exception:
             state = None  # An observer failure says nothing about provider availability.
-        fields = safe_event({**usage, **billing_details(usage, base_url=base_url, model=served),
+        fields = safe_event({**image_diagnostics.safe_fields(diagnostics),
+            **usage, **billing_details(usage, base_url=base_url, model=served),
             "purpose": purpose, "phase": phase, "kind": kind, "outcome": outcome,
             "model_route_hash": route_hash(base_url, served),
             "requested_model_route_hash": route_hash(base_url, model),
