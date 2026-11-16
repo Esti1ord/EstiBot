@@ -58,7 +58,7 @@ def test_rotation_is_bounded_and_honestly_reports_incomplete_trace(tmp_path):
     for i in range(10):
         traces.write(1, OTHER, "model_round_start", {"messages": "资料" * 100000})
     traces.write(1, IDENT, "completed", {"status": "sent"})
-    assert len(list((tmp_path / "1").iterdir())) == 2
+    assert len(list((tmp_path / "1").glob("chain.jsonl*"))) == 2
     assert not traces.read(1, IDENT)["complete"]
     assert traces.read(1, IDENT)["bounded_retention"]
     assert all(p.stat().st_size <= 512 * 1024 for p in (tmp_path / "1").iterdir())

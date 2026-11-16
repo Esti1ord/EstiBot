@@ -28,6 +28,34 @@ handles, UUIDs, keys, or identifier values embedded in field names.
 
 ## Structured Logging
 
+### Operational log retention (2026-11-16)
+
+- Keep today and the previous 14 local calendar dates. Runtime, stats and content
+  analysis writers use `log_retention.append_line`: directory-level `flock`,
+  quick date rollover by rename, then append. No compression on the reply loop.
+- `scripts/maintain-logs.py` expires dated archives and compresses closed daily
+  files outside the writer lock. The user-systemd timer runs daily at 00:05 and
+  five minutes after manager startup, with missed calendar runs persistent.
+  A separate maintenance lock serializes multiple maintenance processes.
+- `--migrate` is a one-time stopped-writer operation: stream mixed-date JSONL
+  into today's active file and dated gzip archives, discarding dates older than
+  the cutoff. Unknown timestamp lines inherit the last known date, initially
+  file mtime. Publish archives before replacing sources. Failed publication
+  preserves source data; interrupted publication may duplicate retained records.
+- Reply traces retain their existing bounded names/size rotation. Filter records
+  by date under the same directory lock used by `Store.write` and `Store.clear`,
+  so cleanup cannot resurrect recalled traces. Legacy external-writer `.log`
+  files only expire by inactive-file mtime; never rewrite a live external log.
+- Reject symlinks/hardlinks; temporary/archive files are 0600. Only explicit log
+  names and numeric trace directories are processed. Never sweep `logs/` broadly:
+  memory/context, quotas, operator configuration, billing/availability SQLite,
+  backup and research artifacts have separate owners. Shared system journal is
+  not vacuumed or given a global retention change by this project task.
+- Test boundary expiry, idempotency, actual compressed bytes, source preservation
+  on failure, concurrent writer progress during compression, trace recall, and
+  unrelated state survival in `test_log_retention.py`. Lock files are metadata,
+  excluded from trace backup-count assertions.
+
 - Provider billing observations use `model_usage` with a dedicated strict scalar
   allowlist: numeric token counts (never credential tokens), numeric costs/rates,
   fixed purpose/kind/phase/outcome/currency labels and module-minted route hashes.

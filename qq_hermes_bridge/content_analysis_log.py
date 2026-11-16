@@ -13,6 +13,7 @@ import re
 import time
 from pathlib import Path
 from typing import Any, Iterable
+from . import log_retention
 
 SECRET_KEY_FRAGMENTS = {
     "authorization",
@@ -183,8 +184,7 @@ def append_jsonl(path: Path, record: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     existed = path.exists()
     line = json_log_line(record)
-    with path.open("a", encoding="utf-8") as f:
-        f.write(line + "\n")
+    log_retention.append_line(path, line)
     if not existed:
         try:
             os.chmod(path, 0o600)

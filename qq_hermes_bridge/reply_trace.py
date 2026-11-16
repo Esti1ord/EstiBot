@@ -12,6 +12,7 @@ import threading
 from datetime import datetime
 
 from .content_analysis_log import redact_text
+from . import log_retention
 
 
 @dataclass(frozen=True, repr=False)
@@ -99,7 +100,7 @@ class Store:
                 record["data"] = {"trace_record_truncated": True, "original_bytes": len(payload),
                                   "preview": json.dumps(clean, ensure_ascii=False)[:100000]}
                 payload = json.dumps(record, ensure_ascii=False).encode()
-            with self._lock:
+            with self._lock, log_retention.directory_lock(self._directory(group_id, create=True)):
                 files = self._files(group_id, create=True)
                 limit = max(MAX_RECORD_BYTES, min(64 * 1024 * 1024, self.config.max_file_bytes))
                 if files[0].exists() and files[0].stat().st_size + len(payload) + 1 > limit:
@@ -171,7 +172,7 @@ class Store:
                 "bounded_retention": True}
 
     def clear(self, group_id: int) -> None:
-        with self._lock:
+        with self._lock, log_retention.directory_lock(self._directory(group_id, create=True)):
             for path in self._files(group_id):
                 path.unlink(missing_ok=True)
 

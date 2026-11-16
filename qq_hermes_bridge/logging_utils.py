@@ -6,6 +6,7 @@ import json
 import time
 from pathlib import Path
 from typing import Any, Callable
+from . import log_retention
 
 
 def pick_template(
@@ -29,5 +30,4 @@ def json_log_line(obj: Any, *, now_fn: Callable[[str], str] = time.strftime) -> 
 def log(obj: Any, *, log_file: Path, print_fn: Callable[..., None] = print) -> None:
     line = json_log_line(obj)
     print_fn(line, flush=True)
-    with log_file.open("a", encoding="utf-8") as f:
-        f.write(line + "\n")
+    log_retention.append_line(log_file, line)
