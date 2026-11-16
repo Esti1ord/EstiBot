@@ -55,3 +55,19 @@ heartbeat, timer activation and retained archive dates. Existing unrelated edits
 remain unstaged. To roll back, disable the retention timer and revert the scoped
 code commit; existing gzip archives can be read locally. Deleted expired records
 are intentionally unrecoverable, so code rollback does not restore their data.
+
+## Completed rollout
+
+- Implementation: `39ef3a3`. Bridge restarted at 10:56:19 CST on 2026-11-16
+  after an idle-queue check and one stopped-writer migration.
+- Migration scanned 445,579 lines and archived 428,704. No remaining records
+  were beyond the cutoff. This implementation reduced the log directory from
+  263,406,745 to 96,669,665 bytes (166,737,080 bytes reclaimed by compression).
+  These numbers exclude the preceding external seven-day cleanup.
+- Exact before/after content checks for recent context, daily luck, drawing
+  quota, model usage and availability stores were unchanged during migration.
+- Fourteen gzip archives passed full decompression; earliest remaining date is
+  2026-11-09. The replacement user timer is enabled, next calendar run 00:05.
+  Its actual online maintenance run exited successfully with `retention_days=15`.
+- QQ online/fresh heartbeat, zero event errors and empty reply queues verified.
+  NapCat and other services were not restarted. Shared system journal unchanged.
