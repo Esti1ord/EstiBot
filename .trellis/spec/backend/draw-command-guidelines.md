@@ -26,8 +26,13 @@ and per-group independent single flight with no waiting was confirmed on 2026-11
 ## 3. Contracts
 
 `DRAW_ENABLED=false`, `DRAW_MODEL=gpt-image-2`. Image URL/credential come from the
-canonical primary text route; rewrite URL/model/credential from the fallback
-text route. Do not use OCR routing. Normalize the images endpoint through the
+explicit `DRAW_MODEL_URL` / `DRAW_MODEL_API_KEY_ENV` settings when present,
+otherwise the canonical primary text route. As of 2026-11-17, rewrite
+URL/model/credential follow the canonical **primary** text route, not VICE.
+The deployed rewrite model is `ShanghaiTech/DeepSeek-V4.1-Flash` with its
+dedicated credential; image generation retains its separately pinned channel
+and credential. The 10-second preparation deadline, review JSON contract,
+single lookup and failure notices remain unchanged. Do not use OCR routing. Normalize the images endpoint through the
 existing chat URL normalizer before replacing `/chat/completions`.
 
 The 2026-11-07 deployment explicitly sets `DRAW_MODEL=gpt-image-2.5` on the same

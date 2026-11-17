@@ -224,7 +224,7 @@ DRAW_CLIENT = image_generation.Client(
     image_generation.Route(MODEL_ROUTING_CONFIG.draw_base_url or PRIMARY_MODEL_BASE_URL,
                            MODEL_ROUTING_CONFIG.draw_api_key_env or PRIMARY_MODEL_API_KEY_ENV,
                            os.getenv("DRAW_MODEL", "gpt-image-2")),
-    image_generation.Route(FALLBACK_MODEL_BASE_URL, FALLBACK_MODEL_API_KEY_ENV, FALLBACK_MODEL),
+    image_generation.Route(PRIMARY_MODEL_BASE_URL, PRIMARY_MODEL_API_KEY_ENV, PRIMARY_MODEL),
 )
 
 CONVERSATION_CONTROLLER_ENABLED = config_utils.parse_bool(os.getenv("CONVERSATION_CONTROLLER_ENABLED", "false"))
