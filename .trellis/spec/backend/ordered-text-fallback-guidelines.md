@@ -63,3 +63,17 @@ group-local moderation with deduplication and unblock support.
 Wrong: always choose `fallback_text_http_config()` for a nonprimary editor.
 Correct: carry `fallback2` as an internal route selector while recording the
 public accounting phase as `fallback`.
+
+## Verified channel behavior (2026-11-17)
+
+The dedicated ShanghaiTech route passed synthetic Chat Completions tool/result,
+JSON and explicit-thinking probes, plus separate Responses and Anthropic probes.
+Its response `model` is `deepseek-pro`; retain the requested route model for
+accounting and configuration. A response alias does not attest backend identity
+or justify applying official-provider pricing. The generic explicit thinking
+switch already works on this custom endpoint. Do not infer unset thinking
+defaults, large-context capacity or vision support from catalog metadata alone.
+Observed timeout variability is not a demonstrated schema incompatibility;
+retain the 15-second primary failover cap. See
+`docs/research/2026-11-17-shanghaitech-api-compatibility.md` and its aggregate
+results, including failed probes. No production adaptation was required.
