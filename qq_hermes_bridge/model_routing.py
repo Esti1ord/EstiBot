@@ -44,6 +44,12 @@ class ModelRoutingConfig:
     fallback_image_api_key_env: str
     direct_primary_timeout_seconds: int = 0
     fallback_503_only: bool = False
+    draw_base_url: str = ""
+    draw_api_key_env: str = ""
+    second_fallback_model: str = ""
+    second_fallback_provider: str = ""
+    second_fallback_base_url: str = ""
+    second_fallback_api_key_env: str = ""
     auxiliary_model: str = ""
     auxiliary_provider: str = ""
     auxiliary_base_url: str = ""
@@ -54,6 +60,12 @@ def load_model_routing_config() -> ModelRoutingConfig:
     """Resolve all canonical text and OCR routes from the environment."""
 
     return ModelRoutingConfig(
+        draw_base_url=config_utils.env_first("DRAW_MODEL_URL", "DRAW_MODEL_BASE_URL"),
+        draw_api_key_env=config_utils.env_first("DRAW_MODEL_API_KEY_ENV"),
+        second_fallback_model=config_utils.env_first("SECOND_FALLBACK_MODEL"),
+        second_fallback_provider=config_utils.env_first("SECOND_FALLBACK_MODEL_PROVIDER"),
+        second_fallback_base_url=config_utils.env_first("SECOND_FALLBACK_MODEL_URL", "SECOND_FALLBACK_MODEL_BASE_URL"),
+        second_fallback_api_key_env=config_utils.env_first("SECOND_FALLBACK_MODEL_API_KEY_ENV"),
         direct_primary_timeout_seconds=max(0, min(60, int(os.getenv("DIRECT_PRIMARY_TIMEOUT_SECONDS", "0")))),
         fallback_503_only=config_utils.parse_bool(os.getenv("MODEL_FALLBACK_503_ONLY", "false")),
         auxiliary_model=config_utils.env_first("AUXILIARY_MODEL"),

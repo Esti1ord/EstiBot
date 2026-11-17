@@ -11,7 +11,7 @@ def is_stat_command(text: str) -> bool:
 
 
 _LABELS = {'primary': '主模型', 'direct': '本群回答', 'direct_strong': '增强回答',
-           'auxiliary': '后台模型', 'fallback': '备用模型', 'vision': '识图模型',
+           'auxiliary': '后台模型', 'fallback': '备用模型', 'fallback2': '第二备用模型', 'vision': '识图模型',
            'vision_review': '深度识图', 'image_generation': '生图模型'}
 _STATES = {'available': '近期可用', 'unavailable': '近期失败', 'disabled': '未启用',
            'not_configured': '配置未就绪', 'unknown': '待确认', 'stale': '待确认（记录较旧）'}

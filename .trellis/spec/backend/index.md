@@ -47,6 +47,7 @@ Before changing backend runtime, configuration, logging, or metrics:
 | [Group Fun Commands](./group-fun-guidelines.md) | Manual daily posters, PJSK stickers, bounded jobs and source lifetime | Active |
 | [Directory Structure](./directory-structure.md) | Module organization, runtime split, `bridge:app` compatibility contract | Active |
 | [Database Guidelines](./database-guidelines.md) | Database and migration conventions | Not applicable |
+| [Ordered Text Fallback](./ordered-text-fallback-guidelines.md) | Optional third text route, request pinning and independent drawing credentials | Active |
 | [Error Handling](./error-handling.md) | Error types, handling strategies, model provider fallback contracts | Active |
 | [Speech Intent Guidelines](./speech-intent-guidelines.md) | Request-local proposals, sources and offline review | Active |
 | [Quality Guidelines](./quality-guidelines.md) | Code standards, forbidden patterns | Active |

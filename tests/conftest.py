@@ -41,6 +41,9 @@ os.environ["REACTION_EVENT_PROBE_ENABLED"] = "false"
 os.environ["DIRECT_REPLY_COMPRESSION_ENABLED"] = "false"
 os.environ["REPLY_TRACE_ENABLED"] = "false"
 os.environ["MODEL_USAGE_ENABLED"] = "false"
+for _second_route_key in ("SECOND_FALLBACK_MODEL", "SECOND_FALLBACK_MODEL_PROVIDER", "SECOND_FALLBACK_MODEL_URL",
+                          "SECOND_FALLBACK_MODEL_BASE_URL", "SECOND_FALLBACK_MODEL_API_KEY_ENV"):
+    os.environ[_second_route_key] = ""
 os.environ["MODEL_FALLBACK_503_ONLY"] = "false"
 os.environ["DIRECT_PRIMARY_TIMEOUT_SECONDS"] = "0"
 os.environ["TEXT_MODEL_THINKING_DISABLED"] = "false"

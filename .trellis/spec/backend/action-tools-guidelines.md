@@ -3,13 +3,18 @@
 ## 1. Scope / Trigger
 
 Group chat commands are replaced by model-selected tools in the admitted answer
-conversation, except the user-restored daily-luck entry (2026-11-15).
+conversation, except user-restored daily luck (2026-11-15), status and
+group moderation (2026-11-17).
 `process_onebot_event` accepts the original exact normalized `jrrp`/`jrro`
 matcher after group/access/dedup checks, reuses `build_jrrp_reply` and immediate
 sending, and returns without model admission. Its native `jrrp` tool remains
-available with the same daily state. No other command entry is restored.
-`process_onebot_event` does not invoke the general command selector or early
-moderation-command bypass. Real mentions, name/address
+available with the same daily state. Exact normalized `/stat`/`stat` uses the
+same immediate-command owner without model admission. `/屏蔽` and `/取消屏蔽`
+with real platform mentions use `process_moderation_command` after group and
+blocked-sender checks, before ordinary ingress deduplication (the command owner
+performs its own deduplication). Only bot operators may mutate group-local blocks.
+The general command selector remains disconnected; draw, voice, context and fun
+commands are not restored. Model tools coexist with these explicit commands. Real mentions, name/address
 interpretation, reply admission, private-message denial and proactive switches
 remain unchanged. Other bare legacy commands create no special invitation.
 

@@ -159,7 +159,7 @@ def test_resend_tool_passes_explicit_flag_not_fake_slash_message(monkeypatch):
     assert jobs[0][1] == {'resend': True} and jobs[0][0]['message'] == event['message']
 
 
-@pytest.mark.parametrize('text', ['/draw 猫', '/stat', '/speak 你好', '/context', '/日报', '/贴纸 01', '/屏蔽'])
+@pytest.mark.parametrize('text', ['/draw 猫', '/speak 你好', '/context', '/日报', '/贴纸 01'])
 def test_old_commands_have_no_immediate_ingress_path(monkeypatch, text):
     b = configure(monkeypatch)
     event = make_at_event(text=text, message_id=778)

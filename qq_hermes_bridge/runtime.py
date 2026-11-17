@@ -158,6 +158,10 @@ FALLBACK_MODEL = MODEL_ROUTING_CONFIG.fallback_model
 FALLBACK_MODEL_PROVIDER = MODEL_ROUTING_CONFIG.fallback_provider
 FALLBACK_MODEL_BASE_URL = MODEL_ROUTING_CONFIG.fallback_base_url
 FALLBACK_MODEL_API_KEY_ENV = MODEL_ROUTING_CONFIG.fallback_api_key_env
+SECOND_FALLBACK_MODEL = MODEL_ROUTING_CONFIG.second_fallback_model
+SECOND_FALLBACK_MODEL_PROVIDER = MODEL_ROUTING_CONFIG.second_fallback_provider
+SECOND_FALLBACK_MODEL_BASE_URL = MODEL_ROUTING_CONFIG.second_fallback_base_url
+SECOND_FALLBACK_MODEL_API_KEY_ENV = MODEL_ROUTING_CONFIG.second_fallback_api_key_env
 DIRECT_FAST_MODEL_ALIAS = MODEL_ROUTING_CONFIG.direct_fast_model_alias
 DIRECT_STRONG_MODEL_ALIAS = MODEL_ROUTING_CONFIG.direct_strong_model_alias
 DIRECT_CHAT_MODEL_PROVIDER = MODEL_ROUTING_CONFIG.direct_provider
@@ -217,7 +221,8 @@ BOT_ADMIN_IDS = group_moderation.admin_ids(os.getenv("BOT_ADMIN_IDS", ""))
 GROUP_MODERATION = group_moderation.Store(Path(os.getenv("GROUP_MODERATION_FILE", str(LOG_DIR / "group_moderation.json"))))
 DRAW_QUOTA = draw_quota.Store(Path(os.getenv("DRAW_QUOTA_FILE", str(LOG_DIR / "draw_quota.json"))))
 DRAW_CLIENT = image_generation.Client(
-    image_generation.Route(PRIMARY_MODEL_BASE_URL, PRIMARY_MODEL_API_KEY_ENV,
+    image_generation.Route(MODEL_ROUTING_CONFIG.draw_base_url or PRIMARY_MODEL_BASE_URL,
+                           MODEL_ROUTING_CONFIG.draw_api_key_env or PRIMARY_MODEL_API_KEY_ENV,
                            os.getenv("DRAW_MODEL", "gpt-image-2")),
     image_generation.Route(FALLBACK_MODEL_BASE_URL, FALLBACK_MODEL_API_KEY_ENV, FALLBACK_MODEL),
 )
@@ -9335,6 +9340,30 @@ def fallback_text_http_config() -> dict[str, str] | None:
     )
 
 
+def second_fallback_text_http_config() -> dict[str, str] | None:
+    if not SECOND_FALLBACK_MODEL:
+        return None
+    return text_model_http_config(model=SECOND_FALLBACK_MODEL, provider=SECOND_FALLBACK_MODEL_PROVIDER,
+        base_url=SECOND_FALLBACK_MODEL_BASE_URL, api_key_env=SECOND_FALLBACK_MODEL_API_KEY_ENV)
+
+
+def text_fallback_routes(active: dict[str, str]) -> list[tuple[dict[str, str], str]]:
+    """Ordered distinct backups; stable route names also select the final editor."""
+    if not MODEL_FALLBACK_ENABLED:
+        return []
+    seen = {_model_provider_key(*(active.get(k, "") for k in ("model", "provider", "base_url", "api_key_env")))}
+    routes = []
+    for route, name in ((fallback_text_http_config(), "fallback"),
+                        (second_fallback_text_http_config(), "fallback2")):
+        if route is None:
+            continue
+        identity = _model_provider_key(*(route.get(k, "") for k in ("model", "provider", "base_url", "api_key_env")))
+        if identity not in seen:
+            seen.add(identity)
+            routes.append((route, name))
+    return routes
+
+
 def text_http_config_status(config: dict[str, str] | None, *, enabled: bool = True) -> dict[str, bool]:
     """Return content-safe HTTP configuration readiness without exposing config values."""
 
@@ -9450,24 +9479,19 @@ def model_fallback_available(
     active_base_url: str | None = None,
     active_api_key_env: str | None = None,
 ) -> bool:
-    if not MODEL_FALLBACK_ENABLED:
-        return False
-    if not (FALLBACK_MODEL or FALLBACK_MODEL_PROVIDER):
-        return False
-    active = _model_provider_key(
-        primary_model_for_group(group_id) if active_model is None else active_model,
-        primary_model_provider_for_group(group_id) if active_provider is None else active_provider,
-        PRIMARY_MODEL_BASE_URL if active_base_url is None else active_base_url,
-        PRIMARY_MODEL_API_KEY_ENV if active_api_key_env is None else active_api_key_env,
-    )
-    fallback = _model_provider_key(FALLBACK_MODEL, FALLBACK_MODEL_PROVIDER, FALLBACK_MODEL_BASE_URL, FALLBACK_MODEL_API_KEY_ENV)
-    return fallback != active
+    active = {
+        "model": primary_model_for_group(group_id) if active_model is None else active_model,
+        "provider": primary_model_provider_for_group(group_id) if active_provider is None else active_provider,
+        "base_url": PRIMARY_MODEL_BASE_URL if active_base_url is None else active_base_url,
+        "api_key_env": PRIMARY_MODEL_API_KEY_ENV if active_api_key_env is None else active_api_key_env,
+    }
+    return bool(text_fallback_routes(active))
 
 
 def direct_primary_timeout_seconds(config: dict[str, str], group_id: int | None) -> int:
     timeout = direct_model_timeout_seconds()
     if (DIRECT_PRIMARY_TIMEOUT_SECONDS > 0
-            and text_http_config_status(fallback_text_http_config())["ready"]
+            and any(text_http_config_status(route)["ready"] for route, _ in text_fallback_routes(config))
             and model_fallback_available(group_id, active_model=config.get("model"),
                 active_provider=config.get("provider"), active_base_url=config.get("base_url"),
                 active_api_key_env=config.get("api_key_env"))):
@@ -9501,38 +9525,24 @@ def run_model_fallback_result(
     timeout_s: int | None = None,
     max_reply_chars: int | None = None,
 ) -> dict[str, Any] | None:
-    if not model_fallback_available(
-        group_id,
-        active_model=active_model,
-        active_provider=active_provider,
-        active_base_url=active_base_url,
-        active_api_key_env=active_api_key_env,
-    ):
-        return None
-    fallback_purpose = f"{purpose}_fallback" if purpose else "fallback"
-    log({"type": "model_fallback_attempt", "group_id": group_id, "purpose": purpose, "primary_reason": primary_reason or "unknown"})
-    http_config = fallback_text_http_config()
-    if http_config is not None:
-        result = run_text_http_result(
-            prompt,
-            messages=messages,
-            config=http_config,
-            group_id=group_id,
-            purpose=fallback_purpose,
-            phase="fallback",
-            timeout_s=timeout_s,
-            max_reply_chars=max_reply_chars,
-        )
-    else:
-        result = missing_text_http_config_result()
-    log({
-        "type": "model_fallback_result",
-        "group_id": group_id,
-        "purpose": purpose,
-        "ok": bool(result.get("ok") and str(result.get("text") or "").strip()),
-        "reason": result.get("reason") or "",
-        "output_len": len(str(result.get("text") or "")),
-    })
+    active = {
+        "model": primary_model_for_group(group_id) if active_model is None else active_model,
+        "provider": primary_model_provider_for_group(group_id) if active_provider is None else active_provider,
+        "base_url": PRIMARY_MODEL_BASE_URL if active_base_url is None else active_base_url,
+        "api_key_env": PRIMARY_MODEL_API_KEY_ENV if active_api_key_env is None else active_api_key_env,
+    }
+    result = None
+    for http_config, route_name in text_fallback_routes(active):
+        log({"type": "model_fallback_attempt", "group_id": group_id, "purpose": purpose,
+             "route": route_name, "primary_reason": primary_reason or "unknown"})
+        result = run_text_http_result(prompt, messages=messages, config=http_config,
+            group_id=group_id, purpose=f"{purpose}_fallback" if purpose else "fallback",
+            phase="fallback", timeout_s=timeout_s, max_reply_chars=max_reply_chars)
+        log({"type": "model_fallback_result", "group_id": group_id, "purpose": purpose,
+             "route": route_name, "ok": bool(result.get("ok") and str(result.get("text") or "").strip()),
+             "reason": result.get("reason") or "", "output_len": len(str(result.get("text") or ""))})
+        if not _model_result_needs_fallback(result, direct=purpose.startswith("direct_reply")):
+            break
     return result
 
 
@@ -9944,7 +9954,7 @@ def generate_direct_reply(prompt: str, group_id: int | None = None, *, strong: b
             "guard_reason": "none", "guard_action": "none",
         }
 
-    budget_token = _direct_provider_attempts_remaining.set(2)
+    budget_token = _direct_provider_attempts_remaining.set(1 + len(text_fallback_routes(direct_text_http_config_for_group(group_id) or {})))
     try:
         raw = generate_direct_text_raw(prompt, group_id, purpose="direct_reply", strong=strong)
         raw = review_generated_reply(raw)
@@ -9976,9 +9986,8 @@ def generate_direct_reply(prompt: str, group_id: int | None = None, *, strong: b
             "retry_use_context": False,
         })
         retry_prompt = targeted_direct_retry_prompt(prompt, first.reason)
-        # The single repair gets its own primary/fallback pair, even if the
-        # first pass used both routes. At most four provider calls per reply.
-        _direct_provider_attempts_remaining.set(2)
+        # The single repair gets one bounded attempt per configured distinct route.
+        _direct_provider_attempts_remaining.set(1 + len(text_fallback_routes(direct_text_http_config_for_group(group_id) or {})))
         retry_raw = generate_direct_text_raw(
             retry_prompt,
             group_id,
@@ -10969,23 +10978,19 @@ async def generate_direct_agent_reply(
     delegation = None
     empty_output_offered_for_repair = False
     answer_model_phase = "primary"
-    fallback_session_active = False
+    fallback_session_index = 0
     native_round = 0
     async def complete(session, schemas, allow_tools, remaining, tokens_left, *, purpose="direct_reply_agent"):
-        nonlocal empty_output_offered_for_repair, native_round, answer_model_phase, fallback_session_active
+        nonlocal empty_output_offered_for_repair, native_round, answer_model_phase, fallback_session_index
         if purpose == "direct_reply_agent":
             native_round += 1
         started = time.monotonic()
-        routes = [(config, "primary")]
-        if model_fallback_available(group_id, active_model=config.get("model"), active_provider=config.get("provider"),
-                                    active_base_url=config.get("base_url"), active_api_key_env=config.get("api_key_env")):
-            fallback = fallback_text_http_config()
-            # Use the explicitly configured compatible backup for native tools too.
-            if fallback:
-                routes = [(fallback, "fallback")] if fallback_session_active else routes + [(fallback, "fallback")]
+        all_routes = [(config, "primary")] + text_fallback_routes(config)
+        routes = all_routes[fallback_session_index:]
         spent_tokens = 0
         turn_result = native_chat.Turn(False, reason="http_config_missing")
-        for route, phase in routes:
+        for route_index, (route, route_name) in enumerate(routes, start=fallback_session_index):
+            phase = "primary" if route_name == "primary" else "fallback"
             budget = remaining - (time.monotonic() - started)
             if budget <= .1 or tokens_left - spent_tokens < 64:
                 break
@@ -11043,12 +11048,12 @@ async def generate_direct_agent_reply(
                          output_len=len(str(turn_result.message.get("content") or "")), transport="http", phase=phase)
             if turn_result.ok:
                 if purpose != "subagent":
-                    answer_model_phase = phase
+                    answer_model_phase = route_name
                 break
             if not _model_failure_allows_fallback(http_status, turn_result.reason, direct=True):
                 break
-            if MODEL_FALLBACK_503_ONLY and phase == "primary" and len(routes) > 1:
-                fallback_session_active = True
+            if MODEL_FALLBACK_503_ONLY and route_index + 1 < len(all_routes):
+                fallback_session_index = route_index + 1
             if (purpose == "direct_reply_agent" and turn_result.reason == "empty_answer" and not empty_output_offered_for_repair
                     and native_round < max(2, min(12, DIRECT_AGENT_MAX_ROUNDS))):
                 # Repair the prompt once before sending the unchanged failed
@@ -11429,7 +11434,10 @@ async def compress_direct_reply(draft: str, question: str, *, prompt: str, group
     """Edit one accepted draft before source cleanup, envelope, storage and send."""
     if not DIRECT_REPLY_COMPRESSION_ENABLED:
         return draft
-    config = fallback_text_http_config() if model_phase == "fallback" else direct_text_http_config_for_group(group_id, strong=strong)
+    config = (second_fallback_text_http_config() if model_phase == "fallback2" else
+              fallback_text_http_config() if model_phase == "fallback" else
+              direct_text_http_config_for_group(group_id, strong=strong))
+    model_phase = "primary" if model_phase == "primary" else "fallback"
     if not config:
         return draft
     context = naturalness_context_from_prompt(prompt, expected_route="direct") if NATURALNESS_GUARD_ENABLED else None
@@ -13737,6 +13745,11 @@ def admin_api_routes(group_id: int | None = None) -> list[dict[str, Any]]:
     add("fallback", "文字备用模型", FALLBACK_MODEL, FALLBACK_MODEL_PROVIDER,
         FALLBACK_MODEL_BASE_URL, FALLBACK_MODEL_API_KEY_ENV, MODEL_FALLBACK_ENABLED, "VICE_MODEL_SOURCE_LABEL")
     routes[-1]["native_fallback_supported"] = fallback_text_http_config() is not None
+    if SECOND_FALLBACK_MODEL:
+        add("fallback2", "文字第二备用模型", SECOND_FALLBACK_MODEL, SECOND_FALLBACK_MODEL_PROVIDER,
+            SECOND_FALLBACK_MODEL_BASE_URL, SECOND_FALLBACK_MODEL_API_KEY_ENV,
+            MODEL_FALLBACK_ENABLED, "SECOND_FALLBACK_MODEL_SOURCE_LABEL")
+        routes[-1]["native_fallback_supported"] = second_fallback_text_http_config() is not None
     add("vision", "图片识别", OCR_MODEL, OCR_PROVIDER, OCR_PROVIDER_BASE_URL, OCR_API_KEY_ENV,
         OCR_ENABLED and OCR_EXTERNAL_PROVIDER_ALLOWED, "PRIMARY_IMAGE_MODEL_SOURCE_LABEL")
     add("vision_review", "图片深度识别", OCR_FALLBACK_MODEL, OCR_FALLBACK_PROVIDER,
@@ -13826,7 +13839,8 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         "draw": draw_status(),
         "fun_commands": fun_status(),
         "action_tools": {"enabled": DIRECT_ANSWER_AGENT_ENABLED and DIRECT_REPLY_ACTIONS_ENABLED,
-                         "command_entrypoints": False, "finish_after_output": True,
+                         "command_entrypoints": True, "commands": ["jrrp", "jrro", "/stat", "/屏蔽", "/取消屏蔽"],
+                         "finish_after_output": True,
                          "tools": sorted(action_tools.NAMES | {"draw", "speak"})},
         "voice": {"enabled": VOICE_OUTPUT_SETTINGS.enabled,
                   "all_groups": VOICE_OUTPUT_SETTINGS.all_groups, **SPEAK_QUEUE.status()},
@@ -13861,6 +13875,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "http": {
                 "primary": primary_http_status,
                 "fallback": fallback_http_status,
+                "fallback2": text_http_config_status(second_fallback_text_http_config(), enabled=MODEL_FALLBACK_ENABLED),
                 "direct": direct_http_status,
                 "direct_override_configured": direct_transport_override_configured(),
             },
@@ -16201,6 +16216,9 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
         event["_user_access_revision"] = GROUP_MODERATION.revision(event["group_id"], event.get("user_id"))
         if not sender_access_permitted(event):
             return {"ok": True, "ignored": "blocked_user"}
+        management = group_moderation.command(event)
+        if management is not None:
+            return await process_moderation_command(event, management)
     if REACTION_EVENT_PROBE_ENABLED:
         _observe_speech_probe(observe_speech_reaction, event)
     await initialize_discovered_group(event)
@@ -16313,15 +16331,16 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
     if REACTION_EVENT_PROBE_ENABLED:
         _observe_speech_probe(observe_speech_feedback_inbound, group_id, event)
     user_text = onebot.message_to_text(event.get("message"), bot_qq=BOT_QQ, include_rich=False)
-    # Only daily luck retains a direct command entry; all other actions stay model-owned.
-    if is_jrrp_command(user_text):
-        reply, first_draw = build_jrrp_reply(event.get("user_id"), _sender_name(event))
+    # Explicit command exceptions coexist with their model-owned tools.
+    if is_jrrp_command(user_text) or stat_command.is_stat_command(user_text):
+        command = "jrrp" if is_jrrp_command(user_text) else "stat"
+        reply, first_draw = build_jrrp_reply(event.get("user_id"), _sender_name(event)) if command == "jrrp" else ("", False)
         remember_message_and_schedule_context_ocr(event)
-        command_action = {"command": "jrrp", "reply": reply, "trigger": "jrrp", "log_type": "jrrp",
-                          "remember_context": False, "extra": {"first_draw": first_draw},
+        command_action = {"command": command, "reply": reply, "trigger": command, "log_type": command,
+                          "remember_context": False, "extra": {"first_draw": first_draw} if command == "jrrp" else {},
                           "interaction_id": interaction_id}
         runtime_route_decision("command", interaction_id=interaction_id, group_id=group_id,
-                               command="jrrp", trigger="jrrp", duration_ms=runtime_elapsed_ms(request_start))
+                               command=command, trigger=command, duration_ms=runtime_elapsed_ms(request_start))
         result = await execute_command_action(group_id, event, command_action)
         trace_reply_event(event, "completed", status="command", result=result)
         maybe_log_runtime_summary()
