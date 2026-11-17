@@ -51,3 +51,18 @@ Rollback uses the private configuration snapshot to restore the old primary and
 disable the optional third route. Source rollback can revert the scoped
 implementation commit; unrelated existing workspace edits are excluded.
 No credentials, channel URLs, group identifiers or chat data belong in this file.
+
+## Activation result
+
+Implementation commit: `26c78de`. Activated on 2026-11-17 after all reply, media,
+fun and OneBot work was idle. A 0600 private rollback snapshot was saved before
+the configuration update. Only qq-bot was restarted; NapCat was left running.
+Health is OK, online state is confirmed, heartbeat is current and event errors
+are zero. Admin API reports all three text routes configured and ready in the
+requested order, and the status renderer includes all three model names.
+Drawing keeps `gpt-image-2.5`; vision routes retain their prior model/key settings.
+The initial live status correctly shows the new primary as unknown until a
+recorded runtime call occurs; the separate synthetic probe is not fabricated
+into a production availability observation. Recent service journal inspection
+found no traceback, syntax, import, name or server ERROR markers.
+After the final admin metadata change, 63 targeted checks passed again.
