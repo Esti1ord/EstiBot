@@ -86,3 +86,18 @@ Rollback chat admission by setting `PRIMARY_CHAT_CONGESTION_ENABLED=false` and
 restarting. The independently approved 30-second drawing budget can remain.
 Source rollback restores the former drawing constant only if that change is also
 to be reverted. Native request budgets and image generation are not expanded.
+
+## Activation result
+
+Implementation commit: `5e900fb`. Activated on 2026-11-17 after all foreground
+queues, retained drawing jobs, voice, fun jobs and OneBot calls were idle. A
+private 0600 configuration snapshot was saved before enabling the switch; only
+qq-bot was restarted. Health and confirmed online heartbeat passed, event errors
+were zero, and recent startup journal inspection found no traceback, syntax,
+name, import or server ERROR markers.
+
+The live admin response confirms enabled admission with two slots, failure
+threshold two and 30-second cooldown. One ordinary primary call was active at
+verification; cooldown behavior was verified deterministically offline rather
+than by inducing a live failure. Drawing reports 30 seconds and the ShanghaiTech
+primary prompt model. These checks establish deployment, not provider recovery.
