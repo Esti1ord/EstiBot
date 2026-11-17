@@ -23,7 +23,9 @@ Deduplicate complete route identities, including the active route. Preserve
 existing failure eligibility: with the restricted policy, HTTP 503, direct
 network errors and enabled direct timeout/408 fail over; 401/429 do not.
 Native restricted-policy failover stays at the advanced route during the current
-request (including tool continuations); the next request starts at primary.
+request (including tool continuations); the next request starts at primary unless
+the opt-in [congestion gate](./primary-chat-congestion-guidelines.md) temporarily
+skips it before sending or reserving provider budget.
 The final editor uses the selected route, including `fallback2`.
 Usage phase stays `primary`/`fallback`; route identity and model distinguish
 backup providers. `/stat` and admin API routes show both backup models separately.

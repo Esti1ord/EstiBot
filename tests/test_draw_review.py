@@ -39,7 +39,7 @@ def test_review_controls_provider_call_not_just_main_model_prompt(monkeypatch, e
     async def post(route, body, **kwargs):
         calls.append('review')
         assert draw_review.POLICY in body['messages'][0]['content']
-        assert kwargs['timeout'] <= 10
+        assert kwargs['timeout'] <= 30
         if outcome == 'timeout': raise image_generation.GenerationError('timeout')
         if outcome == 'invalid': return {'result': 'unreviewed-sentinel'}
         return {'result': json.dumps({'decision': outcome, 'prompt': '小猫' if outcome == 'allow' else ''})}

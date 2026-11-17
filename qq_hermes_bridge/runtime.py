@@ -31,6 +31,7 @@ from typing import Any, Callable, Literal
 from zoneinfo import ZoneInfo
 
 from qq_hermes_bridge import episodic_recall, history_query, memory_tools, history_recovery
+from qq_hermes_bridge import model_congestion
 from qq_hermes_bridge import answer_budget, subagent, subagent_context, subagent_tools, source_lifetime
 from qq_hermes_bridge import voice_output, voice_private_smoke
 from qq_hermes_bridge import answer_agent, answer_tools, chat_arrivals, native_chat, reply_compression, reply_actions, reply_trace, reply_images
@@ -185,6 +186,7 @@ DIRECT_PROMPT_TOTAL_BUDGET_CHARS = max(2000, min(100000, int(os.getenv("DIRECT_P
 MODEL_TIMEOUT_SECONDS = int(os.getenv("MODEL_TIMEOUT_SECONDS", "180"))
 DIRECT_MODEL_TIMEOUT_SECONDS = MODEL_ROUTING_CONFIG.direct_timeout_seconds
 DIRECT_PRIMARY_TIMEOUT_SECONDS = MODEL_ROUTING_CONFIG.direct_primary_timeout_seconds
+PRIMARY_CHAT_CONGESTION = model_congestion.Gate(enabled=MODEL_ROUTING_CONFIG.primary_chat_congestion_enabled)
 MIN_SECONDS_BETWEEN_REPLIES = float(os.getenv("MIN_SECONDS_BETWEEN_REPLIES", "2"))
 CONTEXT_MAX_MESSAGES = max(1, min(100, int(os.getenv("CONTEXT_MAX_MESSAGES", "80"))))
 CONTEXT_SUMMARY_MAX = int(os.getenv("CONTEXT_SUMMARY_MAX", "30"))
@@ -9381,6 +9383,17 @@ def text_http_config_status(config: dict[str, str] | None, *, enabled: bool = Tr
     }
 
 
+def primary_chat_gate(config: dict[str, str], purpose: str) -> model_congestion.Gate | None:
+    # Draw preparation and background memory retain their separate deadlines.
+    if not PRIMARY_CHAT_CONGESTION.enabled or not (purpose.startswith("direct_reply") or purpose == "subagent"):
+        return None
+    active = _model_provider_key(*(config.get(k, "") for k in ("model", "provider", "base_url", "api_key_env")))
+    primary = _model_provider_key(PRIMARY_MODEL, PRIMARY_MODEL_PROVIDER, PRIMARY_MODEL_BASE_URL, PRIMARY_MODEL_API_KEY_ENV)
+    if active != primary or not any(text_http_config_status(route)["ready"] for route, _ in text_fallback_routes(config)):
+        return None
+    return PRIMARY_CHAT_CONGESTION
+
+
 def run_text_http_result(
     prompt: str,
     *,
@@ -9395,80 +9408,91 @@ def run_text_http_result(
     json_output: bool = False,
 ) -> dict[str, Any]:
     remaining_attempts = _direct_provider_attempts_remaining.get()
-    if remaining_attempts is not None:
-        if type(remaining_attempts) is not int or remaining_attempts <= 0:
-            return {"ok": False, "text": "", "reason": "attempt_budget_exhausted"}
-        _direct_provider_attempts_remaining.set(remaining_attempts - 1)
-    is_direct = purpose.startswith("direct_reply")
-    if is_direct and timeout_s is None:
-        timeout_s = direct_model_timeout_seconds()
-    if is_direct and max_reply_chars is None:
-        max_reply_chars = direct_max_output_chars()
-    effective_timeout_s = MODEL_TIMEOUT_SECONDS if timeout_s is None else max(1, int(timeout_s or MODEL_TIMEOUT_SECONDS))
-    if is_direct:
-        effective_max_reply_chars = 0 if DIRECT_REPLY_COMPRESSION_ENABLED else max(0, int(max_reply_chars))
-    else:
-        effective_max_reply_chars = (MAX_REPLY_CHARS if max_reply_chars is None
-                                     else max(1, int(max_reply_chars or MAX_REPLY_CHARS)))
-    start = time.monotonic()
-    log({
-        "type": "text_http_start",
-        "purpose": purpose,
-        "group_id": group_id,
-        "phase": phase,
-        "has_model": bool(config.get("model")),
-        "has_provider": bool(config.get("provider")),
-        "has_base_url": bool(config.get("base_url")),
-        "has_api_key_env": bool(config.get("api_key_env")),
-        "timeout_s": effective_timeout_s,
-        "output_cap_chars": effective_max_reply_chars,
-    })
-    result = model_client.run_openai_compatible_chat_completion(
-        prompt,
-        messages=messages,
-        base_url=config.get("base_url", ""),
-        model=config.get("model", ""),
-        api_key_env=config.get("api_key_env", ""),
-        timeout=effective_timeout_s,
-        max_reply_chars=effective_max_reply_chars,
-        max_output_tokens=max_output_tokens if max_output_tokens is not None else DIRECT_MAX_OUTPUT_TOKENS if is_direct else 0,
-        reasoning_effort=DIRECT_REASONING_EFFORT if is_direct else "off",
-        usage_purpose=purpose,
-        usage_phase=phase,
-        json_output=json_output,
-    )
-    duration = runtime_stats.duration_ms(start)
-    ok = bool(result.get("ok") and str(result.get("text") or "").strip())
-    runtime_stat(
-        "model_call",
-        purpose=purpose,
-        group_id=group_id,
-        duration_ms=duration,
-        ok=ok,
-        error="" if ok else str(result.get("reason") or "unknown"),
-        input_chars=sum(len(item.content) for item in messages) if messages else len(prompt),
-        output_len=len(str(result.get("text") or "")),
-        timeout_s=effective_timeout_s,
-        output_cap_chars=effective_max_reply_chars,
-        model_configured=bool(config.get("model")),
-        provider_configured=bool(config.get("provider")),
-        transport="http",
-        phase=phase,
-    )
-    increment_runtime_counter("model_calls")
-    if not ok:
-        increment_runtime_counter("model_errors")
-    log({
-        "type": "text_http_result",
-        "purpose": purpose,
-        "group_id": group_id,
-        "phase": phase,
-        "ok": ok,
-        "reason": result.get("reason") or "",
-        "output_len": len(str(result.get("text") or "")),
-        "duration_ms": duration,
-    })
-    return result
+    if remaining_attempts is not None and (type(remaining_attempts) is not int or remaining_attempts <= 0):
+        return {"ok": False, "text": "", "reason": "attempt_budget_exhausted"}
+    gate = primary_chat_gate(config, purpose)
+    lease, skip = gate.acquire() if gate is not None else (None, "")
+    if skip:
+        runtime_stat("model_route_skip", purpose=purpose, reason=skip)
+        return {"ok": False, "text": "", "reason": "primary_congested"}
+    result = None
+    try:
+        if remaining_attempts is not None:
+            _direct_provider_attempts_remaining.set(remaining_attempts - 1)
+        is_direct = purpose.startswith("direct_reply")
+        if is_direct and timeout_s is None:
+            timeout_s = direct_model_timeout_seconds()
+        if is_direct and max_reply_chars is None:
+            max_reply_chars = direct_max_output_chars()
+        effective_timeout_s = MODEL_TIMEOUT_SECONDS if timeout_s is None else max(1, int(timeout_s or MODEL_TIMEOUT_SECONDS))
+        if is_direct:
+            effective_max_reply_chars = 0 if DIRECT_REPLY_COMPRESSION_ENABLED else max(0, int(max_reply_chars))
+        else:
+            effective_max_reply_chars = (MAX_REPLY_CHARS if max_reply_chars is None
+                                         else max(1, int(max_reply_chars or MAX_REPLY_CHARS)))
+        start = time.monotonic()
+        log({
+            "type": "text_http_start",
+            "purpose": purpose,
+            "group_id": group_id,
+            "phase": phase,
+            "has_model": bool(config.get("model")),
+            "has_provider": bool(config.get("provider")),
+            "has_base_url": bool(config.get("base_url")),
+            "has_api_key_env": bool(config.get("api_key_env")),
+            "timeout_s": effective_timeout_s,
+            "output_cap_chars": effective_max_reply_chars,
+        })
+        result = model_client.run_openai_compatible_chat_completion(
+            prompt,
+            messages=messages,
+            base_url=config.get("base_url", ""),
+            model=config.get("model", ""),
+            api_key_env=config.get("api_key_env", ""),
+            timeout=effective_timeout_s,
+            max_reply_chars=effective_max_reply_chars,
+            max_output_tokens=max_output_tokens if max_output_tokens is not None else DIRECT_MAX_OUTPUT_TOKENS if is_direct else 0,
+            reasoning_effort=DIRECT_REASONING_EFFORT if is_direct else "off",
+            usage_purpose=purpose,
+            usage_phase=phase,
+            json_output=json_output,
+        )
+        duration = runtime_stats.duration_ms(start)
+        ok = bool(result.get("ok") and str(result.get("text") or "").strip())
+        runtime_stat(
+            "model_call",
+            purpose=purpose,
+            group_id=group_id,
+            duration_ms=duration,
+            ok=ok,
+            error="" if ok else str(result.get("reason") or "unknown"),
+            input_chars=sum(len(item.content) for item in messages) if messages else len(prompt),
+            output_len=len(str(result.get("text") or "")),
+            timeout_s=effective_timeout_s,
+            output_cap_chars=effective_max_reply_chars,
+            model_configured=bool(config.get("model")),
+            provider_configured=bool(config.get("provider")),
+            transport="http",
+            phase=phase,
+        )
+        increment_runtime_counter("model_calls")
+        if not ok:
+            increment_runtime_counter("model_errors")
+        log({
+            "type": "text_http_result",
+            "purpose": purpose,
+            "group_id": group_id,
+            "phase": phase,
+            "ok": ok,
+            "reason": result.get("reason") or "",
+            "output_len": len(str(result.get("text") or "")),
+            "duration_ms": duration,
+        })
+        return result
+    finally:
+        if gate is not None and lease is not None:
+            gate.finish(lease, failed=None if result is None else model_congestion.congested(
+                result.get("reason", ""), result.get("status_code")))
 
 
 def model_fallback_available(
@@ -9501,7 +9525,7 @@ def direct_primary_timeout_seconds(config: dict[str, str], group_id: int | None)
 
 def _model_failure_allows_fallback(status: object, reason: str = "", *, direct: bool = False) -> bool:
     return (not MODEL_FALLBACK_503_ONLY or (type(status) is int and status == 503)
-            or (direct and reason == "network_error")
+            or (direct and reason in {"network_error", "primary_congested"})
             or (direct and DIRECT_PRIMARY_TIMEOUT_SECONDS > 0
                 and (reason == "timeout" or (type(status) is int and status == 408))))
 
@@ -10997,11 +11021,22 @@ async def generate_direct_agent_reply(
             if delegation is not None and not delegation.valid():
                 turn_result = native_chat.Turn(False, reason="subagent_source_changed")
                 break
+            gate = primary_chat_gate(route, purpose)
+            lease, skip = gate.acquire() if gate is not None else (None, "")
+            if skip:
+                runtime_stat("model_route_skip", purpose=purpose, reason=skip)
+                # No HTTP request, token reservation or provider attempt was spent.
+                turn_result = native_chat.Turn(False, reason="primary_congested",
+                                              diagnostics={"usage_reported": True})
+                fallback_session_index = route_index + 1
+                continue
             ticket = None
             maximum = min(DIRECT_MAX_OUTPUT_TOKENS, tokens_left - spent_tokens, 16384)
             if ledger is not None:
                 ticket = ledger.reserve(maximum, child=purpose == "subagent")
                 if ticket is None:
+                    if gate is not None and lease is not None:
+                        gate.finish(lease, failed=None)
                     turn_result = native_chat.Turn(False, reason="attempt_budget")
                     break
                 maximum = ticket.tokens
@@ -11022,6 +11057,9 @@ async def generate_direct_agent_reply(
                     allow_tools=allow_tools, json_output=False)
                 attempt_result = turn_result
             finally:
+                if gate is not None and lease is not None:
+                    gate.finish(lease, failed=None if attempt_result is None else model_congestion.congested(
+                        attempt_result.reason, attempt_result.diagnostics.get("http_status")))
                 if ticket is not None:
                     spent_tokens += ledger.settle(ticket, attempt_result)
                 if attempt_result is None:
@@ -11455,9 +11493,23 @@ async def compress_direct_reply(draft: str, question: str, *, prompt: str, group
 
     started = time.monotonic()
     voice_context = getattr(prompt, "voice_context", None)
+    editor_skipped = False
     async def complete_edit(messages, tools, **kwargs):
-        trace_reply_event(trace_event or {}, "editor_model_start", messages=messages, model=config["model"], phase=model_phase)
-        edit_turn = await native_chat.complete(messages, tools, **kwargs)
+        nonlocal editor_skipped
+        gate = primary_chat_gate(config, "direct_reply_compression")
+        lease, skip = gate.acquire() if gate is not None else (None, "")
+        if skip:
+            editor_skipped = True
+            runtime_stat("model_route_skip", purpose="direct_reply_compression", reason=skip)
+            return native_chat.Turn(False, reason="primary_congested", diagnostics={"usage_reported": True})
+        edit_turn = None
+        try:
+            trace_reply_event(trace_event or {}, "editor_model_start", messages=messages, model=config["model"], phase=model_phase)
+            edit_turn = await native_chat.complete(messages, tools, **kwargs)
+        finally:
+            if gate is not None and lease is not None:
+                gate.finish(lease, failed=None if edit_turn is None else model_congestion.congested(
+                    edit_turn.reason, edit_turn.diagnostics.get("http_status")))
         trace_reply_event(trace_event or {}, "editor_model_result", ok=edit_turn.ok, reason=edit_turn.reason,
             message=edit_turn.message, diagnostics=edit_turn.diagnostics, output_tokens=edit_turn.output_tokens)
         return edit_turn
@@ -11468,13 +11520,13 @@ async def compress_direct_reply(draft: str, question: str, *, prompt: str, group
                 timeout=DIRECT_REPLY_COMPRESSION_TIMEOUT_SECONDS,
                 max_output_tokens=DIRECT_MAX_OUTPUT_TOKENS, reasoning_effort="off", usage_phase=model_phase), accept=accept,
             voice=voice_context, delivery_context=delivery_context,
-            complete=complete_edit if trace_event is not None and REPLY_TRACE_STORE.config.enabled else None)
+            complete=complete_edit)
     except Exception as exc:
         trace_reply_event(trace_event or {}, "editor_error", error_type=type(exc).__name__)
         return draft
     trace_reply_event(trace_event or {}, "editor_outcome", outcome=result.outcome,
                       attempted=result.attempted, output_tokens=result.output_tokens)
-    if result.attempted:
+    if result.attempted and not editor_skipped:
         increment_runtime_counter("model_calls")
         if result.outcome not in {"edited", "unchanged"}:
             increment_runtime_counter("model_errors")
@@ -13870,6 +13922,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "counters": runtime_counters,
         },
         "model_routing": {
+            "primary_chat_congestion": PRIMARY_CHAT_CONGESTION.status(),
             "text_backend": "Direct HTTP API",
             "strict_http": strict_http,
             "http": {
@@ -15505,7 +15558,9 @@ async def submit_fun_command(event):
 
 
 def draw_status() -> dict[str, Any]:
-    return {"enabled": DRAW_ENABLED, **DRAW_FLIGHT.status()}
+    return {"enabled": DRAW_ENABLED, **DRAW_FLIGHT.status(),
+            "preparation_timeout_seconds": draw_context.PREPARATION_SECONDS,
+            "prompt_model": admin_view.safe_model_provider_details(DRAW_CLIENT.rewrite.model, "")["model"]}
 
 
 def draw_request_available(job: draw_command.Request) -> bool:

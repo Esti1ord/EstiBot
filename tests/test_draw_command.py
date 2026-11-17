@@ -398,7 +398,9 @@ def test_health_draw_state_requires_authorization(monkeypatch):
         req.headers = {'authorization': 'Bearer invented'}
         data = await bridge.health(req)
         assert data['draw'] == {'enabled': True, 'busy': False, 'waiting': 0, 'retained_result': False,
-                                'active_groups': 0, 'retained_groups': 0}
+                                'active_groups': 0, 'retained_groups': 0,
+                                'preparation_timeout_seconds': 30.0,
+                                'prompt_model': bridge.DRAW_CLIENT.rewrite.model}
         assert bridge.build_admin_state(GROUP)['draw'] == data['draw']
     asyncio.run(run())
 

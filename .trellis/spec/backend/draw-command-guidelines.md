@@ -31,7 +31,7 @@ otherwise the canonical primary text route. As of 2026-11-17, rewrite
 URL/model/credential follow the canonical **primary** text route, not VICE.
 The deployed rewrite model is `ShanghaiTech/DeepSeek-V4.1-Flash` with its
 dedicated credential; image generation retains its separately pinned channel
-and credential. The 10-second preparation deadline, review JSON contract,
+and credential. The 30-second preparation deadline (user-approved on 2026-11-17), review JSON contract,
 single lookup and failure notices remain unchanged. Do not use OCR routing. Normalize the images endpoint through the
 existing chat URL normalizer before replacing `/chat/completions`.
 
@@ -357,7 +357,7 @@ image. Missing key referents produce `content_unclear`; ordinary style details d
 not require clarification. Empty requests choose a compliant subject.
 
 No extra model pass, endpoint, time allowance or lookup is added: one existing
-10-second deadline still covers context, optional single lookup and one/two text
+30-second deadline still covers context, optional single lookup and one/two text
 calls. Only a validated allow returns provider input. No raw-description/quote
 concatenation or fallback survives. Sources are rechecked before generation.
 This is a semantic text gate, not a guarantee of output-pixel contents; no image
