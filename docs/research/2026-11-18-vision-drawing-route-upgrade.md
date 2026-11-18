@@ -96,3 +96,19 @@ readiness, health and confirmed connection. No unsolicited QQ validation send.
 Rollback only the changed image-model/provider/URL/key-reference/source-label
 fields and `DRAW_MODEL` from the private backup; keep later unrelated settings.
 No history migration, queue changes or additional storage cleanup is needed.
+
+## Activated deployment
+
+Comparison/selection record committed as `76f6e70`. Deployment completed
+on2026-11-18 after a fresh idle check, a0600 private configuration backup, and a
+qq-bot-only restart. The private loader asserted both visual slots resolve to
+Qwen on the same ShanghaiTech endpoint/key reference and that original drawing
+credentials plus all text primary/fallback routes are preserved.
+
+Post-restart `/health` returned200; OneBot was confirmed online with a fresh
+heartbeat. Both runtime visual slots show the selected Qwen model, ordinary
+HTTP configuration is ready, model-owned deep vision is enabled/ready, and
+`/admin/api-status` shows `gpt-image-2.6-flare`. The current service invocation
+had zero error-priority/ERROR/CRITICAL/traceback journal records. Natural QQ
+usage remains the end-to-end delivery validation; no synthetic test was sent
+to a real group.
