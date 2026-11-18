@@ -90,3 +90,19 @@ draw, voice, local jobs and OneBot calls to be idle, then restart only `qq-bot`.
 Verify health, online heartbeat and `fun_commands.wordcloud_enabled/tools`.
 Rollback uses `WORDCLOUD_ENABLED=false` and a qq-bot restart; no history migration
 or cache cleanup is needed. Natural live usage remains the delivery validation.
+
+
+## Activated deployment
+
+Implementation/rollback code point: **`b217f8b`**. On2026-11-18, the private
+configuration was backed up with0600 permissions; `WORDCLOUD_ENABLED=true` was
+enabled. The immediate pre-restart gate showed chat/drawing/voice/fun jobs and
+OneBot calls idle. Only `qq-bot` was restarted; NapCat remained running.
+
+Post-restart checks passed: service active, `/health` HTTP200, connection online
+and confirmed, heartbeat fresh, wordcloud enabled and present in the runtime
+feature-tool list, fun command list empty, no pending chat/fun work. The current
+service invocation had no error-priority/ERROR/CRITICAL/traceback journal records.
+Actual QQ image delivery awaits a natural user request; no unsolicited test
+message was posted. Example usage: address the bot and ask for today's word
+cloud, yesterday's word cloud or the last seven dates' word cloud.
