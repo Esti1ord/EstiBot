@@ -106,3 +106,12 @@ service invocation had no error-priority/ERROR/CRITICAL/traceback journal record
 Actual QQ image delivery awaits a natural user request; no unsolicited test
 message was posted. Example usage: address the bot and ask for today's word
 cloud, yesterday's word cloud or the last seven dates' word cloud.
+
+
+## Display simplification (2026-11-18)
+
+Following the first user trial, the user requested only the word-cloud content
+inside the image. The renderer now directly encodes `WordCloud.to_image()`:
+904×510, without a surrounding poster, heading, date, counts, top-five list or
+footer. This supersedes the annotated-poster layout described above. Counting,
+period selection, tool invocation and source ownership remain unchanged.

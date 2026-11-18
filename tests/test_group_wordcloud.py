@@ -39,7 +39,7 @@ def test_complete_corpus_raw_counts_and_real_png(tmp_path):
     assert data['count'] == 171 and data['members'] == 1 and not data['partial']
     png = group_wordcloud.render(data)
     image = Image.open(io.BytesIO(png))
-    assert image.format == 'PNG' and image.size == (1000, 930)
+    assert image.format == 'PNG' and image.size == (904, 510)
     assert image.getbbox()
 
 

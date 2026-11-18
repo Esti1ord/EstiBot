@@ -188,8 +188,10 @@ punctuation and a small grammatical stopword list do not become words.
 exact Counter frequencies and in-memory PNG rendering. No learned dictionaries,
 persistent corpus, image cache or new source database. Preserve repeated real
 messages; case-fold English and require at least two characters per token.
-Sorted counts and a fixed seed make layout deterministic. Show up to100 words,
-top-five counts, message/member counts, dates/cutoff and visible partial notice.
+Sorted counts and a fixed seed make layout deterministic. Following the user's
+2026-11-18 display update, return only the904×510 word-cloud image (up to100
+words). No title, dates, counts, footer, coverage notice or surrounding poster
+canvas is drawn. Snapshot statistics/partial metadata remain internal.
 
 Reuse the report scan fuse (20,000 rows/four seconds after index sync), plus
 four million accumulated characters (the last complete message may exceed it).
