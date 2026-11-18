@@ -26,3 +26,10 @@ Back up `.env` privately, switch after checking all foreground/media/local jobs
 and transport calls are idle, restart qq-bot only, and verify health and the
 resolved runtime route. Rollback: restore primary model
 `ShanghaiTech/DeepSeek-V4.1-Flash` and restart qq-bot when idle.
+
+Deployment completed on2026-11-18 after the idle gate passed. Private backup
+created with0600 permissions; only qq-bot restarted. Post-restart `/health`
+returned200, the connection was confirmed online with a fresh heartbeat, runtime
+primary and drawing-refiner model both resolved to `ShanghaiTech/GLM-5.3-Flash`,
+and the current service invocation had zero error-priority/ERROR/CRITICAL/
+traceback records. Primary adapter and configured fallbacks were preserved.
