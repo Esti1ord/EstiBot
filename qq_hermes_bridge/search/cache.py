@@ -216,6 +216,8 @@ def _safe_summary(value: object) -> SearchExecutionSummary | None:
             assist_outcome=value.assist_outcome,
             fallback_attempts=value.fallback_attempts,
             fallback_outcome=value.fallback_outcome,
+            deepseek_attempts=value.deepseek_attempts,
+            deepseek_outcome=value.deepseek_outcome,
             page_fetch_attempts=value.page_fetch_attempts,
             page_fetch_outcome=value.page_fetch_outcome,
             followup_attempts=value.followup_attempts,

@@ -84,7 +84,7 @@ _SEARCH_ERROR_TYPES = frozenset({
     "missing_endpoint", "quota_exceeded", "rate_limited", "rpc_error",
     "search_failed", "timeout", "tool_error", "unsupported_provider",
 })
-_SEARCH_STAGES = frozenset({"primary", "assist", "fallback", "page_fetch", "followup", "final", "unknown"})
+_SEARCH_STAGES = frozenset({"primary", "assist", "fallback", "deepseek", "page_fetch", "followup", "final", "unknown"})
 _SEARCH_STAGE_OUTCOMES = frozenset({"skipped", "ok", "failed", "timeout", "cache_hit", "unknown"})
 _SEARCH_STOP_REASONS = frozenset({
     "sufficient", "qualified", "insufficient", "conflicting", "failed",

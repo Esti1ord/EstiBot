@@ -451,16 +451,18 @@ class SearchExecutionSummary:
     followup_outcome: str = "skipped"
     tavily_basic_credit_equivalent_attempts: int = 0
     stop_reason: str = "failed"
+    deepseek_attempts: int = 0
+    deepseek_outcome: str = "skipped"
 
     def __post_init__(self) -> None:
         for name in (
-            "primary_attempts", "assist_attempts", "fallback_attempts",
+            "primary_attempts", "assist_attempts", "fallback_attempts", "deepseek_attempts",
             "page_fetch_attempts", "followup_attempts",
             "tavily_basic_credit_equivalent_attempts",
         ):
             object.__setattr__(self, name, _integer(getattr(self, name), default=0, minimum=0, maximum=64))
         for name in (
-            "primary_outcome", "assist_outcome", "fallback_outcome",
+            "primary_outcome", "assist_outcome", "fallback_outcome", "deepseek_outcome",
             "page_fetch_outcome", "followup_outcome",
         ):
             object.__setattr__(self, name, _choice(getattr(self, name), _STAGE_OUTCOMES, "skipped"))

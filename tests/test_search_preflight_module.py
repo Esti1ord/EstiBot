@@ -26,7 +26,8 @@ def test_preflight_reports_only_canonical_roles_and_v2_readiness(monkeypatch):
     assert result["ready_role_count"] == 3
     assert result["credential_ready_count"] == 2
     assert result["orchestrator"] == {"mode": "v2", "status": "selected_v2"}
-    assert set(result["roles"]) == {"primary", "assist", "fallback"}
+    assert set(result["roles"]) == {"primary", "assist", "fallback", "deepseek"}
+    assert not result["roles"]["deepseek"]["configured"]
     assert "secondary" not in repr(result)
 
 

@@ -944,6 +944,34 @@ current turn
 - Preserve `WEB_SEARCH_RUNTIME` as the one root replacement seam. Do not add
   search service/provider/page-fetch globals or legacy callbacks around it.
 
+## Native search low-priority recovery (2026-11-18)
+
+- `SearchRuntime.search_tool` owns one model-selected query and an ordered
+  transport recovery chain: primary Tavily, optional AnySearch assist, local
+  SearXNG fallback, then optional official DeepSeek Search API. Stop at the first
+  nonempty successful response; do not invoke legacy sufficiency/ranking policy.
+- `search/providers/deepseek.py` owns the standalone Search API wire format.
+  Reuse existing official credentials by env-name reference, allow only the fixed
+  official endpoint, reread keys at dispatch, and never follow redirects. Use
+  result summaries, no full page retrieval or extra original-question payload.
+  Reject queries over the API's 128-character limit without silent rewriting.
+- The native caller's deadline is shared. Preserve primary's configured timeout;
+  divide remaining time among backups with the existing per-source timeout cap.
+  Each source is attempted once. Cancellation starts no additional source.
+  Async timeout stops waiting; an already dispatched synchronous request remains
+  subject to its HTTP timeout. No detached retry loop is created.
+- `WEB_SEARCH_DEEPSEEK_{PROVIDER,ENDPOINT,API_KEY_ENV}` defaults absent. Optional
+  missing/invalid DeepSeek configuration must not disable existing providers.
+  Clear all three values and restart to disable it. Legacy typed-plan execution
+  remains unchanged; this source is for model-owned native search calls.
+- `deepseek_attempts/outcome` traverse contracts, cache/circuit validation,
+  runtime stage events and the metrics enum. These count route attempts, not
+  billed requests; never add them to Tavily credit counters. Admin/preflight
+  report readiness separately from observed health; no key/query/result output.
+- Regression: `test_deepseek_search.py` covers priority, failures/empty output,
+  shared deadlines, cancellation, credential rotation, destination validation,
+  malformed results, official query limits, readiness and safe metrics.
+
 ## Prompt rollout ownership
 
 - `prompt_rollout.py`: pure policy, immutable plan, feature stages, sticky HMAC.

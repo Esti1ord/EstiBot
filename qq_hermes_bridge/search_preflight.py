@@ -7,7 +7,7 @@ from typing import Any
 
 from . import search_config
 from .search import stack as search_v2_stack
-from .search.providers import anysearch, searxng, tavily
+from .search.providers import anysearch, deepseek, searxng, tavily
 
 
 def _role_status(
@@ -20,6 +20,7 @@ def _role_status(
         "primary": ("tavily", tavily.valid_endpoint, tavily.api_key_env_valid),
         "assist": ("anysearch", anysearch.valid_endpoint, anysearch.api_key_env_valid),
         "fallback": ("searxng", searxng.valid_endpoint, searxng.api_key_env_valid),
+        "deepseek": ("deepseek", deepseek.valid_endpoint, deepseek.api_key_env_valid),
     }
     expected, endpoint_valid, key_valid = validators[role]
     configured = bool(
@@ -53,7 +54,7 @@ def _credential_duplicate_definition_count(
         return 0
     credential_names = {
         route.api_key_env
-        for route in (config.primary, config.assist, config.fallback)
+        for route in (config.primary, config.assist, config.fallback, config.deepseek)
         if route is not None and route.api_key_env
     }
     counts = {name: 0 for name in credential_names}
@@ -81,6 +82,7 @@ def build_preflight(
         "primary": _role_status(config, config.primary, role="primary"),
         "assist": _role_status(config, config.assist, role="assist"),
         "fallback": _role_status(config, config.fallback, role="fallback"),
+        "deepseek": _role_status(config, config.deepseek, role="deepseek"),
     }
     v2_stack = search_v2_stack.build_v2_stack(config)
     return {

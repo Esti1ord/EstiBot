@@ -144,11 +144,11 @@ def _safe_summary(value: object) -> SearchExecutionSummary | None:
         return None
     try:
         if not all(type(getattr(value, name)) is int for name in (
-            "primary_attempts", "assist_attempts", "fallback_attempts",
+            "primary_attempts", "assist_attempts", "fallback_attempts", "deepseek_attempts",
             "page_fetch_attempts", "followup_attempts",
             "tavily_basic_credit_equivalent_attempts",
         )) or not all(type(getattr(value, name)) is str for name in (
-            "primary_outcome", "assist_outcome", "fallback_outcome",
+            "primary_outcome", "assist_outcome", "fallback_outcome", "deepseek_outcome",
             "page_fetch_outcome", "followup_outcome", "stop_reason",
         )):
             return None
@@ -159,6 +159,8 @@ def _safe_summary(value: object) -> SearchExecutionSummary | None:
             assist_outcome=value.assist_outcome,
             fallback_attempts=value.fallback_attempts,
             fallback_outcome=value.fallback_outcome,
+            deepseek_attempts=value.deepseek_attempts,
+            deepseek_outcome=value.deepseek_outcome,
             page_fetch_attempts=value.page_fetch_attempts,
             page_fetch_outcome=value.page_fetch_outcome,
             followup_attempts=value.followup_attempts,

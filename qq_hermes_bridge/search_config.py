@@ -10,6 +10,7 @@ from .page_fetch import DEFAULT_MAX_PAGE_BYTES, MAX_PAGE_BYTES
 
 
 DEFAULT_ANYSEARCH_ENDPOINT = "https://api.anysearch.com/mcp"
+DEFAULT_DEEPSEEK_SEARCH_ENDPOINT = "https://api.deepseek.com/v1/tools/search"
 DEFAULT_TAVILY_ENDPOINT = "https://api.tavily.com/search"
 
 
@@ -36,6 +37,7 @@ class SearchConfig:
     page_fetch_max_redirects: int = 3
     page_fetch_max_bytes: int = DEFAULT_MAX_PAGE_BYTES
     page_fetch_max_excerpt_chars: int = 8000
+    deepseek: SearchProviderConfig | None = None
 
 
 def _bounded_int(value: object, *, default: int, minimum: int, maximum: int) -> int:
@@ -81,6 +83,7 @@ def load_search_config() -> SearchConfig:
         primary=primary,
         assist=assist,
         fallback=fallback,
+        deepseek=_route("WEB_SEARCH_DEEPSEEK"),
         timeout_seconds=_bounded_float(os.getenv("WEB_SEARCH_TIMEOUT_SECONDS", "8"), default=8.0, minimum=1.0, maximum=60.0),
         max_results=_bounded_int(os.getenv("WEB_SEARCH_MAX_RESULTS", "5"), default=5, minimum=1, maximum=10),
         candidate_results=_bounded_int(os.getenv("WEB_SEARCH_CANDIDATE_RESULTS", "20"), default=20, minimum=10, maximum=50),

@@ -22,6 +22,7 @@ import httpx
 
 from ...search_config import SearchConfig, SearchProviderConfig
 from ..contracts import Evidence, SearchRequest, SearchResponse
+from ..policy import normalize_model_query
 
 
 ANYSEARCH_PROVIDER_NAME = "anysearch"
@@ -473,7 +474,8 @@ class AnySearchProvider:
     def normalize_request(self, request: SearchRequest) -> SearchRequest:
         """Return the exact bounded request shape this route will dispatch."""
         return SearchRequest(
-            query=sanitize_query(request.query),
+            query=(normalize_model_query(request.query) if request.query_variant_id == "native_model"
+                   else sanitize_query(request.query)),
             max_results=min(
                 ANYSEARCH_MAX_RESULTS,
                 (self._config.assist_candidate_results

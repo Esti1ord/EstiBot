@@ -16,7 +16,7 @@ from qq_hermes_bridge.search_config import SearchConfig, SearchProviderConfig
 from .cache import ProviderRouteStack, SearchCachePolicy, compose_provider_route
 from .contracts import Evidence, PageVerification, RetrievalPlan
 from .orchestrator import SearchOrchestrator
-from .providers import anysearch, searxng, tavily
+from .providers import anysearch, deepseek, searxng, tavily
 
 
 @dataclass(frozen=True)
@@ -37,6 +37,8 @@ class SearchV2Stack:
     cache_policy_present: bool = False
     health_getters: Mapping[str, Callable[[], object]] = field(default_factory=dict, repr=False)
     readiness_getters: Mapping[str, Callable[[], bool]] = field(default_factory=dict, repr=False)
+
+    deepseek: ProviderRouteStack | None = field(default=None, repr=False)
 
     def _role_ready(self, role: str) -> bool:
         try:
@@ -83,6 +85,7 @@ class SearchV2Stack:
             "primary": route("primary", self.primary),
             "assist": route("assist", self.assist),
             "fallback": route("fallback", self.fallback),
+            "deepseek": route("deepseek", self.deepseek),
             "page_fetch": {
                 "enabled": bool(self.fetcher is not None and self.fetcher.config.enabled),
                 "configured": self.fetcher is not None,
@@ -166,6 +169,13 @@ def build_v2_stack(
         and searxng.valid_endpoint(fallback_route.endpoint)
         and searxng.api_key_env_valid(fallback_route.api_key_env)
     )
+    deepseek_route = config.deepseek
+    deepseek_configured = bool(
+        deepseek_route and deepseek_route.enabled and deepseek_route.name == "deepseek"
+        and deepseek.valid_endpoint(deepseek_route.endpoint)
+        and deepseek.api_key_env_valid(deepseek_route.api_key_env)
+    )
+    deepseek_ready = bool(deepseek_configured and _key_ready(deepseek_route, required=True))
     primary_ready = primary_configured and _key_ready(primary_route, required=True)
     assist_ready = bool(assist_configured and assist_route and _key_ready(assist_route, required=True))
     fallback_ready = bool(fallback_configured and fallback_route and _key_ready(fallback_route, required=False))
@@ -173,6 +183,7 @@ def build_v2_stack(
         "primary": RouteReadiness(primary_configured, primary_ready),
         "assist": RouteReadiness(assist_configured, assist_ready),
         "fallback": RouteReadiness(fallback_configured, fallback_ready),
+        "deepseek": RouteReadiness(deepseek_configured, deepseek_ready),
     }
     # Runtime availability is structural. The independent feature-enabled flag
     # is evaluated by SearchRuntime after selection so a disabled but otherwise
@@ -195,6 +206,11 @@ def build_v2_stack(
         primary = compose_provider_route(raw_primary, provider_identity=identities[0], request_normalizer=raw_primary.normalize_request, cache_policy=policy)
         assist = compose_provider_route(raw_assist, provider_identity=identities[1], request_normalizer=raw_assist.normalize_request, cache_policy=policy) if raw_assist is not None else None
         fallback = compose_provider_route(raw_fallback, provider_identity=identities[2], request_normalizer=raw_fallback.normalize_request, cache_policy=policy)
+        raw_deepseek = deepseek.DeepSeekProvider(config, route=deepseek_route, transport=transports.get("deepseek")) if deepseek_ready else None
+        deepseek_stack = compose_provider_route(
+            raw_deepseek, provider_identity=deepseek.route_identity(deepseek_route),
+            request_normalizer=raw_deepseek.normalize_request, cache_policy=policy,
+        ) if raw_deepseek is not None else None
         fetcher = page_fetch.SafePageFetcher(page_fetch.PageFetchConfig(
             enabled=config.page_fetch_enabled,
             max_pages=config.page_fetch_max_pages,
@@ -216,12 +232,15 @@ def build_v2_stack(
             "primary": lambda: raw_primary.runtime_health,
             "assist": lambda: raw_assist.runtime_health if raw_assist is not None else "unknown",
             "fallback": lambda: raw_fallback.runtime_health,
+            "deepseek": lambda: raw_deepseek.runtime_health if raw_deepseek is not None else "unknown",
         },
         {
             "primary": lambda: _key_ready(primary_route, required=True),
             "assist": lambda: raw_assist is not None and _key_ready(assist_route, required=True),
             "fallback": lambda: _key_ready(fallback_route, required=False),
+            "deepseek": lambda: raw_deepseek is not None and _key_ready(deepseek_route, required=True),
         },
+        deepseek=deepseek_stack,
     )
 
 

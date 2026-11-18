@@ -177,7 +177,7 @@ EPISODIC_MEMORY_PROJECTION_ENUMS = {
 }
 SEARCH_STAGE_SAFE_FIELDS = frozenset({"stage", "outcome", "attempt_count", "attempt_count_bucket"})
 SEARCH_STAGE_ENUMS = {
-    "stage": frozenset({"primary", "assist", "fallback", "page_fetch", "followup", "final", "unknown"}),
+    "stage": frozenset({"primary", "assist", "fallback", "deepseek", "page_fetch", "followup", "final", "unknown"}),
     "outcome": frozenset({"skipped", "ok", "failed", "timeout", "cache_hit", "unknown"}),
     "attempt_count_bucket": frozenset({"0", "1", "2", "3-4", "5-8", "9-16", "17+", "unknown"}),
 }

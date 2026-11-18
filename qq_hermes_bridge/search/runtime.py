@@ -67,10 +67,11 @@ def _safe_admin_status(value: object) -> dict[str, object]:
         "available": raw.get("available") is True,
         "orchestrator_mode": "v2",
         "orchestrator_status": "selected_v2" if raw.get("available") is True else "v2_unavailable",
-        "provider_count": sum(1 for role in ("primary", "assist", "fallback") if route(role)["configured"]),
+        "provider_count": sum(1 for role in ("primary", "assist", "fallback", "deepseek") if route(role)["configured"]),
         "primary": route("primary"),
         "assist": route("assist"),
         "fallback": route("fallback"),
+        "deepseek": route("deepseek"),
         "page_fetch": {
             "enabled": page.get("enabled") is True,
             "configured": page.get("configured") is True,
@@ -115,33 +116,61 @@ class SearchRuntime:
         return await self._search(turn, route="direct", query=query, timeout=timeout)
 
     async def search_tool(self, turn: SearchTurn, query: str, timeout: float) -> SearchOutcome:
-        """Exactly one model-selected query, without planner/ranking/assessment."""
+        """Keep the model's query; try lower-priority routes only on failure/empty."""
         started = time.monotonic()
+        deadline = started + max(0.0, min(60.0, timeout))
         query = policy.normalize_model_query(query)
         response = SearchResponse(False, error_type="disabled")
+        summary = SearchExecutionSummary()
         attempted = False
-        if self._config.enabled and query and self._stack.primary is not None:
-            try:
+        if self._config.enabled and query:
+            routes = [(role, getattr(self._stack, role, None))
+                      for role in ("primary", "assist", "fallback", "deepseek")]
+            routes = [(role, provider) for role, provider in routes if provider is not None]
+            for index, (role, provider) in enumerate(routes):
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    response = SearchResponse(False, error_type="timeout")
+                    break
+                # One request per source, within the same caller deadline. No
+                # scoring/rewriting or extra calls after usable evidence exists.
+                # Preserve the primary allowance; share the remaining time
+                # among backups so slow assists cannot starve the last route.
+                share = remaining if role == "primary" else remaining / (len(routes) - index)
+                budget = min(self._config.timeout_seconds, share)
                 attempted = True
-                response = await asyncio.to_thread(
-                    self._stack.primary.search,
-                    SearchRequest(query, max_results=self._config.max_results,
-                                  timeout_seconds=timeout, cache_policy="live", query_variant_id="native_model"),
-                )
-            except Exception:
-                response = SearchResponse(False, error_type="transport_error")
-        if not isinstance(response, SearchResponse):
-            response = SearchResponse(False, error_type="invalid_response")
+                try:
+                    response = await asyncio.wait_for(asyncio.to_thread(
+                        provider.search,
+                        SearchRequest(query, max_results=self._config.max_results,
+                                      timeout_seconds=budget, cache_policy="live", query_variant_id="native_model"),
+                    ), timeout=budget)
+                except TimeoutError:
+                    response = SearchResponse(False, error_type="timeout")
+                except Exception:
+                    response = SearchResponse(False, error_type="transport_error")
+                if not isinstance(response, SearchResponse):
+                    response = SearchResponse(False, error_type="invalid_response")
+                summary = replace(summary, **{
+                    f"{role}_attempts": int(not response.cached),
+                    f"{role}_outcome": ("cache_hit" if response.cached else "ok" if response.ok and response.results
+                                        else "timeout" if response.error_type == "timeout" else "failed"),
+                    "tavily_basic_credit_equivalent_attempts": (
+                        summary.tavily_basic_credit_equivalent_attempts
+                        + max(response.execution_summary.tavily_basic_credit_equivalent_attempts,
+                              int(role == "primary" and response.error_type == "timeout"))),
+                })
+                if response.ok and response.results:
+                    break
+        success = bool(response.ok and response.results)
+        summary = replace(summary, stop_reason="sufficient" if success else "failed")
+        response = replace(response, execution_summary=summary)
         return self._finish(SearchOutcome(
-            "ok" if response.ok and response.results else "failed",
+            "ok" if success else "failed",
             SearchIntent("search", "unknown", query), response, None,
-            autonomous.evidence_context(response, attempted=True),
+            autonomous.evidence_context(response, attempted=attempted),
             duration_ms=int((time.monotonic() - started) * 1000),
-            execution_summary=SearchExecutionSummary(
-                primary_attempts=int(attempted and not response.cached),
-                primary_outcome="cache_hit" if response.cached else "skipped" if not attempted else "ok" if response.ok else "failed",
-                tavily_basic_credit_equivalent_attempts=int(attempted and not response.cached),
-            ),
+            execution_summary=summary,
         ), "direct")
 
     async def read_url_tool(self, turn: SearchTurn, url: str, timeout: float, *, offset: int = 0, find: str = "") -> SearchOutcome:
@@ -262,6 +291,7 @@ class SearchRuntime:
                     ("primary", summary.primary_attempts, summary.primary_outcome),
                     ("assist", summary.assist_attempts, summary.assist_outcome),
                     ("fallback", summary.fallback_attempts, summary.fallback_outcome),
+                    ("deepseek", summary.deepseek_attempts, summary.deepseek_outcome),
                     ("page_fetch", summary.page_fetch_attempts, summary.page_fetch_outcome),
                     ("followup", summary.followup_attempts, summary.followup_outcome),
                 ):
