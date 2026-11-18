@@ -5610,14 +5610,14 @@ async def persist_image_results(group_id: int | None, sources: dict[int, str], r
 
 def deep_vision_provider() -> vision.OpenAICompatibleVisionProvider | None:
     ready = ocr_http_config_status(
-        OCR_FALLBACK_PROVIDER, OCR_FALLBACK_MODEL, OCR_FALLBACK_PROVIDER_BASE_URL,
-        OCR_FALLBACK_API_KEY_ENV, enabled=OCR_ENABLED and OCR_EXTERNAL_PROVIDER_ALLOWED,
+        OCR_PROVIDER, OCR_MODEL, OCR_PROVIDER_BASE_URL,
+        OCR_API_KEY_ENV, enabled=OCR_ENABLED and OCR_EXTERNAL_PROVIDER_ALLOWED,
     )["ready"]
     if not ready:
         return None
     return vision.OpenAICompatibleVisionProvider(
-        base_url=OCR_FALLBACK_PROVIDER_BASE_URL, model=OCR_FALLBACK_MODEL,
-        api_key_env=OCR_FALLBACK_API_KEY_ENV, timeout=min(20, OCR_PROVIDER_TIMEOUT),
+        base_url=OCR_PROVIDER_BASE_URL, model=OCR_MODEL,
+        api_key_env=OCR_API_KEY_ENV, timeout=min(20, OCR_PROVIDER_TIMEOUT),
         max_result_chars=max(1600, OCR_MAX_RESULT_CHARS),
         usage_purpose="vision_deep",
     )
@@ -5631,7 +5631,7 @@ async def inspect_selected_images(
         return ""
     deadline = time.monotonic() + timeout
     policy = hashlib.sha256(repr((
-        "model-owned-deep-vision-v1", group_id, tuple(media_ref_identity(r) for r in refs),
+        "model-owned-deep-vision-v2", group_id, tuple(media_ref_identity(r) for r in refs),
         question, ocr_recognition_policy_key(provider),
     )).encode()).hexdigest()
     cached = cached_ocr_reference_result(refs[0], policy_key=policy, route="direct")
@@ -5663,8 +5663,24 @@ async def inspect_selected_images(
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             return media.MediaRecognition(refs[0].index, "image", "error", error="timeout")
-        bounded_provider = replace(provider, timeout=min(provider.timeout, remaining))
-        return await asyncio.to_thread(bounded_provider.recognize_images, prepared_images, prompt=prompt)
+        fallback = build_ocr_fallback_provider() if OCR_FALLBACK_ENABLED else None
+        if not isinstance(fallback, vision.OpenAICompatibleVisionProvider):
+            fallback = None
+        # Official Flash's observed p99 is ~6s. Leave it time within the same
+        # tool deadline instead of consuming the entire budget on the primary.
+        reserve = min(6.0, remaining / 2) if fallback is not None else 0
+        bounded_provider = replace(provider, timeout=min(provider.timeout, remaining - reserve))
+        result = await asyncio.to_thread(bounded_provider.recognize_images, prepared_images, prompt=prompt)
+        if result.status == "ok" or fallback is None:
+            return result
+        if result.error == "timeout" and ocr_fallback_shares_primary_transport():
+            return result
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return result
+        fallback = replace(fallback, timeout=min(fallback.timeout, remaining),
+                           max_result_chars=provider.max_result_chars, usage_purpose="vision_deep")
+        return await asyncio.to_thread(fallback.recognize_images, prepared_images, prompt=prompt)
     try:
         async with asyncio.timeout(max(0, deadline - time.monotonic())):
             stage = await ocr_scheduler_runtime().run_provider("direct", runtime_now(), operation)
@@ -7221,8 +7237,8 @@ async def recognize_image_with_fallback(fetched: media_fetch.MediaFetchResult, p
     if primary.status == "ok":
         return primary
 
-    # In model-owned mode, a provider failure is not permission to call Terra.
-    if OCR_MODEL_REVIEW_ENABLED:
+    # Explicitly enabled failure recovery also applies in model-owned mode.
+    if not OCR_FALLBACK_ENABLED:
         return primary
 
     if primary.error == "timeout" and ocr_fallback_shares_primary_transport():
@@ -13807,9 +13823,12 @@ def admin_api_routes(group_id: int | None = None) -> list[dict[str, Any]]:
         routes[-1]["native_fallback_supported"] = second_fallback_text_http_config() is not None
     add("vision", "图片识别", OCR_MODEL, OCR_PROVIDER, OCR_PROVIDER_BASE_URL, OCR_API_KEY_ENV,
         OCR_ENABLED and OCR_EXTERNAL_PROVIDER_ALLOWED, "PRIMARY_IMAGE_MODEL_SOURCE_LABEL")
-    add("vision_review", "图片深度识别", OCR_FALLBACK_MODEL, OCR_FALLBACK_PROVIDER,
+    add("vision_review", "图片深度识别", OCR_MODEL, OCR_PROVIDER,
+        OCR_PROVIDER_BASE_URL, OCR_API_KEY_ENV,
+        OCR_ENABLED and OCR_EXTERNAL_PROVIDER_ALLOWED and OCR_MODEL_REVIEW_ENABLED, "PRIMARY_IMAGE_MODEL_SOURCE_LABEL")
+    add("vision_fallback", "图片识别备用", OCR_FALLBACK_MODEL, OCR_FALLBACK_PROVIDER,
         OCR_FALLBACK_PROVIDER_BASE_URL, OCR_FALLBACK_API_KEY_ENV,
-        OCR_ENABLED and OCR_EXTERNAL_PROVIDER_ALLOWED and OCR_MODEL_REVIEW_ENABLED, "VICE_IMAGE_MODEL_SOURCE_LABEL")
+        OCR_ENABLED and OCR_EXTERNAL_PROVIDER_ALLOWED and OCR_FALLBACK_ENABLED, "VICE_IMAGE_MODEL_SOURCE_LABEL")
     add("image_generation", "生图模型", DRAW_CLIENT.image.model, PRIMARY_MODEL_PROVIDER,
         DRAW_CLIENT.image.base_url, DRAW_CLIENT.image.api_key_env, DRAW_ENABLED, "PRIMARY_MODEL_SOURCE_LABEL")
     return routes

@@ -99,9 +99,10 @@ def bridge(monkeypatch):
 
 
 @pytest.mark.anyio
-async def test_failed_basic_provider_does_not_implicitly_invoke_terra(monkeypatch):
+async def test_failed_basic_provider_does_not_invoke_disabled_fallback(monkeypatch):
     b = bridge(monkeypatch)
-    monkeypatch.setattr(b, "build_ocr_fallback_provider", lambda: pytest.fail("no model action"))
+    monkeypatch.setattr(b, "OCR_FALLBACK_ENABLED", False)
+    monkeypatch.setattr(b, "build_ocr_fallback_provider", lambda: pytest.fail("fallback disabled"))
     fetched = media_fetch.MediaFetchResult(media.MediaRef(0, "image"), "ok", b"image")
     result = await b.recognize_image_with_fallback(fetched, vision.MockVisionProvider(status="error"))
     assert result.status == "error"
@@ -201,3 +202,83 @@ async def test_final_reply_receives_deep_result_before_mocked_send(monkeypatch):
     await b.onebot_event(Request())
     await b.wait_reply_worker(975688631)
     assert sent and any("独立深度证据" in prompt for prompt in generated)
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('primary_status,error,enabled,expected_calls', [
+    ('ok', '', True, ['primary']),
+    ('error', 'http_status', True, ['primary', 'fallback']),
+    ('error', 'timeout', True, ['primary', 'fallback']),
+    ('error', 'timeout', False, ['primary']),
+])
+async def test_basic_failure_recovery_in_model_owned_mode(monkeypatch, primary_status, error, enabled, expected_calls):
+    b = bridge(monkeypatch)
+    monkeypatch.setattr(b, 'OCR_FALLBACK_ENABLED', enabled)
+    monkeypatch.setattr(b, 'ocr_fallback_shares_primary_transport', lambda: False)
+    calls = []
+    class Provider:
+        name = 'test'
+        def __init__(self, phase): self.phase = phase
+        def recognize_image(self, fetched, *, prompt):
+            calls.append(self.phase)
+            status = primary_status if self.phase == 'primary' else 'ok'
+            return media.MediaRecognition(0, 'image', status, text='可见文字' if status == 'ok' else '', error=error if status != 'ok' else '')
+    monkeypatch.setattr(b, 'build_ocr_fallback_provider', lambda: Provider('fallback'))
+    fetched = media_fetch.MediaFetchResult(media.MediaRef(0, 'image'), 'ok', b'invented')
+    result = await b.recognize_image_with_fallback(fetched, Provider('primary'))
+    assert calls == expected_calls
+    assert result.status == ('ok' if primary_status == 'ok' or enabled else 'error')
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize('mode', ['success', 'http_status', 'timeout', 'both_fail', 'disabled'])
+async def test_deep_failure_recovery_reuses_images_prompt_and_deadline(monkeypatch, mode):
+    from qq_hermes_bridge import image_preprocess
+    b = bridge(monkeypatch)
+    b._ocr_result_cache.clear()
+    monkeypatch.setattr(b, 'OCR_FALLBACK_ENABLED', mode != 'disabled')
+    monkeypatch.setattr(b, 'ocr_fallback_shares_primary_transport', lambda: False)
+    primary = vision.OpenAICompatibleVisionProvider('https://primary.test', 'primary', 'UNUSED', timeout=20)
+    fallback = vision.OpenAICompatibleVisionProvider('https://backup.test', 'fallback', 'UNUSED', timeout=30, usage_phase='fallback')
+    monkeypatch.setattr(b, 'deep_vision_provider', lambda: primary)
+    monkeypatch.setattr(b, 'build_ocr_fallback_provider', lambda: fallback)
+    fetched, calls = [], []
+    async def prepare(ref, *args, **kwargs):
+        fetched.append(ref)
+        return image_preprocess.PreparedImage(ref=ref, status='ok', content=b'invented', content_type='image/png'), None, 'unused'
+    def recognize(self, images, *, prompt):
+        calls.append((self, images, prompt))
+        ok = mode == 'success' or self.model == 'fallback' and mode != 'both_fail'
+        return media.MediaRecognition(images[0].ref.index, 'image', 'ok' if ok else 'error',
+                                      text='识别结果' if ok else '', error='' if ok else 'timeout' if mode == 'timeout' else 'http_status')
+    monkeypatch.setattr(b, 'fetch_and_prepare_ocr_media', prepare)
+    monkeypatch.setattr(vision.OpenAICompatibleVisionProvider, 'recognize_images', recognize)
+    refs = [media.MediaRef(0, 'image', 'a'), media.MediaRef(1, 'image', 'b')]
+    result = await b.inspect_selected_images(101, refs, '核对两图', 20)
+    assert result == ('' if mode in {'both_fail', 'disabled'} else '识别结果')
+    assert fetched == refs
+    assert len(calls) == (1 if mode in {'success', 'disabled'} else 2)
+    if mode != 'disabled': assert 0 < calls[0][0].timeout <= 14
+    if len(calls) == 2:
+        assert calls[1][0].usage_purpose == 'vision_deep'
+        assert calls[1][0].usage_phase == 'fallback'
+        assert 0 < calls[1][0].timeout < 20
+        assert calls[1][1] is calls[0][1] and calls[1][2] == calls[0][2]
+
+
+def test_deep_provider_and_status_use_primary_not_fallback_slot(monkeypatch):
+    from test_reply_to_bot import load_bridge_module
+    b = load_bridge_module()
+    for key,value in {'OCR_ENABLED':True, 'OCR_EXTERNAL_PROVIDER_ALLOWED':True, 'OCR_MODEL_REVIEW_ENABLED':True,
+                      'OCR_FALLBACK_ENABLED':True,'OCR_PROVIDER':'openai_compatible', 'OCR_MODEL':'primary-vision',
+                      'OCR_PROVIDER_BASE_URL':'https://primary.test/v1', 'OCR_API_KEY_ENV':'TEST_PRIMARY_VISION',
+                      'OCR_FALLBACK_PROVIDER':'openai_compatible', 'OCR_FALLBACK_MODEL':'backup-vision',
+                      'OCR_FALLBACK_PROVIDER_BASE_URL':'https://backup.test/v1', 'OCR_FALLBACK_API_KEY_ENV':'TEST_BACKUP_VISION'}.items():
+        monkeypatch.setattr(b,key,value)
+    monkeypatch.setenv('TEST_PRIMARY_VISION','invented')
+    monkeypatch.setenv('TEST_BACKUP_VISION','invented')
+    assert b.deep_vision_provider().model == 'primary-vision'
+    routes = {r['role']:r for r in b.admin_api_routes(101)}
+    assert routes['vision_review']['model'] == 'primary-vision'
+    assert routes['vision_fallback']['model'] == 'backup-vision'
+    assert routes['vision_fallback']['ready']

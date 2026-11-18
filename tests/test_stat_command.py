@@ -28,8 +28,10 @@ def test_safe_useful_status_fields_and_unknown_not_claimed_available():
         {'role': 'fallback', 'model': 'model-b', 'status': 'unavailable', 'last_http_status': 503},
         {'role': 'vision', 'model': 'model-c', 'status': 'stale', 'last_duration_ms': 1200},
         {'role': 'vision_review', 'model': 'model-d', 'status': 'unknown'},
+        {'role': 'vision_fallback', 'model': 'model-e', 'status': 'available'},
     ])
     assert text.startswith('当前状态\n\n')
+    assert '识图备用：model-e｜近期可用' in text
     assert '主模型：model-a｜近期可用 · 最近 4.2 秒' in text
     assert '备用模型：model-b｜近期失败（HTTP 503：服务暂不可用）' in text
     assert 'model-c｜待确认（记录较旧）' in text and 'model-d｜待确认' in text

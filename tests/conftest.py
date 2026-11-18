@@ -117,3 +117,5 @@ os.environ["EPISODIC_MEMORY_MODEL_RECALL_ENABLED"] = "false"
 os.environ["BACKGROUND_FACT_ALL_GROUPS"] = "false"
 
 os.environ["WORDCLOUD_ENABLED"] = "false"
+
+os.environ["OCR_FALLBACK_ENABLED"] = "false"
