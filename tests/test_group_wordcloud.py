@@ -139,6 +139,7 @@ def test_background_ack_image_and_source_guard(monkeypatch, change):
     assert len(sent) == (2 if change is None else 1)
     if change is None:
         assert any(segment['type'] == 'image' for segment in sent[-1])
+        assert [segment['data']['text'] for segment in sent[-1] if segment['type'] == 'text'] == ['2026-10-14']
 
 
 def test_runtime_reads_actual_local_snapshot(monkeypatch, tmp_path):

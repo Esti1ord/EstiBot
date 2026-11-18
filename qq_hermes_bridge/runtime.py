@@ -15522,7 +15522,7 @@ async def process_fun_request(job):
             if image is None:
                 await fun_notice(job.event, "这段时间的本群存档中暂无足够的有效词语生成词云。", epoch=job.epoch, stage="empty")
                 return
-            label = snapshot["label"] + f" 群聊词云 · {snapshot['count']} 条文字 · {snapshot['members']} 位群友"
+            label = snapshot["label"]
         else:
             day = daily_report.report_day(job.content)
             cutoff = time.time()

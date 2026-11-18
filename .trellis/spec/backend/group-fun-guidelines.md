@@ -191,7 +191,9 @@ messages; case-fold English and require at least two characters per token.
 Sorted counts and a fixed seed make layout deterministic. Following the user's
 2026-11-18 display update, return only the904×510 word-cloud image (up to100
 words). No title, dates, counts, footer, coverage notice or surrounding poster
-canvas is drawn. Snapshot statistics/partial metadata remain internal.
+canvas is drawn. Snapshot statistics/partial metadata remain internal. The
+accompanying message contains only the selected date/date range (`snapshot.label`),
+without a feature title, message counts or member counts.
 
 Reuse the report scan fuse (20,000 rows/four seconds after index sync), plus
 four million accumulated characters (the last complete message may exceed it).
