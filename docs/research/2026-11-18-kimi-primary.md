@@ -19,3 +19,8 @@ Deployment: back up private `.env` with0600 permissions, recheck chat/media/loca
 jobs and transport calls idle, then restart only qq-bot. Verify actual primary,
 refiner, vision/drawing routes and confirmed connection. Rollback: restore
 `PRIMARY_MODEL=ShanghaiTech/GLM-5.3-Flash` and restart qq-bot when idle.
+
+Activation completed after an idle check and private backup. Runtime verified
+Kimi as primary and drawing refiner, preserved both text fallbacks and Qwen/image
+2.6 routes, returned health HTTP200 and confirmed online with a fresh heartbeat.
+The new service invocation had zero error-priority/ERROR/CRITICAL/traceback logs.
