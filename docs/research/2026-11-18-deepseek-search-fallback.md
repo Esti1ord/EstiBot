@@ -96,4 +96,16 @@ before considering any priority or budget change.
 
 ## Activation
 
-Pending the scoped implementation commit and idle-service restart.
+Implementation commit: `8eb89bd`.
+
+Enabled the optional official route using the already configured official
+DeepSeek credential reference after all relevant runtime, drawing, voice and
+OCR queues were idle. Backed up the private environment with mode 0600 and
+restarted only `qq-bot`; NapCat was left running.
+
+Post-restart verification: health HTTP 200, connection online confirmed,
+heartbeat not stale, search enabled/available, four configured/ready routes,
+DeepSeek circuit closed, and zero startup error records. Observed provider
+health is initially `unknown` after restart until natural traffic uses a source;
+readiness is not represented as proof of a live request. The separate real
+adapter smoke above establishes connectivity without sending a QQ message.
