@@ -14,6 +14,8 @@ TOOLS = [
     schema('stat', '查看并在本群发送机器人的当前状态：模型、可用性及错误、绘图和语音状态。无需额外复述。'),
     schema('jrrp', '抽取并发送当前提问者的今日人品；同账号当天保持一致，不替他人抽取。'),
     schema('show_context', '用户想看你目前记住的前情时，发送当前群的简要上下文；不是检索全部历史。'),
+    schema('wordcloud', '用户想看本群词云或高频词图片时使用；从本群已有聊天记录统计词频并发送图片，不占生图次数。默认今天，也可选择昨天或最近七天。',
+           {'period': {'type': 'string', 'enum': ['today', 'yesterday', 'last_7_days']}}),
     schema('daily_report', '用户要群聊日报、小报或某天聊天统计海报时使用；后台读取本群记录并发送图片。',
            {'day': {'type': 'string', 'maxLength': 10, 'description': 'YYYY-MM-DD；省略为今天。'}}),
     schema('sticker_catalog', '查看本地PJSK贴纸目录；省略character列角色，指定则列该角色动作。只返回给你，不发消息；不知道编号时先查。',

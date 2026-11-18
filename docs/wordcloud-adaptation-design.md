@@ -1,5 +1,11 @@
 # Group word-cloud adaptation for QQ Hermes
 
+> Implementation note (2026-11-18): shipped as the simplified tool-only
+> implementation described in [wordcloud-implementation.md](wordcloud-implementation.md).
+> That implementation record and the executable group-fun spec supersede planned
+> filenames, image dimensions and optional metadata below. No command was added.
+
+
 Status: design ready for implementation; no runtime changes or deployment in this phase.
 Date: 2026-11-18. Local baseline: `bc2d702`.
 

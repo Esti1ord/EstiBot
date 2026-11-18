@@ -56,12 +56,13 @@ def test_read_only_tool_cannot_finish_without_sending(monkeypatch):
     assert result['replied'] and bodies(sent) == ['可以做初音未来贴纸。']
 
 
-@pytest.mark.parametrize('kind', ['draw', 'speak', 'daily_report', 'make_sticker'])
+@pytest.mark.parametrize('kind', ['draw', 'speak', 'daily_report', 'make_sticker', 'wordcloud'])
 def test_async_job_actual_output_allows_finish(monkeypatch, kind):
     def setup(b):
         monkeypatch.setattr(b, 'DRAW_ENABLED', True)
         monkeypatch.setattr(b, 'speak_tool_active', lambda e: True)
         monkeypatch.setattr(b, 'FUN_ALL_GROUPS', True)
+        monkeypatch.setattr(b, 'WORDCLOUD_ENABLED', True)
         monkeypatch.setattr(b, 'STICKER_ALL_GROUPS', True)
         def submit_job(event, *args, **kw):
             asyncio.create_task(b.draw_notice(event, '已实际发送任务提示。', epoch=kw.get('epoch', 0)))
@@ -74,7 +75,7 @@ def test_async_job_actual_output_allows_finish(monkeypatch, kind):
                 return 'accepted'
         monkeypatch.setattr(b, 'FUN_JOBS', Jobs())
     args = {'draw': {'description': '虚构景色'}, 'speak': {'text': '你好'},
-            'daily_report': {}, 'make_sticker': {'character': 1, 'action': 1, 'text': '你好'}}[kind]
+            'daily_report': {}, 'wordcloud': {}, 'make_sticker': {'character': 1, 'action': 1, 'text': '你好'}}[kind]
     _, result, sent, seen, _, _ = scenario(monkeypatch, [call(kind, **args), finish()], enabled=False, setup=setup)
     assert result['replied'] and len(sent) == 1 and len(seen) == 2
 
@@ -159,7 +160,7 @@ def test_resend_tool_passes_explicit_flag_not_fake_slash_message(monkeypatch):
     assert jobs[0][1] == {'resend': True} and jobs[0][0]['message'] == event['message']
 
 
-@pytest.mark.parametrize('text', ['/draw 猫', '/speak 你好', '/context', '/日报', '/贴纸 01'])
+@pytest.mark.parametrize('text', ['/draw 猫', '/speak 你好', '/context', '/日报', '/贴纸 01', '/wordcloud', '/词云'])
 def test_old_commands_have_no_immediate_ingress_path(monkeypatch, text):
     b = configure(monkeypatch)
     event = make_at_event(text=text, message_id=778)

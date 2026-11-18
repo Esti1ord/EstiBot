@@ -56,7 +56,7 @@ from qq_hermes_bridge import blocking_work, context_watchdog
 from qq_hermes_bridge import stat_command, speak_command, voice_group_greeting
 from qq_hermes_bridge import group_moderation
 from qq_hermes_bridge import draw_command, image_generation, draw_context, draw_quota, draw_review
-from qq_hermes_bridge import fun_commands, daily_report, pjsk_stickers
+from qq_hermes_bridge import fun_commands, daily_report, pjsk_stickers, group_wordcloud
 from qq_hermes_bridge import text_sending, action_tools
 from qq_hermes_bridge import memory_assertions, memory_organization
 from qq_hermes_bridge.onebot_reverse_ws import ReverseOneBot
@@ -214,6 +214,7 @@ SPEAK_QUEUE = speak_command.GroupQueues()
 DRAW_ENABLED = config_utils.parse_bool(os.getenv("DRAW_ENABLED", "false"))
 DRAW_FLIGHT = draw_command.GroupFlights()
 FUN_GROUPS = fun_commands.groups(os.getenv("FUN_COMMAND_GROUPS", ""))
+WORDCLOUD_ENABLED = config_utils.parse_bool(os.getenv("WORDCLOUD_ENABLED", "false"))
 FUN_ALL_GROUPS = config_utils.parse_bool(os.getenv("FUN_COMMAND_ALL_GROUPS", "false"))
 FUN_DAILY_MODEL_ENABLED = config_utils.parse_bool(os.getenv("FUN_DAILY_MODEL_ENABLED", "false"))
 STICKER_GROUPS = fun_commands.groups(os.getenv("STICKER_COMMAND_GROUPS", ""))
@@ -10896,6 +10897,8 @@ async def generate_direct_agent_reply(
         action_outputs = action_tools.Outputs()
         queued_intent["_action_outputs"] = action_outputs
         enabled_actions = {"stat", "jrrp", "show_context"}
+        if fun_group_enabled("wordcloud", group_id):
+            enabled_actions.add("wordcloud")
         if DRAW_ENABLED:
             enabled_actions.add("resend_draw")
         if fun_group_enabled("daily", group_id):
@@ -15415,13 +15418,16 @@ def select_command_action(event: dict[str, Any], user_text: str, group_id: int |
 
 def fun_status() -> dict:
     return {"enabled_groups": sorted(FUN_GROUPS), "all_groups": FUN_ALL_GROUPS, "active_jobs": len(FUN_JOBS.active),
-            "commands": [], "tools": ["daily_report", "sticker_catalog", "make_sticker"], "daily_model_enabled": FUN_DAILY_MODEL_ENABLED,
+            "wordcloud_enabled": WORDCLOUD_ENABLED,
+            "commands": [], "tools": ["daily_report", "sticker_catalog", "make_sticker"] + (["wordcloud"] if WORDCLOUD_ENABLED else []), "daily_model_enabled": FUN_DAILY_MODEL_ENABLED,
             "sticker_enabled_groups": sorted(STICKER_GROUPS), "sticker_all_groups": STICKER_ALL_GROUPS,
             "sticker_templates": len(pjsk_stickers.catalog()),
             "daily_scheduled": False}
 
 
 def fun_group_enabled(kind: str, group_id: int) -> bool:
+    if kind == "wordcloud":
+        return WORDCLOUD_ENABLED
     if kind == "sticker":
         return STICKER_ALL_GROUPS or group_id in STICKER_GROUPS
     if kind == "daily":
@@ -15463,6 +15469,20 @@ def prepare_daily_report(job, day, cutoff):
     return owner.daily_snapshot(day, cutoff=cutoff)
 
 
+def prepare_wordcloud(job, cutoff, blocked):
+    service = episodic_memory_service_runtime()
+    repo = service.repository_for_group(job.group_id)
+    job.guards.append(source_lifetime.watch(repo.database_path))
+    owner = history_query.HistoryTools(CHAT_ARCHIVE_SERVICE, job.group_id,
+        keyer=service.opaque_key, excluded=repo.history_excluded_turn_keys, bot_id=BOT_QQ,
+        source_observer=lambda path: job.guards.append(source_lifetime.file_watch(path)))
+    since, until, label = group_wordcloud.period_bounds(job.content, cutoff)
+    snapshot = owner.wordcloud_snapshot(since, until, blocked=blocked,
+                                       request_id=message_id_from_event(job.event))
+    return {**snapshot, "label": label,
+            "cutoff": datetime.fromtimestamp(until, group_wordcloud.ZONE).strftime("%Y-%m-%d %H:%M")}
+
+
 def generate_daily_report(job, snapshot):
     config = auxiliary_text_http_config_for_group(job.group_id)
     if not FUN_DAILY_MODEL_ENABLED:
@@ -15486,6 +15506,23 @@ async def process_fun_request(job):
             request = pjsk_stickers.parse(job.content)
             image = await FUN_JOBS.work.run(key, lambda: pjsk_stickers.render_request(request), timeout=15)
             label = pjsk_stickers.reply_label(request)
+        elif job.kind == "wordcloud":
+            cutoff = time.time()
+            await GROUP_MODERATION.ready()
+            blocked = frozenset(GROUP_MODERATION.groups.get(job.group_id, ()))
+            job.guards.append(lambda: blocked == frozenset(GROUP_MODERATION.groups.get(job.group_id, ())))
+            try:
+                await asyncio.wait_for(fun_notice(job.event, "正在整理本群词云。", epoch=job.epoch, stage="ack"), 5)
+            except TimeoutError:
+                pass
+            snapshot = await FUN_JOBS.work.run(key, lambda: prepare_wordcloud(job, cutoff, blocked), timeout=20)
+            if not fun_request_available(job):
+                return
+            image = await FUN_JOBS.work.run(key, lambda: group_wordcloud.render(snapshot), timeout=15)
+            if image is None:
+                await fun_notice(job.event, "这段时间的本群存档中暂无足够的有效词语生成词云。", epoch=job.epoch, stage="empty")
+                return
+            label = snapshot["label"] + f" 群聊词云 · {snapshot['count']} 条文字 · {snapshot['members']} 位群友"
         else:
             day = daily_report.report_day(job.content)
             cutoff = time.time()
@@ -16003,6 +16040,8 @@ async def execute_group_action_tool(event: dict, name: str, args: dict, *, targe
         return result(status="unavailable")
     if name == "daily_report" and not fun_group_enabled("daily", group):
         return result(status="unavailable")
+    if name == "wordcloud" and not fun_group_enabled("wordcloud", group):
+        return result(status="unavailable")
     if name == "resend_draw" and not DRAW_ENABLED:
         return result(status="unavailable")
     if name == "moderate_user" and not bot_admin(event):
@@ -16052,6 +16091,8 @@ async def execute_group_action_tool(event: dict, name: str, args: dict, *, targe
                 content = args.get("day", "")
                 daily_report.report_day(content)
                 kind = "daily"
+            elif name == "wordcloud":
+                kind, content = "wordcloud", args.get("period", "today")
             else:
                 if args.get("text") and "action" not in args:
                     return result(status="invalid_arguments", message="字幕需要指定动作；可先查看动作目录。")

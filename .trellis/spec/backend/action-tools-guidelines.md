@@ -32,6 +32,7 @@ HTTP administration, health and metrics endpoints are not chat commands.
 | `show_context` | none | Send the existing short current-group context view |
 | `draw` / `speak` | Existing schemas | Existing independent background media owners |
 | `resend_draw` | none | Explicitly resend retained pixels for this requester/group without new generation/charge |
+| `wordcloud` | optional `period=today|yesterday|last_7_days` | Local current-group word-frequency PNG; tool only, no drawing quota |
 | `daily_report` | optional `day` (YYYY-MM-DD) | Existing background report for this group |
 | `sticker_catalog` | optional integer `character` | Read-only role directory or named action directory, returned only to the model |
 | `make_sticker` | integer `character`, optional integer `action`, optional `text` | Existing local sheet/preview/caption renderer and queue |

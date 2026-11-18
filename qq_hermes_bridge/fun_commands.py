@@ -65,7 +65,7 @@ class Jobs:
         self.work = blocking_work.BoundedWork(capacity=2)
 
     def submit(self, event, kind, content, epoch, run, failed):
-        if self.closed or kind not in {'daily', 'sticker'}:
+        if self.closed or kind not in {'daily', 'sticker', 'wordcloud'}:
             return 'unavailable'
         key = (event['group_id'], kind)
         identity = (event['group_id'], str(event.get('message_id') or ''))
@@ -80,7 +80,7 @@ class Jobs:
             return 'busy'
         self.last = {k: t for k, t in self.last.items() if now - t < 120}
         cooldown_key = key if kind == 'daily' else (*key, str(event.get('user_id') or ''))
-        if now - self.last.get(cooldown_key, -1e9) < (120 if kind == 'daily' else 5):
+        if now - self.last.get(cooldown_key, -1e9) < {'daily': 120, 'sticker': 5, 'wordcloud': 0}[kind]:
             return 'cooldown'
         job = Job(dict(event), kind, content, epoch)
         if len(self.last) >= 1024:

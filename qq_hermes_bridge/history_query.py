@@ -351,6 +351,43 @@ class HistoryTools:
                 "complete": bool(shared.get('complete') or details.get('complete')) if shared or details else None,
                 "source": "分享资料：本条作者为分享者，内部作者为转发标注" if shared or details.get('nodes') else "实际群消息"}
 
+    def wordcloud_snapshot(self, since, until, *, blocked=(), request_id=""):
+        """Full eligible texts, not the daily report's sampled/truncated excerpts."""
+        from . import group_wordcloud
+        texts, members, observed = [], set(), set()
+        blocked = {str(uid) for uid in blocked}
+        partial, chars = False, 0
+        with _lock(self.index.path):
+            connection = self.index.connect_synced()
+            if connection is not None:
+                with closing(connection):
+                    excluded = self.excluded()
+                    partial = self.index.partial
+                    deadline = time.monotonic() + 4
+                    query = self._select() + " AND m.ts>=? AND m.ts<? AND m.direction='inbound' ORDER BY m.ts,m.ref LIMIT 20001"
+                    for index, row in enumerate(connection.execute(query, (since, until))):
+                        if index >= 20000 or chars >= 4_000_000 or time.monotonic() > deadline:
+                            partial = True
+                            break
+                        if (row['uid'] == self.bot_id or row['uid'] in blocked
+                                or (request_id and row['mid'] == str(request_id))
+                                or not self._eligible(row, excluded)):
+                            continue
+                        body, clipped = group_wordcloud.message_text(row)
+                        if not body:
+                            continue
+                        if self.source_observer:
+                            for field in ('file', 'details_file'):
+                                if row[field] and row[field] not in observed:
+                                    self.source_observer(self.index.directory / row[field])
+                                    observed.add(row[field])
+                        texts.append(body)
+                        chars += len(body)
+                        if row['uid']:
+                            members.add(row['uid'])
+                        partial = partial or clipped
+        return {'texts': texts, 'count': len(texts), 'members': len(members), 'partial': partial}
+
     def daily_snapshot(self, day, *, cutoff):
         """Bounded same-group report input, reusing current exclusions and sources."""
         from collections import Counter

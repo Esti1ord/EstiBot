@@ -164,3 +164,45 @@ per-user cooldown, concurrency, recall/disable-at-send and uncertain receipts.
 - Wrong: combine group histories or enable scheduled posting during expansion.
   Correct: retain the requesting group ID throughout snapshot, provider and send,
   with current job capacity, report cooldown and sticker user cooldown unchanged.
+
+## Local word-cloud tool (2026-11-18)
+
+`wordcloud(period='today'|'yesterday'|'last_7_days')` is model-selected only.
+There is no `/wordcloud` or `/词云` command. `WORDCLOUD_ENABLED` defaults false
+and enables the tool in all admitted groups; the runtime binds the source and
+recipient group. No model/provider call, drawing quota or new queue inside the
+job. It reuses `Jobs` with explicit `kind='wordcloud'`, zero extra cooldown,
+existing group/kind single flight and two global job/real-thread slots.
+
+`HistoryTools.wordcloud_snapshot(since, until, blocked=(), request_id='')` reads
+full eligible inbound texts from the existing synchronized per-group index,
+never `daily_snapshot.samples`. Bounds are inclusive/exclusive epoch timestamps
+computed in Asia/Shanghai; the seven-date period includes today. The request,
+current bot, blocked senders, excluded/deleted/recalled messages, slash commands
+and rich shares are omitted. Rich records are skipped because original outer
+text cannot always be separated from archive expansion. Typed transport markers
+are removed only when their corresponding segment type exists. URLs, numbers,
+punctuation and a small grammatical stopword list do not become words.
+
+`group_wordcloud` owns width normalization, a local default jieba tokenizer,
+exact Counter frequencies and in-memory PNG rendering. No learned dictionaries,
+persistent corpus, image cache or new source database. Preserve repeated real
+messages; case-fold English and require at least two characters per token.
+Sorted counts and a fixed seed make layout deterministic. Show up to100 words,
+top-five counts, message/member counts, dates/cutoff and visible partial notice.
+
+Reuse the report scan fuse (20,000 rows/four seconds after index sync), plus
+four million accumulated characters (the last complete message may exceed it).
+Any truncation/index incompleteness/legacy missing full body marks `partial`;
+never claim complete QQ history. Reader/render budgets are20/15 seconds under
+the existing120-second job lifetime. Source/database/file guards, recall epoch
+and the captured block set are checked before final sending. Empty words produce
+one notice; accepted jobs acknowledge and send one image; unknown delivery is
+never retried automatically. Existing daily/sticker behavior is unchanged.
+
+Install `deploy/wordcloud/requirements.txt` into the main venv; use the existing
+Noto CJK typography. Tests: `test_group_wordcloud.py` and `test_action_tools.py`
+cover exact long/full-corpus frequencies, periods, source ownership/deletion,
+filters, no external calls/quota, source changes before send, tool admission,
+confirmed-output finish and absence of slash-command ingress. Rollback:
+`WORDCLOUD_ENABLED=false` and restart qq-bot; no migration or data removal.
