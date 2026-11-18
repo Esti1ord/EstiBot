@@ -63,3 +63,17 @@ private configuration, wait for jobs/transport to idle, restart only qq-bot and
 verify live routes/readiness/health. Rollback disable switch plus restart stops
 fallback; restore changed code only if returning to the former secondary-as-deep
 semantics is explicitly wanted. Preserve unrelated watchdog/worktree changes.
+
+## Activated deployment
+
+Implementation commit: `829ab99`. Private environment backed up with0600
+permissions; enabled official Flash fallback and restarted only qq-bot after
+actual chat, media, local-job, OCR in-flight/task and transport counters were
+zero (cache sizes/configuration limits are not activity counters).
+
+Post-restart verification: health HTTP200, confirmed online/fresh heartbeat,
+Qwen ordinary/deep primary, official `deepseek-flash` fallback enabled/available/
+HTTP-ready, and Kimi chat preserved. The API status includes `vision_fallback`.
+The new service invocation had zero error-priority/ERROR/CRITICAL/traceback
+records. No actual outage was induced and no synthetic QQ message was sent;
+physical provider tests and mocked failure-path tests cover the new route.
