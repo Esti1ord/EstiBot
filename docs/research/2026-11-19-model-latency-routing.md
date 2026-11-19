@@ -129,8 +129,16 @@ continuations to return to the primary; it now checks the intended backup
 pinning while preserving the exact attempt/token accounting assertions.
 Changed Python files parse successfully and `git diff --check` passes.
 
-Idle-service activation pending the scoped source commit. Only `qq-bot` needs
-restarting; leave the now-online NapCat untouched.
+Implementation commit: `27edcc0`. Activated after an idle check and a mode-0600
+private environment backup, restarting only qq-bot. NapCat stayed online.
+
+Live admin verification confirmed primary Kimi, first backup GPT-6.1-Sol, final
+backup official Flash, 17s primary cutoff and the broad failure/empty policy.
+Ordinary/deep vision both resolve to Qwen, vision backup to GPT-6.1-Terra.
+Drawing remains image-2.6-flare; the independently configured official search
+source remains ready. Health HTTP 200, confirmed online, fresh heartbeat and
+zero startup error records. The changed endpoint/key references were validated
+in memory before writing configuration. No QQ test message was sent.
 
 ## Rollback
 
