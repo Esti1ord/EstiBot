@@ -68,12 +68,34 @@ that event. `action_tools.Outputs` holds request-local receipts and idempotency.
 - `finish_reply` is available in all eligible groups after action activity but
   succeeds only with a confirmed visible output. Later model failure after such
   output must not create a generic total-failure notice. It does not expand
-  `send_text`: the existing explicit group enrollment and two-text cap remain.
+  `send_text`: all admitted groups share the existing two-text cap.
 - Resend uses `Request.resend=True`, never a forged `/draw` message. Retained
   pixels still require same group, requester, epoch and ten-minute lifetime.
 - Status reads existing observations, not a new provider probe. If all text
   providers are unavailable, conversational tool selection is unavailable too;
   existing local HTTP admin/status endpoints remain independent.
+
+### Recent request fallback percentage (2026-11-19)
+
+Both `/stat` and native `stat` reuse `build_stat_command_reply`. Its existing
+off-loop bounded reader also calls `stat_command.recent_chat_fallbacks(path)`:
+read active and dated/rotated runtime-stat JSONL, deduplicate native
+direct_reply_agent model_call events by their existing anonymous interaction_id,
+then take the 100 requests with the latest observed calls across all groups.
+Any actual fallback-phase call counts once, even if it fails; repeated tool
+rounds, retries and multiple backups do not increase the denominator. Primary
+cooldown followed by an actual fallback is included. Auxiliary, child-agent,
+vision and drawing calls and events without a valid request key are excluded.
+
+Render the percentage rounded to an integer and show the actual count when
+fewer than 100 samples exist. No samples/unavailable logs show no data, not 0%.
+An in-flight request reflects its recorded attempts so far. The sample covers
+retained logs and can span route configuration changes; it is not a measure of
+backup success or of only the currently configured primary. No new database,
+provider probe, group content or exposed request identifier is added. The
+existing two-second read budget and log retention policy remain unchanged.
+Tests cover rolled logs, request deduplication, last-100 selection, exclusions,
+fallback-only calls, zero/partial/absent samples and existing command/tool paths.
 
 ## 4. Validation & Error Matrix
 

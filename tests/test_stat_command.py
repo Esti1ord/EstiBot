@@ -1,11 +1,59 @@
 """Public /stat formatting and actual group routing without network/model calls."""
 import asyncio
+import gzip
+import json
 import time
 
 import pytest
 
 from qq_hermes_bridge import stat_command, blocking_work
 from test_persona_and_commands import load_bridge_module, make_event
+
+
+@pytest.fixture(autouse=True)
+def isolated_stat_logs(monkeypatch, tmp_path):
+    monkeypatch.setattr(load_bridge_module(), 'RUNTIME_STATS_FILE', tmp_path / 'runtime_stats.jsonl')
+
+
+def call_record(index, phase='primary', purpose='direct_reply_agent'):
+    return json.dumps({'ts': f'2026-01-01 00:{index // 60:02d}:{index % 60:02d}',
+        'event': {'stat': 'model_call', 'purpose': purpose, 'interaction_id': f'{index:020x}',
+                  'phase': phase, 'ok': False}}) + '\n'
+
+
+def test_recent_hundred_requests_deduplicate_rounds_and_read_rotation(tmp_path):
+    path = tmp_path / 'runtime_stats.jsonl'
+    rows = [call_record(i) + (call_record(i, 'fallback') * 3 if i % 2 == 0 else '') for i in range(105)]
+    with gzip.open(str(path) + '.2026-01-01.gz', 'wt') as stream:
+        stream.write(''.join(rows[:60]))
+    path.write_text(''.join(rows[60:]) + call_record(106, 'fallback', 'draw_prompt')
+                    + call_record(107, 'fallback', 'subagent') + '{unfinished')
+    assert stat_command.recent_chat_fallbacks(path) == {'requests': 100, 'fallback_requests': 50}
+
+
+def test_fallback_only_attempt_counts_once_and_missing_identity_is_excluded(tmp_path):
+    path = tmp_path / 'runtime_stats.jsonl'
+    missing = json.loads(call_record(4)); missing['event'].pop('interaction_id')
+    path.write_text(call_record(1, 'fallback') * 2 + call_record(2) + call_record(3)
+                    + json.dumps(missing) + '\n')
+    assert stat_command.recent_chat_fallbacks(path) == {'requests': 3, 'fallback_requests': 1}
+
+
+@pytest.mark.parametrize('usage,expected', [
+    ({'requests': 100, 'fallback_requests': 93}, '近100次聊天请求转备用：93%'),
+    ({'requests': 3, 'fallback_requests': 1}, '近3次聊天请求转备用：33%'),
+    ({'requests': 2, 'fallback_requests': 0}, '近2次聊天请求转备用：0%'),
+    ({'requests': 0, 'fallback_requests': 0}, '近100次聊天请求转备用：暂无数据'),
+    (None, '近100次聊天请求转备用：暂无数据'),
+])
+def test_fallback_percentage_and_actual_sample_size(usage, expected):
+    text = stat_command.render({'routes': []}, search_enabled=True, image_enabled=True,
+                               voice_enabled=True, fallback_usage=usage)
+    assert expected in text
+
+
+def test_fallback_stats_missing_file_is_unknown(tmp_path):
+    assert stat_command.recent_chat_fallbacks(tmp_path / 'missing.jsonl') is None
 
 
 @pytest.mark.parametrize('text', ['/stat', 'stat', ' /STAT\n', ' STAT '])

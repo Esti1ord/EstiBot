@@ -2,8 +2,44 @@
 from __future__ import annotations
 
 import math
+import gzip
+import json
+from pathlib import Path
+import re
 
 from . import admin_view, matching
+
+
+def recent_chat_fallbacks(path: Path) -> dict | None:
+    """Reuse retained content-free events, counting requests rather than rounds."""
+    rolled = re.compile(re.escape(path.name) + r"\.\d{4}-\d{2}-\d{2}(?:\.gz)?$")
+    requests = {}
+    try:
+        files = [p for p in path.parent.iterdir() if p.name == path.name or rolled.fullmatch(p.name)]
+        if not files:
+            return None
+        for file in files:
+            opener = gzip.open if file.suffix == '.gz' else open
+            with opener(file, 'rt', encoding='utf-8') as stream:
+                for line in stream:
+                    if '"model_call"' not in line or '"direct_reply_agent"' not in line:
+                        continue
+                    try:
+                        record = json.loads(line)
+                    except ValueError:
+                        continue  # The active append may not yet have finished.
+                    event = record.get('event', {})
+                    key, phase = event.get('interaction_id'), event.get('phase')
+                    if (event.get('stat') != 'model_call' or event.get('purpose') != 'direct_reply_agent'
+                            or not isinstance(key, str) or not re.fullmatch(r'[0-9a-f]{20}', key)
+                            or phase not in {'primary', 'fallback'}):
+                        continue
+                    previous = requests.get(key, ('', False))
+                    requests[key] = (max(previous[0], record.get('ts', '')), previous[1] or phase == 'fallback')
+        recent = sorted(requests.values(), reverse=True)[:100]
+        return {'requests': len(recent), 'fallback_requests': sum(fallback for _, fallback in recent)}
+    except (OSError, EOFError, UnicodeError):
+        return None
 
 
 def is_stat_command(text: str) -> bool:
@@ -29,7 +65,7 @@ def _number(value: object) -> float | None:
 
 
 def render(snapshot: dict, *, search_enabled: bool, image_enabled: bool,
-           voice_enabled: bool, draw_enabled: bool = False) -> str:
+           voice_enabled: bool, draw_enabled: bool = False, fallback_usage: dict | None = None) -> str:
     lines = ['当前状态', '']
     for row in snapshot.get('routes', []):
         label = _LABELS.get(row.get('role'))
@@ -48,6 +84,10 @@ def render(snapshot: dict, *, search_enabled: bool, image_enabled: bool,
         if status in {'available', 'unavailable'} and latency is not None:
             detail += f' · 最近 {latency / 1000:.1f} 秒'
         lines.append(f'{label}：{model}｜{detail}')
+    count = fallback_usage['requests'] if fallback_usage else 0
+    lines.append('')
+    lines.append(f"近{count}次聊天请求转备用：{fallback_usage['fallback_requests'] / count:.0%}"
+                 if count else '近100次聊天请求转备用：暂无数据')
     lines.append('')
     features = [('联网', search_enabled), ('识图', image_enabled), ('语音', voice_enabled), ('生图', draw_enabled)]
     lines.append('本群功能：' + ' / '.join(name + ('开' if enabled else '关') for name, enabled in features))
