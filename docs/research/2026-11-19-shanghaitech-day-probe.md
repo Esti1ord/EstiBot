@@ -92,3 +92,30 @@ venv/bin/python scripts/probe-shanghaitech-day.py --report --output-dir output/m
 The background service invocation, fixed start/end times and first-slot verification
 will be added after activation. Stopping that independent service does not stop
 qq-bot; resumption uses the same output directory and preserves missed evidence.
+
+
+## Activation checkpoint
+
+Implementation commit: `12e1876`. Configuration/design record: `01b341f`.
+
+The independent user service `qq-model-day-probe-20261119.service` started at
+2026-11-19 18:18:16 Asia/Shanghai and its manifest ends at 2026-11-20 18:18:16.
+It runs with private file permissions, Restart=on-failure, a sixty-second restart
+delay and at most three starts per hour. Its maximum uninterrupted runtime is
+25 hours as a final process fuse; the script itself observes the 24-hour manifest.
+This transient service survives the current conversation, not a full machine
+reboot; after reboot, resume the exact CLI/output directory above. Missed slots
+remain missing rather than being replayed. Use systemctl --user stop
+qq-model-day-probe-20261119 to stop only the comparison.
+
+Output directory: `output/model-day-probe/2026-11-19/`.
+Readable result: `report.md`; detailed per-hour/per-case metrics: `summary.json`;
+frozen schedule and protocol: `manifest.json`; attempts/results: `results.jsonl`;
+private invented answers: `answers.jsonl`. All observed artifact modes were 0600.
+
+The first attribution case reached all four models. Both successful and failed
+responses were retained; service state was active/running with zero restarts.
+This verifies operation only, not a reliable early ranking. qq-bot remained
+healthy, online, with a fresh heartbeat after comparison startup. No benchmark
+calls were sent to QQ or the live model-status ledger. Final model selection is
+left to review after the full scheduled observation window.
