@@ -133,7 +133,7 @@ def test_every_real_fallback_attempt_charged_and_worker_does_not_steal_parent_re
     assert run(bridge)['replied']
     ledger=ledgers[0]
     assert ledger.attempts==5 and ledger.used==225 and ledger.child_used==75
-    assert configs[2].model=='backup' and configs[-1].usage_phase==('fallback' if only_503 else 'primary')
+    assert configs[2].model=='backup' and configs[-1].usage_phase=='fallback'
     assert ledger.snapshot()['reserved_tokens']==0
 
 

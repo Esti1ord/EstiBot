@@ -258,7 +258,7 @@ async def test_deep_failure_recovery_reuses_images_prompt_and_deadline(monkeypat
     assert result == ('' if mode in {'both_fail', 'disabled'} else '识别结果')
     assert fetched == refs
     assert len(calls) == (1 if mode in {'success', 'disabled'} else 2)
-    if mode != 'disabled': assert 0 < calls[0][0].timeout <= 14
+    if mode != 'disabled': assert 0 < calls[0][0].timeout <= 10
     if len(calls) == 2:
         assert calls[1][0].usage_purpose == 'vision_deep'
         assert calls[1][0].usage_phase == 'fallback'

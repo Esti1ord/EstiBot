@@ -5666,9 +5666,9 @@ async def inspect_selected_images(
         fallback = build_ocr_fallback_provider() if OCR_FALLBACK_ENABLED else None
         if not isinstance(fallback, vision.OpenAICompatibleVisionProvider):
             fallback = None
-        # Official Flash's observed p99 is ~6s. Leave it time within the same
-        # tool deadline instead of consuming the entire budget on the primary.
-        reserve = min(6.0, remaining / 2) if fallback is not None else 0
+        # Reserve a useful share for slower non-official backups too (observed
+        # Terra p95 ~18s), without extending the caller's shared tool deadline.
+        reserve = min(20.0, fallback.timeout, remaining / 2) if fallback is not None else 0
         bounded_provider = replace(provider, timeout=min(provider.timeout, remaining - reserve))
         result = await asyncio.to_thread(bounded_provider.recognize_images, prepared_images, prompt=prompt)
         if result.status == "ok" or fallback is None:
@@ -11109,14 +11109,17 @@ async def generate_direct_agent_reply(
                 break
             if not _model_failure_allows_fallback(http_status, turn_result.reason, direct=True):
                 break
-            if MODEL_FALLBACK_503_ONLY and route_index + 1 < len(all_routes):
-                fallback_session_index = route_index + 1
             if (purpose == "direct_reply_agent" and turn_result.reason == "empty_answer" and not empty_output_offered_for_repair
                     and native_round < max(2, min(12, DIRECT_AGENT_MAX_ROUNDS))):
                 # Repair the prompt once before sending the unchanged failed
                 # request to the fallback. The agent owns the bounded retry.
                 empty_output_offered_for_repair = True
                 break
+            # All eligible failures advance this request's route, including
+            # broad failure policy. Tool continuations must not retry a failed
+            # primary or first backup; a new user request starts afresh.
+            if route_index + 1 < len(all_routes):
+                fallback_session_index = route_index + 1
         return replace(turn_result, output_tokens=spent_tokens)
 
     context = naturalness_context_from_prompt(prompt, expected_route="direct") if NATURALNESS_GUARD_ENABLED else None

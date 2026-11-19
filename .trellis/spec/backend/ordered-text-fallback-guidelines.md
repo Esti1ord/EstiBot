@@ -22,7 +22,7 @@ means no third route. Global fallback disable still disables both backups.
 Deduplicate complete route identities, including the active route. Preserve
 existing failure eligibility: with the restricted policy, HTTP 503, direct
 network errors and enabled direct timeout/408 fail over; 401/429 do not.
-Native restricted-policy failover stays at the advanced route during the current
+Native failover under either policy stays at the advanced route during the current
 request (including tool continuations); the next request starts at primary unless
 the opt-in [congestion gate](./primary-chat-congestion-guidelines.md) temporarily
 skips it before sending or reserving provider budget.
@@ -79,3 +79,28 @@ Observed timeout variability is not a demonstrated schema incompatibility;
 retain the 15-second primary failover cap. See
 `docs/research/2026-11-17-shanghaitech-api-compatibility.md` and its aggregate
 results, including failed probes. No production adaptation was required.
+
+## Measured routing deployment (2026-11-19)
+
+The user selected ShanghaiTech Kimi -> custom GPT-6.1-Sol -> official DeepSeek
+Flash. The deployed `DIRECT_PRIMARY_TIMEOUT_SECONDS=17` uses the ceiling of the
+largest observed successful ShanghaiTech direct-chat p95 plus two seconds
+(GLM 14.687s; Flash 13.169s). This is a bounded operating choice, not a claim that
+17s covers Kimi: its full direct sessions had no observed success, and the
+previous 15s deadline censors the historic distribution. Background extraction,
+memory organization and drawing retain their independent existing budgets.
+
+Deploy `MODEL_FALLBACK_503_ONLY=false` to use the existing broad failure/empty
+policy; quota/auth/status failures therefore cannot silently block the next
+configured route. The restricted mode remains available and keeps its old
+eligibility tests. Once a route fails and the chain advances, preserve that
+index for tool continuation under both policies. Keep the first empty-answer
+prompt-repair opportunity before advancing. New user requests start at the
+primary, subject to the existing congestion gate. Never increase or reset the
+shared request deadline/token ledger to guarantee a final fallback.
+
+`test_three_model_fallback.py` covers primary timeout/402/429/500/502/503 ->
+first or second backup, identical tool context, continuation pinning and reset
+on the next request. Live verification uses synthetic inputs only. Drawing
+credentials, the independent official search credential reference, and vision
+credential references must not accidentally follow the swapped VICE slot.

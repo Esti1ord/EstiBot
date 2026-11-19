@@ -84,3 +84,20 @@ inside the requested character limit (`test_vision_clip_budget.py`).
   Include slow successful fetch -> preprocess -> provider, stage saturation,
   cancellation/slot release, multi-image ordering, shared deadline and unchanged
   final stale-result handling.
+
+## Non-official recognition recovery (2026-11-19)
+
+- The user excluded official DeepSeek from recognition. Ordinary and deep primary
+  remain ShanghaiTech Qwen3.8, the second-fastest identifiable deployed vision
+  route by median successful response duration. Backup is custom GPT-6.1-Terra.
+  These samples are not paired quality comparisons; preserve their success-rate
+  and task-mix limitations in the deployment report.
+- `inspect_selected_images` reserves `min(20, fallback.timeout, remaining / 2)`
+  seconds for a configured backup, replacing the former fixed 6s official-Flash
+  allowance. Terra's observed valid-response p95 is 17.81s. Both attempts use the
+  same original deadline, images and question; the primary retains its 20s cap.
+- Disabled fallback reserves nothing. A successful primary never calls backup.
+  Same-transport timeout suppression, cancellation and source boundaries remain.
+  `test_vision_review.py` checks that a 20s tool budget gives the primary at most
+  10s when backup is enabled, and still preserves image/prompt identity and the
+  original fallback deadline. Never turn a reserved share into a fresh timeout.

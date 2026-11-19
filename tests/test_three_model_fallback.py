@@ -114,3 +114,35 @@ def test_explicit_drawing_route_is_independent_of_primary_key(monkeypatch):
     c = model_routing.load_model_routing_config()
     assert c.draw_api_key_env == 'DRAW_KEY' and c.primary_api_key_env == 'NEW_PRIMARY_KEY'
     assert c.draw_base_url == 'https://draw.example/v1'
+
+
+@pytest.mark.parametrize('failure', ['timeout', 402, 429, 500, 502, 503])
+@pytest.mark.parametrize('failure_count', [1, 2])
+def test_broad_policy_pins_selected_backup_after_failures(monkeypatch, failure, failure_count):
+    b = configure(monkeypatch)
+    monkeypatch.setattr(b, 'MODEL_FALLBACK_503_ONLY', False)
+    monkeypatch.setattr(b, 'DIRECT_PRIMARY_TIMEOUT_SECONDS', 17)
+    monkeypatch.setattr(b, 'WEB_SEARCH_CONFIG', replace(b.WEB_SEARCH_CONFIG, enabled=True))
+    failed = native_chat.Turn(False, reason='timeout' if failure == 'timeout' else 'http_status',
+                             diagnostics={} if failure == 'timeout' else {'http_status': failure})
+    responses = iter([failed] * failure_count + [turn(calls=[('web_search', {'query': 'invented'})]),
+                      turn('有结果了。'), turn('新的请求。')])
+    seen = []
+    async def complete(session, schemas, **kw):
+        seen.append((kw['config'], json.loads(json.dumps(session))))
+        return next(responses)
+    async def execute(*a, **kw): return 'synthetic evidence'
+    monkeypatch.setattr(b.native_chat, 'complete', complete)
+    monkeypatch.setattr(b.answer_tools.PublicResearch, 'execute', execute)
+    async def run():
+        first, _ = await b.generate_direct_agent_reply('test', GROUP, make_at_event(text='test'), {}, 'test')
+        second, _ = await b.generate_direct_agent_reply('next', GROUP, make_at_event(text='next'), {}, 'next')
+        return first, second
+    first, second = asyncio.run(run())
+    assert first['ok'] and second['ok']
+    assert first['_answer_model_phase'] == ('fallback' if failure_count == 1 else 'fallback2')
+    chain = ['first', 'second', 'third'][:failure_count + 1]
+    assert [cfg.model for cfg, _ in seen] == chain + [chain[-1], 'first']
+    assert seen[0][0].timeout <= 17
+    assert all(seen[0][1] == entry[1] for entry in seen[:failure_count + 1])
+    assert any(m.get('content') == 'synthetic evidence' for m in seen[failure_count + 1][1])
