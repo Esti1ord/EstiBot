@@ -106,4 +106,14 @@ LD_PRELOAD="$PWD/deploy/sqlite/.runtime/libsqlite3.so.0" venv/bin/python -m pyte
 
 Pre-deployment snapshot: no queued/in-flight chat, drawing, voice, media command,
 OCR or memory-organization work; connection online with a fresh heartbeat.
-Activation verification follows after the scoped commit and service restart.
+Implementation commit: `d1489bd`.
+
+After a fresh idle check, backed up the private environment with mode 0600 and
+removed only the retired TEXT_SEND_TOOL_GROUP_IDS line. Existing master/all-group
+switches were already enabled. Restarted only qq-bot; NapCat was not restarted.
+
+Post-deployment verification: health OK, online confirmed, fresh heartbeat,
+zero startup-error records, and all four search routes ready. Checked each of
+the six admitted groups: text sending, controller and subagent enabled in every
+group. The two-text cap remains; proactive speech remains disabled. This verifies
+activation and scope, not a natural-traffic response-quality evaluation.
