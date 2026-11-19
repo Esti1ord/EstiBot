@@ -23,3 +23,24 @@ unchanged in the new run.
 Validation and activation details follow below. Rollback must use names actually
 supported by the channel; blindly restoring removed prefixes is not a usable
 provider rollback. The previous configuration backup remains an audit artifact.
+
+
+## Validation and activation
+
+Implementation commit: `4ba1702`. All 21 day-probe tests passed, including the
+exact unprefixed IDs and existing manifest mismatch rejection; compilation and
+whitespace checks passed. A tiny invented GLM text call succeeded in 1.640 s;
+a locally generated solid-color image was correctly recognized by Qwen in
+7.057 s. These are compatibility checks, not comparative latency estimates.
+
+Production restart passed online/heartbeat checks and had zero startup error
+lines in the current invocation. The running API shows the new primary and
+vision IDs; fallback, vision backup, drawing prompt and generator are unchanged.
+
+Old manifest and result bytes were hash-checked unchanged. The old summary is
+marked incomplete with a catalog-rename reason; no old trial was rescored.
+The new service is qq-model-day-probe-20261119-unprefixed.service, with the same
+request/time/restart limits as before. Its fixed schedule is 2026-11-19T21:09:21.659080+08:00 to 2026-11-20T21:09:21.659080+08:00.
+New results and report live in output/model-day-probe/2026-11-19-unprefixed/.
+At activation inspection it was active with zero restarts, and 1 completed
+trials had been recorded. No finished-day conclusion is claimed.
