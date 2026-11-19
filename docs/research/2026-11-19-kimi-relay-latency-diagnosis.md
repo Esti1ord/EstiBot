@@ -72,7 +72,20 @@ cancellation, typed timeouts/read failures, and a real async deadline retaining
 SSLWantReadError. Existing real TLS/DNS classification is retained. Diff whitespace
 and compilation checks pass.
 
-Implementation commit and activation are recorded after release. Revert only the
-classifier change to roll back. No deployment configuration changes are needed.
+Implementation commit: `0a80f8b`. Deployed by restarting qq-bot after the idle
+check. Health and online heartbeat passed; current-invocation error lines were
+zero. Revert only the classifier change to roll back. No deployment
+configuration changes were needed.
 The next diagnostic step is matched relay timing evidence, not a higher timeout
 or an unmeasured streaming migration.
+
+## User relay evidence follow-up
+
+The user clarified the example is a non-streaming **complete** request, displayed
+as 9 tokens/second, 44598 input / 87 output tokens, total 10.0 seconds. Thus that
+example cannot be explained as first-token versus completion timing. Searching
+the retained usage ledger found no exact token-pair match. Timed-out calls have
+no returned usage, so absence of a match neither disproves the relay record nor
+establishes another client. Timestamp and model were requested for correlation.
+Do not claim that the user confused the two timing fields or that model inference
+itself is the established bottleneck.
