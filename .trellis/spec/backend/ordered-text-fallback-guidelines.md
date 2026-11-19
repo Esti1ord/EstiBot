@@ -104,3 +104,13 @@ first or second backup, identical tool context, continuation pinning and reset
 on the next request. Live verification uses synthetic inputs only. Drawing
 credentials, the independent official search credential reference, and vision
 credential references must not accidentally follow the swapped VICE slot.
+
+
+## GLM primary selection (2026-11-19 follow-up)
+
+The user selected ShanghaiTech/GLM-5.3-Flash after relay evidence distinguished
+fast GLM calls from slow Kimi calls. Keep custom GPT-6.1-Sol then official
+DeepSeek Flash as fallback, with the existing 17-second primary budget and broad
+fallback policy. No per-group overrides are deployed. Independent drawing
+refinement, vision and image generation retain their explicit routes. A separate
+synthetic day probe must not update production routing or pollute its usage ledger.
