@@ -48,3 +48,47 @@ production behavior under full real tool/context loads.
 Configuration activation, implementation commit, tests and background run paths
 will be recorded as each step completes. The previous Kimi primary is the
 configuration rollback; the comparison process is independent of qq-bot.
+
+
+## Implementation and validation
+
+Implemented `qq_hermes_bridge/model_day_probe.py` with the CLI entry
+`scripts/probe-shanghaitech-day.py`. The long-context fixture is 24,105 characters
+at slot zero. All tool effects are local stubs. Persist `manifest.json`,
+`results.jsonl`, `answers.jsonl`, `summary.json` and a readable `report.md`.
+`summary.json` includes each model's per-case and per-hour breakdown, errors,
+usage-known counts, token/cache counters and missing/unfinished coverage.
+
+Model-order fairness tests caught an initial cancellation between workload
+rotation and model rotation; the final order uses the fixed workload index plus
+slot index. Each model is first once per four slots for every workload. Failed
+probes are not retried. Started but uncompleted trials remain unfinished and
+unsuccessful. Only completed full coverage receives complete status.
+
+Validation: 21 dedicated offline tests passed; 51 existing network/fallback tests
+passed in the prior combined 70-test run. Compilation and whitespace checks pass.
+Dry-run makes zero provider calls. The CLI loads credentials only for live/plan
+configuration, while report mode does not load them. A resumed run rejects changed
+settings or changed transport/fixture/tool code. Unit tests use only invented
+fixtures, local mocks and temporary persistence.
+
+GLM was activated with a secure local environment backup and idle qq-bot restart.
+The live status route confirms GLM primary, GPT 6.1 Sol first backup, official
+DeepSeek Flash final backup, and unchanged GPT 6.1 Terra draw preparation. Online
+and heartbeat checks passed. This changes inherited background text routing as
+well as chat; independent image, vision and drawing prompt routes remain pinned.
+
+### Operation
+
+```sh
+# Inspect the plan without calls.
+venv/bin/python scripts/probe-shanghaitech-day.py --output-dir output/model-day-probe/2026-11-19
+# Start or resume this exact one-day schedule.
+venv/bin/python scripts/probe-shanghaitech-day.py --live --output-dir output/model-day-probe/2026-11-19
+# Refresh the report without calls or credentials.
+venv/bin/python scripts/probe-shanghaitech-day.py --report --output-dir output/model-day-probe/2026-11-19
+```
+
+The background service invocation, fixed start/end times and first-slot verification
+will be added after activation. Stopping that independent service does not stop
+qq-bot; resumption uses the same output directory and preserves missed evidence.
