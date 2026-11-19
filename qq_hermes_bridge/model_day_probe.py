@@ -19,8 +19,8 @@ from zoneinfo import ZoneInfo
 from . import action_tools, config_utils, model_client, model_routing, model_usage, native_chat
 
 MODELS = (
-    'ShanghaiTech/GLM-5.3-Flash', 'ShanghaiTech/DeepSeek-V4.1-Flash',
-    'ShanghaiTech/Kimi-K3.1-Pro', 'ShanghaiTech/Qwen3.8-Flash-Next-FP8',
+    'GLM-5.3-Flash', 'DeepSeek-V4.1-Flash',
+    'Kimi-K3.1-Pro', 'Qwen3.8-Flash-Next-FP8',
 )
 CASES = ('attribution', 'arithmetic', 'long_context', 'tool_roundtrip')
 ZONE = ZoneInfo('Asia/Shanghai')

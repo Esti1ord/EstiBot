@@ -69,3 +69,15 @@ Existing network and three-model fallback suites verify the reused transport.
 Wrong: extend a finished run or shift missed tests into another time bucket.
 Correct: preserve the original schedule, report incomplete coverage, and use a
 new output directory for a separately authorized comparison.
+
+
+## Catalog rename (2026-11-19 evening)
+
+The authenticated channel catalog now advertises GLM-5.3-Flash,
+DeepSeek-V4.1-Flash, Kimi-K3.1-Pro and Qwen3.8-Flash-Next-FP8 without a
+ShanghaiTech/ prefix. Use those exact request IDs. Preserve the earlier prefixed
+run as incomplete; its manifest and result rows are frozen. A new output directory
+and a new 24-hour schedule separate the new IDs and route hashes from old data.
+The existing dry-run test checks the advertised default IDs. Production primary
+chat and primary vision configuration must be updated together; GPT drawing and
+fallback IDs are unrelated and retain their names.

@@ -175,6 +175,7 @@ def test_dry_run_has_no_provider_calls_or_output_directory(tmp_path, monkeypatch
     assert not directory.exists()
     plan = json.loads(capsys.readouterr().out)
     assert plan['max_http_calls'] == 960 and plan['provider_calls'] == 0
+    assert plan['models'] == ['GLM-5.3-Flash', 'DeepSeek-V4.1-Flash', 'Kimi-K3.1-Pro', 'Qwen3.8-Flash-Next-FP8']
     assert 'example.test' not in json.dumps(plan) and 'SYNTHETIC_KEY' not in json.dumps(plan)
 
 
