@@ -200,7 +200,7 @@ SEARCH_ORCHESTRATION_ENUMS = {
     "basic_credit_equivalent_bucket": frozenset({"0", "1", "2", "3-4", "5-8", "9-16", "17+", "unknown"}),
 }
 SEARCH_RESULT_SAFE_FIELDS = frozenset({
-    "route", "action", "reason", "status", "enabled", "ok",
+    "route", "operation", "action", "reason", "status", "enabled", "ok",
     "result_count", "error_type", "cached", "assessment_status",
     "followup_attempted", "source_count", "page_fetched_count", "duration_ms",
     "duration_bucket",
@@ -790,6 +790,7 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "dialogue_planner_shadow": DIALOGUE_PLANNER_SHADOW_SAFE_FIELDS,
     }
     enum_allowlists = {
+        "web_search_result": {"operation": frozenset({"search", "read_url", "unknown"})},
         "web_search_reply_quality": SEARCH_REPLY_QUALITY_ENUMS,
         "web_search_stage": SEARCH_STAGE_ENUMS,
         "web_search_orchestration": SEARCH_ORCHESTRATION_ENUMS,

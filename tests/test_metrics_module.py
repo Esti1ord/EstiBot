@@ -254,12 +254,21 @@ def test_metrics_expose_web_search_outcomes_without_query_or_url_labels():
 
     rendered = metrics.generate_latest()
 
-    assert 'qq_hermes_web_searches_total{status="failed"} 1' in rendered
-    assert 'qq_hermes_web_search_duration_seconds_count{status="failed"} 1' in rendered
+    assert 'qq_hermes_web_searches_total{operation="unknown",status="failed"} 1' in rendered
+    assert 'qq_hermes_web_search_duration_seconds_count{operation="unknown",status="failed"} 1' in rendered
     assert 'qq_hermes_errors_total{component="search",error_type="timeout"} 1' in rendered
     assert "SECRET SEARCH QUERY" not in rendered
     assert "secret.example" not in rendered
     assert "group_id" not in rendered
+
+
+def test_read_url_errors_are_separate_from_search_errors():
+    metrics.observe_runtime_stat("web_search_result", {
+        "operation": "read_url", "status": "failed", "error_type": "unsafe_address", "duration_ms": 1})
+    rendered = metrics.generate_latest()
+    assert 'qq_hermes_web_searches_total{operation="read_url",status="failed"} 1' in rendered
+    assert 'component="page_fetch",error_type="unsafe_address"' in rendered
+    assert 'component="search"' not in rendered
 
 
 def test_metrics_allow_only_fixed_search_error_types():

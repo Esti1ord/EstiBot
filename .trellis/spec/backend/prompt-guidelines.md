@@ -1,5 +1,22 @@
 # Prompt Guidelines
 
+## Current capabilities and own-history evidence (2026-11-19)
+
+`answer_policy.CAPABILITY_POLICY` is shared by native and concise-controller
+policies. Tool schemas provided during this request describe capabilities;
+the current phase's subset determines what can be called now. Platform receipts
+define executed operations and results. Group discussions about a bot are not
+current deployment configuration. Native answering retains a short enabled-name
+directory derived from its existing schemas (plus admitted send_text), because
+the API tool list narrows during planning/expression. This is not a separate
+capability registry or evidence that a tool ran. Own actions are checked against self-marked
+originals or `search_history(direction="outbound")`; another bot's first-person
+statement and this bot's old summary are not independent proof of those actions.
+Reuse the existing source/account fields and history tools. Do not add another
+classifier, forced lookup on every turn, or `stat` call for private introspection
+(the existing status tool sends a public card). Model smokes are evidence for
+those invented cases only, not proof of general attribution reliability.
+
 > Contracts for bridge-owned search evidence and natural direct/proactive output.
 
 ## Administrator role composition

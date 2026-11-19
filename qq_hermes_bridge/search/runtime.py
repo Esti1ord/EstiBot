@@ -28,6 +28,9 @@ _SAFE_ERRORS = frozenset({
     "authentication_required", "busy", "circuit_open", "disabled", "empty_results",
     "http_error", "http_status", "internal_error", "invalid_response", "quota",
     "rate_limit", "timeout", "transport_error", "unsupported_provider",
+    "query_too_long", "dns_error", "unsafe_address", "invalid_url", "redirect_limit",
+    "invalid_content_type", "unsupported_content_encoding", "too_large",
+    "invalid_encoding", "empty_content", "invalid_offset", "invalid_find",
 })
 
 
@@ -204,7 +207,7 @@ class SearchRuntime:
             SearchIntent("search", "unknown", ""), response, None,
             autonomous.evidence_context(response, attempted=True),
             duration_ms=int((time.monotonic() - started) * 1000),
-        ), "direct")
+        ), "direct", operation="read_url")
 
     async def _search(self, turn: SearchTurn, *, route: str, query: str | None = None, timeout: float | None = None) -> SearchOutcome:
         started = time.monotonic()
@@ -271,11 +274,12 @@ class SearchRuntime:
             execution_summary=response.execution_summary,
         ), route)
 
-    def _finish(self, outcome: SearchOutcome, route: str) -> SearchOutcome:
+    def _finish(self, outcome: SearchOutcome, route: str, *, operation: str = "search") -> SearchOutcome:
         if callable(self._observer):
             summary = outcome.execution_summary
             try:
                 self._observer("web_search_result", {
+                    "operation": operation,
                     "route": route, "action": outcome.intent.action, "reason": outcome.intent.reason,
                     "status": outcome.status, "enabled": self._config.enabled is True,
                     "ok": outcome.status == "ok", "result_count": len(outcome.response.results) if outcome.response else 0,

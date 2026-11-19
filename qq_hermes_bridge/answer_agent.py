@@ -371,6 +371,11 @@ async def run(messages: list[dict], *, tools: list[dict],
         session[0]["content"] += "\n\n" + action_tools.POLICY
     text_rechecks = 0
     specs = {t["function"]["name"]: t for t in tools}
+    # The API receives only the current phase's tool subset. Keep the enabled
+    # names available through expression without maintaining a second registry.
+    capability_names = list(specs) + (["send_text"] if text_turn is not None else [])
+    if capability_names:
+        session[0]["content"] += "\n\n本轮已启用功能（按当前阶段的工具列表调用，未调用的不算已执行）：" + "、".join(capability_names)
     draw_status = "not_called" if "draw" in specs else None
     if draw_status is not None:
         session[0]["content"] += "\n\n" + DRAW_EXECUTION_POLICY

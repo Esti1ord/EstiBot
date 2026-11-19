@@ -42,6 +42,7 @@ _UNSAFE_LABEL_FRAGMENTS = {
 
 _LOW_CARDINALITY_LABELS = {
     "route",
+    "operation",
     "result",
     "type",
     "status",
@@ -83,6 +84,10 @@ _SEARCH_ERROR_TYPES = frozenset({
     "invalid_endpoint", "invalid_json", "invalid_response", "missing_api_key",
     "missing_endpoint", "quota_exceeded", "rate_limited", "rpc_error",
     "search_failed", "timeout", "tool_error", "unsupported_provider",
+    "busy", "circuit_open", "quota", "rate_limit", "transport_error", "query_too_long",
+    "dns_error", "unsafe_address", "invalid_url", "redirect_limit", "invalid_content_type",
+    "unsupported_content_encoding", "too_large", "invalid_encoding", "empty_content",
+    "invalid_offset", "invalid_find",
 })
 _SEARCH_STAGES = frozenset({"primary", "assist", "fallback", "deepseek", "page_fetch", "followup", "final", "unknown"})
 _SEARCH_STAGE_OUTCOMES = frozenset({"skipped", "ok", "failed", "timeout", "cache_hit", "unknown"})
@@ -575,24 +580,27 @@ def observe_runtime_stat(stat: str, fields: dict[str, Any]) -> None:
 
     if stat_name == "web_search_result":
         status = _sanitize_label_value(safe_fields.get("status") or "unknown")
+        operation = _enum_label(safe_fields.get("operation"), frozenset({"search", "read_url"}), default="unknown")
         _registry.counter(
             "web_searches_total",
             "Bridge-owned web search decisions and outcomes by status.",
             1,
             status=status,
+            operation=operation,
         )
         _registry.histogram(
             "web_search_duration_seconds",
             "Bridge-owned web search orchestration latency in seconds.",
             _milliseconds_to_seconds(safe_fields.get("duration_ms")),
             status=status,
+            operation=operation,
         )
         if status == "failed":
             _registry.counter(
                 "errors_total",
                 "Errors observed by bridge component.",
                 1,
-                component="search",
+                component="page_fetch" if operation == "read_url" else "search",
                 error_type=_enum_label(
                     safe_fields.get("error_type") or "search_failed",
                     _SEARCH_ERROR_TYPES,

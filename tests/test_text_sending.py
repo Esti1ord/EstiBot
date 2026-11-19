@@ -24,7 +24,6 @@ def finish():
 def scenario(monkeypatch, replies, *, transport=None, hook=None, enabled=True, stage='', setup=None):
     b = configure(monkeypatch)
     monkeypatch.setattr(b, 'TEXT_SEND_TOOL_ENABLED', enabled)
-    monkeypatch.setattr(b, 'TEXT_SEND_TOOL_GROUP_IDS', frozenset({GROUP}))
     monkeypatch.setattr(b, 'CONVERSATION_CANDIDATE_STAGE', stage)
     monkeypatch.setattr(b, 'DIRECT_REPLY_COMPRESSION_ENABLED', False)
     monkeypatch.setattr(b, 'SUBAGENT_ENABLED', False)
@@ -218,12 +217,19 @@ def test_scope_change_before_send_prevents_side_effect(monkeypatch):
     assert not result['replied'] and sent == []
 
 
-def test_outside_scope_exposes_no_text_tools(monkeypatch):
-    def outside(b):
-        monkeypatch.setattr(b, 'TEXT_SEND_TOOL_GROUP_IDS', frozenset({GROUP + 1}))
-    _, result, sent, seen, _, _ = scenario(monkeypatch, [submit(), turn('普通回复。')], setup=outside)
+def test_disabled_exposes_no_text_tools(monkeypatch):
+    _, result, sent, seen, _, _ = scenario(monkeypatch, [submit(), turn('普通回复。')], enabled=False)
     assert result['replied'] and len(sent) == 1
     assert all(not any(t['function']['name'] in text_sending.NAMES for t in tools) for _, tools in seen)
+
+
+def test_stale_group_scope_cannot_hide_existing_send_capability(monkeypatch):
+    def stale(b):
+        monkeypatch.setattr(b, 'TEXT_SEND_TOOL_GROUP_IDS', frozenset({GROUP + 1}), raising=False)
+    b, result, sent, _, _, _ = scenario(monkeypatch,
+        [submit(), send(), turn('核对后补充。')], setup=stale)
+    assert result['text_messages_sent'] == 2 and len(sent) == 2
+    assert b.build_admin_state(GROUP)['text_send_tool']['selected_group_enabled']
 
 
 def test_delivery_exception_is_not_retried(monkeypatch):

@@ -1,5 +1,17 @@
 # Background Facts Guidelines
 
+## Assertion-query relevance (2026-11-19)
+
+`query_assertions()` reuses `lexical_tokens()` but excludes single Han characters
+from a multi-character query unless that character is an explicit standalone
+term. A hotel query must not match an unrelated school solely on one character.
+Contiguous bigrams, Latin terms, explicit single-character names and empty-query
+browsing remain usable. Subject/predicate/date filters, participant hints,
+source exclusion and deletion keep their existing semantics. Do not change the
+shared tokenizer or add a second index/model for this fix. Tests use invented
+same-character/different-entity cases plus phrase, standalone-name and deletion
+regressions in `test_memory_assertions.py`.
+
 ## Frame query bounds (2026-10-22)
 
 After direct/proactive frame source selection and the empty-text fallback, clip

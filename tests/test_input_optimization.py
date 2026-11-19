@@ -84,6 +84,26 @@ def test_empty_directories_are_absent_and_nonempty_sources_keep_their_origin():
     assert "未读取" in full and "内部作者不是分享者" in full
 
 
+def test_capability_names_survive_closed_retrieval_without_inventing_tools():
+    seen = []
+    async def complete(messages, tools, allow_tools, remaining, tokens_left):
+        seen.append((str(messages[0]['content']), allow_tools))
+        if len(seen) == 1:
+            return turn(calls=[('web_search', {'query': 'invented public topic'})])
+        return turn('搜索已返回。')
+    async def execute(name, args, remaining):
+        return '{"status":"ok","results":[]}'
+    spec = next(t for t in answer_agent.TOOLS if t['function']['name'] == 'web_search')
+    result = asyncio.run(answer_agent.run([{'role': 'user', 'content': '请查一下。'}],
+        tools=[spec], complete=complete, execute=execute, accept=bool, repair=str, max_rounds=2))
+    assert result.text == '搜索已返回。'
+    heading = '本轮已启用功能（按当前阶段的工具列表调用，未调用的不算已执行）：'
+    for system, _ in seen:
+        assert system.count(heading) == 1
+        assert system.split(heading, 1)[1].splitlines()[0] == 'web_search'
+    assert seen[0][1] and not seen[-1][1]
+
+
 def test_long_current_evidence_can_be_expanded_locally_without_refetch_or_loss():
     from datetime import datetime
     from qq_hermes_bridge import answer_tools

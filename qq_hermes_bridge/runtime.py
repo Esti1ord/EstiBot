@@ -292,9 +292,8 @@ OCR_MAX_BYTES_PER_IMAGE = _ocr_env_int(
     maximum=32 * 1024 * 1024,
 )
 OCR_ALLOWED_CONTENT_TYPES = set(config_utils.env_list("OCR_ALLOWED_CONTENT_TYPES", "image/jpeg,image/png,image/webp,image/gif"))
-# Scoped rollout; normal groups retain one final-text reply.
+# All admitted groups share the same request-local text delivery capability.
 TEXT_SEND_TOOL_ENABLED = config_utils.parse_bool(os.getenv("TEXT_SEND_TOOL_ENABLED", "false"))
-TEXT_SEND_TOOL_GROUP_IDS = frozenset(analysis_log_utils.parse_group_ids(os.getenv("TEXT_SEND_TOOL_GROUP_IDS", "")))
 
 OCR_DOWNLOAD_TIMEOUT = float(os.getenv("OCR_DOWNLOAD_TIMEOUT", "20"))
 OCR_PROVIDER_TIMEOUT = float(os.getenv("OCR_PROVIDER_TIMEOUT", "30"))
@@ -12134,11 +12133,11 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
                                       "text": reply}
         return result
 
-    if (TEXT_SEND_TOOL_ENABLED and group_id in TEXT_SEND_TOOL_GROUP_IDS and model_actions
+    if (TEXT_SEND_TOOL_ENABLED and model_actions
             and DIRECT_ANSWER_AGENT_ENABLED and controller_source_guard and not opportunity
             and not event.get("_speak_command")):
         text_turn = text_sending.TextTurn(deliver_generated, available=lambda: (
-            TEXT_SEND_TOOL_ENABLED and group_id in TEXT_SEND_TOOL_GROUP_IDS
+            TEXT_SEND_TOOL_ENABLED
             and conversation_controller_active(event) and direct_reply_actions_active(event)
             and is_allowed_group(event) and sender_access_permitted(event)
             and group_id_from_event(event, default=None) == group_id
@@ -13986,7 +13985,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "projection": _EPISODIC_MEMORY_PROJECTION_COORDINATOR.health() if _EPISODIC_MEMORY_PROJECTION_COORDINATOR else None,
         },
         "text_send_tool": {"enabled": TEXT_SEND_TOOL_ENABLED,
-                           "selected_group_enabled": TEXT_SEND_TOOL_ENABLED and selected_group_id in TEXT_SEND_TOOL_GROUP_IDS,
+                           "selected_group_enabled": TEXT_SEND_TOOL_ENABLED and group_access_enabled(selected_group_id),
                            "max_text_messages_per_turn": 2},
         "direct_answer_agent": {"enabled": DIRECT_ANSWER_AGENT_ENABLED, "max_rounds": DIRECT_AGENT_MAX_ROUNDS,
                                 "timeout_seconds": DIRECT_AGENT_TIMEOUT_SECONDS, "max_output_chars": direct_max_output_chars(),

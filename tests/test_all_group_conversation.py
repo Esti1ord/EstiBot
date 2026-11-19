@@ -93,6 +93,32 @@ def test_two_groups_keep_persona_history_and_send_destination(monkeypatch):
         assert bridge.conversation_controller.POLICY in seen[idx * 2][0]['content']
 
 
+def test_text_tool_sends_in_both_groups_without_enrollment(monkeypatch):
+    from test_text_sending import send as send_turn
+    bridge = setup(monkeypatch)
+    monkeypatch.setattr(bridge, 'TEXT_SEND_TOOL_ENABLED', True)
+    monkeypatch.setattr(bridge, 'SUBAGENT_ENABLED', False)
+    monkeypatch.setattr(bridge, 'CONVERSATION_CANDIDATE_STAGE', '')
+    sent = []
+    replies = iter([submit(), send_turn('本轮回答。', end_turn=True)] * 2)
+    async def complete(messages, schemas, **kwargs):
+        return next(replies)
+    async def deliver(gid, message):
+        sent.append(gid)
+        return {'status': 'ok', 'data': {'message_id': 900 + len(sent)}}
+    monkeypatch.setattr(bridge.native_chat, 'complete', complete)
+    monkeypatch.setattr(bridge, 'send_group_msg', deliver)
+    async def run():
+        for gid in (GROUP, GROUP + 1):
+            assert bridge.build_admin_state(gid)['text_send_tool']['selected_group_enabled']
+            result = await bridge.process_direct_reply_intent(gid, {
+                'event': make_at_event(group_id=gid, message_id=51),
+                'user_text': '怎么看', 'trigger': 'at'})
+            assert result['replied'] and result['text_messages_sent'] == 1
+    asyncio.run(run())
+    assert sent == [GROUP, GROUP + 1]
+
+
 def test_voice_greeting_respects_all_group_view_scope(monkeypatch):
     bridge = setup(monkeypatch)
     from types import SimpleNamespace

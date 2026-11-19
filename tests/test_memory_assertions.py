@@ -276,6 +276,28 @@ def test_person_weighting_helps_when_current_message_only_says_i(repo):
     assert repo.query_assertions(query="我呢", participant_keys=["member-one"])
 
 
+@pytest.mark.parametrize("query", ["星海酒店", "学海餐厅", "星海 酒店"])
+def test_multichar_fact_query_does_not_recall_unrelated_shared_han(repo, query):
+    commit(repo, batch(assertion()))
+    assert repo.query_assertions(query=query) == []
+
+
+@pytest.mark.parametrize("query", ["星河大学", "星河", "大学", "甲", "甲，酒店", "甲 酒店"])
+def test_fact_query_keeps_phrases_and_explicit_single_character_terms(repo, query):
+    commit(repo, batch(assertion()))
+    assert len(repo.query_assertions(query=query)) == 1
+
+
+def test_fact_query_filters_and_deletion_survive_token_refinement(repo):
+    commit(repo, conclusions())
+    rows = repo.query_assertions(subject="member-one", predicate="studies_at")
+    assert len(rows) == 1
+    assert repo.query_assertions(query="星河", subject="other-member") == []
+    assert repo.query_assertions(query="星河", excluded={"turn-one"}) == []
+    repo.delete_assertions([rows[0]["id"]], now=NOW)
+    assert repo.query_assertions(query="星河", subject="member-one") == []
+
+
 def test_dated_history_survives_decay_and_does_not_become_current(repo):
     from datetime import datetime
     year = {"type": "interval", "start": "2025-01-01T00:00:00+08:00", "end": "2025-12-31T23:59:59+08:00", "description": "去年"}

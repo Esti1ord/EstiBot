@@ -7,7 +7,7 @@
 ## 1. Scope / Trigger
 
 `send_text` separates delivery from completion inside an already admitted direct
-request. `finish_reply` ends after confirmed output. This pilot does not create
+request. `finish_reply` ends after confirmed output. This feature does not create
 new invitations, proactive work, private messages or a continuation queue.
 
 ## 2. Signatures
@@ -26,8 +26,9 @@ The first two signatures describe native model tools, not Python transport APIs.
 
 ## 3. Contracts
 
-- `TEXT_SEND_TOOL_ENABLED=false` and `TEXT_SEND_TOOL_GROUP_IDS=` by default.
-  Enrollment additionally requires native answers, reply actions and the live
+- `TEXT_SEND_TOOL_ENABLED=false` by default. When enabled it applies equally to
+  all admitted groups; the retired `TEXT_SEND_TOOL_GROUP_IDS` setting is ignored.
+  Activation additionally requires native answers, reply actions and the live
   conversation controller. Opportunity and explicit voice-command paths remain
   outside this feature. Admin state exposes `text_send_tool` scope and cap.
 - Text is nonempty, at most 10000 characters. Only existing opaque local target
@@ -61,7 +62,7 @@ The first two signatures describe native model tools, not Python transport APIs.
 
 | Condition | Outcome |
 | --- | --- |
-| Disabled or group not enrolled | No text-control schema or policy; original path |
+| Master switch disabled or controller unavailable | No text-control schema or policy; original path |
 | Invalid body/target, mixed calls/prose | No send; existing single protocol repair |
 | New unread arrivals at bounded recheck | `context_updated`; old draft not sent |
 | Recall, deletion, permission or scope change | No future send; confirmed output remains counted |
@@ -85,7 +86,10 @@ The first two signatures describe native model tools, not Python transport APIs.
 `tests/test_text_sending.py` covers shared sender/context writes, exact output
 counts, finish/end_turn, later model failures, transport uncertainty, cancellation,
 quote rejection, source invalidation, independent queue ownership, media actual
-receipts, outside-scope behavior and release-stage consistency for each body.
+receipts, disabled behavior and release-stage consistency for each body.
+`test_all_group_conversation.py` verifies actual tool sends in separate groups;
+stale pilot lists cannot hide tools or affect the admin enabled state. Rollback
+uses the master switch, not a per-group pilot list.
 Retain related reply-action, controller, arrival, draw and voice regression tests.
 `scripts/probe-text-send-tool.py` uses invented content and simulated sends only;
 its live mode checks provider protocol, not human naturalness or production quality.

@@ -569,6 +569,7 @@ def test_search_result_jsonl_drops_group_identifiers_but_keeps_quality_fields():
             "group_id": 987654321,
             "selectedGroupId": 876543210,
             "route": "direct",
+            "operation": "read_url",
             "status": "ok",
             "result_count": 3,
             "assessment_status": "sufficient",
@@ -580,11 +581,18 @@ def test_search_result_jsonl_drops_group_identifiers_but_keeps_quality_fields():
         "type": "runtime_stat",
         "stat": "web_search_result",
         "route": "direct",
+        "operation": "read_url",
         "status": "ok",
         "result_count": 3,
         "assessment_status": "sufficient",
         "duration_ms": 120,
     }
+
+
+def test_search_operation_does_not_accept_free_text():
+    stat = runtime_stats.sanitize_stat_fields("web_search_result", {"operation": "PRIVATE QUERY"})
+    assert stat["operation"] == "unknown"
+    assert "PRIVATE QUERY" not in repr(stat)
 
 
 def test_naturalness_guard_stats_keep_only_fixed_content_safe_fields():

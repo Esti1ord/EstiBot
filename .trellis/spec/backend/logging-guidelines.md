@@ -1,5 +1,20 @@
 # Logging Guidelines
 
+## Search versus page-read outcomes (2026-11-19)
+
+The existing `web_search_result` event includes fixed
+`operation=search|read_url`; absent/invalid operation is unknown downstream.
+Native `search_tool` and legacy search default to search; `read_url_tool` marks
+read_url. JSONL sanitization and Prometheus labels preserve only this enum.
+Search counters/histograms have the additional operation label; page-read errors
+use `component=page_fetch`, leaving actual search errors in `component=search`.
+Safe page errors (DNS, unsafe address, content type/encoding, redirects, size,
+empty content and invalid read arguments) retain their fixed categories instead
+of collapsing to search_failed. Unknown error strings still collapse. No query,
+URL, group identifier or response body is added. Old events remain unclassified;
+do not retrospectively count all search_failed events as search-engine failures.
+Tests cover real facade emission, JSONL enum filtering and exported metric labels.
+
 > How logging and operational metrics are done in this project.
 
 ---

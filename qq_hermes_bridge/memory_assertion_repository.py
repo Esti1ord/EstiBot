@@ -4,6 +4,7 @@ from __future__ import annotations
 from . import source_lifetime
 
 import json
+import re
 import time
 
 from . import memory_assertions as contract
@@ -401,6 +402,11 @@ class AssertionRepositoryMixin:
                 return []
             predicates = {r[0]: json.loads(r[1]) for r in c.execute("SELECT name,body FROM assertion_predicates")}
             tokens = set(lexical_tokens(query))
+            # A shared Han character is not an entity match. Keep single Han
+            # terms only when explicitly queried on their own; other recall
+            # owners retain their existing tokenizer and ranking.
+            single_terms = set(re.findall(r"(?<![\u3400-\u9fff])[\u3400-\u9fff](?![\u3400-\u9fff])", query))
+            tokens = {t for t in tokens if not re.fullmatch(r"[\u3400-\u9fff]", t) or t in single_terms}
             scored = []
             rows = c.execute("SELECT * FROM memory_assertions WHERE (?='' OR subject_key=?) AND (?='' OR predicate=?)",
                              (subject, subject, predicate, predicate))

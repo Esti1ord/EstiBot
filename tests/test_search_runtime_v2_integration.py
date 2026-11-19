@@ -309,10 +309,24 @@ def test_observer_gets_only_fixed_summaries_and_cannot_break_search():
 
     assert outcome.status == "ok"
     assert events[0][0] == "web_search_result"
+    assert events[0][1]["operation"] == "search"
     serialized = repr(events)
     assert "2026 MSI" not in serialized
     assert "https://" not in serialized
     assert "tavily-internal-name" not in serialized
+
+
+def test_read_url_failure_keeps_operation_and_safe_page_error():
+    from types import SimpleNamespace
+    events = []
+    stack = SimpleNamespace(fetcher=SimpleNamespace(fetch=lambda *a, **kw:
+        page_fetch.PageFetchResult(ok=False, error_type="unsafe_address")))
+    runtime = _runtime(_config(), stack, observer=lambda stat, fields: events.append((stat, fields)))
+    outcome = asyncio.run(runtime.read_url_tool(_turn(), "https://example.com/", 1))
+    assert outcome.status == "failed"
+    result = events[0][1]
+    assert result["operation"] == "read_url" and result["error_type"] == "unsafe_address"
+    assert "https://" not in repr(events)
 
 
 def test_unavailable_stack_observer_reports_v2_unavailable_without_content():
