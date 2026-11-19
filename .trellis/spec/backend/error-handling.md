@@ -2,6 +2,18 @@
 
 > Provider-neutral failure and fallback contracts for the independent QQ bot runtime.
 
+## TLS I/O wait is not a handshake error (2026-11-19)
+
+`openai_compat.failure_type(exc)` ignores `SSLWantReadError` and
+`SSLWantWriteError` when walking exception causes. They are nonblocking I/O wait
+signals and may remain under cancellation after TLS succeeded. Preserve the
+outer timeout/read/connect label; real SSLError and certificate errors still
+map to tls_error. No exception text is logged, and deadlines, retries, routes
+and fallback decisions are unchanged. `test_model_network_failure.py` covers
+both wait signals beneath cancellation, typed timeouts/read errors, a real async
+deadline with the retained wait context, and existing genuine TLS/DNS errors.
+Do not interpret a historical tls_error label alone as proof of handshake failure.
+
 ## Overview
 
 Text generation and OCR use OpenAI-compatible HTTP providers owned by this

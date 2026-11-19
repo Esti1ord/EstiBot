@@ -51,6 +51,38 @@ def test_nested_causes_are_safe_and_cycles_bounded(cause, label):
     assert "error_type" not in model_usage.safe_event({"error_type": "private-url"})
 
 
+
+@pytest.mark.parametrize("waiting", [ssl.SSLWantReadError, ssl.SSLWantWriteError])
+@pytest.mark.parametrize("outer_type,label", [
+    (TimeoutError, "timeout"), (httpx.ReadTimeout, "read_timeout"),
+    (httpx.ConnectTimeout, "connect_timeout"), (httpx.ReadError, "read_error"),
+])
+def test_tls_io_wait_context_is_not_a_handshake_failure(waiting, outer_type, label):
+    outer = outer_type("private")
+    cancelled = asyncio.CancelledError()
+    cancelled.__context__ = waiting("private")
+    outer.__context__ = cancelled
+    assert openai_compat.failure_type(outer) == label
+
+
+def test_deadline_during_tls_io_wait_records_timeout(monkeypatch):
+    monkeypatch.setenv("SYNTHETIC_KEY", "synthetic")
+    records = []
+    monkeypatch.setattr(model_usage, "record", lambda payload, **kw: records.append(kw))
+
+    async def handler(request):
+        try:
+            raise ssl.SSLWantReadError("private")
+        except ssl.SSLWantReadError:
+            await asyncio.sleep(1)
+
+    cfg = model_client.OpenAICompatibleTextConfig("https://invalid.test/v1", "test", "SYNTHETIC_KEY", 0.02, 200)
+    result = asyncio.run(native_chat.complete([], [], config=cfg, transport=httpx.MockTransport(handler)))
+    assert result.reason == "timeout" and result.diagnostics == {"error_type": "timeout"}
+    assert len(records) == 1 and records[0]["outcome"] == "timeout"
+    assert records[0]["error_type"] == "timeout"
+
+
 def test_invalid_json_is_not_a_network_failure(monkeypatch):
     monkeypatch.setenv("SYNTHETIC_KEY", "synthetic")
     cfg = model_client.OpenAICompatibleTextConfig("https://invalid.test/v1", "test", "SYNTHETIC_KEY", 1, 200)

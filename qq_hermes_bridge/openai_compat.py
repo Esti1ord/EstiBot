@@ -19,7 +19,9 @@ def failure_type(exc: BaseException) -> str:
     for _ in range(8):
         if isinstance(cause, socket.gaierror):
             return "dns_error"
-        if isinstance(cause, ssl.SSLError):
+        # Nonblocking TLS uses WANT_READ/WRITE while waiting for socket I/O.
+        # Cancellation can retain them as context after a successful handshake.
+        if isinstance(cause, ssl.SSLError) and not isinstance(cause, (ssl.SSLWantReadError, ssl.SSLWantWriteError)):
             return "tls_error"
         cause = cause.__cause__ or cause.__context__
         if cause is None:
