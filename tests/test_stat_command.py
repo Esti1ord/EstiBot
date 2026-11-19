@@ -79,17 +79,17 @@ def test_safe_useful_status_fields_and_unknown_not_claimed_available():
         {'role': 'vision_fallback', 'model': 'model-e', 'status': 'available'},
     ])
     assert text.startswith('当前状态\n\n')
-    assert '识图备用：model-e｜近期可用' in text
-    assert '主模型：model-a｜近期可用 · 最近 4.2 秒' in text
-    assert '备用模型：model-b｜近期失败（HTTP 503：服务暂不可用）' in text
-    assert 'model-c｜待确认（记录较旧）' in text and 'model-d｜待确认' in text
+    assert '识图备用：model-e｜上次成功' in text
+    assert '主模型：model-a｜上次成功 · 耗时 4.2 秒' in text
+    assert '备用模型：model-b｜上次失败（HTTP 503：服务暂不可用）' in text
+    assert 'model-c｜上次结果未确认' in text and 'model-d｜暂无调用记录' in text
     assert '本群功能：联网开 / 识图开 / 语音关' in text
     assert all(label not in text for label in ['切换：', '本次运行：', '本群排队：', '状态依据', '非实时探测'])
 
 
 @pytest.mark.parametrize('enabled,outcome,expected', [
-    (True, 'ok', '近期可用'), (True, 'http_error', 'HTTP 503：服务暂不可用'),
-    (True, None, '待确认'), (False, 'ok', '未启用'),
+    (True, 'ok', '上次成功'), (True, 'http_error', 'HTTP 503：服务暂不可用'),
+    (True, None, '暂无调用记录'), (False, 'ok', '未启用'),
 ])
 def test_draw_status_uses_actual_image_route_and_observations(monkeypatch, enabled, outcome, expected):
     from qq_hermes_bridge import image_generation, model_usage
@@ -101,7 +101,8 @@ def test_draw_status_uses_actual_image_route_and_observations(monkeypatch, enabl
     key = model_usage.route_hash(route.base_url, route.model)
     row = next(r for r in bridge.admin_api_routes(101) if r['role'] == 'image_generation')
     assert row['route_hash'] == key and row['ready'] == enabled
-    def observations(ids):
+    def observations(ids, *, latest_only=False):
+        assert latest_only is True
         assert key in ids
         return {'generated_at': time.time(), 'enabled': True, 'ledger_unavailable': False,
                 'window_seconds': 900, 'fresh_seconds': 300,
@@ -139,7 +140,8 @@ def configure(monkeypatch):
         {'role': 'primary', 'model': 'model-' + str(group), 'enabled': True, 'ready': True, 'route_hash': 'route'},
         {'role': 'fallback', 'model': 'backup', 'enabled': False, 'ready': True, 'route_hash': 'backup'},
     ])
-    def observations(ids):
+    def observations(ids, *, latest_only=False):
+        assert latest_only is True
         assert ids == ['route', 'backup']
         return {'generated_at': time.time(), 'enabled': True, 'ledger_unavailable': False,
                 'window_seconds': 900, 'fresh_seconds': 300,
@@ -196,20 +198,21 @@ def test_unavailable_ledger_preserves_configuration_without_false_health(monkeyp
             raise error('private diagnostic')
     monkeypatch.setattr(bridge, '_stat_read_work', BrokenWork())
     text = asyncio.run(bridge.build_stat_command_reply(101, make_event(text='/stat', group_id=101)))
-    assert '主模型：model-101｜待确认' in text and 'private diagnostic' not in text
-    assert '近期可用' not in text
+    assert '主模型：model-101｜记录暂不可读' in text and 'private diagnostic' not in text
+    assert '上次成功' not in text
 
 
 def test_read_runs_off_loop(monkeypatch):
     import threading
     bridge = configure(monkeypatch)
     main = threading.get_ident()
-    def read(ids):
+    def read(ids, *, latest_only=False):
+        assert latest_only is True
         assert threading.get_ident() != main
         return {'generated_at': time.time(), 'enabled': False, 'ledger_unavailable': False,
                 'window_seconds': 900, 'fresh_seconds': 300, 'routes': {}}
     monkeypatch.setattr(bridge.model_usage, 'route_observations', read)
-    assert '待确认' in asyncio.run(bridge.build_stat_command_reply(101, make_event(group_id=101)))
+    assert '暂无调用记录' in asyncio.run(bridge.build_stat_command_reply(101, make_event(group_id=101)))
 
 
 @pytest.mark.parametrize('fields, expected', [
@@ -229,5 +232,5 @@ def test_read_runs_off_loop(monkeypatch):
 def test_failed_models_explain_only_known_error_metadata(fields, expected):
     text = render([{'role': 'primary', 'model': 'model-a', 'status': 'unavailable',
                     'raw_error': 'private provider diagnostic', **fields}])
-    assert f'近期失败（{expected}）' in text
+    assert f'上次失败（{expected}）' in text
     assert 'private provider diagnostic' not in text

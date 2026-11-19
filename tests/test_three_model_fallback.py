@@ -116,6 +116,25 @@ def test_explicit_drawing_route_is_independent_of_primary_key(monkeypatch):
     assert c.draw_base_url == 'https://draw.example/v1'
 
 
+def test_drawing_prompt_route_is_pinned_independently(monkeypatch):
+    monkeypatch.setenv('DRAW_PROMPT_MODEL', 'invented-terra')
+    monkeypatch.setenv('DRAW_PROMPT_MODEL_URL', 'https://prompt.example/v1')
+    monkeypatch.setenv('DRAW_PROMPT_MODEL_API_KEY_ENV', 'PROMPT_KEY')
+    monkeypatch.setenv('PRIMARY_MODEL', 'different-chat-model')
+    monkeypatch.setenv('PRIMARY_MODEL_API_KEY_ENV', 'DIFFERENT_KEY')
+    c = model_routing.load_model_routing_config()
+    assert c.draw_prompt_model == 'invented-terra'
+    assert c.draw_prompt_base_url == 'https://prompt.example/v1'
+    assert c.draw_prompt_api_key_env == 'PROMPT_KEY'
+
+
+def test_unset_drawing_prompt_route_keeps_primary_inheritance(monkeypatch):
+    for key in ('DRAW_PROMPT_MODEL', 'DRAW_PROMPT_MODEL_URL', 'DRAW_PROMPT_MODEL_BASE_URL', 'DRAW_PROMPT_MODEL_API_KEY_ENV'):
+        monkeypatch.delenv(key, raising=False)
+    c = model_routing.load_model_routing_config()
+    assert not (c.draw_prompt_model or c.draw_prompt_base_url or c.draw_prompt_api_key_env)
+
+
 @pytest.mark.parametrize('failure', ['timeout', 402, 429, 500, 502, 503])
 @pytest.mark.parametrize('failure_count', [1, 2])
 def test_broad_policy_pins_selected_backup_after_failures(monkeypatch, failure, failure_count):

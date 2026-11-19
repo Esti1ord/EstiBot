@@ -49,8 +49,9 @@ def is_stat_command(text: str) -> bool:
 _LABELS = {'primary': '主模型', 'direct': '本群回答', 'direct_strong': '增强回答',
            'auxiliary': '后台模型', 'fallback': '备用模型', 'fallback2': '第二备用模型', 'vision': '识图模型',
            'vision_review': '深度识图', 'vision_fallback': '识图备用', 'image_generation': '生图模型'}
-_STATES = {'available': '近期可用', 'unavailable': '近期失败', 'disabled': '未启用',
-           'not_configured': '配置未就绪', 'unknown': '待确认', 'stale': '待确认（记录较旧）'}
+_STATES = {'available': '上次成功', 'unavailable': '上次失败', 'disabled': '未启用',
+           'not_configured': '配置未就绪', 'unknown': '暂无调用记录',
+           'stale': '上次结果未确认', 'cancelled': '上次已取消'}
 _REASONS = {'timeout': '请求超时', 'transport_error': '连接失败', 'invalid_json': '返回内容不是有效 JSON',
             'empty_response': '模型返回空内容', 'invalid_response': '模型响应格式异常'}
 
@@ -74,15 +75,20 @@ def render(snapshot: dict, *, search_enabled: bool, image_enabled: bool,
         model = admin_view.safe_display_value(row.get('model'))
         model = ' '.join(model.split()).replace('[', '［').replace(']', '］') or '未配置'
         status = row.get('status')
-        detail = _STATES.get(status, '待确认')
+        detail = _STATES.get(status, '上次结果未确认')
+        if status == 'unknown':
+            if snapshot.get('ledger_unavailable'):
+                detail = '记录暂不可读'
+            elif row.get('last_at') is not None:
+                detail = '上次结果未确认'
         if status == 'unavailable':
             code = row.get('last_http_status')
             reason = (f'HTTP {code}：{_HTTP_ERRORS.get(code, "请求失败")}' if type(code) is int and 400 <= code <= 599 else
                       _REASONS.get(row.get('last_reason'), '调用失败'))
             detail += f'（{reason}）'
         latency = _number(row.get('last_duration_ms'))
-        if status in {'available', 'unavailable'} and latency is not None:
-            detail += f' · 最近 {latency / 1000:.1f} 秒'
+        if status in {'available', 'unavailable', 'cancelled'} and latency is not None:
+            detail += f' · 耗时 {latency / 1000:.1f} 秒'
         lines.append(f'{label}：{model}｜{detail}')
     count = fallback_usage['requests'] if fallback_usage else 0
     lines.append('')

@@ -287,8 +287,8 @@ def record(payload: object, *, base_url: str, model: str, purpose: str = "other"
         return {}  # Observability must never change generation or cause a retry.
 
 
-def route_observations(route_ids: Iterable[str], *, now: float | None = None) -> dict:
-    """Read fifteen minutes of actual calls; never probe providers or expose URLs."""
+def route_observations(route_ids: Iterable[str], *, now: float | None = None, latest_only: bool = False) -> dict:
+    """Read recent calls or each route's last retained call; never probe providers."""
     end = time.time() if now is None else now
     start = end - 900
     buckets = {key: {"calls": 0, "successes": 0, "failures": 0, "unverified_calls": 0,
@@ -296,7 +296,8 @@ def route_observations(route_ids: Iterable[str], *, now: float | None = None) ->
         "last_outcome": None, "last_response_state": None, "last_http_status": None,
         "last_duration_ms": None, "average_duration_ms": None, "p95_duration_ms": None,
         "latency_known_calls": 0, "success_rate": None} for key in set(route_ids)}
-    result = {"enabled": False, "ledger_unavailable": False, "window_seconds": 900,
+    result = {"enabled": False, "ledger_unavailable": False, "window_seconds": 0 if latest_only else 900,
+              "latest_only": latest_only,
               "fresh_seconds": 300, "generated_at": end, "routes": buckets}
     with _lock:
         path = _path
@@ -306,7 +307,18 @@ def route_observations(route_ids: Iterable[str], *, now: float | None = None) ->
     durations = {key: [] for key in buckets}
     try:
         with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, timeout=2)) as db:
-            for ts, raw in db.execute("SELECT ts, fields FROM usage_calls WHERE ts >= ? AND ts <= ? ORDER BY ts, rowid", (start, end)):
+            if latest_only:
+                records = []
+                for key in buckets:
+                    row = db.execute("SELECT ts, fields FROM usage_calls WHERE ts <= ? AND "
+                        "COALESCE(json_extract(fields, '$.requested_model_route_hash'), "
+                        "json_extract(fields, '$.model_route_hash')) = ? ORDER BY ts DESC, rowid DESC LIMIT 1",
+                        (end, key)).fetchone()
+                    if row is not None:
+                        records.append(row)
+            else:
+                records = db.execute("SELECT ts, fields FROM usage_calls WHERE ts >= ? AND ts <= ? ORDER BY ts, rowid", (start, end))
+            for ts, raw in records:
                 e = safe_event(json.loads(raw))
                 key = e.get("requested_model_route_hash", e.get("model_route_hash"))
                 if key not in buckets:

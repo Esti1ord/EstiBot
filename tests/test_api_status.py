@@ -74,6 +74,30 @@ def test_unknown_stale_disabled_missing_config_and_cancelled(monkeypatch):
     assert current["status"] == "unknown" and current["failures"] == 0
 
 
+@pytest.mark.parametrize('outcome,expected', [('ok', 'available'), ('http_error', 'unavailable'), ('cancelled', 'cancelled')])
+def test_latest_call_survives_age_and_reopen_without_changing_recent_mode(monkeypatch, ledger, outcome, expected):
+    record(monkeypatch, 100, duration_ms=120, http_status=200)
+    record(monkeypatch, 200, GOOD if outcome == 'ok' else None,
+           outcome=outcome, duration_ms=250, http_status=503 if outcome == 'http_error' else 200)
+    # A newer success from another route must not replace this route's result.
+    model_usage.record(GOOD, base_url=BASE, model='different-model', duration_ms=10)
+    model_usage.configure(None)
+    model_usage.configure(ledger)
+    observations = model_usage.route_observations([routes()[0]['route_hash']], now=100000, latest_only=True)
+    row = admin_view.build_api_status(routes(), observations)['routes'][0]
+    assert row['status'] == expected and row['last_at'] == 200
+    assert row['last_duration_ms'] == 250 and row['calls'] == 1
+    assert snapshot(now=100000)['routes'][0]['status'] == 'unknown'
+
+
+def test_latest_mode_uses_requested_alias_and_row_order_for_same_timestamp(monkeypatch):
+    record(monkeypatch, 100, None, outcome='timeout')
+    record(monkeypatch, 100, {**GOOD, 'model': 'served-alias'}, duration_ms=90)
+    observations = model_usage.route_observations([routes()[0]['route_hash']], now=100000, latest_only=True)
+    row = admin_view.build_api_status(routes(), observations)['routes'][0]
+    assert row['status'] == 'available' and row['last_duration_ms'] == 90
+
+
 @pytest.mark.parametrize("data,expected", [
     ({"choices": [{"message": {"content": "  ", "reasoning_content": "private thought"}}]}, "empty_response"),
     ({"error": {"message": "secret response"}}, "invalid_response"),

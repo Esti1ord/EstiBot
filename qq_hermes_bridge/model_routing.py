@@ -47,6 +47,9 @@ class ModelRoutingConfig:
     primary_chat_congestion_enabled: bool = False
     draw_base_url: str = ""
     draw_api_key_env: str = ""
+    draw_prompt_model: str = ""
+    draw_prompt_base_url: str = ""
+    draw_prompt_api_key_env: str = ""
     second_fallback_model: str = ""
     second_fallback_provider: str = ""
     second_fallback_base_url: str = ""
@@ -64,6 +67,9 @@ def load_model_routing_config() -> ModelRoutingConfig:
         primary_chat_congestion_enabled=config_utils.parse_bool(os.getenv("PRIMARY_CHAT_CONGESTION_ENABLED", "false")),
         draw_base_url=config_utils.env_first("DRAW_MODEL_URL", "DRAW_MODEL_BASE_URL"),
         draw_api_key_env=config_utils.env_first("DRAW_MODEL_API_KEY_ENV"),
+        draw_prompt_model=config_utils.env_first("DRAW_PROMPT_MODEL"),
+        draw_prompt_base_url=config_utils.env_first("DRAW_PROMPT_MODEL_URL", "DRAW_PROMPT_MODEL_BASE_URL"),
+        draw_prompt_api_key_env=config_utils.env_first("DRAW_PROMPT_MODEL_API_KEY_ENV"),
         second_fallback_model=config_utils.env_first("SECOND_FALLBACK_MODEL"),
         second_fallback_provider=config_utils.env_first("SECOND_FALLBACK_MODEL_PROVIDER"),
         second_fallback_base_url=config_utils.env_first("SECOND_FALLBACK_MODEL_URL", "SECOND_FALLBACK_MODEL_BASE_URL"),

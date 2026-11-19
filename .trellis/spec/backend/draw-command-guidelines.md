@@ -27,11 +27,13 @@ and per-group independent single flight with no waiting was confirmed on 2026-11
 
 `DRAW_ENABLED=false`, `DRAW_MODEL=gpt-image-2`. Image URL/credential come from the
 explicit `DRAW_MODEL_URL` / `DRAW_MODEL_API_KEY_ENV` settings when present,
-otherwise the canonical primary text route. As of 2026-11-17, rewrite
-URL/model/credential follow the canonical **primary** text route, not VICE.
-The deployed rewrite model is `ShanghaiTech/DeepSeek-V4.1-Flash` with its
-dedicated credential; image generation retains its separately pinned channel
-and credential. The 30-second preparation deadline (user-approved on 2026-11-17), review JSON contract,
+otherwise the canonical primary text route. As of 2026-11-19, rewrite can be
+pinned independently with `DRAW_PROMPT_MODEL`, `DRAW_PROMPT_MODEL_URL`
+(`DRAW_PROMPT_MODEL_BASE_URL` alias) and `DRAW_PROMPT_MODEL_API_KEY_ENV`.
+Unset fields retain primary-text inheritance. Deployment pins GPT 6.1 Terra
+on the existing custom GPT channel; neither later chat nor vision route changes
+retarget this explicit rewrite route. Image generation retains its separately
+pinned channel and credential. The 30-second preparation deadline (user-approved on 2026-11-17), review JSON contract,
 single lookup and failure notices remain unchanged. Do not use OCR routing. Normalize the images endpoint through the
 existing chat URL normalizer before replacing `/chat/completions`.
 
@@ -43,9 +45,9 @@ restart, preserving queue ownership and the separately defined stage budgets. Se
 
 Reserve per-group `active` synchronously before creating the task. Reject later requests in that group
 without rewrite, generation or delayed processing. Replayed IDs, including busy
-ones, are suppressed for ten minutes (bounded 1024 entries). Rewrite gets ten
+ones, are suppressed for ten minutes (bounded 1024 entries). Rewrite gets thirty
 seconds shared with quote hydration, context, local lookup and both possible
-rewrite calls, as authorized on 2026-11-07. One actual image HTTP attempt, n=1.
+rewrite calls, as authorized on 2026-11-17. One actual image HTTP attempt, n=1.
 
 `Client.image_timeout` and `SingleFlight.timeout` default to `None`: no 90-second
 image deadline or 145-second outer job deadline. Explicit finite constructor
@@ -67,7 +69,7 @@ a specific subject/setting/style/composition and its returned prompt feeds the
 image model directly. Preparation failure raises `review_unavailable`: no empty
 prompt or arbitrary hardcoded image is generated.
 
-`prepare_draw_prompt` starts one ten-second deadline after acknowledgment.
+`prepare_draw_prompt` starts one thirty-second deadline after acknowledgment.
 Quote hydration (at most one second), context assembly, optional lookup and both
 model calls consume the same deadline. Each group's `SingleFlight.context_work`, a `BoundedWork(capacity=1)`, owns
 local context/storage callbacks through actual completion, including timeout.
@@ -86,7 +88,7 @@ the request group and existing memory permissions. Pass only 4,000 bounded resul
 characters to the final model turn. If the supplier ignores parallel=false and
 returns multiple calls, execute only the first and provide explicit unexecuted
 results for the others. The second model call has tool_choice=none and must return
-a finished prompt. Never start a new ten-second allowance for it.
+a finished prompt. Never start a new thirty-second allowance for it.
 
 After content approval, for a nonempty description, rewrite wording only. Preserve the requested
 content, subjects, counts, relationships, style, text and exclusions. Context

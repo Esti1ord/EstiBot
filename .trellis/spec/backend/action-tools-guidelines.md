@@ -75,6 +75,21 @@ that event. `action_tools.Outputs` holds request-local receipts and idempotency.
   providers are unavailable, conversational tool selection is unavailable too;
   existing local HTTP admin/status endpoints remain independent.
 
+### Last-call model status (2026-11-19)
+
+`/stat` and native `stat` call `route_observations(..., latest_only=True)`.
+This reads the last retained call for each requested endpoint/model route,
+breaking equal timestamps by rowid. It is not limited to fifteen minutes or
+expired after five minutes. State, latency and safe HTTP/error detail describe
+that call: last success, last failure, or last cancellation. No record is not
+zero failures; an unreadable ledger is explicitly unavailable. Do not fall back
+to an older success after the latest cancellation/failure. Current disabled or
+missing configuration still takes precedence. Admin dashboard recent reporting
+retains the default latest_only=False mode and its existing time windows.
+The last-100-request fallback percentage below remains independent.
+Tests cover old results, reopening the ledger, cancellations, requested aliases,
+same-timestamp ordering, other-route isolation and unchanged recent mode.
+
 ### Recent request fallback percentage (2026-11-19)
 
 Both `/stat` and native `stat` reuse `build_stat_command_reply`. Its existing

@@ -227,7 +227,9 @@ DRAW_CLIENT = image_generation.Client(
     image_generation.Route(MODEL_ROUTING_CONFIG.draw_base_url or PRIMARY_MODEL_BASE_URL,
                            MODEL_ROUTING_CONFIG.draw_api_key_env or PRIMARY_MODEL_API_KEY_ENV,
                            os.getenv("DRAW_MODEL", "gpt-image-2")),
-    image_generation.Route(PRIMARY_MODEL_BASE_URL, PRIMARY_MODEL_API_KEY_ENV, PRIMARY_MODEL),
+    image_generation.Route(MODEL_ROUTING_CONFIG.draw_prompt_base_url or PRIMARY_MODEL_BASE_URL,
+                           MODEL_ROUTING_CONFIG.draw_prompt_api_key_env or PRIMARY_MODEL_API_KEY_ENV,
+                           MODEL_ROUTING_CONFIG.draw_prompt_model or PRIMARY_MODEL),
 )
 
 CONVERSATION_CONTROLLER_ENABLED = config_utils.parse_bool(os.getenv("CONVERSATION_CONTROLLER_ENABLED", "false"))
@@ -16137,7 +16139,7 @@ async def build_stat_command_reply(group_id: int, event: dict[str, Any]) -> str:
     fallback_usage = None
     try:
         observations, fallback_usage = await _stat_read_work.run("stat", lambda: (
-            model_usage.route_observations([route["route_hash"] for route in routes]),
+            model_usage.route_observations([route["route_hash"] for route in routes], latest_only=True),
             stat_command.recent_chat_fallbacks(RUNTIME_STATS_FILE)), timeout=2.0)
     except Exception:
         observations = {"enabled": True, "ledger_unavailable": True, "generated_at": time.time(),

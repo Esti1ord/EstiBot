@@ -130,8 +130,10 @@ def build_api_status(routes: list[dict], observations: dict) -> dict:
             status = "unknown"
         elif last_at is None:
             status = "unknown"
-        elif now - last_at > observations["fresh_seconds"]:
+        elif not observations.get("latest_only") and now - last_at > observations["fresh_seconds"]:
             status = "stale"
+        elif observations.get("latest_only") and outcome == "cancelled":
+            status = "cancelled"
         elif outcome == "ok" and response == "valid":
             status = "available"
         elif outcome in {None, "unknown", "cancelled"} or (outcome == "ok" and response is None):
