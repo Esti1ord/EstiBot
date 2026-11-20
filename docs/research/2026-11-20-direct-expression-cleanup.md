@@ -91,3 +91,10 @@ remain available at `89c0eb9`. Observe real subsequent replies for unnecessary
 qualifiers versus genuinely useful factual conditions. Do not equate fewer hedge
 words with higher quality or add another classifier, forced style rewrite or
 broader configuration change without corresponding evidence.
+
+Activation completed on 2026-11-20 from implementation commit `bffbb34` after
+all checked queues/tasks were idle. `qq-bot` restarted successfully; after the
+first heartbeat the local state reported connected and online with zero error
+lines in the new systemd invocation. The independent model-day-probe service
+remained active. No real group test message was sent, so these health checks
+do not establish the quality of subsequent live replies.
