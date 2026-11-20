@@ -54,3 +54,7 @@ behavior, not conversational accuracy.
 
 Rollback is a scoped revert and idle restart. Preserve unrelated local model
 configuration and group data. Commit and activation results are recorded below.
+
+Implementation commit: `2c9cf39`. Combined verification with the subsequent
+long-reply presentation change passed 313 targeted tests; no failed test was
+skipped. Activation is shared with that presentation deployment.

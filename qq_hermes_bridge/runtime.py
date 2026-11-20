@@ -10108,8 +10108,9 @@ async def send_group_msg(group_id: int, message: str | list[dict]) -> dict[str, 
     data: dict[str, Any] = {"ok": False, "error": "send_not_attempted"}
     try:
         if ONEBOT_REVERSE_WS_ENABLED:
+            action, params = outbound.group_send_request(group_id, message)
             data = await ONEBOT_REVERSE_WS.call(
-                "send_group_msg", {"group_id": group_id, "message": message},
+                action, params,
             )
         else:
             data = await outbound.send_group_msg(
@@ -10126,9 +10127,12 @@ async def send_group_msg(group_id: int, message: str | list[dict]) -> dict[str, 
         if (draw and draw.group_id == group_id and send_group_msg_succeeded(data)
                 and not chat_archive.outbound_message_id(data)):
             data = {"error": "draw_receipt_missing"}
+        forwarded = outbound.is_forward_reply(message)
+        if forwarded and send_group_msg_succeeded(data) and not chat_archive.outbound_message_id(data):
+            data = {"error": "forward_receipt_missing"}
         archive_available = text_sending.ARCHIVE_AVAILABLE.get()
         if send_group_msg_succeeded(data) and (archive_available is None or archive_available()):
-            archive_outbound_message(group_id, message, data)
+            archive_outbound_message(group_id, message[0]["data"]["content"] if forwarded else message, data)
         status_code = data.get("status_code") if isinstance(data, dict) else None
         log({
             "type": "send_group_msg",
@@ -11913,6 +11917,13 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
                 return {"ok": True, "replied": False, "ignored": "duplicate_text"}
             text_turn.dispatching = True
         send_start = runtime_now()
+        def present_text(message):
+            if generation_failed:
+                return message
+            return outbound.forward_long_reply(message, text=reply,
+                self_id=str(event.get("self_id") or BOT_QQ or ""))
+
+        outbound_reply = present_text(outbound_reply)
         trace_reply_event(event, "send_start", message=outbound_reply, failure_notice=generation_failed)
         voice_token = voice_output.ARCHIVE_TRANSCRIPT.set((group_id, reply) if voice_audio else None)
         try:
@@ -11926,7 +11937,7 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
             if voice_audio and not suppressed and outbound.definitely_rejected(data):
                 voice_output.ARCHIVE_TRANSCRIPT.set(None)
                 voice_audio = None
-                outbound_reply = text_outbound_reply
+                outbound_reply = present_text(text_outbound_reply)
                 increment_runtime_counter("voice_output_send_rejected")
                 data, suppressed = await send_group_msg_rate_limited(
                     group_id, outbound_reply, once=True, scope=interaction_id, **send_options)
@@ -11935,7 +11946,7 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
                 trace_reply_event(event, "send_result", response=data, suppressed=False,
                                   duration_ms=runtime_elapsed_ms(send_start), phase="quoted_rejected")
                 delivery = replace(delivery, reply_id="", mention_ids=())
-                outbound_reply = reply_actions.segments(delivery, reply)
+                outbound_reply = present_text(reply_actions.segments(delivery, reply))
                 trace_reply_event(event, "delivery_fallback", reason="platform_rejected_quote", message=outbound_reply)
                 data, suppressed = await send_group_msg_rate_limited(group_id, outbound_reply, once=True, scope=interaction_id, **send_options)
         except Exception as exc:

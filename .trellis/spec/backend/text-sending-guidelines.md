@@ -1,5 +1,34 @@
 # Model-owned text sending
 
+## Long replies as merged forward cards (2026-11-20)
+
+The shared `deliver_generated` path wraps accepted text longer than
+`outbound.LONG_REPLY_FORWARD_CHARS` (800 characters) in one self-authored node.
+It covers final prose and `send_text` equally in every group. Short text,
+failure notices and media output keep their existing presentation. This is
+transport formatting, not a generation-length limit or extra model/tool call.
+
+`forward_long_reply(message, *, text, self_id, nickname="Esti")` preserves the
+original message/segments inside the node. `group_send_request(group_id, message)`
+selects `send_group_forward_msg` with `{group_id, messages}` for that single node;
+ordinary messages retain `send_group_msg` with `{group_id, message}`. HTTP and
+reverse WebSocket use the same action/payload contract. Confirmed cards require
+a message ID, which remains the reply/recall anchor.
+
+Keep existing group locking, before-send revocation, deduplication, receipt and
+quote-rejection retry. Dedup keys and lengths recurse into node content instead
+of treating all nodes as empty. Archive the original inner message using the
+card's receipt; recent context and tool receipts keep the complete accepted body.
+An explicit quote rejection may retry without quote/@, still as a forward card.
+Uncertain delivery or missing receipt must not trigger a blind resend.
+
+Cases/tests: exactly 800 characters stays ordinary; 801 becomes one card with
+unchanged text and envelope; audio/images stay ordinary; different long answers
+have different dedup keys; failed or unconfirmed cards do not enter the archive.
+`test_long_reply_forward.py` covers actual final/tool paths, HTTP/WS requests,
+context retention and quote/uncertain-delivery behavior using mocked I/O.
+Do not truncate or regenerate a long answer merely to fit a normal bubble.
+
 > 2026-11-14: Group-chat command entrypoints are retired. See
 > [Action Tools](./action-tools-guidelines.md) for the current model-selected
 > interface and all-group confirmed-output completion; underlying owners remain.

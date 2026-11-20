@@ -44,7 +44,8 @@ def test_complete_main_answer_is_sent_and_stored_without_editor(monkeypatch, tmp
     result = asyncio.run(bridge.process_direct_reply_intent(GROUP,
         {"event": event, "user_text": "鹰嘴豆呢", "trigger": "at"}))
     assert result["replied"] and len(sent) == 1
-    assert sent[0][-1]["data"]["text"] == body
+    assert sent[0][0]["type"] == "node"
+    assert sent[0][0]["data"]["content"][-1]["data"]["text"] == body
     assert bridge.recent_messages_for_group(GROUP)[-1]["text"] == body
     assert configs[0].max_reply_chars == 0
     assert configs[0].max_output_tokens == bridge.DIRECT_MAX_OUTPUT_TOKENS

@@ -10,6 +10,30 @@ from typing import Any
 import httpx
 
 
+LONG_REPLY_FORWARD_CHARS = 800
+
+
+def forward_long_reply(message: str | list[dict], *, text: str, self_id: str,
+                       nickname: str = "Esti") -> str | list[dict]:
+    """Present accepted long model text as one self-authored forward node."""
+    if len(text) <= LONG_REPLY_FORWARD_CHARS or not self_id:
+        return message
+    if isinstance(message, list) and any(s.get("type") not in {"text", "reply", "at"} for s in message):
+        return message
+    return [{"type": "node", "data": {
+        "user_id": self_id, "nickname": nickname, "content": message}}]
+
+
+def is_forward_reply(message: str | list[dict]) -> bool:
+    return isinstance(message, list) and len(message) == 1 and message[0].get("type") == "node"
+
+
+def group_send_request(group_id: int, message: str | list[dict]) -> tuple[str, dict]:
+    if is_forward_reply(message):
+        return "send_group_forward_msg", {"group_id": group_id, "messages": message}
+    return "send_group_msg", {"group_id": group_id, "message": message}
+
+
 def cq_escape_param(value: Any) -> str:
     """Escape a value for use inside a OneBot CQ-code parameter."""
     text = str(value or "")
@@ -40,9 +64,9 @@ async def send_group_msg(
     headers = {}
     if access_token:
         headers["Authorization"] = f"Bearer {access_token}"
-    payload = {"group_id": group_id, "message": message}
+    action, payload = group_send_request(group_id, message)
     async with httpx.AsyncClient(timeout=30, trust_env=False, transport=transport) as client:
-        r = await client.post(f"{onebot_http_url}/send_group_msg", json=payload, headers=headers)
+        r = await client.post(f"{onebot_http_url}/{action}", json=payload, headers=headers)
         text = r.text
         try:
             return r.json()
@@ -80,6 +104,8 @@ def message_key_text(message: str | list[dict]) -> str:
         elif segment.get("type") == "text":
             text = str(data.get("text") or "")
             parts.append(text.replace("&", "&amp;").replace("[", "&#91;").replace("]", "&#93;"))
+        elif segment.get("type") == "node":
+            parts.append(message_key_text(data["content"]))
     return "".join(parts)
 
 
