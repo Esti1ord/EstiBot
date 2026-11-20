@@ -18,6 +18,8 @@ RETIRED = (
     "point、action 和 unresolved 是已选表达约束",
     "只给一句自然、简短的不确定说明或追问", "结尾最多补一句自然的保留说明",
     "以荒诞且明显的玩笑调侃回应",
+    "信息不足时保留不确定", "不作无依据的判断",
+    "不要主动复刻、复读或强化群友话术、口癖、梗词",
 )
 
 
@@ -41,7 +43,8 @@ def test_live_prompt_paths_do_not_instruct_unsolicited_disclaimers(renderer, cus
     assert "只有缺少会改变答案" in text or "只有缺失的关键信息会实质改变答案" in text
 
 
-@pytest.mark.parametrize("body", ["这下热闹了。", "这个我不知道。", "你想比较哪两个选项？"])
+@pytest.mark.parametrize("body", ["这下热闹了。", "这个我不知道。", "你想比较哪两个选项？",
+                                 "我更喜欢第二个。", "可能是周五，日期还没确认。"])
 def test_unresolved_is_retained_as_data_without_body_or_word_filter(body):
     state = ExpressionContextController(targets(True), view_refs=("s1",))
     value = proposal(action="banter", kind="group", ref="")

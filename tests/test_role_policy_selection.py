@@ -49,6 +49,7 @@ def test_final_answer_policy_uses_explicit_boolean_and_preserves_tools(custom_ro
         system = messages[0]["content"]
         assert aa.COMMON_POLICY in system
         assert cv.RESPONSE_ORGANIZATION_RULE in system
+        assert system.count(cv.DIRECTNESS_RULE) == 1
         assert (aa.DEFAULT_GENERATION_POLICY in system) is (not custom_role)
         assert (cv.CUSTOM_RULES in system) is custom_role
         return turn("收到。", editor=False)

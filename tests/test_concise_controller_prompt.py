@@ -53,8 +53,12 @@ def test_optional_focus_prefix_is_recognized_without_touching_role():
     assert compact.startswith(tp.CONCISE_SYSTEM)
 
 
-def test_actual_enrolled_request_uses_short_policy_once_and_keeps_sources(monkeypatch):
+@pytest.mark.parametrize("custom", [False, True])
+def test_actual_enrolled_request_uses_short_policy_once_and_keeps_sources(monkeypatch, custom):
     bridge = configure(monkeypatch)
+    role = persona_prompt.GROUP_ROLE_HEADER + "\n虚构角色，喜欢简洁表达。" if custom else ""
+    monkeypatch.setattr(bridge, "normal_chat_persona_bundle_for_prompt",
+                        lambda gid: persona_prompt.bundle("基础配置：不编造经历。", role))
     event = make_at_event(message_id=51)
     prompt = bridge.build_prompt(event, "看看这段材料")
     source_system = prompt.messages[0].content
@@ -74,6 +78,11 @@ def test_actual_enrolled_request_uses_short_policy_once_and_keeps_sources(monkey
     system = seen[0][0][0]["content"]
     assert system.startswith(tp.CONCISE_SYSTEM)
     assert system.count(answer_policy.CONVERSATION_POLICY) == 1
+    for messages, _ in seen:
+        # The concise replacement must retain expression guidance in both
+        # planning and final answering, including independent group roles.
+        assert messages[0]["content"].count(conversation_voice.DIRECTNESS_RULE) == 1
+        assert answer_policy.CAPABILITY_POLICY in messages[0]["content"]
     assert source_tail in system
     host_prefix = system.partition(tp.IDENTITY_HEADING)[0]
     assert answer_policy.COMMON_POLICY not in host_prefix

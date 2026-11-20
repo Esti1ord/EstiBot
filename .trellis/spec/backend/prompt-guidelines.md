@@ -1,5 +1,26 @@
 # Prompt Guidelines
 
+## Direct expression without blanket hedging (2026-11-20)
+
+`conversation_voice.DIRECTNESS_RULE` distinguishes subjective stance from
+uncertain factual claims. Default and independent-role generation/editing use
+it through `RESPONSE_ORGANIZATION_RULE`; enrolled native answering uses it
+through `answer_policy.CONVERSATION_POLICY`. The concise compiler intentionally
+replaces the longer voice block, so editing only `conversation_voice.RULES`
+does not update that live path. Verify both planning and final requests in
+`test_concise_controller_prompt.py`, with both role branches and unchanged
+source material and tool receipts.
+
+Opinions, preferences and contextual banter may be direct without obligatory
+balance, disclaimers or a closing qualification. Genuine uncertainty applies
+to the particular fact, with conditions explained when they affect the answer.
+Do not broaden factual evidence requirements to all judgments. The base-persona
+attitude edit is explicitly authorized by the user's 2026-11-20 request.
+No hedge-word filter, forced editor, extra model, participation change or
+routing change belongs to this cleanup. `test_expression_rule_retirement.py`
+retains both direct stance and uncertain factual wording byte-for-byte at
+delivery. Small invented provider smokes do not establish general naturalness.
+
 ## Current capabilities and own-history evidence (2026-11-19)
 
 `answer_policy.CAPABILITY_POLICY` is shared by native and concise-controller
