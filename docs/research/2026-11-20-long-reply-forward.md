@@ -1,5 +1,10 @@
 # Long model replies as forward cards
 
+Current threshold: **200 characters**, lowered from 800 at the user's explicit
+request after the initial rollout. Exactly 200 stays ordinary; 201 is forwarded.
+The original implementation and validation record below retains its historical
+800-character setting. The new boundary reuses the same sender and tests.
+
 The user requested a simple all-group implementation and deployment after the
 reply-protocol simplification. Baseline: `2c9cf39`. At inspection, the installed
 NapCat v4.18.13 bundle implements `send_group_forward_msg`, takes `group_id` and

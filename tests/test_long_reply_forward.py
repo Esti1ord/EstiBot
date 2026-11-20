@@ -15,7 +15,7 @@ from test_reply_actions import GROUP
 BODY = '\n'.join(f'{i}：完整的虚构说明，保留全部文字、标点和段落。' for i in range(45))
 
 
-@pytest.mark.parametrize('length,forwarded', [(800, False), (801, True)])
+@pytest.mark.parametrize('length,forwarded', [(200, False), (201, True)])
 def test_threshold_retains_original_envelope_and_dedup_key(length, forwarded):
     text = '文' * length
     message = [{'type': 'reply', 'data': {'id': '51'}},

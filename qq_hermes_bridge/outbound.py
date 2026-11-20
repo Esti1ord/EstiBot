@@ -10,7 +10,7 @@ from typing import Any
 import httpx
 
 
-LONG_REPLY_FORWARD_CHARS = 800
+LONG_REPLY_FORWARD_CHARS = 200
 
 
 def forward_long_reply(message: str | list[dict], *, text: str, self_id: str,

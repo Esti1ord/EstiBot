@@ -3,7 +3,7 @@
 ## Long replies as merged forward cards (2026-11-20)
 
 The shared `deliver_generated` path wraps accepted text longer than
-`outbound.LONG_REPLY_FORWARD_CHARS` (800 characters) in one self-authored node.
+`outbound.LONG_REPLY_FORWARD_CHARS` (200 characters) in one self-authored node.
 It covers final prose and `send_text` equally in every group. Short text,
 failure notices and media output keep their existing presentation. This is
 transport formatting, not a generation-length limit or extra model/tool call.
@@ -22,7 +22,7 @@ card's receipt; recent context and tool receipts keep the complete accepted body
 An explicit quote rejection may retry without quote/@, still as a forward card.
 Uncertain delivery or missing receipt must not trigger a blind resend.
 
-Cases/tests: exactly 800 characters stays ordinary; 801 becomes one card with
+Cases/tests: exactly 200 characters stays ordinary; 201 becomes one card with
 unchanged text and envelope; audio/images stay ordinary; different long answers
 have different dedup keys; failed or unconfirmed cards do not enter the archive.
 `test_long_reply_forward.py` covers actual final/tool paths, HTTP/WS requests,
