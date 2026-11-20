@@ -67,6 +67,16 @@ The first two signatures describe native model tools, not Python transport APIs.
 - A tool must be standalone, without parallel calls or assistant prose, and
   have an accepted delivery plan. Changing addressee clears inherited quote
   and mentions unless explicitly supplied. It cannot select a destination group.
+- Prefer omitting `send_text.addressee` to inherit the accepted plan. A serialized
+  JSON string containing the same `{kind, ref}` recipient shape as the plan is
+  normalized by `delivery_fields` to its string ref, then validated against the
+  same local directory. Duplicate keys, malformed shapes and foreign/self
+  recipients remain invalid. Body text is never JSON-decoded again.
+- Send rejection retains an accepted plan. `rejected_send` gives fixed,
+  stage-aware feedback: retry corrected send parameters or produce final prose;
+  never tell the model to resubmit an existing plan. Invalid target and invalid
+  body have distinct reasons. Unknown exceptions use `text_protocol` without
+  reflecting raw data. This still spends the existing shared single repair.
 - At most two confirmed model texts per request, including final prose. Same
   deadline, rounds, token/tool budget, rate limiter and reviewed sender apply.
   Ordinary final prose requires no additional completion solely for this feature.

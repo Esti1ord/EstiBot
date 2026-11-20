@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 import re
 from typing import Awaitable, Callable
 
+from .conversation_controller import parse_arguments
+
 
 POLICY = """【文字发送】
 通常直接输出一条最终正文即可。需要先回应再处理、分别回应或自然补充时，单独调用 send_text 实际发出一条文字；不能同时输出另一段正文或调用其他工具。
@@ -19,13 +21,51 @@ ARCHIVE_AVAILABLE: ContextVar[Callable[[], bool] | None] = ContextVar("text_arch
 NAMES = frozenset({'send_text', 'finish_reply'})
 
 
+def delivery_fields(args: dict) -> dict:
+    """Resolve the plan's typed recipient spelling before directory validation."""
+    fields = {k: v for k, v in args.items() if k in {'addressee', 'reply_to', 'mentions'}}
+    recipient = fields.get('addressee')
+    if type(recipient) is str and recipient.lstrip().startswith('{'):
+        try:
+            value = parse_arguments(recipient)
+        except ValueError:
+            raise ValueError('text_invalid_target') from None
+        kind, ref = value.get('kind'), value.get('ref')
+        if (set(value) != {'kind', 'ref'} or type(kind) is not str
+                or kind not in ('person', 'group') or type(ref) is not str
+                or (kind == 'group') != (ref == '')):
+            raise ValueError('text_invalid_target')
+        fields['addressee'] = ref
+    return fields
+
+
+_REPAIR_NOTES = {
+    'text_protocol': '只调用一个当前开放的工具，按其参数格式填写，不夹带另一段正文。',
+    'text_plan_required': '先调用 choose_delivery 确定本轮计划，再输出正文或调用 send_text。',
+    'text_finish_before_send': '尚未确认任何消息发送成功，不能 finish_reply；请先完成实际回复。',
+    'text_invalid_target': 'addressee 通常省略沿用计划；改对象时填本轮人物键。reply_to 填消息键字符串，mentions 填人物键列表。',
+    'text_invalid_body': 'text 填可发送的非空正文，不夹带内部标签或发送控制代码。',
+    'text_context_budget': '本轮上下文空间不足以执行 send_text，直接输出最终正文。',
+    'text_arrivals_unavailable': '新增消息暂不可读，可以依据已接受的计划直接输出最终正文。',
+}
+
+
+def rejected_send(error: Exception, *, planned: bool) -> dict:
+    """Fixed error feedback must not invalidate an already accepted plan."""
+    code = error.args[0] if type(error) is ValueError and len(error.args) == 1 else None
+    code = code if type(code) is str and code in _REPAIR_NOTES else 'text_protocol'
+    stage = ('计划已经接受且仍有效，不要重新提交 choose_delivery。修正发送参数后重试，或直接输出最终正文。'
+             if planned else '尚无已接受的计划，先按当前阶段完成计划。')
+    return {'status': 'not_sent', 'reason': code, 'instruction': stage + _REPAIR_NOTES[code]}
+
+
 def schemas() -> list[dict]:
     return [
         {'type': 'function', 'function': {'name': 'send_text',
          'description': '立即发送本轮已确定的一条文字；可在同轮剩余预算内继续处理。须先完成参与/计划；单独调用。',
          'parameters': {'type': 'object', 'additionalProperties': False,
           'properties': {'text': {'type': 'string', 'minLength': 1, 'maxLength': 10000},
-           'addressee': {'type': 'string', 'description': '本轮 people 目录的对象；省略沿用当前计划。'},
+           'addressee': {'type': 'string', 'description': '通常省略，沿用已接受计划的对象。改对象时只填本轮 people 人物键字符串，不必重复计划对象。'},
            'reply_to': {'type': 'string', 'description': '本轮 messages 目录的引用；空字符串不引用。'},
            'mentions': {'type': 'array', 'items': {'type': 'string'}, 'uniqueItems': True,
                         'description': '本轮 people 目录中的提醒对象；省略不新增艾特。'},

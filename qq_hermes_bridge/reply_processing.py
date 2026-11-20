@@ -26,7 +26,7 @@ GENERATION_FAILURE_NOTICES = {
         (("understanding_invalid", "understanding_missing"),
          "模型返回格式异常，未能完成回答。"),
         (("speech_intent_invalid", "speech_intent_missing", "speech_intent_required",
-          "controller_protocol", "controller_plan_missing",
+          "controller_protocol", "controller_plan_missing", "text_protocol",
           "controller_fixed_gate_conflict", "participation_decision_missing"),
          "模型未按要求完成回答步骤，未能完成回答。"),
         (("understanding_source_mismatch", "controller_source_mismatch"),

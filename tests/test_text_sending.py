@@ -67,6 +67,59 @@ def bodies(sent):
             if isinstance(message, list) else message for message in sent]
 
 
+@pytest.mark.parametrize('recipient', ['p1', '{"kind":"person","ref":"p1"}',
+                                     '{"kind":"group","ref":""}'])
+def test_plan_recipient_spelling_sends_without_repair(monkeypatch, recipient):
+    plan = submit({'reply_to': 'm1', 'mentions': ['p1'],
+                  'turn_plan': {'point': '说明情况', 'focus_refs': ['current'], 'unresolved': [],
+                                'action': 'answer', 'addressee': {'kind': 'person', 'ref': 'p1'}}})
+    _, result, sent, seen, _, _ = scenario(monkeypatch,
+        [plan, send('正文保持原样。', addressee=recipient, end_turn=True)], stage='context')
+    assert result['replied'] and bodies(sent) == ['正文保持原样。']
+    assert len(seen) == 2
+    assert all(s['type'] == 'text' for s in sent[0])
+
+
+@pytest.mark.parametrize('recipient', [
+    '{"kind":"person","ref":"acct:999999"}',
+    '{"kind":"person","ref":"p2"}',
+    '{"kind":"group","ref":"acct:111"}',
+    '{"kind":"person","ref":""}', '{"kind":"other","ref":"acct:111"}',
+    '{"kind":"person","ref":"acct:111","ref":"acct:222"}', '{broken',
+])
+def test_invalid_recipient_preserves_plan_and_can_retry_send(monkeypatch, recipient):
+    _, result, sent, seen, _, _ = scenario(monkeypatch,
+        [submit(), send('不可发送。', addressee=recipient), send('有效正文。', end_turn=True)])
+    assert result['replied'] and bodies(sent) == ['有效正文。']
+    feedback = json.loads([m['content'] for m in seen[2][0] if m['role'] == 'tool'][-1])
+    assert feedback['reason'] == 'text_invalid_target'
+    assert '不要重新提交 choose_delivery' in feedback['instruction']
+    assert not any(t['function']['name'] == 'choose_delivery' for t in seen[2][1])
+
+
+def test_recipient_normalization_only_changes_recipient():
+    args = {'text': r'保留\u4e00', 'addressee': '{"kind":"person","ref":"acct:111"}',
+            'reply_to': '51', 'mentions': ['acct:111'], 'end_turn': True}
+    assert text_sending.delivery_fields(args) == {
+        'addressee': 'acct:111', 'reply_to': '51', 'mentions': ['acct:111']}
+    assert args['text'] == r'保留\u4e00'
+    assert text_sending.delivery_fields({'text': '正文'}) == {}
+
+
+@pytest.mark.parametrize('error,reason', [
+    (ValueError('text_invalid_body'), 'text_invalid_body'),
+    (ValueError('text_invalid_target'), 'text_invalid_target'),
+    (ValueError('private secret'), 'text_protocol'),
+    (KeyError('private secret'), 'text_protocol'),
+])
+def test_send_feedback_is_specific_and_does_not_reflect_exception(error, reason):
+    result = text_sending.rejected_send(error, planned=True)
+    assert result['reason'] == reason
+    assert '不要重新提交 choose_delivery' in result['instruction']
+    assert 'private secret' not in str(result)
+    assert '尚无已接受的计划' in text_sending.rejected_send(error, planned=False)['instruction']
+
+
 def test_tool_then_final_uses_same_sender_and_remembers_both(monkeypatch):
     b, result, sent, seen, traces, _ = scenario(monkeypatch, [submit(), send(), turn('补充一句。')])
     assert result['replied'] and result['text_messages_sent'] == 2

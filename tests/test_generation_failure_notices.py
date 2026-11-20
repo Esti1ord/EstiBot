@@ -14,6 +14,7 @@ from test_direct_reply_inflight import configure_bridge, load_bridge_module, mak
     ("timeout", "本次回答处理超时，请稍后重试。"),
     ("understanding_invalid", "模型返回格式异常，未能完成回答。"),
     ("controller_protocol", "模型未按要求完成回答步骤，未能完成回答。"),
+    ("text_protocol", "模型未按要求完成回答步骤，未能完成回答。"),
     ("understanding_source_mismatch", "相关消息或引用无法匹配，本次回答已中止。"),
     ("empty_answer", "模型未返回有效回答，请重试。"),
     ("invalid_tool_calls", "模型返回格式异常，未能完成回答。"),

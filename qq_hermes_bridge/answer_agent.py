@@ -644,14 +644,16 @@ async def run(messages: list[dict], *, tools: list[dict],
                 if text_turn is None or controller is None or controller.plan is None or not controller.available():
                     raise ValueError("text_plan_required")
                 base = controller.plan.delivery
-                fields = {k: v for k, v in args.items() if k in {"addressee", "reply_to", "mentions"}}
+                fields = text_sending.delivery_fields(args)
                 # Explicit changes of addressee must not retain someone else's quote/@.
                 if "addressee" in fields:
                     fields.setdefault("reply_to", "")
                     fields.setdefault("mentions", [])
                 selected = targets.resolve_control(fields, base)
-                if selected is None or selected.action != "speak" or not accept(args["text"]):
-                    raise ValueError("text_invalid_body_or_target")
+                if selected is None or selected.action != "speak":
+                    raise ValueError("text_invalid_target")
+                if not accept(args["text"]):
+                    raise ValueError("text_invalid_body")
                 if arrivals is not None and text_rechecks < 1:
                     room = context_budget - 2000 - sum(len(json.dumps(m, ensure_ascii=False)) for m in session)
                     if room < 2000:
@@ -674,9 +676,9 @@ async def run(messages: list[dict], *, tools: list[dict],
                     outcome = await send_text(outgoing, max(.001, deadline - time.monotonic()))
                     if budget is not None:
                         used = budget.used
-            except (ValueError, TypeError, KeyError):
-                outcome = {"status": "not_sent", "reason": "text_protocol",
-                    "instruction": "先单独提交有效计划，再单独调用发送工具；正文和目录对象须有效。"}
+            except (ValueError, TypeError, KeyError) as error:
+                outcome = text_sending.rejected_send(error,
+                    planned=controller is not None and controller.plan is not None)
                 if (controller is not None and not controller.repair_once()) or (controller is None and empty_repair_used):
                     reason = "text_protocol"
                     break
