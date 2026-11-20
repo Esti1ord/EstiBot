@@ -1,6 +1,8 @@
 import asyncio
 import json
 
+import pytest
+
 from qq_hermes_bridge import conversation_controller as cc, runtime_stats
 from qq_hermes_bridge.conversation_expression import ExpressionContextController
 from test_answer_agent import turn
@@ -14,6 +16,70 @@ from test_reply_actions import GROUP
 
 def names(call):
     return {t['function']['name'] for t in call[1]}
+
+
+@pytest.mark.parametrize('outer', ['', 'p1', 'outside-account',
+    '{"kind":"person","ref":"p2"}', {'kind': 'person', 'ref': 'p2'}])
+def test_plan_is_the_single_recipient_source_even_with_retired_outer_field(outer):
+    state = ExpressionContextController(targets())
+    value = proposal(addressee=outer, reply_to='m2', mentions=['p1'])
+    result, calls, executed, _ = run([submit(value), turn('正文。')], state=state)
+    assert result.text == '正文。' and result.rounds == 2 and state.repairs == 0
+    assert result.delivery.addressee_id == '333'
+    assert result.delivery.reply_id == '198' and result.delivery.mention_ids == ('222',)
+    assert not executed
+    schema = next(t['function']['parameters'] for t in calls[0][1]
+                  if t['function']['name'] == 'choose_delivery')
+    assert 'addressee' not in schema['properties']
+    assert 'addressee' in schema['properties']['turn_plan']['required']
+
+
+@pytest.mark.parametrize('field,value', [('recipient', 'foreign'), ('recipient', 'p3'),
+    ('reply_to', 'foreign'), ('mentions', ['foreign']), ('mentions', ['p3'])])
+def test_retired_field_cannot_rescue_an_invalid_plan_or_change_send_permissions(field, value):
+    state = ExpressionContextController(targets())
+    args = proposal(addressee='p1')
+    if field == 'recipient':
+        args['turn_plan']['addressee']['ref'] = value
+    else:
+        args[field] = value
+    with pytest.raises(ValueError):
+        state.choose(args, addressed_required=True, invitation_required=True)
+    assert state.plan is state.action is state.addressee is None
+
+
+def test_group_plan_does_not_inherit_retired_recipient_or_auto_mention():
+    state = ExpressionContextController(targets())
+    result, _, _, _ = run([submit(proposal(kind='group', ref='', addressee='p1')),
+                           turn('大家好。')], state=state)
+    assert result.delivery.addressee_id == ''
+    assert not result.delivery.reply_id and not result.delivery.mention_ids
+
+
+def test_runtime_sends_once_when_model_repeats_retired_recipient(monkeypatch):
+    bridge = configure(monkeypatch)
+    monkeypatch.setattr(bridge, 'CONVERSATION_CANDIDATE_STAGE', 'context')
+    replies = iter([submit({'addressee': '{"kind":"group","ref":""}',
+        'turn_plan': {'point': '向群内打招呼。', 'focus_refs': ['current'],
+                      'action': 'acknowledge', 'addressee': {'kind': 'group', 'ref': ''}}}),
+        turn('大家好。')])
+    sent = []
+
+    async def complete(messages, tools, **kwargs):
+        for tool in tools:
+            if tool['function']['name'] == 'choose_delivery':
+                assert 'addressee' not in tool['function']['parameters']['properties']
+        return next(replies)
+
+    async def send(group, message):
+        sent.append(message)
+        return {'status': 'ok', 'data': {'message_id': 61}}
+
+    monkeypatch.setattr(bridge.native_chat, 'complete', complete)
+    monkeypatch.setattr(bridge, 'send_group_msg', send)
+    result = asyncio.run(bridge.process_direct_reply_intent(GROUP, {
+        'event': make_at_event(message_id=51), 'user_text': '打个招呼', 'trigger': 'at'}))
+    assert result['replied'] and len(sent) == 1 and '大家好。' in str(sent[0])
 
 
 def test_accepted_plan_hides_choose_until_read_invalidates_it():

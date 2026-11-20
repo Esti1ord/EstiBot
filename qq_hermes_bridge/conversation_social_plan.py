@@ -1,4 +1,4 @@
-"""C social plan extension. Offline only: no runtime import, model or send owner."""
+"""Request-local social plan; the answer loop owns model calls and sending."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -16,7 +16,7 @@ agree（赞同）、disagree（不同意）、empathize（共情）、banter（�
 根据当前互动选择，不按关键词或固定比例选动作。收到计划接受后围绕主动作表达，不罗列动作标签。
 addressee 为 {kind:person,ref:目录人物键} 或 {kind:group,ref:空字符串}。
 原作者向谁说、谈论谁、引用谁和你准备向谁说是不同选择；自己的叙述称谓应与所选交流对象一致，引文称谓保留材料原有关系。
-顶层 addressee 如同时给出，必须与计划对象一致。reply_to 和 mentions 仍分别选择，不能自动跟随对象。
+交流对象只填写 turn_plan.addressee。reply_to 和 mentions 仍分别选择，不能自动跟随对象。
 对象和动作只组织表达，不证明事实，不增添来源没有的关系、经历、意图或情绪。"""
 
 
@@ -33,7 +33,11 @@ class SocialController(Controller):
         for control in controls:
             if control["function"]["name"] != "choose_delivery":
                 continue
-            plan = control["function"]["parameters"]["properties"]["turn_plan"]
+            properties = control["function"]["parameters"]["properties"]
+            # The plan already selects the recipient. Advertising another
+            # differently shaped copy creates conflicts without adding a choice.
+            properties.pop("addressee", None)
+            plan = properties["turn_plan"]
             plan["properties"].update({
                 "action": {"type": "string", "enum": list(ACTIONS)},
                 "addressee": {"type": "object", "additionalProperties": False,
@@ -59,10 +63,8 @@ class SocialController(Controller):
         delivery = self.targets.resolve_control({"addressee": ref})
         if delivery is None:
             raise ValueError("social_addressee")
-        if "addressee" in args:
-            outer = self.targets.resolve_control({"addressee": args["addressee"]})
-            if outer is None or outer.addressee_id != delivery.addressee_id:
-                raise ValueError("social_addressee_conflict")
+        # Only the validated plan owns this choice, including when a model
+        # repeats the retired top-level field. Quotes and mentions stay separate.
         stripped = {**args, "addressee": ref, "turn_plan": {
             k: v for k, v in value.items() if k not in {"action", "addressee"}}}
         # Base parser owns every other field and commits only after full validation.

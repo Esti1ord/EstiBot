@@ -10,7 +10,7 @@ _NOTES = {
     "controller_duplicate_key": "JSON 对象中出现重复字段。同一对象里的每个键只保留一次，不能靠后一个值覆盖前一个。",
     "controller_standalone": "这次提交必须只有一个完整的控制工具调用，不能带正文、解释、其他调用或截断内容。计划被接受后再另轮表达。",
     "study_content_changed": "实验固定的 point、focus_refs、unresolved 必须与宿主提供的值完全相同，不能新增、删除或改写。请从固定条件重新提交，不改变动作/对象以外的条件。",
-    "social_addressee_conflict": "顶层 addressee 与 turn_plan.addressee 指向不同对象。二者必须指向同一目录成员或全群；也可以省略顶层 addressee，仅保留计划对象。引用和@仍各自独立。",
+    "social_addressee_conflict": "交流对象只填写 turn_plan.addressee，省略顶层 addressee。引用和@仍各自独立。",
     "social_action": "turn_plan.action 必须是工具 schema 列出的一个主动作名称，不是自定义标签或数组。",
     "controller_focus_refs": "focus_refs 只能选本轮来源目录中的编号。消息引用须用 message: 前缀加目录消息号，不能只填裸消息号；s/o 编号也须已在目录中。",
     "controller_plan_already_set": "计划已经接受。需要执行操作时先单独调用对应工具，再输出正文；确需补资料时先用仍开放的读取工具，读后再提交新计划，不重复提交旧计划。",

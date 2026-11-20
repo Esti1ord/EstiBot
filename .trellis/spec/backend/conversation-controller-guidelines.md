@@ -1,5 +1,26 @@
 # Scoped conversation controller B
 
+## Single social recipient (2026-11-20)
+
+- Trigger: live social-plan requests repeatedly failed on two differently shaped
+  copies of the same recipient. `SocialController.schemas()` now advertises only
+  `turn_plan.addressee`; `choose()` resolves that field as the sole authority.
+- Contract: nested `{kind, ref}` remains mandatory and group-local. A retired
+  top-level `addressee`, if repeated, is inert: it cannot override the nested
+  recipient, affect quote/mentions, rescue an invalid recipient or spend repair.
+  Other unknown fields and invalid nested shapes remain errors. No new flag/API.
+- Matrix: valid nested recipient plus blank/serialized/conflicting retired field
+  succeeds; unknown/self nested recipient fails; invalid quote/@ fails. Optional
+  name participation, required real-at speech, opt-out and budgets are unchanged.
+- Good: select one person in the plan and independently quote another message.
+  Bad: expose both recipient copies and demand string/object equality. Never
+  decode a retired field to guess the intended recipient.
+- Tests: `test_controller_protocol_recovery.py` checks actual dispatched schemas,
+  zero-repair delivery, quote/@ independence, invalid targets and one runtime send.
+  Archived study classes preserve their original schema, conflict rejection and
+  feedback in `conversation_social_study.py`; runtime never imports that adapter.
+  Historical fixtures, metrics and negative evidence remain unchanged.
+
 `conversation_controller.py` owns request-local plan shape and transitions only.
 `answer_agent.run` remains the sole native model/tool loop. Runtime owns scope,
 source lifetime, model routing, queue state and sending; original tool owners

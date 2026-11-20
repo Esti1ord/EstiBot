@@ -9,7 +9,7 @@ from dataclasses import dataclass
 import json
 
 from . import answer_agent, reply_actions
-from .conversation_controller import Controller
+from .conversation_controller import Controller, REPAIR, protocol_error_code
 from .conversation_social_plan import SocialController
 from .conversation_plan_repair import RepairController
 from .conversation_expression import ExpressionContextController, DirectExpressionController
@@ -67,19 +67,57 @@ class Baseline(_FrozenContent, Controller):
     """B with the same host-fixed content and participation as the candidate."""
 
 
-class Candidate(_FrozenContent, SocialController):
+class _FrozenSocialProtocol:
+    """Keep archived duplicate-recipient experiments independent of live fixes."""
+
+    def catalog(self):
+        return super().catalog().replace(
+            "交流对象只填写 turn_plan.addressee。",
+            "顶层 addressee 如同时给出，必须与计划对象一致。")
+
+    def schemas(self, **kwargs):
+        controls = super().schemas(**kwargs)
+        for control in controls:
+            if control['function']['name'] == 'choose_delivery':
+                params = control['function']['parameters']
+                params['properties'] = {
+                    'addressee': self.targets.schema()['function']['parameters']['properties']['addressee'],
+                    **params['properties']}
+        return controls
+
+    def choose(self, args, **kwargs):
+        plan = args.get('turn_plan')
+        recipient = plan.get('addressee') if type(plan) is dict else None
+        if type(recipient) is dict and 'addressee' in args:
+            inner = self.targets.resolve_control({'addressee': recipient.get('ref')})
+            outer = self.targets.resolve_control({'addressee': args['addressee']})
+            if inner is not None and (outer is None or outer.addressee_id != inner.addressee_id):
+                raise ValueError('social_addressee_conflict')
+        return super().choose(args, **kwargs)
+
+
+class Candidate(_FrozenContent, _FrozenSocialProtocol, SocialController):
     """Only the action/typed-addressee plan extension differs from Baseline."""
 
 
-class RepairCandidate(_FrozenContent, RepairController):
+class _FrozenSocialRepair(_FrozenSocialProtocol):
+    def repair_note(self, error):
+        if protocol_error_code(error) == 'social_addressee_conflict':
+            return REPAIR + '\n' + (
+                '顶层 addressee 与 turn_plan.addressee 指向不同对象。二者必须指向同一目录成员或全群；'
+                '也可以省略顶层 addressee，仅保留计划对象。引用和@仍各自独立。')
+        return super().repair_note(error)
+
+
+class RepairCandidate(_FrozenContent, _FrozenSocialRepair, RepairController):
     """C1 varies only the feedback after a rejected control submission."""
 
 
-class ContextCandidate(_FrozenContent, ExpressionContextController):
+class ContextCandidate(_FrozenContent, _FrozenSocialRepair, ExpressionContextController):
     """C2 resolved source/object handoff; content and participation stay fixed."""
 
 
-class LanguageCandidate(_FrozenContent, DirectExpressionController):
+class LanguageCandidate(_FrozenContent, _FrozenSocialRepair, DirectExpressionController):
     """D1 realization candidate; use fixed_plan to hold the social decision fixed."""
 
 

@@ -58,7 +58,6 @@ def test_quote_and_recipient_are_independent_and_aliases_are_equivalent():
     lambda p: p["turn_plan"].update(addressee={"kind":"person", "ref":"foreign"}),
     lambda p: p["turn_plan"].update(addressee={"kind":"person", "ref":"p3"}),
     lambda p: p["turn_plan"].update(addressee={"kind":"person", "ref":"p2", "extra":True}),
-    lambda p: p.update(addressee="p1"),
     lambda p: p["turn_plan"].update(style_intent="new variable"),
     lambda p: p["turn_plan"].update(focus_refs=["foreign"]),
     lambda p: p.update(reply_to="foreign"),
