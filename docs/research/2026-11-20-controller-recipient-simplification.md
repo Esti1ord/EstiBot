@@ -58,3 +58,7 @@ configuration and group data. Commit and activation results are recorded below.
 Implementation commit: `2c9cf39`. Combined verification with the subsequent
 long-reply presentation change passed 313 targeted tests; no failed test was
 skipped. Activation is shared with that presentation deployment.
+
+Activated with `b615e50` on 2026-11-20 after an idle queue check. The new service
+invocation was connected, online and receiving heartbeats, with zero startup
+error lines. Other protocol constraints remain as described above.

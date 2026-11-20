@@ -46,3 +46,8 @@ matching JUnit totals, recorded by `scripts/verify-tests.py` under
 old finalization assertions expecting a plain bubble; these now verify the full
 unchanged body inside the node and still require no editor call and unchanged
 context text. Compilation and whitespace checks passed.
+
+Implementation commit: `b615e50`. Activated with recipient simplification on
+2026-11-20 after an idle queue check. The new service invocation was connected,
+online and receiving heartbeats, with zero startup error lines. No real group
+test message was sent; QQ-client rendering awaits subsequent natural traffic.
