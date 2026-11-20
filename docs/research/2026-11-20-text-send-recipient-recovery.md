@@ -59,3 +59,9 @@ not natural-language quality or a guarantee against every future model mistake.
 
 Rollback: revert only this fix's scoped implementation commit and restart the
 idle bot service; retain unrelated model-route changes and existing group data.
+
+Implementation commit: `3beaa63`. Activated on 2026-11-20 after confirming idle
+chat/media queues. The new service invocation was active and online with a
+16-second heartbeat age and zero ERROR/Traceback/CRITICAL lines among its 211
+startup records. This is startup health evidence; no post-deployment real-chat
+success is claimed. Python compilation of all three changed modules passed.
