@@ -1,40 +1,29 @@
 # Prompt Guidelines
 
-## Group-peer response scope (2026-11-21)
+## Minimal group-peer expression requirement (2026-11-21)
 
-Follow-up: category/name requests stop at category/name labels; do not expand
-each label into examples, uses, reasons or a preparation guide. A stated
-background goal is not an invitation to solve that entire goal. Explicit
-requests for explanations/examples/operations still expand the requested part.
-This applies at planning as well as generation: the existing turn_plan.point
-description carries the scope requirement without new fields or validation
-branches. Align the legacy expression suffix and base_persona.md general/help
-rules; those later role rules previously still encouraged procedural detail.
-The operator authorized this follow-up after a live category request expanded
-to 606 characters despite the prior shared scope rule being present.
-Do not introduce category keywords, body clipping or a mandatory editing call.
+The operator rejected scenario-specific response guidance. The active shared
+`conversation_voice.REPLY_SCOPE_RULE` now contains only the general requirement
+to respond naturally and briefly as a group peer and stop when the current
+utterance is addressed. Remove category/name rules, recipe examples, prescribed
+answer shapes and staged expansion instructions. The organization rule only
+asks for natural paragraphing and the information needed for expression.
+Current-intent guidance retains contextual understanding and factual/participant
+continuity without enumerating kinds of questions.
 
-`conversation_voice.REPLY_SCOPE_RULE` is the shared default for casual exchanges
-and serious questions: respond at the scope of the current conversational turn.
-Recommendations provide choices; focused follow-ups address the requested point.
-A practical or serious topic alone must not trigger a tutorial or full solution.
-Contextually requested operations and explicitly requested detail still receive
-the relevant steps; preserve answer-changing conditions and all explicit asks.
+Keep the shared rule wired into both `RESPONSE_ORGANIZATION_RULE` and the concise
+`answer_policy.CONVERSATION_POLICY`. The compiler replaces the longer block;
+actual planning and final requests must receive the common requirement. The
+plan point schema is neutral (key content, recipient and necessary conditions).
+The base persona and legacy expression suffix use the same general principle.
+No topic detector, body clipping, hard length ceiling or extra editor is added.
+Tool execution, source attribution, group identity and delivery remain unchanged.
 
-Compose this same rule into `RESPONSE_ORGANIZATION_RULE` (default/custom role
-generation and optional editing) and `answer_policy.CONVERSATION_POLICY`
-(concise native planning and final answering). The concise compiler replaces
-the larger organization block, so updating only that block misses production.
-The legacy D1 expression suffix must not reintroduce seriousness-based steps.
-Do not add a length classifier, word ceiling, forced editor, additional model
-call or food-specific rules. Group role files, participation, model routes,
-tool protocols and the existing long-message forwarding threshold are unchanged.
-
-`test_concise_controller_prompt.py` verifies one shared scope rule in actual
-planning and final requests for both role branches. Voice/role-selection tests
-cover compilers and optional editing; expression and delivery tests retain
-explicitly requested long content. Synthetic live examples assess conversational
-scope separately from character count and are not proof of universal naturalness.
+Earlier research records preserve previous category-specific implementations and
+mixed sample results as historical evidence, not active prompt requirements.
+Tests verify prompt transport and protocol integrity; they do not prove future
+naturalness or brevity. Do not add another scenario example to optimize a single
+observed chat failure without a new user-directed change of approach.
 
 ## Direct expression without blanket hedging (2026-11-20)
 

@@ -133,7 +133,7 @@ class Controller:
                 "type": "object", "additionalProperties": False,
                 "properties": {
                     "point": {"type": "string", "minLength": 1, "maxLength": 240,
-                              "description": "只计划本轮明确索取的内容和层级；问类别或名称就只写名称，不扩成逐项说明、例子、操作或提醒。背景目标不自动成为待解任务。涉及多人或转述时简短写清主体和相关条件。"},
+                              "description": "本轮要说的关键内容，简短写清对象和必要条件。"},
                     "focus_refs": {"type": "array", "items": {"type": "string"},
                                    "description": "支持本轮要点的原话或材料编号；所选资料应对应正在谈论的人和图片。",
                                    "minItems": 1, "maxItems": 8, "uniqueItems": True},

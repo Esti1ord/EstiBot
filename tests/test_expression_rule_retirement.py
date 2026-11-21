@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from qq_hermes_bridge import persona_prompt, prompt_service, transcript_prompt
+from qq_hermes_bridge import conversation_voice, persona_prompt, prompt_service, transcript_prompt
 from qq_hermes_bridge.conversation_expression import ExpressionContextController
 from test_answer_agent import turn
 from test_conversation_controller import run, submit
@@ -20,6 +20,8 @@ RETIRED = (
     "以荒诞且明显的玩笑调侃回应",
     "信息不足时保留不确定", "不作无依据的判断",
     "不要主动复刻、复读或强化群友话术、口癖、梗词",
+    "问类别或名称就列名称", "问类别、名称或有哪些，只列类别或名称",
+    "例如问熟鸡肉换什么吃法",
 )
 
 
@@ -40,7 +42,7 @@ def test_live_prompt_paths_do_not_instruct_unsolicited_disclaimers(renderer, cus
     text = rendered.text if hasattr(rendered, "text") else rendered.compatibility_text
     assert not any(rule in text for rule in RETIRED)
     assert "不编造" in text
-    assert "只有缺少会改变答案" in text or "只有缺失的关键信息会实质改变答案" in text
+    assert conversation_voice.REPLY_SCOPE_RULE.split('\n', 1)[1] in text
 
 
 @pytest.mark.parametrize("body", ["这下热闹了。", "这个我不知道。", "你想比较哪两个选项？",
