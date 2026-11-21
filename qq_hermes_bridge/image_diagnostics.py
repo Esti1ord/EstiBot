@@ -11,7 +11,7 @@ LABELS = {
     "image_error_stage": {"response_headers", "response_body", "response_shape", "image_field",
                           "encoded_size", "base64_decode", "image_size", "pixel_decode",
                           "pixel_bounds", "output_size", "connect", "request_write",
-                          "connection_pool", "total_deadline"},
+                          "connection_pool", "total_deadline", "prompt_truncated"},
 }
 
 

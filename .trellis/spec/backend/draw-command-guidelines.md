@@ -348,6 +348,29 @@ locations/buildings and unrelated political context alone do not block an image.
 unknown decisions and malformed JSON fail with `review_unavailable`.
 `ReviewError`/`GenerationError` contain only fixed reasons, never model prose.
 
+### Preparation output budget (2026-11-21)
+
+Both preparation turns request `max_tokens=4096` and
+`response_format={"type":"json_object"}`. The old 700-token limit could cut
+off an otherwise valid review JSON. This is output capacity, not an instruction
+to expand the user's scene; content-preservation policy and the existing 8000
+character review-body bound remain. Keep the shared 30-second deadline, one
+optional lookup and one image attempt; do not add a repair call or fresh timeout.
+
+`native_chat.parse_turn(...).truncated` (`finish_reason=length`) is checked
+before consuming preparation text, including empty or apparently complete JSON.
+It raises `GenerationError("review_unavailable", stage="prompt_truncated")`.
+The fixed stage survives the image-diagnostic whitelist and runtime failure
+stat; provider usage is marked invalid rather than successful. No raw output is
+logged, and no partial prompt is repaired or dispatched. Runtime releases the
+quota reservation as for other preparation failures.
+
+`test_draw_review.py` covers a complete long verdict above the old output budget,
+JSON request mode, empty/incomplete/apparently-complete length-stopped replies,
+no retry/image dispatch, diagnostic preservation and quota release. Existing
+lookup tests cover both preparation turns. HTTP 200 alone is not a completed
+review; use the finish reason and structured verdict as well.
+
 ### Contracts
 
 The model reviews the original request, relevant same-group references and its

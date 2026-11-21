@@ -156,6 +156,8 @@ class Client:
                     result = await asyncio.to_thread(decode_image, payload)
                 else:
                     turn = native_chat.parse_turn(payload)
+                    if turn.truncated:
+                        raise GenerationError("review_unavailable", stage="prompt_truncated")
                     result = str(turn.message.get("content") or "")
                     if not turn.ok or len(result) > 8000:
                         raise GenerationError("empty_answer")
@@ -211,7 +213,8 @@ class Client:
             if not available():
                 raise GenerationError("source_changed")
             body = {"model": self.rewrite.model, "messages": messages,
-                    "max_tokens": 700, "thinking": {"type": "disabled"}}
+                    "max_tokens": 4096, "thinking": {"type": "disabled"},
+                    "response_format": {"type": "json_object"}}
             if execute is not None:
                 body.update(tools=draw_context.tools(), tool_choice="auto" if allow_tools else "none",
                             parallel_tool_calls=False)
