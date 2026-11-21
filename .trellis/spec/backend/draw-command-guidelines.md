@@ -180,8 +180,9 @@ and deletion paths remain the owners.
 
 `admin_api_routes` exports role `image_generation` from `DRAW_CLIENT.image` and
 `DRAW_ENABLED`; `/stat` uses the same ledger route hash as actual image calls.
-`stat_command.render(..., draw_enabled=False)` displays the model's observed
-status/error/latency and appends the 生图 switch. No probe or paid request.
+As of 2026-11-21, `stat_command.render(snapshot)` displays only the last
+successful valid image-generation model alongside text and vision; no switch,
+error or latency is included. No probe or paid request.
 
 ## 4. Validation & Error Matrix
 

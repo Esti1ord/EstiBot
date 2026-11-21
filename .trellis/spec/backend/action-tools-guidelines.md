@@ -78,20 +78,31 @@ that event. `action_tools.Outputs` holds request-local receipts and idempotency.
   providers are unavailable, conversational tool selection is unavailable too;
   existing local HTTP admin/status endpoints remain independent.
 
-### Last-call model status (2026-11-19)
+### Last successful capability models (2026-11-21)
 
-`/stat` and native `stat` call `route_observations(..., latest_only=True)`.
-This reads the last retained call for each requested endpoint/model route,
-breaking equal timestamps by rowid. It is not limited to fifteen minutes or
-expired after five minutes. State, latency and safe HTTP/error detail describe
-that call: last success, last failure, or last cancellation. No record is not
-zero failures; an unreadable ledger is explicitly unavailable. Do not fall back
-to an older success after the latest cancellation/failure. Current disabled or
-missing configuration still takes precedence. Admin dashboard recent reporting
-retains the default latest_only=False mode and its existing time windows.
-The last-100-request fallback percentage below remains independent.
-Tests cover old results, reopening the ledger, cancellations, requested aliases,
-same-timestamp ordering, other-route isolation and unchanged recent mode.
+Both `/stat` and native `stat` use `build_stat_command_reply` and
+`model_usage.last_successful_models(known_routes)`. The public card contains only
+its existing heading and three lines: text, vision and image-generation models.
+Each is the last retained `outcome=ok, response_state=valid` call for that
+capability across the bot, with timestamp/rowid ordering. A successful fallback
+appears as the corresponding capability, not a separate backup row. Later
+failures/cancellations do not replace it. Text excludes refinement, summaries,
+workers and probes; vision includes OCR and deep visual calls. This reports
+successful provider responses, not a guarantee of final QQ delivery.
+
+Successful relevant ledger rows retain a sanitized `model_name` only in SQLite;
+passive events keep their prior allowlist. Names survive route changes/restarts.
+Old hash-only rows resolve through current route labels, or report an unknown
+historical name; never substitute a configured model without a matching success.
+Missing successes show 暂无成功记录; unreadable data shows 记录暂不可读.
+The existing off-loop two-second bounded reader remains. No live probes,
+feature switches, errors, latency or fallback percentage appear in the card.
+The former runtime-log percentage scan is removed. Admin route health and
+availability reporting are unchanged.
+
+Tests cover command/tool equality, all groups, private exclusion, no model
+calls, safe labels, last-success selection, same-time fallback ordering,
+auxiliary/invalid-response exclusion, legacy hashes and restart persistence.
 
 ### Recent request fallback percentage (2026-11-19)
 

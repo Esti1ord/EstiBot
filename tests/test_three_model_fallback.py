@@ -76,7 +76,8 @@ def test_route_dedup_disable_and_status(monkeypatch):
     assert [c['model'] for c, _ in b.text_fallback_routes(primary)] == ['second', 'third']
     rows = b.admin_api_routes(GROUP)
     assert [r['model'] for r in rows if r['role'] in {'primary', 'fallback', 'fallback2'}] == ['first', 'second', 'third']
-    assert '第二备用模型：third' in stat_command.render({'routes': rows}, search_enabled=False, image_enabled=False, voice_enabled=False)
+    assert '第二备用模型' not in stat_command.render({'models': {'text': 'third'}})
+    assert '文本模型：third' in stat_command.render({'models': {'text': 'third'}})
     monkeypatch.setattr(b, 'second_fallback_text_http_config', b.fallback_text_http_config)
     assert len(b.text_fallback_routes(primary)) == 1
     monkeypatch.setattr(b, 'MODEL_FALLBACK_ENABLED', False)

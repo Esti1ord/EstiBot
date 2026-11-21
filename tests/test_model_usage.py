@@ -259,3 +259,54 @@ def test_broken_ledger_does_not_break_response_generation(tmp_path, monkeypatch)
     turn = asyncio.run(native_chat.complete([], [], config=model_client.OpenAICompatibleTextConfig(
         "https://api.example/v1", "model", "USAGE_TEST_KEY", 2), transport=transport))
     assert turn.ok
+
+
+def test_last_successful_models_ignore_failures_auxiliary_and_invalid_images(ledger, monkeypatch):
+    monkeypatch.setattr(model_usage.time, 'time', lambda: 1000)
+    def add(model, purpose, *, outcome='ok', state='valid', phase='primary'):
+        return model_usage.record(None, base_url='https://invented.test/v1', model=model,
+            purpose=purpose, phase=phase, outcome=outcome, response_classifier=lambda _: state)
+    add('chat-primary', 'direct_reply_agent')
+    result = add('chat-backup', 'direct_reply_agent', phase='fallback')
+    assert 'model_name' not in result
+    add('failed-primary', 'direct_reply_agent', outcome='timeout')
+    add('empty', 'direct_reply_agent', state='empty')
+    add('polisher', 'draw_prompt')
+    add('summarizer', 'memory_organization')
+    add('worker', 'subagent')
+    add('probe', 'test_endpoint')
+    add('vision-backup', 'vision_ocr', phase='fallback')
+    add('image-good', 'image_generation')
+    add('image-invalid', 'image_generation', state='invalid')
+    assert model_usage.last_successful_models()['models'] == {
+        'text': 'chat-backup', 'vision': 'vision-backup', 'image': 'image-good'}
+    model_usage.configure(None)
+    model_usage.configure(ledger)
+    assert model_usage.last_successful_models()['models']['text'] == 'chat-backup'
+    add('deep-vision', 'vision_deep')
+    assert model_usage.last_successful_models()['models']['vision'] == 'deep-vision'
+
+
+def test_last_successful_models_resolve_legacy_hashes_without_claiming_config_success(ledger):
+    key = model_usage.route_hash('https://invented.test', 'old-model')
+    with sqlite3.connect(ledger) as db:
+        db.execute('CREATE TABLE usage_calls (ts REAL NOT NULL, fields TEXT NOT NULL)')
+        db.execute('INSERT INTO usage_calls VALUES (?, ?)', (1, json.dumps({
+            'purpose': 'direct_reply_agent', 'outcome': 'ok', 'response_state': 'valid',
+            'model_route_hash': key})))
+    assert model_usage.last_successful_models([{'route_hash': key, 'model': 'old-model'}])['models'] == {'text': 'old-model'}
+    assert model_usage.last_successful_models([{'route_hash': 'different', 'model': 'new-model'}])['models'] == {'text': '历史模型名称不可恢复'}
+
+
+def test_last_successful_models_never_persist_sensitive_provider_name(ledger):
+    data = payload()
+    data['model'] = 'https://private.example/secret'
+    model_usage.record(data, base_url='https://invented.test', model='requested', purpose='direct_reply_agent')
+    assert b'private.example' not in ledger.read_bytes()
+    assert model_usage.last_successful_models()['models']['text'] == '[redacted]'
+
+
+def test_last_successful_models_missing_or_broken_database(ledger):
+    assert model_usage.last_successful_models() == {'models': {}, 'ledger_unavailable': False}
+    ledger.write_bytes(b'not sqlite')
+    assert model_usage.last_successful_models() == {'models': {}, 'ledger_unavailable': True}

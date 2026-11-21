@@ -22,6 +22,11 @@ PURPOSES = frozenset({
     "search_planning", "memory_planning", "vision_planning", "vision_ocr",
     "vision_deep", "draw_prompt", "image_generation", "language_realization_shadow", "test_endpoint", "other",
 })
+SUCCESS_MODEL_PURPOSES = {
+    "text": ("direct_reply_agent", "direct_reply", "direct_reply_retry", "direct_reply_fallback", "proactive_reply"),
+    "vision": ("vision_ocr", "vision_deep"),
+    "image": ("image_generation",),
+}
 TOKEN_FIELDS = frozenset({
     "prompt_tokens", "completion_tokens", "total_tokens", "cached_input_tokens",
     "uncached_input_tokens", "reasoning_tokens",
@@ -267,6 +272,12 @@ def record(payload: object, *, base_url: str, model: str, purpose: str = "other"
             "duration_ms": duration_ms, "http_status": http_status,
             "error_type": error_type,
             "response_state": state})
+        stored = fields
+        if outcome == "ok" and state == "valid" and any(purpose in p for p in SUCCESS_MODEL_PURPOSES.values()):
+            # Persist the display name across configuration changes. Passive
+            # events still receive only the existing content-free fields.
+            from .admin_view import safe_display_value
+            stored = {**fields, "model_name": safe_display_value(served)}
         with _lock:
             if _path is not None:
                 try:
@@ -274,7 +285,7 @@ def record(payload: object, *, base_url: str, model: str, purpose: str = "other"
                     with closing(sqlite3.connect(_path, timeout=2)) as db, db:
                         db.execute("CREATE TABLE IF NOT EXISTS usage_calls (ts REAL NOT NULL, fields TEXT NOT NULL)")
                         db.execute("CREATE INDEX IF NOT EXISTS usage_calls_ts ON usage_calls(ts)")
-                        db.execute("INSERT INTO usage_calls VALUES (?, ?)", (time.time(), json.dumps(fields)))
+                        db.execute("INSERT INTO usage_calls VALUES (?, ?)", (time.time(), json.dumps(stored)))
                 except (OSError, sqlite3.Error):
                     _errors += 1
             observer = _observer
@@ -285,6 +296,32 @@ def record(payload: object, *, base_url: str, model: str, purpose: str = "other"
         with _lock:
             _errors += 1
         return {}  # Observability must never change generation or cause a retry.
+
+
+def last_successful_models(known_routes: Iterable[dict] = ()) -> dict:
+    """Last valid success per public capability, including actual fallback calls."""
+    result = {"models": {}, "ledger_unavailable": False}
+    with _lock:
+        path = _path
+    if path is None or not path.exists():
+        return result
+    names = {r["route_hash"]: r.get("model", "") for r in known_routes}
+    try:
+        with closing(sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, timeout=2)) as db:
+            for kind, purposes in SUCCESS_MODEL_PURPOSES.items():
+                row = db.execute(
+                    "SELECT fields FROM usage_calls WHERE ts <= ? "
+                    "AND json_extract(fields, '$.outcome') = 'ok' "
+                    "AND json_extract(fields, '$.response_state') = 'valid' "
+                    "AND json_extract(fields, '$.purpose') IN (" + ",".join("?" for _ in purposes) + ") "
+                    "ORDER BY ts DESC, rowid DESC LIMIT 1", (time.time(), *purposes)).fetchone()
+                if row:
+                    fields = json.loads(row[0])
+                    result["models"][kind] = (fields.get("model_name") or names.get(fields.get("model_route_hash"))
+                        or names.get(fields.get("requested_model_route_hash")) or "历史模型名称不可恢复")
+    except (OSError, sqlite3.Error, ValueError):
+        return {"models": {}, "ledger_unavailable": True}
+    return result
 
 
 def route_observations(route_ids: Iterable[str], *, now: float | None = None, latest_only: bool = False) -> dict:

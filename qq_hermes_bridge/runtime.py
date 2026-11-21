@@ -16149,19 +16149,12 @@ async def execute_group_action_tool(event: dict, name: str, args: dict, *, targe
 
 async def build_stat_command_reply(group_id: int, event: dict[str, Any]) -> str:
     routes = admin_api_routes(group_id)
-    fallback_usage = None
     try:
-        observations, fallback_usage = await _stat_read_work.run("stat", lambda: (
-            model_usage.route_observations([route["route_hash"] for route in routes], latest_only=True),
-            stat_command.recent_chat_fallbacks(RUNTIME_STATS_FILE)), timeout=2.0)
+        snapshot = await _stat_read_work.run("stat", lambda:
+            model_usage.last_successful_models(routes), timeout=2.0)
     except Exception:
-        observations = {"enabled": True, "ledger_unavailable": True, "generated_at": time.time(),
-                        "window_seconds": 900, "fresh_seconds": 300, "routes": {}}
-    snapshot = admin_view.build_api_status(routes, observations)
-    return stat_command.render(snapshot,
-        fallback_usage=fallback_usage,
-        search_enabled=WEB_SEARCH_CONFIG.enabled, image_enabled=OCR_ENABLED,
-        voice_enabled=voice_output_active({**event, "_speak_command": True}), draw_enabled=DRAW_ENABLED)
+        snapshot = {"models": {}, "ledger_unavailable": True}
+    return stat_command.render(snapshot)
 
 
 async def execute_command_action(group_id: int | None, event: dict[str, Any], command_action: dict[str, Any]) -> dict[str, Any]:
