@@ -177,3 +177,33 @@ One invented live Qwen observer call returned valid JSON in **1.500 seconds**,
 with 51 output tokens. Usage logging was disabled for this smoke and no QQ call
 was made. This proves API/schema compatibility for that case only. No live
 appropriateness score or human review result is inferred from it.
+
+## Deployment and availability checkpoint
+
+Implementation commit: `eba0b63`. Deployed on 2026-11-22 after waiting for reply
+and media workers to become idle. A private `.env` backup was created. The
+observer's route was pinned to the existing ShanghaiTech endpoint/credential
+reference, with Qwen, threshold 70, interval 4 seconds, timeout 15 seconds,
+40 recent messages and concurrency 2. Existing ordinary proactive speech stays
+disabled. No actual-sending mode was implemented or enabled.
+
+Post-restart connection was confirmed online with a fresh heartbeat and zero
+event errors. The fresh systemd invocation had zero ERROR, CRITICAL, Traceback
+or unhandled-task-exception records. Natural incoming messages reached the
+observer, but the first **six observations failed**, with no successful live
+observation or candidate at the final check. Requests timed out or received
+HTTP 500; these are provider/transport failures, not rejected JSON outputs.
+
+To distinguish a payload issue from availability, a further invented 40-message
+window with the existing base persona was tested: Qwen returned HTTP 500 after
+13.907 seconds, and ShanghaiTech DeepSeek returned HTTP 500 after 14.175 seconds.
+A minimal Qwen observation subsequently timed out too. All development probes
+were no-send with usage persistence disabled. The earlier 1.500-second valid
+Qwen result is retained; the later negative evidence is not replaced by it.
+
+No model switch, paid fallback, wider deadline or automatic immediate retry was
+introduced in response to these failures. The enabled observer awaits new
+messages and can recover on a subsequent batch. Deployment and local mechanics
+are verified; **successful real-traffic observation and human assessment remain
+pending provider recovery**. Use the aggregate report and private trace stage
+to check recovery before considering any actual unsolicited sending.
