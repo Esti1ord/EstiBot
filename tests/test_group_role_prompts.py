@@ -182,7 +182,7 @@ def test_native_generation_and_send_keep_character_without_extra_model_rounds(mo
             assert SHORT_ROLE in messages[0]["content"] and pp.MERGE_POLICY in messages[0]["content"]
             assert DEFAULT_CHARACTER not in str(messages)
             assert cv.CUSTOM_RULES in messages[0]["content"]
-            assert "不要求把每个问题解决成专业咨询" in messages[0]["content"]
+            assert cv.REPLY_SCOPE_RULE in messages[0]["content"]
             assert sum(m["role"] == "system" for m in messages) == 1
             return turn(draft, editor=False)
         assert len(calls) == 2 and not tools

@@ -1,5 +1,20 @@
 # Prompt Guidelines
 
+## Pipeline-wide minimal expression (2026-11-21)
+
+The controller and legacy native policies now keep only general tool/evidence
+requirements; detailed usage belongs to the dispatched tool schemas. Default
+and independent-role generation share minimal directness and reply-scope rules.
+Tone is understood from context, without enumerated situation-specific response
+instructions. The optional expression suffix follows the same principle.
+
+Keep administrator identity, source/participant attribution, fact conditions,
+native tool receipts and source-local references. Do not replace removed
+examples with new templates, mandatory disclaimers, hard answer lengths or an
+additional editor. The opt-in legacy editor remains disabled in deployment;
+deleting inactive modules is not a live behavior improvement. Current context
+candidate does not run the language suffix or a semantic review model.
+
 ## Minimal group-peer expression requirement (2026-11-21)
 
 The operator rejected scenario-specific response guidance. The active shared

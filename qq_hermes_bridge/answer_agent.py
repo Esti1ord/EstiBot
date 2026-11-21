@@ -409,6 +409,7 @@ async def run(messages: list[dict], *, tools: list[dict],
     round_limit = max(2, min(12, max_rounds))
     check_arrivals = False
     for step in range(round_limit + 1):
+        round_notes = []
         if step == round_limit and not delivery_wrapup:
             break
         remaining = deadline - time.monotonic()
@@ -455,7 +456,7 @@ async def run(messages: list[dict], *, tools: list[dict],
         allow_tools = step < round_limit - 1 and remaining > 12 and tokens_left > 4096 and not pending_finish
         if controller is not None:
             # A read must leave a plan round and an expression round.
-            allow_tools = allow_tools and step < round_limit - 2 and (controller.plan is None or not controller.reading_returns)
+            allow_tools = allow_tools and step < round_limit - 2
         # Completion is not retrieval: it must remain available on the final,
         # repaired and low-budget requests, without another model round.
         request_tools = tools if targets is None else ([*(tools if allow_tools else []), *participation_controls(not participation_decided)])
@@ -501,7 +502,7 @@ async def run(messages: list[dict], *, tools: list[dict],
             if step >= round_limit:
                 break
             send_remaining = controller.send_time_remaining()
-            session.append({"role": "user", "content":
+            round_notes.append({"role": "user", "content":
                 f"本轮剩余模型回合：{round_limit - step}；共享时限约 {max(0, int(remaining))} 秒。"
                 + ("资料读取可用。" if allow_tools else "资料读取已结束，使用已有材料。")
                 + ("已有计划；需要执行操作时先单独调用对应工具，再表达或明确放弃可选发言。" if controller.plan is not None else
@@ -521,14 +522,14 @@ async def run(messages: list[dict], *, tools: list[dict],
                 request_tools.extend(text_sending.schemas()[:1])
             if text_turn.has_output or text_turn.external:
                 request_tools.extend(text_sending.schemas()[1:])
-            session.append({"role": "user", "content":
+            round_notes.append({"role": "user", "content":
                 f"本轮已实际发送 {text_turn.sent_count} 条模型文字，剩余 {max(0, text_turn.limit - text_turn.sent_count)} 条。"
-                "已发内容不要重复；说完可 finish_reply。新增独立问题仍由其他请求处理。"
+                "已发内容不要重复；说完可 finish_reply。"
                 + ("本轮媒体工具已实际发送消息，可直接结束。" if any(r.message_id for r in text_turn.external) else "")})
         if action_outputs is not None and action_outputs.external:
             if not any(t["function"]["name"] == "finish_reply" for t in request_tools):
                 request_tools.extend(text_sending.schemas()[1:])
-            session.append({"role": "user", "content":
+            round_notes.append({"role": "user", "content":
                 "本轮功能工具已实际发出消息，可直接 finish_reply 结束。" if action_outputs.has_output else
                 "本轮功能任务仍未确认消息送达；仅接单不算已回复。"})
         tool_choice_allowed = (allow_tools if targets is None else bool(request_tools)) and not force_plain_finish
@@ -537,23 +538,26 @@ async def run(messages: list[dict], *, tools: list[dict],
             draw_note = "【本轮绘图执行状态】" + DRAW_SUBMISSION_HINTS[draw_status]
             draw_note += ("draw 当前可调用，按当前请求及上述回执判断是否执行。" if draw_available
                           else "当前阶段未开放 draw；不要把计划或文字当作已提交。")
-            session.append({"role": "user", "content": draw_note})
+            round_notes.append({"role": "user", "content": draw_note})
+        # State belongs to this request, not to the transcript. Keep the actual
+        # conversation and tool receipts, without accumulating stale reminders.
+        request_messages = [*session, *round_notes]
         if controller is not None:
-            context_size = sum(len(json.dumps(m, ensure_ascii=False)) for m in session)
+            context_size = sum(len(json.dumps(m, ensure_ascii=False)) for m in request_messages)
             if context_size > context_budget:
                 emit("controller_context_budget", phase="model", context_chars=context_size,
-                     context_budget_chars=context_budget, message_count=len(session),
+                     context_budget_chars=context_budget, message_count=len(request_messages),
                      reserve_chars=0)
                 reason = "controller_context_budget"
                 break
-        emit("model_round_start", round=step + 1, messages=session, tools=request_tools,
+        emit("model_round_start", round=step + 1, messages=request_messages, tools=request_tools,
              retrieval_allowed=allow_tools, tool_calls_allowed=tool_choice_allowed, tokens_left=tokens_left,
              reply_required=reply_required, participation_required=participation_required,
              participation_decided=participation_decided, understanding_pending=understanding_pending)
         call_start = time.monotonic()
         rounds = step + 1
         try:
-            turn = await asyncio.wait_for(complete(session, request_tools, tool_choice_allowed, remaining, tokens_left), remaining)
+            turn = await asyncio.wait_for(complete(request_messages, request_tools, tool_choice_allowed, remaining, tokens_left), remaining)
         except TimeoutError:
             turn = native_chat.Turn(False, reason="timeout")
         except Exception:
@@ -754,7 +758,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                     break
             if tool_calls:
                 sending = any(c["function"]["name"] in SEND_TOOLS for c in tool_calls)
-                valid_reads = allow_tools and not body.strip() and not turn.truncated
+                valid_reads = allow_tools and not turn.truncated
                 try:
                     for call in tool_calls:
                         name = call["function"]["name"]
@@ -764,14 +768,15 @@ async def run(messages: list[dict], *, tools: list[dict],
                     valid_reads = False
                 if sending:
                     valid_reads = valid_reads and len(tool_calls) == 1 and (reply_required or controller.plan is not None)
-                if not valid_reads or (not sending and not controller.start_read()):
+                if not valid_reads:
                     reason = "controller_protocol"
-                    error = ValueError("controller_reads_invalid" if not valid_reads else "controller_read_return_exhausted")
+                    error = ValueError("controller_reads_invalid")
                     if reject(protocol_rejection(error)):
                         continue
                     break
                 if not sending:
                     # Reading invalidates the plan; submitting a send does not.
+                    controller.start_read()
                     delivery = None
                     participation_decided = False
                     best_partial = ""

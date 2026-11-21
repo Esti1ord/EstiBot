@@ -55,6 +55,20 @@ def test_plan_does_not_create_receipt_and_draw_preserves_plan(mode):
         assert 'draw' in {s['function']['name'] for s in seen[1][1]}
     assert 'draw 已接单' in note(seen[-1])
     assert '不要重复提交' in note(seen[-1])
+    # Only the current state is injected; the real tool receipt remains.
+    for messages, _ in seen:
+        assert sum(m['content'].startswith('【本轮绘图执行状态】') for m in messages) == 1
+    assert not any('本轮尚未调用 draw' in m['content'] for m in seen[-1][0])
+
+
+def test_draw_commentary_does_not_block_or_duplicate_execution():
+    result, seen, executed, state = run([
+        submit(proposal()),
+        turn('正在画。', calls=[('draw', {'description': '小猫'})]),
+        turn('收到。')])
+    assert result.text == '收到。' and executed == [('draw', {'description': '小猫'})]
+    assert state.repairs == 0
+    assert 'draw 已接单' in note(seen[-1])
 
 
 @pytest.mark.parametrize('receipt,status', [

@@ -80,16 +80,30 @@ def test_read_invalidates_plan_and_requires_replan():
     assert state.reading_returns == 1 and state.repairs == 1
 
 
-def test_second_return_to_read_is_blocked_without_execution():
-    result, seen, executed, state = run([submit(), READ, submit(), READ, turn("保留本次计划")])
-    assert result.text and len(executed) == 1 and state.reading_returns == 1
+def test_repeated_return_to_read_uses_shared_budget_and_replans():
+    result, seen, executed, state = run([
+        submit(), READ, submit(), READ, submit(plan(["o2"])), turn("根据补充资料回答。")])
+    assert result.text and len(executed) == 2 and state.reading_returns == 2
+    assert state.repairs == 0 and len(seen) == 6
+    assert state.plan.focus_refs == ("o2",)
+    assert all(sum(m['content'].startswith('本轮剩余模型回合：')
+                   for m in request[0] if m.get('role') == 'user') == 1 for request in seen)
+
+
+def test_tool_commentary_is_not_a_reply_or_protocol_error():
+    result, seen, executed, state = run([
+        turn("我查一下。", calls=[("query_history", {"mode": "stats"})]),
+        submit(plan(["o1"])), turn("根据原话回答。")])
+    assert result.text == "根据原话回答。" and len(executed) == 1
+    assert state.repairs == 0 and len(seen) == 3
+    # Preserve the native assistant/tool pair, but only final prose is returned.
+    assert any(m.get("content") == "我查一下。" for m in seen[-1][0])
 
 
 @pytest.mark.parametrize("bad", [
     turn("早于计划的正文"),
     turn("混入正文", calls=[("choose_delivery", plan())]),
     turn(calls=[("choose_delivery", plan()), ("query_history", {"mode": "stats"})]),
-    turn("混合读取", calls=[("query_history", {"mode": "stats"})]),
     turn(calls=[("finish_turn", {})]),
     submit(plan(["foreign:group"])),
     submit(plan(["o1"])),

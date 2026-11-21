@@ -1,5 +1,28 @@
 # Scoped conversation controller B
 
+## Reply-loop simplification (2026-11-21)
+
+The operator requested general, minimal requirements across the reply pipeline.
+This supersedes the older one-return-to-reading and prose-free data-tool
+contracts below; archived study results remain historical evidence.
+
+- `Controller.start_read()` invalidates an accepted plan on every return to
+  reading. The existing shared round/token/tool/time/context budget bounds the
+  loop; there is no independent one-return fuse. Replanning still uses registered
+  sources and group-local delivery targets. Reads reserve plan/body rounds.
+- Native data/action tools may accompany assistant commentary. The commentary
+  stays in the model transcript and is never sent as the final reply. Tool names,
+  argument schema, truncation, permissions and single action-call rules still
+  apply. `choose_delivery`, `skip_reply`, `send_text` and `finish_reply` retain
+  their distinct control protocol; mixed control batches are not executed.
+- Per-round budget/send/action/draw state is appended only to the current model
+  request, not the persistent session. Keep the actual assistant/tool pairs and
+  receipts. Context accounting and trace observation use the exact dispatched
+  request including transient state. Never infer tool success from commentary.
+- Tests cover repeated replan/read, tool commentary, exact draw execution count,
+  latest-only state, source revocation, optional participation and shared fuses.
+  This is a production simplification, not a new scored research ablation.
+
 ## Single social recipient (2026-11-20)
 
 - Trigger: live social-plan requests repeatedly failed on two differently shaped

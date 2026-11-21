@@ -10,7 +10,7 @@ from . import conversation_view, reply_actions
 
 POLICY = """【发言流程】
 自主读取资料，或单独 skip_reply 沉默；决定发言时单独 choose_delivery 提交 turn_plan，写简短 point、focus_refs 和必要的 unresolved，以及工具要求的动作和对象。
-读取、计划和正文分开提交。计划接受后，如需执行本轮开放的操作工具，先单独调用并取得结果，再输出正文；如需补读，可返回读取一次，旧计划失效，读后重新提交计划。空白或工具失败不算沉默。
+计划单独提交。按需调用工具，调用时附带的文字不会发送；实际发言使用正文或 send_text。补读后旧计划失效，重新提交计划。空白或工具失败不算沉默。
 focus_refs 只定位资料，不是工具参数或真实性证明。计划只确定如何回复，不会执行其他工具，也不代表已经发送。
 真实平台 @ 必须发言，不限定话题、对象或立场；名字和引文中的 @ 不产生该义务。其他候选按本轮参与提醒判断。"""
 
@@ -21,7 +21,7 @@ PROTOCOL_ERRORS = frozenset({
     "controller_nesting", "controller_object", "controller_standalone", "controller_plan",
     "controller_plan_already_set", "controller_point", "controller_focus_refs", "controller_unresolved",
     "controller_addressed_to_me", "controller_invitation_use_skip", "controller_delivery", "controller_skip",
-    "controller_fixed_silence", "controller_reads_invalid", "controller_read_return_exhausted",
+    "controller_fixed_silence", "controller_reads_invalid",
     "controller_plan_missing", "social_plan", "social_action", "social_addressee",
     "social_addressee_conflict", "study_content_changed",
 })
@@ -196,8 +196,6 @@ class Controller:
 
     def start_read(self) -> bool:
         if self.plan is not None:
-            if self.reading_returns:
-                return False
             self.reading_returns += 1
             self.invalidate_plan()
         return True
@@ -214,7 +212,7 @@ class Controller:
 
     def result(self) -> str:
         assert self.plan is not None
-        return ("计划已接受，尚未发送。计划不会代为执行工具；需要操作时先单独调用本轮开放的对应工具，再根据结果输出正文；如需读取，旧计划将失效。\n" +
+        return ("计划已接受，尚未发送。计划不会代为执行工具。\n" +
                 json.dumps({"point": self.plan.point, "focus_refs": self.plan.focus_refs,
                             "unresolved": self.plan.unresolved}, ensure_ascii=False))
 

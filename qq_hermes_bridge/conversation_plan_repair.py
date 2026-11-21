@@ -21,8 +21,7 @@ _NOTES = {
     "controller_addressed_to_me": "本轮要求 addressed_to_me 时填写 JSON 布尔值 true 或 false，不用文字代替。",
     "controller_delivery": "发送对象、引用和提及必须使用发送目录中的对应人物/消息键。",
     "social_addressee": "turn_plan.addressee 使用 {kind:person,ref:人物键} 或 {kind:group,ref:空字符串}；字段名和值都须符合 schema。",
-    "controller_reads_invalid": "本阶段单独调用仍开放的工具并按其 schema 填参数，不夹带正文或控制调用；操作工具一次只调用一个。读取已关闭时按现有资料完成计划或正文。",
-    "controller_read_return_exhausted": "本轮已经用过表达后返回读取的机会。保持已接受计划，不再补读；如有仍开放的必要操作先执行，再按已有结果输出正文。",
+    "controller_reads_invalid": "按 schema 调用本阶段开放的工具；操作工具一次只调用一个，不混入控制调用。读取已关闭时使用已有资料。",
     "controller_plan_missing": "尚未接受计划。先单独调用 choose_delivery 提交 turn_plan，下一轮再输出正文。",
 }
 

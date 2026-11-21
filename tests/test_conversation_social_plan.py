@@ -77,8 +77,9 @@ def test_invalidation_clears_action_and_replan_can_change_it():
     choose(state, proposal("banter"))
     assert state.start_read() and state.plan is state.action is state.addressee is None
     choose(state, proposal("correct", "group", ""))
-    assert not state.start_read()
-    assert state.action == "correct" and state.plan.delivery.addressee_id == ""
+    assert state.start_read()
+    assert state.plan is state.action is state.addressee is None
+    assert state.reading_returns == 2
 
 
 def test_real_at_requires_speech_without_locking_topic_or_recipient():
