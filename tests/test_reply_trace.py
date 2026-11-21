@@ -150,7 +150,8 @@ def test_full_runtime_trace_and_recovery_fallback(monkeypatch, tmp_path, last, e
         return result
     asyncio.run(run())
     assert [c[0] for c in calls] == ["first", "first", "second"]
-    assert calls[1][1] == calls[2][1] and "上次返回只有空白" in calls[1][1][-1]["content"]
+    assert calls[1][1] == calls[2][1]
+    assert any("上次返回只有空白" in m.get("content", "") for m in calls[1][1])
     record = traces.read(GROUP, bridge.runtime_interaction_id(event))
     stages = [e["stage"] for e in record["events"]]
     assert record["complete"] and stages[0] == "received" and stages[-1] == "completed"

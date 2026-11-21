@@ -52,6 +52,7 @@ from qq_hermes_bridge import image_recovery
 from qq_hermes_bridge import vision_review
 from qq_hermes_bridge import model_usage
 from qq_hermes_bridge import availability
+from qq_hermes_bridge import atmosphere_observer
 from qq_hermes_bridge import blocking_work, context_watchdog
 from qq_hermes_bridge import stat_command, speak_command, voice_group_greeting
 from qq_hermes_bridge import group_moderation
@@ -676,6 +677,8 @@ REPLY_TRACE_STORE = reply_trace.Store(reply_trace.Config(
             if key.upper().endswith(("_TOKEN", "_API_KEY", "_PASSWORD", "_SECRET"))]
            + [os.getenv(value, "") for key, value in os.environ.items() if key.upper().endswith("_API_KEY_ENV")])
 _reply_trace_epochs: dict[int, int] = {}
+ATMOSPHERE_SETTINGS = atmosphere_observer.Settings.from_env()
+_atmosphere_observer = None
 CONTENT_ANALYSIS_LOG_FILE = Path(os.getenv("CONTENT_ANALYSIS_LOG_FILE", str(LOG_DIR / "content_analysis.jsonl")))
 CONTENT_ANALYSIS_ALLOWED_GROUP_IDS = analysis_log_utils.parse_group_ids(os.getenv("CONTENT_ANALYSIS_ALLOWED_GROUP_IDS", ""))
 CONTENT_ANALYSIS_CONTEXT_MESSAGES = int(os.getenv("CONTENT_ANALYSIS_CONTEXT_MESSAGES", "8"))
@@ -2911,6 +2914,36 @@ def remember_message_item(group_id: int, item: dict[str, Any]) -> None:
         save_context_cache()
 
 
+def atmosphere_lease(group_id):
+    return (_reply_trace_epochs.get(group_id, 0),
+            tuple(sorted(GROUP_MODERATION.groups.get(group_id, ()))))
+
+
+def atmosphere_snapshot(group_id):
+    if not ATMOSPHERE_SETTINGS.enabled or not group_access_enabled(group_id):
+        return None
+    items = [item for item in recent_messages_for_group(group_id)
+             if sender_access_permitted({"group_id": group_id, "user_id": item.get("user_id")})]
+    rows = atmosphere_observer.context_rows(items, bot_id=BOT_QQ,
+                                           limit=ATMOSPHERE_SETTINGS.context_messages)
+    if not rows:
+        return None
+    return normal_chat_persona_bundle_for_prompt(group_id), rows, atmosphere_lease(group_id)
+
+
+def atmosphere_runtime():
+    global _atmosphere_observer
+    if _atmosphere_observer is None:
+        _atmosphere_observer = atmosphere_observer.Observer(ATMOSPHERE_SETTINGS,
+            ATMOSPHERE_SETTINGS.model_config(PRIMARY_MODEL_BASE_URL, PRIMARY_MODEL_API_KEY_ENV),
+            snapshot=atmosphere_snapshot,
+            available=lambda group, lease: (ATMOSPHERE_SETTINGS.enabled and group_access_enabled(group)
+                                            and atmosphere_lease(group) == lease),
+            busy=lambda group: bool(_direct_reply_inflight_groups.get(group) or reply_queue_size(group)),
+            record=lambda event, data: trace_reply_event(event, "atmosphere_observation", **data))
+    return _atmosphere_observer
+
+
 def remember_bot_reply(group_id: int | None, text: str, self_id: Any = None, *, web_research_status: str = "", public_evidence: object = None) -> None:
     if group_id is None or not text:
         return
@@ -4509,12 +4542,27 @@ def remember_message(event: dict[str, Any], text_override: str | None = None, *,
         item["ocr_text_nonpersistent"] = True
     for key, value in message_identity_from_event(event).items():
         item[key] = value
+    quotes = onebot.reply_segments(event)
+    if quotes:
+        quote_data = quotes[0].get("data") or {}
+        item["reply_to"] = onebot.reply_segment_message_id(quote_data)
+        if quote_data.get("text"):
+            item["quote_preview"] = {"author": onebot.reply_segment_sender_qq(quote_data),
+                                     "text": str(quote_data["text"])}
+    mentions = onebot.mentioned_account_ids(event.get("message"))
+    if mentions:
+        item["mentions"] = list(mentions)
+        item["real_at_bot"] = is_at_me(event)
     mark_repeated_bot_wording_for_human_message(group_id, item)
     remember_message_item(group_id, item)
     collect_self_learning_sample_for_item(group_id, item)
     is_bot_message = str(event.get("user_id") or "") == str(event.get("self_id") or BOT_QQ or "")
     observation = None if is_bot_message else style_observation_without_bot_echo(group_id, event.get("user_id"), item.get("text_without_ocr") or item.get("text"))
     schedule_style_learning_for_item(group_id, item, is_bot=is_bot_message, observation=observation)
+    if ATMOSPHERE_SETTINGS.enabled and not is_bot_message:
+        atmosphere_runtime().notify(group_id, {"group_id": group_id,
+            "message_id": message_id_from_event(event), "user_id": event.get("user_id"),
+            "time": event.get("time"), "_reply_trace_epoch": _reply_trace_epochs.get(group_id, 0)})
     return item
 
 
@@ -12998,6 +13046,8 @@ async def app_lifespan(app: FastAPI):
         yield
     finally:
         context_recovery.stop()
+        if _atmosphere_observer is not None:
+            await _atmosphere_observer.close()
         await SPEAK_QUEUE.close()
         await DRAW_FLIGHT.close()
         await FUN_JOBS.close()
@@ -14022,6 +14072,8 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
             "controller" if controller_eligible else "legacy_understanding" if understanding_eligible else "native",
             "active_means": "preferred_path_not_request_execution",
             "actual_owner_stat": "answer_owner", "view_budget_fallback": controller_eligible},
+        "atmosphere_observer": (atmosphere_runtime().status(selected_group_id) if ATMOSPHERE_SETTINGS.enabled
+            else {"enabled": False, "mode": "observe_only"}),
         "conversation_controller": {"enabled": CONVERSATION_CONTROLLER_ENABLED,
             "candidate_stage": CONVERSATION_CANDIDATE_STAGE,
             "context_budget_chars": CONVERSATION_CONTROLLER_CONTEXT_BUDGET_CHARS,
@@ -16363,6 +16415,8 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
             SPEECH_FEEDBACK_PROBE.clear(speech_feedback_group_hash(recalled_group))
             SPEECH_EXIT_STATE.clear(speech_feedback_group_hash(recalled_group))
             _reply_trace_epochs[recalled_group] = _reply_trace_epochs.get(recalled_group, 0) + 1
+            if _atmosphere_observer is not None:
+                _atmosphere_observer.invalidate(recalled_group)
             SPEAK_QUEUE.invalidate(recalled_group)
             DRAW_FLIGHT.invalidate(recalled_group)
             FUN_JOBS.invalidate(recalled_group)
