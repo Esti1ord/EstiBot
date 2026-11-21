@@ -117,3 +117,10 @@ Commit only the scoped implementation, tests and spec/report files. Restart the
 existing service when all reply/media workers are idle, then verify connection
 and fresh-invocation errors. Roll back this scoped commit with a revert and idle
 restart; no schema or data migration is needed. Do not reset unrelated local work.
+
+Deployment completed on 2026-11-21 from implementation commit `bec1c5f`.
+The existing service was restarted only after all reply and media workers were
+idle. Post-restart admin state reported `running`, connected/confirmed-online,
+a fresh heartbeat, zero pending calls and zero event errors. The new systemd
+invocation contained zero ERROR, CRITICAL or Traceback records at the check.
+Candidate stage remained `context`. No provider routes or group switches changed.
