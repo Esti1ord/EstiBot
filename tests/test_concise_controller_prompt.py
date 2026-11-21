@@ -90,6 +90,10 @@ def test_actual_enrolled_request_uses_short_policy_once_and_keeps_sources(monkey
     assert conversation_voice.RESPONSE_ORGANIZATION_RULE not in host_prefix
     assert tp.reply_actions.CONTEXT_POLICY not in host_prefix
     assert all(t["function"]["name"] != "skip_reply" for t in seen[0][1])
+    choose = next(t['function'] for t in seen[0][1] if t['function']['name'] == 'choose_delivery')
+    point_description = choose['parameters']['properties']['turn_plan']['properties']['point']['description']
+    assert '本轮明确索取的内容和层级' in point_description
+    assert '问类别或名称就只写名称' in point_description
     # All original material remains in the request. Only the compiler's legacy
     # real-at reminder is removed as before; source refs/selection are unchanged.
     for message in prompt.messages[1:]:

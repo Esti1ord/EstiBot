@@ -2,6 +2,18 @@
 
 ## Group-peer response scope (2026-11-21)
 
+Follow-up: category/name requests stop at category/name labels; do not expand
+each label into examples, uses, reasons or a preparation guide. A stated
+background goal is not an invitation to solve that entire goal. Explicit
+requests for explanations/examples/operations still expand the requested part.
+This applies at planning as well as generation: the existing turn_plan.point
+description carries the scope requirement without new fields or validation
+branches. Align the legacy expression suffix and base_persona.md general/help
+rules; those later role rules previously still encouraged procedural detail.
+The operator authorized this follow-up after a live category request expanded
+to 606 characters despite the prior shared scope rule being present.
+Do not introduce category keywords, body clipping or a mandatory editing call.
+
 `conversation_voice.REPLY_SCOPE_RULE` is the shared default for casual exchanges
 and serious questions: respond at the scope of the current conversational turn.
 Recommendations provide choices; focused follow-ups address the requested point.
