@@ -81,8 +81,9 @@ that event. `action_tools.Outputs` holds request-local receipts and idempotency.
 ### Last successful capability models (2026-11-21)
 
 Both `/stat` and native `stat` use `build_stat_command_reply` and
-`model_usage.last_successful_models(known_routes)`. The public card contains only
-its existing heading and three lines: text, vision and image-generation models.
+`model_usage.last_successful_models(known_routes)`. The public card lists three model roles: text, vision and image generation,
+with each selected successful call's duration. It also shows current-group
+feature switches and the recent primary-failure-to-fallback percentage.
 Each is the last retained `outcome=ok, response_state=valid` call for that
 capability across the bot, with timestamp/rowid ordering. A successful fallback
 appears as the corresponding capability, not a separate backup row. Later
@@ -95,36 +96,34 @@ passive events keep their prior allowlist. Names survive route changes/restarts.
 Old hash-only rows resolve through current route labels, or report an unknown
 historical name; never substitute a configured model without a matching success.
 Missing successes show 暂无成功记录; unreadable data shows 记录暂不可读.
-The existing off-loop two-second bounded reader remains. No live probes,
-feature switches, errors, latency or fallback percentage appear in the card.
-The former runtime-log percentage scan is removed. Admin route health and
-availability reporting are unchanged.
+The existing off-loop two-second bounded reader remains. No live probes or
+separate backup rows are added. Durations are from the same successful row as
+the displayed model, never a later failed call. Missing durations are omitted.
+The switches remain networking, vision, voice and drawing. Admin route health
+and availability reporting are unchanged.
 
 Tests cover command/tool equality, all groups, private exclusion, no model
 calls, safe labels, last-success selection, same-time fallback ordering,
 auxiliary/invalid-response exclusion, legacy hashes and restart persistence.
 
-### Recent request fallback percentage (2026-11-19)
+### Recent primary-failure fallback percentage (updated 2026-11-21)
 
-Both `/stat` and native `stat` reuse `build_stat_command_reply`. Its existing
-off-loop bounded reader also calls `stat_command.recent_chat_fallbacks(path)`:
-read active and dated/rotated runtime-stat JSONL, deduplicate native
-direct_reply_agent model_call events by their existing anonymous interaction_id,
-then take the 100 requests with the latest observed calls across all groups.
-Any actual fallback-phase call counts once, even if it fails; repeated tool
-rounds, retries and multiple backups do not increase the denominator. Primary
-cooldown followed by an actual fallback is included. Auxiliary, child-agent,
-vision and drawing calls and events without a valid request key are excluded.
+Both stat entrances call `stat_command.recent_chat_fallbacks(path)` inside the
+existing bounded off-loop read. Read active and dated/rotated runtime-stat JSONL,
+deduplicate native direct_reply_agent model_call events by interaction_id, and
+select the 100 requests with the latest observed calls across all groups.
+Count a request once only if it records a primary ok=false call followed by an
+actual fallback-phase call. Backup failure still counts as a switch. Primary
+failure without backup, or cooldown-only backup with no primary failure in that
+request, does not count. Multiple rounds and multiple backups share one slot.
+Auxiliary/worker/draw/vision calls and missing request identities are excluded.
 
-Render the percentage rounded to an integer and show the actual count when
-fewer than 100 samples exist. No samples/unavailable logs show no data, not 0%.
-An in-flight request reflects its recorded attempts so far. The sample covers
-retained logs and can span route configuration changes; it is not a measure of
-backup success or of only the currently configured primary. No new database,
-provider probe, group content or exposed request identifier is added. The
-existing two-second read budget and log retention policy remain unchanged.
-Tests cover rolled logs, request deduplication, last-100 selection, exclusions,
-fallback-only calls, zero/partial/absent samples and existing command/tool paths.
+Show the percentage rounded to an integer and the actual sample count below
+100. No usable records show 暂无数据 rather than 0%. The denominator is native
+chat requests, not all ambient group messages, provider rounds or commands.
+In-flight requests reflect only observed attempts. No new ledger or paid probe.
+Tests cover rotations, deduplication, ordering, last-100 selection, fallback-only
+and primary-only calls, failed backups, empty/partial samples and both entrances.
 
 ## 4. Validation & Error Matrix
 

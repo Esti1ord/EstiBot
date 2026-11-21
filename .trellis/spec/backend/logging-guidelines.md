@@ -1652,6 +1652,7 @@ enabled private traces; passive admin state exposes only the fixed stage enum.
 ## Public group status command (updated 2026-11-21)
 
 See [last successful capability models](action-tools-guidelines.md#last-successful-capability-models-2026-11-21).
-The stat card now shows only three last-success model names. Relevant successful
+The stat card shows three last-success model names with their matching durations,
+feature switches and the recent request primary-failure fallback percentage. Relevant successful
 usage rows retain sanitized model_name in SQLite only, not passive events.
 No success is inferred from configuration; existing off-loop read bounds remain.

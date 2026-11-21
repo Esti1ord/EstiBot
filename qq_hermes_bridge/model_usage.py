@@ -319,6 +319,8 @@ def last_successful_models(known_routes: Iterable[dict] = ()) -> dict:
                     fields = json.loads(row[0])
                     result["models"][kind] = (fields.get("model_name") or names.get(fields.get("model_route_hash"))
                         or names.get(fields.get("requested_model_route_hash")) or "历史模型名称不可恢复")
+                    if "duration_ms" in fields:
+                        result.setdefault("durations_ms", {})[kind] = fields["duration_ms"]
     except (OSError, sqlite3.Error, ValueError):
         return {"models": {}, "ledger_unavailable": True}
     return result

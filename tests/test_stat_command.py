@@ -1,5 +1,6 @@
 """Public stat uses only retained successful capability calls, never probes."""
 import asyncio
+import gzip
 import json
 import threading
 
@@ -22,8 +23,12 @@ def test_no_embedded_trigger(text):
 
 def test_only_three_successful_models_are_displayed():
     text = stat_command.render({'models': {'text': 'chat-backup', 'vision': 'vision-model',
-        'image': 'image-model'}, 'routes': [{'model': 'unrelated-backup'}]})
-    assert text == '当前状态\n\n文本模型：chat-backup\n识图模型：vision-model\n生图模型：image-model'
+        'image': 'image-model'}, 'durations_ms': {'text': 1234, 'vision': 2300, 'image': 34567},
+        'routes': [{'model': 'unrelated-backup'}]}, fallback_usage={'requests': 100, 'fallback_requests': 64},
+        search_enabled=True, image_enabled=True, voice_enabled=False, draw_enabled=True)
+    assert text == ('当前状态\n\n文本模型：chat-backup｜耗时 1.2 秒\n识图模型：vision-model｜耗时 2.3 秒'
+                    '\n生图模型：image-model｜耗时 34.6 秒\n\n近100次聊天请求主模型失败转备用：64%'
+                    '\n\n本群功能：联网开 / 识图开 / 语音关 / 生图开')
 
 
 def test_no_record_and_unreadable_are_distinct():
@@ -37,6 +42,11 @@ def test_sensitive_labels_and_extra_fields_cannot_escape(secret):
     assert secret not in text and 'private body' not in text
     text = stat_command.render({'models': {'text': '[CQ:at,qq=123]\nsecond line'}})
     assert '[CQ:' not in text and '\nsecond line' not in text
+
+
+@pytest.fixture(autouse=True)
+def isolated_stat_logs(monkeypatch, tmp_path):
+    monkeypatch.setattr(load_bridge_module(), 'RUNTIME_STATS_FILE', tmp_path / 'runtime_stats.jsonl')
 
 
 def configure(monkeypatch):
@@ -59,6 +69,7 @@ def configure(monkeypatch):
         monkeypatch.setattr(bridge, name, forbidden)
     monkeypatch.setattr(bridge, 'remember_message_and_schedule_context_ocr', lambda event: None)
     monkeypatch.setattr(bridge.native_chat, 'complete', forbidden)
+    monkeypatch.setattr(bridge, 'voice_output_active', lambda event: event.get('group_id') == 202)
     return bridge
 
 
@@ -85,7 +96,8 @@ def test_both_entries_all_groups_use_same_card_without_model_calls(monkeypatch, 
     assert len(sent) == 1 and sent[0][0] == group
     assert '文本模型：successful-backup' in sent[0][1]
     assert 'configured-model' not in sent[0][1]
-    assert '本群功能' not in sent[0][1] and '转备用' not in sent[0][1]
+    assert '本群功能' in sent[0][1] and '转备用' in sent[0][1]
+    assert ('语音开' if group == 202 else '语音关') in sent[0][1]
 
 
 def test_private_message_does_not_read_or_send_status(monkeypatch):
@@ -120,3 +132,44 @@ def test_read_runs_off_loop(monkeypatch):
         return {'models': {}}
     monkeypatch.setattr(bridge.model_usage, 'last_successful_models', read)
     assert '暂无成功记录' in asyncio.run(bridge.build_stat_command_reply(101, {}))
+
+
+def call_record(index, phase='primary', ok=True, purpose='direct_reply_agent', second=None):
+    second = index if second is None else second
+    return json.dumps({'ts': f'2026-01-01 00:{second // 60:02d}:{second % 60:02d}',
+        'event': {'stat': 'model_call', 'purpose': purpose, 'interaction_id': f'{index:020x}',
+                  'phase': phase, 'ok': ok}}) + '\n'
+
+
+def test_recent_hundred_deduplicates_calls_across_rotation(tmp_path):
+    path = tmp_path / 'runtime_stats.jsonl'
+    rows = [call_record(i, ok=False) + (call_record(i, 'fallback') * 3 if i % 2 == 0 else '') for i in range(105)]
+    with gzip.open(str(path) + '.2026-01-01.gz', 'wt') as stream:
+        stream.write(''.join(rows[:60]))
+    path.write_text(''.join(rows[60:]) + call_record(106, 'fallback', purpose='draw_prompt')
+                    + call_record(107, 'fallback', purpose='subagent') + '{unfinished')
+    assert stat_command.recent_chat_fallbacks(path) == {'requests': 100, 'fallback_requests': 50}
+
+
+def test_only_failed_primary_followed_by_actual_fallback_counts(tmp_path):
+    path = tmp_path / 'runtime_stats.jsonl'
+    path.write_text(call_record(1, 'fallback') +  # Cooldown, no primary attempt.
+                    call_record(2, ok=False) +  # Failed, no backup call.
+                    call_record(3) + call_record(3, 'fallback') +  # No recorded primary failure.
+                    call_record(4, 'fallback', second=4) + call_record(4, ok=False, second=5) +
+                    call_record(5, ok=False, second=6) + call_record(5, 'fallback', ok=False, second=7))
+    assert stat_command.recent_chat_fallbacks(path) == {'requests': 5, 'fallback_requests': 1}
+
+
+@pytest.mark.parametrize('usage,expected', [
+    ({'requests': 3, 'fallback_requests': 1}, '近3次聊天请求主模型失败转备用：33%'),
+    ({'requests': 2, 'fallback_requests': 0}, '近2次聊天请求主模型失败转备用：0%'),
+    (None, '近100次聊天请求主模型失败转备用：暂无数据'),
+])
+def test_ratio_uses_actual_sample_size(usage, expected):
+    assert expected in stat_command.render({}, fallback_usage=usage)
+
+
+def test_missing_logs_and_missing_latency_are_not_zero(tmp_path):
+    assert stat_command.recent_chat_fallbacks(tmp_path / 'missing.jsonl') is None
+    assert '耗时' not in stat_command.render({'models': {'text': 'chat'}})

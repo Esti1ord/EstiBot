@@ -310,3 +310,13 @@ def test_last_successful_models_missing_or_broken_database(ledger):
     assert model_usage.last_successful_models() == {'models': {}, 'ledger_unavailable': False}
     ledger.write_bytes(b'not sqlite')
     assert model_usage.last_successful_models() == {'models': {}, 'ledger_unavailable': True}
+
+
+def test_last_success_duration_belongs_to_selected_model_not_later_failure():
+    model_usage.record(payload(), base_url='https://invented.test', model='successful-backup',
+                       purpose='direct_reply_agent', phase='fallback', duration_ms=1234)
+    model_usage.record(None, base_url='https://invented.test', model='failed-primary',
+                       purpose='direct_reply_agent', outcome='timeout', duration_ms=30000)
+    snapshot = model_usage.last_successful_models()
+    assert snapshot['models']['text'] == 'successful-backup'
+    assert snapshot['durations_ms']['text'] == 1234
