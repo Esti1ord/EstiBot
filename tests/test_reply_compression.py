@@ -170,6 +170,8 @@ def test_runtime_edits_once_then_sends_and_remembers_only_edited_answer(monkeypa
 
 def test_native_draft_and_model_edit_survive_all_long_answer_layers(monkeypatch):
     from test_direct_reply_inflight import make_at_event
+    from test_text_sending import bodies
+    from qq_hermes_bridge import outbound
     bridge = bridge_for_test(monkeypatch)
     monkeypatch.setattr(bridge, 'MODEL_FALLBACK_ENABLED', False)
     original = '必要说明。' * 1000 + '\n最终必要条件不能删。'
@@ -182,7 +184,9 @@ def test_native_draft_and_model_edit_survive_all_long_answer_layers(monkeypatch)
     monkeypatch.setattr(bridge, 'send_group_msg', send)
     event = make_at_event(text='Esti 保留所有必要步骤', message_id=6790)
     result = asyncio.run(bridge.process_direct_reply_intent(975688631, {'event': event, 'user_text': '保留所有必要步骤', 'trigger': 'at'}))
-    assert result['replied'] and len(sessions) == 2 and sent[0].endswith(original)
+    assert result['replied'] and len(sessions) == 2 and len(sent) == 1
+    assert outbound.is_forward_reply(sent[0])
+    assert bodies([sent[0][0]['data']['content']]) == [outbound.reply_to_message(original, event['message_id'])]
     assert json.loads(sessions[1][-1]['content'])['draft'] == original
     assert '3000 字' not in sessions[0][-1]['content'] and '0 字' not in sessions[0][-1]['content']
     assert bridge.direct_max_output_chars() == 0

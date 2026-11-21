@@ -82,6 +82,7 @@ def test_actual_enrolled_request_uses_short_policy_once_and_keeps_sources(monkey
         # The concise replacement must retain expression guidance in both
         # planning and final answering, including independent group roles.
         assert messages[0]["content"].count(conversation_voice.DIRECTNESS_RULE) == 1
+        assert messages[0]["content"].count(conversation_voice.REPLY_SCOPE_RULE) == 1
         assert answer_policy.CAPABILITY_POLICY in messages[0]["content"]
     assert source_tail in system
     host_prefix = system.partition(tp.IDENTITY_HEADING)[0]

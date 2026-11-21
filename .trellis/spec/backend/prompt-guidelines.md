@@ -1,5 +1,29 @@
 # Prompt Guidelines
 
+## Group-peer response scope (2026-11-21)
+
+`conversation_voice.REPLY_SCOPE_RULE` is the shared default for casual exchanges
+and serious questions: respond at the scope of the current conversational turn.
+Recommendations provide choices; focused follow-ups address the requested point.
+A practical or serious topic alone must not trigger a tutorial or full solution.
+Contextually requested operations and explicitly requested detail still receive
+the relevant steps; preserve answer-changing conditions and all explicit asks.
+
+Compose this same rule into `RESPONSE_ORGANIZATION_RULE` (default/custom role
+generation and optional editing) and `answer_policy.CONVERSATION_POLICY`
+(concise native planning and final answering). The concise compiler replaces
+the larger organization block, so updating only that block misses production.
+The legacy D1 expression suffix must not reintroduce seriousness-based steps.
+Do not add a length classifier, word ceiling, forced editor, additional model
+call or food-specific rules. Group role files, participation, model routes,
+tool protocols and the existing long-message forwarding threshold are unchanged.
+
+`test_concise_controller_prompt.py` verifies one shared scope rule in actual
+planning and final requests for both role branches. Voice/role-selection tests
+cover compilers and optional editing; expression and delivery tests retain
+explicitly requested long content. Synthetic live examples assess conversational
+scope separately from character count and are not proof of universal naturalness.
+
 ## Direct expression without blanket hedging (2026-11-20)
 
 `conversation_voice.DIRECTNESS_RULE` distinguishes subjective stance from
