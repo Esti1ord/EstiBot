@@ -65,6 +65,9 @@ that event. `action_tools.Outputs` holds request-local receipts and idempotency.
   Voice admission is `queued`; drawing/fun admission is `accepted`. Neither alone
   proves delivery. Actual confirmations, results and error notices can satisfy
   the original reply obligation; read-only data returned to the model cannot.
+  The outer text-delivery owner shares this marker even when view-budget fallback
+  disables the inner controller. Projection fallback must not turn a confirmed
+  voice/draw/report/sticker/wordcloud output into a later empty-reply error.
 - `finish_reply` is available in all eligible groups after action activity but
   succeeds only with a confirmed visible output. Later model failure after such
   output must not create a generic total-failure notice. It does not expand

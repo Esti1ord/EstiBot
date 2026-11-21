@@ -42,6 +42,11 @@ def apply_text_thinking_override(body: dict[str, Any]) -> None:
     if os.getenv("TEXT_MODEL_THINKING_DISABLED", "false").strip().lower() in {"1", "true", "yes"}:
         body["thinking"] = {"type": "disabled"}
         body.pop("reasoning_effort", None)
+        if body.get("model") == "GLM-5.3-Flash":
+            # This relay accepts `thinking` but still spends the output budget
+            # on reasoning. Its supported OpenAI control is reasoning_effort.
+            body.pop("thinking", None)
+            body["reasoning_effort"] = "none"
 
 
 def max_tokens_for_text_response(max_reply_chars: int = 0) -> int:

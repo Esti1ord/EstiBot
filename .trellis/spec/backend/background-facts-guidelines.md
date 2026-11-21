@@ -117,6 +117,16 @@ Admin usage labels it separately; `/admin/state.memory_organization` exposes onl
 fixed state, schedule and aggregate counts, including read, provider and
 validation/commit failure stages. Standard text requests keep their default format.
 
+For the measured `GLM-5.3-Flash` route, `TEXT_MODEL_THINKING_DISABLED=true`
+uses `reasoning_effort=none` and omits `thinking` in both native and text clients.
+The channel accepted the previous `thinking: disabled` but still consumed the
+small response budget on reasoning alone. Do not generalize this model-specific
+adaptation to unmeasured names, raise budgets, or change routing for this fix.
+The organization prompt explicitly describes temporal field consistency:
+unknown/timeless have null endpoints, instant uses identical endpoints, interval
+has at least one known endpoint. Preserve approximate dates in description;
+never accept guessed concrete dates solely to make an invalid batch pass.
+
 Quota recovery uses request-local short source/account/known-assertion aliases
 and compact JSON. Restore original IDs before canonical transaction validation;
 never repair invented accounts or quotes. Missing-rule/premise inferences and

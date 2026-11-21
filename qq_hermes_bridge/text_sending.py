@@ -19,6 +19,15 @@ ARCHIVE_AVAILABLE: ContextVar[Callable[[], bool] | None] = ContextVar("text_arch
 
 
 NAMES = frozenset({'send_text', 'finish_reply'})
+MAX_ARGUMENT_CHARS = 70000
+
+
+def normalize_arguments(args: dict) -> dict:
+    """Accept unambiguous boolean spellings for the optional completion flag."""
+    value = args.get('end_turn')
+    if type(value) is str and value.strip().lower() in {'true', 'false'}:
+        return {**args, 'end_turn': value.strip().lower() == 'true'}
+    return args
 
 
 def delivery_fields(args: dict) -> dict:

@@ -211,6 +211,27 @@ def test_ordinary_single_answer_keeps_model_call_count(monkeypatch):
     assert any(t['function']['name'] == 'send_text' for t in seen[1][1])
 
 
+@pytest.mark.parametrize('flag', [True, 'true', 'True', ' TRUE '])
+def test_completion_boolean_spelling_finishes_without_extra_send(monkeypatch, flag):
+    _, result, sent, seen, _, _ = scenario(monkeypatch,
+        [submit(), send('正常正文。', end_turn=flag), turn('不能再发送。')])
+    assert result['replied'] and bodies(sent) == ['正常正文。'] and len(seen) == 2
+
+
+@pytest.mark.parametrize('flag', [False, 'false', 'False', ' FALSE '])
+def test_false_completion_string_does_not_end_turn(monkeypatch, flag):
+    _, result, sent, seen, _, _ = scenario(monkeypatch,
+        [submit(), send('先回答。', end_turn=flag), turn('再补充。')])
+    assert result['replied'] and bodies(sent) == ['先回答。', '再补充。'] and len(seen) == 3
+
+
+@pytest.mark.parametrize('flag', [1, 0, '', 'yes', '0', None, [], {}])
+def test_ambiguous_completion_flag_still_requires_repair(monkeypatch, flag):
+    _, result, sent, _, _, _ = scenario(monkeypatch,
+        [submit(), send('无效参数。', end_turn=flag), turn('修复后的正文。')])
+    assert result['replied'] and bodies(sent) == ['修复后的正文。']
+
+
 def test_disabled_has_no_tool_or_policy(monkeypatch):
     _, result, sent, seen, _, _ = scenario(monkeypatch, [submit(), turn('普通回答。')], enabled=False)
     assert result['replied'] and len(sent) == 1

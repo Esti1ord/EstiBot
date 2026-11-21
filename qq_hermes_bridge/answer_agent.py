@@ -629,7 +629,9 @@ async def run(messages: list[dict], *, tools: list[dict],
             args = {}
             try:
                 advertised = {t["function"]["name"]: t for t in request_tools}
-                args = conversation_controller.parse_arguments(call["function"]["arguments"], max_chars=70000)
+                args = conversation_controller.parse_arguments(call["function"]["arguments"], max_chars=text_sending.MAX_ARGUMENT_CHARS)
+                if name == "send_text":
+                    args = text_sending.normalize_arguments(args)
                 if (len(tool_calls) != 1 or (message.get("content") or "").strip() or turn.truncated
                         or name not in advertised or not valid_arguments(args, advertised[name])
                         or not tool_choice_allowed or calls > 24

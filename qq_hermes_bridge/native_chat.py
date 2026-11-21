@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from . import model_client, openai_compat, model_usage, speech_intent, turn_understanding
+from . import model_client, openai_compat, model_usage, reply_output, speech_intent, text_sending, turn_understanding
 
 
 FINISH_TASK_ARGUMENT_CHARS = 16000
@@ -50,10 +50,13 @@ def parse_turn(payload: object) -> Turn:
         if type(ident) is not str or not ident or len(ident) > 128 or ident in seen or type(fn) is not dict:
             return Turn(False, reason="invalid_tool_calls")
         name, arguments = fn.get("name"), fn.get("arguments")
-        argument_limit = (100000 if name == "finish_turn" else turn_understanding.MAX_ARGUMENT_CHARS
+        if type(name) is not str or len(name) > 80 or type(arguments) is not str:
+            return Turn(False, reason="invalid_tool_calls")
+        argument_limit = (text_sending.MAX_ARGUMENT_CHARS if name in text_sending.NAMES else
+                          100000 if name == "finish_turn" else turn_understanding.MAX_ARGUMENT_CHARS
                           if name == turn_understanding.NAME else speech_intent.MAX_ARGUMENT_CHARS
                           if name == speech_intent.NAME else FINISH_TASK_ARGUMENT_CHARS if name == "finish_task" else 6000)
-        if type(name) is not str or len(name) > 80 or type(arguments) is not str or len(arguments) > argument_limit:
+        if len(arguments) > argument_limit:
             return Turn(False, reason="invalid_tool_calls")
         seen.add(ident)
         copied.append({"id": ident, "type": "function", "function": {"name": name, "arguments": arguments}})
@@ -74,6 +77,13 @@ def parse_turn(payload: object) -> Turn:
                    "completion_tokens": count,
                    "usage_reported": type(usage) is dict and type(usage.get("completion_tokens")) is int and usage["completion_tokens"] >= 0}
     diagnostics.update(model_usage.normalize_usage(payload))
+    if content.strip() and not copied:
+        reviewed = reply_output.review_reply_format(content)
+        if not reviewed.text and 'tool_call_tail' in reviewed.issues:
+            # A tool invocation serialized into prose is not an answer. Reuse
+            # transport failover before the answer loop spends its last round.
+            return Turn(False, message, "invalid_tool_calls", count,
+                        first.get("finish_reason") == "length", diagnostics)
     return Turn(bool(content.strip() or copied), message,
                 "" if content.strip() or copied else "empty_answer", count,
                 first.get("finish_reason") == "length", diagnostics)

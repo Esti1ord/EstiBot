@@ -57,8 +57,12 @@ def test_read_only_tool_cannot_finish_without_sending(monkeypatch):
 
 
 @pytest.mark.parametrize('kind', ['draw', 'speak', 'daily_report', 'make_sticker', 'wordcloud'])
-def test_async_job_actual_output_allows_finish(monkeypatch, kind):
+@pytest.mark.parametrize('delivery_mode', ['without_text_tool', 'controller', 'projection_fallback'])
+@pytest.mark.parametrize('ending', ['finish', 'model_failure'])
+def test_async_job_actual_output_allows_finish(monkeypatch, kind, delivery_mode, ending):
     def setup(b):
+        if delivery_mode == 'projection_fallback':
+            monkeypatch.setattr(b.conversation_view, 'project', lambda baseline, *a, **kw: baseline)
         monkeypatch.setattr(b, 'DRAW_ENABLED', True)
         monkeypatch.setattr(b, 'speak_tool_active', lambda e: True)
         monkeypatch.setattr(b, 'FUN_ALL_GROUPS', True)
@@ -76,8 +80,13 @@ def test_async_job_actual_output_allows_finish(monkeypatch, kind):
         monkeypatch.setattr(b, 'FUN_JOBS', Jobs())
     args = {'draw': {'description': '虚构景色'}, 'speak': {'text': '你好'},
             'daily_report': {}, 'wordcloud': {}, 'make_sticker': {'character': 1, 'action': 1, 'text': '你好'}}[kind]
-    _, result, sent, seen, _, _ = scenario(monkeypatch, [call(kind, **args), finish()], enabled=False, setup=setup)
-    assert result['replied'] and len(sent) == 1 and len(seen) == 2
+    replies = [call(kind, **args)] + ([finish()] if ending == 'finish' else [])
+    _, result, sent, seen, _, _ = scenario(monkeypatch, replies,
+        enabled=delivery_mode != 'without_text_tool', setup=setup)
+    assert result['replied'] and len(sent) == 1
+    if ending == 'finish':
+        assert len(seen) == 2
+    assert not result.get('generation_failed') and not result.get('failure_notice_sent')
 
 
 async def execute_tool_for_event(b, event, name, args=None):

@@ -1,5 +1,24 @@
 # Ordered text model fallback
 
+## Markup-only native response recovery (2026-11-21)
+
+1. Scope: a completion has no native tool calls and its entire content is
+   discarded by the existing reply-format reviewer as a tool-call tail.
+2. Signature: `native_chat.parse_turn(payload) -> Turn` returns
+   `ok=False, reason="invalid_tool_calls"`, retaining usage and diagnostics.
+3. Contract: the existing broad failure policy may advance to the configured
+   backup within the same deadline/ledger, including on the last answer round.
+   Never turn prose markup into executable tool calls or create extra rounds.
+4. Errors: valid native calls remain calls; usable prose plus a markup tail keeps
+   the existing cleanup behavior; all-markup output is invalid. No backup or
+   exhausted budget remains a classified failure, not a synthetic success.
+5. Cases: fenced, inline-code and quoted markup examples remain ordinary content.
+6. Tests: `test_native_output_recovery.py` covers format classification, token
+   accounting, unchanged examples and same-session fallback. Related ordered
+   routing tests retain disabled/restricted policy, failures and continuation.
+7. Wrong: declare markup text successful, then discard it only after all rounds
+   are spent. Correct: classify this transport defect before route selection ends.
+
 ## 1. Scope / Trigger
 
 A deployment may use a primary, existing VICE route, and optional second backup.

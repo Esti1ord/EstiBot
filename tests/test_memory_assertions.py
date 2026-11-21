@@ -88,6 +88,7 @@ def test_unknown_is_not_negative_and_date_filter_not_current(repo):
     lambda b: b["assertions"][0].update(extra="field"),
     lambda b: b["assertions"][0]["confidence"].update(score=float("nan")),
     lambda b: b["assertions"][0]["valid_time"].update(start="2026-10-15T10:00:00"),
+    lambda b: b["assertions"][0]["valid_time"].update(start="2026-10-15T10:00:00+08:00"),
     lambda b: b["assertions"][0]["evidence"][0].update(quote="原文没有说过"),
     lambda b: b["assertions"][0]["subject"].update(id="invented-unbound-account"),
     lambda b: b["assertions"][0]["object"].update(type="place"),
@@ -99,6 +100,14 @@ def test_invalid_batch_rolls_back_everything(repo, mutate):
         commit(repo, value)
     assert repo.query_assertions() == []
     assert repo.organization_state()["checkpoint"] == ""
+
+
+def test_unknown_time_keeps_approximate_description_without_invented_endpoint(repo):
+    value = batch(assertion(valid_time={**UNKNOWN, 'description': '这学期，具体日期未知'}))
+    commit(repo, value)
+    rows = repo.query_assertions()
+    assert rows[0]['valid_time'] == value['assertions'][0]['valid_time']
+    assert repo.organization_state()["checkpoint"] == "checkpoint"
 
 
 def test_cross_group_cycle_and_unproven_time_rejected(repo):

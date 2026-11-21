@@ -61,9 +61,14 @@ The first two signatures describe native model tools, not Python transport APIs.
   conversation controller. Opportunity and explicit voice-command paths remain
   outside this feature. Admin state exposes `text_send_tool` scope and cap.
 - Text is nonempty, at most 10000 characters. Only existing opaque local target
-  tokens are accepted. JSON booleans are strict. Unknown keys are rejected.
+  tokens are accepted. Unknown keys are rejected. The optional `end_turn` accepts
+  JSON booleans or the unambiguous string spellings true/false (case and surrounding
+  whitespace ignored); normalize before schema validation. Other booleans and
+  arbitrary truthy strings/numbers retain their existing strict validation.
 - Existing controller argument parsing stays at 8000 characters; text controls
-  use 70000 to accommodate escaped Unicode within the advertised body limit.
+  use `text_sending.MAX_ARGUMENT_CHARS=70000` in both the native transport parser
+  and answer loop to accommodate escaped Unicode within the advertised body
+  limit. Do not leave the transport's generic 6000-character cap ahead of it.
 - A tool must be standalone, without parallel calls or assistant prose, and
   have an accepted delivery plan. Changing addressee clears inherited quote
   and mentions unless explicitly supplied. It cannot select a destination group.
@@ -87,6 +92,11 @@ The first two signatures describe native model tools, not Python transport APIs.
   requires confirmed text or a media job's actual visible output with an ID.
   An accepted draw/voice job alone is insufficient. Media jobs retain ownership
   of acknowledgements and results and do not spend the model-text allowance.
+- Bind the outer `TextTurn.external` to the request's `Outputs.external` even if
+  information-view projection falls back and no controller is instantiated. The
+  inner answer loop can disable `send_text`; the outer delivery owner must still
+  recognize already confirmed media or action output and avoid an empty-reply
+  error. Test both explicit finish and later provider failure under this fallback.
 - One context-change deferral per turn bounds pre-send reconsideration. Own
   confirmed outputs are marked seen. Other incoming requests remain queued;
   observing them does not transfer their response obligation to this turn.

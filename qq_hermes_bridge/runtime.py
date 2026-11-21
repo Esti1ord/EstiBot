@@ -11419,11 +11419,13 @@ async def generate_direct_agent_reply(
                 **({"_speech_stance": intent_state.stance if intent_state is not None else "unknown"} if speech_probe_active(group_id) else {})}, search_result
 
     text_turn = queued_intent.get("_text_turn")
+    if isinstance(text_turn, text_sending.TextTurn) and action_outputs is not None:
+        # The outer delivery owner exists even when view projection falls back
+        # and this generation has no controller/send_text tool.
+        text_turn.external = action_outputs.external
     if not isinstance(text_turn, text_sending.TextTurn) or controller_state is None:
         text_turn = None
     if text_turn is not None:
-        if action_outputs is not None:
-            text_turn.external = action_outputs.external
         text_turn.deadline = answer_deadline
         if ledger is None:
             ledger = answer_budget.Budget(answer_deadline)
