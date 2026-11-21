@@ -145,3 +145,13 @@ performed. Natural traffic is required to assess long-term error reduction.
 
 Rollback is a scoped revert of this fix and an idle bot restart. Preserve existing
 uncommitted Strata endpoint and watchdog work; do not bundle it into the fix.
+
+## Deployment
+
+Implementation commit: `e787348`. Activated on 2026-11-21 after all chat/media/
+organization work was idle. The restarted service was active and online, with
+heartbeat age 13.65 seconds, no queued or in-flight replies and zero
+ERROR/Traceback/CRITICAL lines among 260 records from the new invocation.
+This verifies startup health, not long-term live behavior. No synthetic QQ
+message was sent, no provider route was switched, and the organization daily
+quota was not reset.
