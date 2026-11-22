@@ -183,3 +183,23 @@ def test_current_author_experiment_marks_reporter_by_account_and_preserves_quote
                 assert ab.history_record(after) == {**row, 'from_current_author': True}
             else:
                 assert before == after
+
+
+def test_continuation_arm_changes_one_clause_on_the_actual_provider_request():
+    suite = ev.load_suite(ev.ROOT / 'tests/fixtures/attribution_continuation.json')
+    case = suite['cases'][0]
+    captured = []
+    async def complete(messages, tools, **kwargs):
+        captured.append((messages, tools))
+        return turn('铜铃。')
+    wires = []
+    for arm in ('directory_names', 'reply_ownership'):
+        prepared = ev.prepare(suite, case)
+        adapter = ab.Adapter(arm, prepared, complete=complete)
+        captured.clear()
+        asyncio.run(ev.evaluate(case, prepared, config(), complete=adapter))
+        wires.append(captured[0])
+    (old, tools), (new, schemas) = wires
+    assert tools == schemas and old[1:] == new[1:]
+    assert old[0]['content'].count('不编造经历或结果。') == 1
+    assert old[0]['content'].replace('不编造经历或结果。', '整段回复沿用原资料中的经历归属和实际结果。') == new[0]['content']

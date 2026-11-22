@@ -196,3 +196,9 @@ fresh invented target dialogues. Its third swapped-author pair includes a
 reported statement. Keep the record author fixed when interpreting which
 participant owns each object. Review all displayed messages, including text
 delivered before a later API failure, against the original wording.
+
+The continuation and continuation_confirm splits use reply_ownership versus
+directory_names. Apply the one-clause substitution after controller policy
+assembly on each answering request. Inspect the full displayed replies for the
+owners of incidental experiences, recording direct-answer accuracy, explicit
+misattribution, ambiguous jokes and requested commentary separately.
