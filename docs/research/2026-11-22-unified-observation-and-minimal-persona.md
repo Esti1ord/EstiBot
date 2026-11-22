@@ -128,3 +128,20 @@ Compilation and whitespace checks passed; no separate project lint/type-check
 command is configured. This is relevant regression coverage, not a claim that
 the entire repository's archived experimental suite passes. No synthetic QQ
 message or extra real-provider replay was sent during implementation.
+
+## Deployment checkpoint
+
+Implementation commit: `dc70f12` (`feat(chat): unify reply admission and remove subjective style gates`).
+
+After existing reply/draw/voice work became idle, the private production
+configuration was backed up, `ATMOSPHERE_SEND_ENABLED=true` was set and
+`qq-bot.service` was restarted. The deployment applies to all admitted groups;
+legacy proactive/chance-gate routes remain disabled.
+
+At 2026-11-22 13:07:50 Asia/Shanghai, the service was online in `unified` mode,
+with zero connection event errors and no error/critical/traceback/unhandled-task
+lines in the fresh service invocation. No new observation had completed then.
+At 13:09:54, the service remained active, connected and online: four observations,
+zero candidates, zero observer failures and zero connection event errors.
+This confirms startup and ongoing observation, not live response naturalness;
+no optional candidate had yet been admitted at this checkpoint.
