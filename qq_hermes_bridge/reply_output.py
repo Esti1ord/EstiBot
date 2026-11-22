@@ -34,6 +34,11 @@ _TEXT_URL = re.compile(r"https?://[^\s<>]+")
 _TEXT_BOLD = re.compile(r"(?<![A-Za-z0-9_*])(\*{2,3})(?=\S)(.+?)(?<=\S)\1(?![A-Za-z0-9_*])")
 _TEXT_UNDER = re.compile(r"(?<!\w)(_{2,3})(?=\S)(.+?)(?<=\S)\1(?!\w)")
 _TEXT_ITALIC = re.compile(r"(?<![\w*])\*(?=\S)([^*\n]+?)(?<=\S)\*(?![\w*])")
+# Escaped paragraph breaks are presentation artifacts in prose, not a request
+# to JSON/unicode-decode the body. A lone \n before ASCII letters is ambiguous
+# (paths, LaTeX commands); leave it literal. Code/quoted spans are shielded below.
+_PROSE_NEWLINE = re.compile(r"(?<!\\)(?:(?:\\r\\n|\\n){2,}|(?:\\r\\n|\\n)(?![A-Za-z_]))")
+_QUOTED_TEXT = re.compile(r'"(?:\\.|[^"\\])*"|“[^”]*”|「[^」]*」|『[^』]*』')
 _RULE_LINE = re.compile(r"^ {0,3}(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})$")
 
 
@@ -57,7 +62,8 @@ def _plain_line(line: str) -> str:
     parts, literals = [], []
     cursor = 0
     while cursor < len(line):
-        matches = [(m, kind) for rx, kind in ((_INLINE_CODE, "code"), (_TEXT_LINK, "link"), (_TEXT_URL, "url"))
+        matches = [(m, kind) for rx, kind in ((_INLINE_CODE, "code"), (_TEXT_LINK, "link"), (_TEXT_URL, "url"),
+                                                     (_QUOTED_TEXT, "quote"))
                    if (m := rx.search(line, cursor)) is not None]
         if not matches:
             break
@@ -68,7 +74,8 @@ def _plain_line(line: str) -> str:
         literals.append(literal)
         cursor = match.end()
     parts.append(line[cursor:])
-    rendered = _plain_prose("".join(parts))
+    prose = _PROSE_NEWLINE.sub(lambda m: m[0].replace(r"\r\n", "\n").replace(r"\n", "\n"), "".join(parts))
+    rendered = "\n".join(_plain_prose(part) for part in prose.split("\n"))
     for index, literal in enumerate(literals):
         rendered = rendered.replace(prefix + str(index) + "\x02", literal)
     return rendered

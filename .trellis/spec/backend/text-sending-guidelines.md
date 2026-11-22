@@ -190,3 +190,23 @@ job as a delivered message, or let each bubble start a fresh answer budget.
 Correct: resolve the existing local targets, call the runtime's shared sender
 under one `TextTurn`, return the confirmed transformed body/ID, then continue or
 finish inside the original request's remaining budget.
+
+## Escaped prose line breaks (2026-11-22)
+
+`reply_output.plain_text_reply(str) -> str` also renders literal escaped paragraph
+breaks as actual line breaks in unquoted prose. Single escaped breaks before
+non-ASCII-letter text and escaped CRLF are supported; ambiguous single escapes
+before ASCII letters/underscore (paths or LaTeX commands) stay literal.
+
+Use the existing final/tool delivery conversion, before long-card selection,
+receipts and history writes. Do not JSON-decode tool bodies again, run a general
+`unicode_escape` decoder, or add a model/prompt stage. Shield inline/fenced/
+indented code, quoted examples, URLs and valid JSON bodies. Other escapes remain
+unchanged; actual paragraph breaks are preserved. Raw historical evidence is
+not rewritten to hide a previous malformed send.
+
+Good: escaped prose paragraphs render as paragraphs in both ordinary messages
+and forwarded cards. Base: actual newlines stay unchanged. Bad: decoding a
+programming example or reinterpreting JSON string contents as send instructions.
+`test_plain_text_replies` and `test_long_reply_forward` check converted body,
+short/card routing, final/send_text parity and exactly matching remembered text.

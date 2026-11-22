@@ -100,3 +100,18 @@ def test_quote_retry_stays_forwarded_and_uncertain_delivery_does_not_retry(monke
     _, result, sent, _, _, _ = scenario(monkeypatch,
         [submit(), send(BODY, reply_to='m1', end_turn=True)], transport=lambda _: {'error': 'TimeoutError'})
     assert not result.get('replied') and len(sent) == 1
+
+
+@pytest.mark.parametrize('via_tool', [False, True])
+@pytest.mark.parametrize('long', [False, True])
+def test_escaped_newlines_are_normalized_before_send_and_history(monkeypatch, via_tool, long):
+    body = '第一段。' + r'\n\n' + ('必要的说明。' * (35 if long else 1))
+    expected = body.replace(r'\n', '\n')
+    output = send(body, end_turn=True) if via_tool else turn(body)
+    b, result, sent, _, _, _ = scenario(monkeypatch, [submit(), output])
+    assert result['replied'] and len(sent) == 1
+    assert outbound.is_forward_reply(sent[0]) is long
+    message = sent[0][0]['data']['content'] if long else sent[0]
+    assert bodies([message]) == [expected]
+    remembered = [m for m in b.recent_messages_for_group(GROUP) if str(m.get('message_id')) == '601']
+    assert remembered[-1]['text'] == expected

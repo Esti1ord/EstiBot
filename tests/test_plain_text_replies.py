@@ -96,3 +96,37 @@ def test_format_policy_reaches_generation_editor_and_legacy_compilers():
 def test_needed_long_plain_text_is_not_truncated():
     text = "必要条件与数据。\n" * 1500
     assert plain_text_reply(text) == text.rstrip("\n")
+
+
+@pytest.mark.parametrize('raw,expected', [
+    (r'第一段。\n\n第二段。', '第一段。\n\n第二段。'),
+    (r'先说结论。\n补充一句。', '先说结论。\n补充一句。'),
+    (r'First.\n\nSecond.', 'First.\n\nSecond.'),
+    (r'第一段。\r\n\r\n第二段。', '第一段。\n\n第二段。'),
+    ('已有换行。\n' + r'下一段。\n\n最后一段。', '已有换行。\n下一段。\n\n最后一段。'),
+    (r'第一段。\n\n## 第二段', '第一段。\n\n第二段'),
+    (r'格式写作 `\n\n`。\n\n正常正文。', '格式写作 \\n\\n。\n\n正常正文。'),
+    (r'格式写作“\n\n”。\n\n正常正文。', '格式写作“\\n\\n”。\n\n正常正文。'),
+])
+def test_escaped_prose_linebreaks_become_actual_linebreaks(raw, expected):
+    assert plain_text_reply(raw) == expected
+
+
+@pytest.mark.parametrize('literal', [
+    r'目录 C:\new\notes，公式 \nabla 与 \neq 保持原样。',
+    r'字面的双重反斜线：\\n\\n',
+    r'不要解码 \t、\u4e2d、\x41 或 \"引号\"。',
+    r'数据 {"text":"a\n\nb"} 保留字符串原文。',
+    r'字符写作 "\n\n"。',
+    r'{"text":"第一段\n\n第二段"}',
+    r'["第一段\n\n第二段"]',
+    '    print("a\\n\\nb")',
+    '“原话\\n\\n内容”',
+])
+def test_linebreak_fix_never_decodes_literal_examples(literal):
+    assert plain_text_reply(literal) == literal
+
+
+def test_fenced_code_retains_literal_escape_but_following_prose_is_fixed():
+    text = '```python\nprint("a\\n\\nb")\n```\n' + r'结论。\n\n补充。'
+    assert plain_text_reply(text) == 'print("a\\n\\nb")\n结论。\n\n补充。'
