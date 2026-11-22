@@ -67,6 +67,8 @@ class SingleFlight:
     def _run(self, text):
         try:
             return validate_wav(self.synthesize(text))
+        except ValueError as error:
+            return Audio({"voice:size": "size", "voice:duration": "duration"}.get(str(error), "failed"))
         except Exception:
             return Audio("failed")
 
@@ -153,8 +155,10 @@ def load_engine(config_path):
                         sample_rate = rate
                         chunk = samples.astype("<i2").tobytes()
                         size += len(chunk)
-                        if size > MAX_AUDIO_BYTES - 44 or size > rate * 2 * MAX_AUDIO_SECONDS:
+                        if size > MAX_AUDIO_BYTES - 44:
                             raise ValueError("voice:size")
+                        if size > rate * 2 * MAX_AUDIO_SECONDS:
+                            raise ValueError("voice:duration")
                         language_chunks.append(chunk)
                 if not language_chunks or sample_rate is None:
                     raise ValueError("voice:empty")

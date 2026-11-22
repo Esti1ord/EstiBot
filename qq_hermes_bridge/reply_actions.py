@@ -195,7 +195,7 @@ class Targets:
                 "description": "本轮 /speak 请求应选voice；不改变交流对象。"}
             controls[1]["function"]["parameters"]["properties"]["voice_script"] = {
                 "type": "array", "minItems": 1, "maxItems": 32,
-                "description": "语音必填：自然口播稿，未指定语言默认中文zh，明确要求日文才用ja。预计20秒左右，成品含停顿不得超过30秒。",
+                "description": f"语音必填：自然口播稿，未指定语言默认中文zh，明确要求日文才用ja。预计20秒左右，成品含停顿不得超过{voice_output.MAX_AUDIO_SECONDS}秒。",
                 "items": {"type": "object", "additionalProperties": False,
                           "required": ["text"], "properties": {
                               "language": {"type": "string", "enum": ["zh", "ja"], "default": "zh"},

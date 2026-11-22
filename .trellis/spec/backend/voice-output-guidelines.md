@@ -1,5 +1,26 @@
 # Optional GPU voice output
 
+## Audio duration and diagnostics (2026-11-22)
+
+The shared `voice_output.MAX_AUDIO_SECONDS` is 60; `MAX_AUDIO_BYTES` is 16 MiB
+so a full mono 16-bit 60-second WAV fits even at the supported 96 kHz maximum.
+The engine's cumulative PCM check, service WAV validation and bridge client all
+use these limits. Duration includes leading silence and all spans; do not crop.
+Keep the existing concise speech guidance and synthesis request timeout.
+Prompt/control descriptions interpolate the shared duration constant.
+
+Engine `voice:duration` and `voice:size` become fixed `duration` and `size`
+statuses. Other exceptions remain `failed`; never forward exception text.
+The client preserves known `size|duration|format|failed` error statuses from the
+local 413/502 JSON response; unknown/malformed errors retain `unavailable`.
+This lets existing voice_synthesis records distinguish bounds from engine errors.
+The earlier generic `unavailable` records cannot establish the historical cause.
+
+Tests cover 30+ and 45-second acceptance, the 60-second inclusive boundary,
+oversized duration, engine span aggregation/lead-in, supported sample rates,
+and engine → local HTTP → client fixed-error propagation. Both bot and voice
+service must restart to apply the shared constants; do not change only one side.
+
 ## Ambient speech language (2026-11-22)
 
 For unified proactive entries (`event._atmosphere_entry == "ambient"`), expose
@@ -89,8 +110,8 @@ epoch, recall, group access and enrollment under the existing send guard. All
 delivery goes through the existing rate-limited owner. Send one record segment
 with base64 bytes; do not introduce a media server or second message consumer.
 
-Limits are 32 spans and 4000 total input characters, 8 MiB PCM WAV, mono 16-bit, 8–96 kHz,
-and 30 seconds including leading silence. Bounds cause complete text fallback, never silent cropping.
+Limits are 32 spans and 4000 total input characters, 16 MiB PCM WAV, mono 16-bit, 8–96 kHz,
+and 60 seconds including leading silence. Bounds cause complete text fallback, never silent cropping.
 Service concurrency is one. Shield the actual worker from request cancellation
 and hold the slot until it completes; release the task's retained audio afterward.
 The worker uses all_ja per span, concatenates PCM in order and enforces
@@ -253,7 +274,7 @@ contracts, not extra classifier calls. Neither draft is an independent reply.
 Attached command content is the question for targets, prompt and answer/tools;
 context supports that question. Bare commands retain autonomous contextual choice.
 The model aims for about 20 seconds (usually 60–90 Japanese characters); actual
-service and client WAV validation reject >30 seconds, never clip speech.
+service and client WAV validation reject >60 seconds, never clip speech.
 Both sends share the queue job, source guards and central sender. Reset the
 transcript ContextVar before translation. Only confirmed sends enter history
 with their own IDs. Missing/failed/uncertain translation receipts do not replay

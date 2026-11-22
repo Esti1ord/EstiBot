@@ -24,19 +24,19 @@ WRITTEN = "你好。请好好休息。"
 VOICE_CONTROL = {"output_mode": "voice", "voice_script": voice_output.script_payload(SCRIPT), "voice_translation": WRITTEN}
 
 
-def wav(seconds=0.1):
+def wav(seconds=0.1, *, rate=16000):
     data = io.BytesIO()
     with wave.open(data, "wb") as stream:
         stream.setnchannels(1)
         stream.setsampwidth(2)
-        stream.setframerate(16000)
-        stream.writeframes(b"\x01\x00" * int(seconds * 16000))
+        stream.setframerate(rate)
+        stream.writeframes(b"\x01\x00" * int(seconds * rate))
     return data.getvalue()
 
 
 @pytest.mark.parametrize("gain", [0, 16])
 @pytest.mark.parametrize("language", ["zh", "ja", "mixed"])
-@pytest.mark.parametrize("span_seconds", [0.1, 15])
+@pytest.mark.parametrize("span_seconds", [0.1, 15, 30])
 @pytest.mark.parametrize("pacing", [None, (1.0, 0.0), (0.9, 0.2)])
 def test_engine_discards_unicode_diagnostics_under_ascii_locale(tmp_path, monkeypatch, pacing, span_seconds, language, gain):
     """A later inference must survive a dependency changing the process locale."""
@@ -85,8 +85,8 @@ def test_engine_discards_unicode_diagnostics_under_ascii_locale(tmp_path, monkey
     if language == "mixed": script = (script[0], SCRIPT[0])
     speed, lead = pacing or (0.85, 0.3)
     if language != "ja": lead = 0.0
-    if 2 * span_seconds + lead > 30:
-        with pytest.raises(ValueError, match="voice:size"):
+    if 2 * span_seconds + lead > 60:
+        with pytest.raises(ValueError, match="voice:duration"):
             synthesize(script)
         return
     audio = voice_output.validate_wav(synthesize(script))
@@ -158,7 +158,8 @@ def test_settings_reject_nonlocal_or_ambiguous_endpoint(url):
 def test_wav_validation_rejects_truncated_long_and_non_audio():
     assert voice_output.validate_wav(wav()).status == "ok"
     assert voice_output.validate_wav(wav()[:-4]).status == "format"
-    assert voice_output.validate_wav(wav(30.001)).status == "format"
+    assert voice_output.validate_wav(wav(30.001)).status == "ok"
+    assert voice_output.validate_wav(wav(60.001)).status == "duration"
     assert voice_output.validate_wav(b"not audio").status == "format"
 
 
@@ -402,8 +403,8 @@ def test_translation_is_required_paired_and_cleared_for_text():
     assert selected.resolve_control({'voice_translation': '中文'}, voice_enabled=False) is None
 
 
-@pytest.mark.parametrize('seconds,accepted', [(29.999, True), (30, True), (30.001, False)])
-def test_thirty_second_limit_at_client_and_service(seconds, accepted):
+@pytest.mark.parametrize('seconds,accepted', [(30.001, True), (45, True), (59.999, True), (60, True), (60.001, False)])
+def test_sixty_second_limit_at_client_and_service(seconds, accepted):
     async def run():
         data = wav(seconds)
         worker = voice_service.SingleFlight(lambda script: data)
@@ -411,6 +412,26 @@ def test_thirty_second_limit_at_client_and_service(seconds, accepted):
         client = voice_output.Client(voice_output.Settings(), transport=httpx.MockTransport(
             lambda request: httpx.Response(200, content=data)))
         assert ((await client.synthesize(SCRIPT)).status == 'ok') == accepted
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('rate', [8000, 32000, 96000])
+def test_full_duration_fits_byte_limit_at_supported_sample_rates(rate):
+    result = voice_output.validate_wav(wav(60, rate=rate))
+    assert result.status == 'ok' and result.duration == 60
+
+
+@pytest.mark.parametrize('failure,status', [
+    ('voice:duration', 'duration'), ('voice:size', 'size'), ('private failure text', 'failed')])
+def test_service_error_survives_http_without_private_diagnostics(failure, status):
+    def synthesize(script):
+        raise ValueError(failure)
+    async def run():
+        client = voice_output.Client(voice_output.Settings(),
+            transport=httpx.ASGITransport(app=voice_service.create_app(synthesize)))
+        result = await client.synthesize(SCRIPT)
+        assert result.status == status
+        assert failure not in repr(result)
     asyncio.run(run())
 
 
