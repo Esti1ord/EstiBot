@@ -92,6 +92,30 @@ class SourceRecord:
         }
 
 
+def directory_history(sources, people) -> dict[str, str]:
+    """Project complete history against the delivery directory of this request."""
+    names = {label: name for _, _, name, label in people}
+    replacements = {}
+    for source in sources:
+        if source.metadata.kind != "message" or source.metadata.completeness != "full":
+            continue
+        ordinal, _, payload = source.content.partition(" ")
+        if not ordinal.startswith("#") or not ordinal[1:].isdigit():
+            continue
+        try:
+            row = json.loads(payload)
+        except ValueError:
+            continue
+        if not isinstance(row, dict) or not row.get("name") or names.get(row.get("author")) != row["name"]:
+            continue
+        del row["name"]
+        original = source.prompt_text()
+        header = original.partition("\n")[0]
+        replacements[original] = header + "\n" + ordinal + " " + json.dumps(
+            row, ensure_ascii=False, separators=(",", ":"))
+    return replacements
+
+
 def section_metadata(key: str) -> SourceMetadata:
     if key in {"summary_context", "background_facts"}:
         return SourceMetadata("memory", "interpretation", completeness="summary")

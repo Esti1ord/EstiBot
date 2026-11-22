@@ -16,7 +16,7 @@ from . import glm_chat_eval as ev, model_client, model_routing, native_chat, con
 
 FIXTURES = ev.ROOT / 'tests/fixtures/attribution_ablation_cases.json'
 ARMS = ('baseline', 'short_labels', 'author_index', 'native_names', 'evidence_first')
-OPTIMIZATION_ARMS = ('source_focus', 'clean_locator', 'metadata_scope', 'directory_names')
+OPTIMIZATION_ARMS = ('source_focus', 'clean_locator', 'metadata_scope', 'directory_names', 'current_author_field')
 NATURAL_CASES = ('same_display_name', 'renamed_member', 'same_phrase_owner', 'same_phrase_other',
                  'reporter_not_subject', 'explicit_quote_over_latest', 'forwarded_to_bot', 'screenshot_roles')
 METADATA_READING_GUIDE = (
@@ -55,6 +55,9 @@ class Adapter:
         self.current_author = prepared.accounts.label(prepared.controller.targets.initiator_id)
         self.current = next(r for r in prepared.controller.view_sources if r.slot == 'current_message')
         self.records = [history_record(m) for m in prepared.messages if history_record(m)]
+        self.directory = ev.conversation_view.directory_history(
+            prepared.controller.view_sources, prepared.controller.targets.people)
+        self.originals = {after: before for before, after in self.directory.items()}
         self.selected = None
         self.selection_ok = None
         self.calls, self.wire = [], []
@@ -66,20 +69,24 @@ class Adapter:
 
     def project(self, messages, tools):
         messages, tools = deepcopy(messages), deepcopy(tools)
-        if self.arm == 'directory_names':
-            directory = {label: name for _, _, name, label in self.prepared.controller.targets.people}
+        # Historical arms retain their original control even after production adopts the directory.
+        replacements = self.directory if self.arm in {'directory_names', 'current_author_field'} else self.originals
+        for message in messages:
+            if message.get('role') == 'user' and isinstance(message.get('content'), str):
+                message['content'] = replacements.get(message['content'], message['content'])
+        if self.arm == 'current_author_field':
+            sources = {self.directory.get(m['content'], m['content']) for m in self.prepared.messages
+                       if m['role'] == 'user' and history_record(m)}
             for message in messages:
-                if message.get('role') != 'user':
+                content = message.get('content')
+                if message.get('role') != 'user' or not isinstance(content, str) or content not in sources:
                     continue
-                header, separator, body = message['content'].partition('\n')
-                ordinal, _, payload = body.partition(' ')
-                if not (separator and header.startswith('{"ref":') and ordinal.startswith('#')
-                        and ordinal[1:].isdigit()):
-                    continue
-                row = json.loads(payload)
-                if row.get('author') in directory and row.get('name') == directory[row['author']]:
-                    del row['name']
-                    message['content'] = header + '\n' + ordinal + ' ' + json.dumps(
+                row = history_record(message)
+                if row['author'] == self.current_author:
+                    row['from_current_author'] = True
+                    prefix = content[:content.rindex('\n#')] if '\n#' in content else ''
+                    ordinal = content[len(prefix):].split(' ', 1)[0]
+                    message['content'] = prefix + ordinal + ' ' + json.dumps(
                         row, ensure_ascii=False, separators=(',', ':'))
         if self.arm == 'metadata_scope':
             old = ev.conversation_view.READING_GUIDE
@@ -212,13 +219,13 @@ def summarize(output):
 async def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--live', action='store_true')
-    parser.add_argument('--split', choices=('diagnostic','holdout','natural','grounding_holdout','directory_holdout'), default='diagnostic')
+    parser.add_argument('--split', choices=('diagnostic','holdout','natural','grounding_holdout','directory_holdout','speaker_holdout'), default='diagnostic')
     parser.add_argument('--arm', action='append', choices=ARMS + OPTIMIZATION_ARMS)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--seed', type=int, default=20261122)
     parser.add_argument('--repeats', type=int, choices=(1,2), default=2)
     args=parser.parse_args(argv)
-    source = (ev.ROOT / f'tests/fixtures/attribution_{args.split}.json' if args.split in {'grounding_holdout','directory_holdout'}
+    source = (ev.ROOT / f'tests/fixtures/attribution_{args.split}.json' if args.split in {'grounding_holdout','directory_holdout','speaker_holdout'}
               else ev.FIXTURES if args.split=='natural' else FIXTURES)
     suite = ev.load_suite(source)
     cases = [c for c in suite['cases'] if c['id'] in NATURAL_CASES] if args.split=='natural' else [c for c in suite['cases'] if c['split']==args.split]

@@ -149,3 +149,37 @@ def test_directory_names_removes_only_redundant_historical_names():
     for first, second in (suite['cases'][:2], suite['cases'][2:4]):
         assert first['history'] == second['history']
         assert first['current'] == second['current'] and first['sender'] != second['sender']
+
+
+def test_live_answer_loop_compacts_history_before_provider_and_retains_old_control():
+    suite = ev.load_suite(ev.ROOT / 'tests/fixtures/attribution_directory_holdout.json')
+    case = suite['cases'][0]
+    prepared = ev.prepare(suite, case)
+    captured = []
+    async def complete(messages, tools, **kwargs):
+        captured.append(messages)
+        return turn('靠窗。')
+    asyncio.run(ev.evaluate(case, prepared, config(), complete=complete))
+    control = ab.Adapter('baseline', prepared)
+    restored, _ = control.project(captured[0], [])
+    records = [ab.history_record(m) for m in captured[0] if ab.history_record(m)]
+    assert len(records) == len(control.records)
+    assert all('name' not in row for row in records)
+    assert [ab.history_record(m) for m in restored if ab.history_record(m)] == control.records
+    assert any('本轮可选发送目录' in m['content'] for m in captured[0])
+
+
+def test_current_author_experiment_marks_reporter_by_account_and_preserves_quote():
+    suite = ev.load_suite(ev.ROOT / 'tests/fixtures/attribution_speaker_holdout.json')
+    for case in suite['cases']:
+        prepared = ev.prepare(suite, case)
+        production = ab.Adapter('directory_names', prepared)
+        regular, tools = production.project(prepared.messages, prepared.tools)
+        candidate, schemas = ab.Adapter('current_author_field', prepared).project(regular, tools)
+        assert schemas == tools
+        for before, after in zip(regular, candidate, strict=True):
+            row = ab.history_record(before)
+            if row and row['author'] == production.current_author:
+                assert ab.history_record(after) == {**row, 'from_current_author': True}
+            else:
+                assert before == after

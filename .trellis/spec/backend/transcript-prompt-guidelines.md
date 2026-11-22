@@ -848,3 +848,10 @@ Good: repeat an existing complete source with its original author. Bad: promote
 an author's reported claim into that author's personal history. Independent live
 confirmation did not establish attribution improvement; do not enable in runtime
 merely because projection tests pass.
+
+The answer loop calls conversation_view.directory_history with the controller's
+view sources and the request-local delivery directory. It replaces only matching
+user-message bodies in its private session. Complete history retains stable
+author, message, text, time, self and delivery. Preserve name on historical
+renames and missing directory entries. Original source records, quote hydration,
+archive and controller evidence stay available with their original fields.

@@ -184,3 +184,9 @@ author. Changed historical names stay attached to their messages. The
 `directory_holdout` split contains author-swapped pairs, a reported event and a
 renamed author. Compare the entire output and inspect the first actual request
 when measuring input length. `Prepared.messages` precedes the adapter projection.
+
+After directory rollout, the normal answer loop applies the directory projection
+before the first provider call. The legacy ablation arms restore their original
+history from the same request for comparison. The optional current_author_field
+arm builds on directory_names and marks complete raw records by account equality.
+The speaker_holdout split uses three author-swapped scenarios and two controls.

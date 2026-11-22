@@ -8,7 +8,7 @@ import json
 import time
 from typing import Awaitable, Callable
 
-from . import conversation_controller, conversation_voice, native_chat, prompt_service, reply_actions, turn_understanding
+from . import conversation_view, conversation_controller, conversation_voice, native_chat, prompt_service, reply_actions, turn_understanding
 from . import speech_intent as speech_intent_module
 from . import subagent_context, transcript_prompt, voice_output, draw_quota
 
@@ -256,6 +256,11 @@ async def run(messages: list[dict], *, tools: list[dict],
     if name_mention_gate is not None and not opportunity:
         return Answer(reason="speech_name_prerequisite")
     session = [dict(m) for m in messages]
+    if controller is not None and targets is not None:
+        projected = conversation_view.directory_history(controller.view_sources, targets.people)
+        for message in session:
+            if message.get("role") == "user" and isinstance(message.get("content"), str):
+                message["content"] = projected.get(message["content"], message["content"])
     if controller is not None and session and session[0].get("role") == "system":
         session[0]["content"] = transcript_prompt.concise_controller_system(str(session[0].get("content") or ""))
     if controller is not None and controller.plan_optional:
