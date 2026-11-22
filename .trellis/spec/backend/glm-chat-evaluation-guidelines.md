@@ -177,3 +177,10 @@ Wrong: deploy because locator JSON validity improved. Correct: record structural
 improvement separately, confirm full-output attribution on independent material,
 and retain negative results when the benefit does not reproduce. All three
 optimization arms remain experimental after this run.
+
+The optional `directory_names` arm omits a historical message's `name` only when
+the existing delivery directory contains the same display name for its stable
+author. Changed historical names stay attached to their messages. The
+`directory_holdout` split contains author-swapped pairs, a reported event and a
+renamed author. Compare the entire output and inspect the first actual request
+when measuring input length. `Prepared.messages` precedes the adapter projection.

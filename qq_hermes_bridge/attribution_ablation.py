@@ -16,7 +16,7 @@ from . import glm_chat_eval as ev, model_client, model_routing, native_chat, con
 
 FIXTURES = ev.ROOT / 'tests/fixtures/attribution_ablation_cases.json'
 ARMS = ('baseline', 'short_labels', 'author_index', 'native_names', 'evidence_first')
-OPTIMIZATION_ARMS = ('source_focus', 'clean_locator', 'metadata_scope')
+OPTIMIZATION_ARMS = ('source_focus', 'clean_locator', 'metadata_scope', 'directory_names')
 NATURAL_CASES = ('same_display_name', 'renamed_member', 'same_phrase_owner', 'same_phrase_other',
                  'reporter_not_subject', 'explicit_quote_over_latest', 'forwarded_to_bot', 'screenshot_roles')
 METADATA_READING_GUIDE = (
@@ -66,6 +66,21 @@ class Adapter:
 
     def project(self, messages, tools):
         messages, tools = deepcopy(messages), deepcopy(tools)
+        if self.arm == 'directory_names':
+            directory = {label: name for _, _, name, label in self.prepared.controller.targets.people}
+            for message in messages:
+                if message.get('role') != 'user':
+                    continue
+                header, separator, body = message['content'].partition('\n')
+                ordinal, _, payload = body.partition(' ')
+                if not (separator and header.startswith('{"ref":') and ordinal.startswith('#')
+                        and ordinal[1:].isdigit()):
+                    continue
+                row = json.loads(payload)
+                if row.get('author') in directory and row.get('name') == directory[row['author']]:
+                    del row['name']
+                    message['content'] = header + '\n' + ordinal + ' ' + json.dumps(
+                        row, ensure_ascii=False, separators=(',', ':'))
         if self.arm == 'metadata_scope':
             old = ev.conversation_view.READING_GUIDE
             for message in messages:
@@ -197,13 +212,13 @@ def summarize(output):
 async def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--live', action='store_true')
-    parser.add_argument('--split', choices=('diagnostic','holdout','natural','grounding_holdout'), default='diagnostic')
+    parser.add_argument('--split', choices=('diagnostic','holdout','natural','grounding_holdout','directory_holdout'), default='diagnostic')
     parser.add_argument('--arm', action='append', choices=ARMS + OPTIMIZATION_ARMS)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--seed', type=int, default=20261122)
     parser.add_argument('--repeats', type=int, choices=(1,2), default=2)
     args=parser.parse_args(argv)
-    source = (ev.ROOT / 'tests/fixtures/attribution_grounding_holdout.json' if args.split == 'grounding_holdout'
+    source = (ev.ROOT / f'tests/fixtures/attribution_{args.split}.json' if args.split in {'grounding_holdout','directory_holdout'}
               else ev.FIXTURES if args.split=='natural' else FIXTURES)
     suite = ev.load_suite(source)
     cases = [c for c in suite['cases'] if c['id'] in NATURAL_CASES] if args.split=='natural' else [c for c in suite['cases'] if c['split']==args.split]

@@ -129,3 +129,23 @@ def test_independent_pair_changes_only_current_author_and_keeps_rubrics_local():
         adapter=ab.Adapter('clean_locator',prepared)
         assert case['review_criteria'][0] not in json.dumps(prepared.messages,ensure_ascii=False)
         assert [r['text'] for r in adapter.records]==[r['text'] for r in case['history']]
+
+
+def test_directory_names_removes_only_redundant_historical_names():
+    suite = ev.load_suite(ev.ROOT / 'tests/fixtures/attribution_directory_holdout.json')
+    for case in suite['cases']:
+        prepared = ev.prepare(suite, case)
+        adapter = ab.Adapter('directory_names', prepared)
+        projected, schemas = adapter.project(prepared.messages, prepared.tools)
+        assert schemas == prepared.tools
+        directory = {label: name for _, _, name, label in prepared.controller.targets.people}
+        for original, candidate in zip(prepared.messages, projected, strict=True):
+            before = ab.history_record(original)
+            if before is None or before['name'] != directory[before['author']]:
+                assert candidate == original
+            else:
+                assert ab.history_record(candidate) == {k: v for k, v in before.items() if k != 'name'}
+                assert candidate['content'].split(' {', 1)[0] == original['content'].split(' {', 1)[0]
+    for first, second in (suite['cases'][:2], suite['cases'][2:4]):
+        assert first['history'] == second['history']
+        assert first['current'] == second['current'] and first['sender'] != second['sender']
