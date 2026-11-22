@@ -91,6 +91,11 @@ os.environ["CHAT_ARCHIVE_ENABLED"] = "false"
 
 ## Offline group-chat naturalness baseline
 
+This is a frozen historical baseline, not evidence of the current GLM's response
+quality. Current model behavior is evaluated through
+[GLM Chat Evaluation](./glm-chat-evaluation-guidelines.md), with actual provider
+responses, dense synthetic histories and independent semantic review.
+
 - `qq_hermes_bridge/chat_naturalness_eval.py` and
   `tests/fixtures/chat_naturalness_baseline.json` are the deterministic Phase 0
   baseline for prompt and social-style evolution.

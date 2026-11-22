@@ -179,8 +179,10 @@ receipts, disabled behavior and release-stage consistency for each body.
 stale pilot lists cannot hide tools or affect the admin enabled state. Rollback
 uses the master switch, not a per-group pilot list.
 Retain related reply-action, controller, arrival, draw and voice regression tests.
-`scripts/probe-text-send-tool.py` uses invented content and simulated sends only;
-its live mode checks provider protocol, not human naturalness or production quality.
+`scripts/evaluate-glm-chat.py` supersedes the retired text-send probe. It exposes
+the actual send_text/finish_reply schema and receipt owner, tests multi-message
+lookup, and records every failed/recovered attempt; semantic labels remain
+independent of protocol success.
 
 ## 7. Wrong vs Correct
 

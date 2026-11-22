@@ -1,4 +1,7 @@
-"""S2 checks prompt scope and protocol compatibility, not model comprehension."""
+"""Archived S2 fixtures retain protocol regressions only, never model scores.
+
+Current GLM behavior is evaluated by scripts/evaluate-glm-chat.py.
+"""
 from dataclasses import replace
 import json
 from pathlib import Path
@@ -13,7 +16,7 @@ from test_conversation_expression import targets
 from test_conversation_social_plan import proposal
 
 
-CASES = json.loads((Path(__file__).parent / 'fixtures/conversation_attribution_s2.json').read_text())['cases']
+CASES = json.loads((Path(__file__).parent / 'fixtures/archive/conversation_attribution_s2.json').read_text())['cases']
 
 
 @pytest.mark.parametrize('case', CASES, ids=lambda c: c['id'])
@@ -35,9 +38,12 @@ def test_attribution_plans_need_no_new_fields_calls_or_spoken_disclaimer(case):
     assert system.count(cc.POLICY) == 1
     schema = next(t['function'] for t in calls[0][1] if t['function']['name'] == 'choose_delivery')
     plan = schema['parameters']['properties']['turn_plan']
-    assert set(plan['properties']) == {'point', 'focus_refs', 'unresolved', 'action', 'addressee'}
+    assert 'point' in plan['properties']
     assert plan['properties']['point']['maxLength'] == 240
-    assert set(plan['required']) == {'point', 'focus_refs', 'action', 'addressee'}
+    # Current simplified protocol needs only the point; optional delivery fields
+    # are independently covered by the controller/social-plan regression suites.
+    assert plan['required'] == ['point']
+
 
 
 def test_ordinary_native_path_does_not_receive_controller_attribution_guidance():

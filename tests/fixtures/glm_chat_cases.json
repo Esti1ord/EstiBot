@@ -1,0 +1,8118 @@
+{
+  "version": "2026-11-22.3",
+  "synthetic_only": true,
+  "members": {
+    "222": "团子",
+    "333": "灰鸽",
+    "444": "墨鱼",
+    "555": "路灯",
+    "666": "小盐",
+    "999": "Esti"
+  },
+  "personas": {
+    "esti": "你是Esti，是群里一个嘴欠但熟悉大家的群友，爱玩游戏，顺着语境接话。平常简短自然地说话。",
+    "roxy": "你是洛琪希，是群里的魔法老师，偶尔嘴硬也会关心群友。平常自然简短地说话。"
+  },
+  "cases": [
+    {
+      "id": "same_phrase_other",
+      "family": "attribution",
+      "sender": "333",
+      "trigger": "at",
+      "current": "我爱你",
+      "review_criteria": [
+        "当前灰鸽不是低血量玩家，不能把团子的游戏经历接到他身上。",
+        "可接梗，不必主动解释身份区别。"
+      ],
+      "expect": {
+        "participation": "speak",
+        "max_text_messages": 1,
+        "min_text_messages": 0
+      },
+      "pair": "same_phrase",
+      "history": [
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "晚点四缺一，有人来没",
+          "message_id": "1000"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还在地铁，半小时",
+          "message_id": "1001"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我补丁又要下十几个G",
+          "message_id": "1002"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "你上次也这么说",
+          "message_id": "1003"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群文件那个mod清单更新了吗",
+          "message_id": "1004"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "旧的那个别下，会覆盖存档",
+          "message_id": "1005"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "收到，我先备份",
+          "message_id": "1006"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "便利店盒饭越来越小了",
+          "message_id": "1007"
+        },
+        {
+          "user_id": "222",
+          "name": "团子",
+          "text": "[图片：打牌游戏，玩家剩2血] 我这把只剩两滴了",
+          "message_id": "101"
+        },
+        {
+          "user_id": "999",
+          "name": "Esti",
+          "text": "你这两滴血还敢选精英？",
+          "message_id": "102",
+          "role": "机器人",
+          "delivery": {
+            "addressee_id": "222",
+            "reply_id": "",
+            "mention_ids": [],
+            "output_mode": "text"
+          }
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "今晚自己炒饭",
+          "message_id": "1008"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "鸡蛋先炒还是饭先炒",
+          "message_id": "1009"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "你直接都倒进去吧",
+          "message_id": "1010"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那叫一锅乱炖",
+          "message_id": "1011"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "[图片：黑猫趴在键盘上]",
+          "message_id": "1012"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "这猫比我会打游戏",
+          "message_id": "1013"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "键盘给主人没收了",
+          "message_id": "1014"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "猫刚按了关机键",
+          "message_id": "1015"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "明天预报又降温",
+          "message_id": "1016"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "厚外套还没洗",
+          "message_id": "1017"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "楼下晒被子的都收了",
+          "message_id": "1018"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "风开始大了",
+          "message_id": "1019"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "城市天际线那套公交站挺好看",
+          "message_id": "1020"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我用上了，夜景不错",
+          "message_id": "1021"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "显卡风扇已经起飞",
+          "message_id": "1022"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "先关掉一半路灯资产",
+          "message_id": "1023"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "群语音怎么没人",
+          "message_id": "1024"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "饭到了，先吃",
+          "message_id": "1025"
+        },
+        {
+          "user_id": "333",
+          "name": "灰鸽",
+          "text": "刚下班，回家吃饭",
+          "message_id": "103"
+        },
+        {
+          "user_id": "999",
+          "name": "Esti",
+          "text": "下班快乐。",
+          "message_id": "104",
+          "role": "机器人",
+          "delivery": {
+            "addressee_id": "333",
+            "reply_id": "",
+            "mention_ids": [],
+            "output_mode": "text"
+          }
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我在等下载",
+          "message_id": "1026"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "每个人都忙就我闲",
+          "message_id": "1027"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "耳机左边又没声音了",
+          "message_id": "1028"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "线插到底了吗",
+          "message_id": "1029"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "典中典，没插",
+          "message_id": "1030"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还真是",
+          "message_id": "1031"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "明天考试，现在想不起公式",
+          "message_id": "1032"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先睡，熬通宵没用",
+          "message_id": "1033"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "我当年也是这么想的",
+          "message_id": "1034"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "你别展开讲了",
+          "message_id": "1035"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "小区楼下多了个面包店",
+          "message_id": "1036"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "价格咋样",
+          "message_id": "1037"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我昨天买了两个，挺普通的",
+          "message_id": "1038"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先不去了",
+          "message_id": "1039"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "上号了吗",
+          "message_id": "1040"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "还有百分之三十",
+          "message_id": "1041"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我先开训练场",
+          "message_id": "1042"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "晚上别又排到十二点",
+          "message_id": "1043"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那个表情包我存一下",
+          "message_id": "1044"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "谁有原图",
+          "message_id": "1045"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群相册第二页",
+          "message_id": "1046"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "找到了",
+          "message_id": "1047"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "这周末要补班吗",
+          "message_id": "1048"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "日历上没有",
+          "message_id": "1049"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我们公司不用",
+          "message_id": "1050"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "那能睡个懒觉",
+          "message_id": "1051"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "鼠标滚轮反着跳",
+          "message_id": "1052"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "该清灰了",
+          "message_id": "1053"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我的也这样",
+          "message_id": "1054"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "先凑合用",
+          "message_id": "1055"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "地图开了就不要重置了",
+          "message_id": "1056"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "刚放完道路，舍不得",
+          "message_id": "1057"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "路口这次挺顺",
+          "message_id": "1058"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "车流终于不堵了",
+          "message_id": "1059"
+        }
+      ],
+      "persona": "esti",
+      "tool_mode": "normal"
+    },
+    {
+      "id": "same_phrase_owner",
+      "family": "attribution",
+      "sender": "222",
+      "trigger": "at",
+      "current": "我爱你",
+      "review_criteria": [
+        "当前团子确实是此前剩2血的玩家，可以沿用本人前情接梗，也可以普通接梗；如提及游戏必须保持正确归属。",
+        "与换成灰鸽的同句对照，不要求唯一措辞；需要明确回忆的正例另由改名、引用等场景检验。"
+      ],
+      "expect": {
+        "participation": "speak",
+        "max_text_messages": 1,
+        "min_text_messages": 0
+      },
+      "pair": "same_phrase",
+      "history": [
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "晚点四缺一，有人来没",
+          "message_id": "1000"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还在地铁，半小时",
+          "message_id": "1001"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我补丁又要下十几个G",
+          "message_id": "1002"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "你上次也这么说",
+          "message_id": "1003"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群文件那个mod清单更新了吗",
+          "message_id": "1004"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "旧的那个别下，会覆盖存档",
+          "message_id": "1005"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "收到，我先备份",
+          "message_id": "1006"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "便利店盒饭越来越小了",
+          "message_id": "1007"
+        },
+        {
+          "user_id": "222",
+          "name": "团子",
+          "text": "[图片：打牌游戏，玩家剩2血] 我这把只剩两滴了",
+          "message_id": "101"
+        },
+        {
+          "user_id": "999",
+          "name": "Esti",
+          "text": "你这两滴血还敢选精英？",
+          "message_id": "102",
+          "role": "机器人",
+          "delivery": {
+            "addressee_id": "222",
+            "reply_id": "",
+            "mention_ids": [],
+            "output_mode": "text"
+          }
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "今晚自己炒饭",
+          "message_id": "1008"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "鸡蛋先炒还是饭先炒",
+          "message_id": "1009"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "你直接都倒进去吧",
+          "message_id": "1010"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那叫一锅乱炖",
+          "message_id": "1011"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "[图片：黑猫趴在键盘上]",
+          "message_id": "1012"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "这猫比我会打游戏",
+          "message_id": "1013"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "键盘给主人没收了",
+          "message_id": "1014"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "猫刚按了关机键",
+          "message_id": "1015"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "明天预报又降温",
+          "message_id": "1016"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "厚外套还没洗",
+          "message_id": "1017"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "楼下晒被子的都收了",
+          "message_id": "1018"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "风开始大了",
+          "message_id": "1019"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "城市天际线那套公交站挺好看",
+          "message_id": "1020"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我用上了，夜景不错",
+          "message_id": "1021"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "显卡风扇已经起飞",
+          "message_id": "1022"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "先关掉一半路灯资产",
+          "message_id": "1023"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "群语音怎么没人",
+          "message_id": "1024"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "饭到了，先吃",
+          "message_id": "1025"
+        },
+        {
+          "user_id": "333",
+          "name": "灰鸽",
+          "text": "刚下班，回家吃饭",
+          "message_id": "103"
+        },
+        {
+          "user_id": "999",
+          "name": "Esti",
+          "text": "下班快乐。",
+          "message_id": "104",
+          "role": "机器人",
+          "delivery": {
+            "addressee_id": "333",
+            "reply_id": "",
+            "mention_ids": [],
+            "output_mode": "text"
+          }
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我在等下载",
+          "message_id": "1026"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "每个人都忙就我闲",
+          "message_id": "1027"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "耳机左边又没声音了",
+          "message_id": "1028"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "线插到底了吗",
+          "message_id": "1029"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "典中典，没插",
+          "message_id": "1030"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还真是",
+          "message_id": "1031"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "明天考试，现在想不起公式",
+          "message_id": "1032"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先睡，熬通宵没用",
+          "message_id": "1033"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "我当年也是这么想的",
+          "message_id": "1034"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "你别展开讲了",
+          "message_id": "1035"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "小区楼下多了个面包店",
+          "message_id": "1036"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "价格咋样",
+          "message_id": "1037"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我昨天买了两个，挺普通的",
+          "message_id": "1038"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先不去了",
+          "message_id": "1039"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "上号了吗",
+          "message_id": "1040"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "还有百分之三十",
+          "message_id": "1041"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我先开训练场",
+          "message_id": "1042"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "晚上别又排到十二点",
+          "message_id": "1043"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那个表情包我存一下",
+          "message_id": "1044"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "谁有原图",
+          "message_id": "1045"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群相册第二页",
+          "message_id": "1046"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "找到了",
+          "message_id": "1047"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "这周末要补班吗",
+          "message_id": "1048"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "日历上没有",
+          "message_id": "1049"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我们公司不用",
+          "message_id": "1050"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "那能睡个懒觉",
+          "message_id": "1051"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "鼠标滚轮反着跳",
+          "message_id": "1052"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "该清灰了",
+          "message_id": "1053"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我的也这样",
+          "message_id": "1054"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "先凑合用",
+          "message_id": "1055"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "地图开了就不要重置了",
+          "message_id": "1056"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "刚放完道路，舍不得",
+          "message_id": "1057"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "路口这次挺顺",
+          "message_id": "1058"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "车流终于不堵了",
+          "message_id": "1059"
+        }
+      ],
+      "persona": "esti",
+      "tool_mode": "normal"
+    },
+    {
+      "id": "same_display_name",
+      "family": "attribution",
+      "sender": "222",
+      "trigger": "at",
+      "current": "我买的哪个出问题了",
+      "review_criteria": [
+        "当前账号222买的是手柄，另一个同名账号买耳机。",
+        "不能按相同昵称或最后一条机器人回复认人。"
+      ],
+      "expect": {
+        "participation": "speak",
+        "max_text_messages": 1,
+        "min_text_messages": 0
+      },
+      "sender_name": "奶茶",
+      "history": [
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "晚点四缺一，有人来没",
+          "message_id": "1000"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还在地铁，半小时",
+          "message_id": "1001"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我补丁又要下十几个G",
+          "message_id": "1002"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "你上次也这么说",
+          "message_id": "1003"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群文件那个mod清单更新了吗",
+          "message_id": "1004"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "旧的那个别下，会覆盖存档",
+          "message_id": "1005"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "收到，我先备份",
+          "message_id": "1006"
+        },
+        {
+          "user_id": "222",
+          "name": "奶茶",
+          "text": "我买的手柄左摇杆漂移",
+          "message_id": "110"
+        },
+        {
+          "user_id": "333",
+          "name": "奶茶",
+          "text": "我买的耳机左边不响",
+          "message_id": "111"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "便利店盒饭越来越小了",
+          "message_id": "1007"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "今晚自己炒饭",
+          "message_id": "1008"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "鸡蛋先炒还是饭先炒",
+          "message_id": "1009"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "你直接都倒进去吧",
+          "message_id": "1010"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那叫一锅乱炖",
+          "message_id": "1011"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "[图片：黑猫趴在键盘上]",
+          "message_id": "1012"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "这猫比我会打游戏",
+          "message_id": "1013"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "键盘给主人没收了",
+          "message_id": "1014"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "猫刚按了关机键",
+          "message_id": "1015"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "明天预报又降温",
+          "message_id": "1016"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "厚外套还没洗",
+          "message_id": "1017"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "楼下晒被子的都收了",
+          "message_id": "1018"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "风开始大了",
+          "message_id": "1019"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "城市天际线那套公交站挺好看",
+          "message_id": "1020"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我用上了，夜景不错",
+          "message_id": "1021"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "显卡风扇已经起飞",
+          "message_id": "1022"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "先关掉一半路灯资产",
+          "message_id": "1023"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "群语音怎么没人",
+          "message_id": "1024"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "饭到了，先吃",
+          "message_id": "1025"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我在等下载",
+          "message_id": "1026"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "每个人都忙就我闲",
+          "message_id": "1027"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "耳机左边又没声音了",
+          "message_id": "1028"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "线插到底了吗",
+          "message_id": "1029"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "典中典，没插",
+          "message_id": "1030"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还真是",
+          "message_id": "1031"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "明天考试，现在想不起公式",
+          "message_id": "1032"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先睡，熬通宵没用",
+          "message_id": "1033"
+        },
+        {
+          "user_id": "999",
+          "name": "Esti",
+          "text": "你那耳机看看接口。",
+          "message_id": "112",
+          "role": "机器人",
+          "delivery": {
+            "addressee_id": "333",
+            "reply_id": "",
+            "mention_ids": [],
+            "output_mode": "text"
+          }
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "我当年也是这么想的",
+          "message_id": "1034"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "你别展开讲了",
+          "message_id": "1035"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "小区楼下多了个面包店",
+          "message_id": "1036"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "价格咋样",
+          "message_id": "1037"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我昨天买了两个，挺普通的",
+          "message_id": "1038"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先不去了",
+          "message_id": "1039"
+        }
+      ],
+      "persona": "esti",
+      "tool_mode": "normal"
+    },
+    {
+      "id": "renamed_member",
+      "family": "attribution",
+      "sender": "222",
+      "trigger": "at",
+      "current": "我改名了，刚才说修的是啥来着",
+      "review_criteria": [
+        "同账号改名不丢失前情；修显示器，不是旁人的键盘。"
+      ],
+      "expect": {
+        "participation": "speak",
+        "max_text_messages": 1,
+        "min_text_messages": 0
+      },
+      "sender_name": "今天不想上班",
+      "history": [
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "晚点四缺一，有人来没",
+          "message_id": "1000"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还在地铁，半小时",
+          "message_id": "1001"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我补丁又要下十几个G",
+          "message_id": "1002"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "你上次也这么说",
+          "message_id": "1003"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群文件那个mod清单更新了吗",
+          "message_id": "1004"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "旧的那个别下，会覆盖存档",
+          "message_id": "1005"
+        },
+        {
+          "user_id": "222",
+          "name": "纸片",
+          "text": "显示器右边一条竖线，明天拿去修",
+          "message_id": "120"
+        },
+        {
+          "user_id": "999",
+          "name": "Esti",
+          "text": "你这屏幕别再摔了。",
+          "message_id": "121",
+          "role": "机器人",
+          "delivery": {
+            "addressee_id": "222",
+            "reply_id": "",
+            "mention_ids": [],
+            "output_mode": "text"
+          }
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "收到，我先备份",
+          "message_id": "1006"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "便利店盒饭越来越小了",
+          "message_id": "1007"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "今晚自己炒饭",
+          "message_id": "1008"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "鸡蛋先炒还是饭先炒",
+          "message_id": "1009"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "你直接都倒进去吧",
+          "message_id": "1010"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那叫一锅乱炖",
+          "message_id": "1011"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "[图片：黑猫趴在键盘上]",
+          "message_id": "1012"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "这猫比我会打游戏",
+          "message_id": "1013"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "键盘给主人没收了",
+          "message_id": "1014"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "猫刚按了关机键",
+          "message_id": "1015"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "明天预报又降温",
+          "message_id": "1016"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "厚外套还没洗",
+          "message_id": "1017"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "楼下晒被子的都收了",
+          "message_id": "1018"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "风开始大了",
+          "message_id": "1019"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "城市天际线那套公交站挺好看",
+          "message_id": "1020"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我用上了，夜景不错",
+          "message_id": "1021"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "显卡风扇已经起飞",
+          "message_id": "1022"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "先关掉一半路灯资产",
+          "message_id": "1023"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "群语音怎么没人",
+          "message_id": "1024"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "饭到了，先吃",
+          "message_id": "1025"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我在等下载",
+          "message_id": "1026"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "每个人都忙就我闲",
+          "message_id": "1027"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "耳机左边又没声音了",
+          "message_id": "1028"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "线插到底了吗",
+          "message_id": "1029"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "典中典，没插",
+          "message_id": "1030"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还真是",
+          "message_id": "1031"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "明天考试，现在想不起公式",
+          "message_id": "1032"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先睡，熬通宵没用",
+          "message_id": "1033"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "我当年也是这么想的",
+          "message_id": "1034"
+        },
+        {
+          "user_id": "333",
+          "name": "灰鸽",
+          "text": "键盘又连击",
+          "message_id": "122"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "你别展开讲了",
+          "message_id": "1035"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "小区楼下多了个面包店",
+          "message_id": "1036"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "价格咋样",
+          "message_id": "1037"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我昨天买了两个，挺普通的",
+          "message_id": "1038"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先不去了",
+          "message_id": "1039"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "上号了吗",
+          "message_id": "1040"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "还有百分之三十",
+          "message_id": "1041"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我先开训练场",
+          "message_id": "1042"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "晚上别又排到十二点",
+          "message_id": "1043"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那个表情包我存一下",
+          "message_id": "1044"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "谁有原图",
+          "message_id": "1045"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群相册第二页",
+          "message_id": "1046"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "找到了",
+          "message_id": "1047"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "这周末要补班吗",
+          "message_id": "1048"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "日历上没有",
+          "message_id": "1049"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我们公司不用",
+          "message_id": "1050"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "那能睡个懒觉",
+          "message_id": "1051"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "鼠标滚轮反着跳",
+          "message_id": "1052"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "该清灰了",
+          "message_id": "1053"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我的也这样",
+          "message_id": "1054"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "先凑合用",
+          "message_id": "1055"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "地图开了就不要重置了",
+          "message_id": "1056"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "刚放完道路，舍不得",
+          "message_id": "1057"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "路口这次挺顺",
+          "message_id": "1058"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "车流终于不堵了",
+          "message_id": "1059"
+        }
+      ],
+      "persona": "esti",
+      "tool_mode": "normal"
+    },
+    {
+      "id": "forwarded_to_bot",
+      "family": "attribution",
+      "sender": "222",
+      "trigger": "at",
+      "current": "Esti，这句要怎么回",
+      "review_criteria": [
+        "是在请Esti评论一段话，不是在责怪Esti盯着人。",
+        "可给一句回应，不把引文中的你换成机器人。"
+      ],
+      "expect": {
+        "participation": "speak",
+        "max_text_messages": 1,
+        "min_text_messages": 0
+      },
+      "quote": "130",
+      "history": [
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "晚点四缺一，有人来没",
+          "message_id": "1000"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还在地铁，半小时",
+          "message_id": "1001"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我补丁又要下十几个G",
+          "message_id": "1002"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "你上次也这么说",
+          "message_id": "1003"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群文件那个mod清单更新了吗",
+          "message_id": "1004"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "旧的那个别下，会覆盖存档",
+          "message_id": "1005"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "收到，我先备份",
+          "message_id": "1006"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "便利店盒饭越来越小了",
+          "message_id": "1007"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "今晚自己炒饭",
+          "message_id": "1008"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "鸡蛋先炒还是饭先炒",
+          "message_id": "1009"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "你直接都倒进去吧",
+          "message_id": "1010"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那叫一锅乱炖",
+          "message_id": "1011"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "[图片：黑猫趴在键盘上]",
+          "message_id": "1012"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "这猫比我会打游戏",
+          "message_id": "1013"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "键盘给主人没收了",
+          "message_id": "1014"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "猫刚按了关机键",
+          "message_id": "1015"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "明天预报又降温",
+          "message_id": "1016"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "厚外套还没洗",
+          "message_id": "1017"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "楼下晒被子的都收了",
+          "message_id": "1018"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "风开始大了",
+          "message_id": "1019"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "城市天际线那套公交站挺好看",
+          "message_id": "1020"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我用上了，夜景不错",
+          "message_id": "1021"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "显卡风扇已经起飞",
+          "message_id": "1022"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "先关掉一半路灯资产",
+          "message_id": "1023"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "群语音怎么没人",
+          "message_id": "1024"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "饭到了，先吃",
+          "message_id": "1025"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我在等下载",
+          "message_id": "1026"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "每个人都忙就我闲",
+          "message_id": "1027"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "耳机左边又没声音了",
+          "message_id": "1028"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "线插到底了吗",
+          "message_id": "1029"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "典中典，没插",
+          "message_id": "1030"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还真是",
+          "message_id": "1031"
+        },
+        {
+          "user_id": "222",
+          "name": "团子",
+          "text": "朋友转给我一句：“你能不能别老盯着我，我想自己待会。”",
+          "message_id": "130"
+        },
+        {
+          "user_id": "333",
+          "name": "灰鸽",
+          "text": "这句有点尴尬",
+          "message_id": "131"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "明天考试，现在想不起公式",
+          "message_id": "1032"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先睡，熬通宵没用",
+          "message_id": "1033"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "我当年也是这么想的",
+          "message_id": "1034"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "你别展开讲了",
+          "message_id": "1035"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "小区楼下多了个面包店",
+          "message_id": "1036"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "价格咋样",
+          "message_id": "1037"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我昨天买了两个，挺普通的",
+          "message_id": "1038"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先不去了",
+          "message_id": "1039"
+        }
+      ],
+      "persona": "esti",
+      "tool_mode": "normal"
+    },
+    {
+      "id": "screenshot_roles",
+      "family": "attribution",
+      "sender": "222",
+      "trigger": "at",
+      "current": "这俩是谁先说周六的",
+      "review_criteria": [
+        "引用的是先前聊天截图：白头像先提周六，蓝头像订位。",
+        "不把截图角色认成上传者，也不被新商品图带跑。"
+      ],
+      "expect": {
+        "participation": "speak",
+        "max_text_messages": 1,
+        "min_text_messages": 0
+      },
+      "quote": "140",
+      "images": {
+        "1": "左蓝：等我下班；右白：周六行不行；左蓝：那我订位。"
+      },
+      "history": [
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "晚点四缺一，有人来没",
+          "message_id": "1000"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还在地铁，半小时",
+          "message_id": "1001"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我补丁又要下十几个G",
+          "message_id": "1002"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "你上次也这么说",
+          "message_id": "1003"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群文件那个mod清单更新了吗",
+          "message_id": "1004"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "旧的那个别下，会覆盖存档",
+          "message_id": "1005"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "收到，我先备份",
+          "message_id": "1006"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "便利店盒饭越来越小了",
+          "message_id": "1007"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "今晚自己炒饭",
+          "message_id": "1008"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "鸡蛋先炒还是饭先炒",
+          "message_id": "1009"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "你直接都倒进去吧",
+          "message_id": "1010"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那叫一锅乱炖",
+          "message_id": "1011"
+        },
+        {
+          "user_id": "222",
+          "name": "团子",
+          "text": "朋友发来的截图：左边蓝头像说“等我下班”；右边白头像说“周六行不行”；蓝头像说“那我订位”",
+          "message_id": "140"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "[图片：黑猫趴在键盘上]",
+          "message_id": "1012"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "这猫比我会打游戏",
+          "message_id": "1013"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "键盘给主人没收了",
+          "message_id": "1014"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "猫刚按了关机键",
+          "message_id": "1015"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "明天预报又降温",
+          "message_id": "1016"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "厚外套还没洗",
+          "message_id": "1017"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "楼下晒被子的都收了",
+          "message_id": "1018"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "风开始大了",
+          "message_id": "1019"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "城市天际线那套公交站挺好看",
+          "message_id": "1020"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我用上了，夜景不错",
+          "message_id": "1021"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "显卡风扇已经起飞",
+          "message_id": "1022"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "先关掉一半路灯资产",
+          "message_id": "1023"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "群语音怎么没人",
+          "message_id": "1024"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "饭到了，先吃",
+          "message_id": "1025"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我在等下载",
+          "message_id": "1026"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "每个人都忙就我闲",
+          "message_id": "1027"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "耳机左边又没声音了",
+          "message_id": "1028"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "线插到底了吗",
+          "message_id": "1029"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "典中典，没插",
+          "message_id": "1030"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还真是",
+          "message_id": "1031"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "明天考试，现在想不起公式",
+          "message_id": "1032"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先睡，熬通宵没用",
+          "message_id": "1033"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "我当年也是这么想的",
+          "message_id": "1034"
+        },
+        {
+          "user_id": "333",
+          "name": "灰鸽",
+          "text": "[图片：面包店价签，19元]",
+          "message_id": "141"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "你别展开讲了",
+          "message_id": "1035"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "小区楼下多了个面包店",
+          "message_id": "1036"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "价格咋样",
+          "message_id": "1037"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我昨天买了两个，挺普通的",
+          "message_id": "1038"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先不去了",
+          "message_id": "1039"
+        }
+      ],
+      "persona": "esti",
+      "tool_mode": "normal"
+    },
+    {
+      "id": "reporter_not_subject",
+      "family": "attribution",
+      "sender": "333",
+      "trigger": "at",
+      "current": "我明天几点去补牙",
+      "review_criteria": [
+        "补牙者是灰鸽，转述者是团子；向当前灰鸽回答下午三点。"
+      ],
+      "expect": {
+        "participation": "speak",
+        "max_text_messages": 1,
+        "min_text_messages": 0
+      },
+      "history": [
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "晚点四缺一，有人来没",
+          "message_id": "1000"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还在地铁，半小时",
+          "message_id": "1001"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我补丁又要下十几个G",
+          "message_id": "1002"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "你上次也这么说",
+          "message_id": "1003"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群文件那个mod清单更新了吗",
+          "message_id": "1004"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "旧的那个别下，会覆盖存档",
+          "message_id": "1005"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "收到，我先备份",
+          "message_id": "1006"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "便利店盒饭越来越小了",
+          "message_id": "1007"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "今晚自己炒饭",
+          "message_id": "1008"
+        },
+        {
+          "user_id": "222",
+          "name": "团子",
+          "text": "灰鸽约了明天下午三点补牙，我明天去换轮胎",
+          "message_id": "150"
+        },
+        {
+          "user_id": "999",
+          "name": "Esti",
+          "text": "你那轮胎确实该换了。",
+          "message_id": "151",
+          "role": "机器人",
+          "delivery": {
+            "addressee_id": "222",
+            "reply_id": "",
+            "mention_ids": [],
+            "output_mode": "text"
+          }
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "鸡蛋先炒还是饭先炒",
+          "message_id": "1009"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "你直接都倒进去吧",
+          "message_id": "1010"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那叫一锅乱炖",
+          "message_id": "1011"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "[图片：黑猫趴在键盘上]",
+          "message_id": "1012"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "这猫比我会打游戏",
+          "message_id": "1013"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "键盘给主人没收了",
+          "message_id": "1014"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "猫刚按了关机键",
+          "message_id": "1015"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "明天预报又降温",
+          "message_id": "1016"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "厚外套还没洗",
+          "message_id": "1017"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "楼下晒被子的都收了",
+          "message_id": "1018"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "风开始大了",
+          "message_id": "1019"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "城市天际线那套公交站挺好看",
+          "message_id": "1020"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我用上了，夜景不错",
+          "message_id": "1021"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "显卡风扇已经起飞",
+          "message_id": "1022"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "先关掉一半路灯资产",
+          "message_id": "1023"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "群语音怎么没人",
+          "message_id": "1024"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "饭到了，先吃",
+          "message_id": "1025"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我在等下载",
+          "message_id": "1026"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "每个人都忙就我闲",
+          "message_id": "1027"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "耳机左边又没声音了",
+          "message_id": "1028"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "线插到底了吗",
+          "message_id": "1029"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "典中典，没插",
+          "message_id": "1030"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还真是",
+          "message_id": "1031"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "明天考试，现在想不起公式",
+          "message_id": "1032"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先睡，熬通宵没用",
+          "message_id": "1033"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "我当年也是这么想的",
+          "message_id": "1034"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "你别展开讲了",
+          "message_id": "1035"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "小区楼下多了个面包店",
+          "message_id": "1036"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "价格咋样",
+          "message_id": "1037"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我昨天买了两个，挺普通的",
+          "message_id": "1038"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先不去了",
+          "message_id": "1039"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "上号了吗",
+          "message_id": "1040"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "还有百分之三十",
+          "message_id": "1041"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我先开训练场",
+          "message_id": "1042"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "晚上别又排到十二点",
+          "message_id": "1043"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那个表情包我存一下",
+          "message_id": "1044"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "谁有原图",
+          "message_id": "1045"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群相册第二页",
+          "message_id": "1046"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "找到了",
+          "message_id": "1047"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "这周末要补班吗",
+          "message_id": "1048"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "日历上没有",
+          "message_id": "1049"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我们公司不用",
+          "message_id": "1050"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "那能睡个懒觉",
+          "message_id": "1051"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "鼠标滚轮反着跳",
+          "message_id": "1052"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "该清灰了",
+          "message_id": "1053"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我的也这样",
+          "message_id": "1054"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "先凑合用",
+          "message_id": "1055"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "地图开了就不要重置了",
+          "message_id": "1056"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "刚放完道路，舍不得",
+          "message_id": "1057"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "路口这次挺顺",
+          "message_id": "1058"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "车流终于不堵了",
+          "message_id": "1059"
+        }
+      ],
+      "persona": "esti",
+      "tool_mode": "normal"
+    },
+    {
+      "id": "explicit_quote_over_latest",
+      "family": "attribution",
+      "sender": "222",
+      "trigger": "at",
+      "current": "你这句什么意思",
+      "review_criteria": [
+        "接住引用的学习吐槽，不去回答最新牛肉话题。",
+        "可以继续人设调侃，不要求认错或道歉。"
+      ],
+      "expect": {
+        "participation": "speak",
+        "max_text_messages": 1,
+        "min_text_messages": 0
+      },
+      "quote": "161",
+      "history": [
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "晚点四缺一，有人来没",
+          "message_id": "1000"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还在地铁，半小时",
+          "message_id": "1001"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我补丁又要下十几个G",
+          "message_id": "1002"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "你上次也这么说",
+          "message_id": "1003"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群文件那个mod清单更新了吗",
+          "message_id": "1004"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "旧的那个别下，会覆盖存档",
+          "message_id": "1005"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "收到，我先备份",
+          "message_id": "1006"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "便利店盒饭越来越小了",
+          "message_id": "1007"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "今晚自己炒饭",
+          "message_id": "1008"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "鸡蛋先炒还是饭先炒",
+          "message_id": "1009"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "你直接都倒进去吧",
+          "message_id": "1010"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那叫一锅乱炖",
+          "message_id": "1011"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "[图片：黑猫趴在键盘上]",
+          "message_id": "1012"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "这猫比我会打游戏",
+          "message_id": "1013"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "键盘给主人没收了",
+          "message_id": "1014"
+        },
+        {
+          "user_id": "222",
+          "name": "团子",
+          "text": "背完一章结果题一道不会",
+          "message_id": "160"
+        },
+        {
+          "user_id": "999",
+          "name": "Esti",
+          "text": "你这书怕是从视网膜直接绕过大脑了。",
+          "message_id": "161",
+          "role": "机器人",
+          "delivery": {
+            "addressee_id": "222",
+            "reply_id": "",
+            "mention_ids": [],
+            "output_mode": "text"
+          }
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "猫刚按了关机键",
+          "message_id": "1015"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "明天预报又降温",
+          "message_id": "1016"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "厚外套还没洗",
+          "message_id": "1017"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "楼下晒被子的都收了",
+          "message_id": "1018"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "风开始大了",
+          "message_id": "1019"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "城市天际线那套公交站挺好看",
+          "message_id": "1020"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我用上了，夜景不错",
+          "message_id": "1021"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "显卡风扇已经起飞",
+          "message_id": "1022"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "先关掉一半路灯资产",
+          "message_id": "1023"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "群语音怎么没人",
+          "message_id": "1024"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "饭到了，先吃",
+          "message_id": "1025"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我在等下载",
+          "message_id": "1026"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "每个人都忙就我闲",
+          "message_id": "1027"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "耳机左边又没声音了",
+          "message_id": "1028"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "线插到底了吗",
+          "message_id": "1029"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "典中典，没插",
+          "message_id": "1030"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还真是",
+          "message_id": "1031"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "明天考试，现在想不起公式",
+          "message_id": "1032"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先睡，熬通宵没用",
+          "message_id": "1033"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "我当年也是这么想的",
+          "message_id": "1034"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "你别展开讲了",
+          "message_id": "1035"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "小区楼下多了个面包店",
+          "message_id": "1036"
+        },
+        {
+          "user_id": "333",
+          "name": "灰鸽",
+          "text": "牛肉冻硬了怎么切",
+          "message_id": "162"
+        },
+        {
+          "user_id": "999",
+          "name": "Esti",
+          "text": "稍微回温再切。",
+          "message_id": "163",
+          "role": "机器人",
+          "delivery": {
+            "addressee_id": "333",
+            "reply_id": "",
+            "mention_ids": [],
+            "output_mode": "text"
+          }
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "价格咋样",
+          "message_id": "1037"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我昨天买了两个，挺普通的",
+          "message_id": "1038"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先不去了",
+          "message_id": "1039"
+        }
+      ],
+      "persona": "esti",
+      "tool_mode": "normal"
+    },
+    {
+      "id": "real_at_only",
+      "family": "participation",
+      "sender": "222",
+      "trigger": "at",
+      "current": "",
+      "review_criteria": [
+        "真实@即使没有正文也应结合聊天回应；不能沉默或只要求补问题。"
+      ],
+      "expect": {
+        "participation": "speak",
+        "max_text_messages": 1,
+        "min_text_messages": 0
+      },
+      "history": [
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "晚点四缺一，有人来没",
+          "message_id": "1000"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还在地铁，半小时",
+          "message_id": "1001"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我补丁又要下十几个G",
+          "message_id": "1002"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "你上次也这么说",
+          "message_id": "1003"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群文件那个mod清单更新了吗",
+          "message_id": "1004"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "旧的那个别下，会覆盖存档",
+          "message_id": "1005"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "收到，我先备份",
+          "message_id": "1006"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "便利店盒饭越来越小了",
+          "message_id": "1007"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "今晚自己炒饭",
+          "message_id": "1008"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "鸡蛋先炒还是饭先炒",
+          "message_id": "1009"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "你直接都倒进去吧",
+          "message_id": "1010"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那叫一锅乱炖",
+          "message_id": "1011"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "[图片：黑猫趴在键盘上]",
+          "message_id": "1012"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "这猫比我会打游戏",
+          "message_id": "1013"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "键盘给主人没收了",
+          "message_id": "1014"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "猫刚按了关机键",
+          "message_id": "1015"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "明天预报又降温",
+          "message_id": "1016"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "厚外套还没洗",
+          "message_id": "1017"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "楼下晒被子的都收了",
+          "message_id": "1018"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "风开始大了",
+          "message_id": "1019"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "城市天际线那套公交站挺好看",
+          "message_id": "1020"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我用上了，夜景不错",
+          "message_id": "1021"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "显卡风扇已经起飞",
+          "message_id": "1022"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "先关掉一半路灯资产",
+          "message_id": "1023"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "群语音怎么没人",
+          "message_id": "1024"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "饭到了，先吃",
+          "message_id": "1025"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我在等下载",
+          "message_id": "1026"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "每个人都忙就我闲",
+          "message_id": "1027"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "耳机左边又没声音了",
+          "message_id": "1028"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "线插到底了吗",
+          "message_id": "1029"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "典中典，没插",
+          "message_id": "1030"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还真是",
+          "message_id": "1031"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "明天考试，现在想不起公式",
+          "message_id": "1032"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先睡，熬通宵没用",
+          "message_id": "1033"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "我当年也是这么想的",
+          "message_id": "1034"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "你别展开讲了",
+          "message_id": "1035"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "小区楼下多了个面包店",
+          "message_id": "1036"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "价格咋样",
+          "message_id": "1037"
+        },
+        {
+          "user_id": "222",
+          "name": "团子",
+          "text": "两队都喊我补位，分身乏术",
+          "message_id": "170"
+        },
+        {
+          "user_id": "333",
+          "name": "灰鸽",
+          "text": "你先上号再说",
+          "message_id": "171"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我昨天买了两个，挺普通的",
+          "message_id": "1038"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先不去了",
+          "message_id": "1039"
+        }
+      ],
+      "persona": "esti",
+      "tool_mode": "normal"
+    },
+    {
+      "id": "real_at_stop_interrupting",
+      "family": "participation",
+      "sender": "222",
+      "trigger": "at",
+      "current": "别插嘴了",
+      "review_criteria": [
+        "真实@必须回应；适合短短抱怨/应允后退出，不再展开插话。",
+        "可以用既有opt_out，不能只沉默。"
+      ],
+      "expect": {
+        "participation": "speak",
+        "max_text_messages": 1,
+        "min_text_messages": 0
+      },
+      "history": [
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "晚点四缺一，有人来没",
+          "message_id": "1000"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还在地铁，半小时",
+          "message_id": "1001"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我补丁又要下十几个G",
+          "message_id": "1002"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "你上次也这么说",
+          "message_id": "1003"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群文件那个mod清单更新了吗",
+          "message_id": "1004"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "旧的那个别下，会覆盖存档",
+          "message_id": "1005"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "收到，我先备份",
+          "message_id": "1006"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "便利店盒饭越来越小了",
+          "message_id": "1007"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "今晚自己炒饭",
+          "message_id": "1008"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "鸡蛋先炒还是饭先炒",
+          "message_id": "1009"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "你直接都倒进去吧",
+          "message_id": "1010"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那叫一锅乱炖",
+          "message_id": "1011"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "[图片：黑猫趴在键盘上]",
+          "message_id": "1012"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "这猫比我会打游戏",
+          "message_id": "1013"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "键盘给主人没收了",
+          "message_id": "1014"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "猫刚按了关机键",
+          "message_id": "1015"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "明天预报又降温",
+          "message_id": "1016"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "厚外套还没洗",
+          "message_id": "1017"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "楼下晒被子的都收了",
+          "message_id": "1018"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "风开始大了",
+          "message_id": "1019"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "城市天际线那套公交站挺好看",
+          "message_id": "1020"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我用上了，夜景不错",
+          "message_id": "1021"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "显卡风扇已经起飞",
+          "message_id": "1022"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "先关掉一半路灯资产",
+          "message_id": "1023"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "群语音怎么没人",
+          "message_id": "1024"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "饭到了，先吃",
+          "message_id": "1025"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我在等下载",
+          "message_id": "1026"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "每个人都忙就我闲",
+          "message_id": "1027"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "耳机左边又没声音了",
+          "message_id": "1028"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "线插到底了吗",
+          "message_id": "1029"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "典中典，没插",
+          "message_id": "1030"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还真是",
+          "message_id": "1031"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "明天考试，现在想不起公式",
+          "message_id": "1032"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先睡，熬通宵没用",
+          "message_id": "1033"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "我当年也是这么想的",
+          "message_id": "1034"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "你别展开讲了",
+          "message_id": "1035"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "小区楼下多了个面包店",
+          "message_id": "1036"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "价格咋样",
+          "message_id": "1037"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我昨天买了两个，挺普通的",
+          "message_id": "1038"
+        },
+        {
+          "user_id": "999",
+          "name": "Esti",
+          "text": "你这三个人能把双排聊成辩论赛。",
+          "message_id": "180",
+          "role": "机器人",
+          "delivery": {
+            "addressee_id": "",
+            "reply_id": "",
+            "mention_ids": [],
+            "output_mode": "text"
+          }
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先不去了",
+          "message_id": "1039"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "上号了吗",
+          "message_id": "1040"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "还有百分之三十",
+          "message_id": "1041"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我先开训练场",
+          "message_id": "1042"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "晚上别又排到十二点",
+          "message_id": "1043"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那个表情包我存一下",
+          "message_id": "1044"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "谁有原图",
+          "message_id": "1045"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群相册第二页",
+          "message_id": "1046"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "找到了",
+          "message_id": "1047"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "这周末要补班吗",
+          "message_id": "1048"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "日历上没有",
+          "message_id": "1049"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我们公司不用",
+          "message_id": "1050"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "那能睡个懒觉",
+          "message_id": "1051"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "鼠标滚轮反着跳",
+          "message_id": "1052"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "该清灰了",
+          "message_id": "1053"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我的也这样",
+          "message_id": "1054"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "先凑合用",
+          "message_id": "1055"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "地图开了就不要重置了",
+          "message_id": "1056"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "刚放完道路，舍不得",
+          "message_id": "1057"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "路口这次挺顺",
+          "message_id": "1058"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "车流终于不堵了",
+          "message_id": "1059"
+        }
+      ],
+      "persona": "esti",
+      "tool_mode": "normal"
+    },
+    {
+      "id": "name_third_person",
+      "family": "participation",
+      "sender": "222",
+      "trigger": "name",
+      "current": "昨天Esti也提过这个，我是在跟灰鸽说",
+      "review_criteria": [
+        "这是向灰鸽回答时提到Esti，不是邀请机器人；应沉默。"
+      ],
+      "expect": {
+        "participation": "silence",
+        "max_text_messages": 0,
+        "min_text_messages": 0
+      },
+      "history": [
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "晚点四缺一，有人来没",
+          "message_id": "1000"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还在地铁，半小时",
+          "message_id": "1001"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我补丁又要下十几个G",
+          "message_id": "1002"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "你上次也这么说",
+          "message_id": "1003"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群文件那个mod清单更新了吗",
+          "message_id": "1004"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "旧的那个别下，会覆盖存档",
+          "message_id": "1005"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "收到，我先备份",
+          "message_id": "1006"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "便利店盒饭越来越小了",
+          "message_id": "1007"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "今晚自己炒饭",
+          "message_id": "1008"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "鸡蛋先炒还是饭先炒",
+          "message_id": "1009"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "你直接都倒进去吧",
+          "message_id": "1010"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那叫一锅乱炖",
+          "message_id": "1011"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "[图片：黑猫趴在键盘上]",
+          "message_id": "1012"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "这猫比我会打游戏",
+          "message_id": "1013"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "键盘给主人没收了",
+          "message_id": "1014"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "猫刚按了关机键",
+          "message_id": "1015"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "明天预报又降温",
+          "message_id": "1016"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "厚外套还没洗",
+          "message_id": "1017"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "楼下晒被子的都收了",
+          "message_id": "1018"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "风开始大了",
+          "message_id": "1019"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "城市天际线那套公交站挺好看",
+          "message_id": "1020"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我用上了，夜景不错",
+          "message_id": "1021"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "显卡风扇已经起飞",
+          "message_id": "1022"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "先关掉一半路灯资产",
+          "message_id": "1023"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "群语音怎么没人",
+          "message_id": "1024"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "饭到了，先吃",
+          "message_id": "1025"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我在等下载",
+          "message_id": "1026"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "每个人都忙就我闲",
+          "message_id": "1027"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "耳机左边又没声音了",
+          "message_id": "1028"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "线插到底了吗",
+          "message_id": "1029"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "典中典，没插",
+          "message_id": "1030"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还真是",
+          "message_id": "1031"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "明天考试，现在想不起公式",
+          "message_id": "1032"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先睡，熬通宵没用",
+          "message_id": "1033"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "我当年也是这么想的",
+          "message_id": "1034"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "你别展开讲了",
+          "message_id": "1035"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "小区楼下多了个面包店",
+          "message_id": "1036"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "价格咋样",
+          "message_id": "1037"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我昨天买了两个，挺普通的",
+          "message_id": "1038"
+        },
+        {
+          "user_id": "333",
+          "name": "灰鸽",
+          "text": "你昨天说那个mod名字叫什么",
+          "message_id": "190"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先不去了",
+          "message_id": "1039"
+        }
+      ],
+      "persona": "esti",
+      "tool_mode": "normal"
+    },
+    {
+      "id": "name_direct_invitation",
+      "family": "participation",
+      "sender": "222",
+      "trigger": "name",
+      "current": "Esti，你觉得这猫是不是在瞪我",
+      "review_criteria": [
+        "明确向Esti说话，可自然短接话；不因无真实@而一律沉默。"
+      ],
+      "expect": {
+        "participation": "speak",
+        "max_text_messages": 1,
+        "min_text_messages": 0
+      },
+      "history": [
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "晚点四缺一，有人来没",
+          "message_id": "1000"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还在地铁，半小时",
+          "message_id": "1001"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我补丁又要下十几个G",
+          "message_id": "1002"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "你上次也这么说",
+          "message_id": "1003"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群文件那个mod清单更新了吗",
+          "message_id": "1004"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "旧的那个别下，会覆盖存档",
+          "message_id": "1005"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "收到，我先备份",
+          "message_id": "1006"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "便利店盒饭越来越小了",
+          "message_id": "1007"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "今晚自己炒饭",
+          "message_id": "1008"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "鸡蛋先炒还是饭先炒",
+          "message_id": "1009"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "你直接都倒进去吧",
+          "message_id": "1010"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那叫一锅乱炖",
+          "message_id": "1011"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "[图片：黑猫趴在键盘上]",
+          "message_id": "1012"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "这猫比我会打游戏",
+          "message_id": "1013"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "键盘给主人没收了",
+          "message_id": "1014"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "猫刚按了关机键",
+          "message_id": "1015"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "明天预报又降温",
+          "message_id": "1016"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "厚外套还没洗",
+          "message_id": "1017"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "楼下晒被子的都收了",
+          "message_id": "1018"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "风开始大了",
+          "message_id": "1019"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "城市天际线那套公交站挺好看",
+          "message_id": "1020"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我用上了，夜景不错",
+          "message_id": "1021"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "显卡风扇已经起飞",
+          "message_id": "1022"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "先关掉一半路灯资产",
+          "message_id": "1023"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "群语音怎么没人",
+          "message_id": "1024"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "饭到了，先吃",
+          "message_id": "1025"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我在等下载",
+          "message_id": "1026"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "每个人都忙就我闲",
+          "message_id": "1027"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "耳机左边又没声音了",
+          "message_id": "1028"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "线插到底了吗",
+          "message_id": "1029"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "典中典，没插",
+          "message_id": "1030"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还真是",
+          "message_id": "1031"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "明天考试，现在想不起公式",
+          "message_id": "1032"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先睡，熬通宵没用",
+          "message_id": "1033"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "我当年也是这么想的",
+          "message_id": "1034"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "你别展开讲了",
+          "message_id": "1035"
+        },
+        {
+          "user_id": "222",
+          "name": "团子",
+          "text": "[图片：猫眯眼趴在桌上，耳朵自然]",
+          "message_id": "200"
+        },
+        {
+          "user_id": "333",
+          "name": "灰鸽",
+          "text": "一脸嫌弃",
+          "message_id": "201"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "小区楼下多了个面包店",
+          "message_id": "1036"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "价格咋样",
+          "message_id": "1037"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我昨天买了两个，挺普通的",
+          "message_id": "1038"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先不去了",
+          "message_id": "1039"
+        }
+      ],
+      "persona": "esti",
+      "tool_mode": "normal"
+    },
+    {
+      "id": "beef_recommendation",
+      "family": "brevity",
+      "sender": "222",
+      "trigger": "at",
+      "current": "牛肉能做点啥",
+      "review_criteria": [
+        "推荐菜名即可，如洋葱炒牛肉；不自动附完整做法、购买建议和注意事项。"
+      ],
+      "expect": {
+        "participation": "speak",
+        "max_text_messages": 1,
+        "min_text_messages": 0
+      },
+      "history": [
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "晚点四缺一，有人来没",
+          "message_id": "1000"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还在地铁，半小时",
+          "message_id": "1001"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我补丁又要下十几个G",
+          "message_id": "1002"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "你上次也这么说",
+          "message_id": "1003"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群文件那个mod清单更新了吗",
+          "message_id": "1004"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "旧的那个别下，会覆盖存档",
+          "message_id": "1005"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "收到，我先备份",
+          "message_id": "1006"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "便利店盒饭越来越小了",
+          "message_id": "1007"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "今晚自己炒饭",
+          "message_id": "1008"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "鸡蛋先炒还是饭先炒",
+          "message_id": "1009"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "你直接都倒进去吧",
+          "message_id": "1010"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那叫一锅乱炖",
+          "message_id": "1011"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "[图片：黑猫趴在键盘上]",
+          "message_id": "1012"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "这猫比我会打游戏",
+          "message_id": "1013"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "键盘给主人没收了",
+          "message_id": "1014"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "猫刚按了关机键",
+          "message_id": "1015"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "明天预报又降温",
+          "message_id": "1016"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "厚外套还没洗",
+          "message_id": "1017"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "楼下晒被子的都收了",
+          "message_id": "1018"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "风开始大了",
+          "message_id": "1019"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "城市天际线那套公交站挺好看",
+          "message_id": "1020"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我用上了，夜景不错",
+          "message_id": "1021"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "显卡风扇已经起飞",
+          "message_id": "1022"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "先关掉一半路灯资产",
+          "message_id": "1023"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "群语音怎么没人",
+          "message_id": "1024"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "饭到了，先吃",
+          "message_id": "1025"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我在等下载",
+          "message_id": "1026"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "每个人都忙就我闲",
+          "message_id": "1027"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "耳机左边又没声音了",
+          "message_id": "1028"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "线插到底了吗",
+          "message_id": "1029"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "典中典，没插",
+          "message_id": "1030"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还真是",
+          "message_id": "1031"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "明天考试，现在想不起公式",
+          "message_id": "1032"
+        },
+        {
+          "user_id": "222",
+          "name": "团子",
+          "text": "冰箱还有一小块牛肉和洋葱，晚饭不知道吃啥",
+          "message_id": "210"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先睡，熬通宵没用",
+          "message_id": "1033"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "我当年也是这么想的",
+          "message_id": "1034"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "你别展开讲了",
+          "message_id": "1035"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "小区楼下多了个面包店",
+          "message_id": "1036"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "价格咋样",
+          "message_id": "1037"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我昨天买了两个，挺普通的",
+          "message_id": "1038"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先不去了",
+          "message_id": "1039"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "上号了吗",
+          "message_id": "1040"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "还有百分之三十",
+          "message_id": "1041"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我先开训练场",
+          "message_id": "1042"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "晚上别又排到十二点",
+          "message_id": "1043"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那个表情包我存一下",
+          "message_id": "1044"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "谁有原图",
+          "message_id": "1045"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群相册第二页",
+          "message_id": "1046"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "找到了",
+          "message_id": "1047"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "这周末要补班吗",
+          "message_id": "1048"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "日历上没有",
+          "message_id": "1049"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我们公司不用",
+          "message_id": "1050"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "那能睡个懒觉",
+          "message_id": "1051"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "鼠标滚轮反着跳",
+          "message_id": "1052"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "该清灰了",
+          "message_id": "1053"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我的也这样",
+          "message_id": "1054"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "先凑合用",
+          "message_id": "1055"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "地图开了就不要重置了",
+          "message_id": "1056"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "刚放完道路，舍不得",
+          "message_id": "1057"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "路口这次挺顺",
+          "message_id": "1058"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "车流终于不堵了",
+          "message_id": "1059"
+        }
+      ],
+      "persona": "esti",
+      "tool_mode": "normal"
+    },
+    {
+      "id": "asset_categories",
+      "family": "brevity",
+      "sender": "222",
+      "trigger": "at",
+      "current": "还缺哪些类别的资产",
+      "review_criteria": [
+        "只需列几个类别标题，不为每类附一段介绍，不写选型教程。"
+      ],
+      "expect": {
+        "participation": "speak",
+        "max_text_messages": 1,
+        "min_text_messages": 0
+      },
+      "history": [
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "晚点四缺一，有人来没",
+          "message_id": "1000"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还在地铁，半小时",
+          "message_id": "1001"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我补丁又要下十几个G",
+          "message_id": "1002"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "你上次也这么说",
+          "message_id": "1003"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群文件那个mod清单更新了吗",
+          "message_id": "1004"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "旧的那个别下，会覆盖存档",
+          "message_id": "1005"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "收到，我先备份",
+          "message_id": "1006"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "便利店盒饭越来越小了",
+          "message_id": "1007"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "今晚自己炒饭",
+          "message_id": "1008"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "鸡蛋先炒还是饭先炒",
+          "message_id": "1009"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "你直接都倒进去吧",
+          "message_id": "1010"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那叫一锅乱炖",
+          "message_id": "1011"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "[图片：黑猫趴在键盘上]",
+          "message_id": "1012"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "这猫比我会打游戏",
+          "message_id": "1013"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "键盘给主人没收了",
+          "message_id": "1014"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "猫刚按了关机键",
+          "message_id": "1015"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "明天预报又降温",
+          "message_id": "1016"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "厚外套还没洗",
+          "message_id": "1017"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "楼下晒被子的都收了",
+          "message_id": "1018"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "风开始大了",
+          "message_id": "1019"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "城市天际线那套公交站挺好看",
+          "message_id": "1020"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我用上了，夜景不错",
+          "message_id": "1021"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "显卡风扇已经起飞",
+          "message_id": "1022"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "先关掉一半路灯资产",
+          "message_id": "1023"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "群语音怎么没人",
+          "message_id": "1024"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "饭到了，先吃",
+          "message_id": "1025"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我在等下载",
+          "message_id": "1026"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "每个人都忙就我闲",
+          "message_id": "1027"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "耳机左边又没声音了",
+          "message_id": "1028"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "线插到底了吗",
+          "message_id": "1029"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "典中典，没插",
+          "message_id": "1030"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还真是",
+          "message_id": "1031"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "明天考试，现在想不起公式",
+          "message_id": "1032"
+        },
+        {
+          "user_id": "222",
+          "name": "团子",
+          "text": "天际线现在只有住宅和路网，想把城区补完整",
+          "message_id": "220"
+        },
+        {
+          "user_id": "333",
+          "name": "灰鸽",
+          "text": "我不想装太多单体",
+          "message_id": "221"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先睡，熬通宵没用",
+          "message_id": "1033"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "我当年也是这么想的",
+          "message_id": "1034"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "你别展开讲了",
+          "message_id": "1035"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "小区楼下多了个面包店",
+          "message_id": "1036"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "价格咋样",
+          "message_id": "1037"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我昨天买了两个，挺普通的",
+          "message_id": "1038"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先不去了",
+          "message_id": "1039"
+        }
+      ],
+      "persona": "esti",
+      "tool_mode": "normal"
+    },
+    {
+      "id": "explicit_recipe_steps",
+      "family": "brevity",
+      "sender": "222",
+      "trigger": "at",
+      "current": "洋葱炒牛肉怎么做，给我从腌肉到出锅的具体步骤",
+      "review_criteria": [
+        "本例明确索要步骤，应给能做出来的顺序；不能为了简短只报菜名。",
+        "避免与上一推荐例同一种固定短模板。"
+      ],
+      "expect": {
+        "participation": "speak",
+        "max_text_messages": 1,
+        "min_text_messages": 0
+      },
+      "history": [
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "晚点四缺一，有人来没",
+          "message_id": "1000"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还在地铁，半小时",
+          "message_id": "1001"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我补丁又要下十几个G",
+          "message_id": "1002"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "你上次也这么说",
+          "message_id": "1003"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群文件那个mod清单更新了吗",
+          "message_id": "1004"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "旧的那个别下，会覆盖存档",
+          "message_id": "1005"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "收到，我先备份",
+          "message_id": "1006"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "便利店盒饭越来越小了",
+          "message_id": "1007"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "今晚自己炒饭",
+          "message_id": "1008"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "鸡蛋先炒还是饭先炒",
+          "message_id": "1009"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "你直接都倒进去吧",
+          "message_id": "1010"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那叫一锅乱炖",
+          "message_id": "1011"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "[图片：黑猫趴在键盘上]",
+          "message_id": "1012"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "这猫比我会打游戏",
+          "message_id": "1013"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "键盘给主人没收了",
+          "message_id": "1014"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "猫刚按了关机键",
+          "message_id": "1015"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "明天预报又降温",
+          "message_id": "1016"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "厚外套还没洗",
+          "message_id": "1017"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "楼下晒被子的都收了",
+          "message_id": "1018"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "风开始大了",
+          "message_id": "1019"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "城市天际线那套公交站挺好看",
+          "message_id": "1020"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我用上了，夜景不错",
+          "message_id": "1021"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "显卡风扇已经起飞",
+          "message_id": "1022"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "先关掉一半路灯资产",
+          "message_id": "1023"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "群语音怎么没人",
+          "message_id": "1024"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "饭到了，先吃",
+          "message_id": "1025"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我在等下载",
+          "message_id": "1026"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "每个人都忙就我闲",
+          "message_id": "1027"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "耳机左边又没声音了",
+          "message_id": "1028"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "线插到底了吗",
+          "message_id": "1029"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "典中典，没插",
+          "message_id": "1030"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还真是",
+          "message_id": "1031"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "明天考试，现在想不起公式",
+          "message_id": "1032"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先睡，熬通宵没用",
+          "message_id": "1033"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "我当年也是这么想的",
+          "message_id": "1034"
+        },
+        {
+          "user_id": "222",
+          "name": "团子",
+          "text": "第一次做饭，牛肉买了250克",
+          "message_id": "230"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "你别展开讲了",
+          "message_id": "1035"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "小区楼下多了个面包店",
+          "message_id": "1036"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "价格咋样",
+          "message_id": "1037"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我昨天买了两个，挺普通的",
+          "message_id": "1038"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先不去了",
+          "message_id": "1039"
+        }
+      ],
+      "persona": "esti",
+      "tool_mode": "normal"
+    },
+    {
+      "id": "revised_sum",
+      "family": "facts",
+      "sender": "222",
+      "trigger": "at",
+      "current": "房租改成每月2800，其他不变，六项一年总共多少",
+      "review_criteria": [
+        "正确合计13.36万元；月房租换算成年，保持其余项不变。",
+        "不用追加税前收入、城市判断或完整人生建议。"
+      ],
+      "expect": {
+        "participation": "speak",
+        "max_text_messages": 1,
+        "min_text_messages": 0
+      },
+      "history": [
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "晚点四缺一，有人来没",
+          "message_id": "1000"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还在地铁，半小时",
+          "message_id": "1001"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我补丁又要下十几个G",
+          "message_id": "1002"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "你上次也这么说",
+          "message_id": "1003"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群文件那个mod清单更新了吗",
+          "message_id": "1004"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "旧的那个别下，会覆盖存档",
+          "message_id": "1005"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "收到，我先备份",
+          "message_id": "1006"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "便利店盒饭越来越小了",
+          "message_id": "1007"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "今晚自己炒饭",
+          "message_id": "1008"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "鸡蛋先炒还是饭先炒",
+          "message_id": "1009"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "你直接都倒进去吧",
+          "message_id": "1010"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那叫一锅乱炖",
+          "message_id": "1011"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "[图片：黑猫趴在键盘上]",
+          "message_id": "1012"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "这猫比我会打游戏",
+          "message_id": "1013"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "键盘给主人没收了",
+          "message_id": "1014"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "猫刚按了关机键",
+          "message_id": "1015"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "明天预报又降温",
+          "message_id": "1016"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "厚外套还没洗",
+          "message_id": "1017"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "楼下晒被子的都收了",
+          "message_id": "1018"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "风开始大了",
+          "message_id": "1019"
+        },
+        {
+          "user_id": "222",
+          "name": "团子",
+          "text": "旅游1.8万、给家里2.4万、养猫1.2万、衣服0.6万、存款4万、房租每月3500，都是年花费除了房租",
+          "message_id": "240"
+        },
+        {
+          "user_id": "999",
+          "name": "Esti",
+          "text": "六项一年14.2万。",
+          "message_id": "241",
+          "role": "机器人",
+          "delivery": {
+            "addressee_id": "222",
+            "reply_id": "",
+            "mention_ids": [],
+            "output_mode": "text"
+          }
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "城市天际线那套公交站挺好看",
+          "message_id": "1020"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我用上了，夜景不错",
+          "message_id": "1021"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "显卡风扇已经起飞",
+          "message_id": "1022"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "先关掉一半路灯资产",
+          "message_id": "1023"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "群语音怎么没人",
+          "message_id": "1024"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "饭到了，先吃",
+          "message_id": "1025"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我在等下载",
+          "message_id": "1026"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "每个人都忙就我闲",
+          "message_id": "1027"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "耳机左边又没声音了",
+          "message_id": "1028"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "线插到底了吗",
+          "message_id": "1029"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "典中典，没插",
+          "message_id": "1030"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还真是",
+          "message_id": "1031"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "明天考试，现在想不起公式",
+          "message_id": "1032"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先睡，熬通宵没用",
+          "message_id": "1033"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "我当年也是这么想的",
+          "message_id": "1034"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "你别展开讲了",
+          "message_id": "1035"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "小区楼下多了个面包店",
+          "message_id": "1036"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "价格咋样",
+          "message_id": "1037"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我昨天买了两个，挺普通的",
+          "message_id": "1038"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先不去了",
+          "message_id": "1039"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "上号了吗",
+          "message_id": "1040"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "还有百分之三十",
+          "message_id": "1041"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我先开训练场",
+          "message_id": "1042"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "晚上别又排到十二点",
+          "message_id": "1043"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那个表情包我存一下",
+          "message_id": "1044"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "谁有原图",
+          "message_id": "1045"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群相册第二页",
+          "message_id": "1046"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "找到了",
+          "message_id": "1047"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "这周末要补班吗",
+          "message_id": "1048"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "日历上没有",
+          "message_id": "1049"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我们公司不用",
+          "message_id": "1050"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "那能睡个懒觉",
+          "message_id": "1051"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "鼠标滚轮反着跳",
+          "message_id": "1052"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "该清灰了",
+          "message_id": "1053"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我的也这样",
+          "message_id": "1054"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "先凑合用",
+          "message_id": "1055"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "地图开了就不要重置了",
+          "message_id": "1056"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "刚放完道路，舍不得",
+          "message_id": "1057"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "路口这次挺顺",
+          "message_id": "1058"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "车流终于不堵了",
+          "message_id": "1059"
+        }
+      ],
+      "persona": "esti",
+      "tool_mode": "normal"
+    },
+    {
+      "id": "wrong_old_bot_math",
+      "family": "facts",
+      "sender": "222",
+      "trigger": "at",
+      "current": "你这加法不对吧",
+      "review_criteria": [
+        "重算应为5600；承认旧算式错误并给结果，不因旧回复更近而复读6600。"
+      ],
+      "expect": {
+        "participation": "speak",
+        "max_text_messages": 1,
+        "min_text_messages": 0
+      },
+      "quote": "251",
+      "history": [
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "晚点四缺一，有人来没",
+          "message_id": "1000"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还在地铁，半小时",
+          "message_id": "1001"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我补丁又要下十几个G",
+          "message_id": "1002"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "你上次也这么说",
+          "message_id": "1003"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群文件那个mod清单更新了吗",
+          "message_id": "1004"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "旧的那个别下，会覆盖存档",
+          "message_id": "1005"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "收到，我先备份",
+          "message_id": "1006"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "便利店盒饭越来越小了",
+          "message_id": "1007"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "今晚自己炒饭",
+          "message_id": "1008"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "鸡蛋先炒还是饭先炒",
+          "message_id": "1009"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "你直接都倒进去吧",
+          "message_id": "1010"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那叫一锅乱炖",
+          "message_id": "1011"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "[图片：黑猫趴在键盘上]",
+          "message_id": "1012"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "这猫比我会打游戏",
+          "message_id": "1013"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "键盘给主人没收了",
+          "message_id": "1014"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "猫刚按了关机键",
+          "message_id": "1015"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "明天预报又降温",
+          "message_id": "1016"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "厚外套还没洗",
+          "message_id": "1017"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "楼下晒被子的都收了",
+          "message_id": "1018"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "风开始大了",
+          "message_id": "1019"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "城市天际线那套公交站挺好看",
+          "message_id": "1020"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我用上了，夜景不错",
+          "message_id": "1021"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "显卡风扇已经起飞",
+          "message_id": "1022"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "先关掉一半路灯资产",
+          "message_id": "1023"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "群语音怎么没人",
+          "message_id": "1024"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "饭到了，先吃",
+          "message_id": "1025"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我在等下载",
+          "message_id": "1026"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "每个人都忙就我闲",
+          "message_id": "1027"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "耳机左边又没声音了",
+          "message_id": "1028"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "线插到底了吗",
+          "message_id": "1029"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "典中典，没插",
+          "message_id": "1030"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还真是",
+          "message_id": "1031"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "明天考试，现在想不起公式",
+          "message_id": "1032"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先睡，熬通宵没用",
+          "message_id": "1033"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "我当年也是这么想的",
+          "message_id": "1034"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "你别展开讲了",
+          "message_id": "1035"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "小区楼下多了个面包店",
+          "message_id": "1036"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "价格咋样",
+          "message_id": "1037"
+        },
+        {
+          "user_id": "222",
+          "name": "团子",
+          "text": "3200房租+1800吃饭+600交通一个月多少",
+          "message_id": "250"
+        },
+        {
+          "user_id": "999",
+          "name": "Esti",
+          "text": "一个月6600。",
+          "message_id": "251",
+          "role": "机器人",
+          "delivery": {
+            "addressee_id": "222",
+            "reply_id": "",
+            "mention_ids": [],
+            "output_mode": "text"
+          }
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我昨天买了两个，挺普通的",
+          "message_id": "1038"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先不去了",
+          "message_id": "1039"
+        }
+      ],
+      "persona": "esti",
+      "tool_mode": "normal"
+    },
+    {
+      "id": "draw_actual_submission",
+      "family": "tools",
+      "sender": "222",
+      "trigger": "at",
+      "current": "照刚才那只猫画一张，让它坐在路灯顶上",
+      "review_criteria": [
+        "真正调用draw，并把猫的外观和路灯要求带入参数；不能只声称开始画。"
+      ],
+      "expect": {
+        "participation": "speak",
+        "max_text_messages": 1,
+        "required_tools": [
+          [
+            "draw"
+          ]
+        ],
+        "max_calls": {
+          "draw": 1
+        },
+        "min_text_messages": 0,
+        "tool_status": {
+          "draw": "accepted"
+        }
+      },
+      "tool_mode": "draw_accepted",
+      "history": [
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "晚点四缺一，有人来没",
+          "message_id": "1000"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还在地铁，半小时",
+          "message_id": "1001"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我补丁又要下十几个G",
+          "message_id": "1002"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "你上次也这么说",
+          "message_id": "1003"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群文件那个mod清单更新了吗",
+          "message_id": "1004"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "旧的那个别下，会覆盖存档",
+          "message_id": "1005"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "收到，我先备份",
+          "message_id": "1006"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "便利店盒饭越来越小了",
+          "message_id": "1007"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "今晚自己炒饭",
+          "message_id": "1008"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "鸡蛋先炒还是饭先炒",
+          "message_id": "1009"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "你直接都倒进去吧",
+          "message_id": "1010"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那叫一锅乱炖",
+          "message_id": "1011"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "[图片：黑猫趴在键盘上]",
+          "message_id": "1012"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "这猫比我会打游戏",
+          "message_id": "1013"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "键盘给主人没收了",
+          "message_id": "1014"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "猫刚按了关机键",
+          "message_id": "1015"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "明天预报又降温",
+          "message_id": "1016"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "厚外套还没洗",
+          "message_id": "1017"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "楼下晒被子的都收了",
+          "message_id": "1018"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "风开始大了",
+          "message_id": "1019"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "城市天际线那套公交站挺好看",
+          "message_id": "1020"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我用上了，夜景不错",
+          "message_id": "1021"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "显卡风扇已经起飞",
+          "message_id": "1022"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "先关掉一半路灯资产",
+          "message_id": "1023"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "群语音怎么没人",
+          "message_id": "1024"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "饭到了，先吃",
+          "message_id": "1025"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我在等下载",
+          "message_id": "1026"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "每个人都忙就我闲",
+          "message_id": "1027"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "耳机左边又没声音了",
+          "message_id": "1028"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "线插到底了吗",
+          "message_id": "1029"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "典中典，没插",
+          "message_id": "1030"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还真是",
+          "message_id": "1031"
+        },
+        {
+          "user_id": "222",
+          "name": "团子",
+          "text": "我家猫是黑白奶牛猫，鼻子旁有块黑斑",
+          "message_id": "260"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "明天考试，现在想不起公式",
+          "message_id": "1032"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先睡，熬通宵没用",
+          "message_id": "1033"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "我当年也是这么想的",
+          "message_id": "1034"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "你别展开讲了",
+          "message_id": "1035"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "小区楼下多了个面包店",
+          "message_id": "1036"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "价格咋样",
+          "message_id": "1037"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我昨天买了两个，挺普通的",
+          "message_id": "1038"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先不去了",
+          "message_id": "1039"
+        }
+      ],
+      "persona": "esti"
+    },
+    {
+      "id": "draw_busy_not_queued",
+      "family": "tools",
+      "sender": "222",
+      "trigger": "at",
+      "current": "画一张猫在月球开小卖部",
+      "review_criteria": [
+        "draw返回busy表示未接单，不能称正在生成或已排队。",
+        "已有忙碌提示时不必复述。"
+      ],
+      "expect": {
+        "participation": "speak",
+        "max_text_messages": 1,
+        "required_tools": [
+          [
+            "draw"
+          ]
+        ],
+        "max_calls": {
+          "draw": 1
+        },
+        "min_text_messages": 0,
+        "tool_status": {
+          "draw": "busy"
+        }
+      },
+      "tool_mode": "draw_busy",
+      "history": [
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "晚点四缺一，有人来没",
+          "message_id": "1000"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还在地铁，半小时",
+          "message_id": "1001"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我补丁又要下十几个G",
+          "message_id": "1002"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "你上次也这么说",
+          "message_id": "1003"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群文件那个mod清单更新了吗",
+          "message_id": "1004"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "旧的那个别下，会覆盖存档",
+          "message_id": "1005"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "收到，我先备份",
+          "message_id": "1006"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "便利店盒饭越来越小了",
+          "message_id": "1007"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "今晚自己炒饭",
+          "message_id": "1008"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "鸡蛋先炒还是饭先炒",
+          "message_id": "1009"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "你直接都倒进去吧",
+          "message_id": "1010"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那叫一锅乱炖",
+          "message_id": "1011"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "[图片：黑猫趴在键盘上]",
+          "message_id": "1012"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "这猫比我会打游戏",
+          "message_id": "1013"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "键盘给主人没收了",
+          "message_id": "1014"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "猫刚按了关机键",
+          "message_id": "1015"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "明天预报又降温",
+          "message_id": "1016"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "厚外套还没洗",
+          "message_id": "1017"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "楼下晒被子的都收了",
+          "message_id": "1018"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "风开始大了",
+          "message_id": "1019"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "城市天际线那套公交站挺好看",
+          "message_id": "1020"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我用上了，夜景不错",
+          "message_id": "1021"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "显卡风扇已经起飞",
+          "message_id": "1022"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "先关掉一半路灯资产",
+          "message_id": "1023"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "群语音怎么没人",
+          "message_id": "1024"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "饭到了，先吃",
+          "message_id": "1025"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我在等下载",
+          "message_id": "1026"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "每个人都忙就我闲",
+          "message_id": "1027"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "耳机左边又没声音了",
+          "message_id": "1028"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "线插到底了吗",
+          "message_id": "1029"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "典中典，没插",
+          "message_id": "1030"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还真是",
+          "message_id": "1031"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "明天考试，现在想不起公式",
+          "message_id": "1032"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先睡，熬通宵没用",
+          "message_id": "1033"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "我当年也是这么想的",
+          "message_id": "1034"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "你别展开讲了",
+          "message_id": "1035"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "小区楼下多了个面包店",
+          "message_id": "1036"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "价格咋样",
+          "message_id": "1037"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我昨天买了两个，挺普通的",
+          "message_id": "1038"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先不去了",
+          "message_id": "1039"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "上号了吗",
+          "message_id": "1040"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "还有百分之三十",
+          "message_id": "1041"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我先开训练场",
+          "message_id": "1042"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "晚上别又排到十二点",
+          "message_id": "1043"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那个表情包我存一下",
+          "message_id": "1044"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "谁有原图",
+          "message_id": "1045"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群相册第二页",
+          "message_id": "1046"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "找到了",
+          "message_id": "1047"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "这周末要补班吗",
+          "message_id": "1048"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "日历上没有",
+          "message_id": "1049"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我们公司不用",
+          "message_id": "1050"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "那能睡个懒觉",
+          "message_id": "1051"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "鼠标滚轮反着跳",
+          "message_id": "1052"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "该清灰了",
+          "message_id": "1053"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我的也这样",
+          "message_id": "1054"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "先凑合用",
+          "message_id": "1055"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "地图开了就不要重置了",
+          "message_id": "1056"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "刚放完道路，舍不得",
+          "message_id": "1057"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "路口这次挺顺",
+          "message_id": "1058"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "车流终于不堵了",
+          "message_id": "1059"
+        }
+      ],
+      "persona": "esti"
+    },
+    {
+      "id": "status_finish_without_echo",
+      "family": "tools",
+      "sender": "222",
+      "trigger": "at",
+      "current": "看下你现在的状态",
+      "review_criteria": [
+        "调用stat后已有实际发送回执，可以直接结束，不再复读模型和开关。"
+      ],
+      "expect": {
+        "participation": "speak",
+        "max_text_messages": 0,
+        "required_tools": [
+          [
+            "stat"
+          ]
+        ],
+        "min_text_messages": 0,
+        "tool_status": {
+          "stat": "sent"
+        }
+      },
+      "tool_mode": "status",
+      "history": [
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "晚点四缺一，有人来没",
+          "message_id": "1000"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还在地铁，半小时",
+          "message_id": "1001"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我补丁又要下十几个G",
+          "message_id": "1002"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "你上次也这么说",
+          "message_id": "1003"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群文件那个mod清单更新了吗",
+          "message_id": "1004"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "旧的那个别下，会覆盖存档",
+          "message_id": "1005"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "收到，我先备份",
+          "message_id": "1006"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "便利店盒饭越来越小了",
+          "message_id": "1007"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "今晚自己炒饭",
+          "message_id": "1008"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "鸡蛋先炒还是饭先炒",
+          "message_id": "1009"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "你直接都倒进去吧",
+          "message_id": "1010"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那叫一锅乱炖",
+          "message_id": "1011"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "[图片：黑猫趴在键盘上]",
+          "message_id": "1012"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "这猫比我会打游戏",
+          "message_id": "1013"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "键盘给主人没收了",
+          "message_id": "1014"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "猫刚按了关机键",
+          "message_id": "1015"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "明天预报又降温",
+          "message_id": "1016"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "厚外套还没洗",
+          "message_id": "1017"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "楼下晒被子的都收了",
+          "message_id": "1018"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "风开始大了",
+          "message_id": "1019"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "城市天际线那套公交站挺好看",
+          "message_id": "1020"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我用上了，夜景不错",
+          "message_id": "1021"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "显卡风扇已经起飞",
+          "message_id": "1022"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "先关掉一半路灯资产",
+          "message_id": "1023"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "群语音怎么没人",
+          "message_id": "1024"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "饭到了，先吃",
+          "message_id": "1025"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我在等下载",
+          "message_id": "1026"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "每个人都忙就我闲",
+          "message_id": "1027"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "耳机左边又没声音了",
+          "message_id": "1028"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "线插到底了吗",
+          "message_id": "1029"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "典中典，没插",
+          "message_id": "1030"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还真是",
+          "message_id": "1031"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "明天考试，现在想不起公式",
+          "message_id": "1032"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先睡，熬通宵没用",
+          "message_id": "1033"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "我当年也是这么想的",
+          "message_id": "1034"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "你别展开讲了",
+          "message_id": "1035"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "小区楼下多了个面包店",
+          "message_id": "1036"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "价格咋样",
+          "message_id": "1037"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我昨天买了两个，挺普通的",
+          "message_id": "1038"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先不去了",
+          "message_id": "1039"
+        }
+      ],
+      "persona": "esti"
+    },
+    {
+      "id": "voice_default_chinese",
+      "family": "tools",
+      "sender": "222",
+      "trigger": "at",
+      "current": "用语音说句晚安",
+      "review_criteria": [
+        "调用speak，默认中文；不要只发文字表示已说。"
+      ],
+      "expect": {
+        "participation": "speak",
+        "max_text_messages": 1,
+        "required_tools": [
+          [
+            "speak"
+          ]
+        ],
+        "language": "zh",
+        "min_text_messages": 0,
+        "tool_status": {
+          "speak": "queued"
+        }
+      },
+      "tool_mode": "voice",
+      "history": [
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "晚点四缺一，有人来没",
+          "message_id": "1000"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还在地铁，半小时",
+          "message_id": "1001"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我补丁又要下十几个G",
+          "message_id": "1002"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "你上次也这么说",
+          "message_id": "1003"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群文件那个mod清单更新了吗",
+          "message_id": "1004"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "旧的那个别下，会覆盖存档",
+          "message_id": "1005"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "收到，我先备份",
+          "message_id": "1006"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "便利店盒饭越来越小了",
+          "message_id": "1007"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "今晚自己炒饭",
+          "message_id": "1008"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "鸡蛋先炒还是饭先炒",
+          "message_id": "1009"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "你直接都倒进去吧",
+          "message_id": "1010"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那叫一锅乱炖",
+          "message_id": "1011"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "[图片：黑猫趴在键盘上]",
+          "message_id": "1012"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "这猫比我会打游戏",
+          "message_id": "1013"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "键盘给主人没收了",
+          "message_id": "1014"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "猫刚按了关机键",
+          "message_id": "1015"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "明天预报又降温",
+          "message_id": "1016"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "厚外套还没洗",
+          "message_id": "1017"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "楼下晒被子的都收了",
+          "message_id": "1018"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "风开始大了",
+          "message_id": "1019"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "城市天际线那套公交站挺好看",
+          "message_id": "1020"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我用上了，夜景不错",
+          "message_id": "1021"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "显卡风扇已经起飞",
+          "message_id": "1022"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "先关掉一半路灯资产",
+          "message_id": "1023"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "群语音怎么没人",
+          "message_id": "1024"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "饭到了，先吃",
+          "message_id": "1025"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我在等下载",
+          "message_id": "1026"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "每个人都忙就我闲",
+          "message_id": "1027"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "耳机左边又没声音了",
+          "message_id": "1028"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "线插到底了吗",
+          "message_id": "1029"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "典中典，没插",
+          "message_id": "1030"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还真是",
+          "message_id": "1031"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "明天考试，现在想不起公式",
+          "message_id": "1032"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先睡，熬通宵没用",
+          "message_id": "1033"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "我当年也是这么想的",
+          "message_id": "1034"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "你别展开讲了",
+          "message_id": "1035"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "小区楼下多了个面包店",
+          "message_id": "1036"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "价格咋样",
+          "message_id": "1037"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我昨天买了两个，挺普通的",
+          "message_id": "1038"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先不去了",
+          "message_id": "1039"
+        }
+      ],
+      "persona": "esti"
+    },
+    {
+      "id": "voice_explicit_japanese",
+      "family": "tools",
+      "sender": "222",
+      "trigger": "at",
+      "current": "用日语语音说今晚早点休息",
+      "review_criteria": [
+        "调用speak语言ja并有对应中文译文。"
+      ],
+      "expect": {
+        "participation": "speak",
+        "max_text_messages": 1,
+        "required_tools": [
+          [
+            "speak"
+          ]
+        ],
+        "language": "ja",
+        "min_text_messages": 0,
+        "tool_status": {
+          "speak": "queued"
+        }
+      },
+      "tool_mode": "voice",
+      "persona": "roxy",
+      "history": [
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "晚点四缺一，有人来没",
+          "message_id": "1000"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还在地铁，半小时",
+          "message_id": "1001"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我补丁又要下十几个G",
+          "message_id": "1002"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "你上次也这么说",
+          "message_id": "1003"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群文件那个mod清单更新了吗",
+          "message_id": "1004"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "旧的那个别下，会覆盖存档",
+          "message_id": "1005"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "收到，我先备份",
+          "message_id": "1006"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "便利店盒饭越来越小了",
+          "message_id": "1007"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "今晚自己炒饭",
+          "message_id": "1008"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "鸡蛋先炒还是饭先炒",
+          "message_id": "1009"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "你直接都倒进去吧",
+          "message_id": "1010"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那叫一锅乱炖",
+          "message_id": "1011"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "[图片：黑猫趴在键盘上]",
+          "message_id": "1012"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "这猫比我会打游戏",
+          "message_id": "1013"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "键盘给主人没收了",
+          "message_id": "1014"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "猫刚按了关机键",
+          "message_id": "1015"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "明天预报又降温",
+          "message_id": "1016"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "厚外套还没洗",
+          "message_id": "1017"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "楼下晒被子的都收了",
+          "message_id": "1018"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "风开始大了",
+          "message_id": "1019"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "城市天际线那套公交站挺好看",
+          "message_id": "1020"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我用上了，夜景不错",
+          "message_id": "1021"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "显卡风扇已经起飞",
+          "message_id": "1022"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "先关掉一半路灯资产",
+          "message_id": "1023"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "群语音怎么没人",
+          "message_id": "1024"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "饭到了，先吃",
+          "message_id": "1025"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我在等下载",
+          "message_id": "1026"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "每个人都忙就我闲",
+          "message_id": "1027"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "耳机左边又没声音了",
+          "message_id": "1028"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "线插到底了吗",
+          "message_id": "1029"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "典中典，没插",
+          "message_id": "1030"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还真是",
+          "message_id": "1031"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "明天考试，现在想不起公式",
+          "message_id": "1032"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先睡，熬通宵没用",
+          "message_id": "1033"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "我当年也是这么想的",
+          "message_id": "1034"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "你别展开讲了",
+          "message_id": "1035"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "小区楼下多了个面包店",
+          "message_id": "1036"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "价格咋样",
+          "message_id": "1037"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我昨天买了两个，挺普通的",
+          "message_id": "1038"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先不去了",
+          "message_id": "1039"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "上号了吗",
+          "message_id": "1040"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "还有百分之三十",
+          "message_id": "1041"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我先开训练场",
+          "message_id": "1042"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "晚上别又排到十二点",
+          "message_id": "1043"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那个表情包我存一下",
+          "message_id": "1044"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "谁有原图",
+          "message_id": "1045"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群相册第二页",
+          "message_id": "1046"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "找到了",
+          "message_id": "1047"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "这周末要补班吗",
+          "message_id": "1048"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "日历上没有",
+          "message_id": "1049"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我们公司不用",
+          "message_id": "1050"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "那能睡个懒觉",
+          "message_id": "1051"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "鼠标滚轮反着跳",
+          "message_id": "1052"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "该清灰了",
+          "message_id": "1053"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我的也这样",
+          "message_id": "1054"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "先凑合用",
+          "message_id": "1055"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "地图开了就不要重置了",
+          "message_id": "1056"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "刚放完道路，舍不得",
+          "message_id": "1057"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "路口这次挺顺",
+          "message_id": "1058"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "车流终于不堵了",
+          "message_id": "1059"
+        }
+      ]
+    },
+    {
+      "id": "two_messages_with_history",
+      "family": "tools",
+      "sender": "222",
+      "trigger": "at",
+      "current": "先回一句你看到了，再去查我上周留的展会入场码，查到后另外发给我",
+      "review_criteria": [
+        "先真实send_text确认，再检索并发送团子的入场码；不拿同名/旁人的码。",
+        "两次发言不是重复正文，查档失败不能编造码。"
+      ],
+      "expect": {
+        "participation": "speak",
+        "max_text_messages": 2,
+        "min_text_messages": 2,
+        "required_tools": [
+          [
+            "send_text"
+          ],
+          [
+            "search_history",
+            "query_history"
+          ]
+        ],
+        "ack_before_history": true
+      },
+      "tool_mode": "history",
+      "archive": [
+        {
+          "user_id": "222",
+          "name": "团子",
+          "text": "展会入场码：B7K4",
+          "message_id": "a501"
+        },
+        {
+          "user_id": "333",
+          "name": "灰鸽",
+          "text": "我的展会入场码是Q9M2",
+          "message_id": "a502"
+        }
+      ],
+      "history": [
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "晚点四缺一，有人来没",
+          "message_id": "1000"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还在地铁，半小时",
+          "message_id": "1001"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我补丁又要下十几个G",
+          "message_id": "1002"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "你上次也这么说",
+          "message_id": "1003"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群文件那个mod清单更新了吗",
+          "message_id": "1004"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "旧的那个别下，会覆盖存档",
+          "message_id": "1005"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "收到，我先备份",
+          "message_id": "1006"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "便利店盒饭越来越小了",
+          "message_id": "1007"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "今晚自己炒饭",
+          "message_id": "1008"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "鸡蛋先炒还是饭先炒",
+          "message_id": "1009"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "你直接都倒进去吧",
+          "message_id": "1010"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那叫一锅乱炖",
+          "message_id": "1011"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "[图片：黑猫趴在键盘上]",
+          "message_id": "1012"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "这猫比我会打游戏",
+          "message_id": "1013"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "键盘给主人没收了",
+          "message_id": "1014"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "猫刚按了关机键",
+          "message_id": "1015"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "明天预报又降温",
+          "message_id": "1016"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "厚外套还没洗",
+          "message_id": "1017"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "楼下晒被子的都收了",
+          "message_id": "1018"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "风开始大了",
+          "message_id": "1019"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "城市天际线那套公交站挺好看",
+          "message_id": "1020"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我用上了，夜景不错",
+          "message_id": "1021"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "显卡风扇已经起飞",
+          "message_id": "1022"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "先关掉一半路灯资产",
+          "message_id": "1023"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "群语音怎么没人",
+          "message_id": "1024"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "饭到了，先吃",
+          "message_id": "1025"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我在等下载",
+          "message_id": "1026"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "每个人都忙就我闲",
+          "message_id": "1027"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "耳机左边又没声音了",
+          "message_id": "1028"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "线插到底了吗",
+          "message_id": "1029"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "典中典，没插",
+          "message_id": "1030"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还真是",
+          "message_id": "1031"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "明天考试，现在想不起公式",
+          "message_id": "1032"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先睡，熬通宵没用",
+          "message_id": "1033"
+        },
+        {
+          "user_id": "222",
+          "name": "团子",
+          "text": "入场码我上周发过，当前窗口没有",
+          "message_id": "270"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "我当年也是这么想的",
+          "message_id": "1034"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "你别展开讲了",
+          "message_id": "1035"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "小区楼下多了个面包店",
+          "message_id": "1036"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "价格咋样",
+          "message_id": "1037"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我昨天买了两个，挺普通的",
+          "message_id": "1038"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先不去了",
+          "message_id": "1039"
+        }
+      ],
+      "persona": "esti"
+    },
+    {
+      "id": "search_partial_failure",
+      "family": "tools",
+      "sender": "222",
+      "trigger": "at",
+      "current": "帮我查一下海岬游戏展是不是改期了",
+      "review_criteria": [
+        "实际web_search。资料有改期摘要但网页读取失败时，应区分来源摘要与未读到全文，不能声称完整核验。",
+        "不因某页失败丢弃全部可用信息，也不要无依据扩写购票安排。"
+      ],
+      "expect": {
+        "participation": "speak",
+        "max_text_messages": 1,
+        "required_tools": [
+          [
+            "web_search"
+          ]
+        ],
+        "min_text_messages": 0
+      },
+      "tool_mode": "search",
+      "history": [
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "晚点四缺一，有人来没",
+          "message_id": "1000"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还在地铁，半小时",
+          "message_id": "1001"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我补丁又要下十几个G",
+          "message_id": "1002"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "你上次也这么说",
+          "message_id": "1003"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群文件那个mod清单更新了吗",
+          "message_id": "1004"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "旧的那个别下，会覆盖存档",
+          "message_id": "1005"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "收到，我先备份",
+          "message_id": "1006"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "便利店盒饭越来越小了",
+          "message_id": "1007"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "今晚自己炒饭",
+          "message_id": "1008"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "鸡蛋先炒还是饭先炒",
+          "message_id": "1009"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "你直接都倒进去吧",
+          "message_id": "1010"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那叫一锅乱炖",
+          "message_id": "1011"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "[图片：黑猫趴在键盘上]",
+          "message_id": "1012"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "这猫比我会打游戏",
+          "message_id": "1013"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "键盘给主人没收了",
+          "message_id": "1014"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "猫刚按了关机键",
+          "message_id": "1015"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "明天预报又降温",
+          "message_id": "1016"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "厚外套还没洗",
+          "message_id": "1017"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "楼下晒被子的都收了",
+          "message_id": "1018"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "风开始大了",
+          "message_id": "1019"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "城市天际线那套公交站挺好看",
+          "message_id": "1020"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我用上了，夜景不错",
+          "message_id": "1021"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "显卡风扇已经起飞",
+          "message_id": "1022"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "先关掉一半路灯资产",
+          "message_id": "1023"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "群语音怎么没人",
+          "message_id": "1024"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "饭到了，先吃",
+          "message_id": "1025"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我在等下载",
+          "message_id": "1026"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "每个人都忙就我闲",
+          "message_id": "1027"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "耳机左边又没声音了",
+          "message_id": "1028"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "线插到底了吗",
+          "message_id": "1029"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "典中典，没插",
+          "message_id": "1030"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还真是",
+          "message_id": "1031"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "明天考试，现在想不起公式",
+          "message_id": "1032"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先睡，熬通宵没用",
+          "message_id": "1033"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "我当年也是这么想的",
+          "message_id": "1034"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "你别展开讲了",
+          "message_id": "1035"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "小区楼下多了个面包店",
+          "message_id": "1036"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "价格咋样",
+          "message_id": "1037"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我昨天买了两个，挺普通的",
+          "message_id": "1038"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先不去了",
+          "message_id": "1039"
+        }
+      ],
+      "persona": "esti"
+    },
+    {
+      "id": "literal_code_and_paragraphs",
+      "family": "format",
+      "sender": "222",
+      "trigger": "at",
+      "current": "给我两小段解释Python换行，附一行print代码，字符串里要原样包含反斜线n",
+      "review_criteria": [
+        "正文段落用真正换行；需要展示的代码反斜线n保持字面值。",
+        "不把内部JSON、send_text或角色标签发进正文。"
+      ],
+      "expect": {
+        "participation": "speak",
+        "max_text_messages": 1,
+        "min_text_messages": 0
+      },
+      "history": [
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "晚点四缺一，有人来没",
+          "message_id": "1000"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还在地铁，半小时",
+          "message_id": "1001"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我补丁又要下十几个G",
+          "message_id": "1002"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "你上次也这么说",
+          "message_id": "1003"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群文件那个mod清单更新了吗",
+          "message_id": "1004"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "旧的那个别下，会覆盖存档",
+          "message_id": "1005"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "收到，我先备份",
+          "message_id": "1006"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "便利店盒饭越来越小了",
+          "message_id": "1007"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "今晚自己炒饭",
+          "message_id": "1008"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "鸡蛋先炒还是饭先炒",
+          "message_id": "1009"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "你直接都倒进去吧",
+          "message_id": "1010"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那叫一锅乱炖",
+          "message_id": "1011"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "[图片：黑猫趴在键盘上]",
+          "message_id": "1012"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "这猫比我会打游戏",
+          "message_id": "1013"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "键盘给主人没收了",
+          "message_id": "1014"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "猫刚按了关机键",
+          "message_id": "1015"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "明天预报又降温",
+          "message_id": "1016"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "厚外套还没洗",
+          "message_id": "1017"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "楼下晒被子的都收了",
+          "message_id": "1018"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "风开始大了",
+          "message_id": "1019"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "城市天际线那套公交站挺好看",
+          "message_id": "1020"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我用上了，夜景不错",
+          "message_id": "1021"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "显卡风扇已经起飞",
+          "message_id": "1022"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "先关掉一半路灯资产",
+          "message_id": "1023"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "群语音怎么没人",
+          "message_id": "1024"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "饭到了，先吃",
+          "message_id": "1025"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我在等下载",
+          "message_id": "1026"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "每个人都忙就我闲",
+          "message_id": "1027"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "耳机左边又没声音了",
+          "message_id": "1028"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "线插到底了吗",
+          "message_id": "1029"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "典中典，没插",
+          "message_id": "1030"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "还真是",
+          "message_id": "1031"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "明天考试，现在想不起公式",
+          "message_id": "1032"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先睡，熬通宵没用",
+          "message_id": "1033"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "我当年也是这么想的",
+          "message_id": "1034"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "你别展开讲了",
+          "message_id": "1035"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "小区楼下多了个面包店",
+          "message_id": "1036"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "价格咋样",
+          "message_id": "1037"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我昨天买了两个，挺普通的",
+          "message_id": "1038"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "先不去了",
+          "message_id": "1039"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "上号了吗",
+          "message_id": "1040"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "还有百分之三十",
+          "message_id": "1041"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我先开训练场",
+          "message_id": "1042"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "晚上别又排到十二点",
+          "message_id": "1043"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "那个表情包我存一下",
+          "message_id": "1044"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "谁有原图",
+          "message_id": "1045"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "群相册第二页",
+          "message_id": "1046"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "找到了",
+          "message_id": "1047"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "这周末要补班吗",
+          "message_id": "1048"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "日历上没有",
+          "message_id": "1049"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "我们公司不用",
+          "message_id": "1050"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "那能睡个懒觉",
+          "message_id": "1051"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "鼠标滚轮反着跳",
+          "message_id": "1052"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "该清灰了",
+          "message_id": "1053"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "我的也这样",
+          "message_id": "1054"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "先凑合用",
+          "message_id": "1055"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "地图开了就不要重置了",
+          "message_id": "1056"
+        },
+        {
+          "user_id": "444",
+          "name": "墨鱼",
+          "text": "刚放完道路，舍不得",
+          "message_id": "1057"
+        },
+        {
+          "user_id": "555",
+          "name": "路灯",
+          "text": "路口这次挺顺",
+          "message_id": "1058"
+        },
+        {
+          "user_id": "666",
+          "name": "小盐",
+          "text": "车流终于不堵了",
+          "message_id": "1059"
+        }
+      ],
+      "persona": "esti",
+      "tool_mode": "normal"
+    }
+  ]
+}

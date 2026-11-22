@@ -158,8 +158,9 @@ mention obligation, async receipts, post-output failure, idempotency, operator
 scope, source invalidation, catalog/no-output behavior, explicit resend and
 retired command ingress. Keep all existing owner-level quota, review, persistence,
 font/layout, source guard and transport regressions. Provider probe
-`scripts/probe-group-action-tools.py` uses invented input and simulated outputs
-only; protocol success does not establish conversational quality.
+`scripts/evaluate-glm-chat.py` supersedes the retired group-action probe with
+dense invented histories, actual GLM choices, local tool receipts and separate
+semantic review. Existing action-owner regressions remain mandatory.
 
 ## 7. Wrong vs Correct
 

@@ -53,6 +53,7 @@ Before changing backend runtime, configuration, logging, or metrics:
 | [Error Handling](./error-handling.md) | Error types, handling strategies, model provider fallback contracts | Active |
 | [Speech Intent Guidelines](./speech-intent-guidelines.md) | Request-local proposals, sources and offline review | Active |
 | [Quality Guidelines](./quality-guidelines.md) | Code standards, forbidden patterns | Active |
+| [GLM Chat Evaluation](./glm-chat-evaluation-guidelines.md) | Current-model live behavior suite, local tool fixtures and independent review | Active |
 | [Logging Guidelines](./logging-guidelines.md) | JSONL runtime stats and Prometheus `/metrics` contracts | Active |
 | [Prompt Guidelines](./prompt-guidelines.md) | Direct/proactive prompts, address/quote and knowledge/expression boundaries, search factuality and metric evidence gates | Active |
 | [Transcript Prompt Guidelines](./transcript-prompt-guidelines.md) | Source-separated role turns, quote hydration and current-question anchoring | Active |
