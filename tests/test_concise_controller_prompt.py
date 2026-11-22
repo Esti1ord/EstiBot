@@ -81,13 +81,11 @@ def test_actual_enrolled_request_uses_short_policy_once_and_keeps_sources(monkey
     for messages, _ in seen:
         # The concise replacement must retain expression guidance in both
         # planning and final answering, including independent group roles.
-        assert messages[0]["content"].count(conversation_voice.DIRECTNESS_RULE) == 1
         assert messages[0]["content"].count(conversation_voice.REPLY_SCOPE_RULE) == 1
         assert answer_policy.CAPABILITY_POLICY in messages[0]["content"]
     assert source_tail in system
     host_prefix = system.partition(tp.IDENTITY_HEADING)[0]
     assert answer_policy.COMMON_POLICY not in host_prefix
-    assert conversation_voice.RESPONSE_ORGANIZATION_RULE not in host_prefix
     assert tp.reply_actions.CONTEXT_POLICY not in host_prefix
     assert all(t["function"]["name"] != "skip_reply" for t in seen[0][1])
     # All original material remains in the request. Only the compiler's legacy

@@ -1,117 +1,104 @@
-# Background atmosphere observation
+# Unified group observation and reply admission
 
-## 1. Scope / trigger
+## Scope and switches
 
-`atmosphere_observer.py` observes new admitted human group messages after
-`runtime.remember_message` stores them. All groups share the feature. It is
-default-off, observation-only and has no reply enqueue/send callback. The
-operator authorized background deployment and later allowed Agent review to
-conditionally enable sending. The first content review failed; actual sending
-remains unimplemented and disabled.
+`ATMOSPHERE_OBSERVER_ENABLED` enables background observation. The optional
+`ATMOSPHERE_SEND_ENABLED` (default false) selects unified admission on groups
+with the existing conversation controller enabled. With sending off, retain
+observation-only behavior and ordinary direct routing. All admitted groups use
+the same feature; per-group thresholds only adjust appetite.
 
-## 2. Signatures
+The operator authorized unifying real @, names and ordinary opportunities, and
+removing host-imposed expression judgments. Mockery or disagreement consistent
+with the configured role is not itself a quality failure. The original no-send
+study and its evidence remain historical baselines.
 
-`Settings.from_env()`, `Settings.threshold_for(group)`,
-`Settings.model_config(base_url, api_key_env)`;
-`context_rows(items, *, bot_id, limit, accounts)`;
-`Observer.notify(group, event)`, `invalidate(group)`, `close()`, `status(group)`.
-Runtime adapters: `atmosphere_snapshot`, `atmosphere_lease`, `atmosphere_runtime`.
+## Signatures
 
-## 3. Contracts
+- `Settings.from_env()`, `threshold_for(group)`, `model_config(base_url, key_env)`
+- `context_rows(items, *, bot_id, limit, accounts)`
+- `Observer(..., snapshot, available, busy, record, complete=None, dispatch=None)`
+- `Observer.notify(group, event, *, trigger="")`, `invalidate`, `close`, `status`
+- Runtime: `atmosphere_snapshot`, `atmosphere_lease`, `atmosphere_dispatch`,
+  `reply_opportunity_active`, `atmosphere_runtime`
 
-The `ATMOSPHERE_` env settings are `OBSERVER_ENABLED`, `MODEL`, `BASE_URL`,
-`API_KEY_ENV`, `THRESHOLD`, `THRESHOLDS_BY_GROUP` (JSON), `INTERVAL_SECONDS`,
-`TIMEOUT_SECONDS`, `CONTEXT_MESSAGES`, `CONCURRENCY`. Defaults and rationale are
-in `docs/research/2026-11-22-background-atmosphere-observer.md`. Restart applies
-settings. Invalid operator numeric settings raise an explicit configuration
-error rather than silently changing their meaning.
+## Admission contract
 
-One worker and revision counter per group coalesce arrivals. Capture context
-after the global slot wait; defer while direct replies are pending/in flight.
-No new human messages means no further model call. Reads use the existing raw
-context including own successful messages, available OCR, quote previews and
-platform mentions. Exclude pending drafts and currently blocked senders.
+1. Runtime checks group/member permissions, deduplicates platform events,
+   hydrates quotes and remembers the source. Explicit command exceptions keep
+   their existing handlers. Own-account messages do not initiate observation.
+2. Real @ goes immediately from the shared observer entry to the existing answer
+   queue: no observer model, threshold, cadence or semaphore wait. The main loop
+   retains mandatory participation and normal failure notices. Name/reply-to
+   entries also go directly to the same main interpretation loop, with optional
+   participation and unchanged real-at detection.
+3. Other messages wake one coalescing observer task per group. Reuse the existing
+   context limit for the in-memory event map; no per-message model backlog.
+   Observe only while the reply worker is idle, using the latest group snapshot.
+4. Select a positive urge at/above the threshold only from `can_reply` sources.
+   Dispatch the selected original event, not the generated note or point, to the
+   same answer queue. The main model can read tools, speak or remain silent.
+   Functional tools retain their existing permissions, quotas and receipts.
+5. On successful admission mark the existing recent-context source
+   `reply_requested=true`, including direct invitations. Keep it as context but
+   exclude it from future candidate selection. Preserve the flag in the existing
+   cache; recall/deletion/eviction remove it with its source. This records queue
+   admission, not successful answering. A failed answer is not an automatic
+   background retry; a new incoming message can request another response.
 
-One native JSON request, no tools, no retries or paid fallback; 1024 output tokens
-and the configured request deadline. Output fields: `note`, integer `urge` in
-0..100, `anchor`, `point`. Nonempty points require an anchor from that window.
-The threshold is not in the prompt: compare the positive urge and nonempty
-point/anchor locally. This is an ordinal preference, not calibrated probability.
+The adapter rechecks group/member permission, source epoch, current source
+presence and admission before queueing. A real @ arriving during observation
+queues immediately; the optional observation cannot dispatch while that reply
+is busy. Existing source revocation and send locks remain authoritative.
 
-The short note is in-memory, revisable, group-local and not ordinary reply or
-memory input. Expire it after ten quiet minutes and on changed source/moderation
-lease. Recall invalidates/cancels its group and uses existing trace deletion.
-Shutdown cancels workers. Revoked in-flight work cannot restore a note or trace.
+Unified opportunities bypass the old independent engage/send lotteries and
+30-second anchor cutoff at **every** admission/generation/send check. Message
+age alone does not prove irrelevance. No new topic veto, style classifier or
+second fact-rewrite model is introduced. Model rounds/time/token budgets and
+transport limits still apply. Setting SEND_ENABLED=false and restarting restores
+the previous direct/no-send-observer routes without changing group roles.
 
-Reuse the private `atmosphere_observation` reply-trace stage for context,
-previous note, result, threshold, duration, anchor age and arrivals during the
-call. Existing redaction, rotation and deletion own those records. Passive admin
-returns only settings/counters. Billing purpose `atmosphere_observer` is separate
-from last-success chat/vision/image selection and request-fallback statistics.
+## Shared inputs and interpretation
 
-## 4. Validation / error matrix
+Reuse `runtime.account_roster_for_event`, `GroupAccounts` and
+`transcript_prompt.history_from_context`. Author, quote author and actual mention
+labels share the answer chain's account namespace. Preserve source identity,
+time, self flag, text, reply target and real-at metadata; exclude pending drafts
+and blocked members. Source identifiers are not inferred from displayed names.
 
-| Case | Result |
+`answer_policy.SOURCE_POLICY` is shared with normal answering. Role configuration
+comes from the existing group owner. Observer JSON contains `note`, `urge`,
+`anchor`, `point`; `urge` measures desire, not correctness. Notes are revisable,
+in-memory, group-local and expire after ten minutes or a source/moderation change.
+They are not passed into the main answer prompt or factual memory.
+
+Own-message platform notes are retained with truncation under the same 24000
+source-character budget. Their provenance matters: a generated-image prompt
+is not pixel recognition. Keep the same 40-message default window, 4-second
+cadence, 15-second observation timeout, concurrency 2, no retries/paid fallback.
+There is no per-style scoring or rule against expressing a negative opinion.
+
+## Records and tests
+
+Private successful observations label `input_profile=unified_observation_v1`
+in unified mode, otherwise `transcript_sources_v1`. Admission is recorded as
+`observe_only`, `not_selected`, `reply_busy`, `queued` or `not_queued`.
+`atmosphere_admission` records direct/ambient queue admission. Passive admin
+exposes settings/counters and mode only; existing trace privacy/retention applies.
+Billing purpose remains separate from normal text status/fallback statistics.
+
+| Case | Expected result |
 | --- | --- |
-| Burst while worker sleeps | One latest snapshot |
-| Arrivals during model call | One subsequent updated observation |
-| Direct reply busy / global slot occupied | Wait; capture latest context later |
-| Empty, invalid, truncated or timed-out output | One failure record; no immediate retry or QQ notice |
-| Source recall / group removal / block change during call | Discard result and note |
-| Silent result / below threshold | Record observation, no candidate |
-| At or above threshold | Record candidate only; no outgoing message |
-| Bot-only message or pending draft | No observer wake-up |
+| Observer timeout/outage, then real @ | Immediate main-answer admission |
+| Optional result arrives while direct reply is queued | No competing admission |
+| Same source chosen after admission | No second job |
+| Name or ordinary entry chooses silence | No message/error notice |
+| Real @ | No skip_reply; answer through existing main loop |
+| Recall, block, group removal or source epoch change | No revoked dispatch/send |
+| Quiet group | No periodic model polling |
+| Shadow/default disabled | No unsolicited dispatch |
 
-## 5. Good / base / bad cases
-
-Good: retain an original quote and its author, update a short note, and compare
-the same desire score at several thresholds offline. Base: disabled setting has
-no background calls. Bad: dispatching a QQ reply from this observer, treating
-its note as factual memory, or pushing one job per incoming message.
-
-## 6. Tests
-
-`test_atmosphere_observer.py` covers scheduling, concurrency, strict source refs,
-threshold behavior, failures, cancellation and note lifetime.
-`test_atmosphere_observer_runtime.py` covers real remember/recall hooks, group
-isolation, block/private/self exclusion and local tracing with forbidden sends.
-`test_atmosphere_observer_report.py` checks threshold sensitivity without private
-content output. Keep pytest `ATMOSPHERE_OBSERVER_ENABLED=false` before `.env`
-loading. Provider smoke tests use invented data and disabled usage recording.
-
-## 7. Wrong versus correct
-
-Wrong: snapshot every incoming event, queue all snapshots, and repeatedly retry
-old judgments. Correct: retain one dirty revision, capture current context only
-when a slot is available, and finish when no new human message remains.
-
-Wrong: lower a threshold inside the prompt and compare those scores as if they
-were the same observations. Correct: keep scoring inputs unchanged and vary the
-local threshold; human evaluation determines whether candidates fit the chat.
-
-## Shared answer-source projection (2026-11-22)
-
-The observer now reuses `runtime.account_roster_for_event` and
-`transcript_prompt.history_from_context`. Supply the current group's actual
-`GroupAccounts` instance; never create a separate account hash/key scheme.
-Source authors, quote authors and actual mentions use that same account-label
-namespace. Self identity and normalized timestamps come from transcript turns;
-pending rows are still excluded. Preserve `reply_to` and real-at metadata.
-
-`answer_policy.SOURCE_POLICY` is extracted verbatim from the live controller
-policy and consumed by both paths. The full answer policy stays byte-identical.
-Do not import answer-only output or tool instructions into the JSON observer.
-Own-message `platform_note` accompanies the original, shares the existing 24000
-source-character budget and exposes truncation. It does not prove actions beyond
-what the recorded note states. Quote author absence stays an unknown account.
-
-Successful private traces use `input_profile=transcript_sources_v1` to separate
-new observations from the initial input. No extra retrieval, image request,
-model round or generation pipeline is introduced. Source-window age, note TTL,
-threshold, candidate selection and no-send behavior are unchanged.
-
-Tests compare direct and observer account/name/self/time/text projections for
-same-name members, renames and an imitation bot name; check quote/mention binding,
-platform-note retention and its budget; retain group isolation, recall, busy
-scheduling and forbidden-send integration tests. Input parity is not proof of
-improved social judgment or a passing actual-send review.
+Tests: `test_atmosphere_observer*`, `test_atmosphere_unified`, controller/runtime,
+queue, context lifecycle, group moderation, role and model-output regressions.
+Use invented events and mocked provider/QQ transport; tests do not measure social
+naturalness. Do not populate production traces with synthetic provider probes.

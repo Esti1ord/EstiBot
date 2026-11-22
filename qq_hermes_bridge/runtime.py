@@ -1960,6 +1960,11 @@ def enqueue_reply_intent(group_id: int, intent: dict[str, Any]) -> dict[str, Any
     intent.setdefault("_perf_enqueued_at", now)
     intent.setdefault("_perf_kind", intent.get("kind") or "unknown")
     event = intent.get("event") if isinstance(intent.get("event"), dict) else {}
+    if event.get("_atmosphere_entry"):
+        intent["_atmosphere_entry"] = event["_atmosphere_entry"]
+        if event["_atmosphere_entry"] == "ambient":
+            intent["_speech_opportunity"] = True
+            intent["trigger"] = "atmosphere"
     if direct_reply_actions_active(event) and str(intent.get("kind") or "direct") == "direct":
         intent["_reply_action_targets"] = reply_action_targets_for_event(event, str(intent.get("user_text") or ""))
         intent["_reply_context_snapshot"] = reply_actions.ContextSnapshot.capture(
@@ -2248,6 +2253,8 @@ def load_context_cache() -> None:
             clean["timestamp"] = recorded
         if type(item.get("annotation")) is str and item["annotation"].strip():
             clean["annotation"] = text_utils.clip_context_text(item["annotation"], 1000)
+        if item.get("reply_requested") is True:
+            clean["reply_requested"] = True
         if item.get("role"):
             clean["role"] = item.get("role")
         status = search_provenance.normalize(item.get("web_research_status"))
@@ -2933,6 +2940,41 @@ def atmosphere_snapshot(group_id):
     return normal_chat_persona_bundle_for_prompt(group_id), rows, atmosphere_lease(group_id)
 
 
+def reply_opportunity_active(event, intent):
+    if intent.get("_atmosphere_entry"):
+        return (ATMOSPHERE_SETTINGS.enabled and ATMOSPHERE_SETTINGS.send_enabled
+                and conversation_controller_active(event))
+    return speech_gate_active(event)
+
+
+def atmosphere_dispatch(group_id, event, trigger):
+    """Admit one source to the existing reply worker, never send from observation."""
+    if (not ATMOSPHERE_SETTINGS.enabled or not ATMOSPHERE_SETTINGS.send_enabled
+            or group_id_from_event(event) != group_id or not is_allowed_group(event)
+            or event.get("_reply_trace_epoch") != _reply_trace_epochs.get(group_id, 0)):
+        return {"ok": True, "ignored": "atmosphere_source_changed"}
+    mid = reply_actions.message_id(event)
+    source = next((r for r in reversed(recent_messages_for_group(group_id))
+                   if mid and reply_actions.message_id(r) == mid), None)
+    if source is None or source.get("reply_requested") is True:
+        return {"ok": True, "ignored": "atmosphere_source_handled"}
+    if trigger != "at" and speech_opt_out_blocks(event):
+        return {"ok": True, "ignored": "speech_opt_out"}
+    admitted = {**event, "_atmosphere_entry": trigger}
+    text = handlers.prepare_direct_user_text(message_to_text(event.get("message")))
+    action = select_direct_route_action(admitted, text, group_id=group_id,
+        base_context_text=message_to_text(event.get("message"), include_at=False),
+        message_identity=message_identity_from_event(event))
+    if action.get("kind") != "process_reply_intent":
+        return action
+    source["reply_requested"] = True
+    if CONTEXT_PERSIST_ENABLED:
+        save_context_cache()
+    trace_reply_event(event, "atmosphere_admission", trigger=trigger, status="queued")
+    increment_runtime_counter("direct_requests")
+    return ensure_reply_worker(group_id)
+
+
 def atmosphere_runtime():
     global _atmosphere_observer
     if _atmosphere_observer is None:
@@ -2942,7 +2984,8 @@ def atmosphere_runtime():
             available=lambda group, lease: (ATMOSPHERE_SETTINGS.enabled and group_access_enabled(group)
                                             and atmosphere_lease(group) == lease),
             busy=lambda group: bool(_direct_reply_inflight_groups.get(group) or reply_queue_size(group)),
-            record=lambda event, data: trace_reply_event(event, "atmosphere_observation", **data))
+            record=lambda event, data: trace_reply_event(event, "atmosphere_observation", **data),
+            dispatch=atmosphere_dispatch)
     return _atmosphere_observer
 
 
@@ -4561,7 +4604,7 @@ def remember_message(event: dict[str, Any], text_override: str | None = None, *,
     is_bot_message = str(event.get("user_id") or "") == str(event.get("self_id") or BOT_QQ or "")
     observation = None if is_bot_message else style_observation_without_bot_echo(group_id, event.get("user_id"), item.get("text_without_ocr") or item.get("text"))
     schedule_style_learning_for_item(group_id, item, is_bot=is_bot_message, observation=observation)
-    if ATMOSPHERE_SETTINGS.enabled and not is_bot_message:
+    if ATMOSPHERE_SETTINGS.enabled and not ATMOSPHERE_SETTINGS.send_enabled and not is_bot_message:
         atmosphere_runtime().notify(group_id, {"group_id": group_id,
             "message_id": message_id_from_event(event), "user_id": event.get("user_id"),
             "time": event.get("time"), "_reply_trace_epoch": _reply_trace_epochs.get(group_id, 0)})
@@ -10956,15 +10999,16 @@ async def generate_direct_agent_reply(
         mention_text=shared_mention_text, author_text=shared_author_text, on_read=keep_shared_read,
         available=lambda mid: recent_message_by_id(group_id, mid) is not None)
     await shared_owner.prepare_inline()
+    action_entry = not queued_intent.get("_speech_opportunity") or bool(queued_intent.get("_atmosphere_entry"))
     tools = answer_tools.enabled_tools(web=WEB_SEARCH_CONFIG.enabled, memory=memory_enabled,
                                       images=bool(refs) or bool(images_enabled and shared_records), shared=bool(shared_records),
                                       image_memory=IMAGE_MEMORY_ENABLED, saved_evidence=bool(research.previous),
                                       draw=DRAW_ENABLED and is_allowed_group(event)
                                       and group_id_from_event(event, default=None) == group_id
-                                      and not queued_intent.get("_speech_opportunity") and not event.get("_speak_command"),
-                                      speak=speak_tool_active(event) and not queued_intent.get("_speech_opportunity"))
+                                      and action_entry and not event.get("_speak_command"),
+                                      speak=speak_tool_active(event) and action_entry)
     action_outputs = None
-    if targets is not None and is_allowed_group(event) and not queued_intent.get("_speech_opportunity") and not event.get("_speak_command"):
+    if targets is not None and is_allowed_group(event) and action_entry and not event.get("_speak_command"):
         action_outputs = action_tools.Outputs()
         queued_intent["_action_outputs"] = action_outputs
         enabled_actions = {"stat", "jrrp", "show_context"}
@@ -11262,10 +11306,10 @@ async def generate_direct_agent_reply(
         messages.insert(0, {"role": "system", "content": speak_command.POLICY})
     intent_state = speech_intent.SpeechIntent(targets, image_count=lambda: len(refs),
         available=lambda: (_reply_trace_epochs.get(group_id, 0) == understanding_epoch
-            and (not queued_intent.get("_speech_opportunity") or speech_gate_active(event)))) if not speak_request and speech_intent_active(event) and targets is not None else None
+            and (not queued_intent.get("_speech_opportunity") or reply_opportunity_active(event, queued_intent)))) if not speak_request and speech_intent_active(event) and targets is not None else None
     understanding_state = (turn_understanding.Understanding(targets, image_count=lambda: len(refs),
         available=lambda: (_reply_trace_epochs.get(group_id, 0) == understanding_epoch
-            and (not queued_intent.get("_speech_opportunity") or speech_gate_active(event))))
+            and (not queued_intent.get("_speech_opportunity") or reply_opportunity_active(event, queued_intent))))
         if not speak_request and (DIRECT_TURN_UNDERSTANDING_ENABLED or speech_intent_active(event)) and targets is not None else None)
     name_candidate = queued_intent.get("_speech_name_mention") is True and queued_intent.get("_speech_opportunity") is True
     name_opportunity_decision: speech_gate.GateDecision | None = None
@@ -11303,14 +11347,14 @@ async def generate_direct_agent_reply(
         candidate_stage = CONVERSATION_CANDIDATE_STAGE
         view_sources = getattr(prompt, "view_sources", ())
         controller_state = conversation_candidate.build(candidate_stage, targets,
-            name_entry=is_name_mention(event),
+            name_entry=is_name_mention(event) or queued_intent.get("_atmosphere_entry") == "ambient",
             view_refs=getattr(prompt, "view_refs", ()),
             view_sources=view_sources,
             opt_out_enabled=intent_state is not None,
             send_time_remaining=lambda: (min(
                 SPEECH_SEND_MAX_QUEUE_SECONDS - max(0, runtime_now() - queued_intent.get("_perf_enqueued_at", runtime_now())),
                 SPEECH_SEND_MAX_ANCHOR_SECONDS - max(0, time.time() - (prompt_time.message_timestamp(event.get("time")) or time.time())))
-                if queued_intent.get("_speech_opportunity") else None),
+                if queued_intent.get("_speech_opportunity") and not queued_intent.get("_atmosphere_entry") else None),
             available=lambda: (conversation_controller_active(event)
                 and CONVERSATION_CANDIDATE_STAGE == candidate_stage
                 and group_id_from_event(event, default=None) == group_id
@@ -11318,7 +11362,7 @@ async def generate_direct_agent_reply(
                 and (not view_sources or view_sources[0].ref.scope.source_epoch == understanding_epoch)
                 and _reply_trace_epochs.get(group_id, 0) == understanding_epoch
                 and not queued_intent.get("_trigger_recalled")
-                and (not queued_intent.get("_speech_opportunity") or speech_gate_active(event))))
+                and (not queued_intent.get("_speech_opportunity") or reply_opportunity_active(event, queued_intent))))
         intent_state = understanding_state = None
         tools = [*tools, answer_agent.CALCULATE_TOOL]
     candidate_review = controller_state is not None and conversation_candidate.reviewed(candidate_stage)
@@ -11649,7 +11693,7 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
     # an already revoked view. The ordinary-group path is unchanged.
     view_source_guard = conversation_view_active(event) and group_id_from_event(event) == group_id
     controller_source_guard = conversation_controller_active(event) and group_id_from_event(event) == group_id
-    if opportunity and (not speech_gate_active(event) or group_id_from_event(event) != group_id):
+    if opportunity and (not reply_opportunity_active(event, queued_intent) or group_id_from_event(event) != group_id):
         return {"ok": True, "replied": False, "ignored": "speech_opportunity_disabled"}
     if opportunity and speech_opt_out_blocks(event):
         return {"ok": True, "replied": False, "ignored": "speech_opt_out"}
@@ -11747,7 +11791,7 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
         perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
         perf["guard_action"] = str(generated.get("guard_action") or "none")
         perf["guard_reason"] = str(generated.get("guard_reason") or "none")
-        if opportunity and (not speech_gate_active(event) or generated.get("generation_failed")):
+        if opportunity and (not reply_opportunity_active(event, queued_intent) or generated.get("generation_failed")):
             return {"ok": True, "replied": False, "ignored": "speech_opportunity_unavailable"}
         if model_actions and generated.get("action") == "undecided":
             # A malformed candidate decision is a local failure, not an invitation
@@ -11922,9 +11966,9 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
             if opportunity:
                 if generation_failed:
                     return "speech_opportunity_unavailable"
-                if not speech_gate_active(event):
+                if not reply_opportunity_active(event, queued_intent):
                     return "speech_opportunity_disabled"
-            if speech_gate_active(event) and not generation_failed:
+            if speech_gate_active(event) and not queued_intent.get("_atmosphere_entry") and not generation_failed:
                 # Called under the group send lock, after rate waiting. Reuse the
                 # same decision on rejected-quote fallback; never redraw to win.
                 if send_decision is None:
@@ -11947,7 +11991,7 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
                 return "speech_consistency_drop"
             if opportunity and speech_opt_out_blocks(event, own_until=generated.get("_speech_opt_out_until")):
                 return "speech_opt_out"
-            if opportunity and not is_at_me(event):
+            if opportunity and not is_at_me(event) and not queued_intent.get("_atmosphere_entry"):
                 anchor = reply_actions.message_id(event)
                 reason = speech_gate.stale_reason(enqueued_at=queued_intent.get("_perf_enqueued_at"), now=runtime_now(),
                     anchor_time=prompt_time.message_timestamp(event.get("time")), wall_now=time.time(),
@@ -16314,7 +16358,7 @@ def select_direct_route_action(
         event,
         user_text=user_text,
         speech_opportunity=speech_opportunity,
-        skip_unclear_mentions=SKIP_UNCLEAR_MENTIONS,
+        skip_unclear_mentions=SKIP_UNCLEAR_MENTIONS and not event.get("_atmosphere_entry"),
         should_skip_unclear_mention_fn=lambda text: should_skip_unclear_mention(
             message_to_text(event.get("message"), include_at=False)
             if isinstance(event.get("message"), list) else text
@@ -16560,6 +16604,22 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
         message_to_text(event.get("message"), include_at=False),
         direct_to_bot=direct_trigger,
     )
+    if (ATMOSPHERE_SETTINGS.enabled and ATMOSPHERE_SETTINGS.send_enabled
+            and conversation_controller_active(event)):
+        if str(event.get("user_id") or "") == str(event.get("self_id") or BOT_QQ):
+            remember_message_and_schedule_context_ocr(event)
+            return {"ok": True, "ignored": "atmosphere_self"}
+        observe_session_rhythm_event(group_id, event, user_text)
+        if direct_trigger:
+            remember_message(event)
+            schedule_user_style_learning_for_event(group_id, event, user_text)
+        else:
+            remember_message_and_schedule_context_ocr(event)
+        trigger = ("at" if is_at_me(event) else "name" if is_name_mention(event)
+                   else "reply_to_bot" if is_reply_to_me(event) else "")
+        result = atmosphere_runtime().notify(group_id, event, trigger=trigger)
+        maybe_log_runtime_summary()
+        return result
     speech_opportunity = False
     if speech_gate_active(event) and str(event.get("user_id") or "") == str(event.get("self_id") or BOT_QQ):
         remember_message_and_schedule_context_ocr(event)

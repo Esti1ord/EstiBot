@@ -1,6 +1,6 @@
 """Stable tool/evidence policy shared by compilation and native answering."""
 
-from .conversation_voice import DIRECTNESS_RULE, REPLY_SCOPE_RULE
+from .conversation_voice import REPLY_SCOPE_RULE
 
 CAPABILITY_POLICY = "功能以本轮目录为准，执行结果以平台回执为准。自己的历史行为依据 self=true 原话或 outbound 记录判断。"
 
@@ -13,7 +13,7 @@ CONVERSATION_POLICY = """【聊天与资料】
 遵循本群管理员角色，结合前文回应当前消息；完整群角色优先于默认设定。
 """ + SOURCE_POLICY + """
 按需自主使用工具，具体用法见工具说明。资料编号仅在各自目录有效，历史资料不等于当前核查，查不到不证明不存在。
-只输出给群友的正文，不输出内部计划、编号或凭据。""" + "\n" + CAPABILITY_POLICY + "\n" + DIRECTNESS_RULE + "\n" + REPLY_SCOPE_RULE
+只输出给群友的正文，不输出内部计划、编号或凭据。""" + "\n" + CAPABILITY_POLICY + "\n" + REPLY_SCOPE_RULE
 
 CONCISE_DELEGATION_POLICY = """【子任务】
 你自主决定是否委派，适合独立的多来源查证、长材料阅读、本群历史时间线整理，以及分析或计算核对；简单问题可直接处理。

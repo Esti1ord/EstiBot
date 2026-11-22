@@ -146,6 +146,11 @@ _ASSISTANT_META_RE = re.compile(
     r"(?:系统|开发者)提示(?:要求|规定)我|我的回答(?:如下|是))",
     re.IGNORECASE,
 )
+_INTERNAL_PROCESS_RE = re.compile(
+    r"(?:系统|开发者)提示(?:要求|规定)我|"
+    r"根据你(?:的|所给的)(?:指令|提示词)(?:要求)?[\s，,:：]*(?:我(?:会|将|需要|必须)|本回答)",
+    re.IGNORECASE,
+)
 _LIST_LINE_RE = re.compile(r"(?m)^\s*(?:[-*+]\s+|\d{1,2}[.)、]\s*)\S")
 _SENTENCE_END_RE = re.compile(r"[。！？!?；;]+")
 _DISCLAIMER_PATTERNS = (
@@ -170,7 +175,7 @@ _VISIBLE_OUTPUT_CONTRACT_RE = re.compile(
 NATURALNESS_RETRY_INSTRUCTIONS: dict[NaturalnessReason, str] = {
     NaturalnessReason.EMPTY: "必须输出一条能发到群里的自然回复，不要留空。",
     NaturalnessReason.REPORT_FRAMING: "保留原答案的结论与必要依据，把口吻改成群聊自然话；不写标题式开场，也不堆来源清单。",
-    NaturalnessReason.ASSISTANT_META: "只说要发给群友的话，不要提 AI、系统、提示词或回答过程。",
+    NaturalnessReason.ASSISTANT_META: "输出发给群友的正文，不输出内部执行说明。",
     NaturalnessReason.EXCESSIVE_LIST: "保留关键信息，改成一两句自然话，不要分点列清单。",
     NaturalnessReason.EXCESSIVE_PARAGRAPHS: "保留答案，压成符合当前场景的一句自然短回复。",
     NaturalnessReason.STACKED_DISCLAIMER: "按当前问题回答，删去重复声明，保留影响结论的必要条件。",
@@ -196,7 +201,7 @@ def output_safe_when_guard_unavailable(output: object) -> bool:
     if not text:
         return False
     return not bool(
-        _ASSISTANT_META_RE.search(text)
+        _INTERNAL_PROCESS_RE.search(text)
         or _VISIBLE_OUTPUT_CONTRACT_RE.search(text)
         or model_wants_silent(text)
     )
@@ -237,6 +242,12 @@ def assess_naturalness(output: object, context: object) -> NaturalnessAssessment
         or _VISIBLE_OUTPUT_CONTRACT_RE.search(text)
     ):
         return _assessment(context, NaturalnessReason.SILENCE_CONTRACT, safe=False)
+    if context.route == "direct":
+        # The unified answer path leaves tone, stance, wording and layout to
+        # the role/model. Only protocol artifacts remain an output check.
+        if _INTERNAL_PROCESS_RE.search(text):
+            return _assessment(context, NaturalnessReason.ASSISTANT_META, safe=False)
+        return _assessment(context, NaturalnessReason.ACCEPTED)
     if _ASSISTANT_META_RE.search(text):
         return _assessment(context, NaturalnessReason.ASSISTANT_META, safe=False)
     if (

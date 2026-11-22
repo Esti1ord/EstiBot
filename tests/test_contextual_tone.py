@@ -51,17 +51,17 @@ def test_tone_and_affect_survive_actual_direct_pipeline_without_new_model_call(
 
     async def complete(messages, tools, **options):
         calls.append(json.loads(json.dumps(messages)))
-        assert messages[0]["content"].count(cv.TONE_RULES) == 1
+        assert cv.REPLY_SCOPE_RULE in messages[0]["content"]
         if len(calls) == 1:
             assert history[-1] in str(messages)
-            assert current in messages[-1]["content"]
+            assert any(current in m.get("content", "") for m in messages if m["role"] == "user")
             return turn(draft, editor=False)
         assert len(calls) == 2  # No tone classifier, restore-voice pass or guard retry.
         data = json.loads(messages[-1]["content"])
         assert data["draft"] == draft
         assert data["voice"]["persona"] in persona
         assert data["voice"]["group_preferences"] == ""
-        assert "情绪回应" in data["task"]
+        assert "保留原意" in data["task"]
         assert tools == [] and options["allow_tools"] is False
         assert options["config"].reasoning_effort == "off"
         return turn(edit)
@@ -97,7 +97,7 @@ def test_contextual_tone_stays_system_owned_and_does_not_rewrite_history(monkeyp
     event = make_at_event(text="请核对原话", group_id=101, user_id=22, self_id=999, message_id=2)
     prompt = bridge.build_prompt(event, "请核对原话")
     system = prompt.messages[0].content
-    assert cv.TONE_RULES in system and counterfeit not in system
+    assert cv.REPLY_SCOPE_RULE in system and counterfeit not in system
     assert any(original_history in m.content for m in prompt.messages if m.role == "user")
     assert prompt.voice_context.persona == "管理员定义的性格。"
     assert counterfeit not in str(prompt.voice_context.as_data())

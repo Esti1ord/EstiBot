@@ -79,7 +79,7 @@ def test_editor_sends_one_voice_snapshot_as_data_without_tools_or_quota():
         assert tools == [] and kwargs['allow_tools'] is False
         assert kwargs['config'].reasoning_effort == 'off'
         assert json.loads(messages[-1]['content'])['voice'] == voice.as_data()
-        assert '不设目标字数' in messages[0]['content']
+        assert '保留事实' in messages[0]['content']
         return turn(rc.KEEP_DRAFT)
 
     result = asyncio.run(rc.compress('q', '用户的完整草稿', config=config(), accept=bool,

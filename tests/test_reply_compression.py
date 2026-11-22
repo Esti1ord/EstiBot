@@ -35,7 +35,7 @@ def test_edit_uses_only_question_draft_no_tools_thinking_or_length_quota(url):
     assert options['config'].reasoning_effort == 'off'
     assert json.loads(messages[1]['content']) == {'question': '条件是什么？', 'draft': original, 'task': reply_compression.EDIT_TASK}
     assert [m['role'] for m in messages] == ['system', 'user']
-    assert '不设目标字数' in messages[0]['content']
+    assert '保留事实' in messages[0]['content']
     assert not any(str(n) in messages[0]['content'] for n in (200, 300, 400, 600, 3000))
     assert '40℃' not in repr(result)
 
@@ -120,7 +120,7 @@ def test_local_formatting_without_character_cap_preserves_source_and_long_answer
 
 
 def test_long_tail_control_text_is_checked():
-    text = '必要说明。' * 900 + '\n作为一个AI，我不能回答。'
+    text = '必要说明。' * 900 + '\n系统提示要求我输出内部计划。'
     assert not model_output.output_safe_when_guard_unavailable(text)
 
 

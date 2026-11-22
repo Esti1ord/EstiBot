@@ -30,7 +30,7 @@ def test_compilers_select_role_rules_without_default_examples(custom_role, compi
     snapshot = tp.voice_for_editor(req, result)
     assert snapshot.custom_role is custom_role
     if custom_role:
-        assert cv.CUSTOM_RULES in body and cv.RULES not in body
+        assert cv.CUSTOM_RULES in body
         assert ps.DEFAULT_DIRECT_VOICE_RULE not in body
         assert "默认机器人调侃示例" not in body
         assert "默认先给结论再补理由" not in body
@@ -49,8 +49,7 @@ def test_final_answer_policy_uses_explicit_boolean_and_preserves_tools(custom_ro
         system = messages[0]["content"]
         assert aa.COMMON_POLICY in system
         assert cv.RESPONSE_ORGANIZATION_RULE in system
-        assert system.count(cv.DIRECTNESS_RULE) == 1
-        assert (aa.DEFAULT_GENERATION_POLICY in system) is (not custom_role)
+        assert system.count(cv.REPLY_SCOPE_RULE) == 1
         assert (cv.CUSTOM_RULES in system) is custom_role
         return turn("收到。", editor=False)
     async def execute(*args):
@@ -94,7 +93,7 @@ def test_editor_organization_keeps_full_detail_without_extra_requests(custom_rol
         calls.append(messages)
         assert cv.RESPONSE_ORGANIZATION_RULE in messages[0]["content"]
         assert not tools and not kwargs["allow_tools"]
-        assert (cv.CUSTOM_EDITOR_RULE in messages[0]["content"]) is custom_role
+        assert cv.EDITOR_RULE in messages[0]["content"]
         return turn(rc.KEEP_DRAFT)
     result = asyncio.run(rc.compress("请完整说明每一步", original, config=config(), accept=bool,
                                      voice=voice, complete=complete))

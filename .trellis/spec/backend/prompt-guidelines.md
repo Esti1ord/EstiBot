@@ -1251,3 +1251,29 @@ enters semantic review but does not force a reply; incidental mentions may remai
 silent. Actual mentions, group moderation and proactive-off behavior retain their
 existing contracts. Tests use synthetic groups and mocked controller/send I/O in
 `tests/test_group_name_aliases.py`.
+
+## Operator-directed minimal expression policy (2026-11-22)
+
+The operator explicitly rejects host-imposed politeness, anti-mockery and
+scenario-specific expression rules. Preserve administrator-authored group roles;
+base persona now contains identity, character and basic source/format guidance,
+without example dialogues, anti-question rules or canned response scenarios.
+`persona_prompt.MERGE_POLICY` only establishes role/source precedence.
+`conversation_voice` keeps the general natural/brief requirement and minimal
+editor semantics; the optional editor remains disabled in this deployment.
+
+The current answer route (including unified ordinary opportunities) must not
+reject prose for report style, stacked disclaimers, repeated wording, serious
+context teasing, lists, paragraph counts or admitting AI identity. Direct
+`assess_naturalness` retains empty/control/internal-process checks only;
+`output_safe_when_guard_unavailable` uses the same narrowed process check.
+The old proactive research comparator is not used by unified admission and
+its historical fixtures are not rewritten to manufacture passing results.
+
+Retain factual source attribution, credentials protection, group separation,
+tool permissions/receipts and actual-at reply obligation. Role disagreement is
+not a factual error; invented claims and mixed-up people remain factual issues.
+Legacy mocked tests that demanded style rewrites now check accepted original
+prose; internal-protocol repair, empty-output recovery and role-source separation
+remain tested. Do not add replacement tone heuristics elsewhere in rendering or
+sending when deleting a visible prompt rule.

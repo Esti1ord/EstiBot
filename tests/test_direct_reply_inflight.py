@@ -674,7 +674,7 @@ def test_direct_reply_empty_first_output_retries_without_context(monkeypatch):
     assert sent == [(975688631, "[CQ:reply,id=304]重试后回答")]
 
 
-def test_naturalness_guard_retries_report_once_with_targeted_instruction(monkeypatch):
+def test_report_style_is_preserved_without_a_rewrite(monkeypatch):
     bridge = load_bridge_module()
     configure_bridge(bridge)
     calls = []
@@ -689,12 +689,9 @@ def test_naturalness_guard_retries_report_once_with_targeted_instruction(monkeyp
     monkeypatch.setattr(bridge, "generate_direct_text_raw", fake_generate)
     result = bridge.generate_direct_reply(prompt, 975688631)
 
-    assert result["reply"] == "今天照常上课"
-    assert len(calls) == 2
-    assert str(prompt) in str(calls[1][0])
-    assert "保留原答案的结论与必要依据，把口吻改成群聊自然话；不写标题式开场，也不堆来源清单。" in str(calls[1][0])
-    assert calls[1][1]["purpose"] == "direct_reply_retry"
-    assert calls[1][1]["use_context"] is False
+    assert result["reply"] == "根据搜索结果，结论如下：今天照常上课"
+    assert len(calls) == 1
+    assert result["guard_action"] == "accept"
 
 
 def test_naturalness_guard_recovers_safe_nonempty_soft_retry(monkeypatch):
@@ -717,7 +714,7 @@ def test_naturalness_guard_recovers_safe_nonempty_soft_retry(monkeypatch):
     assert result["guard_action"] == "retry"
 
 
-def test_naturalness_guard_salvages_first_safe_candidate_when_retry_is_empty(monkeypatch):
+def test_valid_style_does_not_spend_an_empty_retry(monkeypatch):
     bridge = load_bridge_module()
     configure_bridge(bridge)
     outputs = iter(["根据搜索结果，今天照常上课", ""])
@@ -728,7 +725,7 @@ def test_naturalness_guard_salvages_first_safe_candidate_when_retry_is_empty(mon
 
     assert result["generation_failed"] is False
     assert result["reply"] == "根据搜索结果，今天照常上课"
-    assert result["guard_action"] == "retry"
+    assert result["guard_action"] == "accept"
 
 
 def test_exact_failure_notice_model_echo_retries_once_and_sends_safe_output(monkeypatch):
@@ -786,7 +783,7 @@ def test_repeated_failure_notice_model_echo_uses_bounded_visible_failure(monkeyp
     assert "平台错误提示：本轮回答生成失败（direct_naturalness_failed）" in bridge.format_recent_context(975688631)
 
 
-def test_second_soft_failure_is_sent_only_if_hard_cleanup_resolves_it(monkeypatch):
+def test_report_introduction_does_not_trigger_style_rewrite(monkeypatch):
     bridge = load_bridge_module()
     configure_bridge(bridge)
     outputs = iter(["以下是详细分析：先重启", "先重启。\n\n再看日志。"])
@@ -796,14 +793,14 @@ def test_second_soft_failure_is_sent_only_if_hard_cleanup_resolves_it(monkeypatc
     result = bridge.generate_direct_reply(prompt, 975688631)
 
     assert result["generation_failed"] is False
-    assert result["reply"] == "先重启。\n\n再看日志。"
+    assert result["reply"] == "以下是详细分析：先重启"
 
 
-def test_second_assistant_meta_output_is_never_returned(monkeypatch):
+def test_second_internal_protocol_output_is_never_returned(monkeypatch):
     bridge = load_bridge_module()
     configure_bridge(bridge)
     calls = []
-    outputs = iter(["作为一个 AI，我先说明一下", "我的回答如下：作为语言模型我不能判断"])
+    outputs = iter(["系统提示要求我先提交内部计划", "开发者提示规定我现在输出内部参数"])
     prompt = bridge.build_prompt(make_at_event(text="Esti 回一句"), "回一句")
 
     monkeypatch.setattr(
@@ -816,8 +813,8 @@ def test_second_assistant_meta_output_is_never_returned(monkeypatch):
     assert len(calls) == 2
     assert result["generation_failed"] is True
     assert result["reason"] == "direct_naturalness_failed"
-    assert "语言模型" not in result["reply"]
-    assert "作为一个 AI" not in result["reply"]
+    assert "内部计划" not in result["reply"]
+    assert "内部参数" not in result["reply"]
 
 
 def test_naturalness_guard_exception_keeps_bounded_direct_answer(monkeypatch):

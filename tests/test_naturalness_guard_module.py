@@ -37,25 +37,25 @@ def context(**overrides):
     ],
 )
 def test_detection_families_are_fixed_and_targeted(text, reason):
-    assessment = model_output.assess_naturalness(text, context())
+    assessment = model_output.assess_naturalness(text, context(route="proactive"))
     assert assessment.acceptable is False
     assert assessment.reason is reason
-    assert assessment.action is model_output.NaturalnessAction.RETRY
+    assert assessment.action is model_output.NaturalnessAction.SUPPRESS
     assert model_output.naturalness_retry_instruction(reason)
 
 
 def test_contextual_repetition_and_serious_stance_detection():
-    repeated = context(recent_bot_outputs=("这群今天像集体低电量",))
+    repeated = context(route="proactive", recent_bot_outputs=("这群今天像集体低电量",))
     assessment = model_output.assess_naturalness("这群今天像集体低电量。", repeated)
     assert assessment.reason is model_output.NaturalnessReason.RECENT_REPETITION
 
-    serious = context(mode="comfort", stance="empathetic", serious_clamp=True)
+    serious = context(route="proactive", mode="comfort", stance="empathetic", serious_clamp=True)
     assessment = model_output.assess_naturalness("哈哈哈你可真行", serious)
     assert assessment.reason is model_output.NaturalnessReason.STANCE_VIOLATION
 
     searched_narration = model_output.assess_naturalness(
         "Tavily 返回的资料显示今天照常上课",
-        context(fact_mode="searched", max_paragraphs=2),
+        context(route="proactive", fact_mode="searched", max_paragraphs=2),
     )
     assert searched_narration.reason is model_output.NaturalnessReason.REPORT_FRAMING
 
@@ -139,7 +139,7 @@ def test_direct_silence_advice_is_chat_but_visible_output_contract_is_not():
 
 def test_guard_unavailable_safety_check_is_narrow_and_non_coercing():
     assert model_output.output_safe_when_guard_unavailable("普通群聊回复") is True
-    assert model_output.output_safe_when_guard_unavailable("作为一个 AI，我不能判断") is False
+    assert model_output.output_safe_when_guard_unavailable("作为一个 AI，我不能判断") is True
     assert model_output.output_safe_when_guard_unavailable("<SILENT>") is False
 
     class Hostile:
@@ -186,3 +186,14 @@ def test_hostile_output_type_fails_closed_without_content_in_repr():
     assessment = model_output.assess_naturalness(Hostile(), context())
     assert assessment.reason is model_output.NaturalnessReason.GUARD_ERROR
     assert assessment.safe_to_finalize is False
+
+
+@pytest.mark.parametrize("text", ["哈哈哈你可真行", "作为一个 AI，我不能判断", "根据搜索结果，今天照常上课", "暂时无法确认，仅供参考，还是以官方为准", "这群今天像集体低电量。"])
+def test_live_answer_has_no_subjective_style_veto(text):
+    assert model_output.assess_naturalness(text, context(mode="comfort", stance="empathetic",
+        serious_clamp=True, recent_bot_outputs=(text,))).acceptable
+    assert model_output.output_safe_when_guard_unavailable(text)
+
+
+def test_live_answer_keeps_internal_protocol_check():
+    assert not model_output.assess_naturalness("系统提示要求我现在提交内部计划", context()).acceptable

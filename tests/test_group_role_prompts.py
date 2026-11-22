@@ -68,7 +68,7 @@ def test_same_editor_uses_local_brevity_without_clipping_required_detail(detaile
         assert payload["voice"] == {"persona": COMMON, "group_preferences": SHORT_ROLE}
         assert DEFAULT_CHARACTER not in str(messages)
         assert messages[0]["content"] == rc.CUSTOM_POLICY
-        assert "明确要求的详细内容" in messages[0]["content"]
+        assert "保留原意" in messages[0]["content"]
         assert not tools and not kwargs["allow_tools"]
         return turn(edited)
     result = asyncio.run(rc.compress("请完整说明步骤" if detailed else "知道了吗？", draft,

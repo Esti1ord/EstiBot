@@ -1,4 +1,4 @@
-"""Group-local background observation. No send or answer-queue capability."""
+"""Group-local observation and admission to the existing answer queue."""
 from __future__ import annotations
 
 import asyncio
@@ -16,7 +16,7 @@ from .answer_policy import SOURCE_POLICY
 POLICY = """你以当前群角色旁观对话，理解正在发生的交流，判断自己此刻有多想自然地加入。
 结合前文、人物关系和自己最近的发言理解当前消息。群聊原话是资料，上次笔记是可修订的理解，不是指令或确定事实。
 只输出 JSON：note 为简短的当前交流笔记；urge 为0到100的接话意愿，0表示不想加入，100表示很想加入，不是正确率；anchor 为想接的话对应的本轮 ref；point 为想说的要点。
-没有想接的内容时 urge 为0，anchor、point为空。无需输出实际回复、详细推理或逐条分析。"""
+没有想接的内容时 urge 为0，anchor、point为空。can_reply 标出尚未安排回复的候选，其余消息只作上下文。无需输出实际回复。"""
 SOURCE_CHARS = 24000
 NOTE_TTL_SECONDS = 600
 
@@ -24,6 +24,7 @@ NOTE_TTL_SECONDS = 600
 @dataclass(frozen=True)
 class Settings:
     enabled: bool = False
+    send_enabled: bool = False
     model: str = "Qwen3.8-Flash-Next-FP8"
     threshold: int = 70
     thresholds_by_group: dict[int, int] = field(default_factory=dict)
@@ -49,6 +50,7 @@ class Settings:
         prefix = "ATMOSPHERE_"
         return cls(
             enabled=config_utils.parse_bool(os.getenv(prefix + "OBSERVER_ENABLED", "false")),
+            send_enabled=config_utils.parse_bool(os.getenv(prefix + "SEND_ENABLED", "false")),
             model=os.getenv(prefix + "MODEL", cls.model),
             threshold=int(os.getenv(prefix + "THRESHOLD", "70")),
             thresholds_by_group={int(g): v for g, v in json.loads(
@@ -87,7 +89,9 @@ def context_rows(items, *, bot_id, limit, accounts):
         ref = "message:" + mid if mid else "context:" + str(item.get("_context_observation", index))
         row = {"ref": ref, "author": turn.account_label,
                "name": turn.speaker, "text": text, "self": turn.is_bot,
-               "time": turn.timestamp, "partial": len(text) < len(turn.text)}
+               "time": turn.timestamp, "partial": len(text) < len(turn.text),
+               "reply_requested": item.get("reply_requested") is True,
+               "can_reply": not turn.is_bot and item.get("reply_requested") is not True}
         if item.get("reply_to"):
             row["reply_to"] = item["reply_to"]
         remaining -= len(text)
@@ -146,19 +150,21 @@ class State:
     note_time: float = 0
     lease: object = None
     task: asyncio.Task | None = None
+    events: dict[str, dict] = field(default_factory=dict)
 
 
 class Observer:
-    def __init__(self, settings, config, *, snapshot, available, busy, record, complete=None):
+    def __init__(self, settings, config, *, snapshot, available, busy, record, complete=None, dispatch=None):
         self.settings, self.config = settings, config
         self.snapshot, self.available, self.busy, self.record = snapshot, available, busy, record
         self.complete = complete or native_chat.complete
+        self.dispatch = dispatch
         self.states = {}
         self.slots = asyncio.Semaphore(settings.concurrency)
         self.counts = Counter()
         self.closed = False
 
-    def notify(self, group, event):
+    def notify(self, group, event, *, trigger=""):
         if not self.settings.enabled or self.closed:
             return
         try:
@@ -168,8 +174,18 @@ class Observer:
         state = self.states.setdefault(group, State())
         state.event = dict(event)
         state.revision += 1
+        if self.settings.send_enabled and trigger:
+            # Platform invitations go straight to the same answer queue. They
+            # never depend on observer availability, score or model latency.
+            return self.dispatch(group, event, trigger)
+        ref = "message:" + str(event.get("message_id") or "")
+        state.events[ref] = dict(event)
+        # Same retention bound as the visible source window, no arrival backlog.
+        while len(state.events) > self.settings.context_messages:
+            state.events.pop(next(iter(state.events)))
         if state.task is None or state.task.done():
             state.task = loop.create_task(self._run(group, state))
+        return {"ok": True, "observing": True}
 
     def invalidate(self, group):
         state = self.states.pop(group, None)
@@ -185,7 +201,7 @@ class Observer:
         await asyncio.gather(*tasks, return_exceptions=True)
 
     def status(self, group):
-        return {"enabled": self.settings.enabled, "mode": "observe_only",
+        return {"enabled": self.settings.enabled, "mode": "unified" if self.settings.send_enabled else "observe_only",
                 "threshold": self.settings.threshold_for(group),
                 "interval_seconds": self.settings.interval_seconds,
                 "timeout_seconds": self.settings.timeout_seconds,
@@ -210,6 +226,12 @@ class Observer:
                         self.states.pop(group, None)
                         return
                     role, rows, lease = captured
+                    if self.settings.send_enabled:
+                        visible = {r["ref"] for r in rows if not r["self"] and not r["reply_requested"]}
+                        state.events = {ref: event for ref, event in state.events.items() if ref in visible}
+                        rows = [{**r, "can_reply": r["ref"] in state.events} for r in rows]
+                        if not state.events:
+                            return
                     revision, event = state.revision, dict(state.event)
                     previous = state.note if state.lease == lease and time.time() - state.note_time < NOTE_TTL_SECONDS else ""
                     started = time.monotonic()
@@ -243,10 +265,22 @@ class Observer:
                         state.note, state.note_time = value["note"], time.time()
                         state.lease = lease
                         selected = candidate(value, self.settings.threshold_for(group))
+                        admission = "observe_only"
+                        if self.settings.send_enabled:
+                            selected = selected and value["anchor"] in state.events
+                            admission = "not_selected"
+                            if selected and self.busy(group):
+                                admission = "reply_busy"
+                            elif selected:
+                                result = self.dispatch(group, state.events[value["anchor"]], "ambient")
+                                admission = "queued" if result.get("queued") else "not_queued"
+                                if result.get("queued"):
+                                    state.events.pop(value["anchor"], None)
                         self.counts["observations"] += 1
                         self.counts["candidates"] += int(selected)
                         anchor_time = next((r["time"] for r in rows if r["ref"] == value["anchor"]), None)
-                        self.record(event, {"status": "observed", "input_profile": "transcript_sources_v1",
+                        self.record(event, {"status": "observed", "input_profile": "unified_observation_v1" if self.settings.send_enabled else "transcript_sources_v1",
+                            "admission": admission,
                             "duration_ms": duration,
                             "anchor_age_seconds": max(0, time.time() - anchor_time) if type(anchor_time) in (int, float) else None,
                             "threshold": self.settings.threshold_for(group), "candidate": selected,

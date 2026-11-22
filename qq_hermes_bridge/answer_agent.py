@@ -15,7 +15,6 @@ from .answer_policy import COMMON_POLICY, DELEGATION_POLICY, CONVERSATION_POLICY
 from . import text_sending, action_tools
 
 
-DEFAULT_GENERATION_POLICY = conversation_voice.INTENT_RULE
 POLICY = COMMON_POLICY + "\n" + conversation_voice.RULES + "\n" + conversation_voice.PLAIN_TEXT_RULE
 
 
