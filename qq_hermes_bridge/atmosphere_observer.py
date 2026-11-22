@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 import json
 import math
 import os
+from pathlib import Path
+import tempfile
 import time
 
 from . import config_utils, model_client, native_chat, persona_prompt, transcript_prompt
@@ -19,6 +21,34 @@ POLICY = """你以当前群角色旁观对话，理解正在发生的交流，�
 没有想接的内容时 urge 为0，anchor、point为空。can_reply 标出尚未安排回复的候选，其余消息只作上下文。无需输出实际回复。"""
 SOURCE_CHARS = 24000
 NOTE_TTL_SECONDS = 600
+
+
+def group_threshold(root: Path, group: int, settings) -> int:
+    """A saved group preference overrides the existing environment defaults."""
+    try:
+        value = json.loads((root / str(group) / "atmosphere.json").read_text())["threshold"]
+        if type(value) is int and 0 <= value <= 100:
+            return value
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return settings.threshold_for(group)
+
+
+def save_group_threshold(root: Path, group: int, threshold: int) -> None:
+    if type(group) is not int or group <= 0 or type(threshold) is not int or not 0 <= threshold <= 100:
+        raise ValueError("invalid atmosphere threshold")
+    directory = root / str(group)
+    directory.mkdir(parents=True, exist_ok=True)
+    fd, name = tempfile.mkstemp(prefix=".atmosphere-", dir=directory)
+    try:
+        with os.fdopen(fd, "w") as stream:
+            json.dump({"threshold": threshold}, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(name, directory / "atmosphere.json")
+    finally:
+        if os.path.exists(name):
+            os.unlink(name)
 
 
 @dataclass(frozen=True)
@@ -154,8 +184,10 @@ class State:
 
 
 class Observer:
-    def __init__(self, settings, config, *, snapshot, available, busy, record, complete=None, dispatch=None):
+    def __init__(self, settings, config, *, snapshot, available, busy, record, complete=None, dispatch=None,
+                 threshold_for=None):
         self.settings, self.config = settings, config
+        self.threshold_for = threshold_for or settings.threshold_for
         self.snapshot, self.available, self.busy, self.record = snapshot, available, busy, record
         self.complete = complete or native_chat.complete
         self.dispatch = dispatch
@@ -202,7 +234,7 @@ class Observer:
 
     def status(self, group):
         return {"enabled": self.settings.enabled, "mode": "unified" if self.settings.send_enabled else "observe_only",
-                "threshold": self.settings.threshold_for(group),
+                "threshold": self.threshold_for(group),
                 "interval_seconds": self.settings.interval_seconds,
                 "timeout_seconds": self.settings.timeout_seconds,
                 "context_messages": self.settings.context_messages,
@@ -264,7 +296,8 @@ class Observer:
                     else:
                         state.note, state.note_time = value["note"], time.time()
                         state.lease = lease
-                        selected = candidate(value, self.settings.threshold_for(group))
+                        threshold = self.threshold_for(group)
+                        selected = candidate(value, threshold)
                         admission = "observe_only"
                         if self.settings.send_enabled:
                             selected = selected and value["anchor"] in state.events
@@ -283,7 +316,7 @@ class Observer:
                             "admission": admission,
                             "duration_ms": duration,
                             "anchor_age_seconds": max(0, time.time() - anchor_time) if type(anchor_time) in (int, float) else None,
-                            "threshold": self.settings.threshold_for(group), "candidate": selected,
+                            "threshold": threshold, "candidate": selected,
                             "new_messages_during_call": state.revision - revision,
                             "previous_note": previous, "context": rows, "observation": value})
                     if state.revision == revision:

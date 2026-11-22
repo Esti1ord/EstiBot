@@ -28,7 +28,8 @@ def test_only_three_successful_models_are_displayed():
         search_enabled=True, image_enabled=True, voice_enabled=False, draw_enabled=True)
     assert text == ('当前状态\n\n文本模型：chat-backup｜耗时 1.2 秒\n识图模型：vision-model｜耗时 2.3 秒'
                     '\n生图模型：image-model｜耗时 34.6 秒\n\n近100次聊天请求主模型失败转备用：64%'
-                    '\n\n本群功能：联网开 / 识图开 / 语音关 / 生图开')
+                    '\n\n本群功能：联网开 / 识图开 / 语音关 / 生图开'
+                    '\n主动发言：关｜阈值 70/100')
 
 
 def test_no_record_and_unreadable_are_distinct():

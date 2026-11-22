@@ -2975,6 +2975,10 @@ def atmosphere_dispatch(group_id, event, trigger):
     return ensure_reply_worker(group_id)
 
 
+def atmosphere_threshold(group_id):
+    return atmosphere_observer.group_threshold(GROUP_CONFIG_DIR, group_id, ATMOSPHERE_SETTINGS)
+
+
 def atmosphere_runtime():
     global _atmosphere_observer
     if _atmosphere_observer is None:
@@ -2985,7 +2989,7 @@ def atmosphere_runtime():
                                             and atmosphere_lease(group) == lease),
             busy=lambda group: bool(_direct_reply_inflight_groups.get(group) or reply_queue_size(group)),
             record=lambda event, data: trace_reply_event(event, "atmosphere_observation", **data),
-            dispatch=atmosphere_dispatch)
+            dispatch=atmosphere_dispatch, threshold_for=atmosphere_threshold)
     return _atmosphere_observer
 
 
@@ -11021,7 +11025,7 @@ async def generate_direct_agent_reply(
         if fun_group_enabled("sticker", group_id):
             enabled_actions.update(("sticker_catalog", "make_sticker"))
         if bot_admin(event):
-            enabled_actions.add("moderate_user")
+            enabled_actions.update(("moderate_user", "set_proactive_threshold"))
         tools.extend(t for t in action_tools.TOOLS if t["function"]["name"] in enabled_actions)
     owner = None
     async def execute(name: str, args: dict, timeout: float) -> str:
@@ -16180,6 +16184,8 @@ async def execute_group_action_tool(event: dict, name: str, args: dict, *, targe
         return result(status="unavailable")
     if name == "moderate_user" and not bot_admin(event):
         return result(status="forbidden", message="只有机器人管理员可以设置屏蔽。")
+    if name == "set_proactive_threshold" and not bot_admin(event):
+        return result(status="forbidden", message="只有机器人管理员可以调整主动发言阈值。")
     if name == "sticker_catalog":
         characters = pjsk_stickers.characters()
         selected = args.get("character")
@@ -16205,6 +16211,13 @@ async def execute_group_action_tool(event: dict, name: str, args: dict, *, targe
             text, _ = build_jrrp_reply(event.get("user_id"), _sender_name(event))
         elif name == "show_context":
             text = build_context_command_reply(group)
+        elif name == "set_proactive_threshold":
+            try:
+                await asyncio.to_thread(atmosphere_observer.save_group_threshold,
+                                        GROUP_CONFIG_DIR, group, args["threshold"])
+                text = f'本群主动发言阈值已设为 {args["threshold"]}/100。'
+            except OSError:
+                text = "主动发言阈值未能保存，本次未修改，请稍后再试。"
         elif name == "moderate_user":
             people = {person[0]: group_moderation.account(person[1]) for person in targets.people}
             target = people.get(args["person"])
@@ -16256,7 +16269,10 @@ async def build_stat_command_reply(group_id: int, event: dict[str, Any]) -> str:
         snapshot = {"models": {}, "ledger_unavailable": True}
     return stat_command.render(snapshot, fallback_usage=fallback_usage,
         search_enabled=WEB_SEARCH_CONFIG.enabled, image_enabled=OCR_ENABLED,
-        voice_enabled=voice_output_active({**event, "_speak_command": True}), draw_enabled=DRAW_ENABLED)
+        voice_enabled=voice_output_active({**event, "_speak_command": True}), draw_enabled=DRAW_ENABLED,
+        proactive_enabled=ATMOSPHERE_SETTINGS.enabled and ATMOSPHERE_SETTINGS.send_enabled
+                          and conversation_controller_active({**event, "group_id": group_id}),
+        proactive_threshold=atmosphere_threshold(group_id))
 
 
 async def execute_command_action(group_id: int | None, event: dict[str, Any], command_action: dict[str, Any]) -> dict[str, Any]:

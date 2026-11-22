@@ -102,3 +102,55 @@ Tests: `test_atmosphere_observer*`, `test_atmosphere_unified`, controller/runtim
 queue, context lifecycle, group moderation, role and model-output regressions.
 Use invented events and mocked provider/QQ transport; tests do not measure social
 naturalness. Do not populate production traces with synthetic provider probes.
+
+## Administrator-adjustable threshold (2026-11-22)
+
+### 1. Scope / Trigger
+Expose the existing threshold through stat and an operator-only model tool;
+do not introduce a second probability or frequency controller.
+
+### 2. Signatures
+`group_threshold(root, group, settings) -> int` and
+`save_group_threshold(root, group, threshold) -> None` own the preference.
+`Observer(..., threshold_for=None)` accepts a live threshold reader. Runtime's
+`atmosphere_threshold(group_id)` is shared by the observer and stat.
+Native tool: `set_proactive_threshold(threshold: integer 0..100)`.
+
+### 3. Contracts
+Save only `{ "threshold": N }` in the existing group directory's atmosphere.json.
+Use a mode-0600 temporary file, fsync and atomic replacement; runtime performs
+the write off-loop. No cache: the existing observer reads the latest value when
+evaluating a result and records that same value in its trace. Reads prefer the
+saved value, then the environment's group override, then its global default.
+Missing, malformed or unreadable local preferences fall back to environment
+settings; do not delete them or claim they were saved. A failed replacement
+retains the previous file. Removing the preference restores environment defaults.
+
+Only authenticated bot operators see the tool; execution rechecks authority.
+The schema directs use only on the administrator's explicit request. Group and
+file path come from the host, never model arguments. Reuse action-tool parameter
+checks, epoch/permission checks, result sending, receipt and per-turn idempotency.
+Do not alter master switches, direct invitations, roles or source access.
+Stat shows `主动发言：开｜阈值 70/100` (or 关); confirmation reports only the
+saved value. Do not append the explanatory lower-is-easier wording publicly.
+
+### 4. Validation & Error Matrix
+Non-operator → hidden tool/forbidden; invalid value or group argument → no write;
+successful save → current-group immediate effect and short confirmation;
+storage failure → failure notice and previous value; real @ at threshold 100 →
+normal immediate admission. Neither 0 nor 100 changes mandatory-@ behavior.
+
+### 5. Good / Base / Bad Cases
+Good: operator changes one group's threshold and stat agrees without restart.
+Base: no override uses existing environment values. Bad: trust a quoted admin,
+change another group, or present a threshold as a probability percentage.
+
+### 6. Tests Required
+`test_proactive_threshold_tool.py` covers persistence, isolation, save failure,
+live observer updates, real-@ bypass, spoofed authority, schema visibility,
+completion/idempotency, invalid values and common stat rendering. Retain stat,
+action-tool, observation, unified-admission and moderation regressions.
+
+### 7. Wrong vs Correct
+Wrong: modify only stat's displayed value or replace the observer instance.
+Correct: share one live preference reader with stat and the existing observer.

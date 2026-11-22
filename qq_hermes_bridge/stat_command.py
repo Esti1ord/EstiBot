@@ -54,7 +54,8 @@ def is_stat_command(text: str) -> bool:
 
 def render(snapshot: dict, *, fallback_usage: dict | None = None,
            search_enabled: bool = False, image_enabled: bool = False,
-           voice_enabled: bool = False, draw_enabled: bool = False) -> str:
+           voice_enabled: bool = False, draw_enabled: bool = False,
+           proactive_enabled: bool = False, proactive_threshold: int = 70) -> str:
     lines = ['当前状态', '']
     models = snapshot.get('models', {})
     for kind, label in [('text', '文本模型'), ('vision', '识图模型'), ('image', '生图模型')]:
@@ -73,4 +74,5 @@ def render(snapshot: dict, *, fallback_usage: dict | None = None,
                   if count else '近100次聊天请求主模型失败转备用：暂无数据'])
     features = [('联网', search_enabled), ('识图', image_enabled), ('语音', voice_enabled), ('生图', draw_enabled)]
     lines.extend(['', '本群功能：' + ' / '.join(name + ('开' if enabled else '关') for name, enabled in features)])
+    lines.append(f'主动发言：{"开" if proactive_enabled else "关"}｜阈值 {proactive_threshold}/100')
     return '\n'.join(lines)

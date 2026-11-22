@@ -37,6 +37,7 @@ HTTP administration, health and metrics endpoints are not chat commands.
 | `sticker_catalog` | optional integer `character` | Read-only role directory or named action directory, returned only to the model |
 | `make_sticker` | integer `character`, optional integer `action`, optional `text` | Existing local sheet/preview/caption renderer and queue |
 | `moderate_user` | `action=block|unblock`, `person` token | Host-authorized group-local moderation and confirmation |
+| `set_proactive_threshold` | integer `threshold=0..100` | Operator-requested current-group observation threshold, durable immediate update and confirmation |
 | `finish_reply` | none | End after confirmed visible output, without additional prose |
 
 Host entry: `execute_group_action_tool(event, name, args, *, targets, outputs,
@@ -53,6 +54,10 @@ that event. `action_tools.Outputs` holds request-local receipts and idempotency.
   Resolve targets through this request's `Targets.people`, protect bot/operator
   accounts, preserve the existing durable store/revisions and early blocked exit.
   QQ owner/admin roles and quoted speakers do not confer bot authority.
+- `set_proactive_threshold` uses the same operator-only schema and execution
+  checks. Only the threshold is model-selected; use the event's group and the
+  existing group storage root. See the atmosphere observer spec for persistence,
+  live reads and stat formatting. The tool does not toggle proactive switches.
 - Sending tools are standalone, subject to the existing participation and shared
   budget rules. Catalog reads are ordinary reads and may invalidate an old plan.
   No action tools are added to subagent read permissions.
