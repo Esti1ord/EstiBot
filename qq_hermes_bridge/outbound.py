@@ -9,8 +9,29 @@ from typing import Any
 
 import httpx
 
+from .message_content import FACE_NAMES
+
 
 LONG_REPLY_FORWARD_CHARS = 200
+_FACE_IDS = {name: ident for ident, name in FACE_NAMES.items()}
+_FACE_LABEL = re.compile(r"\[表情[：:]([^\[\]\n]+)\]")
+
+
+def text_segments(text: str) -> list[dict]:
+    """Render known QQ face labels; all other body content stays literal."""
+    result = []
+    start = 0
+    for match in _FACE_LABEL.finditer(text):
+        face_id = _FACE_IDS.get(match[1].strip())
+        if face_id is None:
+            continue
+        if match.start() > start:
+            result.append({"type": "text", "data": {"text": text[start:match.start()]}})
+        result.append({"type": "face", "data": {"id": face_id}})
+        start = match.end()
+    if start < len(text) or not result:
+        result.append({"type": "text", "data": {"text": text[start:]}})
+    return result
 
 
 def forward_long_reply(message: str | list[dict], *, text: str, self_id: str,
@@ -18,7 +39,7 @@ def forward_long_reply(message: str | list[dict], *, text: str, self_id: str,
     """Present accepted long model text as one self-authored forward node."""
     if len(text) <= LONG_REPLY_FORWARD_CHARS or not self_id:
         return message
-    if isinstance(message, list) and any(s.get("type") not in {"text", "reply", "at"} for s in message):
+    if isinstance(message, list) and any(s.get("type") not in {"text", "reply", "at", "face"} for s in message):
         return message
     return [{"type": "node", "data": {
         "user_id": self_id, "nickname": nickname, "content": message}}]
@@ -98,6 +119,8 @@ def message_key_text(message: str | list[dict]) -> str:
             parts.append(cq_reply_segment(data.get("id")))
         elif segment.get("type") == "at":
             parts.append("[CQ:at,qq=" + cq_escape_param(data.get("qq")) + "]")
+        elif segment.get("type") == "face":
+            parts.append("[CQ:face,id=" + cq_escape_param(data.get("id")) + "]")
         elif segment.get("type") in {"record", "image"}:
             value = str(data.get("file") or "")
             parts.append("[" + segment["type"] + ":" + hashlib.sha256(value.encode()).hexdigest() + "]")

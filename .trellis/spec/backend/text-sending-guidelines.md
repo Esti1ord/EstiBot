@@ -1,5 +1,44 @@
 # Model-owned text sending
 
+## QQ face rendering (2026-11-22)
+
+### 1. Scope / Trigger
+Models can reuse the transcript's `[表情：名称]` notation in final prose or
+`send_text`. Render that notation at the shared reply delivery boundary.
+
+### 2. Signatures
+`outbound.text_segments(text: str) -> list[dict]` is called by
+`reply_actions.segments(delivery, text)` for the body, after the resolved envelope.
+
+### 3. Contracts
+Reuse `message_content.FACE_NAMES` in reverse; known names become native
+`{"type":"face","data":{"id":"182"}}` segments (example: 笑哭).
+捂脸 is ID 264. Chinese/ASCII colons are accepted. Unknown names, sticker labels,
+Unicode emoji and arbitrary CQ text remain literal. Do not enable generic CQ
+execution from model prose. No extra model call or prompt rule is needed.
+The accepted readable body remains in context and tool receipts. Quote fallback
+uses the same renderer. Long-reply nodes allow faces alongside text/reply/at;
+outbound dedup keys include each face ID, also inside nodes.
+
+### 4. Validation & Error Matrix
+Known label → native face; unknown label → original text; only faces → nonempty
+payload and distinct dedup key; rejected quote → same faces without envelope;
+long body with faces → existing single forward card. Media output is unchanged.
+
+### 5. Good / Base / Bad Cases
+Good: a short reply contains text and a native face. Base: plain prose stays one
+text segment. Bad: send face labels as plain text, or parse arbitrary model CQ
+strings as mentions, images or file operations.
+
+### 6. Tests Required
+`tests/test_outbound_faces.py` covers final/tool sends, short/forwarded output,
+readable history, face-only dedup, quote rejection, unknown labels and literal CQ.
+Retain outbound, reply-action, text-sending and long-forward regressions.
+
+### 7. Wrong vs Correct
+Wrong: wrap the whole accepted body in a single text segment.
+Correct: keep resolved reply/@ segments and extend with `text_segments(body)`.
+
 ## Long replies as merged forward cards (2026-11-20)
 
 The shared `deliver_generated` path wraps accepted text longer than

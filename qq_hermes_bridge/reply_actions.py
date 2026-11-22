@@ -362,7 +362,7 @@ def render(delivery: Delivery, text: str) -> str:
 
 
 def segments(delivery: Delivery, text: str) -> list[dict]:
-    """Native OneBot segments keep body literals separate from platform controls."""
+    """Resolve the delivery envelope and render known QQ faces in the body."""
     if delivery.action != "speak":
         return []
     result = []
@@ -370,7 +370,7 @@ def segments(delivery: Delivery, text: str) -> list[dict]:
         result.append({"type": "reply", "data": {"id": delivery.reply_id}})
     for uid in delivery.mention_ids:
         result.append({"type": "at", "data": {"qq": uid}})
-    result.append({"type": "text", "data": {"text": (" " if delivery.mention_ids else "") + text}})
+    result.extend(outbound.text_segments((" " if delivery.mention_ids else "") + text))
     return result
 
 
