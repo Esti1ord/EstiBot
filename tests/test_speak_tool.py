@@ -47,8 +47,12 @@ def test_invalid_script_or_external_target_never_queues(monkeypatch, args):
     assert bridge.SPEAK_QUEUE.task is None
 
 
-def test_main_model_submits_without_waiting_or_mandatory_voice_controls(monkeypatch):
+@pytest.mark.parametrize('entry', ['', 'ambient'])
+def test_main_model_submits_without_waiting_or_mandatory_voice_controls(monkeypatch, entry):
     bridge, event = setup(monkeypatch)
+    if entry:
+        event['_atmosphere_entry'] = entry
+    args = {'text': WRITTEN} if entry == 'ambient' else ARGS
     release, started = asyncio.Event(), asyncio.Event()
     jobs, schemas = [], []
     async def process(job):
@@ -56,7 +60,7 @@ def test_main_model_submits_without_waiting_or_mandatory_voice_controls(monkeypa
         started.set()
         await release.wait()
     monkeypatch.setattr(bridge, 'process_speak_request', process)
-    replies = iter([turn(calls=[('speak', ARGS)]), turn('好呀。')])
+    replies = iter([turn(calls=[('speak', args)]), turn('好呀。')])
     async def complete(session, tools, **kwargs):
         schemas.append(tools)
         return next(replies)
@@ -65,19 +69,39 @@ def test_main_model_submits_without_waiting_or_mandatory_voice_controls(monkeypa
         result, _ = await bridge.generate_direct_agent_reply('虚构请求', GROUP, event, {}, '用声音跟我打个招呼吧')
         assert result['ok'] and result['reply'] == '好呀。'
         assert 'speak' in {s['function']['name'] for s in schemas[0]}
+        speak = next(s['function'] for s in schemas[0] if s['function']['name'] == 'speak')
+        assert speak['parameters']['properties']['language']['enum'] == (['zh'] if entry == 'ambient' else ['zh', 'ja'])
         controls = [s for s in schemas[0] if s['function']['name'] == 'choose_delivery']
         assert all('voice_script' not in s['function']['parameters']['properties'] for s in controls)
         await started.wait()
         assert len(jobs) == 1 and {k: v for k, v in jobs[0].event.items() if k != '_text_output_receipt'} == event
         assert isinstance(jobs[0].event['_text_output_receipt'], bridge.text_sending.ExternalReceipt)
-        assert voice_output.script_text(jobs[0].script) == SPOKEN
+        assert voice_output.script_text(jobs[0].script) == args['text']
         task = bridge.SPEAK_QUEUE.task
         assert not task.done()
         release.set()
         await task
-        assert json.loads(bridge.submit_speak_tool(event, ARGS, epoch=0))['status'] == 'duplicate'
+        assert json.loads(bridge.submit_speak_tool(event, args, epoch=0))['status'] == 'duplicate'
         await bridge.SPEAK_QUEUE.close()
     asyncio.run(run())
+
+
+@pytest.mark.parametrize('entry', ['ambient', 'at', 'name', 'reply_to_bot', ''])
+def test_only_ambient_voice_rejects_japanese_and_keeps_chinese_default(monkeypatch, entry):
+    bridge, event = setup(monkeypatch)
+    event['_atmosphere_entry'] = entry
+    queued = []
+    class Queue:
+        def submit(self, *args, **kwargs):
+            queued.append(kwargs)
+            return 'queued'
+    monkeypatch.setattr(bridge, 'SPEAK_QUEUE', Queue())
+    result = json.loads(bridge.submit_speak_tool(event, ARGS, epoch=0))
+    assert result['status'] == ('invalid_arguments' if entry == 'ambient' else 'queued')
+    assert len(queued) == (0 if entry == 'ambient' else 1)
+    assert json.loads(bridge.submit_speak_tool(event, {'text': WRITTEN}, epoch=0))['status'] == 'queued'
+    assert queued[-1]['script'] == (('zh', WRITTEN),)
+    assert answer_agent.SPEAK_TOOL['function']['parameters']['properties']['language']['enum'] == ['zh', 'ja']
 
 
 def test_tool_and_command_share_slot_and_do_not_retry_busy_message(monkeypatch):

@@ -1,5 +1,25 @@
 # Optional GPU voice output
 
+## Ambient speech language (2026-11-22)
+
+For unified proactive entries (`event._atmosphere_entry == "ambient"`), expose
+`speak.language` with enum `["zh"]` and describe Chinese-only speech. Runtime
+validates submissions against that same request-local schema before queueing.
+`answer_agent.speak_tool(chinese_only=True)` copies the existing schema; it must
+not mutate the global bilingual tool or another concurrent request's options.
+Omitted language remains Chinese. Do not relabel Japanese text as Chinese or add
+a translation/provider round. Invalid Japanese submissions do not create jobs.
+
+Real @, name and reply-to-bot entries retain `["zh", "ja"]`; user-requested
+Japanese and its translation behavior are unchanged. Text output, participation,
+thresholds, persona, queueing, synthesis parameters and receipts are unchanged.
+The existing model chooses whether to use voice at all.
+
+`test_speak_tool.py` covers actual main-model schema and job wiring for ordinary
+and ambient entries, host rejection of proactive Japanese, Chinese default,
+unchanged invitation Japanese and absence of global schema mutation. Retain
+voice-output, all-group and unified-admission regressions.
+
 > 2026-11-14: Group-chat command entrypoints are retired. See
 > [Action Tools](./action-tools-guidelines.md) for the current model-selected
 > interface and all-group confirmed-output completion; underlying owners remain.

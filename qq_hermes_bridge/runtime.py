@@ -11010,7 +11010,8 @@ async def generate_direct_agent_reply(
                                       draw=DRAW_ENABLED and is_allowed_group(event)
                                       and group_id_from_event(event, default=None) == group_id
                                       and action_entry and not event.get("_speak_command"),
-                                      speak=speak_tool_active(event) and action_entry)
+                                      speak=speak_tool_active(event) and action_entry,
+                                      speak_chinese_only=event.get("_atmosphere_entry") == "ambient")
     action_outputs = None
     if targets is not None and is_allowed_group(event) and action_entry and not event.get("_speak_command"):
         action_outputs = action_tools.Outputs()
@@ -16100,7 +16101,8 @@ async def process_speak_request(job: speak_command.Request) -> None:
 
 def submit_speak_tool(event: dict[str, Any], args: dict, *, epoch: int) -> str:
     """Admit prepared speech without holding the main answer open for TTS."""
-    if not answer_agent.valid_arguments(args, answer_agent.SPEAK_TOOL):
+    spec = answer_agent.speak_tool(chinese_only=event.get("_atmosphere_entry") == "ambient")
+    if not answer_agent.valid_arguments(args, spec):
         return '{"status":"invalid_arguments"}'
     script = voice_output.parse_script([{"language": args.get("language", "zh"), "text": args["text"]}])
     translation = (voice_output.parse_translation(args.get("translation"))

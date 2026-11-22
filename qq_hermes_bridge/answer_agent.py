@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from copy import deepcopy
 from dataclasses import dataclass, field, replace
 import json
 import time
@@ -113,6 +114,19 @@ SPEAK_TOOL = schema("speak", "需要语音回应，或当前对话适合用声�
                  "description": "默认zh中文；当前请求指定日文才使用ja。"},
     "translation": {"type": "string", "maxLength": 4000,
                     "description": "日文必填完整中文译文，事实、数字、称呼和语气对应；中文无需填写。"}}, ("text",))
+
+def speak_tool(*, chinese_only: bool = False) -> dict:
+    if not chinese_only:
+        return SPEAK_TOOL
+    tool = deepcopy(SPEAK_TOOL)
+    function = tool["function"]
+    function["description"] = function["description"].replace(
+        "默认中文口播；当前请求明确指定日文时选ja并填写中文译文。", "本轮主动插话，语音仅使用中文。"
+    ).replace("（日文附中文译文）", "")
+    function["parameters"]["properties"]["language"] = {
+        "type": "string", "enum": ["zh"], "default": "zh", "description": "中文口播。"}
+    return tool
+
 
 DRAW_EXECUTION_POLICY = """【绘图执行】
 接受绘图或明确催画请求、且要求已清楚时，本轮实际调用 draw，再依据回执回复；描述画面、提交发言计划或说“正在画”都不会生成图片。

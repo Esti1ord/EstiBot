@@ -207,7 +207,7 @@ class PublicResearch:
 
 def enabled_tools(*, web: bool, memory: bool, images: bool, shared: bool = False,
                   image_memory: bool = False, saved_evidence: bool = False, draw: bool = False,
-                  speak: bool = False) -> list[dict]:
+                  speak: bool = False, speak_chinese_only: bool = False) -> list[dict]:
     names = set()
     if shared:
         names.add("read_shared_message")
@@ -223,4 +223,4 @@ def enabled_tools(*, web: bool, memory: bool, images: bool, shared: bool = False
         names.add("open_images")
     return ([t for t in answer_agent.TOOLS if t["function"]["name"] in names]
             + ([answer_agent.DRAW_TOOL] if draw else [])
-            + ([answer_agent.SPEAK_TOOL] if speak else []))
+            + ([answer_agent.speak_tool(chinese_only=speak_chinese_only)] if speak else []))
