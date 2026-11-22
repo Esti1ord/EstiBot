@@ -37,8 +37,14 @@ def safe_prompt_text(text: str | None) -> str:
     return str(text or "").replace("\x00", "")
 
 
-def apply_text_thinking_override(body: dict[str, Any]) -> None:
+def apply_text_thinking_override(body: dict[str, Any], *, base_url: str = "") -> None:
     """Allow compatible relays to disable thinking within small answer budgets."""
+    glm_effort = os.getenv('GLM_REASONING_EFFORT', '').strip().lower()
+    if str(body.get('model', '')).upper().startswith('GLM-') and glm_effort in {'none', 'low', 'medium', 'high'}:
+        # An explicit model setting overrides the legacy global disable switch.
+        body.pop('thinking', None)
+        body['reasoning_effort'] = glm_effort
+        return
     if os.getenv("TEXT_MODEL_THINKING_DISABLED", "false").strip().lower() in {"1", "true", "yes"}:
         body["thinking"] = {"type": "disabled"}
         body.pop("reasoning_effort", None)

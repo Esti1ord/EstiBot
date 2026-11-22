@@ -1,5 +1,23 @@
 # Prompt Guidelines
 
+## Minimal GLM reply loop (2026-11-22)
+
+Current context replies use shared general speech guidance without worked examples
+or evaluation answers. Keep administrator persona unchanged. The default is a
+short core response; details follow an explicit request. This supersedes older
+paragraphs here prescribing default elaboration or identity-disclosure phrasing.
+Current messages carry the stable author beside the text. Exact unique display
+names may resolve through the existing directory; ambiguity never merges accounts.
+Ordinary context replies need no content plan. Participation and explicit delivery
+remain model choices; actual source validity, group scope and send receipts remain
+host responsibilities. Query-associated visible content uses the existing send
+path and allowance; control/media commentary stays unsent. Frozen study stages
+retain their original planning contract. Never score protocol success as semantic
+or naturalness success, or hide failed live samples.
+Escaped paragraph separators may render as newlines; a single escape inside
+a sentence is ambiguous and stays literal unless the preceding punctuation
+marks a line boundary. Quoted strings, code and URLs retain their bytes.
+
 ## Pipeline-wide minimal expression (2026-11-21)
 
 The controller and legacy native policies now keep only general tool/evidence

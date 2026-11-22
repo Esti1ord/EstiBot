@@ -1,5 +1,12 @@
 # Offline conversation social plan C
 
+## Current runtime override (2026-11-22)
+
+See [Minimal reply plan](conversation-controller-guidelines.md#minimal-reply-plan-2026-11-22).
+Action and addressee are optional; simple recipient strings and misplaced
+delivery fields are compatible. The historical mandatory contracts below are
+retained to interpret frozen studies, not to restore runtime restrictions.
+
 ## 1. Scope / trigger
 
 C adds a single social action and typed addressee to B's request-local plan.

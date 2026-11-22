@@ -11043,13 +11043,9 @@ async def generate_direct_agent_reply(
             if name in action_tools.NAMES:
                 return await execute_group_action_tool(event, name, args, targets=targets,
                     outputs=action_outputs, epoch=understanding_epoch)
-            marker = text_sending.ExternalReceipt()
-            action_event = {**event, "_text_output_receipt": marker}
-            submit = submit_draw_tool if name == "draw" else submit_speak_tool
-            receipt = submit(action_event, args, epoch=understanding_epoch)
-            if json.loads(receipt).get("status") in {"accepted", "queued"}:
-                action_outputs.external.append(marker)
-            return receipt
+            return await action_tools.submit_media(event, args, name=name, epoch=understanding_epoch,
+                outputs=action_outputs, submit=submit_draw_tool if name == "draw" else submit_speak_tool,
+                send_notice=send_action_tool_result)
         if name == "calculate" and controller_state is not None:
             from qq_hermes_bridge import calculator
             return calculator.calculate(args.get("expression"))

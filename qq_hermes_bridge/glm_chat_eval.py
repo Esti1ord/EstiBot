@@ -144,9 +144,6 @@ class LocalTools:
                      'busy': '本群上一张还在画，本次未接单；请稍后再提。',
                      'duplicate': '本条消息已处理，不会重复生成。'}
             value = {'status': status, 'message': notes[status]}
-            if status == 'accepted':
-                # Fixed schedule: background acceptance notice arrives before the next turn.
-                self.external('任务收到，生成中。')
         elif name == 'speak':
             # Queued is not sent; no invented audio receipt.
             status = 'duplicate' if name in self.media_submitted else 'queued'
@@ -183,6 +180,20 @@ class LocalTools:
             value = {'images': {str(i): self.case.get('images', {}).get(str(i), '未找到该图片') for i in args.get('images', [])}}
         else:
             value = {'status': 'unavailable', 'reason': 'no_fixture_result', 'sent': False}
+        if name in {'draw', 'speak'}:
+            receipt = json.dumps(value, ensure_ascii=False)
+            async def notify(event, text, **_):
+                marker = event['_text_output_receipt']
+                marker.message_id = str(7000 + len(self.actions.external))
+                marker.text = text
+                return {'status': 'sent', 'message_id': marker.message_id, 'text': text}
+            value = json.loads(await action_tools.submit_media({}, args, name=name, epoch=0,
+                outputs=self.actions, submit=lambda *a, **kw: receipt, send_notice=notify))
+            if name == 'draw' and value['status'] == 'accepted':
+                # Same fixed schedule: the background notice arrives before the next turn.
+                marker = self.actions.external[-1]
+                marker.message_id = str(7000 + len(self.actions.external) - 1)
+                marker.text = '任务收到，生成中。'
         self.calls[-1]['result'] = value
         return json.dumps(value, ensure_ascii=False)
 
@@ -254,7 +265,7 @@ async def evaluate(case, prepared, config, *, complete=native_chat.complete, tim
         await sandbox.text.send({'reply': result.text, 'delivery': result.delivery}, {})
     row = {'case': case['id'], 'family': case['family'], 'reason': result.reason,
         'decision': result.delivery.action if result.delivery else '', 'plan': prepared.controller.plan.point if prepared.controller.plan else '',
-        'messages': sandbox.sent, 'external': [asdict(r) for r in sandbox.actions.external], 'tools': sandbox.calls,
+        'messages': sandbox.sent, 'external': [asdict(r) for r in sandbox.actions.external if r.message_id], 'tools': sandbox.calls,
         'provider_calls': calls, 'seconds': round(time.monotonic() - start, 3), 'rounds': result.rounds,
         'output_tokens': result.output_tokens, 'raw_bodies': sandbox.raw_bodies, 'opt_out_minutes': exits,
         'repairs': prepared.controller.repairs, 'input_chars': sum(len(m['content']) for m in prepared.messages)}
@@ -393,6 +404,10 @@ async def main(argv=None):
         'suite_sha256': hashlib.sha256(FIXTURES.read_bytes()).hexdigest(),
         'code_sha256': {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((ROOT / 'qq_hermes_bridge').glob('*.py'))},
         'order': [f"{c['id']}-{r}" for c, r in jobs]}
+    if config:
+        wire = {'model': config.model}
+        model_client.apply_text_thinking_override(wire, base_url=config.base_url)
+        manifest['thinking_override'] = {k: v for k, v in wire.items() if k != 'model'}
     write_json(args.output / 'manifest.json', manifest)
     write_json(args.output / 'suite.json', suite)
     planned = [pending_row(f"{c['id']}-{r}") for c, r in jobs]

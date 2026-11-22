@@ -1,5 +1,32 @@
 # Scoped conversation controller B
 
+## Current context delivery (2026-11-22)
+
+The current context path permits direct replies and delivery selection without
+a content plan. Optional name invitations still require actual addressing; a
+legacy `turn_plan` shape must not bypass that same decision. Real @ and admitted
+proactive opportunities retain their separate existing contracts. Other study
+stages preserve their earlier plan protocol. See prompt and action-tool specs
+for native query prefaces and actual media-notice receipts.
+
+## Minimal reply plan (2026-11-22)
+
+The operator requested fewer formatting obligations. This supersedes older
+mandatory plan-field contracts below; archived study evidence is unchanged.
+
+- Only `turn_plan.point` is required. Omitted `focus_refs` defaults to `current`;
+  `unresolved` remains optional. Social action defaults to `answer`, and the
+  addressee defaults to the current initiator.
+- A social addressee accepts a registered person key, an empty string for the
+  group, or the existing kind/ref object. Selecting a recipient does not imply @
+  or a quote.
+- Normalize misplaced `reply_to`, `mentions`, `addressed_to_me` and
+  `opt_out_minutes` from the plan into delivery fields without an extra model
+  call. Identical duplicates are accepted; conflicting values produce
+  `controller_delivery_conflict` before state is committed.
+- Target/source validation, participation, actual-send receipts, group isolation
+  and shared budgets remain in force. Persona content is unchanged.
+
 ## Reply-loop simplification (2026-11-21)
 
 The operator requested general, minimal requirements across the reply pipeline.

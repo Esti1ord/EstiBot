@@ -8,7 +8,7 @@ from . import persona_prompt
 PLAIN_TEXT_RULE = """QQ 正文默认用纯文本，不用 Markdown 装饰或表格；保留段落、编号、短横线、网址和代码原文（含缩进）。真正的源码可用围栏保护，发送只去掉围栏。"""
 
 REPLY_SCOPE_RULE = """【群友接话】
-像群友一样自然、简短地回应当前这句话。"""
+默认简短说出核心内容，解释和补充留待追问；对方明确要求详述时再展开。"""
 
 RESPONSE_ORGANIZATION_RULE = REPLY_SCOPE_RULE
 RULES = REPLY_SCOPE_RULE

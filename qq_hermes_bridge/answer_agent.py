@@ -129,15 +129,12 @@ def speak_tool(*, chinese_only: bool = False) -> dict:
 
 
 DRAW_EXECUTION_POLICY = """【绘图执行】
-接受绘图或明确催画请求、且要求已清楚时，本轮实际调用 draw，再依据回执回复；描述画面、提交发言计划或说“正在画”都不会生成图片。
-结合当前请求、引用和作者确定要画哪张，不把旁人的另一张图当成当前任务。只有需要看清相关图片细节时才识图。
-本轮绘图执行状态由程序提供；此前聊天里的承诺不是接单记录。accepted 仅确认接单，不代表审核通过、完成或送达；busy/duplicate 也不是新任务已提交。没有任务证据时不猜测卡在额度、审核或排队。
-只询问进度时不要重复生图；已明确要求继续画且没有本次接单记录时，应执行而非再次口头承诺。"""
+绘图通过 draw 执行，按当前作者、请求和引用确定内容；以本轮工具回执确认接单及发送状态，历史承诺和发言计划不是执行记录。"""
 
 DRAW_SUBMISSION_HINTS = {
     "not_called": "本轮尚未调用 draw，没有本轮接单记录。",
     "accepted": "本轮 draw 已接单；后台结果尚未由此回执确认，不要重复提交。",
-    "busy": "本轮 draw 返回忙碌，本次未接单，也没有加入等待队列。",
+    "busy": "本轮 draw 返回忙碌，本次未接单、未排队，不会自动补画；需要稍后重新请求。",
     "duplicate": "本轮 draw 返回重复请求，没有创建新任务；这不证明此前任务已接单或完成。",
     "unavailable": "本轮 draw 不可用，本次未接单。",
     "invalid_arguments": "本轮 draw 参数无效，本次未接单。",
@@ -261,6 +258,12 @@ async def run(messages: list[dict], *, tools: list[dict],
     session = [dict(m) for m in messages]
     if controller is not None and session and session[0].get("role") == "system":
         session[0]["content"] = transcript_prompt.concise_controller_system(str(session[0].get("content") or ""))
+    if controller is not None and controller.plan_optional:
+        current = next((source for source in controller.view_sources if source.slot == "current_message"), None)
+        if current is not None:
+            for message in session:
+                if message.get("role") == "user" and message.get("content") == current.prompt_text():
+                    message["content"] = current.content
     if opportunity and controller is None:
         # The transcript compiler already embeds the shared policy. Replace it
         # in our private copy rather than stacking contradictory instructions.
@@ -351,27 +354,36 @@ async def run(messages: list[dict], *, tools: list[dict],
                 for old in (reply_actions.REQUIRED_REPLY, reply_actions.OPTIONAL_REPLY,
                             turn_understanding.NAME_MENTION_POLICY):
                     item["content"] = str(item.get("content") or "").replace(old, "")
-        session[0]["content"] += "\n\n" + conversation_controller.POLICY
+        session[0]["content"] += "\n\n" + (conversation_controller.DIRECT_POLICY
+            if controller.plan_optional else conversation_controller.POLICY)
         if controller.opt_out_enabled:
             session[0]["content"] += "\n\n" + reply_actions.OPT_OUT_POLICY
-        session.insert(max(1, len(session) - 1), {"role": "user", "content": controller.catalog()})
+        if not controller.plan_optional:
+            session.insert(max(1, len(session) - 1), {"role": "user", "content": controller.catalog()})
+        def add_participation_note(note):
+            if controller.plan_optional:
+                session.insert(max(1, len(session) - 1), note)
+            else:
+                session.append(note)
         if controller.fixed_decision == "speak":
-            session.append({"role": "user", "content":
+            add_participation_note({"role": "user", "content":
                 "本轮为离线受控比较，宿主已固定发言决定为 speak，不重新判断是否接话或选择沉默。"
                 "这不是平台@信号；真实@状态仍以目录为准。内容条件保持不变，自主选择交流对象。"})
         elif reply_required:
-            session.append({"role": "user", "content": speech_intent_module.REQUIRED_REPLY})
+            add_participation_note({"role": "user", "content": speech_intent_module.REQUIRED_REPLY})
         elif opportunity:
-            session.append({"role": "user", "content":
+            add_participation_note({"role": "user", "content":
                 "本轮是已获准判断的可选机会；可以先读资料再决定是否值得介入。"
                 + ("名字提及须在计划中如实给出 addressed_to_me，程序仍按原机会门禁处理。" if name_mention_gate else "")})
         elif controller.allow_unaddressed:
-            session.append({"role": "user", "content":
-                "本轮是宿主已准入的名字提及候选。addressed_to_me 如实表示原作者是否在向你说话，"
-                "与是否值得接话分开判断。即使只是谈到你，也可以适时表达意见、接梗或活跃气氛；"
-                "不是每次被谈到都要插话，名字不产生发言义务。不值得加入就单独 skip_reply。"})
+            add_participation_note({"role": "user", "content":
+                ("本轮仅为名字提及候选，不是主动发言机会。作者在向你交流时回应，否则单独 skip_reply 保持沉默。"
+                 if controller.plan_optional else
+                 "本轮是宿主已准入的名字提及候选。addressed_to_me 如实表示原作者是否在向你说话，"
+                 "与是否值得接话分开判断。即使只是谈到你，也可以适时表达意见、接梗或活跃气氛；"
+                 "不是每次被谈到都要插话，名字不产生发言义务。不值得加入就单独 skip_reply。")})
         else:
-            session.append({"role": "user", "content":
+            add_participation_note({"role": "user", "content":
                 "本轮是可选接话。可以先读资料；只有作者实际向你说话才提交 addressed_to_me=true 的计划，否则单独 skip_reply。"})
     delegation_policy = CONCISE_DELEGATION_POLICY if controller is not None else DELEGATION_POLICY
     if delegation is not None and delegation_policy not in session[0]["content"]:
@@ -390,6 +402,7 @@ async def run(messages: list[dict], *, tools: list[dict],
     if capability_names:
         session[0]["content"] += "\n\n本轮已启用功能（按当前阶段的工具列表调用，未调用的不算已执行）：" + "、".join(capability_names)
     draw_status = "not_called" if "draw" in specs else None
+    media_results = {}
     if draw_status is not None:
         session[0]["content"] += "\n\n" + DRAW_EXECUTION_POLICY
     def emit(stage, **data):
@@ -416,11 +429,13 @@ async def run(messages: list[dict], *, tools: list[dict],
     delivery_wrapup = False
     finish_instruction_added = False
     force_plain_finish = False
-    participation_decided = not participation_required
+    participation_decided = not participation_required and (controller is None or reply_required
+                                                           or controller.fixed_decision == 'speak')
     participation_repair_used = False
     rounds = 0
     round_limit = max(2, min(12, max_rounds))
     check_arrivals = False
+    preface_receipt = None
     for step in range(round_limit + 1):
         round_notes = []
         if step == round_limit and not delivery_wrapup:
@@ -467,7 +482,7 @@ async def run(messages: list[dict], *, tools: list[dict],
                 break
         # Last request is reserved for a usable answer after successful tools.
         allow_tools = step < round_limit - 1 and remaining > 12 and tokens_left > 4096 and not pending_finish
-        if controller is not None:
+        if controller is not None and not controller.plan_optional:
             # A read must leave a plan round and an expression round.
             allow_tools = allow_tools and step < round_limit - 2
         # Completion is not retrieval: it must remain available on the final,
@@ -518,7 +533,8 @@ async def run(messages: list[dict], *, tools: list[dict],
             round_notes.append({"role": "user", "content":
                 f"本轮剩余模型回合：{round_limit - step}；共享时限约 {max(0, int(remaining))} 秒。"
                 + ("资料读取可用。" if allow_tools else "资料读取已结束，使用已有材料。")
-                + ("已有计划；需要执行操作时先单独调用对应工具，再表达或明确放弃可选发言。" if controller.plan is not None else
+                + ("直接依据当前消息与工具结果回复，可选发言仍可沉默。" if controller.plan_optional else
+                   "已有计划；需要执行操作时先单独调用对应工具，再表达或明确放弃可选发言。" if controller.plan is not None else
                    "发言须先单独提交计划，另留一轮正文；可选沉默可直接提交。")
                 + (f"可选发送机会约剩 {max(0, int(send_remaining))} 秒，过时后宿主会取消。"
                    if send_remaining is not None else "")})
@@ -527,20 +543,20 @@ async def run(messages: list[dict], *, tools: list[dict],
             force_plain_finish = False
             if not any(s["function"]["name"] == "choose_delivery" for s in request_tools):
                 request_tools = participation_controls(not participation_decided)
-        if controller is not None and not reply_required and controller.plan is None:
+        if controller is not None and not reply_required and not participation_decided:
             request_tools = [s for s in request_tools if s["function"]["name"] not in SEND_TOOLS]
         if text_turn is not None:
             # These controls complete speech; closing retrieval must not hide them.
-            if controller.plan is not None and not text_turn.closed and text_turn.sent_count < text_turn.limit:
+            if (controller.plan is not None or controller.plan_optional and participation_decided) and not text_turn.closed and text_turn.sent_count < text_turn.limit:
                 request_tools.extend(text_sending.schemas()[:1])
-            if text_turn.has_output or text_turn.external:
+            if text_turn.has_output:
                 request_tools.extend(text_sending.schemas()[1:])
             round_notes.append({"role": "user", "content":
                 f"本轮已实际发送 {text_turn.sent_count} 条模型文字，剩余 {max(0, text_turn.limit - text_turn.sent_count)} 条。"
                 "已发内容不要重复；说完可 finish_reply。"
                 + ("本轮媒体工具已实际发送消息，可直接结束。" if any(r.message_id for r in text_turn.external) else "")})
         if action_outputs is not None and action_outputs.external:
-            if not any(t["function"]["name"] == "finish_reply" for t in request_tools):
+            if action_outputs.has_output and not any(t["function"]["name"] == "finish_reply" for t in request_tools):
                 request_tools.extend(text_sending.schemas()[1:])
             round_notes.append({"role": "user", "content":
                 "本轮功能工具已实际发出消息，可直接 finish_reply 结束。" if action_outputs.has_output else
@@ -554,6 +570,19 @@ async def run(messages: list[dict], *, tools: list[dict],
             round_notes.append({"role": "user", "content": draw_note})
         # State belongs to this request, not to the transcript. Keep the actual
         # conversation and tool receipts, without accumulating stale reminders.
+        if controller is not None and controller.plan_optional:
+            # Receipts already carry execution status. Only asynchronous sends
+            # need an extra notification; ordinary chat has no planning ledger.
+            round_notes = []
+            if text_turn is not None and any(r.message_id for r in text_turn.external):
+                round_notes.append({"role": "user", "content": "本轮媒体工具已实际发送消息，可直接 finish_reply 结束。"})
+            elif action_outputs is not None and action_outputs.has_output:
+                round_notes.append({"role": "user", "content": "本轮功能工具已实际发送消息，可直接 finish_reply 结束。"})
+            if not allow_tools:
+                round_notes.append({"role": "user", "content": "本轮资料读取已结束，使用已有材料完成回复。"})
+        if preface_receipt is not None:
+            round_notes.append({"role": "user", "content": json.dumps(
+                {"text_send_receipt": preface_receipt}, ensure_ascii=False)})
         request_messages = [*session, *round_notes]
         if controller is not None:
             context_size = sum(len(json.dumps(m, ensure_ascii=False)) for m in request_messages)
@@ -592,7 +621,7 @@ async def run(messages: list[dict], *, tools: list[dict],
             reason = turn.reason
             if (turn.reason in {"empty_answer", "invalid_response", "invalid_tool_calls"}
                     and step < round_limit - 1 and controller.repair_once()):
-                session.append({"role": "user", "content": conversation_controller.REPAIR})
+                session.append({"role": "user", "content": controller.repair_note(ValueError(turn.reason))})
                 continue
             break
         if not turn.ok:
@@ -646,10 +675,16 @@ async def run(messages: list[dict], *, tools: list[dict],
             args = {}
             try:
                 advertised = {t["function"]["name"]: t for t in request_tools}
+                # Background delivery can finish while the model is answering.
+                # Accept completion against the actual receipt at execution time.
+                if (name == "finish_reply" and ((text_turn is not None and text_turn.has_output)
+                        or (action_outputs is not None and action_outputs.has_output))):
+                    advertised[name] = text_sending.schemas()[1]
                 args = conversation_controller.parse_arguments(call["function"]["arguments"], max_chars=text_sending.MAX_ARGUMENT_CHARS)
                 if name == "send_text":
                     args = text_sending.normalize_arguments(args)
-                if (len(tool_calls) != 1 or (message.get("content") or "").strip() or turn.truncated
+                if (len(tool_calls) != 1 or turn.truncated
+                        or (message.get("content") or "").strip() and not (controller is not None and controller.plan_optional)
                         or name not in advertised or not valid_arguments(args, advertised[name])
                         or not tool_choice_allowed or calls > 24
                         or (budget is not None and not budget.take_tool())):
@@ -660,9 +695,10 @@ async def run(messages: list[dict], *, tools: list[dict],
                     if text_turn is not None:
                         text_turn.closed = True
                     return Answer(rounds=rounds, tool_calls=calls, output_tokens=used, completed=True)
-                if text_turn is None or controller is None or controller.plan is None or not controller.available():
+                if (text_turn is None or controller is None or not controller.available()
+                        or controller.plan is None and not (controller.plan_optional and participation_decided)):
                     raise ValueError("text_plan_required")
-                base = controller.plan.delivery
+                base = controller.plan.delivery if controller.plan else delivery or targets.default_delivery()
                 fields = text_sending.delivery_fields(args)
                 # Explicit changes of addressee must not retain someone else's quote/@.
                 if "addressee" in fields:
@@ -688,7 +724,8 @@ async def run(messages: list[dict], *, tools: list[dict],
                             "instruction": "本条尚未发送。结合新增记录修改或保留本轮回复，独立新问题不要代答。"}
                 if outcome is None:
                     # Delivery context for final consistency review must match this send.
-                    controller.plan = replace(controller.plan, delivery=selected)
+                    if controller.plan is not None:
+                        controller.plan = replace(controller.plan, delivery=selected)
                     delivery = selected
                     outgoing = Answer(args["text"], rounds=rounds, tool_calls=calls,
                                       output_tokens=used, delivery=selected)
@@ -697,7 +734,8 @@ async def run(messages: list[dict], *, tools: list[dict],
                         used = budget.used
             except (ValueError, TypeError, KeyError) as error:
                 outcome = text_sending.rejected_send(error,
-                    planned=controller is not None and controller.plan is not None)
+                    planned=controller is not None and controller.plan is not None,
+                    plan_optional=controller is not None and controller.plan_optional)
                 if (controller is not None and not controller.repair_once()) or (controller is None and empty_repair_used):
                     reason = "text_protocol"
                     break
@@ -736,7 +774,8 @@ async def run(messages: list[dict], *, tools: list[dict],
             controls = [c for c in tool_calls if c["function"]["name"] in {"choose_delivery", "skip_reply"}]
             if controls:
                 try:
-                    if len(tool_calls) != 1 or body.strip() or turn.truncated:
+                    if (len(tool_calls) != 1 or turn.truncated
+                            or body.strip() and not controller.plan_optional):
                         raise ValueError("controller_standalone")
                     call = controls[0]
                     args = conversation_controller.parse_arguments(call["function"]["arguments"])
@@ -760,9 +799,11 @@ async def run(messages: list[dict], *, tools: list[dict],
                         len(json.dumps(m, ensure_ascii=False)) for m in [*session, result_shell]))
                     session.append({"role": "tool", "tool_call_id": call["id"],
                         "content": prompt_service.neutralize_untrusted_prompt_text(
-                            controller.result_for_budget(result_capacity))})
-                    emit("controller_plan", round=rounds, focus_count=len(controller.plan.focus_refs),
-                         unresolved_count=len(controller.plan.unresolved))
+                            ("发送方式已确定，尚未发送。" if controller.plan_optional and controller.plan is None else
+                             controller.result_for_budget(result_capacity)))})
+                    emit("controller_plan", round=rounds,
+                         focus_count=len(controller.plan.focus_refs) if controller.plan else 0,
+                         unresolved_count=len(controller.plan.unresolved) if controller.plan else 0)
                     continue
                 except (ValueError, TypeError, KeyError) as error:
                     reason = "controller_protocol"
@@ -780,21 +821,38 @@ async def run(messages: list[dict], *, tools: list[dict],
                 except (ValueError, TypeError, KeyError):
                     valid_reads = False
                 if sending:
-                    valid_reads = valid_reads and len(tool_calls) == 1 and (reply_required or controller.plan is not None)
+                    valid_reads = valid_reads and len(tool_calls) == 1 and (reply_required or participation_decided)
                 if not valid_reads:
                     reason = "controller_protocol"
                     error = ValueError("controller_reads_invalid")
                     if reject(protocol_rejection(error)):
                         continue
                     break
+                if (not sending and controller.plan_optional and participation_decided
+                        and body.strip() and text_turn is not None and accept(body)):
+                    # Native assistant content accompanying a lookup is visible
+                    # speech, not a plan. Reuse the normal scoped send path.
+                    outgoing = Answer(body, rounds=rounds, tool_calls=calls, output_tokens=used,
+                        delivery=delivery or targets.default_delivery())
+                    preface_receipt = await send_text(outgoing, max(.001, deadline - time.monotonic()))
+                    emit("text_preface", round=rounds, status=preface_receipt.get("status"))
+                    if preface_receipt.get("status") != "sent":
+                        return Answer(reason="text_send_not_sent", rounds=rounds, tool_calls=calls, output_tokens=used)
+                    if budget is not None:
+                        used = budget.used
+                    check_arrivals = True
                 if not sending:
                     # Reading invalidates the plan; submitting a send does not.
                     controller.start_read()
-                    delivery = None
-                    participation_decided = False
+                    if not controller.plan_optional:
+                        delivery = None
+                        participation_decided = False
                     best_partial = ""
             else:
                 if controller.plan is None:
+                    if (controller.plan_optional and participation_decided
+                            and body.strip() and not turn.truncated and accept(body)):
+                        return Answer(body, "", rounds, calls, used, delivery=delivery or targets.default_delivery())
                     reason = "controller_plan_missing"
                     if reject(protocol_rejection(ValueError(reason))):
                         continue
@@ -1132,6 +1190,10 @@ async def run(messages: list[dict], *, tools: list[dict],
                     pending_finish = True
                 elif name not in specs or not valid_arguments(args, specs[name]):
                     observation = "工具参数无效或该工具不可用。请按提供的参数格式重试或回答。"
+                elif name in media_results:
+                    # A stale call gets the original receipt, never another job.
+                    observation = media_results[name]
+                    retrieved = True
                 elif (delegation is not None and name in {"delegate_task", "read_task_result"}
                       and controller is None and not participation_decided):
                     # A model can emit a hidden tool name during understanding.
@@ -1152,6 +1214,13 @@ async def run(messages: list[dict], *, tools: list[dict],
                         retrieved = False
                         tool_error = type(exc).__name__
                         observation = "本次工具未取得结果。此前成功资料仍可用，不声称本次已核实。"
+                    if name in {"draw", "speak"}:
+                        try:
+                            invalid = json.loads(observation).get('status') == 'invalid_arguments'
+                        except (ValueError, TypeError, AttributeError):
+                            invalid = False
+                        if not invalid:
+                            media_results[name] = observation
                     if name == "draw":
                         draw_status = draw_submission_status(observation) if retrieved else "unconfirmed"
                 if delegation is not None and not delegation.valid():
@@ -1210,6 +1279,10 @@ async def run(messages: list[dict], *, tools: list[dict],
                         len(json.dumps(m, ensure_ascii=False)) for m in session))
                     partial = clean != prompt_service.neutralize_untrusted_prompt_text(observation)
                     candidate = controller.observation(calls, clean, returned=retrieved, partial=partial)
+                    if name in SEND_TOOLS:
+                        # Actions return their native receipt, like send_text.
+                        # The source registry above still tracks the observation.
+                        candidate = clean
                     tool_message = {"role": "tool", "tool_call_id": call["id"], "content": candidate}
                     while clean and len(json.dumps(tool_message, ensure_ascii=False)) > capacity:
                         if delegation is not None and name in {"delegate_task", "read_task_result"}:

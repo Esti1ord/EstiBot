@@ -1,5 +1,6 @@
 """Model-selected replacements for group commands; no transport or global authority."""
 from dataclasses import dataclass, field
+import json
 
 from .text_sending import ExternalReceipt
 
@@ -47,3 +48,19 @@ class Outputs:
     @property
     def has_output(self):
         return any(receipt.message_id for receipt in self.external)
+
+
+async def submit_media(event, args, *, name, epoch, outputs, submit, send_notice):
+    """Share real media admission/notice receipts with the answering loop."""
+    marker = ExternalReceipt()
+    action_event = {**event, '_text_output_receipt': marker}
+    result = json.loads(submit(action_event, args, epoch=epoch))
+    if result['status'] in {'accepted', 'queued'}:
+        # The existing background job fills this marker after actual delivery.
+        outputs.external.append(marker)
+    elif result['status'] in {'busy', 'unavailable'}:
+        result['notification'] = await send_notice(action_event,
+            result.get('message') or '这项功能暂不可用，请稍后再试。', epoch=epoch, tool=name)
+        if marker.message_id:
+            outputs.external.append(marker)
+    return json.dumps(result, ensure_ascii=False)

@@ -8,6 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import json
 import re
+import unicodedata
 from typing import Literal
 
 
@@ -38,7 +39,7 @@ _TEXT_ITALIC = re.compile(r"(?<![\w*])\*(?=\S)([^*\n]+?)(?<=\S)\*(?![\w*])")
 # to JSON/unicode-decode the body. A lone \n before ASCII letters is ambiguous
 # (paths, LaTeX commands); leave it literal. Code/quoted spans are shielded below.
 _PROSE_NEWLINE = re.compile(r"(?<!\\)(?:(?:\\r\\n|\\n){2,}|(?:\\r\\n|\\n)(?![A-Za-z_]))")
-_QUOTED_TEXT = re.compile(r'"(?:\\.|[^"\\])*"|“[^”]*”|「[^」]*」|『[^』]*』')
+_QUOTED_TEXT = re.compile(r'''"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|“[^”]*”|「[^」]*」|『[^』]*』''')
 _RULE_LINE = re.compile(r"^ {0,3}(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})$")
 
 
@@ -74,7 +75,21 @@ def _plain_line(line: str) -> str:
         literals.append(literal)
         cursor = match.end()
     parts.append(line[cursor:])
-    prose = _PROSE_NEWLINE.sub(lambda m: m[0].replace(r"\r\n", "\n").replace(r"\n", "\n"), "".join(parts))
+    prose = "".join(parts)
+    def linebreak(match):
+        # A standalone escape token surrounded by whitespace may be the
+        # subject of the sentence. Preserve it without guessing the topic.
+        after = prose[match.end():match.end() + 1]
+        before = prose[:match.start()].rstrip()[-1:]
+        if (match[0] in (r"\n", r"\r\n")
+                and (not before or not unicodedata.category(before).startswith('P'))):
+            return match[0]
+        if (match[0] in (r"\n", r"\r\n")
+                and prose[max(0, match.start() - 1):match.start()].isspace()
+                and (not after or after.isspace() or unicodedata.category(after).startswith('P'))):
+            return match[0]
+        return match[0].replace(r"\r\n", "\n").replace(r"\n", "\n")
+    prose = _PROSE_NEWLINE.sub(linebreak, prose)
     rendered = "\n".join(_plain_prose(part) for part in prose.split("\n"))
     for index, literal in enumerate(literals):
         rendered = rendered.replace(prefix + str(index) + "\x02", literal)

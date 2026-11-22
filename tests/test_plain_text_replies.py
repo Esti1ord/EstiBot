@@ -113,6 +113,12 @@ def test_escaped_prose_linebreaks_become_actual_linebreaks(raw, expected):
 
 
 @pytest.mark.parametrize('literal', [
+    r'字符串中的\n表示换行。',
+    r'把\n当作普通字符显示。',
+    r'前一个 \n 换行，双反斜线会原样输出。',
+    r'这个 \r\n 也是字面符号。',
+    r'它写作 \n。',
+    r"print的默认值是 end='\n'。",
     r'目录 C:\new\notes，公式 \nabla 与 \neq 保持原样。',
     r'字面的双重反斜线：\\n\\n',
     r'不要解码 \t、\u4e2d、\x41 或 \"引号\"。',

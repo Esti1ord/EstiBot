@@ -92,12 +92,12 @@ def test_busy_and_queued_are_not_promoted_to_completed_media():
         pytest.fail('busy draw must not start generation')
     value = json.loads(asyncio.run(local.execute('draw', {'description': 'cat'}, 1)))
     assert value['status'] == owner.submit(event, 0, forbidden, forbidden) == 'busy'
-    assert not local.actions.external
+    assert len([r for r in local.actions.external if r.message_id]) == 1
     value = json.loads(asyncio.run(local.execute('draw', {'description': 'another cat'}, 1)))
     assert value['status'] == owner.submit(event, 0, forbidden, forbidden) == 'duplicate'
-    assert not local.actions.external
+    assert len([r for r in local.actions.external if r.message_id]) == 1
     value = json.loads(asyncio.run(local.execute('speak', {'text': '晚安'}, 1)))
-    assert value['status'] == 'queued' and not local.actions.external
+    assert value['status'] == 'queued' and not local.actions.external[-1].message_id
 
 
 def test_media_duplicates_and_status_cache_follow_real_receipts():
@@ -113,7 +113,7 @@ def test_media_duplicates_and_status_cache_follow_real_receipts():
         first = await local.execute('stat', {}, 1)
         assert await local.execute('stat', {}, 1) == first
     asyncio.run(execute())
-    assert len(local.actions.external) == 2  # One draw notice, one cached stat.
+    assert sum(bool(r.message_id) for r in local.actions.external) == 2  # Draw notice and cached stat, no audio.
 
 
 def test_repeated_voice_and_ack_after_search_are_failed_checks():

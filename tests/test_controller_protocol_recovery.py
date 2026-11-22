@@ -31,7 +31,7 @@ def test_plan_is_the_single_recipient_source_even_with_retired_outer_field(outer
     schema = next(t['function']['parameters'] for t in calls[0][1]
                   if t['function']['name'] == 'choose_delivery')
     assert 'addressee' not in schema['properties']
-    assert 'addressee' in schema['properties']['turn_plan']['required']
+    assert schema['properties']['turn_plan']['required'] == ['point']
 
 
 @pytest.mark.parametrize('field,value', [('recipient', 'foreign'), ('recipient', 'p3'),
@@ -68,7 +68,9 @@ def test_runtime_sends_once_when_model_repeats_retired_recipient(monkeypatch):
     async def complete(messages, tools, **kwargs):
         for tool in tools:
             if tool['function']['name'] == 'choose_delivery':
-                assert 'addressee' not in tool['function']['parameters']['properties']
+                properties = tool['function']['parameters']['properties']
+                assert 'turn_plan' not in properties
+                assert properties['addressee']['type'] == 'string'
         return next(replies)
 
     async def send(group, message):

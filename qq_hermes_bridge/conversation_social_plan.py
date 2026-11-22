@@ -4,20 +4,17 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import json
 
-from .conversation_controller import Controller
+from .conversation_controller import Controller, normalize_plan_delivery
 
 
 ACTIONS = ("acknowledge", "answer", "supplement", "correct", "agree", "disagree",
            "empathize", "banter", "clarify", "close")
-POLICY = """【本轮社会动作 C】
-在原有 turn_plan 中选择一个主 action 和交流对象 addressee；不增加角色或改写内容条件。
-action 可选 acknowledge（接住/确认）、answer（回答）、supplement（补充）、correct（纠正）、
-agree（赞同）、disagree（不同意）、empathize（共情）、banter（玩笑）、clarify（澄清）、close（收束）。
-根据当前互动选择，不按关键词或固定比例选动作。收到计划接受后围绕主动作表达，不罗列动作标签。
-addressee 为 {kind:person,ref:目录人物键} 或 {kind:group,ref:空字符串}。
-原作者向谁说、谈论谁、引用谁和你准备向谁说是不同选择；自己的叙述称谓应与所选交流对象一致，引文称谓保留材料原有关系。
-交流对象只填写 turn_plan.addressee。reply_to 和 mentions 仍分别选择，不能自动跟随对象。
-对象和动作只组织表达，不证明事实，不增添来源没有的关系、经历、意图或情绪。"""
+POLICY = """【回复对象与方式】
+普通回复只写 turn_plan.point 即可；默认回应当前发言者，不自动引用或@。
+需要指定表达方式时再填 action；省略按普通回答处理，保持角色语气。
+交流对象只填写 turn_plan.addressee。可直接填目录人物键，空字符串表示全群；也兼容 {kind:person,ref:人物键} 或 {kind:group,ref:空字符串}。
+需要引用或提醒时才填 reply_to、mentions；放在顶层或 turn_plan 内均可，同一字段不要给出冲突值。
+交流对象、引用作者和被讨论者各自独立；这些选择不证明事实或人物关系。"""
 
 
 @dataclass(repr=False)
@@ -30,6 +27,8 @@ class SocialController(Controller):
 
     def schemas(self, *, required: bool, addressed_required: bool) -> list[dict]:
         controls = super().schemas(required=required, addressed_required=addressed_required)
+        if self.plan_optional:
+            return controls
         for control in controls:
             if control["function"]["name"] != "choose_delivery":
                 continue
@@ -39,19 +38,33 @@ class SocialController(Controller):
             properties.pop("addressee", None)
             plan = properties["turn_plan"]
             plan["properties"].update({
-                "action": {"type": "string", "enum": list(ACTIONS)},
-                "addressee": {"type": "object", "additionalProperties": False,
+                "action": {"type": "string", "enum": list(ACTIONS),
+                           "description": "可省略，默认普通回答 answer；需要时再选择表达方式。"},
+                "addressee": {"description": "可省略，默认当前发言者；人物键字符串，空字符串表示全群。也兼容 kind/ref 对象。",
+                    "anyOf": [{"type": "string"}, {"type": "object", "additionalProperties": False,
                     "properties": {"kind": {"type": "string", "enum": ["person", "group"]},
                                    "ref": {"type": "string"}},
-                    "required": ["kind", "ref"]}})
-            plan["required"] += ["action", "addressee"]
+                    "required": ["kind", "ref"]}]}})
         return controls
 
     def choose(self, args: dict, *, addressed_required: bool, invitation_required: bool):
+        if self.plan_optional and "turn_plan" not in args:
+            return super().choose(args, addressed_required=addressed_required, invitation_required=invitation_required)
+        args = normalize_plan_delivery(args)
         value = args.get("turn_plan")
         if type(value) is not dict:
             raise ValueError("social_plan")
-        action, recipient = value.get("action"), value.get("addressee")
+        action = value.get("action", "answer")
+        if "addressee" in value:
+            recipient = value["addressee"]
+        elif "addressee" in args:
+            # Accept an explicit legacy target when no plan target was given.
+            recipient = args["addressee"]
+        else:
+            recipient = next((h for h, uid, *_ in self.targets.people
+                              if uid == self.targets.initiator_id), None)
+        if type(recipient) is str:
+            recipient = {"kind": "person" if recipient else "group", "ref": recipient}
         if type(action) is not str or action not in ACTIONS:
             raise ValueError("social_action")
         if type(recipient) is not dict or set(recipient) != {"kind", "ref"}:

@@ -454,7 +454,7 @@ def test_direct_fast_profile_reduces_prompt_while_preserving_required_sections()
     assert "桥接服务在本次生成前完成" in fast.text
     assert "中间态承诺" in fast.text
     assert "外部事实或数值/排名/规模/金额/流水/收入/增长率" in fast.text
-    assert "不要主动自称 AI、机器人、助手或模型" in fast.text
+    assert conversation_voice.REPLY_SCOPE_RULE in fast.text
     assert "不要解释“我学到/记录到/数据库里有”" in fast.text
     assert "不要暴露学习数据、样例来源或统计信息" in fast.text
     assert rendered_section_by_key(fast, "current_message").budget_chars is None

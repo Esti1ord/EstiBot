@@ -51,8 +51,6 @@ def test_quote_and_recipient_are_independent_and_aliases_are_equivalent():
 @pytest.mark.parametrize("mutate", [
     lambda p: p["turn_plan"].update(action="teach"),
     lambda p: p["turn_plan"].update(action=[]),
-    lambda p: p["turn_plan"].pop("action"),
-    lambda p: p["turn_plan"].update(addressee="p2"),
     lambda p: p["turn_plan"].update(addressee={"kind":"group", "ref":"p2"}),
     lambda p: p["turn_plan"].update(addressee={"kind":"person", "ref":""}),
     lambda p: p["turn_plan"].update(addressee={"kind":"person", "ref":"foreign"}),

@@ -261,6 +261,8 @@ def render(request: ps.PromptRequest, turns: tuple[TranscriptTurn, ...], *, acco
     date = sections.get("runtime_date")
     current = sections["current_message"]
     tail = ((date.body + "\n\n") if date else "") + ps._social_current_message(current, include_mentions=False)
+    if initiator_account:
+        tail = f"当前消息作者 author：{initiator_account}\n" + tail
     if reply_required:
         tail += "\n\n" + reply_actions.REQUIRED_REPLY
     tail += "\n\n按本轮参与规则处理上面这条消息，确定回应时直接按管理员角色接话。"

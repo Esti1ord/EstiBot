@@ -1022,7 +1022,7 @@ def build_social_prompt_envelope(request: PromptRequest) -> prompt_envelope.Prom
     parts: list[prompt_envelope.PromptEnvelopePart] = [
         _social_part(
             key="hard_invariant_policy", layer="hard_invariant", trust="trusted",
-            content=_SOCIAL_HARD_INVARIANTS + ("\n" + conversation_voice.CUSTOM_RULES if request.custom_role else "") + (
+            content=_SOCIAL_HARD_INVARIANTS + "\n" + conversation_voice.generation_rules(request.custom_role) + (
                 "\n" + speaker_identity.ATTRIBUTION_RULE
                 if request.speaker_identity is not None else ""
             ),
@@ -1317,7 +1317,7 @@ def build_rendered_social_prompt(request: PromptRequest) -> prompt_envelope.Rend
     return render_social_prompt_envelope(build_social_prompt_envelope(request))
 
 
-DEFAULT_DIRECT_VOICE_RULE = '尽量别让人一眼看出你是机器人；中文自然群聊口吻，先接住当前问题，篇幅由需求决定，按意思分段，不预设句数；少 AI/客服腔，不要主动自称 AI、机器人、助手或模型。'
+DEFAULT_DIRECT_VOICE_RULE = conversation_voice.REPLY_SCOPE_RULE
 
 DIRECT_RULES = [
     "当前被 @ 的消息和被回复/引用的消息是本次任务；实际提供的近期上下文用来判断指代、语气和连续对话，近况摘要和较早背景不要当成必须复用的话题清单。",

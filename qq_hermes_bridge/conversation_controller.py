@@ -9,18 +9,24 @@ from . import conversation_view, reply_actions
 
 
 POLICY = """【发言流程】
-自主读取资料，或单独 skip_reply 沉默；决定发言时单独 choose_delivery 提交 turn_plan，写简短 point、focus_refs 和必要的 unresolved，以及工具要求的动作和对象。
+自主读取资料，或单独 skip_reply 沉默；决定发言时单独 choose_delivery 提交 turn_plan，只需用 point 简述要说什么。focus_refs 可省略，默认当前消息；需要定位其他资料时再填，unresolved 按需填写。
 计划单独提交。按需调用工具，调用时附带的文字不会发送；实际发言使用正文或 send_text。补读后旧计划失效，重新提交计划。空白或工具失败不算沉默。
 focus_refs 只定位资料，不是工具参数或真实性证明。计划只确定如何回复，不会执行其他工具，也不代表已经发送。
 真实平台 @ 必须发言，不限定话题、对象或立场；名字和引文中的 @ 不产生该义务。其他候选按本轮参与提醒判断。"""
 
 REPAIR = "本次输出未接受，也未执行混合工具。按本轮阶段单独读取、单独提交有效计划或沉默；已接受计划后才能单独输出正文。"
 
+DIRECT_POLICY = """【发言流程】
+结合当前消息和已有资料直接回复，按需调用工具，不必先写计划。
+可选发言先用 choose_delivery 确认参与或 skip_reply 保持沉默；真实平台@必须回应。
+普通回复默认面向当前作者。需要指定对象、引用或提及时可用 choose_delivery。
+查询时附带的正文会先发送；控制和操作工具的附言不发送。也可用 send_text 发言，已有发送结果可 finish_reply。工具回执是执行结果，先前计划不是。"""
+
 PROTOCOL_ERRORS = frozenset({
     "json", "unknown", "controller_duplicate_key", "controller_arguments", "controller_constant",
     "controller_nesting", "controller_object", "controller_standalone", "controller_plan",
     "controller_plan_already_set", "controller_point", "controller_focus_refs", "controller_unresolved",
-    "controller_addressed_to_me", "controller_invitation_use_skip", "controller_delivery", "controller_skip",
+    "controller_addressed_to_me", "controller_invitation_use_skip", "controller_delivery", "controller_delivery_conflict", "controller_skip",
     "controller_fixed_silence", "controller_reads_invalid",
     "controller_plan_missing", "social_plan", "social_action", "social_addressee",
     "social_addressee_conflict", "study_content_changed",
@@ -56,6 +62,21 @@ def parse_arguments(raw: str, *, max_chars: int = 8000) -> dict:
     return value
 
 
+def normalize_plan_delivery(args: dict) -> dict:
+    """Accept misplaced delivery fields without guessing targets or doing I/O."""
+    plan = args.get("turn_plan")
+    if type(plan) is not dict:
+        return args
+    result, plan = dict(args), dict(plan)
+    for key in ("reply_to", "mentions", "addressed_to_me", "opt_out_minutes"):
+        if key in plan:
+            if key in result and result[key] != plan[key]:
+                raise ValueError("controller_delivery_conflict")
+            result[key] = plan.pop(key)
+    result["turn_plan"] = plan
+    return result
+
+
 @dataclass(frozen=True, repr=False)
 class Plan:
     point: str
@@ -77,6 +98,8 @@ class Controller:
     final_recheck: bool = False
     # Only a host-admitted name entry may separate address from participation.
     allow_unaddressed: bool = False
+    # The current context path can answer directly; frozen study stages keep plans.
+    plan_optional: bool = False
     view_sources: tuple[conversation_view.SourceRecord, ...] = field(default=(), repr=False)
     plan: Plan | None = field(default=None, init=False)
     addressed_to_me: bool = field(default=False, init=False)
@@ -99,6 +122,8 @@ class Controller:
 
     def repair_note(self, error: Exception) -> str:
         # Default B/C feedback stays byte-identical; offline subclasses may vary it.
+        if self.plan_optional:
+            return '本次提交未接受。按工具格式修正；已确认参与时可直接回复，未确认的可选发言先选择是否参与。'
         return REPAIR
 
     def repair_once(self) -> bool:
@@ -128,17 +153,25 @@ class Controller:
             if fn["name"] != "choose_delivery":
                 continue
             fn["description"] = "单独提交简短发言计划及发送方式，不能同时输出正文或调用其他工具；计划不会代为执行工具，必要操作需另行调用后再表达。"
+            if self.plan_optional:
+                fn['description'] = '确认可选参与或指定发送对象、引用及提及；必答请求的普通回复可直接输出正文，无须调用。'
             params = fn["parameters"]
+            if self.plan_optional:
+                if addressed_required:
+                    params["properties"]["addressed_to_me"] = {
+                        "type": "boolean", "description": reply_actions.ADDRESS_DESCRIPTION}
+                    params["required"] = ["addressed_to_me"]
+                continue
             params["properties"]["turn_plan"] = {
                 "type": "object", "additionalProperties": False,
                 "properties": {
                     "point": {"type": "string", "minLength": 1, "maxLength": 240,
                               "description": "本轮要说的关键内容，简短写清对象和必要条件。"},
                     "focus_refs": {"type": "array", "items": {"type": "string"},
-                                   "description": "支持本轮要点的原话或材料编号；所选资料应对应正在谈论的人和图片。",
+                                   "description": "可省略，默认 current；需要定位其他原话或材料时再填对应编号。",
                                    "minItems": 1, "maxItems": 8, "uniqueItems": True},
                     "unresolved": {"type": "array", "items": {"type": "string", "maxLength": 160}, "maxItems": 4}},
-                "required": ["point", "focus_refs"]}
+                "required": ["point"]}
             params["required"] = ["turn_plan"]
             if addressed_required:
                 params["properties"]["addressed_to_me"] = {"type": "boolean",
@@ -154,14 +187,26 @@ class Controller:
             addressed_required = invitation_required = False
         if self.plan is not None:
             raise ValueError("controller_plan_already_set")
+        args = normalize_plan_delivery(args)
         if self.opt_out_enabled:
             args, minutes = reply_actions.split_opt_out(args)
         else:
             minutes = None
+        if self.plan_optional and "turn_plan" not in args:
+            addressed = args.get("addressed_to_me")
+            if (addressed_required or "addressed_to_me" in args) and type(addressed) is not bool:
+                raise ValueError("controller_addressed_to_me")
+            if invitation_required and addressed is not True:
+                raise ValueError("controller_invitation_use_skip")
+            delivery = self.targets.resolve_control({k: v for k, v in args.items() if k != "addressed_to_me"})
+            if delivery is None:
+                raise ValueError("controller_delivery")
+            self.addressed_to_me = addressed is True
+            return delivery, minutes
         value = args.get("turn_plan")
         if type(value) is not dict or set(value) - {"point", "focus_refs", "unresolved"}:
             raise ValueError("controller_plan")
-        point, refs, unresolved = value.get("point"), value.get("focus_refs"), value.get("unresolved", [])
+        point, refs, unresolved = value.get("point"), value.get("focus_refs", ["current"]), value.get("unresolved", [])
         if type(point) is not str or not point.strip() or len(point) > 240:
             raise ValueError("controller_point")
         if (type(refs) is not list or not 1 <= len(refs) <= 8
@@ -174,7 +219,7 @@ class Controller:
         addressed = args.get("addressed_to_me")
         if (addressed_required or "addressed_to_me" in args) and type(addressed) is not bool:
             raise ValueError("controller_addressed_to_me")
-        if invitation_required and not self.allow_unaddressed and addressed is not True:
+        if invitation_required and (self.plan_optional or not self.allow_unaddressed) and addressed is not True:
             raise ValueError("controller_invitation_use_skip")
         delivery_args = {k: v for k, v in args.items() if k not in {"turn_plan", "addressed_to_me"}}
         # False means incidental mention only on the existing opportunity route.

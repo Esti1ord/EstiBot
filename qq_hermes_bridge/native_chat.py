@@ -14,6 +14,16 @@ from . import model_client, openai_compat, model_usage, reply_output, speech_int
 FINISH_TASK_ARGUMENT_CHARS = 16000
 
 
+def is_official_deepseek_endpoint(base_url: str) -> bool:
+    """Keep official-only replay inputs on the authorized API origin."""
+    try:
+        parsed = urlsplit(base_url)
+        return (parsed.scheme == 'https' and parsed.hostname == 'api.deepseek.com'
+                and parsed.port in (None, 443) and parsed.username is None and parsed.password is None)
+    except ValueError:
+        return False
+
+
 @dataclass(frozen=True, repr=False)
 class Turn:
     ok: bool
@@ -108,7 +118,7 @@ async def complete(messages: list[dict], tools: list[dict], *,
     body = {"model": config.model, "messages": messages,
             "max_tokens": max(64, min(16384, config.max_output_tokens or 8192))}
     if tools:
-        body.update(tools=tools, tool_choice="auto" if allow_tools else "none")
+        body.update(tools=tools, tool_choice="auto" if allow_tools else "none", parallel_tool_calls=False)
     if json_output:
         body["response_format"] = {"type": "json_object"}
     if urlsplit(config.base_url).hostname == "api.deepseek.com" and config.model in {"deepseek-flash", "deepseek-v4-pro"}:

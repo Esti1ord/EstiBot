@@ -1,5 +1,26 @@
 # Model-owned group feature tools
 
+## Media admission notices (2026-11-22)
+
+`action_tools.submit_media(event, args, *, name, epoch, outputs, submit, send_notice)`
+shares the existing draw/speak admission owner and guarded runtime notice sender.
+Accepted/queued jobs keep their existing asynchronous `ExternalReceipt` marker.
+Busy/unavailable admission sends the returned status message once through
+`send_action_tool_result`; the original admission status stays unchanged and a
+separate `notification` receipt reports sent/not_sent/delivery_unknown. Duplicate
+and invalid-argument responses do not create another notice. This adds neither a
+queue nor a model validation step. Existing feature, sender, group and epoch
+checks remain at the runtime/transport boundaries.
+
+Only a marker containing a confirmed message ID counts as visible output.
+Advertise `finish_reply` after output exists; if a background receipt arrives
+during a model request, execution may accept that known completion control
+against the now-confirmed receipt. Pending or uncertain delivery cannot finish.
+The evaluator uses this same admission helper with a simulated sender, excludes
+empty pending markers from visible output, and preserves the original cases and
+scoring rules. Tests: `test_media_admission_notice.py`, `test_action_tools.py`,
+`test_text_sending.py`, `test_glm_chat_eval.py` and media queue tests.
+
 ## 1. Scope / Trigger
 
 Group chat commands are replaced by model-selected tools in the admitted answer

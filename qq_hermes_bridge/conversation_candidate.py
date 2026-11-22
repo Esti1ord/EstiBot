@@ -16,6 +16,7 @@ def build(stage, targets, *, name_entry=False, **kwargs):
            ExpressionContextController if stage == "context" else
            DirectExpressionController if stage else Controller)
     return cls(targets, final_recheck=stage == "continuity",
+               plan_optional=stage == "context",
                allow_unaddressed=bool(stage and name_entry and not targets.reply_required), **kwargs)
 
 

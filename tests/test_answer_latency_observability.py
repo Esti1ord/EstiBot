@@ -25,18 +25,16 @@ def test_runtime_model_and_tool_durations_join_only_their_request(monkeypatch):
     monkeypatch.setattr(bridge, 'CONVERSATION_CANDIDATE_STAGE', 'context')
     stats = []
     monkeypatch.setattr(bridge, 'runtime_stat', lambda s, **d: stats.append(runtime_stats.sanitize_stat_fields(s, d)))
-    counts = {}
     async def one(mid):
         event = make_at_event(message_id=mid)
         return await bridge.generate_direct_agent_reply(bridge.build_prompt(event, '计算8乘7'), GROUP, event, {}, '计算8乘7')
     async def complete(messages, tools, **kwargs):
-        # Sessions belong to independent requests, even while the model awaits.
-        key = id(messages)
-        counts[key] = counts.get(key, 0) + 1
+        # Each request carries its own receipts; request lists may be rebuilt.
+        receipts = sum(m.get('role') == 'tool' for m in messages)
         await asyncio.sleep(0)
-        if counts[key] == 1:
+        if receipts == 0:
             return turn(calls=[('calculate', {'expression': '8*7'})])
-        if counts[key] == 2:
+        if receipts == 1:
             return turn(calls=[('choose_delivery', {'turn_plan': {'point': '结果56', 'focus_refs': ['o1'],
                 'action': 'answer', 'addressee': {'kind': 'group', 'ref': ''}}})])
         return turn('56。')

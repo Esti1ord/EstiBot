@@ -284,6 +284,15 @@ class Targets:
                 return None
             return Delivery("silence"), ""
         people = {key: uid for h, uid, _, label in self.people if uid != self.self_id for key in (h, label)}
+        # Exact, unique display names are unambiguous within this snapshot.
+        # Include self in the uniqueness check; names never merge accounts.
+        named = {}
+        for _, uid, name, _ in self.people:
+            if name:
+                named.setdefault(name, set()).add(uid)
+        for name, owners in named.items():
+            if len(owners) == 1 and self.self_id not in owners:
+                people.setdefault(name, next(iter(owners)))
         messages = {key: mid for h, mid, *_ in self.messages for key in (h, str(mid))}
         if (value["action"] != "speak" or not value["text"].strip()
                 or value["addressee"] not in {"", *people}

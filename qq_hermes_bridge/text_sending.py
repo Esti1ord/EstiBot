@@ -11,7 +11,7 @@ from .conversation_controller import parse_arguments
 
 
 POLICY = """【文字发送】
-通常直接输出一条最终正文即可。需要先回应再处理、分别回应或自然补充时，单独调用 send_text 实际发出一条文字；不能同时输出另一段正文或调用其他工具。
+通常直接输出一条最终正文即可。需要先回应再处理、分别回应或自然补充时，单独调用 send_text 实际发出一条文字；send_text 附言不会发送，不混入其他工具调用。
 已发送内容不能撤作草稿；后续结合已说内容和新增群聊决定是否继续，短接梗也可以，不必每条都有新事实。不要重复已发文字或绘图、语音的接单提示，不为旁人的新问题另开任务。
 end_turn=true 表示发完结束；已成功发言或本轮媒体任务已实际发送提示后也可单独 finish_reply 结束而不补总结。需要对方回答的问题问完就结束，不等待或自问自答。每轮最多两条模型文字，最终正文也计入，共享本轮时间和调用预算。"""
 
@@ -49,8 +49,8 @@ def delivery_fields(args: dict) -> dict:
 
 
 _REPAIR_NOTES = {
-    'text_protocol': '只调用一个当前开放的工具，按其参数格式填写，不夹带另一段正文。',
-    'text_plan_required': '先调用 choose_delivery 确定本轮计划，再输出正文或调用 send_text。',
+    'text_protocol': '只调用一个当前开放的工具，按其参数格式填写。',
+    'text_plan_required': '先调用 choose_delivery 确认本轮参与，再输出正文或调用 send_text。',
     'text_finish_before_send': '尚未确认任何消息发送成功，不能 finish_reply；请先完成实际回复。',
     'text_invalid_target': 'addressee 通常省略沿用计划；改对象时填本轮人物键。reply_to 填消息键字符串，mentions 填人物键列表。',
     'text_invalid_body': 'text 填可发送的非空正文，不夹带内部标签或发送控制代码。',
@@ -59,22 +59,24 @@ _REPAIR_NOTES = {
 }
 
 
-def rejected_send(error: Exception, *, planned: bool) -> dict:
+def rejected_send(error: Exception, *, planned: bool, plan_optional: bool = False) -> dict:
     """Fixed error feedback must not invalidate an already accepted plan."""
     code = error.args[0] if type(error) is ValueError and len(error.args) == 1 else None
     code = code if type(code) is str and code in _REPAIR_NOTES else 'text_protocol'
     stage = ('计划已经接受且仍有效，不要重新提交 choose_delivery。修正发送参数后重试，或直接输出最终正文。'
              if planned else '尚无已接受的计划，先按当前阶段完成计划。')
+    if plan_optional:
+        stage = '沿用当前发送对象，修正发送参数后重试；已确认参与时也可直接输出正文。'
     return {'status': 'not_sent', 'reason': code, 'instruction': stage + _REPAIR_NOTES[code]}
 
 
 def schemas() -> list[dict]:
     return [
         {'type': 'function', 'function': {'name': 'send_text',
-         'description': '立即发送本轮已确定的一条文字；可在同轮剩余预算内继续处理。须先完成参与/计划；单独调用。',
+         'description': '立即发送本轮已确定的一条文字；确认参与后可调用，并在同轮剩余预算内继续处理。单独调用。',
          'parameters': {'type': 'object', 'additionalProperties': False,
           'properties': {'text': {'type': 'string', 'minLength': 1, 'maxLength': 10000},
-           'addressee': {'type': 'string', 'description': '通常省略，沿用已接受计划的对象。改对象时只填本轮 people 人物键字符串，不必重复计划对象。'},
+           'addressee': {'type': 'string', 'description': '通常省略，沿用当前发送对象。改对象时填本轮 people 人物键字符串。'},
            'reply_to': {'type': 'string', 'description': '本轮 messages 目录的引用；空字符串不引用。'},
            'mentions': {'type': 'array', 'items': {'type': 'string'}, 'uniqueItems': True,
                         'description': '本轮 people 目录中的提醒对象；省略不新增艾特。'},
