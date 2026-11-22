@@ -5,13 +5,15 @@
 `atmosphere_observer.py` observes new admitted human group messages after
 `runtime.remember_message` stores them. All groups share the feature. It is
 default-off, observation-only and has no reply enqueue/send callback. The
-operator authorized first-stage background deployment, not unsolicited sending.
+operator authorized background deployment and later allowed Agent review to
+conditionally enable sending. The first content review failed; actual sending
+remains unimplemented and disabled.
 
 ## 2. Signatures
 
 `Settings.from_env()`, `Settings.threshold_for(group)`,
 `Settings.model_config(base_url, api_key_env)`;
-`context_rows(items, *, bot_id, limit)`;
+`context_rows(items, *, bot_id, limit, accounts)`;
 `Observer.notify(group, event)`, `invalidate(group)`, `close()`, `status(group)`.
 Runtime adapters: `atmosphere_snapshot`, `atmosphere_lease`, `atmosphere_runtime`.
 
@@ -86,3 +88,30 @@ when a slot is available, and finish when no new human message remains.
 Wrong: lower a threshold inside the prompt and compare those scores as if they
 were the same observations. Correct: keep scoring inputs unchanged and vary the
 local threshold; human evaluation determines whether candidates fit the chat.
+
+## Shared answer-source projection (2026-11-22)
+
+The observer now reuses `runtime.account_roster_for_event` and
+`transcript_prompt.history_from_context`. Supply the current group's actual
+`GroupAccounts` instance; never create a separate account hash/key scheme.
+Source authors, quote authors and actual mentions use that same account-label
+namespace. Self identity and normalized timestamps come from transcript turns;
+pending rows are still excluded. Preserve `reply_to` and real-at metadata.
+
+`answer_policy.SOURCE_POLICY` is extracted verbatim from the live controller
+policy and consumed by both paths. The full answer policy stays byte-identical.
+Do not import answer-only output or tool instructions into the JSON observer.
+Own-message `platform_note` accompanies the original, shares the existing 24000
+source-character budget and exposes truncation. It does not prove actions beyond
+what the recorded note states. Quote author absence stays an unknown account.
+
+Successful private traces use `input_profile=transcript_sources_v1` to separate
+new observations from the initial input. No extra retrieval, image request,
+model round or generation pipeline is introduced. Source-window age, note TTL,
+threshold, candidate selection and no-send behavior are unchanged.
+
+Tests compare direct and observer account/name/self/time/text projections for
+same-name members, renames and an imitation bot name; check quote/mention binding,
+platform-note retention and its budget; retain group isolation, recall, busy
+scheduling and forbidden-send integration tests. Input parity is not proof of
+improved social judgment or a passing actual-send review.

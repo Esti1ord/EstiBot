@@ -43,7 +43,9 @@ def test_real_remember_hook_is_group_local_and_records_without_sending(monkeypat
         for role,data in seen:
             assert len(data['messages'])==1
             assert data['messages'][0]['real_at_bot']
-            assert data['messages'][0]['quote']['author']=='222'
+            group = 101 if '101' in role else 102
+            accounts = bridge.account_roster_for_event({'message_type':'group', 'group_id':group})
+            assert data['messages'][0]['quote']['author']==accounts.label('222')
             assert data['messages'][0]['reply_to']=='old'
             if '101' in role: assert data['messages'][0]['text'].endswith('甲群独有')
             else: assert data['messages'][0]['text'].endswith('乙群独有')
@@ -52,6 +54,7 @@ def test_real_remember_hook_is_group_local_and_records_without_sending(monkeypat
             records=list(bridge.REPLY_TRACE_STORE._records(group))
             assert len(records)==1 and records[0]['stage']=='atmosphere_observation'
             assert records[0]['data']['candidate']
+            assert records[0]['data']['input_profile'] == 'transcript_sources_v1'
         await observer.close()
     asyncio.run(scenario())
 

@@ -2924,7 +2924,9 @@ def atmosphere_snapshot(group_id):
         return None
     items = [item for item in recent_messages_for_group(group_id)
              if sender_access_permitted({"group_id": group_id, "user_id": item.get("user_id")})]
-    rows = atmosphere_observer.context_rows(items, bot_id=BOT_QQ,
+    accounts = account_roster_for_event({"message_type": "group", "group_id": group_id,
+                                        "self_id": BOT_QQ})
+    rows = atmosphere_observer.context_rows(items, bot_id=BOT_QQ, accounts=accounts,
                                            limit=ATMOSPHERE_SETTINGS.context_messages)
     if not rows:
         return None

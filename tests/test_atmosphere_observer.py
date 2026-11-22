@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from qq_hermes_bridge import atmosphere_observer as ao, model_usage, native_chat
+from qq_hermes_bridge import atmosphere_observer as ao, model_usage, native_chat, speaker_identity, transcript_prompt
 
 
 def turn(urge=80, point="接一句。", anchor="message:1", note="两人在交流。"):
@@ -15,7 +15,7 @@ def turn(urge=80, point="接一句。", anchor="message:1", note="两人在交�
 
 def rows(text="虚构原话", mid=1):
     return ao.context_rows([dict(user_id=2, name="甲", message_id=mid, text=text,
-                                timestamp=1)], bot_id=9, limit=40)
+                                timestamp=1)], bot_id=9, accounts=speaker_identity.GroupAccounts(101, "9"), limit=40)
 
 
 def make_observer(*, complete, snapshot=None, busy=lambda _: False, available=lambda *_: True, **settings):
@@ -52,9 +52,9 @@ def test_projection_keeps_authors_self_quotes_and_bounds_without_pending():
     items = [dict(user_id=2, message_id=1, text='旧消息'),
              dict(user_id=9, message_id=2, text='已经说过', reply_to='1'),
              dict(user_id=9, role='机器人，正在生成回复', text='未发送')]
-    value = ao.context_rows(items, bot_id=9, limit=2)
+    value = ao.context_rows(items, bot_id=9, accounts=speaker_identity.GroupAccounts(101, "9"), limit=2)
     assert len(value) == 2 and value[-1]['self'] and value[-1]['reply_to'] == '1'
-    value = ao.context_rows([dict(text='x' * 30000)], bot_id=9, limit=2)
+    value = ao.context_rows([dict(text='x' * 30000)], bot_id=9, accounts=speaker_identity.GroupAccounts(101, "9"), limit=2)
     assert len(value[0]['text']) == ao.SOURCE_CHARS and value[0]['partial']
 
 
@@ -199,3 +199,45 @@ def test_changed_lease_or_expired_note_is_not_reused():
         assert all(not v['previous_note'] for v in seen)
         await observer.close()
     asyncio.run(scenario())
+
+
+def test_observer_reuses_answer_source_identity_and_platform_notes():
+    accounts = speaker_identity.GroupAccounts(101, '9')
+    items = [
+        dict(user_id=2, name='同名', message_id=1, timestamp='100',
+             text='转来的截图：我的收藏', mentions=['9'], real_at_bot=True,
+             reply_to='previous', quote_preview={'author':'3', 'text':'我的收藏'}),
+        dict(user_id=3, name='同名', message_id=2, text='另一个人'),
+        dict(user_id=2, name='新显示名', message_id=3, text='仍是第一个人'),
+        dict(user_id=9, name='群角色', message_id=4, text='生成图片的说明',
+             annotation='来自绘图提示词，不是像素识别。'),
+        dict(user_id=4, name='Esti', message_id=5, text='我叫 Esti'),
+    ]
+    direct = transcript_prompt.history_from_context(items, current_mid='',
+        current_user_id=None, current_text_forms=set(), bot_id='9', accounts=accounts)
+    observed = ao.context_rows(items, bot_id=9, limit=40, accounts=accounts)
+    assert [(r['author'], r['name'], r['self'], r['time'], r['text']) for r in observed] == [
+        (t.account_label, t.speaker, t.is_bot, t.timestamp, t.text) for t in direct]
+    assert observed[0]['author'] == observed[2]['author'] != observed[1]['author']
+    assert observed[0]['quote']['author'] == observed[1]['author']
+    assert observed[0]['mentions'] == [observed[3]['author']]
+    assert observed[0]['reply_to'] == 'previous' and observed[0]['real_at_bot']
+    assert observed[3]['platform_note']['text'] == direct[3].platform_note
+    assert observed[3]['self'] and not observed[4]['self']
+    other = ao.context_rows(items, bot_id=9, limit=40,
+                            accounts=speaker_identity.GroupAccounts(102, '9'))
+    assert other[0]['author'] != observed[0]['author']
+    assert items[0]['quote_preview']['author'] == '3'
+    policy = ao.messages('群角色', observed, '')[0]['content']
+    from qq_hermes_bridge.answer_policy import SOURCE_POLICY, CONVERSATION_POLICY
+    assert SOURCE_POLICY in policy and SOURCE_POLICY in CONVERSATION_POLICY
+    assert '只输出给群友的正文' not in policy  # The observer still produces JSON only.
+
+
+def test_notes_and_quotes_share_source_budget(monkeypatch):
+    monkeypatch.setattr(ao, 'SOURCE_CHARS', 12)
+    row = ao.context_rows([dict(user_id=9, text='abcd', annotation='123456789',
+        quote_preview={'author':'2', 'text':'efgh'})], bot_id=9, limit=40,
+        accounts=speaker_identity.GroupAccounts(101, '9'))[0]
+    assert row['text'] == 'abcd' and row['quote']['text'] == 'efgh'
+    assert row['platform_note'] == {'text':'1234', 'partial':True}

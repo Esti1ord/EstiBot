@@ -9,7 +9,8 @@ import math
 import os
 import time
 
-from . import config_utils, model_client, native_chat, persona_prompt
+from . import config_utils, model_client, native_chat, persona_prompt, transcript_prompt
+from .answer_policy import SOURCE_POLICY
 
 
 POLICY = """你以当前群角色旁观对话，理解正在发生的交流，判断自己此刻有多想自然地加入。
@@ -68,35 +69,42 @@ class Settings:
             usage_purpose="atmosphere_observer")
 
 
-def context_rows(items, *, bot_id, limit):
+def context_rows(items, *, bot_id, limit, accounts):
     """Project existing local originals; never copy media URLs or pending drafts."""
     rows = []
     remaining = SOURCE_CHARS
     for index, item in reversed(list(enumerate(items))):
         if item.get("pending_id") or item.get("role") == "机器人，正在生成回复":
             continue
-        text = str(item.get("text") or "")
-        if not text:
+        turns = transcript_prompt.history_from_context(
+            [item], current_mid="", current_user_id=None, current_text_forms=set(),
+            bot_id=str(bot_id), accounts=accounts)
+        if not turns or not turns[0].text:
             continue
-        text = text[:remaining]
-        mid = str(item.get("message_id") or item.get("id") or "")
+        turn = turns[0]
+        text = turn.text[:remaining]
+        mid = turn.message_id
         ref = "message:" + mid if mid else "context:" + str(item.get("_context_observation", index))
-        row = {"ref": ref, "author": str(item.get("user_id") or ""),
-               "name": str(item.get("name") or ""), "text": text,
-               "self": str(item.get("user_id") or "") == str(bot_id),
-               "time": item.get("timestamp"), "partial": len(text) < len(str(item.get("text") or ""))}
+        row = {"ref": ref, "author": turn.account_label,
+               "name": turn.speaker, "text": text, "self": turn.is_bot,
+               "time": turn.timestamp, "partial": len(text) < len(turn.text)}
         if item.get("reply_to"):
             row["reply_to"] = item["reply_to"]
         remaining -= len(text)
         if item.get("mentions"):
-            row["mentions"] = item["mentions"]
+            row["mentions"] = ["all" if str(uid) == "all" else accounts.label(uid)
+                               for uid in item["mentions"]]
             row["real_at_bot"] = item.get("real_at_bot", False)
         quote = item.get("quote_preview")
         if type(quote) is dict and type(quote.get("text")) is str:
             excerpt = quote["text"][:remaining]
-            row["quote"] = {"author": quote.get("author", ""), "text": excerpt,
+            row["quote"] = {"author": accounts.label(quote.get("author")), "text": excerpt,
                             "partial": len(excerpt) < len(quote["text"])}
             remaining -= len(excerpt)
+        if turn.platform_note:
+            note = turn.platform_note[:remaining]
+            row["platform_note"] = {"text": note, "partial": len(note) < len(turn.platform_note)}
+            remaining -= len(note)
         rows.append(row)
         if len(rows) >= limit or remaining <= 0:
             break
@@ -104,7 +112,7 @@ def context_rows(items, *, bot_id, limit):
 
 
 def messages(role, rows, previous_note):
-    return [{"role": "system", "content": POLICY + "\n" + persona_prompt.MERGE_POLICY + "\n" + role},
+    return [{"role": "system", "content": POLICY + "\n" + SOURCE_POLICY + "\n" + persona_prompt.MERGE_POLICY + "\n" + role},
             {"role": "user", "content": json.dumps(
                 {"now": time.time(), "previous_note": previous_note, "messages": rows}, ensure_ascii=False)}]
 
@@ -238,7 +246,8 @@ class Observer:
                         self.counts["observations"] += 1
                         self.counts["candidates"] += int(selected)
                         anchor_time = next((r["time"] for r in rows if r["ref"] == value["anchor"]), None)
-                        self.record(event, {"status": "observed", "duration_ms": duration,
+                        self.record(event, {"status": "observed", "input_profile": "transcript_sources_v1",
+                            "duration_ms": duration,
                             "anchor_age_seconds": max(0, time.time() - anchor_time) if type(anchor_time) in (int, float) else None,
                             "threshold": self.settings.threshold_for(group), "candidate": selected,
                             "new_messages_during_call": state.revision - revision,
