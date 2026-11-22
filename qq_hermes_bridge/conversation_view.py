@@ -116,6 +116,19 @@ def directory_history(sources, people) -> dict[str, str]:
     return replacements
 
 
+def same_name_authors_visible(sources, targets) -> bool:
+    """Both distinct members must have original lines in the selected history."""
+    current = next(((name, label) for _, uid, name, label in targets.people
+                    if uid == targets.initiator_id), None)
+    if current is None or not current[0] or current[0] in {"未取得显示名", targets.initiator_id}:
+        return False
+    peers = {label for _, uid, name, label in targets.people
+             if uid not in (targets.initiator_id, targets.self_id) and name == current[0]}
+    authors = {s.metadata.author_ref for s in sources if s.slot.startswith("history_")
+               and s.metadata.kind == "message" and s.metadata.completeness == "full"}
+    return current[1] in authors and bool(peers & authors)
+
+
 def section_metadata(key: str) -> SourceMetadata:
     if key in {"summary_context", "background_facts"}:
         return SourceMetadata("memory", "interpretation", completeness="summary")

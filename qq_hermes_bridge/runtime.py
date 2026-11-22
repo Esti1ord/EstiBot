@@ -187,6 +187,7 @@ DIRECT_PROMPT_TOTAL_BUDGET_CHARS = max(2000, min(100000, int(os.getenv("DIRECT_P
 MODEL_TIMEOUT_SECONDS = int(os.getenv("MODEL_TIMEOUT_SECONDS", "180"))
 DIRECT_MODEL_TIMEOUT_SECONDS = MODEL_ROUTING_CONFIG.direct_timeout_seconds
 DIRECT_PRIMARY_TIMEOUT_SECONDS = MODEL_ROUTING_CONFIG.direct_primary_timeout_seconds
+DIRECT_SAME_NAME_MODEL = os.getenv("DIRECT_SAME_NAME_MODEL", "").strip()
 PRIMARY_CHAT_CONGESTION = model_congestion.Gate(enabled=MODEL_ROUTING_CONFIG.primary_chat_congestion_enabled)
 MIN_SECONDS_BETWEEN_REPLIES = float(os.getenv("MIN_SECONDS_BETWEEN_REPLIES", "2"))
 CONTEXT_MAX_MESSAGES = max(1, min(100, int(os.getenv("CONTEXT_MAX_MESSAGES", "80"))))
@@ -11126,17 +11127,17 @@ async def generate_direct_agent_reply(
     answer_model_phase = "primary"
     fallback_session_index = 0
     native_round = 0
+    all_routes = [(config, "primary")] + text_fallback_routes(config)
     async def complete(session, schemas, allow_tools, remaining, tokens_left, *, purpose="direct_reply_agent"):
         nonlocal empty_output_offered_for_repair, native_round, answer_model_phase, fallback_session_index
         if purpose == "direct_reply_agent":
             native_round += 1
         started = time.monotonic()
-        all_routes = [(config, "primary")] + text_fallback_routes(config)
         routes = all_routes[fallback_session_index:]
         spent_tokens = 0
         turn_result = native_chat.Turn(False, reason="http_config_missing")
         for route_index, (route, route_name) in enumerate(routes, start=fallback_session_index):
-            phase = "primary" if route_name == "primary" else "fallback"
+            phase = "primary" if route_index == 0 else "fallback"
             budget = remaining - (time.monotonic() - started)
             if budget <= .1 or tokens_left - spent_tokens < 64:
                 break
@@ -11164,7 +11165,7 @@ async def generate_direct_agent_reply(
                 maximum = ticket.tokens
                 budget = min(budget, ledger.deadline - time.monotonic() - (25 if purpose == "subagent" else 0))
             call_timeout = min(budget, direct_primary_timeout_seconds(route, group_id)
-                               if phase == "primary" else direct_model_timeout_seconds())
+                               if route_name == "primary" or route_index == 0 else direct_model_timeout_seconds())
             call_start = time.monotonic()
             trace_reply_event(event, "model_attempt_start", phase=phase, model=route["model"],
                               timeout=call_timeout, tokens_left=tokens_left - spent_tokens)
@@ -11369,6 +11370,14 @@ async def generate_direct_agent_reply(
                 and (not queued_intent.get("_speech_opportunity") or reply_opportunity_active(event, queued_intent))))
         intent_state = understanding_state = None
         tools = [*tools, answer_agent.CALCULATE_TOOL]
+    if (DIRECT_SAME_NAME_MODEL and controller_state is not None and is_at_me(event)
+            and conversation_view.same_name_authors_visible(controller_state.view_sources, targets)):
+        preferred = next((entry for entry in all_routes[1:] if entry[0]["model"] == DIRECT_SAME_NAME_MODEL
+                          and text_http_config_status(entry[0])["ready"]), None)
+        if preferred:
+            all_routes.remove(preferred)
+            all_routes.insert(0, preferred)
+            runtime_stat("same_name_model_selected", model=preferred[0]["model"])
     candidate_review = controller_state is not None and conversation_candidate.reviewed(candidate_stage)
     consistency_enabled = bool((CONSISTENCY_GUARD_ENABLED and intent_state is not None) or candidate_review)
     consistency_evidence = []

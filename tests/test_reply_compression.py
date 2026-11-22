@@ -68,9 +68,10 @@ def test_deadline_cancels_one_edit_and_preserves_original():
     assert result.text == '原稿' and result.outcome == 'request_failed' and cancelled == [True]
 
 
-def test_model_keeps_long_required_draft_without_regenerating_it():
+@pytest.mark.parametrize("marker", [reply_compression.KEEP_DRAFT, "KEEP_DRAFT"])
+def test_model_keeps_long_required_draft_without_regenerating_it(marker):
     draft = '```python\n' + 'print("必要步骤")\n' * 500 + '```\n必要条件不能删除。'
-    async def complete(*args, **kwargs): return turn(reply_compression.KEEP_DRAFT, output_tokens=7)
+    async def complete(*args, **kwargs): return turn(marker, output_tokens=7)
     result = asyncio.run(reply_compression.compress('完整保留代码', draft, config=config(),
         accept=lambda _: False, complete=complete))
     assert result.text == draft and result.outcome == 'unchanged' and result.output_tokens == 7

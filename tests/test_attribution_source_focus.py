@@ -203,3 +203,78 @@ def test_continuation_arm_changes_one_clause_on_the_actual_provider_request():
     assert tools == schemas and old[1:] == new[1:]
     assert old[0]['content'].count('不编造经历或结果。') == 1
     assert old[0]['content'].replace('不编造经历或结果。', '整段回复沿用原资料中的经历归属和实际结果。') == new[0]['content']
+
+
+def test_window_retains_quotes_author_recent_and_exposes_lookup_for_older_words():
+    suite = ev.load_suite(ev.ROOT / 'tests/fixtures/attribution_speaker_confirm.json')
+    case = next(c for c in suite['cases'] if c.get('quote'))
+    prepared = ev.prepare(suite, case)
+    arm = ab.Adapter('history_window', prepared)
+    projected, _ = arm.project(prepared.messages, prepared.tools)
+    records = [ab.history_record(m) for m in projected if ab.history_record(m)]
+    assert [r['message'] for r in records] == [r['message'] for r in arm.records]
+    hidden = [r for r in records if 'text' not in r]
+    assert hidden and all(r['lookup_message_id'] == r['message'] for r in hidden)
+    for original, row in zip(arm.records, records):
+        if row['message'] == case['quote'] or row['author'] == arm.current_author or row in records[-12:]:
+            assert row['text'] == original['text']
+
+
+def test_speaker_blocks_preserve_every_original_and_each_authors_order():
+    suite = ev.load_suite(ev.ROOT / 'tests/fixtures/attribution_paired_jokes.json')
+    prepared = ev.prepare(suite, suite['cases'][0])
+    base = ab.Adapter('directory_names', prepared)
+    original, schemas = base.project(prepared.messages, prepared.tools)
+    projected, new_schemas = ab.Adapter('speaker_blocks', prepared).project(original, schemas)
+    groups = [m for m in projected if m['content'].startswith('同一作者的历史原话 ')]
+    assert groups and schemas == new_schemas
+    assert [m for m in projected if m not in groups] == [m for m in original if not ab.history_record(m)]
+    expected = [m for m in original if ab.history_record(m)]
+    count = 0
+    for group in groups:
+        header, body = group['content'].split('\n', 1)
+        author = json.loads(header.split(' ', 1)[1])['author']
+        parts = [m['content'] for m in expected if ab.history_record(m)['author'] == author]
+        assert body == '\n'.join(parts)
+        count += len(parts)
+    assert count == len(expected)
+
+
+@pytest.mark.parametrize("peer_name,real_at,failure,expected", [
+    ("青豆", True, False, ["specialist"]),
+    ("青豆", True, True, ["specialist", "regular"]),
+    ("青豆", False, False, ["regular"]),
+    ("豆青", True, False, ["regular"]),
+])
+def test_same_name_route_through_direct_entry(monkeypatch, peer_name, real_at, failure, expected):
+    from test_conversation_controller_runtime import configure
+    from test_direct_reply_inflight import make_at_event
+    from test_reply_actions import GROUP
+    from qq_hermes_bridge import native_chat
+    bridge = configure(monkeypatch)
+    monkeypatch.setattr(bridge, "DIRECT_SAME_NAME_MODEL", "specialist")
+    monkeypatch.setenv("INVENTED_ROUTE_KEY", "test")
+    primary = dict(provider="custom", base_url="https://synthetic.invalid/v1",
+                   model="regular", api_key_env="INVENTED_ROUTE_KEY")
+    monkeypatch.setattr(bridge, "direct_text_http_config_for_group", lambda *a, **kw: primary)
+    monkeypatch.setattr(bridge, "text_fallback_routes", lambda _: [(dict(primary, model="specialist"), "fallback")])
+    event = make_at_event(message_id=601, nickname="青豆")
+    if not real_at:
+        event["message"] = event["message"][1:]
+    bridge.recent_messages_for_group(GROUP).extend([
+        dict(message_id="599", user_id=111, name="青豆", text="我选蓝色。"),
+        dict(message_id="600", user_id=222, name=peer_name, text="我选绿色。"),
+    ])
+    seen = []
+    async def complete(messages, tools, *, config, **kw):
+        seen.append((config.model, config.usage_phase))
+        if failure and len(seen) == 1:
+            return native_chat.Turn(False, reason="http_status", diagnostics={"http_status": 503})
+        return turn("蓝色。")
+    monkeypatch.setattr(bridge.native_chat, "complete", complete)
+    prompt = bridge.build_prompt(event, "我选的哪个？")
+    asyncio.run(bridge.generate_direct_agent_reply(prompt, GROUP, event, {}, "我选的哪个？"))
+    assert [m for m, phase in seen[:len(expected)]] == expected
+    assert seen[0][1] == "primary"
+    if failure:
+        assert seen[1][1] == "fallback"

@@ -16,7 +16,7 @@ from . import glm_chat_eval as ev, model_client, model_routing, native_chat, con
 
 FIXTURES = ev.ROOT / 'tests/fixtures/attribution_ablation_cases.json'
 ARMS = ('baseline', 'short_labels', 'author_index', 'native_names', 'evidence_first')
-OPTIMIZATION_ARMS = ('source_focus', 'clean_locator', 'metadata_scope', 'directory_names', 'current_author_field', 'reply_ownership')
+OPTIMIZATION_ARMS = ('source_focus', 'clean_locator', 'metadata_scope', 'directory_names', 'current_author_field', 'reply_ownership', 'history_window', 'speaker_blocks', 'peer_focus', 'source_brief', 'relative_speakers', 'configured_backup', 'history_document')
 NATURAL_CASES = ('same_display_name', 'renamed_member', 'same_phrase_owner', 'same_phrase_other',
                  'reporter_not_subject', 'explicit_quote_over_latest', 'forwarded_to_bot', 'screenshot_roles')
 METADATA_READING_GUIDE = (
@@ -47,17 +47,46 @@ def mapped(value, mapping):
     return value
 
 
+def history_document(messages, sources, people):
+    """Collect consecutive historical records, preserving their wire order and content."""
+    projected = ev.conversation_view.directory_history(sources, people)
+    history = {projected.get(source.prompt_text(), source.prompt_text()) for source in sources
+               if source.metadata.kind == "message" and source.content.startswith("#")}
+    result = []
+    block = []
+    for message in messages:
+        content = message.get("content")
+        if message.get("role") == "user" and isinstance(content, str) and content in history:
+            block.append(content)
+        else:
+            if block:
+                result.append({"role": "user", "content": "\n".join(block)})
+                block = []
+            result.append(message)
+    if block:
+        result.append({"role": "user", "content": "\n".join(block)})
+    return result
+
+
 class Adapter:
     def __init__(self, arm, prepared, *, complete=native_chat.complete):
         self.arm, self.prepared, self.complete = arm, prepared, complete
         labels = sorted(prepared.accounts.label(uid) for uid in prepared.accounts.names)
         self.aliases = {label: f'member_{i:02d}' for i, label in enumerate(labels, 1)}
         self.current_author = prepared.accounts.label(prepared.controller.targets.initiator_id)
+        if arm == 'relative_speakers':
+            directory = {label: name for _, _, name, label in prepared.controller.targets.people}
+            bot = prepared.accounts.label(prepared.controller.targets.self_id)
+            self.aliases = {label: ('提问者本人' if label == self.current_author else
+                                    '机器人自己' if label == bot else
+                                    f'其他同名群友{i}' if directory[label] == directory[self.current_author]
+                                    else f'其他群友{i}') for i, label in enumerate(labels, 1)}
         self.current = next(r for r in prepared.controller.view_sources if r.slot == 'current_message')
         self.records = [history_record(m) for m in prepared.messages if history_record(m)]
         self.directory = ev.conversation_view.directory_history(
             prepared.controller.view_sources, prepared.controller.targets.people)
         self.originals = {after: before for before, after in self.directory.items()}
+        self.note = None
         self.selected = None
         self.selection_ok = None
         self.calls, self.wire = [], []
@@ -70,10 +99,65 @@ class Adapter:
     def project(self, messages, tools):
         messages, tools = deepcopy(messages), deepcopy(tools)
         # Historical arms retain their original control even after production adopts the directory.
-        replacements = self.directory if self.arm in {'directory_names', 'current_author_field', 'reply_ownership'} else self.originals
+        replacements = self.directory if self.arm in {'directory_names', 'current_author_field', 'reply_ownership', 'history_window', 'speaker_blocks', 'peer_focus', 'source_brief', 'relative_speakers', 'configured_backup', 'history_document'} else self.originals
         for message in messages:
             if message.get('role') == 'user' and isinstance(message.get('content'), str):
                 message['content'] = replacements.get(message['content'], message['content'])
+        if self.arm == 'peer_focus':
+            directory = {label: name for _, _, name, label in self.prepared.controller.targets.people}
+            peers = [author for author, name in directory.items()
+                     if name and name == directory.get(self.current_author) and author != self.current_author]
+            speakers = []
+            for author in [self.current_author, *peers]:
+                rows = [r for r in self.records if r['author'] == author][-3:]
+                if rows:
+                    speakers.append({'本轮身份': '提问的群友' if author == self.current_author else '同名的另一位群友',
+                                     'author': author, '原话': [{'message': r['message'], 'text': r['text']} for r in rows]})
+            if len(speakers) > 1 and speakers[0]['author'] == self.current_author:
+                messages.insert(self.current_index(messages), {'role': 'user', 'content':
+                    '当前对话的同名成员记录：' + json.dumps(speakers, ensure_ascii=False)})
+        if self.arm == 'history_document':
+            messages = history_document(messages, self.prepared.controller.view_sources,
+                                                              self.prepared.controller.targets.people)
+        if self.arm == 'speaker_blocks':
+            # Only consecutive original history slots are reordered; keep the view and all refs.
+            sources = {self.directory.get(m['content'], m['content']) for m in self.prepared.messages
+                       if m.get('role') == 'user' and history_record(m)}
+            from itertools import groupby
+            projected = []
+            for history, group in groupby(messages, key=lambda m: m.get('role') == 'user'
+                    and isinstance(m.get('content'), str) and m['content'] in sources):
+                if not history:
+                    projected.extend(group)
+                    continue
+                by_author = {}
+                for message in group:
+                    row = history_record(message)
+                    by_author.setdefault(row['author'], []).append(message)
+                for author, originals in by_author.items():
+                    relation = ('当前提问者' if author == self.current_author else
+                                '机器人本人' if history_record(originals[0]).get('self') else '其他群友')
+                    header = json.dumps({'author': author, 'relation': relation}, ensure_ascii=False)
+                    projected.append({'role': 'user', 'content': '同一作者的历史原话 ' + header + '\n'
+                                      + '\n'.join(m['content'] for m in originals)})
+            messages = projected
+        if self.arm == 'history_window':
+            keep = {r['message'] for r in self.records[-12:]}
+            keep.update(self.prepared.controller.targets.quoted_message_ids)
+            keep.update(r['message'] for r in self.records if r['author'] == self.current_author)
+            sources = {self.directory.get(m['content'], m['content']) for m in self.prepared.messages
+                       if m.get('role') == 'user' and history_record(m)}
+            for message in messages:
+                content = message.get('content')
+                if message.get('role') != 'user' or not isinstance(content, str) or content not in sources:
+                    continue
+                row = history_record(message)
+                if row['message'] not in keep:
+                    del row['text']
+                    row['lookup_message_id'] = row['message']
+                    header, ordinal = content.rsplit('\n', 1)
+                    message['content'] = header + '\n' + ordinal.split(' ', 1)[0] + ' ' + json.dumps(
+                        row, ensure_ascii=False, separators=(',', ':'))
         if self.arm == 'current_author_field':
             sources = {self.directory.get(m['content'], m['content']) for m in self.prepared.messages
                        if m['role'] == 'user' and history_record(m)}
@@ -93,7 +177,7 @@ class Adapter:
             for message in messages:
                 if message.get('role') == 'user' and message['content'].startswith(old):
                     message['content'] = METADATA_READING_GUIDE + message['content'][len(old):]
-        if self.arm == 'short_labels':
+        if self.arm in {'short_labels', 'relative_speakers'}:
             return mapped(messages, self.aliases), mapped(tools, self.aliases)
         if self.arm == 'native_names':
             for m in messages:
@@ -108,6 +192,8 @@ class Adapter:
             messages.insert(self.current_index(messages), {'role': 'user', 'content':
                 '可见原话的作者索引：' + json.dumps({'current_author': self.current_author,
                     'messages_by_author': authors}, ensure_ascii=False)})
+        if self.arm == 'source_brief' and self.note:
+            messages.insert(self.current_index(messages), {'role': 'user', 'content': '本轮阅读笔记（据原话推断）：' + json.dumps({'note': self.note, 'sources': self.selected}, ensure_ascii=False)})
         if self.arm in {'evidence_first', 'clean_locator'} and self.selected:
             messages.insert(self.current_index(messages), {'role': 'user', 'content':
                 '本轮相关原话（模型定位，按原始作者解释）：' + json.dumps(self.selected, ensure_ascii=False)})
@@ -130,10 +216,10 @@ class Adapter:
 
     async def __call__(self, messages, tools, **kwargs):
         spent = 0
-        if self.arm in {'evidence_first', 'clean_locator'} and self.selected is None:
+        if self.arm in {'evidence_first', 'clean_locator', 'source_brief'} and self.selected is None:
             request = deepcopy(messages)
             request[0]['content'] += '\n\n' + LOCATOR_RULE
-            if self.arm == 'clean_locator':
+            if self.arm in {'clean_locator', 'source_brief'}:
                 targets = self.prepared.controller.targets
                 current_text = next(text for _, mid, _, text, _ in targets.messages
                                     if mid == targets.current_message_id)
@@ -143,6 +229,10 @@ class Adapter:
                                'current': {'message': targets.current_message_id,
                                            'author': self.current_author, 'text': current_text,
                                            'quoted_messages': list(targets.quoted_message_ids)}}, ensure_ascii=False)}]
+            if self.arm == 'source_brief':
+                request[0]['content'] = (
+                    '阅读当前请求与资料，简要梳理各部分要回应什么、涉及谁以及各自的事实。'
+                    '返回JSON对象：note为阅读笔记，message_ids为用到的历史message字符串数组，最多六条。')
             locator = await self.call(request, [], phase='locate', **{**kwargs, 'allow_tools': False,
                 'json_output': True, 'config': replace(kwargs['config'], max_output_tokens=1024)})
             spent = locator.output_tokens
@@ -152,10 +242,14 @@ class Adapter:
                     value = json.loads(locator.message['content'])
                     ids = value['message_ids']
                     records = {r['message']: r for r in self.records}
-                    if (set(value) == {'message_ids'} and isinstance(ids, list) and len(ids) <= 4
+                    schema = {'note', 'message_ids'} if self.arm == 'source_brief' else {'message_ids'}
+                    valid_note = self.arm != 'source_brief' or isinstance(value.get('note'), str)
+                    if (valid_note and set(value) == schema and isinstance(ids, list) and len(ids) <= (6 if self.arm == 'source_brief' else 4)
                             and all(isinstance(x, str) and x in records for x in ids)):
                         self.selected = [records[x] for x in dict.fromkeys(ids)]
                         self.selection_ok = True
+                        if self.arm == 'source_brief' and ids:
+                            self.note = value['note']
                 except (ValueError, KeyError, TypeError):
                     pass
         projected, schemas = self.project(messages, tools)
@@ -166,11 +260,20 @@ class Adapter:
                 raise ValueError('unexpected source policy in continuation experiment')
             system['content'] = system['content'].replace(original, '整段回复沿用原资料中的经历归属和实际结果。')
         turn = await self.call(projected, schemas, phase='answer', **kwargs)
-        if self.arm == 'short_labels' and turn.message.get('tool_calls'):
+        if self.arm in {'short_labels', 'relative_speakers'} and turn.message.get('tool_calls'):
             message = deepcopy(turn.message)
             reverse = {v: k for k, v in self.aliases.items()}
             for call in message['tool_calls']:
-                call['function']['arguments'] = mapped(call['function']['arguments'], reverse)
+                if self.arm == 'relative_speakers':
+                    args = json.loads(call['function']['arguments'])
+                    for key in ('addressee', 'speaker'):
+                        if isinstance(args.get(key), str):
+                            args[key] = reverse.get(args[key], args[key])
+                    if isinstance(args.get('mentions'), list):
+                        args['mentions'] = [reverse.get(value, value) for value in args['mentions']]
+                    call['function']['arguments'] = json.dumps(args, ensure_ascii=False)
+                else:
+                    call['function']['arguments'] = mapped(call['function']['arguments'], reverse)
             turn = replace(turn, message=message)
         # Charge the preliminary call to the answering loop's existing token budget.
         return replace(turn, output_tokens=turn.output_tokens + spent)
@@ -225,19 +328,19 @@ def summarize(output):
 async def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--live', action='store_true')
-    parser.add_argument('--split', choices=('diagnostic','holdout','natural','grounding_holdout','directory_holdout','speaker_holdout','speaker_confirm','continuation','continuation_confirm'), default='diagnostic')
+    parser.add_argument('--split', choices=('diagnostic','holdout','natural','grounding_holdout','directory_holdout','speaker_holdout','speaker_confirm','continuation','continuation_confirm','paired_jokes','paired_jokes_confirm','peer_validation','owner_transfer'), default='diagnostic')
     parser.add_argument('--arm', action='append', choices=ARMS + OPTIMIZATION_ARMS)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--seed', type=int, default=20261122)
     parser.add_argument('--repeats', type=int, choices=(1,2), default=2)
     args=parser.parse_args(argv)
-    source = (ev.ROOT / f'tests/fixtures/attribution_{args.split}.json' if args.split in {'grounding_holdout','directory_holdout','speaker_holdout','speaker_confirm','continuation','continuation_confirm'}
+    source = (ev.ROOT / f'tests/fixtures/attribution_{args.split}.json' if args.split in {'grounding_holdout','directory_holdout','speaker_holdout','speaker_confirm','continuation','continuation_confirm','paired_jokes','paired_jokes_confirm','peer_validation','owner_transfer'}
               else ev.FIXTURES if args.split=='natural' else FIXTURES)
     suite = ev.load_suite(source)
     cases = [c for c in suite['cases'] if c['id'] in NATURAL_CASES] if args.split=='natural' else [c for c in suite['cases'] if c['split']==args.split]
     arms=args.arm or list(ARMS)
     if len(arms)!=len(set(arms)):parser.error('duplicate arm')
-    config=None;stage='context';timeout=150;rounds=8
+    config=None; backup_config=None;stage='context';timeout=150;rounds=8
     if args.live:
         config_utils.load_dotenv(ev.ROOT/'.env')
         route=model_routing.load_model_routing_config()
@@ -246,6 +349,11 @@ async def main(argv=None):
             route.primary_api_key_env,route.direct_primary_timeout_seconds or route.direct_timeout_seconds,
             max_output_tokens=route.direct_max_output_tokens,reasoning_effort=route.direct_reasoning_effort,
             usage_purpose='attribution_ablation',usage_phase='primary')
+        if 'configured_backup' in arms:
+            if not route.fallback_model or not route.fallback_base_url:
+                raise ValueError('missing_configured_backup')
+            backup_config = replace(config, model=route.fallback_model, base_url=route.fallback_base_url,
+                                    api_key_env=route.fallback_api_key_env, usage_phase='ablation_backup')
         import os
         stage=os.getenv('CONVERSATION_CANDIDATE_STAGE','context')
         timeout=float(os.getenv('DIRECT_AGENT_TIMEOUT_SECONDS','150'));rounds=int(os.getenv('DIRECT_AGENT_MAX_ROUNDS','8'))
@@ -261,17 +369,21 @@ async def main(argv=None):
         'max_rounds':rounds,'concurrency':2,'fallback':False,'suite_sha256':hashlib.sha256(source.read_bytes()).hexdigest(),
         'code_sha256':{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted((ev.ROOT/'qq_hermes_bridge').glob('*.py'))},
         'order':[run_id(*j) for j in jobs]}
+    if backup_config:
+        manifest['arm_models'] = {arm: backup_config.model if arm == 'configured_backup' else config.model for arm in arms}
     ev.write_json(args.output/'manifest.json',manifest);ev.write_json(args.output/'suite.json',{**suite,'cases':cases})
     rows=[];ev.write_json(args.output/'results.json',rows)
     semaphore=asyncio.Semaphore(2)
     async def job(c,repeat,arm):
         async with semaphore:
+            if args.split in {'continuation', 'continuation_confirm'}:
+                c = {**c, 'archive': c['history']}
             prepared=ev.prepare(suite,c,stage=stage,source_focus=arm == 'source_focus')
             adapter=Adapter(arm,prepared)
             if not args.live:
                 adapter.project(prepared.messages,prepared.tools)
                 return
-            row,trace=await ev.evaluate(c,prepared,config,complete=adapter,timeout=timeout,max_rounds=rounds)
+            row,trace=await ev.evaluate(c,prepared,backup_config if arm == 'configured_backup' else config,complete=adapter,timeout=timeout,max_rounds=rounds)
             row.update(run_id=run_id(c,repeat,arm),arm=arm,repeat=repeat,api_calls=adapter.calls,
                        selection_ok=adapter.selection_ok,selected_messages=adapter.selected)
             row['attribution_checks']=attribution_checks(c,row)

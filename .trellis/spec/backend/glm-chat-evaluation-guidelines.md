@@ -202,3 +202,9 @@ directory_names. Apply the one-clause substitution after controller policy
 assembly on each answering request. Inspect the full displayed replies for the
 owners of incidental experiences, recording direct-answer accuracy, explicit
 misattribution, ambiguous jokes and requested commentary separately.
+
+For multi-person follow-up comparisons, score the entire reply against the invented
+source lines. Keep missing replies in the denominator, and identify transport failures
+separately. Compare required commentary and optional jokes, swap the requesting
+account, and distinguish the reporter from the subject. Record developer judgements
+separately from user review. The owner_transfer split is a held-out model comparison.
