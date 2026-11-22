@@ -219,13 +219,13 @@ def summarize(output):
 async def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--live', action='store_true')
-    parser.add_argument('--split', choices=('diagnostic','holdout','natural','grounding_holdout','directory_holdout','speaker_holdout'), default='diagnostic')
+    parser.add_argument('--split', choices=('diagnostic','holdout','natural','grounding_holdout','directory_holdout','speaker_holdout','speaker_confirm'), default='diagnostic')
     parser.add_argument('--arm', action='append', choices=ARMS + OPTIMIZATION_ARMS)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--seed', type=int, default=20261122)
     parser.add_argument('--repeats', type=int, choices=(1,2), default=2)
     args=parser.parse_args(argv)
-    source = (ev.ROOT / f'tests/fixtures/attribution_{args.split}.json' if args.split in {'grounding_holdout','directory_holdout','speaker_holdout'}
+    source = (ev.ROOT / f'tests/fixtures/attribution_{args.split}.json' if args.split in {'grounding_holdout','directory_holdout','speaker_holdout','speaker_confirm'}
               else ev.FIXTURES if args.split=='natural' else FIXTURES)
     suite = ev.load_suite(source)
     cases = [c for c in suite['cases'] if c['id'] in NATURAL_CASES] if args.split=='natural' else [c for c in suite['cases'] if c['split']==args.split]
