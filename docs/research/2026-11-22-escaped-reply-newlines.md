@@ -29,3 +29,9 @@ LD_PRELOAD=/home/roxy/qq-hermes/deploy/sqlite/.runtime/libsqlite3.so.0 venv/bin/
 ```
 
 回滚只需还原本次 `reply_output.py` 的呈现改动，不涉及数据迁移、人设或群权限。
+
+## 上线
+
+实现提交：`7ebcac9`。已等待队列空闲后重启 `qq-bot.service`，沿用全群配置。
+新进程 active，NapCat online/confirmed 为真、event_errors=0；启动日志无 traceback 或 ERROR。
+已发送的旧消息不会被自动撤回或重发，修复适用于之后生成的回复。
