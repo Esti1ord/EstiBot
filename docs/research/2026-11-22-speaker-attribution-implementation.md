@@ -79,4 +79,9 @@ venv/bin/python scripts/probe-speaker-attribution.py --live --output logs/speake
 
 ## 部署记录
 
-待本阶段提交、空闲重启及连接检查后补齐。
+实现提交：`e0ec12b`；此前的设计/呈现回滚基线为 `cb57442`。
+已在聊天、绘图、语音队列均空闲时重启 `qq-bot.service`，沿用现有全群范围。
+新进程检查：服务 active，NapCat connected/online/online_confirmed 均为真，心跳未过期，event_errors=0；启动日志无 traceback 和 ERROR 行。
+重启后检查时聊天队列与绘图/语音均空闲。未发送验证消息，也未把上线后尚未积累的真实归属表现写成已验收。
+工作区其他改动原样保留，本次提交未包含它们。
+
