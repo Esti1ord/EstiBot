@@ -68,10 +68,11 @@ def test_short_labels_round_trip_tool_targets_and_do_not_rewrite_body():
     assert adapter.current_author not in json.dumps(seen)
 
 
+@pytest.mark.parametrize('arm', ['evidence_first', 'clean_locator'])
 @pytest.mark.parametrize('reply,valid', [('{"message_ids":["710"]}',True),
     ('{"message_ids":["foreign"]}',False),('{"message_ids":["710"],"answer":"invented"}',False),
     ('not json',False)])
-def test_locator_selects_originals_only_and_charges_tokens_once(reply,valid):
+def test_locator_selects_originals_only_and_charges_tokens_once(reply,valid,arm):
     _,_,p=fixture();calls=[]
     async def complete(messages,tools,**kwargs):
         calls.append(deepcopy(messages))
@@ -79,7 +80,7 @@ def test_locator_selects_originals_only_and_charges_tokens_once(reply,valid):
             assert not tools and not kwargs['allow_tools']
             return native_chat.Turn(True,{'role':'assistant','content':reply},output_tokens=30)
         return native_chat.Turn(True,{'role':'assistant','content':'回答'},output_tokens=20)
-    adapter=ab.Adapter('evidence_first',p,complete=complete)
+    adapter=ab.Adapter(arm,p,complete=complete)
     async def run():
         one=await adapter(p.messages,p.tools,config=config(),allow_tools=True)
         two=await adapter(p.messages,p.tools,config=config(),allow_tools=True)
@@ -137,14 +138,15 @@ def test_native_transport_preserves_author_metadata(monkeypatch):
     assert result.ok
 
 
-def test_locator_failure_remains_recorded_and_does_not_hide_originals():
+@pytest.mark.parametrize('arm', ['evidence_first', 'clean_locator'])
+def test_locator_failure_remains_recorded_and_does_not_hide_originals(arm):
     _,_,p=fixture();calls=[]
     async def complete(messages,tools,**kwargs):
         calls.append(deepcopy(messages))
         if kwargs.get('json_output'):
             return native_chat.Turn(False,reason='timeout')
         return turn('K7P2。')
-    adapter=ab.Adapter('evidence_first',p,complete=complete)
+    adapter=ab.Adapter(arm,p,complete=complete)
     result=asyncio.run(adapter(p.messages,p.tools,config=config(),allow_tools=True))
     assert result.ok and adapter.selection_ok is False
     assert adapter.calls[0]['reason']=='timeout' and adapter.calls[1]['ok']

@@ -145,7 +145,8 @@ def render(request: ps.PromptRequest, turns: tuple[TranscriptTurn, ...], *, acco
            reply_required: bool = False, initiator_account: str = "",
            history_block_size: int = HISTORY_EVICTION_BLOCK,
            quotes: tuple[TranscriptQuote, ...] = (),
-           view_context: conversation_view.ViewContext | None = None) -> pe.RenderedPromptEnvelope:
+           view_context: conversation_view.ViewContext | None = None,
+           source_focus: bool = False) -> pe.RenderedPromptEnvelope:
     if type(turns) is not tuple or len(turns) > 100 or not all(type(t) is TranscriptTurn for t in turns):
         raise TypeError("invalid transcript turns")
     if type(history_block_size) is not int or not 1 <= history_block_size <= 100:
@@ -340,6 +341,20 @@ def render(request: ps.PromptRequest, turns: tuple[TranscriptTurn, ...], *, acco
         quoted = [i for i, t in candidates if (t.message_id, t.account_label) in quoted_keys]
         data = {"quoted_candidates": quoted, "same_author_candidates": same_author,
                 "previous_self_candidate": previous_self}
+        if source_focus:
+            # Reuse complete, already encoded source events after every eviction.
+            # An author's words can describe somebody else; no subject is inferred.
+            records = {i: json.loads(e[2].split(" ", 1)[1])
+                       for i, _ in candidates for e in items
+                       if e[0] == f"history_{i}" and e[2].startswith(f"#{i} ")}
+            data = {"current_author": initiator_account,
+                    "quoted_candidates": [records[i] for i in quoted],
+                    "same_author_candidates": [records[i] for i in same_author],
+                    "previous_self_candidate": [records[i] for i in previous_self]}
+            body = ("【本轮前文原话】\n"
+                    "这些是已出现的原话，不是新的消息；作者与话中谈论的人分别理解。\n"
+                    + json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+            return [(e[0], e[1], body, e[3], e[4], len(body)) if e[0] == "turn_focus" else e for e in items]
         body = ("【本轮前文定位（候选关系，不是新的问题）】\n"
                 "数组中的数字仅指可见历史 #编号；previous_self_candidate 只列明确回复当前作者的旧发言。同一作者不证明同一话题，旧回答不证明事实正确。"
                 "结合明确引用和当前正文判断哪些前文仍适用，已澄清的条件不重新分叉，未被本轮要求回应的旧吐槽不作为待回复任务。\n"

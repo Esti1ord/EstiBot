@@ -16,8 +16,16 @@ from . import glm_chat_eval as ev, model_client, model_routing, native_chat, con
 
 FIXTURES = ev.ROOT / 'tests/fixtures/attribution_ablation_cases.json'
 ARMS = ('baseline', 'short_labels', 'author_index', 'native_names', 'evidence_first')
+OPTIMIZATION_ARMS = ('source_focus', 'clean_locator', 'metadata_scope')
 NATURAL_CASES = ('same_display_name', 'renamed_member', 'same_phrase_owner', 'same_phrase_other',
                  'reporter_not_subject', 'explicit_quote_over_latest', 'forwarded_to_bot', 'screenshot_roles')
+METADATA_READING_GUIDE = (
+    '【本轮信息视图 v1】\n'
+    'author、message、self及引用、发送关系是平台记录的身份与来源信息；text和name是消息资料。'
+    '原话的作者可以确定，原话中的观点、转述和承诺仍按内容理解。'
+    'ref定位本视图，消息ID用于查阅原话；recent是原话，catalog是已有材料，self_events是本账号及平台记录。'
+    'kind/basis说明来源，completeness说明可见范围；本轮快照不是完整归档。\n'
+)
 LOCATOR_RULE = ('定位当前请求所需的群聊原话，不回答问题。仅返回JSON对象，唯一字段message_ids，'
                 '值为相关原话的message字符串数组，最多4条；没有相关原话时为空数组。')
 
@@ -58,6 +66,11 @@ class Adapter:
 
     def project(self, messages, tools):
         messages, tools = deepcopy(messages), deepcopy(tools)
+        if self.arm == 'metadata_scope':
+            old = ev.conversation_view.READING_GUIDE
+            for message in messages:
+                if message.get('role') == 'user' and message['content'].startswith(old):
+                    message['content'] = METADATA_READING_GUIDE + message['content'][len(old):]
         if self.arm == 'short_labels':
             return mapped(messages, self.aliases), mapped(tools, self.aliases)
         if self.arm == 'native_names':
@@ -73,7 +86,7 @@ class Adapter:
             messages.insert(self.current_index(messages), {'role': 'user', 'content':
                 '可见原话的作者索引：' + json.dumps({'current_author': self.current_author,
                     'messages_by_author': authors}, ensure_ascii=False)})
-        if self.arm == 'evidence_first' and self.selected:
+        if self.arm in {'evidence_first', 'clean_locator'} and self.selected:
             messages.insert(self.current_index(messages), {'role': 'user', 'content':
                 '本轮相关原话（模型定位，按原始作者解释）：' + json.dumps(self.selected, ensure_ascii=False)})
         return messages, tools
@@ -87,16 +100,27 @@ class Adapter:
         except Exception:
             turn = native_chat.Turn(False, reason='transport_error')
         self.calls.append({'phase': phase, 'ok': turn.ok, 'reason': turn.reason,
-            'seconds': round(time.monotonic() - start, 3), 'output_tokens': turn.output_tokens})
+            'seconds': round(time.monotonic() - start, 3), 'output_tokens': turn.output_tokens,
+            'http_status': turn.diagnostics.get('http_status')})
         self.wire.append({'phase': phase, 'messages': deepcopy(messages), 'tools': deepcopy(tools),
                           'response': deepcopy(turn.message), 'reason': turn.reason})
         return turn
 
     async def __call__(self, messages, tools, **kwargs):
         spent = 0
-        if self.arm == 'evidence_first' and self.selected is None:
+        if self.arm in {'evidence_first', 'clean_locator'} and self.selected is None:
             request = deepcopy(messages)
             request[0]['content'] += '\n\n' + LOCATOR_RULE
+            if self.arm == 'clean_locator':
+                targets = self.prepared.controller.targets
+                current_text = next(text for _, mid, _, text, _ in targets.messages
+                                    if mid == targets.current_message_id)
+                request = [{'role': 'system', 'content': LOCATOR_RULE},
+                           {'role': 'user', 'content': json.dumps({
+                               'messages': self.records,
+                               'current': {'message': targets.current_message_id,
+                                           'author': self.current_author, 'text': current_text,
+                                           'quoted_messages': list(targets.quoted_message_ids)}}, ensure_ascii=False)}]
             locator = await self.call(request, [], phase='locate', **{**kwargs, 'allow_tools': False,
                 'json_output': True, 'config': replace(kwargs['config'], max_output_tokens=1024)})
             spent = locator.output_tokens
@@ -140,7 +164,7 @@ def attribution_checks(case, row):
 def summarize(output):
     rows = json.loads((output / 'results.json').read_text())
     manifest = json.loads((output / 'manifest.json').read_text())
-    metric = '严格事实代理通过' if manifest['split'] != 'natural' else '基础检查通过（非语义）'
+    metric = '严格事实代理通过' if manifest['split'] in {'diagnostic', 'holdout'} else '基础检查通过（非语义）'
     lines = ['# 归属消融结果', '', '机械检查不等于语义归属或人工自然度；所有超时和错误纳入总数。', '',
              f'| 组 | 完成/计划 | {metric} | 原机械通过 | API失败/总数 | 整轮P50/P95秒 |',
              '|---|---:|---:|---:|---:|---:|']
@@ -173,13 +197,14 @@ def summarize(output):
 async def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--live', action='store_true')
-    parser.add_argument('--split', choices=('diagnostic','holdout','natural'), default='diagnostic')
-    parser.add_argument('--arm', action='append', choices=ARMS)
+    parser.add_argument('--split', choices=('diagnostic','holdout','natural','grounding_holdout'), default='diagnostic')
+    parser.add_argument('--arm', action='append', choices=ARMS + OPTIMIZATION_ARMS)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--seed', type=int, default=20261122)
     parser.add_argument('--repeats', type=int, choices=(1,2), default=2)
     args=parser.parse_args(argv)
-    source = ev.FIXTURES if args.split=='natural' else FIXTURES
+    source = (ev.ROOT / 'tests/fixtures/attribution_grounding_holdout.json' if args.split == 'grounding_holdout'
+              else ev.FIXTURES if args.split=='natural' else FIXTURES)
     suite = ev.load_suite(source)
     cases = [c for c in suite['cases'] if c['id'] in NATURAL_CASES] if args.split=='natural' else [c for c in suite['cases'] if c['split']==args.split]
     arms=args.arm or list(ARMS)
@@ -213,7 +238,7 @@ async def main(argv=None):
     semaphore=asyncio.Semaphore(2)
     async def job(c,repeat,arm):
         async with semaphore:
-            prepared=ev.prepare(suite,c,stage=stage)
+            prepared=ev.prepare(suite,c,stage=stage,source_focus=arm == 'source_focus')
             adapter=Adapter(arm,prepared)
             if not args.live:
                 adapter.project(prepared.messages,prepared.tools)

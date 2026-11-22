@@ -830,3 +830,21 @@ Wrong: attach a claim checker or infer ownership from display-name similarity.
 Correct: keep known author/delivery relationships attached to originals and let
 the existing model interpret their meaning. Model probes are separate from these
 mechanical tests; do not claim semantic reliability from mocked completions.
+
+## Optional original-source focus experiment (2026-11-22)
+
+`transcript_prompt.render(..., source_focus=False)` is an explicit experimental
+projection, not a new runtime toggle. The existing focus enablement still applies.
+When selected, `turn_focus` holds original message objects in the existing quoted,
+same-author and previous-addressed-self candidate arrays, plus `current_author`.
+Reproject after budget eviction; copy only complete retained records, preserving
+source IDs, author and delivery. Do not infer the subject of reported text from
+its author. The full chronological history remains present.
+
+Default/disabled focus keeps old rendering; clipped or evicted originals must not
+reappear in focus. `test_attribution_source_focus.py` exercises the actual renderer,
+quoted other authors, same-name separation and message/character budget pressure.
+Good: repeat an existing complete source with its original author. Bad: promote
+an author's reported claim into that author's personal history. Independent live
+confirmation did not establish attribution improvement; do not enable in runtime
+merely because projection tests pass.

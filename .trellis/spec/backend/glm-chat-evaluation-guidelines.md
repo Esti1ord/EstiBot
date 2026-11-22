@@ -135,3 +135,45 @@ as semantic attribution. Correct: retain failed evidence, label the metric's
 limits, and define a distinct experiment before testing a different hypothesis.
 Developer source comparisons live in `developer-review.json`; user `review.json`
 ratings are never filled automatically.
+
+## Grounding optimization arms (2026-11-22)
+
+### Scope and signatures
+
+`--arm source_focus|clean_locator|metadata_scope` adds explicit experimental arms;
+old defaults remain unchanged. `--split grounding_holdout` selects eight invented
+independent cases, including an identical-history/current-author-swapped pair.
+`glm_chat_eval.prepare(..., source_focus=False)` uses the real renderer.
+
+### Contracts
+
+- `source_focus` changes only existing candidate projection to complete originals.
+- `clean_locator` uses the same locator rule/parser/cost budget as `evidence_first`,
+  with just original message records and current author/text/quote IDs. Omit the
+  answer persona, view/ref aliases and temporary ordinals from that request.
+  Full original answer context remains after locator success or failure.
+- `metadata_scope` replaces only the view reading-guide prefix at the experiment
+  provider boundary; view data and production constant remain unchanged.
+- `api_calls[].http_status` records the existing provider diagnostic status when
+  supplied. Do not retain provider error text or invent absent historical codes.
+- Natural and independent natural summaries label checks as nonsemantic. Preserve
+  original 25-case fixtures/checks; developer review remains separate from user
+  review. Correct target attribution is not a complete-factuality pass.
+
+### Validation, examples and tests
+
+Invalid locator structure/foreign ID: keep failure and originals, never guess.
+Locator timeout followed by a sent answer: keep both failure and visible output.
+Successful target followed by false identity merge: whole-output failure; a
+correct opening cannot erase contradictory continuation. Missing user score:
+remain pending. Extra-source facts and internal-ID leakage are separate findings.
+
+`test_attribution_ablation.py` tests both locator arms' parsing, one-time charges
+and failed-locator continuation. `test_attribution_source_focus.py` checks real
+source projection, minimal locator input, prefix-only metadata replacement,
+status-only diagnostics and independent pair/rubric isolation.
+
+Wrong: deploy because locator JSON validity improved. Correct: record structural
+improvement separately, confirm full-output attribution on independent material,
+and retain negative results when the benefit does not reproduce. All three
+optimization arms remain experimental after this run.

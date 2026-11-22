@@ -51,7 +51,7 @@ class Prepared:
     accounts: GroupAccounts
 
 
-def prepare(suite, case, *, stage='context'):
+def prepare(suite, case, *, stage='context', source_focus=False):
     accounts = GroupAccounts(101, '999')
     for uid, name in suite['members'].items():
         accounts.observe(uid, name)
@@ -85,7 +85,8 @@ def prepare(suite, case, *, stage='context'):
     rendered = transcript_prompt.render(req, turns, reply_required=required,
         initiator_account=accounts.label(uid), quotes=quotes,
         account_context='当前作者：' + accounts.describe(uid) + '；消息ID：9000',
-        view_context=conversation_view.ViewContext(101, 0, '9000', 1795345200, required, case['trigger']))
+        view_context=conversation_view.ViewContext(101, 0, '9000', 1795345200, required, case['trigger']),
+        source_focus=source_focus)
     people = tuple((accounts.label(k), k, name, accounts.label(k)) for k, name in accounts.names.items())
     messages = tuple((r['message_id'], r['message_id'], accounts.label(r['user_id']), r['text'], 'history') for r in rows)
     targets = reply_actions.Targets(101, '999', uid, '9000', people,
