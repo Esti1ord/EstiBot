@@ -76,3 +76,62 @@ the best of repeated calls is retained.
 Correct: all calls are retained; mechanical, provider and independent semantic
 judgments are reported separately. Harness corrections invalidate affected
 conclusions and receive a new full-run directory, never selective reruns to pass.
+
+## Paired attribution ablations (2026-11-22)
+
+### Scope and signatures
+
+`attribution_ablation.Adapter(arm, prepared, complete=...)` wraps only the local
+synthetic evaluator's provider boundary. It is never imported by production
+runtime. `scripts/evaluate-attribution-ablation.py --live --split diagnostic|holdout|natural
+--arm <name> --output <new-dir>` reuses the same prompt preparation, answer loop,
+local tools, transport and receipts. Omit `--live` for no-provider preflight.
+
+### Contracts
+
+- `baseline` is byte-equivalent at the API boundary. `short_labels` consistently
+  projects account strings and restores tool arguments before local execution;
+  raw provider output remains in the trace. This experimental inverse also
+  restores labels emitted inside text-tool arguments; that is not a leak fix.
+- `author_index` adds only author-to-message relationships, never oracle facts.
+  `native_names` adds API message names without editing original content.
+  `evidence_first` selects at most four existing message IDs with the same model
+  and appends their original records, not generated factual summaries.
+- A failed/invalid locator keeps original history, records failure and consumes
+  its time and usage. Its tokens are charged to the existing answer budget.
+  There is no independent retry, fallback or actual side effect.
+- Preserve original 25-case fixtures/checks. Diagnostic oracles and reviewer
+  rubrics are local evaluation data, never sent to the model. Tests use invented
+  accounts exclusively. Save all arms/repeats, source hashes, raw requests,
+  results and errors under a new output directory.
+
+### Error and interpretation matrix
+
+| Observation | Interpretation |
+|---|---|
+| API accepts message.name | Transport acceptance only; not proof model sees it |
+| Locator returns a temporary ordinal instead of message ID | Invalid selection; no guessed identity binding |
+| Correct target plus correctly attributed contrast | Strict token proxy may fail; not automatically a semantic error |
+| Correct opening followed by false account merge | Attribution failure in full visible output |
+| Missing/failed response | Unavailable; remains in total denominator |
+| Missing human review | Pending, never inferred from protocol checks |
+
+### Good/base/bad and validation
+
+Good: compare matched author-swapped cases and independently inspect complete
+outputs. Base: protocol success with semantic quality still pending. Bad: select
+an identity scheme only because HTTP succeeded or a brevity-sensitive proxy rose.
+
+`test_attribution_ablation.py` checks immutable original records, no oracle
+leakage, invertible labels/tool targets, API field serialization, shared locator
+costs and invalid-selection behavior, no-live preflight and non-overwrite. Mock
+transport only proves client serialization; provider field visibility requires
+a separate, recorded live capability probe.
+
+### Wrong versus correct
+
+Wrong: reinterpret a failed frozen gate or count a natural-case completion flag
+as semantic attribution. Correct: retain failed evidence, label the metric's
+limits, and define a distinct experiment before testing a different hypothesis.
+Developer source comparisons live in `developer-review.json`; user `review.json`
+ratings are never filled automatically.
