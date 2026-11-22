@@ -91,3 +91,16 @@ venv/bin/python -m pytest -q --tb=short \
 Python compilation and scoped diff whitespace checks passed. No separate lint or
 type-check command is configured for this scoped change. The working tree has
 unrelated prior edits; they are preserved and excluded from the scoped commit.
+
+## Deployment checkpoint
+
+Implementation commit: `71e4d04`. Restarted `qq-bot.service` after confirming no
+queued/active replies or busy drawing/voice jobs. At 2026-11-22 10:25:21 +08:00,
+the fresh process was connected and online with zero event errors. Its invocation
+had zero ERROR/CRITICAL/Traceback/unhandled-task-exception lines at the startup
+check. Ordinary proactive speech remained false; the observer was enabled in
+`observe_only` with the unchanged model settings and threshold.
+
+There were no post-restart observations yet at this checkpoint. Deployment and
+mechanical reuse are verified; semantic improvement and actual-send suitability
+remain unproven. Unrelated pre-existing working-tree edits were retained.
