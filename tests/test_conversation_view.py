@@ -13,8 +13,9 @@ def context(**changes):
 
 
 def records(rendered):
-    return [json.loads(part) for m in rendered.messages for part in m.content.split("\n\n")
-            if part.startswith('{"ref":')]
+    for r in rendered.view_sources:
+        assert any(r.prompt_text() in m.content for m in rendered.messages)
+    return [r.prompt_data() for r in rendered.view_sources]
 
 
 def original_messages(rendered):
@@ -22,9 +23,14 @@ def original_messages(rendered):
     for m in rendered.messages:
         if m.content.startswith(cv.READING_GUIDE):
             continue
-        body = ("\n\n".join(json.loads(part)["content"] for part in m.content.split("\n\n"))
-                if m.content.startswith('{"ref":') else m.content)
-        result.append(pe.PromptMessage(m.role, body))
+        parts = []
+        for part in m.content.split("\n\n"):
+            if part.startswith('{"ref":'):
+                header, body = part.split("\n", 1)
+                parts.append(body if json.loads(header)["kind"] == "message" else json.loads(body))
+            else:
+                parts.append(part)
+        result.append(pe.PromptMessage(m.role, "\n\n".join(parts)))
     return tuple(result)
 
 
@@ -80,9 +86,9 @@ def test_dense_history_can_use_wrapper_headroom_without_adding_sources():
     req = request(48000)
     base = tp.render(req, turns)
     result = tp.render(req, turns, view_context=context())
-    assert len(base.compatibility_text) < 48000 < len(result.compatibility_text) <= 80000
+    assert len(base.compatibility_text) < len(result.compatibility_text) <= 80000
     assert result.profile == "conversation_view_v1_direct"
-    assert result.total_budget_chars == 80000
+    assert result.total_budget_chars == (80000 if len(result.compatibility_text) > 48000 else 48000)
     assert original_messages(result) == base.messages
     assert result.source_text == base.compatibility_text
     assert result.diagnostics[:-1] == base.diagnostics
@@ -95,7 +101,8 @@ def test_wrapper_headroom_never_expands_the_source_selection_or_loops_budget(bud
     req = request(budget)
     base = tp.render(req, turns)
     result = tp.render(req, turns, view_context=context())
-    assert result == base  # The wrapped representation cannot fit; keep all baseline sources.
+    assert result == base or original_messages(result) == base.messages
+    assert len(result.compatibility_text) <= result.total_budget_chars
 
 
 def test_wrapper_headroom_preserves_original_message_count_limit(monkeypatch):

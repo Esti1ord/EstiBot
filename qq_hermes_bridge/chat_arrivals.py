@@ -9,7 +9,7 @@ from .speaker_identity import GroupAccounts
 
 
 HEADER = ("【处理期间新增的群聊记录】\n"
-          "下列 +编号 使用历史原话的六列格式，仅是本轮补充资料，不是新的发言任务或 previous 编号。"
+          "下列 +编号 使用历史原话的字段格式，仅是本轮补充资料，不是新的发言任务或 previous 编号。"
           "结合与原问题有关的补充、更正，不回答新增的独立提问；旁人换话题不替换原请求。仍只处理最初那条消息，"
           "保持本轮参与规则和发送目录，不为这些记录另发消息；需要核对原文可用 message 调用 query_history。\n")
 OMITTED = "\n（新增记录未完整展示，不能据此断言没有其他发言；需要时查询本群历史）"
@@ -77,7 +77,9 @@ class Reader:
             label = self.accounts.label(uid)
             name = self.accounts.describe(uid, str(item.get("name") or "")).removesuffix("〔" + label + "〕")
             turn = transcript_prompt.TranscriptTurn(name, str(item.get("text") or ""), uid == self.accounts.self_id,
-                account_label=label, message_id=reply_actions.message_id(item), timestamp=item.get("timestamp"))
+                account_label=label, message_id=reply_actions.message_id(item), timestamp=item.get("timestamp"),
+                delivery=reply_actions.history_delivery_projection(item.get("delivery"), self.accounts)
+                if uid == self.accounts.self_id else {})
             marker = "+" + str(self.number + 1)
             body, _ = transcript_prompt.source_event(turn, marker)
             if not body:

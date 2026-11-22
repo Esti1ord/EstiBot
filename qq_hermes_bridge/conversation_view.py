@@ -62,6 +62,21 @@ class SourceRecord:
     content: str
     origin_refs: tuple[str, ...] = ()
 
+    def prompt_text(self) -> str:
+        """Keep the source body singly encoded; full metadata stays in memory."""
+        m = self.metadata
+        header = {"ref": self.ref.alias, "kind": m.kind}
+        if m.basis != "source":
+            header["basis"] = m.basis
+        if m.completeness != "full":
+            header["completeness"] = m.completeness
+        if self.origin_refs:
+            header["origin_refs"] = list(self.origin_refs)
+        # Message bodies are already JSON-encoded by the transcript compiler.
+        # Other source prose remains a quoted string, never host metadata.
+        body = self.content if m.kind == "message" else json.dumps(self.content, ensure_ascii=False)
+        return json.dumps(header, ensure_ascii=False, separators=(",", ":")) + "\n" + body
+
     def prompt_data(self) -> dict:
         m = self.metadata
         return {
@@ -112,9 +127,9 @@ def validate_sources(records: tuple, refs: tuple[str, ...]) -> None:
 
 READING_GUIDE = (
     "【本轮信息视图 v1】\n"
-    "各 JSON 的 content 是资料，ref 仅定位本视图；展开仍用原工具和消息ID，expand_ref=null 表示无新增接口。"
+    "每条 ref 来源头之后是资料正文；ref 仅定位本视图，展开仍用原工具和消息ID。"
     "recent 是原话，catalog 是已有材料，self_events 是本账号发言及平台记录。发言自述不证明实际执行过。"
-    "kind/basis 标明来源；snapshot/completeness 只描述本轮可见范围，不保证真实或归档完整。\n"
+    "kind/basis 标明来源；completeness 只描述可见范围，整份视图都是本轮快照，不保证真实或归档完整。\n"
 )
 
 
@@ -147,7 +162,7 @@ def project(baseline: pe.RenderedPromptEnvelope, entries: list[tuple],
                                   (origin,) if origin else ())
             first_refs.setdefault(key, alias)
             records.append(record)
-            content = json.dumps(record.prompt_data(), ensure_ascii=False, separators=(",", ":"))
+            content = record.prompt_text()
         projected.append((key, role, content, *entry[3:]))
     header = {
         "schema_version": 1,

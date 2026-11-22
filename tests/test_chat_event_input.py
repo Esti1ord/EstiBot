@@ -17,10 +17,10 @@ STAMP = 1792555200  # An invented fixed recording time, not a live chat.
 
 
 def event_data(content):
-    """Decode the independently specified six-column source wire format."""
+    """Decode the singly encoded, named source fields."""
     data = json.loads(content.split(" ", 1)[1].split("\n\n【平台", 1)[0])
-    assert type(data) is list and len(data) == 6
-    return dict(zip(("message", "time", "author", "name", "self", "text"), data, strict=True))
+    assert type(data) is dict and {"message", "time", "author", "name", "self", "text"} <= data.keys()
+    return data
 
 
 def events(rendered):
@@ -146,4 +146,7 @@ def test_one_answer_request_sends_one_qq_message_with_paragraphs_and_canonical_q
     assert result["replied"] and len(sent) == len(calls) == 1
     assert sent[0][0] == {"type": "reply", "data": {"id": "51"}}
     assert sent[0][-1]["data"]["text"].lstrip() == body
-    assert bridge.recent_messages_for_group(GROUP)[-1]["text"] == body
+    item = bridge.recent_messages_for_group(GROUP)[-1]
+    assert item["text"] == body
+    assert item["delivery"] == {"addressee_id": str(event["user_id"]), "reply_id": "51",
+                                "mention_ids": [str(event["user_id"])], "output_mode": "text"}

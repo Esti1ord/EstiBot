@@ -41,12 +41,12 @@ def test_focus_uses_same_account_sources_without_claiming_semantic_thread():
     history = (
         tp.TranscriptTurn("同名", "前一个问题", account_label="a", message_id="10"),
         tp.TranscriptTurn("同名", "另一人的话题", account_label="b", message_id="11"),
-        tp.TranscriptTurn("Esti", "旧估算未经核实", True, account_label="self", message_id="12"),
+        tp.TranscriptTurn("Esti", "旧估算未经核实", True, account_label="self", message_id="12", delivery={"addressee": "a"}),
         tp.TranscriptTurn("同名", "已澄清条件", account_label="a", message_id="13"),
     )
     req = focused(minimal_request(summary=""))
     rendered = tp.render(req, history, initiator_account="a")
-    assert anchors(rendered) == {"same_author_candidates": [1, 4], "previous_self_candidate": [3]}
+    assert anchors(rendered) == {"quoted_candidates": [], "same_author_candidates": [1, 4], "previous_self_candidate": [3]}
     assert rendered.messages[0].content.count(df.FOCUS_RULE) == 1
     assert "旧投影历史" not in rendered.compatibility_text and "旧投影问题" not in rendered.compatibility_text
     assert "p1" not in rendered.compatibility_text
@@ -95,7 +95,7 @@ def test_eviction_reprojects_quote_and_focus_without_dangling_or_clipped_pointer
 
 def test_empty_history_keeps_policy_without_unverified_source_or_extra_body():
     rendered = tp.render(focused(minimal_request(summary="")), (), initiator_account="a")
-    assert anchors(rendered) == {"same_author_candidates": [], "previous_self_candidate": []}
+    assert anchors(rendered) == {"quoted_candidates": [], "same_author_candidates": [], "previous_self_candidate": []}
     assert df.FOCUS_RULE in rendered.messages[0].content and rd.EVIDENCE_RULE in rendered.messages[0].content
     assert "刚收到的消息" in rendered.messages[-1].content
 
@@ -170,7 +170,7 @@ def test_runtime_frame_reaches_one_native_request_and_one_send(monkeypatch):
         assert session[0]["content"].count(rd.EVIDENCE_RULE) == 1
         text = "\n".join(m.get("content", "") for m in session)
         assert "【本轮前文定位" in text
-        assert "前文讨论重量。" in text and "一斤大概多少颗？" in session[-1]["content"]
+        assert "前文讨论重量。" in text and any("一斤大概多少颗？" in m.get("content", "") for m in session)
         assert text.count("前文讨论重量。") == 1
         return turn(body)
 

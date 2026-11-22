@@ -19,7 +19,7 @@ model, background job, database, scene cache or source-reading API is introduced
   or enlarge the native loop's 100,000-character context/round/token/deadline
   budgets. Report the expanded budget only when actually used. If the projection
   still exceeds that budget or the original message limit, return the entire
-  baseline, not fewer sources. Small projections remain byte-identical to A1.
+  baseline, not fewer sources. The compact renderer preserves the selected sources and source carrier, not the original verbose wire bytes.
 - `SourceRef` is bound to a host-owned `ViewContext`; aliases are local to one
   request. They are not tool selectors, file paths or durable identifiers. A1 has
   no `read_source` API. Group/source lifetime remains with existing runtime owners.
@@ -89,3 +89,16 @@ by the incoming group ID. Base: switch false retains the test-group enrollment.
 Bad/wrong: copy the test group's persona/history to implement global routing.
 Correct: call `conversation_view_scope_permits(group_id)` to select the same
 pipeline, preserving its existing per-group data owners and source guards.
+
+
+## Compact source rendering (2026-11-22)
+
+`SourceRecord.prompt_text()` renders a short ref/kind header followed by its body.
+Historical bodies are already JSON-encoded once by `source_event`; other bodies
+are quoted JSON strings. Do not nest historical JSON inside a second content
+string. `prompt_data()` remains the complete internal/handoff representation.
+Keep SourceRef scope, epoch, original text, origin references and whole-source
+budget eviction unchanged. Omit repeated null/version/expand fields only from
+model presentation, never from the authoritative carrier. Unknown provenance is
+still unknown. Tests decode actual rendered headers/bodies and compare them with
+the unwrapped material, including spoofed metadata inside names/text.

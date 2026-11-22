@@ -2253,6 +2253,9 @@ def load_context_cache() -> None:
             clean["timestamp"] = recorded
         if type(item.get("annotation")) is str and item["annotation"].strip():
             clean["annotation"] = text_utils.clip_context_text(item["annotation"], 1000)
+        delivery = reply_actions.normalize_history_delivery(item.get("delivery"))
+        if delivery:
+            clean["delivery"] = delivery
         if item.get("reply_requested") is True:
             clean["reply_requested"] = True
         if item.get("role"):
@@ -12185,6 +12188,7 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
             sent_message_id = chat_archive.outbound_message_id(data)
             if sent_message_id:
                 item["message_id"] = sent_message_id
+            item["delivery"] = reply_actions.history_delivery(delivery)
             item["annotation"] = reply_actions.history_note(delivery, queued_intent["_reply_action_targets"])
             if voice_audio:
                 item["annotation"] += "；实际发送语音，所记正文为语音合成输入文本"
@@ -16071,6 +16075,7 @@ async def process_speak_request(job: speak_command.Request) -> None:
             web_research_status=search_provenance.from_outcome(search_result))
         item = recent_messages_for_group(group_id)[-1]
         item["message_id"] = mid
+        item["delivery"] = reply_actions.history_delivery(delivery)
         item["annotation"] = reply_actions.history_note(delivery, targets) + "；实际发送语音，所记正文为语音合成输入文本"
         if CONTEXT_PERSIST_ENABLED:
             save_context_cache()
@@ -16089,6 +16094,8 @@ async def process_speak_request(job: speak_command.Request) -> None:
                     web_research_status=search_provenance.from_outcome(search_result))
                 item = recent_messages_for_group(group_id)[-1]
                 item["message_id"] = translated_mid
+                item["delivery"] = reply_actions.history_delivery(replace(
+                    delivery, reply_id=mid, mention_ids=(), output_mode="text"))
                 item["annotation"] = "对应上一条日文语音的中文译文"
                 if CONTEXT_PERSIST_ENABLED:
                     save_context_cache()

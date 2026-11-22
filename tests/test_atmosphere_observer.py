@@ -210,7 +210,8 @@ def test_observer_reuses_answer_source_identity_and_platform_notes():
         dict(user_id=3, name='同名', message_id=2, text='另一个人'),
         dict(user_id=2, name='新显示名', message_id=3, text='仍是第一个人'),
         dict(user_id=9, name='群角色', message_id=4, text='生成图片的说明',
-             annotation='来自绘图提示词，不是像素识别。'),
+             annotation='来自绘图提示词，不是像素识别。',
+             delivery={'addressee_id':'2', 'reply_id':'1', 'mention_ids':['3'], 'output_mode':'text'}),
         dict(user_id=4, name='Esti', message_id=5, text='我叫 Esti'),
     ]
     direct = transcript_prompt.history_from_context(items, current_mid='',
@@ -223,6 +224,9 @@ def test_observer_reuses_answer_source_identity_and_platform_notes():
     assert observed[0]['mentions'] == [observed[3]['author']]
     assert observed[0]['reply_to'] == 'previous' and observed[0]['real_at_bot']
     assert observed[3]['platform_note']['text'] == direct[3].platform_note
+    assert observed[3]['delivery'] == direct[3].delivery
+    assert observed[3]['delivery']['addressee'] == observed[0]['author']
+    assert observed[3]['delivery']['mentions'] == [observed[1]['author']]
     assert observed[3]['self'] and not observed[4]['self']
     other = ao.context_rows(items, bot_id=9, limit=40,
                             accounts=speaker_identity.GroupAccounts(102, '9'))

@@ -169,6 +169,8 @@ def test_tool_uses_existing_tts_send_translation_and_archive_owner(monkeypatch, 
         assert sent[0][1] == (GROUP, SPOKEN) and sent[1][1] is None
         assert sent[1][0] == [{'type': 'reply', 'data': {'id': '901'}}, {'type': 'text', 'data': {'text': WRITTEN}}]
         history = bridge.recent_messages_for_group(GROUP)
+        assert list(history)[-2]['delivery']['addressee_id'] == str(event['user_id'])
+        assert list(history)[-2]['delivery']['output_mode'] == 'voice'
         assert [(m['text'], m['message_id']) for m in list(history)[-2:]] == [(SPOKEN, '901'), (WRITTEN, '902')]
     else:
         assert len(sent) == (2 if mode == 'rejected' else 1)

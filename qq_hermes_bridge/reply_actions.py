@@ -7,6 +7,7 @@ import json
 import re
 
 from . import onebot, outbound, voice_output
+from .speaker_identity import GroupAccounts
 
 
 ADDRESS_DESCRIPTION = (
@@ -214,7 +215,7 @@ class Targets:
         if type(value) is not dict:
             return None
         mode = value.get("output_mode", current.output_mode if current else "text")
-        if "output_mode" in value and (not voice_enabled or type(mode) is not str or mode not in {"text", "voice"}):
+        if "output_mode" in value and (not voice_enabled or type(mode) is not str or mode not in ("text", "voice")):
             return None
         script = current.voice_script if current else ()
         if "voice_script" in value:
@@ -414,3 +415,30 @@ def history_note(delivery: Delivery, targets: Targets) -> str:
     if delivery.mention_ids:
         note += "；实际艾特了" + "、".join(people[uid] for uid in delivery.mention_ids)
     return note
+
+
+def history_delivery(delivery: Delivery) -> dict:
+    """Persist resolved platform relationships only after confirmed delivery."""
+    return {"addressee_id": delivery.addressee_id, "reply_id": delivery.reply_id,
+            "mention_ids": list(delivery.mention_ids), "output_mode": delivery.output_mode}
+
+
+def normalize_history_delivery(value: object) -> dict:
+    """Old cache rows have no structured recipient; do not infer one from prose."""
+    if (type(value) is not dict or type(value.get("addressee_id")) is not str
+            or type(value.get("reply_id")) is not str
+            or type(value.get("mention_ids")) is not list
+            or not all(type(uid) is str for uid in value["mention_ids"])
+            or value.get("output_mode") not in ("text", "voice")):
+        return {}
+    return {key: value[key] for key in ("addressee_id", "reply_id", "mention_ids", "output_mode")}
+
+
+def history_delivery_projection(value: object, accounts: GroupAccounts) -> dict:
+    data = normalize_history_delivery(value)
+    if not data:
+        return {}
+    return {"addressee": accounts.label(data["addressee_id"]) if data["addressee_id"] else "group",
+            "reply_to": data["reply_id"],
+            "mentions": [accounts.label(uid) for uid in data["mention_ids"]],
+            "output_mode": data["output_mode"]}

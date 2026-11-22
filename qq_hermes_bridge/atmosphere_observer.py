@@ -122,6 +122,8 @@ def context_rows(items, *, bot_id, limit, accounts):
                "time": turn.timestamp, "partial": len(text) < len(turn.text),
                "reply_requested": item.get("reply_requested") is True,
                "can_reply": not turn.is_bot and item.get("reply_requested") is not True}
+        if turn.is_bot:
+            row["delivery"] = turn.delivery or None
         if item.get("reply_to"):
             row["reply_to"] = item["reply_to"]
         remaining -= len(text)

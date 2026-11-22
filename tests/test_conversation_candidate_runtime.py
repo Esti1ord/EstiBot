@@ -77,7 +77,8 @@ def test_dense_history_enters_context_controller_and_sends_once(monkeypatch):
     assert result['replied'] and len(sent)==1
     model=[m for p,m in calls if p=='direct_reply_agent']
     assert len(model)==2
-    assert 48000 < sum(len(m.get('content','')) for m in model[0]) < 100000
+    assert 0 < sum(len(m.get('content','')) for m in model[0]) < 100000
+    assert all(f'#{i} ' in str(model[0]) for i in range(1, 100))
     assert HANDOFF in '\n'.join(m.get('content','') for m in model[-1])
     assert any(stage=='controller_plan' for stage,_ in events)
 

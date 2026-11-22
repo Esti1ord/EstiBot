@@ -154,3 +154,7 @@ action-tool, observation, unified-admission and moderation regressions.
 ### 7. Wrong vs Correct
 Wrong: modify only stat's displayed value or replace the observer instance.
 Correct: share one live preference reader with stat and the existing observer.
+
+Confirmed bot history carries the same projected `delivery` as the answer
+transcript; missing old recipients stay null. This changes source presentation
+only, not thresholds, admission, scheduling or the observer model.

@@ -139,8 +139,8 @@ platform quotation metadata and exact excerpt fallbacks; legacy callers omit it.
   separate stable schemas, mandatory-response and boolean-decision contracts.
 - Coalesce only adjacent same-role entries with the same `history_N` key.
   Both default and custom history are user-role source records. Each numbered
-  JSON event array has fixed columns `[message,time,author,name,self,text]`,
-  defined once in the reading guide instead of repeating keys; self is derived
+  JSON event object has named fields `message,time,author,name,self,text`
+  and optional bot `delivery`; self is derived
   from the platform bot account, never a display name or a claimed text field.
   Only the current model run has actual API assistant/tool turns. Sending/source
   notes share their event's user message. Never merge different chat events or
@@ -780,3 +780,53 @@ and `test_transcript_prompt.py` cover these boundaries and pure history projecti
    explicit `#N` resolution and the same mapping in speech-intent validation.
 7. **Wrong/correct:** do not remove source membership checks or guess identity to
    reduce failures; normalize equivalent known references and explicit unknowns.
+
+
+## Confirmed reply attribution (2026-11-22)
+
+### Scope and signatures
+
+`reply_actions.history_delivery(Delivery) -> dict` records confirmed text,
+continuous-text and voice sends. `normalize_history_delivery(object) -> dict`
+loads the existing context cache. `history_delivery_projection(value, accounts)`
+converts platform IDs to the existing group account labels; `TranscriptTurn`
+carries this optional `delivery`. No new store, model or identity namespace.
+
+### Contract
+
+Stored fields are `addressee_id`, `reply_id`, `mention_ids`, `output_mode`.
+Projected fields are `addressee`, `reply_to`, `mentions`, `output_mode`.
+Empty recipient explicitly means `group`; absent/malformed old metadata means
+unknown (`delivery=null` on bot history). Never infer it from annotation prose,
+nearby authors or pronouns. Bind delivery and text in one source event, while
+retaining legacy platform notes and public evidence. Translation records use the
+same recipient, text mode, no mentions and the actually quoted voice message.
+
+`turn_focus` locates visible explicit quotes, the current author's last two
+originals and the last bot reply explicitly addressed to that author. Budget
+anchors use the same relationships. Unknown/group/other-person replies stay in
+the time sequence but are not current-person reply anchors. No semantic claim is
+verified merely because its source author matches the current account.
+
+### Validation and examples
+
+- Confirmed send → persist relationships; failed/revoked send → no new history.
+- Restart → restore structured delivery and recorded source IDs/times.
+- Old/malformed cache → unknown recipient, retain existing text/note.
+- Same nickname/different account → distinct identity and recipient anchors.
+- Clipped/evicted source → no dangling focus; retain quote excerpt fallback.
+- Mentioned or quoted person → independent from the actual addressee.
+
+Good: a reply to A is in A's candidate history even if a later reply addressed B.
+Base: unknown old recipients stay unknown. Bad: treating A's forwarding of B's
+first-person words as proof of A's experience.
+
+### Tests and wrong versus correct
+
+`test_speaker_attribution_history`, `test_chat_event_input`,
+`test_transcript_focus_wiring`, `test_speak_tool`, `test_text_sending` and the
+existing view/source-lifecycle suites cover actual transport, cache and focus.
+Wrong: attach a claim checker or infer ownership from display-name similarity.
+Correct: keep known author/delivery relationships attached to originals and let
+the existing model interpret their meaning. Model probes are separate from these
+mechanical tests; do not claim semantic reliability from mocked completions.
