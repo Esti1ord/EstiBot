@@ -83,11 +83,10 @@ def test_both_model_paths_forward_once_and_retain_body_in_context(monkeypatch, v
     output = send(BODY, end_turn=True) if via_tool else turn(BODY)
     b, result, sent, _, _, _ = scenario(monkeypatch, [submit(), output])
     assert result['replied'] and len(sent) == 1 and outbound.is_forward_reply(sent[0])
-    expected = BODY.replace('\n', '')
-    assert bodies([sent[0][0]['data']['content']]) == [expected]
+    assert bodies([sent[0][0]['data']['content']]) == [BODY]
     assert sent[0][0]['data']['user_id'] == '3975680980'
     remembered = [m for m in b.recent_messages_for_group(GROUP) if str(m.get('message_id')) == '601']
-    assert remembered and remembered[-1]['text'] == expected
+    assert remembered and remembered[-1]['text'] == BODY
 
 
 def test_quote_retry_stays_forwarded_and_uncertain_delivery_does_not_retry(monkeypatch):
@@ -107,7 +106,7 @@ def test_quote_retry_stays_forwarded_and_uncertain_delivery_does_not_retry(monke
 @pytest.mark.parametrize('long', [False, True])
 def test_escaped_newlines_are_normalized_before_send_and_history(monkeypatch, via_tool, long):
     body = '第一段。' + r'\n\n' + ('必要的说明。' * (35 if long else 1))
-    expected = body.replace(r'\n', '')
+    expected = body.replace(r'\n\n', '\n')
     output = send(body, end_turn=True) if via_tool else turn(body)
     b, result, sent, _, _, _ = scenario(monkeypatch, [submit(), output])
     assert result['replied'] and len(sent) == 1
