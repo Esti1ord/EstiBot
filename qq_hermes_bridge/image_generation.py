@@ -259,9 +259,14 @@ class Client:
             raise GenerationError("review_unavailable", stage="prompt_review") from None
 
     async def generate(self, prompt: str) -> bytes:
-        result = await self._post(self.image, {"model": self.image.model, "prompt": prompt,
-            "n": 1, "size": "1024x1024", "quality": "low", "output_format": "png"},
-            image=True, timeout=self.image_timeout)
+        try:
+            result = await self._post(self.image, {"model": self.image.model, "prompt": prompt,
+                "n": 1, "size": "1024x1024", "quality": "low", "output_format": "png"},
+                image=True, timeout=self.image_timeout)
+        except GenerationError as error:
+            if error.diagnostics.get("provider_error") == "policy_rejection":
+                raise GenerationError("content_blocked", stage=error.stage, diagnostics=error.diagnostics) from None
+            raise
         return result["result"]
 
 

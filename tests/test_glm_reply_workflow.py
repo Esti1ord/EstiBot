@@ -68,6 +68,17 @@ def test_busy_media_reuses_receipt_without_changing_tool_catalog():
     assert 'busy' in str(requests[-1][0])
 
 
+def test_draw_promise_is_corrected_before_either_text_path_sends():
+    for draft in [turn('接了，等图自己出来。'),
+                  turn(calls=[('send_text', {'text': '正在画。', 'end_turn': True})])]:
+        row, _, requests = run('draw_busy_not_queued', [draft,
+            turn(calls=[('draw', {'description': '猫'})]), turn('上一张还没画完，稍后再试。')])
+        assert row['machine_pass']
+        assert [call['name'] for call in row['tools']] == ['draw']
+        assert '草稿未发送' in str(requests[1][0])
+        assert all(m['text'] not in {'接了，等图自己出来。', '正在画。'} for m in row['messages'])
+
+
 def test_empty_response_recovery_does_not_require_a_plan_in_context():
     from qq_hermes_bridge.native_chat import Turn
     row, _, requests = run('beef_recommendation', [Turn(False, reason='empty_answer'), turn('洋葱炒牛肉。')])

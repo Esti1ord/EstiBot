@@ -5,6 +5,7 @@ import asyncio
 from copy import deepcopy
 from dataclasses import dataclass, field, replace
 import json
+import re
 import time
 from typing import Awaitable, Callable
 
@@ -223,6 +224,7 @@ async def run(messages: list[dict], *, tools: list[dict],
               observe: Callable[[str, dict], None] | None = None,
               budget=None, delegation=None,
               action_outputs: action_tools.Outputs | None = None,
+              draw_in_progress: Callable[[], bool] | None = None,
               text_turn: text_sending.TextTurn | None = None,
               send_text: Callable[[Answer, float], Awaitable[dict]] | None = None) -> Answer:
     """Cost/time fuses never judge evidence quality or override a model topic."""
@@ -407,6 +409,10 @@ async def run(messages: list[dict], *, tools: list[dict],
     if capability_names:
         session[0]["content"] += "\n\n本轮已启用功能（按当前阶段的工具列表调用，未调用的不算已执行）：" + "、".join(capability_names)
     draw_status = "not_called" if "draw" in specs else None
+    question = next((text for _, mid, _, text, _ in targets.messages
+                     if mid == targets.current_message_id), "") if targets else ""
+    draw_request = draw_status is not None and re.search(r"画图|画一?[张幅个]|生图|重画|重新画|图呢|重发|画好", question)
+    draw_claim_repaired = False
     media_results = {}
     if draw_status is not None:
         session[0]["content"] += "\n\n" + DRAW_EXECUTION_POLICY
@@ -567,12 +573,6 @@ async def run(messages: list[dict], *, tools: list[dict],
                 "本轮功能工具已实际发出消息，可直接 finish_reply 结束。" if action_outputs.has_output else
                 "本轮功能任务仍未确认消息送达；仅接单不算已回复。"})
         tool_choice_allowed = (allow_tools if targets is None else bool(request_tools)) and not force_plain_finish
-        if draw_status is not None:
-            draw_available = tool_choice_allowed and any(t["function"]["name"] == "draw" for t in request_tools)
-            draw_note = "【本轮绘图执行状态】" + DRAW_SUBMISSION_HINTS[draw_status]
-            draw_note += ("draw 当前可调用，按当前请求及上述回执判断是否执行。" if draw_available
-                          else "当前阶段未开放 draw；不要把计划或文字当作已提交。")
-            round_notes.append({"role": "user", "content": draw_note})
         # State belongs to this request, not to the transcript. Keep the actual
         # conversation and tool receipts, without accumulating stale reminders.
         if controller is not None and controller.plan_optional:
@@ -585,6 +585,15 @@ async def run(messages: list[dict], *, tools: list[dict],
                 round_notes.append({"role": "user", "content": "本轮功能工具已实际发送消息，可直接 finish_reply 结束。"})
             if not allow_tools:
                 round_notes.append({"role": "user", "content": "本轮资料读取已结束，使用已有材料完成回复。"})
+        if draw_status is not None and (not (controller and controller.plan_optional) or draw_request or draw_status != "not_called"):
+            draw_available = tool_choice_allowed and any(t["function"]["name"] == "draw" for t in request_tools)
+            draw_note = "【本轮绘图执行状态】" + DRAW_SUBMISSION_HINTS[draw_status]
+            if draw_in_progress is not None:
+                draw_note += ("当前请求人在本群有进行中的绘图任务。" if draw_in_progress()
+                              else "当前请求人在本群没有进行中的绘图任务。")
+            draw_note += ("draw 当前可调用，按当前请求及上述回执判断是否执行。" if draw_available
+                          else "当前阶段未开放 draw；不要把计划或文字当作已提交。")
+            round_notes.append({"role": "user", "content": draw_note})
         if preface_receipt is not None:
             round_notes.append({"role": "user", "content": json.dumps(
                 {"text_send_receipt": preface_receipt}, ensure_ascii=False)})
@@ -670,6 +679,30 @@ async def run(messages: list[dict], *, tools: list[dict],
             return Answer(reason="understanding_source_changed", rounds=rounds, tool_calls=calls, output_tokens=used)
         session.append(message)
         tool_calls = message.get("tool_calls") or []
+        if draw_request and (participation_decided or reply_required) and (
+                not tool_calls or len(tool_calls) == 1 and tool_calls[0]["function"]["name"] == "send_text"):
+            draft = message.get("content") or ""
+            if tool_calls:
+                try:
+                    args = tool_calls[0]["function"]["arguments"]
+                    draft = (json.loads(args) if isinstance(args, str) else args).get("text", "")
+                except (TypeError, ValueError, AttributeError):
+                    draft = ""
+            sent_image = action_outputs and any(r.message_id and r.text == "图片已发送。" for r in action_outputs.external)
+            progress_claim = isinstance(draft, str) and re.search(
+                r"(?:^|[，。！？、：…\s])(?:你就|你|就)?等图(?:自己)?出来|(?:^|[，。！？、：…\s])(?:我)?(?:正在画|画着呢|已接单|单已接|图在路上)", draft)
+            sent_claim = isinstance(draft, str) and re.search(r"(?:^|[，。！？、：\s])(?:我)?(?:已经|刚刚|刚|又)?重发了", draft)
+            if ((progress_claim and draw_status != "accepted" and not (draw_in_progress and draw_in_progress()))
+                    or (sent_claim and not sent_image)):
+                # Discard the unsent draft, including its unexecuted send_text call.
+                session.pop()
+                if not draw_claim_repaired and step + 1 < round_limit:
+                    draw_claim_repaired = True
+                    session.append({"role": "user", "content": "刚才的绘图状态没有执行回执，草稿未发送。若要生成或重画，请实际调用 draw；否则按已知结果回应。"})
+                    continue
+                return Answer("暂未确认图片送达。" if sent_claim else "本轮没有提交绘图任务。",
+                              rounds=rounds, tool_calls=calls, output_tokens=used,
+                              delivery=delivery or targets.default_delivery())
         if (text_turn is not None or action_outputs is not None) and any(c["function"]["name"] in text_sending.NAMES for c in tool_calls):
             # Immediate side effects must be standalone and based on an accepted plan.
             calls += 1

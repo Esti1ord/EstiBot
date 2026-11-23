@@ -215,3 +215,24 @@ def test_invalid_image_is_not_misreported_as_invalid_json(monkeypatch):
     with pytest.raises(image_generation.GenerationError):
         asyncio.run(client.generate('invented scene'))
     assert observations == [('ok', 'invalid')]
+
+
+def test_missing_resend_allows_same_message_to_request_new_generation():
+    async def check():
+        pool = draw_command.GroupFlights()
+        event = {'group_id': 1, 'user_id': 7, 'message_id': 14}
+        jobs = []
+
+        async def run(job):
+            jobs.append(job)
+
+        assert pool.submit(event, 3, run, None, resend=True) == 'no_image'
+        assert not pool.status()['busy']
+        assert pool.submit(event, 3, run, None, description='猫') == 'accepted'
+        assert pool.in_progress(1, 7, 3)
+        assert not any([pool.in_progress(1, 8, 3), pool.in_progress(2, 7, 3), pool.in_progress(1, 7, 4)])
+        await pool.groups[1].task
+        assert not pool.in_progress(1, 7, 3)
+        assert len(jobs) == 1 and not jobs[0].resend
+
+    asyncio.run(check())

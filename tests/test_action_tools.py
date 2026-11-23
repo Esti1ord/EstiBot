@@ -169,6 +169,17 @@ def test_resend_tool_passes_explicit_flag_not_fake_slash_message(monkeypatch):
     assert jobs[0][1] == {'resend': True} and jobs[0][0]['message'] == event['message']
 
 
+def test_resend_missing_image_returns_real_receipt_without_background_send(monkeypatch):
+    from qq_hermes_bridge.draw_command import GroupFlights
+    b, _, _, outputs, sent, execute = executor(monkeypatch)
+    monkeypatch.setattr(b, 'DRAW_ENABLED', True)
+    flights = GroupFlights()
+    monkeypatch.setattr(b, 'DRAW_FLIGHT', flights)
+    receipt = asyncio.run(execute('resend_draw'))
+    assert receipt['status'] == 'no_image' and '没有可重发' in receipt['message']
+    assert not flights.status()['busy'] and not sent and not outputs.has_output
+
+
 @pytest.mark.parametrize('text', ['/draw 猫', '/speak 你好', '/context', '/日报', '/贴纸 01', '/wordcloud', '/词云'])
 def test_old_commands_have_no_immediate_ingress_path(monkeypatch, text):
     b = configure(monkeypatch)

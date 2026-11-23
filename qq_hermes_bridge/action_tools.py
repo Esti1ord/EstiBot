@@ -27,7 +27,7 @@ TOOLS = [
            {'character': {'type': 'integer', 'minimum': 1, 'maximum': 26},
             'action': {'type': 'integer', 'minimum': 1, 'maximum': 16},
             'text': {'type': 'string', 'maxLength': 80, 'description': '最多四行；不填则无字预览。'}}, ('character',)),
-    schema('resend_draw', '用户明确说之前生成的图没收到并要求重发时使用；只重发本群当前请求人十分钟内保留的图片，不重新生成或扣次数。'),
+    schema('resend_draw', '要求重新生成或重画时使用 draw。要求再次发送同一张已有图片时使用本工具；只重发本群当前请求人十分钟内保留的图片，不重新生成或扣次数。'),
     schema('moderate_user', '机器人管理员明确要求屏蔽/取消屏蔽某位群友时调用，仅当前群有效；目标用本轮people目录标记。屏蔽不是禁言或删除历史。',
            {'action': {'type': 'string', 'enum': ['block', 'unblock']},
             'person': {'type': 'string', 'maxLength': 40}}, ('action', 'person')),

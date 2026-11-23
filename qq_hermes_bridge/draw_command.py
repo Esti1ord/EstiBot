@@ -75,6 +75,9 @@ class SingleFlight:
         key = (event["group_id"], str(event.get("message_id") or ""))
         if key[1] and key in self.seen:
             return "duplicate"
+        if resend and self.active is None and self.retained_image(Request(event, event["group_id"], epoch)) is None:
+            # No submission happened. A requested redraw may still use this event.
+            return "no_image"
         if key[1]:
             if len(self.seen) >= 1024:
                 self.seen.pop(next(iter(self.seen)))
@@ -174,6 +177,12 @@ class GroupFlights:
     def invalidate(self, group_id: int) -> None:
         if group_id in self.groups:
             self.groups[group_id].invalidate(group_id)
+
+    def in_progress(self, group_id: int, user_id, epoch: int) -> bool:
+        owner = self.groups.get(group_id)
+        job = owner.active if owner else None
+        return bool(job and not job.cancelled and job.epoch == epoch
+                    and str(job.event.get("user_id")) == str(user_id))
 
     def status(self) -> dict:
         active = sum(owner.active is not None for owner in self.groups.values())

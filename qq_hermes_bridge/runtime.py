@@ -11548,6 +11548,7 @@ async def generate_direct_agent_reply(
         return receipt
 
     result = await answer_agent.run(messages, tools=tools, complete=complete, execute=execute,
+        draw_in_progress=lambda: DRAW_FLIGHT.in_progress(group_id, event.get("user_id"), understanding_epoch),
         accept=accept, repair=lambda _: model_output.naturalness_retry_instruction(last_reason),
         timeout=DIRECT_AGENT_TIMEOUT_SECONDS, max_rounds=DIRECT_AGENT_MAX_ROUNDS, targets=targets,
         context_budget=context_budget,
@@ -16245,7 +16246,9 @@ async def execute_group_action_tool(event: dict, name: str, args: dict, *, targe
                 text = "屏蔽设置暂时无法保存，请稍后再试。"
         elif name == "resend_draw":
             status = DRAW_FLIGHT.submit(action_event, epoch, process_draw_request, draw_request_failed, resend=True)
-            outputs.results[key] = result(status=status, message="重发请求已提交。" if status == "accepted" else "未提交重发，请根据状态回应。")
+            notes = {"accepted": "已提交重发任务，尚未确认送达。", "no_image": "没有可重发的图片。若用户要求重新生成，调用 draw。",
+                     "busy": "本群有绘图任务进行中，本次没有重发。"}
+            outputs.results[key] = result(status=status, message=notes.get(status, "本次未提交重发。"))
             return outputs.results[key]
         else:
             if name == "daily_report":

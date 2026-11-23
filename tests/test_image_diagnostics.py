@@ -32,7 +32,7 @@ def test_http_and_image_shape_diagnostics(monkeypatch, status, payload, category
         transport=httpx.MockTransport(lambda req: httpx.Response(status, json=payload)))
     with pytest.raises(ig.GenerationError) as caught:
         asyncio.run(client.generate("private prompt"))
-    assert str(caught.value) == reason
+    assert str(caught.value) == ("content_blocked" if category == "policy_rejection" else reason)
     assert caught.value.diagnostics["provider_error"] == category
     assert caught.value.diagnostics["image_data_shape"] == shape
     assert len(records) == 1 and records[0]["http_status"] == status
