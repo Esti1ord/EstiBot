@@ -105,7 +105,7 @@ def _table_cells(line: str) -> list[str] | None:
 def plain_text_reply(value: str) -> str:
     """Convert the final body once, after review/editing and before send/storage.
 
-    QQ does not render Markdown. Code contents retain all characters, spacing
+    QQ prose is presented as one paragraph. Code contents retain all characters, spacing
     and line breaks; only their surrounding fences/backticks are removed. Do not
     rerun this conversion on an already converted body: code may itself describe
     Markdown. No model call, message splitting or answer-length rule is involved.
@@ -119,6 +119,13 @@ def plain_text_reply(value: str) -> str:
             pass
     lines = value.replace("\r\n", "\n").split("\n")
     output: list[str] = []
+    paragraph: list[str] = []
+
+    def flush_paragraph() -> None:
+        if paragraph:
+            output.append("".join(paragraph))
+            paragraph.clear()
+
     fence = ""
     index = 0
     while index < len(lines):
@@ -132,10 +139,14 @@ def plain_text_reply(value: str) -> str:
             continue
         marker = re.fullmatch(r" {0,3}(`{3,}|~{3,})[^`~]*", line)
         if marker:
+            flush_paragraph()
             fence = marker[1]
+            continue
+        if not line.strip():
             continue
         # Indented code and explicitly quoted original text stay literal.
         if line.startswith(("    ", "\t")) or line.lstrip().startswith(('“', '「', '『', '"')):
+            flush_paragraph()
             output.append(line)
             continue
         if _RULE_LINE.fullmatch(line):
@@ -153,11 +164,23 @@ def plain_text_reply(value: str) -> str:
                 rows.append(cells)
                 end += 1
             if rows:
+                flush_paragraph()
                 for cells in rows:
                     output.append("；".join(f"{_plain_line(h)}：{_plain_line(c)}" for h, c in zip(headers, cells)))
                 index = end
                 continue
-        output.append(_plain_line(line))
+        rendered = _plain_line(line)
+        if re.match(r"^\s*(?:#{1,6}\s|>\s|[-+*]\s|\d+[.)]\s|\|)", line):
+            flush_paragraph()
+            output.append(rendered)
+            continue
+        for part in rendered.splitlines():
+            part = part.strip()
+            if part:
+                if paragraph and paragraph[-1][-1] not in "。！？；，：、":
+                    paragraph.append(" ")
+                paragraph.append(part)
+    flush_paragraph()
     return "\n".join(output).strip("\r\n")
 
 

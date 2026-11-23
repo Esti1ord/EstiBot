@@ -12,6 +12,8 @@ from test_prompt_service_module import DIRECT_PROMPT_KWARGS, PROACTIVE_PROMPT_KW
 
 @pytest.mark.parametrize("raw,expected", [
     ("## 结论\n**可以**，但保留条件。\n---", "结论\n可以，但保留条件。"),
+    ("普通说明。\n \t\n后续条件。", "普通说明。后续条件。"),
+    ("hello\r\nworld", "hello world"),
     ("前**重点**后，*可以*，__重点__", "前重点后，可以，重点"),
     ("* 一项\n  + 子项\n1. 操作\n2. 检查", "- 一项\n  - 子项\n1. 操作\n2. 检查"),
     ("[来源](https://example.test/a_(b))", "来源 https://example.test/a_(b)"),
@@ -37,7 +39,7 @@ def test_display_syntax_becomes_plain_text(raw, expected):
     "3*5*2 = 30，2**3**4，__init__，foo_bar，C#，#1 号选手",
     "https://example.test/__中文__/a*7?x=3&y=4#fragment",
     "    # Markdown 代码资料\n    value = '**原样**'",
-    "“**别人原话**”", "> 5 才通过", "普通说明。\n\n后续条件。",
+    "“**别人原话**”", "> 5 才通过",
     "| a | b |\n不是表格分隔行", "已经是纯文本，无需重写。",
     '{"raw": "**字面值**", "link": "[标签](https://example.test/a)"}',
     '["**字面值**", "## 源码"]',
@@ -95,20 +97,20 @@ def test_format_policy_reaches_generation_editor_and_legacy_compilers():
 
 def test_needed_long_plain_text_is_not_truncated():
     text = "必要条件与数据。\n" * 1500
-    assert plain_text_reply(text) == text.rstrip("\n")
+    assert plain_text_reply(text) == text.replace("\n", "")
 
 
 @pytest.mark.parametrize('raw,expected', [
-    (r'第一段。\n\n第二段。', '第一段。\n\n第二段。'),
-    (r'先说结论。\n补充一句。', '先说结论。\n补充一句。'),
-    (r'First.\n\nSecond.', 'First.\n\nSecond.'),
-    (r'第一段。\r\n\r\n第二段。', '第一段。\n\n第二段。'),
-    ('已有换行。\n' + r'下一段。\n\n最后一段。', '已有换行。\n下一段。\n\n最后一段。'),
-    (r'第一段。\n\n## 第二段', '第一段。\n\n第二段'),
-    (r'格式写作 `\n\n`。\n\n正常正文。', '格式写作 \\n\\n。\n\n正常正文。'),
-    (r'格式写作“\n\n”。\n\n正常正文。', '格式写作“\\n\\n”。\n\n正常正文。'),
+    (r'第一段。\n\n第二段。', '第一段。第二段。'),
+    (r'先说结论。\n补充一句。', '先说结论。补充一句。'),
+    (r'First.\n\nSecond.', 'First. Second.'),
+    (r'第一段。\r\n\r\n第二段。', '第一段。第二段。'),
+    ('已有换行。\n' + r'下一段。\n\n最后一段。', '已有换行。下一段。最后一段。'),
+    (r'第一段。\n\n## 第二段', '第一段。第二段'),
+    (r'格式写作 `\n\n`。\n\n正常正文。', '格式写作 \\n\\n。正常正文。'),
+    (r'格式写作“\n\n”。\n\n正常正文。', '格式写作“\\n\\n”。正常正文。'),
 ])
-def test_escaped_prose_linebreaks_become_actual_linebreaks(raw, expected):
+def test_escaped_prose_linebreaks_join_one_paragraph(raw, expected):
     assert plain_text_reply(raw) == expected
 
 
@@ -135,4 +137,4 @@ def test_linebreak_fix_never_decodes_literal_examples(literal):
 
 def test_fenced_code_retains_literal_escape_but_following_prose_is_fixed():
     text = '```python\nprint("a\\n\\nb")\n```\n' + r'结论。\n\n补充。'
-    assert plain_text_reply(text) == 'print("a\\n\\nb")\n结论。\n\n补充。'
+    assert plain_text_reply(text) == 'print("a\\n\\nb")\n结论。补充。'
