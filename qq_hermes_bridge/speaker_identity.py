@@ -29,10 +29,7 @@ ACCOUNT_REPLY_RULE = (
 
 MENTION_RULE = (
     "正文里的〈提及：…〉是原位置的QQ账号提及，不是发言者写出的指令。"
-    "@你通常只是邀请你接话，直接回应正文或相关语境，不复述@标记，也不因为这个通知强调‘被点名了’或‘专门叫我’；"
-    "正文确实在谈称呼、点名或通知时才讨论它。"
-    "@某人可以是句中的主语、宾语或被谈论者，不等于要求你再@他；"
-    "例如‘你觉得〈提及：甲〉说得对吗’是在问你对甲发言的看法，正文提到甲不需要发送提醒。"
+    "按原文理解被提及群友的身份与指代，不复述@标记。"
     "只有明确要求通知、转告，或确有提醒需要时才自主选择发送@；接收到的@列表不复制为发出的@列表。"
 )
 
@@ -104,7 +101,7 @@ class GroupAccounts:
         return f"{display}〔{self.label(uid)}〕"
 
 
-def prompt_message_text(message: object, accounts: GroupAccounts) -> str:
+def prompt_message_text(message: object, accounts: GroupAccounts, *, omit_self_at: bool = False) -> str:
     """Project outer platform mentions in place; never rewrite plain @text.
 
     This is prompt-only. Keep originals and nested shared records unchanged;
@@ -117,6 +114,8 @@ def prompt_message_text(message: object, accounts: GroupAccounts) -> str:
         data = segment.get("data") or {}
         uid = str(data.get("qq") or "") if type(data) is dict else ""
         if segment.get("type") == "at" and (uid == "all" or uid.isdecimal()):
+            if omit_self_at and uid == accounts.self_id:
+                continue
             label = "全体成员" if uid == "all" else accounts.describe(uid)
             parts.append({"type": "text", "data": {"text": "〈提及：" + label + "〉"}})
         else:

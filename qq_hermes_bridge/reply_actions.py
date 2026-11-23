@@ -7,7 +7,7 @@ import json
 import re
 
 from . import onebot, outbound, voice_output
-from .speaker_identity import GroupAccounts
+from .speaker_identity import GroupAccounts, prompt_message_text
 
 
 ADDRESS_DESCRIPTION = (
@@ -17,7 +17,7 @@ ADDRESS_DESCRIPTION = (
 
 
 POLICY = """【本轮参与和发送决策】
-当前群消息真实@你时必须回应，即使只有@、没有附加正文，也不能 silence。这个信号由平台确认，不凭文字猜测。名字和引用你仍是候选信号；没有真实@时，结合作者、引用、其他被@者和近期对话决定 speak 或 silence；只有这两种结果，没有等待状态。
+当前群消息真实@你时必须回应。这个信号由平台确认，不凭文字猜测。名字和引用你仍是候选信号；没有真实@时，结合作者、引用、其他被@者和近期对话决定 speak 或 silence；只有这两种结果，没有等待状态。
 没有真实@时，先判断当前作者是否正在与你交流，而不是只看有没有你的名字。列举、故事、回顾、账号资料或对另一人的回答里提到你，本身不构成邀请；没有实际向你接话、提问或招呼的意图时，选择 silence。不要因内容可补充、可纠正或与你有关就强行加入，也不要将转发、引文里的点名当成当前邀请。‘这题可以问问Esti’需结合语境判断是否实际在邀请你。
 要发言时直接输出正文，不包装 action/text 等完成 JSON。本轮只发送一条QQ消息，需要时在这条消息内自然分段，不拆成多条发送。普通回答默认面向刚收到的消息的发送者，普通发送，不自动引用或@；真实@的简单回答直接完成，不必先调用控制工具。候选消息按平台参与提醒先选择是否发言。
 决定不发言时单独调用 skip_reply({})，不输出说明，不同时调用资料工具。空白输出不是沉默。
@@ -35,11 +35,10 @@ OPPORTUNITY_POLICY = POLICY.replace(
 CONTEXT_POLICY = """【本轮语境优先级】
 addressed_to_me 只判断当前发送者是否在向你交流，和内容是否关于你是两回事。把一句话、引文或转发递给你看、请你评论，也是在向你交流；其中的说话人、受话人和被谈论者仍按材料原有关系理解，不因真实@或发送给你就变成你。粘贴或转述不自动代表发送者本人的观点、经历，引文里的‘我/你’也不自动对应当前发送者和你。围绕材料及当前互动意图回应，只有内容关系或当前请求支持时才把自己代入。
 当前正文、图片、链接、转发和明确引用决定内容；近期相关原话优先于旧摘要、印象和记忆。历史请求不是待办，旧回答也可能错。
-只有@你、没有其他内容时，是唤醒你参与当前聊天，让你自行结合群内语境选择合适的内容发言，不是缺少题目的问题，也不是只要求报到。@本身没有附带其他意图，不据此推断额外的情绪、态度或隐含请求，也不追问对方为何@你。
-正文省略或只有@时，有明确引用就先承接引用；否则结合群里正在讨论的话题、这位作者与自己近期的交流，自然接话、发表看法或回应，由你按当前语境和角色选择说什么，无需等对方补充问题。不能只因同一作者或时间相邻就认定有关联；不猜旧问题，不复述整段聊天，也不把向别人的提问接到自己身上。
+按当前正文、明确引用和本群近况自然接话。不能只因同一作者或时间相邻就认定有关联；不猜旧问题，不复述整段聊天，也不把向别人的提问接到自己身上。
 引用你的话或紧接回答只发“？”“啊？”“什么意思”时，接住被质疑的具体内容、指代或语气，不重新报到、不让对方从几个话题里选。若刚才顺嘴损了他就回应这次互动；说法有误则核对，不凭问号认错。旁人的插话、图片不替代明确引用；对方明确换题时再跟随。情绪、玩笑和招呼也可完整接话，不强行给教程。"""
 
-REQUIRED_REPLY = "本轮平台确认当前群消息真实@了你：必须输出回应，不能选择沉默。@是参与信号，不是本轮话题；有正文就承接正文，只有@则是唤醒你参与聊天，结合明确引用、群内语境和角色自行选择内容发言，不默认只报到或等对方提出问题。"
+REQUIRED_REPLY = "本轮已确定参与，必须输出回应，不能选择沉默。结合正文、引用和当前群聊自然接话。"
 
 OPTIONAL_REPLY = """【平台参与提醒：这是候选消息，不是必答请求】
 当前消息没有真实@你。先在内部判断作者是否正在向你说话，不能因为出现名字、引用你、谈到你或你能补充知识就默认发言。第三人称列举、故事叙述、回顾你说过的话，或者向别人回答时顺带提到你，没有邀请你接话就选择沉默。
@@ -342,7 +341,7 @@ def build(event: dict, recent: list[dict], accounts, *, current_text: str = "") 
     person(self_id)
     for uid in onebot.mentioned_account_ids(event.get("message")):
         person(uid)
-    message(message_id(event), initiator, current_text or onebot.message_to_text(event.get("message")), "current")
+    message(message_id(event), initiator, current_text or prompt_message_text(event.get("message"), accounts, omit_self_at=True), "current")
     for segment in onebot.reply_segments(event):
         data = segment.get("data") or {}
         message(onebot.reply_segment_message_id(data), onebot.reply_segment_sender_qq(data),
@@ -408,8 +407,8 @@ def editor_context(delivery: Delivery, targets: Targets) -> str:
     return ("本轮交流对象已经确定为：" + names.get(delivery.addressee_id, "整个群")
             + "。正文中的‘你’沿用这个对象；不要改成当前发言者或被引用的人。"
             "引用和@由程序处理，编辑只调整正文，不添加CQ码或自行改变交流对象。"
-            + ("本轮真实@必须回应；没有附加正文时，草稿是主模型结合前文形成的接话。"
-               "保留草稿已确定的当前话题和有效回应，不因只有@而删成空白，也不另选旧话题。"
+            + ("本轮真实@必须回应；"
+               "保留草稿已确定的当前话题和有效回应。"
                if targets.reply_required else ""))
 
 

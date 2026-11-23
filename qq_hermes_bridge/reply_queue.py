@@ -215,7 +215,7 @@ def _coalesce_into(existing: dict[str, Any], incoming: dict[str, Any], *, window
     # Reply to the most recent QQ message while preserving all text for the prompt.
     if isinstance(incoming.get("event"), dict):
         existing["event"] = incoming["event"]
-    existing["user_text"] = str(incoming.get("user_text") or existing.get("user_text") or "")
+    existing["user_text"] = str(incoming.get("user_text", existing.get("user_text")) or "")
     existing["trigger"] = incoming.get("trigger", existing.get("trigger"))
     if "media_context" in incoming:
         existing["media_context"] = incoming.get("media_context")

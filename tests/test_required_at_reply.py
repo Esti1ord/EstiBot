@@ -108,4 +108,4 @@ def test_runtime_real_at_enqueues_and_sends_even_when_model_attempts_silence(mon
 def test_editor_preserves_contextual_response_to_bare_at():
     selected = targets(make_at_event(text="", message_id=51))
     context = reply_actions.editor_context(selected.default_delivery(), selected)
-    assert "保留草稿已确定的当前话题" in context and "不因只有@而删成空白" in context
+    assert "保留草稿已确定的当前话题" in context

@@ -2965,7 +2965,7 @@ def atmosphere_dispatch(group_id, event, trigger):
     if trigger != "at" and speech_opt_out_blocks(event):
         return {"ok": True, "ignored": "speech_opt_out"}
     admitted = {**event, "_atmosphere_entry": trigger}
-    text = handlers.prepare_direct_user_text(message_to_text(event.get("message")))
+    text = message_to_text(event.get("message"))
     action = select_direct_route_action(admitted, text, group_id=group_id,
         base_context_text=message_to_text(event.get("message"), include_at=False),
         message_identity=message_identity_from_event(event))
@@ -5270,7 +5270,7 @@ def render_direct_transcript_prompt(event, user_text, prompt_kwargs, accounts=No
         "self": accounts.describe(accounts.self_id),
         "self_aliases": own_aliases.aliases if own_aliases else (),
         "current_sender": accounts.describe(user_id, nick),
-        "actual_mentions": ["all" if uid == "all" else accounts.label(uid) for uid in targets],
+        "actual_mentions": ["all" if uid == "all" else accounts.label(uid) for uid in targets if uid != accounts.self_id],
         "quoted_authors": quoted_authors,
         "current_message": reply_actions.message_id(event) or "未记录",
         "current_time": prompt_time.message_time_label(event.get("time")),
@@ -5341,7 +5341,7 @@ def build_prompt(
         source_forms = {message_to_text(event.get("message")), onebot.message_to_text(
             event.get("message"), bot_qq=str(event.get("self_id") or BOT_QQ or ""))}
         if user_text.strip() in source_forms:
-            user_text = speaker_identity.prompt_message_text(event.get("message"), accounts)
+            user_text = speaker_identity.prompt_message_text(event.get("message"), accounts, omit_self_at=True)
     clipped = text_utils.clip_context_text(user_text, MAX_PROMPT_CHARS)
     fact_mode = event.get("_conversation_fact_mode")
     if type(fact_mode) is not conversation_state.FactMode:
@@ -16387,6 +16387,8 @@ def select_direct_route_action(
     message_identity: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     route_group_id = group_id if group_id is not None else group_id_from_event(event)
+    if is_at_me(event) and user_text == message_to_text(event.get("message")):
+        user_text = speaker_identity.prompt_message_text(event["message"], account_roster_for_event(event), omit_self_at=True)
     return handlers.direct_action_for_event(
         event,
         user_text=user_text,
@@ -16697,7 +16699,7 @@ async def process_onebot_event(event: dict[str, Any]) -> dict[str, Any]:
         maybe_log_runtime_summary()
         return action
 
-    user_text = (message_to_text(event.get("message")) or "（非文本消息）") if speech_opportunity else handlers.prepare_direct_user_text(message_to_text(event.get("message")))
+    user_text = (message_to_text(event.get("message")) or "（非文本消息）") if speech_opportunity else message_to_text(event.get("message"))
     base_context_text = message_to_text(event.get("message"), include_at=False) or "（非文本消息）"
     message_identity = message_identity_from_event(event)
     observe_session_rhythm_event(group_id, event, base_context_text)

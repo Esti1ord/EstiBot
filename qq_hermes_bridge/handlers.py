@@ -169,10 +169,6 @@ def direct_action_for_event(
     return {"kind": "process_reply_intent", "group_id": group_id, "intent": {"kind": "direct", "trigger": trigger}}
 
 
-def prepare_direct_user_text(user_text: str) -> str:
-    return user_text if user_text else "（对方只 @ 了我，没有附加文本）"
-
-
 def direct_trigger_name(*, is_reply_to_bot: bool, is_at_bot: bool, is_name_mention: bool = False) -> str:
     if is_reply_to_bot and not is_at_bot:
         return "reply_to_bot"

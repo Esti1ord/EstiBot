@@ -170,8 +170,6 @@ def test_direct_action_validates_unclear_cooldown_and_queue():
     assert queued_payloads[0][1]["trigger"] == "reply_to_bot"
 
 
-def test_prepare_direct_text_and_trigger_name():
-    assert handlers.prepare_direct_user_text("") == "（对方只 @ 了我，没有附加文本）"
-    assert handlers.prepare_direct_user_text("  hi  ") == "  hi  "
+def test_direct_trigger_name():
     assert handlers.direct_trigger_name(is_reply_to_bot=True, is_at_bot=False) == "reply_to_bot"
     assert handlers.direct_trigger_name(is_reply_to_bot=True, is_at_bot=True) == "at"

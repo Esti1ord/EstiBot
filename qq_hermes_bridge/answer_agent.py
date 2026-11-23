@@ -585,7 +585,8 @@ async def run(messages: list[dict], *, tools: list[dict],
                 round_notes.append({"role": "user", "content": "本轮功能工具已实际发送消息，可直接 finish_reply 结束。"})
             if not allow_tools:
                 round_notes.append({"role": "user", "content": "本轮资料读取已结束，使用已有材料完成回复。"})
-        if draw_status is not None and (not (controller and controller.plan_optional) or draw_request or draw_status != "not_called"):
+        if draw_status is not None and ((draw_in_progress is None and not (controller and controller.plan_optional))
+                                        or draw_request or draw_status != "not_called"):
             draw_available = tool_choice_allowed and any(t["function"]["name"] == "draw" for t in request_tools)
             draw_note = "【本轮绘图执行状态】" + DRAW_SUBMISSION_HINTS[draw_status]
             if draw_in_progress is not None:

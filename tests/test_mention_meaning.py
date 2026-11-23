@@ -46,16 +46,16 @@ def test_actual_mentions_keep_position_author_binding_and_one_notification_block
     accounts = bridge.account_roster_for_event(event)
     rendered = bridge.build_prompt(event, bridge.message_to_text(event["message"]))
     body = current(rendered)
-    assert '〈提及：Esti（机器人自己）〔' + accounts.label(event["self_id"]) + '〕〉你觉得' in body
+    assert '〈提及：Esti' not in body
     assert '你觉得〈提及：甲〔' + accounts.label(333) + '〕〉说得对吗？' in body
     assert '@我' not in body and '额外 @：' not in body
     identity = next(m.content for m in rendered.messages if '【本轮账号对照' in m.content)
     data = json.loads(identity.split('\n', 1)[1])
-    assert data['actual_mentions'] == [accounts.label(event['self_id']), accounts.label(333)]
+    assert data['actual_mentions'] == [accounts.label(333)]
     assert event['message'] == original['message']  # No archive/event rewriting.
     policy = rendered.messages[0].content
     assert si.MENTION_RULE in policy and '不复述@标记' in policy
-    assert body.count('本轮平台确认当前群消息真实@了你') == 1
+    assert body.count('本轮已确定参与，必须输出回应') == 1
 
 
 def test_subject_object_and_request_remain_in_the_original_order():
@@ -160,3 +160,25 @@ def test_real_self_at_still_requires_a_response_even_for_empty_text(monkeypatch,
     assert selected.resolve_control({'addressed_to_me': False}, participation_pending=True) is None
     prompt = bridge.build_prompt(event, bridge.message_to_text(event['message']))
     assert '必须输出回应，不能选择沉默' in current(prompt)
+
+
+@pytest.mark.parametrize('segments,expected', [
+    ([], ''),
+    ([text('  ')], ''),
+    ([text('几点出发？')], '几点出发？'),
+    ([{'type': 'reply', 'data': {'id': '72'}}, text('你觉得呢？')], '[回复]你觉得呢？'),
+    ([{'type': 'image', 'data': {}}], '[图片]'),
+])
+def test_self_at_is_only_an_admission_signal(monkeypatch, segments, expected):
+    bridge, event = setup_event(monkeypatch)
+    event['message'] = [at(event['self_id']), *segments]
+    jobs = []
+    monkeypatch.setattr(bridge, 'enqueue_reply_intent', lambda group, job: jobs.append(job) or {'queued': True})
+    bridge.select_direct_route_action(event, bridge.message_to_text(event['message']), group_id=GROUP)
+    job, = jobs
+    assert job['trigger'] == 'at' and job['user_text'] == expected
+    targets = bridge.reply_action_targets_for_event(event, job['user_text'])
+    assert targets.reply_required and targets.messages[0][3] == expected
+    rendered = current(bridge.build_prompt(event, job['user_text']))
+    assert '〈提及：Esti' not in rendered and '对方只 @' not in rendered
+    assert expected in rendered

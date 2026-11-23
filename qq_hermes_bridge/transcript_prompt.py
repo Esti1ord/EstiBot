@@ -261,13 +261,14 @@ def render(request: ps.PromptRequest, turns: tuple[TranscriptTurn, ...], *, acco
         add("turn_focus", "user", "本轮前文定位（候选关系，不是新的问题）", "暂无可定位原话。", "current_task")
     date = sections.get("runtime_date")
     current = sections["current_message"]
-    tail = ((date.body + "\n\n") if date else "") + ps._social_current_message(current, include_mentions=False)
+    tail = ((date.body + "\n\n") if date else "") + ps._social_current_message(current, include_mentions=False).removesuffix("\n内容：")
     if initiator_account:
         tail = f"当前消息作者 author：{initiator_account}\n" + tail
     if reply_required:
         tail += "\n\n" + reply_actions.REQUIRED_REPLY
-    tail += "\n\n按本轮参与规则处理上面这条消息，确定回应时直接按管理员角色接话。"
-    tail += "明确引用及其连续对话用于确定本轮意图；短促疑问也先接住被引用的话，不转向旁人的话题。"
+    tail += "\n\n结合当前正文、引用和群里正在聊的事，按本群角色自然接话。"
+    if quotes:
+        tail += "明确引用及其连续对话用于确定本轮意图；短促疑问也先接住被引用的话。"
     add("current_message", "user", "刚收到的消息（本次只处理这一条）", tail, "current_task")
 
     def messages(items):

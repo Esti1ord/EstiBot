@@ -40,7 +40,7 @@ def test_quoted_question_keeps_own_reply_despite_other_members_picture(monkeypat
         assert previous in str(messages) and "招聘广告" in str(messages)
         assert "？" in messages[-1]["content"]
         assert "原话" in str(messages)
-        assert ("### 正例示例6" in str(messages)) is (not custom_role)
+        assert ("### 正例示例6" in str(messages)) is ("### 正例示例6" in base and not custom_role)
         if custom_role:
             assert role in messages[0]["content"]
         if compiler == "transcript_v1":
