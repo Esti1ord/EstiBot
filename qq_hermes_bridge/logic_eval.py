@@ -110,14 +110,22 @@ def direct_messages(s):
             {'role':'user','content':json.dumps(body, ensure_ascii=False)}]
 
 
-def prepare(s):
+ABLATION_ARMS = ('control', 'source_focus', 'grounded_reply')
+GROUNDED_REPLY = '按当前材料能确定的内容，答到对方问的那一点即可。'
+
+
+def prepare(s, arm='control'):
+    if arm not in ABLATION_ARMS:
+        raise ValueError(arm)
     case = s.case
     suite = SUITE
     if s.answers:
         names = {'222':'青禾', '333':'山雀', '444':'阿梨', '555':'河灯', '999':'Esti'}
         names.update({r['user_id']: r['name'] for r in case['history']})
         suite = {**SUITE, 'members':names}
-    prepared = chat.prepare(suite, case)
+    prepared = chat.prepare(suite, case, source_focus=arm == 'source_focus')
+    if arm == 'grounded_reply':
+        prepared.messages[0]['content'] += '\n' + GROUNDED_REPLY
     metadata = {}
     if 'mention' in case:
         metadata.update(outer_mention=prepared.accounts.describe(case['mention']),
@@ -241,9 +249,9 @@ def classify(s, row, mode):
     return 'pending', 'semantic_review'
 
 
-def summarize(rows, families=FAMILIES, repeats=1):
+def summarize(rows, families=FAMILIES, repeats=1, modes=MODES):
     result = {}
-    for mode in MODES:
+    for mode in modes:
         part = [r for r in rows if r['mode'] == mode]
         counts = Counter(r['status'] for r in part)
         planned = len(families) * 3 * repeats
@@ -275,7 +283,7 @@ def save(root, rows):
     manifest = json.loads(path.read_text()) if path.exists() else {}
     families = manifest.get('families', CALIBRATION)
     if 'models' in manifest:
-        summary = {model:summarize([r for r in rows if r['model']==model], families, manifest['repeats'])
+        summary = {model:summarize([r for r in rows if r['model']==model], families, manifest['repeats'], manifest.get('modes',MODES))
                    for model in manifest['models']}
     else:
         summary = summarize(rows, families)
@@ -285,9 +293,12 @@ def save(root, rows):
 
 
 def write_report(root, manifest, rows, summary):
+    label = '实验组' if manifest.get('ablation') else '模型'
+    detail = (f" 各组使用同一模型 {next(iter(manifest['settings'].values()))['model']}。"
+              if manifest.get('ablation') else '')
     lines = ['# 模型逻辑评测', '', f"题集 {manifest['dataset']} · 每题 {manifest['repeats']} 次 · "
-             f"已记录 {len(rows)}/{manifest['planned']} 项。", '',
-             '|模型|路径|严格正确 / 已判|严格正确 / 计划|待评|不可用|未运行|A/B|A/C|三联组|',
+             f"已记录 {len(rows)}/{manifest['planned']} 项。{detail}", '',
+             f'|{label}|路径|严格正确 / 已判|严格正确 / 计划|待评|不可用|未运行|A/B|A/C|三联组|',
              '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|']
     for model, modes in summary.items():
         for mode, stats in modes.items():
@@ -296,17 +307,17 @@ def write_report(root, manifest, rows, summary):
             groups = [f"{stats[k]['passed']}/{stats[k]['planned']}" for k in ('flip','invariance','triplet')]
             lines.append('| ' + ' | '.join(map(str,[model,mode,f"{passed}/{passed+counts['wrong']}",
                 f"{passed}/{stats['planned']}", counts['pending'],counts['unavailable'],stats['missing'],*groups]))+' |')
-    lines += ['', '## 同题配对', '', '|路径|模型甲|模型乙|两者均对|仅甲对|仅乙对|两者均错|未共同判定|',
+    lines += ['', '## 同题配对', '', f'|路径|{label}甲|{label}乙|两者均对|仅甲对|仅乙对|两者均错|未共同判定|',
               '|---|---|---|---:|---:|---:|---:|---:|']
     by_key = {(r['model'],r['mode'],r['family'],r['variant'],r['repeat']):r['status'] for r in rows}
     for a,b in combinations(manifest['models'],2):
-        for mode in MODES:
+        for mode in manifest.get('modes',MODES):
             outcomes = Counter()
             for f,v,n in product(manifest['families'],'ABC',range(1,manifest['repeats']+1)):
                 outcomes[tuple(by_key.get((model,mode,f,v,n)) for model in (a,b))] += 1
             both = [outcomes[x] for x in product(('correct','wrong'),repeat=2)]
             lines.append('| '+' | '.join(map(str,[mode,a,b,*both,sum(outcomes.values())-sum(both)]))+' |')
-    lines += ['', '## 分题族', '', '|模型|路径|题族|正确|错误|待评|不可用|计划|',
+    lines += ['', '## 分题族', '', f'|{label}|路径|题族|正确|错误|待评|不可用|计划|',
               '|---|---|---|---:|---:|---:|---:|---:|']
     for model,modes in summary.items():
         for mode,stats in modes.items():
@@ -348,14 +359,22 @@ def fingerprint(cases):
     return hashlib.sha256(material).hexdigest()
 
 
-async def run(root, families, split, repeats, configs, seed, live, complete=chat.native_chat.complete):
+def evaluation_settings(cfg):
+    wire = {'model':cfg.model,'reasoning_effort':cfg.reasoning_effort}
+    chat.model_client.apply_text_thinking_override(wire,base_url=cfg.base_url)
+    return dict(model=cfg.model, timeout=cfg.timeout, reasoning=cfg.reasoning_effort,
+                wire_thinking={k:v for k,v in wire.items() if k!='model'}, max_output_tokens=cfg.max_output_tokens)
+
+
+async def run(root, families, split, repeats, configs, seed, live, complete=chat.native_chat.complete, *, ablation=False):
     cases = dataset(split)
     digest = fingerprint(cases)
     frozen = json.loads((chat.ROOT/'tests/fixtures/logic_suite_hashes.json').read_text())
     if digest != frozen[split]:
         raise ValueError('dataset differs from frozen version')
     selected = [s for s in cases if s.family in families]
-    jobs = list(product(selected, MODES, range(1,repeats+1)))
+    modes = ('loop',) if ablation else MODES
+    jobs = list(product(selected, modes, range(1,repeats+1)))
     rng = random.Random(seed)
     rng.shuffle(jobs)
     schedule = []
@@ -369,16 +388,15 @@ async def run(root, families, split, repeats, configs, seed, live, complete=chat
     root.mkdir(parents=True, exist_ok=False)
     chat.write_json(root/'manifest.json', dict(models=list(configs),dataset=split,suite_sha256=digest,
         seed=seed,repeats=repeats, families=list(families),planned=len(schedule),fallback=False,live=live,
-        stage='context',turn_timeout=150,rounds=8,token_budget=chat.answer_agent.DEFAULT_TOKEN_BUDGET,
-        settings={m:dict(timeout=c.timeout, reasoning=c.reasoning_effort, max_output_tokens=c.max_output_tokens)
-                  for m,c in configs.items()}, code_sha256={p.name:hashlib.sha256(p.read_bytes()).hexdigest()
+        modes=modes, ablation=ablation, stage='context',turn_timeout=150,rounds=8,token_budget=chat.answer_agent.DEFAULT_TOKEN_BUDGET,
+        settings={m:evaluation_settings(c) for m,c in configs.items()}, code_sha256={p.name:hashlib.sha256(p.read_bytes()).hexdigest()
                   for p in sorted(Path(__file__).parent.glob('*.py'))},
         order=[dict(id=i,family=s.family,variant=s.variant,mode=m,repeat=n,model=k) for i,s,m,n,k in schedule]))
     rows, packet = [], []
     save(root,rows)
     for identifier,s,mode,n,model in schedule:
         cfg = configs[model]
-        prepared = prepare(s) if mode=='loop' else None
+        prepared = prepare(s, model if ablation else 'control') if mode=='loop' else None
         inputs = prepared.messages if prepared else direct_messages(s)
         if not live:
             continue
@@ -433,6 +451,7 @@ def main():
     parser.add_argument('output',type=Path)
     parser.add_argument('--family', choices=FAMILIES)
     parser.add_argument('--split', choices=('dev','blind'), default='dev')
+    parser.add_argument('--ablation', nargs='+', choices=ABLATION_ARMS, help='compare loop variants on the primary model')
     parser.add_argument('--model', action='append', help='route or route=MODEL, repeatable')
     parser.add_argument('--seed', type=int, default=20261124)
     parser.add_argument('--repeats', type=int)
@@ -445,7 +464,13 @@ def main():
         repeats = args.repeats if args.repeats is not None else (2 if args.split=='blind' else 1)
         if repeats < 1:
             parser.error('--repeats must be positive')
+        if args.ablation and (args.model or len(set(args.ablation))!=len(args.ablation)):
+            parser.error('--ablation requires distinct arms on the configured primary model')
+        configs = routes(args.model or ['primary'])
+        if args.ablation:
+            cfg = next(iter(configs.values()))
+            configs = dict.fromkeys(args.ablation,cfg)
         asyncio.run(run(args.output, [args.family] if args.family else FAMILIES, args.split,
-                        repeats, routes(args.model or ['primary']), args.seed, args.live))
+                        repeats, configs, args.seed, args.live, ablation=bool(args.ablation)))
     else:
         review(args.output,args.review)

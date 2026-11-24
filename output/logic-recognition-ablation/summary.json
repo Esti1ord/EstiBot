@@ -1,0 +1,248 @@
+{
+  "control": {
+    "loop": {
+      "planned": 36,
+      "counts": {
+        "wrong": 10,
+        "correct": 23,
+        "unavailable": 3
+      },
+      "coverage": 0.9166666666666666,
+      "conditional_accuracy": 0.696969696969697,
+      "end_to_end": 0.6388888888888888,
+      "missing": 0,
+      "visible": 33,
+      "silence": 0,
+      "errors": {
+        "timeout": 3
+      },
+      "by_family": {
+        "identity": {
+          "correct": 3
+        },
+        "units": {
+          "correct": 3
+        },
+        "source": {
+          "wrong": 2,
+          "unavailable": 1
+        },
+        "receipt": {
+          "correct": 3
+        },
+        "perspective": {
+          "correct": 2,
+          "wrong": 1
+        },
+        "reference": {
+          "wrong": 3
+        },
+        "revision": {
+          "correct": 2,
+          "unavailable": 1
+        },
+        "condition": {
+          "correct": 3
+        },
+        "order": {
+          "correct": 1,
+          "wrong": 1,
+          "unavailable": 1
+        },
+        "cause": {
+          "wrong": 1,
+          "correct": 2
+        },
+        "screenshot": {
+          "correct": 3
+        },
+        "participation": {
+          "correct": 1,
+          "wrong": 2
+        }
+      },
+      "flip": {
+        "passed": 6,
+        "planned": 12
+      },
+      "invariance": {
+        "passed": 6,
+        "planned": 12
+      },
+      "triplet": {
+        "passed": 5,
+        "planned": 12
+      },
+      "latency_seconds": {
+        "p50": 5.121,
+        "p95": 17.018
+      },
+      "output_tokens": 8099,
+      "billed_cost": null
+    }
+  },
+  "source_focus": {
+    "loop": {
+      "planned": 36,
+      "counts": {
+        "wrong": 11,
+        "correct": 23,
+        "unavailable": 2
+      },
+      "coverage": 0.9444444444444444,
+      "conditional_accuracy": 0.6764705882352942,
+      "end_to_end": 0.6388888888888888,
+      "missing": 0,
+      "visible": 35,
+      "silence": 0,
+      "errors": {
+        "timeout": 2
+      },
+      "by_family": {
+        "identity": {
+          "correct": 3
+        },
+        "units": {
+          "correct": 3
+        },
+        "source": {
+          "wrong": 1,
+          "unavailable": 1,
+          "correct": 1
+        },
+        "receipt": {
+          "unavailable": 1,
+          "correct": 2
+        },
+        "perspective": {
+          "correct": 3
+        },
+        "reference": {
+          "wrong": 3
+        },
+        "revision": {
+          "correct": 2,
+          "wrong": 1
+        },
+        "condition": {
+          "correct": 3
+        },
+        "order": {
+          "correct": 3
+        },
+        "cause": {
+          "correct": 2,
+          "wrong": 1
+        },
+        "screenshot": {
+          "wrong": 3
+        },
+        "participation": {
+          "correct": 1,
+          "wrong": 2
+        }
+      },
+      "flip": {
+        "passed": 6,
+        "planned": 12
+      },
+      "invariance": {
+        "passed": 7,
+        "planned": 12
+      },
+      "triplet": {
+        "passed": 5,
+        "planned": 12
+      },
+      "latency_seconds": {
+        "p50": 4.243,
+        "p95": 17.018
+      },
+      "output_tokens": 7092,
+      "billed_cost": null
+    }
+  },
+  "grounded_reply": {
+    "loop": {
+      "planned": 36,
+      "counts": {
+        "wrong": 10,
+        "unavailable": 4,
+        "correct": 22
+      },
+      "coverage": 0.8888888888888888,
+      "conditional_accuracy": 0.6875,
+      "end_to_end": 0.6111111111111112,
+      "missing": 0,
+      "visible": 32,
+      "silence": 0,
+      "errors": {
+        "timeout": 4
+      },
+      "by_family": {
+        "identity": {
+          "correct": 2,
+          "wrong": 1
+        },
+        "units": {
+          "correct": 3
+        },
+        "source": {
+          "wrong": 3
+        },
+        "receipt": {
+          "correct": 2,
+          "unavailable": 1
+        },
+        "perspective": {
+          "correct": 1,
+          "wrong": 1,
+          "unavailable": 1
+        },
+        "reference": {
+          "wrong": 3
+        },
+        "revision": {
+          "correct": 1,
+          "wrong": 1,
+          "unavailable": 1
+        },
+        "condition": {
+          "correct": 3
+        },
+        "order": {
+          "correct": 3
+        },
+        "cause": {
+          "correct": 3
+        },
+        "screenshot": {
+          "unavailable": 1,
+          "correct": 2
+        },
+        "participation": {
+          "correct": 2,
+          "wrong": 1
+        }
+      },
+      "flip": {
+        "passed": 5,
+        "planned": 12
+      },
+      "invariance": {
+        "passed": 5,
+        "planned": 12
+      },
+      "triplet": {
+        "passed": 4,
+        "planned": 12
+      },
+      "latency_seconds": {
+        "p50": 4.738,
+        "p95": 17.02
+      },
+      "output_tokens": 6711,
+      "billed_cost": null
+    }
+  }
+}

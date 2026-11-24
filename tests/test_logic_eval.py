@@ -213,3 +213,26 @@ def test_all_questions_through_real_loop_with_scripted_provider(split):
         expected = ('pending' if s.key=='submitted' or s.family=='participation' and s.key!='沉默'
                     else 'correct')
         assert status==expected,(s.family,s.variant,result)
+
+
+def test_ablation_changes_only_selected_projection_or_system_suffix():
+    s = logic.scenario('identity','A')
+    control = logic.prepare(s)
+    focus = logic.prepare(s,'source_focus')
+    grounded = logic.prepare(s,'grounded_reply')
+    assert control.tools == focus.tools == grounded.tools
+    assert grounded.messages[1:] == control.messages[1:]
+    compact = chat.transcript_prompt.concise_controller_system
+    assert compact(grounded.messages[0]['content']) == compact(control.messages[0]['content'])+'\n'+logic.GROUNDED_REPLY
+    assert focus.messages[0] == control.messages[0]
+    assert '【本轮前文原话】' in str(focus.messages) and '【本轮前文原话】' not in str(control.messages)
+
+
+def test_ablation_has_no_phantom_direct_runs(tmp_path):
+    cfg = chat.model_client.OpenAICompatibleTextConfig('https://invalid.test','fixture','UNUSED',17)
+    path = tmp_path/'ablation'
+    asyncio.run(logic.run(path,['units'],'dev',1,dict.fromkeys(logic.ABLATION_ARMS,cfg),7,False,ablation=True))
+    manifest = json.loads((path/'manifest.json').read_text())
+    assert manifest['planned'] == 9 and manifest['modes']==['loop']
+    for stats in json.loads((path/'summary.json').read_text()).values():
+        assert list(stats)==['loop'] and stats['loop']['planned']==3
