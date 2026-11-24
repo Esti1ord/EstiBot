@@ -47,6 +47,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from qq_hermes_bridge import admin_memory, admin_view, app_helpers, background_facts_adapters, background_facts_contracts, background_facts_extractor, background_facts_repository, background_facts_runtime, background_facts_service, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, dialogue_planner_shadow, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, language_realization_shadow, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, ocr_background_confidence_shadow, ocr_direct_local_inclusion_gate, ocr_dispatch_shadow, ocr_local_empty_shadow, onebot, outbound, participation_shadow, persona_service, proactive, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
 from qq_hermes_bridge import dialogue_frame, dialogue_turn_trace
+from qq_hermes_bridge import glm_group_reply
 from qq_hermes_bridge import conversation_candidate, conversation_release, conversation_controller, conversation_view, conversation_voice, message_content, persona_prompt, reply_resolution, shared_messages, transcript_prompt
 from qq_hermes_bridge import image_recovery
 from qq_hermes_bridge import vision_review
@@ -206,6 +207,7 @@ MAX_REPLY_CHARS = int(os.getenv("MAX_REPLY_CHARS", "450"))
 DIRECT_MAX_OUTPUT_CHARS = MODEL_ROUTING_CONFIG.direct_max_output_chars
 DIRECT_MAX_OUTPUT_TOKENS = MODEL_ROUTING_CONFIG.direct_max_output_tokens
 DIRECT_REASONING_EFFORT = MODEL_ROUTING_CONFIG.direct_reasoning_effort
+GLM_RESOLVED_REPLY_ENABLED = config_utils.parse_bool(os.getenv("GLM_RESOLVED_REPLY_ENABLED", "false"))
 DIRECT_ANSWER_AGENT_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_ANSWER_AGENT_ENABLED", "false"))
 DIRECT_REPLY_ACTIONS_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_REPLY_ACTIONS_ENABLED", "false"))
 DIRECT_TURN_UNDERSTANDING_ENABLED = config_utils.parse_bool(os.getenv("DIRECT_TURN_UNDERSTANDING_ENABLED", "false"))
@@ -5285,6 +5287,8 @@ def render_direct_transcript_prompt(event, user_text, prompt_kwargs, accounts=No
                                          account_context=account_context, reply_required=is_at_me(event),
                                          initiator_account=accounts.label(user_id),
                                          history_block_size=max(1, min(100, CONTEXT_SUMMARIZE_BATCH)),
+                                         turn_record=bool(GLM_RESOLVED_REPLY_ENABLED and information_view
+                                             and conversation_view_active(event) and direct_model_for_group(group_id).casefold() == glm_group_reply.MODEL),
                                          quotes=transcript_quotes,
                                          view_context=(conversation_view.ViewContext(
                                              group_id, _reply_trace_epochs.get(group_id, 0),
@@ -11153,9 +11157,11 @@ async def generate_direct_agent_reply(
                                               diagnostics={"usage_reported": True})
                 fallback_session_index = route_index + 1
                 continue
+            view = (glm_group_reply.snapshot(session, route["model"], controller_system, controller_state)
+                    if GLM_RESOLVED_REPLY_ENABLED and purpose == "direct_reply_agent" and not speak_request else None)
             ticket = None
             maximum = min(DIRECT_MAX_OUTPUT_TOKENS, tokens_left - spent_tokens, 16384)
-            if ledger is not None:
+            if ledger is not None and view is None:
                 ticket = ledger.reserve(maximum, child=purpose == "subagent")
                 if ticket is None:
                     if gate is not None and lease is not None:
@@ -11166,20 +11172,29 @@ async def generate_direct_agent_reply(
                 budget = min(budget, ledger.deadline - time.monotonic() - (25 if purpose == "subagent" else 0))
             call_timeout = min(budget, direct_primary_timeout_seconds(route, group_id)
                                if route_name == "primary" or route_index == 0 else direct_model_timeout_seconds())
+            if view:
+                call_timeout = min(budget, glm_group_reply.round_timeout(direct_model_timeout_seconds()))
             call_start = time.monotonic()
             trace_reply_event(event, "model_attempt_start", phase=phase, model=route["model"],
                               timeout=call_timeout, tokens_left=tokens_left - spent_tokens)
             attempt_result = None
             try:
-                request_session = (transcript_prompt.for_reply_model(session, route["model"], controller_system)
-                                   if purpose == "direct_reply_agent" else session)
-                turn_result = await native_chat.complete(request_session, schemas,
-                    config=model_client.OpenAICompatibleTextConfig(
-                        base_url=route["base_url"], model=route["model"], api_key_env=route["api_key_env"],
-                        timeout=call_timeout, max_reply_chars=direct_max_output_chars(),
-                        max_output_tokens=maximum, reasoning_effort=DIRECT_REASONING_EFFORT,
-                        usage_purpose=purpose, usage_phase=phase),
-                    allow_tools=allow_tools, json_output=False)
+                cfg = model_client.OpenAICompatibleTextConfig(
+                    base_url=route["base_url"], model=route["model"], api_key_env=route["api_key_env"],
+                    timeout=call_timeout, max_reply_chars=direct_max_output_chars(),
+                    max_output_tokens=maximum, reasoning_effort=DIRECT_REASONING_EFFORT,
+                    usage_purpose=purpose, usage_phase=phase)
+                if view:
+                    turn_result = await glm_group_reply.complete(session, schemas, view=view, config=cfg,
+                        allow_tools=allow_tools, provider=native_chat.complete, ledger=ledger,
+                        available=lambda: controller_state.available() and (delegation is None or delegation.valid()))
+                    if ledger is not None:
+                        spent_tokens += turn_result.output_tokens
+                else:
+                    request_session = (transcript_prompt.for_reply_model(session, route["model"], controller_system)
+                                       if purpose == "direct_reply_agent" else session)
+                    turn_result = await native_chat.complete(request_session, schemas, config=cfg,
+                        allow_tools=allow_tools, json_output=False)
                 attempt_result = turn_result
             finally:
                 if gate is not None and lease is not None:
@@ -11549,6 +11564,9 @@ async def generate_direct_agent_reply(
         runtime_stat("text_send", status=receipt["status"], count=text_turn.sent_count)
         return receipt
 
+    if (ledger is None and GLM_RESOLVED_REPLY_ENABLED and controller_state is not None
+            and any(route["model"].casefold() == glm_group_reply.MODEL for route, _ in all_routes)):
+        ledger = answer_budget.Budget(answer_deadline)
     controller_system = (transcript_prompt.concise_controller_system(messages[0]["content"])
                          if controller_state is not None and messages and messages[0]["role"] == "system" else "")
     result = await answer_agent.run(messages, tools=tools, complete=complete, execute=execute,

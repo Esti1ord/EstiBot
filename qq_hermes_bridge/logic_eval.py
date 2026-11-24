@@ -2,7 +2,7 @@
 import argparse
 import asyncio
 from collections import Counter
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from decimal import Decimal
 import hashlib
 import math
@@ -110,7 +110,7 @@ def direct_messages(s):
             {'role':'user','content':json.dumps(body, ensure_ascii=False)}]
 
 
-ABLATION_ARMS = ('control', 'source_focus', 'grounded_reply', 'turn_record', 'core_reply')
+ABLATION_ARMS = ('control', 'source_focus', 'grounded_reply', 'turn_record', 'core_reply', 'deployed_glm')
 GROUNDED_REPLY = '按当前材料能确定的内容，答到对方问的那一点即可。'
 
 
@@ -124,7 +124,7 @@ def prepare(s, arm='control'):
         names = {'222':'青禾', '333':'山雀', '444':'阿梨', '555':'河灯', '999':'Esti'}
         names.update({r['user_id']: r['name'] for r in case['history']})
         suite = {**SUITE, 'members':names}
-    prepared = chat.prepare(suite, case, source_focus=arm == 'source_focus', turn_record=arm == 'turn_record')
+    prepared = chat.prepare(suite, case, source_focus=arm == 'source_focus', turn_record=arm in ('turn_record','deployed_glm'))
     if arm == 'grounded_reply':
         prepared.messages[0]['content'] += '\n' + GROUNDED_REPLY
     if arm == 'core_reply':
@@ -370,6 +370,11 @@ def evaluation_settings(cfg):
 
 
 async def run(root, families, split, repeats, configs, seed, live, complete=chat.native_chat.complete, *, ablation=False):
+    configs = dict(configs)
+    for key, cfg in configs.items():
+        if (key == 'deployed_glm' if ablation else chat.glm_group_reply.enabled(cfg.model)):
+            routing = chat.model_routing.load_model_routing_config()
+            configs[key] = replace(cfg, timeout=chat.glm_group_reply.round_timeout(routing.direct_timeout_seconds))
     cases = dataset(split)
     digest = fingerprint(cases)
     frozen = json.loads((chat.ROOT/'tests/fixtures/logic_suite_hashes.json').read_text())
@@ -399,13 +404,15 @@ async def run(root, families, split, repeats, configs, seed, live, complete=chat
     save(root,rows)
     for identifier,s,mode,n,model in schedule:
         cfg = configs[model]
-        prepared = prepare(s, model if ablation else 'control') if mode=='loop' else None
+        use_glm = model == 'deployed_glm' if ablation else chat.glm_group_reply.enabled(cfg.model)
+        arm = model if ablation else ('deployed_glm' if use_glm else 'control')
+        prepared = prepare(s, arm) if mode=='loop' else None
         inputs = prepared.messages if prepared else direct_messages(s)
         if not live:
             continue
         start = time.monotonic()
         if prepared:
-            row,_ = await chat.evaluate(s.case,prepared,cfg,complete=complete,production_style=not ablation,
+            row,_ = await chat.evaluate(s.case,prepared,cfg,complete=complete,production_style=not ablation,runtime_glm=use_glm,
                                         sandbox_factory=lambda c,p: FixtureTools(s,p))
         else:
             try:
@@ -422,7 +429,7 @@ async def run(root, families, split, repeats, configs, seed, live, complete=chat
         record = dict(id=identifier,model=model,family=s.family,variant=s.variant,mode=mode,repeat=n,
                       status=status,diagnosis=why,seconds=round(time.monotonic()-start,3), **{
                       k:row[k] for k in ('reason','decision','messages','external','tools','output_tokens',
-                                          'provider_calls') if k in row})
+                                          'provider_calls','ledger') if k in row})
         rows.append(record)
         packet.append(dict(id=identifier, inputs=inputs,expected=s.key, possible=s.case.get('possible'),
                            observations=s.receipts, actual={k:row.get(k) for k in

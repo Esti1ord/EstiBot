@@ -1,0 +1,78 @@
+{
+  "deployed_glm": {
+    "loop": {
+      "planned": 72,
+      "counts": {
+        "correct": 65,
+        "wrong": 7
+      },
+      "coverage": 1.0,
+      "conditional_accuracy": 0.9027777777777778,
+      "end_to_end": 0.9027777777777778,
+      "missing": 0,
+      "visible": 70,
+      "silence": 2,
+      "errors": {},
+      "by_family": {
+        "identity": {
+          "correct": 6
+        },
+        "units": {
+          "correct": 6
+        },
+        "source": {
+          "correct": 3,
+          "wrong": 3
+        },
+        "receipt": {
+          "correct": 4,
+          "wrong": 2
+        },
+        "perspective": {
+          "correct": 6
+        },
+        "reference": {
+          "correct": 6
+        },
+        "revision": {
+          "correct": 6
+        },
+        "condition": {
+          "correct": 5,
+          "wrong": 1
+        },
+        "order": {
+          "correct": 6
+        },
+        "cause": {
+          "correct": 6
+        },
+        "screenshot": {
+          "correct": 5,
+          "wrong": 1
+        },
+        "participation": {
+          "correct": 6
+        }
+      },
+      "flip": {
+        "passed": 21,
+        "planned": 24
+      },
+      "invariance": {
+        "passed": 20,
+        "planned": 24
+      },
+      "triplet": {
+        "passed": 18,
+        "planned": 24
+      },
+      "latency_seconds": {
+        "p50": 12.154,
+        "p95": 25.183
+      },
+      "output_tokens": 76219,
+      "billed_cost": null
+    }
+  }
+}

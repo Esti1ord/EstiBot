@@ -51,6 +51,7 @@ os.environ["MODEL_FALLBACK_503_ONLY"] = "false"
 os.environ["DIRECT_PRIMARY_TIMEOUT_SECONDS"] = "0"
 os.environ["TEXT_MODEL_THINKING_DISABLED"] = "false"
 os.environ["GLM_REASONING_EFFORT"] = ""
+os.environ["GLM_RESOLVED_REPLY_ENABLED"] = "false"
 for _auxiliary_key in ("AUXILIARY_MODEL", "AUXILIARY_MODEL_PROVIDER", "AUXILIARY_MODEL_URL",
                        "AUXILIARY_MODEL_BASE_URL", "AUXILIARY_MODEL_API_KEY_ENV"):
     os.environ[_auxiliary_key] = ""

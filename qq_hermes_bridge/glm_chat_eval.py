@@ -16,7 +16,7 @@ import random
 import re
 import time
 
-from . import (action_tools, answer_agent, answer_tools, calculator, config_utils,
+from . import (answer_budget, glm_group_reply, action_tools, answer_agent, answer_tools, calculator, config_utils,
                conversation_candidate, conversation_view, dialogue_focus, model_client,
                model_routing, native_chat, outbound, prompt_service, reply_actions,
                text_sending, transcript_prompt)
@@ -239,19 +239,25 @@ def checks(case, row):
 
 
 async def evaluate(case, prepared, config, *, complete=native_chat.complete, timeout=150, max_rounds=8,
-                   sandbox_factory=LocalTools, production_style=False):
+                   sandbox_factory=LocalTools, production_style=False, runtime_glm=False):
     sandbox = sandbox_factory(case, prepared)
+    ledger = answer_budget.Budget(time.monotonic() + timeout) if runtime_glm else None
     calls, traces, exits = [], [], []
     def observe(stage, data):
         traces.append({'stage': stage, 'data': json.loads(json.dumps(data, ensure_ascii=False, default=str))})
     controller_system = (transcript_prompt.concise_controller_system(prepared.messages[0]['content'])
-                         if production_style else '')
+                         if production_style or runtime_glm else '')
     async def provider(messages, schemas, allow, remaining, tokens):
         start = time.monotonic()
         try:
-            request = transcript_prompt.for_reply_model(messages, config.model, controller_system)
-            turn = await complete(request, schemas, config=replace(config, timeout=min(config.timeout, remaining),
-                max_output_tokens=min(config.max_output_tokens, tokens)), allow_tools=allow)
+            cfg = replace(config, timeout=min(config.timeout, remaining), max_output_tokens=min(config.max_output_tokens, tokens))
+            view = glm_group_reply.snapshot(messages, cfg.model, controller_system, prepared.controller) if runtime_glm else None
+            if view:
+                turn = await glm_group_reply.complete(messages, schemas, config=cfg, allow_tools=allow,
+                    view=view, ledger=ledger, available=prepared.controller.available, provider=complete)
+            else:
+                request = transcript_prompt.for_reply_model(messages, config.model, controller_system)
+                turn = await complete(request, schemas, config=cfg, allow_tools=allow)
         except TimeoutError:
             turn = native_chat.Turn(False, reason='timeout')
         except Exception:
@@ -266,7 +272,7 @@ async def evaluate(case, prepared, config, *, complete=native_chat.complete, tim
         execute=sandbox.execute, accept=bool, repair=lambda _: '请完成当前回复。', timeout=timeout,
         max_rounds=max_rounds, token_budget=answer_agent.DEFAULT_TOKEN_BUDGET,
         action_outputs=sandbox.actions, text_turn=sandbox.text, send_text=sandbox.send_candidate,
-        commit_opt_out=exits.append, observe=observe)
+        commit_opt_out=exits.append, observe=observe, budget=ledger)
     if result.text and not sandbox.text.closed and not sandbox.text.duplicate(result.text):
         await sandbox.text.send({'reply': result.text, 'delivery': result.delivery}, {})
     row = {'case': case['id'], 'family': case['family'], 'reason': result.reason,
@@ -275,6 +281,8 @@ async def evaluate(case, prepared, config, *, complete=native_chat.complete, tim
         'provider_calls': calls, 'seconds': round(time.monotonic() - start, 3), 'rounds': result.rounds,
         'output_tokens': result.output_tokens, 'raw_bodies': sandbox.raw_bodies, 'opt_out_minutes': exits,
         'repairs': prepared.controller.repairs, 'input_chars': sum(len(m['content']) for m in prepared.messages)}
+    if ledger is not None:
+        row['ledger'] = ledger.snapshot()
     row['checks'] = checks(case, row)
     row['machine_pass'] = all(row['checks'].values())
     return row, traces
@@ -395,6 +403,8 @@ async def main(argv=None):
             route.primary_api_key_env, route.direct_primary_timeout_seconds or route.direct_timeout_seconds,
             max_output_tokens=route.direct_max_output_tokens, reasoning_effort=route.direct_reasoning_effort,
             usage_purpose='glm_chat_evaluation', usage_phase='primary')
+        if glm_group_reply.enabled(config.model):
+            config = replace(config, timeout=glm_group_reply.round_timeout(route.direct_timeout_seconds))
     jobs = [(case, repeat) for case in cases for repeat in range(1, args.repeats + 1)]
     random.Random(args.seed).shuffle(jobs)
     # A new directory is required: old failures and reviews cannot be overwritten.
@@ -423,12 +433,13 @@ async def main(argv=None):
     semaphore = asyncio.Semaphore(args.concurrency)
     async def job(case, repeat):
         async with semaphore:
-            prepared = prepare(suite, case, stage=stage)
+            use_glm = config is not None and glm_group_reply.enabled(config.model)
+            prepared = prepare(suite, case, stage=stage, turn_record=use_glm)
             if not args.live:
                 return
             run_id = f"{case['id']}-{repeat}"
             try:
-                row, trace = await evaluate(case, prepared, config, timeout=timeout, max_rounds=rounds, production_style=True)
+                row, trace = await evaluate(case, prepared, config, timeout=timeout, max_rounds=rounds, production_style=True, runtime_glm=use_glm)
             except Exception as exc:
                 row = {'case': case['id'], 'family': case['family'], 'reason': 'harness_error:' + type(exc).__name__,
                     'decision': '', 'plan': '', 'messages': [], 'external': [], 'tools': [], 'provider_calls': [],

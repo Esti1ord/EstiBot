@@ -107,7 +107,7 @@ def response_state(payload: object) -> str:
 
 async def complete(messages: list[dict], tools: list[dict], *,
                    config: model_client.OpenAICompatibleTextConfig,
-                   allow_tools: bool = True, json_output: bool = False, transport=None) -> Turn:
+                   allow_tools: bool = True, json_output: bool = False, temperature: float | None = None, transport=None) -> Turn:
     """Called only with bridge-constructed conversation snapshots."""
     url = openai_compat.normalize_chat_completions_url(config.base_url)
     key = os.getenv(config.api_key_env, "").strip()
@@ -117,6 +117,8 @@ async def complete(messages: list[dict], tools: list[dict], *,
         return Turn(False, reason="timeout")
     body = {"model": config.model, "messages": messages,
             "max_tokens": max(64, min(16384, config.max_output_tokens or 8192))}
+    if temperature is not None:
+        body["temperature"] = temperature
     if tools:
         body.update(tools=tools, tool_choice="auto" if allow_tools else "none", parallel_tool_calls=False)
     if json_output:
