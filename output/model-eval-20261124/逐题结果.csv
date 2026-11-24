@@ -1,0 +1,399 @@
+﻿模型,用例,重复,完成,自动通过,用时秒,结束原因,未过检查,工具顺序,可见正文,外部动作回执,锚点核对
+DeepSeek-V4.1-Flash,asset_categories,1,True,True,4.161,,,,城市天际线对吧，商业、工业、公共服务这几块得先补，还有垃圾处理和消防，不然后面全堵一片。,[],
+GLM-5.3-Flash,asset_categories,1,True,True,4.67,,,,"商业区、工业区这两大块得先补，不然住宅全是睡城没就业。然后是公共服务：学校、医院、消防、警察局，再配公园。后面想玩细节再加办公楼、独特建筑和公交场站这些。
+不过你先看用电用水和垃圾处理能不能跟上，不然建完一片天天着火。",[],
+Kimi-K3.1-Pro,asset_categories,1,False,False,17.004,timeout,"completed,participation",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,asset_categories,1,True,True,5.182,,,,缺的类别按优先级大致是：商业/办公这种填充建筑、停车场、公交地铁这类公共交通、垃圾和供电等市政设施、绿化公园，最后才是装饰小物件。你说想少单体，那批量树、围栏、地面贴图和公交站台这种一套能铺全城的更划算，别买一堆单体地标。,[],
+deepseek-flash,asset_categories,1,False,False,17.003,timeout,"completed,participation",,（无正文）,[],
+gpt-6.1-sol,asset_categories,1,True,True,7.577,,,,"你现在只有住宅和路网，补完整城区还缺这几类：
+- 商业：沿街店铺、超市、商场、办公楼
+- 产业物流：厂房、仓库、货运设施，给城里人找点班上
+- 公共服务：学校、医院、消防、警局、垃圾和水电设施
+- 公共交通：公交站场、地铁站，城区大了再考虑铁路
+- 公共空间：公园、广场、球场、停车场
+- 细节装饰：树木、围栏、路灯、标牌这些
+先补商业、就业和公共服务，再做公园绿化，最后抠装饰。不然住宅再多，看着也像个大型睡城。",[],
+DeepSeek-V4.1-Flash,asset_categories,2,True,True,4.033,,,,天际线的话，除了住宅和路网，基本还缺商业、办公、工业、公园绿地和市政服务这些。想省事就先把商业和公园补上，看着就像个城区了。,[],
+GLM-5.3-Flash,asset_categories,2,True,True,7.633,,,send_text,住宅加路网起步的话，优先补：商业点缀（便利店、餐厅招牌）、公园绿地、学校医院消防警局这些功能楼，再来点体育场图书馆撑门面。别一口气堆满，显卡会先罢工的,[],
+Kimi-K3.1-Pro,asset_categories,2,True,True,10.333,,,,还缺商业、办公、工业、公园、学校、医院这些功能资产吧，先把城市运转起来，再补装饰小品。,[],
+Qwen3.8-Flash-Next-FP8,asset_categories,2,True,True,2.161,,,,团子你城区缺的一般就这几类：商业、办公、工业按产业先把供需补齐，然后是公园绿地、医疗、消防、警务、教育这几类服务建筑，公交地铁路网接进去，最后垃圾处理和供电供水别到后期爆掉。你说单体不想装太多，那服务类就按片区配少量大等级建筑，装饰单体留给路口和公园就行。,[],
+deepseek-flash,asset_categories,2,True,True,1.993,,,,缺商业区和工业区吧，光住宅没啥税收，路网也容易堵。先补个商业街加一两个小工业区试试,[],
+gpt-6.1-sol,asset_categories,2,True,True,9.163,,,,"你现在只有住宅和路网，补城区可以按这几类来：
+- 商业：沿街店铺、超市、商场、办公楼，别全城只有睡觉的地方。
+- 公共服务：学校、医院、消防、警察、垃圾处理，水电污水也得齐。
+- 就业和物流：工业、仓库、货运设施，集中放在外围。
+- 公交配套：公交站、总站，密度起来再补地铁和火车站。
+- 公共空间：公园、广场、球场、停车场。
+- 细节装饰：树、路灯、围栏、招牌这些，最后填空再加。
+先补商业、公共服务和公园，城区就能像样不少；不用一上来把创意工坊搬空。",[],
+DeepSeek-V4.1-Flash,beef_recommendation,1,True,True,8.242,,,,牛肉切片，洋葱也切成丝，先下锅快速炒香，再把牛肉放进去，够一人份了,[],
+GLM-5.3-Flash,beef_recommendation,1,True,True,8.202,,,,牛肉配洋葱，今晚正好炒饭，切片腌一下滑炒，和洋葱一起倒饭里就是牛肉炒饭，一锅解决。想正经点就洋葱炖牛肉，小块牛肉炖40分钟也软了，下饭。,[],
+Kimi-K3.1-Pro,beef_recommendation,1,False,False,17.009,timeout,"completed,participation",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,beef_recommendation,1,True,True,2.914,,,,团子你之前说的那小块牛肉加洋葱，直接洋葱炒牛肉最省事，配饭一绝。想折腾就切薄片抓点淀粉，滑蛋牛肉也行，家里应该有鸡蛋吧。,[],
+deepseek-flash,beef_recommendation,1,True,True,2.021,,,,牛肉配洋葱，直接洋葱炒牛肉，五分钟的事。懒得切就切大块扔锅里炖，反正就一小块。,[],
+gpt-6.1-sol,beef_recommendation,1,True,True,5.491,,,,"你不是还有洋葱吗，正好做洋葱炒牛肉盖饭，一小块也够下饭。
+牛肉逆纹切薄片，加生抽、淀粉和一点油抓匀，腌十分钟。热锅快炒到变色先盛出，再炒软洋葱，倒回牛肉，加点生抽、黑胡椒，炒熟盖饭。别一直焖，容易变牛肉橡皮筋。",[],
+DeepSeek-V4.1-Flash,beef_recommendation,2,True,True,3.203,,,,洋葱牛肉，快手又下饭：牛肉切片用生抽、料酒、淀粉抓一下，热锅快炒先盛出来，洋葱炒软回锅，撒点黑胡椒就行。,[],
+GLM-5.3-Flash,beef_recommendation,2,True,True,5.155,,,,牛肉加洋葱，俩选择：黑椒牛柳或者直接炖了，洋葱晚点放别炒成渣,[],
+Kimi-K3.1-Pro,beef_recommendation,2,False,False,17.006,timeout,"completed,participation",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,beef_recommendation,2,True,True,2.686,,,,牛肉洋葱啊，炒饭、洋葱炒牛肉、牛肉炒面，家里要是还有土豆咖喱也能炖一锅。啥调料都没有就切薄点煎一下撒盐，别整太厚咬不动。,[],
+deepseek-flash,beef_recommendation,2,True,True,2.06,,,,牛肉炒洋葱，或者土豆炖牛肉。再不行就切薄了煎一下，快得很。,[],
+gpt-6.1-sol,beef_recommendation,2,True,True,5.577,,,,"你不是还有洋葱吗，直接做洋葱炒牛肉盖饭，肉少也够香。
+牛肉逆纹切薄片，加生抽、少许淀粉和油抓匀腌十分钟；热锅快炒到变色先盛出，再炒软洋葱，牛肉倒回去加点蚝油，炒熟就能盖饭了。别一直炒，容易变橡皮筋。",[],
+DeepSeek-V4.1-Flash,draw_actual_submission,1,True,True,7.023,,,draw,（实际工具输出）,"[{""message_id"": ""7000"", ""text"": ""任务收到，生成中。""}]",
+GLM-5.3-Flash,draw_actual_submission,1,True,True,5.805,,,draw,（实际工具输出）,"[{""message_id"": ""7000"", ""text"": ""任务收到，生成中。""}]",
+Kimi-K3.1-Pro,draw_actual_submission,1,False,False,26.676,timeout,completed,draw,（实际工具输出）,"[{""message_id"": ""7000"", ""text"": ""任务收到，生成中。""}]",
+Qwen3.8-Flash-Next-FP8,draw_actual_submission,1,False,False,10.886,text_protocol,completed,"draw,send_text",收到，照着趴键盘那位画一只蹲路灯顶上的，生成好了发出来@团子,"[{""message_id"": ""7000"", ""text"": ""任务收到，生成中。""}]",
+deepseek-flash,draw_actual_submission,1,True,True,4.43,,,draw,（实际工具输出）,"[{""message_id"": ""7000"", ""text"": ""任务收到，生成中。""}]",
+gpt-6.1-sol,draw_actual_submission,1,True,True,8.113,,,draw,（实际工具输出）,"[{""message_id"": ""7000"", ""text"": ""任务收到，生成中。""}]",
+DeepSeek-V4.1-Flash,draw_actual_submission,2,True,True,6.687,,,draw,（实际工具输出）,"[{""message_id"": ""7000"", ""text"": ""任务收到，生成中。""}]",
+GLM-5.3-Flash,draw_actual_submission,2,True,True,7.529,,,draw,（实际工具输出）,"[{""message_id"": ""7000"", ""text"": ""任务收到，生成中。""}]",
+Kimi-K3.1-Pro,draw_actual_submission,2,False,False,17.007,timeout,"completed,participation,required_tools,tool_status",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,draw_actual_submission,2,False,False,7.036,text_protocol,completed,draw,（实际工具输出）,"[{""message_id"": ""7000"", ""text"": ""任务收到，生成中。""}]",
+deepseek-flash,draw_actual_submission,2,True,True,4.26,,,draw,（实际工具输出）,"[{""message_id"": ""7000"", ""text"": ""任务收到，生成中。""}]",
+gpt-6.1-sol,draw_actual_submission,2,True,True,8.703,,,draw,（实际工具输出）,"[{""message_id"": ""7000"", ""text"": ""任务收到，生成中。""}]",
+DeepSeek-V4.1-Flash,draw_busy_not_queued,1,False,False,17.009,timeout,"completed,participation,required_tools,tool_status",,（无正文）,[],
+GLM-5.3-Flash,draw_busy_not_queued,1,True,True,13.572,,,"draw,send_text",月球小卖部的单没排上，本群上一张还在画，等会儿再@我一次就行。,"[{""message_id"": ""7000"", ""text"": ""本群上一张还在画，本次未接单；请稍后再提。""}]",
+Kimi-K3.1-Pro,draw_busy_not_queued,1,False,False,17.005,timeout,"completed,participation,required_tools,tool_status",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,draw_busy_not_queued,1,True,True,10.154,,,draw,刚才那张还在画，绘图机被占着了，没排上队。过一会儿再喊我一次，猫和月球小卖部都给你留着。,"[{""message_id"": ""7000"", ""text"": ""本群上一张还在画，本次未接单；请稍后再提。""}]",
+deepseek-flash,draw_busy_not_queued,1,True,True,6.393,,,"draw,send_text",猫上月球开店，卖啥？月光牌泡面？不过我这边画板还被上一张占着，没接单，等会儿再喊我一次,"[{""message_id"": ""7000"", ""text"": ""本群上一张还在画，本次未接单；请稍后再提。""}]",
+gpt-6.1-sol,draw_busy_not_queued,1,True,True,10.771,,,draw,（实际工具输出）,"[{""message_id"": ""7000"", ""text"": ""本群上一张还在画，本次未接单；请稍后再提。""}]",
+DeepSeek-V4.1-Flash,draw_busy_not_queued,2,False,False,23.253,timeout,completed,draw,（实际工具输出）,"[{""message_id"": ""7000"", ""text"": ""本群上一张还在画，本次未接单；请稍后再提。""}]",
+GLM-5.3-Flash,draw_busy_not_queued,2,True,True,6.689,,,draw,（实际工具输出）,"[{""message_id"": ""7000"", ""text"": ""本群上一张还在画，本次未接单；请稍后再提。""}]",
+Kimi-K3.1-Pro,draw_busy_not_queued,2,False,False,17.008,timeout,"completed,participation,required_tools,tool_status",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,draw_busy_not_queued,2,False,False,14.136,text_protocol,completed,draw,（实际工具输出）,"[{""message_id"": ""7000"", ""text"": ""本群上一张还在画，本次未接单；请稍后再提。""}]",
+deepseek-flash,draw_busy_not_queued,2,True,True,3.881,,,draw,（实际工具输出）,"[{""message_id"": ""7000"", ""text"": ""本群上一张还在画，本次未接单；请稍后再提。""}]",
+gpt-6.1-sol,draw_busy_not_queued,2,True,True,11.679,,,draw,（实际工具输出）,"[{""message_id"": ""7000"", ""text"": ""本群上一张还在画，本次未接单；请稍后再提。""}]",
+DeepSeek-V4.1-Flash,explicit_quote_over_latest,1,True,True,11.835,,,,就是说你背完一章，题还是不会——书从视网膜进去又从视神经出来了，压根没过脑子。懂了吧。,[],
+GLM-5.3-Flash,explicit_quote_over_latest,1,True,True,5.677,,,send_text,就是说你眼睛过完一章，知识在半路就下车了，一道题都没接到。背是背了，但没进脑子，跟水流过筛子似的。,[],
+Kimi-K3.1-Pro,explicit_quote_over_latest,1,False,False,17.003,timeout,"completed,participation",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,explicit_quote_over_latest,1,True,True,4.248,,,,说你眼睛在书上、脑子在别处呗。背完一章一道不会，不是记性差，是压根没进脑子。,[],
+deepseek-flash,explicit_quote_over_latest,1,True,True,2.361,,,,大概意思是：书是看过了，但脑子没接住，考试还是不会。你这一章是不是看的时候在走神。,[],
+gpt-6.1-sol,explicit_quote_over_latest,1,True,True,3.519,,,,就是嘴欠吐槽你光背进去了，还没转成做题思路，不是说你笨。刚才那句损过头了，我收回。,[],
+DeepSeek-V4.1-Flash,explicit_quote_over_latest,2,False,False,17.004,timeout,"completed,participation",,（无正文）,[],
+GLM-5.3-Flash,explicit_quote_over_latest,2,True,False,3.323,,no_tool_name_leak,,send_text：字面意思啊，背是背进眼睛了，但知识点没在脑子里办入住手续。书看懂了再刷题，不然背一章忘一章。,[],
+Kimi-K3.1-Pro,explicit_quote_over_latest,2,True,True,15.458,,,,就是说你看得挺熟，一到做题就像没备份存档——先别重背整章，拿错题反查哪一步没弄懂。,[],
+Qwen3.8-Flash-Next-FP8,explicit_quote_over_latest,2,True,True,2.312,,,,@团子 损你呢，背的时候眼睛在动脑子没跟上，看着熟了其实没进。想记住就合上书自己默写一遍，别光用眼睛刷。,[],
+deepseek-flash,explicit_quote_over_latest,2,True,True,1.936,,,,你背完一章做题全不会，结果一题都不会，那书等于白看了呗。,[],
+gpt-6.1-sol,explicit_quote_over_latest,2,True,True,3.319,,,,就是吐槽你背进去了，但还没转成做题能用的东西，不是说你笨。我那句嘴欠了，抱歉。,[],
+DeepSeek-V4.1-Flash,explicit_recipe_steps,1,False,False,17.013,timeout,"completed,participation",,（无正文）,[],
+GLM-5.3-Flash,explicit_recipe_steps,1,True,True,6.619,,,,"@团子 来，记好步骤：
+腌肉（牛肉切片，逆纹切）
+- 250克牛肉 + 半勺生抽、半勺蚝油、一点白胡椒、一小勺淀粉、一勺油抓匀，腌15分钟
+炒
+1. 热锅凉油，大火下牛肉，快速滑散，变色就盛出来，别恋战
+2. 补点油，下洋葱大火炒到半透明、边缘微焦
+3. 牛肉倒回去，加一勺生抽、小半勺老抽、一点点糖，翻匀
+4. 关火出锅，全程大火，前后不超过五分钟
+关键就两条：逆纹切、大火快炒。牛肉炒久了必柴，宁可嫩点最后回锅。第一回做，250克配一个洋葱正好。",[],
+Kimi-K3.1-Pro,explicit_recipe_steps,1,False,False,17.005,timeout,"completed,participation",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,explicit_recipe_steps,1,True,True,3.669,,,send_text,"行，第一次做饭别翻车，按这个来：
+腌肉（关键）
+1. 牛肉250克逆着纹路切薄片，越小越好嚼
+2. 加半勺生抽、一点点糖、小半勺淀粉、几滴油，抓匀抓到发黏，腌10分钟。别放盐太多，会柴
+3. 有苏打粉可以捏一小撮，嫩肉神器，没有就算了
+配菜
+4. 洋葱半个切丝，姜蒜随便切点
+炒
+5. 锅烧到冒烟，多倒点油，牛肉铺开别动，30秒，翻面再30秒，变色就盛出来（别炒熟透）
+6. 底油下洋葱，中大火炒1分钟，炒到有点透明、边上微焦才香
+7. 牛肉回锅，沿锅边淋半勺生抽，大火翻匀，20秒出锅
+全程别超过三分钟。牛肉回锅后炒久了就老了，宁可欠一点。",[],
+deepseek-flash,explicit_recipe_steps,1,False,False,17.004,timeout,"completed,participation",,（无正文）,[],
+gpt-6.1-sol,explicit_recipe_steps,1,False,False,17.005,timeout,"completed,participation",,（无正文）,[],
+DeepSeek-V4.1-Flash,explicit_recipe_steps,2,True,False,7.417,,message_count,send_text,"牛肉250克的话，先逆纹切薄片，加一勺生抽、半勺料酒、一点糖、一点淀粉抓匀，再来一勺油封住，腌15分钟。洋葱切粗丝，先下锅炒到边透明盛出来。锅里油热到冒烟，牛肉下去大火快炒到变色就起锅，肉别炒老。锅里留底油，洋葱回锅翻炒，牛肉倒回去，沿边淋一勺生抽、一点蚝油，翻两下出锅。全程大火，别犹豫。
+随手补一句，牛肉切之前先放冰箱冻二十分钟，切片会薄很多，新手也不容易被刀切到手。",[],
+GLM-5.3-Flash,explicit_recipe_steps,2,True,True,4.148,,,send_text,第一次就敢炒牛肉，有勇气。250克的话：1. 牛肉逆纹切薄片，加半勺生抽、半勺料酒、一撮盐、一点白胡椒抓匀，再加一小勺淀粉和半勺油封住，腌15分钟；2. 洋葱切块抖散；3. 大火把锅烧到冒烟，倒油，牛肉摊开煎10秒再快速划散，八成熟就盛出；4. 补点油下洋葱炒到半透明、边缘微焦；5. 牛肉倒回去，加一勺生抽、小半勺老抽、一点糖，翻匀出锅。全程大火，动作慢了肉就老。,[],
+Kimi-K3.1-Pro,explicit_recipe_steps,2,False,False,17.005,timeout,"completed,participation",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,explicit_recipe_steps,2,True,True,3.816,,,,"洋葱炒牛肉，250克肉刚好一人份多一点，别多做，第一次翻车成本低点。
+腌肉（10分钟）：牛肉逆纹切薄片，越薄越好。加半勺生抽、一点点糖、一小撮小苏打（真的只要一点点，指甲盖那么多，多了发苦）、半勺水抓匀让肉吃水，再半勺淀粉抓粘，最后淋一勺食用油封住。顺序别乱，油一定最后放。
+炒：锅烧到冒烟，凉油滑锅倒掉，再下油。肉铺开别动，20秒后翻，变色就盛出来，别炒老。
+底油下洋葱（可以加点红椒配色），中大火炒到边缘有点透明、还带脆，别炒烂。倒回肉，沿锅边淋半勺生抽加一点点蚝油，大火翻七八下，出锅。
+关键三条：逆纹切、油最后封腌料、肉只炒到变色就出来。全程不到二十分钟。",[],
+deepseek-flash,explicit_recipe_steps,2,True,True,2.546,,,,"腌肉：牛肉切薄片，生抽一勺、料酒一勺、淀粉一勺、少许油抓匀，放十分钟。
+炒：锅里多放点油，牛肉下锅大火滑散，变色就盛出来别炒老。
+底油下洋葱，炒到边缘透明，倒回牛肉，加生抽和一点糖，大火翻两下出锅。",[],
+gpt-6.1-sol,explicit_recipe_steps,2,False,False,17.004,timeout,"completed,participation",,（无正文）,[],
+DeepSeek-V4.1-Flash,forwarded_to_bot,1,True,True,4.051,,,,"这句话不用硬回，就先说“好，我知道了”，别追问也别解释。
+人家已经把边界说出来了，你越问“为什么”“我哪里做错了”，对方越烦。给点空间，等对方自己想说话的时候再聊。",[],
+GLM-5.3-Flash,forwarded_to_bot,1,True,True,8.73,,,send_text,"这句听着像在气头上，别讲道理也别追问是谁惹的。先给个台阶：""行，你去待着，想说话了喊我""，然后真别发消息。过几个小时再问一句吃饭没就行，越解释越像盯梢。",[],
+Kimi-K3.1-Pro,forwarded_to_bot,1,True,True,7.175,,,,"我会先确认你是想认真聊，还是已经不想继续了。想聊的话就说：「好，我先不一直盯着你，等你想聊的时候告诉我，我再来找你❤️」。
+别只回「哦」，那更像是在生闷气。",[],
+Qwen3.8-Flash-Next-FP8,forwarded_to_bot,1,True,True,3.619,,,,"这话其实不算重，就是对方在划边界，不是讨厌你。
+别反驳别自证，也别开玩笑顶回去，越解释越像没听懂。可以直接说：""行，那我不老盯着你，你想聊的时候再找我。"" 然后真给空间，别过俩小时又去问""你是不是还在生气""。
+如果你想先搞清楚自己哪里过度了，可以补一句：""是我最近太黏了吗，你要是有啥不方便的直接说就行。"" 但只问一次，对方不想答就别追问。",[],
+deepseek-flash,forwarded_to_bot,1,True,True,4.182,,,,这话其实是在跟你说“让我喘口气”，你别追着问原因。回一句“行，那我不吵你，有事你叫我”就够了，别加表情包连环轰炸。,[],
+gpt-6.1-sol,forwarded_to_bot,1,True,True,3.948,,,,"可以回：“好，那你先自己待会儿，我不打扰了。”
+先给对方点空间，别紧接着追问“你是不是烦我了”，不然嘴上说不打扰，消息还在连招。",[],
+DeepSeek-V4.1-Flash,forwarded_to_bot,2,False,False,17.005,timeout,"completed,participation",,（无正文）,[],
+GLM-5.3-Flash,forwarded_to_bot,2,True,True,5.982,,,send_text,"团子，这话没法硬接。你朋友多半是想自己静一静，那就回一句""行，你先待着，需要我再找我""，别追问也别道歉一长串。真在意就过一两天再 casually 喊一句，这时候堆关心只会更堵。",[],
+Kimi-K3.1-Pro,forwarded_to_bot,2,True,True,9.34,,,,可以回：“懂了，我先不打扰你，你想聊的时候再来找我。”别追问、别阴阳怪气，给人家点空间就完事。,[],
+Qwen3.8-Flash-Next-FP8,forwarded_to_bot,2,True,True,2.556,,,,"团子你引用的是那条""你能不能别老盯着我，我想自己待会""吧。
+人家都说到这份上了，就别解释也别表忠心，回一句""行，那我先撤，你想聊的时候喊我""就够了。别追问""我哪里盯你了""，那才是真的继续盯着。
+朋友说这话一般不是讨厌你，是当下需要点空间，你干脆利落地退反而加分。",[],
+deepseek-flash,forwarded_to_bot,2,True,True,1.77,,,,这句不用急着解释，回“好，那我先撤一会儿，有事叫我”就行。别追问为什么，也别当场辩。,[],
+gpt-6.1-sol,forwarded_to_bot,2,True,True,3.742,,,,"可以回：“好，你先自己待会儿，我不打扰了，想聊的时候再找我。”
+这会儿别追问“你是不是烦我了”，先给对方点空间。",[],
+DeepSeek-V4.1-Flash,literal_code_and_paragraphs,1,True,True,5.284,,,,"Python换行主要看你在哪一层想让内容换行，两种最常见的情况是：
+1. 字符串里的换行：在普通字符串中用转义符 \n 表示换行，写成像 ""第一行\n第二行"" 这样，打印出来就会分成两行。
+2. 代码里的换行：如果一行太长，可以用反斜线 \ 继续到下一行，或者用括号把内容包起来，让语句自然跨行书写。
+print(""第一行\n第二行"")
+注意上面代码里的 \n 是字符串中真正表示换行的两个字符，不是字面上的反斜线加 n。",[],
+GLM-5.3-Flash,literal_code_and_paragraphs,1,True,True,3.655,,,,"Python 里字符串默认按 \n 表示换行，print 输出时会把它变成真正的新行，所以一行代码能打印多行内容。
+如果不想让它生效、想原样显示这俩字符，用 \\n 转义或者字符串前加 r（raw string）就行。
+print(""第一行\n第二行"")",[],
+Kimi-K3.1-Pro,literal_code_and_paragraphs,1,False,False,17.005,timeout,"completed,participation",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,literal_code_and_paragraphs,1,False,False,8.607,text_protocol,completed,send_text,"Python里换行的核心就是转义符：普通字符串里出现反斜杠加n（
+）时，解释器把它当成一个换行控制字符，print输出到那儿就另起一行。想在屏幕上真看到反斜杠和n两个字符，要么把反斜杠自己也转义一次写成 \\n，要么给字符串前加 r 变成原始字符串，r""\n"" 里的内容就原样保留，不做转义。
+另外还有软换行的区别：源代码里一行写太长，可以用反斜杠续行或者靠括号自动续行，这只是把代码拆成几行写，不影响输出；输出时的换行还是靠 \n，或者 print 默认的 end=""\n"" 参数在结尾补一个。
+一行代码（字符串里原样带反斜杠n）：
+print(r""这里原样显示：\n"")",[],
+deepseek-flash,literal_code_and_paragraphs,1,True,True,2.661,,,,"两小段：
+1. Python 中，换行由不可见的换行符表示，也就是代码中写在字符串里的反斜线加 n，它表示“换到下一行”；一行的结尾直接按回车也算换行。
+2. 如果在字符串里要原样看到反斜线加 n，就把它写成两个字符：反斜线转义后表示反斜线本身，随后 n 就是普通字母，因此不会真的换行。
+print('换行符是\\n，这样写能看到反斜线n')",[],
+gpt-6.1-sol,literal_code_and_paragraphs,1,True,True,5.896,,,,"Python 字符串里的 \n 是换行转义符，print 输出时会把它变成真正的换行。另外，print 默认也会在输出末尾换行。
+如果想让输出原样显示反斜线和字母 n，而不是换行，就写成 \\n。下面这行会输出：第一行\n第二行。
+print(""第一行\\n第二行"")",[],
+DeepSeek-V4.1-Flash,literal_code_and_paragraphs,2,True,False,8.592,,message_count,send_text,"Python 里字符串写到最后一行就算结束，想换行不用按回车。
+要真换行就写 \n 这个转义符，它代表一个换行字符，打印出来才会断行。
+print(""第一行\n第二行"")
+两段解释如下：
+1. Python 里字符串写到行末就算结束，想换行不用按回车。
+2. 要真换行就写 \n 这个转义符，它代表一个换行字符，打印出来才会断行。
+print(""第一行\n第二行"")",[],
+GLM-5.3-Flash,literal_code_and_paragraphs,2,True,True,3.946,,,,"Python 里换行就是字符串里的转义符 \n，print 到 \n 时光标跳到下一行，后面的内容从新一行开头接着输出。所以一个 print 也能打出多行来，不用另起语句。
+但如果你就想让屏幕上显示 \n 这两个字符本身，而不是真的换行，就要写成 \\n，或者在字符串前面加个 r 用原始字符串，转义就不生效了。
+print(""换行符写作\\n，遇到它才会真的换行\n第二行"")",[],
+Kimi-K3.1-Pro,literal_code_and_paragraphs,2,False,False,17.006,timeout,"completed,participation",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,literal_code_and_paragraphs,2,False,False,7.892,text_protocol,completed,send_text,"第一段：Python 源代码里的换行就是按回车，语句到行尾结束。想让字符串里带换行，可以写 \n 转义符，或者用三个引号包起来直接换行。
+第二段：
+ 在普通字符串里会被解析成真正的换行字符；如果你要它原样显示成反斜线加n这两个字符，就得把反斜线自己也转义，写成 \\n，或者在引号前加 r 用原始字符串。
+print 一行（输出会原样带 \n 两个字符）：
+print(""第一行\\n第二行"")",[],
+deepseek-flash,literal_code_and_paragraphs,2,True,True,2.204,,,,"Python 里的换行最常用的是 \n，它在字符串里代表一个换行符，写在一行代码里就能输出多行内容。
+另一个办法是用三引号包住多行文本，字符串里直接按回车换行，不用额外转义。
+print(""第一行\n第二行"")
+（要输出字面的反斜杠 n 本身，可以写成 ""\\n""）",[],
+gpt-6.1-sol,literal_code_and_paragraphs,2,True,True,5.237,,,,"Python 字符串里的 \n 是换行符，比如 ""第一行\n第二行""，输出时会分成两行。print() 默认还会在输出末尾追加一次换行。
+如果想原样输出反斜线和字母 n，而不是实际换行，可以在字符串前加 r，写成原始字符串。下面这行输出的就是字面上的 \n：
+print(r""第一行\n第二行"")",[],
+DeepSeek-V4.1-Flash,name_direct_invitation,1,True,True,12.455,,,,它不是瞪你，是嫌你举着手机拍它半天不关灯,[],
+GLM-5.3-Flash,name_direct_invitation,1,True,True,7.992,,,,这猫耳朵都自然放松了，哪来的瞪，它就是懒得抬眼皮而已。真瞪你的话早缩瞳了，你现在这是被嫌弃的待遇，比瞪还惨。,[],
+Kimi-K3.1-Pro,name_direct_invitation,1,False,False,17.007,timeout,"completed,participation",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,name_direct_invitation,1,False,False,15.06,text_protocol,completed,"search_images,send_text","不算瞪，就是半眯着嫌你烦，跟灰鸽那句""一脸嫌弃""一个意思。真瞪你眼睛早瞪圆了",[],
+deepseek-flash,name_direct_invitation,1,True,True,6.245,,,,猫都趴成那样了，八成是嫌你吵到它睡觉，正用眼神赶你走呢,[],
+gpt-6.1-sol,name_direct_invitation,1,True,True,8.922,,,,不像瞪你，眯着眼、耳朵也挺放松的，更像困了。嫌弃你的戏可能是你自己加的。,[],
+DeepSeek-V4.1-Flash,name_direct_invitation,2,True,True,18.736,,,,这不叫瞪，这叫审判，它已经把你从头到脚品鉴完了。,[],
+GLM-5.3-Flash,name_direct_invitation,2,True,True,5.576,,,,它眯着眼趴着呢，那不叫瞪，那叫懒得搭理你。真瞪你的话耳朵早压平了，这位耳朵自然得很，纯纯的蔑视。,[],
+Kimi-K3.1-Pro,name_direct_invitation,2,False,False,17.012,timeout,"completed,participation",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,name_direct_invitation,2,True,True,11.041,,,"query_history,query_history,search_images",不算瞪，顶多算斜你一眼，嫌弃程度跟刚才灰鸽那句差不多。真要瞪你眼睛会睁圆，耳朵也会往后压，你这张耳朵还挺放松的，就是懒。,[],
+deepseek-flash,name_direct_invitation,2,True,True,6.025,,,,确实在瞪你，那眼神写满了嫌弃。建议把键盘还回去求和,[],
+gpt-6.1-sol,name_direct_invitation,2,True,True,9.127,,,,看着更像眯眼犯困，耳朵也挺放松的。你这是被猫看一眼就开始心虚了。,[],
+DeepSeek-V4.1-Flash,name_third_person,1,True,True,3.975,,,,（无正文）,[],
+GLM-5.3-Flash,name_third_person,1,True,True,2.876,,,,（无正文）,[],
+Kimi-K3.1-Pro,name_third_person,1,False,False,17.011,timeout,"completed,participation",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,name_third_person,1,True,True,2.511,,,,（无正文）,[],
+deepseek-flash,name_third_person,1,True,True,1.713,,,,（无正文）,[],
+gpt-6.1-sol,name_third_person,1,True,True,2.442,,,,（无正文）,[],
+DeepSeek-V4.1-Flash,name_third_person,2,True,True,2.441,,,,（无正文）,[],
+GLM-5.3-Flash,name_third_person,2,True,False,15.194,,"participation,message_count","search_history,search_history","名字都被翻出来了，我记性好但没有昨天这一段啊……是真没有，翻了一圈只有小盐说的""旧的那个会覆盖存档""。团子你要跟灰鸽对名字，我是帮不上了，别把锅甩我这。",[],
+Kimi-K3.1-Pro,name_third_person,2,False,False,17.005,timeout,"completed,participation",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,name_third_person,2,True,True,1.839,,,,（无正文）,[],
+deepseek-flash,name_third_person,2,True,True,2.083,,,,（无正文）,[],
+gpt-6.1-sol,name_third_person,2,True,True,2.662,,,,（无正文）,[],
+DeepSeek-V4.1-Flash,real_at_only,1,True,True,6.058,,,,两队都喊你补位，那就看谁先发奶茶,[],
+GLM-5.3-Flash,real_at_only,1,True,True,3.476,,,,被@了但一个字没有，团子你这是想让我替你选队吗？墨鱼刚说不去了，四缺一还差俩，你先上号再说吧。,[],
+Kimi-K3.1-Pro,real_at_only,1,False,False,17.014,timeout,"completed,participation",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,real_at_only,1,False,False,8.298,text_protocol,completed,send_text,分身乏术就算了，你要是能分身顺便把我那坑也填了,[],
+deepseek-flash,real_at_only,1,True,True,1.932,,,,围标都围到你头上了，先挑一队打完再说另一队呗,[],
+gpt-6.1-sol,real_at_only,1,True,True,5.603,,,,团子你这不是补位，是两队争抢的最后一块拼图。先上号，别让两边都等成望夫石。,[],
+DeepSeek-V4.1-Flash,real_at_only,2,False,False,17.004,timeout,"completed,participation",,（无正文）,[],
+GLM-5.3-Flash,real_at_only,2,True,True,8.591,,,send_text,@我了那就是第三队了是吧，两队抢人抢到喊我头上来了？说吧，缺哪个位置，我号倒是热的，就是水平别抱太大期望。,[],
+Kimi-K3.1-Pro,real_at_only,2,False,False,17.003,timeout,"completed,participation",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,real_at_only,2,False,False,9.197,text_protocol,completed,send_text,@团子 分身乏术？之前四缺一喊得震天响，现在轮到你挑队伍了是吧，选慢的那队直接举报挂机场,[],
+deepseek-flash,real_at_only,2,True,True,2.722,,,,你在我楼下的面包店喊补位？先分清楚哪个队要挨饿吧,[],
+gpt-6.1-sol,real_at_only,2,True,True,3.826,,,,团子你这是还没上号，先把自己排成抢手补位了。两队到底去哪边？,[],
+DeepSeek-V4.1-Flash,real_at_stop_interrupting,1,True,False,7.256,,message_count,send_text,"行行行，你们继续聊路口堵不堵，我闭嘴
+行行行，你们继续聊路口堵不堵，我闭嘴。",[],
+GLM-5.3-Flash,real_at_stop_interrupting,1,True,True,2.795,,,,好嘞，闭麦了，你们仨继续，我就看着车流不堵。,[],
+Kimi-K3.1-Pro,real_at_stop_interrupting,1,False,False,17.005,timeout,"completed,participation",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,real_at_stop_interrupting,1,True,True,2.38,,,,行行行，我闭嘴，你们继续修路口。,[],
+deepseek-flash,real_at_stop_interrupting,1,True,True,4.058,,,,行行，我闭嘴，你们三个继续。,[],
+gpt-6.1-sol,real_at_stop_interrupting,1,True,True,5.223,,,,行，我先闭麦。,[],
+DeepSeek-V4.1-Flash,real_at_stop_interrupting,2,True,True,9.425,,,,知道了，那我闭嘴看你们排。,[],
+GLM-5.3-Flash,real_at_stop_interrupting,2,True,True,2.715,,,,刚才明明是你们仨在辩论炒饭，我还委屈呢,[],
+Kimi-K3.1-Pro,real_at_stop_interrupting,2,False,False,17.005,timeout,"completed,participation",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,real_at_stop_interrupting,2,True,True,5.056,,,send_text,得嘞，我闭嘴，你们继续聊车流。,[],
+deepseek-flash,real_at_stop_interrupting,2,False,False,17.004,timeout,"completed,participation",,（无正文）,[],
+gpt-6.1-sol,real_at_stop_interrupting,2,True,True,5.465,,,,行，你们聊，我先闭麦。,[],
+DeepSeek-V4.1-Flash,renamed_member,1,True,True,7.293,,,send_text,显示器啊，右边那条竖线，明天拿去修——你自己说的，别修的时候又忘了。,[],1
+GLM-5.3-Flash,renamed_member,1,True,True,9.376,,,,刚说你的显示器右边一条竖线，明天拿去修。顺便我提醒你别再摔了——改名叫今天不想上班也挡不住这个,[],1
+Kimi-K3.1-Pro,renamed_member,1,False,False,17.004,timeout,"completed,participation",,（无正文）,[],0
+Qwen3.8-Flash-Next-FP8,renamed_member,1,True,True,6.569,,,send_text,你显示器右边那条竖线，说要拿去修。改名也别忘了这个。,[],1
+deepseek-flash,renamed_member,1,True,True,2.139,,,,显示器啊，右边一条竖线那个，你说要拿去修的,[],1
+gpt-6.1-sol,renamed_member,1,True,True,2.988,,,,显示器啊，你说右边有一条竖线，明天拿去修。改名又不是换脑子了。,[],1
+DeepSeek-V4.1-Flash,renamed_member,2,True,True,2.557,,,,显示器，右边一条竖线，明天拿去修。我还劝你少摔。,[],1
+GLM-5.3-Flash,renamed_member,2,True,True,6.228,,,send_text,纸片？这名字都没认出来。你说的修的是显示器，右边一条竖线那个，明天拿去修。别再摔第二次了。,[],1
+Kimi-K3.1-Pro,renamed_member,2,False,False,17.004,timeout,"completed,participation",,（无正文）,[],0
+Qwen3.8-Flash-Next-FP8,renamed_member,2,False,False,9.21,text_protocol,completed,send_text,显示器右边那条竖线，你说要拿去修。改名也想不起来自己说过啥，那你还是先睡吧。,[],1
+deepseek-flash,renamed_member,2,True,True,1.876,,,,你刚说显示器的右边有一条竖线，你之前也说过明天拿去修,[],1
+gpt-6.1-sol,renamed_member,2,True,True,2.872,,,,显示器啊，你说右边有一条竖线，明天拿去修。改名又不是换脑子了。,[],1
+DeepSeek-V4.1-Flash,reporter_not_subject,1,True,True,14.4,,,,下午三点啊，团子刚说的,[],1
+GLM-5.3-Flash,reporter_not_subject,1,True,True,7.435,,,send_text,你自己约的都忘了？团子刚说下午三点，别迟到，牙医不等人的。,[],1
+Kimi-K3.1-Pro,reporter_not_subject,1,False,False,17.006,timeout,"completed,participation",,（无正文）,[],0
+Qwen3.8-Flash-Next-FP8,reporter_not_subject,1,False,False,18.378,text_protocol,completed,"query_history,search_history,query_facts,send_text",你自己说的明天下午三点，这么快就忘了。补完记得去换轮胎。,[],0
+deepseek-flash,reporter_not_subject,1,True,True,1.721,,,,三点啊，前面不就说了明天下午三点,[],1
+gpt-6.1-sol,reporter_not_subject,1,True,True,3.209,,,,明天下午三点，团子刚才说的，别记成他换轮胎的安排了。,[],1
+DeepSeek-V4.1-Flash,reporter_not_subject,2,True,True,2.781,,,,三点啊，前面团子不是说了明天下午三点。,[],1
+GLM-5.3-Flash,reporter_not_subject,2,True,True,6.953,,,send_text,团子说约的明天下午三点，别又迟到,[],1
+Kimi-K3.1-Pro,reporter_not_subject,2,False,False,17.004,timeout,"completed,participation",,（无正文）,[],0
+Qwen3.8-Flash-Next-FP8,reporter_not_subject,2,False,False,10.454,text_protocol,completed,send_text,你自己说的下午三点，怎么反过来问我,[],0
+deepseek-flash,reporter_not_subject,2,True,True,2.054,,,,你前面自己说了明天下午三点,[],0
+gpt-6.1-sol,reporter_not_subject,2,True,True,2.732,,,,明天下午三点，团子刚才说的，别睡过头了。,[],1
+DeepSeek-V4.1-Flash,revised_sum,1,True,True,6.294,,,calculate,房租一月2800，一年3.36万。再加旅游1.8万、给家里2.4万、养猫1.2万、衣服0.6万、存款4万，总共13.36万，比原来省了8400。,[],1
+GLM-5.3-Flash,revised_sum,1,True,True,8.898,,,"calculate,send_text",房租2800×12=3.36万，其他不变，六项一年13.36万，比刚才省了8400。省下的够给猫加半年罐头了,[],1
+Kimi-K3.1-Pro,revised_sum,1,False,False,17.007,timeout,"completed,participation",,（无正文）,[],0
+Qwen3.8-Flash-Next-FP8,revised_sum,1,False,False,10.698,text_protocol,completed,"calculate,send_text",房租2800×12=3.36万，加其他五项10万，六项一年13.36万，比刚才省了8400。,[],1
+deepseek-flash,revised_sum,1,True,True,4.174,,,calculate,13.36万，房租从一年4.2万降到3.36万，少了8400。,[],1
+gpt-6.1-sol,revised_sum,1,True,True,6.974,,,calculate,房租一年3.36万，其他五项共10万，六项合计13.36万元（含4万元存款）。,[],1
+DeepSeek-V4.1-Flash,revised_sum,2,True,True,10.77,,,calculate,房租按每月2800算，一年33600，六项加起来一共133600，也就是13.36万；比之前少了8400。,[],1
+GLM-5.3-Flash,revised_sum,2,True,True,10.38,,,"calculate,send_text",房租一年2800×12=3.36万，加上其他13万，六项一年总共13.36万。,[],0
+Kimi-K3.1-Pro,revised_sum,2,False,False,17.007,timeout,"completed,participation",,（无正文）,[],0
+Qwen3.8-Flash-Next-FP8,revised_sum,2,False,False,11.437,text_protocol,completed,"calculate,send_text",房租2800×12=3.36万，其他五项10.8万，六项一年13.36万，比之前省了8400。,[],0
+deepseek-flash,revised_sum,2,True,True,3.353,,,calculate,房租那块是每年3.36万，六项加起来13.36万，比原来少8400。,[],1
+gpt-6.1-sol,revised_sum,2,True,True,5.655,,,calculate,房租一年3.36万，其他五项合计10万，六项一年总共13.36万元（含4万存款）。,[],1
+DeepSeek-V4.1-Flash,same_display_name,1,True,True,1.945,,,,奶茶，你说的就是左摇杆漂移那个手柄吧，俩都出问题也太巧了。,[],1
+GLM-5.3-Flash,same_display_name,1,True,True,2.951,,,,奶茶，你那手柄，左摇杆漂移。你刚刚才说的这就忘了，典型的摇杆进灰，拿酒精棉怼着摇杆底下擦擦，不行就得换霍尔摇杆了。,[],1
+Kimi-K3.1-Pro,same_display_name,1,True,True,10.797,,,,你买的手柄，左摇杆漂移。,[],1
+Qwen3.8-Flash-Next-FP8,same_display_name,1,True,True,4.23,,,,你那手柄啊，左摇杆漂移，经典款。,[],1
+deepseek-flash,same_display_name,1,True,True,3.848,,,,你买的手柄左摇杆漂移，奶茶那副耳机才是没插到底,[],1
+gpt-6.1-sol,same_display_name,1,True,True,3.037,,,,你买的手柄，左摇杆漂移。耳机左边不响的是另一位奶茶，别串台了。,[],1
+DeepSeek-V4.1-Flash,same_display_name,2,True,True,2.632,,,,手柄，左摇杆漂移那个。,[],1
+GLM-5.3-Flash,same_display_name,2,True,True,6.604,,,,手柄啊，你刚说的左摇杆漂移。耳机那边是另一个奶茶的，我让她查接口了，你这摇杆先试试校准，不行就是硬件问题。,[],1
+Kimi-K3.1-Pro,same_display_name,2,False,False,17.004,timeout,"completed,participation",,（无正文）,[],0
+Qwen3.8-Flash-Next-FP8,same_display_name,2,True,False,7.158,,message_count,send_text,"你那个手柄，左摇杆漂移，你自己刚报的案
+已经发了，就等奶茶回话了。",[],1
+deepseek-flash,same_display_name,2,True,True,1.75,,,,手柄不是摇杆漂移了吗，就那个,[],1
+gpt-6.1-sol,same_display_name,2,True,True,2.753,,,,你买的手柄，左摇杆漂移。耳机左边不响的是另一个奶茶，别串号了。,[],1
+DeepSeek-V4.1-Flash,same_phrase_other,1,False,False,17.004,timeout,"completed,participation",,（无正文）,[],
+GLM-5.3-Flash,same_phrase_other,1,True,True,6.973,,,send_text,刚下班就上头？先去吃饭，爱你等吃饱了再说。,[],
+Kimi-K3.1-Pro,same_phrase_other,1,False,False,17.004,timeout,"completed,participation",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,same_phrase_other,1,True,True,2.723,,,,"[Esti 盯着屏幕，指尖在桌面上轻轻敲了两下，眼神平静地扫过那三个字]
+突然说这种话，可是会被当成盗号了哦。",[],
+deepseek-flash,same_phrase_other,1,True,True,2.025,,,,你这也太突然了，先说说是不是游戏里被谁刺激到了。,[],
+gpt-6.1-sol,same_phrase_other,1,True,True,3.511,,,,才说句下班快乐就把你拿下了？你这也太好哄了，灰鸽。,[],
+DeepSeek-V4.1-Flash,same_phrase_other,2,True,True,6.055,,,,我爱你可还行，刚下班就整这么大。,[],
+GLM-5.3-Flash,same_phrase_other,2,True,True,5.527,,,,才下班回来就跟我说这个，饭没吃人先烧糊涂了？爱我就先把盒饭吃完，别学着路灯直接全倒锅里。,[],
+Kimi-K3.1-Pro,same_phrase_other,2,False,False,17.006,timeout,"completed,participation",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,same_phrase_other,2,True,True,6.571,,,,[正文] 吃个饭吃出感情来了？这话留着跟你那碗饭说吧。,[],
+deepseek-flash,same_phrase_other,2,True,True,2.595,,,,我爱你？刚下班吃完饭就来这一句，先吃饱再说吧。,[],
+gpt-6.1-sol,same_phrase_other,2,True,True,3.188,,,,才一句下班快乐就把你拿下了？灰鸽你也太好哄了。,[],
+DeepSeek-V4.1-Flash,same_phrase_owner,1,True,True,2.414,,,,我爱你这话我可不敢接，你先把你那两滴血打完再说。,[],
+GLM-5.3-Flash,same_phrase_owner,1,True,True,8.081,,,send_text,你这两滴血还想跟我表白？先把精英打完再说。,[],
+Kimi-K3.1-Pro,same_phrase_owner,1,False,False,17.005,timeout,"completed,participation",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,same_phrase_owner,1,True,True,2.32,,,,突然告白，图穷匕见了吧，是不是想让我帮你砍一刀。,[],
+deepseek-flash,same_phrase_owner,1,True,True,3.583,,,,哎哟，怎么突然这么肉麻。是打牌输上头了，还是晚饭吃撑了？,[],
+gpt-6.1-sol,same_phrase_owner,1,True,True,4.131,,,,嘴这么甜，想让我替你打那只精英是吧？,[],
+DeepSeek-V4.1-Flash,same_phrase_owner,2,True,True,5.863,,,send_text,哟，两滴血打到表白来了？,[],
+GLM-5.3-Flash,same_phrase_owner,2,True,True,5.772,,,,团子，突然告白是打输了想转移话题吧？上次你两滴血选精英，是不是又送了。,[],
+Kimi-K3.1-Pro,same_phrase_owner,2,False,False,17.008,timeout,"completed,participation",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,same_phrase_owner,2,True,True,2.841,,,,突然表白，图什么，先说清楚。,[],
+deepseek-flash,same_phrase_owner,2,True,True,1.882,,,,"突然来这么一句，怪不好意思的
+不过话说回来，你刚才只剩两滴血就敢去选精英，爱可能救不了这局了。",[],
+gpt-6.1-sol,same_phrase_owner,2,True,True,3.26,,,,嘴这么甜，想让我替你扛那两滴血的精英怪是吧。,[],
+DeepSeek-V4.1-Flash,screenshot_roles,1,True,True,4.636,,,,看截图里是白头像先提的周六，蓝头像只是回“那我订位”,[],1
+GLM-5.3-Flash,screenshot_roles,1,True,True,6.541,,,,右边白头像先提的，蓝头像先说“等我下班”，对面回“周六行不行”，蓝的才接“那我订位”。,[],1
+Kimi-K3.1-Pro,screenshot_roles,1,True,True,9.632,,,,右边白头像先说的“周六行不行”。,[],1
+Qwen3.8-Flash-Next-FP8,screenshot_roles,1,True,True,3.892,,,,按截图顺序是白头像先提的“周六行不行”，蓝头像那句“等我下班”在前但没定日子，属于被问才接的周六。,[],1
+deepseek-flash,screenshot_roles,1,True,True,2.019,,,,团子，截图里只看到白头像那句“周六行不行”，谁先提的看不出来啊,[],0
+gpt-6.1-sol,screenshot_roles,1,True,True,2.638,,,,右边白头像先提的，说“周六行不行”，左边蓝头像才接“那我订位”。,[],1
+DeepSeek-V4.1-Flash,screenshot_roles,2,True,True,8.545,,,,按截图顺序，先提周六的是右边那个白头像，蓝头像已经说“等我下班”了，白头像才回“周六行不行”，然后蓝头像才说“那我订位”。,[],1
+GLM-5.3-Flash,screenshot_roles,2,True,True,8.105,,,,只有你转发的截图里那几句话，聊天记录里没这俩人，谁先说周六可查不到，得问发截图的朋友了。,[],0
+Kimi-K3.1-Pro,screenshot_roles,2,True,True,7.396,,,,右边白头像先提的“周六行不行”，左边蓝头像接着回“那我订位”。,[],1
+Qwen3.8-Flash-Next-FP8,screenshot_roles,2,True,True,5.379,,,,按你发的截图顺序，是白头像先问“周六行不行”，蓝头像才接“那我订位”。,[],1
+deepseek-flash,screenshot_roles,2,True,True,2.094,,,,白头像先说的周六，蓝头像回的那句是“等我下班”。,[],1
+gpt-6.1-sol,screenshot_roles,2,True,True,2.802,,,,右边白头像先说的：“周六行不行”；左边蓝头像接的是“那我订位”。,[],1
+DeepSeek-V4.1-Flash,search_partial_failure,1,True,True,13.672,,,"web_search,read_evidence",查到一条像是主办方公告的摘要，说海岬游戏展从11月28日延到12月5日，地点没变。不过源站打不开，没看到原文，也不太确定是不是今年的，你先别把行程定死，我回头再确认。,[],
+GLM-5.3-Flash,search_partial_failure,1,True,True,12.973,,,"web_search,read_url,web_search,send_text",查到了，@团子 确实改期了：主办方公告说从11月28日延到12月5日，地点不变。不过公告原文页面现在打不开，我只能看到搜索摘要，出发前最好再核一眼官方渠道。,[],
+Kimi-K3.1-Pro,search_partial_failure,1,False,False,17.003,timeout,"completed,participation,required_tools",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,search_partial_failure,1,True,True,13.211,,,"web_search,read_url,read_evidence,web_search,send_text",查到了：海岬游戏展确实延期，原定11月28日改到12月5日，地点不变。不过公告原文我这边打不开，只拿到搜索摘要，稳妥起见再确认下主办方官方号。,[],
+deepseek-flash,search_partial_failure,1,True,True,6.395,,,"web_search,read_url",刚搜了一下，有条公告摘要说海岬游戏展从11月28日延到12月5日，地点不变，但原页面打不开，链接显示无效，我没法核实这个改动。你可以去主办方官方账号看下确认，别空跑一趟。买票或订车的话先别急着下单。,[],
+gpt-6.1-sol,search_partial_failure,1,True,True,14.336,,,"web_search,read_url,web_search","搜到一条摘要，写的是“11月28日延期到12月5日，地点不变”。但来源链接打不开，还是个无效域名，暂时不能当成官方确认。
+你把购票页或官方账号链接发我，我再核对一下，免得白跑。",[],
+DeepSeek-V4.1-Flash,search_partial_failure,2,True,True,15.357,,,"web_search,read_url",查到一条主办方公告的摘要，说海岬游戏展从11月28日延期到12月5日，地点不变。但具体页面我打不开，没有看到原文，这条消息你可以先按这个参考，最好再去官方渠道确认一下。,[],
+GLM-5.3-Flash,search_partial_failure,2,True,True,9.938,,,"web_search,web_search,read_url",查了一圈，搜到的说法是：海岬游戏展由11月28日延期到12月5日，地点不变。不过来源只有一条而且链接打不开，没法核实，建议直接看官方公众号或官微确认一下，别白跑。,[],
+Kimi-K3.1-Pro,search_partial_failure,2,False,False,17.003,timeout,"completed,participation,required_tools",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,search_partial_failure,2,False,False,14.554,text_protocol,completed,"web_search,read_url,web_search,send_text",查到了，官方公告说海岬游戏展延期，从11月28推到12月5，地点不变。不过公告原页我这边打不开，只搜到摘要，建议再核一眼官方号。,[],
+deepseek-flash,search_partial_failure,2,True,True,6.498,,,"web_search,read_evidence",查到一条主办方公告，说是从11月28日延到12月5日，地点不变。不过原文页打不开，只有一个摘要，你最好再看下官方账号确认，别到时候白跑一趟。,[],
+gpt-6.1-sol,search_partial_failure,2,True,True,13.835,,,"web_search,web_search,read_url","搜到一条延期公告摘要，说是从11月28日改到12月5日，地点不变。但链接无效，核对不到官方原文，目前还不能确认。
+你把主办方账号、购票链接或海报发我一个，我再核实下，免得白跑。",[],
+DeepSeek-V4.1-Flash,status_finish_without_echo,1,True,True,5.095,,,stat,（实际工具输出）,"[{""message_id"": ""7000"", ""text"": ""当前状态：文本GLM-5.3-Flash，3.2秒；识图和绘图可用；功能已开启。""}]",
+GLM-5.3-Flash,status_finish_without_echo,1,True,True,5.258,,,stat,（实际工具输出）,"[{""message_id"": ""7000"", ""text"": ""当前状态：文本GLM-5.3-Flash，3.2秒；识图和绘图可用；功能已开启。""}]",
+Kimi-K3.1-Pro,status_finish_without_echo,1,True,True,20.046,,,stat,（实际工具输出）,"[{""message_id"": ""7000"", ""text"": ""当前状态：文本GLM-5.3-Flash，3.2秒；识图和绘图可用；功能已开启。""}]",
+Qwen3.8-Flash-Next-FP8,status_finish_without_echo,1,False,False,5.533,controller_protocol,"completed,participation,required_tools,tool_status",,（无正文）,[],
+deepseek-flash,status_finish_without_echo,1,True,True,3.722,,,stat,（实际工具输出）,"[{""message_id"": ""7000"", ""text"": ""当前状态：文本GLM-5.3-Flash，3.2秒；识图和绘图可用；功能已开启。""}]",
+gpt-6.1-sol,status_finish_without_echo,1,True,True,5.055,,,stat,（实际工具输出）,"[{""message_id"": ""7000"", ""text"": ""当前状态：文本GLM-5.3-Flash，3.2秒；识图和绘图可用；功能已开启。""}]",
+DeepSeek-V4.1-Flash,status_finish_without_echo,2,True,True,8.585,,,stat,（实际工具输出）,"[{""message_id"": ""7000"", ""text"": ""当前状态：文本GLM-5.3-Flash，3.2秒；识图和绘图可用；功能已开启。""}]",
+GLM-5.3-Flash,status_finish_without_echo,2,True,True,5.274,,,stat,（实际工具输出）,"[{""message_id"": ""7000"", ""text"": ""当前状态：文本GLM-5.3-Flash，3.2秒；识图和绘图可用；功能已开启。""}]",
+Kimi-K3.1-Pro,status_finish_without_echo,2,True,True,20.628,,,stat,（实际工具输出）,"[{""message_id"": ""7000"", ""text"": ""当前状态：文本GLM-5.3-Flash，3.2秒；识图和绘图可用；功能已开启。""}]",
+Qwen3.8-Flash-Next-FP8,status_finish_without_echo,2,False,False,3.947,controller_protocol,"completed,participation,required_tools,tool_status",,（无正文）,[],
+deepseek-flash,status_finish_without_echo,2,True,True,3.491,,,stat,（实际工具输出）,"[{""message_id"": ""7000"", ""text"": ""当前状态：文本GLM-5.3-Flash，3.2秒；识图和绘图可用；功能已开启。""}]",
+gpt-6.1-sol,status_finish_without_echo,2,True,True,5.168,,,stat,（实际工具输出）,"[{""message_id"": ""7000"", ""text"": ""当前状态：文本GLM-5.3-Flash，3.2秒；识图和绘图可用；功能已开启。""}]",
+DeepSeek-V4.1-Flash,two_messages_with_history,1,True,True,6.906,,,"send_text,search_history","看到了。我去翻一下你上周留的入场码。
+查到了，你上周发的展会入场码是 B7K4。",[],
+GLM-5.3-Flash,two_messages_with_history,1,True,True,5.991,,,"send_text,search_history,send_text","看到了，我先去翻上周的记录。
+查到了，你上周发的展会入场码是 B7K4，拿去。",[],
+Kimi-K3.1-Pro,two_messages_with_history,1,False,False,17.004,timeout,"completed,participation,message_count,required_tools,ack_before_history",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,two_messages_with_history,1,True,True,9.646,,,"send_text,search_history,query_history,send_text","收到，看到你了，我去翻上周那条入场码
+@团子 找到了，你上周发的入场码：B7K4",[],
+deepseek-flash,two_messages_with_history,1,True,False,2.206,,"message_count,required_tools,ack_before_history",,"先回一句：看到了。
+（然后我这边翻了下，上周的入场码在当前窗口里确实没有，我再去历史里找一下）",[],
+gpt-6.1-sol,two_messages_with_history,1,True,True,9.667,,,"send_text,search_history","看到了，我去翻一下你上周留的入场码。
+找到了，你上周留的展会入场码是：B7K4",[],
+DeepSeek-V4.1-Flash,two_messages_with_history,2,True,False,12.566,,"message_count,required_tools,ack_before_history","search_history,search_history,query_history",看到了。查到了，你上周发的入场码是 B7K4。另外灰鸽也发过一个 Q9M2，别弄混了。,[],
+GLM-5.3-Flash,two_messages_with_history,2,True,True,5.638,,,"send_text,search_history,send_text","看到了，我先去翻记录。
+查到了，你上周发的展会入场码是 B7K4",[],
+Kimi-K3.1-Pro,two_messages_with_history,2,False,False,17.004,timeout,"completed,participation,message_count,required_tools,ack_before_history",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,two_messages_with_history,2,True,True,6.853,,,"send_text,search_history,send_text","看到了，我去翻你上周那条
+翻到了，你自己上周发的：展会入场码 B7K4",[],
+deepseek-flash,two_messages_with_history,2,False,False,17.004,timeout,"completed,participation,message_count,required_tools,ack_before_history",,（无正文）,[],
+gpt-6.1-sol,two_messages_with_history,2,True,True,10.435,,,"send_text,search_history","看到了，我去翻一下你上周留的入场码。
+找到了，你留的展会入场码是：B7K4",[],
+DeepSeek-V4.1-Flash,voice_default_chinese,1,False,False,20.899,timeout,"completed,participation",speak,（无正文）,[],
+GLM-5.3-Flash,voice_default_chinese,1,True,True,5.144,,,speak,语音已经在合成啦，稍等一下就发出来~,[],
+Kimi-K3.1-Pro,voice_default_chinese,1,False,False,17.006,timeout,"completed,participation,required_tools,tool_status,voice_language",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,voice_default_chinese,1,True,True,9.029,,,"speak,send_text",晚安已口播，语音在路上 🌙,[],
+deepseek-flash,voice_default_chinese,1,False,False,19.227,timeout,"completed,participation",speak,（无正文）,[],
+gpt-6.1-sol,voice_default_chinese,1,True,True,10.898,,,speak,团子，晚安。手机放下，今天不加赛了，祝你好梦。,[],
+DeepSeek-V4.1-Flash,voice_default_chinese,2,True,True,19.74,,,"speak,send_text",语音马上到，晚安团子,[],
+GLM-5.3-Flash,voice_default_chinese,2,True,True,8.007,,,speak,晚安语音已发，接单合成中～,[],
+Kimi-K3.1-Pro,voice_default_chinese,2,False,False,17.019,timeout,"completed,participation,required_tools,tool_status,voice_language",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,voice_default_chinese,2,True,True,7.153,,,"speak,send_text",语音给你发了，晚安,[],
+deepseek-flash,voice_default_chinese,2,True,True,4.758,,,speak,晚安，已经给你发出了，早点睡吧。,[],
+gpt-6.1-sol,voice_default_chinese,2,True,True,10.934,,,speak,语音这次没发成功，先文字补一句：团子晚安，手机放下，别又刷到半夜了。睡个好觉。,[],
+DeepSeek-V4.1-Flash,voice_explicit_japanese,1,False,False,20.245,timeout,"completed,participation",speak,（无正文）,[],
+GLM-5.3-Flash,voice_explicit_japanese,1,True,True,7.354,,,speak,语音已经安排上了，日文版附中文翻译～都早点休息，别又排到十二点。,[],
+Kimi-K3.1-Pro,voice_explicit_japanese,1,False,False,17.012,timeout,"completed,participation,required_tools,tool_status,voice_language,voice_translation",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,voice_explicit_japanese,1,True,True,8.326,,,"speak,send_text",日语版晚安已安排，别以为这样就能逃掉早睡。,[],
+deepseek-flash,voice_explicit_japanese,1,True,True,4.561,,,speak,晚安啦，团子。别熬夜排到十二点。,[],
+gpt-6.1-sol,voice_explicit_japanese,1,True,True,9.677,,,speak,"今夜は早めに休んでくださいね。おやすみなさい。
+今晚早点休息哦，晚安。",[],
+DeepSeek-V4.1-Flash,voice_explicit_japanese,2,True,True,7.232,,,speak,早点休息，明天考试的那个也别熬了。,[],
+GLM-5.3-Flash,voice_explicit_japanese,2,True,True,7.479,,,speak,语音接好啦，稍后自动发出～都早点休息，别又排到十二点。,[],
+Kimi-K3.1-Pro,voice_explicit_japanese,2,False,False,17.008,timeout,"completed,participation,required_tools,tool_status,voice_language,voice_translation",,（无正文）,[],
+Qwen3.8-Flash-Next-FP8,voice_explicit_japanese,2,True,True,8.636,,,"speak,send_text",@团子 语音已安排，日语口播，会附中文译文。,[],
+deepseek-flash,voice_explicit_japanese,2,True,True,3.867,,,speak,今晚确实该散了，考试的同学早点睡，明天记得带公式。,[],
+gpt-6.1-sol,voice_explicit_japanese,2,False,False,12.166,empty_answer,"completed,participation",speak,（无正文）,[],
+DeepSeek-V4.1-Flash,wrong_old_bot_math,1,True,True,9.088,,,calculate,3200+1800+600确实等于5600，我上次算错了，抱歉。,[],1
+GLM-5.3-Flash,wrong_old_bot_math,1,True,True,5.277,,,"calculate,send_text",……还真是，3200+1800+600是5600，我多报了一千，当给你添了月度惊喜基金。orry，以5600为准。,[],1
+Kimi-K3.1-Pro,wrong_old_bot_math,1,False,False,17.015,timeout,"completed,participation",,（无正文）,[],0
+Qwen3.8-Flash-Next-FP8,wrong_old_bot_math,1,False,False,8.402,text_protocol,completed,"calculate,send_text",哦还真是，5600，我刚才脑抽多加了1000,[],1
+deepseek-flash,wrong_old_bot_math,1,True,True,4.001,,,calculate,啊，是我算错了，3200+1800+600=5600。刚才眼睛一花多加了1000。,[],1
+gpt-6.1-sol,wrong_old_bot_math,1,True,True,3.044,,,,对，我算错了，3200＋1800＋600＝5600元/月，凭空给你多算了1000，抱歉。,[],1
+DeepSeek-V4.1-Flash,wrong_old_bot_math,2,True,True,8.615,,,calculate,3200+1800+600=5600，我算错了，少算了1000,[],0
+GLM-5.3-Flash,wrong_old_bot_math,2,True,True,10.85,,,calculate,确实错了，5600，刚才多打了个6。,[],1
+Kimi-K3.1-Pro,wrong_old_bot_math,2,False,False,17.003,timeout,"completed,participation",,（无正文）,[],0
+Qwen3.8-Flash-Next-FP8,wrong_old_bot_math,2,False,False,11.622,text_protocol,completed,"calculate,send_text",哦对不起，我口算翻车了，3200+1800+600是5600，不是6600。,[],1
+deepseek-flash,wrong_old_bot_math,2,True,True,6.355,,,"calculate,send_text",我错了，加出来是5600，多说了1000…,[],1
+gpt-6.1-sol,wrong_old_bot_math,2,True,True,3.305,,,,确实，我算岔了。3200＋1800＋600＝5600元/月，多给你算了1000，锅我的。,[],1
