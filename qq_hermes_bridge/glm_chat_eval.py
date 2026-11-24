@@ -237,8 +237,9 @@ def checks(case, row):
     return checks
 
 
-async def evaluate(case, prepared, config, *, complete=native_chat.complete, timeout=150, max_rounds=8):
-    sandbox = LocalTools(case, prepared)
+async def evaluate(case, prepared, config, *, complete=native_chat.complete, timeout=150, max_rounds=8,
+                   sandbox_factory=LocalTools):
+    sandbox = sandbox_factory(case, prepared)
     calls, traces, exits = [], [], []
     def observe(stage, data):
         traces.append({'stage': stage, 'data': json.loads(json.dumps(data, ensure_ascii=False, default=str))})

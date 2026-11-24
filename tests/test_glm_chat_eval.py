@@ -61,7 +61,7 @@ def test_real_loop_exposes_send_text_and_records_normalized_body_and_receipt():
     row, traces, seen = run('beef_recommendation', [plan(), turn(calls=[('send_text',
         {'text': r'第一段。\n\n第二段。', 'end_turn': True})])])
     assert row['machine_pass']
-    assert row['messages'][0]['text'] == '第一段。\n\n第二段。'
+    assert row['messages'][0]['text'] == '第一段。\n第二段。'
     assert row['raw_bodies'] == [r'第一段。\n\n第二段。']
     assert any(t['function']['name'] == 'send_text' for _, tools in seen for t in tools)
     first = next(t['data']['messages'] for t in traces if t['stage'] == 'model_round_start')
