@@ -51,7 +51,7 @@ class Prepared:
     accounts: GroupAccounts
 
 
-def prepare(suite, case, *, stage='context', source_focus=False):
+def prepare(suite, case, *, stage='context', source_focus=False, turn_record=False):
     accounts = GroupAccounts(101, '999')
     for uid, name in suite['members'].items():
         accounts.observe(uid, name)
@@ -70,11 +70,12 @@ def prepare(suite, case, *, stage='context', source_focus=False):
         quotes = (transcript_prompt.TranscriptQuote(quoted['message_id'], accounts.label(quoted['user_id']),
             quoted['text'], quoted['name'], quote_text),)
     required = case['trigger'] == 'at'
+    mention_ids = (case['mention'],) if case.get('mention') else (('999',) if required else ())
     turns = transcript_prompt.history_from_context(rows, current_mid='9000', current_user_id=uid,
         current_text_forms=set(), bot_id='999', accounts=accounts)
     req = prompt_service.build_direct_prompt_request(group_id=101, date_context='现在是2026年11月22日19:00。',
         context_summaries='', recent_context='', reply_context=quote_text, reply_to_bot_note='',
-        nick=accounts.names[uid], user_id=int(uid), mentioned_labels='', user_text=case['current'],
+        nick=accounts.names[uid], user_id=int(uid), mentioned_labels='、'.join(accounts.describe(i) for i in mention_ids), user_text=case['current'],
         person_profile='', mentioned_profiles='', related_profiles='', persona=suite['personas'][case['persona']],
         max_prompt_chars=48000, style_hint='', media_context=(json.dumps({'images': case['images']}, ensure_ascii=False)
         if case.get('images') else ''), learning_context='', episodic_context='', total_budget_chars=48000,
@@ -86,12 +87,12 @@ def prepare(suite, case, *, stage='context', source_focus=False):
         initiator_account=accounts.label(uid), quotes=quotes,
         account_context='当前作者：' + accounts.describe(uid) + '；消息ID：9000',
         view_context=conversation_view.ViewContext(101, 0, '9000', 1795345200, required, case['trigger']),
-        source_focus=source_focus)
+        source_focus=source_focus, turn_record=turn_record)
     people = tuple((accounts.label(k), k, name, accounts.label(k)) for k, name in accounts.names.items())
     messages = tuple((r['message_id'], r['message_id'], accounts.label(r['user_id']), r['text'], 'history') for r in rows)
     targets = reply_actions.Targets(101, '999', uid, '9000', people,
         messages + (('9000', '9000', accounts.label(uid), case['current'], 'current'),),
-        reply_required=required, quoted_message_ids=(quoted['message_id'],) if quoted else ())
+        reply_required=required, mentioned_ids=mention_ids, quoted_message_ids=(quoted['message_id'],) if quoted else ())
     state = conversation_candidate.build(stage, targets, name_entry=case['trigger'] != 'at',
         view_refs=rendered.view_refs, view_sources=rendered.view_sources, opt_out_enabled=True)
     tools = answer_tools.enabled_tools(web=True, memory=True, images=bool(case.get('images')),
@@ -238,15 +239,18 @@ def checks(case, row):
 
 
 async def evaluate(case, prepared, config, *, complete=native_chat.complete, timeout=150, max_rounds=8,
-                   sandbox_factory=LocalTools):
+                   sandbox_factory=LocalTools, production_style=False):
     sandbox = sandbox_factory(case, prepared)
     calls, traces, exits = [], [], []
     def observe(stage, data):
         traces.append({'stage': stage, 'data': json.loads(json.dumps(data, ensure_ascii=False, default=str))})
+    controller_system = (transcript_prompt.concise_controller_system(prepared.messages[0]['content'])
+                         if production_style else '')
     async def provider(messages, schemas, allow, remaining, tokens):
         start = time.monotonic()
         try:
-            turn = await complete(messages, schemas, config=replace(config, timeout=min(config.timeout, remaining),
+            request = transcript_prompt.for_reply_model(messages, config.model, controller_system)
+            turn = await complete(request, schemas, config=replace(config, timeout=min(config.timeout, remaining),
                 max_output_tokens=min(config.max_output_tokens, tokens)), allow_tools=allow)
         except TimeoutError:
             turn = native_chat.Turn(False, reason='timeout')
@@ -424,7 +428,7 @@ async def main(argv=None):
                 return
             run_id = f"{case['id']}-{repeat}"
             try:
-                row, trace = await evaluate(case, prepared, config, timeout=timeout, max_rounds=rounds)
+                row, trace = await evaluate(case, prepared, config, timeout=timeout, max_rounds=rounds, production_style=True)
             except Exception as exc:
                 row = {'case': case['id'], 'family': case['family'], 'reason': 'harness_error:' + type(exc).__name__,
                     'decision': '', 'plan': '', 'messages': [], 'external': [], 'tools': [], 'provider_calls': [],

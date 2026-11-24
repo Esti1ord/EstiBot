@@ -11171,7 +11171,9 @@ async def generate_direct_agent_reply(
                               timeout=call_timeout, tokens_left=tokens_left - spent_tokens)
             attempt_result = None
             try:
-                turn_result = await native_chat.complete(session, schemas,
+                request_session = (transcript_prompt.for_reply_model(session, route["model"], controller_system)
+                                   if purpose == "direct_reply_agent" else session)
+                turn_result = await native_chat.complete(request_session, schemas,
                     config=model_client.OpenAICompatibleTextConfig(
                         base_url=route["base_url"], model=route["model"], api_key_env=route["api_key_env"],
                         timeout=call_timeout, max_reply_chars=direct_max_output_chars(),
@@ -11547,6 +11549,8 @@ async def generate_direct_agent_reply(
         runtime_stat("text_send", status=receipt["status"], count=text_turn.sent_count)
         return receipt
 
+    controller_system = (transcript_prompt.concise_controller_system(messages[0]["content"])
+                         if controller_state is not None and messages and messages[0]["role"] == "system" else "")
     result = await answer_agent.run(messages, tools=tools, complete=complete, execute=execute,
         draw_in_progress=lambda: DRAW_FLIGHT.in_progress(group_id, event.get("user_id"), understanding_epoch),
         accept=accept, repair=lambda _: model_output.naturalness_retry_instruction(last_reason),

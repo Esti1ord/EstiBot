@@ -90,6 +90,20 @@ author 是群内稳定账号，message 用于引用和历史工具；#编号 定
 IDENTITY_HEADING = "\n【基础人设：通用规则与默认设定】\n"
 
 
+CORE_REPLY = '你在群里接一句话。把判断留在心里，只说足以答复对方的结论，保留原始材料的精度。对方要过程时再展开。'
+
+
+def for_reply_model(session: list[dict], model: str, controller_system: str) -> list[dict]:
+    """Add the tested line after the controller/persona prefix for this attempt."""
+    if model.casefold() != 'glm-5.3-flash' or not controller_system or not session:
+        return session
+    first = session[0]
+    if first.get('role') != 'system' or not first['content'].startswith(controller_system):
+        return session
+    content = controller_system + '\n' + CORE_REPLY + first['content'][len(controller_system):]
+    return [{**first, 'content':content}, *session[1:]]
+
+
 def concise_controller_system(text: str) -> str:
     """Replace only a complete, recognized compiler prefix, never role text.
 
@@ -146,7 +160,7 @@ def render(request: ps.PromptRequest, turns: tuple[TranscriptTurn, ...], *, acco
            history_block_size: int = HISTORY_EVICTION_BLOCK,
            quotes: tuple[TranscriptQuote, ...] = (),
            view_context: conversation_view.ViewContext | None = None,
-           source_focus: bool = False) -> pe.RenderedPromptEnvelope:
+           source_focus: bool = False, turn_record: bool = False) -> pe.RenderedPromptEnvelope:
     if type(turns) is not tuple or len(turns) > 100 or not all(type(t) is TranscriptTurn for t in turns):
         raise TypeError("invalid transcript turns")
     if type(history_block_size) is not int or not 1 <= history_block_size <= 100:
@@ -269,6 +283,13 @@ def render(request: ps.PromptRequest, turns: tuple[TranscriptTurn, ...], *, acco
     tail += "\n\n结合当前正文、引用和群里正在聊的事，按本群角色自然接话。"
     if quotes:
         tail += "明确引用及其连续对话用于确定本轮意图；短促疑问也先接住被引用的话。"
+    if turn_record:
+        message = ps._social_current_message(current, include_mentions=True)
+        header, delimiter, content = message.partition("\n内容：")
+        record = dict(author=initiator_account, sender=header, text=content if delimiter else message,
+                      quotes=[dict(message=q.message_id, author=q.account_label) for q in quotes],
+                      reply_required=reply_required)
+        tail = ((date.body + "\n") if date else "") + json.dumps(record, ensure_ascii=False)
     add("current_message", "user", "刚收到的消息（本次只处理这一条）", tail, "current_task")
 
     def messages(items):

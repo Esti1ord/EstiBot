@@ -110,8 +110,9 @@ def direct_messages(s):
             {'role':'user','content':json.dumps(body, ensure_ascii=False)}]
 
 
-ABLATION_ARMS = ('control', 'source_focus', 'grounded_reply')
+ABLATION_ARMS = ('control', 'source_focus', 'grounded_reply', 'turn_record', 'core_reply')
 GROUNDED_REPLY = '按当前材料能确定的内容，答到对方问的那一点即可。'
+
 
 
 def prepare(s, arm='control'):
@@ -123,9 +124,11 @@ def prepare(s, arm='control'):
         names = {'222':'青禾', '333':'山雀', '444':'阿梨', '555':'河灯', '999':'Esti'}
         names.update({r['user_id']: r['name'] for r in case['history']})
         suite = {**SUITE, 'members':names}
-    prepared = chat.prepare(suite, case, source_focus=arm == 'source_focus')
+    prepared = chat.prepare(suite, case, source_focus=arm == 'source_focus', turn_record=arm == 'turn_record')
     if arm == 'grounded_reply':
         prepared.messages[0]['content'] += '\n' + GROUNDED_REPLY
+    if arm == 'core_reply':
+        prepared.messages[0]['content'] += '\n' + chat.transcript_prompt.CORE_REPLY
     metadata = {}
     if 'mention' in case:
         metadata.update(outer_mention=prepared.accounts.describe(case['mention']),
@@ -402,7 +405,7 @@ async def run(root, families, split, repeats, configs, seed, live, complete=chat
             continue
         start = time.monotonic()
         if prepared:
-            row,_ = await chat.evaluate(s.case,prepared,cfg,complete=complete,
+            row,_ = await chat.evaluate(s.case,prepared,cfg,complete=complete,production_style=not ablation,
                                         sandbox_factory=lambda c,p: FixtureTools(s,p))
         else:
             try:

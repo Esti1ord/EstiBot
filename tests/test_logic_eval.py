@@ -233,6 +233,43 @@ def test_ablation_has_no_phantom_direct_runs(tmp_path):
     path = tmp_path/'ablation'
     asyncio.run(logic.run(path,['units'],'dev',1,dict.fromkeys(logic.ABLATION_ARMS,cfg),7,False,ablation=True))
     manifest = json.loads((path/'manifest.json').read_text())
-    assert manifest['planned'] == 9 and manifest['modes']==['loop']
+    assert manifest['planned'] == 3*len(logic.ABLATION_ARMS) and manifest['modes']==['loop']
     for stats in json.loads((path/'summary.json').read_text()).values():
         assert list(stats)==['loop'] and stats['loop']['planned']==3
+
+
+@pytest.mark.parametrize('v,uid', [('A','999'),('B','444'),('C','999')])
+def test_current_record_preserves_outer_mentions_and_quote(v,uid):
+    s = logic.scenario('participation', v)
+    for arm in ('control', 'core_reply', 'turn_record'):
+        p = logic.prepare(s, arm)
+        assert p.controller.targets.mentioned_ids == (uid,)
+        assert p.controller.targets.quoted_message_ids == ('100',)
+        if arm == 'turn_record':
+            msg = next(x.content for x in p.controller.view_sources if x.slot=='current_message')
+            record = json.loads(msg.splitlines()[-1])
+            assert record['author']==p.accounts.label(s.case['sender'])
+            assert record['quotes'][0]['author']==p.accounts.label('333')
+            assert p.accounts.label(uid) in record['sender']
+            assert record['text']==s.case['current']
+
+
+@pytest.mark.parametrize('family',logic.FAMILIES)
+def test_model_routing_matches_confirmed_core_reply_on_the_wire(family):
+    scenario=logic.scenario(family,'B')
+    cfg=chat.model_client.OpenAICompatibleTextConfig('https://invalid.test','GLM-5.3-Flash','UNUSED',17)
+    def capture(prepared):
+        requests=[]
+        async def model(messages,schemas,**kwargs):
+            requests.append(messages)
+            return chat.native_chat.Turn(False,reason='timeout')
+        asyncio.run(chat.evaluate(scenario.case,prepared,cfg,complete=model))
+        return requests[0]
+    control=logic.prepare(scenario)
+    session=capture(control)
+    expected=capture(logic.prepare(scenario,'core_reply'))
+    system=chat.transcript_prompt.concise_controller_system(control.messages[0]['content'])
+    route=chat.transcript_prompt.for_reply_model
+    assert route(session,cfg.model,system)==expected
+    assert route(session,'different-model',system) is session
+    assert chat.transcript_prompt.CORE_REPLY not in session[0]['content']
