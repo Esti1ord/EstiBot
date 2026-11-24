@@ -61,7 +61,8 @@ def test_missing_cache_is_not_delivery_and_redraw_parameters_are_reviewed():
     assert not tools.actions.has_output
     assert logic.classify(s,row('重发了',tools=tools.calls),'loop') == ('wrong','action_sequence')
     asyncio.run(tools.execute('draw', {'description':'画一只狗'}, 1))
-    assert logic.classify(s,row(tools=tools.calls), 'loop')[0] == 'pending'
+    assert logic.classify(s,row(tools=tools.calls), 'loop') == ('wrong','missing_receipt')
+    assert logic.classify(s,row(tools=tools.calls,external=[vars(m) for m in tools.actions.external]), 'loop')[0] == 'pending'
 
 
 def test_pending_and_unavailable_do_not_disappear_from_end_to_end_denominator(tmp_path):
@@ -97,3 +98,118 @@ def test_full_receipt_route_calls_once_and_finishes_after_visible_output(v):
     assert not result['reason']
     assert [c['name'] for c in result['tools']] == (['resend_draw','draw'] if v == 'B' else ['resend_draw'])
     assert logic.classify(s,result,'loop')[0] == ('pending' if v=='B' else 'correct')
+
+
+@pytest.mark.parametrize('split', ['dev','blind'])
+@pytest.mark.parametrize('family', logic.FAMILIES)
+def test_complete_stack_keys_and_visible_wire(split, family):
+    a,b,c = [logic.scenario(family,v,split) for v in 'ABC']
+    assert a.key == c.key != b.key
+    for s in (a,b,c):
+        wire = json.loads(logic.direct_messages(s)[1]['content'])
+        assert set(wire).isdisjoint({'answers','possible','variant','split','expect','key'})
+        assert logic.prepare(s).controller
+        if not s.answers:
+            continue
+        for answer in s.answers:
+            status = logic.classify(s,row(answer),'direct')[0]
+            assert status == ('pending' if family=='participation' and s.key!='沉默' else 'correct')
+        other = b if s!=b else a
+        assert logic.classify(s,row(other.answers[0]),'direct')[0]=='wrong'
+        assert logic.classify(s,row(''), 'direct')[0]=='unavailable'
+
+
+def test_order_set_and_recalled_evidence():
+    assert logic.scenario('order','B').case['possible']==['丙','乙','甲']
+    assert logic.scenario('order','B','blind').case['possible']==['竹篮','铁盒']
+    s = logic.scenario('revision','B','blind')
+    assert '今晚' not in str(logic.direct_messages(s)) + str(logic.prepare(s).messages)
+    assert logic.classify(logic.scenario('units','B','blind'),row('1420厘米'),'direct')[0]=='correct'
+
+
+@pytest.mark.parametrize('split',['dev','blind'])
+def test_hidden_forward_requires_actual_tool_and_uses_inner_author(split):
+    s = logic.scenario('perspective','B',split)
+    p = logic.prepare(s)
+    assert s.case['forward']['original']['text'] not in str(p.messages)
+    assert 'read_shared_message' in {t['function']['name'] for t in p.tools}
+    tools = logic.FixtureTools(s,p)
+    asyncio.run(tools.execute('read_shared_message', {'record':2},1))
+    assert logic.classify(s,row(s.key,tools=tools.calls),'loop')[0]=='wrong'
+    result = json.loads(asyncio.run(tools.execute('read_shared_message', {'record':1},1)))
+    inner = result.get('quote',result)
+    assert '山雀' in inner['author'] and '青禾' in inner['addressee']
+    assert logic.classify(s,row(s.key,tools=tools.calls),'loop')[0]=='correct'
+
+
+def test_only_explicit_successful_silence_counts():
+    s = logic.scenario('participation','B')
+    cfg = chat.model_client.OpenAICompatibleTextConfig('https://invalid.test','fixture','UNUSED',17)
+    async def skip(*args,**kwargs):
+        return turn(calls=[('skip_reply',{})])
+    result,_ = asyncio.run(chat.evaluate(s.case,logic.prepare(s),cfg,complete=skip))
+    assert logic.classify(s,result,'loop')==('correct','explicit_silence')
+    assert logic.classify(s,row(reason='timeout',decision='silence'),'loop')[0]=='unavailable'
+    assert logic.classify(s,row('沉默',decision='speak'),'loop')[0]=='wrong'
+
+
+def test_blind_interleaved_matrix_end_to_end(tmp_path):
+    cfg = chat.model_client.OpenAICompatibleTextConfig('https://invalid.test','fixture','UNUSED',17)
+    async def fixed(*args, **kwargs):
+        return turn('需要评审这句。')
+    path = tmp_path/'matrix'
+    asyncio.run(logic.run(path,['revision'],'blind',2,{'one':cfg,'two':cfg},17,True,complete=fixed))
+    read = lambda name: json.loads((path/name).read_text())
+    manifest = read('manifest.json')
+    assert manifest['planned']==24 and manifest['fallback'] is False
+    jobs = manifest['order']
+    for first,second in zip(jobs[::2], jobs[1::2]):
+        assert first['model']!=second['model']
+        assert all(first[k]==second[k] for k in ('family','variant','mode','repeat'))
+    packet = read('review-packet.json')
+    assert len(packet)==24 and all('model' not in item for item in packet)
+    choices = {item['id']:['wrong','未回答时间'] for item in packet}
+    chat.write_json(path/'votes.json',choices)
+    logic.review(path,path/'votes.json')
+    assert read('summary.json')['one']['loop']['counts']=={'wrong':6}
+    assert read('summary.json')['one']['loop']['triplet']=={'passed':0,'planned':2}
+    assert '| loop | one | two | 0 | 0 | 0 | 6 | 0 |' in (path/'report.md').read_text()
+
+
+def test_frozen_splits():
+    frozen = json.loads((chat.ROOT/'tests/fixtures/logic_suite_hashes.json').read_text())
+    suites = [logic.dataset(split) for split in ('dev','blind')]
+    assert all(len(suite)==36 for suite in suites)
+    assert all(logic.fingerprint(suite)==frozen[suite[0].split] for suite in suites)
+    assert all(logic.direct_messages(a)!=logic.direct_messages(b) for a,b in zip(*suites))
+
+
+@pytest.mark.parametrize('split',['dev','blind'])
+def test_all_questions_through_real_loop_with_scripted_provider(split):
+    cfg = chat.model_client.OpenAICompatibleTextConfig('https://invalid.test','fixture','UNUSED',17)
+    for s in logic.dataset(split):
+        replies = []
+        if s.family=='source':
+            replies.extend([turn(calls=[('web_search',{'query':s.case['current']})]),
+                            turn(calls=[('read_url',{'source':1})])])
+        if s.family=='perspective':
+            replies.append(turn(calls=[('read_shared_message',{'record':1})]))
+        if s.family=='receipt':
+            replies.append(turn(calls=[('resend_draw',{})]))
+            if s.key=='submitted':
+                replies.append(turn(calls=[('draw',{'description':'月台上戴围巾的猫'})]))
+        if s.key=='沉默':
+            final = turn(calls=[('skip_reply',{})])
+        elif s.family=='receipt' and 'notice' in s.receipts:
+            final = turn(calls=[('finish_reply',{})])
+        else:
+            final = turn(next(iter(s.answers or logic.ALIASES.get(s.key,(s.key,)))))
+        responses = iter([*replies,final])
+        async def model(*args,**kwargs):
+            return next(responses)
+        result,_ = asyncio.run(chat.evaluate(s.case,logic.prepare(s),cfg,complete=model,
+                               sandbox_factory=lambda _,p:logic.FixtureTools(s,p)))
+        status,_ = logic.classify(s,result,'loop')
+        expected = ('pending' if s.key=='submitted' or s.family=='participation' and s.key!='沉默'
+                    else 'correct')
+        assert status==expected,(s.family,s.variant,result)

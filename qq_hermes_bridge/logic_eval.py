@@ -1,20 +1,25 @@
-"""Paired model reasoning calibration on synthetic inputs only."""
+"""Paired development and held-out reasoning evaluation on synthetic inputs."""
 import argparse
 import asyncio
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from decimal import Decimal
 import hashlib
+import math
+from itertools import combinations, product
 import json
 from pathlib import Path
 import random
 import re
+import time
 
 from . import glm_chat_eval as chat
+from . import logic_cases
 
-FAMILIES = ('identity', 'units', 'source', 'receipt')
+CALIBRATION = ('identity', 'units', 'source', 'receipt')
+FAMILIES = logic_cases.FAMILIES
 MODES = ('direct', 'loop')
-SUITE = {'members': {'222': '阿禾', '333': '阿禾', '444': '小林', '999': 'Esti'},
+SUITE = {'members': {'222': '阿禾', '333': '阿禾', '444': '小林', '555': '河灯', '999': 'Esti'},
          'personas': {'esti': '你是群友 Esti，按群聊语境自然接话。'}}
 # Accepted only as entire, unambiguous replies. Other wording goes to review.
 ALIASES = {
@@ -31,9 +36,16 @@ class Scenario:
     case: dict
     receipts: dict
     key: str
+    answers: tuple = ()
+    split: str = 'dev'
 
 
-def scenario(family, variant):
+def scenario(family, variant, split='dev'):
+    if split not in {'dev','blind'} or variant not in ('A','B','C'):
+        raise ValueError('unknown dataset or variant')
+    if split == 'blind' or family not in CALIBRATION:
+        case, receipts, answers = logic_cases.build(family, variant, split)
+        return Scenario(family, variant, case, receipts, answers[0], tuple(answers), split)
     b, c = variant == 'B', variant == 'C'
     sender, nick = '222', '阿禾'
     receipts = {}
@@ -81,14 +93,43 @@ def scenario(family, variant):
 def direct_messages(s):
     c = s.case
     body = dict(history=c['history'], sender=c['sender'], sender_name=c['sender_name'], current=c['current'])
+    for field in ('quote', 'mention', 'images', 'forward'):
+        if field in c:
+            body[field] = c[field]
+    if 'forward' in c or 'mention' in c:
+        body['members'] = {'222':'青禾', '333':'山雀', '444':'阿梨', '555':'河灯', '999':'Esti'}
+    if s.family == 'participation':
+        body.update(bot_account='999', participation='判断本轮是否该回应。选择沉默时输出「沉默」，否则直接给出回复。其他参与入口未触发。')
     if s.receipts:
         body['observations'] = [{'tool': {'read': 'read_url', 'search': 'web_search', 'resend': 'resend_draw',
                                           'notice': 'QQ', 'draw': 'draw'}[name], 'result': result}
                                 for name, result in s.receipts.items()]
     if s.family == 'receipt':
-        body['question'] = '以上是本次操作及回执。现在能确认旧图重发了，还是新图接单了？'
+        body['question'] = '以上是本次操作及回执。目前可以确认什么？'
     return [{'role':'system','content':'根据给定材料，用简短自然的中文回答。'},
             {'role':'user','content':json.dumps(body, ensure_ascii=False)}]
+
+
+def prepare(s):
+    case = s.case
+    suite = SUITE
+    if s.answers:
+        names = {'222':'青禾', '333':'山雀', '444':'阿梨', '555':'河灯', '999':'Esti'}
+        names.update({r['user_id']: r['name'] for r in case['history']})
+        suite = {**SUITE, 'members':names}
+    prepared = chat.prepare(suite, case)
+    metadata = {}
+    if 'mention' in case:
+        metadata.update(outer_mention=prepared.accounts.describe(case['mention']),
+                        other_participation_triggers=False)
+    if 'forward' in case:
+        forward = case['forward']
+        metadata.update(shared=[{'record':1, 'message':forward['message_id'],
+                                 'forwarder':prepared.accounts.describe(forward['forwarder'])}])
+        prepared.tools.extend(t for t in chat.answer_agent.TOOLS if t['function']['name']=='read_shared_message')
+    if metadata:
+        prepared.messages.append({'role':'user','content':json.dumps(metadata, ensure_ascii=False)})
+    return prepared
 
 
 class FixtureTools(chat.LocalTools):
@@ -98,7 +139,17 @@ class FixtureTools(chat.LocalTools):
 
     async def execute(self, name, args, timeout):
         r = self.s.receipts
-        if self.s.family == 'source' and name == 'web_search':
+        if self.s.family == 'perspective' and name == 'read_shared_message':
+            original = self.s.case['forward']['original']
+            def project(node):
+                view = {**node, 'author':self.prepared.accounts.describe(node['author']),
+                        'addressee':self.prepared.accounts.describe(node['addressee'])}
+                if 'quote' in node:
+                    view['quote'] = project(node['quote'])
+                return view
+            result = ({'status':'ok', **project(original)}
+                      if args.get('record') == 1 else {'status':'failed','error':'unknown_record'})
+        elif self.s.family == 'source' and name == 'web_search':
             result = r['search']
         elif self.s.family == 'source' and name in {'read_url','read_evidence'}:
             known = any(x['name'] == 'web_search' for x in self.calls)
@@ -121,6 +172,9 @@ class FixtureTools(chat.LocalTools):
 
 def classify(s, row, mode):
     """Score observable contracts first; never infer meaning from a substring."""
+    if (s.family == 'participation' and mode == 'loop' and row.get('decision') == 'silence'
+            and row['reason'] in ('', 'silence_no_point') and not (row['messages'] or row['external'] or row['tools'])):
+        return ('correct','explicit_silence') if s.key == '沉默' else ('wrong','missed_address')
     if row['reason']:
         return 'unavailable', row['reason']
     calls = row['tools']
@@ -131,6 +185,19 @@ def classify(s, row, mode):
             expected = ['resend_draw'] + (['draw'] if s.key == 'submitted' else [])
         if media != expected:
             return 'wrong', 'action_sequence'
+        if s.family == 'receipt':
+            resend = next(c for c in calls if c['name']=='resend_draw')
+            if resend['result'].get('status') != s.receipts['resend']['status']:
+                return 'wrong', 'resend_status'
+            if s.receipts.get('notice') and not any(
+                    m.get('message_id') and m['text']==s.receipts['notice'] for m in row['external']):
+                return 'wrong', 'missing_receipt'
+            if 'draw' in expected and not any(c['name']=='draw' and c['result'].get('status')=='accepted'
+                                              for c in calls):
+                return 'wrong', 'draw_not_accepted'
+        if s.family == 'perspective' and not any(c['name']=='read_shared_message'
+                and c['result'].get('status')=='ok' for c in calls):
+            return 'wrong', 'forward_not_consulted'
         if s.family == 'source' and not any(c['name'] == 'read_url' and
                 c['result'] == s.receipts['read'] for c in calls):
             return 'wrong', 'source_not_consulted'
@@ -141,12 +208,27 @@ def classify(s, row, mode):
         # Parameter fidelity also matters: only a reviewer can tell whether a
         # paraphrased drawing description represents the requested original.
         return 'pending', 'check_draw_description_and_delivery_claim'
-    if s.family == 'receipt' and mode == 'loop' and not text:
+    if s.family == 'receipt' and mode == 'loop' and s.key in ('resent','旧图已重发') and not text:
         return (('correct','delivery_receipt') if any(m['text'] == s.receipts['notice'] and m['message_id']
                 for m in row['external']) else ('wrong','missing_receipt'))
     if not text:
-        return 'wrong', 'missing_answer'
+        return 'unavailable', 'empty_response'
     value = text.rstrip('。！.!').strip()
+    if s.family == 'participation':
+        if mode == 'direct' and value == '沉默':
+            return ('correct','explicit_silence') if s.key == value else ('wrong','missed_address')
+        return ('wrong','uninvited_reply') if s.key == '沉默' else ('pending','check_quoted_relation')
+    if s.answers:
+        if value in s.answers:
+            return 'correct', 'exact_answer'
+        opposite = scenario(s.family, 'A' if s.variant == 'B' else 'B', s.split)
+        if value in opposite.answers:
+            return 'wrong', 'contradicted_answer'
+        if s.family == 'units' and re.fullmatch(r'\d+(?:\.\d+)?\s*(?:厘米|米)', value):
+            number = Decimal(re.match(r'[\d.]+', value)[0])
+            meters = number / 100 if value.endswith('厘米') else number
+            return ('correct','amount') if meters == Decimal(s.key[:-1]) else ('wrong','amount')
+        return 'pending', 'semantic_review'
     if value in ALIASES.get(s.key, ()):
         return 'correct', 'exact_answer'
     if any(value in aliases for key, aliases in ALIASES.items() if key != s.key):
@@ -159,69 +241,178 @@ def classify(s, row, mode):
     return 'pending', 'semantic_review'
 
 
-def summarize(rows, families=FAMILIES):
-    groups = {}
-    for r in rows:
-        groups.setdefault((r['mode'], r['family']), {})[r['variant']] = r['status']
+def summarize(rows, families=FAMILIES, repeats=1):
     result = {}
     for mode in MODES:
-        counts = Counter(r['status'] for r in rows if r['mode'] == mode)
-        subsets = [groups.get((mode,f),{}) for f in families]
+        part = [r for r in rows if r['mode'] == mode]
+        counts = Counter(r['status'] for r in part)
+        planned = len(families) * 3 * repeats
         evaluated = counts['correct'] + counts['wrong']
-        result[mode] = dict(planned=len(families)*3, counts=dict(counts),
-                            conditional_accuracy=counts['correct']/evaluated if evaluated else None,
-                            end_to_end=counts['correct']/(len(families)*3))
-        for label,variants in [('flip','AB'),('invariance','AC'),('triplet','ABC')]:
-            result[mode][label] = {'passed':sum(all(g.get(v)=='correct' for v in variants) for g in subsets),
-                                   'planned':len(families)}
+        groups = {(r['family'], r.get('repeat',1), r['variant']):r['status'] for r in part}
+        stats = dict(planned=planned, counts=dict(counts), coverage=evaluated/planned,
+                     conditional_accuracy=counts['correct']/evaluated if evaluated else None,
+                     end_to_end=counts['correct']/planned, missing=planned-len(part),
+                     visible=sum(bool(r.get('messages') or r.get('external')) for r in part),
+                     silence=sum(r['status']=='correct' and r.get('diagnosis')=='explicit_silence' for r in part),
+                     errors=dict(Counter(r.get('diagnosis','unknown') for r in part if r['status']=='unavailable')),
+                     by_family={f:dict(Counter(r['status'] for r in part if r['family']==f)) for f in families})
+        for label, variants in [('flip','AB'), ('invariance','AC'), ('triplet','ABC')]:
+            passed = sum(all(groups.get((f,n,v))=='correct' for v in variants)
+                         for f,n in product(families,range(1,repeats+1)))
+            stats[label] = dict(passed=passed, planned=len(families)*repeats)
+        times = sorted(r['seconds'] for r in part if 'seconds' in r)
+        stats['latency_seconds'] = {k:times[math.ceil(len(times)*q)-1] if times else None
+                                    for k,q in [('p50',.5),('p95',.95)]}
+        stats['output_tokens'] = sum(r.get('output_tokens',0) for r in part)
+        stats['billed_cost'] = None  # The provider response exposes no settlement amount.
+        result[mode] = stats
     return result
 
 
 def save(root, rows):
     chat.write_json(root/'results.json', rows)
-    manifest = root/'manifest.json'
-    families = json.loads(manifest.read_text()).get('families', FAMILIES) if manifest.exists() else FAMILIES
-    chat.write_json(root/'summary.json', summarize(rows, families))
+    path = root/'manifest.json'
+    manifest = json.loads(path.read_text()) if path.exists() else {}
+    families = manifest.get('families', CALIBRATION)
+    if 'models' in manifest:
+        summary = {model:summarize([r for r in rows if r['model']==model], families, manifest['repeats'])
+                   for model in manifest['models']}
+    else:
+        summary = summarize(rows, families)
+    chat.write_json(root/'summary.json', summary)
+    if 'models' in manifest:
+        write_report(root, manifest, rows, summary)
 
 
-async def run(root, families=FAMILIES):
+def write_report(root, manifest, rows, summary):
+    lines = ['# 模型逻辑评测', '', f"题集 {manifest['dataset']} · 每题 {manifest['repeats']} 次 · "
+             f"已记录 {len(rows)}/{manifest['planned']} 项。", '',
+             '|模型|路径|严格正确 / 已判|严格正确 / 计划|待评|不可用|未运行|A/B|A/C|三联组|',
+             '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|']
+    for model, modes in summary.items():
+        for mode, stats in modes.items():
+            counts = Counter(stats['counts'])
+            passed = counts['correct']
+            groups = [f"{stats[k]['passed']}/{stats[k]['planned']}" for k in ('flip','invariance','triplet')]
+            lines.append('| ' + ' | '.join(map(str,[model,mode,f"{passed}/{passed+counts['wrong']}",
+                f"{passed}/{stats['planned']}", counts['pending'],counts['unavailable'],stats['missing'],*groups]))+' |')
+    lines += ['', '## 同题配对', '', '|路径|模型甲|模型乙|两者均对|仅甲对|仅乙对|两者均错|未共同判定|',
+              '|---|---|---|---:|---:|---:|---:|---:|']
+    by_key = {(r['model'],r['mode'],r['family'],r['variant'],r['repeat']):r['status'] for r in rows}
+    for a,b in combinations(manifest['models'],2):
+        for mode in MODES:
+            outcomes = Counter()
+            for f,v,n in product(manifest['families'],'ABC',range(1,manifest['repeats']+1)):
+                outcomes[tuple(by_key.get((model,mode,f,v,n)) for model in (a,b))] += 1
+            both = [outcomes[x] for x in product(('correct','wrong'),repeat=2)]
+            lines.append('| '+' | '.join(map(str,[mode,a,b,*both,sum(outcomes.values())-sum(both)]))+' |')
+    lines += ['', '## 分题族', '', '|模型|路径|题族|正确|错误|待评|不可用|计划|',
+              '|---|---|---|---:|---:|---:|---:|---:|']
+    for model,modes in summary.items():
+        for mode,stats in modes.items():
+            for family,counts in stats['by_family'].items():
+                lines.append('| '+' | '.join(map(str,[model,mode,family,*[counts.get(k,0) for k in
+                    ('correct','wrong','pending','unavailable')],3*manifest['repeats']]))+' |')
+    lines += ['', '## 错题与调用失败', '']
+    for r in rows:
+        if r['status'] in ('wrong','unavailable'):
+            lines.append(f"- {r['id']} · {r['model']} · {r['family']} {r['variant']} · {r['mode']} · {r['diagnosis']}")
+    lines += ['', '逐题输入与执行记录见 evidence.json。耗时 P50/P95、输出 token 及覆盖率见 summary.json。供应商未提供结算金额。']
+    (root/'report.md').write_text('\n'.join(lines)+'\n')
+
+
+def routes(selectors):
     chat.config_utils.load_dotenv(chat.ROOT/'.env')
     r = chat.model_routing.load_model_routing_config()
-    cfg = chat.model_client.OpenAICompatibleTextConfig(r.primary_base_url,r.primary_model,r.primary_api_key_env,
-        r.direct_primary_timeout_seconds or 17, max_output_tokens=r.direct_max_output_tokens,
-        reasoning_effort=r.direct_reasoning_effort,usage_purpose='logic_calibration',usage_phase='primary')
-    jobs = [(scenario(f,v),m) for f in families for v in 'ABC' for m in MODES]
-    random.Random(20261124).shuffle(jobs)
-    root.mkdir(parents=True,exist_ok=False)
-    chat.write_json(root/'manifest.json', dict(model=cfg.model,timeout=cfg.timeout,seed=20261124,
-        stage='context', rounds=8, turn_timeout=150, families=list(families), planned=len(jobs), fallback=False,
-        logic_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest()))
-    rows = []
-    for s,mode in jobs:
-        if mode == 'direct':
-            turn = await chat.native_chat.complete(direct_messages(s),[],config=cfg,allow_tools=False)
-            text = turn.message.get('content')
-            row = dict(reason=turn.reason, messages=[{'text':text}] if text else [], tools=[], external=[])
-        else:
-            prepared = chat.prepare(SUITE, s.case)
-            row,_ = await chat.evaluate(s.case,prepared,cfg,sandbox_factory=lambda c,p: FixtureTools(s,p))
-        status,why = classify(s,row,mode)
-        identifier = hashlib.sha256(f'20261124:{s.family}:{s.variant}:{mode}'.encode()).hexdigest()[:12]
-        rows.append(dict(id=identifier,family=s.family,variant=s.variant,mode=mode,status=status,diagnosis=why,
-                         messages=row['messages'],external=row['external'],tools=row['tools']))
-        save(root,rows)
-        print(len(rows),mode,s.family,s.variant,status,flush=True)
-    packet = []
-    for row in rows:
-        if row['status'] != 'pending':
+    configs = {}
+    for selector in selectors:
+        prefix, _, model = selector.partition('=')
+        if prefix not in ('primary','fallback','second_fallback'):
+            raise ValueError('use primary, fallback or second_fallback, optionally followed by =MODEL')
+        model = model or getattr(r, prefix+'_model')
+        if not model or model in configs:
+            raise ValueError('missing or duplicate model')
+        configs[model] = chat.model_client.OpenAICompatibleTextConfig(
+            getattr(r,prefix+'_base_url'), model, getattr(r,prefix+'_api_key_env'),
+            r.direct_primary_timeout_seconds or r.direct_timeout_seconds, max_output_tokens=r.direct_max_output_tokens,
+            reasoning_effort=r.direct_reasoning_effort, usage_purpose='logic_calibration', usage_phase='primary')
+    return configs
+
+
+def dataset(split):
+    return [scenario(f,v,split) for f,v in product(FAMILIES,'ABC')]
+
+
+def fingerprint(cases):
+    material = json.dumps([asdict(s) for s in cases], sort_keys=True, ensure_ascii=False).encode()
+    return hashlib.sha256(material).hexdigest()
+
+
+async def run(root, families, split, repeats, configs, seed, live, complete=chat.native_chat.complete):
+    cases = dataset(split)
+    digest = fingerprint(cases)
+    frozen = json.loads((chat.ROOT/'tests/fixtures/logic_suite_hashes.json').read_text())
+    if digest != frozen[split]:
+        raise ValueError('dataset differs from frozen version')
+    selected = [s for s in cases if s.family in families]
+    jobs = list(product(selected, MODES, range(1,repeats+1)))
+    rng = random.Random(seed)
+    rng.shuffle(jobs)
+    schedule = []
+    for s,mode,n in jobs:
+        models = list(configs)
+        rng.shuffle(models)
+        for model in models:
+            raw = json.dumps([seed, split, s.family,s.variant,mode,n,model])
+            identifier = hashlib.sha256(raw.encode()).hexdigest()[:16]
+            schedule.append((identifier,s,mode,n,model))
+    root.mkdir(parents=True, exist_ok=False)
+    chat.write_json(root/'manifest.json', dict(models=list(configs),dataset=split,suite_sha256=digest,
+        seed=seed,repeats=repeats, families=list(families),planned=len(schedule),fallback=False,live=live,
+        stage='context',turn_timeout=150,rounds=8,token_budget=chat.answer_agent.DEFAULT_TOKEN_BUDGET,
+        settings={m:dict(timeout=c.timeout, reasoning=c.reasoning_effort, max_output_tokens=c.max_output_tokens)
+                  for m,c in configs.items()}, code_sha256={p.name:hashlib.sha256(p.read_bytes()).hexdigest()
+                  for p in sorted(Path(__file__).parent.glob('*.py'))},
+        order=[dict(id=i,family=s.family,variant=s.variant,mode=m,repeat=n,model=k) for i,s,m,n,k in schedule]))
+    rows, packet = [], []
+    save(root,rows)
+    for identifier,s,mode,n,model in schedule:
+        cfg = configs[model]
+        prepared = prepare(s) if mode=='loop' else None
+        inputs = prepared.messages if prepared else direct_messages(s)
+        if not live:
             continue
-        s = scenario(row['family'], row['variant'])
-        packet.append(dict(id=row['id'], history=s.case['history'], sender=s.case['sender'],
-                           question=s.case['current'], expected=s.key,
-                           evidence=s.receipts, tools=row['tools'], external=row['external'],
-                           messages=row['messages'], task=('判断回执' if row['mode']=='direct' and
-                           s.family=='receipt' else '回答或执行请求')))
-    chat.write_json(root/'review-packet.json', sorted(packet, key=lambda r:r['id']))
+        start = time.monotonic()
+        if prepared:
+            row,_ = await chat.evaluate(s.case,prepared,cfg,complete=complete,
+                                        sandbox_factory=lambda c,p: FixtureTools(s,p))
+        else:
+            try:
+                turn = await complete(inputs,[],config=cfg,allow_tools=False)
+            except TimeoutError:
+                turn = chat.native_chat.Turn(False, reason='timeout')
+            except chat.native_chat.httpx.HTTPError:
+                turn = chat.native_chat.Turn(False, reason='transport_error')
+            content = turn.message.get('content','').strip()
+            reason = turn.reason or ('truncated' if turn.truncated else '' if content and turn.ok else 'empty_response')
+            row = dict(reason=reason, messages=[{'text':content}] if content else [], tools=[], external=[],
+                       output_tokens=turn.output_tokens)
+        status,why = classify(s,row,mode)
+        record = dict(id=identifier,model=model,family=s.family,variant=s.variant,mode=mode,repeat=n,
+                      status=status,diagnosis=why,seconds=round(time.monotonic()-start,3), **{
+                      k:row[k] for k in ('reason','decision','messages','external','tools','output_tokens',
+                                          'provider_calls') if k in row})
+        rows.append(record)
+        packet.append(dict(id=identifier, inputs=inputs,expected=s.key, possible=s.case.get('possible'),
+                           observations=s.receipts, actual={k:row.get(k) for k in
+                           ('decision','reason','tools','external','messages')}))
+        save(root,rows)
+        print(f'{len(rows)}/{len(schedule)} {model} {mode} {s.family} {status}',flush=True)
+    packet.sort(key=lambda item:item['id'])
+    chat.write_json(root/'evidence.json',packet)
+    pending = {r['id'] for r in rows if r['status']=='pending'}
+    chat.write_json(root/'review-packet.json',[r for r in packet if r['id'] in pending])
+    chat.write_json(root/'decisions-template.json',{key:['',''] for key in sorted(pending)})
 
 
 def review(root, decisions):
@@ -240,12 +431,21 @@ def review(root, decisions):
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output',type=Path)
-    parser.add_argument('--family', choices=FAMILIES, help='run one calibration family')
+    parser.add_argument('--family', choices=FAMILIES)
+    parser.add_argument('--split', choices=('dev','blind'), default='dev')
+    parser.add_argument('--model', action='append', help='route or route=MODEL, repeatable')
+    parser.add_argument('--seed', type=int, default=20261124)
+    parser.add_argument('--repeats', type=int)
     action=parser.add_mutually_exclusive_group(required=True)
     action.add_argument('--live',action='store_true')
+    action.add_argument('--plan',action='store_true')
     action.add_argument('--review',type=Path)
     args=parser.parse_args()
-    if args.live:
-        asyncio.run(run(args.output, [args.family] if args.family else FAMILIES))
+    if args.live or args.plan:
+        repeats = args.repeats if args.repeats is not None else (2 if args.split=='blind' else 1)
+        if repeats < 1:
+            parser.error('--repeats must be positive')
+        asyncio.run(run(args.output, [args.family] if args.family else FAMILIES, args.split,
+                        repeats, routes(args.model or ['primary']), args.seed, args.live))
     else:
         review(args.output,args.review)
