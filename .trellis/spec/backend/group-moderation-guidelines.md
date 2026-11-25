@@ -8,7 +8,7 @@
 
 The user authorized operator accounts, operator-only `/屏蔽 @用户` and
 `/取消屏蔽 @用户`, with blocking confined to the command's group. An operator is
-exempt from drawing's daily account quota, not content review, group single-flight
+exempt from drawing's daily account quota, not group single-flight
 or transport/source limits. QQ group owners/admins are not automatically bot operators.
 
 ## 2. Signatures
@@ -69,7 +69,7 @@ Ordinary accounts retain five daily images across groups and the 08:00 refresh.
 | Same user in another group | Normal existing route |
 | Restart | Reload saved blocks |
 | Failure during save | No success confirmation, preserve previous state |
-| Operator's sixth drawing | Same review/generation pipeline, no quota charge |
+| Operator's sixth drawing | Same generation pipeline, no quota charge |
 | Operator content rejected | No generation despite quota exemption |
 
 ## 5. Examples
@@ -82,7 +82,7 @@ group role or `@123` text as authority/target, or clear the store on parse failu
 
 `test_group_moderation.py` covers parsing, authority spoofing, isolation, restart,
 errors, early blocked exit, revoked queued/in-flight sends, voice/fun guards,
-operator quota bypass on both entrances and preserved review. Shared conftest
+operator quota bypass on both entrances. Shared conftest
 uses a temporary store and empty admin list so tests never read production blocks.
 Retain command, drawing, voice, conversation and group-admission regressions.
 

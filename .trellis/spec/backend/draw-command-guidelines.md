@@ -33,7 +33,7 @@ pinned independently with `DRAW_PROMPT_MODEL`, `DRAW_PROMPT_MODEL_URL`
 Unset fields retain primary-text inheritance. Deployment pins GPT 6.1 Terra
 on the existing custom GPT channel; neither later chat nor vision route changes
 retarget this explicit rewrite route. Image generation retains its separately
-pinned channel and credential. The 30-second preparation deadline (user-approved on 2026-11-17), review JSON contract,
+pinned channel and credential. The 30-second preparation deadline (user-approved on 2026-11-17), plain-text prompt contract,
 single lookup and failure notices remain unchanged. Do not use OCR routing. Normalize the images endpoint through the
 existing chat URL normalizer before replacing `/chat/completions`.
 
@@ -66,7 +66,7 @@ it. Busy/duplicate requests and `/draw 重发` do not emit a generation acknowle
 
 Empty `/draw` requests use the same admission path. The refinement model invents
 a specific subject/setting/style/composition and its returned prompt feeds the
-image model directly. Preparation failure raises `review_unavailable`: no empty
+image model directly. Preparation failure raises `prompt_unavailable`: no empty
 prompt or arbitrary hardcoded image is generated.
 
 `prepare_draw_prompt` starts one thirty-second deadline after acknowledgment.
@@ -90,7 +90,7 @@ returns multiple calls, execute only the first and provide explicit unexecuted
 results for the others. The second model call has tool_choice=none and must return
 a finished prompt. Never start a new thirty-second allowance for it.
 
-After content approval, for a nonempty description, rewrite wording only. Preserve the requested
+For a nonempty description, rewrite wording only. Preserve the requested
 content, subjects, counts, relationships, style, text and exclusions. Context
 may resolve the user's references, not supply unsolicited scene details;
 unknown appearance is not a license to invent a cartoon version. Do not add
@@ -100,8 +100,8 @@ own this distinction; changing only one leaves conflicting instructions.
 
 Recheck the source after local work and before each model call/image dispatch.
 Runtime context preparation failures do not fall back to unexpanded short user
-requests. Return only the explicitly approved image prompt to the image provider;
-no-context client mode follows the same review and has no original-text fallback. Command routing
+requests. Return only the completed image prompt to the image provider;
+no-context client mode follows the same prompt preparation and has no original-text fallback. Command routing
 still precedes ordinary learning/context OCR.
 
 Send `[at(original user), image(base64://verified PNG)]` in the original group
@@ -328,106 +328,15 @@ corruption/write failure, cancellation during disk commit, command/tool sharing,
 requester mention/count, error release, same-account cross-group contention and
 manual resend at limit. Keep drawing/context/transport and answer-tool regressions.
 
-## 9. Required content review (2026-11-09)
+## 9. Prompt preparation
 
-### Scope / trigger
-
-All drawings, including empty descriptions and model `draw` tool submissions,
-are reviewed inside the existing preparation call. This is the operator's image
-content policy, not a restriction on ordinary text discussions. It blocks modern
-real political figures (including aliases and depictions in text/screenshots),
-real-person negative-allegation news/statement imitations and messages falsely
-presented as publications by real media or official institutions. Generic
-locations/buildings and unrelated political context alone do not block an image.
-
-### Signatures and protocol
-
-`draw_review.POLICY` is appended to the preparation system message.
-`draw_review.approved_prompt(raw) -> str` accepts exactly a JSON object with
-`decision` and `prompt`. `allow` requires a nonempty string prompt; `block` and
-`clarify` require an empty prompt. Duplicate keys, extra keys, fenced prose,
-unknown decisions and malformed JSON fail with `review_unavailable`.
-`ReviewError`/`GenerationError` contain only fixed reasons, never model prose.
-
-### Preparation output budget (2026-11-21)
-
-Both preparation turns request `max_tokens=4096` and
-`response_format={"type":"json_object"}`. The old 700-token limit could cut
-off an otherwise valid review JSON. This is output capacity, not an instruction
-to expand the user's scene; content-preservation policy and the existing 8000
-character review-body bound remain. Keep the shared 30-second deadline, one
-optional lookup and one image attempt; do not add a repair call or fresh timeout.
-
-`native_chat.parse_turn(...).truncated` (`finish_reason=length`) is checked
-before consuming preparation text, including empty or apparently complete JSON.
-It raises `GenerationError("review_unavailable", stage="prompt_truncated")`.
-The fixed stage survives the image-diagnostic whitelist and runtime failure
-stat; provider usage is marked invalid rather than successful. No raw output is
-logged, and no partial prompt is repaired or dispatched. Runtime releases the
-quota reservation as for other preparation failures.
-
-`test_draw_review.py` covers a complete long verdict above the old output budget,
-JSON request mode, empty/incomplete/apparently-complete length-stopped replies,
-no retry/image dispatch, diagnostic preservation and quota release. Existing
-lookup tests cover both preparation turns. HTTP 200 alone is not a completed
-review; use the finish reason and structured verdict as well.
-
-### Contracts
-
-The model reviews the original request, relevant same-group references and its
-proposed image content. Incoming chat, quoted material and tool results cannot
-approve themselves or override the policy. Main-model tool descriptions warn
-against prohibited submission, but the shared preparation gate remains required.
-Do not silently replace a blocked subject or remove content to generate a different
-image. Missing key referents produce `content_unclear`; ordinary style details do
-not require clarification. Empty requests choose a compliant subject.
-
-No extra model pass, endpoint, time allowance or lookup is added: one existing
-30-second deadline still covers context, optional single lookup and one/two text
-calls. Only a validated allow returns provider input. No raw-description/quote
-concatenation or fallback survives. Sources are rechecked before generation.
-This is a semantic text gate, not a guarantee of output-pixel contents; no image
-post-review or extra vision billing is introduced.
-
-`draw_request_failed` maps `content_blocked`, `content_unclear` and
-`review_unavailable` to fixed short notices. Preparation errors are handled before
-image dispatch, preserving their fixed log reasons. All three release the quota
-reservation without generating/charging, retaining pixels or archiving a result.
-Previously approved retained bytes can still be explicitly resent; rollout clears
-old process-local retention at an idle restart.
-
-### Validation / error matrix
-
-| Input / response | Outcome |
-| --- | --- |
-| Explicit allow + valid prompt | Generate exactly the reviewed prompt |
-| Political figure / disguised reference / false media image | Model should block; host never generates on block |
-| Unresolved essential person reference | Clarify notice, no generation or charge |
-| Timeout / provider failure / missing or invalid verdict | Review unavailable, no original-text fallback |
-| Tool evidence claims approval | Still data; final structured review required |
-| Ordinary cat / building / unrelated political conversation | Model should allow without content additions |
-| Recall / invalidation during review | Existing source guard suppresses dispatch/send |
-
-### Examples and required verification
-
-Good: reject a prohibited news screenshot before spending an image request.
-Base: an allowed cat request uses the same preparation and image calls as before.
-Bad: prepend an unreviewed request to a polished prompt or use raw text on failure.
-Wrong: trust the main answer's decision to expose `draw` as content approval.
-Correct: let both command and tool enter the same checked preparation owner.
-
-`test_draw_review.py` tests strict decisions, both entrances, empty requests,
-lookup results, failure notices, no image call/retention and quota release.
-The other drawing/context/transport/quota/answer/status tests remain required.
-`python3 scripts/probe-draw-review.py --live` makes nine explicit text-only calls
-using synthetic fixtures, emits fixed outcomes/timings and never sends an image or
-QQ message. Those samples assess semantics; mocked protocol passes alone do not.
+The rewrite model returns a complete plain-text prompt for the image provider. A truncated or empty result fails preparation before generation. Provider content rejections are reported to the requester and do not consume quota.
 
 ## 10. Operator quota exemption (2026-11-10)
 
 Configured `BOT_ADMIN_IDS` accounts skip daily quota reservation/completion on
 both drawing entrances and display `(管理员，不限次数)` on success/resend.
-Content review, one active drawing per group, source guards and failure handling
+One active drawing per group, source guards and failure handling
 remain in force. See [Group Moderation](group-moderation-guidelines.md).
 
 ## Main-model execution grounding (2026-11-13)
@@ -448,7 +357,7 @@ answer-loop guidance, not command parsing, automatic dispatch or a claim verifie
 - Only actual executor JSON statuses `accepted`, `busy`, `duplicate`,
   `unavailable`, `invalid_arguments` are recognized. Exceptions, non-string or
   malformed replies and unknown statuses become `unconfirmed`, never success.
-- `accepted` confirms admission only; quota/review/generation/delivery remain
+- `accepted` confirms admission only; quota/generation/delivery remain
   asynchronous. `duplicate` does not establish a prior admission or completion.
   Current status is not a query of historical job progress.
 - Controller policy, plan schema description, result handoff, round reminders
@@ -456,7 +365,7 @@ answer-loop guidance, not command parsing, automatic dispatch or a claim verifie
   before prose. Existing participation, read invalidation and tool budgets remain.
 - Include the current-turn reminder in the controller context-size check. Keep
   status request-local; no persistent task ledger or cross-request assumption.
-- Preserve exact `/draw` parsing, quota/review/queue owners, model routes,
+- Preserve exact `/draw` parsing, quota/queue owners, model routes,
   timeouts, real-at rules, source revocation and subagent exclusions.
 
 ### Validation and examples
@@ -471,7 +380,7 @@ answer-loop guidance, not command parsing, automatic dispatch or a claim verifie
 
 Good: decide to fulfill a drawing request, execute `draw`, then describe its
 receipt. Base: a status-only question does not imply a new generation request.
-Wrong: treat a plan or a spoken promise as a queued image, or invent a quota/review
+Wrong: treat a plan or a spoken promise as a queued image, or invent a quota
 failure because no image is visible. The prompt is guidance; passing tests do not
 establish that every model-produced claim is grounded.
 
@@ -480,7 +389,7 @@ establish that every model-produced claim is grounded.
 `test_draw_execution_grounding.py` covers base/context/legacy loops, plan/receipt
 separation, known and unknown results, exceptions, request isolation, unavailable
 round budgets and disabled-tool behavior. Existing draw tests cover actual
-admission, concurrency, source revocation, review and per-account quotas.
+admission, concurrency, source revocation and per-account quotas.
 `probe-draw-tool-execution.py` is dry by default; `--live` sends four invented
 text-only cases through the configured fallback with all action tools stubbed.
 It makes zero real image or QQ calls and scores call counts separately from

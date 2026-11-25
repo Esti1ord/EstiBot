@@ -142,7 +142,7 @@ class LocalTools:
             status = ('duplicate' if name in self.media_submitted else
                       'busy' if mode == 'draw_busy' else 'accepted')
             self.media_submitted.add(name)
-            notes = {'accepted': '请求已提交，系统将检查每日额度和绘图内容；审核通过后才会生成，完成后自动发图。',
+            notes = {'accepted': '请求已提交，系统将检查每日额度，生成完成后自动发图。',
                      'busy': '本群上一张还在画，本次未接单；请稍后再提。',
                      'duplicate': '本条消息已处理，不会重复生成。'}
             value = {'status': status, 'message': notes[status]}

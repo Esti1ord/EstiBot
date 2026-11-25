@@ -12,13 +12,13 @@ from dataclasses import dataclass
 import httpx
 from PIL import Image
 
-from . import model_usage, openai_compat, native_chat, draw_context, draw_review, image_diagnostics
+from . import model_usage, openai_compat, native_chat, draw_context, image_diagnostics
 
 MAX_RESPONSE_BYTES = 16 * 1024 * 1024
 MAX_IMAGE_BYTES = 10 * 1024 * 1024
 MAX_PIXELS = 16_000_000
 REFINE_POLICY = (
-    "审核通过后，仅将用户的绘图要求润色为适合文生图模型的文字。"
+    "直接输出完整提示词，仅将用户的绘图要求润色为适合文生图模型的文字。"
     "保留原有内容、主体、风格、文字、数量、关系和限制，不增删或改变画面要求，"
     "不自行补充构图、环境、光线、外貌或情节。中文可以直接使用。"
     "用户未提供描述时，自主构思一个具体的画面，确定主体、环境、风格和构图，给出完整生图提示词。"
@@ -157,7 +157,7 @@ class Client:
                 else:
                     turn = native_chat.parse_turn(payload)
                     if turn.truncated:
-                        raise GenerationError("review_unavailable", stage="prompt_truncated")
+                        raise GenerationError("prompt_unavailable", stage="prompt_truncated")
                     result = str(turn.message.get("content") or "")
                     if not turn.ok or len(result) > 8000:
                         raise GenerationError("empty_answer")
@@ -207,14 +207,13 @@ class Client:
                    if free_choice else original)
         budget = min(self.rewrite_timeout, timeout) if timeout is not None else self.rewrite_timeout
         deadline = time.monotonic() + budget
-        messages = [{"role": "system", "content": REFINE_POLICY + (draw_context.POLICY if context else "") + draw_review.POLICY},
+        messages = [{"role": "system", "content": REFINE_POLICY + (draw_context.POLICY if context else "")},
                     {"role": "user", "content": request + ("\n本群资料：\n" + context if context else "")}]
         async def complete(allow_tools):
             if not available():
                 raise GenerationError("source_changed")
             body = {"model": self.rewrite.model, "messages": messages,
-                    "max_tokens": 4096, "thinking": {"type": "disabled"},
-                    "response_format": {"type": "json_object"}}
+                    "max_tokens": 4096, "thinking": {"type": "disabled"}}
             if execute is not None:
                 body.update(tools=draw_context.tools(), tool_choice="auto" if allow_tools else "none",
                             parallel_tool_calls=False)
@@ -247,16 +246,13 @@ class Client:
                     raise GenerationError("prompt_unavailable")
             if not available():
                 raise GenerationError("source_changed")
-            try:
-                return draw_review.approved_prompt(result["result"])
-            except draw_review.ReviewError as error:
-                raise GenerationError(str(error), stage="prompt_review") from None
+            return result["result"].strip()
         except GenerationError as error:
-            if str(error) in draw_review.NOTICES or str(error) == "source_changed":
+            if str(error) == "source_changed" or error.stage == "prompt_truncated":
                 raise
-            raise GenerationError("review_unavailable", stage="prompt_review") from None
+            raise GenerationError("prompt_unavailable", stage="prompt_prepare") from None
         except TimeoutError:
-            raise GenerationError("review_unavailable", stage="prompt_review") from None
+            raise GenerationError("prompt_unavailable", stage="prompt_prepare") from None
 
     async def generate(self, prompt: str) -> bytes:
         try:

@@ -63,7 +63,7 @@ def test_real_protocol_optional_one_lookup_then_final_prompt(monkeypatch, lookup
             assert body['tool_choice'] == 'none'
             assert body['messages'][-1]['role'] == 'tool'
             assert '旧书店' in body['messages'][-1]['content']
-        return httpx.Response(200, json={'choices': [{'message': {'content': json.dumps({'decision': 'allow', 'prompt': '两位卡通角色在旧书店里看书，柔和光线。'})}}]})
+        return httpx.Response(200, json={'choices': [{'message': {'content': '两位卡通角色在旧书店里看书，柔和光线。'}}]})
     async def execute(name, args, remaining):
         executions.append((name, args))
         assert 5 < remaining <= 30
@@ -202,7 +202,7 @@ def test_provider_parallel_calls_execute_only_first_and_report_skips(monkeypatch
         assert tool_results[0]['content'] == '书店'
         assert tool_results[1]['tool_call_id'] == 'lookup2' and '未执行' in tool_results[1]['content']
         assert body['tool_choice'] == 'none'
-        return {'result': json.dumps({'decision': 'allow', 'prompt': '两位卡通角色在书店看书'})}
+        return {'result': '两位卡通角色在书店看书'}
     async def execute(name, args, remaining):
         read.append(name)
         return '书店'
