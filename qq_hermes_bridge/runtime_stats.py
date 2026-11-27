@@ -13,7 +13,6 @@ import time
 from collections import Counter
 from typing import Any, Callable
 
-from .ocr_local_empty_shadow import NATIVE_COHORT_STAT
 from . import model_usage
 
 UNSAFE_FIELD_FRAGMENTS = {
@@ -264,16 +263,6 @@ OCR_LOCAL_ENUMS = {
     "result_len_bucket": frozenset({"0", "1-40", "41-120", "121-400", "401-800", "801+", "unknown"}),
     "confidence_bucket": frozenset({"none", "low", "medium", "high", "unknown"}),
 }
-OCR_LOCAL_EMPTY_STAGE_SHADOW_SAFE_FIELDS = frozenset({
-    "route", "stage", "diagnostic_available", "production_result_unchanged",
-})
-OCR_LOCAL_EMPTY_STAGE_SHADOW_ENUMS = {
-    "route": frozenset({"direct", "background", "unknown"}),
-    "stage": frozenset({
-        "detector_empty", "recognizer_empty", "below_confidence",
-        "sanitizer_empty", "diagnostic_unavailable", "unknown",
-    }),
-}
 OCR_LOCAL_DIRECT_SAFE_FIELDS = frozenset({
     "status", "inclusion_source", "local_limit", "result_count",
     "semantic_continuation", "semantic_overlapped",
@@ -302,71 +291,6 @@ OCR_SEMANTIC_CONTINUATION_ENUMS = {
     "status": frozenset({
         "scheduled", "completed", "empty", "error", "cancelled",
         "capacity_fallback", "unknown",
-    }),
-}
-OCR_SEMANTIC_SKIP_SHADOW_SAFE_FIELDS = frozenset({
-    "status", "decision", "reason", "request_class",
-    "local_char_bucket", "local_line_bucket", "local_confidence_bucket",
-    "semantic_status", "comparison", "description_present", "duration_ms",
-})
-OCR_SEMANTIC_SKIP_SHADOW_ENUMS = {
-    "status": frozenset({"candidate", "completed", "error", "unknown"}),
-    "decision": frozenset({"eligible", "keep_semantic", "unknown"}),
-    "reason": frozenset({
-        "eligible", "not_local", "semantic_cache", "multiple_images",
-        "local_unusable", "local_too_short", "local_low_confidence",
-        "visual_request", "ambiguous_request", "unknown",
-    }),
-    "request_class": frozenset({"text_only", "visual", "ambiguous", "unknown"}),
-    "local_char_bucket": frozenset({"0", "1-11", "12-40", "41-120", "121-400", "401+", "unknown"}),
-    "local_line_bucket": frozenset({"0", "1", "2-4", "5-16", "17-64", "65+", "unknown"}),
-    "local_confidence_bucket": frozenset({"none", "low", "medium", "high", "unknown"}),
-    "semantic_status": frozenset({"pending", "ok", "empty", "error", "cancelled", "unavailable", "unknown"}),
-    "comparison": frozenset({
-        "pending", "exact", "high", "low", "semantic_empty",
-        "semantic_error", "not_eligible", "unknown",
-    }),
-}
-OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENUMS = {
-    **OCR_SEMANTIC_SKIP_SHADOW_ENUMS,
-    "request_class": frozenset({"background", "unknown"}),
-}
-OCR_BACKGROUND_CONFIDENCE_SHADOW_SAFE_FIELDS = frozenset({
-    "status", "eligibility_pair", "control_reason", "treatment_reason",
-    "local_char_bucket", "local_line_bucket", "local_confidence_bucket",
-    "semantic_status", "comparison", "description_present", "duration_ms",
-    "error_stage",
-})
-OCR_BACKGROUND_CONFIDENCE_SHADOW_ENUMS = {
-    "status": OCR_SEMANTIC_SKIP_SHADOW_ENUMS["status"],
-    "eligibility_pair": frozenset({
-        "both_keep", "treatment_only", "both_eligible", "control_only", "unknown",
-    }),
-    "control_reason": OCR_SEMANTIC_SKIP_SHADOW_ENUMS["reason"],
-    "treatment_reason": OCR_SEMANTIC_SKIP_SHADOW_ENUMS["reason"],
-    "local_char_bucket": OCR_SEMANTIC_SKIP_SHADOW_ENUMS["local_char_bucket"],
-    "local_line_bucket": OCR_SEMANTIC_SKIP_SHADOW_ENUMS["local_line_bucket"],
-    "local_confidence_bucket": OCR_SEMANTIC_SKIP_SHADOW_ENUMS["local_confidence_bucket"],
-    "semantic_status": OCR_SEMANTIC_SKIP_SHADOW_ENUMS["semantic_status"],
-    "comparison": OCR_SEMANTIC_SKIP_SHADOW_ENUMS["comparison"],
-    "error_stage": frozenset({
-        "candidate_owner", "completion_owner", "unknown",
-    }),
-}
-OCR_DIRECT_LOCAL_INCLUSION_SHADOW_SAFE_FIELDS = frozenset({
-    "stage", "status", "inclusion_source", "control_captured",
-    "projected_captured", "duration_ms", "additional_wait_ms", "error_stage",
-})
-OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENUMS = {
-    "stage": frozenset({
-        "candidate", "prompt_outcome", "late_completion", "error", "unknown",
-    }),
-    "status": frozenset({
-        "pending", "completed", "timeout", "empty", "error", "cancelled", "unknown",
-    }),
-    "inclusion_source": OCR_LOCAL_DIRECT_ENUMS["inclusion_source"],
-    "error_stage": frozenset({
-        "candidate_owner", "outcome_owner", "late_owner", "unknown",
     }),
 }
 NATURALNESS_GUARD_SAFE_FIELDS = frozenset({
@@ -406,32 +330,6 @@ DIALOGUE_TURN_TRACE_ENUMS = {
         f"{stage}_status": _DIALOGUE_TURN_TRACE_STATUSES
         for stage in DIALOGUE_TURN_TRACE_STAGES
     },
-}
-
-DIALOGUE_PLANNER_SHADOW_SAFE_FIELDS = frozenset({
-    "status", "route", "eligible", "thread_match", "reference_match",
-    "addressee_match", "intent_match", "projected_fallback", "confidence",
-    "thread_relation", "reference_kind", "speech_act", "intent", "duration_ms",
-})
-DIALOGUE_PLANNER_SHADOW_ENUMS = {
-    "status": frozenset({"observed", "error", "unknown"}),
-    "route": frozenset({"direct", "proactive", "unknown"}),
-    "confidence": frozenset({"low", "medium", "high", "unknown"}),
-    "thread_relation": frozenset({
-        "new_topic", "continuation", "correction", "callback", "unknown",
-    }),
-    "reference_kind": frozenset({
-        "none", "bot_reply", "quoted_turn", "deictic_turn",
-        "named_participant", "multi_participant", "ambiguous", "unknown",
-    }),
-    "speech_act": frozenset({
-        "question", "request", "clarification", "correction", "disagreement",
-        "acknowledgement", "vent", "joke", "rhetorical", "statement", "unknown",
-    }),
-    "intent": frozenset({
-        "information", "help", "clarify", "correct", "disagree", "comfort",
-        "banter", "acknowledge", "share", "unknown",
-    }),
 }
 
 _IDENTIFIER_KEY_ALIASES = frozenset({
@@ -777,17 +675,10 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "ocr_cache_event": OCR_CACHE_SAFE_FIELDS,
         "ocr_preprocess_result": OCR_PREPROCESS_SAFE_FIELDS,
         "ocr_local_result": OCR_LOCAL_SAFE_FIELDS,
-        "ocr_local_empty_stage_shadow": OCR_LOCAL_EMPTY_STAGE_SHADOW_SAFE_FIELDS,
-        NATIVE_COHORT_STAT: OCR_LOCAL_EMPTY_STAGE_SHADOW_SAFE_FIELDS,
         "ocr_local_direct_result": OCR_LOCAL_DIRECT_SAFE_FIELDS,
         "ocr_local_context_update": OCR_LOCAL_CONTEXT_SAFE_FIELDS,
         "ocr_semantic_continuation": OCR_SEMANTIC_CONTINUATION_SAFE_FIELDS,
-        "ocr_semantic_skip_shadow": OCR_SEMANTIC_SKIP_SHADOW_SAFE_FIELDS,
-        "ocr_background_semantic_skip_shadow": OCR_SEMANTIC_SKIP_SHADOW_SAFE_FIELDS,
-        "ocr_background_confidence_shadow": OCR_BACKGROUND_CONFIDENCE_SHADOW_SAFE_FIELDS,
-        "ocr_direct_local_inclusion_shadow": OCR_DIRECT_LOCAL_INCLUSION_SHADOW_SAFE_FIELDS,
         "dialogue_turn_trace": DIALOGUE_TURN_TRACE_SAFE_FIELDS,
-        "dialogue_planner_shadow": DIALOGUE_PLANNER_SHADOW_SAFE_FIELDS,
     }
     enum_allowlists = {
         "web_search_result": {"operation": frozenset({"search", "read_url", "unknown"})},
@@ -811,17 +702,10 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
         "ocr_cache_event": OCR_CACHE_ENUMS,
         "ocr_preprocess_result": OCR_PREPROCESS_ENUMS,
         "ocr_local_result": OCR_LOCAL_ENUMS,
-        "ocr_local_empty_stage_shadow": OCR_LOCAL_EMPTY_STAGE_SHADOW_ENUMS,
-        NATIVE_COHORT_STAT: OCR_LOCAL_EMPTY_STAGE_SHADOW_ENUMS,
         "ocr_local_direct_result": OCR_LOCAL_DIRECT_ENUMS,
         "ocr_local_context_update": OCR_LOCAL_CONTEXT_ENUMS,
         "ocr_semantic_continuation": OCR_SEMANTIC_CONTINUATION_ENUMS,
-        "ocr_semantic_skip_shadow": OCR_SEMANTIC_SKIP_SHADOW_ENUMS,
-        "ocr_background_semantic_skip_shadow": OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENUMS,
-        "ocr_background_confidence_shadow": OCR_BACKGROUND_CONFIDENCE_SHADOW_ENUMS,
-        "ocr_direct_local_inclusion_shadow": OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENUMS,
         "dialogue_turn_trace": DIALOGUE_TURN_TRACE_ENUMS,
-        "dialogue_planner_shadow": DIALOGUE_PLANNER_SHADOW_ENUMS,
     }
     for key, value in list(fields.items())[:80]:
         if type(key) is not str:
@@ -881,12 +765,6 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
             if clean_key == "prewarmed":
                 safe[clean_key] = value if type(value) is bool else False
                 continue
-        if stat in {"ocr_local_empty_stage_shadow", NATIVE_COHORT_STAT}:
-            if clean_key in {
-                "diagnostic_available", "production_result_unchanged",
-            }:
-                safe[clean_key] = value if type(value) is bool else False
-                continue
         if stat == "ocr_local_direct_result":
             if clean_key in {"local_limit", "result_count"}:
                 safe[clean_key] = _bounded_ocr_scheduler_numeric(clean_key, value)
@@ -919,27 +797,6 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
             if clean_key == "updated":
                 safe[clean_key] = value if type(value) is bool else False
                 continue
-        if stat in {
-            "ocr_semantic_skip_shadow",
-            "ocr_background_semantic_skip_shadow",
-            "ocr_background_confidence_shadow",
-        }:
-            if clean_key == "duration_ms":
-                safe[clean_key] = _bounded_ocr_scheduler_numeric("queue_wait_ms", value)
-                continue
-            if clean_key == "description_present":
-                safe[clean_key] = value if type(value) is bool else False
-                continue
-        if stat == "ocr_direct_local_inclusion_shadow":
-            if clean_key in {"duration_ms", "additional_wait_ms"}:
-                safe[clean_key] = _bounded_ocr_scheduler_numeric(
-                    "queue_wait_ms",
-                    value,
-                )
-                continue
-            if clean_key in {"control_captured", "projected_captured"}:
-                safe[clean_key] = value if type(value) is bool else False
-                continue
         if stat == "dialogue_turn_trace":
             if clean_key == "schema_version":
                 safe[clean_key] = 1
@@ -955,16 +812,6 @@ def sanitize_stat_fields(stat: str, fields: dict[str, Any]) -> dict[str, Any]:
                     value,
                     upper=3_600_000,
                 )
-                continue
-        if stat == "dialogue_planner_shadow":
-            if clean_key == "duration_ms":
-                safe[clean_key] = _bounded_dialogue_planner_latency_ms(value)
-                continue
-            if clean_key in {
-                "eligible", "thread_match", "reference_match",
-                "addressee_match", "intent_match", "projected_fallback",
-            }:
-                safe[clean_key] = value if type(value) is bool else False
                 continue
         if stat in {
             "background_fact_learning",

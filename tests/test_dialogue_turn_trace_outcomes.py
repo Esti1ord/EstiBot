@@ -35,7 +35,6 @@ def base_perf(interaction_id):
 
 
 def configure_recorders(monkeypatch, bridge, stats):
-    monkeypatch.setattr(bridge, "_observe_rollout_runtime_outcome", lambda *args, **kwargs: None)
     monkeypatch.setattr(bridge, "increment_runtime_counter", lambda *args, **kwargs: None)
     monkeypatch.setattr(bridge, "reply_queue_size", lambda group_id: 0)
     monkeypatch.setattr(
@@ -59,7 +58,6 @@ def configure_proactive_path(monkeypatch, bridge, stats):
             "blocked": "",
         },
     )
-    monkeypatch.setattr(bridge, "_observe_rollout_search_result", lambda *args, **kwargs: None)
     monkeypatch.setattr(bridge, "content_analysis_log", lambda *args, **kwargs: None)
     monkeypatch.setattr(bridge, "mark_proactive_skipped", lambda *args, **kwargs: None)
     monkeypatch.setattr(bridge, "mark_proactive_replied", lambda *args, **kwargs: None)
@@ -87,7 +85,6 @@ def configure_direct_path(monkeypatch, bridge, stats):
     monkeypatch.setattr(bridge, "remember_bot_pending_reply", lambda *args, **kwargs: None)
     monkeypatch.setattr(bridge, "content_analysis_log", lambda *args, **kwargs: None)
     monkeypatch.setattr(bridge, "mark_user_replied", lambda *args, **kwargs: None)
-    monkeypatch.setattr(bridge, "_observe_rollout_search_result", lambda *args, **kwargs: None)
     monkeypatch.setattr(
         bridge.WEB_SEARCH_RUNTIME,
         "resolve_subject",

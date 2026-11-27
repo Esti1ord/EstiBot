@@ -58,7 +58,7 @@ def test_log_identity_and_rhythm_ignore_stale_group_controls(bridge, monkeypatch
     monkeypatch.setattr(bridge, "SPEAKER_IDENTITY_PROMPT_GROUP_IDS", frozenset({123}))
     assert bridge.content_analysis_enabled_for_group(456)
     assert bridge.session_rhythm_enabled_for_group(456)
-    assert bridge.speaker_identity_context_for_prompt(456, use_current_configuration=True) is not None
+    assert bridge.speaker_identity_context_for_prompt(456) is not None
     assert bridge._phase9_group_id(456) == 456
 
 

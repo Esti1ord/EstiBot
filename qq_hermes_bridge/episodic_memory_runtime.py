@@ -10,7 +10,6 @@ ENV_KEYS = (
     "EPISODIC_MEMORY_RECONCILIATION_ENABLED",
     "EPISODIC_MEMORY_PROJECTION_ENABLED",
     "EPISODIC_MEMORY_OUTCOME_PROJECTOR_ENABLED",
-    "EPISODIC_MEMORY_RETRIEVAL_SHADOW_ENABLED",
     "EPISODIC_MEMORY_PROMPT_ENABLED",
     "EPISODIC_MEMORY_ALLOWED_GROUP_IDS",
     "EPISODIC_MEMORY_ALL_GROUPS",
@@ -85,7 +84,6 @@ class EpisodicMemoryRuntimeSettings:
     reconciliation_enabled: bool
     projection_enabled: bool
     outcome_projector_enabled: bool
-    retrieval_shadow_enabled: bool
     prompt_enabled: bool
     allowed_group_ids: frozenset[int]
     max_candidate_chars: int
@@ -138,7 +136,6 @@ class EpisodicMemoryRuntimeSettings:
             "reconciliation_enabled": self.reconciliation_enabled,
             "projection_enabled": self.projection_enabled,
             "outcome_projector_enabled": self.outcome_projector_enabled,
-            "retrieval_shadow_enabled": self.retrieval_shadow_enabled,
             "prompt_enabled": self.prompt_enabled,
             "allowlist_count": 0,
             "max_candidate_chars": self.max_candidate_chars,
@@ -173,9 +170,6 @@ def load_episodic_memory_settings(
         ),
         outcome_projector_enabled=_bool(
             values.get("EPISODIC_MEMORY_OUTCOME_PROJECTOR_ENABLED", "false")
-        ),
-        retrieval_shadow_enabled=_bool(
-            values.get("EPISODIC_MEMORY_RETRIEVAL_SHADOW_ENABLED", "false")
         ),
         prompt_enabled=_bool(
             values.get("EPISODIC_MEMORY_PROMPT_ENABLED", "false")

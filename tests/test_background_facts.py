@@ -265,7 +265,6 @@ def test_runtime_settings_ignore_allowlist_and_keep_global_switches():
     settings = load_background_fact_settings(
         {
             "BACKGROUND_FACT_LEARNING_ENABLED": "true",
-            "BACKGROUND_FACT_RETRIEVAL_SHADOW_ENABLED": "true",
             "BACKGROUND_FACT_PROMPT_ENABLED": "true",
             "BACKGROUND_FACT_ALLOWED_GROUP_IDS": "101,303,invalid",
         },
@@ -273,7 +272,6 @@ def test_runtime_settings_ignore_allowlist_and_keep_global_switches():
     )
     assert settings.allowed_group_ids == frozenset()
     assert settings.learning_active(101)
-    assert settings.retrieval_shadow_active(101)
     assert settings.prompt_active(101)
     assert settings.learning_active(202)
     assert settings.safe_summary()["allowlist_count"] == 0

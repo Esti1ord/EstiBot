@@ -46,7 +46,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from qq_hermes_bridge import scheduled_speech
-from qq_hermes_bridge import admin_memory, admin_view, app_helpers, background_facts_adapters, background_facts_contracts, background_facts_extractor, background_facts_repository, background_facts_runtime, background_facts_service, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, dialogue_planner_shadow, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, language_realization_shadow, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, ocr_background_confidence_shadow, ocr_direct_local_inclusion_gate, ocr_dispatch_shadow, ocr_local_empty_shadow, onebot, outbound, participation_shadow, persona_service, proactive, prompt_envelope, prompt_rollout, prompt_rollout_runtime, prompt_service, prompt_time, reply_processing, reply_queue, role_action_shadow, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, social_action_shadow, style_learning, style_preview, text_utils, user_controls, vision
+from qq_hermes_bridge import admin_memory, admin_view, app_helpers, background_facts_adapters, background_facts_contracts, background_facts_extractor, background_facts_repository, background_facts_runtime, background_facts_service, chat_archive, command_utils, commands, config_utils, content_analysis_log as analysis_log_utils, context_store, conversation_state, events, generation_service, group_files, group_registration, handlers, image_preprocess, jrrp, local_ocr, logging_utils, matching, media, media_fetch, metrics, model_client, model_output, model_routing, onebot, outbound, persona_service, proactive, prompt_envelope, prompt_service, prompt_time, reply_processing, reply_queue, runtime_stats, ocr_scheduler as ocr_scheduling, search_config, search_reply, self_learning, session_rhythm, style_learning, style_preview, text_utils, user_controls, vision
 from qq_hermes_bridge import dialogue_frame, dialogue_turn_trace
 from qq_hermes_bridge import glm_group_reply
 from qq_hermes_bridge import conversation_candidate, conversation_release, conversation_controller, conversation_view, conversation_voice, message_content, persona_prompt, reply_resolution, shared_messages, transcript_prompt
@@ -179,12 +179,6 @@ MAX_PROMPT_CHARS = max(1000, min(16000, int(os.getenv("MAX_PROMPT_CHARS", "12000
 DIRECT_PROMPT_PROFILE = prompt_service.normalize_direct_prompt_profile(os.getenv("DIRECT_PROMPT_PROFILE", "fast"))
 PROMPT_RENDERER = prompt_service.normalize_prompt_renderer(os.getenv("PROMPT_RENDERER", "social_v2"))
 REPLY_STRATEGY = prompt_service.normalize_reply_strategy(os.getenv("REPLY_STRATEGY", "reply_brief"))
-PROMPT_ROLLOUT_SETTINGS = prompt_rollout_runtime.load_rollout_settings({
-    key: os.environ[key]
-    for key in prompt_rollout_runtime.ROLLOUT_ENV_KEYS
-    if key in os.environ
-}, allowed_group_ids=ALLOWED_GROUP_IDS)
-ROLLOUT_OBSERVER = prompt_rollout_runtime.RolloutObserver()
 NATURALNESS_GUARD_ENABLED = config_utils.parse_bool(os.getenv("NATURALNESS_GUARD_ENABLED", "true"))
 DIRECT_PROMPT_TOTAL_BUDGET_CHARS = max(2000, min(100000, int(os.getenv("DIRECT_PROMPT_TOTAL_BUDGET_CHARS", "48000"))))
 MODEL_TIMEOUT_SECONDS = int(os.getenv("MODEL_TIMEOUT_SECONDS", "180"))
@@ -310,9 +304,6 @@ OCR_INCLUDE_IN_PROMPT = config_utils.parse_bool(os.getenv("OCR_INCLUDE_IN_PROMPT
 OCR_MODEL_REVIEW_ENABLED = config_utils.parse_bool(os.getenv("OCR_MODEL_REVIEW_ENABLED", "false"))
 IMAGE_MEMORY_ENABLED = config_utils.parse_bool(os.getenv("IMAGE_MEMORY_ENABLED", "false"))
 OCR_DIRECT_PROMPT_WAIT_MS = max(0, int(os.getenv("OCR_DIRECT_PROMPT_WAIT_MS", "1200")))
-OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENABLED = config_utils.parse_bool(
-    os.getenv("OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENABLED", "false")
-)
 OCR_INCLUDE_IN_CONTEXT = config_utils.parse_bool(os.getenv("OCR_INCLUDE_IN_CONTEXT", "true"))
 OCR_PERSIST_TEXT_IN_CONTEXT = config_utils.parse_bool(os.getenv("OCR_PERSIST_TEXT_IN_CONTEXT", "false"))
 OCR_MODEL = MODEL_ROUTING_CONFIG.primary_image_model
@@ -383,12 +374,6 @@ OCR_CONTENT_CACHE_ENABLED = config_utils.parse_bool(os.getenv("OCR_CONTENT_CACHE
 OCR_CONTENT_CACHE_TTL_SECONDS = _ocr_env_float("OCR_CONTENT_CACHE_TTL_SECONDS", 3600.0)
 OCR_CONTENT_CACHE_MAX_ENTRIES = _ocr_env_int("OCR_CONTENT_CACHE_MAX_ENTRIES", 512)
 OCR_LOCAL_ENABLED = config_utils.parse_bool(os.getenv("OCR_LOCAL_ENABLED", "true"))
-OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED = config_utils.parse_bool(
-    os.getenv("OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED", "false")
-)
-OCR_LOCAL_EMPTY_NATIVE_COHORT_ENABLED = config_utils.parse_bool(
-    os.getenv("OCR_LOCAL_EMPTY_NATIVE_COHORT_ENABLED", "false")
-)
 OCR_LOCAL_CONTEXT_ENABLED = config_utils.parse_bool(
     os.getenv("OCR_LOCAL_CONTEXT_ENABLED", "false")
 )
@@ -432,59 +417,6 @@ OCR_MAX_PENDING_SEMANTIC_TASKS = _ocr_env_int(
     "OCR_MAX_PENDING_SEMANTIC_TASKS",
     16,
     minimum=1,
-)
-OCR_SEMANTIC_SKIP_SHADOW_ENABLED = config_utils.parse_bool(
-    os.getenv("OCR_SEMANTIC_SKIP_SHADOW_ENABLED", "false")
-)
-OCR_SEMANTIC_SKIP_SHADOW_MIN_CHARS = _ocr_env_int(
-    "OCR_SEMANTIC_SKIP_SHADOW_MIN_CHARS",
-    12,
-    minimum=1,
-    maximum=4000,
-)
-OCR_SEMANTIC_SKIP_SHADOW_MIN_LINES = _ocr_env_int(
-    "OCR_SEMANTIC_SKIP_SHADOW_MIN_LINES",
-    1,
-    minimum=1,
-    maximum=256,
-)
-OCR_SEMANTIC_SKIP_SHADOW_MIN_CONFIDENCE = _ocr_env_float(
-    "OCR_SEMANTIC_SKIP_SHADOW_MIN_CONFIDENCE",
-    0.80,
-    maximum=1.0,
-)
-OCR_SEMANTIC_SKIP_SHADOW_SIMILARITY = _ocr_env_float(
-    "OCR_SEMANTIC_SKIP_SHADOW_SIMILARITY",
-    0.80,
-    maximum=1.0,
-)
-OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENABLED = config_utils.parse_bool(
-    os.getenv("OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENABLED", "false")
-)
-OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_CHARS = _ocr_env_int(
-    "OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_CHARS",
-    40,
-    minimum=1,
-    maximum=4000,
-)
-OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_LINES = _ocr_env_int(
-    "OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_LINES",
-    2,
-    minimum=1,
-    maximum=256,
-)
-OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_CONFIDENCE = _ocr_env_float(
-    "OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_CONFIDENCE",
-    0.80,
-    maximum=1.0,
-)
-OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_SIMILARITY = _ocr_env_float(
-    "OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_SIMILARITY",
-    0.80,
-    maximum=1.0,
-)
-OCR_BACKGROUND_CONFIDENCE_SHADOW_ENABLED = config_utils.parse_bool(
-    os.getenv("OCR_BACKGROUND_CONFIDENCE_SHADOW_ENABLED", "false")
 )
 OCR_CACHE_TTL_SECONDS = _ocr_env_float("OCR_CACHE_TTL_SECONDS", 3600.0)
 OCR_CACHE_MAX_ENTRIES = _ocr_env_int("OCR_CACHE_MAX_ENTRIES", 512)
@@ -697,332 +629,8 @@ RUNTIME_STATS_SUMMARY_INTERVAL_SECONDS = float(os.getenv("RUNTIME_STATS_SUMMARY_
 PROMETHEUS_ENABLED = config_utils.parse_bool(os.getenv("PROMETHEUS_ENABLED", "true"))
 PROMETHEUS_INCLUDE_GROUP_ID_LABEL = config_utils.parse_bool(os.getenv("PROMETHEUS_INCLUDE_GROUP_ID_LABEL", "false"))
 metrics.configure(enabled=PROMETHEUS_ENABLED, include_group_id_label=PROMETHEUS_INCLUDE_GROUP_ID_LABEL)
-PARTICIPATION_SHADOW_ENABLED = config_utils.parse_bool(os.getenv("PARTICIPATION_SHADOW_ENABLED", "false"))
-PARTICIPATION_SHADOW_ALLOWED_GROUP_IDS = frozenset(
-    group_id
-    for group_id in analysis_log_utils.parse_group_ids(
-        os.getenv("PARTICIPATION_SHADOW_ALLOWED_GROUP_IDS", "")
-    )
-    if group_id > 0
-)
-DIALOGUE_PLANNER_SHADOW_ENABLED = config_utils.parse_bool(
-    os.getenv("DIALOGUE_PLANNER_SHADOW_ENABLED", "false")
-)
-DIALOGUE_PLANNER_SHADOW_ALLOWED_GROUP_IDS = frozenset(
-    group_id
-    for group_id in analysis_log_utils.parse_group_ids(
-        os.getenv("DIALOGUE_PLANNER_SHADOW_ALLOWED_GROUP_IDS", "")
-    )
-    if group_id > 0
-)
-SOCIAL_ACTION_SHADOW_ENABLED = config_utils.parse_bool(
-    os.getenv("SOCIAL_ACTION_SHADOW_ENABLED", "false")
-)
-ROLE_ACTION_SHADOW_ENABLED = config_utils.parse_bool(
-    os.getenv("ROLE_ACTION_SHADOW_ENABLED", "false")
-)
-LANGUAGE_REALIZATION_SHADOW_ENABLED = config_utils.parse_bool(
-    os.getenv("LANGUAGE_REALIZATION_SHADOW_ENABLED", "false")
-)
-LANGUAGE_REALIZATION_SHADOW_MAX_PENDING = _ocr_env_int(
-    "LANGUAGE_REALIZATION_SHADOW_MAX_PENDING",
-    2,
-    minimum=1,
-    maximum=8,
-)
-LANGUAGE_REALIZATION_SHADOW_TIMEOUT_SECONDS = max(
-    1,
-    min(60, MODEL_TIMEOUT_SECONDS),
-)
-_language_realization_group_scope: ContextVar[int | None] = ContextVar(
-    "language_realization_group_scope",
-    default=None,
-)
-_language_realization_shadow_tasks: set[asyncio.Task] = set()
 
 
-def _record_dialogue_planner_shadow_observation(
-    value: dialogue_planner_shadow.DialoguePlannerShadowObservation,
-) -> None:
-    emit_perf_stat(
-        "dialogue_planner_shadow",
-        status="observed",
-        **value.stat_fields(),
-    )
-
-
-def _record_dialogue_planner_shadow_error() -> None:
-    emit_perf_stat(
-        "dialogue_planner_shadow",
-        status="error",
-        route="unknown",
-        eligible=False,
-        thread_match=False,
-        reference_match=False,
-        addressee_match=False,
-        intent_match=False,
-        projected_fallback=True,
-        confidence="unknown",
-        thread_relation="unknown",
-        reference_kind="unknown",
-        speech_act="unknown",
-        intent="unknown",
-        duration_ms=0,
-    )
-
-
-def _run_language_realization_shadow_pair(
-    value: language_realization_shadow.LanguageRealizationCase,
-    config: dict[str, str],
-) -> None:
-    """Run one no-fallback pair in a worker thread and retain aggregates only."""
-    attempt_token = _direct_provider_attempts_remaining.set(None)
-    try:
-        def generate(
-            arm: language_realization_shadow.RealizationArm,
-            prompt: str,
-        ) -> language_realization_shadow.GenerationAttempt:
-            started = time.perf_counter()
-            result = run_text_http_result(
-                prompt,
-                config=config,
-                group_id=None,
-                purpose="language_realization_shadow",
-                phase=arm.value,
-                timeout_s=LANGUAGE_REALIZATION_SHADOW_TIMEOUT_SECONDS,
-                max_reply_chars=MAX_REPLY_CHARS,
-            )
-            latency_ms = (time.perf_counter() - started) * 1000.0
-            if type(result) is not dict:
-                return language_realization_shadow.GenerationAttempt(False, "", latency_ms)
-            text = str(result.get("text") or "")
-            return language_realization_shadow.GenerationAttempt(
-                bool(result.get("ok") and text.strip()),
-                text,
-                latency_ms,
-            )
-
-        LANGUAGE_REALIZATION_SHADOW.run(value, generate)
-    except Exception:
-        LANGUAGE_REALIZATION_SHADOW.record_error()
-    finally:
-        _direct_provider_attempts_remaining.reset(attempt_token)
-
-
-async def _language_realization_shadow_worker(
-    value: language_realization_shadow.LanguageRealizationCase,
-    config: dict[str, str],
-) -> None:
-    try:
-        await asyncio.to_thread(_run_language_realization_shadow_pair, value, config)
-    except Exception:
-        LANGUAGE_REALIZATION_SHADOW.record_error()
-
-
-def _schedule_language_realization_shadow(
-    candidate,
-    snapshot,
-    upstream,
-    phase2_control,
-    phase2_treatment,
-    technical_question,
-    reconciliation,
-) -> None:
-    """Admit one exact Phase-03 result to bounded no-send paired generation."""
-    if not LANGUAGE_REALIZATION_SHADOW.config.active:
-        return
-    value = LANGUAGE_REALIZATION_SHADOW.prepare(
-        candidate,
-        snapshot,
-        upstream,
-        reconciliation,
-    )
-    if value is None:
-        return
-    try:
-        loop = asyncio.get_running_loop()
-    except Exception:
-        LANGUAGE_REALIZATION_SHADOW.record_runtime_skip(
-            language_realization_shadow.SkipReason.SCHEDULER_UNAVAILABLE
-        )
-        return
-    group_id = _language_realization_group_scope.get()
-    config = primary_text_http_config_for_group(group_id)
-    if not text_http_config_status(config).get("ready"):
-        LANGUAGE_REALIZATION_SHADOW.record_runtime_skip(
-            language_realization_shadow.SkipReason.MODEL_UNAVAILABLE
-        )
-        return
-    if len(_language_realization_shadow_tasks) >= LANGUAGE_REALIZATION_SHADOW_MAX_PENDING:
-        LANGUAGE_REALIZATION_SHADOW.record_runtime_skip(
-            language_realization_shadow.SkipReason.CAPACITY_EXHAUSTED
-        )
-        return
-    worker = _language_realization_shadow_worker(value, dict(config))
-    scope_token = _language_realization_group_scope.set(None)
-    try:
-        task = loop.create_task(worker)
-    except Exception:
-        worker.close()
-        LANGUAGE_REALIZATION_SHADOW.record_runtime_skip(
-            language_realization_shadow.SkipReason.SCHEDULER_UNAVAILABLE
-        )
-        return
-    finally:
-        _language_realization_group_scope.reset(scope_token)
-    _language_realization_shadow_tasks.add(task)
-    task.add_done_callback(_language_realization_shadow_tasks.discard)
-
-
-def schedule_language_realization_shadow(
-    candidate,
-    snapshot,
-    upstream,
-    phase2_control,
-    phase2_treatment,
-    technical_question,
-    reconciliation,
-) -> None:
-    """Keep every Phase-04 failure inside its own aggregate boundary."""
-    try:
-        _schedule_language_realization_shadow(
-            candidate,
-            snapshot,
-            upstream,
-            phase2_control,
-            phase2_treatment,
-            technical_question,
-            reconciliation,
-        )
-    except Exception:
-        try:
-            LANGUAGE_REALIZATION_SHADOW.record_error()
-        except Exception:
-            pass
-
-
-OCR_SEMANTIC_SKIP_SHADOW = ocr_dispatch_shadow.OCRSemanticSkipShadowObserver(
-    ocr_dispatch_shadow.OCRSemanticSkipShadowConfig(
-        enabled=OCR_SEMANTIC_SKIP_SHADOW_ENABLED,
-        min_chars=OCR_SEMANTIC_SKIP_SHADOW_MIN_CHARS,
-        min_lines=OCR_SEMANTIC_SKIP_SHADOW_MIN_LINES,
-        min_confidence=OCR_SEMANTIC_SKIP_SHADOW_MIN_CONFIDENCE,
-        similarity_threshold=OCR_SEMANTIC_SKIP_SHADOW_SIMILARITY,
-    )
-)
-
-
-OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW = (
-    ocr_dispatch_shadow.OCRSemanticSkipShadowObserver(
-        ocr_dispatch_shadow.OCRSemanticSkipShadowConfig(
-            enabled=OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENABLED,
-            min_chars=OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_CHARS,
-            min_lines=OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_LINES,
-            min_confidence=OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_CONFIDENCE,
-            similarity_threshold=OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_SIMILARITY,
-        )
-    )
-)
-
-
-OCR_BACKGROUND_CONFIDENCE_SHADOW = (
-    ocr_background_confidence_shadow.OCRBackgroundConfidenceShadowObserver(
-        ocr_background_confidence_shadow.OCRBackgroundConfidenceShadowConfig(
-            enabled=OCR_BACKGROUND_CONFIDENCE_SHADOW_ENABLED,
-            upstream_active=bool(
-                OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENABLED
-                and OCR_LOCAL_ENABLED
-                and OCR_LOCAL_CONTEXT_ENABLED
-                and OCR_INCLUDE_IN_CONTEXT
-                and OCR_TRIGGER_MODE in {"context_only", "direct_and_context"}
-            ),
-            control_ready=bool(
-                OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_CHARS
-                == ocr_background_confidence_shadow.MIN_CHARS
-                and OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_LINES
-                == ocr_background_confidence_shadow.MIN_LINES
-                and OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_MIN_CONFIDENCE
-                == ocr_background_confidence_shadow.CONTROL_MIN_CONFIDENCE
-                and OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_SIMILARITY
-                == ocr_background_confidence_shadow.SIMILARITY_THRESHOLD
-            ),
-        )
-    )
-)
-
-
-OCR_LOCAL_EMPTY_STAGE_SHADOW = (
-    ocr_local_empty_shadow.OCRLocalEmptyShadowObserver(
-        ocr_local_empty_shadow.OCRLocalEmptyShadowConfig(
-            enabled=OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED,
-        )
-    )
-)
-
-
-LANGUAGE_REALIZATION_SHADOW = language_realization_shadow.LanguageRealizationShadowObserver(
-    language_realization_shadow.LanguageRealizationShadowConfig(
-        enabled=LANGUAGE_REALIZATION_SHADOW_ENABLED,
-        upstream_active=(
-            PARTICIPATION_SHADOW_ENABLED
-            and bool(PARTICIPATION_SHADOW_ALLOWED_GROUP_IDS)
-            and SOCIAL_ACTION_SHADOW_ENABLED
-            and ROLE_ACTION_SHADOW_ENABLED
-        ),
-    ),
-    on_observation=metrics.record_language_realization_shadow_observation,
-    on_error=metrics.record_language_realization_shadow_error,
-)
-ROLE_ACTION_SHADOW = role_action_shadow.RoleActionShadowObserver(
-    role_action_shadow.RoleActionShadowConfig(
-        enabled=ROLE_ACTION_SHADOW_ENABLED,
-        upstream_active=(
-            PARTICIPATION_SHADOW_ENABLED
-            and bool(PARTICIPATION_SHADOW_ALLOWED_GROUP_IDS)
-            and SOCIAL_ACTION_SHADOW_ENABLED
-        ),
-    ),
-    on_observation=metrics.record_role_action_shadow_observation,
-    on_structured_observation=(
-        schedule_language_realization_shadow
-        if LANGUAGE_REALIZATION_SHADOW.config.active
-        else None
-    ),
-    on_error=metrics.record_role_action_shadow_error,
-)
-SOCIAL_ACTION_SHADOW = social_action_shadow.SocialActionShadowObserver(
-    social_action_shadow.SocialActionShadowConfig(
-        enabled=SOCIAL_ACTION_SHADOW_ENABLED,
-        upstream_active=(
-            PARTICIPATION_SHADOW_ENABLED
-            and bool(PARTICIPATION_SHADOW_ALLOWED_GROUP_IDS)
-        ),
-    ),
-    on_observation=metrics.record_social_action_shadow_observation,
-    on_structured_observation=(
-        ROLE_ACTION_SHADOW.observe
-        if ROLE_ACTION_SHADOW.config.active
-        else None
-    ),
-    on_error=metrics.record_social_action_shadow_error,
-)
-PARTICIPATION_SHADOW = participation_shadow.ParticipationShadowObserver(
-    participation_shadow.ParticipationShadowConfig(
-        enabled=PARTICIPATION_SHADOW_ENABLED,
-        allowed_group_ids=PARTICIPATION_SHADOW_ALLOWED_GROUP_IDS,
-    ),
-    on_observation=metrics.record_participation_shadow_observation,
-    on_structured_observation=SOCIAL_ACTION_SHADOW.observe,
-    on_error=metrics.record_participation_shadow_error,
-)
-DIALOGUE_PLANNER_SHADOW = dialogue_planner_shadow.DialoguePlannerShadowObserver(
-    dialogue_planner_shadow.DialoguePlannerShadowConfig(
-        enabled=DIALOGUE_PLANNER_SHADOW_ENABLED,
-        allowed_group_ids=DIALOGUE_PLANNER_SHADOW_ALLOWED_GROUP_IDS,
-    ),
-    on_observation=_record_dialogue_planner_shadow_observation,
-    on_error=_record_dialogue_planner_shadow_error,
-)
 PERF_OBS_ENABLED = config_utils.parse_bool(os.getenv("PERF_OBS_ENABLED", "true"))
 PERF_OBS_SAMPLE_RATE = max(0.0, min(1.0, float(os.getenv("PERF_OBS_SAMPLE_RATE", "1.0"))))
 PERF_OBS_INTERACTION_TTL_SECONDS = float(os.getenv("PERF_OBS_INTERACTION_TTL_SECONDS", "3600"))
@@ -1581,233 +1189,6 @@ async def initialize_discovered_group(event: dict[str, Any]) -> None:
             # Group-local fallback text keeps replies independent of disk writes.
             log({"type": "group_auto_registration", "status": "defaults_unavailable"})
         ALLOWED_GROUP_IDS.add(gid)
-
-
-def rollout_plan_for_event(
-    event: object,
-    *,
-    route: prompt_rollout.RolloutRoute,
-) -> prompt_rollout.RolloutPlan:
-    """Resolve one immutable plan without observing, composing, or mutating state."""
-    if type(event) is not dict or type(route) is not prompt_rollout.RolloutRoute:
-        return prompt_rollout.resolve_rollout(
-            prompt_rollout.RolloutConfig(valid=False),
-            enrolled=False,
-            route=prompt_rollout.RolloutRoute.DIRECT,
-        )
-    group_id = group_id_from_event(event, default=None)
-    allowed = group_access_enabled(group_id)
-    enrolled = bool(allowed and PROMPT_ROLLOUT_SETTINGS.enrolled(group_id))
-    policy = PROMPT_ROLLOUT_SETTINGS.policy_for_group(
-        group_id,
-        allowed_group_ids=ALLOWED_GROUP_IDS,
-    )
-    kills = None
-    if policy.enabled and policy.valid and enrolled:
-        kills = _rollout_kills_for_group(group_id)
-    user_id = event.get("user_id")
-    user_key = str(user_id) if type(user_id) is int and 0 < user_id < 10**32 else ""
-    return prompt_rollout.resolve_rollout(
-        policy,
-        enrolled=enrolled,
-        route=route,
-        secret=PROMPT_ROLLOUT_SETTINGS.secret,
-        group_key=str(group_id) if type(group_id) is int and 0 < group_id < 10**32 else "",
-        user_key=user_key,
-        kills=kills,
-    )
-
-
-def _rollout_kills_for_group(group_id: int) -> prompt_rollout.LayerKillSwitches:
-    group_mode = STYLE_LEARNING_MODE
-    user_mode = USER_STYLE_MODE
-    feedback_mode = FEEDBACK_LEARNING_MODE
-    return prompt_rollout.LayerKillSwitches(
-        group_style=group_mode is style_learning.LearningMode.INJECT,
-        session_rhythm=session_rhythm_enabled_for_group(group_id),
-        user_style=user_mode is style_learning.LearningMode.INJECT,
-        feedback_apply=feedback_mode is style_learning.FeedbackMode.APPLY,
-    )
-
-
-def _rollout_features_for_live(plan: prompt_rollout.RolloutPlan) -> prompt_rollout.FeatureFlags:
-    if plan.use_current_configuration:
-        return prompt_rollout.FeatureFlags(True, True, True, True)
-    if plan.live_variant is prompt_rollout.RolloutVariant.CONTROL:
-        return plan.control_features
-    return plan.features
-
-
-def _rollout_reply_strategy_for_live(plan: prompt_rollout.RolloutPlan) -> str:
-    return REPLY_STRATEGY if plan.use_current_configuration else plan.live_reply_strategy.value
-
-
-def _preview_session_rhythm_resolution_for_group(
-    group_id: int | None,
-    brief: conversation_state.ReplyBrief,
-    *,
-    current_text: object = "",
-) -> session_rhythm.SessionResolution:
-    state = session_rhythm.SessionRhythmState()
-    group_key = session_rhythm_group_key(group_id) if type(group_id) is int else ""
-    if group_key:
-        try:
-            state = SESSION_RHYTHM_TRACKER.preview_snapshot(group_key)
-        except Exception:
-            state = session_rhythm.SessionRhythmState()
-    explicit_detail = None
-    if type(current_text) is str and current_text:
-        try:
-            preferences = dict(style_learning.extract_explicit_user_preferences(
-                current_text,
-                eligible=True,
-                policy=STYLE_LEARNING_POLICY,
-            ))
-            explicit_detail = {
-                "fragment": conversation_state.DetailLevel.FRAGMENT,
-                "one_sentence": conversation_state.DetailLevel.ONE_SENTENCE,
-                "short_explanation": conversation_state.DetailLevel.SHORT_EXPLANATION,
-            }.get(preferences.get("answer_detail"))
-        except Exception:
-            explicit_detail = None
-    return session_rhythm.resolve_session_style(state, brief, explicit_detail=explicit_detail)
-
-
-def _preview_rollout_style_cards(
-    group_id: int | None,
-    user_id: object,
-    current_text: object,
-    *,
-    features: prompt_rollout.FeatureFlags,
-) -> tuple[style_learning.StyleCard, style_learning.UserStyleCard]:
-    if type(group_id) is not int:
-        return style_learning.StyleCard(), style_learning.UserStyleCard()
-    speaker_key = style_learning_speaker_key(group_id, user_id)
-    cached_group, cached_user = _phase9_preview_cached_cards(group_id, speaker_key)
-    group_card = (
-        cached_group
-        if features.group_style and type(cached_group) is style_learning.StyleCard and cached_group.active
-        else style_learning.StyleCard()
-    )
-    user_card = style_learning.UserStyleCard()
-    if features.user_style and speaker_key:
-        try:
-            candidate = STYLE_LEARNING_SERVICE.preview_user_style_card(
-                group_id,
-                speaker_key=speaker_key,
-                current_message=current_text,
-                eligible=True,
-                persistent_card=cached_user,
-            )
-        except Exception:
-            candidate = style_learning.UserStyleCard()
-        if type(candidate) is style_learning.UserStyleCard and candidate.active:
-            user_card = candidate
-    return group_card, user_card
-
-
-def _rendered_prompt_size(rendered: object) -> int:
-    count = getattr(rendered, "char_count", None)
-    if type(count) is int and count >= 0:
-        return count
-    text = getattr(rendered, "text", None)
-    if type(text) is not str:
-        text = getattr(rendered, "compatibility_text", "")
-    return len(text) if type(text) is str else 0
-
-
-def _shadow_prompt_metadata(
-    live_rendered: object,
-    candidate_rendered: object,
-    *,
-    brief: conversation_state.ReplyBrief | None,
-    features: prompt_rollout.FeatureFlags,
-) -> prompt_rollout_runtime.ShadowPromptMetadata:
-    live_size = _rendered_prompt_size(live_rendered)
-    candidate_size = _rendered_prompt_size(candidate_rendered)
-    sections = getattr(candidate_rendered, "sections", None)
-    if type(sections) is not tuple:
-        sections = getattr(candidate_rendered, "diagnostics", ())
-    section_count = min(64, len(sections) if type(sections) in {tuple, list} else 0)
-    truncated = bool(getattr(candidate_rendered, "total_truncated", False)) or any(
-        bool(getattr(item, "truncated", False))
-        for item in sections
-    )
-    return prompt_rollout_runtime.ShadowPromptMetadata(
-        outcome=prompt_rollout_runtime.CompilerOutcome.SUCCESS,
-        live_size=prompt_rollout_runtime.prompt_size_bucket(live_size),
-        candidate_size=prompt_rollout_runtime.prompt_size_bucket(candidate_size),
-        delta=prompt_rollout_runtime.prompt_delta_bucket(live_size, candidate_size),
-        section_count=section_count,
-        truncated=truncated,
-        reply_mode=brief.mode if brief is not None else None,
-        addressee=brief.addressee if brief is not None else conversation_state.Addressee.UNKNOWN,
-        group_style=features.group_style,
-        session_rhythm=features.session_rhythm,
-        user_style=features.user_style,
-    )
-
-
-def _observe_shadow_failure(
-    plan: prompt_rollout.RolloutPlan,
-    *,
-    route: prompt_rollout.RolloutRoute,
-    live_rendered: object,
-) -> None:
-    metadata = prompt_rollout_runtime.ShadowPromptMetadata(
-        outcome=prompt_rollout_runtime.CompilerOutcome.FAILURE,
-        live_size=prompt_rollout_runtime.prompt_size_bucket(_rendered_prompt_size(live_rendered)),
-        candidate_size=prompt_rollout_runtime.PromptSizeBucket.EMPTY,
-        delta=prompt_rollout_runtime.PromptDeltaBucket.SIMILAR,
-        failure_reason=prompt_rollout_runtime.ShadowFailureReason.COMPILE_ERROR,
-    )
-    ROLLOUT_OBSERVER.observe_shadow(metadata, stage=plan.stage, route=route)
-
-
-def _observe_live_prompt(
-    plan: prompt_rollout.RolloutPlan,
-    *,
-    route: prompt_rollout.RolloutRoute,
-    rendered: object,
-) -> None:
-    if plan.use_current_configuration:
-        return
-    for outcome in (
-        prompt_rollout_runtime.RolloutOutcome.RESOLVED,
-        prompt_rollout_runtime.RolloutOutcome.COMPILER_SUCCESS,
-    ):
-        ROLLOUT_OBSERVER.observe(prompt_rollout_runtime.RolloutObservation(
-            variant=plan.live_variant,
-            stage=plan.stage,
-            route=route,
-            outcome=outcome,
-            size_bucket=prompt_rollout_runtime.prompt_size_bucket(_rendered_prompt_size(rendered)),
-        ))
-
-
-def _observe_rollout_runtime_outcome(
-    event: object,
-    *,
-    route: prompt_rollout.RolloutRoute,
-    outcome: prompt_rollout_runtime.RolloutOutcome,
-    size: object = 0,
-    latency_ms: object = None,
-) -> bool:
-    if type(event) is not dict:
-        return False
-    plan = rollout_plan_for_event(event, route=route)
-    if plan.use_current_configuration:
-        return False
-    return ROLLOUT_OBSERVER.observe(prompt_rollout_runtime.RolloutObservation(
-        variant=plan.live_variant,
-        stage=plan.stage,
-        route=route,
-        outcome=outcome,
-        size_bucket=prompt_rollout_runtime.prompt_size_bucket(
-            size if type(size) is int and size >= 0 else 0
-        ),
-        latency_bucket=prompt_rollout_runtime.latency_bucket(latency_ms),
-    ))
 
 
 def ocr_context_enabled_for_group(group_id: int | None) -> bool:
@@ -3704,13 +3085,11 @@ def background_fact_context_for_prompt(
     route: str,
     frame: object = None,
 ) -> str:
-    """Run local retrieval once; Shadow observes the same bundle the gated consumer uses."""
+    """Retrieve background facts for the prompt when the prompt consumer is enabled."""
     if type(event) is not dict or type(current_text) is not str:
         return ""
     group_id = required_group_id_from_event(event)
-    shadow = BACKGROUND_FACT_SETTINGS.retrieval_shadow_active(group_id)
-    consume = BACKGROUND_FACT_SETTINGS.prompt_active(group_id)
-    if not shadow and not consume:
+    if not BACKGROUND_FACT_SETTINGS.prompt_active(group_id):
         return ""
     started = runtime_now()
     try:
@@ -3748,16 +3127,14 @@ def background_fact_context_for_prompt(
                 max_chars=BACKGROUND_FACT_SETTINGS.retrieval_max_chars,
             )
         bundle = service.retrieve(query)
-        structured = ""
-        if consume:
-            try:
-                excluded = episodic_memory_service_runtime().repository_for_group(group_id).history_excluded_turn_keys()
-                records = service.repository_for_group(group_id).query_assertions(
-                    query=query.text, limit=query.max_facts, excluded=excluded, participant_keys=query.participant_keys)
-                structured = memory_assertions.render_context(records, max_chars=BACKGROUND_FACT_SETTINGS.retrieval_max_chars)
-            except Exception:
-                # New derived data must not prevent the legacy owner from replying.
-                structured = ""
+        try:
+            excluded = episodic_memory_service_runtime().repository_for_group(group_id).history_excluded_turn_keys()
+            records = service.repository_for_group(group_id).query_assertions(
+                query=query.text, limit=query.max_facts, excluded=excluded, participant_keys=query.participant_keys)
+            structured = memory_assertions.render_context(records, max_chars=BACKGROUND_FACT_SETTINGS.retrieval_max_chars)
+        except Exception:
+            # New derived data must not prevent the legacy owner from replying.
+            structured = ""
         emit_perf_stat(
             "background_fact_retrieval",
             route=route if route in {"direct", "proactive"} else "unknown",
@@ -3765,11 +3142,9 @@ def background_fact_context_for_prompt(
             candidate_count=bundle.candidate_count,
             selected_count=bundle.selected_count,
             rendered_chars=bundle.rendered_chars,
-            consumed=consume,
+            consumed=True,
             duration_ms=runtime_elapsed_ms(started),
         )
-        if not consume:
-            return ""
         remaining = BACKGROUND_FACT_SETTINGS.retrieval_max_chars - len(structured) - bool(structured)
         legacy = background_facts_service.render_evidence_bundle(bundle, max_chars=remaining) if remaining >= 100 else ""
         return "\n".join(part for part in (structured, legacy) if part)
@@ -4968,43 +4343,23 @@ def log_prompt_render(kind: str, group_id: int | None, rendered: Any) -> None:
 
 
 def speaker_identity_context_for_prompt(
-    group_id: int | None, *, use_current_configuration: bool,
-    rollout_plan: prompt_rollout.RolloutPlan | None = None,
+    group_id: int | None,
 ) -> speaker_identity.SpeakerIdentity | None:
     if (
         SPEAKER_IDENTITY_PROMPT_ENABLED is not True
-        or type(use_current_configuration) is not bool
         or type(group_id) is not int
         or not group_access_enabled(group_id)
     ):
         return None
-    if not use_current_configuration:
-        # A separately authorized live identity phase may reuse the old control
-        # only with its compiler comparison paused; never alter active Shadow.
-        policy = PROMPT_ROLLOUT_SETTINGS.policy
-        if not (
-            type(rollout_plan) is prompt_rollout.RolloutPlan
-            and rollout_plan.reason is prompt_rollout.RolloutReason.EXPERIMENT_CONTROL
-            and rollout_plan.mode is prompt_rollout.RolloutMode.EXPERIMENT
-            and rollout_plan.stage is prompt_rollout.FeatureStage.COMPILER_ONLY
-            and not rollout_plan.shadow_enabled
-            and policy.enabled and policy.valid
-            and policy.mode is prompt_rollout.RolloutMode.EXPERIMENT
-            and policy.percent == 0
-        ):
-            return None
     return speaker_identity.from_name_triggers(name_triggers_for_group(group_id))
 
 
 def response_discipline_context_for_prompt(
-    event: dict[str, Any], plan: prompt_rollout.RolloutPlan,
+    event: dict[str, Any],
 ) -> response_discipline.ResponseDiscipline | None:
     if DIALOGUE_EVIDENCE_PROMPT_ENABLED is not True and DIALOGUE_REALIZATION_PROMPT_ENABLED is not True:
         return None
-    if speaker_identity_context_for_prompt(
-        group_id_from_event(event), use_current_configuration=plan.use_current_configuration,
-        rollout_plan=plan,
-    ) is None:
+    if speaker_identity_context_for_prompt(group_id_from_event(event)) is None:
         return None
     return response_discipline.ResponseDiscipline(
         evidence=DIALOGUE_EVIDENCE_PROMPT_ENABLED is True,
@@ -5013,16 +4368,13 @@ def response_discipline_context_for_prompt(
 
 
 def dialogue_focus_context_for_prompt(
-    event: dict[str, Any], plan: prompt_rollout.RolloutPlan,
+    event: dict[str, Any],
     *, route: dialogue_frame.DialogueRoute,
 ) -> dialogue_focus.TurnFocus | None:
     if DIALOGUE_FOCUS_PROMPT_ENABLED is not True:
         return None
     group_id = group_id_from_event(event)
-    if speaker_identity_context_for_prompt(
-        group_id, use_current_configuration=plan.use_current_configuration,
-        rollout_plan=plan,
-    ) is None:
+    if speaker_identity_context_for_prompt(group_id) is None:
         return None
     frame = event.get("_conversation_frame")
     if type(frame) is not dialogue_frame.ConversationFrame:
@@ -5246,7 +4598,7 @@ def conversation_controller_active(event: dict[str, Any]) -> bool:
 
 
 def render_direct_transcript_prompt(event, user_text, prompt_kwargs, accounts=None, *, information_view=False):
-    """Use the same transcript inputs for live and rollout shadow compilation."""
+    """Render the transcript_v1 direct prompt from shared prompt inputs."""
     group_id = group_id_from_event(event)
     user_id = event.get("user_id")
     nick = prompt_kwargs["nick"]
@@ -5322,20 +4674,11 @@ def build_prompt(
     media_context: str = "（当前消息没有图片识别结果）",
     external_search_context: str = "状态：本次问题无需联网搜索。不要声称搜索过。",
 ) -> str:
-    rollout_plan = rollout_plan_for_event(event, route=prompt_rollout.RolloutRoute.DIRECT)
-    use_current_prompt_config = rollout_plan.use_current_configuration
-    live_features = _rollout_features_for_live(rollout_plan)
-    shadow_features = rollout_plan.features if rollout_plan.shadow_enabled else prompt_rollout.FeatureFlags()
-    live_renderer = PROMPT_RENDERER if use_current_prompt_config else rollout_plan.live_renderer.value
+    live_renderer = PROMPT_RENDERER
     voice_context = None
     public_records = ()
     visible_history = ()
-    live_reply_strategy = _rollout_reply_strategy_for_live(rollout_plan)
-    shadow_reply_strategy = (
-        rollout_plan.shadow_reply_strategy.value
-        if rollout_plan.shadow_reply_strategy is not None
-        else live_reply_strategy
-    )
+    live_reply_strategy = REPLY_STRATEGY
     nick = _sender_name(event)
     user_id = event.get("user_id")
     group_id = group_id_from_event(event)
@@ -5359,22 +4702,11 @@ def build_prompt(
         fact_mode=fact_mode,
     )
     reply_brief = reply_decision.brief
-    session_resolution = (
-        session_rhythm_resolution_for_group(
-            group_id,
-            reply_brief,
-            current_text=clipped,
-        )
-        if live_features.session_rhythm
-        else session_rhythm.resolve_session_style(session_rhythm.SessionRhythmState(), reply_brief)
+    session_resolution = session_rhythm_resolution_for_group(
+        group_id,
+        reply_brief,
+        current_text=clipped,
     )
-    shadow_session_resolution = session_resolution
-    if rollout_plan.shadow_enabled:
-        shadow_session_resolution = (
-            _preview_session_rhythm_resolution_for_group(group_id, reply_decision.brief, current_text=clipped)
-            if shadow_features.session_rhythm
-            else session_rhythm.resolve_session_style(session_rhythm.SessionRhythmState(), reply_decision.brief)
-        )
     reply_brief = session_resolution.brief
     background_context = background_fact_context_for_prompt(
         event,
@@ -5418,49 +4750,24 @@ def build_prompt(
         reply_brief=reply_brief,
         reply_strategy=live_reply_strategy,
     )
-    focus_context = dialogue_focus_context_for_prompt(event, rollout_plan, route=dialogue_frame.DialogueRoute.DIRECT)
+    focus_context = dialogue_focus_context_for_prompt(event, route=dialogue_frame.DialogueRoute.DIRECT)
     if focus_context is not None:
         prompt_kwargs["dialogue_focus_context"] = focus_context
-    discipline_context = response_discipline_context_for_prompt(event, rollout_plan)
+    discipline_context = response_discipline_context_for_prompt(event)
     if discipline_context is not None:
         prompt_kwargs["response_discipline_context"] = discipline_context
-    identity_context = speaker_identity_context_for_prompt(
-        group_id, use_current_configuration=use_current_prompt_config,
-        rollout_plan=rollout_plan,
-    )
+    identity_context = speaker_identity_context_for_prompt(group_id)
     if identity_context is not None:
         prompt_kwargs["speaker_identity_context"] = identity_context
     group_style_card = style_learning.StyleCard()
     user_style_card = style_learning.UserStyleCard()
-    needs_group_style = bool(
-        (live_renderer == "social_v2" and live_features.group_style)
-        or (rollout_plan.shadow_renderer is prompt_rollout.RolloutRenderer.SOCIAL_V2 and shadow_features.group_style)
-    )
-    needs_user_style = bool(
-        (live_renderer == "social_v2" and live_features.user_style)
-        or (rollout_plan.shadow_renderer is prompt_rollout.RolloutRenderer.SOCIAL_V2 and shadow_features.user_style)
-    )
-    if rollout_plan.shadow_enabled:
-        if shadow_features.group_style or shadow_features.user_style:
-            group_style_card, user_style_card = _preview_rollout_style_cards(
-                group_id,
-                user_id,
-                clipped,
-                features=shadow_features,
-            )
-    else:
-        if needs_group_style:
-            group_style_card = style_learning_card_object_for_prompt(group_id)
-        if needs_user_style:
-            user_style_card = user_style_card_object_for_prompt(group_id, user_id, clipped)
+    if live_renderer == "social_v2":
+        group_style_card = style_learning_card_object_for_prompt(group_id)
+        user_style_card = user_style_card_object_for_prompt(group_id, user_id, clipped)
     if live_renderer == "transcript_v1":
         rendered, voice_context, public_records, visible_history = render_direct_transcript_prompt(
             event, user_text, prompt_kwargs, accounts, information_view=True)
     elif live_renderer == "social_v2":
-        if not live_features.group_style:
-            group_style_card = style_learning.StyleCard()
-        if not live_features.user_style:
-            user_style_card = style_learning.UserStyleCard()
         rendered = prompt_service.build_rendered_chat_social_v2(
             **prompt_kwargs,
             group_style_card=group_style_card.text if group_style_card.active else "",
@@ -5478,58 +4785,8 @@ def build_prompt(
         # This builds a local DTO only; it makes no model or provider request.
         voice_request = prompt_service.build_direct_prompt_request(**prompt_kwargs)
         voice_context = transcript_prompt.voice_for_editor(voice_request, rendered)
-    _observe_live_prompt(
-        rollout_plan,
-        route=prompt_rollout.RolloutRoute.DIRECT,
-        rendered=rendered,
-    )
-    if rollout_plan.shadow_enabled:
-        try:
-            shadow_kwargs = dict(prompt_kwargs)
-            shadow_kwargs["reply_brief"] = shadow_session_resolution.brief
-            shadow_kwargs["reply_strategy"] = shadow_reply_strategy
-            shadow_kwargs["style_hint"] = (
-                prompt_service.PINNED_LEGACY_STYLE_HINT
-                if shadow_reply_strategy == "legacy"
-                else conversation_state.style_guidance_for(shadow_session_resolution.brief)
-            )
-            if rollout_plan.shadow_renderer is prompt_rollout.RolloutRenderer.SOCIAL_V2:
-                candidate_rendered = prompt_service.build_rendered_chat_social_v2(
-                    **shadow_kwargs,
-                    group_style_card=group_style_card.text if shadow_features.group_style and group_style_card.active else "",
-                    user_style_card=user_style_card.text if shadow_features.user_style and user_style_card.active else "",
-                    session_style_card=(
-                        shadow_session_resolution.card.text
-                        if shadow_features.session_rhythm and shadow_session_resolution.card.active
-                        else ""
-                    ),
-                )
-            elif rollout_plan.shadow_renderer is prompt_rollout.RolloutRenderer.TRANSCRIPT_V1:
-                candidate_rendered, *_ = render_direct_transcript_prompt(event, user_text, shadow_kwargs)
-            elif rollout_plan.shadow_renderer is prompt_rollout.RolloutRenderer.ENVELOPE:
-                candidate_rendered = prompt_service.build_rendered_chat_envelope(**shadow_kwargs)
-            else:
-                candidate_rendered = commands.build_rendered_chat_prompt(**shadow_kwargs)
-            metadata = _shadow_prompt_metadata(
-                rendered,
-                candidate_rendered,
-                brief=shadow_session_resolution.brief,
-                features=shadow_features,
-            )
-            ROLLOUT_OBSERVER.observe_shadow(
-                metadata,
-                stage=rollout_plan.stage,
-                route=prompt_rollout.RolloutRoute.DIRECT,
-            )
-            del candidate_rendered
-        except Exception:
-            _observe_shadow_failure(
-                rollout_plan,
-                route=prompt_rollout.RolloutRoute.DIRECT,
-                live_rendered=rendered,
-            )
     event.pop("_style_application_trace", None)
-    if live_features.feedback_apply and feedback_mode_for_group(group_id) is not style_learning.FeedbackMode.DISABLED:
+    if feedback_mode_for_group(group_id) is not style_learning.FeedbackMode.DISABLED:
         event["_style_application_trace"] = style_application_trace(
             group_card=group_style_card,
             user_card=user_style_card,
@@ -5867,36 +5124,6 @@ async def orchestrate_direct_search(group_id: int, user_text: str) -> dict[str, 
     return await orchestrate_search(group_id, user_text, route="direct")
 
 
-def _observe_rollout_search_result(
-    event: object,
-    search_result: object,
-    *,
-    route: prompt_rollout.RolloutRoute,
-) -> None:
-    if type(search_result) is not dict:
-        return
-    decision = search_result.get("decision")
-    if getattr(decision, "action", "answer") != "search":
-        return
-    response = search_result.get("response")
-    assessment_status = str(getattr(search_result.get("assessment"), "status", "") or "")
-    sufficient = bool(
-        search_result.get("status") == "ok"
-        and getattr(response, "results", ())
-        and assessment_status in {"sufficient", "qualified"}
-    )
-    _observe_rollout_runtime_outcome(
-        event,
-        route=route,
-        outcome=(
-            prompt_rollout_runtime.RolloutOutcome.SEARCH_SUFFICIENT
-            if sufficient
-            else prompt_rollout_runtime.RolloutOutcome.SEARCH_FAILED
-        ),
-        latency_ms=search_result.get("duration_ms"),
-    )
-
-
 def naturalize_search_backed_reply(
     reply: str,
     *,
@@ -5904,7 +5131,6 @@ def naturalize_search_backed_reply(
     search_result: dict[str, Any],
     route: str,
     max_chars: int,
-    rollout_event: dict[str, Any] | None = None,
 ) -> str:
     """Apply visible-output policy only when this turn has usable evidence."""
     response = search_result.get("response")
@@ -5949,32 +5175,6 @@ def naturalize_search_backed_reply(
         artifact_stripped=rendered.artifact_stripped,
         false_refusal_proxy=false_refusal,
     )
-    rollout_route = (
-        prompt_rollout.RolloutRoute.PROACTIVE
-        if route == "proactive"
-        else prompt_rollout.RolloutRoute.DIRECT
-    )
-    if false_refusal:
-        _observe_rollout_runtime_outcome(
-            rollout_event,
-            route=rollout_route,
-            outcome=prompt_rollout_runtime.RolloutOutcome.SEARCH_FALSE_REFUSAL,
-            size=len(rendered.text),
-        )
-    if rendered.artifact_stripped:
-        _observe_rollout_runtime_outcome(
-            rollout_event,
-            route=rollout_route,
-            outcome=prompt_rollout_runtime.RolloutOutcome.ARTIFACT_FAILURE,
-            size=len(rendered.text),
-        )
-    if rendered.privacy_stripped:
-        _observe_rollout_runtime_outcome(
-            rollout_event,
-            route=rollout_route,
-            outcome=prompt_rollout_runtime.RolloutOutcome.PRIVACY_FAILURE,
-            size=len(rendered.text),
-        )
     return rendered.text
 
 
@@ -6018,24 +5218,15 @@ def build_proactive_prompt(
     reasons: list[str],
     external_search_context: str = "状态：本次主动候选无需联网搜索。不要声称搜索过。",
 ) -> str:
-    rollout_plan = rollout_plan_for_event(event, route=prompt_rollout.RolloutRoute.PROACTIVE)
-    use_current_prompt_config = rollout_plan.use_current_configuration
-    live_features = _rollout_features_for_live(rollout_plan)
-    shadow_features = rollout_plan.features if rollout_plan.shadow_enabled else prompt_rollout.FeatureFlags()
-    live_renderer = PROMPT_RENDERER if use_current_prompt_config else rollout_plan.live_renderer.value
-    live_reply_strategy = _rollout_reply_strategy_for_live(rollout_plan)
-    shadow_reply_strategy = (
-        rollout_plan.shadow_reply_strategy.value
-        if rollout_plan.shadow_reply_strategy is not None
-        else live_reply_strategy
-    )
+    live_renderer = PROMPT_RENDERER
+    live_reply_strategy = REPLY_STRATEGY
     group_id = group_id_from_event(event)
     fact_mode = event.get("_conversation_fact_mode")
     if type(fact_mode) is not conversation_state.FactMode:
         fact_mode = conversation_state.FactMode.LOCAL_CONTEXT
     reply_decision = event.get("_conversation_reply_decision")
     if (
-        "reply_brief" in {live_reply_strategy, shadow_reply_strategy}
+        live_reply_strategy == "reply_brief"
         and type(reply_decision) is not conversation_state.ReplyDecision
     ):
         reply_decision = resolve_conversation_reply(
@@ -6050,27 +5241,9 @@ def build_proactive_prompt(
         reply_decision = None
     session_resolution = (
         session_rhythm_resolution_for_group(group_id, reply_decision.brief)
-        if live_features.session_rhythm and reply_decision is not None and reply_decision.brief is not None
-        else session_rhythm.resolve_session_style(
-            session_rhythm.SessionRhythmState(),
-            reply_decision.brief,
-        )
         if reply_decision is not None and reply_decision.brief is not None
         else None
     )
-    shadow_session_resolution = session_resolution
-    if rollout_plan.shadow_enabled:
-        shadow_session_resolution = (
-            _preview_session_rhythm_resolution_for_group(group_id, reply_decision.brief)
-            if shadow_features.session_rhythm
-            and reply_decision is not None and reply_decision.brief is not None
-            else session_rhythm.resolve_session_style(
-                session_rhythm.SessionRhythmState(),
-                reply_decision.brief,
-            )
-            if reply_decision is not None and reply_decision.brief is not None
-            else None
-        )
     proactive_text = message_to_text(event.get("message"), include_at=False)
     background_context = background_fact_context_for_prompt(
         event,
@@ -6094,36 +5267,18 @@ def build_proactive_prompt(
         ),
         reply_strategy=live_reply_strategy,
     )
-    focus_context = dialogue_focus_context_for_prompt(event, rollout_plan, route=dialogue_frame.DialogueRoute.PROACTIVE)
+    focus_context = dialogue_focus_context_for_prompt(event, route=dialogue_frame.DialogueRoute.PROACTIVE)
     if focus_context is not None:
         prompt_kwargs["dialogue_focus_context"] = focus_context
-    discipline_context = response_discipline_context_for_prompt(event, rollout_plan)
+    discipline_context = response_discipline_context_for_prompt(event)
     if discipline_context is not None:
         prompt_kwargs["response_discipline_context"] = discipline_context
-    identity_context = speaker_identity_context_for_prompt(
-        group_id, use_current_configuration=use_current_prompt_config,
-        rollout_plan=rollout_plan,
-    )
+    identity_context = speaker_identity_context_for_prompt(group_id)
     if identity_context is not None:
         prompt_kwargs["speaker_identity_context"] = identity_context
     group_style_card = style_learning.StyleCard()
-    needs_group_style = bool(
-        (live_renderer == "social_v2" and live_features.group_style)
-        or (rollout_plan.shadow_renderer is prompt_rollout.RolloutRenderer.SOCIAL_V2 and shadow_features.group_style)
-    )
-    if rollout_plan.shadow_enabled:
-        if shadow_features.group_style:
-            group_style_card, _unused_user_card = _preview_rollout_style_cards(
-                group_id,
-                None,
-                "",
-                features=shadow_features,
-            )
-    elif needs_group_style:
-        group_style_card = style_learning_card_object_for_prompt(group_id)
     if live_renderer == "social_v2":
-        if not live_features.group_style:
-            group_style_card = style_learning.StyleCard()
+        group_style_card = style_learning_card_object_for_prompt(group_id)
         rendered = prompt_service.build_rendered_proactive_social_v2(
             **prompt_kwargs,
             group_style_card=group_style_card.text if group_style_card.active else "",
@@ -6137,50 +5292,8 @@ def build_proactive_prompt(
         rendered = prompt_service.build_rendered_proactive_envelope(**prompt_kwargs)
     else:
         rendered = commands.build_rendered_proactive_prompt(**prompt_kwargs)
-    _observe_live_prompt(
-        rollout_plan,
-        route=prompt_rollout.RolloutRoute.PROACTIVE,
-        rendered=rendered,
-    )
-    if rollout_plan.shadow_enabled and shadow_session_resolution is not None:
-        try:
-            shadow_kwargs = dict(prompt_kwargs)
-            shadow_kwargs["reply_brief"] = shadow_session_resolution.brief
-            shadow_kwargs["reply_strategy"] = shadow_reply_strategy
-            if rollout_plan.shadow_renderer is prompt_rollout.RolloutRenderer.SOCIAL_V2:
-                candidate_rendered = prompt_service.build_rendered_proactive_social_v2(
-                    **shadow_kwargs,
-                    group_style_card=group_style_card.text if shadow_features.group_style and group_style_card.active else "",
-                    session_style_card=(
-                        shadow_session_resolution.card.text
-                        if shadow_features.session_rhythm and shadow_session_resolution.card.active
-                        else ""
-                    ),
-                )
-            elif rollout_plan.shadow_renderer is prompt_rollout.RolloutRenderer.ENVELOPE:
-                candidate_rendered = prompt_service.build_rendered_proactive_envelope(**shadow_kwargs)
-            else:
-                candidate_rendered = commands.build_rendered_proactive_prompt(**shadow_kwargs)
-            metadata = _shadow_prompt_metadata(
-                rendered,
-                candidate_rendered,
-                brief=shadow_session_resolution.brief,
-                features=shadow_features,
-            )
-            ROLLOUT_OBSERVER.observe_shadow(
-                metadata,
-                stage=rollout_plan.stage,
-                route=prompt_rollout.RolloutRoute.PROACTIVE,
-            )
-            del candidate_rendered
-        except Exception:
-            _observe_shadow_failure(
-                rollout_plan,
-                route=prompt_rollout.RolloutRoute.PROACTIVE,
-                live_rendered=rendered,
-            )
     event.pop("_style_application_trace", None)
-    if live_features.feedback_apply and feedback_mode_for_group(group_id) is not style_learning.FeedbackMode.DISABLED:
+    if feedback_mode_for_group(group_id) is not style_learning.FeedbackMode.DISABLED:
         event["_style_application_trace"] = style_application_trace(
             group_card=group_style_card,
             user_card=style_learning.UserStyleCard(),
@@ -6620,7 +5733,6 @@ def ocr_local_config() -> local_ocr.LocalOCRConfig:
             OCR_LOCAL_MAX_RESULT_CHARS,
             max(1, OCR_MAX_RESULT_CHARS),
         ),
-        empty_stage_shadow_enabled=ocr_local_empty_stage_shadow_active(),
     )
 
 
@@ -6695,91 +5807,6 @@ def emit_ocr_local_result(
         ),
         prewarmed=result.prewarmed,
     )
-
-
-def ocr_local_empty_stage_shadow_active() -> bool:
-    return bool(
-        OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED
-        and OCR_LOCAL_ENABLED
-    )
-
-
-def ocr_local_empty_stage_shadow_summary() -> dict[str, Any]:
-    try:
-        summary = OCR_LOCAL_EMPTY_STAGE_SHADOW.summary()
-    except Exception:
-        summary = ocr_local_empty_shadow.OCRLocalEmptyShadowAggregate().summary(
-            configured=OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED,
-        )
-        summary["errors"] = 1
-    summary["configured"] = OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED
-    summary["active"] = ocr_local_empty_stage_shadow_active()
-    summary["native_cohort_configured"] = OCR_LOCAL_EMPTY_NATIVE_COHORT_ENABLED
-    summary["native_cohort_active"] = ocr_local_empty_native_cohort_active()
-    return summary
-
-
-def ocr_local_empty_native_cohort_active() -> bool:
-    return bool(
-        OCR_LOCAL_EMPTY_NATIVE_COHORT_ENABLED
-        and ocr_local_empty_stage_shadow_active()
-        and runtime_perf_enabled()
-    )
-
-
-def _emit_ocr_local_empty_native_cohort(
-    event: ocr_local_empty_shadow.OCRLocalEmptyShadowEvent | None,
-    *,
-    route: str,
-) -> None:
-    try:
-        if not ocr_local_empty_native_cohort_active():
-            return
-        if type(event) is not ocr_local_empty_shadow.OCRLocalEmptyShadowEvent:
-            event = ocr_local_empty_shadow.OCRLocalEmptyShadowEvent(
-                route=ocr_inflight_lane(route),
-                stage="diagnostic_unavailable",
-                diagnostic_available=False,
-            )
-        emit_perf_stat(ocr_local_empty_shadow.NATIVE_COHORT_STAT, **event.stat_fields())
-    except Exception:
-        # Diagnostic persistence cannot alter the existing OCR/reply result.
-        return
-
-
-def emit_ocr_local_empty_stage_shadow(
-    result: local_ocr.LocalOCRResult,
-    *,
-    route: str,
-) -> bool:
-    if not ocr_local_empty_stage_shadow_active() or result.status != "empty":
-        return False
-    event = None
-    try:
-        try:
-            event = OCR_LOCAL_EMPTY_STAGE_SHADOW.observe(
-                result,
-                route=ocr_inflight_lane(route),
-            )
-        except Exception:
-            try:
-                OCR_LOCAL_EMPTY_STAGE_SHADOW.record_error()
-            except Exception:
-                pass
-            return False
-        if event is None:
-            return False
-        try:
-            emit_perf_stat("ocr_local_empty_stage_shadow", **event.stat_fields())
-        except Exception:
-            try:
-                OCR_LOCAL_EMPTY_STAGE_SHADOW.record_error()
-            except Exception:
-                pass
-            return False
-        return True
-    finally:
-        _emit_ocr_local_empty_native_cohort(event, route=route)
 
 
 def emit_ocr_local_context_update(
@@ -7048,7 +6075,6 @@ async def recognize_local_prepared_ocr_image(
         route=route,
         duration_ms=runtime_elapsed_ms(started.get("value")),
     )
-    emit_ocr_local_empty_stage_shadow(result, route=route)
     if callable(result_observer):
         try:
             result_observer(result)
@@ -7706,452 +6732,12 @@ async def _collect_progressive_semantic_results(
     return sorted(results, key=lambda value: value.index)
 
 
-def ocr_semantic_skip_request_text(event: object) -> str:
-    if type(event) is not dict:
-        return ""
-    try:
-        value = message_to_text(event.get("message"), include_at=False)
-    except Exception:
-        return ""
-    return value if type(value) is str else ""
-
-
-def _emit_ocr_semantic_skip_candidate(
-    stat_name: str,
-    candidate: ocr_dispatch_shadow.OCRSemanticSkipCandidate,
-) -> None:
-    emit_perf_stat(
-        stat_name,
-        status="candidate",
-        decision=candidate.decision,
-        reason=candidate.reason,
-        request_class=candidate.request_class,
-        local_char_bucket=candidate.local_char_bucket,
-        local_line_bucket=candidate.local_line_bucket,
-        local_confidence_bucket=candidate.local_confidence_bucket,
-        semantic_status="pending",
-        comparison="pending",
-        description_present=False,
-        duration_ms=0,
-    )
-
-
-def _observe_ocr_semantic_skip_candidate(
-    observer: object,
-    stat_name: str,
-    method_name: str,
-    **kwargs: object,
-) -> ocr_dispatch_shadow.OCRSemanticSkipCandidate | None:
-    try:
-        if not observer.config.enabled:
-            return None
-        method = getattr(observer, method_name, None)
-        if not callable(method):
-            return None
-        candidate = method(**kwargs)
-    except Exception:
-        try:
-            observer.aggregate.record_error()
-        except Exception:
-            pass
-        return None
-    if type(candidate) is not ocr_dispatch_shadow.OCRSemanticSkipCandidate:
-        return None
-    _emit_ocr_semantic_skip_candidate(stat_name, candidate)
-    return candidate
-
-
-def observe_ocr_semantic_skip_candidate(
-    *,
-    request_text: object,
-    local_signal: local_ocr.LocalOCRResult | None,
-    image_count: int,
-    inclusion_source: str,
-) -> ocr_dispatch_shadow.OCRSemanticSkipCandidate | None:
-    signal = local_signal if type(local_signal) is local_ocr.LocalOCRResult else None
-    return _observe_ocr_semantic_skip_candidate(
-        OCR_SEMANTIC_SKIP_SHADOW,
-        "ocr_semantic_skip_shadow",
-        "candidate",
-        request_text=request_text,
-        local_text=signal.text if signal is not None else "",
-        local_line_count=signal.line_count if signal is not None else 0,
-        local_confidence=signal.mean_confidence if signal is not None else 0.0,
-        image_count=image_count,
-        inclusion_source=inclusion_source,
-    )
-
-
-def ocr_background_semantic_skip_shadow_active() -> bool:
-    return bool(
-        OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENABLED
-        and ocr_local_context_active()
-    )
-
-
-def ocr_background_semantic_skip_shadow_summary() -> dict[str, Any]:
-    try:
-        summary = dict(OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW.summary())
-    except Exception:
-        summary = {
-            "enabled": OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENABLED,
-            "content_hidden": True,
-            "identifiers_hidden": True,
-            "persistent": False,
-            "production_dispatch_unchanged": True,
-            "errors": 1,
-        }
-    summary["active"] = ocr_background_semantic_skip_shadow_active()
-    return summary
-
-
-def observe_ocr_background_semantic_skip_candidate(
-    *,
-    local_signal: local_ocr.LocalOCRResult | None,
-    image_count: int,
-    inclusion_source: str,
-) -> ocr_dispatch_shadow.OCRSemanticSkipCandidate | None:
-    if not ocr_background_semantic_skip_shadow_active():
-        return None
-    signal = local_signal if type(local_signal) is local_ocr.LocalOCRResult else None
-    return _observe_ocr_semantic_skip_candidate(
-        OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW,
-        "ocr_background_semantic_skip_shadow",
-        "background_candidate",
-        local_text=signal.text if signal is not None else "",
-        local_line_count=signal.line_count if signal is not None else 0,
-        local_confidence=signal.mean_confidence if signal is not None else 0.0,
-        image_count=image_count,
-        inclusion_source=inclusion_source,
-    )
-
-
-def ocr_background_confidence_shadow_control_ready() -> bool:
-    try:
-        config = OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW.config
-        return bool(
-            type(config) is ocr_dispatch_shadow.OCRSemanticSkipShadowConfig
-            and config.enabled
-            and config.min_chars == ocr_background_confidence_shadow.MIN_CHARS
-            and config.min_lines == ocr_background_confidence_shadow.MIN_LINES
-            and config.min_confidence
-            == ocr_background_confidence_shadow.CONTROL_MIN_CONFIDENCE
-            and config.similarity_threshold
-            == ocr_background_confidence_shadow.SIMILARITY_THRESHOLD
-        )
-    except Exception:
-        return False
-
-
-def ocr_background_confidence_shadow_active() -> bool:
-    try:
-        observer_active = OCR_BACKGROUND_CONFIDENCE_SHADOW.config.active is True
-    except Exception:
-        observer_active = False
-    return bool(
-        OCR_BACKGROUND_CONFIDENCE_SHADOW_ENABLED
-        and observer_active
-        and ocr_background_semantic_skip_shadow_active()
-        and ocr_background_confidence_shadow_control_ready()
-    )
-
-
-def ocr_background_confidence_shadow_summary() -> dict[str, Any]:
-    control_ready = ocr_background_confidence_shadow_control_ready()
-    upstream_active = ocr_background_semantic_skip_shadow_active()
-    try:
-        summary = dict(OCR_BACKGROUND_CONFIDENCE_SHADOW.summary())
-    except Exception:
-        summary = {
-            "enabled": OCR_BACKGROUND_CONFIDENCE_SHADOW_ENABLED,
-            "content_hidden": True,
-            "identifiers_hidden": True,
-            "persistent": False,
-            "production_dispatch_unchanged": True,
-            "prompt_context_send_unchanged": True,
-            "errors": 1,
-        }
-    summary["enabled"] = OCR_BACKGROUND_CONFIDENCE_SHADOW_ENABLED
-    summary["upstream_active"] = upstream_active
-    summary["control_ready"] = control_ready
-    summary["active"] = ocr_background_confidence_shadow_active()
-    return summary
-
-
-def _ocr_background_confidence_error_count() -> int:
-    try:
-        value = OCR_BACKGROUND_CONFIDENCE_SHADOW.error_count()
-    except Exception:
-        return 0
-    return value if type(value) is int and value >= 0 else 0
-
-
-def _emit_ocr_background_confidence_error(
-    error_stage: str,
-    *,
-    candidate: object = None,
-    duration_ms: object = 0,
-) -> None:
-    typed = (
-        candidate
-        if type(candidate)
-        is ocr_background_confidence_shadow.OCRBackgroundConfidenceCandidate
-        else None
-    )
-    bounded_duration = (
-        max(0, min(3_600_000, duration_ms))
-        if type(duration_ms) is int
-        else 0
-    )
-    emit_perf_stat(
-        "ocr_background_confidence_shadow",
-        status="error",
-        eligibility_pair=typed.eligibility_pair if typed is not None else "unknown",
-        control_reason=typed.control_reason if typed is not None else "unknown",
-        treatment_reason=typed.treatment_reason if typed is not None else "unknown",
-        local_char_bucket=typed.local_char_bucket if typed is not None else "unknown",
-        local_line_bucket=typed.local_line_bucket if typed is not None else "unknown",
-        local_confidence_bucket=(
-            typed.local_confidence_bucket if typed is not None else "unknown"
-        ),
-        semantic_status="error",
-        comparison="semantic_error",
-        description_present=False,
-        duration_ms=bounded_duration,
-        error_stage=(
-            error_stage
-            if error_stage in {"candidate_owner", "completion_owner"}
-            else "unknown"
-        ),
-    )
-
-
-def _emit_ocr_background_confidence_candidate(
-    candidate: ocr_background_confidence_shadow.OCRBackgroundConfidenceCandidate,
-) -> None:
-    emit_perf_stat(
-        "ocr_background_confidence_shadow",
-        status="candidate",
-        eligibility_pair=candidate.eligibility_pair,
-        control_reason=candidate.control_reason,
-        treatment_reason=candidate.treatment_reason,
-        local_char_bucket=candidate.local_char_bucket,
-        local_line_bucket=candidate.local_line_bucket,
-        local_confidence_bucket=candidate.local_confidence_bucket,
-        semantic_status="pending",
-        comparison="pending",
-        description_present=False,
-        duration_ms=0,
-    )
-
-
-def observe_ocr_background_confidence_candidate(
-    *,
-    local_signal: local_ocr.LocalOCRResult | None,
-    image_count: int,
-    inclusion_source: str,
-) -> ocr_background_confidence_shadow.OCRBackgroundConfidenceCandidate | None:
-    if not ocr_background_confidence_shadow_active():
-        return None
-    signal = local_signal if type(local_signal) is local_ocr.LocalOCRResult else None
-    errors_before = _ocr_background_confidence_error_count()
-    try:
-        candidate = OCR_BACKGROUND_CONFIDENCE_SHADOW.candidate(
-            local_text=signal.text if signal is not None else "",
-            local_line_count=signal.line_count if signal is not None else 0,
-            local_confidence=signal.mean_confidence if signal is not None else 0.0,
-            image_count=image_count,
-            inclusion_source=inclusion_source,
-        )
-    except Exception:
-        OCR_BACKGROUND_CONFIDENCE_SHADOW.record_error()
-        candidate = None
-    if type(candidate) is not ocr_background_confidence_shadow.OCRBackgroundConfidenceCandidate:
-        if _ocr_background_confidence_error_count() <= errors_before:
-            OCR_BACKGROUND_CONFIDENCE_SHADOW.record_error()
-        try:
-            _emit_ocr_background_confidence_error("candidate_owner")
-        except Exception:
-            pass
-        return None
-    try:
-        _emit_ocr_background_confidence_candidate(candidate)
-    except Exception:
-        OCR_BACKGROUND_CONFIDENCE_SHADOW.record_error()
-    return candidate
-
-
-def _ocr_semantic_shadow_text_parts(results: object) -> tuple[str, str]:
-    safe_results = (
-        [value for value in results if isinstance(value, media.MediaRecognition)]
-        if type(results) is list
-        else []
-    )
-    semantic_text = "\n".join(
-        value.text[:2000]
-        for value in safe_results[:4]
-        if type(value.text) is str and value.text
-    )[:4000]
-    semantic_description = "\n".join(
-        value.description[:2000]
-        for value in safe_results[:4]
-        if type(value.description) is str and value.description
-    )[:4000]
-    return semantic_text, semantic_description
-
-
-def _complete_ocr_semantic_skip_shadow(
-    observer: object,
-    stat_name: str,
-    candidate: object,
-    *,
-    semantic_status: str,
-    results: object,
-    duration_ms: int,
-) -> None:
-    if type(candidate) is not ocr_dispatch_shadow.OCRSemanticSkipCandidate:
-        return
-    semantic_text, semantic_description = _ocr_semantic_shadow_text_parts(results)
-    try:
-        observation = observer.complete(
-            candidate,
-            semantic_status=semantic_status,
-            semantic_text=semantic_text,
-            semantic_description=semantic_description,
-            duration_ms=duration_ms,
-        )
-    except Exception:
-        try:
-            observer.aggregate.record_error()
-        except Exception:
-            pass
-        observation = None
-    if observation is None:
-        emit_perf_stat(
-            stat_name,
-            status="error",
-            decision=candidate.decision,
-            reason=candidate.reason,
-            request_class=candidate.request_class,
-            local_char_bucket=candidate.local_char_bucket,
-            local_line_bucket=candidate.local_line_bucket,
-            local_confidence_bucket=candidate.local_confidence_bucket,
-            semantic_status="error",
-            comparison="semantic_error",
-            description_present=False,
-            duration_ms=max(0, int(duration_ms or 0)),
-        )
-        return
-    emit_perf_stat(
-        stat_name,
-        status="completed",
-        decision=observation.decision,
-        reason=observation.reason,
-        request_class=observation.request_class,
-        local_char_bucket=observation.local_char_bucket,
-        local_line_bucket=observation.local_line_bucket,
-        local_confidence_bucket=observation.local_confidence_bucket,
-        semantic_status=observation.semantic_status,
-        comparison=observation.comparison,
-        description_present=observation.description_present,
-        duration_ms=observation.duration_ms,
-    )
-
-
-def complete_ocr_semantic_skip_shadow(
-    candidate: object,
-    *,
-    semantic_status: str,
-    results: object,
-    duration_ms: int,
-) -> None:
-    _complete_ocr_semantic_skip_shadow(
-        OCR_SEMANTIC_SKIP_SHADOW,
-        "ocr_semantic_skip_shadow",
-        candidate,
-        semantic_status=semantic_status,
-        results=results,
-        duration_ms=duration_ms,
-    )
-
-
-def complete_ocr_background_semantic_skip_shadow(
-    candidate: object,
-    *,
-    semantic_status: str,
-    results: object,
-    duration_ms: int,
-) -> None:
-    _complete_ocr_semantic_skip_shadow(
-        OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW,
-        "ocr_background_semantic_skip_shadow",
-        candidate,
-        semantic_status=semantic_status,
-        results=results,
-        duration_ms=duration_ms,
-    )
-
-
-def complete_ocr_background_confidence_shadow(
-    candidate: object,
-    *,
-    semantic_status: str,
-    results: object,
-    duration_ms: int,
-) -> None:
-    if type(candidate) is not ocr_background_confidence_shadow.OCRBackgroundConfidenceCandidate:
-        return
-    semantic_text, semantic_description = _ocr_semantic_shadow_text_parts(results)
-    errors_before = _ocr_background_confidence_error_count()
-    try:
-        observation = OCR_BACKGROUND_CONFIDENCE_SHADOW.complete(
-            candidate,
-            semantic_status=semantic_status,
-            semantic_text=semantic_text,
-            semantic_description=semantic_description,
-            duration_ms=duration_ms,
-        )
-    except Exception:
-        OCR_BACKGROUND_CONFIDENCE_SHADOW.record_error()
-        observation = None
-    if observation is None:
-        if _ocr_background_confidence_error_count() <= errors_before:
-            OCR_BACKGROUND_CONFIDENCE_SHADOW.record_error()
-        try:
-            _emit_ocr_background_confidence_error(
-                "completion_owner",
-                candidate=candidate,
-                duration_ms=duration_ms,
-            )
-        except Exception:
-            OCR_BACKGROUND_CONFIDENCE_SHADOW.record_error()
-        return
-    try:
-        emit_perf_stat(
-            "ocr_background_confidence_shadow",
-            status="completed",
-            eligibility_pair=observation.eligibility_pair,
-            control_reason=observation.control_reason,
-            treatment_reason=observation.treatment_reason,
-            local_char_bucket=observation.local_char_bucket,
-            local_line_bucket=observation.local_line_bucket,
-            local_confidence_bucket=observation.local_confidence_bucket,
-            semantic_status=observation.semantic_status,
-            comparison=observation.comparison,
-            description_present=observation.description_present,
-            duration_ms=observation.duration_ms,
-        )
-    except Exception:
-        OCR_BACKGROUND_CONFIDENCE_SHADOW.record_error()
-
-
 async def recognize_background_first_media_progressive(
     ref: media.MediaRef,
     provider: vision.VisionProvider,
     *,
     scheduled_at: float | None,
     result_observer: Any = None,
-    image_count: int = 1,
 ) -> media.MediaRecognition:
     policy_key = ocr_recognition_policy_key(provider)
     reference_cached = cached_ocr_reference_result(
@@ -8184,7 +6770,6 @@ async def recognize_background_first_media_progressive(
             "preprocess_error",
         )
 
-    semantic_started = runtime_now()
     semantic_task = asyncio.create_task(
         recognize_prepared_ocr_image_cached_reference(
             prepared,
@@ -8194,31 +6779,11 @@ async def recognize_background_first_media_progressive(
             policy_key=effective_policy_key,
         )
     )
-    shadow_candidate = None
-    confidence_candidate = None
-    local_signal: local_ocr.LocalOCRResult | None = None
     try:
-        def capture_local_signal(value: local_ocr.LocalOCRResult) -> None:
-            nonlocal local_signal
-            if type(value) is local_ocr.LocalOCRResult:
-                local_signal = value
-
         local_result = await recognize_local_prepared_ocr_image(
             prepared,
             route="background",
             scheduled_at=scheduled_at,
-            result_observer=capture_local_signal,
-        )
-        inclusion_source = "local" if local_result.status == "ok" else "none"
-        shadow_candidate = observe_ocr_background_semantic_skip_candidate(
-            local_signal=local_signal,
-            image_count=image_count,
-            inclusion_source=inclusion_source,
-        )
-        confidence_candidate = observe_ocr_background_confidence_candidate(
-            local_signal=local_signal,
-            image_count=image_count,
-            inclusion_source=inclusion_source,
         )
         if callable(result_observer):
             try:
@@ -8231,59 +6796,7 @@ async def recognize_background_first_media_progressive(
                     result_age_ms=runtime_elapsed_ms(scheduled_at),
                     duration_ms=0,
                 )
-        try:
-            semantic_result = await semantic_task
-        except asyncio.CancelledError:
-            duration_ms = runtime_elapsed_ms(semantic_started)
-            complete_ocr_background_semantic_skip_shadow(
-                shadow_candidate,
-                semantic_status="cancelled",
-                results=[],
-                duration_ms=duration_ms,
-            )
-            complete_ocr_background_confidence_shadow(
-                confidence_candidate,
-                semantic_status="cancelled",
-                results=[],
-                duration_ms=duration_ms,
-            )
-            raise
-        except Exception:
-            duration_ms = runtime_elapsed_ms(semantic_started)
-            complete_ocr_background_semantic_skip_shadow(
-                shadow_candidate,
-                semantic_status="error",
-                results=[],
-                duration_ms=duration_ms,
-            )
-            complete_ocr_background_confidence_shadow(
-                confidence_candidate,
-                semantic_status="error",
-                results=[],
-                duration_ms=duration_ms,
-            )
-            raise
-        semantic_status = (
-            "ok"
-            if semantic_result.status == "ok"
-            else "error"
-            if semantic_result.status == "error"
-            else "empty"
-        )
-        duration_ms = runtime_elapsed_ms(semantic_started)
-        complete_ocr_background_semantic_skip_shadow(
-            shadow_candidate,
-            semantic_status=semantic_status,
-            results=[semantic_result],
-            duration_ms=duration_ms,
-        )
-        complete_ocr_background_confidence_shadow(
-            confidence_candidate,
-            semantic_status=semantic_status,
-            results=[semantic_result],
-            duration_ms=duration_ms,
-        )
-        return semantic_result
+        return await semantic_task
     except BaseException:
         if not semantic_task.done():
             semantic_task.cancel()
@@ -8296,14 +6809,12 @@ async def recognize_direct_media_progressive(
     provider: vision.VisionProvider,
     *,
     scheduled_at: float | None,
-    request_text: object = "",
 ) -> dict[str, Any]:
     direct_results: list[media.MediaRecognition] = []
     semantic_seed: list[media.MediaRecognition] = []
     semantic_operations: list[Any] = []
     owned_semantic_tasks: list[asyncio.Task] = []
     inclusion_source = "none"
-    local_signal: local_ocr.LocalOCRResult | None = None
     local_limit = min(
         len(refs),
         max(1, OCR_LOCAL_MAX_IMAGES_DIRECT),
@@ -8380,16 +6891,10 @@ async def recognize_direct_media_progressive(
                 owned_semantic_tasks.append(semantic_operation)
                 semantic_overlapped = True
 
-            def capture_local_signal(value: local_ocr.LocalOCRResult) -> None:
-                nonlocal local_signal
-                if local_signal is None and type(value) is local_ocr.LocalOCRResult:
-                    local_signal = value
-
             local_result = await recognize_local_prepared_ocr_image(
                 prepared,
                 route="direct",
                 scheduled_at=scheduled_at,
-                result_observer=capture_local_signal,
             )
             if local_result.status == "ok":
                 direct_results.append(local_result)
@@ -8418,12 +6923,6 @@ async def recognize_direct_media_progressive(
             )
             owned_semantic_tasks.append(semantic_task)
 
-        shadow_candidate = observe_ocr_semantic_skip_candidate(
-            request_text=request_text,
-            local_signal=local_signal,
-            image_count=len(refs),
-            inclusion_source=inclusion_source,
-        )
         media_context = media.format_media_context(
             direct_results,
             max_chars=OCR_MAX_RESULT_CHARS,
@@ -8444,7 +6943,6 @@ async def recognize_direct_media_progressive(
             "media_context": media_context,
             "inclusion_source": inclusion_source,
             "_semantic_task": semantic_task,
-            "_semantic_skip_candidate": shadow_candidate,
         }
         owned_semantic_tasks.clear()
         return result
@@ -8533,7 +7031,6 @@ async def recognize_media_for_event(
                 refs,
                 provider,
                 scheduled_at=scheduled_at,
-                request_text=ocr_semantic_skip_request_text(event),
             )
         except BaseException:
             release_ocr_semantic_reservation(semantic_reservation)
@@ -8547,20 +7044,6 @@ async def recognize_media_for_event(
             )
         else:
             release_ocr_semantic_reservation(semantic_reservation)
-            shadow_candidate = progressive.get("_semantic_skip_candidate")
-            semantic_cache_hit = (
-                progressive.get("inclusion_source") == "semantic_cache"
-                and any(
-                    isinstance(value, media.MediaRecognition) and value.status == "ok"
-                    for value in progressive.get("results") or ()
-                )
-            )
-            complete_ocr_semantic_skip_shadow(
-                shadow_candidate,
-                semantic_status="ok" if semantic_cache_hit else "unavailable",
-                results=list(progressive.get("results") or ()),
-                duration_ms=0,
-            )
         results = list(progressive.get("results") or [])
         await persist_image_results(group_id_from_event(event), sources, results)
         if sources and isinstance(semantic_task, asyncio.Task):
@@ -8632,7 +7115,6 @@ async def recognize_media_for_event(
                     provider,
                     scheduled_at=scheduled_at,
                     result_observer=observe_local_with_memory,
-                    image_count=len(refs),
                 )
             )
         else:
@@ -8762,26 +7244,11 @@ async def complete_direct_semantic_context(
     identity: dict[str, str],
     base_text: str,
     scheduled_at: float | None,
-    shadow_candidate: object = None,
 ) -> None:
     started = runtime_now()
     try:
         results = await results_task
-    except asyncio.CancelledError:
-        complete_ocr_semantic_skip_shadow(
-            shadow_candidate,
-            semantic_status="cancelled",
-            results=[],
-            duration_ms=runtime_elapsed_ms(started),
-        )
-        raise
     except Exception:
-        complete_ocr_semantic_skip_shadow(
-            shadow_candidate,
-            semantic_status="error",
-            results=[],
-            duration_ms=runtime_elapsed_ms(started),
-        )
         emit_perf_stat(
             "ocr_semantic_continuation",
             status="error",
@@ -8796,21 +7263,6 @@ async def complete_direct_semantic_context(
         and result.status == "ok"
     ]
     if not successful:
-        semantic_status = (
-            "error"
-            if any(
-                isinstance(result, media.MediaRecognition)
-                and result.status == "error"
-                for result in results
-            )
-            else "empty"
-        )
-        complete_ocr_semantic_skip_shadow(
-            shadow_candidate,
-            semantic_status=semantic_status,
-            results=results,
-            duration_ms=runtime_elapsed_ms(started),
-        )
         emit_perf_stat(
             "ocr_semantic_continuation",
             status="empty",
@@ -8818,12 +7270,6 @@ async def complete_direct_semantic_context(
             duration_ms=runtime_elapsed_ms(started),
         )
         return
-    complete_ocr_semantic_skip_shadow(
-        shadow_candidate,
-        semantic_status="ok",
-        results=results,
-        duration_ms=runtime_elapsed_ms(started),
-    )
     media_context = media.format_media_context(
         successful,
         max_chars=OCR_MAX_RESULT_CHARS,
@@ -8857,7 +7303,6 @@ def schedule_direct_semantic_context_update(
     base_text: str,
     scheduled_at: float | None,
     reservation: object = None,
-    shadow_candidate: object = None,
 ) -> None:
     worker = asyncio.create_task(
         complete_direct_semantic_context(
@@ -8866,7 +7311,6 @@ def schedule_direct_semantic_context_update(
             identity=dict(identity),
             base_text=base_text,
             scheduled_at=scheduled_at,
-            shadow_candidate=shadow_candidate,
         )
     )
     transfer_ocr_semantic_reservation(reservation)
@@ -8896,7 +7340,6 @@ async def recognize_and_update_direct_context_for_event(event: dict[str, Any], *
     media_data = await recognize_media_for_event(event, route="direct", scheduled_at=scheduled_at)
     semantic_task = media_data.pop("_semantic_task", None)
     semantic_reservation = media_data.pop("_semantic_reservation", None)
-    shadow_candidate = media_data.pop("_semantic_skip_candidate", None)
     media_context = str(media_data.get("media_context") or "（当前消息没有图片识别结果）")
     updated = update_recent_message_media_context(group_id, identity, media_context, text_without_ocr=base_text)
     if isinstance(semantic_task, asyncio.Task):
@@ -8909,7 +7352,6 @@ async def recognize_and_update_direct_context_for_event(event: dict[str, Any], *
             base_text=base_text,
             scheduled_at=scheduled_at,
             reservation=semantic_reservation,
-            shadow_candidate=shadow_candidate,
         )
     result_chars = 0 if media_context == "（当前消息没有图片识别结果）" else len(media_context)
     log({
@@ -9295,14 +7737,11 @@ def _proactive_output_repeats_recent_bot_wording(group_id: int | None, output: s
 
 
 def proactive_reply_has_no_contribution(
-    event: dict[str, Any], plan: prompt_rollout.RolloutPlan, reply: str,
+    event: dict[str, Any], reply: str,
 ) -> bool:
     if DIALOGUE_VALUE_GUARD_ENABLED is not True:
         return False
-    if speaker_identity_context_for_prompt(
-        group_id_from_event(event), use_current_configuration=plan.use_current_configuration,
-        rollout_plan=plan,
-    ) is None:
+    if speaker_identity_context_for_prompt(group_id_from_event(event)) is None:
         return False
     current_text = message_to_text(event.get("message"), include_at=False)[:300]
     response_requested = (
@@ -9324,8 +7763,7 @@ def run_proactive_reply(
     if type(fact_mode) is not conversation_state.FactMode:
         fact_mode = conversation_state.FactMode.LOCAL_CONTEXT
     prompt_event = dict(event)
-    rollout_plan = rollout_plan_for_event(event, route=prompt_rollout.RolloutRoute.PROACTIVE)
-    if _rollout_reply_strategy_for_live(rollout_plan) == "reply_brief":
+    if REPLY_STRATEGY == "reply_brief":
         decision = resolve_conversation_reply(
             event,
             message_to_text(event.get("message"), include_at=False),
@@ -9357,18 +7795,18 @@ def run_proactive_reply(
         assessment = assess_naturalness_safely(raw, naturalness_context)
         if assessment is None:
             increment_runtime_counter("naturalness_proactive_suppressed")
-            event["_rollout_safety_failure"] = True
+            event["_proactive_safety_failure"] = True
             return ""
         record_naturalness_guard(assessment, stage="proactive")
         if not assessment.acceptable:
             increment_runtime_counter("naturalness_proactive_suppressed")
-            event["_rollout_safety_failure"] = True
+            event["_proactive_safety_failure"] = True
             return ""
     # 先检测是否需要沉默，再 finalize_reply，避免 finalize_reply 把空输出变成默认回复
     if _proactive_output_should_suppress(raw):
         return ""
     reply = finalize_reply(raw)
-    if proactive_reply_has_no_contribution(event, rollout_plan, reply):
+    if proactive_reply_has_no_contribution(event, reply):
         log({"type": "proactive_no_contribution_suppressed"})
         return ""
     if _proactive_output_repeats_recent_bot_wording(group_id, reply):
@@ -10588,23 +9026,6 @@ def build_runtime_conversation_frame(
         return None
 
 
-def observe_runtime_dialogue_planner_shadow(
-    group_id: object,
-    frame: dialogue_frame.ConversationFrame | None,
-) -> dialogue_frame.ConversationFrame | None:
-    """Keep the local planner experiment isolated from production control."""
-    if type(frame) is not dialogue_frame.ConversationFrame:
-        return frame
-    try:
-        DIALOGUE_PLANNER_SHADOW.observe(group_id=group_id, frame=frame)
-    except Exception:
-        try:
-            DIALOGUE_PLANNER_SHADOW.record_error()
-        except Exception:
-            pass
-    return frame
-
-
 def record_direct_reply_runtime_result(group_id: int, event: dict[str, Any], *, trigger: str, result: dict[str, Any], output_len: int, duration_start: float, perf: dict[str, Any] | None = None) -> None:
     perf = perf or {}
     trace_reply_event(event, "completed", result=result, timings=perf,
@@ -10617,35 +9038,6 @@ def record_direct_reply_runtime_result(group_id: int, event: dict[str, Any], *, 
         increment_runtime_counter("direct_generation_failures")
     if result.get("error") == "send_failed":
         increment_runtime_counter("direct_send_errors")
-    direct_outcome = (
-        prompt_rollout_runtime.RolloutOutcome.DIRECT_FAILURE
-        if result.get("generation_failed")
-        else prompt_rollout_runtime.RolloutOutcome.DIRECT_RETRY
-        if perf.get("guard_action") == "retry"
-        else prompt_rollout_runtime.RolloutOutcome.DIRECT_ACCEPT
-    )
-    _observe_rollout_runtime_outcome(
-        event,
-        route=prompt_rollout.RolloutRoute.DIRECT,
-        outcome=direct_outcome,
-        size=output_len,
-        latency_ms=perf.get("e2e_ms"),
-    )
-    if result.get("error") == "send_failed":
-        _observe_rollout_runtime_outcome(
-            event,
-            route=prompt_rollout.RolloutRoute.DIRECT,
-            outcome=prompt_rollout_runtime.RolloutOutcome.TRANSPORT_FAILURE,
-            size=output_len,
-            latency_ms=perf.get("e2e_ms"),
-        )
-    if result.get("reason") == "direct_naturalness_failed":
-        _observe_rollout_runtime_outcome(
-            event,
-            route=prompt_rollout.RolloutRoute.DIRECT,
-            outcome=prompt_rollout_runtime.RolloutOutcome.SAFETY_FAILURE,
-            size=output_len,
-        )
     emit_perf_stat(
         "direct_reply_result",
         interaction_id=interaction_id,
@@ -10699,119 +9091,6 @@ def record_direct_reply_runtime_result(group_id: int, event: dict[str, Any], *, 
     )
 
 
-def ocr_direct_local_inclusion_shadow_active() -> bool:
-    return bool(
-        OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENABLED
-        and OCR_LOCAL_ENABLED
-        and OCR_INCLUDE_IN_PROMPT
-        and OCR_DIRECT_PROMPT_WAIT_MS
-        == ocr_direct_local_inclusion_gate.CONTROL_WAIT_MS
-    )
-
-
-def ocr_direct_local_inclusion_shadow_summary() -> dict[str, Any]:
-    return {
-        "configured": OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENABLED,
-        "active": ocr_direct_local_inclusion_shadow_active(),
-        "control_wait_ms": ocr_direct_local_inclusion_gate.CONTROL_WAIT_MS,
-        "projected_wait_ms": ocr_direct_local_inclusion_gate.TREATMENT_WAIT_MS,
-        "additional_wait_ms": ocr_direct_local_inclusion_gate.ADDITIONAL_WAIT_MS,
-        "production_wait_ms": OCR_DIRECT_PROMPT_WAIT_MS,
-        "production_wait_unchanged": True,
-        "content_hidden": True,
-        "identifiers_hidden": True,
-        "runtime_candidate_state_retained": False,
-        "persistent_sanitized_lifecycle_stats": True,
-    }
-
-
-def emit_ocr_direct_local_inclusion_shadow(**fields: Any) -> bool:
-    try:
-        emit_perf_stat("ocr_direct_local_inclusion_shadow", **fields)
-    except Exception:
-        return False
-    return True
-
-
-def direct_local_inclusion_shadow_result(
-    value: object,
-) -> tuple[str, bool, str]:
-    if type(value) is not dict:
-        return "unknown", False, "unknown"
-    raw_source = value.get("inclusion_source")
-    inclusion_source = (
-        raw_source
-        if type(raw_source) is str
-        and raw_source in {"local", "semantic_cache", "none"}
-        else "unknown"
-    )
-    media_context = str(
-        value.get("media_context") or "（当前消息没有图片识别结果）"
-    )
-    captured = bool(
-        inclusion_source in {"local", "semantic_cache"}
-        and media_context != "（当前消息没有图片识别结果）"
-    )
-    return inclusion_source, captured, "completed" if captured else "empty"
-
-
-def complete_ocr_direct_local_inclusion_shadow_late(
-    task: asyncio.Task,
-    *,
-    wait_start: float,
-) -> None:
-    duration_ms = max(
-        ocr_direct_local_inclusion_gate.CONTROL_WAIT_MS + 1,
-        runtime_elapsed_ms(wait_start),
-    )
-    additional_wait_ms = max(
-        0,
-        duration_ms - ocr_direct_local_inclusion_gate.CONTROL_WAIT_MS,
-    )
-    try:
-        if task.cancelled():
-            emit_ocr_direct_local_inclusion_shadow(
-                stage="late_completion",
-                status="cancelled",
-                inclusion_source="none",
-                control_captured=False,
-                projected_captured=False,
-                duration_ms=duration_ms,
-                additional_wait_ms=additional_wait_ms,
-                error_stage="unknown",
-            )
-            return
-        result = task.result()
-        inclusion_source, captured, result_status = (
-            direct_local_inclusion_shadow_result(result)
-        )
-        projected_captured = bool(
-            captured
-            and duration_ms <= ocr_direct_local_inclusion_gate.TREATMENT_WAIT_MS
-        )
-        emit_ocr_direct_local_inclusion_shadow(
-            stage="late_completion",
-            status=result_status,
-            inclusion_source=inclusion_source,
-            control_captured=False,
-            projected_captured=projected_captured,
-            duration_ms=duration_ms,
-            additional_wait_ms=additional_wait_ms,
-            error_stage="unknown",
-        )
-    except BaseException:
-        emit_ocr_direct_local_inclusion_shadow(
-            stage="error",
-            status="error",
-            inclusion_source="unknown",
-            control_captured=False,
-            projected_captured=False,
-            duration_ms=duration_ms,
-            additional_wait_ms=additional_wait_ms,
-            error_stage="late_owner",
-        )
-
-
 async def wait_direct_ocr_task(queued_intent: dict[str, Any], *, wait_ms: int) -> dict[str, Any]:
     task = queued_intent.get("ocr_task")
     if not isinstance(task, asyncio.Task):
@@ -10822,21 +9101,6 @@ async def wait_direct_ocr_task(queued_intent: dict[str, Any], *, wait_ms: int) -
             "wait_ms": 0,
         }
     start = runtime_now()
-    shadow_active = bool(
-        ocr_direct_local_inclusion_shadow_active()
-        and wait_ms == ocr_direct_local_inclusion_gate.CONTROL_WAIT_MS
-    )
-    if shadow_active:
-        emit_ocr_direct_local_inclusion_shadow(
-            stage="candidate",
-            status="pending",
-            inclusion_source="none",
-            control_captured=False,
-            projected_captured=False,
-            duration_ms=0,
-            additional_wait_ms=0,
-            error_stage="unknown",
-        )
     status = "completed"
     media_data: object = None
     try:
@@ -10863,64 +9127,6 @@ async def wait_direct_ocr_task(queued_intent: dict[str, Any], *, wait_ms: int) -
         status=runtime_stats.normalize_label(status),
         pending=not task.done(),
     )
-    if shadow_active:
-        inclusion_source, source_captured, _ = (
-            direct_local_inclusion_shadow_result(media_data)
-        )
-        control_captured = bool(included and source_captured)
-        if status == "timeout":
-            emit_ocr_direct_local_inclusion_shadow(
-                stage="prompt_outcome",
-                status="timeout",
-                inclusion_source="none",
-                control_captured=False,
-                projected_captured=False,
-                duration_ms=actual_wait_ms,
-                additional_wait_ms=0,
-                error_stage="unknown",
-            )
-            try:
-                task.add_done_callback(
-                    lambda done, wait_start=start: (
-                        complete_ocr_direct_local_inclusion_shadow_late(
-                            done,
-                            wait_start=wait_start,
-                        )
-                    )
-                )
-            except Exception:
-                emit_ocr_direct_local_inclusion_shadow(
-                    stage="error",
-                    status="error",
-                    inclusion_source="unknown",
-                    control_captured=False,
-                    projected_captured=False,
-                    duration_ms=actual_wait_ms,
-                    additional_wait_ms=0,
-                    error_stage="late_owner",
-                )
-        elif status == "completed":
-            emit_ocr_direct_local_inclusion_shadow(
-                stage="prompt_outcome",
-                status="completed",
-                inclusion_source=inclusion_source,
-                control_captured=control_captured,
-                projected_captured=control_captured,
-                duration_ms=actual_wait_ms,
-                additional_wait_ms=0,
-                error_stage="unknown",
-            )
-        else:
-            emit_ocr_direct_local_inclusion_shadow(
-                stage="error",
-                status="error",
-                inclusion_source="unknown",
-                control_captured=False,
-                projected_captured=False,
-                duration_ms=actual_wait_ms,
-                additional_wait_ms=0,
-                error_stage="outcome_owner",
-            )
     return {"media_context": media_context, "included": included, "status": status, "wait_ms": actual_wait_ms}
 
 async def generate_direct_agent_reply(
@@ -11781,7 +9987,6 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
         initial_media_context=media_context,
         media_pending=queued_intent.get("ocr_task") is not None,
     )
-    observe_runtime_dialogue_planner_shadow(group_id, conversation_frame)
     perf: dict[str, Any] = {
         "interaction_id": interaction_id,
         "queue_wait_ms": queue_wait_ms,
@@ -11915,7 +10120,6 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
                 search_result=search_result,
                 route="direct",
                 max_chars=visible_body_budget,
-                rollout_event=event,
             )
         else:
             search_backed = False
@@ -12364,11 +10568,6 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
                 orchestrate_direct_search(group_id, search_user_text),
                 orchestrate_direct_memory(group_id, prompt_user_text),
             )
-        _observe_rollout_search_result(
-            event,
-            search_result,
-            route=prompt_rollout.RolloutRoute.DIRECT,
-        )
         if not inherited_search_subject and not model_actions:
             if WEB_SEARCH_MODEL_PLANNER_ENABLED or use_answer_agent:
                 WEB_SEARCH_RUNTIME.remember_subject(
@@ -12430,7 +10629,6 @@ async def _process_direct_reply_intent(group_id: int, queued_intent: dict[str, A
                 prompt, group_id, event, queued_intent, search_user_text, strong=direct_model_strong)
             search_ms = int(search_result.get("duration_ms") or 0)
             perf["trace_retrieval_status"] = "ok" if search_result_has_usable_evidence(search_result) else "skipped"
-            _observe_rollout_search_result(event, search_result, route=prompt_rollout.RolloutRoute.DIRECT)
         else:
             generated = await asyncio.to_thread(generate_direct_reply, prompt, group_id, strong=direct_model_strong)
         if (model_actions and not generated.get("generation_failed")
@@ -12490,29 +10688,6 @@ def record_proactive_runtime_result(group_id: int, event: dict[str, Any], proact
         increment_runtime_counter("proactive_skipped")
     if suppressed_duplicate:
         pass
-    if perf.get("rollout_candidate"):
-        proactive_outcome = (
-            prompt_rollout_runtime.RolloutOutcome.PROACTIVE_SEND
-            if result.get("proactive_replied")
-            else prompt_rollout_runtime.RolloutOutcome.PROACTIVE_SILENCE
-            if result.get("ignored") == "proactive_model_skipped"
-            else prompt_rollout_runtime.RolloutOutcome.PROACTIVE_SUPPRESS
-        )
-        _observe_rollout_runtime_outcome(
-            event,
-            route=prompt_rollout.RolloutRoute.PROACTIVE,
-            outcome=proactive_outcome,
-            size=output_len,
-            latency_ms=perf.get("e2e_ms"),
-        )
-        if result.get("error") == "send_failed":
-            _observe_rollout_runtime_outcome(
-                event,
-                route=prompt_rollout.RolloutRoute.PROACTIVE,
-                outcome=prompt_rollout_runtime.RolloutOutcome.TRANSPORT_FAILURE,
-                size=output_len,
-                latency_ms=perf.get("e2e_ms"),
-            )
     emit_perf_stat(
         "proactive_reply_result",
         interaction_id=interaction_id,
@@ -12650,7 +10825,6 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
         route=dialogue_frame.DialogueRoute.PROACTIVE,
         trigger="proactive",
     )
-    observe_runtime_dialogue_planner_shadow(group_id, conversation_frame)
     perf: dict[str, Any] = {
         "interaction_id": interaction_id,
         "queue_wait_ms": queue_wait_ms,
@@ -12711,12 +10885,6 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
     perf["trace_planning_status"] = "ok"
     proactive = revalidated
     proactive_user_text = message_to_text(event.get("message"), include_at=False)
-    perf["rollout_candidate"] = True
-    _observe_rollout_runtime_outcome(
-        event,
-        route=prompt_rollout.RolloutRoute.PROACTIVE,
-        outcome=prompt_rollout_runtime.RolloutOutcome.PROACTIVE_CANDIDATE,
-    )
     try:
         search_result = await orchestrate_search(
             group_id,
@@ -12731,11 +10899,6 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
             failed_stage=dialogue_turn_trace.TurnStage.RETRIEVAL,
         )
         raise
-    _observe_rollout_search_result(
-        event,
-        search_result,
-        route=prompt_rollout.RolloutRoute.PROACTIVE,
-    )
     search_ms = int(search_result.get("duration_ms") or 0)
     perf["search_ms"] = search_ms
     search_status = str(search_result.get("status") or "unknown")
@@ -12804,14 +10967,7 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
         raise
     generation_ms = runtime_elapsed_ms(generation_start)
     perf["trace_generation_status"] = "ok"
-    safety_failure = bool(generation_event.pop("_rollout_safety_failure", False))
-    if safety_failure:
-        _observe_rollout_runtime_outcome(
-            event,
-            route=prompt_rollout.RolloutRoute.PROACTIVE,
-            outcome=prompt_rollout_runtime.RolloutOutcome.SAFETY_FAILURE,
-            latency_ms=generation_ms,
-        )
+    safety_failure = bool(generation_event.pop("_proactive_safety_failure", False))
     perf["generation_ms"] = generation_ms
     perf["e2e_ms"] = interaction_e2e_ms(interaction_id, event_received_at)
     if reply:
@@ -12828,7 +10984,6 @@ async def process_proactive_reply_intent(group_id: int, queued_intent: dict[str,
             search_result=search_result,
             route="proactive",
             max_chars=visible_body_budget,
-            rollout_event=event,
         )
     else:
         if safety_failure:
@@ -13776,7 +11931,6 @@ def _admin_background_fact_summary_for_group(group_id: int) -> dict[str, Any]:
     return {
         **BACKGROUND_FACT_SETTINGS.safe_summary(),
         "learning_active": BACKGROUND_FACT_SETTINGS.learning_active(group_id),
-        "retrieval_shadow_active": BACKGROUND_FACT_SETTINGS.retrieval_shadow_active(group_id),
         "prompt_active": BACKGROUND_FACT_SETTINGS.prompt_active(group_id),
         "store_status": diagnostics.status,
         "schema_version": diagnostics.schema_version,
@@ -13977,47 +12131,6 @@ def _admin_naturalness_guard_summary() -> dict[str, Any]:
         "content_hidden": True,
         "prompt_hidden": True,
         "reply_hidden": True,
-    }
-
-
-def _admin_rollout_summary() -> dict[str, Any]:
-    configuration_valid = PROMPT_ROLLOUT_SETTINGS.valid_for_allowed_groups(ALLOWED_GROUP_IDS)
-    policy = PROMPT_ROLLOUT_SETTINGS.policy
-    enrolled_allowed_count = sum(
-        1 for group_id in PROMPT_ROLLOUT_SETTINGS.enrolled_groups
-        if group_id in ALLOWED_GROUP_IDS
-    )
-    return {
-        "enabled": policy.enabled,
-        "valid": bool(policy.valid and configuration_valid),
-        "mode": policy.mode.value,
-        "default_stage": int(policy.stage),
-        "stage_override_count": len(PROMPT_ROLLOUT_SETTINGS.group_stages),
-        "enrolled_count": len(PROMPT_ROLLOUT_SETTINGS.enrolled_groups),
-        "eligible_count": enrolled_allowed_count,
-        "percent": policy.percent,
-        "assignment_scope": policy.assignment_scope.value,
-        "secret_configured": policy.secret_configured,
-        "renderers": {
-            "current": policy.current_renderer.value,
-            "control": policy.control_renderer.value,
-            "treatment": policy.treatment_renderer.value,
-            "rollback": policy.rollback_renderer.value,
-        },
-        "generations": {
-            "current": policy.config_generation,
-            "control": policy.control_generation,
-            "rollback": policy.rollback_generation,
-        },
-        "observations": ROLLOUT_OBSERVER.snapshot(),
-        "release_gate": "insufficient_evidence",
-        "rollback_ready": bool(
-            policy.valid and configuration_valid and PROMPT_ROLLOUT_SETTINGS.rollback_configured
-        ),
-        "content_hidden": True,
-        "enrolled_ids_hidden": True,
-        "assignments_hidden": True,
-        "secret_hidden": True,
     }
 
 
@@ -14367,19 +12480,6 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
                 "max_pending_direct_tasks": OCR_MAX_PENDING_DIRECT_TASKS,
                 "max_pending_context_tasks": OCR_MAX_PENDING_CONTEXT_TASKS,
             },
-            "semantic_skip_shadow": OCR_SEMANTIC_SKIP_SHADOW.summary(),
-            "background_semantic_skip_shadow": (
-                ocr_background_semantic_skip_shadow_summary()
-            ),
-            "background_confidence_shadow": (
-                ocr_background_confidence_shadow_summary()
-            ),
-            "direct_local_inclusion_shadow": (
-                ocr_direct_local_inclusion_shadow_summary()
-            ),
-            "local_empty_stage_shadow": (
-                ocr_local_empty_stage_shadow_summary()
-            ),
             "fallback": {
                 **ocr_fallback,
                 **ocr_backend_status(OCR_FALLBACK_PROVIDER),
@@ -14427,13 +12527,7 @@ def build_admin_state(group_id: int | None = None) -> dict[str, Any]:
         "background_facts": _admin_background_fact_summary_for_group(selected_group_id),
         "style_learning": _admin_style_learning_summary_for_group(selected_group_id),
         "session_rhythm": _admin_session_rhythm_summary_for_group(selected_group_id),
-        "participation_shadow": PARTICIPATION_SHADOW.summary(),
-        "dialogue_planner_shadow": DIALOGUE_PLANNER_SHADOW.summary(),
-        "social_action_shadow": SOCIAL_ACTION_SHADOW.summary(),
-        "role_action_shadow": ROLE_ACTION_SHADOW.summary(),
-        "language_realization_shadow": LANGUAGE_REALIZATION_SHADOW.summary(),
         "naturalness_guard": _admin_naturalness_guard_summary(),
-        "prompt_rollout": _admin_rollout_summary(),
         "context_composition": prompt_composition,
         "prompt_composition": prompt_composition,
         "safety": {
@@ -14767,11 +12861,6 @@ class AdminPreviewRequest(_StrictAdminModel):
     sensitive: bool = False
     user_id: int | None = None
     compiler: Literal["social_v2", "envelope", "legacy"] = "social_v2"
-    rollout_scenario: Literal[
-        "current", "stable", "shadow", "experiment_control",
-        "experiment_treatment", "rollback",
-    ] = "current"
-    rollout_stage: int = Field(default=0, ge=0, le=4)
 
 
 class AdminBackgroundFactActionRequest(_StrictAdminModel):
@@ -15545,71 +13634,32 @@ async def admin_style_preview(req: Request, payload: AdminPreviewRequest) -> dic
     except Exception as exc:
         raise HTTPException(status_code=400, detail="invalid_preview") from exc
     speaker_key = style_learning_speaker_key(gid, payload.user_id) if payload.user_id is not None else ""
-    scenario = payload.rollout_scenario
-    stage = prompt_rollout.FeatureStage(payload.rollout_stage)
-    kills = _rollout_kills_for_group(gid)
-    compiler = payload.compiler
+    compiler = PROMPT_RENDERER
     reply_strategy = REPLY_STRATEGY
-    features = prompt_rollout.FeatureFlags()
-    preview_target = "current"
-    if scenario == "current":
-        plan = rollout_plan_for_event(
-            {"message_type": "group", "group_id": gid, "user_id": payload.user_id},
-            route=(
-                prompt_rollout.RolloutRoute.PROACTIVE
-                if payload.proactive
-                else prompt_rollout.RolloutRoute.DIRECT
-            ),
-        )
-        compiler = PROMPT_RENDERER if plan.use_current_configuration else plan.live_renderer.value
-        reply_strategy = _rollout_reply_strategy_for_live(plan)
-        stage = plan.stage
-        features = (
-            prompt_rollout.flags_for_stage(prompt_rollout.FeatureStage.FEEDBACK_APPLY, kills)
-            if plan.use_current_configuration
-            else _rollout_features_for_live(plan)
-        )
-    elif scenario == "shadow":
-        compiler = PROMPT_ROLLOUT_SETTINGS.policy.treatment_renderer.value
-        reply_strategy = PROMPT_ROLLOUT_SETTINGS.policy.treatment_reply_strategy.value
-        features = prompt_rollout.flags_for_stage(stage, kills)
-        preview_target = "shadow_candidate"
-    elif scenario in {"stable", "experiment_treatment"}:
-        compiler = PROMPT_ROLLOUT_SETTINGS.policy.treatment_renderer.value
-        reply_strategy = PROMPT_ROLLOUT_SETTINGS.policy.treatment_reply_strategy.value
-        features = prompt_rollout.flags_for_stage(stage, kills)
-        preview_target = "live_treatment"
-    elif scenario == "experiment_control":
-        compiler = PROMPT_ROLLOUT_SETTINGS.policy.control_renderer.value
-        reply_strategy = PROMPT_ROLLOUT_SETTINGS.policy.control_reply_strategy.value
-        preview_target = "live_control"
-    elif scenario == "rollback":
-        compiler = PROMPT_ROLLOUT_SETTINGS.policy.rollback_renderer.value
-        reply_strategy = PROMPT_ROLLOUT_SETTINGS.policy.rollback_reply_strategy.value
-        preview_target = "live_control"
-    if reply_strategy == "legacy":
-        features = prompt_rollout.FeatureFlags()
+    group_style = bool(reply_strategy != "legacy" and STYLE_LEARNING_MODE is style_learning.LearningMode.INJECT)
+    session_style = bool(group_style and session_rhythm_enabled_for_group(gid))
+    user_style = bool(session_style and USER_STYLE_MODE is style_learning.LearningMode.INJECT)
     state = (
         SESSION_RHYTHM_TRACKER.preview_snapshot(session_rhythm_group_key(gid))
-        if features.session_rhythm
+        if session_style
         else session_rhythm.SessionRhythmState()
     )
     cached_group, cached_user = (
         _phase9_preview_cached_cards(gid, speaker_key)
-        if features.group_style or features.user_style
+        if group_style or user_style
         else (None, None)
     )
     group_card = (
         cached_group
-        if features.group_style and type(cached_group) is style_learning.StyleCard
+        if group_style and type(cached_group) is style_learning.StyleCard
         else style_learning.StyleCard()
     )
     user_card = (
         cached_user
-        if features.user_style and type(cached_user) is style_learning.UserStyleCard
+        if user_style and type(cached_user) is style_learning.UserStyleCard
         else style_learning.UserStyleCard()
     )
-    effective_speaker_key = speaker_key if features.user_style else ""
+    effective_speaker_key = speaker_key if user_style else ""
     status, result = await _run_phase9_operation(
         gid,
         lambda: style_preview.preview_style(
@@ -15623,21 +13673,6 @@ async def admin_style_preview(req: Request, payload: AdminPreviewRequest) -> dic
     return {
         "ok": True,
         **result.to_public(),
-        "rollout": {
-            "scenario": scenario,
-            "preview_target": preview_target,
-            "renderer": compiler,
-            "stage": int(stage),
-            "features": {
-                "group_style": features.group_style,
-                "session_rhythm": features.session_rhythm,
-                "user_style": features.user_style,
-                "feedback_apply": features.feedback_apply,
-            },
-            "side_effect_free": True,
-            "assignment_hidden": True,
-            "content_hidden": True,
-        },
     }
 
 
@@ -16452,34 +14487,6 @@ async def execute_command_action(group_id: int | None, event: dict[str, Any], co
 def select_proactive_route_action(event: dict[str, Any], group_id: int | None = None) -> dict[str, Any]:
     route_group_id = group_id if group_id is not None else group_id_from_event(event)
     production_result = update_proactive_score(event, group_id=route_group_id)
-    if route_group_id is not None:
-        try:
-            if PARTICIPATION_SHADOW.allows(route_group_id):
-                last_reply_at = _last_reply_at_by_group.get(route_group_id)
-                seconds_since_bot_reply = None
-                if type(last_reply_at) in {int, float} and float(last_reply_at) > 0.0:
-                    seconds_since_bot_reply = max(0.0, time.time() - float(last_reply_at))
-                scope_token = _language_realization_group_scope.set(route_group_id)
-                try:
-                    PARTICIPATION_SHADOW.observe(
-                        group_id=route_group_id,
-                        event=event,
-                        current_text=message_to_text(event.get("message"), include_at=False),
-                        recent_items=list(recent_messages_for_group(route_group_id)),
-                        production_result=production_result,
-                        seconds_since_bot_reply=seconds_since_bot_reply,
-                        direct_pending=(
-                            route_group_id in _direct_reply_inflight_groups
-                            or reply_queue_size_by_kind(route_group_id, "direct") > 0
-                        ),
-                    )
-                finally:
-                    _language_realization_group_scope.reset(scope_token)
-        except Exception:
-            try:
-                PARTICIPATION_SHADOW.record_error()
-            except Exception:
-                pass
     return handlers.proactive_action_for_non_direct_reply(
         event,
         proactive=production_result,

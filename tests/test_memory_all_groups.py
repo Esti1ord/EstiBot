@@ -12,11 +12,9 @@ def test_all_group_fact_memory_learning_and_consumption():
         "BACKGROUND_FACT_ALL_GROUPS": "true",
         "BACKGROUND_FACT_LEARNING_ENABLED": "true",
         "BACKGROUND_FACT_PROMPT_ENABLED": "true",
-        "BACKGROUND_FACT_RETRIEVAL_SHADOW_ENABLED": "true",
     }, allowed_group_ids={101})
     assert settings.learning_active(202)
     assert settings.prompt_active(202)
-    assert settings.retrieval_shadow_active(202)
     for invalid in (True, 0, -1, "202"):
         assert not settings.permits(invalid)
 

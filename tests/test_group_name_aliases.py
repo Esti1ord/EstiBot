@@ -54,8 +54,8 @@ def test_group_name_route_is_not_a_real_mention(monkeypatch, text, matched):
 def test_group_aliases_reach_identity_transcript_and_score(monkeypatch):
     bridge = configured(monkeypatch)
     monkeypatch.setattr(bridge, 'SPEAKER_IDENTITY_PROMPT_ENABLED', True)
-    assert bridge.speaker_identity_context_for_prompt(GROUP, use_current_configuration=True).aliases == ('Esti', 'Lamp', '小灯')
-    assert bridge.speaker_identity_context_for_prompt(GROUP + 1, use_current_configuration=True).aliases == ('Esti',)
+    assert bridge.speaker_identity_context_for_prompt(GROUP).aliases == ('Esti', 'Lamp', '小灯')
+    assert bridge.speaker_identity_context_for_prompt(GROUP + 1).aliases == ('Esti',)
     prompt = bridge.build_prompt(event(), '@Lamp 你怎么看？')
     assert '"self_aliases": ["Esti", "Lamp", "小灯"]' in str(prompt).replace('\\"', '"')
     assert 'name:Lamp' in bridge.proactive_message_score('Lamp在吗', GROUP)[1]

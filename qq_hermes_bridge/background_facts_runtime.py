@@ -8,7 +8,6 @@ from typing import Mapping
 
 ENV_KEYS = (
     "BACKGROUND_FACT_LEARNING_ENABLED",
-    "BACKGROUND_FACT_RETRIEVAL_SHADOW_ENABLED",
     "BACKGROUND_FACT_PROMPT_ENABLED",
     "BACKGROUND_FACT_ALLOWED_GROUP_IDS",
     "BACKGROUND_FACT_ALL_GROUPS",
@@ -73,7 +72,6 @@ def _group_ids(value: object) -> frozenset[int]:
 @dataclass(frozen=True, slots=True)
 class BackgroundFactRuntimeSettings:
     learning_enabled: bool
-    retrieval_shadow_enabled: bool
     prompt_enabled: bool
     allowed_group_ids: frozenset[int]
     max_candidate_chars: int
@@ -93,9 +91,6 @@ class BackgroundFactRuntimeSettings:
     def learning_active(self, group_id: object) -> bool:
         return type(group_id) is int and self.learning_enabled and self.permits(group_id)
 
-    def retrieval_shadow_active(self, group_id: object) -> bool:
-        return type(group_id) is int and self.retrieval_shadow_enabled and self.permits(group_id)
-
     def prompt_active(self, group_id: object) -> bool:
         return type(group_id) is int and self.prompt_enabled and self.permits(group_id)
 
@@ -103,7 +98,6 @@ class BackgroundFactRuntimeSettings:
         return {
             "all_groups": True,
             "learning_enabled": self.learning_enabled,
-            "retrieval_shadow_enabled": self.retrieval_shadow_enabled,
             "prompt_enabled": self.prompt_enabled,
             "allowlist_count": 0,
             "max_candidate_chars": self.max_candidate_chars,
@@ -122,7 +116,6 @@ def load_background_fact_settings(
     # Legacy group lists are ignored; all valid groups share global switches.
     return BackgroundFactRuntimeSettings(
         learning_enabled=_bool(values.get("BACKGROUND_FACT_LEARNING_ENABLED", "false")),
-        retrieval_shadow_enabled=_bool(values.get("BACKGROUND_FACT_RETRIEVAL_SHADOW_ENABLED", "false")),
         prompt_enabled=_bool(values.get("BACKGROUND_FACT_PROMPT_ENABLED", "false")),
         allowed_group_ids=frozenset(),
         all_groups=True,

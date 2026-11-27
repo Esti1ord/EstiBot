@@ -73,10 +73,7 @@ os.environ["STYLE_LEARNING_MODE"] = "disabled"
 os.environ["USER_STYLE_MODE"] = "disabled"
 os.environ["FEEDBACK_LEARNING_MODE"] = "disabled"
 os.environ["SESSION_RHYTHM_ENABLED"] = "false"
-# A developer or deployed service may have live Stage 0 rollout values in the
-# private environment. Shared synthetic tests must retain the pre-rollout path;
-# focused rollout tests explicitly replace parsed settings when needed.
-os.environ["PROMPT_ROLLOUT_ENABLED"] = "false"
+# Shared synthetic tests pin the production prompt renderer.
 os.environ["PROMPT_RENDERER"] = "social_v2"
 # Identity grounding is opt-in; focused tests explicitly exercise the candidate.
 os.environ["SPEAKER_IDENTITY_PROMPT_ENABLED"] = "false"
@@ -95,17 +92,13 @@ os.environ["CONTEXT_PERSIST_ENABLED"] = "false"
 os.environ["CHAT_ARCHIVE_ENABLED"] = "false"
 # Paired OCR confidence research is explicitly enabled only in focused tests;
 # a deployed private flag must not alter ordinary synthetic runtime imports.
-os.environ["OCR_BACKGROUND_CONFIDENCE_SHADOW_ENABLED"] = "false"
 # Local empty-stage attribution is also enabled only in focused tests so a
 # private deployment flag cannot replace fake vendor methods during collection.
-os.environ["OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED"] = "false"
-os.environ["OCR_LOCAL_EMPTY_NATIVE_COHORT_ENABLED"] = "false"
 # Automatic background learning and retrieval are production-controlled. Keep
 # ordinary synthetic imports on the unchanged prompt/write path; focused tests
 # install explicit settings and tmp_path-backed repositories.
 os.environ["BACKGROUND_FACT_LEARNING_ENABLED"] = "false"
 os.environ["MEMORY_ORGANIZATION_ENABLED"] = "false"
-os.environ["BACKGROUND_FACT_RETRIEVAL_SHADOW_ENABLED"] = "false"
 os.environ["BACKGROUND_FACT_PROMPT_ENABLED"] = "false"
 os.environ["BACKGROUND_FACT_ALLOWED_GROUP_IDS"] = ""
 # Episodic stages are independently gated. Ordinary tests must remain write-
@@ -114,7 +107,6 @@ os.environ["EPISODIC_MEMORY_LEARNING_ENABLED"] = "false"
 os.environ["EPISODIC_MEMORY_RECONCILIATION_ENABLED"] = "false"
 os.environ["EPISODIC_MEMORY_PROJECTION_ENABLED"] = "false"
 os.environ["EPISODIC_MEMORY_OUTCOME_PROJECTOR_ENABLED"] = "false"
-os.environ["EPISODIC_MEMORY_RETRIEVAL_SHADOW_ENABLED"] = "false"
 os.environ["EPISODIC_MEMORY_PROMPT_ENABLED"] = "false"
 os.environ["EPISODIC_MEMORY_ALLOWED_GROUP_IDS"] = ""
 

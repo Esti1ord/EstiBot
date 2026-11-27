@@ -32,11 +32,10 @@ def event(text: str, *, message_id: int = 8_800_001, user_id: int = 101) -> dict
     }
 
 
-def settings(*, learning: bool = False, shadow: bool = False, prompt: bool = False):
+def settings(*, learning: bool = False, prompt: bool = False):
     return background_facts_runtime.load_background_fact_settings(
         {
             "BACKGROUND_FACT_LEARNING_ENABLED": str(learning).lower(),
-            "BACKGROUND_FACT_RETRIEVAL_SHADOW_ENABLED": str(shadow).lower(),
             "BACKGROUND_FACT_PROMPT_ENABLED": str(prompt).lower(),
             "BACKGROUND_FACT_ALLOWED_GROUP_IDS": str(GROUP_ID),
         },
@@ -86,7 +85,7 @@ def test_onebot_learning_is_nonblocking_and_does_not_change_route_result(monkeyp
     assert scheduled == [(current, "普通群聊消息")]
 
 
-def test_retrieval_shadow_and_visible_consumption_use_same_typed_bundle(monkeypatch):
+def test_retrieval_is_gated_by_prompt_switch_and_renders_typed_bundle(monkeypatch):
     evidence = background_facts_contracts.BackgroundEvidence(
         fact_key="a" * 64,
         text="小甲 喜欢 无糖咖啡",
@@ -115,12 +114,11 @@ def test_retrieval_shadow_and_visible_consumption_use_same_typed_bundle(monkeypa
     monkeypatch.setattr(bridge, "background_fact_service_runtime", lambda: FakeService())
     monkeypatch.setattr(bridge, "emit_perf_stat", lambda stat, **fields: stats.append((stat, fields)))
 
-    monkeypatch.setattr(bridge, "BACKGROUND_FACT_SETTINGS", settings(shadow=True, prompt=False))
+    monkeypatch.setattr(bridge, "BACKGROUND_FACT_SETTINGS", settings(prompt=False))
     assert bridge.background_fact_context_for_prompt(event("咖啡呢"), "咖啡呢", route="direct") == ""
-    assert stats[-1][1]["consumed"] is False
-    assert stats[-1][1]["selected_count"] == 1
+    assert stats == []
 
-    monkeypatch.setattr(bridge, "BACKGROUND_FACT_SETTINGS", settings(shadow=True, prompt=True))
+    monkeypatch.setattr(bridge, "BACKGROUND_FACT_SETTINGS", settings(prompt=True))
     rendered = bridge.background_fact_context_for_prompt(event("咖啡呢"), "咖啡呢", route="direct")
     assert "小甲 喜欢 无糖咖啡" in rendered
     assert "置信度达到 0.60" in rendered
@@ -161,7 +159,7 @@ def test_retrieval_query_prefers_immutable_conversation_frame_over_mutable_event
     mutable = event("后来被修改的文本", user_id=303)
     monkeypatch.setattr(bridge, "background_fact_service_runtime", lambda: FakeService())
     monkeypatch.setattr(bridge, "emit_perf_stat", lambda *_args, **_kwargs: None)
-    monkeypatch.setattr(bridge, "BACKGROUND_FACT_SETTINGS", settings(shadow=True, prompt=True))
+    monkeypatch.setattr(bridge, "BACKGROUND_FACT_SETTINGS", settings(prompt=True))
 
     assert bridge.background_fact_context_for_prompt(
         mutable,
@@ -196,7 +194,7 @@ def test_retrieval_rejects_frame_event_group_mismatch_without_query(monkeypatch)
         "emit_perf_stat",
         lambda stat, **fields: stats.append((stat, fields)),
     )
-    monkeypatch.setattr(bridge, "BACKGROUND_FACT_SETTINGS", settings(shadow=True, prompt=True))
+    monkeypatch.setattr(bridge, "BACKGROUND_FACT_SETTINGS", settings(prompt=True))
 
     assert bridge.background_fact_context_for_prompt(
         event("本群消息"),

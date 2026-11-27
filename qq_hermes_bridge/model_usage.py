@@ -20,7 +20,7 @@ PURPOSES = frozenset({
     "direct_reply_retry", "direct_reply_fallback", "proactive_reply",
     "group_daily_report", "context_summary", "background_fact_extraction", "episodic_projection", "memory_organization",
     "search_planning", "memory_planning", "vision_planning", "vision_ocr",
-    "vision_deep", "draw_prompt", "image_generation", "language_realization_shadow", "test_endpoint", "other",
+    "vision_deep", "draw_prompt", "image_generation", "test_endpoint", "other",
 })
 SUCCESS_MODEL_PURPOSES = {
     "text": ("direct_reply_agent", "direct_reply", "direct_reply_retry", "direct_reply_fallback", "proactive_reply"),

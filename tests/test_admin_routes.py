@@ -1613,24 +1613,8 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     bridge.OCR_CONTENT_CACHE_TTL_SECONDS = 1800
     bridge.OCR_CONTENT_CACHE_MAX_ENTRIES = 256
     bridge.OCR_LOCAL_ENABLED = True
-    bridge.OCR_LOCAL_EMPTY_STAGE_SHADOW_ENABLED = True
-    bridge.OCR_LOCAL_EMPTY_STAGE_SHADOW = (
-        bridge.ocr_local_empty_shadow.OCRLocalEmptyShadowObserver(
-            bridge.ocr_local_empty_shadow.OCRLocalEmptyShadowConfig(enabled=True)
-        )
-    )
-    bridge.OCR_LOCAL_EMPTY_STAGE_SHADOW.observe(
-        bridge.local_ocr.LocalOCRResult(
-            status="empty",
-            error="no_text",
-            empty_stage="detector_empty",
-            diagnostic_available=True,
-        ),
-        route="background",
-    )
     bridge.OCR_LOCAL_CONTEXT_ENABLED = True
     bridge.OCR_DIRECT_SEMANTIC_OVERLAP_ENABLED = True
-    bridge.OCR_DIRECT_LOCAL_INCLUSION_SHADOW_ENABLED = True
     bridge.OCR_INCLUDE_IN_PROMPT = True
     bridge.OCR_DIRECT_PROMPT_WAIT_MS = 1200
     bridge.OCR_INCLUDE_IN_CONTEXT = True
@@ -1642,77 +1626,6 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     bridge.OCR_LOCAL_MAX_LINES = 64
     bridge.OCR_LOCAL_MAX_RESULT_CHARS = 700
     bridge.OCR_MAX_PENDING_SEMANTIC_TASKS = 16
-    bridge.OCR_SEMANTIC_SKIP_SHADOW = bridge.ocr_dispatch_shadow.OCRSemanticSkipShadowObserver(
-        bridge.ocr_dispatch_shadow.OCRSemanticSkipShadowConfig(enabled=True)
-    )
-    candidate = bridge.OCR_SEMANTIC_SKIP_SHADOW.candidate(
-        request_text="PRIVATE REQUEST 请识别文字",
-        local_text="PRIVATE LOCAL VISIBLE TEXT 2026",
-        local_line_count=2,
-        local_confidence=0.95,
-        image_count=1,
-        inclusion_source="local",
-    )
-    assert candidate is not None
-    bridge.OCR_SEMANTIC_SKIP_SHADOW.complete(
-        candidate,
-        semantic_status="ok",
-        semantic_text="PRIVATE LOCAL VISIBLE TEXT 2026",
-        semantic_description="PRIVATE DESCRIPTION",
-        duration_ms=3000,
-    )
-    bridge.OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW_ENABLED = True
-    bridge.OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW = (
-        bridge.ocr_dispatch_shadow.OCRSemanticSkipShadowObserver(
-            bridge.ocr_dispatch_shadow.OCRSemanticSkipShadowConfig(
-                enabled=True,
-                min_chars=40,
-                min_lines=2,
-            )
-        )
-    )
-    background_candidate = (
-        bridge.OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW.background_candidate(
-            local_text="PRIVATE BACKGROUND LOCAL TEXT " * 3,
-            local_line_count=3,
-            local_confidence=0.95,
-            image_count=1,
-            inclusion_source="local",
-        )
-    )
-    assert background_candidate is not None
-    bridge.OCR_BACKGROUND_SEMANTIC_SKIP_SHADOW.complete(
-        background_candidate,
-        semantic_status="ok",
-        semantic_text="PRIVATE BACKGROUND LOCAL TEXT " * 3,
-        semantic_description="",
-        duration_ms=4200,
-    )
-    bridge.OCR_BACKGROUND_CONFIDENCE_SHADOW_ENABLED = True
-    bridge.OCR_BACKGROUND_CONFIDENCE_SHADOW = (
-        bridge.ocr_background_confidence_shadow.OCRBackgroundConfidenceShadowObserver(
-            bridge.ocr_background_confidence_shadow.OCRBackgroundConfidenceShadowConfig(
-                enabled=True,
-                upstream_active=True,
-                control_ready=True,
-            )
-        )
-    )
-    confidence_candidate = bridge.OCR_BACKGROUND_CONFIDENCE_SHADOW.candidate(
-        local_text="PRIVATE MEDIUM BACKGROUND LOCAL TEXT " * 3,
-        local_line_count=3,
-        local_confidence=0.70,
-        image_count=1,
-        inclusion_source="local",
-    )
-    assert confidence_candidate is not None
-    bridge.OCR_BACKGROUND_CONFIDENCE_SHADOW.complete(
-        confidence_candidate,
-        semantic_status="ok",
-        semantic_text="PRIVATE MEDIUM BACKGROUND LOCAL TEXT " * 3,
-        semantic_description="",
-        duration_ms=4300,
-    )
 
     class SafeLocalRuntime:
         def safe_status(self):
@@ -1728,11 +1641,12 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
 
     ocr_state = bridge.build_admin_state(bridge.TARGET_GROUP_ID)["ocr"]
     status = ocr_state["status"]
-    shadow = ocr_state["semantic_skip_shadow"]
-    background_shadow = ocr_state["background_semantic_skip_shadow"]
-    confidence_shadow = ocr_state["background_confidence_shadow"]
-    inclusion_shadow = ocr_state["direct_local_inclusion_shadow"]
-    local_empty_shadow = ocr_state["local_empty_stage_shadow"]
+    for removed_key in (
+        "semantic_skip_shadow", "background_semantic_skip_shadow",
+        "background_confidence_shadow", "direct_local_inclusion_shadow",
+        "local_empty_stage_shadow",
+    ):
+        assert removed_key not in ocr_state
 
     assert status["provider_limit"] == 3
     assert status["fetch_limit"] == 5
@@ -1772,65 +1686,6 @@ def test_admin_ocr_status_exposes_only_bounded_scheduler_capacity():
     assert status["local_max_result_chars"] == 700
     assert status["semantic_task_count"] == 0
     assert status["semantic_task_max"] == 16
-    assert shadow["enabled"] is True
-    assert shadow["active"] is True
-    assert shadow["production_dispatch_unchanged"] is True
-    assert shadow["prompt_context_send_unchanged"] is True
-    assert shadow["content_hidden"] is True
-    assert shadow["identifiers_hidden"] is True
-    assert shadow["persistent"] is False
-    assert shadow["candidates"] == 1
-    assert shadow["completions"] == 1
-    assert shadow["decisions"]["eligible"] == 1
-    assert shadow["comparisons"]["exact"] == 1
-    assert "PRIVATE" not in repr(shadow)
-    assert background_shadow["enabled"] is True
-    assert background_shadow["active"] is True
-    assert background_shadow["production_dispatch_unchanged"] is True
-    assert background_shadow["content_hidden"] is True
-    assert background_shadow["identifiers_hidden"] is True
-    assert background_shadow["persistent"] is False
-    assert background_shadow["candidates"] == 1
-    assert background_shadow["completions"] == 1
-    assert background_shadow["request_classes"]["background"] == 1
-    assert background_shadow["comparisons"]["exact"] == 1
-    assert "PRIVATE" not in repr(background_shadow)
-    assert confidence_shadow["enabled"] is True
-    assert confidence_shadow["active"] is True
-    assert confidence_shadow["upstream_active"] is True
-    assert confidence_shadow["control_ready"] is True
-    assert confidence_shadow["production_dispatch_unchanged"] is True
-    assert confidence_shadow["prompt_context_send_unchanged"] is True
-    assert confidence_shadow["content_hidden"] is True
-    assert confidence_shadow["identifiers_hidden"] is True
-    assert confidence_shadow["persistent"] is False
-    assert confidence_shadow["eligibility_pairs"]["treatment_only"] == 1
-    assert confidence_shadow["treatment_only_comparisons"]["exact"] == 1
-    assert confidence_shadow["config"]["control_min_confidence"] == 0.80
-    assert confidence_shadow["config"]["treatment_min_confidence"] == 0.60
-    assert "PRIVATE" not in repr(confidence_shadow)
-    assert local_empty_shadow["configured"] is True
-    assert local_empty_shadow["active"] is True
-    assert local_empty_shadow["production_result_unchanged"] is True
-    assert local_empty_shadow["content_hidden"] is True
-    assert local_empty_shadow["identifiers_hidden"] is True
-    assert local_empty_shadow["persistent_runtime_stat"] is True
-    assert local_empty_shadow["observations"] == 1
-    assert local_empty_shadow["routes"]["background"] == 1
-    assert local_empty_shadow["stages"]["detector_empty"] == 1
-    assert inclusion_shadow == {
-        "configured": True,
-        "active": True,
-        "control_wait_ms": 1200,
-        "projected_wait_ms": 1600,
-        "additional_wait_ms": 400,
-        "production_wait_ms": 1200,
-        "production_wait_unchanged": True,
-        "content_hidden": True,
-        "identifiers_hidden": True,
-        "runtime_candidate_state_retained": False,
-        "persistent_sanitized_lifecycle_stats": True,
-    }
     assert status["content_cache_enabled"] is True
     assert status["content_cache_ttl_seconds"] == 1800
     assert status["content_cache_max_entries"] == 256
