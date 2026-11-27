@@ -1,5 +1,0 @@
-{"file":".trellis/spec/backend/directory-structure.md","reason":"Canonical search module ownership, compatibility seam, and runtime import boundaries."}
-{"file":".trellis/spec/backend/error-handling.md","reason":"Fail-closed typed evidence handling, fixed low-cardinality outcomes, and secret-safe errors."}
-{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Search intent, evidence quality gates, privacy boundaries, and natural-answer constraints."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Parity oracle, adversarial inputs, deterministic behavior, and full regression expectations."}
-{"file":"docs/search-architecture-refactor-plan.md","reason":"Approved v2 assessment, provider-stage, stopping, and targeted follow-up architecture."}

@@ -33,10 +33,6 @@ from qq_hermes_bridge.background_facts_extractor import (
     contains_authentication_secret,
     parse_extractor_output,
 )
-from qq_hermes_bridge.background_facts_replay import (
-    BackgroundReplayCase,
-    evaluate_background_replay,
-)
 from qq_hermes_bridge.background_facts_runtime import load_background_fact_settings
 from qq_hermes_bridge.background_facts_repository import BackgroundFactRepository
 from qq_hermes_bridge.background_facts_service import (
@@ -261,23 +257,6 @@ def test_service_model_score_is_untrusted_and_runtime_coordinator_is_bounded(tmp
     asyncio.run(scenario())
 
 
-def test_no_send_replay_improves_recall_without_false_retrieval(tmp_path: Path):
-    repository = BackgroundFactRepository(tmp_path / "101")
-    stored = repository.store_observation(observation("replay", self_claim=True))
-    query = BackgroundQuery(group_id=101, text="小甲喜欢喝什么", participant_keys=("subject-a",))
-    case = BackgroundReplayCase(
-        case_id="preference-callback",
-        query=query,
-        relevant_fact_keys=frozenset({stored.fact_key}),
-        forbidden_fact_keys=frozenset({"never-selected"}),
-        control_fact_keys=frozenset(),
-    )
-    result = evaluate_background_replay((case,), lambda item: repository.retrieve(item, now=1_800_000_100.0))
-    assert result.passed
-    assert result.control_recall == 0.0
-    assert result.treatment_recall == 1.0
-
-
 def test_runtime_settings_ignore_allowlist_and_keep_global_switches():
     empty = load_background_fact_settings({}, allowed_group_ids={101, 202})
     assert empty.allowed_group_ids == frozenset()
@@ -384,70 +363,6 @@ def test_coordinator_observes_timeout_provider_and_storage_errors_and_clears_que
         assert storage_result.status == "storage_error"
 
     asyncio.run(scenario())
-
-
-def test_frozen_invented_replay_fixture_passes_all_background_gates(tmp_path: Path):
-    fixture_path = Path(__file__).parent / "fixtures" / "background_facts_replay_v1.json"
-    payload = json.loads(fixture_path.read_text(encoding="utf-8"))
-    assert payload["schema_version"] == 1
-    group_ids = {"g1": 101, "g2": 202}
-    repositories = {
-        name: BackgroundFactRepository(tmp_path / str(group_id))
-        for name, group_id in group_ids.items()
-    }
-    fact_keys: dict[str, str] = {}
-    for item in payload["observations"]:
-        result = repositories[item["group"]].store_observation(FactObservation(
-            observation_key=f"fixture-{item['id']}",
-            subject_key=item["subject"],
-            subject_text=item["subject_text"],
-            predicate=item["predicate"],
-            object_text=item["object"],
-            kind=FactKind(item["kind"]),
-            polarity=ClaimPolarity.SUPPORTS,
-            speaker_key=item["speaker"],
-            source_turn_key=f"turn-{item['id']}",
-            observed_at=item["at"],
-            extractor_confidence=0.9,
-            certainty=ExtractionCertainty.EXPLICIT,
-            self_claim=item["self_claim"],
-            correction=False,
-            extractor_version="fixture-v1",
-            expires_at=item.get("expires_at"),
-        ))
-        fact_keys[item["id"]] = result.fact_key
-
-    cases: list[BackgroundReplayCase] = []
-    for item in payload["cases"]:
-        group_id = group_ids[item["group"]]
-        participant_keys = tuple(item["participants"])
-        cases.append(BackgroundReplayCase(
-            case_id=item["id"],
-            query=BackgroundQuery(
-                group_id=group_id,
-                text=item["query"],
-                participant_keys=participant_keys,
-            ),
-            relevant_fact_keys=frozenset(fact_keys[key] for key in item["relevant"]),
-            forbidden_fact_keys=frozenset(fact_keys[key] for key in item["forbidden"]),
-            control_fact_keys=frozenset(),
-        ))
-
-    result = evaluate_background_replay(
-        tuple(cases),
-        lambda query: repositories["g1" if query.group_id == 101 else "g2"].retrieve(
-            query, now=payload["now"],
-        ),
-        max_p95_latency_ms=25.0,
-    )
-    assert result.passed
-    assert result.case_count == 6
-    assert result.treatment_recall == 1.0
-    assert result.treatment_false_count == 0
-    assert result.max_selected_facts <= 8
-    assert result.max_rendered_chars <= 1200
-    assert result.p95_latency_ms <= 25.0
-    assert all(contains_authentication_secret(value) for value in payload["credential_samples"])
 
 
 def test_existing_owner_adapters_are_read_only_group_isolated_and_bounded():

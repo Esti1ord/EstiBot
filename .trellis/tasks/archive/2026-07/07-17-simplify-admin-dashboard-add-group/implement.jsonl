@@ -1,7 +1,0 @@
-{"file":".trellis/spec/backend/directory-structure.md","reason":"Place reusable registration in a focused module, preserve bridge.py compatibility, and keep admin_view storage-free."}
-{"file":".trellis/spec/backend/error-handling.md","reason":"Use fixed content-safe failures without leaking storage exceptions or private values."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Do not emit group identifiers, paths, content, URLs, credentials, or raw errors through passive observability."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Preserve offline isolation, privacy checks, full pytest, and compilation gates."}
-{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Trace browser request, auth, persistence, activation, state refresh, and display boundaries."}
-{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Reuse the group-list startup contract, admin authorization, safe DOM rendering, and atomic file patterns."}
-{"file":".trellis/tasks/07-17-simplify-admin-dashboard-add-group/research/admin-dashboard-simplification.md","reason":"Authoritative information audit, registration design, rollback boundary, and validation plan."}

@@ -1,6 +1,0 @@
-{"file":".trellis/spec/backend/directory-structure.md","reason":"SearchRuntime/root facade ownership, module boundaries, bridge exec globals, and Phase 7 compatibility."}
-{"file":".trellis/spec/backend/error-handling.md","reason":"V1/v2 selection fallback, async/provider/page failures, fail-closed outcomes, and rollback behavior."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Unified safe v1/v2 stage/cost/cache/circuit/stop telemetry and admin privacy."}
-{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Intent/plan once, evidence rendering, natural context/reply, provider routing, and privacy boundaries."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Facade replacement, v1 parity, v2 integration, selector/canary, rollback, full runtime tests."}
-{"file":"docs/search-architecture-refactor-plan.md","reason":"Approved SearchRuntime ownership, config, observability, canary, runtime integration, rollout, and rollback."}

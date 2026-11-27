@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from qq_hermes_bridge import search_config, search_preflight, runtime_stats, metrics
+from qq_hermes_bridge import search_config, runtime_stats, metrics
 from qq_hermes_bridge.search.contracts import Evidence, SearchRequest, SearchResponse, SearchTurn
 from qq_hermes_bridge.search.providers import deepseek
 from qq_hermes_bridge.search.runtime import SearchRuntime
@@ -152,7 +152,6 @@ def test_stack_readiness_real_composition_and_observability(monkeypatch):
     assert out.execution_summary.tavily_basic_credit_equivalent_attempts==1
     status=runtime.admin_status()
     assert status['provider_count']==4 and status['deepseek']['health']=='available'
-    assert search_preflight.build_preflight(config())['roles']['deepseek']['route_ready']
     assert any(kind=='web_search_stage' and fields['stage']=='deepseek' and fields['outcome']=='ok' for kind,fields in events)
     assert 'deepseek' in runtime_stats.SEARCH_STAGE_ENUMS['stage']
     assert 'deepseek' in metrics._SEARCH_STAGES

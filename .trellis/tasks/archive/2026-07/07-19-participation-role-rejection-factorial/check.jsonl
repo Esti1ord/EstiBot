@@ -1,4 +1,0 @@
-{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Check module ownership and forbidden runtime coupling"}
-{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Check metrics, hashes, clustered intervals, privacy, and regression gates"}
-{"file": ".trellis/tasks/archive/2026-07/07-15-participation-independent-challenge/research/phase-06-independent-social-role-challenge.md", "reason": "Verify A4/A5 parity and current limitations"}
-{"file": "docs/paper-innovation-social-role-participation.md", "reason": "Verify factorial attribution claims stay within the paper evidence ladder"}

@@ -1,3 +1,0 @@
-{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Config cleanup must preserve gitignored local data boundaries and avoid making behavior depend on private runtime data."}
-{"file": ".trellis/spec/guides/index.md", "reason": "Shared guide index for pre-modification checks and scope control."}
-{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "This task aligns repeated env sections across README, .env.example, and .env; search/consistency guidance applies."}

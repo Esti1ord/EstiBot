@@ -1,5 +1,0 @@
-{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Preserve bridge.py exec/globals, BASE_DIR, and monkeypatchable runtime seams"}
-{"file": ".trellis/spec/backend/prompt-guidelines.md", "reason": "Preserve all existing search, evidence, provider, privacy, and natural reply contracts"}
-{"file": ".trellis/spec/backend/logging-guidelines.md", "reason": "Keep new typed/provenance/runtime data outside unsafe logs, admin, stats, and metrics"}
-{"file": ".trellis/spec/backend/error-handling.md", "reason": "Preserve safe provider and facade failure normalization"}
-{"file": ".trellis/tasks/archive/2026-07/07-12-plan-search-architecture-refactor/research/current-search-architecture-audit.md", "reason": "Current architecture boundaries, coupling, compatibility risks, and approved migration constraints"}

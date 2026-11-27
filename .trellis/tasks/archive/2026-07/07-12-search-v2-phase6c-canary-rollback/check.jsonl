@@ -1,5 +1,0 @@
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Audit bounded meaningful live/offline checks, reliability/cost evidence, and rollback completeness."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Verify CLI/report never emits content, endpoints, credentials, provider bodies, group IDs, or exceptions."}
-{"file":".trellis/spec/backend/error-handling.md","reason":"Check fixed failures, default no-network, live timeout, provider/circuit/cache and service rollback safety."}
-{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Verify replay addresses current-event no-result/false-refusal scenario without model/QQ output."}
-{"file":"docs/search-architecture-refactor-plan.md","reason":"Check all required live canaries, cost targets, no-shadow policy, and rollback drill."}

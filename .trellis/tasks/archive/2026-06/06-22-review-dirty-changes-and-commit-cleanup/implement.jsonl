@@ -1,4 +1,0 @@
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Quality bar for cleanup, validation, and safe commits."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Content-safety and runtime logging constraints while reviewing runtime/docs changes."}
-{"file":".trellis/spec/backend/directory-structure.md","reason":"Repository layout and generated/local file placement guidance."}
-{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Guide for preserving existing patterns while organizing related dirty changes."}

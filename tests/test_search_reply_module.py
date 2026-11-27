@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from qq_hermes_bridge import search_eval, search_reply
+from qq_hermes_bridge import search_reply
 from qq_hermes_bridge.search import contracts
 
 
@@ -300,30 +300,6 @@ def test_plain_chinese_is_preserved_and_total_cap_includes_trace():
     assert capped.text.count("https://") <= 1
     assert not capped.text.endswith(("http", "https:", "https://"))
 
-
-def test_sanitized_offline_evaluation_meets_fixed_quality_thresholds():
-    result = search_eval.evaluate_file(FIXTURE)
-
-    assert result["schema_version"] == 2
-    assert result["case_count"] >= 45
-    assert result["category_count"] >= 45
-    assert result["failures"] == []
-    assert result["overall"] == 1.0
-    assert all(score == 1.0 for score in result["scores"].values())
-    assert result["cost"] == {"median": 1.0, "p95": 2}
-
-
-def test_offline_evaluator_fails_closed_when_required_dimensions_are_missing():
-    result = search_eval.evaluate_cases([
-        {
-            "id": "only_decision", "category": "one_decision", "mode": "intent",
-            "user_text": "随便聊聊", "assertions": {"action": "answer"},
-        },
-    ])
-
-    assert result["scores"]["intent"] == 0.0
-    assert result["scores"]["assessment"] == 0.0
-    assert result["failures"] == [{"case": "dataset", "dimension": "schema:case_count"}]
 
 def test_model_owned_trace_uses_only_really_read_pages_without_sufficiency_score():
     result=search_reply.render_natural_search_reply('直接结论。\n\n必要条件。',user_text='请给原文链接',decision_reason='unknown',assessment=None,

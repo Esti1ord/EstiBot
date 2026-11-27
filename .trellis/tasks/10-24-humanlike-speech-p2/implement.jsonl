@@ -1,5 +1,0 @@
-{"file": ".trellis/spec/backend/speech-intent-guidelines.md", "reason": "Request-local intent contracts"}
-{"file": ".trellis/spec/backend/logging-guidelines.md", "reason": "Content-safe observability"}
-{"file": ".trellis/spec/backend/prompt-guidelines.md", "reason": "Prompt and retry ownership"}
-{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Isolation and full-stage validation"}
-{"file": ".trellis/tasks/10-24-humanlike-speech-p1/research/p2-integration-findings.md", "reason": "Existing seams and pending real-at contract"}

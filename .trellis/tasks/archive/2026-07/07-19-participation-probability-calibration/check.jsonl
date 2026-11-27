@@ -1,5 +1,0 @@
-{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `python3 .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
-{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Authoritative probability, leakage, aggregate privacy and regression checks"}
-{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Verify offline-only ownership and no runtime coupling"}
-{"file": ".trellis/tasks/07-19-participation-probability-calibration/prd.md", "reason": "Verify every preregistered stage, condition, gate and acceptance criterion"}
-{"file": ".trellis/tasks/archive/2026-07/07-19-participation-role-robustness-final-freeze/research/phase-09c-untouched-final-evaluation.md", "reason": "Preserve Phase-09 canonical result and opened-final boundary"}

@@ -1,2 +1,0 @@
-{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Check cleanup preserves gitignored runtime/private data unless explicitly confirmed and leaves source behavior unchanged."}
-{"file": ".trellis/spec/guides/index.md", "reason": "Check no unnecessary code/config edits were made for a cleanup-only task."}

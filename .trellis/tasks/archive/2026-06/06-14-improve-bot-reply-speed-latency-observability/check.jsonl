@@ -1,6 +1,0 @@
-{"file":".trellis/tasks/06-14-improve-bot-reply-speed-latency-observability/prd.md","reason":"Verify implementation against latency observability requirements and focused commands."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Check metrics/runtime stats remain content-safe, low-cardinality, and dependency-free."}
-{"file":".trellis/spec/backend/error-handling.md","reason":"Check provider/OCR/send failure diagnostics do not leak secrets, URLs, prompts, OCR text, or response bodies."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Check backend quality and test expectations are met."}
-{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Verify runtime stat fields, metrics output, and tests agree across layers."}
-{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Verify metric labels/status helpers are centralized and not duplicated across call sites."}

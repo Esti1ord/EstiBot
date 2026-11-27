@@ -1,8 +1,0 @@
-{
-  "stage": "4c",
-  "tests": 114,
-  "failures": 0,
-  "junit": "/tmp/qq-hermes-stage-4c.xml",
-  "patch_sha256": "fc58fc60bca0d73df96395405c2e9cd1aef53fffba0d46ba60c392cc9084faa6",
-  "deployed": false
-}

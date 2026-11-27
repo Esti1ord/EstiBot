@@ -1,8 +1,0 @@
-{"file":".trellis/spec/backend/directory-structure.md","reason":"Verify focused ownership and the approved runtime import boundary."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Audit content-free aggregation, admin output, Prometheus labels, and failure isolation."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Verify the required tests and frozen research boundaries remain intact."}
-{"file":".trellis/spec/backend/error-handling.md","reason":"Verify observer failures cannot alter production routing."}
-{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Check the complete event-to-observer-to-admin/metrics data flow."}
-{"file":"docs/calibrated-group-chat-participation-research-protocol.md","reason":"Check that the implementation remains Shadow-only and protocol-aligned."}
-{"file":"docs/paper-innovation-social-role-participation.md","reason":"Check claims against the exact prior A5 evidence and limitations."}
-{"file":".trellis/tasks/07-22-runtime-social-role-shadow/prd.md","reason":"Acceptance criteria and non-goals for the independent review."}

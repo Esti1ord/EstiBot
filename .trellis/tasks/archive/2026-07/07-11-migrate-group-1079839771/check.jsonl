@@ -1,4 +1,0 @@
-{"file":".trellis/spec/backend/directory-structure.md","reason":"Check operational paths and bridge entry-point behavior after migration."}
-{"file":".trellis/spec/backend/error-handling.md","reason":"Check group routing and model behavior remain unchanged."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Check admin state and serialized output after new-group activation."}
-{"file":".trellis/tasks/07-11-migrate-group-1079839771/research/migration-inventory.md","reason":"Verify every discovered old-group reference was handled or intentionally historical."}

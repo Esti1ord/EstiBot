@@ -1,4 +1,0 @@
-{"file":".trellis/tasks/06-09-fix-jrrp-fortune-grading/prd.md","reason":"Bugfix requirements, acceptance criteria, and JRRP grading contract."}
-{"file":".trellis/spec/backend/index.md","reason":"Backend guideline index for this single-repo project."}
-{"file":".trellis/spec/backend/directory-structure.md","reason":"Runtime split contract: root bridge.py is a shim; runtime changes belong in qq_hermes_bridge/runtime.py."}
-{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Avoid duplicating grading logic or runtime data files unnecessarily."}

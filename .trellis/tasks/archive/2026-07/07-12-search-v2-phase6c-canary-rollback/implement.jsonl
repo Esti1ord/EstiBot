@@ -1,5 +1,0 @@
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Canary reliability/cost gates, live/offline separation, rollback and full verification."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Content-safe canary JSON/report output and forbidden query/evidence/identity/secret fields."}
-{"file":".trellis/spec/backend/error-handling.md","reason":"Fixed canary errors, timeouts, provider faults, rollback and service failure handling."}
-{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Current-event evidence, false-refusal goal, no model/QQ output, and provider-stage policy."}
-{"file":"docs/search-architecture-refactor-plan.md","reason":"Approved live structural canaries, cost/reliability metrics, rollout, and rollback requirements."}

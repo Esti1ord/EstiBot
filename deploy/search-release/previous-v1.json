@@ -1,8 +1,0 @@
-{
-  "schema_version": 1,
-  "release_id": "search-v1-last-known-good",
-  "revision": "cc78b72755b199530534f4d6a5be1a767eb90be6",
-  "artifact_kind": "git_archive",
-  "tracked_files_only": true,
-  "config_contract": "deploy/search-release/v1-rollback.env"
-}

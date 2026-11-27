@@ -1,8 +1,0 @@
-{"file":".trellis/tasks/06-14-improve-bot-reply-speed-latency-observability/prd.md","reason":"Feature requirements and focused verification commands for safe latency observability."}
-{"file":".trellis/spec/backend/index.md","reason":"Backend checklist routing for runtime stats, metrics, and observability changes."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Prometheus/runtime-stat content-safety contract and reply latency observability scenario."}
-{"file":".trellis/spec/backend/error-handling.md","reason":"Provider/OCR/send failure handling constraints and safe low-cardinality diagnostics."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Backend testing and clean-checkout quality expectations."}
-{"file":".trellis/spec/guides/index.md","reason":"Shared thinking guide index for cross-layer and code-reuse checks."}
-{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Observability changes span runtime emission, metrics mapping, admin-safe metadata, and tests."}
-{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Metric status/type mapping and sanitizer helpers should stay centralized rather than duplicated."}

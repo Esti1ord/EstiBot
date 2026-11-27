@@ -1,6 +1,0 @@
-{"file":".trellis/spec/backend/directory-structure.md","reason":"Runtime compatibility and module placement rules for proactive scoring changes in runtime/helper modules."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Content-safe runtime stats/Prometheus constraints while using logs and preserving observability."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Backend testing expectations and threshold/routing boundary guidance."}
-{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Avoid duplicate scoring/config logic and reuse existing proactive helpers."}
-{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Scoring result flows from helper to runtime route decisions, tests, config, and docs."}
-{"file":".trellis/tasks/06-13-optimize-proactive-group-chat-threshold-scoring/research/content-safe-runtime-activity-calibration.md","reason":"Calibrates 20s bounded 0-100 heat thresholds from content-safe actual group activity logs."}

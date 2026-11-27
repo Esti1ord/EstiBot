@@ -1,5 +1,0 @@
-{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Review evaluator, split and testing contracts"}
-{"file": ".trellis/spec/backend/logging-guidelines.md", "reason": "Review aggregate privacy boundary"}
-{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Review dataset-manifest-policy flow"}
-{"file": "docs/calibrated-group-chat-participation-research-protocol.md", "reason": "Review against split and cluster-bootstrap protocol"}
-{"file": ".trellis/tasks/07-15-participation-calibration-evaluation/research/phase-05-clustered-threshold-evaluation.md", "reason": "Review planned scope and claims"}

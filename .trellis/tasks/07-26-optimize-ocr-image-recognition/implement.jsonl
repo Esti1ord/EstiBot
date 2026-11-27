@@ -1,8 +1,0 @@
-{"file":".trellis/spec/backend/error-handling.md","reason":"Provider deadline, fallback identity, and content-safe error contracts."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Backend regression and implementation quality requirements."}
-{"file":".trellis/tasks/07-26-optimize-ocr-image-recognition/research/phase-00-baseline-and-architecture.md","reason":"Measured latency baseline, selected architecture, and experimental gates."}
-{"file":".trellis/tasks/07-26-optimize-ocr-image-recognition/research/phase-01-bounded-provider-deadline.md","reason":"Phase 1 variable, implementation decisions, validation, and rollback."}
-{"file":".trellis/tasks/07-26-optimize-ocr-image-recognition/research/phase-02-route-aware-bounded-scheduling.md","reason":"Phase 2 scheduling variable, privacy boundaries, concurrency gates, and rollback."}
-{"file":".trellis/tasks/07-26-optimize-ocr-image-recognition/research/phase-03-bounded-image-normalization-content-cache.md","reason":"Phase 3 normalization/content-cache variable, design, privacy boundaries, and rollback."}
-{"file":".trellis/tasks/07-26-optimize-ocr-image-recognition/research/phase-04-local-rapidocr-direct-fast-signal.md","reason":"Phase 4 local RapidOCR dependency probe, progressive direct design, privacy, and rollback."}
-{"file":".trellis/tasks/07-26-optimize-ocr-image-recognition/research/phase-05-semantic-skip-policy-shadow.md","reason":"Phase 5 default-off semantic-skip policy Shadow, privacy boundaries, gates, and rollback."}

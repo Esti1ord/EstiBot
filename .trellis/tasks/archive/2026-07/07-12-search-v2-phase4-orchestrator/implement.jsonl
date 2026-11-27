@@ -1,6 +1,0 @@
-{"file":".trellis/spec/backend/directory-structure.md","reason":"Canonical module ownership, runtime facade boundaries, compatibility, and deployment imports."}
-{"file":".trellis/spec/backend/error-handling.md","reason":"Fixed provider errors, deadline/failure behavior, fail-closed contracts, and secret-safe observability."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Allowlisted low-cardinality transition, cost, stop, and runtime telemetry requirements."}
-{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Search stage policy, evidence gates, provider routing, privacy, and natural-answer constraints."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Fault matrices, deterministic call counts, privacy, parity, evaluator, and service verification."}
-{"file":"docs/search-architecture-refactor-plan.md","reason":"Approved plan-level provider state machine, budgets, stopping contract, rollout, and rollback."}

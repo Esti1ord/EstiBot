@@ -1,6 +1,0 @@
-{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `python3 .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
-{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Runtime/module ownership and bridge compatibility"}
-{"file": ".trellis/spec/backend/error-handling.md", "reason": "Search failure, privacy, and provider-neutral contracts"}
-{"file": ".trellis/spec/backend/logging-guidelines.md", "reason": "Content-safe search observability"}
-{"file": ".trellis/spec/backend/prompt-guidelines.md", "reason": "Natural reply and evidence-gate contracts"}
-{"file": ".trellis/tasks/07-12-fix-live-search-overcautious/research/live-search-failure-analysis.md", "reason": "Reproduced failure analysis and selected approach"}

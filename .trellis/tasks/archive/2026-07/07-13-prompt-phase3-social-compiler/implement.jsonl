@@ -1,7 +1,0 @@
-{"file":"docs/group-chat-prompt-evolution-plan.md","reason":"Authoritative Phase 3 compact compiler, branch, size, gate, and rollback requirements."}
-{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Preserve typed envelope, ReplyBrief, trust, search/factuality, natural output, silence, and diagnostics contracts."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Use naturalness/search evaluators and full offline quality gates."}
-{"file":".trellis/spec/backend/error-handling.md","reason":"Preserve structured primary/fallback and visible failure behavior."}
-{"file":".trellis/spec/backend/directory-structure.md","reason":"Keep compiler ownership outside runtime and preserve bridge compatibility."}
-{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Trace compiler selection through prompt, model transport, output guard, diagnostics, and admin metadata."}
-{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Share direct/proactive identity, brief, branch, and style contracts rather than copy prompt policy."}

@@ -1,7 +1,0 @@
-{"file":".trellis/spec/backend/index.md","reason":"Follow backend pre-development rules for runtime/config cleanup."}
-{"file":".trellis/spec/backend/directory-structure.md","reason":"Update and preserve the production module and bridge entry-point contract."}
-{"file":".trellis/spec/backend/error-handling.md","reason":"Keep canonical model/OCR env precedence while deleting the unused typed mirror."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Remove ineffective observability knobs without weakening content-safety contracts."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Apply regression and cleanup quality gates."}
-{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Eliminate duplicated wrappers/configuration while retaining canonical helpers."}
-{"file":".trellis/tasks/07-11-audit-remove-unused-content/research/audit-findings.md","reason":"Use the evidence-backed deletion candidates and conservative preserve list."}

@@ -1,6 +1,0 @@
-{"file":"docs/group-chat-prompt-evolution-plan.md","reason":"Audit all Phase 1 tasks, tests, gate, and rollback requirements without implementing later phases prematurely."}
-{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Reject trust-boundary, search, factuality, natural-output, and content-leak regressions."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Require broad prompt/model/runtime/evaluator verification."}
-{"file":".trellis/spec/backend/error-handling.md","reason":"Verify structured messages do not break provider failure and fallback contracts."}
-{"file":".trellis/spec/backend/directory-structure.md","reason":"Verify canonical ownership and runtime compatibility."}
-{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Check every transport and trust boundary end to end."}

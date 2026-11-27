@@ -1,8 +1,0 @@
-{"file":"docs/group-chat-prompt-evolution-plan.md","reason":"Audit documentation against every relevant architecture and stage 0 rollout requirement."}
-{"file":"docs/group-chat-prompt-evolution-implementation-audit.md","reason":"Verify evidence is updated honestly without claiming stage 1–4 or human acceptance."}
-{"file":"docs/prompt-rollout-operations.md","reason":"Verify live configuration, one-path shadow, rollback, and operator commands are accurate."}
-{"file":"docs/prompt-rollout-release-gates.md","reason":"Reject synthetic/live evidence confusion and premature promotion claims."}
-{"file":".trellis/spec/backend/directory-structure.md","reason":"Check CodeGraph and README module ownership against canonical architecture."}
-{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Reject prompt/search/style/feedback/admin/rollout contract misdocumentation."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Scan docs and evidence for group IDs, secrets, prompts, replies, queries, URLs, and private paths."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Require service health, full suite, evaluators, compile/shell/diff/link/static scans."}

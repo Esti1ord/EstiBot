@@ -1,6 +1,0 @@
-{"file": ".trellis/spec/backend/index.md", "reason": "Check should verify backend contracts relevant to prompt/runtime changes."}
-{"file": ".trellis/spec/backend/logging-guidelines.md", "reason": "Check should confirm no raw prompts, chat text, URLs, or tool results are added to logs/metrics."}
-{"file": ".trellis/spec/backend/error-handling.md", "reason": "Check should confirm user-visible search/tool failure instructions are safe and concise."}
-{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Check should enforce focused tests and regression expectations."}
-{"file": ".trellis/spec/guides/index.md", "reason": "Check should apply shared thinking guide expectations."}
-{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "Check should look for duplicate prompt/test patterns and missed constants."}

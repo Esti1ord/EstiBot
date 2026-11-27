@@ -1,5 +1,0 @@
-{"file": ".trellis/spec/backend/prompt-guidelines.md", "reason": "AnySearch JSON-RPC, onboarding discard, endpoint, evidence, and privacy contracts"}
-{"file": ".trellis/spec/backend/error-handling.md", "reason": "Authentication circuit, fixed errors, health, and partial failure behavior"}
-{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Canonical provider module and Phase 7 compatibility ownership"}
-{"file": ".trellis/spec/backend/logging-guidelines.md", "reason": "Prohibit credential/onboarding/query/response leakage in logs/admin/metrics"}
-{"file": ".trellis/tasks/archive/2026-07/07-12-plan-search-architecture-refactor/research/current-search-architecture-audit.md", "reason": "Approved provider split and AnySearch security/circuit constraints"}

@@ -1,6 +1,0 @@
-{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `python3 .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
-{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Keep normalization in the proactive policy owner and preserve runtime/bridge compatibility."}
-{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Preserve proactive participation, direct routing, privacy, and full offline verification gates."}
-{"file": ".trellis/spec/backend/logging-guidelines.md", "reason": "Do not add content or identifiers to passive trigger observability."}
-{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Trace private env through normalization, direct routing, proactive scoring, tests, docs, and live restart."}
-{"file": ".trellis/tasks/07-17-restrict-esti-name-triggers/research/name-trigger-policy.md", "reason": "Authoritative scope, policy design, safety boundary, and verification plan."}

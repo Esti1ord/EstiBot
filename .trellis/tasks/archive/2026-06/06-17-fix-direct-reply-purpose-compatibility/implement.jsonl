@@ -1,4 +1,0 @@
-{"file":".trellis/spec/backend/error-handling.md","reason":"Direct reply generation failures and provider fallback contracts must remain content-safe and preserve visible failure behavior only for real failures."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"The fix must not add logs containing raw prompt, chat, model output, OCR text, URLs, provider responses, or secret/env values."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Maintenance fix should add focused regression tests and preserve clean-checkout behavior."}
-{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Prefer a small reusable helper around the existing direct generation path instead of duplicating behavior."}

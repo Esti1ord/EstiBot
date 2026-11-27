@@ -1,4 +1,0 @@
-{"file":"docs/group-chat-prompt-evolution-plan.md","reason":"Phase 0 metric, fixture, gate, offline, and human-rubric requirements."}
-{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Natural visible-output, search evidence, factuality, and privacy expectations that the baseline must score."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Offline evaluator and broad verification conventions, including content-safe output."}
-{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Reuse existing matching, model-output, and search evaluator patterns rather than duplicating inconsistent detectors."}

@@ -1,5 +1,0 @@
-{"file":".trellis/spec/backend/directory-structure.md","reason":"Audit that scheduling remains outside bridge runtime and targets only the selected profile."}
-{"file":".trellis/spec/backend/error-handling.md","reason":"Verify failures preserve prior data and remain recoverable on the next timer run."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Audit journal, test, task, and status output for private values."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Run focused code, shell, systemd, privacy, and worktree checks."}
-{"file":".trellis/tasks/07-19-schedule-qqdocs-people-sync/research/sync-design.md","reason":"Check implementation and deployment against the approved design."}

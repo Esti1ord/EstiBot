@@ -1,7 +1,0 @@
-{"file":"docs/group-chat-prompt-evolution-plan.md","reason":"Audit every Phase 4 storage, feature, confidence, decay, gate, test, and rollback requirement."}
-{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Reject style precedence, prompt privacy, search/factuality, and natural-output regressions."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Require broad evaluator/full-suite and private-data-independent evidence."}
-{"file":".trellis/spec/backend/error-handling.md","reason":"Verify storage/migration failures are non-blocking and content-safe."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Verify no learned content, IDs, raw samples, paths, or prompts leak passively."}
-{"file":".trellis/spec/backend/directory-structure.md","reason":"Verify canonical package ownership and thin runtime integration."}
-{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Check every data and lifecycle boundary end to end."}

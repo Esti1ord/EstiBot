@@ -1,7 +1,0 @@
-{"file":"docs/group-chat-prompt-evolution-plan.md","reason":"Audit every Phase 5 allowed field, prohibition, precedence, gate, test, and rollback requirement."}
-{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Reject user/group/current precedence, prompt privacy, trust, and natural-output regressions."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Require honest repeated-user replay and full offline regression evidence."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Verify no raw ID/key/nickname/preference/card/message/path passive leakage."}
-{"file":".trellis/spec/backend/error-handling.md","reason":"Verify failures, expiry, cache, and reset remain safe/non-blocking."}
-{"file":".trellis/spec/backend/directory-structure.md","reason":"Verify canonical shared ownership and no duplicate profile system."}
-{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Check every privacy, lifecycle, and precedence boundary end to end."}

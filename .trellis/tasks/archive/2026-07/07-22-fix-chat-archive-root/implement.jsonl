@@ -1,2 +1,0 @@
-{"file":".trellis/spec/backend/chat-archive-guidelines.md","reason":"Preserve the archive path, privacy, failure, and deployment safety contract."}
-{"file":".trellis/tasks/07-22-fix-chat-archive-root/research/deployment-correction.md","reason":"Apply the approved deployment-only root correction without weakening code."}

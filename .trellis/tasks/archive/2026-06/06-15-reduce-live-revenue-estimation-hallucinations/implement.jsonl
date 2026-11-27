@@ -1,4 +1,0 @@
-{"file":".trellis/tasks/06-15-reduce-live-revenue-estimation-hallucinations/revenue-estimation-hallucination-design.md","reason":"Task-local source design for external metric evidence gating and hallucination reduction requirements."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Prompt/observability changes must remain content-safe and keep prompt diagnostics metadata-only."}
-{"file":".trellis/spec/backend/error-handling.md","reason":"Prompt changes must not alter provider failure contracts or leak sensitive provider/prompt content."}
-{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Implementation should reuse existing prompt-service structure and avoid duplicating ad-hoc logic."}

@@ -1,8 +1,0 @@
-{"file":"docs/group-chat-prompt-evolution-plan.md","reason":"Authoritative Phase 5 allowed interaction preferences, privacy, precedence, tests, gate, and rollback."}
-{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Preserve social_v2/group style/ReplyBrief precedence, trust, privacy, and natural output contracts."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Require offline replay, test isolation, naturalness/search, and full regression evidence."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Keep raw IDs, HMAC keys, nickname/preferences/cards/messages/paths out of passive output."}
-{"file":".trellis/spec/backend/error-handling.md","reason":"Profile storage/update/cache failures must be fixed, content-safe, and non-blocking."}
-{"file":".trellis/spec/backend/directory-structure.md","reason":"Extend canonical style-learning modules and keep runtime wiring thin."}
-{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Trace direct interaction, extraction, repository, resolution, prompt, admin, expiry, and rollback boundaries."}
-{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Reuse group style repository/service/HMAC/task/cache infrastructure and one social_v2 resolver."}

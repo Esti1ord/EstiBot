@@ -1,5 +1,0 @@
-{"file": ".trellis/spec/backend/prompt-guidelines.md", "reason": "Verify exact expansion/query-purpose/date/privacy/budget parity"}
-{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Verify pure planner independence and explicit compatibility ownership"}
-{"file": ".trellis/spec/backend/error-handling.md", "reason": "Verify invalid/oversized/non-finite input remains bounded and safe"}
-{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Verify randomized parity and exhaustive query-purpose boundaries"}
-{"file": ".trellis/tasks/archive/2026-07/07-12-plan-search-architecture-refactor/research/current-search-architecture-audit.md", "reason": "Check extraction and no-behavior-change scope against approved audit"}

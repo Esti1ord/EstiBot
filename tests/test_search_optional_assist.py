@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from test_search_runtime_v2_integration import _config
-from qq_hermes_bridge import search_preflight, search_config, page_fetch
+from qq_hermes_bridge import search_config, page_fetch
 from qq_hermes_bridge.search.stack import build_v2_stack
 from qq_hermes_bridge.search.runtime import SearchRuntime
 from qq_hermes_bridge.search.contracts import SearchTurn, SearchIntent
@@ -53,7 +53,6 @@ def test_optional_assist_matrix_primary_native_and_page(monkeypatch, assist_mode
     assert status['assist']['ready'] == (assist_mode == 'ready')
     assert status['assist']['health'] == 'unknown'
     assert 'synthetic-primary' not in repr(status)
-    assert search_preflight.build_preflight(config)['orchestrator']['status'] == 'selected_v2'
 
     class Fetcher:
         config = stack.fetcher.config

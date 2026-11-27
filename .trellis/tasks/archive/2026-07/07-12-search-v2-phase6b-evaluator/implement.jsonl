@@ -1,5 +1,0 @@
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Evaluator schema, category/dimension floors, mutation tests, full-score gate, and regression expectations."}
-{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Search intent/evidence/output quality, false-refusal, trace, natural reply, and privacy contracts."}
-{"file":".trellis/spec/backend/error-handling.md","reason":"Deterministic provider faults, deadline/circuit/cache/fallback outcomes, and fail-closed evaluator inputs."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Content-safe aggregate evaluator output and forbidden case/query/evidence leakage."}
-{"file":"docs/search-architecture-refactor-plan.md","reason":"Approved quality metrics, evaluator categories, canary gates, cost targets, and natural-output goals."}

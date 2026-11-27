@@ -1,4 +1,0 @@
-{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `python3 .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
-{"file": ".trellis/spec/backend/prompt-guidelines.md", "reason": "Prompt boundaries and disabled rollback"}
-{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Immutable frame and runtime adapters"}
-{"file": ".trellis/tasks/09-07-ordered-dialogue-quality-live/research/phase-01-current-turn-focus.md", "reason": "Frozen focus variable"}

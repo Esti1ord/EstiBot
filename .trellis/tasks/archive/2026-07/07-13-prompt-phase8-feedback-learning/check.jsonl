@@ -1,7 +1,0 @@
-{"file":"docs/group-chat-prompt-evolution-plan.md","reason":"Audit every Phase 8 signal, ambiguity/echo rule, update, gate, test, and rollback."}
-{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Reject precedence, prompt, naturalness, proactive, search, and privacy regressions."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Require honest feedback/recovery replay and all prior evaluator evidence."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Verify no feedback content/key/preference/card/path/time passive leakage."}
-{"file":".trellis/spec/backend/error-handling.md","reason":"Verify bounded async/nonblocking failure and exact rollback semantics."}
-{"file":".trellis/spec/backend/directory-structure.md","reason":"Verify canonical shared repository/service ownership and no duplicate feedback store."}
-{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Check all send→event→feedback→profile→prompt lifecycle boundaries end to end."}

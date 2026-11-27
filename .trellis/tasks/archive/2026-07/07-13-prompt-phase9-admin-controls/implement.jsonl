@@ -1,9 +1,0 @@
-{"file":"docs/group-chat-prompt-evolution-plan.md","reason":"Authoritative Phase 9 summary, controls, preview, audit, gate, and rollback requirements."}
-{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Preserve prompt precedence, style-learning privacy, rollback, naturalness, proactive, and search contracts while previewing resolved behavior."}
-{"file":".trellis/spec/backend/database-guidelines.md","reason":"Use the canonical per-group SQLite repository, exact transactional migration, safe files, concurrency, reset, and aggregate-only storage."}
-{"file":".trellis/spec/backend/error-handling.md","reason":"Admin/storage/preview failures must be fixed, content-safe, bounded, reversible, and non-blocking."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Keep content, identifiers, values, paths, timestamps, credentials, prompts, replies, and synthetic preview input out of passive output."}
-{"file":".trellis/spec/backend/directory-structure.md","reason":"Keep route wiring thin and reuse canonical style-learning, persona, admin-view, and runtime ownership boundaries."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Require adversarial authorization/privacy/concurrency/rollback coverage and all historical replay/evaluator gates."}
-{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Trace admin request through validation, service, repository/persona, audit, cache invalidation, response, UI, and runtime prompt behavior."}
-{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Reuse existing authorization, group paths, HMAC keys, style service/repository, prompt compiler, preview metadata, and safe serialization."}

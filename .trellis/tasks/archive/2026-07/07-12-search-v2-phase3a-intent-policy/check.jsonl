@@ -1,5 +1,0 @@
-{"file": ".trellis/spec/backend/prompt-guidelines.md", "reason": "Verify exact decision/date/intent/sanitization/subject-memory parity and privacy"}
-{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Verify pure module independence and explicit compatibility ownership"}
-{"file": ".trellis/spec/backend/error-handling.md", "reason": "Verify invalid/adversarial inputs fail deterministically and safely"}
-{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Verify exhaustive decision boundaries and deterministic regression coverage"}
-{"file": ".trellis/tasks/archive/2026-07/07-12-plan-search-architecture-refactor/research/current-search-architecture-audit.md", "reason": "Check extraction scope and parity against approved audit"}

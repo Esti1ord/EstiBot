@@ -1,8 +1,0 @@
-{"file":"docs/group-chat-prompt-evolution-plan.md","reason":"Authoritative Phase 7 detection, retry, proactive, gate, and rollback requirements."}
-{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Preserve social_v2/ReplyBrief/session/search/natural output and output privacy contracts."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Use naturalness/all style replays, strict search evaluator, and full gates."}
-{"file":".trellis/spec/backend/error-handling.md","reason":"Preserve provider fallback, retry limits, direct failure and proactive suppression semantics."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Keep prompt/output/reply/error content out of guard metrics/admin/logs."}
-{"file":".trellis/spec/backend/directory-structure.md","reason":"Place pure guard in canonical output modules and keep runtime orchestration thin."}
-{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Trace prompt context, generation attempts, guard, cleanup, send/suppress, metrics, and rollback."}
-{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Extend existing model_output/repetition/search cleanup and one shared attempt budget."}

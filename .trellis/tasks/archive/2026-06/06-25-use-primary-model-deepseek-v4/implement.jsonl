@@ -1,5 +1,0 @@
-{"file":".trellis/spec/backend/index.md","reason":"Backend spec index for configuration and runtime changes"}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Quality expectations for config regression tests and syntax checks"}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Content-safe handling of env names and secrets while updating config aliases"}
-{"file":".trellis/spec/guides/index.md","reason":"Shared guide index for development checklist"}
-{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Shared alias constant reuse across config_utils/config/runtime"}

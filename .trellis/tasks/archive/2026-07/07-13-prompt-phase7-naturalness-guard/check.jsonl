@@ -1,7 +1,0 @@
-{"file":"docs/group-chat-prompt-evolution-plan.md","reason":"Audit every Phase 7 detector, false-positive boundary, retry cap, gate, and rollback."}
-{"file":".trellis/spec/backend/prompt-guidelines.md","reason":"Reject natural output, search/trace, prompt context, proactive, and privacy regressions."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Require honest mutation/replay evidence and full regression coverage."}
-{"file":".trellis/spec/backend/error-handling.md","reason":"Verify exact attempt/fallback/failure semantics under every error."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Verify no prompt/output/reply/error content leaks passively."}
-{"file":".trellis/spec/backend/directory-structure.md","reason":"Verify canonical pure ownership and thin runtime integration."}
-{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Check each generation/guard/cleanup/send/metrics boundary end to end."}

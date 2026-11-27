@@ -1,7 +1,0 @@
-{"file":".trellis/tasks/06-13-admin-reply-error-reason-aggregation/prd.md","reason":"Feature requirements and validation commands for server-side admin reply error aggregation."}
-{"file":".trellis/spec/backend/index.md","reason":"Backend guideline index for admin route and runtime-state changes."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Local admin /admin/state contract and content-safe observability constraints."}
-{"file":".trellis/spec/backend/error-handling.md","reason":"Safe error/reporting constraints and no-secret runtime-state conventions."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Backend testing and clean-checkout quality expectations."}
-{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Reply error aggregation spans runtime state, API payload, and admin UI rendering."}
-{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Reason definitions should be centralized instead of duplicated in frontend JavaScript."}

@@ -1,5 +1,0 @@
-{"_example": "Fill with {\"file\": \"<path>\", \"reason\": \"<why>\"}. Put spec/research files only — no code paths. Run `python3 .trellis/scripts/get_context.py --mode packages` to list available specs. Delete this line once real entries are added."}
-{"file": ".trellis/spec/backend/error-handling.md", "reason": "Provider failure, privacy, and partial-success contracts"}
-{"file": ".trellis/spec/backend/logging-guidelines.md", "reason": "Content-safe provider observability"}
-{"file": ".trellis/spec/backend/prompt-guidelines.md", "reason": "Search provider and evidence-boundary contracts"}
-{"file": ".trellis/tasks/07-12-integrate-tavily-search/research/tavily-api-contract.md", "reason": "Official Tavily API, cost, and selected integration design"}

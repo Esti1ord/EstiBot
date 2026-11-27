@@ -1,5 +1,0 @@
-{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Verify bridge namespace and BASE_DIR compatibility after facade integration"}
-{"file": ".trellis/spec/backend/prompt-guidelines.md", "reason": "Verify behavior parity and zero provenance/evidence boundary leakage"}
-{"file": ".trellis/spec/backend/logging-guidelines.md", "reason": "Verify repr/serialization/admin/stats/metrics content safety"}
-{"file": ".trellis/spec/backend/error-handling.md", "reason": "Verify facade/adapters preserve safe errors and runtime availability"}
-{"file": ".trellis/tasks/archive/2026-07/07-12-plan-search-architecture-refactor/research/current-search-architecture-audit.md", "reason": "Check the phase against the approved strangler migration and compatibility audit"}

@@ -1,9 +1,0 @@
-{"file": ".trellis/spec/backend/index.md", "reason": "Backend pre-development checklist and offline module constraints"}
-{"file": ".trellis/spec/backend/directory-structure.md", "reason": "Research-lane module ownership and runtime isolation"}
-{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "Deterministic aggregate-only research tests and privacy constraints"}
-{"file": ".trellis/spec/backend/error-handling.md", "reason": "Fixed validation and content-free failure contracts"}
-{"file": ".trellis/tasks/07-20-participation-study-power-simulation/prd.md", "reason": "Exact Phase-14 scope, conditions, gates and completion criteria"}
-{"file": ".trellis/tasks/07-20-participation-study-power-simulation/research/phase-14a-cluster-power-simulation-protocol.md", "reason": "Frozen hierarchy, paired simulator, bootstrap, P0-P6 and evidence boundary"}
-{"file": "docs/calibrated-group-chat-participation-research-protocol.md", "reason": "Authoritative clustered power-analysis and future study requirements"}
-{"file": ".trellis/tasks/archive/2026-07/07-20-human-annotation-ethics-governance/research/phase-13f-completion-audit.md", "reason": "Upstream completion boundary and missing external authority"}
-{"file": ".trellis/tasks/archive/2026-07/07-20-human-annotation-ethics-governance/research/phase-13g-paper-innovation-dossier.md", "reason": "Paper-facing endpoints, evidence ladder and power-simulation requirement"}

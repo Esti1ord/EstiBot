@@ -1,8 +1,0 @@
-{"file":".trellis/tasks/06-13-admin-memory-management/prd.md","reason":"Feature requirements, acceptance criteria, and implementation scope for admin memory management."}
-{"file":".trellis/spec/backend/index.md","reason":"Backend guideline index for this single-repo project."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Local admin route access, safe serialization, and no-secret/no-content exposure contracts."}
-{"file":".trellis/spec/backend/error-handling.md","reason":"Safe admin/API error handling and content-safe failure reporting conventions."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Backend test expectations and project quality conventions."}
-{"file":".trellis/spec/frontend/index.md","reason":"Frontend guideline index for dependency-free admin UI changes."}
-{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Feature spans storage, API, and admin UI data-flow boundaries."}
-{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Search existing memory/selflearning/admin helpers and reuse before adding new abstractions."}

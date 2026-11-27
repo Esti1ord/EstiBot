@@ -1,4 +1,0 @@
-{"file":".trellis/spec/backend/error-handling.md","reason":"Verify provider precedence, fallback behavior, and secret-safe OCR diagnostics."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Verify targeted and full regression testing expectations."}
-{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Check all OCR consumers and configuration layers for inconsistent behavior."}
-{"file":".trellis/tasks/07-11-fix-ocr-review-design/research/ocr-failure.md","reason":"Confirm the implemented behavior addresses the reproduced deployment failure."}

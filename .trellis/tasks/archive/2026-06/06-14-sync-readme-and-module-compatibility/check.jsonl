@@ -1,6 +1,0 @@
-{"file":".trellis/tasks/06-14-sync-readme-and-module-compatibility/prd.md","reason":"Verify README/env sync and compatibility audit against task requirements and acceptance criteria."}
-{"file":".trellis/spec/backend/quality-guidelines.md","reason":"Check focused tests, full regression when code changes exist, and clean-checkout command behavior."}
-{"file":".trellis/spec/backend/logging-guidelines.md","reason":"Ensure docs and diagnostics remain content-safe and low-cardinality where applicable."}
-{"file":".trellis/spec/backend/error-handling.md","reason":"Ensure provider/OCR/fallback examples do not leak secrets, URLs, prompt text, OCR text, or response bodies."}
-{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Confirm documented behavior matches config, runtime, queue, metrics/admin, OCR/media, and tests across layers."}
-{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Confirm no duplicate or divergent direct fast/strong/coalescing behavior was introduced."}
